@@ -253,23 +253,39 @@ func TestRelayPiRetry(t *testing.T) {
 	})
 }
 
-// A child pi a bash call starts works for the session that started it; one whose parent
-// shell has exited before it starts is reparented, and is a session of its own.
+// A child pi a bash call starts works for the session that started it, whether the call
+// runs `pi` or `node` on Pi's own cli.js; one whose parent shell has exited before it starts
+// is reparented, and is a session of its own. The parent's spans of those bash calls arrive.
 func TestRelayPiChildren(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		track(t)
-		const flags = "pi -p --model fake/m --offline --no-context-files --no-skills"
+		const opts = " -p --model fake/m --offline --no-context-files --no-skills"
+		// Pi's launcher is its cli.js; run it with node, as a tool or a script might.
+		cli, err := filepath.EvalSymlinks(b.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		node, err := exec.LookPath("node")
+		if err != nil {
+			t.Fatal(err)
+		}
+		calls := map[string]string{
+			"call_linked": "pi" + opts + " TERMA_CHILD_LINKED",
+			"call_node":   node + " " + cli + opts + " TERMA_CHILD_NODE",
+			"call_orphan": "(sleep 2; pi" + opts + " TERMA_CHILD_ORPHAN) >/dev/null 2>&1 &",
+		}
 		sb := piRelayIn(New(t, Isolated), b, RelayOptions{Content: true},
 			openCodeConversation{key: "TERMA_PARENT", steps: []openCodeStep{
-				piCall("call_linked", "bash", map[string]any{"command": flags + " TERMA_CHILD_LINKED"}),
-				piCall("call_orphan", "bash", map[string]any{"command": "(sleep 2; " + flags + " TERMA_CHILD_ORPHAN) >/dev/null 2>&1 &"}),
+				piCall("call_linked", "bash", map[string]any{"command": calls["call_linked"]}),
+				piCall("call_node", "bash", map[string]any{"command": calls["call_node"]}),
+				piCall("call_orphan", "bash", map[string]any{"command": calls["call_orphan"]}),
 			}})
 		// The children announce their sessions too, so the parent is the session of its prompt.
 		sb.PiRun(b, sb.Repo, "TERMA_PARENT")
 		var e telemetryEvidence
 		waitUntil(60*time.Second, func() bool {
 			e = sb.Receiver.evidence()
-			return len(piRecords(e, "", "pi.user_prompt")) >= 3
+			return len(piRecords(e, "", "pi.user_prompt")) >= 4
 		})
 		parent := ""
 		for _, r := range piRecords(e, "", "pi.user_prompt") {
@@ -286,26 +302,39 @@ func TestRelayPiChildren(t *testing.T) {
 			switch {
 			case strings.Contains(r.Body, "TERMA_CHILD_LINKED") && linked != parent:
 				t.Errorf("the child a bash call started names parent %q, want %s", linked, parent)
+			case strings.Contains(r.Body, "TERMA_CHILD_NODE") && linked != parent:
+				t.Errorf("the child a bash call started with node names parent %q, want %s", linked, parent)
 			case strings.Contains(r.Body, "TERMA_CHILD_ORPHAN") && linked != "":
 				t.Errorf("a reparented child names parent %q", linked)
 			case strings.Contains(r.Body, "TERMA_PARENT") && linked != "":
 				t.Errorf("the parent names parent %q", linked)
 			}
 		}
-		for _, k := range []string{"TERMA_CHILD_LINKED", "TERMA_CHILD_ORPHAN"} {
+		for _, k := range []string{"TERMA_CHILD_LINKED", "TERMA_CHILD_NODE", "TERMA_CHILD_ORPHAN"} {
 			if !slices.ContainsFunc(piRecords(e, "", "pi.user_prompt"), func(r LogRecord) bool { return strings.Contains(r.Body, k) }) {
 				t.Errorf("no session ran %s", k)
+			}
+		}
+		spans := piSpans(e, parent)
+		for id := range calls {
+			if !slices.ContainsFunc(spans, func(s Span) bool {
+				return s.Attrs["gen_ai.tool.name"] == "bash" && strings.HasSuffix(s.Attrs["gen_ai.tool.call.id"], ":"+id)
+			}) {
+				t.Errorf("the parent's bash span of %s did not arrive", id)
 			}
 		}
 	})
 }
 
-// A read into another organization's checkout, named as Pi names paths: absolute, a file
-// URL, @ before a file URL, ~, and a grep whose path starts ~/ (grep is opt-in: --tools);
-// an edit whose text is not there, a write, and a file attached on the command line. Each
-// is judged as the place Pi opens, the run goes Mixed at the check, and nothing of the
-// other checkout leaves: no tool span, no attached prompt, none of the file.
-func TestRelayPiReadIntoAnotherCheckout(t *testing.T) {
+// A session in a repository its own team collects, with another organization's team also
+// selected, reads that organization's checkout in each form Pi names a path (absolute, a file
+// URL, @ before a file URL, ~, a grep whose path starts ~/; grep is opt-in: --tools), with a
+// bash cat, and with the file attached on the command line. Each session is recorded as its
+// own team's: its prompt and its tool spans arrive under that team, the file's text with
+// them since content is on, and nothing of it under the other team. A write into the other
+// checkout keeps the session's own telemetry under its team, and the file touch goes to the
+// team that collects the file, naming it; a failed edit there touches nothing.
+func TestRelayPiAcrossOrganizations(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		const otherOrigin = "github.com/someone/other"
 		sb := New(t, Isolated, WithOtherOrganization(otherOrigin))
@@ -325,20 +354,25 @@ func TestRelayPiReadIntoAnotherCheckout(t *testing.T) {
 			step := piCall(id, name, args)
 			return form{&step, flags}
 		}
-		forms := map[string]form{
+		reads := map[string]form{
 			"TERMA_FORM_ABS":     call("c1", "read", map[string]any{"path": secret}),
 			"TERMA_FORM_URL":     call("c2", "read", map[string]any{"path": "file://" + secret}),
 			"TERMA_FORM_AT_URL":  call("c3", "read", map[string]any{"path": "@file://" + secret}),
 			"TERMA_FORM_TILDE":   call("c4", "read", map[string]any{"path": "~/other/secret.txt"}),
 			"TERMA_FORM_GREP_TD": call("c5", "grep", map[string]any{"pattern": "TERMA_CROSS", "path": "~/other"}, "--tools", "read,grep"),
-			"TERMA_FORM_EDIT":    call("c6", "edit", map[string]any{"path": secret, "edits": []any{map[string]any{"oldText": "NOT THERE", "newText": "x"}}}),
-			"TERMA_FORM_WRITE":   call("c7", "write", map[string]any{"path": filepath.Join(other, "new.txt"), "content": "TERMA_CROSS_WRITE\n"}),
+			"TERMA_FORM_BASH":    call("c6", "bash", map[string]any{"command": "cat " + secret}),
 			"TERMA_FORM_ATTACH":  {flags: []string{"@" + secret}},
 		}
+		edits := map[string]form{
+			"TERMA_FORM_EDIT":  call("c7", "edit", map[string]any{"path": secret, "edits": []any{map[string]any{"oldText": "NOT THERE", "newText": "x"}}}),
+			"TERMA_FORM_WRITE": call("c8", "write", map[string]any{"path": filepath.Join(other, "new.txt"), "content": "TERMA_CROSS_WRITE\n"}),
+		}
 		var convs []openCodeConversation
-		for key, f := range forms {
-			if f.step != nil {
-				convs = append(convs, openCodeConversation{key: key, steps: []openCodeStep{*f.step}})
+		for _, forms := range []map[string]form{reads, edits} {
+			for key, f := range forms {
+				if f.step != nil {
+					convs = append(convs, openCodeConversation{key: key, steps: []openCodeStep{*f.step}})
+				}
 			}
 		}
 		track(t)
@@ -349,26 +383,66 @@ func TestRelayPiReadIntoAnotherCheckout(t *testing.T) {
 			t.Fatalf("terma teams: %v\n%s", err, out)
 		}
 		sessions := map[string]string{}
-		for key, f := range forms {
-			sessions[key] = sb.PiSession(b, sb.Repo, "Read it. "+key, f.flags...)
+		var ids []string
+		for _, forms := range []map[string]form{reads, edits} {
+			for key, f := range forms {
+				sessions[key] = sb.PiSession(b, sb.Repo, "Read it. "+key, f.flags...)
+				ids = append(ids, sessions[key])
+			}
 		}
-		time.Sleep(8 * time.Second)
-		e := sb.Receiver.evidence()
-		if n := len(piRecords(e, sessions["TERMA_FORM_ATTACH"], "pi.user_prompt")); n > 0 {
-			t.Errorf("the prompt with another checkout's file attached reached upstream")
+		e := sb.waitPi(ids...)
+		for _, s := range piSpans(e, "") {
+			if p := s.Resource["mirador.project.id"]; p != sb.ProjectID {
+				t.Errorf("span %s of %s arrived under %q, want %s", s.Name, s.Attrs["session.id"], p, sb.ProjectID)
+			}
 		}
-		if leaked := leakedFieldsOf(e, "TERMA_CROSS_SECRET", "TERMA_CROSS_WRITE"); len(leaked) > 0 {
-			t.Errorf("what the reads returned reached upstream: %v", leaked)
+		for _, r := range piRecords(e, "", "") {
+			if p := r.Resource["mirador.project.id"]; p != sb.ProjectID || r.Project != sb.ProjectID {
+				t.Errorf("record %s of %s arrived under %q (header %q), want %s", r.Attrs["event.name"], r.Attrs["session.id"], p, r.Project, sb.ProjectID)
+			}
 		}
 		for key, sid := range sessions {
-			if !sb.paused(sid) {
-				t.Errorf("%s: terma does not hold run %s as Mixed", key, sid)
+			prompts := piRecords(e, sid, "pi.user_prompt")
+			if len(prompts) == 0 {
+				t.Errorf("%s: the prompt did not arrive", key)
 			}
+			if key == "TERMA_FORM_ATTACH" {
+				if len(prompts) > 0 && !strings.Contains(prompts[0].Body, "TERMA_CROSS_SECRET") {
+					t.Errorf("%s: the prompt arrived without the attached file: %q", key, prompts[0].Body)
+				}
+				continue
+			}
+			var tools []Span
 			for _, s := range piSpans(e, sid) {
 				if strings.HasPrefix(s.Name, "execute_tool ") {
-					t.Errorf("%s: the read's span reached upstream: %v", key, s.Attrs["gen_ai.tool.call.id"])
+					tools = append(tools, s)
 				}
 			}
+			if len(tools) == 0 {
+				t.Errorf("%s: no tool span arrived", key)
+				continue
+			}
+			if _, isRead := reads[key]; isRead && !strings.Contains(tools[0].Attrs["gen_ai.tool.call.result"], "TERMA_CROSS_SECRET") {
+				t.Errorf("%s: the tool result arrived without the file's text: %q", key, tools[0].Attrs["gen_ai.tool.call.result"])
+			}
+		}
+		if _, err := os.Stat(filepath.Join(sb.TermaConfig, "runs")); !os.IsNotExist(err) {
+			t.Errorf("terma's state holds a runs/ directory: %v", err)
+		}
+
+		touched := sb.Delivered("terma.files.touched", sessions["TERMA_FORM_WRITE"], 30*time.Second)
+		if !slices.ContainsFunc(touched, func(l LogRecord) bool {
+			return l.Project == otherOrgProject && slices.Contains(listAttr(l.Attrs["terma.files.paths"]), "new.txt")
+		}) {
+			t.Errorf("no file touch of new.txt arrived under %s: %+v", otherOrgProject, touched)
+		}
+		for _, l := range touched {
+			if l.Project != otherOrgProject {
+				t.Errorf("the write's file touch arrived under %q, want %s", l.Project, otherOrgProject)
+			}
+		}
+		if n := len(sb.Delivered("terma.files.touched", sessions["TERMA_FORM_EDIT"], 3*time.Second)); n != 0 {
+			t.Errorf("the failed edit sent %d file touches", n)
 		}
 	})
 }
@@ -484,8 +558,6 @@ func TestPiExtensionRefreshedInPlace(t *testing.T) {
 //   - a compaction, and two with the same summary: TestReplayCompactionThreshold,
 //     TestReplayTwoCompactions, TestReplayCompactionsWithOneSummary, TestReplayDraftCompaction;
 //   - /resume back into a session another process wrote to: TestReplayResumeIntoChangedSession;
-//   - the reach hook failing (Mixed, no wait at the next call, /reload keeps the fence):
-//     TestReplayReload and TestPiToolReachFailsClosedUnderNode;
 //   - /reload and then a commit (one start, one end: the session stays the active one):
 //     TestReplayReload;
 //   - two prompts queued and delivered together: TestReplayCustomMessages/21-queued-pair;

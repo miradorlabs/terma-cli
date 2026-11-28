@@ -1,7 +1,7 @@
 // Package pi integrates Pi, which has no OpenTelemetry of its own: terma's extension
 // (terma.ts) is its exporter, sending model calls, tool calls, prompts, names and
-// compactions to the local relay under scope terma-pi, and hands sessions, prompts, what a
-// tool reaches and file edits to `terma hook pi-*` for commit attribution. extension.go
+// compactions to the local relay under scope terma-pi, and hands sessions, prompts and file
+// edits to `terma hook pi-*` for commit attribution. extension.go
 // writes and refreshes the extension, relay.go points it at the relay and says what keeps it
 // from there, telemetry.go is what the relay withholds from its export, and
 // minimum_version.go the first Pi it records in.
@@ -53,7 +53,7 @@ func (Agent) FlushAfter() []string { return []string{"pi-session-end"} }
 // Coverage is how completely terma supports the agent.
 func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 	return agents.CapabilitySupport{Level: agents.SupportFull, Note: "files its write and edit tools change; a file a shell command writes is not recorded"},
-		agents.CapabilitySupport{Level: agents.SupportFull, Note: "model calls with tokens and Pi's own cost, replies, tool calls, MCP calls, child-process subagents, prompts, session names and compactions ride terma's extension to the local relay; its hooks claim sessions, guard what tools reach and report edits"}
+		agents.CapabilitySupport{Level: agents.SupportFull, Note: "model calls with tokens and Pi's own cost, replies, tool calls, MCP calls, child-process subagents, prompts, session names and compactions ride terma's extension to the local relay; its hooks claim sessions and report edits"}
 }
 
 // RefreshMachine rewrites an installed Pi extension with this build's template, and the

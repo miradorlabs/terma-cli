@@ -54,8 +54,10 @@ type replayOptions struct {
 	FailPosts int
 	// Parent is the TERMA_PI_PARENT the process inherits.
 	Parent string
-	// FailReach makes every pi-tool-reach fail but the fence's own.
-	FailReach bool
+	// SlowHook is a hook event whose call sleeps a second before it logs and exits.
+	SlowHook string
+	// Trace notes each handler as it settles (replayed.Settled).
+	Trace bool
 	// NoPrompts and NoToolContent switch content off in the extension's CONFIG.
 	NoPrompts, NoToolContent bool
 	// Inert writes the raw template, whose CONFIG is null.
@@ -73,11 +75,21 @@ type post struct {
 	Status int    `json:"status"`
 }
 
+// settle is a handler as it settled: whether it returned a promise, and the hook events
+// logged by then.
+type settle struct {
+	Event   string   `json:"e"`
+	Tool    string   `json:"tool"`
+	Promise bool     `json:"promise"`
+	Hooks   []string `json:"hooks"`
+}
+
 type replayed struct {
 	PID        int      `json:"pid"`
 	Registered int      `json:"registered"`
 	Idle       bool     `json:"idle"`
 	Errors     []string `json:"errors"`
+	Settled    []settle `json:"settled"`
 	EnvParent  *string  `json:"envParent"`
 	Posts      []post   `json:"posts"`
 	Hooks      []hookCall
@@ -101,11 +113,10 @@ func replay(t *testing.T, path string, o replayOptions) *replayed {
 	hook := filepath.Join(dir, "hook.sh")
 	hookSrc := `#!/bin/sh
 p=$(cat)
-printf '%s\t%s\n' "$1" "$p" >> "$TERMA_TEST_HOOK_LOG"
-if [ -n "$TERMA_TEST_FAIL_REACH" ] && [ "$1" = "pi-tool-reach" ]; then
-  case "$p" in *TERMA_REACH_FAILED*) exit 0 ;; esac
-  exit 1
+if [ -n "$TERMA_TEST_SLOW_HOOK" ] && [ "$1" = "$TERMA_TEST_SLOW_HOOK" ]; then
+  sleep 1
 fi
+printf '%s\t%s\n' "$1" "$p" >> "$TERMA_TEST_HOOK_LOG"
 exit 0
 `
 	if err := os.WriteFile(hook, []byte(hookSrc), 0o700); err != nil {
@@ -135,7 +146,7 @@ exit 0
 	if host == nil {
 		host = map[string]any{"VERSION": nil, "CONFIG_DIR_NAME": ".pi"}
 	}
-	opts := map[string]any{"ext": ext, "recording": rec, "out": filepath.Join(dir, "out"), "host": host, "modules": o.Modules, "failPosts": o.FailPosts}
+	opts := map[string]any{"ext": ext, "recording": rec, "out": filepath.Join(dir, "out"), "host": host, "modules": o.Modules, "failPosts": o.FailPosts, "trace": o.Trace}
 	if o.NoHost {
 		opts["host"] = nil
 	}
@@ -156,8 +167,8 @@ exit 0
 	if o.Parent != "" {
 		env = append(env, "TERMA_PI_PARENT="+o.Parent)
 	}
-	if o.FailReach {
-		env = append(env, "TERMA_TEST_FAIL_REACH=1")
+	if o.SlowHook != "" {
+		env = append(env, "TERMA_TEST_SLOW_HOOK="+o.SlowHook)
 	}
 	cmd.Env = env
 	if out, err := cmd.CombinedOutput(); err != nil {

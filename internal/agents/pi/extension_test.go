@@ -233,38 +233,13 @@ func TestReplayPrintBaseline(t *testing.T) {
 			t.Errorf("the thinking text was exported")
 		}
 
-		for e, n := range map[string]int{"pi-session-start": 1, "pi-prompt": 1, "pi-session-end": 1, "pi-tool-reach": 7, "pi-file-edit": 2} {
+		for e, n := range map[string]int{"pi-session-start": 1, "pi-prompt": 1, "pi-session-end": 1, "pi-file-edit": 2} {
 			if got := len(r.hooks(e)); got != n {
 				t.Errorf("%s calls = %d, want %d", e, got, n)
 			}
 		}
-		want := map[string]map[string]any{
-			"read":  {"paths": []string{cwd + "/notes.txt"}},
-			"write": {"paths": []string{cwd + "/new.txt"}},
-			"edit":  {"paths": []string{cwd + "/notes.txt"}},
-			"grep":  {"paths": []string{cwd}, "globs": []string{"*.txt"}},
-			"find":  {"paths": []string{cwd}, "globs": []string{"*.py"}},
-			"ls":    {"lists": []string{cwd}},
-			"bash":  {"command": "echo before-fail; exit 3"},
-		}
-		for _, h := range r.hooks("pi-tool-reach") {
-			tool := gstr(h, "tool")
-			w, ok := want[tool]
-			if !ok {
-				t.Errorf("reach for %s", tool)
-				continue
-			}
-			for k, wv := range w {
-				switch wv := wv.(type) {
-				case []string:
-					if got := toStrings(h[k]); !slices.Equal(got, wv) {
-						t.Errorf("%s reach %s = %v, want %v", tool, k, got, wv)
-					}
-				case string:
-					eq(t, tool+" reach "+k, gstr(h, k), wv)
-				}
-			}
-			eq(t, tool+" reach session", gstr(h, "session_id"), sid)
+		if n := len(r.hooks("pi-tool-reach")); n != 0 {
+			t.Errorf("pi-tool-reach calls = %d", n)
 		}
 		for _, h := range r.hooks("pi-file-edit") {
 			tool := gstr(h, "tool")
@@ -349,57 +324,12 @@ func TestReplayForkFlag(t *testing.T) {
 			}
 		}
 	}
-	// Its source ran in another directory: that directory is reach-checked right after the
-	// start, and the name the fork copied is not sent.
-	srcCwd := gstr(sess, "parentHeaderCwd")
-	if srcCwd == "" || srcCwd == gstr(events(lines, "session_start")[0], "ctx", "cwd") {
-		t.Fatalf("recording: source cwd %q", srcCwd)
-	}
-	if len(r.Hooks) < 2 || r.Hooks[0].Event != "pi-session-start" || r.Hooks[1].Event != "pi-tool-reach" ||
-		!slices.Equal(toStrings(r.Hooks[1].Payload["lists"]), []string{srcCwd}) {
-		t.Errorf("hooks %+v", r.Hooks)
-	}
-	// A /resume back into the fork is a new run in terma, so its source is checked again.
-	start := events(lines, "session_start")[0]
-	resumed := append(slices.Clone(lines), line{"e": "session_start", "t": start["t"], "event": map[string]any{"reason": "resume"}, "ctx": start["ctx"]})
-	var checks int
-	for _, h := range replay(t, writeLines(t, resumed), replayOptions{}).Hooks {
-		if h.Event == "pi-tool-reach" && slices.Equal(toStrings(h.Payload["lists"]), []string{srcCwd}) {
-			checks++
-		}
-	}
-	eq(t, "source checks over two starts", checks, 2)
+	// The name the fork copied is not sent.
 	// The recording's source has no name: give the fork a copied one.
 	named := insertAt(lines, indexOf(lines, func(l line) bool { return l["e"] == "session_start" }), line{"e": "_entries", "sessionId": sid,
 		"entries": []any{map[string]any{"type": "session_info", "id": "i0000001", "parentId": nil, "timestamp": "2026-11-27T15:34:30.000Z", "name": "Source's name"}}})
 	if n := len(replay(t, writeLines(t, named), replayOptions{}).records("pi.session.title")); n != 0 {
 		t.Errorf("the fork sent %d inherited titles", n)
-	}
-}
-
-// A clone or fork in its source's directory reaches nothing for its source.
-func TestReplaySameDirectoryForkReachesNothing(t *testing.T) {
-	t.Parallel()
-	for _, c := range []string{"1.6.1/04-new-fork-clone-tree", "1.5.0/04-new-fork-clone-tree", "1.6.1/22-clone-after-custom"} {
-		t.Run(c, func(t *testing.T) {
-			t.Parallel()
-			v, name, _ := strings.Cut(c, "/")
-			path := recording(v, name+".1")
-			sources := map[string]bool{}
-			for _, l := range events(loadLines(t, path), "_session") {
-				if cwd := gstr(l, "parentHeaderCwd"); cwd != "" {
-					sources[cwd] = true
-				}
-			}
-			if len(sources) == 0 {
-				t.Fatal("recording: no fork names its source's directory")
-			}
-			for _, h := range replay(t, path, replayOptions{}).hooks("pi-tool-reach") {
-				if p := toStrings(h["lists"]); len(p) == 1 && sources[p[0]] {
-					t.Errorf("a reach for the source's directory %s", p[0])
-				}
-			}
-		})
 	}
 }
 
@@ -848,7 +778,7 @@ func TestReplayToolOutcomes(t *testing.T) {
 	})
 }
 
-// 07-paths: a file URL, ~ and @ reach the hook and the span as the file Pi opens.
+// 07-paths: a file URL, ~ and @ reach the span and the file-edit hook as the file Pi opens.
 func TestReplayPaths(t *testing.T) {
 	t.Parallel()
 	path := recording("1.6.1", "07-paths.1")
@@ -864,7 +794,6 @@ func TestReplayPaths(t *testing.T) {
 		"/home/user/work/other-1.6.1/notes.txt": "/home/user/work/other-1.6.1/notes.txt",
 	}
 	sid := sessionIDs(lines)[0]
-	reaches := r.hooks("pi-tool-reach")
 	edits := r.hooks("pi-file-edit")
 	for i, l := range lines {
 		if l["e"] != "tool_execution_end" {
@@ -886,25 +815,21 @@ func TestReplayPaths(t *testing.T) {
 		if got := s.Attrs.strs("pi.tool.files"); !slices.Equal(got, []string{w}) {
 			t.Errorf("%q files = %v, want %s", arg, got, w)
 		}
+		if gstr(start, "event", "toolName") != "write" {
+			continue
+		}
 		var found bool
-		switch gstr(start, "event", "toolName") {
-		case "read":
-			for _, h := range reaches {
-				found = found || slices.Equal(toStrings(h["paths"]), []string{w})
-			}
-		case "write":
-			for _, h := range edits {
-				found = found || slices.Equal(toStrings(h["files"]), []string{w})
-			}
+		for _, h := range edits {
+			found = found || slices.Equal(toStrings(h["files"]), []string{w})
 		}
 		if !found {
-			t.Errorf("no hook judged %q as %s", arg, w)
+			t.Errorf("no file edit names %q as %s", arg, w)
 		}
 	}
 }
 
-// The resolver table: Pi's own resolveToCwd on each input, for read (paths and files), edit,
-// write, grep and find (paths) and ls (lists).
+// The resolver table: Pi's own resolveToCwd on each input, as a read span's files and a
+// write's file edit name it.
 func TestReplayPathTable(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("testdata", "resolve_paths.json"))
@@ -937,33 +862,19 @@ func TestReplayPathTable(t *testing.T) {
 		{"e": "_session", "sessionId": sid, "sessionFile": "", "header": map[string]any{"type": "session", "id": sid, "cwd": table.Cwd}},
 		ev("session_start", map[string]any{"reason": "startup"}),
 	}
-	type want struct {
-		tool, key string
-		value     []string
-	}
-	var wants []want
 	var files [][]string
 	for i, c := range table.Cases {
-		id := fmt.Sprintf("call_%d", i)
-		if c.Input != "" {
-			lines = append(lines,
-				ev("tool_execution_start", map[string]any{"toolCallId": id + "_read", "toolName": "read", "args": map[string]any{"path": c.Input}}),
-				ev("tool_call", map[string]any{"toolCallId": id + "_read", "toolName": "read", "input": map[string]any{"path": c.Input}}),
-				ev("tool_execution_end", map[string]any{"toolCallId": id + "_read", "toolName": "read", "result": map[string]any{"content": []any{}}, "isError": false, "durationMs": 1.0}),
-			)
-			wants = append(wants, want{"read", "paths", []string{c.Resolved}})
-			files = append(files, []string{c.Resolved})
-			for _, tool := range []string{"edit", "write"} {
-				lines = append(lines, ev("tool_call", map[string]any{"toolCallId": id + "_" + tool, "toolName": tool, "input": map[string]any{"path": c.Input}}))
-				wants = append(wants, want{tool, "paths", []string{c.Resolved}})
-			}
+		if c.Input == "" {
+			continue
 		}
+		id := fmt.Sprintf("call_%d", i)
 		lines = append(lines,
-			ev("tool_call", map[string]any{"toolCallId": id + "_grep", "toolName": "grep", "input": map[string]any{"pattern": "x", "path": c.Input}}),
-			ev("tool_call", map[string]any{"toolCallId": id + "_find", "toolName": "find", "input": map[string]any{"pattern": "*.go", "path": c.Input}}),
-			ev("tool_call", map[string]any{"toolCallId": id + "_ls", "toolName": "ls", "input": map[string]any{"path": c.Input}}),
+			ev("tool_execution_start", map[string]any{"toolCallId": id + "_read", "toolName": "read", "args": map[string]any{"path": c.Input}}),
+			ev("tool_call", map[string]any{"toolCallId": id + "_read", "toolName": "read", "input": map[string]any{"path": c.Input}}),
+			ev("tool_execution_end", map[string]any{"toolCallId": id + "_read", "toolName": "read", "result": map[string]any{"content": []any{}}, "isError": false, "durationMs": 1.0}),
+			ev("tool_result", map[string]any{"toolCallId": id + "_write", "toolName": "write", "input": map[string]any{"path": c.Input}, "isError": false}),
 		)
-		wants = append(wants, want{"grep", "paths", []string{c.Resolved}}, want{"find", "paths", []string{c.Resolved}}, want{"ls", "lists", []string{c.Resolved}})
+		files = append(files, []string{c.Resolved})
 	}
 	lines = append(lines,
 		ev("turn_end", map[string]any{"messageEntryId": "e0000001", "message": map[string]any{"role": "assistant", "provider": "fake", "model": "m",
@@ -971,15 +882,13 @@ func TestReplayPathTable(t *testing.T) {
 		ev("session_shutdown", map[string]any{"reason": "quit"}),
 	)
 	r := replay(t, writeLines(t, lines), replayOptions{})
-	reaches := r.hooks("pi-tool-reach")
-	if len(reaches) != len(wants) {
-		t.Fatalf("reach calls = %d, want %d", len(reaches), len(wants))
+	edits := r.hooks("pi-file-edit")
+	if len(edits) != len(files) {
+		t.Fatalf("file edits = %d, want %d", len(edits), len(files))
 	}
-	for i, w := range wants {
-		h := reaches[i]
-		eq(t, "tool", gstr(h, "tool"), w.tool)
-		if got := toStrings(h[w.key]); !slices.Equal(got, w.value) {
-			t.Errorf("%s %s = %v, want %v", w.tool, w.key, got, w.value)
+	for i, h := range edits {
+		if got := toStrings(h["files"]); !slices.Equal(got, files[i]) {
+			t.Errorf("write files = %v, want %v", got, files[i])
 		}
 	}
 	reads := r.tool("read")
@@ -993,38 +902,31 @@ func TestReplayPathTable(t *testing.T) {
 	}
 }
 
-// 08-user-bash: a person's `!` command is checked for what it reaches; `!!` is not; neither
-// is exported.
+// 08-user-bash: a person's `!` and `!!` commands are not handed to terma and not exported.
 func TestReplayUserBash(t *testing.T) {
 	t.Parallel()
 	path := recording("1.6.1", "08-user-bash.1")
 	lines := loadLines(t, path)
 	r := replay(t, path, replayOptions{})
-	var want []string
-	var hidden []string
+	var commands []string
+	var hidden bool
 	for _, l := range events(lines, "user_bash") {
-		if get(l, "event", "excludeFromContext") == true {
-			hidden = append(hidden, gstr(l, "event", "command"))
-		} else {
-			want = append(want, gstr(l, "event", "command"))
-		}
+		commands = append(commands, gstr(l, "event", "command"))
+		hidden = hidden || get(l, "event", "excludeFromContext") == true
 	}
-	var got []string
-	for _, h := range r.hooks("pi-tool-reach") {
-		eq(t, "tool", gstr(h, "tool"), "bash")
-		got = append(got, gstr(h, "command"))
-		if gstr(h, "dir") == "" {
-			t.Errorf("no dir for %q", gstr(h, "command"))
-		}
+	if len(commands) < 2 || !hidden {
+		t.Fatalf("recording: commands %q, a !! among them %v", commands, hidden)
 	}
-	if !slices.Equal(got, want) || len(hidden) == 0 {
-		t.Errorf("reach commands = %q, want %q (hidden %q)", got, want, hidden)
+	for _, h := range r.Hooks {
+		if h.Event != "pi-session-start" && h.Event != "pi-prompt" && h.Event != "pi-session-end" {
+			t.Errorf("hook %s", h.Event)
+		}
 	}
 	if len(r.tools()) != 0 {
 		t.Errorf("tool spans = %d", len(r.tools()))
 	}
 	bodies := r.allBodies()
-	for _, c := range append(want, hidden...) {
+	for _, c := range commands {
 		if strings.Contains(bodies, c) {
 			t.Errorf("command %q exported", c)
 		}
@@ -1149,7 +1051,7 @@ func TestReplaySubagent(t *testing.T) {
 			if len(r.records("pi.session.title")) != 0 {
 				t.Errorf("child %s sent a title", n)
 			}
-			for _, e := range []string{"pi-session-start", "pi-tool-reach", "pi-file-edit"} {
+			for _, e := range []string{"pi-session-start", "pi-file-edit"} {
 				for _, h := range r.hooks(e) {
 					eq(t, "child "+n+" "+e+" parent", gstr(h, "parent_session_id"), parent)
 				}
@@ -1296,7 +1198,7 @@ func TestReplayResumeIntoChangedSession(t *testing.T) {
 	}
 }
 
-// 24-reload: /reload is the same run; and a failed reach fences the session for good.
+// 24-reload: /reload is the same run: one start, one end, nothing sent twice.
 func TestReplayReload(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -1308,24 +1210,6 @@ func TestReplayReload(t *testing.T) {
 		eq(t, "calls", len(r.calls()), len(events(lines, "turn_end")))
 		eq(t, "tools", len(r.tools()), len(events(lines, "tool_execution_end")))
 		eq(t, "prompts", len(r.records("pi.user_prompt")), 2)
-
-		f := replay(t, path, replayOptions{FailReach: true})
-		var fence, reaches int
-		for _, h := range f.hooks("pi-tool-reach") {
-			reaches++
-			if gstr(h, "command") == "eval $TERMA_REACH_FAILED" {
-				fence++
-			}
-		}
-		if fence != 1 || reaches != 2 {
-			t.Errorf("reach calls %d, fence calls %d; want the failed reach and one fence", reaches, fence)
-		}
-		if len(f.Spans) != 0 || len(f.Records) != 0 {
-			t.Errorf("a fenced session exported %d spans and %d records", len(f.Spans), len(f.Records))
-		}
-		eq(t, "fenced edits", len(f.hooks("pi-file-edit")), 0)
-		eq(t, "fenced prompts", len(f.hooks("pi-prompt")), 1)
-		eq(t, "fenced session starts", len(f.hooks("pi-session-start")), 1)
 	})
 }
 
@@ -1680,14 +1564,11 @@ func TestReplayReviewFixes(t *testing.T) {
 	text := func(s string) map[string]any {
 		return map[string]any{"content": []any{map[string]any{"type": "text", "text": s}}}
 	}
-	t.Run("a path Pi cannot open is no failed reach", func(t *testing.T) {
+	t.Run("a path Pi cannot open is a span that names no file", func(t *testing.T) {
 		t.Parallel()
 		r := replay(t, writeLines(t, oneSession(toolTurn("read", map[string]any{"path": "file://host/x"}, text("no such file"))...)), replayOptions{})
-		if n := len(r.hooks("pi-tool-reach")); n != 0 {
-			t.Errorf("reach calls = %d", n)
-		}
-		if len(r.tool("read")) != 1 {
-			t.Errorf("the session stopped exporting: tool spans %d", len(r.tools()))
+		if s := r.tool("read"); len(s) != 1 || s[0].Attrs.has("pi.tool.files") {
+			t.Errorf("read spans %+v", s)
 		}
 	})
 	t.Run("only an MCP tool names a server", func(t *testing.T) {
@@ -1702,34 +1583,6 @@ func TestReplayReviewFixes(t *testing.T) {
 		r = replay(t, writeLines(t, oneSession(toolTurn("read_mcp_resource", map[string]any{}, result)...)), replayOptions{})
 		if s := r.tool("read_mcp_resource"); len(s) != 1 || s[0].Attrs.str("pi.mcp.server") != "s" || s[0].Attrs.str("pi.mcp.tool") != "t" {
 			t.Errorf("spans %+v", s)
-		}
-	})
-	attach := func(prompt string) []line {
-		return oneSession(line{"e": "before_agent_start", "event": map[string]any{"messageType": "user", "prompt": prompt}},
-			line{"e": "_entries", "entries": []any{map[string]any{"type": "message", "id": "u0000001", "parentId": nil, "timestamp": "2026-11-27T15:40:00.000Z",
-				"message": map[string]any{"role": "user", "content": prompt}}}},
-			line{"e": "turn_end", "event": map[string]any{"messageEntryId": "u0000001", "message": map[string]any{"role": "assistant", "provider": "fake", "model": "m",
-				"stopReason": "stop", "timestamp": 1795793600000.0, "durationMs": 1.0, "content": []any{}}}})
-	}
-	const files = `<file name="/other/a.go">x</file> <file name="/other/b.go">y</file> <file name="/other/a.go">x</file> go`
-	t.Run("attached files are reach-checked", func(t *testing.T) {
-		t.Parallel()
-		r := replay(t, writeLines(t, attach(files)), replayOptions{})
-		var order []string
-		for _, h := range r.Hooks {
-			order = append(order, h.Event)
-		}
-		reaches := r.hooks("pi-tool-reach")
-		if len(reaches) != 1 || !slices.Equal(toStrings(reaches[0]["paths"]), []string{"/other/a.go", "/other/b.go"}) ||
-			slices.Index(order, "pi-prompt") > slices.Index(order, "pi-tool-reach") {
-			t.Errorf("hooks %v, reaches %v", order, reaches)
-		}
-		f := replay(t, writeLines(t, attach(files)), replayOptions{FailReach: true})
-		if len(f.records("pi.user_prompt")) != 0 || len(f.Spans) != 0 {
-			t.Errorf("a fenced session exported its prompt")
-		}
-		if n := len(replay(t, writeLines(t, attach("no files")), replayOptions{}).hooks("pi-tool-reach")); n != 0 {
-			t.Errorf("a prompt with no file: %d reach calls", n)
 		}
 	})
 	t.Run("a reload of an unseen session is a start", func(t *testing.T) {
@@ -1764,23 +1617,53 @@ func TestReplayForkNames(t *testing.T) {
 			t.Errorf("fork named at start: titles %+v", titles)
 		}
 		path := recording(v, "26-clone-of-fork.2")
-		ids := sessionIDs(loadLines(t, path))
-		fork, clone := ids[0], ids[1]
+		clone := sessionIDs(loadLines(t, path))[1]
 		r = replay(t, path, replayOptions{})
 		titles = r.records("pi.session.title")
 		if len(titles) != 1 || titles[0].Attrs.str("session.id") != clone || titles[0].Body != "Named in the clone" ||
 			strings.Contains(r.allBodies(), "Source name two") {
 			t.Errorf("clone of a fork: titles %+v", titles)
 		}
-		// The fork's source ran in another directory; the clone's, the fork, in its own.
-		var reached []string
-		for _, h := range r.hooks("pi-tool-reach") {
-			if len(toStrings(h["lists"])) > 0 {
-				reached = append(reached, gstr(h, "session_id"))
-			}
-		}
-		if !slices.Contains(reached, fork) || slices.Contains(reached, clone) {
-			t.Errorf("the source's directory was reach-checked for %v; fork %s, clone %s", reached, fork, clone)
-		}
 	})
+}
+
+// A shell command waits for the hooks queued ahead of it, so a commit it makes sees the file
+// edit handed over before it; another tool does not wait, nor does a shell command with
+// nothing queued.
+func TestReplayShellWaitsForQueuedHooks(t *testing.T) {
+	t.Parallel()
+	call := func(id, tool string, input map[string]any) line {
+		return line{"e": "tool_call", "event": map[string]any{"toolCallId": id, "toolName": tool, "input": input}}
+	}
+	lines := oneSession(
+		line{"e": "_idle"},
+		line{"e": "tool_result", "event": map[string]any{"toolCallId": "w1", "toolName": "write", "input": map[string]any{"path": "a.txt"}, "isError": false}},
+		call("r1", "read", map[string]any{"path": "a.txt"}),
+		call("b1", "bash", map[string]any{"command": "git commit -am x"}),
+		line{"e": "_idle"},
+		call("b2", "bash", map[string]any{"command": "true"}),
+	)
+	r := replay(t, writeLines(t, lines), replayOptions{SlowHook: "pi-file-edit", Trace: true})
+	var calls []settle
+	for _, s := range r.Settled {
+		if s.Event == "tool_call" {
+			calls = append(calls, s)
+		}
+	}
+	if len(calls) != 3 {
+		t.Fatalf("tool_call settles %+v", calls)
+	}
+	read, bash, idle := calls[0], calls[1], calls[2]
+	if read.Tool != "read" || read.Promise || slices.Contains(read.Hooks, "pi-file-edit") {
+		t.Errorf("the read waited: %+v", read)
+	}
+	if bash.Tool != "bash" || !bash.Promise || !slices.Contains(bash.Hooks, "pi-file-edit") {
+		t.Errorf("the shell command did not wait for the file edit: %+v", bash)
+	}
+	if idle.Tool != "bash" || idle.Promise {
+		t.Errorf("a shell command with nothing queued waited: %+v", idle)
+	}
+	if n := len(r.hooks("pi-tool-reach")); n != 0 {
+		t.Errorf("pi-tool-reach calls = %d", n)
+	}
 }

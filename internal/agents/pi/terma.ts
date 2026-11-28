@@ -16,10 +16,10 @@
 // mode, and, where they apply, the session a subagent works for and the one a fork came
 // from. Ids are derived, never random, so a redelivered export is the same export.
 //
-// Session lifecycle, prompts, what a tool reaches and file edits are handed to
-// `terma hook pi-*`, which claims the session for the local relay and records commit
-// attribution. The relay decides what leaves the machine and withholds content per team;
-// this extension sends prompt and tool content only as CONFIG allows.
+// Session lifecycle, prompts and file edits are handed to `terma hook pi-*`, which claims
+// the session for the local relay and records commit attribution. The relay decides what
+// leaves the machine and withholds content per team; this extension sends prompt and tool
+// content only as CONFIG allows.
 //
 // Pi runs the factory again for every session a process opens, a session nested inside a
 // process shares it, and `/reload` evaluates this module again from scratch. So everything
@@ -95,9 +95,6 @@ const FILE_TOOLS = new Set(["read", "write", "edit"])
 const EDIT_TOOLS = new Set(["write", "edit"])
 // Pi's own MCP tools that are not named mcp__<server>__<tool> (its isMcpToolName).
 const MCP_RESOURCE_TOOLS = new Set(["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"])
-// The shell command a session that failed closed sends as its reach: one terma cannot
-// follow, so the hook marks the run Mixed. OMP's and OpenCode's extensions send the same one.
-const REACH_FAILED_COMMAND = "eval $TERMA_REACH_FAILED"
 // Pi turns each of these into a plain space before it resolves a path.
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g
 
@@ -130,21 +127,11 @@ type Session = {
   read: number
   mode: string
   forkedFrom: string
-  // The directory the session a fork came from ran in, "" when unknown.
-  forkedCwd: string
   parent: string
   tools: Map<string, Tool>
   held: Held[]
   // What session_before_compact kept for the next compaction entry.
   compact: { reason: string; at: number } | null
-  // The fence, as OMP's extension keeps it: the run's generation, whether the session
-  // failed closed, the generation whose run terma has marked Mixed, the fence being set,
-  // and whether the last try to set it failed.
-  gen: number
-  tainted: boolean
-  fenced: number
-  fencing: Promise<boolean> | null
-  unfenced: boolean
 }
 
 type Batch = { cfg: TermaConfig; sends: [string, string][]; items: number; bytes: number }
@@ -170,8 +157,8 @@ type State = {
   sessions: Map<string, Session>
 }
 
-// The one shared object. A change to its shape bumps the number in the key, so a copy of
-// this file never reads another shape.
+// The one shared object. A change another copy of this file could misread bumps the number
+// in the key, so no copy works on state it would misread.
 const KEY = Symbol.for("terma.pi.state/1")
 const st: State = ((globalThis as any)[KEY] ??= newState())
 
@@ -448,9 +435,8 @@ function common(s: Session): Record<string, unknown> {
   }
 }
 
-// emitSpan queues a span; a session that failed closed exports nothing more.
+// emitSpan queues a span.
 function emitSpan(s: Session, spanId: string, name: string, kind: number, start: number, end: number, a: Record<string, unknown>, error: boolean) {
-  if (s.tainted) return
   exportItem("spans", {
     traceId: traceId(s.id),
     spanId,
@@ -465,7 +451,6 @@ function emitSpan(s: Session, spanId: string, name: string, kind: number, start:
 
 // emitRecord queues a log record stamped with its entry's own time, never the clock.
 function emitRecord(s: Session, event: string, body: string, a: Record<string, unknown>, time: number) {
-  if (s.tainted) return
   const t = nanos(time)
   exportItem("records", {
     timeUnixNano: t,
@@ -552,8 +537,8 @@ function spawnHook(cfg: TermaConfig, event: string, payload: Record<string, unkn
 }
 
 // queuedHook hands an event to terma in FIFO order, so a session's start always finishes
-// before its reach checks (a late start would clear an earlier Mixed mark) and a reach
-// finishes before the session ends. The next hook starts only once the last has exited.
+// before the session's prompts and file edits, and they finish before the session ends. The
+// next hook starts only once the last has exited.
 function queuedHook(event: string, payload: Record<string, unknown>): Promise<boolean> {
   const cfg = st.config
   const h = st.hooks
@@ -593,7 +578,7 @@ function normalized(p: string, piTool: boolean): string {
 }
 
 // where is the absolute path Pi's tools open for a path argument (its resolveToCwd): the
-// reach check and the file attributes judge that place, not the path as the model wrote it.
+// file attribute and the file edit name that place, not the path as the model wrote it.
 // It throws for a value Pi could not open either.
 function where(p: string, cwd: string): string {
   return resolve(normalized(cwd, false), normalized(p, true))
@@ -659,25 +644,24 @@ function leafOf(ctx: any): string {
   }
 }
 
-// forkSource is the id and directory of the session a fork or clone came from: its header
-// names the source's file, and the source's id is the one in that file's own header line,
-// never the file's name (a session opened with --session can have any name).
-function forkSource(ctx: any): { id: string; cwd: string } {
-  const none = { id: "", cwd: "" }
+// forkSource is the id of the session a fork or clone came from: its header names the
+// source's file, and the source's id is the one in that file's own header line, never the
+// file's name (a session opened with --session can have any name).
+function forkSource(ctx: any): string {
   let fd: number | undefined
   try {
     const parent = ctx?.sessionManager?.getHeader?.()?.parentSession
-    if (typeof parent !== "string" || !parent) return none
+    if (typeof parent !== "string" || !parent) return ""
     const head = Buffer.alloc(MAX_HEADER)
     fd = openSync(parent, "r")
     const n = readSync(fd, head, 0, head.length, 0)
     const text = head.subarray(0, n).toString("utf8")
     const nl = text.indexOf("\n")
-    if (nl < 0 && n === head.length) return none
+    if (nl < 0 && n === head.length) return ""
     const header = JSON.parse(nl < 0 ? text : text.slice(0, nl))
-    return typeof header?.id === "string" ? { id: header.id, cwd: str(header.cwd) } : none
+    return typeof header?.id === "string" ? header.id : ""
   } catch {
-    return none
+    return ""
   } finally {
     if (fd !== undefined) {
       try {
@@ -732,22 +716,15 @@ function link(): string {
 }
 
 function newSession(id: string, ctx: any): Session {
-  const source = forkSource(ctx)
   return {
     id,
     read: 0,
     mode: modeOf(ctx),
-    forkedFrom: source.id,
-    forkedCwd: source.cwd,
+    forkedFrom: forkSource(ctx),
     parent: "",
     tools: new Map(),
     held: [],
     compact: null,
-    gen: 0,
-    tainted: false,
-    fenced: -1,
-    fencing: null,
-    unfenced: false,
   }
 }
 
@@ -771,22 +748,9 @@ function sight(ctx: any, viaStart = false): Session | null {
   } else {
     const model = modelOf(ctx)
     void queuedHook("session-start", { session_id: id, cwd: cwdOf(ctx), model: str(model?.id) || undefined })
-    // Queued behind the start; nothing waits for it.
-    if (forkedElsewhere(s, cwdOf(ctx))) void reach(s, cwdOf(ctx), "ls", { lists: [s.forkedCwd] })
   }
   setPosition(s, ctx)
   return s
-}
-
-// forkedElsewhere reports whether s is a fork of a session that ran in another directory: the
-// conversation it copied is that directory's, so the directory is reach-checked.
-function forkedElsewhere(s: Session, cwd: string): boolean {
-  if (!s.forkedCwd) return false
-  try {
-    return where(".", cwd) !== where(".", s.forkedCwd)
-  } catch {
-    return true
-  }
 }
 
 // setPosition starts the read of a session's entries at their end, and sends the name the
@@ -1032,98 +996,6 @@ function sendTool(s: Session, ctx: any, h: Held, callId: string, turn: string) {
   }, h.error)
 }
 
-// toolReach describes what a read, search, list or shell call can reach, each path resolved
-// as the tool resolves it (`.` when absent). It throws for a path Pi could not open either.
-function toolReach(name: string, input: any, cwd: string): Record<string, unknown> | null {
-  const a = input && typeof input === "object" ? input : {}
-  const path = typeof a.path === "string" ? a.path : ""
-  switch (name) {
-    case "read":
-    case "write":
-    case "edit":
-      return path ? { paths: [where(path, cwd)] } : null
-    case "grep": {
-      const out: Record<string, unknown> = { paths: [where(path, cwd)] }
-      if (typeof a.glob === "string" && a.glob) out.globs = [a.glob]
-      return out
-    }
-    case "find": {
-      const out: Record<string, unknown> = { paths: [where(path, cwd)] }
-      if (typeof a.pattern === "string" && a.pattern) out.globs = [a.pattern]
-      return out
-    }
-    case "ls":
-      return { lists: [where(path, cwd)] }
-    case "bash":
-      return typeof a.command === "string" && a.command ? { command: a.command } : null
-    default:
-      return null
-  }
-}
-
-// --- the fence ----------------------------------------------------------------------
-
-// A session whose reach check failed is tainted: this extension exports nothing more of it
-// and hands terma nothing more of it, and asks terma to fence its run (mark it Mixed) so
-// that nothing terma collected after the reach leaves either. A tool is never blocked or
-// failed for it: with terma gone, signed out or not set up, nothing claims the session.
-
-function isFenced(s: Session): boolean {
-  return s.fenced === s.gen
-}
-
-function taint(s: Session, cwd: string, gen: number): Promise<boolean> {
-  if (s.gen === gen) {
-    s.tainted = true
-    s.held = []
-  }
-  if (isFenced(s)) return Promise.resolve(true)
-  const active = s.fencing
-  if (active) return s.unfenced ? Promise.resolve(false) : active
-  // Fence: once the hooks ahead have run (bounded), a reach terma cannot follow flips the run
-  // to Mixed. The tool waits for it once; if the fence fails too, every later call tries it
-  // again in the background and does not wait.
-  const p: Promise<boolean> = (async () => {
-    const h = st.hooks
-    const cfg = st.config
-    if (!cfg) return false
-    const drained = await within(h.queue.then(() => true, () => true), HOOK_TIMEOUT_MS + HOOK_KILL_GRACE_MS, false)
-    if (!drained) return false
-    const run = spawnHook(cfg, AGENT + "-tool-reach", {
-      session_id: s.id,
-      cwd,
-      tool: "bash",
-      command: REACH_FAILED_COMMAND,
-      parent_session_id: s.parent || undefined,
-    })
-    h.queue = h.queue.then(() => run.exit, () => run.exit)
-    const ok = await within(run.result, HOOK_TIMEOUT_MS + HOOK_KILL_GRACE_MS + 500, false)
-    if (ok && s.gen === gen) s.fenced = gen
-    return ok
-  })()
-    .catch(() => false)
-    .finally(() => {
-      if (s.fencing === p) s.fencing = null
-    })
-  s.fencing = p
-  const waited = s.unfenced ? Promise.resolve(false) : p
-  void p.then((ok) => {
-    if (s.gen === gen) s.unfenced = !ok
-  })
-  return waited
-}
-
-// reach asks terma whether a tool may reach what it names, and fences the run when the
-// answer does not come back yes.
-function reach(s: Session, cwd: string, tool: string, what: Record<string, unknown>): Promise<boolean> {
-  const gen = s.gen
-  if (isFenced(s)) return Promise.resolve(true)
-  if (s.tainted) return taint(s, cwd, gen)
-  return queuedHook("tool-reach", { session_id: s.id, cwd, tool, parent_session_id: s.parent || undefined, ...what }).then((ok) =>
-    ok ? true : taint(s, cwd, gen),
-  )
-}
-
 // --- the host -----------------------------------------------------------------------
 
 // hostVersion is the version of the Pi this extension records in, "" for any other host.
@@ -1191,33 +1063,22 @@ export default async function (pi: any) {
     } catch {}
     const known = st.sessions.get(id)
     const s = known ?? sight(ctx, true)!
-    s.gen++
-    s.fenced = -1
-    s.fencing = null
-    s.unfenced = false
     s.compact = null
     if (known) {
       s.mode = modeOf(ctx) || s.mode
       s.parent = link()
-      if (!s.parent) s.tainted = false
       // A /resume back into a session opens its file afresh: what another process wrote to
       // it meanwhile is not this process's to send.
       setPosition(s, ctx)
     }
     const model = modelOf(ctx)
-    const started = queuedHook("session-start", {
+    return queuedHook("session-start", {
       session_id: id,
       cwd: cwdOf(ctx),
       model: str(model?.id) || undefined,
       reason: str(event?.reason) || undefined,
       parent_session_id: s.parent || undefined,
     })
-    // A fork of a session in another directory copied that directory's conversation: Pi
-    // waits for its reach check too, at every start, since each start is a new run in terma.
-    // The directory is judged alone, not what lies below it.
-    const cwd = cwdOf(ctx)
-    if (forkedElsewhere(s, cwd)) return started.then(() => reach(s, cwd, "ls", { lists: [s.forkedCwd] }))
-    return started
   })
 
   // A session nested inside the process fires no start; its first event is its input, which
@@ -1228,15 +1089,10 @@ export default async function (pi: any) {
 
   // Every prompt is a claim too: a session whose start was missed, or a relay that stopped
   // between turns, is covered before the turn exports anything.
-  // A file the person attached on the command line (`pi @file`) is in the prompt as
-  // <file name="<absolute path>">: Pi waits for its reach check before it stores the prompt.
-  on("before_agent_start", (event, ctx) => {
+  on("before_agent_start", (_event, ctx) => {
     const s = sight(ctx)
-    if (!s || s.tainted) return
+    if (!s) return
     void queuedHook("prompt", { session_id: s.id, cwd: cwdOf(ctx) })
-    if (typeof event?.prompt !== "string") return
-    const paths = [...new Set(Array.from(event.prompt.matchAll(/<file name="([^"\n]+)">/g), (m: RegExpMatchArray) => m[1]))]
-    if (paths.length > 0) return reach(s, cwdOf(ctx), "read", { paths })
   })
 
   on("turn_end", (event, ctx) => {
@@ -1278,32 +1134,12 @@ export default async function (pi: any) {
     if (s) s.compact = null
   })
 
-  // The reach is judged, or the run fenced, before the tool runs.
-  on("tool_call", async (event, ctx) => {
-    const s = sight(ctx)
-    if (!s) return
-    const cwd = cwdOf(ctx)
-    const tool = str(event?.toolName)
-    let what: Record<string, unknown> | null
-    try {
-      what = toolReach(tool, event?.input, cwd)
-    } catch {
-      // A path Pi's own resolver cannot read either: the tool fails and opens nothing.
-      return
-    }
-    if (what) await reach(s, cwd, tool, what)
-  })
-
-  // A person's `!` command enters the model's context, so what it reaches is judged as the
-  // agent's bash is; `!!` stays out of it. Neither is exported.
-  on("user_bash", async (event, ctx) => {
-    const s = sight(ctx)
-    if (!s || event?.excludeFromContext === true) return
-    const command = str(event?.command)
-    if (!command) return
-    const what: Record<string, unknown> = { command }
-    if (typeof event?.cwd === "string" && event.cwd) what.dir = event.cwd
-    await reach(s, cwdOf(ctx), "bash", what)
+  // A shell command waits, bounded, for the hooks queued ahead of it, a file edit's among
+  // them: a commit the command makes then sees every edit handed over before it.
+  on("tool_call", (event, ctx) => {
+    sight(ctx)
+    if (str(event?.toolName) !== "bash" || st.hooks.pending === 0) return
+    return within(st.hooks.queue, HOOK_TIMEOUT_MS + HOOK_KILL_GRACE_MS + 500, undefined)
   })
 
   on("tool_execution_start", (event, ctx) => {
@@ -1325,10 +1161,11 @@ export default async function (pi: any) {
     remember(s.tools, id, { name, args: event?.args, start: Date.now(), entry, files }, MAX_TOOLS)
   })
 
-  // The edit is handed over as the tool returns, so a commit in the same reply sees it.
+  // The edit is handed over as the tool returns; a shell command after it waits for the
+  // hand-over (tool_call), so a commit sees it.
   on("tool_result", (event, ctx) => {
     const s = sight(ctx)
-    if (!s || s.tainted) return
+    if (!s) return
     const tool = str(event?.toolName)
     if (!EDIT_TOOLS.has(tool) || event?.isError !== false) return
     const path = event?.input?.path
@@ -1352,7 +1189,7 @@ export default async function (pi: any) {
     })
   })
 
-  // The span ends on this extension's clock, after the reach check awaited for it.
+  // The span ends on this extension's clock, at this event.
   on("tool_execution_end", (event, ctx) => {
     const s = sight(ctx)
     if (!s) return
@@ -1371,7 +1208,6 @@ export default async function (pi: any) {
     const mcp = toolName.startsWith("mcp__") || MCP_RESOURCE_TOOLS.has(toolName)
     const server = mcp ? r.details?.server : undefined
     const mcpTool = mcp ? r.details?.tool : undefined
-    if (s.tainted) return
     s.held.push({
       toolCallId: id,
       entry: t?.entry ?? "",

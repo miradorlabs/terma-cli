@@ -9,15 +9,18 @@
 //                VERSION null takes the recording's; the whole option null leaves the module out
 //   modules      other resolvable bare modules (e.g. "@oh-my-pi/pi-utils")
 //   failPosts    how many posts answer 503 before the relay answers 200
+//   trace        note, as each handler settles, whether it returned a promise and which hooks
+//                the hook log holds by then
 //
 // The hook command is the extension's own CONFIG; the Go test points it at a script that
 // logs each call. Date.now() returns the current event's recorded time.
 //
 // Recording lines (see trim.py in the space's tools): _process, _session (first sight of a
 // session, or its file opened again), _entries (what a session gained before the next
-// event), and Pi's events with the parts of ctx an extension reads.
+// event), and Pi's events with the parts of ctx an extension reads. A test can add _idle,
+// which waits until no hook is queued.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -124,6 +127,13 @@ let factoryRuns = 0
 let registered = 0
 const tables = new Map()
 const errors = []
+const settled = []
+
+function hooksLogged() {
+  const log = process.env.TERMA_TEST_HOOK_LOG
+  if (!log || !existsSync(log)) return []
+  return readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")[0])
+}
 
 async function load(fresh) {
   if (!mod || fresh) mod = await import(extURL + (imports++ > 0 ? "?reload=" + imports : ""))
@@ -169,6 +179,11 @@ for (const l of lines) {
     }
     continue
   }
+  if (l.e === "_idle") {
+    const state = globalThis[Symbol.for("terma.pi.state/1")]
+    while (state && state.hooks.pending > 0) await new Promise((r) => setTimeout(r, 10))
+    continue
+  }
   if (typeof l.t === "number") now = l.t
   const ctx = context(l.ctx)
   const id = l.ctx.sessionId
@@ -184,8 +199,10 @@ for (const l of lines) {
   }
   for (const fn of table.get(l.e) ?? []) {
     try {
-      const r = await fn(l.event, ctx)
+      const p = fn(l.event, ctx)
+      const r = await p
       if (r !== undefined) errors.push(`${l.e} returned ${JSON.stringify(r)}`)
+      if (opts.trace) settled.push({ e: l.e, tool: l.event?.toolName ?? "", promise: !!p && typeof p.then === "function", hooks: hooksLogged() })
     } catch (err) {
       errors.push(`${l.e} threw ${err?.stack ?? err}`)
     }
@@ -198,8 +215,7 @@ const state = globalThis[Symbol.for("terma.pi.state/1")]
 function idle() {
   if (!state) return true
   const ex = state.exporter
-  const fencing = [...state.sessions.values()].some((s) => s.fencing)
-  return ex.spans.length === 0 && ex.records.length === 0 && ex.batches.length === 0 && !ex.draining && state.hooks.pending === 0 && !fencing
+  return ex.spans.length === 0 && ex.records.length === 0 && ex.batches.length === 0 && !ex.draining && state.hooks.pending === 0
 }
 // Real time: the fake clock stands still after the last event.
 const start = performance.now()
@@ -220,6 +236,7 @@ writeFileSync(
     imports,
     idle: idle(),
     errors,
+    settled,
     envParent: process.env.TERMA_PI_PARENT ?? null,
     posts,
   }),
