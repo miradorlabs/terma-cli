@@ -367,6 +367,12 @@ func TestRelayPiAcrossOrganizations(t *testing.T) {
 			"TERMA_FORM_EDIT":  call("c7", "edit", map[string]any{"path": secret, "edits": []any{map[string]any{"oldText": "NOT THERE", "newText": "x"}}}),
 			"TERMA_FORM_WRITE": call("c8", "write", map[string]any{"path": filepath.Join(other, "new.txt"), "content": "TERMA_CROSS_WRITE\n"}),
 		}
+		// Pi's grep runs ripgrep, which it downloads on first use: the form is left out where
+		// none is installed (CI installs it).
+		if _, err := exec.LookPath("rg"); err != nil {
+			t.Log("rg is not installed: the grep form is left out")
+			delete(reads, "TERMA_FORM_GREP_TD")
+		}
 		var convs []openCodeConversation
 		for _, forms := range []map[string]form{reads, edits} {
 			for key, f := range forms {

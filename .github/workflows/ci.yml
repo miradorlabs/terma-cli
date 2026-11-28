@@ -232,11 +232,11 @@ jobs:
         # test/e2e/omp.go, test/e2e/grok.go). Hermes and Cursor run only where installed or
         # credentialed.
         run: npm install -g t3@0.0.42
-      - name: Install fd
-        # Pi's find tool downloads fd on first use, which an offline run cannot.
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fd-find
-          sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd
+      - name: Install ripgrep
+        # Pi's grep tool runs ripgrep, and the scenario that greps cannot download it.
+        run: brew install --quiet ripgrep
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
       - name: Assert harness telemetry (no provider credentials)
         env:
           SHARD: ${{ matrix.shard }}
