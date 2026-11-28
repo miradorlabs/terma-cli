@@ -1198,7 +1198,7 @@ func TestReplayResumeIntoChangedSession(t *testing.T) {
 	}
 }
 
-// 24-reload: /reload is the same run: one start, one end, nothing sent twice.
+// 24-reload: /reload goes on with the session: one start, one end, nothing sent twice.
 func TestReplayReload(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {

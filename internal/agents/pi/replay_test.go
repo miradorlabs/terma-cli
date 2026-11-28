@@ -54,7 +54,7 @@ type replayOptions struct {
 	FailPosts int
 	// Parent is the TERMA_PI_PARENT the process inherits.
 	Parent string
-	// SlowHook is a hook event whose call sleeps a second before it logs and exits.
+	// SlowHook is a hook event whose call sleeps 0.3 s before it logs and exits.
 	SlowHook string
 	// Trace notes each handler as it settles (replayed.Settled).
 	Trace bool
@@ -114,7 +114,7 @@ func replay(t *testing.T, path string, o replayOptions) *replayed {
 	hookSrc := `#!/bin/sh
 p=$(cat)
 if [ -n "$TERMA_TEST_SLOW_HOOK" ] && [ "$1" = "$TERMA_TEST_SLOW_HOOK" ]; then
-  sleep 1
+  sleep 0.3
 fi
 printf '%s\t%s\n' "$1" "$p" >> "$TERMA_TEST_HOOK_LOG"
 exit 0

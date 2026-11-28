@@ -1047,8 +1047,8 @@ export default async function (pi: any) {
       }
     })
 
-  // A start: the session becomes the active one for the next commit and a new run in terma.
-  // A reload is the same run, so it starts nothing and resets nothing.
+  // A start: terma claims the session and makes it the active one for the next commit. A
+  // reload goes on with the session it had, so it starts nothing and resets nothing.
   on("session_start", (event, ctx) => {
     const id = sessionIdOf(ctx)
     if (!id) return
@@ -1229,7 +1229,7 @@ export default async function (pi: any) {
   })
 
   // Leaving a session: what it gained is read and sent, and its end handed over, within
-  // EXIT_MS together. A reload is the same run: it only sends.
+  // EXIT_MS together. A reload goes on with the session: it only sends.
   on("session_shutdown", async (event, ctx) => {
     const s = sight(ctx)
     if (!s) return

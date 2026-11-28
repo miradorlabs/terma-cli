@@ -401,6 +401,11 @@ func TestRelayPiAcrossOrganizations(t *testing.T) {
 				t.Errorf("record %s of %s arrived under %q (header %q), want %s", r.Attrs["event.name"], r.Attrs["session.id"], p, r.Project, sb.ProjectID)
 			}
 		}
+		for _, r := range e.requests {
+			if r.Path == "/v1/traces" && r.Project != sb.ProjectID {
+				t.Errorf("a trace export named team %q, want %s", r.Project, sb.ProjectID)
+			}
+		}
 		for key, sid := range sessions {
 			prompts := piRecords(e, sid, "pi.user_prompt")
 			if len(prompts) == 0 {
