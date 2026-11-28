@@ -54,7 +54,6 @@ type routeSessionPlan struct {
 	key            string
 	file           agents.HistoryFile
 	companions     []agents.HistoryFile
-	missingParent  string
 	source         agents.HistorySource
 	records        int
 	estimatedBytes int64
@@ -140,8 +139,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	}
 
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyTeam, opts.ServerKeyAuthURL, now)
-	reachCache := map[string]familyVerdict{}
-	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, activeWindow, reachCache, &sum)
+	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, activeWindow, &sum)
 	if err != nil {
 		if opts.PlanFirst && errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
@@ -163,7 +161,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 				sum.Interrupted = true
 				return sum, err
 			}
-			if err := runRouteLegacy(ctx, opts, existingStates, buckets[eid], activeWindow, maxReqBytes, cachedUserID, nowFn, report, orgBlocked, reachCache, &sum); err != nil {
+			if err := runRouteLegacy(ctx, opts, existingStates, buckets[eid], activeWindow, maxReqBytes, cachedUserID, nowFn, report, orgBlocked, &sum); err != nil {
 				if errors.Is(err, context.Canceled) {
 					sum.Interrupted = true
 				}
@@ -222,7 +220,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 			sortTeamIssues()
 			return sum, err
 		}
-		if err := uploadRoute(ctx, opts, w, activeWindow, maxReqBytes, cachedUserID, nowFn, report, orgBlocked, reachCache, &sum); err != nil {
+		if err := uploadRoute(ctx, opts, w, activeWindow, maxReqBytes, cachedUserID, nowFn, report, orgBlocked, &sum); err != nil {
 			if errors.Is(err, context.Canceled) {
 				sum.Interrupted = true
 			}
@@ -278,12 +276,11 @@ func discoverAndPlan(
 	userIDFor func(routing.Team, string) string,
 	now time.Time,
 	activeWindow time.Duration,
-	reachCache map[string]familyVerdict,
 	sum *Summary,
 ) (map[string]*routeBucket, map[string]*heldRoute, error) {
 	buckets := map[string]*routeBucket{}
 	held := map[string]*heldRoute{}
-	addBucketPlan := func(eid string, team routing.Team, key string, f agents.HistoryFile, companions []agents.HistoryFile, missingParent string, src agents.HistorySource, recs int, bytes int64) {
+	addBucketPlan := func(eid string, team routing.Team, key string, f agents.HistoryFile, companions []agents.HistoryFile, src agents.HistorySource, recs int, bytes int64) {
 		b := buckets[eid]
 		if b == nil {
 			b = &routeBucket{team: team, label: labelFor(team), sessions: map[string]*routeSessionPlan{}}
@@ -291,7 +288,7 @@ func discoverAndPlan(
 		}
 		sp := b.sessions[key]
 		if sp == nil {
-			sp = &routeSessionPlan{key: key, file: f, companions: companions, missingParent: missingParent, source: src}
+			sp = &routeSessionPlan{key: key, file: f, companions: companions, source: src}
 			b.sessions[key] = sp
 		}
 		sp.records += recs
@@ -323,7 +320,7 @@ func discoverAndPlan(
 			}
 			sum.DiscoveredFiles++
 			key := SessionKey(f.SourceSystem, f.SessionID)
-			companions, missingParent := collectFamily(f, bySession, childrenByParent)
+			companions := collectFamily(f, bySession, childrenByParent)
 			if f.Active || slices.ContainsFunc(companions, func(c agents.HistoryFile) bool { return c.Active }) {
 				sum.addSkippedSession(SkipActive, 1)
 				continue
@@ -396,33 +393,18 @@ func discoverAndPlan(
 				}
 				anyRouted = true
 				if !opts.DryRun {
-					addBucketPlan(eid, rs.target.Team, key, f, companions, missingParent, src, rs.records, 0)
+					addBucketPlan(eid, rs.target.Team, key, f, companions, src, rs.records, 0)
 				}
 			}
 			if !opts.DryRun || !anyRouted {
 				continue
 			}
-			snap, statSkip := statSessionFiles(f, companions)
-			if statSkip != "" {
+			if _, statSkip := statSessionFiles(f, companions); statSkip != "" {
 				sum.addSkippedSession(statSkip, 1)
 				continue
 			}
-			reachMixedAt, hasReachMixed, cerr := familyCutoff(ctx, opts, src, resolver, f, companions, missingParent, snap, reachCache)
-			if cerr != nil {
-				if errors.Is(cerr, context.Canceled) {
-					sum.Interrupted = true
-					return nil, nil, cerr
-				}
-				if errors.Is(cerr, fs.ErrNotExist) {
-					sum.addSkippedSession(SkipMissingFile, 1)
-				} else {
-					sum.addSkippedSession(SkipUnreadable, 1)
-				}
-				continue
-			}
-
 			// Pass 2 (bounded memory) streams segments one at a time for dry-run estimates.
-			byRoute, merr := measureDryRunSession(ctx, opts, src, f, key, resolver, existingStates, resumableByRoute, reachMixedAt, hasReachMixed, userIDFor, sum)
+			byRoute, merr := measureDryRunSession(ctx, opts, src, f, key, resolver, existingStates, resumableByRoute, userIDFor, sum)
 			if merr != nil {
 				if errors.Is(merr, context.Canceled) {
 					sum.Interrupted = true
@@ -436,7 +418,7 @@ func discoverAndPlan(
 				continue
 			}
 			for eid, est := range byRoute {
-				addBucketPlan(eid, est.team, key, f, companions, missingParent, src, est.records, est.bytes)
+				addBucketPlan(eid, est.team, key, f, companions, src, est.records, est.bytes)
 			}
 		}
 	}

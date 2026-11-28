@@ -177,7 +177,6 @@ func runRouteLegacy(
 	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
-	reachCache map[string]familyVerdict,
 	sum *Summary,
 ) error {
 	w, candidateQueue, err := prepareRouteWork(opts, existingStates, b, sum)
@@ -207,7 +206,7 @@ func runRouteLegacy(
 	if !keyOK {
 		return nil
 	}
-	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, serverKey, activeWindow, maxReqBytes, len(candidateQueue), userIDFor, nowFn, report, orgBlocked, reachCache, sum)
+	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, serverKey, activeWindow, maxReqBytes, len(candidateQueue), userIDFor, nowFn, report, orgBlocked, sum)
 	if err != nil || stopped {
 		return err
 	}
@@ -226,7 +225,7 @@ func runRouteLegacy(
 	if err != nil {
 		return err
 	}
-	_, err = uploadSessionQueue(ctx, opts, &w.st, b, uploadQueue, pacer, endpoint, serverKey, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, reachCache, sum)
+	_, err = uploadSessionQueue(ctx, opts, &w.st, b, uploadQueue, pacer, endpoint, serverKey, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, sum)
 	return err
 }
 
@@ -306,7 +305,6 @@ func uploadRoute(
 	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
-	reachCache map[string]familyVerdict,
 	sum *Summary,
 ) error {
 	b := w.b
@@ -324,11 +322,11 @@ func uploadRoute(
 	if opts.EndpointFor != nil {
 		endpoint = opts.EndpointFor(b.team.TeamID)
 	}
-	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, w.key, activeWindow, maxReqBytes, len(w.upload), userIDFor, nowFn, report, orgBlocked, reachCache, sum)
+	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, w.key, activeWindow, maxReqBytes, len(w.upload), userIDFor, nowFn, report, orgBlocked, sum)
 	if err != nil || stopped {
 		return err
 	}
-	_, err = uploadSessionQueue(ctx, opts, &w.st, b, w.upload, pacer, endpoint, w.key, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, reachCache, sum)
+	_, err = uploadSessionQueue(ctx, opts, &w.st, b, w.upload, pacer, endpoint, w.key, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, sum)
 	return err
 }
 
@@ -346,11 +344,10 @@ func uploadSessionQueue(
 	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
-	reachCache map[string]familyVerdict,
 	sum *Summary,
 ) (bool, error) {
 	for i, sp := range queue {
-		stopRoute, retErr := uploadOneSession(ctx, opts, st, b, sp, pacer, endpoint, serverKey, activeWindow, maxReqBytes, i+1, len(queue), extraRemaining, userIDFor, nowFn, report, sum, orgBlocked, reachCache)
+		stopRoute, retErr := uploadOneSession(ctx, opts, st, b, sp, pacer, endpoint, serverKey, activeWindow, maxReqBytes, i+1, len(queue), extraRemaining, userIDFor, nowFn, report, sum, orgBlocked)
 		if retErr != nil {
 			return true, retErr
 		}

@@ -73,7 +73,7 @@ A real upload emits events in this order:
    - If the run is cancelled or fails fatally during planning (for example `signed_out` during a holdings check), `summary` (and `error` if fatal) is emitted with no `plan`.
 5. `plan` *(optional on early cancel/failure)* — emitted once after all teams are planned and before the first session is uploaded. `plan.sessions` only counts work that will actually be attempted. A team with `sessions == 0` and an empty `skipped_sessions` map is omitted from `plan.teams`.
 6. Upload phase (omitted in `--dry-run`): teams are uploaded in sorted `enrollment_id` order; within each team, resumed/retried sessions (`in_progress` and `--retry-failed` failures) are sent before new sessions. Nothing is emitted between `session_start` and its outcome, and a large session can be silent for minutes while chunks upload (silence can likewise occur during the discovery walk and holdings API calls). For each planned session-team upload:
-   - `session_start` followed by `session_done`, `session_failed`, `session_skipped` (including `mixed`, `empty_after_filter`, or mid-read `active`/`missing_file`/`unreadable`), or a `team_blocked` (`phase: "upload"`) event that stops the team; **or**
+   - `session_start` followed by `session_done`, `session_failed`, `session_skipped` (including `empty_after_filter`, or mid-read `active`/`missing_file`/`unreadable`), or a `team_blocked` (`phase: "upload"`) event that stops the team; **or**
    - `session_skipped` **without** a preceding `session_start` when the pre-read stat/active check skips the session (`active`, `missing_file`, or `unreadable`); **or**
    - `team_blocked` (`phase: "upload"`) **without** a preceding `session_start` when a pre-session route check or an earlier team's organization block stops the team (or after 5 consecutive server rejections on preceding sessions).
 7. Upload lock release and terminal line(s): when the upload finishes (or stops), `terma` releases the per-profile upload lock **before** writing `summary` (and `error` if fatal).
@@ -240,12 +240,12 @@ Example:
 
 Emitted when a planned session is skipped during the upload phase.
 - May occur **without** a preceding `session_start` for pre-read stat/active checks (`active`, `missing_file`, `unreadable`).
-- Occurs **after** `session_start` for `mixed`, `empty_after_filter`, and mid-read/post-read `active`, `missing_file`, or `unreadable`.
+- Occurs **after** `session_start` for `empty_after_filter`, and mid-read/post-read `active`, `missing_file`, or `unreadable`.
 - `record_too_large` is **not** emitted on `session_skipped`: it appears only in `--dry-run` discovery skips (`discover.skipped_sessions` / `summary.skipped_sessions`), whereas on a real upload an oversized record emits `session_failed`.
 
 Fields:
 - All fields of `session_start`
-- `reason` (`string`, optional): canonical skip reason (open set; values emitted today: `active`, `missing_file`, `unreadable`, `mixed`, `empty_after_filter`)
+- `reason` (`string`, optional): canonical skip reason (open set; values emitted today: `active`, `missing_file`, `unreadable`, `empty_after_filter`)
 
 Example:
 ```json
@@ -290,8 +290,7 @@ Top-level fields:
 | `sent_bytes` | `int64` | No | Encoded OTLP request bytes sent in completed sessions |
 | `planned` | `array` of `RoutePlan` | Yes (`omitempty`) | Pre-holdings / pre-plan-block per-route plan (same as `-o json`). Because `planned` is computed before holdings checks and `plan`-phase team blocks, `sum(summary.planned[].sessions)` can **exceed** `plan.sessions`. |
 | `skipped_sessions` | `map[string]int` | Yes (`omitempty`) | Total sessions skipped across discovery, planning, and upload, by skip reason (open set) |
-| `skipped_segments` | `map[string]int` | Yes (`omitempty`) | Segments skipped during discovery/routing (including `team_blocked:<state>`, `no_cwd`, `missing_cwd`, `origin_mismatch`, `unroutable`, `not_collected`, `wrong_environment`, `mixed`, `empty_after_filter`) |
-| `withheld_records` | `int` | Yes (`omitempty`) | Records withheld at or after a session's Mixed cutoff |
+| `skipped_segments` | `map[string]int` | Yes (`omitempty`) | Segments skipped during discovery/routing (including `team_blocked:<state>`, `no_cwd`, `missing_cwd`, `origin_mismatch`, `unroutable`, `not_collected`, `wrong_environment`, `empty_after_filter`) |
 | `failed` | `array` of `FailedSession` | Yes (`omitempty`) | Permanent session failures (both new in this run and stored from earlier runs) |
 | `team_issues` | `array` of `TeamIssue` | Yes (`omitempty`) | Destination-level failures from `plan` and `upload` phases (never `discovery` blocks) |
 | `unreadable` | `array` of `string` | Yes (`omitempty`) | Up to 3 transcript or directory paths discovery could not read |
