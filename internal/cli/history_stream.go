@@ -15,8 +15,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
-// The --json-stream contract of `terma history upload`, read by Terma Desktop, is
-// documented in full in docs/history-upload-stream.md.
+// The --json-stream lines of `terma history upload`, read by Terma Desktop.
 const (
 	// historyLineStart opens the run: what it asked for, and which agents have history
 	// terma can read (agents[].history).
