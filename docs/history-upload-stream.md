@@ -9,57 +9,74 @@ terma history upload --json-stream [--since <window>] [--active-window <duration
 ```
 
 - `--json-stream` cannot be combined with `--output` / `-o` (including an empty value such as `--output=`).
-- `--active-window` defaults to `1h` and accepts whole seconds or `0` (disabled). Sub-second values such as `500ms` or `1.5s` are rejected so `active_window_seconds` is always exact. Note that Go's `time.ParseDuration` truncates sub-nanosecond fractions to integer nanoseconds before the whole-second check (for example, `0.1ns` truncates to `0` and `1.0000000001s` truncates to `1s`).
+- `--active-window` defaults to `1h` and accepts whole seconds or `0` (disabled). Any sub-second duration (including sub-nanosecond fractions such as `0.1ns` or `1.0000000001s`, as well as `500ms` or `1.5s`) is rejected so `active_window_seconds` is always exact.
 - Stdout carries **only** newline-delimited JSON objects (NDJSON), one object per line terminated by `\n`.
 - Stderr carries human-readable diagnostics (such as error summaries) and must not be parsed as JSON.
-- **Schema versioning:** `start.stream_version` is currently `1`. New event types, new optional fields on existing events, or new values in open string sets (`error.code`, `team_blocked.reason_code`, `session_skipped.reason`, skip-reason map keys) may be added within version `1`; readers must ignore unknown event types, unknown fields, and unrecognized string codes. If a consumer sees `stream_version > 1`, a breaking schema revision is in effect: do not assume the version `1` contract holds — surface a version-mismatch error prompting the user to update the consumer or CLI rather than misparsing events.
+- **Schema versioning:** `start.stream_version` is currently `1`. New event types, new optional fields on existing events, or new values in open string sets (`error.code`, `team_blocked.reason_code`, `session_skipped.reason`, skip-reason map keys) may be added within version `1`; readers must ignore unknown event types, unknown fields, and unrecognized string codes. If a consumer sees `stream_version > 1`, a breaking schema revision is in effect: do not rely on the version `1` event contract — send `SIGINT` to stop the process (or stop parsing subsequent events), keep draining stdout until EOF so the child exits cleanly, and surface a version-mismatch error prompting the user to update the consumer or CLI.
 
 ## Failures Before the Stream Starts
 
 Some invocation failures happen before `history upload` runs (or inside Cobra before `--json-stream` is recognized) and therefore cannot write JSON to stdout:
 
+- Config or state directory resolution failure at startup (for example, `HOME` unset when `TERMA_CONFIG_DIR` / `TERMA_STATE_DIR` are not set).
 - Malformed boolean syntax on `--json-stream` itself (e.g. `--json-stream=maybe`).
 - `--json-stream` consumed as the value of a preceding flag (e.g. `--since --json-stream`).
-- `--json-stream` placed on the parent command instead of `upload` (e.g. `terma history --json-stream upload`).
-- An invalid root/persistent flag before `upload`, an older `terma` binary that does not recognize `--json-stream`, or `--help` (which prints help text and exits `0`).
+- `--json-stream` without an explicit value placed on the parent command (`terma history --json-stream upload`; note that `terma history --json-stream=true upload` is accepted by Cobra and reaches the uploader).
+- An unknown root flag before `upload` that prevents Cobra from reaching `history upload` (note that `terma --invalid=x history upload --json-stream` does reach `history upload`'s flag-error handler and emits a JSON `error` line with `code: "failed"`), an older `terma` binary that does not recognize `--json-stream`, or `--help` (which prints help text and exits `0`).
 
 **Consumer rule for failed starts:** If the process exits non-zero and stdout is empty (no JSON lines), the command failed before the stream started — treat the run as failed and show stderr to the user.
 
-Any error that `history upload` observes after its flags are parsed — including unknown `upload` flags, extra positional arguments, `--output=` / `-o`, invalid `--since` or `--active-window`, conflicting `GIT_*` environment variables, or a config/state directory resolution failure (such as `HOME` unset) — emits a single `error` JSON line on stdout (`code: "failed"`, exit `1`) and no `start` or `summary`.
+Errors observed once `history upload` handles `--json-stream` fall into three cases:
+- **Flag/argument and environment validation errors before work begins** (unknown `upload` flags, `--invalid=x history upload --json-stream`, extra positional arguments, `--output=` / `-o`, invalid `--since` or `--active-window`, conflicting `GIT_*` environment variables) emit a single `error` line (`code: "failed"`, exit `1`) with no `start` or `summary`.
+- **Pre-start operational failures** emit a single `error` line with a distinct code and exit code (`upload_running` / `4`, `not_set_up` / `5`, `signed_out` / `6`) and no `start` or `summary`.
+- **Fatal errors after `start`** (such as sign-in lost or retired mid-run, or a fatal state write error) emit `summary` followed by `error` (`signed_out` / `6` or `failed` / `1`).
 
 ## Unit of Progress ("N of M") and Byte Fields
 
 - **The progress unit is one session-team upload.** A single transcript file whose segments route to two different teams produces **two** session-team uploads: `plan.sessions` is `2`, the upload emits `index: 1, total: 2` and `index: 2, total: 2`, and `summary.sent_sessions` is `2`.
-- **Reconciliation invariant (completed, non-interrupted run):** Every session-team upload counted in `plan.sessions` reaches exactly one terminal outcome:
+- **Progress fraction:**
+  - Before `plan` arrives there is no progress fraction (show an indeterminate state for discovery and holdings checks).
+  - Once `plan` arrives, the denominator is `plan.sessions` (which can be `0`, meaning nothing is queued to upload).
+  - The numerator (`completed`) is the count of session outcome events (`session_done`, `session_failed`, `session_skipped`) plus the `skipped` field of every upload-phase (`phase: "upload"`) `team_blocked` event.
+  - On an unfinished run (cancellation or fatal error), outcomes will not sum to `plan.sessions`; leave the progress bar where it stopped rather than jumping to 100%.
+- **Reconciliation invariant (completed, non-interrupted real upload — not `--dry-run`):** Every session-team upload counted in `plan.sessions` reaches exactly one terminal outcome:
   - one `session_done` line,
   - one `session_failed` line,
   - one `session_skipped` line, or
   - inclusion in a post-`plan` (`phase: "upload"`) `team_blocked` line's `skipped` count (including a session that triggered a route block after its `session_start`).
+  - A successful `--dry-run` does not upload sessions and therefore emits `plan` (which may have `plan.sessions > 0`) followed directly by `summary`, with no session lines.
 - **`source_bytes` vs `sent_bytes` (not comparable):**
   - `source_bytes` is an **estimate** derived from transcript file sizes on disk before routing, content filtering, and OTLP protobuf encoding.
   - `plan.source_bytes` deduplicates by transcript file so a transcript split across two teams is counted **once** in the top-level `plan.source_bytes` (while each team entry in `plan.teams` reports the `source_bytes` of its own sessions).
   - `session_done.sent_bytes` is the exact encoded OTLP request payload sent over HTTP.
   - **Sums rule:** On any run that reaches a complete `summary` line without write drop or truncation (including an interrupted run whose reader kept draining stdout within the cancel grace period), the count of `session_done` lines equals `summary.sent_sessions`, the sum of `session_done.records` equals `summary.sent_records`, and the sum of `session_done.sent_bytes` equals `summary.sent_bytes`.
-  - Do not compute byte progress percentages as `sent_bytes / plan.source_bytes`; drive progress bars from session counts (`completed / plan.sessions`).
+  - Do not compute byte progress percentages as `sent_bytes / plan.source_bytes`; drive progress bars from the session progress fraction defined above.
   - `estimated_bytes` appears only in `--dry-run` plans and reflects estimated encoded OTLP request bytes.
 
 ## Ordering Rules
+
+Unlike text and `-o json` modes (which plan and upload one team at a time), `--json-stream` plans every team before uploading any session so `plan` can report the total work up front. As a consequence of plan-first ordering in `--json-stream`, conditions discovered while planning a later team (such as a mid-run sign-out or a late `ORG_NOT_ACCESSIBLE` refusal on team B in the same organization as team A) stop the run or block the organization before any session is sent.
 
 A real upload emits events in this order:
 
 1. `start` — emitted once the per-profile upload lock is acquired and resume state is loaded (a `--dry-run` emits `start` after loading resume state, **without** taking the upload lock).
 2. `discover` *(optional on early cancel/failure)* — emitted once local transcript discovery finishes. If the run is cancelled or fails fatally during discovery, `summary` (and `error` if fatal) follows `start` directly with neither `discover` nor `plan`.
-3. Optional discovery-phase `team_blocked` lines (`phase: "discovery"`) — emitted once per blocked team (sorted by `enrollment_id`) when local routing holds sessions (including older resumable sessions outside `--since`) for a team already blocked in local routing state. These sessions are not in `plan` and are counted in `summary.skipped_segments`, not `summary.team_issues`.
+3. Optional discovery-phase `team_blocked` lines (`phase: "discovery"`) — emitted once per blocked team (sorted by `enrollment_id`) when local routing holds sessions (including older resumable sessions outside `--since`) for a team already blocked in local routing state. These sessions are not in `plan` and are not counted in `summary.team_issues`:
+   - `skipped` counts discovered sessions routed to that team and **can include sessions that were already uploaded** in an earlier run (routing runs before per-route resume state is checked).
+   - `summary.skipped_segments` counts **segments**, not sessions.
+   - The blocked team's name (`team_label` / `team_id`) appears only on this `team_blocked` line (not in `plan.teams` or `summary.team_issues`).
+   - A discovery-phase block does not by itself cause exit `1` (the run can still exit `0`), and the consumer cannot determine from this event alone whether un-uploaded work remains for that team. Show a non-fatal status notice naming the blocked team and `reason` (for example, that uploads for that team are paused/blocked) without marking the run failed or claiming a count of remaining un-uploaded sessions.
 4. Planning phase (omitted in `--dry-run`, optional on early cancel/failure): for each remaining team in sorted `enrollment_id` order, `holdings` and/or planning-phase `team_blocked` lines (`phase: "plan"`).
    - A team whose only work is resumed/retried sessions (no new candidate sessions) emits neither `holdings` nor a holdings-check `team_blocked` (it may still emit a `plan`-phase `team_blocked` for a missing server key, an already-blocked organization, or a late organization refusal triggered by another team in the same organization).
+   - If a team's holdings check fails while it also has resumed sessions, only its new candidates are blocked (`plan`-phase `team_blocked`); its resumed sessions remain in `plan` and still upload.
    - If team B's holdings check returns `ORG_NOT_ACCESSIBLE` after team A in the same organization already passed holdings, team B's `team_blocked` (`phase: "plan"`) is emitted first (when team B fails), and team A's `team_blocked` (`phase: "plan"`) is emitted second (when the organization block is retroactively applied before `plan`). None of those blocked teams' sessions appear in `plan`.
    - If the run is cancelled or fails fatally during planning (for example `signed_out` during a holdings check), `summary` (and `error` if fatal) is emitted with no `plan`.
 5. `plan` *(optional on early cancel/failure)* — emitted once after all teams are planned and before the first session is uploaded. `plan.sessions` only counts work that will actually be attempted. A team with `sessions == 0` and an empty `skipped_sessions` map is omitted from `plan.teams`.
-6. Upload phase (omitted in `--dry-run`): teams are uploaded in sorted `enrollment_id` order; within each team, resumed/retried sessions (`in_progress` and `--retry-failed` failures) are sent before new sessions. For each planned session-team upload:
+6. Upload phase (omitted in `--dry-run`): teams are uploaded in sorted `enrollment_id` order; within each team, resumed/retried sessions (`in_progress` and `--retry-failed` failures) are sent before new sessions. Nothing is emitted between `session_start` and its outcome, and a large session can be silent for minutes while chunks upload. For each planned session-team upload:
    - `session_start` followed by `session_done`, `session_failed`, `session_skipped` (including `mixed`, `empty_after_filter`, or mid-read `active`/`missing_file`/`unreadable`), or a `team_blocked` (`phase: "upload"`) event that stops the team; **or**
    - `session_skipped` **without** a preceding `session_start` when the pre-read stat/active check skips the session (`active`, `missing_file`, or `unreadable`); **or**
    - `team_blocked` (`phase: "upload"`) **without** a preceding `session_start` when a pre-session route check or an earlier team's organization block stops the team (or after 5 consecutive server rejections on preceding sessions).
-7. Terminal line(s): `summary`, or `summary` followed by `error`.
+7. Upload lock release and terminal line(s): when the upload finishes (or stops), `terma` releases the per-profile upload lock **before** writing `summary` (and `error` if fatal).
 
 A `--dry-run` acquires no upload lock, makes no network calls, and emits: `start`, `discover`, optional discovery-phase `team_blocked`, `plan` (`holdings_checked: false`), `summary`.
 
@@ -69,16 +86,17 @@ A `--dry-run` acquires no upload lock, makes no network calls, and emits: `start
 
 | Outcome | Lines emitted | Exit code |
 | --- | --- | --- |
-| Failure before `history upload` sees `--json-stream` (bad root flag, `--json-stream=maybe`, `--since --json-stream`, `history --json-stream upload`, older CLI) | Empty stdout (non-JSON error on stderr) | Non-zero (usually `1`) |
+| Failure before `history upload` sees `--json-stream` (`HOME` unset / directory error, `--json-stream=maybe`, `--since --json-stream`, `history --json-stream upload`, unknown root flag blocking command resolution, older CLI) | Empty stdout (non-JSON error on stderr) | Non-zero (usually `1`) |
 | `--help` | Help text on stdout (not JSON) | `0` |
-| Fatal error before work begins (`upload_running`, `not_set_up`, `signed_out` at start including retired sign-in with nothing to send, bad flags/args, `--output=`, `HOME` unset, `GIT_*` set) | `error` only (no `start`, no `summary`) | `4`, `5`, `6`, or `1` |
+| Fatal error before work begins (`upload_running`, `not_set_up`, `signed_out` at start including retired sign-in with nothing to send, bad flags/args including `--invalid=x history upload --json-stream`, `--output=`, `GIT_*` set) | `error` only (no `start`, no `summary`) | `4`, `5`, `6`, or `1` |
 | Fatal error after `start` (sign-in lost or retired mid-run, fatal state write error) | `start` … `summary`, then `error` | `6` (`signed_out`) or `1` (`failed`) |
 | Completed run with no new session failures or `plan`/`upload` team issues | `start` … `summary` | `0` |
 | Completed run with one or more new session failures or `plan`/`upload` team issues | `start` … `summary` | `1` |
-| Signal (`SIGINT`/`SIGTERM`) after the last session has already finished uploading | `start` … `summary` (`interrupted` absent/false) | `0` or `1` (normal completion) |
+| Signal (`SIGINT`/`SIGTERM`) when no upload work remains and `summary` is written completely | `start` … `summary` (`interrupted` absent/false) | `0` or `1` (normal completion) |
 | Interrupted run (`SIGINT` or `SIGTERM` after `start` while work remains) | `start` … `summary` (`summary.interrupted: true`) | `130` (`SIGINT`) or `143` (`SIGTERM`) |
-| Stdout write failed or timed out after cancel (250 ms grace expired) | Stream may stop before `summary` | Non-zero (`130`/`143` on signal, `1` otherwise) |
-| Second `SIGINT`/`SIGTERM`, `SIGKILL`, crash, OOM, or reader closed stdout (`SIGPIPE`) | Stream ends with neither `summary` nor `error` (last line may be unterminated) | Non-zero / signal |
+| Post-cancel stdout write timed out (250 ms grace expired on an in-flight write or the final line's own 250 ms attempt) | Stream may stop before `summary` | `130` (`SIGINT`) or `143` (`SIGTERM`), or `1` on non-signal cancel (even if new failures were recorded) |
+| Non-cancel stdout write error (e.g. broken pipe / closed stdout) | Upload is cancelled; stream stops without a complete final line | Non-zero (`1`, or terminated by `SIGPIPE`) |
+| Second `SIGINT`/`SIGTERM` (after `signal.Stop` restores default signal handling), `SIGKILL`, crash, or OOM | Already-written bytes remain readable; stream ends with neither `summary` nor `error` (last line may be unterminated) | Non-zero / signal |
 
 **Reader rules for incomplete or unterminated streams:**
 - Every valid JSON line ends with `\n`. If EOF is reached with trailing bytes not terminated by `\n`, discard that unterminated last line.
@@ -93,13 +111,13 @@ A `--dry-run` acquires no upload lock, makes no network calls, and emits: `start
 | `upload_running` | `4` | Another `terma history upload` holds this profile's upload lock. |
 | `not_set_up` | `5` | Terma is not set up on this machine, or routing state belongs to another account. |
 | `signed_out` | `6` | Not signed in at start, sign-in already retired at start, or sign-in lost/expired/retired during the run. |
-| `failed` | `1` | Invalid flags/arguments, `--output` combined with `--json-stream`, directory-resolution failure (`HOME` unset), conflicting `GIT_*` environment variables, or another fatal error. |
+| `failed` | `1` | Invalid flags/arguments, `--output` combined with `--json-stream`, conflicting `GIT_*` environment variables, or another fatal error. |
 
 Non-`error` exit codes:
 - `0`: completed cleanly with a complete `summary` line and no new failures or `plan`/`upload` team issues.
-- `1`: completed with new session failures or `plan`/`upload` team issues (last line `summary`), or stdout write error / non-signal cancellation without a complete final line.
-- `130`: interrupted by `SIGINT` (last line `summary` with `interrupted: true`, unless stdout stalled past the 250 ms grace period).
-- `143`: interrupted by `SIGTERM` (last line `summary` with `interrupted: true`, unless stdout stalled past the 250 ms grace period).
+- `1`: completed with new session failures or `plan`/`upload` team issues (last line `summary`), or non-cancel stdout write error / non-signal cancellation without a complete final line.
+- `130`: interrupted by `SIGINT` (`summary.interrupted: true`, or cancellation prevented writing the final line within its 250 ms attempt).
+- `143`: interrupted by `SIGTERM` (`summary.interrupted: true`, or cancellation prevented writing the final line within its 250 ms attempt).
 
 ## Event Reference
 
@@ -111,13 +129,13 @@ Fields:
 - `type` (`string`): `"start"`
 - `stream_version` (`int`): schema version, currently `1`
 - `dry_run` (`bool`): whether `--dry-run` was set
-- `since` (`string`): exact UTC cutoff timestamp used for discovery, formatted as RFC 3339 / RFC 3339 Nano (`2006-01-02T15:04:05.999999999Z`)
+- `since` (`string`): exact UTC cutoff timestamp used for discovery, formatted as RFC 3339 with zero to nine fractional digits (`2006-01-02T15:04:05.999999999Z`)
 - `active_window_seconds` (`int64`): active-session window in whole seconds (`0` when disabled)
 - `agents` (`array`): supported agents — `{name, display_name, history}` (`string`, `string`, `bool`) where `history` indicates whether terma can read that agent's past sessions
 
 Example:
 ```json
-{"type":"start","stream_version":1,"dry_run":false,"since":"2026-08-29T12:00:00Z","active_window_seconds":3600,"agents":[{"name":"claude","display_name":"Claude Code","history":true},{"name":"codex","display_name":"Codex","history":true},{"name":"omp","display_name":"Oh My Pi","history":true},{"name":"opencode","display_name":"OpenCode","history":false}]}
+{"type":"start","stream_version":1,"dry_run":false,"since":"2026-08-29T12:00:00Z","active_window_seconds":3600,"agents":[{"name":"claude","display_name":"Claude Code","history":true},{"name":"codex","display_name":"Codex","history":true},{"name":"omp","display_name":"OMP","history":true},{"name":"opencode","display_name":"OpenCode","history":false}]}
 ```
 
 ### `discover`
@@ -176,7 +194,7 @@ Example:
 
 ### `session_start`
 
-Emitted immediately before reading and streaming a planned session-team upload.
+Emitted immediately before reading and streaming a planned session-team upload. Nothing is emitted between `session_start` and the session's outcome (`session_done`, `session_failed`, `session_skipped`, or `team_blocked`), and a large session can be silent for minutes while chunks upload.
 
 Fields:
 - `type` (`string`): `"session_start"`
@@ -207,7 +225,7 @@ Example:
 
 ### `session_failed`
 
-Emitted when a session permanently fails — either because the server permanently rejected it (HTTP 4xx or OTLP partial rejection) or because of a local permanent failure with no server request involved (for example, a single record exceeding the maximum OTLP request size). Always follows `session_start`. The failure is recorded on disk and skipped as `failed_previously` on later runs unless `--retry-failed` is passed.
+Emitted when a session permanently fails — either because the server permanently rejected it (HTTP 4xx or OTLP partial rejection) or because of a local permanent failure (for example, a single record exceeding the maximum OTLP request size, which can occur after earlier chunks of the same session have already been sent). Always follows `session_start`. The failure is recorded on disk and skipped as `failed_previously` on later runs unless `--retry-failed` is passed.
 
 Fields:
 - All fields of `session_start`
@@ -242,12 +260,12 @@ Fields:
 - `type` (`string`): `"team_blocked"`
 - `enrollment_id` (`string`), `team_id` (`string`), `team_label` (`string`)
 - `phase` (`string`): when the block occurred:
-  - `"discovery"` — team was already held in local routing state before planning; counted in `summary.skipped_segments`, **not** in `summary.team_issues`, and does not by itself cause exit `1`
+  - `"discovery"` — team was already held in local routing state before planning. `skipped` counts discovered sessions routed to that team (and can include sessions already uploaded in earlier runs); `summary.skipped_segments` counts segments, not sessions. The team's name appears only on this line (not in `plan.teams` or `summary.team_issues`), the run can still exit `0`, and this line alone does not tell the consumer whether un-uploaded work remains. Consumers should display a non-fatal notice naming the team and `reason` rather than failing the run or reporting `skipped` as pending un-uploaded sessions.
   - `"plan"` — team stopped during planning (before `plan` is emitted); counted in `summary.team_issues` and `summary.skipped_sessions`, causes exit `1`
   - `"upload"` — team stopped during upload (after `plan` is emitted); counted in `summary.team_issues` and `summary.skipped_sessions`, causes exit `1`, and `skipped` reconciles against `plan.sessions`
 - `reason_code` (`string`): canonical block reason (**open set**; values emitted today: `team_blocked:<state>` where `<state>` is a non-active routing state such as `suspended`, `expired`, `sign_in_needed`, `refused`, or a routing hold reason; `holdings_check_failed`; `org_access_lost`; `send_failed`; `deselected`; `policy_changed`; `not_collected`; `wrong_environment`)
 - `reason` (`string`): human-readable reason
-- `skipped` (`int`): count of sessions left for a later run (may be `0`)
+- `skipped` (`int`): count of sessions for this block (may be `0`; for `phase: "discovery"`, counts discovered routed sessions including already-done ones; for `phase: "plan"` and `"upload"`, counts sessions left for a later run)
 
 Example:
 ```json
@@ -337,13 +355,13 @@ Example:
 ## Cancel and Resume Contract
 
 - **Cancelling a run:** Send one `SIGINT` (preferred) or `SIGTERM` to the `terma` process and **keep draining stdout until EOF**.
-  - On the first signal, `terma` cancels in-flight work, finishes writing queued lines and the final `summary` line (`interrupted: true`) within a single 250 ms grace period measured from the cancel, releases the profile upload lock, and exits `130` (`SIGINT`) or `143` (`SIGTERM`).
-  - If the signal arrives after the last session has already finished uploading, the run completes normally (`interrupted` absent/false, exit `0` or `1`).
-  - Sending a **second** `SIGINT` or `SIGTERM` force-terminates the process immediately with no final line.
-  - If the reader stops draining stdout before cancelling, `terma` gives up on blocked stdout writes once the 250 ms grace period expires, releases the upload lock, and exits non-zero (`130`/`143`).
-  - If the reader closes stdout early, `terma` exits on `SIGPIPE` (or a broken-pipe write error) on the next write and never exits `0`.
+  - On the first signal, `terma` cancels in-flight work, releases the per-profile upload lock when the upload returns (before writing the final line), gives any in-flight write 250 ms from cancellation, and gives the final `summary` line its own bounded 250 ms attempt measured from submission. When `summary` carries `interrupted: true` (or cancellation prevented writing the final line), `terma` exits `130` (`SIGINT`) or `143` (`SIGTERM`) — even if earlier session failures or team issues were recorded.
+  - If the signal arrives when no upload work remains (for example, after the last planned session has already finished uploading and remaining teams have nothing to send) and the final `summary` line is written completely, the run completes normally (`interrupted` absent/false, exit `0` or `1`).
+  - After receiving the first `SIGINT` or `SIGTERM`, `terma` calls `signal.Stop` so default OS signal handling resumes; a subsequent `SIGINT` or `SIGTERM` terminates the process immediately via the default action. Closely spaced signals delivered before `signal.Stop` runs can coalesce into one, and any bytes already written to stdout before termination remain readable (with the last line potentially unterminated if interrupted mid-write).
+  - If the reader stops draining stdout before cancelling, `terma` gives up on a blocked post-cancel write once its 250 ms grace expires, releases the upload lock (as soon as the upload returns), and exits `130` (`SIGINT`) or `143` (`SIGTERM`) — never `0`.
+  - If a stdout write fails before cancellation (for example, the reader closed stdout early), `terma` cancels the upload (or is terminated by `SIGPIPE`), releases the lock, and never exits `0`.
 - **Resuming a run:** Run the same `terma history upload --json-stream ...` command again.
-  - Before the first HTTP request of a session is sent, `terma` persists `in_progress` in per-route state; it marks the session `done` only after every chunk of the session succeeds. There is **no** per-chunk checkpoint: resuming an interrupted session resends from the start of that session (which may resend chunks that already succeeded; server ingest is idempotent).
+  - Before the first HTTP request of a session is sent, `terma` persists `in_progress` in per-route state; it marks the session `done` only after every chunk of the session succeeds. There is **no** per-chunk checkpoint: resuming an interrupted session resends from the start of that session, so chunks that already succeeded before the interruption may be sent again.
   - Completed sessions are skipped in `plan.skipped_sessions.already_done`.
   - Unfinished (`in_progress`) sessions and (when `--retry-failed` is passed) earlier permanent failures are counted in `plan.resume_sessions` and uploaded first **within each team** (without a holdings check).
   - Wait for the previous process to exit (or handle `upload_running` / exit `4`) before starting a new run.
