@@ -162,13 +162,15 @@ func uploadOneSession(
 			markedInProgress = true
 		}
 		if err := pacer.Send(ctx, SendRequest{
-			Endpoint:      endpoint,
-			Path:          ch.Path,
-			TeamID:        b.team.TeamID,
-			Account:       opts.Account,
-			ServerKey:     serverKey,
-			Body:          ch.Body,
-			BeforeAttempt: beforeAttempt,
+			Endpoint:         endpoint,
+			Path:             ch.Path,
+			TeamID:           b.team.TeamID,
+			Account:          opts.Account,
+			ServerKey:        serverKey,
+			Body:             ch.Body,
+			BeforeAttempt:    beforeAttempt,
+			FailOnSignInLost: opts.FailOnSignInLost,
+			CheckSignInLost:  opts.CheckSignInLost,
 		}); err != nil {
 			return err
 		}
@@ -378,15 +380,15 @@ func filterHeldCandidates(
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
 	sum *Summary,
-) (upload []*routeSessionPlan, held int, blocked bool, err error) {
+) (upload []*routeSessionPlan, held int, orgBlockedRoute bool, err error) {
 	ids := make([]string, 0, len(candidateQueue))
 	for _, sp := range candidateQueue {
 		ids = append(ids, sp.file.SessionID)
 	}
 	report(ProgressEvent{Kind: ProgressHoldings, RouteLabel: b.label, EnrollmentID: b.team.EnrollmentID, TeamID: b.team.TeamID, Total: len(ids)})
 	if opts.Holdings == nil {
-		stopRouteWithIssue(b, resumed+len(candidateQueue), SkipHoldingsFailed, "holdings check is unavailable", BlockPhasePlan, report, sum)
-		return nil, 0, true, nil
+		stopRouteWithIssue(b, len(candidateQueue), SkipHoldingsFailed, "holdings check is unavailable", BlockPhasePlan, report, sum)
+		return nil, 0, false, nil
 	}
 	orgEpochs := orgEpochSnapshot(freshState.Teams, b.team.OrganizationID, b.team.AuthURL)
 	heldSet, err := opts.Holdings.Check(ctx, b.team, ids)
@@ -400,7 +402,12 @@ func filterHeldCandidates(
 		}
 		if opts.FailOnSignInLost {
 			if fatal := signInGoneError(err); fatal != nil {
-				return nil, 0, false, fatal
+				if opts.CheckSignInLost == nil {
+					return nil, 0, false, fatal
+				}
+				if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
+					return nil, 0, false, confirmed
+				}
 			}
 		}
 		if apiErr, ok := errors.AsType[*api.Error](err); ok {
@@ -412,13 +419,12 @@ func filterHeldCandidates(
 				if opts.OnOrgAccessLost != nil {
 					opts.OnOrgAccessLost(b.team.OrganizationID, b.team.AuthURL, orgEpochs, nowFn().UTC())
 				}
-				// The team's resumed sessions would be refused too.
 				stopRouteWithIssue(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, report, sum)
 				return nil, 0, true, nil
 			}
 		}
-		stopRouteWithIssue(b, resumed+len(candidateQueue), SkipHoldingsFailed, fmt.Sprintf("holdings check failed: %v", err), BlockPhasePlan, report, sum)
-		return nil, 0, true, nil
+		stopRouteWithIssue(b, len(candidateQueue), SkipHoldingsFailed, fmt.Sprintf("holdings check failed: %v", err), BlockPhasePlan, report, sum)
+		return nil, 0, false, nil
 	}
 
 	for _, sp := range candidateQueue {

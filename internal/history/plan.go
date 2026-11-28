@@ -20,25 +20,21 @@ type routeWork struct {
 	key        string          // the team's server key, on a server-key profile
 }
 
-// planRoute sorts one team's sessions into what was sent or failed before, what resumes
-// and what is new, and, outside a dry run, asks the server which of the new ones it holds.
-func planRoute(
-	ctx context.Context,
+// prepareRouteWork loads one team's state, partitions its sessions into done/failed/resume/
+// new candidates, and records its RoutePlan on sum.Planned.
+func prepareRouteWork(
 	opts Options,
 	existingStates map[string]RouteState,
 	b *routeBucket,
-	nowFn func() time.Time,
-	report func(ProgressEvent),
-	orgBlocked map[string]string,
 	sum *Summary,
-) (*routeWork, error) {
+) (*routeWork, []*routeSessionPlan, error) {
 	eid := b.team.EnrollmentID
 	st, ok := existingStates[eid]
 	if !ok {
 		var err error
 		st, _, err = LoadState(opts.StateDir, opts.Account, opts.Profile, eid, b.team.TeamID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	w := &routeWork{b: b, st: st, skipped: map[string]int{}}
@@ -98,7 +94,28 @@ func planRoute(
 	if rp.Sessions > 0 {
 		sum.Planned = append(sum.Planned, rp)
 	}
-	if opts.DryRun || rp.Sessions == 0 {
+	return w, candidateQueue, nil
+}
+
+// planRoute prepares one team's work for plan-first (--json-stream) uploads: outside a dry
+// run it checks org blocks, server key, live route state, and server holdings before any
+// session is uploaded. A failed holdings check stops only new candidates; resumed sessions
+// remain in the plan and still upload.
+func planRoute(
+	ctx context.Context,
+	opts Options,
+	existingStates map[string]RouteState,
+	b *routeBucket,
+	nowFn func() time.Time,
+	report func(ProgressEvent),
+	orgBlocked map[string]string,
+	sum *Summary,
+) (*routeWork, error) {
+	w, candidateQueue, err := prepareRouteWork(opts, existingStates, b, sum)
+	if err != nil {
+		return nil, err
+	}
+	if opts.DryRun || len(w.resume)+len(candidateQueue) == 0 {
 		w.upload = candidateQueue
 		return w, nil
 	}
@@ -122,7 +139,7 @@ func planRoute(
 	}
 	// A team that cannot be sent to now stops whole, its resumed sessions with it, as the
 	// first resumed session's own recheck would stop it.
-	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteTeam(opts, eid, nowFn())
+	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteTeam(opts, b.team.EnrollmentID, nowFn())
 	if fatalErr != nil {
 		return nil, fatalErr
 	}
@@ -131,18 +148,85 @@ func planRoute(
 		w.resume = nil
 		return w, nil
 	}
-	upload, held, blocked, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, len(w.resume), nowFn, report, orgBlocked, sum)
+	upload, held, orgBlockedRoute, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, len(w.resume), nowFn, report, orgBlocked, sum)
 	if err != nil {
 		return nil, err
 	}
 	if held > 0 {
 		w.skipped[SkipAlreadyHeld] += held
 	}
-	if blocked {
-		w.resume = nil // counted in the team's plan-time issue
+	if orgBlockedRoute {
+		w.resume = nil // org refused access: resumed sessions counted in the org issue
 	}
 	w.upload = upload
 	return w, nil
+}
+
+// runRouteLegacy runs one team in main's order (for non-stream modes): prepare, upload
+// resumed sessions first, then recheck, check server holdings for new candidates, and
+// upload remaining candidates.
+func runRouteLegacy(
+	ctx context.Context,
+	opts Options,
+	existingStates map[string]RouteState,
+	b *routeBucket,
+	activeWindow time.Duration,
+	maxReqBytes int,
+	userIDFor func(routing.Team, string) string,
+	nowFn func() time.Time,
+	report func(ProgressEvent),
+	orgBlocked map[string]string,
+	reachCache map[string]familyVerdict,
+	sum *Summary,
+) error {
+	w, candidateQueue, err := prepareRouteWork(opts, existingStates, b, sum)
+	if err != nil {
+		return err
+	}
+	sum.Failed = append(sum.Failed, w.prevFailed...)
+	if opts.DryRun || len(w.resume)+len(candidateQueue) == 0 {
+		return nil
+	}
+	if reason, blocked := orgBlocked[b.team.OrganizationID]; blocked {
+		totalSkip := len(w.resume) + len(candidateQueue)
+		sum.addSkippedSession(SkipOrgAccessLost, totalSkip)
+		sum.TeamIssues = append(sum.TeamIssues, TeamIssue{
+			EnrollmentID: b.team.EnrollmentID, TeamID: b.team.TeamID, TeamLabel: b.label,
+			Skipped: totalSkip, Reason: reason,
+		})
+		return nil
+	}
+
+	pacer := opts.Transport.NewRoutePacer()
+	endpoint := ""
+	if opts.EndpointFor != nil {
+		endpoint = opts.EndpointFor(b.team.TeamID)
+	}
+	serverKey, keyOK := resolveRouteServerKey(opts, b, len(w.resume)+len(candidateQueue), BlockPhaseUpload, report, sum)
+	if !keyOK {
+		return nil
+	}
+	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, serverKey, activeWindow, maxReqBytes, len(candidateQueue), userIDFor, nowFn, report, orgBlocked, reachCache, sum)
+	if err != nil || stopped {
+		return err
+	}
+	if len(candidateQueue) == 0 {
+		return nil
+	}
+	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteTeam(opts, b.team.EnrollmentID, nowFn())
+	if fatalErr != nil {
+		return fatalErr
+	}
+	if !routeOK {
+		stopRouteWithIssue(b, len(candidateQueue), checkSkip, checkReason, BlockPhaseUpload, report, sum)
+		return nil
+	}
+	uploadQueue, _, _, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, 0, nowFn, report, orgBlocked, sum)
+	if err != nil {
+		return err
+	}
+	_, err = uploadSessionQueue(ctx, opts, &w.st, b, uploadQueue, pacer, endpoint, serverKey, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, reachCache, sum)
+	return err
 }
 
 // applyOrgBlocksToPlanned blocks any earlier-planned team whose organization refused
@@ -224,7 +308,6 @@ func uploadRoute(
 	reachCache map[string]familyVerdict,
 	sum *Summary,
 ) error {
-	sum.Failed = append(sum.Failed, w.prevFailed...)
 	b := w.b
 	total := len(w.resume) + len(w.upload)
 	if total == 0 {
@@ -240,25 +323,39 @@ func uploadRoute(
 	if opts.EndpointFor != nil {
 		endpoint = opts.EndpointFor(b.team.TeamID)
 	}
-	serverKey := w.key
+	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, w.key, activeWindow, maxReqBytes, len(w.upload), userIDFor, nowFn, report, orgBlocked, reachCache, sum)
+	if err != nil || stopped {
+		return err
+	}
+	_, err = uploadSessionQueue(ctx, opts, &w.st, b, w.upload, pacer, endpoint, w.key, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, reachCache, sum)
+	return err
+}
 
-	for i, sp := range w.resume {
-		stopRoute, retErr := uploadOneSession(ctx, opts, &w.st, b, sp, pacer, endpoint, serverKey, activeWindow, maxReqBytes, i+1, len(w.resume), len(w.upload), userIDFor, nowFn, report, sum, orgBlocked, reachCache)
+func uploadSessionQueue(
+	ctx context.Context,
+	opts Options,
+	st *RouteState,
+	b *routeBucket,
+	queue []*routeSessionPlan,
+	pacer *RoutePacer,
+	endpoint, serverKey string,
+	activeWindow time.Duration,
+	maxReqBytes, extraRemaining int,
+	userIDFor func(routing.Team, string) string,
+	nowFn func() time.Time,
+	report func(ProgressEvent),
+	orgBlocked map[string]string,
+	reachCache map[string]familyVerdict,
+	sum *Summary,
+) (bool, error) {
+	for i, sp := range queue {
+		stopRoute, retErr := uploadOneSession(ctx, opts, st, b, sp, pacer, endpoint, serverKey, activeWindow, maxReqBytes, i+1, len(queue), extraRemaining, userIDFor, nowFn, report, sum, orgBlocked, reachCache)
 		if retErr != nil {
-			return retErr
+			return true, retErr
 		}
 		if stopRoute {
-			return nil
+			return true, nil
 		}
 	}
-	for i, sp := range w.upload {
-		stopRoute, retErr := uploadOneSession(ctx, opts, &w.st, b, sp, pacer, endpoint, serverKey, activeWindow, maxReqBytes, i+1, len(w.upload), 0, userIDFor, nowFn, report, sum, orgBlocked, reachCache)
-		if retErr != nil {
-			return retErr
-		}
-		if stopRoute {
-			return nil
-		}
-	}
-	return nil
+	return false, nil
 }

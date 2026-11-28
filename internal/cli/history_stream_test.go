@@ -283,9 +283,15 @@ func TestHistoryUploadJSONStreamDryRun(t *testing.T) {
 		t.Errorf("start.since = %q: %v", start["since"], err)
 	}
 	withHistory := map[string]bool{}
+	displayNames := map[string]string{}
 	for _, a := range start["agents"].([]any) {
 		agent := a.(map[string]any)
-		withHistory[agent["name"].(string)] = agent["history"].(bool)
+		name := agent["name"].(string)
+		withHistory[name] = agent["history"].(bool)
+		displayNames[name] = agent["display_name"].(string)
+	}
+	if displayNames["omp"] != "OMP" {
+		t.Errorf("omp display_name = %q, want %q", displayNames["omp"], "OMP")
 	}
 	wantHistory := map[string]bool{}
 	for _, a := range testApp.agentsFor(t.TempDir()).Supported() {
@@ -303,6 +309,16 @@ func TestHistoryUploadJSONStreamDryRun(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(fx.stateDir, history.Dir)); !os.IsNotExist(err) {
 		t.Errorf("the dry run wrote history state: %v", err)
+	}
+
+	// Pin start.since literally with nine fractional digits (RFC3339Nano, not truncated to seconds).
+	const wantSince = "2026-08-01T12:34:56.123456789Z"
+	nanoOut, _, err := termaRun{}.exec(t, "history", "upload", "--dry-run", "--since", wantSince, "--json-stream")
+	if err != nil {
+		t.Fatalf("dry run with RFC3339Nano --since: %v\n%s", err, nanoOut)
+	}
+	if got := lineOf(t, streamLines(t, nanoOut), "start")["since"]; got != wantSince {
+		t.Errorf("start.since = %q, want exact 9-fractional-digit %q", got, wantSince)
 	}
 }
 
@@ -604,9 +620,11 @@ func TestParseHistoryActiveWindow(t *testing.T) {
 		"0":      0,
 		"0s":     0,
 		"0d":     0,
+		"0.0ns":  0,
 		"30s":    30 * time.Second,
 		"1000ms": time.Second,
 		"1h":     time.Hour,
+		"1.5h":   90 * time.Minute,
 		" 30m ":  30 * time.Minute,
 		"2d":     48 * time.Hour,
 	} {
@@ -614,12 +632,12 @@ func TestParseHistoryActiveWindow(t *testing.T) {
 			t.Errorf("%q = (%v, %v), want %v", spec, got, err, want)
 		}
 	}
-	for _, bad := range []string{"", "-1h", "-1d", "-500ms", "soon", "1x", "999999999d"} {
+	for _, bad := range []string{"", "-1h", "-1d", "-500ms", "-0.1ns", "soon", "1x", "999999999d"} {
 		if _, err := parseHistoryActiveWindow(bad); err == nil {
 			t.Errorf("%q: no error", bad)
 		}
 	}
-	for _, subSecond := range []string{"500ms", "1500ms", "1.5s", "1ms", "1ns"} {
+	for _, subSecond := range []string{"500ms", "1500ms", "1.5s", "1ms", "1ns", "0.1ns", "0.5ns", "0.0000000001s", "1.0000000001s"} {
 		err := func() error { _, e := parseHistoryActiveWindow(subSecond); return e }()
 		if err == nil || !strings.Contains(err.Error(), "whole seconds") {
 			t.Errorf("%q: err = %v, want whole seconds error", subSecond, err)

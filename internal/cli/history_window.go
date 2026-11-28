@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"strconv"
 	"strings"
@@ -10,6 +12,9 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
 // maxActiveWindowDays bounds --active-window in days, well inside time.Duration's ~292 years.
@@ -45,30 +50,94 @@ func parseHistorySince(spec string, now time.Time) (time.Time, error) {
 }
 
 // parseHistoryActiveWindow parses --active-window as a non-negative whole-second window
-// (1h, 30m, 30s, 2d, or 0). Sub-second durations are refused so active_window_seconds is
-// always exact.
+// (1h, 30m, 30s, 2d, or 0). Sub-second (including sub-nanosecond) durations are refused so
+// active_window_seconds is always exact.
 func parseHistoryActiveWindow(spec string) (time.Duration, error) {
 	s := strings.TrimSpace(spec)
 	var (
-		d  time.Duration
-		ok bool
+		d        time.Duration
+		exactSec *big.Rat
+		ok       bool
 	)
 	if days, found := strings.CutSuffix(s, "d"); found && days != "" {
 		if n, err := strconv.Atoi(days); err == nil && n <= maxActiveWindowDays && n >= -maxActiveWindowDays {
-			d, ok = time.Duration(n)*24*time.Hour, true
+			d, exactSec, ok = time.Duration(n)*24*time.Hour, big.NewRat(int64(n)*86400, 1), true
 		}
 	} else if parsed, err := time.ParseDuration(s); err == nil {
-		d, ok = parsed, true
+		if rat, ratOK := parseDurationExactSeconds(s); ratOK {
+			d, exactSec, ok = parsed, rat, true
+		}
 	}
 	switch {
 	case !ok:
 		return 0, fmt.Errorf("invalid --active-window %q: use a duration like 1h or 30m, or 0 to skip none", spec)
-	case d < 0:
+	case exactSec.Sign() < 0:
 		return 0, fmt.Errorf("invalid --active-window %q: the window cannot be negative", spec)
-	case d%time.Second != 0:
+	case !exactSec.IsInt() || d%time.Second != 0:
 		return 0, fmt.Errorf("invalid --active-window %q: must be whole seconds (e.g. 1h, 30m, 30s, or 0)", spec)
 	}
 	return d, nil
+}
+
+func parseDurationExactSeconds(s string) (*big.Rat, bool) {
+	if s == "" {
+		return nil, false
+	}
+	neg := false
+	if s[0] == '-' || s[0] == '+' {
+		neg = s[0] == '-'
+		s = s[1:]
+	}
+	if s == "0" {
+		return new(big.Rat), true
+	}
+	total := new(big.Rat)
+	for s != "" {
+		i := 0
+		for i < len(s) && ((s[i] >= '0' && s[i] <= '9') || s[i] == '.') {
+			i++
+		}
+		numStr := strings.TrimSuffix(s[:i], ".")
+		s = s[i:]
+		j := 0
+		for j < len(s) && (s[j] < '0' || s[j] > '9') && s[j] != '.' {
+			j++
+		}
+		unit := s[:j]
+		s = s[j:]
+		r, ok := new(big.Rat).SetString(numStr)
+		if !ok {
+			return nil, false
+		}
+		scale, ok := durationUnitSeconds(unit)
+		if !ok {
+			return nil, false
+		}
+		total.Add(total, r.Mul(r, scale))
+	}
+	if neg {
+		total.Neg(total)
+	}
+	return total, true
+}
+
+func durationUnitSeconds(u string) (*big.Rat, bool) {
+	switch u {
+	case "ns":
+		return big.NewRat(1, 1_000_000_000), true
+	case "us", "µs", "μs":
+		return big.NewRat(1, 1_000_000), true
+	case "ms":
+		return big.NewRat(1, 1_000), true
+	case "s":
+		return big.NewRat(1, 1), true
+	case "m":
+		return big.NewRat(60, 1), true
+	case "h":
+		return big.NewRat(3600, 1), true
+	default:
+		return nil, false
+	}
 }
 
 // historyUsageError reports arguments `history upload` does not take. A --json-stream run
@@ -78,9 +147,10 @@ func historyUsageError(cmd *cobra.Command, jsonStream bool, err error) error {
 	if !jsonStream && !argsAskForJSONStream(cmd.Flags(), os.Args[1:]) {
 		return err
 	}
-	s := newHistoryStream(cmd.Context(), cmd.OutOrStdout())
-	defer s.close()
-	return s.fail(cmd.ErrOrStderr(), err)
+	s := newHistoryStream(cmd.Context(), cmd.OutOrStdout(), nil)
+	ret := s.fail(cmd.ErrOrStderr(), err)
+	s.close()
+	return s.exitError(ret)
 }
 
 // argsAskForJSONStream reports whether args set --json-stream as a flag: not as the value of
@@ -115,4 +185,47 @@ func argsAskForJSONStream(flags *pflag.FlagSet, args []string) bool {
 		}
 	}
 	return asked
+}
+
+func checkStreamSignIn(dir, profile string) error {
+	ident, err := auth.LoadIdentity(dir, profile)
+	if errors.Is(err, auth.ErrNotLoggedIn) {
+		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrNotLoggedIn}
+	}
+	if err == nil && !ident.RetiredAt.IsZero() {
+		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrSignInRetired}
+	}
+	return nil
+}
+
+// confirmSignInLost re-reads the profile's stored sign-in before reporting signed_out.
+// A replacement valid sign-in, another account, or an environment mismatch returns nil so
+// it is not misclassified as a lost sign-in.
+func confirmSignInLost(dir, profile, authURL string) func(context.Context, string) error {
+	return func(_ context.Context, account string) error {
+		ident, err := auth.LoadIdentity(dir, profile)
+		if errors.Is(err, auth.ErrNotLoggedIn) {
+			return &history.SignInLostError{Err: auth.ErrNotLoggedIn}
+		}
+		if err != nil {
+			return nil
+		}
+		if account == "" {
+			return &history.SignInLostError{Err: auth.ErrNotLoggedIn}
+		}
+		if auth.AccountKey(ident.AuthURL, ident.UserID) != account || ident.CheckEnvironment(authURL) != nil {
+			return nil
+		}
+		if !ident.RetiredAt.IsZero() {
+			return &history.SignInRetiredError{Detail: auth.ErrSignInRetired.Error()}
+		}
+		cred, err := auth.LoadCredential(dir, profile)
+		if errors.Is(err, auth.ErrNotLoggedIn) {
+			return &history.SignInLostError{Err: err}
+		}
+		if err == nil && !cred.RetiredAt.IsZero() {
+			return &history.SignInRetiredError{Detail: auth.ErrSignInRetired.Error()}
+		}
+		return nil
+	}
 }

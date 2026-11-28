@@ -43,7 +43,9 @@ type Options struct {
 	MaxReqBytes      int
 	DryRun           bool
 	RetryFailed      bool // re-send sessions a team rejected before, with the in-progress ones
+	PlanFirst        bool // plan all teams before sending and emit plan (--json-stream only)
 	FailOnSignInLost bool // abort with SignInLostError on lost sign-in (--json-stream only)
+	CheckSignInLost  func(ctx context.Context, account string) error
 	Now              func() time.Time
 	Progress         func(ProgressEvent)
 }
@@ -132,6 +134,10 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		return sum, err
 	}
 	report(ProgressEvent{Kind: ProgressStart})
+	if err := ctx.Err(); err != nil {
+		sum.Interrupted = true
+		return sum, err
+	}
 
 	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyTeam, opts.ServerKeyAuthURL, now)
 	reachCache := map[string]familyVerdict{}
@@ -143,7 +149,6 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		return sum, err
 	}
 	report(ProgressEvent{Kind: ProgressDiscover, Total: sum.DiscoveredFiles, Skips: maps.Clone(sum.SkippedSessions)})
-	emitDiscoveryBlocked(held, report)
 
 	enrollmentIDs := make([]string, 0, len(buckets))
 	for id := range buckets {
@@ -151,15 +156,34 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	}
 	slices.Sort(enrollmentIDs)
 
+	orgBlocked := map[string]string{}
+	if !opts.PlanFirst {
+		for _, eid := range enrollmentIDs {
+			if err := ctx.Err(); err != nil {
+				sum.Interrupted = true
+				return sum, err
+			}
+			if err := runRouteLegacy(ctx, opts, existingStates, buckets[eid], activeWindow, maxReqBytes, cachedUserID, nowFn, report, orgBlocked, reachCache, &sum); err != nil {
+				if errors.Is(err, context.Canceled) {
+					sum.Interrupted = true
+				}
+				return sum, err
+			}
+		}
+		appendAgedOutFailures(opts.State.Teams, existingStates, labelFor, &sum)
+		return sum, nil
+	}
+
+	emitDiscoveryBlocked(held, report)
+
 	sortTeamIssues := func() {
 		slices.SortStableFunc(sum.TeamIssues, func(a, b TeamIssue) int {
 			return strings.Compare(a.EnrollmentID, b.EnrollmentID)
 		})
 	}
 
-	// Every team's plan, and what its server already holds, is known before the first
-	// session is sent, so the plan line can say how much is left in all.
-	orgBlocked := map[string]string{}
+	// Plan-first (--json-stream): every team's plan and server holdings are known before
+	// the first session is sent, so the plan line can say how much is left in all.
 	works := make([]*routeWork, 0, len(enrollmentIDs))
 	for _, eid := range enrollmentIDs {
 		if err := ctx.Err(); err != nil {
@@ -193,6 +217,10 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	}
 
 	for _, w := range works {
+		sum.Failed = append(sum.Failed, w.prevFailed...)
+		if len(w.resume)+len(w.upload) == 0 {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			sum.Interrupted = true
 			sortTeamIssues()
@@ -348,9 +376,9 @@ func discoverAndPlan(
 				if !rs.ok {
 					eid := rs.target.Team.EnrollmentID
 					teamBlocked := eid != "" && strings.HasPrefix(rs.skipReason, SkipTeamBlockedPrefix)
-					if !f.OutsideSince || (teamBlocked && resumableByRoute[eid][key]) {
+					if !f.OutsideSince || (opts.PlanFirst && teamBlocked && resumableByRoute[eid][key]) {
 						sum.addSkippedSegment(rs.skipReason, 1)
-						if teamBlocked {
+						if opts.PlanFirst && teamBlocked {
 							hr := held[eid]
 							if hr == nil {
 								hr = &heldRoute{

@@ -67,7 +67,6 @@ summary -o json prints), and error. The last line is always summary or error;
 if error is present it is last, and fatal errors before work begins emit no
 summary. Error codes and exit codes: upload_running 4, not_set_up 5,
 signed_out 6, and failed 1.`,
-		PersistentPreRunE: func(*cobra.Command, []string) error { return nil },
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.NoArgs(cmd, args); err != nil {
 				return historyUsageError(cmd, jsonStream, err)
@@ -76,7 +75,7 @@ signed_out 6, and failed 1.`,
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !jsonStream {
-				return app.runHistoryUpload(cmd, sinceSpec, activeWindowSpec, dryRun, retryFailed, nil)
+				return app.runHistoryUpload(cmd, cmd.Context(), sinceSpec, activeWindowSpec, dryRun, retryFailed, nil)
 			}
 			return app.runHistoryUploadStream(cmd, sinceSpec, activeWindowSpec, dryRun, retryFailed)
 		},
@@ -94,7 +93,7 @@ signed_out 6, and failed 1.`,
 
 // runHistoryUpload runs the upload, reporting to stream when it is not nil and to the
 // terminal otherwise.
-func (app *App) runHistoryUpload(cmd *cobra.Command, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool, stream *historyStream) error {
+func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool, stream *historyStream) error {
 	// git answers for the repository these name whatever folder is asked about, so every
 	// session's working directory would route as that one repository.
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"} {
@@ -128,9 +127,6 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, sinceSpec, activeWindowSpec
 		default:
 			return fmt.Errorf("history upload supports table and json output, not %s", format)
 		}
-	}
-	if app.dirErr != nil {
-		return app.dirErr
 	}
 
 	cfg, err := app.loadConfig()
@@ -187,13 +183,13 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, sinceSpec, activeWindowSpec
 	httpClient := history.NewHTTPClient()
 	defer httpClient.CloseIdleConnections()
 	transport := &history.Transport{
-		Version:          app.version,
-		HTTP:             httpClient,
-		SignIn:           signIn,
-		FailOnSignInLost: stream != nil,
+		Version: app.version,
+		HTTP:    httpClient,
+		SignIn:  signIn,
 	}
+	var checkSignInLost func(context.Context, string) error
 	if stream != nil && !serverKey {
-		transport.ClassifyNoToken = classifyHistoryNoToken(signIn)
+		checkSignInLost = confirmSignInLost(cfg.Dir, cfg.ProfileName, cfg.AuthURL)
 	}
 
 	var progress func(history.ProgressEvent)
@@ -212,7 +208,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, sinceSpec, activeWindowSpec
 		}
 	}
 
-	sum, uploadErr := history.Upload(cmd.Context(), history.Options{
+	sum, uploadErr := history.Upload(uploadCtx, history.Options{
 		StateDir:         app.stateDir,
 		Profile:          cfg.ProfileName,
 		Account:          lane,
@@ -255,7 +251,9 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, sinceSpec, activeWindowSpec
 		ActiveWindow:     &activeWindow,
 		DryRun:           dryRun,
 		RetryFailed:      retryFailed,
+		PlanFirst:        stream != nil,
 		FailOnSignInLost: stream != nil,
+		CheckSignInLost:  checkSignInLost,
 		Progress:         progress,
 	})
 

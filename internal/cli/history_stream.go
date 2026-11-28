@@ -11,7 +11,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
@@ -169,61 +168,52 @@ type streamWriteReq struct {
 const (
 	// historyStreamVersion is incremented only for breaking schema changes to --json-stream.
 	historyStreamVersion = 1
-	// cancelGracePeriod is how long a cancelled run keeps writing queued lines and the
-	// final summary or error line before giving up on a stalled stdout pipe.
+	// cancelGracePeriod bounds how long a post-cancel stdout write waits before giving up
+	// on a stalled pipe so upload.lock cannot remain held.
 	cancelGracePeriod = 250 * time.Millisecond
 )
 
+type streamAfterKey struct{}
+
+type streamAfterFunc func(time.Duration) (<-chan time.Time, func())
+
+func defaultStreamAfter(d time.Duration) (<-chan time.Time, func()) {
+	t := time.NewTimer(d)
+	return t.C, func() { t.Stop() }
+}
+
 // historyStream writes --json-stream lines through one dedicated writer goroutine. Before
-// ctx is cancelled, writes block normally; once ctx is cancelled, queued lines and the
-// final line share one cancelGracePeriod measured from the cancel before giving up so a
-// stalled pipe cannot keep upload.lock held.
+// ctx is cancelled, writes block normally; once ctx is cancelled, any in-flight write and
+// the final line each get a bounded cancelGracePeriod attempt before giving up so a
+// stalled pipe cannot keep upload.lock held. A non-cancel write error cancels onWriteErr
+// so the upload stops immediately.
 type historyStream struct {
 	ctx          context.Context
 	w            io.Writer
+	onWriteErr   func()
+	after        streamAfterFunc
 	reqs         chan streamWriteReq
 	writerDone   chan struct{}
-	graceExpired chan struct{}
-	stopGrace    chan struct{}
 	started      bool
 	finalWritten bool
 	gaveUp       bool
-	closed       bool
 	err          error
 }
 
-func newHistoryStream(ctx context.Context, w io.Writer) *historyStream {
-	return newHistoryStreamWithGrace(ctx, w, cancelGracePeriod)
-}
-
-func newHistoryStreamWithGrace(ctx context.Context, w io.Writer, grace time.Duration) *historyStream {
-	if ctx == nil {
-		ctx = context.Background()
+func newHistoryStream(ctx context.Context, w io.Writer, onWriteErr func()) *historyStream {
+	after := defaultStreamAfter
+	if fn, ok := ctx.Value(streamAfterKey{}).(streamAfterFunc); ok && fn != nil {
+		after = fn
 	}
 	s := &historyStream{
-		ctx:          ctx,
-		w:            w,
-		reqs:         make(chan streamWriteReq),
-		writerDone:   make(chan struct{}),
-		graceExpired: make(chan struct{}),
-		stopGrace:    make(chan struct{}),
+		ctx:        ctx,
+		w:          w,
+		onWriteErr: onWriteErr,
+		after:      after,
+		reqs:       make(chan streamWriteReq),
+		writerDone: make(chan struct{}),
 	}
 	go s.runWriter()
-	if ctx.Done() != nil {
-		go func() {
-			select {
-			case <-ctx.Done():
-				t := time.NewTimer(grace)
-				defer t.Stop()
-				select {
-				case <-t.C:
-					close(s.graceExpired)
-				case <-s.stopGrace:
-				}
-			case <-s.stopGrace:
-			}
-		}()
-	}
 	return s
 }
 
@@ -238,6 +228,23 @@ func (s *historyStream) runWriter() {
 	}
 }
 
+func (s *historyStream) failWrite(err error) {
+	if s.err == nil {
+		s.err = err
+	}
+	if s.onWriteErr != nil {
+		s.onWriteErr()
+	}
+}
+
+func (s *historyStream) finishWrite(err error) bool {
+	if err != nil {
+		s.failWrite(err)
+		return false
+	}
+	return true
+}
+
 func (s *historyStream) giveUp() {
 	s.gaveUp = true
 	if s.err == nil {
@@ -246,11 +253,6 @@ func (s *historyStream) giveUp() {
 }
 
 func (s *historyStream) close() {
-	if s.closed {
-		return
-	}
-	s.closed = true
-	close(s.stopGrace)
 	close(s.reqs)
 	if s.gaveUp {
 		return
@@ -267,37 +269,64 @@ func encodeStreamLine(v any) ([]byte, error) {
 }
 
 func (s *historyStream) write(v any) bool {
-	if s.gaveUp || s.closed || s.err != nil {
+	if s.gaveUp || s.err != nil {
 		return false
-	}
-	select {
-	case <-s.graceExpired:
-		s.giveUp()
-		return false
-	default:
 	}
 	data, err := encodeStreamLine(v)
 	if err != nil {
-		s.err = err
+		s.failWrite(err)
 		return false
 	}
 	req := streamWriteReq{data: data, done: make(chan error, 1)}
-	select {
-	case s.reqs <- req:
-	case <-s.graceExpired:
+	s.reqs <- req
+
+	var deadline <-chan time.Time
+	var stopTimer func()
+	startGrace := func() {
+		deadline, stopTimer = s.after(cancelGracePeriod)
+	}
+	defer func() {
+		if stopTimer != nil {
+			stopTimer()
+		}
+	}()
+
+	if s.ctx.Err() == nil {
+		select {
+		case err := <-req.done:
+			return s.finishWrite(err)
+		case <-s.ctx.Done():
+			startGrace()
+		}
+	} else {
+		startGrace()
+	}
+	if err, timedOut := awaitWriteOrGrace(req.done, deadline); timedOut {
 		s.giveUp()
 		return false
+	} else {
+		return s.finishWrite(err)
+	}
+}
+
+// awaitWriteOrGrace takes the writer's acknowledgement whenever it is ready alongside
+// deadline so a line whose bytes were fully delivered always counts as written.
+func awaitWriteOrGrace(done <-chan error, deadline <-chan time.Time) (err error, timedOut bool) {
+	select {
+	case err = <-done:
+		return err, false
+	default:
 	}
 	select {
-	case err := <-req.done:
-		if err != nil {
-			s.err = err
-			return false
+	case err = <-done:
+		return err, false
+	case <-deadline:
+		select {
+		case err = <-done:
+			return err, false
+		default:
+			return nil, true
 		}
-		return true
-	case <-s.graceExpired:
-		s.giveUp()
-		return false
 	}
 }
 
@@ -377,45 +406,31 @@ func (s *historyStream) fail(stderr io.Writer, err error) error {
 	return exitWith(exit)
 }
 
-func checkStreamSignIn(dir, profile string) error {
-	ident, err := auth.LoadIdentity(dir, profile)
-	if errors.Is(err, auth.ErrNotLoggedIn) {
-		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrNotLoggedIn}
+func (s *historyStream) exitError(err error) error {
+	if s.err != nil && !errors.Is(s.err, context.Canceled) {
+		return s.err
 	}
-	if err == nil && !ident.RetiredAt.IsZero() {
-		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrSignInRetired}
-	}
-	return nil
-}
-
-func classifyHistoryNoToken(signIn *signInSource) func(context.Context, string) error {
-	return func(context.Context, string) error {
-		err := signIn.LastLoss()
-		if errors.Is(err, auth.ErrSignInRetired) {
-			return &history.SignInRetiredError{Detail: err.Error()}
+	if !s.finalWritten {
+		if s.err != nil {
+			return s.err
 		}
-		if errors.Is(err, auth.ErrNotLoggedIn) {
-			return &history.SignInLostError{Err: err}
+		if err != nil {
+			return err
 		}
-		return nil
+		return errors.New("failed to write final stream line")
 	}
+	return err
 }
 
 func (app *App) runHistoryUploadStream(cmd *cobra.Command, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool) error {
-	stream := newHistoryStream(cmd.Context(), cmd.OutOrStdout())
-	defer stream.close()
-	err := app.runHistoryUpload(cmd, sinceSpec, activeWindowSpec, dryRun, retryFailed, stream)
+	signalCtx := cmd.Context()
+	uploadCtx, cancelUpload := context.WithCancel(signalCtx)
+	defer cancelUpload()
+	stream := newHistoryStream(signalCtx, cmd.OutOrStdout(), cancelUpload)
+	err := app.runHistoryUpload(cmd, uploadCtx, sinceSpec, activeWindowSpec, dryRun, retryFailed, stream)
 	if _, coded := exitCodeOf(err); err != nil && !coded && !errors.Is(err, context.Canceled) {
 		err = stream.fail(cmd.ErrOrStderr(), err)
 	}
 	stream.close()
-	if err == nil {
-		if stream.err != nil {
-			return stream.err
-		}
-		if !stream.finalWritten {
-			return errors.New("failed to write final stream line")
-		}
-	}
-	return err
+	return stream.exitError(err)
 }

@@ -68,363 +68,6 @@ func checkStreamPlanAccounting(t *testing.T, lines []map[string]any) {
 	}
 }
 
-// D1: Text mode and plain `-o json` behave as on main across refused refresh, sign-out
-// between steps, no token at send, discovery-blocked teams, stored earlier failures, and
-// resumed+candidate holdings failure.
-func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
-	t.Run("refused refresh at holdings", func(t *testing.T) {
-		for _, mode := range []string{"json", "text"} {
-			t.Run(mode, func(t *testing.T) {
-				fx := newHistoryFixture(t)
-				cred := storedSession(&fakeAuth{srv: fx.srv})
-				cred.ExpiresAt = time.Now().Add(-time.Hour)
-				if err := saveSignIn(fx.cfgDir, cred); err != nil {
-					t.Fatal(err)
-				}
-				fx.answer(func(f *historyFixture) {
-					f.refreshStatus = http.StatusUnauthorized
-					f.refreshBody = `{"error":{"code":"UNAUTHENTICATED","message":"refresh token expired"}}`
-				})
-				args := []string{"history", "upload"}
-				if mode == "json" {
-					args = append(args, "-o", "json")
-				}
-				out, stderr, err := termaRun{}.exec(t, args...)
-				if code, ok := exitCodeOf(err); !ok || code != 1 {
-					t.Fatalf("exit = %v, want exitWith(1)\nstdout:\n%s\nstderr:\n%s", err, out, stderr)
-				}
-				if mode == "json" {
-					const wantJSON = `{
-  "discovered_files": 2,
-  "sent_sessions": 0,
-  "sent_records": 0,
-  "sent_bytes": 0,
-  "planned": [
-    {
-      "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
-      "sessions": 1,
-      "records": 3,
-      "estimated_bytes": 0
-    },
-    {
-      "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
-      "sessions": 1,
-      "records": 3,
-      "estimated_bytes": 0
-    }
-  ],
-  "skipped_sessions": {
-    "deselected": 1,
-    "holdings_check_failed": 1
-  },
-  "team_issues": [
-    {
-      "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
-      "skipped": 1,
-      "reason": "holdings check failed: not logged in: refresh token expired (UNAUTHENTICATED): session expired, run ` + "`terma setup`" + `"
-    },
-    {
-      "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
-      "skipped": 1,
-      "reason": "active sign-in account changed during upload"
-    }
-  ]
-}
-`
-					if out != wantJSON {
-						t.Errorf("-o json =\n%s\nwant:\n%s", out, wantJSON)
-					}
-				} else {
-					const wantText = "Sent: 0 session(s), 0 records, 0 B\n" +
-						"Skipped sessions: deselected=1, holdings_check_failed=1\n" +
-						"Team issues:\n" +
-						"  - team-a (1 skipped): holdings check failed: not logged in: refresh token expired (UNAUTHENTICATED): session expired, run `terma setup`\n" +
-						"  - team-b (1 skipped): active sign-in account changed during upload\n"
-					if out != wantText {
-						t.Errorf("text stdout =\n%q\nwant:\n%q", out, wantText)
-					}
-					if !strings.Contains(stderr, "Checking team-a") || !strings.Contains(stderr, "skipped team-a: holdings check failed:") {
-						t.Errorf("text stderr mismatch:\n%s", stderr)
-					}
-				}
-			})
-		}
-	})
-
-	t.Run("sign-out between steps produces deselected team issue", func(t *testing.T) {
-		for _, mode := range []string{"json", "text"} {
-			t.Run(mode, func(t *testing.T) {
-				fx := newHistoryFixture(t)
-				fx.answer(func(f *historyFixture) {
-					f.onHoldings = func(proj string) {
-						if proj == "team-b" {
-							_ = auth.DeleteCredential(fx.cfgDir, config.DefaultProfile)
-						}
-					}
-				})
-				args := []string{"history", "upload"}
-				if mode == "json" {
-					args = append(args, "-o", "json")
-				}
-				out, stderr, err := termaRun{}.exec(t, args...)
-				if code, ok := exitCodeOf(err); !ok || code != 1 {
-					t.Fatalf("exit = %v, want exitWith(1)\nstdout:\n%s\nstderr:\n%s", err, out, stderr)
-				}
-				if mode == "json" {
-					const wantJSON = `{
-  "discovered_files": 2,
-  "sent_sessions": 0,
-  "sent_records": 0,
-  "sent_bytes": 0,
-  "planned": [
-    {
-      "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
-      "sessions": 1,
-      "records": 3,
-      "estimated_bytes": 0
-    },
-    {
-      "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
-      "sessions": 1,
-      "records": 3,
-      "estimated_bytes": 0
-    }
-  ],
-  "skipped_sessions": {
-    "deselected": 2
-  },
-  "team_issues": [
-    {
-      "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
-      "skipped": 1,
-      "reason": "active sign-in account changed during upload"
-    },
-    {
-      "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
-      "skipped": 1,
-      "reason": "active sign-in account changed during upload"
-    }
-  ]
-}
-`
-					if out != wantJSON {
-						t.Errorf("-o json =\n%s\nwant:\n%s", out, wantJSON)
-					}
-				} else {
-					const wantText = "Sent: 0 session(s), 0 records, 0 B\n" +
-						"Skipped sessions: deselected=2\n" +
-						"Team issues:\n" +
-						"  - team-a (1 skipped): active sign-in account changed during upload\n" +
-						"  - team-b (1 skipped): active sign-in account changed during upload\n"
-					if out != wantText {
-						t.Errorf("text stdout =\n%q\nwant:\n%q", out, wantText)
-					}
-				}
-			})
-		}
-	})
-
-	t.Run("no token at send produces send_failed team issue", func(t *testing.T) {
-		for _, mode := range []string{"json", "text"} {
-			t.Run(mode, func(t *testing.T) {
-				fx := newHistoryFixture(t)
-				if err := os.Remove(fx.cxPath); err != nil {
-					t.Fatal(err)
-				}
-				// Resume state skips holdings so BeforeAttempt passes with the stored identity and
-				// attempt 0 reaches Transport.credential -> signIn.Token() -> refresh refused -> ("", nil).
-				rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
-				rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
-				if err := history.SaveState(fx.stateDir, rs); err != nil {
-					t.Fatal(err)
-				}
-				cred := storedSession(&fakeAuth{srv: fx.srv})
-				cred.ExpiresAt = time.Now().Add(-time.Hour)
-				if err := saveSignIn(fx.cfgDir, cred); err != nil {
-					t.Fatal(err)
-				}
-				fx.answer(func(f *historyFixture) {
-					f.refreshStatus = http.StatusUnauthorized
-					f.refreshBody = `{"error":{"code":"UNAUTHENTICATED","message":"refresh revoked"}}`
-				})
-				args := []string{"history", "upload"}
-				if mode == "json" {
-					args = append(args, "-o", "json")
-				}
-				out, stderr, err := termaRun{}.exec(t, args...)
-				if code, ok := exitCodeOf(err); !ok || code != 1 {
-					t.Fatalf("exit = %v, want exitWith(1)\nstdout:\n%s\nstderr:\n%s", err, out, stderr)
-				}
-				if mode == "json" {
-					const wantJSON = `{
-  "discovered_files": 1,
-  "sent_sessions": 0,
-  "sent_records": 0,
-  "sent_bytes": 0,
-  "planned": [
-    {
-      "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
-      "sessions": 1,
-      "resume_sessions": 1,
-      "records": 3,
-      "estimated_bytes": 0
-    }
-  ],
-  "skipped_sessions": {
-    "send_failed": 1
-  },
-  "team_issues": [
-    {
-      "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
-      "skipped": 1,
-      "reason": "no active sign-in token for this account"
-    }
-  ]
-}
-`
-					if out != wantJSON {
-						t.Errorf("-o json =\n%s\nwant:\n%s", out, wantJSON)
-					}
-				} else {
-					const wantText = "Sent: 0 session(s), 0 records, 0 B\n" +
-						"Skipped sessions: send_failed=1\n" +
-						"Team issues:\n" +
-						"  - team-a (1 skipped): no active sign-in token for this account\n"
-					if out != wantText {
-						t.Errorf("text stdout =\n%q\nwant:\n%q", out, wantText)
-					}
-				}
-			})
-		}
-	})
-
-	t.Run("discovery-blocked team matches main golden output with no extra stderr line", func(t *testing.T) {
-		fx := newHistoryFixture(t)
-		if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-			for i := range s.Teams {
-				if s.Teams[i].TeamID == "team-a" {
-					s.Teams[i].Refusals = 1
-				}
-			}
-			return nil
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Remove(fx.cxPath); err != nil {
-			t.Fatal(err)
-		}
-
-		const wantText = "Sent: 0 session(s), 0 records, 0 B\nSkipped segments: team_blocked:suspended=1\n"
-		out, stderr, err := termaRun{}.exec(t, "history", "upload")
-		if err != nil {
-			t.Fatalf("text upload: %v\nstdout:\n%s\nstderr:\n%s", err, out, stderr)
-		}
-		if out != wantText {
-			t.Errorf("text stdout =\n%q\nwant:\n%q", out, wantText)
-		}
-		if stderr != "" {
-			t.Errorf("text stderr = %q, want empty (no extra skipped line for discovery-blocked team)", stderr)
-		}
-
-		const wantJSON = `{
-  "discovered_files": 1,
-  "sent_sessions": 0,
-  "sent_records": 0,
-  "sent_bytes": 0,
-  "skipped_segments": {
-    "team_blocked:suspended": 1
-  }
-}
-`
-		jsonOut, jsonStderr, err := termaRun{}.exec(t, "history", "upload", "-o", "json")
-		if err != nil {
-			t.Fatalf("json upload: %v\n%s", err, jsonOut)
-		}
-		if jsonOut != wantJSON {
-			t.Errorf("-o json =\n%s\nwant:\n%s", jsonOut, wantJSON)
-		}
-		if jsonStderr != "" {
-			t.Errorf("-o json stderr = %q, want empty", jsonStderr)
-		}
-	})
-
-	t.Run("stored earlier failure golden in text and json", func(t *testing.T) {
-		fx := newHistoryFixture(t)
-		if err := os.Remove(fx.cxPath); err != nil {
-			t.Fatal(err)
-		}
-		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
-		rs.MarkFailed("claude", "11111111-1111-1111-1111-111111111111", time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC), "HTTP 400: bad payload", 2)
-		if err := history.SaveState(fx.stateDir, rs); err != nil {
-			t.Fatal(err)
-		}
-
-		const wantText = "Sent: 0 session(s), 0 records, 0 B\n" +
-			"Skipped sessions: failed_previously=1\n" +
-			"Failed sessions (1):\n" +
-			"  - team-a claude:11111111-1111-1111-1111-111111111111 [previous run]: HTTP 400: bad payload\n" +
-			"Run `terma history upload --retry-failed` to try failed sessions again.\n"
-		out, stderr, err := termaRun{}.exec(t, "history", "upload")
-		if err != nil {
-			t.Fatalf("text upload: %v\n%s", err, out)
-		}
-		if out != wantText || stderr != "" {
-			t.Errorf("text stdout=\n%q\nwant=\n%q\nstderr=%q", out, wantText, stderr)
-		}
-
-		const wantJSON = `{
-  "discovered_files": 1,
-  "sent_sessions": 0,
-  "sent_records": 0,
-  "sent_bytes": 0,
-  "skipped_sessions": {
-    "failed_previously": 1
-  },
-  "failed": [
-    {
-      "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
-      "source_system": "claude",
-      "session_id": "11111111-1111-1111-1111-111111111111",
-      "reason": "HTTP 400: bad payload",
-      "rejected_records": 2,
-      "previously": true,
-      "failed_at": "2026-11-20T10:00:00Z"
-    }
-  ]
-}
-`
-		jsonOut, _, err := termaRun{}.exec(t, "history", "upload", "-o", "json")
-		if err != nil {
-			t.Fatalf("json upload: %v\n%s", err, jsonOut)
-		}
-		if jsonOut != wantJSON {
-			t.Errorf("-o json =\n%s\nwant:\n%s", jsonOut, wantJSON)
-		}
-	})
-}
-
 type hookWriter struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -446,12 +89,54 @@ func (w *hookWriter) String() string {
 	return w.buf.String()
 }
 
-// D2: Single writer with one grace period after cancel; process never exits 0 without a
-// complete final line.
+// withStreamAfterCtx injects a test clock into ctx so cancel-grace tests run
+// deterministically without mutating package state or sleeping against wall time.
+func withStreamAfterCtx(ctx context.Context, fn streamAfterFunc) context.Context {
+	return context.WithValue(ctx, streamAfterKey{}, fn)
+}
+
+// assertSummaryInterrupted checks the literal JSON wire key "interrupted" (not only the
+// Go struct field) on the stream's final summary line.
+func assertSummaryInterrupted(t *testing.T, rawOut string, want bool) {
+	t.Helper()
+	raw := strings.TrimRight(rawOut, "\n")
+	lastRaw := raw[strings.LastIndex(raw, "\n")+1:]
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(lastRaw), &obj); err != nil {
+		t.Fatalf("parse summary line %q: %v", lastRaw, err)
+	}
+	if obj["type"] != "summary" {
+		t.Fatalf("last line type = %v, want summary (%s)", obj["type"], lastRaw)
+	}
+	sumObj, ok := obj["summary"].(map[string]any)
+	if !ok {
+		t.Fatalf("summary object missing in %s", lastRaw)
+	}
+	got, present := sumObj["interrupted"]
+	if want {
+		if !present || got != true || !strings.Contains(lastRaw, `"interrupted":true`) {
+			t.Errorf("summary wire line missing literal \"interrupted\":true: %s", lastRaw)
+		}
+	} else if present && got != false {
+		t.Errorf("summary wire line has unexpected interrupted=%v: %s", got, lastRaw)
+	}
+}
+
+// D2 + R3: Single writer with per-submission bounded grace after cancel; ack wins over
+// timer; signal exit code beats exitWith(1) when cancel prevents the final line; non-cancel
+// write errors stop the upload; process never exits 0 without a complete final line.
 func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 	t.Run("cancel during write still ends on complete summary when reader drains within grace", func(t *testing.T) {
 		fx := newHistoryFixture(t)
-		ctx, cancel := context.WithCancel(context.Background())
+		graceStarted := make(chan struct{}, 4)
+		graceCh := make(chan time.Time)
+		ctx, cancel := context.WithCancel(withStreamAfterCtx(context.Background(), func(time.Duration) (<-chan time.Time, func()) {
+			select {
+			case graceStarted <- struct{}{}:
+			default:
+			}
+			return graceCh, func() {}
+		}))
 		defer cancel()
 
 		var w hookWriter
@@ -460,8 +145,7 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			if !blocked && bytes.Contains(p, []byte(`"type":"session_start"`)) {
 				blocked = true
 				cancel()
-				// Reader drains 20ms after cancel, well inside the 250ms grace period.
-				time.Sleep(20 * time.Millisecond)
+				<-graceStarted
 			}
 			w.mu.Lock()
 			defer w.mu.Unlock()
@@ -472,17 +156,10 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			t.Fatalf("err = %v, want context.Canceled\nstdout:\n%s", err, w.String())
 		}
 		lines := streamLines(t, w.String())
-		last := lines[len(lines)-1]
-		if last["type"] != "summary" {
+		if last := lines[len(lines)-1]; last["type"] != "summary" {
 			t.Fatalf("last line = %v, want complete summary (types=%s)", last, streamTypes(lines))
 		}
-		var sum history.Summary
-		if err := json.Unmarshal([]byte(summaryOf(t, w.String())), &sum); err != nil {
-			t.Fatal(err)
-		}
-		if !sum.Interrupted {
-			t.Errorf("summary.Interrupted = false, want true")
-		}
+		assertSummaryInterrupted(t, w.String(), true)
 		// Never hit /v1/logs because cancel happened during session_start write.
 		if fx.receivedBy("team-a") != 0 {
 			t.Errorf("received team-a = %d, want 0", fx.receivedBy("team-a"))
@@ -491,18 +168,26 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 
 	t.Run("session whose last request succeeded before cancel emits session_done matching summary", func(t *testing.T) {
 		fx := newHistoryFixture(t)
-		ctx, cancel := context.WithCancel(context.Background())
+		graceStarted := make(chan struct{}, 4)
+		graceCh := make(chan time.Time)
+		ctx, cancel := context.WithCancel(withStreamAfterCtx(context.Background(), func(time.Duration) (<-chan time.Time, func()) {
+			select {
+			case graceStarted <- struct{}{}:
+			default:
+			}
+			return graceCh, func() {}
+		}))
 		defer cancel()
 
 		var w hookWriter
 		cancelled := false
 		w.fn = func(p []byte) (int, error) {
-			// Cancel right as session_done is about to be written (after the HTTP 200 completed)
-			// and hold the pipe briefly before draining within the grace period.
+			// Cancel right as session_done is about to be written (after HTTP 200 completed)
+			// and drain once the grace timer is armed.
 			if !cancelled && bytes.Contains(p, []byte(`"type":"session_done"`)) {
 				cancelled = true
 				cancel()
-				time.Sleep(20 * time.Millisecond)
+				<-graceStarted
 			}
 			w.mu.Lock()
 			defer w.mu.Unlock()
@@ -521,10 +206,10 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 				doneBytes += l["sent_bytes"].(float64)
 			}
 		}
-		last := lines[len(lines)-1]
-		if last["type"] != "summary" {
+		if last := lines[len(lines)-1]; last["type"] != "summary" {
 			t.Fatalf("last line = %v, want summary (types=%s)", last, streamTypes(lines))
 		}
+		assertSummaryInterrupted(t, w.String(), true)
 		var sum history.Summary
 		if err := json.Unmarshal([]byte(summaryOf(t, w.String())), &sum); err != nil {
 			t.Fatal(err)
@@ -534,9 +219,12 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 		}
 	})
 
-	t.Run("reader that never drains after cancel gets non-zero exit", func(t *testing.T) {
-		newHistoryFixture(t)
-		ctx, cancel := context.WithCancel(context.Background())
+	t.Run("reader that never drains after cancel gets non-zero exit and releases lock", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		graceCh := make(chan time.Time)
+		ctx, cancel := context.WithCancel(withStreamAfterCtx(context.Background(), func(time.Duration) (<-chan time.Time, func()) {
+			return graceCh, func() {}
+		}))
 		defer cancel()
 
 		unblock := make(chan struct{})
@@ -545,6 +233,7 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 		w.fn = func(p []byte) (int, error) {
 			if bytes.Contains(p, []byte(`"type":"summary"`)) {
 				cancel()
+				close(graceCh)
 				<-unblock
 				return 0, io.ErrClosedPipe
 			}
@@ -552,9 +241,178 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			defer w.mu.Unlock()
 			return w.buf.Write(p)
 		}
+		_, err := execWith(t, ctx, &w, "history", "upload", "--json-stream")
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled when summary write times out after cancel", err)
+		}
+		if _, coded := exitCodeOf(err); coded {
+			t.Errorf("err = %v unexpectedly carries exitCode (would mask signal exit code)", err)
+		}
+		unlock, lockErr := history.LockUpload(fx.stateDir, fx.account, config.DefaultProfile)
+		if lockErr != nil {
+			t.Fatalf("upload.lock still held after blocked stdout gave up: %v", lockErr)
+		}
+		unlock()
+	})
+
+	t.Run("existing exitWith(1) does not mask signal code when cancel prevents writing summary", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		fx.answer(func(f *historyFixture) {
+			f.logsStatus = map[string]int{"team-a": http.StatusBadRequest}
+		})
+		graceCh := make(chan time.Time)
+		ctx, cancel := context.WithCancel(withStreamAfterCtx(context.Background(), func(time.Duration) (<-chan time.Time, func()) {
+			return graceCh, func() {}
+		}))
+		defer cancel()
+
+		unblock := make(chan struct{})
+		defer close(unblock)
+		var w hookWriter
+		w.fn = func(p []byte) (int, error) {
+			if bytes.Contains(p, []byte(`"type":"summary"`)) {
+				cancel()
+				close(graceCh)
+				<-unblock
+				return 0, io.ErrClosedPipe
+			}
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return w.buf.Write(p)
+		}
+		_, err := execWith(t, ctx, &w, "history", "upload", "--json-stream")
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled (not exitWith(1)) when cancel prevented final summary", err)
+		}
+		if _, coded := exitCodeOf(err); coded {
+			t.Errorf("err = %v carries exitCode, want uncoded context.Canceled so Execute exits 130/143", err)
+		}
+	})
+
+	t.Run("writer ack wins over already-ready grace timer so delivered summary exits 0", func(t *testing.T) {
+		// Pin the ack-vs-timer tie-break deterministically across 1000 iterations with both
+		// channels ready simultaneously.
+		for range 1000 {
+			done := make(chan error, 1)
+			done <- nil
+			deadline := make(chan time.Time, 1)
+			deadline <- time.Now()
+			if err, timedOut := awaitWriteOrGrace(done, deadline); err != nil || timedOut {
+				t.Fatalf("awaitWriteOrGrace(ready done, ready deadline) = (%v, %v), want (nil, false)", err, timedOut)
+			}
+		}
+
+		// End-to-end: cancelling right after plan in a dry run still writes the final
+		// summary cleanly and exits 0 (non-interrupted).
+		newHistoryFixture(t)
+		graceCh := make(chan time.Time)
+		ctx, cancel := context.WithCancel(withStreamAfterCtx(context.Background(), func(time.Duration) (<-chan time.Time, func()) {
+			return graceCh, func() {}
+		}))
+		defer cancel()
+
+		var w hookWriter
+		w.fn = func(p []byte) (int, error) {
+			w.mu.Lock()
+			n, err := w.buf.Write(p)
+			w.mu.Unlock()
+			if bytes.Contains(p, []byte(`"type":"plan"`)) {
+				cancel()
+			}
+			return n, err
+		}
 		_, err := execWith(t, ctx, &w, "history", "upload", "--dry-run", "--json-stream")
-		if err == nil {
-			t.Fatal("err = nil, want non-zero error when summary write times out after cancel")
+		if err != nil {
+			t.Fatalf("err = %v, want nil when non-interrupted summary bytes were fully delivered\nstdout:\n%s", err, w.String())
+		}
+		lines := streamLines(t, w.String())
+		if last := lines[len(lines)-1]; last["type"] != "summary" {
+			t.Fatalf("last line = %v, want complete summary", last)
+		}
+		assertSummaryInterrupted(t, w.String(), false)
+	})
+
+	t.Run("delayed refresh interrupt still gives final summary its own attempt", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		cred := storedSession(&fakeAuth{srv: fx.srv})
+		cred.ExpiresAt = time.Now().Add(-time.Hour)
+		if err := saveSignIn(fx.cfgDir, cred); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		fx.answer(func(f *historyFixture) {
+			f.refreshStatus = http.StatusOK
+			f.refreshBody = fmt.Sprintf(`{"access_token":"tok-refreshed","refresh_token":"rt-2","expires_in":3600,"token_type":"Bearer","session_id":%q}`, cred.SessionID)
+			f.onRefresh = func(_ context.Context) {
+				cancel()
+				// Exceed cancelGracePeriod before returning to prove summary gets a fresh
+				// attempt measured from its own submission rather than from cancel().
+				time.Sleep(cancelGracePeriod + 60*time.Millisecond)
+			}
+		})
+
+		var w hookWriter
+		_, err := execWith(t, ctx, &w, "history", "upload", "--json-stream")
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled\nstdout:\n%s", err, w.String())
+		}
+		lines := streamLines(t, w.String())
+		if got := streamTypes(lines); got != "start discover holdings summary" {
+			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, "start discover holdings summary", w.String())
+		}
+		assertSummaryInterrupted(t, w.String(), true)
+	})
+
+	t.Run("late signal when no upload remains is a normal completion", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		fx.answer(func(f *historyFixture) {
+			f.held = map[string][]map[string]any{
+				"team-b": {{"source_system": "codex", "session_id": "22222222-2222-2222-2222-222222222222"}},
+			}
+		})
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		var w hookWriter
+		w.fn = func(p []byte) (int, error) {
+			w.mu.Lock()
+			n, err := w.buf.Write(p)
+			w.mu.Unlock()
+			// Team A's sole planned upload just finished; team B has nothing to send.
+			if bytes.Contains(p, []byte(`"type":"session_done"`)) {
+				cancel()
+			}
+			return n, err
+		}
+		_, err := execWith(t, ctx, &w, "history", "upload", "--json-stream")
+		if err != nil {
+			t.Fatalf("err = %v, want nil (normal completion when nothing remained)\nstdout:\n%s", err, w.String())
+		}
+		lines := streamLines(t, w.String())
+		if last := lines[len(lines)-1]; last["type"] != "summary" {
+			t.Fatalf("last line = %v, want summary (types=%s)", last, streamTypes(lines))
+		}
+		assertSummaryInterrupted(t, w.String(), false)
+		if fx.receivedBy("team-a") != 1 || fx.receivedBy("team-b") != 0 {
+			t.Errorf("received team-a=%d team-b=%d, want 1/0", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+		}
+	})
+
+	t.Run("non-cancel stdout write error on first write stops uploads and exits non-zero", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		var w hookWriter
+		w.fn = func([]byte) (int, error) {
+			return 0, io.ErrClosedPipe
+		}
+		_, err := execWith(t, context.Background(), &w, "history", "upload", "--json-stream")
+		if !errors.Is(err, io.ErrClosedPipe) {
+			t.Fatalf("err = %v, want io.ErrClosedPipe", err)
+		}
+		if fx.holdingsCalls() != 0 || fx.receivedBy("team-a") != 0 || fx.receivedBy("team-b") != 0 {
+			t.Errorf("upload continued after stdout write error: holdings=%d team-a=%d team-b=%d",
+				fx.holdingsCalls(), fx.receivedBy("team-a"), fx.receivedBy("team-b"))
 		}
 	})
 
@@ -625,7 +483,7 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Resume state skips holdings so BeforeAttempt passes and attempt 0 hits
-		// Transport.credential -> signIn.Token() -> refresh refused -> ("", nil) -> ClassifyNoToken.
+		// Transport.credential -> signIn.Token() -> refresh refused -> ("", nil) -> CheckSignInLost (confirmSignInLost).
 		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
 		rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 		if err := history.SaveState(fx.stateDir, rs); err != nil {
@@ -701,8 +559,7 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 	})
 }
 
-// D4: Pre-stream errors (--output= with empty value and directory-resolution failure) emit
-// an error line in --json-stream mode.
+// R2: Pre-stream flag conflict (--output= with empty value) emits an error line in --json-stream mode.
 func TestHistoryUploadJSONStreamD4PreStreamErrors(t *testing.T) {
 	t.Run("empty --output= is rejected", func(t *testing.T) {
 		newHistoryFixture(t)
@@ -716,30 +573,6 @@ func TestHistoryUploadJSONStreamD4PreStreamErrors(t *testing.T) {
 		}
 		if code, msg := lastError(t, out); code != "failed" || !strings.Contains(msg, "--output") {
 			t.Errorf("error = (%q, %q), want failed mentioning --output", code, msg)
-		}
-	})
-
-	t.Run("directory resolution error emits stream error", func(t *testing.T) {
-		useDirs(t, "", "")
-		testApp.dirErr = errors.New("resolve config directory: $HOME is not defined")
-		defer func() { testApp.dirErr = nil }()
-
-		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
-		if code, ok := exitCodeOf(err); !ok || code != 1 {
-			t.Fatalf("exit = %v, want 1\n%s", err, out)
-		}
-		lines := streamLines(t, out)
-		if got := streamTypes(lines); got != "error" {
-			t.Fatalf("lines = %q, want %q\n%s", got, "error", out)
-		}
-		if code, msg := lastError(t, out); code != "failed" || !strings.Contains(msg, "$HOME is not defined") {
-			t.Errorf("error = (%q, %q), want failed with dirErr message", code, msg)
-		}
-
-		// Text mode still fails with the uncoded dirErr.
-		_, _, textErr := termaRun{}.exec(t, "history", "upload")
-		if textErr == nil || !strings.Contains(textErr.Error(), "$HOME is not defined") {
-			t.Errorf("text mode err = %v, want dirErr", textErr)
 		}
 	})
 }
@@ -967,5 +800,295 @@ func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
 			t.Errorf("team_blocked = %v, want team-a upload send_failed skipped=1", b)
 		}
 		checkStreamPlanAccounting(t, lines)
+	})
+}
+
+// R4: Replacing the sign-in with another valid session for the same user mid-run is NOT
+// misclassified as signed_out (exit 6).
+func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
+	t.Run("re-login with new session id mid-run continues without signed_out", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		fx.answer(func(f *historyFixture) {
+			f.onHoldings = func(proj string) {
+				if proj == "team-b" {
+					replacement := storedSession(&fakeAuth{srv: fx.srv})
+					replacement.SessionID = "sess-replacement-mid-run"
+					replacement.AccessToken = "tok-replacement"
+					_ = saveSignIn(fx.cfgDir, replacement)
+				}
+			}
+		})
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if err != nil {
+			t.Fatalf("unexpected error: %v\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		if last := lines[len(lines)-1]; last["type"] != "summary" {
+			t.Fatalf("last line = %v, want summary (not error signed_out)\n%s", last, out)
+		}
+		checkStreamPlanAccounting(t, lines)
+		var sum history.Summary
+		if err := json.Unmarshal([]byte(summaryOf(t, out)), &sum); err != nil {
+			t.Fatal(err)
+		}
+		if sum.SentSessions != 2 {
+			t.Errorf("sent_sessions = %d, want 2", sum.SentSessions)
+		}
+	})
+
+	t.Run("session-id mismatch with valid replacement session on disk does not return SignInLostError", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		replacement := storedSession(&fakeAuth{srv: fx.srv})
+		replacement.SessionID = "sess-replacement-mid-run"
+		replacement.AccessToken = "tok-replacement-valid"
+		if err := saveSignIn(fx.cfgDir, replacement); err != nil {
+			t.Fatal(err)
+		}
+		// Simulate relay_signin.go returning ("", nil) on a transient session-id mismatch
+		// while a valid replacement session is stored on disk; confirmSignInLost must
+		// re-read identity/credential and return nil so Transport reports TransientError
+		// rather than SignInLostError.
+		signIn := &stubEmptySignIn{account: fx.account}
+		tr := &history.Transport{
+			Version:        "test",
+			HTTP:           fx.srv.Client(),
+			SignIn:         signIn,
+			InitialBackoff: time.Millisecond,
+			MaxBackoff:     time.Millisecond,
+			Sleep:          func(context.Context, time.Duration) error { return nil },
+		}
+		err := tr.NewRoutePacer().Send(context.Background(), history.SendRequest{
+			Endpoint:         fx.srv.URL,
+			TeamID:           "team-a",
+			Account:          fx.account,
+			Body:             []byte("payload"),
+			FailOnSignInLost: true,
+			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL),
+		})
+		var lost *history.SignInLostError
+		var transient *history.TransientError
+		if errors.As(err, &lost) {
+			t.Fatalf("Transport.Send = SignInLostError (%v), replacement sign-in must not be classified as signed_out", err)
+		}
+		if !errors.As(err, &transient) {
+			t.Fatalf("Transport.Send = %v, want *history.TransientError", err)
+		}
+		// Contrast: deleting the credential causes the same hook to report SignInLostError.
+		if err := auth.DeleteCredential(fx.cfgDir, config.DefaultProfile); err != nil {
+			t.Fatal(err)
+		}
+		err = tr.NewRoutePacer().Send(context.Background(), history.SendRequest{
+			Endpoint:         fx.srv.URL,
+			TeamID:           "team-a",
+			Account:          fx.account,
+			Body:             []byte("payload"),
+			FailOnSignInLost: true,
+			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL),
+		})
+		if !errors.As(err, &lost) {
+			t.Fatalf("after DeleteCredential, Transport.Send = %v, want *history.SignInLostError", err)
+		}
+	})
+
+	t.Run("confirmSignInLost returns nil when replacement valid session is on disk", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		replacement := storedSession(&fakeAuth{srv: fx.srv})
+		replacement.SessionID = "sess-replacement-2"
+		if err := saveSignIn(fx.cfgDir, replacement); err != nil {
+			t.Fatal(err)
+		}
+		check := confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL)
+		if got := check(context.Background(), fx.account); got != nil {
+			t.Errorf("confirmSignInLost = %v, want nil for valid replacement session", got)
+		}
+	})
+}
+
+type stubEmptySignIn struct{ account string }
+
+func (s *stubEmptySignIn) Account() string                               { return s.account }
+func (s *stubEmptySignIn) Token(context.Context, string) (string, error) { return "", nil }
+func (s *stubEmptySignIn) Refused(context.Context, string)               {}
+func (s *stubEmptySignIn) Retired(string)                                {}
+
+// R1 + R5: Pin every row of R1's table in --json-stream mode (complementary to
+// TestHistoryUploadD1TextAndJSONMatchMain for text and -o json).
+func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
+	t.Run("row 1 sign-out during team B holdings", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		fx.answer(func(f *historyFixture) {
+			f.onHoldings = func(proj string) {
+				if proj == "team-b" {
+					_ = auth.DeleteCredential(fx.cfgDir, config.DefaultProfile)
+				}
+			}
+		})
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != 6 {
+			t.Fatalf("exit = %v, want 6\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		if got := streamTypes(lines); got != "start discover holdings holdings plan summary error" {
+			t.Fatalf("lines = %q\n%s", got, out)
+		}
+		if code, _ := lastError(t, out); code != "signed_out" {
+			t.Errorf("code = %q, want signed_out", code)
+		}
+		if fx.receivedBy("team-a") != 0 || fx.receivedBy("team-b") != 0 {
+			t.Errorf("sent team-a=%d team-b=%d, want 0/0 in plan-first stream mode", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+		}
+	})
+
+	t.Run("row 2 resumed plus candidate with holdings 503 uploads resumed session", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		if err := os.Remove(fx.cxPath); err != nil {
+			t.Fatal(err)
+		}
+		oldTime := time.Now().UTC().Add(-3 * time.Hour)
+		p2 := filepath.Join(filepath.Dir(fx.ccPath), "11111111-1111-1111-1111-111111111112.jsonl")
+		if err := os.WriteFile(p2, []byte(makeClaudeTranscript("11111111-1111-1111-1111-111111111112", fx.repoA, oldTime)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Chtimes(p2, oldTime, oldTime)
+		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
+		rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
+		if err := history.SaveState(fx.stateDir, rs); err != nil {
+			t.Fatal(err)
+		}
+		fx.answer(func(f *historyFixture) {
+			f.holdingsStatus = map[string]int{"team-a": http.StatusServiceUnavailable}
+		})
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != 1 {
+			t.Fatalf("exit = %v, want 1\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		const want = "start discover holdings team_blocked plan session_start session_done summary"
+		if got := streamTypes(lines); got != want {
+			t.Fatalf("lines = %q, want %q\n%s", got, want, out)
+		}
+		if b := lines[3]; b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
+			t.Errorf("team_blocked = %v, want plan holdings_check_failed skipped=1", b)
+		}
+		if p := lines[4]; p["sessions"] != float64(1) {
+			t.Errorf("plan = %v, want 1 planned (resumed) session", p)
+		}
+		checkStreamPlanAccounting(t, lines)
+		var sum history.Summary
+		if err := json.Unmarshal([]byte(summaryOf(t, out)), &sum); err != nil {
+			t.Fatal(err)
+		}
+		if sum.SentSessions != 1 || sum.SkippedSessions[history.SkipHoldingsFailed] != 1 {
+			t.Errorf("summary = %+v, want sent_sessions=1 holdings_check_failed=1", sum)
+		}
+	})
+
+	t.Run("row 3 successful two-team upload", func(t *testing.T) {
+		newHistoryFixture(t)
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if err != nil {
+			t.Fatalf("err = %v\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		const want = "start discover holdings holdings plan session_start session_done session_start session_done summary"
+		if got := streamTypes(lines); got != want {
+			t.Fatalf("lines = %q, want %q\n%s", got, want, out)
+		}
+		checkStreamPlanAccounting(t, lines)
+	})
+
+	t.Run("row 4 late ORG_NOT_ACCESSIBLE on team B blocks both teams in plan", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
+			for i := range s.Teams {
+				s.Teams[i].OrganizationID = "org-shared"
+				s.Teams[i].Policy.OrganizationID = "org-shared"
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		fx.answer(func(f *historyFixture) {
+			f.holdingsStatus = map[string]int{"team-b": http.StatusForbidden}
+			f.holdingsBody = map[string]string{"team-b": `{"error":{"code":"PERMISSION_DENIED","reason":"ORG_NOT_ACCESSIBLE","message":"organization is not accessible"}}`}
+		})
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != 1 {
+			t.Fatalf("exit = %v, want 1\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		if got := streamTypes(lines); got != "start discover holdings holdings team_blocked team_blocked plan summary" {
+			t.Fatalf("lines = %q\n%s", got, out)
+		}
+		if fx.receivedBy("team-a") != 0 || fx.receivedBy("team-b") != 0 {
+			t.Errorf("received team-a=%d team-b=%d, want 0/0", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+		}
+		checkStreamPlanAccounting(t, lines)
+	})
+
+	t.Run("row 5 team A first send returns SIGN_IN_RETIRED after planning A and B", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		fx.answer(func(f *historyFixture) {
+			f.logsStatus = map[string]int{"team-a": http.StatusUnauthorized}
+			f.logsBody = map[string]string{"team-a": `{"message":"sign-in retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`}
+		})
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != 6 {
+			t.Fatalf("exit = %v, want 6\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		if got := streamTypes(lines); got != "start discover holdings holdings plan session_start summary error" {
+			t.Fatalf("lines = %q\n%s", got, out)
+		}
+		if code, _ := lastError(t, out); code != "signed_out" {
+			t.Errorf("code = %q, want signed_out", code)
+		}
+		// Plan-first planned both A and B before sending A.
+		sumLine := lines[len(lines)-2]["summary"].(map[string]any)
+		planned := sumLine["planned"].([]any)
+		if len(planned) != 2 {
+			t.Errorf("planned len = %d, want 2 (A and B in plan-first stream mode)", len(planned))
+		}
+	})
+
+	t.Run("row 6 discovery-blocked resumable session outside since", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		if err := os.Remove(fx.cxPath); err != nil {
+			t.Fatal(err)
+		}
+		veryOld := time.Now().UTC().Add(-10 * 24 * time.Hour)
+		if err := os.Chtimes(fx.ccPath, veryOld, veryOld); err != nil {
+			t.Fatal(err)
+		}
+		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
+		rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
+		if err := history.SaveState(fx.stateDir, rs); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
+			for i := range s.Teams {
+				if s.Teams[i].TeamID == "team-a" {
+					s.Teams[i].Refusals = 1
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--since", "24h", "--json-stream")
+		if err != nil {
+			t.Fatalf("err = %v\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		if got := streamTypes(lines); got != "start discover team_blocked plan summary" {
+			t.Fatalf("lines = %q\n%s", got, out)
+		}
+		var sum history.Summary
+		if err := json.Unmarshal([]byte(summaryOf(t, out)), &sum); err != nil {
+			t.Fatal(err)
+		}
+		if sum.SkippedSegments["team_blocked:suspended"] != 1 {
+			t.Errorf("skipped_segments = %v, want team_blocked:suspended=1", sum.SkippedSegments)
+		}
 	})
 }

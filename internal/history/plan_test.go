@@ -118,6 +118,7 @@ func TestPlanStopsATeamWholeWhenItCannotBeSent(t *testing.T) {
 			State: st, ReloadState: reload, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: holdings,
 			Transport:   &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "acc1", tokens: []string{"t1"}}, BytesPerSec: 1 << 30},
 			EndpointFor: func(string) string { return srv.URL },
+			PlanFirst:   true,
 			Now:         func() time.Time { return now },
 			Progress:    func(ev ProgressEvent) { events = append(events, ev) },
 		})
@@ -225,6 +226,7 @@ func TestPlannedSessionSkippedDuringUploadIsReported(t *testing.T) {
 		StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
 		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
 		Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+		PlanFirst: true,
 		Now:       func() time.Time { return now },
 		Progress:  func(ev ProgressEvent) { events = append(events, ev) },
 	})
@@ -284,6 +286,7 @@ func TestPlanStopsATeamWithoutItsServerKey(t *testing.T) {
 		State:        st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil),
 		Holdings:  checkerFunc(func(team routing.Team) error { asked = append(asked, team.TeamID); return nil }),
 		Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+		PlanFirst: true,
 		Now:       func() time.Time { return now },
 		Progress:  func(ev ProgressEvent) { events = append(events, ev) },
 	})
@@ -377,6 +380,7 @@ func TestUploadSplitTranscriptDeduplicatesSourceBytes(t *testing.T) {
 		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
 		Transport:   &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "acc1", tokens: []string{"t-split"}}, BytesPerSec: 1 << 30},
 		EndpointFor: func(string) string { return srv.URL },
+		PlanFirst:   true,
 		Now:         func() time.Time { return now },
 		Progress:    func(ev ProgressEvent) { events = append(events, ev) },
 	})
@@ -422,6 +426,7 @@ func TestUploadTeamBlockedAtDiscoveryEmitsRouteBlocked(t *testing.T) {
 		StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
 		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
 		Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+		PlanFirst: true,
 		Now:       func() time.Time { return now },
 		Progress:  func(ev ProgressEvent) { events = append(events, ev) },
 	})
@@ -488,6 +493,7 @@ func TestUploadDiscoveryBlockedTwoTeamsSorted(t *testing.T) {
 			StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
 			State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
 			Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+			PlanFirst: true,
 			Now:       func() time.Time { return now },
 			Progress: func(ev ProgressEvent) {
 				if ev.Kind == ProgressRouteBlocked {
@@ -509,17 +515,7 @@ func TestUploadDiscoveryBlockedTwoTeamsSorted(t *testing.T) {
 func TestUploadDiscoveryBlockedResumableOutsideSince(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
-	st.Teams[0].Refusals = 1
-
-	// Seed an unfinished (in_progress) session whose file is older than --since.
-	rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
-	rs.MarkInProgress("claude", "s-old-resume", now.Add(-48*time.Hour), 1, 100, time.Time{})
-	if err := SaveState(stateDir, rs); err != nil {
-		t.Fatal(err)
-	}
 	src := &stubHistorySource{
 		source: "claude",
 		files: []agents.HistoryFile{
@@ -530,66 +526,91 @@ func TestUploadDiscoveryBlockedResumableOutsideSince(t *testing.T) {
 		},
 	}
 
-	var blocked []ProgressEvent
-	sum, err := Upload(context.Background(), Options{
-		StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
-		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
-		Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
-		Now:       func() time.Time { return now },
-		Progress: func(ev ProgressEvent) {
-			if ev.Kind == ProgressRouteBlocked {
-				blocked = append(blocked, ev)
+	for _, tc := range []struct {
+		name      string
+		planFirst bool
+	}{
+		{name: "stream mode records discovery block", planFirst: true},
+		{name: "legacy mode matches main without skipped segment", planFirst: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			stateDir := t.TempDir()
+			st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+			st.Teams[0].Refusals = 1
+			rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
+			rs.MarkInProgress("claude", "s-old-resume", now.Add(-48*time.Hour), 1, 100, time.Time{})
+			if err := SaveState(stateDir, rs); err != nil {
+				t.Fatal(err)
 			}
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(blocked) != 1 || blocked[0].EnrollmentID != "enr-team-a" || blocked[0].Phase != BlockPhaseDiscovery ||
-		blocked[0].SkipReason != "team_blocked:suspended" || blocked[0].Skipped != 1 {
-		t.Fatalf("blocked = %+v, want one discovery team_blocked:suspended event skipping 1", blocked)
-	}
-	if sum.SkippedSegments["team_blocked:suspended"] != 1 {
-		t.Errorf("SkippedSegments = %v, want team_blocked:suspended=1", sum.SkippedSegments)
-	}
-	if len(sum.TeamIssues) != 0 {
-		t.Errorf("TeamIssues = %+v, want empty for discovery-phase hold", sum.TeamIssues)
-	}
-	after, found, err := LoadState(stateDir, "acc1", "default", "enr-team-a", "team-a")
-	if err != nil || !found || !after.IsInProgress(SessionKey("claude", "s-old-resume")) {
-		t.Fatalf("resume state not preserved while blocked: found=%v err=%v", found, err)
-	}
 
-	// Once the team is unblocked, a second run resumes and uploads the older session.
-	st.Teams[0].Refusals = 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
-	defer srv.Close()
-	sum2, err := Upload(context.Background(), Options{
-		StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
-		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
-		Transport:   &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{tokens: []string{"tok"}, account: "acc1"}, BytesPerSec: 1 << 30},
-		EndpointFor: func(string) string { return srv.URL },
-		Now:         func() time.Time { return now },
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sum2.SentSessions != 1 {
-		t.Errorf("second run SentSessions = %d, want 1", sum2.SentSessions)
+			var blocked []ProgressEvent
+			sum, err := Upload(context.Background(), Options{
+				StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
+				State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
+				Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+				PlanFirst: tc.planFirst,
+				Now:       func() time.Time { return now },
+				Progress: func(ev ProgressEvent) {
+					if ev.Kind == ProgressRouteBlocked {
+						blocked = append(blocked, ev)
+					}
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.planFirst {
+				if len(blocked) != 1 || blocked[0].EnrollmentID != "enr-team-a" || blocked[0].Phase != BlockPhaseDiscovery ||
+					blocked[0].SkipReason != "team_blocked:suspended" || blocked[0].Skipped != 1 {
+					t.Fatalf("blocked = %+v, want one discovery team_blocked:suspended event skipping 1", blocked)
+				}
+				if sum.SkippedSegments["team_blocked:suspended"] != 1 {
+					t.Errorf("SkippedSegments = %v, want team_blocked:suspended=1", sum.SkippedSegments)
+				}
+			} else {
+				if len(blocked) != 0 {
+					t.Fatalf("legacy mode emitted blocked = %+v, want none", blocked)
+				}
+				if len(sum.SkippedSegments) != 0 {
+					t.Errorf("legacy mode SkippedSegments = %v, want empty to match main", sum.SkippedSegments)
+				}
+			}
+			if len(sum.TeamIssues) != 0 {
+				t.Errorf("TeamIssues = %+v, want empty for discovery-phase hold", sum.TeamIssues)
+			}
+			after, found, err := LoadState(stateDir, "acc1", "default", "enr-team-a", "team-a")
+			if err != nil || !found || !after.IsInProgress(SessionKey("claude", "s-old-resume")) {
+				t.Fatalf("resume state not preserved while blocked: found=%v err=%v", found, err)
+			}
+
+			// Once the team is unblocked, a second run resumes and uploads the older session.
+			st.Teams[0].Refusals = 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+			defer srv.Close()
+			sum2, err := Upload(context.Background(), Options{
+				StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
+				State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
+				Transport:   &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{tokens: []string{"tok"}, account: "acc1"}, BytesPerSec: 1 << 30},
+				EndpointFor: func(string) string { return srv.URL },
+				PlanFirst:   tc.planFirst,
+				Now:         func() time.Time { return now },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sum2.SentSessions != 1 {
+				t.Errorf("second run SentSessions = %d, want 1", sum2.SentSessions)
+			}
+		})
 	}
 }
 
-func TestUploadResumedPlusHoldingsFailSingleTeamIssue(t *testing.T) {
+func TestUploadResumedStillUploadsWhenHoldingsFails(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
-	rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
-	rs.MarkInProgress("claude", "s-resume", now.Add(-time.Hour), 1, 100, time.Time{})
-	if err := SaveState(stateDir, rs); err != nil {
-		t.Fatal(err)
-	}
 	src := &stubHistorySource{
 		source: "claude",
 		files: []agents.HistoryFile{
@@ -601,25 +622,124 @@ func TestUploadResumedPlusHoldingsFailSingleTeamIssue(t *testing.T) {
 			"s-new":    {makeNativeSegment("claude", "s-new", repoA, "n", now.Add(-4*time.Hour))},
 		},
 	}
+
+	for _, tc := range []struct {
+		name      string
+		planFirst bool
+	}{
+		{name: "legacy mode", planFirst: false},
+		{name: "stream mode", planFirst: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			stateDir := t.TempDir()
+			rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
+			rs.MarkInProgress("claude", "s-resume", now.Add(-time.Hour), 1, 100, time.Time{})
+			if err := SaveState(stateDir, rs); err != nil {
+				t.Fatal(err)
+			}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer srv.Close()
+			var events []ProgressEvent
+			sum, err := Upload(context.Background(), Options{
+				StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
+				State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil),
+				Holdings:    checkerFunc(func(routing.Team) error { return errors.New("backend 503") }),
+				Transport:   &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "acc1", tokens: []string{"t1"}}, BytesPerSec: 1 << 30},
+				EndpointFor: func(string) string { return srv.URL },
+				PlanFirst:   tc.planFirst,
+				Now:         func() time.Time { return now },
+				Progress:    func(ev ProgressEvent) { events = append(events, ev) },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sum.SentSessions != 1 {
+				t.Errorf("SentSessions = %d, want 1 (resumed session uploads even when holdings fails)", sum.SentSessions)
+			}
+			if len(sum.TeamIssues) != 1 || sum.TeamIssues[0].Skipped != 1 || sum.SkippedSessions[SkipHoldingsFailed] != 1 {
+				t.Fatalf("issues = %+v skipped = %v, want 1 TeamIssue skipping only the 1 new candidate", sum.TeamIssues, sum.SkippedSessions)
+			}
+			if tc.planFirst {
+				plan := checkPlanAccounting(t, events)
+				if plan.Sessions != 1 {
+					t.Errorf("plan.Sessions = %d, want 1 (the resumed session)", plan.Sessions)
+				}
+			}
+		})
+	}
+}
+
+func TestUploadLateCancelAfterAllWorkDoneIsNotInterrupted(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+	repoB := initTestGitRepo(t, "https://github.com/org-b/repo-b.git")
+	stA := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	stB := singleTeamRoutingState(now, "acc1", "org-b", "team-b", "github.com/org-b/repo-b", true, true)
+	st := routing.State{Account: "acc1", Teams: []routing.Team{stA.Teams[0], stB.Teams[0]}}
+	src := &stubHistorySource{
+		source: "claude",
+		files: []agents.HistoryFile{
+			{SourceSystem: "claude", SessionID: "sa1", ModTime: now.Add(-4 * time.Hour)},
+			{SourceSystem: "claude", SessionID: "sb1", ModTime: now.Add(-3 * time.Hour)},
+		},
+		segments: map[string][]agents.HistorySegment{
+			"sa1": {makeNativeSegment("claude", "sa1", repoA, "a", now.Add(-4*time.Hour))},
+			"sb1": {makeNativeSegment("claude", "sb1", repoB, "b", now.Add(-3*time.Hour))},
+		},
+	}
+	// Team B's only session is already held, so team B has nothing to upload after team A finishes.
+	holdings := holdingsFunc(func(_ context.Context, team routing.Team, _ []string) (HeldSet, error) {
+		hs := NewHeldSet()
+		if team.TeamID == "team-b" {
+			hs.Add("claude", "sb1")
+		}
+		return hs, nil
+	})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	var events []ProgressEvent
-	sum, err := Upload(context.Background(), Options{
-		StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
-		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil),
-		Holdings:  checkerFunc(func(routing.Team) error { return errors.New("backend 503") }),
-		Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
-		Now:       func() time.Time { return now },
-		Progress:  func(ev ProgressEvent) { events = append(events, ev) },
+	sum, err := Upload(ctx, Options{
+		StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
+		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: holdings,
+		Transport:   &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "acc1", tokens: []string{"t1"}}, BytesPerSec: 1 << 30},
+		EndpointFor: func(string) string { return srv.URL },
+		PlanFirst:   true,
+		Now:         func() time.Time { return now },
+		Progress: func(ev ProgressEvent) {
+			events = append(events, ev)
+			if ev.Kind == ProgressSessionDone {
+				cancel()
+			}
+		},
 	})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("err = %v, want nil when cancel arrives with no upload remaining", err)
 	}
-	if len(sum.TeamIssues) != 1 || sum.TeamIssues[0].Skipped != 2 || sum.SkippedSessions[SkipHoldingsFailed] != 2 {
-		t.Fatalf("issues = %+v skipped = %v, want 1 TeamIssue skipping both sessions", sum.TeamIssues, sum.SkippedSessions)
+	if sum.Interrupted {
+		t.Errorf("sum.Interrupted = true, want false when no upload remained for team B")
+	}
+	if sum.SentSessions != 1 {
+		t.Errorf("sum.SentSessions = %d, want 1", sum.SentSessions)
 	}
 	plan := checkPlanAccounting(t, events)
-	if plan.Sessions != 0 {
-		t.Errorf("plan.Sessions = %d, want 0", plan.Sessions)
+	if plan.Sessions != 1 {
+		t.Errorf("plan.Sessions = %d, want 1", plan.Sessions)
 	}
+}
+
+type holdingsFunc func(context.Context, routing.Team, []string) (HeldSet, error)
+
+func (f holdingsFunc) Check(ctx context.Context, team routing.Team, ids []string) (HeldSet, error) {
+	return f(ctx, team, ids)
 }
 
 func TestUploadSignInLostPaths(t *testing.T) {
@@ -643,12 +763,33 @@ func TestUploadSignInLostPaths(t *testing.T) {
 			StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
 			State: st, Sources: []agents.HistorySource{makeSrc()}, Filter: relay.NewContentFilter(nil),
 			Holdings:         checkerFunc(func(routing.Team) error { return auth.ErrNotLoggedIn }),
-			Transport:        &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30, FailOnSignInLost: true},
+			Transport:        &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+			PlanFirst:        true,
 			FailOnSignInLost: true,
 			Now:              func() time.Time { return now },
 		})
 		if _, ok := errors.AsType[*SignInLostError](err); !ok {
 			t.Fatalf("err = %v, want *SignInLostError", err)
+		}
+	})
+
+	t.Run("holdings returns ErrNotLoggedIn with replacement sign-in is not SignInLostError", func(t *testing.T) {
+		t.Parallel()
+		sum, err := Upload(context.Background(), Options{
+			StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
+			State: st, Sources: []agents.HistorySource{makeSrc()}, Filter: relay.NewContentFilter(nil),
+			Holdings:         checkerFunc(func(routing.Team) error { return auth.ErrNotLoggedIn }),
+			Transport:        &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+			PlanFirst:        true,
+			FailOnSignInLost: true,
+			CheckSignInLost:  func(context.Context, string) error { return nil },
+			Now:              func() time.Time { return now },
+		})
+		if err != nil {
+			t.Fatalf("err = %v, want nil (holdings_check_failed, not SignInLostError)", err)
+		}
+		if len(sum.TeamIssues) != 1 || sum.SkippedSessions[SkipHoldingsFailed] != 1 {
+			t.Fatalf("issues = %+v skipped = %v, want 1 holdings_check_failed issue", sum.TeamIssues, sum.SkippedSessions)
 		}
 	})
 
@@ -683,7 +824,8 @@ func TestUploadSignInLostPaths(t *testing.T) {
 				}
 				return routing.State{}, auth.ErrNotLoggedIn
 			},
-			Transport:        &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30, FailOnSignInLost: true},
+			Transport:        &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+			PlanFirst:        true,
 			FailOnSignInLost: true,
 			Now:              func() time.Time { return now },
 		})
@@ -728,14 +870,14 @@ func TestUploadSignInLostPaths(t *testing.T) {
 			State: st, Sources: []agents.HistorySource{makeSrc()}, Filter: relay.NewContentFilter(nil),
 			Holdings: stubHoldings{},
 			Transport: &Transport{
-				Version:          "test",
-				HTTP:             srv.Client(),
-				SignIn:           &fakeSignIn{account: "acc1"},
-				BytesPerSec:      1 << 30,
-				FailOnSignInLost: true,
-				ClassifyNoToken:  func(context.Context, string) error { return &SignInLostError{Err: auth.ErrNotLoggedIn} },
+				Version:     "test",
+				HTTP:        srv.Client(),
+				SignIn:      &fakeSignIn{account: "acc1"},
+				BytesPerSec: 1 << 30,
 			},
+			PlanFirst:        true,
 			FailOnSignInLost: true,
+			CheckSignInLost:  func(context.Context, string) error { return &SignInLostError{Err: auth.ErrNotLoggedIn} },
 			EndpointFor:      func(string) string { return srv.URL },
 			Now:              func() time.Time { return now },
 		})
@@ -755,16 +897,16 @@ func TestUploadSignInLostPaths(t *testing.T) {
 			State: st, Sources: []agents.HistorySource{makeSrc()}, Filter: relay.NewContentFilter(nil),
 			Holdings: stubHoldings{},
 			Transport: &Transport{
-				Version:          "test",
-				HTTP:             srv.Client(),
-				SignIn:           &fakeSignIn{account: "acc1"},
-				BytesPerSec:      1 << 30,
-				InitialBackoff:   time.Millisecond,
-				MaxRetries:       1,
-				FailOnSignInLost: true,
-				ClassifyNoToken:  func(context.Context, string) error { return nil },
+				Version:        "test",
+				HTTP:           srv.Client(),
+				SignIn:         &fakeSignIn{account: "acc1"},
+				BytesPerSec:    1 << 30,
+				InitialBackoff: time.Millisecond,
+				MaxRetries:     1,
 			},
+			PlanFirst:        true,
 			FailOnSignInLost: true,
+			CheckSignInLost:  func(context.Context, string) error { return nil },
 			EndpointFor:      func(string) string { return srv.URL },
 			Now:              func() time.Time { return now },
 		})

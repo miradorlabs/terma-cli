@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -87,8 +88,10 @@ type historyFixture struct {
 	logsBody       map[string]string
 	refreshStatus  int
 	refreshBody    string
+	onRefresh      func(ctx context.Context)
 	onHoldings     func(proj string)
 	onLogs         func(proj string)
+	onLogsCtx      func(ctx context.Context, proj string)
 }
 
 // answer sets what the fake API answers from now on.
@@ -152,8 +155,11 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 		switch r.URL.Path {
 		case "/v1/auth/user/token":
 			fx.mu.Lock()
-			status, body := fx.refreshStatus, fx.refreshBody
+			status, body, hook := fx.refreshStatus, fx.refreshBody, fx.onRefresh
 			fx.mu.Unlock()
+			if hook != nil {
+				hook(r.Context())
+			}
 			if status == 0 {
 				http.NotFound(w, r)
 				return
@@ -200,13 +206,16 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 			}
 			proj := r.Header.Get(sendas.ProjectHeader)
 			fx.mu.Lock()
-			status, respBody, hook := fx.logsStatus[proj], fx.logsBody[proj], fx.onLogs
+			status, respBody, hook, ctxHook := fx.logsStatus[proj], fx.logsBody[proj], fx.onLogs, fx.onLogsCtx
 			if status == 0 {
 				fx.received[proj] = append(fx.received[proj], &logs)
 			}
 			fx.mu.Unlock()
 			if hook != nil {
 				hook(proj)
+			}
+			if ctxHook != nil {
+				ctxHook(r.Context(), proj)
 			}
 			if status != 0 {
 				if respBody != "" {

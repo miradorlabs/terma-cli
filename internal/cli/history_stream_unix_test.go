@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -63,6 +64,23 @@ func pipeWritable(f *os.File) (bool, error) {
 	return writable, pollErr
 }
 
+// pipeUnreadBytes returns the number of unread bytes currently buffered in the OS pipe
+// read end via FIONREAD.
+func pipeUnreadBytes(f *os.File) (int, error) {
+	rc, err := f.SyscallConn()
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	var ioctlErr error
+	if err := rc.Control(func(fd uintptr) {
+		n, ioctlErr = unix.IoctlGetInt(int(fd), fionreadIoctl)
+	}); err != nil {
+		return 0, err
+	}
+	return n, ioctlErr
+}
+
 // saveFileBackedSignIn writes the fixture's sign-in into user-credentials.json so a child
 // terma binary reads it without touching the host system keychain.
 func saveFileBackedSignIn(t *testing.T, fx *historyFixture) {
@@ -76,22 +94,28 @@ func saveFileBackedSignIn(t *testing.T, fx *historyFixture) {
 	}
 }
 
-// Interrupting a --json-stream upload with SIGINT ends with a summary whose "interrupted"
-// is true (and no error line) and process exit code 130.
-func TestHistoryUploadJSONStreamInterruptExit130(t *testing.T) {
+// runStreamSignalInterrupt runs `terma history upload --json-stream` in a subprocess, waits
+// until /v1/logs is in flight, sends sig, and waits until the child's HTTP request context
+// cancels before the server handler returns, verifying exit code and literal "interrupted":true.
+func runStreamSignalInterrupt(t *testing.T, sig os.Signal, wantCode int) {
+	t.Helper()
 	bin := termaBinary(t)
 	fx := newHistoryFixture(t)
 	saveFileBackedSignIn(t, fx)
 
 	hitLogs := make(chan struct{}, 1)
-	releaseLogs := make(chan struct{})
 	fx.answer(func(f *historyFixture) {
-		f.onLogs = func(string) {
+		f.onLogsCtx = func(reqCtx context.Context, _ string) {
 			select {
 			case hitLogs <- struct{}{}:
 			default:
 			}
-			<-releaseLogs
+			// Wait deterministically for the child to cancel the in-flight HTTP request in
+			// response to the signal rather than racing a 200 response ahead of signal handling.
+			select {
+			case <-reqCtx.Done():
+			case <-time.After(15 * time.Second):
+			}
 		}
 	})
 
@@ -112,51 +136,54 @@ func TestHistoryUploadJSONStreamInterruptExit130(t *testing.T) {
 	select {
 	case <-hitLogs:
 	case <-time.After(10 * time.Second):
-		close(releaseLogs)
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		t.Fatalf("timed out waiting for upload to reach /v1/logs\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
 	}
 
-	if err := cmd.Process.Signal(os.Interrupt); err != nil {
-		close(releaseLogs)
-		t.Fatalf("signal interrupt: %v", err)
+	if err := cmd.Process.Signal(sig); err != nil {
+		t.Fatalf("signal %v: %v", sig, err)
 	}
-	close(releaseLogs)
 
 	waitErr := cmd.Wait()
 	var exitErr *exec.ExitError
-	if !errors.As(waitErr, &exitErr) || exitErr.ExitCode() != 130 {
-		t.Fatalf("exit = %v, want exit code 130\nstdout:\n%s\nstderr:\n%s", waitErr, stdout.String(), stderr.String())
+	if !errors.As(waitErr, &exitErr) || exitErr.ExitCode() != wantCode {
+		t.Fatalf("exit = %v, want exit code %d\nstdout:\n%s\nstderr:\n%s", waitErr, wantCode, stdout.String(), stderr.String())
 	}
 
 	lines := streamLines(t, stdout.String())
-	last := lines[len(lines)-1]
-	if last["type"] != "summary" {
+	if last := lines[len(lines)-1]; last["type"] != "summary" {
 		t.Fatalf("last line = %v, want summary (types=%s)", last, streamTypes(lines))
 	}
-	var sum history.Summary
-	if err := json.Unmarshal([]byte(summaryOf(t, stdout.String())), &sum); err != nil {
-		t.Fatal(err)
-	}
-	if !sum.Interrupted {
-		t.Errorf("summary.Interrupted = false, want true\nstdout:\n%s", stdout.String())
-	}
+	assertSummaryInterrupted(t, stdout.String(), true)
+}
+
+// Interrupting a --json-stream upload with SIGINT ends with a summary whose wire key
+// "interrupted" is true (and no error line) and process exit code 130.
+func TestHistoryUploadJSONStreamInterruptExit130(t *testing.T) {
+	runStreamSignalInterrupt(t, os.Interrupt, 130)
+}
+
+// Interrupting a --json-stream upload with SIGTERM ends with a summary whose wire key
+// "interrupted" is true (and no error line) and process exit code 143.
+func TestHistoryUploadJSONStreamInterruptExit143(t *testing.T) {
+	runStreamSignalInterrupt(t, syscall.SIGTERM, 143)
 }
 
 // A reader that stops draining stdout must not keep upload.lock held after an interrupt:
-// once signalled, the process gives up on blocked stdout writes after its grace period,
-// releases the lock, and exits 130.
+// once the OS pipe is provably full at capacity and the child is blocked in write(1),
+// sending SIGINT makes the child give up after cancelGracePeriod, release the lock, and exit 130.
 func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 	bin := termaBinary(t)
 	fx := newHistoryFixture(t)
 	saveFileBackedSignIn(t, fx)
 
-	// Create enough sessions so stream lines overflow any OS pipe buffer (~16 KiB on macOS,
-	// ~64 KiB on Linux) and block stdout writes while upload.lock is held.
+	// 600 sessions emit ~240 KiB of stream lines, far exceeding both macOS's expanded
+	// 64 KiB pipe (BIG_PIPE_SIZE) and Linux's 64 KiB pipe buffer.
+	const totalSessions = 600
 	oldTime := time.Now().UTC().Add(-4 * time.Hour)
 	projectDir := filepath.Dir(fx.ccPath)
-	for i := range 350 {
+	for i := range totalSessions {
 		sid := fmt.Sprintf("33333333-3333-3333-3333-%012d", i)
 		p := filepath.Join(projectDir, sid+".jsonl")
 		content := strings.Join([]string{
@@ -224,30 +251,50 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 		t.Fatalf("timed out waiting for start line (stderr=%q)", stderr.String())
 	}
 
-	// Stop reading pr and wait deterministically until the OS pipe buffer is full (POLLOUT clears).
+	// Stop reading pr and wait until the pipe reaches full capacity (>= 65,000 bytes unread,
+	// POLLOUT clear) AND unread bytes + uploaded session count stop growing for 150ms,
+	// proving the child is blocked in write(1) rather than still expanding the pipe.
 	fillDeadline := time.NewTimer(30 * time.Second)
 	defer fillDeadline.Stop()
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
+	lastUnread, lastSent, stableTicks := -1, -1, 0
 	for {
+		unread, ioctlErr := pipeUnreadBytes(pr)
+		if ioctlErr != nil {
+			_ = cmd.Process.Kill()
+			<-done
+			t.Fatalf("FIONREAD pipe: %v", ioctlErr)
+		}
 		writable, pollErr := pipeWritable(pw)
 		if pollErr != nil {
 			_ = cmd.Process.Kill()
 			<-done
 			t.Fatalf("poll pipe: %v", pollErr)
 		}
-		if !writable {
-			break
+		sent := fx.receivedBy("team-a")
+		if unread >= 65000 && !writable && unread == lastUnread && sent == lastSent {
+			stableTicks++
+			if stableTicks >= 15 {
+				break
+			}
+		} else {
+			lastUnread, lastSent, stableTicks = unread, sent, 0
 		}
 		select {
 		case err := <-done:
-			t.Fatalf("child exited before filling stdout pipe: %v (sent=%d, stderr=%q)", err, fx.receivedBy("team-a"), stderr.String())
+			t.Fatalf("child exited before blocking on full stdout pipe: %v (unread=%d sent=%d stderr=%q)", err, unread, sent, stderr.String())
 		case <-fillDeadline.C:
 			_ = cmd.Process.Kill()
 			<-done
-			t.Fatalf("timed out waiting for stdout pipe to fill (sent=%d, stderr=%q)", fx.receivedBy("team-a"), stderr.String())
+			t.Fatalf("timed out waiting for child to block on full stdout pipe (unread=%d writable=%v sent=%d stderr=%q)", unread, writable, sent, stderr.String())
 		case <-ticker.C:
 		}
+	}
+	if lastSent >= totalSessions {
+		_ = cmd.Process.Kill()
+		<-done
+		t.Fatalf("child already uploaded %d/%d sessions before pipe blocked", lastSent, totalSessions)
 	}
 	// Close parent's write end before signalling so only the child owns it.
 	_ = pw.Close()
@@ -262,10 +309,10 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 		if !errors.As(waitErr, &exitErr) || exitErr.ExitCode() != 130 {
 			t.Fatalf("exit = %v, want 130; stderr=%q", waitErr, stderr.String())
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(5 * time.Second):
 		_ = cmd.Process.Kill()
 		<-done
-		t.Fatalf("process hung on unread stdout pipe after SIGINT; stderr=%q", stderr.String())
+		t.Fatalf("process hung on full unread stdout pipe after SIGINT (unread=%d sent=%d); stderr=%q", lastUnread, lastSent, stderr.String())
 	}
 
 	// Lock must be released immediately after exit.
@@ -276,8 +323,8 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 	unlock()
 }
 
-// D4: When HOME and config/state directory variables are unset, `terma history upload --json-stream`
-// still emits a JSON error line on stdout and exits 1; text mode prints Error: to stderr and exits 1.
+// R2: When HOME and config/state directory variables are unset, `terma` fails before any
+// command runs (matching main): empty stdout, the directory error on stderr, exit 1.
 func TestHistoryUploadJSONStreamHomeUnsetSubprocess(t *testing.T) {
 	bin := termaBinary(t)
 	var cleanEnv []string
@@ -290,46 +337,33 @@ func TestHistoryUploadJSONStreamHomeUnsetSubprocess(t *testing.T) {
 		cleanEnv = append(cleanEnv, kv)
 	}
 
-	t.Run("json-stream emits error line and exits 1", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, bin, "history", "upload", "--json-stream")
-		cmd.Env = cleanEnv
-		var stdout, stderr bytes.Buffer
-		cmd.Stdout = &stdout
-		cmd.Stderr = &stderr
-		err := cmd.Run()
-		var exitErr *exec.ExitError
-		if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
-			t.Fatalf("exit = %v, want 1\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
-		}
-		lines := streamLines(t, stdout.String())
-		if got := streamTypes(lines); got != "error" {
-			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, "error", stdout.String())
-		}
-		if code, msg := lastError(t, stdout.String()); code != "failed" || msg == "" {
-			t.Errorf("error = (%q, %q), want failed with non-empty message", code, msg)
-		}
-	})
-
-	t.Run("text mode prints Error on stderr and exits 1", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, bin, "history", "upload")
-		cmd.Env = cleanEnv
-		var stdout, stderr bytes.Buffer
-		cmd.Stdout = &stdout
-		cmd.Stderr = &stderr
-		err := cmd.Run()
-		var exitErr *exec.ExitError
-		if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
-			t.Fatalf("exit = %v, want 1\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
-		}
-		if stdout.Len() != 0 {
-			t.Errorf("text stdout = %q, want empty", stdout.String())
-		}
-		if !strings.Contains(stderr.String(), "Error:") {
-			t.Errorf("text stderr = %q, want Error: ...", stderr.String())
-		}
-	})
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{name: "json-stream", args: []string{"history", "upload", "--json-stream"}},
+		{name: "text", args: []string{"history", "upload"}},
+		{name: "version", args: []string{"--version"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, bin, tc.args...)
+			cmd.Env = cleanEnv
+			var stdout, stderr bytes.Buffer
+			cmd.Stdout = &stdout
+			cmd.Stderr = &stderr
+			err := cmd.Run()
+			var exitErr *exec.ExitError
+			if !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 {
+				t.Fatalf("exit = %v, want 1\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
+			}
+			if stdout.Len() != 0 {
+				t.Errorf("stdout = %q, want empty", stdout.String())
+			}
+			if !strings.Contains(stderr.String(), "Error:") || !strings.Contains(stderr.String(), "directory") {
+				t.Errorf("stderr = %q, want Error: ... directory ...", stderr.String())
+			}
+		})
+	}
 }
