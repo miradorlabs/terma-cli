@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -1377,6 +1378,80 @@ func TestHistoryUploadJSONStreamWriteErrorAfterInterruptKeepsSignalExit(t *testi
 		}
 		if errors.Is(err, context.Canceled) {
 			t.Errorf("err = %v unexpectedly wraps context.Canceled without interrupt", err)
+		}
+	})
+}
+
+func TestHistoryUploadJSONStreamPreflightKeychainTokens(t *testing.T) {
+	t.Run("deleted keychain item with no upload work emits signed_out exit 6", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		for _, p := range []string{fx.ccPath, fx.cxPath} {
+			if err := os.Remove(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := secret.Delete(fx.cfgDir, "user-credential/"+config.DefaultProfile); err != nil {
+			t.Fatalf("secret.Delete: %v", err)
+		}
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != ExitSignedOut {
+			t.Fatalf("exit = %v, want %d (signed_out)\nstdout:\n%s", err, ExitSignedOut, out)
+		}
+		lines := streamLines(t, out)
+		if got := streamTypes(lines); got != "error" {
+			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, "error", out)
+		}
+		if code, _ := lastError(t, out); code != "signed_out" {
+			t.Errorf("error code = %q, want signed_out", code)
+		}
+	})
+
+	t.Run("unreadable keychain with no upload work emits failed exit 1", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		for _, p := range []string{fx.ccPath, fx.cxPath} {
+			if err := os.Remove(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		secret.FailForTest(t, fx.cfgDir)
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != 1 {
+			t.Fatalf("exit = %v, want exitWith(1)\nstdout:\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		if got := streamTypes(lines); got != "error" {
+			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, "error", out)
+		}
+		if code, _ := lastError(t, out); code != "failed" {
+			t.Errorf("error code = %q, want failed", code)
+		}
+	})
+
+	t.Run("retired sign-in with unreadable keychain still emits signed_out exit 6", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		for _, p := range []string{fx.ccPath, fx.cxPath} {
+			if err := os.Remove(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ident, err := auth.LoadIdentity(fx.cfgDir, config.DefaultProfile)
+		if err != nil {
+			t.Fatalf("LoadIdentity: %v", err)
+		}
+		secret.FailForTest(t, fx.cfgDir)
+		if err := auth.MarkRetired(fx.cfgDir, config.DefaultProfile, ident.SessionID); err != nil {
+			t.Fatalf("MarkRetired: %v", err)
+		}
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != ExitSignedOut {
+			t.Fatalf("exit = %v, want %d (signed_out)\nstdout:\n%s", err, ExitSignedOut, out)
+		}
+		lines := streamLines(t, out)
+		if got := streamTypes(lines); got != "error" {
+			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, "error", out)
+		}
+		if code, msg := lastError(t, out); code != "signed_out" || !strings.Contains(msg, auth.ErrSignInRetired.Error()) {
+			t.Errorf("error = (%q, %q), want (signed_out, containing %q)", code, msg, auth.ErrSignInRetired.Error())
 		}
 	})
 }

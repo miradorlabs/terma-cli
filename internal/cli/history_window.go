@@ -166,9 +166,22 @@ func argsAskForJSONStream(flags *pflag.FlagSet, args []string) bool {
 func checkStreamSignIn(dir, profile string) error {
 	ident, err := auth.LoadIdentity(dir, profile)
 	if errors.Is(err, auth.ErrNotLoggedIn) {
-		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrNotLoggedIn}
+		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: err}
 	}
-	if err == nil && !ident.RetiredAt.IsZero() {
+	if err != nil {
+		return err
+	}
+	if !ident.RetiredAt.IsZero() {
+		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrSignInRetired}
+	}
+	cred, err := auth.LoadCredential(dir, profile)
+	if errors.Is(err, auth.ErrNotLoggedIn) {
+		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: err}
+	}
+	if err != nil {
+		return err
+	}
+	if !cred.RetiredAt.IsZero() {
 		return &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: auth.ErrSignInRetired}
 	}
 	return nil
