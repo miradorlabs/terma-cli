@@ -258,6 +258,31 @@ func (blockingDiscoverAgent) ReadHistory(context.Context, agents.HistoryFile, ag
 	return nil
 }
 
+// cancelOnFinalReadAgent wraps a real HistorySource and cancels uploadCtx right as the
+// upload pass (IncludeSupplemental=true, after holdings) yields its segment so the
+// session's final git lookup sees a cancelled context.
+type cancelOnFinalReadAgent struct {
+	agents.Agent
+	src     agents.HistorySource
+	onFinal func()
+}
+
+func (a cancelOnFinalReadAgent) SourceSystem() string { return a.src.SourceSystem() }
+func (a cancelOnFinalReadAgent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
+	return a.src.DiscoverHistory(ctx, opts)
+}
+func (a cancelOnFinalReadAgent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+	if !opts.IncludeSupplemental {
+		return a.src.ReadHistory(ctx, file, opts, emit)
+	}
+	return a.src.ReadHistory(context.Background(), file, opts, func(seg agents.HistorySegment) error {
+		if a.onFinal != nil {
+			a.onFinal()
+		}
+		return emit(seg)
+	})
+}
+
 type mainGoldenCase struct {
 	name  string
 	args  []string
@@ -436,6 +461,41 @@ func allMainGoldenCases() []mainGoldenCase {
 				defer cancel()
 				app := New(func(string) *agents.Registry {
 					return agents.New(blockingDiscoverAgent{onDiscover: cancel})
+				}, "dev")
+				app.configure(env.cfgDir, env.stateDir)
+				root := app.NewRootCommand()
+				root.PersistentPostRun = nil
+				var out, errOut bytes.Buffer
+				root.SetOut(&out)
+				root.SetErr(&errOut)
+				root.SetArgs(args)
+				err := root.ExecuteContext(ctx)
+				return out.String(), errOut.String(), err
+			},
+		},
+		{
+			name: "cancel during final segment git lookup",
+			setup: func(t *testing.T, env *mainGoldenEnv) {
+				if err := os.Remove(env.cxPath); err != nil {
+					t.Fatal(err)
+				}
+			},
+			run: func(t *testing.T, env *mainGoldenEnv, args []string) (string, string, error) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				var claudeAgent agents.Agent
+				var claudeSrc agents.HistorySource
+				for _, a := range testApp.agents.Supported() {
+					if a.Name() == "claude" {
+						claudeAgent = a
+						claudeSrc, _ = a.(agents.HistorySource)
+					}
+				}
+				if claudeAgent == nil || claudeSrc == nil {
+					t.Fatal("claude history source not registered")
+				}
+				app := New(func(string) *agents.Registry {
+					return agents.New(cancelOnFinalReadAgent{Agent: claudeAgent, src: claudeSrc, onFinal: cancel})
 				}, "dev")
 				app.configure(env.cfgDir, env.stateDir)
 				root := app.NewRootCommand()
@@ -830,6 +890,32 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "sent_sessions": 0,
   "sent_records": 0,
   "sent_bytes": 0
+}
+`,
+		},
+		"cancel during final segment git lookup": {
+			exitCode: 0,
+			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
+				"Skipped sessions: empty_after_filter=1\n",
+			textStderr: "Checking team-a (1 session(s))...\n",
+			jsonStdout: `{
+  "discovered_files": 1,
+  "sent_sessions": 0,
+  "sent_records": 0,
+  "sent_bytes": 0,
+  "planned": [
+    {
+      "enrollment_id": "enr-a",
+      "team_id": "team-a",
+      "team_label": "team-a",
+      "sessions": 1,
+      "records": 3,
+      "estimated_bytes": 0
+    }
+  ],
+  "skipped_sessions": {
+    "empty_after_filter": 1
+  }
 }
 `,
 		},

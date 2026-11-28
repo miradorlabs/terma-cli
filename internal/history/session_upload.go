@@ -149,15 +149,19 @@ func uploadOneSession(
 	})
 
 	streamErr := sp.source.ReadHistory(ctx, sp.file, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
-		if err := ctx.Err(); err != nil {
-			return err
+		if opts.PlanFirst {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 		}
 		if seg.RecordCount == 0 {
 			return nil
 		}
 		target, ok, _ := sessionResolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
-		if err := ctx.Err(); err != nil {
-			return err
+		if opts.PlanFirst {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 		}
 		if !ok || target.Team.EnrollmentID != b.team.EnrollmentID {
 			return nil
@@ -368,21 +372,23 @@ func filterHeldCandidates(
 			return nil, 0, false, err
 		}
 		apiErr, isAPI := errors.AsType[*api.Error](err)
-		if errors.Is(err, auth.ErrSignInRetired) || (isAPI && apiErr.SignInRetired()) {
-			if opts.FailOnSignInLost && opts.CheckSignInLost != nil {
-				if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
-					return nil, 0, false, confirmed
+		if !opts.ServerKey || !opts.PlanFirst {
+			if errors.Is(err, auth.ErrSignInRetired) || (isAPI && apiErr.SignInRetired()) {
+				if opts.FailOnSignInLost && opts.CheckSignInLost != nil {
+					if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
+						return nil, 0, false, confirmed
+					}
+				} else {
+					return nil, 0, false, &SignInRetiredError{Detail: err.Error()}
 				}
-			} else {
-				return nil, 0, false, &SignInRetiredError{Detail: err.Error()}
-			}
-		} else if opts.FailOnSignInLost {
-			if fatal := signInGoneError(err); fatal != nil {
-				if opts.CheckSignInLost == nil {
-					return nil, 0, false, fatal
-				}
-				if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
-					return nil, 0, false, confirmed
+			} else if opts.FailOnSignInLost {
+				if fatal := signInGoneError(err); fatal != nil {
+					if opts.CheckSignInLost == nil {
+						return nil, 0, false, fatal
+					}
+					if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
+						return nil, 0, false, confirmed
+					}
 				}
 			}
 		}

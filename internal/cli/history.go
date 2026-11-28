@@ -219,7 +219,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		Version:          app.version,
 		State:            st,
 		ReloadState: func() (routing.State, error) {
-			return app.reloadHistoryState(cfg.ProfileName, lane, laneGen, stream != nil)
+			return app.reloadHistoryState(cfg.ProfileName, lane, laneGen, stream != nil && !serverKey)
 		},
 		OnOrgAccessLost: func(orgID, authURL string, epochs map[string]int64, at time.Time) {
 			if serverKey || len(epochs) == 0 {
@@ -252,7 +252,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		DryRun:           dryRun,
 		RetryFailed:      retryFailed,
 		PlanFirst:        stream != nil,
-		FailOnSignInLost: stream != nil,
+		FailOnSignInLost: stream != nil && !serverKey,
 		CheckSignInLost:  checkSignInLost,
 		Progress:         progress,
 	})

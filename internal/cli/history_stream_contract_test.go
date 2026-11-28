@@ -18,10 +18,12 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 // execWith runs `terma args...` with a custom context and stdout writer.
@@ -1452,6 +1454,327 @@ func TestHistoryUploadJSONStreamPreflightKeychainTokens(t *testing.T) {
 		}
 		if code, msg := lastError(t, out); code != "signed_out" || !strings.Contains(msg, auth.ErrSignInRetired.Error()) {
 			t.Errorf("error = (%q, %q), want (signed_out, containing %q)", code, msg, auth.ErrSignInRetired.Error())
+		}
+	})
+}
+
+func TestHistoryUploadJSONStreamFinalWriteBlockedAfterEarlierTimeout(t *testing.T) {
+	// Item 2: After an earlier write times out (s.gaveUp = true), the writer unblocks and
+	// accepts the final summary write, and then the final write itself blocks. The final
+	// write must time out within its own single cancelGracePeriod deadline and never hang.
+	newHistoryFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	firstBlocked := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	finalBlocked := make(chan struct{})
+	releaseFinal := make(chan struct{})
+	t.Cleanup(func() { close(releaseFinal) })
+
+	timer1 := make(chan time.Time, 1)
+	timer2 := make(chan time.Time, 1)
+	timer1Started := make(chan struct{})
+	timer2Started := make(chan struct{})
+	var afterCalls atomic.Int32
+
+	clockCtx := withStreamAfterCtx(ctx, func(d time.Duration) (<-chan time.Time, func()) {
+		if d != cancelGracePeriod {
+			t.Errorf("after(%v), want %v", d, cancelGracePeriod)
+		}
+		switch afterCalls.Add(1) {
+		case 1:
+			close(timer1Started)
+			return timer1, func() {}
+		case 2:
+			close(timer2Started)
+			return timer2, func() {}
+		default:
+			ch := make(chan time.Time, 1)
+			ch <- time.Now()
+			return ch, func() {}
+		}
+	})
+
+	var w hookWriter
+	var firstOnce, finalOnce sync.Once
+	w.fn = func(p []byte) (int, error) {
+		if bytes.Contains(p, []byte(`"type":"session_start"`)) {
+			firstOnce.Do(func() {
+				close(firstBlocked)
+				<-releaseFirst
+			})
+		}
+		if bytes.Contains(p, []byte(`"type":"summary"`)) {
+			finalOnce.Do(func() {
+				close(finalBlocked)
+				<-releaseFinal
+			})
+		}
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return w.buf.Write(p)
+	}
+
+	go func() {
+		<-firstBlocked
+		cancel()
+		<-timer1Started
+		timer1 <- time.Now()
+		// Wait until summary starts its own grace timer, then release session_start so the
+		// writer accepts summary and blocks inside summary's Write; then fire timer2.
+		<-timer2Started
+		close(releaseFirst)
+		<-finalBlocked
+		timer2 <- time.Now()
+	}()
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := execWith(t, clockCtx, &w, "history", "upload", "--json-stream")
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("final write hung past its deadline after earlier timeout")
+	}
+	if got := afterCalls.Load(); got != 2 {
+		t.Errorf("after calls = %d, want 2", got)
+	}
+
+	t.Run("ready deadline racing s.reqs never drains timer before blocked final Write", func(t *testing.T) {
+		for range 25 {
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+
+			firstEntered := make(chan struct{})
+			releaseFirst := make(chan struct{})
+			releaseSecond := make(chan struct{})
+			var writes atomic.Int32
+			var w hookWriter
+			w.fn = func(p []byte) (int, error) {
+				if writes.Add(1) == 1 {
+					close(firstEntered)
+					<-releaseFirst
+					return len(p), nil
+				}
+				<-releaseSecond
+				return len(p), nil
+			}
+
+			timer1 := make(chan time.Time, 1)
+			timer1 <- time.Now()
+			timer2 := make(chan time.Time, 1)
+			timer2 <- time.Now() // single-tick timer already ready when final write submits
+			var calls atomic.Int32
+			clockCtx := withStreamAfterCtx(ctx, func(time.Duration) (<-chan time.Time, func()) {
+				if calls.Add(1) == 1 {
+					return timer1, func() {}
+				}
+				return timer2, func() {}
+			})
+
+			s := newHistoryStream(clockCtx, &w, nil)
+			if s.write(map[string]string{"type": "progress"}, false) {
+				close(releaseFirst)
+				close(releaseSecond)
+				s.close()
+				t.Fatal("first blocked write unexpectedly succeeded")
+			}
+			// Release first write right as final write runs so s.reqs and timer2 race,
+			// while the second write blocks indefinitely in w.Write.
+			close(releaseFirst)
+			<-firstEntered
+
+			finDone := make(chan bool, 1)
+			go func() {
+				finDone <- s.write(map[string]string{"type": "summary"}, true)
+			}()
+			select {
+			case ok := <-finDone:
+				if ok {
+					close(releaseSecond)
+					s.close()
+					t.Fatal("blocked final write unexpectedly returned true")
+				}
+			case <-time.After(2 * time.Second):
+				close(releaseSecond)
+				s.close()
+				t.Fatal("final write hung past single-tick deadline")
+			}
+			close(releaseSecond)
+			s.close()
+		}
+	})
+}
+
+func TestHistoryUploadJSONStreamBlockedStartThenDrainingGetsSummary(t *testing.T) {
+	// Item 4: If writing `start` blocks and runs out its 250 ms grace after a signal, the
+	// run has already started and must still attempt `summary` in its own 250 ms window.
+	newHistoryFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	startBlocked := make(chan struct{})
+	releaseStart := make(chan struct{})
+	timer1 := make(chan time.Time, 1)
+	timer2 := make(chan time.Time, 1)
+	timer1Started := make(chan struct{})
+	timer2Started := make(chan struct{})
+	var afterCalls atomic.Int32
+
+	clockCtx := withStreamAfterCtx(ctx, func(d time.Duration) (<-chan time.Time, func()) {
+		if d != cancelGracePeriod {
+			t.Errorf("after(%v), want %v", d, cancelGracePeriod)
+		}
+		switch afterCalls.Add(1) {
+		case 1:
+			close(timer1Started)
+			return timer1, func() {}
+		case 2:
+			close(timer2Started)
+			return timer2, func() {}
+		default:
+			ch := make(chan time.Time, 1)
+			ch <- time.Now()
+			return ch, func() {}
+		}
+	})
+
+	var w hookWriter
+	var startOnce sync.Once
+	w.fn = func(p []byte) (int, error) {
+		if bytes.Contains(p, []byte(`"type":"start"`)) {
+			startOnce.Do(func() {
+				close(startBlocked)
+				<-releaseStart
+			})
+		}
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return w.buf.Write(p)
+	}
+
+	go func() {
+		<-startBlocked
+		cancel()
+		<-timer1Started
+		timer1 <- time.Now()
+		// Wait until summary starts its own grace window, then drain the reader.
+		<-timer2Started
+		close(releaseStart)
+	}()
+
+	_, err := execWith(t, clockCtx, &w, "history", "upload", "--json-stream")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled\nstdout:\n%s", err, w.String())
+	}
+	if got := afterCalls.Load(); got != 2 {
+		t.Errorf("after calls = %d, want 2 (blocked start + final summary)", got)
+	}
+	lines := streamLines(t, w.String())
+	if got := streamTypes(lines); got != "start summary" {
+		t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, "start summary", w.String())
+	}
+	assertSummaryInterrupted(t, w.String(), true)
+}
+
+func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
+	// Item 5: A server-key profile has no user sign-in to lose; 403 SIGN_IN_RETIRED on
+	// holdings or ingest must never emit signed_out / exit 6 in --json-stream mode.
+	setupServerKey := func(t *testing.T) *historyFixture {
+		t.Helper()
+		fx := newHistoryFixture(t)
+		if err := os.Remove(fx.cxPath); err != nil {
+			t.Fatal(err)
+		}
+		if err := auth.DeleteCredential(fx.cfgDir, config.DefaultProfile); err != nil {
+			t.Fatalf("DeleteCredential: %v", err)
+		}
+		if err := keystore.Set(fx.cfgDir, "team-a", testServerKey, keystore.Hosts{}); err != nil {
+			t.Fatalf("keystore.Set: %v", err)
+		}
+		if err := config.UpdateProfile(fx.cfgDir, config.DefaultProfile, func(p *config.Profile) {
+			p.ServerKeySignIn = true
+			p.ServerKeyAuthURL = fx.srv.URL
+			p.Team = "team-a"
+			p.OrganizationID = "org-a"
+		}); err != nil {
+			t.Fatalf("config.UpdateProfile: %v", err)
+		}
+		now := time.Now().UTC()
+		if _, err := routing.Replace(fx.stateDir, config.DefaultProfile, nil, sendas.NoPersonLane, func(s *routing.State) error {
+			s.Teams = []routing.Team{
+				{
+					EnrollmentID:   "enr-a",
+					TeamID:         "team-a",
+					OrganizationID: "org-a",
+					AuthURL:        fx.srv.URL,
+					Policy: config.Policy{
+						Mode:               config.ModeRepo,
+						Repositories:       []string{"github.com/acme/repo-a"},
+						IncludePrompts:     true,
+						IncludeToolContent: true,
+						OrganizationID:     "org-a",
+						TeamID:             "team-a",
+						AuthURL:            fx.srv.URL,
+						FetchedAt:          now,
+					},
+				},
+			}
+			return nil
+		}); err != nil {
+			t.Fatalf("routing.Replace: %v", err)
+		}
+		return fx
+	}
+
+	const retiredBody = `{"error":{"reason":"SIGN_IN_RETIRED","message":"sign-in retired"}}`
+
+	t.Run("holdings 403 SIGN_IN_RETIRED reports team_blocked exit 1 not signed_out", func(t *testing.T) {
+		fx := setupServerKey(t)
+		fx.answer(func(f *historyFixture) {
+			f.holdingsStatus = map[string]int{"": http.StatusForbidden, "team-a": http.StatusForbidden}
+			f.holdingsBody = map[string]string{"": retiredBody, "team-a": retiredBody}
+		})
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != 1 {
+			t.Fatalf("exit = %v, want exitWith(1) (never signed_out/6)\nstdout:\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		const want = "start discover holdings team_blocked plan summary"
+		if got := streamTypes(lines); got != want {
+			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, want, out)
+		}
+		if b := lines[3]; b["team_id"] != "team-a" || b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
+			t.Errorf("team_blocked = %v, want team-a plan/holdings_check_failed/skipped=1", b)
+		}
+	})
+
+	t.Run("ingest 403 SIGN_IN_RETIRED reports team_blocked exit 1 not signed_out", func(t *testing.T) {
+		fx := setupServerKey(t)
+		fx.answer(func(f *historyFixture) {
+			f.holdingsStatus = map[string]int{"": http.StatusOK}
+			f.holdingsBody = map[string]string{"": `{"project_id":"team-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":0,"total_pages":1}}`}
+			f.logsStatus = map[string]int{"": http.StatusForbidden, "team-a": http.StatusForbidden}
+			f.logsBody = map[string]string{"": retiredBody, "team-a": retiredBody}
+		})
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
+		if code, ok := exitCodeOf(err); !ok || code != 1 {
+			t.Fatalf("exit = %v, want exitWith(1) (never signed_out/6)\nstdout:\n%s", err, out)
+		}
+		lines := streamLines(t, out)
+		const want = "start discover holdings plan session_start team_blocked summary"
+		if got := streamTypes(lines); got != want {
+			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, want, out)
+		}
+		if b := lines[5]; b["team_id"] != "team-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
+			t.Errorf("team_blocked = %v, want team-a upload/send_failed/skipped=1", b)
 		}
 	})
 }

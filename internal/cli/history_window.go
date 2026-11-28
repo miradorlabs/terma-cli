@@ -123,7 +123,13 @@ func historyUsageError(cmd *cobra.Command, jsonStream bool, err error) error {
 	if !jsonStream && !argsAskForJSONStream(cmd.Flags(), os.Args[1:]) {
 		return err
 	}
+	restoreSIGPIPE := ignoreStreamSIGPIPE()
 	s := newHistoryStream(cmd.Context(), cmd.OutOrStdout(), nil)
+	defer func() {
+		if !s.gaveUp || s.w != os.Stdout {
+			restoreSIGPIPE()
+		}
+	}()
 	ret := s.fail(cmd.ErrOrStderr(), err)
 	s.close()
 	return s.exitError(ret)

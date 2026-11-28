@@ -367,3 +367,115 @@ func TestHistoryUploadJSONStreamHomeUnsetSubprocess(t *testing.T) {
 		})
 	}
 }
+
+// Closing stdout after SIGINT or SIGTERM must not kill a --json-stream process with SIGPIPE
+// (status 141): the write returns EPIPE and exitError preserves 130 (SIGINT) or 143 (SIGTERM).
+func TestHistoryUploadJSONStreamClosedStdoutAfterSignal(t *testing.T) {
+	cases := []struct {
+		name     string
+		sig      os.Signal
+		wantCode int
+	}{
+		{name: "SIGINT exits 130", sig: os.Interrupt, wantCode: 130},
+		{name: "SIGTERM exits 143", sig: syscall.SIGTERM, wantCode: 143},
+		{name: "no signal exits 1", sig: nil, wantCode: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bin := termaBinary(t)
+			fx := newHistoryFixture(t)
+			saveFileBackedSignIn(t, fx)
+
+			inLogs := make(chan struct{}, 1)
+			releaseLogs := make(chan struct{})
+			fx.answer(func(f *historyFixture) {
+				f.onLogsCtx = func(reqCtx context.Context, _ string) {
+					select {
+					case inLogs <- struct{}{}:
+					default:
+					}
+					select {
+					case <-reqCtx.Done():
+					case <-releaseLogs:
+					case <-time.After(15 * time.Second):
+					}
+				}
+			})
+
+			pr, pw, err := os.Pipe()
+			if err != nil {
+				t.Fatalf("os.Pipe: %v", err)
+			}
+			defer func() { _ = pr.Close() }()
+
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, bin, "history", "upload", "--json-stream")
+			cmd.Env = append(os.Environ(),
+				"TERMA_CONFIG_DIR="+fx.cfgDir,
+				"TERMA_STATE_DIR="+fx.stateDir,
+			)
+			cmd.Stdout = pw
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			if err := cmd.Start(); err != nil {
+				_ = pw.Close()
+				t.Fatal(err)
+			}
+			_ = pw.Close()
+
+			// Drain stream lines until session_start and wait until /v1/logs is in flight,
+			// then close the pipe read end before signalling (or releasing) so the next write hits EPIPE.
+			readDone := make(chan struct{})
+			go func() {
+				defer close(readDone)
+				for {
+					line, rerr := readOneLine(pr)
+					if rerr != nil {
+						return
+					}
+					var obj map[string]any
+					if json.Unmarshal([]byte(line), &obj) == nil && obj["type"] == "session_start" {
+						return
+					}
+				}
+			}()
+
+			select {
+			case <-inLogs:
+			case <-time.After(10 * time.Second):
+				_ = cmd.Process.Kill()
+				_ = cmd.Wait()
+				t.Fatalf("timed out waiting for /v1/logs; stderr=%q", stderr.String())
+			}
+			select {
+			case <-readDone:
+			case <-time.After(5 * time.Second):
+				_ = cmd.Process.Kill()
+				_ = cmd.Wait()
+				t.Fatalf("timed out reading session_start; stderr=%q", stderr.String())
+			}
+
+			if err := pr.Close(); err != nil {
+				t.Fatalf("close stdout pipe: %v", err)
+			}
+			if tc.sig != nil {
+				if err := cmd.Process.Signal(tc.sig); err != nil {
+					t.Fatalf("signal %v: %v", tc.sig, err)
+				}
+			} else {
+				close(releaseLogs)
+			}
+
+			waitErr := cmd.Wait()
+			var exitErr *exec.ExitError
+			if !errors.As(waitErr, &exitErr) || exitErr.ExitCode() != tc.wantCode {
+				code := -1
+				if exitErr != nil {
+					code = exitErr.ExitCode()
+				}
+				t.Fatalf("exit = %v (code=%d), want %d (must not die from SIGPIPE/141); stderr=%q", waitErr, code, tc.wantCode, stderr.String())
+			}
+		})
+	}
+}

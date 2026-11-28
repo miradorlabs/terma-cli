@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -264,15 +265,15 @@ func (s *historyStream) write(v any, final bool) bool {
 	}()
 
 	if s.gaveUp {
-		// An earlier write timed out after cancel; give this final line its own bounded
+		// An earlier write timed out after cancel; give this final line one bounded
 		// attempt from submission for the writer to come free and deliver it.
 		startGrace()
 		select {
 		case s.reqs <- req:
-		case <-deadline:
+		default:
 			select {
 			case s.reqs <- req:
-			default:
+			case <-deadline:
 				s.giveUp()
 				return false
 			}
@@ -337,9 +338,8 @@ func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Du
 		_, reads := a.(agents.HistorySource)
 		line.Agents = append(line.Agents, historyStreamAgent{Name: a.Name(), DisplayName: a.DisplayName(), History: reads})
 	}
-	if s.write(line, false) {
-		s.started = true
-	}
+	s.started = true
+	s.write(line, false)
 }
 
 func (s *historyStream) progress(ev history.ProgressEvent) {
@@ -428,10 +428,16 @@ func (s *historyStream) exitError(err error) error {
 }
 
 func (app *App) runHistoryUploadStream(cmd *cobra.Command, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool) error {
+	restoreSIGPIPE := ignoreStreamSIGPIPE()
 	signalCtx := cmd.Context()
 	uploadCtx, cancelUpload := context.WithCancel(signalCtx)
 	defer cancelUpload()
 	stream := newHistoryStream(signalCtx, cmd.OutOrStdout(), cancelUpload)
+	defer func() {
+		if !stream.gaveUp || stream.w != os.Stdout {
+			restoreSIGPIPE()
+		}
+	}()
 	err := app.runHistoryUpload(cmd, uploadCtx, sinceSpec, activeWindowSpec, dryRun, retryFailed, stream)
 	if _, coded := exitCodeOf(err); err != nil && !coded && !errors.Is(err, context.Canceled) {
 		err = stream.fail(cmd.ErrOrStderr(), err)
