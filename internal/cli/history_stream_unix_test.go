@@ -368,114 +368,267 @@ func TestHistoryUploadJSONStreamHomeUnsetSubprocess(t *testing.T) {
 	}
 }
 
-// Closing stdout after SIGINT or SIGTERM must not kill a --json-stream process with SIGPIPE
-// (status 141): the write returns EPIPE and exitError preserves 130 (SIGINT) or 143 (SIGTERM).
-func TestHistoryUploadJSONStreamClosedStdoutAfterSignal(t *testing.T) {
-	cases := []struct {
-		name     string
-		sig      os.Signal
-		wantCode int
-	}{
-		{name: "SIGINT exits 130", sig: os.Interrupt, wantCode: 130},
-		{name: "SIGTERM exits 143", sig: syscall.SIGTERM, wantCode: 143},
-		{name: "no signal exits 1", sig: nil, wantCode: 1},
+// fillPipeFull fills the write end of an OS pipe down to the last byte so any subsequent
+// blocking write from a child process will block indefinitely unless the read end is drained.
+func fillPipeFull(t *testing.T, w *os.File) {
+	t.Helper()
+	rc, err := w.SyscallConn()
+	if err != nil {
+		t.Fatalf("SyscallConn: %v", err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			bin := termaBinary(t)
-			fx := newHistoryFixture(t)
-			saveFileBackedSignIn(t, fx)
-
-			inLogs := make(chan struct{}, 1)
-			releaseLogs := make(chan struct{})
-			fx.answer(func(f *historyFixture) {
-				f.onLogsCtx = func(reqCtx context.Context, _ string) {
-					select {
-					case inLogs <- struct{}{}:
-					default:
-					}
-					select {
-					case <-reqCtx.Done():
-					case <-releaseLogs:
-					case <-time.After(15 * time.Second):
-					}
-				}
-			})
-
-			pr, pw, err := os.Pipe()
-			if err != nil {
-				t.Fatalf("os.Pipe: %v", err)
-			}
-			defer func() { _ = pr.Close() }()
-
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
-			cmd := exec.CommandContext(ctx, bin, "history", "upload", "--json-stream")
-			cmd.Env = append(os.Environ(),
-				"TERMA_CONFIG_DIR="+fx.cfgDir,
-				"TERMA_STATE_DIR="+fx.stateDir,
-			)
-			cmd.Stdout = pw
-			var stderr bytes.Buffer
-			cmd.Stderr = &stderr
-			if err := cmd.Start(); err != nil {
-				_ = pw.Close()
-				t.Fatal(err)
-			}
-			_ = pw.Close()
-
-			// Drain stream lines until session_start and wait until /v1/logs is in flight,
-			// then close the pipe read end before signalling (or releasing) so the next write hits EPIPE.
-			readDone := make(chan struct{})
-			go func() {
-				defer close(readDone)
-				for {
-					line, rerr := readOneLine(pr)
-					if rerr != nil {
-						return
-					}
-					var obj map[string]any
-					if json.Unmarshal([]byte(line), &obj) == nil && obj["type"] == "session_start" {
-						return
-					}
-				}
-			}()
-
-			select {
-			case <-inLogs:
-			case <-time.After(10 * time.Second):
-				_ = cmd.Process.Kill()
-				_ = cmd.Wait()
-				t.Fatalf("timed out waiting for /v1/logs; stderr=%q", stderr.String())
-			}
-			select {
-			case <-readDone:
-			case <-time.After(5 * time.Second):
-				_ = cmd.Process.Kill()
-				_ = cmd.Wait()
-				t.Fatalf("timed out reading session_start; stderr=%q", stderr.String())
-			}
-
-			if err := pr.Close(); err != nil {
-				t.Fatalf("close stdout pipe: %v", err)
-			}
-			if tc.sig != nil {
-				if err := cmd.Process.Signal(tc.sig); err != nil {
-					t.Fatalf("signal %v: %v", tc.sig, err)
-				}
-			} else {
-				close(releaseLogs)
-			}
-
-			waitErr := cmd.Wait()
-			var exitErr *exec.ExitError
-			if !errors.As(waitErr, &exitErr) || exitErr.ExitCode() != tc.wantCode {
-				code := -1
-				if exitErr != nil {
-					code = exitErr.ExitCode()
-				}
-				t.Fatalf("exit = %v (code=%d), want %d (must not die from SIGPIPE/141); stderr=%q", waitErr, code, tc.wantCode, stderr.String())
-			}
-		})
+	chunks := [][]byte{
+		bytes.Repeat([]byte{'x'}, 65536),
+		bytes.Repeat([]byte{'x'}, 4096),
+		{'x'},
 	}
+	var fillErr error
+	if err := rc.Control(func(fd uintptr) {
+		if err := unix.SetNonblock(int(fd), true); err != nil {
+			fillErr = err
+			return
+		}
+		defer func() {
+			if err := unix.SetNonblock(int(fd), false); err != nil && fillErr == nil {
+				fillErr = err
+			}
+		}()
+		for _, buf := range chunks {
+			for {
+				_, e := unix.Write(int(fd), buf)
+				if errors.Is(e, unix.EINTR) {
+					continue
+				}
+				if errors.Is(e, unix.EAGAIN) || errors.Is(e, unix.EWOULDBLOCK) {
+					break
+				}
+				if e != nil {
+					fillErr = e
+					return
+				}
+			}
+		}
+	}); err != nil {
+		t.Fatalf("Control: %v", err)
+	}
+	if fillErr != nil {
+		t.Fatalf("fillPipeFull: %v", fillErr)
+	}
+}
+
+// A --json-stream --dry-run whose stdout is closed by the reader and whose stderr pipe is
+// full and never read must exit promptly with a non-zero status (by default SIGPIPE) and
+// never hang on a stderr write after SIGINT.
+func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
+	bin := termaBinary(t)
+
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatalf("LookPath(git): %v", err)
+	}
+
+	t.Run("closed stdout hits write then SIGINT with full stderr", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		saveFileBackedSignIn(t, fx)
+
+		shimDir := t.TempDir()
+		inGitMarker := filepath.Join(shimDir, "in_git")
+		releaseGitMarker := filepath.Join(shimDir, "release_git")
+		// Pause discovery after `start` is emitted, then let discovery finish after the
+		// reader has closed stdout so the next stream write (`discover`) hits broken pipe
+		// while signal.Notify is active and stderr is full and unread.
+		shim := fmt.Sprintf("#!/bin/sh\nif [ ! -f %q ]; then\n  : > %q\n  while [ ! -f %q ]; do sleep 0.01; done\nfi\nexec %q \"$@\"\n",
+			inGitMarker, inGitMarker, releaseGitMarker, realGit)
+		if err := os.WriteFile(filepath.Join(shimDir, "git"), []byte(shim), 0o755); err != nil {
+			t.Fatalf("write git shim: %v", err)
+		}
+
+		outR, outW, err := os.Pipe()
+		if err != nil {
+			t.Fatalf("stdout pipe: %v", err)
+		}
+		defer func() { _ = outR.Close() }()
+		errR, errW, err := os.Pipe()
+		if err != nil {
+			_ = outW.Close()
+			t.Fatalf("stderr pipe: %v", err)
+		}
+		defer func() { _ = errR.Close() }()
+		fillPipeFull(t, errW)
+
+		cmd := exec.Command(bin, "history", "upload", "--json-stream", "--dry-run")
+		cmd.Env = append(os.Environ(),
+			"HOME="+t.TempDir(),
+			"TERMA_CONFIG_DIR="+fx.cfgDir,
+			"TERMA_STATE_DIR="+fx.stateDir,
+			"TERMA_NO_UPDATE_CHECK=1",
+			"PATH="+shimDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+		)
+		cmd.Stdout = outW
+		cmd.Stderr = errW
+		if err := cmd.Start(); err != nil {
+			_ = outW.Close()
+			_ = errW.Close()
+			t.Fatal(err)
+		}
+		_ = outW.Close()
+		_ = errW.Close()
+
+		waitCh := make(chan error, 1)
+		go func() { waitCh <- cmd.Wait() }()
+
+		line, rerr := readOneLine(outR)
+		if rerr != nil {
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatalf("read start line: %v", rerr)
+		}
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(line), &obj); err != nil || obj["type"] != "start" {
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatalf("first line = %q, want start event", line)
+		}
+
+		deadline := time.Now().Add(10 * time.Second)
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(inGitMarker); err == nil {
+				break
+			}
+			select {
+			case waitErr := <-waitCh:
+				t.Fatalf("child exited before invoking git shim: %v", waitErr)
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+		if _, err := os.Stat(inGitMarker); err != nil {
+			_ = cmd.Process.Kill()
+			waitErr := <-waitCh
+			t.Fatalf("timed out waiting for dry-run discovery to invoke git (waitErr=%v)", waitErr)
+		}
+
+		// Close stdout, then let discovery proceed to write `discover` to the closed pipe.
+		if err := outR.Close(); err != nil {
+			t.Fatalf("close stdout read end: %v", err)
+		}
+		if err := os.WriteFile(releaseGitMarker, []byte("go"), 0o600); err != nil {
+			t.Fatalf("release git shim: %v", err)
+		}
+
+		// With default SIGPIPE the process dies immediately on the next stdout write.
+		// If SIGPIPE were ignored it would block on full stderr and swallow this SIGINT.
+		select {
+		case waitErr := <-waitCh:
+			if waitErr == nil {
+				t.Fatalf("exit = 0, want non-zero when stdout is closed")
+			}
+			return
+		case <-time.After(300 * time.Millisecond):
+			_ = cmd.Process.Signal(os.Interrupt)
+		}
+
+		select {
+		case waitErr := <-waitCh:
+			if waitErr == nil {
+				t.Fatalf("exit = 0, want non-zero when stdout is closed")
+			}
+		case <-time.After(3 * time.Second):
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatal("process hung with closed stdout and full unread stderr after SIGINT")
+		}
+	})
+
+	t.Run("closed stdout then SIGINT during discovery with full stderr", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		saveFileBackedSignIn(t, fx)
+
+		shimDir := t.TempDir()
+		inGitMarker := filepath.Join(shimDir, "in_git")
+		shim := fmt.Sprintf("#!/bin/sh\nif [ ! -f %q ]; then\n  : > %q\n  exec sleep 10\nfi\nexec %q \"$@\"\n", inGitMarker, inGitMarker, realGit)
+		if err := os.WriteFile(filepath.Join(shimDir, "git"), []byte(shim), 0o755); err != nil {
+			t.Fatalf("write git shim: %v", err)
+		}
+
+		outR, outW, err := os.Pipe()
+		if err != nil {
+			t.Fatalf("stdout pipe: %v", err)
+		}
+		defer func() { _ = outR.Close() }()
+		errR, errW, err := os.Pipe()
+		if err != nil {
+			_ = outW.Close()
+			t.Fatalf("stderr pipe: %v", err)
+		}
+		defer func() { _ = errR.Close() }()
+		fillPipeFull(t, errW)
+
+		cmd := exec.Command(bin, "history", "upload", "--json-stream", "--dry-run")
+		cmd.Env = append(os.Environ(),
+			"HOME="+t.TempDir(),
+			"TERMA_CONFIG_DIR="+fx.cfgDir,
+			"TERMA_STATE_DIR="+fx.stateDir,
+			"TERMA_NO_UPDATE_CHECK=1",
+			"PATH="+shimDir+string(os.PathListSeparator)+os.Getenv("PATH"),
+		)
+		cmd.Stdout = outW
+		cmd.Stderr = errW
+		if err := cmd.Start(); err != nil {
+			_ = outW.Close()
+			_ = errW.Close()
+			t.Fatal(err)
+		}
+		_ = outW.Close()
+		_ = errW.Close()
+
+		waitCh := make(chan error, 1)
+		go func() { waitCh <- cmd.Wait() }()
+
+		line, rerr := readOneLine(outR)
+		if rerr != nil {
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatalf("read start line: %v", rerr)
+		}
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(line), &obj); err != nil || obj["type"] != "start" {
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatalf("first line = %q, want start event", line)
+		}
+
+		deadline := time.Now().Add(10 * time.Second)
+		for time.Now().Before(deadline) {
+			if _, err := os.Stat(inGitMarker); err == nil {
+				break
+			}
+			select {
+			case waitErr := <-waitCh:
+				t.Fatalf("child exited before invoking git shim: %v", waitErr)
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+		if _, err := os.Stat(inGitMarker); err != nil {
+			_ = cmd.Process.Kill()
+			waitErr := <-waitCh
+			t.Fatalf("timed out waiting for dry-run discovery to invoke git (waitErr=%v)", waitErr)
+		}
+
+		if err := outR.Close(); err != nil {
+			t.Fatalf("close stdout read end: %v", err)
+		}
+		if err := cmd.Process.Signal(os.Interrupt); err != nil {
+			t.Fatalf("signal SIGINT: %v", err)
+		}
+
+		select {
+		case waitErr := <-waitCh:
+			if waitErr == nil {
+				t.Fatalf("exit = 0, want non-zero when stdout is closed")
+			}
+		case <-time.After(3 * time.Second):
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatal("process hung with closed stdout and full unread stderr after SIGINT")
+		}
+	})
 }

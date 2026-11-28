@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -428,16 +427,10 @@ func (s *historyStream) exitError(err error) error {
 }
 
 func (app *App) runHistoryUploadStream(cmd *cobra.Command, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool) error {
-	restoreSIGPIPE := ignoreStreamSIGPIPE()
 	signalCtx := cmd.Context()
 	uploadCtx, cancelUpload := context.WithCancel(signalCtx)
 	defer cancelUpload()
 	stream := newHistoryStream(signalCtx, cmd.OutOrStdout(), cancelUpload)
-	defer func() {
-		if !stream.gaveUp || stream.w != os.Stdout {
-			restoreSIGPIPE()
-		}
-	}()
 	err := app.runHistoryUpload(cmd, uploadCtx, sinceSpec, activeWindowSpec, dryRun, retryFailed, stream)
 	if _, coded := exitCodeOf(err); err != nil && !coded && !errors.Is(err, context.Canceled) {
 		err = stream.fail(cmd.ErrOrStderr(), err)
