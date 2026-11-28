@@ -475,8 +475,8 @@ func TestHistoryUploadJSONStreamErrorCodes(t *testing.T) {
 		if code != wantCode || message != textErr.Error() {
 			t.Errorf("error = %s %q, want %s and text mode's message %q", code, message, wantCode, textErr.Error())
 		}
-		if !strings.Contains(stderr, wantCode) {
-			t.Errorf("stderr does not name %s: %q", wantCode, stderr)
+		if stderr != "" {
+			t.Errorf("stderr = %q, want empty (JSON error line on stdout is the report)", stderr)
 		}
 	}
 

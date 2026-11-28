@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
@@ -476,18 +478,7 @@ func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 		waitCh := make(chan error, 1)
 		go func() { waitCh <- cmd.Wait() }()
 
-		line, rerr := readOneLine(outR)
-		if rerr != nil {
-			_ = cmd.Process.Kill()
-			<-waitCh
-			t.Fatalf("read start line: %v", rerr)
-		}
-		var obj map[string]any
-		if err := json.Unmarshal([]byte(line), &obj); err != nil || obj["type"] != "start" {
-			_ = cmd.Process.Kill()
-			<-waitCh
-			t.Fatalf("first line = %q, want start event", line)
-		}
+		readStartLine(t, outR, cmd, waitCh, 10*time.Second)
 
 		deadline := time.Now().Add(10 * time.Second)
 		for time.Now().Before(deadline) {
@@ -583,18 +574,7 @@ func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 		waitCh := make(chan error, 1)
 		go func() { waitCh <- cmd.Wait() }()
 
-		line, rerr := readOneLine(outR)
-		if rerr != nil {
-			_ = cmd.Process.Kill()
-			<-waitCh
-			t.Fatalf("read start line: %v", rerr)
-		}
-		var obj map[string]any
-		if err := json.Unmarshal([]byte(line), &obj); err != nil || obj["type"] != "start" {
-			_ = cmd.Process.Kill()
-			<-waitCh
-			t.Fatalf("first line = %q, want start event", line)
-		}
+		readStartLine(t, outR, cmd, waitCh, 10*time.Second)
 
 		deadline := time.Now().Add(10 * time.Second)
 		for time.Now().Before(deadline) {
@@ -631,4 +611,188 @@ func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 			t.Fatal("process hung with closed stdout and full unread stderr after SIGINT")
 		}
 	})
+
+	t.Run("lock held with closed stdout and full stderr then SIGINT", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		saveFileBackedSignIn(t, fx)
+
+		unlock, err := history.LockUpload(fx.stateDir, fx.account, config.DefaultProfile)
+		if err != nil {
+			t.Fatalf("LockUpload: %v", err)
+		}
+		defer unlock()
+
+		outR, outW, err := os.Pipe()
+		if err != nil {
+			t.Fatalf("stdout pipe: %v", err)
+		}
+		errR, errW, err := os.Pipe()
+		if err != nil {
+			_ = outR.Close()
+			_ = outW.Close()
+			t.Fatalf("stderr pipe: %v", err)
+		}
+		defer func() { _ = errR.Close() }()
+		fillPipeFull(t, errW)
+		if err := outR.Close(); err != nil {
+			t.Fatalf("close stdout read end: %v", err)
+		}
+
+		cmd := exec.Command(bin, "history", "upload", "--json-stream")
+		cmd.Env = append(os.Environ(),
+			"HOME="+t.TempDir(),
+			"TERMA_CONFIG_DIR="+fx.cfgDir,
+			"TERMA_STATE_DIR="+fx.stateDir,
+			"TERMA_NO_UPDATE_CHECK=1",
+		)
+		cmd.Stdout = outW
+		cmd.Stderr = errW
+		if err := cmd.Start(); err != nil {
+			_ = outW.Close()
+			_ = errW.Close()
+			t.Fatal(err)
+		}
+		_ = outW.Close()
+		_ = errW.Close()
+
+		waitCh := make(chan error, 1)
+		go func() { waitCh <- cmd.Wait() }()
+
+		// If fail() writes to stderr before stdout, it blocks on full errW and swallows this SIGINT.
+		select {
+		case waitErr := <-waitCh:
+			if waitErr == nil {
+				t.Fatalf("exit = 0, want non-zero when lock is held and stdout is closed")
+			}
+			return
+		case <-time.After(500 * time.Millisecond):
+			_ = cmd.Process.Signal(os.Interrupt)
+		}
+
+		select {
+		case waitErr := <-waitCh:
+			if waitErr == nil {
+				t.Fatalf("exit = 0, want non-zero when lock is held and stdout is closed")
+			}
+		case <-time.After(3 * time.Second):
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatal("process hung with held lock, closed stdout, and full unread stderr after SIGINT")
+		}
+	})
+
+	t.Run("retired sign-in with draining stdout and full stderr emits error line", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		saveFileBackedSignIn(t, fx)
+		_ = os.Remove(fx.ccPath)
+		_ = os.Remove(fx.cxPath)
+		if err := auth.MarkRetired(fx.cfgDir, config.DefaultProfile, ""); err != nil {
+			t.Fatalf("MarkRetired: %v", err)
+		}
+
+		outR, outW, err := os.Pipe()
+		if err != nil {
+			t.Fatalf("stdout pipe: %v", err)
+		}
+		defer func() { _ = outR.Close() }()
+		errR, errW, err := os.Pipe()
+		if err != nil {
+			_ = outW.Close()
+			t.Fatalf("stderr pipe: %v", err)
+		}
+		defer func() { _ = errR.Close() }()
+		fillPipeFull(t, errW)
+
+		cmd := exec.Command(bin, "history", "upload", "--json-stream")
+		cmd.Env = append(os.Environ(),
+			"HOME="+t.TempDir(),
+			"TERMA_CONFIG_DIR="+fx.cfgDir,
+			"TERMA_STATE_DIR="+fx.stateDir,
+			"TERMA_NO_UPDATE_CHECK=1",
+		)
+		cmd.Stdout = outW
+		cmd.Stderr = errW
+		if err := cmd.Start(); err != nil {
+			_ = outW.Close()
+			_ = errW.Close()
+			t.Fatal(err)
+		}
+		_ = outW.Close()
+		_ = errW.Close()
+
+		outCh := make(chan string, 1)
+		go func() {
+			b, _ := io.ReadAll(outR)
+			outCh <- string(b)
+		}()
+		waitCh := make(chan error, 1)
+		go func() { waitCh <- cmd.Wait() }()
+
+		var waitErr error
+		select {
+		case waitErr = <-waitCh:
+		case <-time.After(5 * time.Second):
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatal("process hung on retired sign-in with draining stdout and full unread stderr")
+		}
+
+		var out string
+		select {
+		case out = <-outCh:
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out draining stdout after process exit")
+		}
+
+		var exitErr *exec.ExitError
+		if !errors.As(waitErr, &exitErr) || exitErr.ExitCode() != ExitSignedOut {
+			t.Fatalf("exit = %v, want %d\nstdout:\n%s", waitErr, ExitSignedOut, out)
+		}
+		lines := streamLines(t, out)
+		if got := streamTypes(lines); got != "error" {
+			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, "error", out)
+		}
+		if code, _ := lastError(t, out); code != historyErrSignedOut {
+			t.Fatalf("error.code = %q, want %q\nstdout:\n%s", code, historyErrSignedOut, out)
+		}
+	})
+}
+
+// readStartLine reads the initial stream line within timeout, failing promptly if the child
+// exits early or hangs before emitting `start`.
+func readStartLine(t *testing.T, outR *os.File, cmd *exec.Cmd, waitCh <-chan error, timeout time.Duration) {
+	t.Helper()
+	type res struct {
+		line string
+		err  error
+	}
+	ch := make(chan res, 1)
+	go func() {
+		l, e := readOneLine(outR)
+		ch <- res{l, e}
+	}()
+	select {
+	case r := <-ch:
+		if r.err != nil {
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatalf("read start line: %v", r.err)
+		}
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(r.line), &obj); err != nil || obj["type"] != "start" {
+			_ = cmd.Process.Kill()
+			<-waitCh
+			t.Fatalf("first line = %q, want start event", r.line)
+		}
+	case waitErr := <-waitCh:
+		_ = outR.Close()
+		<-ch
+		t.Fatalf("child exited before emitting start: %v", waitErr)
+	case <-time.After(timeout):
+		_ = cmd.Process.Kill()
+		_ = outR.Close()
+		<-waitCh
+		<-ch
+		t.Fatalf("timed out after %s waiting for start line", timeout)
+	}
 }

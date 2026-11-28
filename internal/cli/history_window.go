@@ -124,7 +124,7 @@ func historyUsageError(cmd *cobra.Command, jsonStream bool, err error) error {
 		return err
 	}
 	s := newHistoryStream(cmd.Context(), cmd.OutOrStdout(), nil)
-	ret := s.fail(cmd.ErrOrStderr(), err)
+	ret := s.fail(err)
 	s.close()
 	return s.exitError(ret)
 }

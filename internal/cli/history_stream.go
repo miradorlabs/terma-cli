@@ -390,11 +390,9 @@ func (s *historyStream) summary(sum history.Summary) {
 	s.finalWritten = s.write(historyStreamSummary{Type: historyLineSummary, Summary: sum}, true)
 }
 
-// fail writes err as the run's last line, its message on stderr too, and ends with err's
-// exit code.
-func (s *historyStream) fail(stderr io.Writer, err error) error {
+// fail writes err as the run's last line on stdout and ends with err's exit code.
+func (s *historyStream) fail(err error) error {
 	code, exit := historyErrorOf(err)
-	fmt.Fprintf(stderr, "terma history upload: %s: %v\n", code, err)
 	s.finalWritten = s.write(historyStreamError{Type: historyLineError, Error: historyStreamFailure{Code: code, Message: err.Error()}}, true)
 	return exitWith(exit)
 }
@@ -433,7 +431,7 @@ func (app *App) runHistoryUploadStream(cmd *cobra.Command, sinceSpec, activeWind
 	stream := newHistoryStream(signalCtx, cmd.OutOrStdout(), cancelUpload)
 	err := app.runHistoryUpload(cmd, uploadCtx, sinceSpec, activeWindowSpec, dryRun, retryFailed, stream)
 	if _, coded := exitCodeOf(err); err != nil && !coded && !errors.Is(err, context.Canceled) {
-		err = stream.fail(cmd.ErrOrStderr(), err)
+		err = stream.fail(err)
 	}
 	stream.close()
 	return stream.exitError(err)
