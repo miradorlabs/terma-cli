@@ -340,7 +340,7 @@ func location(rec relay.Record) routing.Location {
 	case claim.KindRepository:
 		return routing.Location{Kind: routing.Repository, Repository: origin}
 	}
-	if origin != "" {
+	if c.Kind == "" && origin != "" {
 		return routing.Location{Kind: routing.Repository, Repository: origin}
 	}
 	return routing.Location{Kind: routing.Unknown, Narrow: true}

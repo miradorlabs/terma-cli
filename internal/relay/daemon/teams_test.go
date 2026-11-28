@@ -457,11 +457,24 @@ func TestTeamsActiveRouteAndResolve(t *testing.T) {
 	if ver := rc.Entry(routed.Queued); ver.Verdict != relay.SendNow {
 		t.Fatalf("Recheck = %+v, want SendNow", ver)
 	}
-	// A claim an earlier build marked Mixed names no location: it holds, never Personal.
+	// A claim an earlier build marked Mixed holds (never routes early or to Personal),
+	// whether plain (empty Repository) or poisoned in place (Repository/Remote retained).
 	stale := rec
 	stale.Placement.Kind, stale.Placement.Repository = "mixed", config.Repository{}
 	if got := teams.Route(stale); got.Outcome != relay.Hold {
 		t.Fatalf("Route of a stale mixed claim = %+v, want Hold", got)
+	}
+	poisoned := rec
+	poisoned.Placement.Kind = "mixed"
+	poisoned.Placement.Remote = "https://github.com/a/r1"
+	if got := teams.Route(poisoned); got.Outcome != relay.Hold {
+		t.Fatalf("Route of a poisoned legacy mixed claim = %+v, want Hold", got)
+	}
+	// Legacy kindless claims (v0.3.2) with a repository origin still route normally.
+	legacy := rec
+	legacy.Placement.Kind = ""
+	if got := teams.Route(legacy); got.Outcome != relay.Send || got.Queued.Enrollment != "e1" {
+		t.Fatalf("Route of a legacy kindless claim = %+v, want Send(e1)", got)
 	}
 
 	// Resolve for user-token profile: pol.Key == "", pol.User == "alice", pol.UserAccount == alice.

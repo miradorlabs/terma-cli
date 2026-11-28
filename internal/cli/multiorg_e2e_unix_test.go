@@ -192,6 +192,59 @@ exec curl -sSf -o /dev/null -H "Authorization: Bearer $TOKEN" -H "Content-Type: 
 	}
 }
 
+// runCrossOrgReadAndPostExport runs the retired Claude pre-tool-use hook for both a Read
+// targeting crossFile in another org and an untraceable Bash command, followed by
+// user-prompt-submit and an OTLP log export (at now+5s) via `exec curl` so the HTTP
+// client shares the shell PID recorded by the hooks.
+func runCrossOrgReadAndPostExport(t *testing.T, bin, startRoot, crossFile, sessionID, postMarker, relayAddr, relayToken string) {
+	t.Helper()
+	postBody := e2eOTLPLogBody(t, sessionID, postMarker, time.Now().Add(5*time.Second))
+	readPayload, _ := json.Marshal(map[string]any{
+		"session_id":      sessionID,
+		"cwd":             startRoot,
+		"hook_event_name": "PreToolUse",
+		"tool_name":       "Read",
+		"tool_input":      map[string]any{"file_path": crossFile},
+	})
+	bashPayload, _ := json.Marshal(map[string]any{
+		"session_id":      sessionID,
+		"cwd":             startRoot,
+		"hook_event_name": "PreToolUse",
+		"tool_name":       "Bash",
+		"tool_input":      map[string]any{"command": `eval "$(cat ../beta/README.md)"`},
+	})
+	promptPayload, _ := json.Marshal(map[string]any{
+		"session_id":      sessionID,
+		"cwd":             startRoot,
+		"hook_event_name": "UserPromptSubmit",
+		"prompt":          postMarker + "-hook",
+	})
+	sh := exec.Command("sh", "-c", `set -e
+"$TERMA" hook --user pre-tool-use <<EOF
+$READ_PAYLOAD
+EOF
+"$TERMA" hook --user pre-tool-use <<EOF
+$BASH_PAYLOAD
+EOF
+"$TERMA" hook --user user-prompt-submit <<EOF
+$PROMPT_PAYLOAD
+EOF
+exec curl -sSf -o /dev/null -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/x-protobuf" --data-binary @"$POST_BODY" "http://$ADDR/v1/logs"`)
+	sh.Dir = startRoot
+	sh.Env = append(os.Environ(),
+		"TERMA="+bin,
+		"READ_PAYLOAD="+string(readPayload),
+		"BASH_PAYLOAD="+string(bashPayload),
+		"PROMPT_PAYLOAD="+string(promptPayload),
+		"POST_BODY="+postBody,
+		"TOKEN="+relayToken,
+		"ADDR="+relayAddr,
+	)
+	if out, err := sh.CombinedOutput(); err != nil {
+		t.Fatalf("cross-org read session: %v\n%s", err, out)
+	}
+}
+
 func startE2ERelay(t *testing.T, configDir, stateDir string) (stop func()) {
 	t.Helper()
 	relayApp := New(builtin.Agents, "dev")
@@ -223,9 +276,11 @@ func startE2ERelay(t *testing.T, configDir, stateDir string) (stop func()) {
 // TestMultiOrgSingleTokenEndToEnd exercises the complete single-user-token multi-org stack
 // on an isolated scratch machine:
 //  1. Multi-org routing across two shared orgs (Acme, Beta Labs) + Personal on one user token.
-//  2. Org-wide 403 ORG_NOT_ACCESSIBLE refusing every Acme enrollment via coalesced refresh nudge
+//  2. Cross-org reads and untraceable bash commands never pause a session: telemetry keeps
+//     delivering to the session's checkout org, no runs/ ledger is created, and doctor stays clear.
+//  3. Org-wide 403 ORG_NOT_ACCESSIBLE refusing every Acme enrollment via coalesced refresh nudge
 //     without retiring Alice's user token, while Beta Labs and Personal keep delivering.
-//  3. Account switch CAS (alice -> bob) rejecting stale alice writers and failing closed on
+//  4. Account switch CAS (alice -> bob) rejecting stale alice writers and failing closed on
 //     wrong-account routing.State in route explain and doctor.
 func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	for _, tool := range []string{"git", "sh", "curl"} {
@@ -365,7 +420,44 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		}
 	}
 
-	// 2. Org-wide 403 ORG_NOT_ACCESSIBLE on Acme: refuse both Acme enrollments via coalesced
+	// 2. Cross-org reads and untraceable bash commands do not pause the session: start in
+	// Acme, send a pre record, fire retired pre-tool-use hooks for a Beta Read and opaque
+	// Bash command, then export a post record. Everything stays in Acme with no runs/ ledger.
+	betaFile := filepath.Join(betaRepo, "README.md")
+	if err := os.WriteFile(betaFile, []byte("beta content\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const (
+		crossSession = "e2e-cross-read-1"
+		preMarker    = "marker-cross-pre"
+		postMarker   = "marker-cross-post"
+	)
+	runAgentSession(t, bin, acmeRepo, crossSession, preMarker, addr, relayToken)
+	pre := ingest.await(t, preMarker, nil)
+	if pre.project != acmeAPI || pre.token != aliceToken {
+		t.Fatalf("pre-read delivery = %+v, want project %s", pre, acmeAPI)
+	}
+	runCrossOrgReadAndPostExport(t, bin, acmeRepo, betaFile, crossSession, postMarker, addr, relayToken)
+	if out, err := runTerma(t, "spool", "flush"); err != nil {
+		t.Fatalf("spool flush after cross-org read: %v\n%s", err, out)
+	}
+	post := ingest.await(t, postMarker, nil)
+	if post.project != acmeAPI || post.token != aliceToken {
+		t.Fatalf("post-read delivery = %+v, want project %s", post, acmeAPI)
+	}
+	for _, del := range ingest.matches(crossSession) {
+		if del.project != acmeAPI || del.token != aliceToken {
+			t.Fatalf("%s routed to %q, want only %s", crossSession, del.project, acmeAPI)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, "runs")); !os.IsNotExist(err) {
+		t.Fatalf("runs/ directory unexpectedly exists: err=%v", err)
+	}
+	if docOut, _ := runTerma(t, "doctor"); strings.Contains(strings.ToLower(docOut), "paused") {
+		t.Fatalf("doctor reported a paused session after cross-org read:\n%s", docOut)
+	}
+
+	// 3. Org-wide 403 ORG_NOT_ACCESSIBLE on Acme: refuse both Acme enrollments via coalesced
 	// refresh nudge while keeping Alice's user token, Beta Labs, and Personal working.
 	policiesBefore := f.policies.Load()
 	acmeRevoked.Store(true)
@@ -437,7 +529,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	aliceExpect := st.Expect()
 	stopRelay()
 
-	// 3. Account switch CAS (alice -> bob): replaces routing.State for bob, revokes alice's
+	// 4. Account switch CAS (alice -> bob): replaces routing.State for bob, revokes alice's
 	// session, and rejects stale alice CAS writers with ErrAccountMismatch.
 	f.grant("code-bob", bobID)
 	bobStdin := identityLine(bobID, orgB().ID) + `{"code":"code-bob"}` + "\n"
