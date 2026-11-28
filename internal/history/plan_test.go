@@ -316,17 +316,117 @@ func TestUploadInterruptDuringDiscovery(t *testing.T) {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
 	src := &cancelDiscoverSource{stubHistorySource: &stubHistorySource{source: "claude"}}
-	sum, err := Upload(context.Background(), Options{
-		StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
+
+	t.Run("plan-first stream mode marks interrupted", func(t *testing.T) {
+		sum, err := Upload(context.Background(), Options{
+			StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
+			State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
+			Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+			PlanFirst: true,
+			Now:       func() time.Time { return now },
+		})
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled", err)
+		}
+		if err.Error() != "context canceled" {
+			t.Errorf("err.Error() = %q, want %q", err.Error(), "context canceled")
+		}
+		if !sum.Interrupted {
+			t.Errorf("summary.Interrupted = false, want true when discovery is interrupted in plan-first mode")
+		}
+	})
+
+	t.Run("legacy mode matches main", func(t *testing.T) {
+		sum, err := Upload(context.Background(), Options{
+			StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
+			State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
+			Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+			Now:       func() time.Time { return now },
+		})
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want wrapped context.Canceled", err)
+		}
+		if err.Error() != "discover claude history: context canceled" {
+			t.Errorf("err.Error() = %q, want %q", err.Error(), "discover claude history: context canceled")
+		}
+		if sum.Interrupted {
+			t.Errorf("summary.Interrupted = true, want false in legacy mode")
+		}
+	})
+}
+
+func TestUploadPlanFirstUnfinishedIncludesPrevFailed(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+	repoB := initTestGitRepo(t, "https://github.com/org-b/repo-b.git")
+	st := routing.State{
+		Account: "acc1",
+		Teams: []routing.Team{
+			{
+				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", TeamID: "team-a", AuthURL: "https://auth.example.com", FetchedAt: now},
+			},
+			{
+				EnrollmentID: "enr-b", TeamID: "team-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/repo-b"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", TeamID: "team-b", AuthURL: "https://auth.example.com", FetchedAt: now},
+			},
+		},
+	}
+	stateDir := t.TempDir()
+	pathA := filepath.Join(t.TempDir(), "a.jsonl")
+	pathB := filepath.Join(t.TempDir(), "b.jsonl")
+	oldMod := now.Add(-2 * time.Hour)
+	for _, p := range []string{pathA, pathB} {
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, oldMod, oldMod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Team B already has a stored permanent failure from an earlier run.
+	rsB := NewRouteState("acc1", "default", "enr-b", "team-b")
+	rsB.MarkFailed("claude", "sess-b", now.Add(-time.Hour), "HTTP 400: bad payload", 2)
+	if err := SaveState(stateDir, rsB); err != nil {
+		t.Fatal(err)
+	}
+	src := &stubHistorySource{
+		source: "claude",
+		files: []agents.HistoryFile{
+			{SourceSystem: "claude", SessionID: "sess-a", Path: pathA, ModTime: oldMod},
+			{SourceSystem: "claude", SessionID: "sess-b", Path: pathB, ModTime: oldMod},
+		},
+		segments: map[string][]agents.HistorySegment{
+			"sess-a": {makeNativeSegment("claude", "sess-a", repoA, "part a", oldMod)},
+			"sess-b": {makeNativeSegment("claude", "sess-b", repoB, "part b", oldMod)},
+		},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	sum, err := Upload(ctx, Options{
+		StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
 		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil), Holdings: stubHoldings{},
 		Transport: &Transport{Version: "test", HTTP: http.DefaultClient, BytesPerSec: 1 << 30},
+		PlanFirst: true,
 		Now:       func() time.Time { return now },
+		Progress: func(ev ProgressEvent) {
+			if ev.Kind == ProgressSessionStart {
+				cancel()
+			}
+		},
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 	if !sum.Interrupted {
-		t.Errorf("summary.Interrupted = false, want true when discovery is interrupted")
+		t.Errorf("summary.Interrupted = false, want true")
+	}
+	if sum.SkippedSessions["failed_previously"] != 1 {
+		t.Fatalf("skipped_sessions = %v, want failed_previously=1", sum.SkippedSessions)
+	}
+	if len(sum.Failed) != 1 || sum.Failed[0].SessionID != "sess-b" || !sum.Failed[0].Previously || sum.Failed[0].TeamID != "team-b" {
+		t.Fatalf("summary.Failed = %+v, want team-b's stored failure sess-b (Previously=true)", sum.Failed)
 	}
 }
 

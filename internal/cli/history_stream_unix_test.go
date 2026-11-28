@@ -251,9 +251,9 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 		t.Fatalf("timed out waiting for start line (stderr=%q)", stderr.String())
 	}
 
-	// Stop reading pr and wait until the pipe reaches full capacity (>= 65,000 bytes unread,
-	// POLLOUT clear) AND unread bytes + uploaded session count stop growing for 150ms,
-	// proving the child is blocked in write(1) rather than still expanding the pipe.
+	// Stop reading pr and wait until the pipe stops accepting writes (POLLOUT clear) with
+	// unread bytes present AND both unread bytes and uploaded session count stay flat for
+	// 150ms, proving the child is blocked in write(1) regardless of OS pipe buffer size.
 	fillDeadline := time.NewTimer(30 * time.Second)
 	defer fillDeadline.Stop()
 	ticker := time.NewTicker(10 * time.Millisecond)
@@ -273,7 +273,7 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 			t.Fatalf("poll pipe: %v", pollErr)
 		}
 		sent := fx.receivedBy("team-a")
-		if unread >= 65000 && !writable && unread == lastUnread && sent == lastSent {
+		if unread > 0 && !writable && unread == lastUnread && sent == lastSent {
 			stableTicks++
 			if stableTicks >= 15 {
 				break

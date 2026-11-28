@@ -617,28 +617,35 @@ func TestHistoryUploadActiveWindow(t *testing.T) {
 func TestParseHistoryActiveWindow(t *testing.T) {
 	t.Parallel()
 	for spec, want := range map[string]time.Duration{
-		"0":      0,
-		"0s":     0,
-		"0d":     0,
-		"0.0ns":  0,
-		"30s":    30 * time.Second,
-		"1000ms": time.Second,
-		"1h":     time.Hour,
-		"1.5h":   90 * time.Minute,
-		" 30m ":  30 * time.Minute,
-		"2d":     48 * time.Hour,
+		"0":       0,
+		"0s":      0,
+		"0d":      0,
+		"30s":     30 * time.Second,
+		"1000ms":  time.Second,
+		"1h":      time.Hour,
+		"90m":     90 * time.Minute,
+		" 30m ":   30 * time.Minute,
+		"2d":      48 * time.Hour,
+		"36500d":  36500 * 24 * time.Hour,
+		"876000h": 876000 * time.Hour,
 	} {
 		if got, err := parseHistoryActiveWindow(spec); err != nil || got != want {
 			t.Errorf("%q = (%v, %v), want %v", spec, got, err, want)
 		}
 	}
-	for _, bad := range []string{"", "-1h", "-1d", "-500ms", "-0.1ns", "soon", "1x", "999999999d"} {
+	for _, bad := range []string{"", "-1h", "-1d", "-500ms", "soon", "1x", "36501d", "876001h", "2562047h", "999999999d"} {
 		if _, err := parseHistoryActiveWindow(bad); err == nil {
 			t.Errorf("%q: no error", bad)
 		}
 	}
-	for _, subSecond := range []string{"500ms", "1500ms", "1.5s", "1ms", "1ns", "0.1ns", "0.5ns", "0.0000000001s", "1.0000000001s"} {
-		err := func() error { _, e := parseHistoryActiveWindow(subSecond); return e }()
+	for _, decimal := range []string{"1.5h", "0.0ns", "1.0s", "-0.1ns", "1.5s", "0.1ns", "0.5ns", "0.5ns999999999.5ns", "0.0000000001s", "1.0000000001s"} {
+		_, err := parseHistoryActiveWindow(decimal)
+		if err == nil || !strings.Contains(err.Error(), "decimals are not supported") {
+			t.Errorf("%q: err = %v, want decimals error", decimal, err)
+		}
+	}
+	for _, subSecond := range []string{"500ms", "1500ms", "1ms", "1ns"} {
+		_, err := parseHistoryActiveWindow(subSecond)
 		if err == nil || !strings.Contains(err.Error(), "whole seconds") {
 			t.Errorf("%q: err = %v, want whole seconds error", subSecond, err)
 		}

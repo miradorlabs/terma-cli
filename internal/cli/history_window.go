@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math/big"
 	"os"
 	"strconv"
 	"strings"
@@ -17,8 +16,38 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
-// maxActiveWindowDays bounds --active-window in days, well inside time.Duration's ~292 years.
-const maxActiveWindowDays = 100 * 365
+const (
+	// maxActiveWindowDays bounds --active-window (100 years, well inside time.Duration's ~292 years).
+	maxActiveWindowDays = 100 * 365
+	maxActiveWindow     = maxActiveWindowDays * 24 * time.Hour
+)
+
+// The error codes a --json-stream run reports, each with an exit code of its own.
+const (
+	historyErrUploadRunning = "upload_running" // another upload holds this profile's lock
+	historyErrNotSetUp      = "not_set_up"     // no `terma setup` yet, or set up for another account
+	historyErrSignedOut     = "signed_out"     // not signed in, or the sign-in was lost or retired
+	historyErrFailed        = "failed"         // anything else; exit code 1
+)
+
+// historyError is a failure of `terma history upload` with its --json-stream code. Its
+// message is the one text mode prints.
+type historyError struct {
+	code string
+	exit int
+	err  error
+}
+
+func (e *historyError) Error() string { return e.err.Error() }
+func (e *historyError) Unwrap() error { return e.err }
+
+// historyErrorOf is err's code and exit code.
+func historyErrorOf(err error) (code string, exit int) {
+	if he, ok := errors.AsType[*historyError](err); ok {
+		return he.code, he.exit
+	}
+	return historyErrFailed, 1
+}
 
 // parseHistorySince parses --since as a positive relative window (e.g. 90d, 24h) or an
 // absolute date/timestamp (2006-01-02 or RFC3339).
@@ -50,94 +79,41 @@ func parseHistorySince(spec string, now time.Time) (time.Time, error) {
 }
 
 // parseHistoryActiveWindow parses --active-window as a non-negative whole-second window
-// (1h, 30m, 30s, 2d, or 0). Sub-second (including sub-nanosecond) durations are refused so
-// active_window_seconds is always exact.
+// (1h, 90m, 30s, 2d, or 0) up to maxActiveWindow. Decimal values (e.g. 1.5h) and
+// non-whole-second durations are refused so active_window_seconds is always exact.
 func parseHistoryActiveWindow(spec string) (time.Duration, error) {
 	s := strings.TrimSpace(spec)
+	if strings.Contains(s, ".") {
+		return 0, fmt.Errorf("invalid --active-window %q: decimals are not supported; use whole units like 90m or 30s", spec)
+	}
 	var (
-		d        time.Duration
-		exactSec *big.Rat
-		ok       bool
+		d  time.Duration
+		ok bool
 	)
 	if days, found := strings.CutSuffix(s, "d"); found && days != "" {
-		if n, err := strconv.Atoi(days); err == nil && n <= maxActiveWindowDays && n >= -maxActiveWindowDays {
-			d, exactSec, ok = time.Duration(n)*24*time.Hour, big.NewRat(int64(n)*86400, 1), true
+		if n, err := strconv.Atoi(days); err == nil {
+			if n < 0 {
+				return 0, fmt.Errorf("invalid --active-window %q: the window cannot be negative", spec)
+			}
+			if n > maxActiveWindowDays {
+				return 0, fmt.Errorf("invalid --active-window %q: exceeds maximum of %dd", spec, maxActiveWindowDays)
+			}
+			d, ok = time.Duration(n)*24*time.Hour, true
 		}
 	} else if parsed, err := time.ParseDuration(s); err == nil {
-		if rat, ratOK := parseDurationExactSeconds(s); ratOK {
-			d, exactSec, ok = parsed, rat, true
-		}
+		d, ok = parsed, true
 	}
 	switch {
 	case !ok:
-		return 0, fmt.Errorf("invalid --active-window %q: use a duration like 1h or 30m, or 0 to skip none", spec)
-	case exactSec.Sign() < 0:
+		return 0, fmt.Errorf("invalid --active-window %q: use whole units like 1h, 90m, 2d, or 0 to skip none", spec)
+	case d < 0:
 		return 0, fmt.Errorf("invalid --active-window %q: the window cannot be negative", spec)
-	case !exactSec.IsInt() || d%time.Second != 0:
-		return 0, fmt.Errorf("invalid --active-window %q: must be whole seconds (e.g. 1h, 30m, 30s, or 0)", spec)
+	case d > maxActiveWindow:
+		return 0, fmt.Errorf("invalid --active-window %q: exceeds maximum of %dd", spec, maxActiveWindowDays)
+	case d%time.Second != 0:
+		return 0, fmt.Errorf("invalid --active-window %q: must be whole seconds (e.g. 1h, 90m, 30s, or 0)", spec)
 	}
 	return d, nil
-}
-
-func parseDurationExactSeconds(s string) (*big.Rat, bool) {
-	if s == "" {
-		return nil, false
-	}
-	neg := false
-	if s[0] == '-' || s[0] == '+' {
-		neg = s[0] == '-'
-		s = s[1:]
-	}
-	if s == "0" {
-		return new(big.Rat), true
-	}
-	total := new(big.Rat)
-	for s != "" {
-		i := 0
-		for i < len(s) && ((s[i] >= '0' && s[i] <= '9') || s[i] == '.') {
-			i++
-		}
-		numStr := strings.TrimSuffix(s[:i], ".")
-		s = s[i:]
-		j := 0
-		for j < len(s) && (s[j] < '0' || s[j] > '9') && s[j] != '.' {
-			j++
-		}
-		unit := s[:j]
-		s = s[j:]
-		r, ok := new(big.Rat).SetString(numStr)
-		if !ok {
-			return nil, false
-		}
-		scale, ok := durationUnitSeconds(unit)
-		if !ok {
-			return nil, false
-		}
-		total.Add(total, r.Mul(r, scale))
-	}
-	if neg {
-		total.Neg(total)
-	}
-	return total, true
-}
-
-func durationUnitSeconds(u string) (*big.Rat, bool) {
-	switch u {
-	case "ns":
-		return big.NewRat(1, 1_000_000_000), true
-	case "us", "µs", "μs":
-		return big.NewRat(1, 1_000_000), true
-	case "ms":
-		return big.NewRat(1, 1_000), true
-	case "s":
-		return big.NewRat(1, 1), true
-	case "m":
-		return big.NewRat(60, 1), true
-	case "h":
-		return big.NewRat(3600, 1), true
-	default:
-		return nil, false
-	}
 }
 
 // historyUsageError reports arguments `history upload` does not take. A --json-stream run

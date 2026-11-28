@@ -321,6 +321,12 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			if t.SignIn != nil {
 				t.SignIn.Retired(bearer)
 			}
+			if req.FailOnSignInLost && req.CheckSignInLost != nil {
+				if confirmed := req.CheckSignInLost(ctx, req.Account); confirmed != nil {
+					return confirmed
+				}
+				return &RouteError{Status: status, Reason: formatHTTPFailure(status, respBody)}
+			}
 			return &SignInRetiredError{Detail: fmt.Sprintf("HTTP %d %s: sign-in retired", status, reason)}
 		}
 		if status == http.StatusUnauthorized && nameProject && !refreshedOnce && t.SignIn != nil {

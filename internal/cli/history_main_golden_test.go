@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -19,6 +21,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -234,10 +237,32 @@ func makeClaudeTranscript(sid, repo string, at time.Time) string {
 	}, "\n") + "\n"
 }
 
+type blockingDiscoverAgent struct {
+	onDiscover func()
+}
+
+func (blockingDiscoverAgent) Name() string                      { return "claude" }
+func (blockingDiscoverAgent) DisplayName() string               { return "Claude Code" }
+func (blockingDiscoverAgent) Installed(context.Context) bool    { return true }
+func (blockingDiscoverAgent) Events() map[string]agents.Handler { return nil }
+func (blockingDiscoverAgent) FlushAfter() []string              { return nil }
+func (blockingDiscoverAgent) SourceSystem() string              { return "claude" }
+func (a blockingDiscoverAgent) DiscoverHistory(ctx context.Context, _ agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
+	if a.onDiscover != nil {
+		a.onDiscover()
+	}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+func (blockingDiscoverAgent) ReadHistory(context.Context, agents.HistoryFile, agents.HistoryReadOptions, func(agents.HistorySegment) error) error {
+	return nil
+}
+
 type mainGoldenCase struct {
 	name  string
 	args  []string
 	setup func(t *testing.T, env *mainGoldenEnv)
+	run   func(t *testing.T, env *mainGoldenEnv, args []string) (stdout, stderr string, err error)
 }
 
 func allMainGoldenCases() []mainGoldenCase {
@@ -403,6 +428,26 @@ func allMainGoldenCases() []mainGoldenCase {
 				}
 			},
 		},
+		{
+			name:  "cancel during discovery walk",
+			setup: func(*testing.T, *mainGoldenEnv) {},
+			run: func(t *testing.T, env *mainGoldenEnv, args []string) (string, string, error) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				app := New(func(string) *agents.Registry {
+					return agents.New(blockingDiscoverAgent{onDiscover: cancel})
+				}, "dev")
+				app.configure(env.cfgDir, env.stateDir)
+				root := app.NewRootCommand()
+				root.PersistentPostRun = nil
+				var out, errOut bytes.Buffer
+				root.SetOut(&out)
+				root.SetErr(&errOut)
+				root.SetArgs(args)
+				err := root.ExecuteContext(ctx)
+				return out.String(), errOut.String(), err
+			},
+		},
 	}
 }
 
@@ -418,12 +463,13 @@ func normalizeGolden(s string) string {
 }
 
 type mainGoldenExpect struct {
-	exitCode   int
-	wantErr    error
-	textStdout string
-	textStderr string
-	jsonStdout string
-	jsonStderr string
+	exitCode    int
+	wantErr     error
+	wantErrText string
+	textStdout  string
+	textStderr  string
+	jsonStdout  string
+	jsonStderr  string
 }
 
 // R1: Text mode and plain `-o json` match origin/main byte-for-byte (stdout, stderr, and
@@ -775,6 +821,18 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 }
 `,
 		},
+		"cancel during discovery walk": {
+			wantErr:     context.Canceled,
+			wantErrText: "discover claude history: context canceled",
+			textStdout:  "Sent: 0 session(s), 0 records, 0 B\n",
+			jsonStdout: `{
+  "discovered_files": 0,
+  "sent_sessions": 0,
+  "sent_records": 0,
+  "sent_bytes": 0
+}
+`,
+		},
 	}
 
 	for _, tc := range allMainGoldenCases() {
@@ -790,11 +848,22 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 				if mode == "json" {
 					args = append(args, "-o", "json")
 				}
-				out, stderr, err := termaRun{}.exec(t, args...)
+				var (
+					out, stderr string
+					err         error
+				)
+				if tc.run != nil {
+					out, stderr, err = tc.run(t, env, args)
+				} else {
+					out, stderr, err = termaRun{}.exec(t, args...)
+				}
 				switch {
 				case want.wantErr != nil:
 					if !errors.Is(err, want.wantErr) {
 						t.Fatalf("err = %v, want errors.Is(_, %v)", err, want.wantErr)
+					}
+					if want.wantErrText != "" && err.Error() != want.wantErrText {
+						t.Errorf("err.Error() = %q, want %q", err.Error(), want.wantErrText)
 					}
 					if _, coded := exitCodeOf(err); coded {
 						t.Errorf("err = %v unexpectedly carried exitCode", err)

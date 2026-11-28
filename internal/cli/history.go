@@ -81,7 +81,7 @@ signed_out 6, and failed 1.`,
 		},
 	}
 	cmd.Flags().StringVar(&sinceSpec, "since", defaultHistorySince, "include sessions modified within this window (e.g. 90d, 48h, or 2026-08-01)")
-	cmd.Flags().StringVar(&activeWindowSpec, "active-window", defaultHistoryActiveWindow, "skip sessions modified within this window as still in progress (e.g. 1h, 30m, or 0 for none)")
+	cmd.Flags().StringVar(&activeWindowSpec, "active-window", defaultHistoryActiveWindow, "skip sessions modified within this window as still in progress (whole units without decimals, e.g. 1h, 90m, 2d, or 0 for none)")
 	cmd.Flags().BoolVar(&jsonStream, "json-stream", false, "print progress as JSON lines on stdout, ending with the summary or an error")
 	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return historyUsageError(cmd, jsonStream, err)

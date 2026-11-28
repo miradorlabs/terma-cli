@@ -115,6 +115,7 @@ func planRoute(
 	if err != nil {
 		return nil, err
 	}
+	sum.Failed = append(sum.Failed, w.prevFailed...)
 	if opts.DryRun || len(w.resume)+len(candidateQueue) == 0 {
 		w.upload = candidateQueue
 		return w, nil

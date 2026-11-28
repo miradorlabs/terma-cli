@@ -397,10 +397,16 @@ func filterHeldCandidates(
 			sum.Interrupted = true
 			return nil, 0, false, err
 		}
-		if errors.Is(err, auth.ErrSignInRetired) {
-			return nil, 0, false, &SignInRetiredError{Detail: err.Error()}
-		}
-		if opts.FailOnSignInLost {
+		apiErr, isAPI := errors.AsType[*api.Error](err)
+		if errors.Is(err, auth.ErrSignInRetired) || (isAPI && apiErr.SignInRetired()) {
+			if opts.FailOnSignInLost && opts.CheckSignInLost != nil {
+				if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
+					return nil, 0, false, confirmed
+				}
+			} else {
+				return nil, 0, false, &SignInRetiredError{Detail: err.Error()}
+			}
+		} else if opts.FailOnSignInLost {
 			if fatal := signInGoneError(err); fatal != nil {
 				if opts.CheckSignInLost == nil {
 					return nil, 0, false, fatal
@@ -410,18 +416,13 @@ func filterHeldCandidates(
 				}
 			}
 		}
-		if apiErr, ok := errors.AsType[*api.Error](err); ok {
-			if apiErr.SignInRetired() {
-				return nil, 0, false, &SignInRetiredError{Detail: apiErr.Error()}
+		if isAPI && apiErr.OrgNotAccessible() {
+			orgBlocked[b.team.OrganizationID] = apiErr.Error()
+			if opts.OnOrgAccessLost != nil {
+				opts.OnOrgAccessLost(b.team.OrganizationID, b.team.AuthURL, orgEpochs, nowFn().UTC())
 			}
-			if apiErr.OrgNotAccessible() {
-				orgBlocked[b.team.OrganizationID] = apiErr.Error()
-				if opts.OnOrgAccessLost != nil {
-					opts.OnOrgAccessLost(b.team.OrganizationID, b.team.AuthURL, orgEpochs, nowFn().UTC())
-				}
-				stopRouteWithIssue(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, report, sum)
-				return nil, 0, true, nil
-			}
+			stopRouteWithIssue(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, report, sum)
+			return nil, 0, true, nil
 		}
 		stopRouteWithIssue(b, len(candidateQueue), SkipHoldingsFailed, fmt.Sprintf("holdings check failed: %v", err), BlockPhasePlan, report, sum)
 		return nil, 0, false, nil

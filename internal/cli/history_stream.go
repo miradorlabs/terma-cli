@@ -17,19 +17,6 @@ import (
 
 // The --json-stream contract of `terma history upload`, read by Terma Desktop, is
 // documented in full in docs/history-upload-stream.md.
-//
-// Summary of invariants enforced here:
-//   - Every line on stdout is one JSON object with a "type" from the constants below.
-//   - The last line of a completed stream is always exactly one of "summary" or "error".
-//     If "error" is present it is last and the run failed.
-//   - Fatal errors before work begins (upload_running, not_set_up, signed_out at start,
-//     bad flags/env) emit only "error" (no "start", no "summary").
-//   - Fatal errors after "start" emit "summary" of what happened so far, then "error".
-//   - A stream ending with neither "summary" nor "error" means the process died; the
-//     reader must treat that as a failure.
-//   - Progress counts ("sessions", "index", "total") are session-team uploads.
-//     "source_bytes" is an estimate from transcript files on disk (each transcript counted
-//     once in plan.source_bytes) and is not comparable to "sent_bytes".
 const (
 	// historyLineStart opens the run: what it asked for, and which agents have history
 	// terma can read (agents[].history).
@@ -51,38 +38,11 @@ const (
 	historyLineSessionSkipped = "session_skipped"
 	// historyLineTeamBlocked is a team whose "skipped" remaining sessions wait for another run.
 	historyLineTeamBlocked = "team_blocked"
-	// historyLineSummary carries the summary `-o json` prints, unchanged, under "summary".
+	// historyLineSummary carries the Summary object (same schema as -o json) under "summary".
 	historyLineSummary = "summary"
 	// historyLineError ends a run that could not finish: {"code","message"} under "error".
 	historyLineError = "error"
 )
-
-// The error codes a --json-stream run reports, each with an exit code of its own.
-const (
-	historyErrUploadRunning = "upload_running" // another upload holds this profile's lock
-	historyErrNotSetUp      = "not_set_up"     // no `terma setup` yet, or set up for another account
-	historyErrSignedOut     = "signed_out"     // not signed in, or the sign-in was lost or retired
-	historyErrFailed        = "failed"         // anything else; exit code 1
-)
-
-// historyError is a failure of `terma history upload` with its --json-stream code. Its
-// message is the one text mode prints.
-type historyError struct {
-	code string
-	exit int
-	err  error
-}
-
-func (e *historyError) Error() string { return e.err.Error() }
-func (e *historyError) Unwrap() error { return e.err }
-
-// historyErrorOf is err's code and exit code.
-func historyErrorOf(err error) (code string, exit int) {
-	if he, ok := errors.AsType[*historyError](err); ok {
-		return he.code, he.exit
-	}
-	return historyErrFailed, 1
-}
 
 type historyStreamAgent struct {
 	Name        string `json:"name"`
@@ -197,6 +157,7 @@ type historyStream struct {
 	started      bool
 	finalWritten bool
 	gaveUp       bool
+	hardErr      error
 	err          error
 }
 
@@ -219,16 +180,27 @@ func newHistoryStream(ctx context.Context, w io.Writer, onWriteErr func()) *hist
 
 func (s *historyStream) runWriter() {
 	defer close(s.writerDone)
+	var writeErr error
 	for req := range s.reqs {
+		if writeErr != nil {
+			req.done <- writeErr
+			continue
+		}
 		n, err := s.w.Write(req.data)
 		if err == nil && n != len(req.data) {
 			err = io.ErrShortWrite
+		}
+		if err != nil {
+			writeErr = err
 		}
 		req.done <- err
 	}
 }
 
 func (s *historyStream) failWrite(err error) {
+	if s.hardErr == nil {
+		s.hardErr = err
+	}
 	if s.err == nil {
 		s.err = err
 	}
@@ -268,8 +240,8 @@ func encodeStreamLine(v any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func (s *historyStream) write(v any) bool {
-	if s.gaveUp || s.err != nil {
+func (s *historyStream) write(v any, final bool) bool {
+	if s.hardErr != nil || (s.gaveUp && !final) {
 		return false
 	}
 	data, err := encodeStreamLine(v)
@@ -278,12 +250,13 @@ func (s *historyStream) write(v any) bool {
 		return false
 	}
 	req := streamWriteReq{data: data, done: make(chan error, 1)}
-	s.reqs <- req
 
 	var deadline <-chan time.Time
 	var stopTimer func()
 	startGrace := func() {
-		deadline, stopTimer = s.after(cancelGracePeriod)
+		if deadline == nil {
+			deadline, stopTimer = s.after(cancelGracePeriod)
+		}
 	}
 	defer func() {
 		if stopTimer != nil {
@@ -291,20 +264,42 @@ func (s *historyStream) write(v any) bool {
 		}
 	}()
 
-	if s.ctx.Err() == nil {
+	if s.gaveUp {
+		// An earlier write timed out after cancel; give this final line its own bounded
+		// attempt from submission for the writer to come free and deliver it.
+		startGrace()
 		select {
-		case err := <-req.done:
-			return s.finishWrite(err)
-		case <-s.ctx.Done():
-			startGrace()
+		case s.reqs <- req:
+		case <-deadline:
+			select {
+			case s.reqs <- req:
+			default:
+				s.giveUp()
+				return false
+			}
 		}
 	} else {
-		startGrace()
+		s.reqs <- req
+		if s.ctx.Err() == nil {
+			select {
+			case err := <-req.done:
+				return s.finishWrite(err)
+			case <-s.ctx.Done():
+				startGrace()
+			}
+		} else {
+			startGrace()
+		}
 	}
+
 	if err, timedOut := awaitWriteOrGrace(req.done, deadline); timedOut {
 		s.giveUp()
 		return false
 	} else {
+		s.gaveUp = false
+		if err == nil && s.hardErr == nil {
+			s.err = nil
+		}
 		return s.finishWrite(err)
 	}
 }
@@ -343,7 +338,7 @@ func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Du
 		_, reads := a.(agents.HistorySource)
 		line.Agents = append(line.Agents, historyStreamAgent{Name: a.Name(), DisplayName: a.DisplayName(), History: reads})
 	}
-	if s.write(line) {
+	if s.write(line, false) {
 		s.started = true
 	}
 }
@@ -367,34 +362,34 @@ func (s *historyStream) progress(ev history.ProgressEvent) {
 		if skips == nil {
 			skips = map[string]int{}
 		}
-		s.write(historyStreamDiscover{Type: historyLineDiscover, Files: ev.Total, SkippedSessions: skips})
+		s.write(historyStreamDiscover{Type: historyLineDiscover, Files: ev.Total, SkippedSessions: skips}, false)
 	case history.ProgressHoldings:
-		s.write(historyStreamHoldings{Type: historyLineHoldings, historyStreamTeam: team, Sessions: ev.Total})
+		s.write(historyStreamHoldings{Type: historyLineHoldings, historyStreamTeam: team, Sessions: ev.Total}, false)
 	case history.ProgressPlan:
 		if ev.Plan != nil {
-			s.write(historyStreamPlan{Type: historyLinePlan, UploadPlan: *ev.Plan})
+			s.write(historyStreamPlan{Type: historyLinePlan, UploadPlan: *ev.Plan}, false)
 		}
 	case history.ProgressSessionStart:
-		s.write(session(historyLineSessionStart))
+		s.write(session(historyLineSessionStart), false)
 	case history.ProgressSessionDone:
 		line := session(historyLineSessionDone)
 		line.Records, line.SentBytes = &ev.Records, &ev.Bytes
-		s.write(line)
+		s.write(line, false)
 	case history.ProgressSessionFailed:
 		line := session(historyLineSessionFailed)
 		line.Reason = ev.Reason
-		s.write(line)
+		s.write(line, false)
 	case history.ProgressSessionSkipped:
 		line := session(historyLineSessionSkipped)
 		line.Reason = ev.SkipReason
-		s.write(line)
+		s.write(line, false)
 	case history.ProgressRouteBlocked:
-		s.write(historyStreamTeamBlocked{Type: historyLineTeamBlocked, historyStreamTeam: team, Phase: ev.Phase, ReasonCode: ev.SkipReason, Reason: ev.Reason, Skipped: ev.Skipped})
+		s.write(historyStreamTeamBlocked{Type: historyLineTeamBlocked, historyStreamTeam: team, Phase: ev.Phase, ReasonCode: ev.SkipReason, Reason: ev.Reason, Skipped: ev.Skipped}, false)
 	}
 }
 
 func (s *historyStream) summary(sum history.Summary) {
-	s.finalWritten = s.write(historyStreamSummary{Type: historyLineSummary, Summary: sum})
+	s.finalWritten = s.write(historyStreamSummary{Type: historyLineSummary, Summary: sum}, true)
 }
 
 // fail writes err as the run's last line, its message on stderr too, and ends with err's
@@ -402,13 +397,24 @@ func (s *historyStream) summary(sum history.Summary) {
 func (s *historyStream) fail(stderr io.Writer, err error) error {
 	code, exit := historyErrorOf(err)
 	fmt.Fprintf(stderr, "terma history upload: %s: %v\n", code, err)
-	s.finalWritten = s.write(historyStreamError{Type: historyLineError, Error: historyStreamFailure{Code: code, Message: err.Error()}})
+	s.finalWritten = s.write(historyStreamError{Type: historyLineError, Error: historyStreamFailure{Code: code, Message: err.Error()}}, true)
 	return exitWith(exit)
 }
 
 func (s *historyStream) exitError(err error) error {
-	if s.err != nil && !errors.Is(s.err, context.Canceled) {
-		return s.err
+	if s.ctx.Err() != nil {
+		if errors.Is(err, context.Canceled) {
+			return err
+		}
+		if !s.finalWritten {
+			if s.err != nil && errors.Is(s.err, context.Canceled) {
+				return s.err
+			}
+			return s.ctx.Err()
+		}
+	}
+	if s.hardErr != nil {
+		return s.hardErr
 	}
 	if !s.finalWritten {
 		if s.err != nil {

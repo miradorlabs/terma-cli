@@ -143,7 +143,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	reachCache := map[string]familyVerdict{}
 	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, activeWindow, reachCache, &sum)
 	if err != nil {
-		if errors.Is(err, context.Canceled) {
+		if opts.PlanFirst && errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
 		}
 		return sum, err
@@ -208,16 +208,12 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	planTotal = plan.Sessions
 	report(ProgressEvent{Kind: ProgressPlan, Plan: &plan})
 	if opts.DryRun {
-		for _, w := range works {
-			sum.Failed = append(sum.Failed, w.prevFailed...)
-		}
 		appendAgedOutFailures(opts.State.Teams, existingStates, labelFor, &sum)
 		sortTeamIssues()
 		return sum, nil
 	}
 
 	for _, w := range works {
-		sum.Failed = append(sum.Failed, w.prevFailed...)
 		if len(w.resume)+len(w.upload) == 0 {
 			continue
 		}
@@ -312,7 +308,7 @@ func discoverAndPlan(
 			ActiveWindow: activeWindow,
 		})
 		if err != nil {
-			if errors.Is(err, context.Canceled) {
+			if opts.PlanFirst && errors.Is(err, context.Canceled) {
 				sum.Interrupted = true
 				return nil, nil, err
 			}
