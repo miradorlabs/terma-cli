@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
@@ -66,6 +67,32 @@ func (e *SignInRetiredError) Error() string {
 	return e.Detail
 }
 
+// SignInLostError reports that the profile's sign-in is gone (signed out, expired, or
+// unrenewable) and cannot continue the upload.
+type SignInLostError struct {
+	Err error
+}
+
+func (e *SignInLostError) Error() string {
+	if e.Err == nil {
+		return auth.ErrNotLoggedIn.Error()
+	}
+	return e.Err.Error()
+}
+
+// Unwrap returns the underlying sign-in error.
+func (e *SignInLostError) Unwrap() error { return e.Err }
+
+func signInGoneError(err error) error {
+	if errors.Is(err, auth.ErrSignInRetired) {
+		return &SignInRetiredError{Detail: err.Error()}
+	}
+	if errors.Is(err, auth.ErrNotLoggedIn) {
+		return &SignInLostError{Err: err}
+	}
+	return nil
+}
+
 // RouteError reports an authentication, authorization, or endpoint configuration failure
 // (such as HTTP 401 after refresh, HTTP 403, or HTTP 404). Unlike PermanentError, it stops
 // the route while leaving the current session in_progress so fixing credentials or
@@ -88,13 +115,15 @@ func (e *TransientError) Unwrap() error { return e.Err }
 
 // SendRequest describes one OTLP POST (/v1/logs or /v1/traces) on a route.
 type SendRequest struct {
-	Endpoint      string
-	Path          string
-	TeamID        string
-	Account       string
-	ServerKey     string
-	Body          []byte
-	BeforeAttempt func(ctx context.Context) error
+	Endpoint         string
+	Path             string
+	TeamID           string
+	Account          string
+	ServerKey        string
+	Body             []byte
+	BeforeAttempt    func(ctx context.Context) error
+	FailOnSignInLost bool
+	CheckSignInLost  func(ctx context.Context, account string) error
 }
 
 func (r SendRequest) signalPath() string {
@@ -292,6 +321,12 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			if t.SignIn != nil {
 				t.SignIn.Retired(bearer)
 			}
+			if req.FailOnSignInLost && req.CheckSignInLost != nil {
+				if confirmed := req.CheckSignInLost(ctx, req.Account); confirmed != nil {
+					return confirmed
+				}
+				return &RouteError{Status: status, Reason: formatHTTPFailure(status, respBody)}
+			}
 			return &SignInRetiredError{Detail: fmt.Sprintf("HTTP %d %s: sign-in retired", status, reason)}
 		}
 		if status == http.StatusUnauthorized && nameProject && !refreshedOnce && t.SignIn != nil {
@@ -331,13 +366,26 @@ func (t *Transport) credential(ctx context.Context, req SendRequest) (bearer str
 		return req.ServerKey, false, nil
 	}
 	if t.SignIn == nil || req.Account == "" {
+		if req.FailOnSignInLost {
+			return "", false, &SignInLostError{Err: fmt.Errorf("%w: no sign-in available for this account", auth.ErrNotLoggedIn)}
+		}
 		return "", false, &TransientError{Err: errors.New("no sign-in available for this account")}
 	}
 	tok, err := t.SignIn.Token(ctx, req.Account)
 	if err != nil {
+		if req.FailOnSignInLost {
+			if fatal := signInGoneError(err); fatal != nil {
+				return "", false, fatal
+			}
+		}
 		return "", false, &TransientError{Err: fmt.Errorf("read sign-in token: %w", err)}
 	}
 	if tok == "" {
+		if req.FailOnSignInLost && req.CheckSignInLost != nil {
+			if fatal := req.CheckSignInLost(ctx, req.Account); fatal != nil {
+				return "", false, fatal
+			}
+		}
 		return "", false, &TransientError{Err: errors.New("no active sign-in token for this account")}
 	}
 	return tok, true, nil
