@@ -578,6 +578,9 @@ func TestHistoryUploadPiSessionsAndAnUnverifiableFork(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	fx := newHistoryFixture(t)
+	if err := config.UpdateProfile(fx.cfgDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{"claude", "codex", "pi"} }); err != nil {
+		t.Fatal(err)
+	}
 	old := time.Now().Add(-4 * time.Hour)
 	writePi := func(dir, id, header string) {
 		t.Helper()
