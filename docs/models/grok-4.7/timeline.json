@@ -3,6 +3,33 @@
   "id": "grok-4.7",
   "steps": [
     {
+      "at": "2026-11-30T17:52:11.117691885Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+341 −338 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -1,4 +1,4 @@\n-#### Get Started\n+#### Get started\n \n # Grok 4.7\n \n@@ -67,7 +67,7 @@\n print(response.content)\n ```\n \n-New to the xAI API? Follow the [Quickstart](/developers/quickstart) to create an account and make your first request.\n+New to the Grok API? Follow the [Quickstart](/developers/quickstart) to create an account and make your first request.\n \n ## At a glance\n \n@@ -102,12 +102,12 @@\n It costs 2x the standard token rates, or 1.5x for long-context requests.\n It's available only in Cursor and [Grok Build](/build/overview), and is billed through your plan there.\n It is not included in Grok Build's free tier.\n-It is not available on the public xAI API.\n+It is not available on the public Grok API.\n Rates are on the [Pricing](/developers/pricing#grok-47-fast-pricing-cursor-and-grok-build-only) page.\n \n ## Where it runs\n \n-* **xAI API**: get a key from the [console](https://console.x.ai/?utm_source=docs\\&utm_medium=referral\\&utm_campaign=developers-grok-4-7\\&utm_content=console-home)\n+* **Grok API**: get a key from the [console](https://console.x.ai/?utm_source=docs\\&utm_medium=referral\\&utm_campaign=developers-grok-4-7\\&utm_content=console-home)\n * **US regional endpoint**: also served at `https://us.api.x.ai/v1`, which keeps inference in the United States, with token usage priced at a 10% premium; see [Regional Endpoints](/developers/advanced-api-usage/regions)\n * **Grok Build**: the default model of the [coding agent](/build/overview)\n * **Cursor**: available on all plans\n",
+          "stats": {
+            "added_chars": 341,
+            "removed_chars": 338
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-25T05:25:01.086881697Z",
       "event": "changed",
       "changes": [
