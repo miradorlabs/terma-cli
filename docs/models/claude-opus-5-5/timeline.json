@@ -3,6 +3,33 @@
   "id": "claude-opus-5-5",
   "steps": [
     {
+      "at": "2026-11-30T23:23:51.419652615Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+354 −481 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -11,9 +11,9 @@\n * [Thinking blocks are tied to the model and the conversation](https://platform.claude.com/docs/en/models/opus-5-5/whats-new-opus-5-5#thinking-blocks-are-tied-to-the-model-that-produced-them).\n * [Some computer use tool versions are not supported](https://platform.claude.com/docs/en/models/opus-5-5/whats-new-opus-5-5#computer-20251124-is-not-supported).\n \n-The first three also apply on Claude Fable 5.1.\n-A further change alters the response shape without failing any request: [text between tool calls comes back in `thinking` blocks](https://platform.claude.com/docs/en/models/opus-5-5/whats-new-opus-5-5#text-between-tool-calls) whose text is empty at the default `display` setting.\n-An application that streams that text to its users as progress updates goes quiet between tool calls until it sets a `display` value that returns the text.\n+A further change alters the response shape without failing any request: [text between tool calls comes back in `thinking` blocks](https://platform.claude.com/docs/en/models/opus-5-5/whats-new-opus-5-5#text-between-tool-calls).\n+At the default `display` setting, their `thinking` field is empty.\n+An application that reads only `text` blocks misses that text.\n \n ## New model\n \n",
+          "stats": {
+            "added_chars": 354,
+            "removed_chars": 481
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-20T19:23:57.807121456Z",
       "event": "changed",
       "changes": [

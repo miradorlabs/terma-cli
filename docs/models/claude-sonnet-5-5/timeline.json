@@ -3,6 +3,33 @@
   "id": "claude-sonnet-5-5",
   "steps": [
     {
+      "at": "2026-11-30T23:23:51.419652615Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+1104 −3054 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -12,8 +12,8 @@\n * [Some computer use tool versions are not supported](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#computer-20251124-is-not-supported).\n * [The advisor tool rejects four models as advisors](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#advisor-tool-pairings): Claude Opus 4.8, Claude Opus 4.7, Claude Sonnet 5, and Claude Haiku 5.5.\n \n-One more change alters the response shape without failing any request: [text between tool calls comes back in `thinking` blocks](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#text-between-tool-calls).\n-An application that streams that text to its users goes quiet between tool calls until it sets a `display` value that returns the text, or turns off up-front thinking with `between_tools`.\n+One more change alters the response shape without failing any request: the model’s longer notes between tool calls [come back in `thinking` blocks](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#text-between-tool-calls).\n+An application that reads only `text` blocks stops showing those notes.\n \n ## New model\n \n@@ -35,10 +35,8 @@\n To turn off up-front thinking on Claude Sonnet 5.5, send `thinking: {\"type\": \"between_tools\"}` instead of `\"disabled\"`.\n It’s the lowest thinking setting on this model.\n It’s available on every platform that offers Claude Sonnet 5.5.\n-The short [progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates) the model writes between tool calls still come back as `thinking` blocks with their summary text.\n+The [progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates) the model writes between tool calls still come back as `thinking` blocks, with their summaries.\n Pass those blocks back unchanged with the rest of the assistant turn.\n-A progress-update block you send back gives the model the full note it wrote, not the summary.\n-If your requests don’t use tools, the response contains only text, as with `disabled` on Claude Sonnet 5.\n \n On Claude Sonnet 5.5, a request that sends `thinking: {\"type\": \"disabled\"}` returns a 400 `invalid_request_error` whose message points to `between_tools`.\n \n@@ -180,9 +178,9 @@\n For chat and other latency-sensitive work, start at `medium` or `low`.\n * **Text between tool calls comes back in thinking blocks.** Between tool calls, notes longer than a sentence or two come back as [progress-update `thinking` blocks](https://platform.claude.com/docs/en/build-with-claude/thinking#progress-updates).\n Shorter remarks stay `text`.\n-At the default `display: \"omitted\"`, the progress-update blocks’ text is empty, so an application that streams those notes to its users goes quiet between tool calls, with no error.\n-If you [turn off up-front thinking with `between_tools`](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#turn-off-up-front-thinking), the text comes back.\n-To receive it, see [Text between tool calls is returned in thinking blocks](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide#text-between-tool-calls) in the migration guide.\n+At the default `display: \"omitted\"`, the progress-update blocks’ text is empty.\n+An application that streams those notes to its users stops showing them with no error.\n+To receive summaries of those notes, see [Text between tool calls is returned in thinking blocks](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide#text-between-tool-calls) in the migration guide.\n * **Safeguard categories.** The model’s safeguards can decline a request in five [`stop_details` categories](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#refusal-response).\n `\"cyber\"` means the request could enable cyber harm.\n `\"bio\"` means it could enable biological harm.\n@@ -258,22 +256,7 @@\n   ```\n </CodeGroup>\n \n-Then check six things:\n-\n-1. If your code turns thinking off with `disabled`, send `between_tools` instead, at `high` effort or below.\n-2. Replace `tool_choice` types `any` and `tool` with `auto` plus [strict tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use).\n-3.\n-Keep conversations append-only.\n-A request that replays a Claude Sonnet 5.5 thinking block after an edit to earlier history can return a 400 error.\n-See [Thinking blocks are tied to the model and the conversation](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#thinking-blocks-are-tied-to-the-model-that-produced-them).\n-4. If you use computer use through `computer_20251124`, [move to the toolset](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool#migrate-from-computer-20251124). On Amazon Bedrock, `computer_20251124` also works.\n-5. If you use the advisor tool with a Claude Opus 4.8, Claude Opus 4.7, Claude Sonnet 5, or Claude Haiku 5.5 advisor, [switch to an advisor that Claude Sonnet 5.5 accepts](https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5#advisor-tool-pairings).\n-6.\n-If your interface shows the text between tool calls, set `thinking.display` when you use adaptive thinking.\n-With `between_tools`, the text comes back without it.\n-See [Text between tool calls is returned in thinking blocks](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide#text-between-tool-calls).\n-\n-The [Claude Sonnet 5.5 migration guide](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide) has step-by-step instructions from Claude Sonnet 5 and earlier models, and the full checklist.\n+Then, make the changes under [Every starting model](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide#migration-checklist-from-claude-sonnet-5) in the migration guide’s checklist.\n \n ## Next steps\n \n",
+          "stats": {
+            "added_chars": 1104,
+            "removed_chars": 3054
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-20T19:23:57.807121456Z",
       "event": "changed",
       "changes": [
