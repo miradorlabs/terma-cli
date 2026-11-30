@@ -109,8 +109,7 @@
       "models.dev": "2025-09-29"
     },
     "retires_at": {
-      "anthropic-docs": "2026-11-30",
-      "openrouter": "2026-11-30"
+      "anthropic-docs": "2026-11-30"
     },
     "sampling_parameters": {
       "models.dev": true
