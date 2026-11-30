@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-30T17:52:11.117691885Z",
+  "generated_at": "2026-11-30T19:12:10.900747864Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -1171,23 +1171,23 @@
     {
       "id": "claude-sonnet-4-5-20250929",
       "vendor": "anthropic",
-      "name": "Claude Sonnet 4.5",
+      "name": "Model deprecations",
       "family": "claude-sonnet",
-      "status": "deprecated",
+      "status": "retired",
       "released_at": "2025-09-29",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": "claude-sonnet-4-20250514",
       "successor": "claude-sonnet-4-6",
       "context_window": 200000,
       "max_output": 64000,
-      "knowledge_cutoff": "2025-01",
+      "knowledge_cutoff": "2025-01-31",
       "reasoning": true,
       "harnesses": [
         "copilot"
       ],
       "last_change": {
-        "at": "2026-11-20T19:23:57.807121456Z",
-        "changes": 1
+        "at": "2026-11-30T19:12:10.900747864Z",
+        "changes": 7
       },
       "probed": true
     },

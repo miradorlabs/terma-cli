@@ -74,9 +74,9 @@
         "facts",
         "knowledge_cutoff"
       ],
-      "title": "Knowledge cutoff: 2025-01 → 2025-08",
+      "title": "Knowledge cutoff: 2025-01-31 → 2025-08",
       "impact": "notable",
-      "before": "2025-01",
+      "before": "2025-01-31",
       "after": "2025-08",
       "text_diff": null,
       "terma": null,
@@ -101,23 +101,6 @@
       "documented": null
     },
     {
-      "id": "facts/thinking",
-      "category": "facts",
-      "op": "changed",
-      "path": [
-        "facts",
-        "thinking"
-      ],
-      "title": "Thinking: extended → adaptive (extended deprecated)",
-      "impact": "notable",
-      "before": "extended",
-      "after": "adaptive (extended deprecated)",
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
       "id": "api/probes/params/effort.high/accepted",
       "category": "api",
       "op": "changed",
@@ -128,7 +111,7 @@
         "effort.high",
         "accepted"
       ],
-      "title": "Accepts effort.high (Claude Sonnet 4.5 rejects it)",
+      "title": "Accepts effort.high (Model deprecations rejects it)",
       "impact": "notable",
       "before": false,
       "after": true,
@@ -148,7 +131,7 @@
         "effort.low",
         "accepted"
       ],
-      "title": "Accepts effort.low (Claude Sonnet 4.5 rejects it)",
+      "title": "Accepts effort.low (Model deprecations rejects it)",
       "impact": "notable",
       "before": false,
       "after": true,
@@ -168,7 +151,7 @@
         "effort.max",
         "accepted"
       ],
-      "title": "Accepts effort.max (Claude Sonnet 4.5 rejects it)",
+      "title": "Accepts effort.max (Model deprecations rejects it)",
       "impact": "notable",
       "before": false,
       "after": true,
@@ -188,7 +171,7 @@
         "effort.medium",
         "accepted"
       ],
-      "title": "Accepts effort.medium (Claude Sonnet 4.5 rejects it)",
+      "title": "Accepts effort.medium (Model deprecations rejects it)",
       "impact": "notable",
       "before": false,
       "after": true,
@@ -208,7 +191,7 @@
         "inference_geo.us",
         "accepted"
       ],
-      "title": "Accepts inference_geo.us (Claude Sonnet 4.5 rejects it)",
+      "title": "Accepts inference_geo.us (Model deprecations rejects it)",
       "impact": "notable",
       "before": false,
       "after": true,
@@ -228,7 +211,7 @@
         "prefill",
         "accepted"
       ],
-      "title": "Rejects prefill (Claude Sonnet 4.5 accepts it)",
+      "title": "Rejects prefill (Model deprecations accepts it)",
       "impact": "breaking",
       "before": true,
       "after": false,
@@ -248,7 +231,7 @@
         "thinking.adaptive",
         "accepted"
       ],
-      "title": "Accepts thinking.adaptive (Claude Sonnet 4.5 rejects it)",
+      "title": "Accepts thinking.adaptive (Model deprecations rejects it)",
       "impact": "notable",
       "before": false,
       "after": true,
@@ -268,7 +251,7 @@
         "thinking.adaptive.display_summarized",
         "accepted"
       ],
-      "title": "Accepts thinking.adaptive.display_summarized (Claude Sonnet 4.5 rejects it)",
+      "title": "Accepts thinking.adaptive.display_summarized (Model deprecations rejects it)",
       "impact": "notable",
       "before": false,
       "after": true,
@@ -279,10 +262,10 @@
     }
   ],
   "highlights": [
-    "Rejects prefill (Claude Sonnet 4.5 accepts it)",
+    "Rejects prefill (Model deprecations accepts it)",
     "Context window: 200K → 1M",
-    "Knowledge cutoff: 2025-01 → 2025-08",
+    "Knowledge cutoff: 2025-01-31 → 2025-08",
     "Max output: 64K → 128K",
-    "Thinking: extended → adaptive (extended deprecated)"
+    "Accepts effort.high (Model deprecations rejects it)"
   ]
 }
