@@ -2,10 +2,8 @@ package omp
 
 import (
 	"bufio"
-	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -18,6 +16,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
@@ -32,26 +31,25 @@ var ompFilenameRe = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z_(
 func (Agent) SourceSystem() string { return ompSourceSystem }
 
 func ompSessionsDirs() ([]string, error) {
-	dir, err := ompAgentDir()
+	roots, err := pisession.OMPSessionRoots()
 	if err != nil {
 		return nil, err
 	}
-	roots := []string{filepath.Join(dir, "sessions")}
-	if strings.TrimSpace(os.Getenv("PI_CODING_AGENT_DIR")) == "" {
-		if xdg := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); xdg != "" {
-			xdgSessions := filepath.Clean(filepath.Join(xdg, "omp", "sessions"))
-			if !slices.Contains(roots, xdgSessions) {
-				roots = append(roots, xdgSessions)
-			}
-		}
+	dirs := make([]string, 0, len(roots))
+	for _, r := range roots {
+		dirs = append(dirs, r.Dir)
 	}
-	return roots, nil
+	return dirs, nil
 }
 
 func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
 	sessionsDirs, err := ompSessionsDirs()
 	if err != nil {
 		return nil, err
+	}
+	var piRoots []pisession.Root
+	if runtime.GOOS != "windows" {
+		piRoots, _ = pisession.PiSessionRoots()
 	}
 	now := opts.Now
 	if now.IsZero() {
@@ -81,6 +79,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 				continue
 			}
 			projPath := filepath.Join(sessionsDir, pe.Name())
+			shared := pisession.Overlaps(projPath, piRoots)
 			entries, err := os.ReadDir(projPath)
 			if err != nil {
 				continue
@@ -103,7 +102,11 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 				modTime := info.ModTime()
 				sid := ompSessionIDFromFilename(ent.Name())
 				var parentID string
-				hdr, peekErr := peekOmpSessionHeader(mainPath)
+				inspected, peekErr := pisession.Inspect(mainPath, shared)
+				if peekErr == nil && !ompOwns(inspected.Dialect, shared) {
+					continue
+				}
+				hdr := inspected.Header
 				if hdr.Type == "session" {
 					if !session.ValidID(sid) && session.ValidID(hdr.ID) {
 						sid = hdr.ID
@@ -116,7 +119,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 					continue
 				}
 				subDir := filepath.Join(projPath, stem)
-				extras, watchDirs, seenWatch, extraMod, subErr := findOmpSubagents(ctx, mainPath, sid, subDir)
+				extras, watchDirs, seenWatch, extraMod, subErr := findOmpSubagents(ctx, mainPath, sid, subDir, shared)
 				if peekErr != nil && !errors.Is(peekErr, fs.ErrNotExist) && subErr == "" {
 					subErr = mainPath
 				}
@@ -153,7 +156,7 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 				if !session.ValidID(missingParentID) {
 					missingParentID = "missing-parent-" + ent.Name()
 				}
-				for _, hf := range findOrphanOmpSubagents(ctx, orphanParentPath, orphanDir, missingParentID, now, activeWindow, opts.Since) {
+				for _, hf := range findOrphanOmpSubagents(ctx, orphanParentPath, orphanDir, missingParentID, now, activeWindow, opts.Since, shared) {
 					addFile(hf)
 				}
 			}
@@ -170,18 +173,17 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 	return out, nil
 }
 
-type ompSessionHeader struct {
-	Type           string `json:"type"`
-	Version        int    `json:"version"`
-	ID             string `json:"id"`
-	Title          string `json:"title"`
-	Timestamp      string `json:"timestamp"`
-	Cwd            string `json:"cwd"`
-	ParentSession  string `json:"parentSession"`
-	ContinuationOf string `json:"continuationOf"`
+type ompSessionHeader = pisession.Header
+
+func ompOwns(d pisession.Dialect, shared bool) bool {
+	return d == pisession.DialectOMP || (d == pisession.DialectUnknown && !shared)
 }
 
-func findOmpSubagents(ctx context.Context, parentPath, parentID, stemDir string) (paths, watchDirs, seenWatch []string, latest time.Time, readErr string) {
+func ompCompanion(d pisession.Dialect) bool {
+	return d != pisession.DialectPi && d != pisession.DialectConflict
+}
+
+func findOmpSubagents(ctx context.Context, parentPath, parentID, stemDir string, shared bool) (paths, watchDirs, seenWatch []string, latest time.Time, readErr string) {
 	watchDirs = []string{stemDir}
 	var walk func(curParent, curParentID, curDir string, depth int)
 	walk = func(curParent, curParentID, curDir string, depth int) {
@@ -219,13 +221,18 @@ func findOmpSubagents(ctx context.Context, parentPath, parentID, stemDir string)
 			if !info.Mode().IsRegular() {
 				continue
 			}
-			hdr, err := peekOmpSessionHeader(subPath)
+			inspected, err := pisession.Inspect(subPath, shared)
 			if err != nil {
 				if !errors.Is(err, fs.ErrNotExist) && readErr == "" {
 					readErr = subPath
 				}
 				continue
 			}
+			if !ompCompanion(inspected.Dialect) {
+				seenWatch = append(seenWatch, subPath)
+				continue
+			}
+			hdr := inspected.Header
 			if hdr.Type != "session" || !session.ValidID(hdr.ID) {
 				continue
 			}
@@ -269,7 +276,7 @@ func findOmpSubagents(ctx context.Context, parentPath, parentID, stemDir string)
 	return paths, watchDirs, seenWatch, latest, readErr
 }
 
-func findOrphanOmpSubagents(ctx context.Context, expectedParent, dir, missingParentID string, now time.Time, activeWindow time.Duration, since time.Time) []agents.HistoryFile {
+func findOrphanOmpSubagents(ctx context.Context, expectedParent, dir, missingParentID string, now time.Time, activeWindow time.Duration, since time.Time, shared bool) []agents.HistoryFile {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil
@@ -287,8 +294,9 @@ func findOrphanOmpSubagents(ctx context.Context, expectedParent, dir, missingPar
 		if err != nil || !info.Mode().IsRegular() || isOmpChangesJournal(subPath, ent.Name()) {
 			continue
 		}
-		hdr, err := peekOmpSessionHeader(subPath)
-		if err != nil || hdr.Type != "session" || !session.ValidID(hdr.ID) {
+		inspected, err := pisession.Inspect(subPath, shared)
+		hdr := inspected.Header
+		if err != nil || !ompCompanion(inspected.Dialect) || hdr.Type != "session" || !session.ValidID(hdr.ID) {
 			continue
 		}
 		if !matchesParentSession(subPath, expectedParent, missingParentID, hdr.ParentSession, runtime.GOOS == "windows") {
@@ -309,33 +317,7 @@ func findOrphanOmpSubagents(ctx context.Context, expectedParent, dir, missingPar
 }
 
 func peekOmpSessionHeader(path string) (ompSessionHeader, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return ompSessionHeader{}, err
-	}
-	defer func() { _ = f.Close() }()
-	lr := &io.LimitedReader{R: f, N: 1 << 20}
-	br := bufio.NewReader(lr)
-	for range 8 {
-		line, rerr := br.ReadBytes('\n')
-		trimmed := bytes.TrimSpace(line)
-		if len(trimmed) > 0 && trimmed[0] == '{' {
-			var hdr ompSessionHeader
-			if json.Unmarshal(trimmed, &hdr) == nil && hdr.Type == "session" {
-				return hdr, nil
-			}
-		}
-		if rerr != nil {
-			if errors.Is(rerr, io.EOF) {
-				break
-			}
-			return ompSessionHeader{}, rerr
-		}
-	}
-	if lr.N == 0 {
-		return ompSessionHeader{}, errOmpHeaderTooLarge
-	}
-	return ompSessionHeader{}, nil
+	return pisession.ReadHeader(path)
 }
 
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {

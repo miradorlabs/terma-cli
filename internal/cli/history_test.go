@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -76,6 +77,7 @@ type historyFixture struct {
 	mu             sync.Mutex
 	holdings       int
 	received       map[string][]*logspb.LogsData
+	traces         map[string]int
 	held           map[string][]map[string]any
 	holdingsStatus map[string]int
 	holdingsBody   map[string]string
@@ -116,6 +118,10 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	codexDir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
 	t.Setenv("CODEX_HOME", codexDir)
+	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
+	t.Setenv("PI_CONFIG_DIR", "")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("TERMA_API_KEY", "")
 	t.Setenv("TERMA_ENV", "")
 	t.Setenv("TERMA_PROFILE", "")
@@ -141,6 +147,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 		repoA:     repoA,
 		repoB:     repoB,
 		received:  map[string][]*logspb.LogsData{},
+		traces:    map[string]int{},
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -219,6 +226,12 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 				http.Error(w, "refused", status)
 				return
 			}
+			w.WriteHeader(http.StatusOK)
+		case "/v1/traces":
+			_, _ = io.Copy(io.Discard, r.Body)
+			fx.mu.Lock()
+			fx.traces[r.Header.Get(sendas.ProjectHeader)]++
+			fx.mu.Unlock()
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)
@@ -389,6 +402,10 @@ func TestHistoryUploadExitsNonZeroOnHoldingsFailure(t *testing.T) {
 	claudeDir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
 	t.Setenv("CODEX_HOME", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
+	t.Setenv("PI_CONFIG_DIR", "")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("TERMA_API_KEY", "")
 	t.Setenv("TERMA_ENV", "")
 	t.Setenv("TERMA_PROFILE", "")
@@ -543,5 +560,55 @@ func TestReloadHistoryStateFailsWhenTheSignInChangedAndCameBack(t *testing.T) {
 	}
 	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false); err == nil || err.Error() != "active sign-in changed during upload" {
 		t.Fatalf("after a switch and back: %v, want active sign-in changed during upload", err)
+	}
+}
+
+func TestHistoryUploadPiSessionsAndAnUnverifiableFork(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Pi is not set up on Windows")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	fx := newHistoryFixture(t)
+	old := time.Now().Add(-4 * time.Hour)
+	writePi := func(dir, id, header string) {
+		t.Helper()
+		path := filepath.Join(dir, "2026-11-27T10-00-00-000Z_"+id+".jsonl")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		lines := header + "\n" +
+			`{"type":"model_change","id":"m1","parentId":null,"timestamp":"2026-11-27T10:00:00.100Z","provider":"fake","modelId":"m"}` + "\n" +
+			`{"type":"message","id":"u1","parentId":"m1","timestamp":"2026-11-27T10:00:01.000Z","message":{"role":"user","content":"pi prompt"}}` + "\n" +
+			`{"type":"message","id":"a1","parentId":"u1","timestamp":"2026-11-27T10:00:02.000Z","message":{"role":"assistant","content":[{"type":"text","text":"pi reply"}],"provider":"fake","model":"m","usage":{"input":3,"output":1},"stopReason":"stop","timestamp":1795773602000}}` + "\n"
+		if err := os.WriteFile(path, []byte(lines), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Chtimes(path, old, old)
+	}
+	piProj := filepath.Join(os.Getenv("PI_CODING_AGENT_DIR"), "sessions", "--repo-a--")
+	writePi(piProj, "pi-one", `{"type":"session","version":3,"id":"pi-one","timestamp":"2026-11-27T10:00:00.000Z","cwd":`+jsonQuote(fx.repoA)+`}`)
+	writePi(piProj, "pi-fork", `{"type":"session","version":3,"id":"pi-fork","timestamp":"2026-11-27T10:00:00.000Z","cwd":`+jsonQuote(fx.repoA)+`,"parentSession":"/gone/source.jsonl"}`)
+	writePi(filepath.Join(home, ".pi", "agent", "sessions", "--repo-a--"), "home-canary", `{"type":"session","version":3,"id":"home-canary","timestamp":"2026-11-27T10:00:00.000Z","cwd":`+jsonQuote(fx.repoA)+`}`)
+
+	out, _, err := termaRun{}.exec(t, "history", "upload", "-o", "json")
+	if err != nil {
+		t.Fatalf("an unverifiable fork fails the upload: %v\n%s", err, out)
+	}
+	var sum history.Summary
+	if err := json.Unmarshal([]byte(out), &sum); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if sum.SentSessions != 3 || sum.SkippedSessions[history.SkipUnreadable] != 1 || sum.SkippedSessions[history.SkipMissingFile] != 0 {
+		t.Errorf("sent %d, skipped %v; want Claude, Codex and pi-one sent, the fork unreadable", sum.SentSessions, sum.SkippedSessions)
+	}
+	fx.mu.Lock()
+	traces := fx.traces["team-a"]
+	fx.mu.Unlock()
+	if traces != 1 {
+		t.Errorf("trace posts to team-a = %d, want 1 (pi-one)", traces)
+	}
+	if strings.Contains(out, "home-canary") {
+		t.Errorf("a transcript in the developer's own home was read")
 	}
 }

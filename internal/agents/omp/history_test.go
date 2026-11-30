@@ -23,9 +23,62 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
+func ompOnlyAgentDir(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
+	t.Setenv("PI_CONFIG_DIR", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	return filepath.Join(home, ".omp", "agent")
+}
+
+func TestOmpLeavesPiTranscriptsInItsFolders(t *testing.T) {
+	agentDir := ompOnlyAgentDir(t)
+	proj := filepath.Join(agentDir, "sessions", "--w--")
+	piLine := `{"type":"model_change","id":"m1","parentId":null,"provider":"p","modelId":"m"}`
+	write := func(rel, id, parent string, lines ...string) string {
+		t.Helper()
+		path := filepath.Join(proj, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		hdr := `{"type":"session","version":3,"id":"` + id + `","timestamp":"2026-11-20T10:00:00Z","cwd":"/w"`
+		if parent != "" {
+			hdr += `,"parentSession":` + mustJSON(parent)
+		}
+		if err := os.WriteFile(path, []byte(strings.Join(append([]string{hdr + "}"}, lines...), "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	parent := write("2026-11-20T10-00-00-000Z_p1.jsonl", "p1", "")
+	write(filepath.Join("2026-11-20T10-00-00-000Z_p1", "0-pi.jsonl"), "pi-child", parent, piLine)
+	write(filepath.Join("2026-11-20T10-00-00-000Z_gone", "0-pi.jsonl"), "pi-orphan", filepath.Join(proj, "2026-11-20T10-00-00-000Z_gone.jsonl"), piLine)
+	write(filepath.Join("2026-11-20T10-00-00-000Z_gone", "1-omp.jsonl"), "omp-orphan", filepath.Join(proj, "2026-11-20T10-00-00-000Z_gone.jsonl"))
+	files, err := Agent{}.DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]agents.HistoryFile{}
+	for _, f := range files {
+		got[f.SessionID] = f
+	}
+	if p, ok := got["p1"]; !ok || len(p.ExtraPaths) != 0 || p.CompanionReadError != "" {
+		t.Errorf("a Pi transcript in an OMP session's folder became its subagent: %+v", p)
+	}
+	if _, ok := got["pi-orphan"]; ok {
+		t.Errorf("a Pi transcript in an orphan folder was taken as OMP's")
+	}
+	if _, ok := got["omp-orphan"]; !ok {
+		t.Errorf("OMP's own orphan was lost: %v", got)
+	}
+}
+
 func TestOmpDiscoverHistorySubagentsForksContinuationsAndOrphans(t *testing.T) {
-	agentDir := t.TempDir()
-	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
+	agentDir := ompOnlyAgentDir(t)
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
 	writeFile := func(rel, content string, mtime time.Time) string {
@@ -170,8 +223,7 @@ func TestOmpDiscoverHistoryUnreadableSubagentDirSetsCompanionReadError(t *testin
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("chmod 0o000 permissions require non-root Unix")
 	}
-	agentDir := t.TempDir()
-	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
+	agentDir := ompOnlyAgentDir(t)
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
 	projDir := filepath.Join(agentDir, "sessions", "--work-repo--")
@@ -591,8 +643,7 @@ func TestOmpRound6SecurityRegressions(t *testing.T) {
 		}
 	}
 
-	agentDir := t.TempDir()
-	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
+	agentDir := ompOnlyAgentDir(t)
 	projDir := filepath.Join(agentDir, "sessions", "--work-repo--")
 	if err := os.MkdirAll(projDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -650,8 +701,7 @@ func TestOmpRound6SecurityRegressions(t *testing.T) {
 }
 
 func TestOmpChangesJournalSidecar(t *testing.T) {
-	agentDir := t.TempDir()
-	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
+	agentDir := ompOnlyAgentDir(t)
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	oldTime := now.Add(-2 * time.Hour)
 
@@ -902,8 +952,7 @@ func spStrArr(sp *tracepb.Span, key string) []string {
 }
 
 func TestOmpDiscoverHistoryRelocatedSessionsAndLocalFiles(t *testing.T) {
-	agentDir := t.TempDir()
-	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
+	agentDir := ompOnlyAgentDir(t)
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	old := now.Add(-48 * time.Hour)
 	proj := filepath.Join(agentDir, "sessions", "--work-repo--")
