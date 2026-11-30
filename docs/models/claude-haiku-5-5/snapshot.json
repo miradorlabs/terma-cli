@@ -451,8 +451,8 @@
       "role": "alias",
       "label": "haiku",
       "first": "2.1.293",
-      "last": "2.1.332",
-      "builds": 36,
+      "last": "2.1.333",
+      "builds": 37,
       "current": true
     },
     {
