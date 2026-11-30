@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -287,6 +288,9 @@ func TestHistoryUploadJSONStreamDryRun(t *testing.T) {
 	}
 	if !withHistory["claude"] || !withHistory["codex"] || !withHistory["omp"] || len(withHistory) < 4 {
 		t.Errorf("agents = %v, want claude, codex, and omp with history among the others", withHistory)
+	}
+	if piHistory, listed := withHistory["pi"]; runtime.GOOS == "windows" && listed || runtime.GOOS != "windows" && !piHistory {
+		t.Errorf("pi in agents = %v (listed %v), want history on every OS but Windows, where Pi is not offered", piHistory, listed)
 	}
 	if !maps.Equal(withHistory, wantHistory) {
 		t.Errorf("agents = %v, want %v", withHistory, wantHistory)

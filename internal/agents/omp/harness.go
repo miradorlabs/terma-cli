@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
@@ -49,20 +49,7 @@ func (exporter) Detect(ctx context.Context) harness.Detection {
 	return harness.DetectBinary(ctx, "omp", harness.SemverRE)
 }
 
-func ompAgentDir() (string, error) {
-	if dir := os.Getenv(envAgentDir); dir != "" {
-		return filepath.Abs(dir)
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	root := os.Getenv(envConfigDir)
-	if root == "" {
-		root = ".omp"
-	}
-	return filepath.Join(home, root, "agent"), nil
-}
+func ompAgentDir() (string, error) { return pisession.OMPAgentDir() }
 
 func (exporter) ConfigPath() (string, error) {
 	dir, err := ompAgentDir()

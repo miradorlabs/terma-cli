@@ -219,7 +219,7 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 	heldParent := writeSession("2026-11-23T09-00-00-000Z_omp-held.jsonl",
 		`{"type":"session","version":3,"id":"omp-held","timestamp":"2026-11-23T09:00:00Z","cwd":`+mustJSONTest(repoA)+`}`+"\n"+
 			`{"type":"message","id":"hu1","timestamp":"2026-11-23T09:00:01Z","message":{"role":"user","content":"already held","timestamp":1795424401000}}`+"\n"+
-			`{"type":"message","id":"ha1","timestamp":"2026-11-23T09:00:02Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"stop","timestamp":1795424402000,"usage":{"input":1,"output":1},"content":[{"type":"text","text":"ok"}]}}`+"\n",
+			`{"type":"message","id":"ha1","timestamp":"2026-11-23T09:00:02Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"stop","duration":100,"timestamp":1795424402000,"usage":{"input":1,"output":1},"content":[{"type":"text","text":"ok"}]}}`+"\n",
 	)
 	writeSession(filepath.Join("2026-11-23T09-00-00-000Z_omp-held", "0-worker.jsonl"),
 		`{"type":"session","version":3,"id":"omp-held-sub","timestamp":"2026-11-23T09:00:03Z","cwd":`+mustJSONTest(repoA)+`,"parentSession":`+mustJSONTest(heldParent)+`}`+"\n"+
@@ -488,7 +488,7 @@ func TestOmpWorktreeAttributionAndCopiedSubagent(t *testing.T) {
 	writeSess("2026-11-23T07-00-00-000Z_s-wt.jsonl", strings.Join([]string{
 		`{"type":"session","version":3,"id":"s-wt","timestamp":"2026-11-23T07:00:00Z","cwd":` + mustJSONTest(repoA) + `}`,
 		`{"type":"message","id":"wu1","timestamp":"2026-11-23T07:00:01Z","message":{"role":"user","content":"edit wt","timestamp":1795417201000}}`,
-		`{"type":"message","id":"wa1","timestamp":"2026-11-23T07:00:02Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"toolUse","timestamp":1795417202000,"usage":{"input":5,"output":5},"content":[{"type":"toolCall","id":"wt_edit","name":"write","arguments":{"path":` + mustJSONTest(filepath.Join(wtDir, "main.go")) + `,"content":"package main\n"}}]}}`,
+		`{"type":"message","id":"wa1","timestamp":"2026-11-23T07:00:02Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"toolUse","duration":100,"timestamp":1795417202000,"usage":{"input":5,"output":5},"content":[{"type":"toolCall","id":"wt_edit","name":"write","arguments":{"path":` + mustJSONTest(filepath.Join(wtDir, "main.go")) + `,"content":"package main\n"}}]}}`,
 		`{"type":"message","id":"wtr1","timestamp":"2026-11-23T07:00:03Z","message":{"role":"toolResult","toolCallId":"wt_edit","toolName":"write","content":[{"type":"text","text":"ok"}],"isError":false,"timestamp":1795417203000}}`,
 	}, "\n")+"\n")
 	writeSess(filepath.Join("2026-11-23T07-00-00-000Z_s-wt", "0-copied.jsonl"),

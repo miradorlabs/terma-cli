@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
@@ -111,7 +112,7 @@ func ompSessionIDFromFilename(base string) string {
 	return ""
 }
 
-var errOmpHeaderTooLarge = errors.New("omp session header exceeds 1 MiB")
+var errOmpHeaderTooLarge = pisession.ErrHeaderTooLarge
 
 const ompLocalDir = "local"
 

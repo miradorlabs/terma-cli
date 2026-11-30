@@ -696,6 +696,20 @@ session's parent; a child whose spawner scrubs the environment or whose parent s
 a subagent's name and outcome; a file a shell command writes; a person's `!` command; a `/tree`
 branch summary's spend; what another extension does outside Pi's tool events.
 
+`terma history upload` sends Pi sessions recorded before terma was set up, from the
+transcripts Pi keeps: a folder per project under `~/.pi/agent/sessions` (or
+`$PI_CODING_AGENT_DIR/sessions`), and the folder `PI_CODING_AGENT_SESSION_DIR` or an absolute
+`sessionDir` in Pi's global `settings.json` names. It sends what the extension would have sent,
+with the same ids, so a session already collected live is skipped. A fork or clone sends only
+what it added; when the session it came from can no longer be read, the fork is skipped as
+unreadable rather than risk sending what it copied, as is any other session Pi started from
+another one. A transcript does not hold everything the
+extension sees: Pi's version and mode, whether a call used a sign-in, why a session was
+compacted, a nested `codemode` call's output, and which session a child `pi` worked for are
+missing, and tool and compaction times are the transcript's. In a folder Pi and Oh My Pi both
+write to, a transcript that shows neither's own entries is left out by both. Pi's history is not
+read on Windows.
+
 On Windows, setup lists Antigravity, Grok Build, OpenCode and Pi as Coming Soon: `agy` runs its
 hooks with `cmd` there, and terma's hook command for it has been checked only on macOS and
 Linux; grok's hooks and export have been verified on Linux only; and neither OpenCode's plugin

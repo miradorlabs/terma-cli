@@ -47,20 +47,24 @@ func runIsolated(m *testing.M) int {
 	}
 	defer func() { _ = os.RemoveAll(home) }()
 	for k, v := range map[string]string{
-		"HOME":                home,
-		"SHELL":               "/bin/zsh",
-		"XDG_CONFIG_HOME":     home + "/.config",
-		"CLAUDE_CONFIG_DIR":   home + "/.claude",
-		"CODEX_HOME":          home + "/.codex",
-		"TERMA_CONFIG_DIR":    home + "/.config/terma",
-		"TERMA_STATE_DIR":     home + "/.local/state/terma",
-		"GEMINI_CLI_HOME":     home,
-		"T3CODE_HOME":         home + "/.t3",
-		"COPILOT_HOME":        home + "/.copilot",
-		"VSCODE_APPDATA":      home + "/.vscode-data",
-		"ZDOTDIR":             home,
-		"GIT_CONFIG_NOSYSTEM": "1",
-		"TERMA_POLICY_STUB":   `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"default_project_id":"team"}`,
+		"HOME":                        home,
+		"SHELL":                       "/bin/zsh",
+		"XDG_CONFIG_HOME":             home + "/.config",
+		"CLAUDE_CONFIG_DIR":           home + "/.claude",
+		"CODEX_HOME":                  home + "/.codex",
+		"TERMA_CONFIG_DIR":            home + "/.config/terma",
+		"TERMA_STATE_DIR":             home + "/.local/state/terma",
+		"GEMINI_CLI_HOME":             home,
+		"T3CODE_HOME":                 home + "/.t3",
+		"COPILOT_HOME":                home + "/.copilot",
+		"VSCODE_APPDATA":              home + "/.vscode-data",
+		"ZDOTDIR":                     home,
+		"GIT_CONFIG_NOSYSTEM":         "1",
+		"PI_CODING_AGENT_DIR":         "",
+		"PI_CODING_AGENT_SESSION_DIR": "",
+		"PI_CONFIG_DIR":               "",
+		"XDG_DATA_HOME":               home + "/.local/share",
+		"TERMA_POLICY_STUB":           `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"default_project_id":"team"}`,
 	} {
 		_ = os.Setenv(k, v)
 	}
