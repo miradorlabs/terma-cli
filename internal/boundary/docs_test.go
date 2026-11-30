@@ -118,3 +118,46 @@ func TestDocsNameSymbolsThatExist(t *testing.T) {
 		}
 	}
 }
+
+const maxAgentsDocBytes = 3072
+
+func TestAgentsDocStaysSmallAndRootOnly(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	skipDirs := []string{".git", "bin", "node_modules", "testdata", "vendor"}
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if path != root && slices.Contains(skipDirs, d.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		upper := strings.ToUpper(d.Name())
+		if upper != "AGENTS.MD" && upper != "CLAUDE.MD" {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if rel != "AGENTS.md" {
+			t.Errorf("%s: only root AGENTS.md is allowed; keep rules in root AGENTS.md or enforce them in tests", rel)
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if info.Size() > maxAgentsDocBytes {
+			t.Errorf("AGENTS.md is %d bytes (limit %d): cut code narration and enforce mechanical rules in tests", info.Size(), maxAgentsDocBytes)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

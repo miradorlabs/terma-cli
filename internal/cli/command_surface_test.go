@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -155,6 +156,36 @@ func TestDesktopGrantIsAHiddenSetupFlag(t *testing.T) {
 	if err != nil || strings.Contains(help, "desktop-grant") {
 		t.Fatalf("`terma setup --help` shows --desktop-grant (%v):\n%s", err, help)
 	}
+}
+
+var hiddenEnvHelpPattern = regexp.MustCompile(`(?i)\b(?:TERMA_ENV|dev)\b|--env\b|local\s+env|env\S*[^\n]*\blocal\b|dev\.terma\.ai`)
+
+func TestHelpHidesInternalEnvironments(t *testing.T) {
+	root := testApp.NewRootCommand()
+	for _, name := range []string{"env", "api-url", "auth-url", "app-url", "otlp-url"} {
+		flag := root.PersistentFlags().Lookup(name)
+		if flag == nil || !flag.Hidden {
+			t.Fatalf("root persistent flag --%s = %+v, want a hidden flag", name, flag)
+		}
+	}
+	var walk func(*cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		var buf bytes.Buffer
+		cmd.SetOut(&buf)
+		cmd.SetErr(&buf)
+		if err := cmd.Help(); err != nil {
+			t.Errorf("`%s --help`: %v", cmd.CommandPath(), err)
+		} else if m := hiddenEnvHelpPattern.FindString(buf.String()); m != "" {
+			t.Errorf("`%s --help` mentions hidden environment (%q):\n%s", cmd.CommandPath(), m, buf.String())
+		}
+		for _, sub := range cmd.Commands() {
+			if sub.Name() == "help" || sub.Name() == "completion" {
+				continue
+			}
+			walk(sub)
+		}
+	}
+	walk(root)
 }
 
 var hiddenCommandSources = []string{
