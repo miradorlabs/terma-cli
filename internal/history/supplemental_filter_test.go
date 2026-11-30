@@ -288,9 +288,13 @@ type parentProbeSource struct {
 	consentingSource
 	mu      sync.Mutex
 	present map[string]bool
+	onRead  func(sessionID string)
 }
 
 func (s *parentProbeSource) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+	if opts.IncludeSupplemental && s.onRead != nil {
+		s.onRead(file.SessionID)
+	}
 	if opts.IncludeSupplemental && opts.ParentPresent != nil && file.ParentSessionID != "" {
 		s.mu.Lock()
 		s.present[file.SessionID] = opts.ParentPresent(file.ParentSessionID)
@@ -299,7 +303,7 @@ func (s *parentProbeSource) ReadHistory(ctx context.Context, file agents.History
 	return s.consentingSource.ReadHistory(ctx, file, opts, emit)
 }
 
-func TestChildSeesItsParentHeldOrUploadedFirst(t *testing.T) {
+func TestChildSeesItsParentUploadedFirstAndSkipsWithAHeldParent(t *testing.T) {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
@@ -327,11 +331,16 @@ func TestChildSeesItsParentHeldOrUploadedFirst(t *testing.T) {
 		opts.ConsentFor = selectedAgents("agentx")
 		opts.PlanFirst = planFirst
 		opts.Holdings = stubHoldings{heldByTeam: map[string]HeldSet{"team-a": held}, mu: &mu, calls: &asked}
-		if _, err := Upload(context.Background(), opts); err != nil {
+		src.present = map[string]bool{}
+		sum, err := Upload(context.Background(), opts)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if !src.present["child"] || !src.present["orphan"] {
+		if !src.present["child"] {
 			t.Errorf("plan first %v: parent present = %v", planFirst, src.present)
+		}
+		if _, read := src.present["orphan"]; read || sum.SkippedSessions[SkipAlreadyHeld] != 1 {
+			t.Errorf("plan first %v: a child of a held parent was read for upload (%v) or not counted held (%v)", planFirst, src.present, sum.SkippedSessions)
 		}
 		if !slices.Contains(asked["team-a"], "held-parent") {
 			t.Errorf("plan first %v: holdings asked %v", planFirst, asked["team-a"])

@@ -134,7 +134,7 @@ func planRoute(
 		w.resume = nil
 		return w, nil
 	}
-	upload, held, heldSet, orgBlockedRoute, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, w.resume, nowFn, report, orgBlocked, sum)
+	upload, held, heldSet, orgBlockedRoute, err := filterHeldCandidates(ctx, opts, freshState, b, &w.st, candidateQueue, w.resume, nowFn, report, orgBlocked, sum)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +204,7 @@ func runRouteLegacy(
 		stopRouteWithIssue(b, len(candidateQueue), checkSkip, checkReason, BlockPhaseUpload, report, sum)
 		return nil
 	}
-	uploadQueue, _, heldSet, _, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, nil, nowFn, report, orgBlocked, sum)
+	uploadQueue, _, heldSet, _, err := filterHeldCandidates(ctx, opts, freshState, b, &w.st, candidateQueue, nil, nowFn, report, orgBlocked, sum)
 	if err != nil {
 		return err
 	}

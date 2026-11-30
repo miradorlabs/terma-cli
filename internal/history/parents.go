@@ -1,6 +1,10 @@
 package history
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+)
 
 func referencedParentIDs(listed []string, queues ...[]*routeSessionPlan) []string {
 	seen := map[string]bool{}
@@ -10,13 +14,44 @@ func referencedParentIDs(listed []string, queues ...[]*routeSessionPlan) []strin
 	var out []string
 	for _, queue := range queues {
 		for _, sp := range queue {
-			if id := sp.file.ParentSessionID; id != "" && !seen[id] {
-				seen[id] = true
-				out = append(out, id)
+			for _, id := range ancestorIDs(sp) {
+				if !seen[id] {
+					seen[id] = true
+					out = append(out, id)
+				}
 			}
 		}
 	}
 	return out
+}
+
+func ancestorIDs(sp *routeSessionPlan) []string {
+	family := make(map[string]agents.HistoryFile, len(sp.companions))
+	for _, c := range sp.companions {
+		family[c.SessionID] = c
+	}
+	seen := map[string]bool{sp.file.SessionID: true}
+	var out []string
+	for cur := sp.file; !cur.OneWayParent && cur.ParentSessionID != "" && !seen[cur.ParentSessionID]; {
+		id := cur.ParentSessionID
+		seen[id] = true
+		out = append(out, id)
+		next, known := family[id]
+		if !known {
+			break
+		}
+		cur = next
+	}
+	return out
+}
+
+func heldThroughAncestor(sp *routeSessionPlan, held HeldSet, st *RouteState) bool {
+	for _, id := range ancestorIDs(sp) {
+		if held.Contains(sp.file.SourceSystem, id) && !st.IsDone(SessionKey(sp.file.SourceSystem, id)) {
+			return true
+		}
+	}
+	return false
 }
 
 func parentPresentFor(st *RouteState, held HeldSet, sourceSystem string) func(string) bool {

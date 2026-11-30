@@ -347,6 +347,7 @@ func filterHeldCandidates(
 	opts Options,
 	freshState routing.State,
 	b *routeBucket,
+	st *RouteState,
 	candidateQueue, resumeQueue []*routeSessionPlan,
 	nowFn func() time.Time,
 	report func(ProgressEvent),
@@ -405,7 +406,7 @@ func filterHeldCandidates(
 	}
 
 	for _, sp := range candidateQueue {
-		if heldSet.Contains(sp.file.SourceSystem, sp.file.SessionID) {
+		if heldSet.Contains(sp.file.SourceSystem, sp.file.SessionID) || heldThroughAncestor(sp, heldSet, st) {
 			sum.addSkippedSession(SkipAlreadyHeld, 1)
 			held++
 			continue
