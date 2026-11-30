@@ -213,7 +213,7 @@ func sortedPlans(m map[string]*routeSessionPlan) []*routeSessionPlan {
 	slices.SortFunc(out, func(a, b *routeSessionPlan) int {
 		return cmp.Or(a.file.ModTime.Compare(b.file.ModTime), strings.Compare(a.key, b.key))
 	})
-	return out
+	return orderParentsFirst(out)
 }
 
 type dryRunRouteEst struct {
@@ -257,7 +257,13 @@ func measureDryRunSession(
 		}
 		return err
 	}
-	err := src.ReadHistory(ctx, f, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+	consented := sourceConsentMemo(src, opts)
+	readOpts := agents.HistoryReadOptions{
+		IncludeSupplemental: true,
+		RoutesWith:          resolver.routesWithFor(ctx, ""),
+		ParentPresent:       func(string) bool { return true },
+	}
+	err := src.ReadHistory(ctx, f, readOpts, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -265,7 +271,7 @@ func measureDryRunSession(
 			return nil
 		}
 		target, ok, _ := resolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
-		if !ok {
+		if !ok || !consented(target.Team.Policy.Global()) {
 			return nil
 		}
 		eid := target.Team.EnrollmentID

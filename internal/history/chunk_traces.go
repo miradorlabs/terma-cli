@@ -2,14 +2,16 @@ package history
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/delivery"
 )
 
 func ensureHistoricalTraces(msg *tracepb.TracesData) {
@@ -37,25 +39,23 @@ func countTraces(msg *tracepb.TracesData) int {
 }
 
 func filterSupplementalLogs(msg *logspb.LogsData, prompts, toolContent bool) {
-	allowed := func(lr *logspb.LogRecord) bool {
-		switch lr.GetEventName() {
-		case semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent:
-			return prompts
-		case semconv.TermaSessionStartEvent, semconv.TermaFilesTouchedEvent:
-			return true
-		default:
-			return prompts && toolContent
-		}
-	}
+	consent := func() bool { return true }
 	var keptRL []*logspb.ResourceLogs
 	for _, rl := range msg.GetResourceLogs() {
 		var keptSL []*logspb.ScopeLogs
 		for _, sl := range rl.GetScopeLogs() {
 			var keptLR []*logspb.LogRecord
 			for _, lr := range sl.GetLogRecords() {
-				if allowed(lr) {
-					keptLR = append(keptLR, lr)
+				rule := delivery.ClassifyEventContent(lr.GetEventName(), prompts, toolContent, consent)
+				if !rule.Keep {
+					continue
 				}
+				if len(rule.StripKeys) > 0 {
+					lr.Attributes = slices.DeleteFunc(lr.Attributes, func(kv *commonpb.KeyValue) bool {
+						return slices.Contains(rule.StripKeys, kv.GetKey())
+					})
+				}
+				keptLR = append(keptLR, lr)
 			}
 			if len(keptLR) > 0 {
 				sl.LogRecords = keptLR

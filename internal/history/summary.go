@@ -23,6 +23,7 @@ const (
 	SkipUnreadable        = "unreadable"
 	SkipUnroutable        = "unroutable"
 	SkipNotCollected      = "not_collected"
+	SkipNotSelected       = "not_selected"
 	SkipWrongEnvironment  = "wrong_environment"
 	SkipEmptyAfterFilter  = "empty_after_filter"
 	SkipRecordTooLarge    = "record_too_large"

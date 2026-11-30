@@ -265,15 +265,16 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 	run := func(dryRun bool, stateDir string, holdings HoldingsChecker) Summary {
 		t.Helper()
 		sum, err := Upload(context.Background(), Options{
-			StateDir: stateDir,
-			Profile:  "default",
-			Account:  "acc1",
-			AuthURL:  "https://auth.example.com",
-			Version:  "0.4.0-test",
-			State:    st,
-			Sources:  []agents.HistorySource{ompSrc},
-			Filter:   filter,
-			Holdings: holdings,
+			ConsentFor: selectedAgents("omp"),
+			StateDir:   stateDir,
+			Profile:    "default",
+			Account:    "acc1",
+			AuthURL:    "https://auth.example.com",
+			Version:    "0.4.0-test",
+			State:      st,
+			Sources:    []agents.HistorySource{ompSrc},
+			Filter:     filter,
+			Holdings:   holdings,
 			Transport: &Transport{
 				Version:     "0.4.0-test",
 				HTTP:        srv.Client(),
@@ -531,7 +532,8 @@ func TestOmpWorktreeAttributionAndCopiedSubagent(t *testing.T) {
 	defer srv.Close()
 
 	sum, err := Upload(context.Background(), Options{
-		StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "0.4.0-test",
+		ConsentFor: selectedAgents("omp"),
+		StateDir:   t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "0.4.0-test",
 		State: st, Sources: []agents.HistorySource{ompSrc}, Filter: relay.NewContentFilter(reg.With[shape.Capturer]()),
 		Holdings: stubHoldings{},
 		Transport: &Transport{
@@ -626,7 +628,8 @@ func TestUploadOmpWithChangesJournalSidecar(t *testing.T) {
 	}
 
 	drySum, err := Upload(context.Background(), Options{
-		StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "0.4.0-test",
+		ConsentFor: selectedAgents("omp"),
+		StateDir:   t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "0.4.0-test",
 		State: st, Sources: []agents.HistorySource{ompSrc}, Filter: relay.NewContentFilter(reg.With[shape.Capturer]()),
 		Holdings: stubHoldings{}, DryRun: true, Now: func() time.Time { return now },
 	})
@@ -653,7 +656,8 @@ func TestUploadOmpWithChangesJournalSidecar(t *testing.T) {
 	defer srv.Close()
 
 	sum, err := Upload(context.Background(), Options{
-		StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "0.4.0-test",
+		ConsentFor: selectedAgents("omp"),
+		StateDir:   t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "0.4.0-test",
 		State: st, Sources: []agents.HistorySource{ompSrc}, Filter: relay.NewContentFilter(reg.With[shape.Capturer]()),
 		Holdings: stubHoldings{},
 		Transport: &Transport{

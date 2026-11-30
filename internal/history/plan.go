@@ -16,6 +16,7 @@ type routeWork struct {
 	prevFailed []FailedSession
 	skipped    map[string]int
 	key        string
+	held       HeldSet
 }
 
 func prepareRouteWork(
@@ -133,10 +134,11 @@ func planRoute(
 		w.resume = nil
 		return w, nil
 	}
-	upload, held, orgBlockedRoute, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, len(w.resume), nowFn, report, orgBlocked, sum)
+	upload, held, heldSet, orgBlockedRoute, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, w.resume, nowFn, report, orgBlocked, sum)
 	if err != nil {
 		return nil, err
 	}
+	w.held = heldSet
 	if held > 0 {
 		w.skipped[SkipAlreadyHeld] += held
 	}
@@ -187,7 +189,7 @@ func runRouteLegacy(
 	if !keyOK {
 		return nil
 	}
-	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, serverKey, activeWindow, maxReqBytes, len(candidateQueue), userIDFor, nowFn, report, orgBlocked, sum)
+	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, serverKey, activeWindow, maxReqBytes, len(candidateQueue), userIDFor, nowFn, report, orgBlocked, sum, HeldSet{})
 	if err != nil || stopped {
 		return err
 	}
@@ -202,11 +204,11 @@ func runRouteLegacy(
 		stopRouteWithIssue(b, len(candidateQueue), checkSkip, checkReason, BlockPhaseUpload, report, sum)
 		return nil
 	}
-	uploadQueue, _, _, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, 0, nowFn, report, orgBlocked, sum)
+	uploadQueue, _, heldSet, _, err := filterHeldCandidates(ctx, opts, freshState, b, candidateQueue, nil, nowFn, report, orgBlocked, sum)
 	if err != nil {
 		return err
 	}
-	_, err = uploadSessionQueue(ctx, opts, &w.st, b, uploadQueue, pacer, endpoint, serverKey, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, sum)
+	_, err = uploadSessionQueue(ctx, opts, &w.st, b, uploadQueue, pacer, endpoint, serverKey, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, sum, heldSet)
 	return err
 }
 
@@ -234,6 +236,7 @@ func buildUploadPlan(works []*routeWork, holdingsChecked bool) UploadPlan {
 	seenSource := map[string]bool{}
 	for _, w := range works {
 		team := PlanTeam{EnrollmentID: w.b.team.EnrollmentID, TeamID: w.b.team.TeamID, TeamLabel: w.b.label, ResumeSessions: len(w.resume), SkippedSessions: map[string]int{}}
+		w.resume, w.upload = deferChildrenOfUploads(w.resume, w.upload)
 		for reason, n := range w.skipped {
 			if n > 0 {
 				team.SkippedSessions[reason] += n
@@ -293,11 +296,11 @@ func uploadRoute(
 	if opts.EndpointFor != nil {
 		endpoint = opts.EndpointFor(b.team.TeamID)
 	}
-	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, w.key, activeWindow, maxReqBytes, len(w.upload), userIDFor, nowFn, report, orgBlocked, sum)
+	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, w.key, activeWindow, maxReqBytes, len(w.upload), userIDFor, nowFn, report, orgBlocked, sum, w.held)
 	if err != nil || stopped {
 		return err
 	}
-	_, err = uploadSessionQueue(ctx, opts, &w.st, b, w.upload, pacer, endpoint, w.key, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, sum)
+	_, err = uploadSessionQueue(ctx, opts, &w.st, b, w.upload, pacer, endpoint, w.key, activeWindow, maxReqBytes, 0, userIDFor, nowFn, report, orgBlocked, sum, w.held)
 	return err
 }
 
@@ -316,9 +319,10 @@ func uploadSessionQueue(
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
 	sum *Summary,
+	held HeldSet,
 ) (bool, error) {
 	for i, sp := range queue {
-		stopRoute, retErr := uploadOneSession(ctx, opts, st, b, sp, pacer, endpoint, serverKey, activeWindow, maxReqBytes, i+1, len(queue), extraRemaining, userIDFor, nowFn, report, sum, orgBlocked)
+		stopRoute, retErr := uploadOneSession(ctx, opts, st, b, sp, pacer, endpoint, serverKey, activeWindow, maxReqBytes, i+1, len(queue), extraRemaining, userIDFor, nowFn, report, sum, orgBlocked, held)
 		if retErr != nil {
 			return true, retErr
 		}

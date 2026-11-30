@@ -10,6 +10,8 @@ import (
 	"errors"
 	"io"
 	"os"
+
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
 type antigravityCallState struct {
@@ -36,6 +38,8 @@ type antigravityStep struct {
 	OutputTokens    json.RawMessage       `json:"output_tokens"`
 	ToolCalls       []antigravityToolCall `json:"tool_calls"`
 	Content         string                `json:"content"`
+	Error           string                `json:"error"`
+	toolCall        *antigravityToolCall
 	subagentResult  bool
 	toolResult      bool
 	withheld        bool
@@ -52,7 +56,7 @@ const antigravityTailLen = 256
 var antigravityKept = map[string]bool{"USER_INPUT": true, "PLANNER_RESPONSE": true, "GENERIC": true}
 
 func readAntigravitySteps(ctx context.Context, path string, last antigravityCallState, prompt int64, refuses func(name string, args json.RawMessage) bool, emit func(s antigravityStep) bool) (antigravityCallState, error) {
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 	if err != nil {
 		return last, err
 	}
@@ -86,6 +90,14 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 	if _, err := f.Seek(state.Offset, io.SeekStart); err != nil {
 		return last, err
 	}
+	calls := make([]antigravityToolCall, 0, len(state.Results))
+	for _, name := range state.Results {
+		calls = append(calls, antigravityToolCall{Name: name})
+	}
+	forget := func() {
+		state.Results, calls = nil, nil
+		batch.unknown()
+	}
 	br := bufio.NewReader(f)
 	for {
 		if ctx.Err() != nil {
@@ -99,8 +111,7 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 			return stop(), err
 		}
 		if line == nil {
-			state.Results = nil
-			batch.unknown()
+			forget()
 			advance(n)
 			continue
 		}
@@ -111,32 +122,28 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 		}
 		var s antigravityStep
 		if json.Unmarshal(line, &s) != nil {
-			state.Results = nil
-			batch.unknown()
+			forget()
 			advance(n)
 			continue
 		}
 		if s.StepIndex == nil || *s.StepIndex < 0 {
 			if s.Type == "PLANNER_RESPONSE" {
-				state.Results = nil
-				batch.unknown()
+				forget()
 			}
 			advance(n)
 			continue
 		}
 		step := *s.StepIndex
-		results := state.Results
+		pending := calls
 		planner := s.Type == "PLANNER_RESPONSE"
 		switch {
 		case planner:
-			results = nil
-			for _, c := range s.ToolCalls {
-				results = append(results, c.Name)
-			}
+			pending = s.ToolCalls
 		case s.Type == "GENERIC":
-			if len(results) > 0 {
-				s.subagentResult = results[0] == "invoke_subagent"
-				results = results[1:]
+			if len(pending) > 0 {
+				call := pending[0]
+				s.toolCall, s.subagentResult = &call, call.Name == "invoke_subagent"
+				pending = pending[1:]
 			}
 		}
 		if step > state.Step && antigravityKept[s.Type] {
@@ -150,7 +157,8 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 			}
 			state.Step = step
 		}
-		state.Results = results
+		calls = pending
+		state.Results = antigravityCallNames(calls)
 		if planner {
 			batch.begin(s.ToolCalls)
 		}
@@ -194,6 +202,14 @@ func antigravityCallsRefused(calls []antigravityToolCall, refuses func(name stri
 		}
 	}
 	return false
+}
+
+func antigravityCallNames(calls []antigravityToolCall) []string {
+	var names []string
+	for _, c := range calls {
+		names = append(names, c.Name)
+	}
+	return names
 }
 
 func antigravityLine(br *bufio.Reader) (line []byte, n int64, err error) {

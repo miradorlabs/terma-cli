@@ -14,7 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/keystore"
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
@@ -148,7 +147,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		}
 	}
 
-	sources := app.agents.With[agents.HistorySource]()
+	sources := historySources(app.agents)
 	capturers := app.agents.With[shape.Capturer]()
 	filter := relay.NewContentFilter(capturers)
 	names := loadTeamNames(app.stateDir, cfg.ProfileName)
@@ -250,6 +249,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		PlanFirst:        stream != nil,
 		FailOnSignInLost: stream != nil && !serverKey,
 		CheckSignInLost:  checkSignInLost,
+		ConsentFor:       historyConsent(app.dir, cfg.ProfileName),
 		Progress:         progress,
 	})
 

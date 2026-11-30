@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
@@ -45,6 +46,27 @@ type Options struct {
 	CheckSignInLost  func(ctx context.Context, account string) error
 	Now              func() time.Time
 	Progress         func(ProgressEvent)
+	ConsentFor       func(global bool) hookrun.Consent
+}
+
+func sourceConsented(src agents.HistorySource, opts Options, global bool) bool {
+	c, ok := src.(agents.ContentConsent)
+	if !ok {
+		return true
+	}
+	return opts.ConsentFor != nil && c.ContentConsented(opts.ConsentFor(global))
+}
+
+func sourceConsentMemo(src agents.HistorySource, opts Options) func(global bool) bool {
+	known := map[bool]bool{}
+	return func(global bool) bool {
+		c, ok := known[global]
+		if !ok {
+			c = sourceConsented(src, opts, global)
+			known[global] = c
+		}
+		return c
+	}
 }
 
 type routeSessionPlan struct {
@@ -302,6 +324,7 @@ func discoverAndPlan(
 			}
 			return nil, nil, fmt.Errorf("discover %s history: %w", src.SourceSystem(), err)
 		}
+		consented := sourceConsentMemo(src, opts)
 		bySession := indexBySession(files)
 		childrenByParent := buildChildrenMap(files)
 		for _, f := range files {
@@ -337,6 +360,9 @@ func discoverAndPlan(
 					return err
 				}
 				target, ok, skipReason := resolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
+				if ok && !consented(target.Team.Policy.Global()) {
+					ok, skipReason = false, SkipNotSelected
+				}
 				if seg.RecordCount > 0 {
 					segSums = append(segSums, segSummary{target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
 				}
@@ -359,7 +385,7 @@ func discoverAndPlan(
 				if !rs.ok {
 					eid := rs.target.Team.EnrollmentID
 					teamBlocked := eid != "" && strings.HasPrefix(rs.skipReason, SkipTeamBlockedPrefix)
-					if !f.OutsideSince || (opts.PlanFirst && teamBlocked && resumableByRoute[eid][key]) {
+					if !f.OutsideSince || resumableByRoute[eid][key] && (rs.skipReason == SkipNotSelected || opts.PlanFirst && teamBlocked) {
 						sum.addSkippedSegment(rs.skipReason, 1)
 						if opts.PlanFirst && teamBlocked {
 							hr := held[eid]

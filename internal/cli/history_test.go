@@ -78,6 +78,7 @@ type historyFixture struct {
 	holdings       int
 	received       map[string][]*logspb.LogsData
 	traces         map[string]int
+	traceBodies    [][]byte
 	held           map[string][]map[string]any
 	holdingsStatus map[string]int
 	holdingsBody   map[string]string
@@ -228,9 +229,10 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 			}
 			w.WriteHeader(http.StatusOK)
 		case "/v1/traces":
-			_, _ = io.Copy(io.Discard, r.Body)
+			body, _ := io.ReadAll(r.Body)
 			fx.mu.Lock()
 			fx.traces[r.Header.Get(sendas.ProjectHeader)]++
+			fx.traceBodies = append(fx.traceBodies, body)
 			fx.mu.Unlock()
 			w.WriteHeader(http.StatusOK)
 		default:
@@ -247,6 +249,9 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 
 	cred := storedSession(&fakeAuth{srv: srv})
 	if err := saveSignIn(cfgDir, cred); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.UpdateProfile(cfgDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{"claude", "codex"} }); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
@@ -428,6 +433,9 @@ func TestHistoryUploadExitsNonZeroOnHoldingsFailure(t *testing.T) {
 
 	cred := storedSession(&fakeAuth{srv: apiSrv})
 	if err := saveSignIn(cfgDir, cred); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.UpdateProfile(cfgDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{"claude", "codex"} }); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()

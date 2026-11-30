@@ -107,6 +107,34 @@ func (r *cwdResolver) resolveUncached(ctx context.Context, cwd, fallbackRepoURL,
 	}
 }
 
+func (r *cwdResolver) routesLocationTo(loc routing.Location, enrollmentID string) bool {
+	if enrollmentID == "" {
+		return false
+	}
+	d := r.router.Route(loc, r.now)
+	return (d.Outcome == routing.Send || d.Outcome == routing.Hold) && d.EnrollmentID == enrollmentID
+}
+
+func (r *cwdResolver) routesWithFor(ctx context.Context, fixedEnrollmentID string) func(cwd, fallbackRepoURL, origin string, outsideGit bool) bool {
+	return func(cwd, fallbackRepoURL, origin string, outsideGit bool) bool {
+		enrollmentID := fixedEnrollmentID
+		if enrollmentID == "" {
+			target, ok, _ := r.resolve(ctx, cwd, fallbackRepoURL, "")
+			if !ok {
+				return false
+			}
+			enrollmentID = target.Team.EnrollmentID
+		}
+		if outsideGit {
+			return r.routesLocationTo(routing.Location{Kind: routing.OutsideGit}, enrollmentID)
+		}
+		if routing.Owner(origin) == "" {
+			return false
+		}
+		return r.routesLocationTo(routing.Location{Kind: routing.Repository, Repository: origin}, enrollmentID)
+	}
+}
+
 func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (routing.Location, relay.CheckoutInfo, string) {
 	abs := filepath.Clean(cwd)
 	if !filepath.IsAbs(abs) {

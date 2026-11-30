@@ -31,6 +31,8 @@ type HistoryDiscoverOptions struct {
 
 type HistoryReadOptions struct {
 	IncludeSupplemental bool
+	RoutesWith          func(cwd, fallbackRepoURL, origin string, outsideGit bool) bool
+	ParentPresent       func(parentSessionID string) bool
 }
 
 type HistorySegment struct {
