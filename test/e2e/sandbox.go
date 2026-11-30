@@ -21,6 +21,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -65,6 +66,9 @@ type Sandbox struct {
 	// serves; the scratch repository's origin, github.com/acme/repo, unless an option
 	// sets it.
 	Repositories []string
+	// OtherOrganization is the repository list of a second organization's one team, which
+	// the account fixture serves only when it is set (WithOtherOrganization).
+	OtherOrganization []string
 	// RendererMarker is what the pre-existing status line prints; the wrapped
 	// status line must still show it.
 	RendererMarker string
@@ -139,6 +143,12 @@ func WithProject(id string) Option { return func(sb *Sandbox) { sb.ProjectID = i
 // WithRepositories is the team policy's repository list.
 func WithRepositories(repos ...string) Option {
 	return func(sb *Sandbox) { sb.Repositories = repos }
+}
+
+// WithOtherOrganization makes the person belong to a second organization too, whose one
+// team (otherOrgProject) collects repos. Nothing ticks that team until a scenario does.
+func WithOtherOrganization(repos ...string) Option {
+	return func(sb *Sandbox) { sb.OtherOrganization = repos }
 }
 
 // setupHarnesses are the agents every sandbox's setup records.
@@ -262,6 +272,17 @@ func New(t *testing.T, mode Mode, opts ...Option) *Sandbox {
 func (sb *Sandbox) Setup(env []string, args ...string) string {
 	t := sb.T
 	t.Helper()
+	out, err := sb.trySetup(env, args...)
+	if err != nil {
+		t.Fatalf("terma setup %s: %v\n%s", strings.Join(args, " "), err, out)
+	}
+	return out
+}
+
+// trySetup is Setup for a scenario that expects setup to refuse: its output and error.
+func (sb *Sandbox) trySetup(env []string, args ...string) (string, error) {
+	t := sb.T
+	t.Helper()
 	shim := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma")
 	data, err := os.ReadFile(sb.Terma)
 	if err != nil {
@@ -276,6 +297,10 @@ func (sb *Sandbox) Setup(env []string, args ...string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	base := []string{"setup", "--yes", "--no-browser", "--insecure-storage", "--relay-service", "off", "--relay-addr", sb.relayAddr}
+	if len(sb.OtherOrganization) > 0 && !slices.Contains(args, "--org") {
+		// A person in two organizations names the one setup signs into.
+		base = append(base, "--org", accountOrg)
+	}
 	cmd := exec.CommandContext(ctx, shim, append(base, args...)...)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = sb.Repo
@@ -283,12 +308,12 @@ func (sb *Sandbox) Setup(env []string, args ...string) string {
 	out, err := cmd.CombinedOutput()
 	sb.writeShim()
 	if err != nil {
-		t.Fatalf("terma setup %s: %v\n%s", strings.Join(args, " "), err, out)
+		return string(out), err
 	}
 	if sb.waitRelay(5 * time.Second) {
 		sb.StopRelay()
 	}
-	return string(out)
+	return string(out), nil
 }
 
 // Delivered waits for Terma's own flush to have delivered a spooled event of
