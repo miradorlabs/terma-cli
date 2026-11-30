@@ -43,7 +43,7 @@ func TestNoComments(t *testing.T) {
 		for _, group := range f.Comments {
 			for _, c := range group.List {
 				if !slices.ContainsFunc(commentDirectives, func(d string) bool { return strings.HasPrefix(c.Text, d) }) {
-					t.Errorf("%s:%d: a comment. Delete it: name the code so it needs none, and put the why in the PR description (AGENTS.md: Comments). Only //go: and //nolint: directives are allowed.", filepath.ToSlash(rel), fset.Position(c.Pos()).Line)
+					t.Errorf("%s:%d: a comment. Delete it: name the code so it needs none, and put the why in the PR description. Only //go: and //nolint: directives are allowed.", filepath.ToSlash(rel), fset.Position(c.Pos()).Line)
 				}
 			}
 		}
