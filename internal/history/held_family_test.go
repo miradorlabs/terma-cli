@@ -16,6 +16,9 @@ type heldFamilyCase struct {
 	files     []agents.HistoryFile
 	held      []string
 	done      []string
+	resuming  []string
+	failed    []string
+	retry     bool
 	wantSent  []string
 	wantHeld  int
 	wantAsked []string
@@ -36,10 +39,16 @@ func runHeldFamilyCase(t *testing.T, tc heldFamilyCase, planFirst bool) {
 		src.segments[f.SessionID] = []agents.HistorySegment{seg}
 	}
 	stateDir := t.TempDir()
-	if len(tc.done) > 0 {
+	if len(tc.done)+len(tc.resuming)+len(tc.failed) > 0 {
 		rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
 		for _, id := range tc.done {
 			rs.MarkDone("agentx", id, now.Add(-time.Hour), 1, 10)
+		}
+		for _, id := range tc.resuming {
+			rs.MarkInProgress("agentx", id, now.Add(-time.Hour), 1, 10)
+		}
+		for _, id := range tc.failed {
+			rs.MarkFailed("agentx", id, now.Add(-time.Hour), "made-up rejection", 1)
 		}
 		if err := SaveState(stateDir, rs); err != nil {
 			t.Fatal(err)
@@ -59,7 +68,7 @@ func runHeldFamilyCase(t *testing.T, tc heldFamilyCase, planFirst bool) {
 	}
 	srv, _ := captureServer(t)
 	opts := uploadOpts(stateDir, st, srv, now, src)
-	opts.PlanFirst, opts.ConsentFor = planFirst, selectedAgents("agentx")
+	opts.PlanFirst, opts.ConsentFor, opts.RetryFailed = planFirst, selectedAgents("agentx"), tc.retry
 	opts.Since = now.Add(-48 * time.Hour)
 	opts.Holdings = stubHoldings{heldByTeam: map[string]HeldSet{"team-a": held}, mu: &mu, calls: &asked}
 	sum, err := Upload(context.Background(), opts)
@@ -97,6 +106,16 @@ func TestAChildFoldedIntoAHeldParentIsAlreadyHeld(t *testing.T) {
 			name:  "parent uploaded here before an interruption",
 			files: []agents.HistoryFile{file("parent", "", false, old), file("child", "parent", false, old)},
 			held:  []string{"parent"}, done: []string{"parent"}, wantSent: []string{"child"},
+		},
+		{
+			name:  "parent part-sent here before an interruption",
+			files: []agents.HistoryFile{file("parent", "", false, old), file("child", "parent", false, old)},
+			held:  []string{"parent"}, resuming: []string{"parent"}, wantSent: []string{"child", "parent"},
+		},
+		{
+			name:  "parent failed here and retried",
+			files: []agents.HistoryFile{file("parent", "", false, old), file("child", "parent", false, old)},
+			held:  []string{"parent"}, failed: []string{"parent"}, retry: true, wantSent: []string{"child", "parent"},
 		},
 		{
 			name:  "parent held and outside --since",

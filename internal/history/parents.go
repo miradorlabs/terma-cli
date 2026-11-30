@@ -45,13 +45,21 @@ func ancestorIDs(sp *routeSessionPlan) []string {
 	return out
 }
 
-func heldThroughAncestor(sp *routeSessionPlan, held HeldSet, st *RouteState) bool {
+func heldThroughAncestor(sp *routeSessionPlan, held HeldSet, uploadedHere func(key string) bool) bool {
 	for _, id := range ancestorIDs(sp) {
-		if held.Contains(sp.file.SourceSystem, id) && !st.IsDone(SessionKey(sp.file.SourceSystem, id)) {
+		if held.Contains(sp.file.SourceSystem, id) && !uploadedHere(SessionKey(sp.file.SourceSystem, id)) {
 			return true
 		}
 	}
 	return false
+}
+
+func uploadedHereBy(st *RouteState, resumeQueue []*routeSessionPlan) func(key string) bool {
+	resuming := make(map[string]bool, len(resumeQueue))
+	for _, sp := range resumeQueue {
+		resuming[sp.key] = true
+	}
+	return func(key string) bool { return st.IsDone(key) || st.IsInProgress(key) || resuming[key] }
 }
 
 func parentPresentFor(st *RouteState, held HeldSet, sourceSystem string) func(string) bool {

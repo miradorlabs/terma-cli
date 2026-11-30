@@ -405,8 +405,9 @@ func filterHeldCandidates(
 		return nil, 0, HeldSet{}, false, nil
 	}
 
+	uploadedHere := uploadedHereBy(st, resumeQueue)
 	for _, sp := range candidateQueue {
-		if heldSet.Contains(sp.file.SourceSystem, sp.file.SessionID) || heldThroughAncestor(sp, heldSet, st) {
+		if heldSet.Contains(sp.file.SourceSystem, sp.file.SessionID) || heldThroughAncestor(sp, heldSet, uploadedHere) {
 			sum.addSkippedSession(SkipAlreadyHeld, 1)
 			held++
 			continue
