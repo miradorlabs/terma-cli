@@ -9,24 +9,15 @@ import (
 	"strings"
 )
 
-// Saying the digest: report/drift.md for the run's summary, and report/slack.json for a Slack
-// incoming webhook.
-
-// maxListed bounds each list a message spells out; the rest is counted.
 const maxListed = 12
 
-// What a build added and what it no longer sends are signed as a diff signs them, and
-// coloured green and red: in the run's summary, which colours no text, by a mark before each
-// line, and in Slack by the bar of the attachment that holds them.
 const (
 	addedMark   = "🟢"
 	removedMark = "🔴"
 )
 
-// marks are what a line of a signed section starts with in the run's summary.
 var marks = map[string]string{"+": addedMark + " ", "-": removedMark + " "}
 
-// signed writes name as a diff line writes it: its sign, then it, as code.
 func signed(sign, name string) string {
 	return "`" + sign + name + "`"
 }
@@ -45,7 +36,6 @@ func (h HarnessDrift) headline() string {
 	}
 	build := h.build("")
 	var parts []string
-	// Each says its plural, which is not always its last word's.
 	for _, p := range []struct {
 		n         int
 		one, many string
@@ -74,9 +64,6 @@ func (h HarnessDrift) headline() string {
 	return h.Name + " " + build + ": " + strings.Join(parts, ", ")
 }
 
-// build is the build a harness's line names, and what it was compared with: the build before
-// it (newBuild says it is one, on a line of builds with nothing new), the build not reached,
-// the build what is gone was judged against, and the comparison of their source.
 func (h HarnessDrift) build(newBuild string) string {
 	var notes []string
 	switch {
@@ -101,7 +88,6 @@ func (h HarnessDrift) build(newBuild string) string {
 	return h.Version + " (" + strings.Join(notes, "; ") + h.compareLink() + ")"
 }
 
-// compareLink links the source's changes since Previous, where they are public.
 func (h HarnessDrift) compareLink() string {
 	if h.Compare == "" {
 		return ""
@@ -109,13 +95,10 @@ func (h HarnessDrift) compareLink() string {
 	return ", " + link(h.Compare, "diff")
 }
 
-// link is a link in a line of the digest, written as each format writes one (renderLinks):
-// [text](url) in markdown, <url|text> in Slack once the text around it is escaped.
 func link(url, text string) string { return "\x00" + url + "\x01" + text + "\x02" }
 
 var linkMark = regexp.MustCompile("\x00([^\x01]*)\x01([^\x02]*)\x02")
 
-// renderLinks writes the links in s as markdown (or Slack, with slack set) writes them.
 func renderLinks(s string, slack bool) string {
 	if slack {
 		return linkMark.ReplaceAllString(s, "<$1|$2>")
@@ -123,8 +106,6 @@ func renderLinks(s string, slack bool) string {
 	return linkMark.ReplaceAllString(s, "[$2]($1)")
 }
 
-// detail is how much of a source note a format has room for: every link, one link a
-// finding, or the note's words alone.
 type detail int
 
 const (
@@ -133,8 +114,6 @@ const (
 	noLinks
 )
 
-// note is where a harness's source names a finding: its lines, or for one gone, whether the
-// new build's source still names it, or where the build before did.
 func (s *SourceSays) note(d detail) string {
 	if s == nil {
 		return ""
@@ -177,8 +156,6 @@ func (s *SourceSays) note(d detail) string {
 	return " · named in neither build's source"
 }
 
-// goneIn says the build a removal went in, where it is not the last judged, and the build
-// that sends it again, if one does.
 func goneIn(in, back string) string {
 	switch {
 	case in == "":
@@ -189,7 +166,6 @@ func goneIn(in, back string) string {
 	return " (gone in " + in + ")"
 }
 
-// plural counts n of a noun that takes an "s".
 func plural(n int, what string) string {
 	if n == 1 {
 		return "1 " + what
@@ -197,7 +173,6 @@ func plural(n int, what string) string {
 	return fmt.Sprintf("%d %ss", n, what)
 }
 
-// listed spells out at most maxListed lines, and counts the rest.
 func listed(lines []string) []string {
 	if len(lines) <= maxListed {
 		return lines
@@ -243,15 +218,12 @@ func goneLines(ss []GoneSurface, d detail) []string {
 	return listed(out)
 }
 
-// section is one titled list of what a harness's change says; sign is "+" or "-" for a list
-// of what came or went, whose lines are signed as a diff signs them and take no bullet.
 type section struct {
 	title string
 	lines []string
 	sign  string
 }
 
-// sections are what a harness's change says, with as much of each source note as d.
 func (h HarnessDrift) sections(d detail) []section {
 	return []section{
 		{"New surfaces", surfaceLines(h.NewSurfaces, d), "+"},
@@ -270,7 +242,6 @@ func (c CompatChange) line() string {
 	return fmt.Sprintf("%s %s · %s · %s: %s → %s", harnessName(c.Harness), c.Version, platformShort(c.Platform), capabilityLabel(c.Capability), from, c.To)
 }
 
-// alarms are what a night failed to do: take the census, or take it of every harness.
 func (d Drift) alarms() []string {
 	var out []string
 	if d.NoCensus {
@@ -282,7 +253,6 @@ func (d Drift) alarms() []string {
 	return out
 }
 
-// stillWithheld is the reminder of what the relay has been withholding, unclassified, before.
 func (d Drift) stillWithheld() string {
 	var parts []string
 	for _, h := range d.Harnesses {
@@ -300,7 +270,6 @@ func (d Drift) stillWithheld() string {
 	return "Still withheld as unclassified, until each is classified: " + strings.Join(parts, "; ") + "."
 }
 
-// markdown is the digest for the run's summary and report/drift.md.
 func (d Drift) markdown() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Harness drift — %s\n\n", d.GeneratedAt.Format("2006-01-02"))
@@ -341,7 +310,7 @@ func (d Drift) markdown() string {
 			fmt.Fprintf(&b, "**%s**\n\n", sec.title)
 			for _, l := range sec.lines {
 				mark := marks[sec.sign]
-				if strings.HasPrefix(l, "… and ") { // listed's count of the rest is no finding
+				if strings.HasPrefix(l, "… and ") {
 					mark = ""
 				}
 				b.WriteString("- " + mark + l + "\n")

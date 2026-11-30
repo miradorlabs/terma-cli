@@ -6,9 +6,6 @@ import (
 	"testing"
 )
 
-// TypeScript's three quotes are strings, a template literal's text is text and its ${…} code
-// (which may hold strings and templates of its own), and its comments, to the end of a line
-// or across lines, are neither.
 func TestLexTypeScript(t *testing.T) {
 	code, text := lexAll("typescript",
 		`const a = 'gemini_cli.api_request'; // was "gemini_cli.old"`,
@@ -30,7 +27,6 @@ func TestLexTypeScript(t *testing.T) {
 		``,
 		` emit("x " "inner " "deep" "" " y");`,
 		`const prompt = `,
-		// A piece of a template begun on a line before names nothing on this one.
 		`"" "specializing" `,
 		`"";`,
 		`const re = /_/; emit("after.regex");`,
@@ -55,8 +51,6 @@ func TestLexTypeScript(t *testing.T) {
 	}
 }
 
-// Python's strings take prefixes (r, b, f and their pairs), a triple quote spans lines, a
-// docstring is text but no code, and # comments are neither.
 func TestLexPython(t *testing.T) {
 	code, text := lexAll("python",
 		`"""Module docstring naming "hermes.not_code"."""`,
@@ -95,8 +89,6 @@ func TestLexPython(t *testing.T) {
 	}
 }
 
-// Rust's code is read as compatgen always has; the text of its strings follows a string, raw
-// or not, across lines.
 func TestLexRustText(t *testing.T) {
 	code, text := lexAll("rust",
 		`const D: &str = "Runs a shell command and returns \`,
@@ -117,8 +109,6 @@ func TestLexRustText(t *testing.T) {
 	}
 }
 
-// A fragment is a line's text cut where the build fills something in, long enough to place a
-// passage.
 func TestFragments(t *testing.T) {
 	got := fragments("  You are   running in ${cwd} on a {platform} machine, today is %s: be careful with files  ")
 	want := []string{"be careful with files"}

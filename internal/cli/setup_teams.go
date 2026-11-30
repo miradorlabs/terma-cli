@@ -24,10 +24,7 @@ type setupBaseline struct {
 	loadErr     error
 	sameAccount bool
 	state       routing.State
-	// expectPrev pins Account + StateID for an intentional cross-account Replace (or
-	// single-team replacement) so an in-flight background refresh on the prior state
-	// does not block cutover while any concurrent replacement or ABA reuse is rejected.
-	expectPrev *routing.Expect
+	expectPrev  *routing.Expect
 }
 
 type setupRefresh struct {
@@ -43,9 +40,6 @@ type preFetchEntry struct {
 	hadPre bool
 }
 
-// setupTeams gates activation on a routing-capable relay, commits the chosen teams to
-// routing/<profile>.json via CAS under the relay gate, persists committed
-// policies/<team>.json files, updates profile metadata, and reports policy conflicts.
 func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organization, disc *setupDiscovery, f setupFlags, ui *setupUI) (config.Policy, string, error) {
 	ctx := cmd.Context()
 	if err := app.gateRoutingActivation(); err != nil {
@@ -58,7 +52,6 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 	if disc != nil && !disc.stub {
 		return app.commitDiscoveredTeams(ctx, cfg, account, disc, ui)
 	}
-	// Single-target path for --desktop-grant and TERMA_POLICY_STUB.
 	baseline := app.loadSetupBaseline(cfg.ProfileName, account)
 	if disc != nil {
 		baseline = disc.baseline
@@ -189,9 +182,6 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 	return primary.Policy, primaryDisc.teamName, nil
 }
 
-// gateRoutingActivation supersedes any running pre-routing relay and refuses activation if
-// a pre-routing relay still holds the lock, then purges leftover pre-cutover outbox parts
-// when no relay is running.
 func (app *App) gateRoutingActivation() error {
 	if err := daemon.EnsureRoutingRelay(app.stateDir, app.version); err != nil {
 		return err
@@ -309,8 +299,6 @@ func applySetupRefreshes(s *routing.State, refreshes []setupRefresh) error {
 	return nil
 }
 
-// commitTargetOrgAccessLost records an org-wide OrgAccessLost for a target fetch that
-// returned 403 ORG_NOT_ACCESSIBLE and still refreshes sibling enrollments in other orgs.
 func (app *App) commitTargetOrgAccessLost(ctx context.Context, cfg *config.Config, account string, b setupBaseline, target routing.Team) {
 	app.commitInaccessibleOrgs(ctx, cfg, account, b, []string{target.OrganizationID})
 }

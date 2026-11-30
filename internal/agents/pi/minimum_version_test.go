@@ -12,8 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// piOnPath makes the PATH a folder holding only a pi whose --version prints version, or
-// nothing at all for "": no test runs the machine's own Pi.
 func piOnPath(t *testing.T, version string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -28,7 +26,6 @@ func piOnPath(t *testing.T, version string) {
 	t.Setenv("PATH", bin)
 }
 
-// The extension's own check and setup's refuse the same Pi.
 func TestMinimumVersionMatchesTheExtension(t *testing.T) {
 	m := regexp.MustCompile(`(?m)^const MIN_PI = "([^"]+)"$`).FindStringSubmatch(extensionTemplate)
 	if m == nil || m[1] != minimumVersion {
@@ -36,10 +33,6 @@ func TestMinimumVersionMatchesTheExtension(t *testing.T) {
 	}
 }
 
-// A Pi before 1.5.0 (a pre-release suffix ignored, as the extension ignores it), the retired
-// 0.x package included, is not installed for setup --yes, is refused by name before anything
-// is written, and is doctor's first problem; a Pi 1.5.0 or later, or one whose version cannot
-// be read, is set up.
 func TestPiBefore1_5_0IsRefused(t *testing.T) {
 	for _, c := range []struct {
 		version string

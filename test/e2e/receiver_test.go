@@ -13,8 +13,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Wire-level regression: retaining names alone loses the fields we need to
-// validate. Both encodings must preserve the complete resource/scope/record.
 func TestReceiverPreservesTelemetry(t *testing.T) {
 	cases := []struct {
 		name, body string
@@ -28,7 +26,6 @@ func TestReceiverPreservesTelemetry(t *testing.T) {
 	for _, tc := range cases {
 		for _, format := range []string{"json", "protobuf"} {
 			t.Run(tc.name+"/"+format, func(t *testing.T) {
-				// OTLP/JSON carries ids as hex, which plain protojson would read as base64.
 				want := tc.message()
 				if err := protojson.Unmarshal(otlpJSONIDs([]byte(tc.body)), want); err != nil {
 					t.Fatal(err)

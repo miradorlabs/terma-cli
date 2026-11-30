@@ -31,7 +31,6 @@ func TestSetForRemembersPerHarnessAndForTheSpool(t *testing.T) {
 	}
 }
 
-// The first key creates the config directory.
 func TestSetCreatesTheConfigDirectory(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "not", "there", "yet")
@@ -61,8 +60,6 @@ func TestMiradorKeysAreNotReused(t *testing.T) {
 	}
 }
 
-// Hosts are filed with the key: re-storing it from a profile pointed elsewhere keeps them,
-// and only a new key takes the caller's.
 func TestHostsTravelWithTheKey(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -99,7 +96,6 @@ func TestHostsTravelWithTheKey(t *testing.T) {
 	}
 }
 
-// A key stored without hosts gets them the first time it is stored with some.
 func TestHostsFillInForAKeyStoredWithout(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -116,8 +112,6 @@ func TestHostsFillInForAKeyStoredWithout(t *testing.T) {
 	}
 }
 
-// A built-in environment is recorded by name and read back through the current table; a
-// customised profile is recorded as it is.
 func TestHostsOfNamesABuiltInEnvironment(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -154,8 +148,6 @@ func TestHostsOfNamesABuiltInEnvironment(t *testing.T) {
 	}
 }
 
-// RetainOnly forgets every key but the teams' named, and every harness's key, with the
-// keychain items they leave behind.
 func TestRetainOnlyKeepsOnlyTheNamedTeams(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

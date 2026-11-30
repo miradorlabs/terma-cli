@@ -14,30 +14,22 @@ import (
 
 type checklistSlot struct{ org, team int }
 
-// pickerDetail is a team's line beside its name in a picker: its description on one line,
-// then note. A policy summary is left out, since policies change under the picker.
 func pickerDetail(description, note string) string {
 	return strings.TrimSpace(strings.Join(strings.Fields(description), " ") + note)
 }
 
-// personalLabel names the personal organization's one team in a picker, in place of
-// the organization's heading and the team's own name.
 const personalLabel = "Personal"
 
-// personalHeading and personalDetail give Personal its own group in a picker, laid out
-// as an organization's; a description from the backend replaces personalDetail.
 const (
 	personalHeading = "You"
 	personalDetail  = "Your own workspace."
 )
 
-// teamPickerTitle asks the question both team pickers put; the keys are on the line below.
 const teamPickerTitle = "Where do you want to send your session data?"
 
 func teamsForm(v teamsView) (*prompt.Form, []checklistSlot) {
 	form := &prompt.Form{Title: teamPickerTitle}
 	var slots []checklistSlot
-	// Personal heads the list; the organizations follow under their headings.
 	solo := func(o orgRow) bool { return o.Type == "personal" && len(o.Teams) == 1 }
 	order := make([]int, 0, len(v.Organizations))
 	for i, o := range v.Organizations {

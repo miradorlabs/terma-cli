@@ -19,14 +19,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// lanedHook is a pushRepo's hook run under signIn, as auth.Account names the sign-in
-// (serverKey for a server key's profile), with sandboxed hooks' failures to write the
-// state directory on request: its spool and its state directory both refuse a write, so
-// whatever is kept is parked. The spool refuses a write on every OS; the state directory
-// only where its mode is kept (modeIgnored).
 func lanedHook(t *testing.T, p *pushRepo, signIn string, serverKey, sandboxed bool) (Env, string) {
 	t.Helper()
-	// Reported at once: no git push is running.
 	defer func(f func() int) { t.Cleanup(func() { gitPushPID = f }) }(gitPushPID)
 	gitPushPID = func() int { return 0 }
 	dir := t.TempDir()
@@ -51,8 +45,6 @@ func lanedHook(t *testing.T, p *pushRepo, signIn string, serverKey, sandboxed bo
 		Account: signIn, ServerKey: serverKey, AwaitPush: func(string) {}}, dir
 }
 
-// collect runs, under env, each path that writes what a hook collects: an event, an
-// observation and a push.
 func collect(t *testing.T, p *pushRepo, env Env) {
 	t.Helper()
 	r, err := env.Repo(context.Background())
@@ -70,7 +62,6 @@ func collect(t *testing.T, p *pushRepo, env Env) {
 	}
 }
 
-// written lists what a hook left anywhere: queued, checkpointed, recorded or parked.
 func written(t *testing.T, p *pushRepo, env Env, dir string) []string {
 	t.Helper()
 	var out []string
@@ -79,7 +70,6 @@ func written(t *testing.T, p *pushRepo, env Env, dir string) []string {
 			out = append(out, "queued "+hookruntest.Names(evs))
 		}
 	}
-	// An observation's lock is no record, nor is a checkpoint with nothing pending to replay.
 	checkpoints, _ := filepath.Glob(filepath.Join(env.StateDir, "observations", "*.json"))
 	for _, path := range checkpoints {
 		var state ObservationState
@@ -95,8 +85,6 @@ func written(t *testing.T, p *pushRepo, env Env, dir string) []string {
 	return out
 }
 
-// A snapshot dropped while signed out leaves the checkpoint as it was: the same snapshot
-// collected once someone signs in, within the heartbeat, is a new collection, queued.
 func TestASnapshotDroppedWithNoLaneIsCollectedOnceThereIsOne(t *testing.T) {
 	p := newPushRepo(t)
 	obs := Observation{Tool: "fake", Source: "fake", StateDir: "observations", SessionID: "s1", Hook: "stop", Attrs: map[string]any{"turn": "t1"}}
@@ -119,8 +107,6 @@ func TestASnapshotDroppedWithNoLaneIsCollectedOnceThereIsOne(t *testing.T) {
 	}
 }
 
-// A snapshot collected between two lost ones ends their run: the same snapshot lost again
-// after it, within the heartbeat, is counted again.
 func TestALostSnapshotAfterACollectionIsCountedAgain(t *testing.T) {
 	p := newPushRepo(t)
 	obs := func(turn string) Observation {
@@ -145,8 +131,6 @@ func TestALostSnapshotAfterACollectionIsCountedAgain(t *testing.T) {
 	}
 }
 
-// parkedOnly reports whether store holds what was parked under name and nothing else but
-// its lock.
 func parkedOnly(t *testing.T, store, name string) bool {
 	t.Helper()
 	entries, err := os.ReadDir(store)
@@ -166,10 +150,6 @@ func parkedOnly(t *testing.T, store, name string) bool {
 	return parked
 }
 
-// Signed out, or with a sign-in that can't be read, a hook collects for no lane: it writes
-// no queued event, no checkpoint to replay and no push record, and counts each event lost
-// by why. The one exception: in a sandbox whose sign-in can't be read, a push is parked,
-// for the next hook outside to place by its sessions' lane.
 func TestAHookWithNoLaneWritesNothing(t *testing.T) {
 	for _, tc := range []struct {
 		name, signIn, why string
@@ -179,7 +159,6 @@ func TestAHookWithNoLaneWritesNothing(t *testing.T) {
 	} {
 		for _, sandboxed := range []bool{false, true} {
 			t.Run(tc.name+map[bool]string{true: " sandboxed"}[sandboxed], func(t *testing.T) {
-				// The count below needs a state directory that refuses the observation's sequence.
 				if why := modeIgnored(); sandboxed && why != "" {
 					t.Skip(why)
 				}
@@ -187,14 +166,10 @@ func TestAHookWithNoLaneWritesNothing(t *testing.T) {
 				env, dir := lanedHook(t, p, tc.signIn, false, sandboxed)
 				collect(t, p, env)
 				w := written(t, p, env, dir)
-				// A sandboxed hook has no state directory to keep an observation's sequence in.
 				want := 3
 				if sandboxed {
 					want = 2
 				}
-				// In an agent's sandbox a sign-in can't be read at all: the push, a record of
-				// sessions, is parked for the next hook to place by its sessions' lane
-				// (lostOutside), so it is not lost here.
 				if sandboxed && tc.why == sendas.LostUnreadable {
 					store := filepath.Join(p.root, ".git", project.GitStoreDir)
 					if !slices.Equal(w, []string{"wrote in " + store}) || !parkedOnly(t, store, parkedPushes) {
@@ -214,8 +189,6 @@ func TestAHookWithNoLaneWritesNothing(t *testing.T) {
 	}
 }
 
-// A person's hook tags everything it writes with their account, and a server key's with no
-// person, queued or parked alike.
 func TestAHookTagsWhatItWritesWithItsLane(t *testing.T) {
 	const person = "aaaaaaaaaaaaaaaa"
 	for _, serverKey := range []bool{false, true} {
@@ -244,7 +217,6 @@ func TestAHookTagsWhatItWritesWithItsLane(t *testing.T) {
 			if c, ok := claim.Read(p.stateDir, "s1", time.Now()); !ok || c.Account != wantClaimAccount {
 				t.Fatalf("claim = %+v, %v; want account %q", c, ok, wantClaimAccount)
 			}
-			// Sandboxed, what is parked carries the lane too.
 			p2 := newPushRepo(t)
 			env, _ = lanedHook(t, p2, signIn, serverKey, true)
 			r, err := env.Repo(context.Background())
@@ -264,9 +236,6 @@ func TestAHookTagsWhatItWritesWithItsLane(t *testing.T) {
 	}
 }
 
-// A sign-in switch leaves what is queued where it was collected: A's events stay A's, and
-// what a hook collected signed out between A and B is never B's. Queued, checkpointed or
-// parked, nothing is sent under B but B's own.
 func TestASignInSwitchNeverHandsAsEventsToB(t *testing.T) {
 	const a, b = "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"
 	p := newPushRepo(t)
@@ -278,10 +247,8 @@ func TestASignInSwitchNeverHandsAsEventsToB(t *testing.T) {
 		t.Fatal(err)
 	}
 	env.EmitFor(r, spool.Event{Name: "as-a"})
-	// A signs out; a sandboxed hook runs while no one is signed in.
 	out, _ := lanedHook(t, p, "", false, true)
 	out.EmitFor(r, spool.Event{Name: "signed-out"})
-	// B signs in, after both, and B's hook unparks and queues.
 	queue.Bind(b)
 	env = Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: queue, Team: p.team, Policy: hookruntest.Admitting(p.root), Account: b}
 	r, err = env.Repo(context.Background())
@@ -298,7 +265,6 @@ func TestASignInSwitchNeverHandsAsEventsToB(t *testing.T) {
 	}
 }
 
-// onlyPush is the one push record pre-push left.
 func onlyPush(t *testing.T, p *pushRepo) string {
 	t.Helper()
 	paths, _ := filepath.Glob(filepath.Join(p.stateDir, PushesDir, "*.json"))
@@ -317,8 +283,6 @@ func spoolOpen(t *testing.T) *spool.Spool {
 	return s
 }
 
-// Signed out, the same snapshot seen again in a row is lost and counted once, not at every
-// hook.
 func TestASignedOutSnapshotIsCountedOnce(t *testing.T) {
 	p := newPushRepo(t)
 	env, dir := lanedHook(t, p, "", false, false)
@@ -335,8 +299,6 @@ func TestASignedOutSnapshotIsCountedOnce(t *testing.T) {
 	}
 }
 
-// A hook with no lane (signed out or unreadable sign-in) skips every claim path — EmitFor,
-// emitRecord and ClaimFromPayload — leaving an active session's claim and its placements intact.
 func TestAHookWithNoLaneLeavesExistingClaimUntouched(t *testing.T) {
 	const accountA = "aaaaaaaaaaaaaaaa"
 	for _, tc := range []struct {
@@ -365,8 +327,6 @@ func TestAHookWithNoLaneLeavesExistingClaimUntouched(t *testing.T) {
 
 			noLane.EmitFor(r, spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: "s1"})
 			noLane.emitRecord(r, spool.Event{Name: semconv.TermaCommitEvent, SessionID: "s1"}, []string{accountA})
-			// Sandboxed unreadable emitRecord (!Spool.Appendable) passes lostOutside and
-			// recordLane, reaching claimForRelay; keep StateDir writable to prove the guard stops it.
 			if tc.signIn == sendas.AccountUnreadable {
 				sandboxed, _ := lanedHook(t, p, tc.signIn, false, true)
 				sandboxed.StateDir = p.stateDir
@@ -386,9 +346,6 @@ func TestAHookWithNoLaneLeavesExistingClaimUntouched(t *testing.T) {
 				t.Fatalf("claim changed:\nbefore: %+v\nafter:  %+v", before, after)
 			}
 
-			// Moving into an unlisted repo with a validated policy must still mark the session
-			// even while the lane is lost, so personal-repo telemetry is dropped instead of
-			// continuing under the earlier placement.
 			unlisted := t.TempDir()
 			if ClaimFromPayload(context.Background(), noLane, PayloadSession{ID: "s1", Cwd: unlisted}, "claude-code") {
 				t.Fatal("ClaimFromPayload claimed in an unlisted directory")

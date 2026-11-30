@@ -8,9 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-// What the reference publishes of a changelog is bounded: a long line is cut and marked, the
-// whole is cut at the last line that fits, never inside a character, and text within the
-// bounds is published as it is.
 func TestBoundedNote(t *testing.T) {
 	plain := "- Added a thing\n- Fixed another"
 	if n := BoundedNote("u", plain); n.Text != plain || n.Truncated {
@@ -35,8 +32,6 @@ func TestBoundedNote(t *testing.T) {
 	}
 }
 
-// A note loaded back is bounded as a fetched one is, keeping a cut it had: a note within the
-// bounds is as it was.
 func TestBoundedLoadedNote(t *testing.T) {
 	if n := (ChangelogNote{URL: "u", Text: "- a", Truncated: true}).Bounded(); n.Text != "- a" || !n.Truncated {
 		t.Errorf("a note cut before = %+v", n)
@@ -51,8 +46,6 @@ func TestBoundedLoadedNote(t *testing.T) {
 	}
 }
 
-// A range's notes joined are bounded as one note is: the whole within MaxChangelogText,
-// truncated where the join was cut or any part had been.
 func TestCompareRangeBoundsChangelog(t *testing.T) {
 	from, to := &Snapshot{Harness: "codex", Version: "1.0.0"}, &Snapshot{Harness: "codex", Version: "1.0.40"}
 	notes := map[string]ChangelogNote{}
@@ -70,7 +63,6 @@ func TestCompareRangeBoundsChangelog(t *testing.T) {
 	if !strings.HasPrefix(d.Changelog.Text, "## 1.0.40\n") || d.Changelog.URL != "https://x/40" {
 		t.Errorf("newest first: %q, %s", d.Changelog.Text[:20], d.Changelog.URL)
 	}
-	// Short notes, one of them cut when it was fetched: the join is whole, and truncated.
 	small := map[string]ChangelogNote{"1.0.1": {URL: "u1", Text: "- a"}, "1.0.2": {URL: "u2", Text: "- b…", Truncated: true}}
 	d = CompareRange(from, &Snapshot{Harness: "codex", Version: "1.0.2"}, small, time.Now())
 	if d.Changelog.Text != "## 1.0.2\n\n- b…\n\n## 1.0.1\n\n- a" || !d.Changelog.Truncated {
@@ -82,8 +74,6 @@ func TestCompareRangeBoundsChangelog(t *testing.T) {
 	}
 }
 
-// New reads the changelog once for all its changes: each is judged against its words, lower
-// case, dashes and underscores spaces, whatever case and spelling the vendor used.
 func TestNewJudgesEveryChangeAgainstOneReading(t *testing.T) {
 	a := &Snapshot{Harness: "codex", Version: "1.0.0", Model: map[string]any{"default": "gpt-6.0"},
 		Tools: []any{map[string]any{"name": "Shell", "description": "Runs."}}}

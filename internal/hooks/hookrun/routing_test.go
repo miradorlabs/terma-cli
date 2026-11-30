@@ -70,8 +70,6 @@ func gitRun(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// While a relay that does not route holds the lock (WithholdPlacements), a routed hook
-// writes no claim; once it lets go, the same edit claims the session.
 func TestRoutedWithholdPlacements(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
@@ -117,7 +115,6 @@ func TestRoutedOwnerAccountConflictPreserved(t *testing.T) {
 	}
 	envA.Touch(rA, session.Session{ID: sid, Tool: "claude_code"}, "Edit", []string{fileA}, nil)
 
-	// Switch to account B on the same session ID -> must NOT overwrite manifest and MUST count account_conflict.
 	stB := routing.State{Profile: "default", Account: testAccountB, Teams: []routing.Team{
 		func() routing.Team {
 			tm := makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true)
@@ -154,7 +151,6 @@ func TestRoutedSandboxedGitHooksAndNoDestinationLosses(t *testing.T) {
 		t.Fatal("GitHooks(repoOff) = true; want false")
 	}
 
-	// PrepareCommitMsg stamps repoOn and skips repoOff.
 	envOn, _, spoolDir := routedEnv(t, stateDir, repoOn, testAccountA, rt)
 	ctx := context.Background()
 	fOn := filepath.Join(repoOn, "work.txt")
@@ -182,20 +178,18 @@ func TestRoutedSandboxedGitHooksAndNoDestinationLosses(t *testing.T) {
 		t.Fatalf("PrepareCommitMsg did not stamp repoOn:\n%s", gotMsg)
 	}
 
-	// Sandboxed git hook cannot read routing.State (Routing unusable, Spool nil) -> commits & parks with Enrollment == "".
 	gitRun(t, repoOn, "commit", "-F", msgOn)
 	sandboxEnv := Env{
 		StateDir: filepath.Join(t.TempDir(), "blocked"),
 		Cwd:      repoOn,
 		Account:  sendas.AccountUnreadable,
-		Routing:  NewRouting("default", nil), // unusable routing state
+		Routing:  NewRouting("default", nil),
 		Now:      time.Now().UTC(),
 	}
 	if err := PostCommit(ctx, sandboxEnv); err != nil {
 		t.Fatalf("sandboxed PostCommit: %v", err)
 	}
 
-	// Unsandboxed Repo(ctx) runs unpark: drops the destination-less commit (counts no_destination).
 	if _, err := envOn.Repo(ctx); err != nil {
 		t.Fatalf("unsandboxed Repo: %v", err)
 	}
@@ -259,7 +253,7 @@ func TestRoutedHookLatencyBudget(t *testing.T) {
 	const budget = 50 * time.Millisecond
 	measure := func(name string, fn func()) {
 		t.Helper()
-		fn() // warmup
+		fn()
 		durs := make([]time.Duration, 7)
 		for i := range durs {
 			start := time.Now()
@@ -288,8 +282,6 @@ func TestRoutedHookLatencyBudget(t *testing.T) {
 	})
 }
 
-// A commit in one organization's checkout, stamped with a session that has since resumed in
-// another's, leaves the session's claim where it is now.
 func TestRoutedGitCommitKeepsTheActiveClaimInAnotherOrg(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
@@ -305,7 +297,6 @@ func TestRoutedGitCommitKeepsTheActiveClaimInAnotherOrg(t *testing.T) {
 	ctx := context.Background()
 	sid := "018f3a2c-0007-7000-8000-000000000001"
 
-	// Run 1: touch file in repoA and stage it.
 	envA, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
 	rA, err := envA.Repo(ctx)
 	if err != nil {
@@ -314,7 +305,6 @@ func TestRoutedGitCommitKeepsTheActiveClaimInAnotherOrg(t *testing.T) {
 	envA.Touch(rA, session.Session{ID: sid, Tool: "claude_code"}, "Edit", []string{fA}, nil)
 	gitRun(t, repoA, "add", "a.txt")
 
-	// Run 2 (fresh hook process): session resumes cleanly in repoB (orgB).
 	envB, _, _ := routedEnv(t, stateDir, repoB, testAccountA, LoadRouting(stateDir, "default"))
 	rB, err := envB.Repo(ctx)
 	if err != nil {
@@ -326,7 +316,6 @@ func TestRoutedGitCommitKeepsTheActiveClaimInAnotherOrg(t *testing.T) {
 		t.Fatalf("claim before commit in A = %+v (ok=%v); want repoB", before, ok)
 	}
 
-	// Git commit hooks run in repoA stamping sid: they must not move repoB's claim.
 	msgPath := filepath.Join(t.TempDir(), "COMMIT_EDITMSG")
 	if err := os.WriteFile(msgPath, []byte("feat: commit A\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -386,7 +375,6 @@ func TestUnparkEventsAndPushesPreserveIdempotency(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Parked events: block spool/losses so CountLost fails after AppendAsCollected commits.
 	lossesDir := filepath.Join(stateDir, spool.Dir, "losses")
 	if err := os.WriteFile(lossesDir, []byte("block"), 0o600); err != nil {
 		t.Fatal(err)
@@ -412,7 +400,6 @@ func TestUnparkEventsAndPushesPreserveIdempotency(t *testing.T) {
 		t.Fatalf("no_destination lost after parked-loss import = %d, want 1", lost)
 	}
 
-	// Parked pushes: block pushes dir so WriteJSON fails; CountLost must NOT run until writes commit.
 	pushesPath := filepath.Join(stateDir, PushesDir)
 	if err := os.WriteFile(pushesPath, []byte("block"), 0o600); err != nil {
 		t.Fatal(err)

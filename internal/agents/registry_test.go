@@ -28,12 +28,10 @@ func (p plain) Events() map[string]Handler {
 	return out
 }
 
-// labeled has a capability plain lacks.
 type labeled struct{ plain }
 
 func (l labeled) Tool() string { return "tool-" + l.name }
 
-// With and Find see a capability only on the agents that have it, in registry order.
 func TestWithAndFindByCapability(t *testing.T) {
 	t.Parallel()
 	r := New(plain{name: "a"}, labeled{plain{name: "b"}}, labeled{plain{name: "c"}})
@@ -51,7 +49,6 @@ func TestWithAndFindByCapability(t *testing.T) {
 	}
 }
 
-// Each event resolves to its owner, and only the events an agent names flush.
 func TestEventsResolveToTheirOwner(t *testing.T) {
 	t.Parallel()
 	r := New(plain{name: "a", events: []string{"a-stop", "a-edit"}}, plain{name: "b", events: []string{"b-edit"}})
@@ -66,7 +63,6 @@ func TestEventsResolveToTheirOwner(t *testing.T) {
 	}
 }
 
-// Two agents claiming one event is a build error, never a merge.
 func TestTwoOwnersOfAnEventPanic(t *testing.T) {
 	t.Parallel()
 	r := New(plain{name: "a", events: []string{"edit"}}, plain{name: "b", events: []string{"edit"}})
@@ -78,17 +74,14 @@ func TestTwoOwnersOfAnEventPanic(t *testing.T) {
 	r.Event("edit")
 }
 
-// marking is plain that marks the hook processes it starts with MARK_<name>.
 type marking struct{ plain }
 
 func (m marking) StartedHook(getenv func(string) string) bool { return getenv("MARK_"+m.name) != "" }
 
-// starter marks hook processes as a harness the build has no agent for.
 type starter string
 
 func (s starter) StartedHook(getenv func(string) string) bool { return getenv(string(s)) != "" }
 
-// envOf reads only the variables set.
 func envOf(set ...string) func(string) string {
 	return func(k string) string {
 		if slices.Contains(set, k) {
@@ -98,8 +91,6 @@ func envOf(set ...string) func(string) string {
 	}
 }
 
-// A hook process another harness started is that harness's, whichever agent its event
-// belongs to; an agent's own mark never stands its own events down.
 func TestStartedElsewhere(t *testing.T) {
 	t.Parallel()
 	r := New(marking{plain{name: "a", events: []string{"a-edit"}}}, plain{name: "b", events: []string{"b-edit"}}).Starters(starter("MARK_x"))

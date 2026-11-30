@@ -12,25 +12,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// TitleMaxBytes bounds a session's name: a generated one is short, a rename or a first prompt
-// has no limit.
 const TitleMaxBytes = 256
 
-// titleState keeps an unchanged name from being sent at every turn's end: a hash of the name
-// last spooled, never the name, which can restate the first prompt.
 type titleState struct {
 	Hash  string `json:"hash"`
 	Route string `json:"route,omitempty"`
-	// Mixed marks a session whose title was seen under more than one routing destination so
-	// one team's title never attaches to another team's enrollment.
-	Mixed bool `json:"mixed,omitempty"`
+	Mixed bool   `json:"mixed,omitempty"`
 }
 
-// SpoolTitle spools a session's name as terma.session.title when it differs from the one last
-// spooled for the session, keeping state under stateDir: read reads it under the session's
-// lock, found false before the agent has named the session. The name is cut to TitleMaxBytes
-// on a character's edge. attrs are the agent's own (its name, where the name was read); the
-// caller has checked the consent the name travels under.
 func SpoolTitle(e Env, r *Repo, stateDir, sessionID string, attrs map[string]any, read func() (title string, found bool, err error)) {
 	if e.Spool == nil || !session.ValidID(sessionID) {
 		return
@@ -89,7 +78,6 @@ func SpoolTitle(e Env, r *Repo, stateDir, sessionID string, attrs map[string]any
 	}
 }
 
-// TruncateBytes cuts s to at most n bytes on a rune boundary.
 func TruncateBytes(s string, n int) string {
 	if len(s) <= n {
 		return s

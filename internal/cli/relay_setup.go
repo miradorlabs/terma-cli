@@ -18,8 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// termaHookCommand is how an extension terma writes reaches `terma hook`: by this binary's
-// absolute path, since a desktop-started agent has the system PATH.
 func termaHookCommand() []string {
 	if exe, err := procinfo.AbsExecutable(); err == nil {
 		return []string{exe, "hook"}
@@ -57,12 +55,10 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 				return err
 			}
 			fmt.Fprintln(out, "Hooks in the repositories your team collects claim their sessions; nothing else is forwarded.")
-			// A running relay has the old address and token: replace it.
 			daemon.Stop(dir)
 			if noStart {
 				return nil
 			}
-			// The service's relay, or failing that one on demand, with the new address and token.
 			if _, ok := daemon.ServiceInstalled(app.stateDir); !ok || daemon.RestartService(cmd.Context(), app.stateDir) != nil {
 				daemon.Spawn(app.stateDir, app.version)
 			}
@@ -75,8 +71,6 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 	return cmd
 }
 
-// relayRefusal is the first refusal, worded as pointAgentsAtRelay words it, of an agent among
-// selected that can tell before anything is written that it cannot be pointed at the relay.
 func (app *App) relayRefusal(ctx context.Context, selected []string) error {
 	for _, name := range app.agents.RelayTargets(selected) {
 		r, ok := app.agents.Find[agents.RelayRefuser](name)
@@ -119,8 +113,6 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 	return nil
 }
 
-// ensureRelayToken is the relay's token: the one there is, else the one teardown kept for
-// this sign-in, which agents still running present, else a new one.
 func (app *App) ensureRelayToken() (string, error) {
 	if token, err := daemon.Token(app.stateDir); err == nil && token != "" {
 		return token, nil

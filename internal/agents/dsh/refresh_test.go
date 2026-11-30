@@ -51,8 +51,6 @@ export function apply() {}
 	}
 }
 
-// The plugin, run under Node, spans each tool call from its call to its result, hands an
-// edit to dsh-file-edit, and hands no tool call to a reach hook.
 func TestDshPluginToolCallsUnderNode(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX shell hook test")
@@ -203,7 +201,6 @@ func TestDshConfigureRefreshDisconnectConcurrentLockSafety(t *testing.T) {
 	for err := range errs {
 		t.Fatalf("concurrent dsh write/refresh/remove error: %v", err)
 	}
-	// Check invariant: patch and plugin file must agree (no dangling insert referencing a missing plugin).
 	pluginPath := filepath.Join(dir, "plugins", "terma-relay.mjs")
 	patchPath := filepath.Join(dir, "cordis.patch.yml")
 	_, pluginErr := os.Stat(pluginPath)

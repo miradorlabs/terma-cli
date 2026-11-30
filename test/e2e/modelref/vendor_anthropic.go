@@ -9,10 +9,6 @@ import (
 	"time"
 )
 
-// Anthropic. Its docs serve every page as Markdown. The deprecations page's status table lists
-// every model id the API has served, with its state and dates: that is the list. The overview's
-// comparison table, and each model's own page, say the rest.
-
 var anthropic = &vendor{
 	id: "anthropic", name: "Anthropic",
 	docsURL:      "https://platform.claude.com/docs/en/about-claude/models/overview",
@@ -96,8 +92,6 @@ func anthropicDocs(ctx context.Context, c *client, now time.Time) ([]observation
 
 var reWhatsNew = regexp.MustCompile(`\[What[’']s new\]\((https://platform\.claude\.com/docs/[^)\s]+)\)`)
 
-// retire reads a retirement cell: "Not sooner than November 9, 2027", "August 5, 2026", "To be
-// announced".
 func retire(f map[string]any, cell string) {
 	d := isoDate(cell)
 	if d == "" {
@@ -110,14 +104,11 @@ func retire(f map[string]any, cell string) {
 	}
 }
 
-// anthropicModelPage is a model's page: /docs/en/models/<slug>/overview, the slug being its id
-// without "claude-" and any date, the family first (claude-3-7-sonnet-20250219 is sonnet-3-7).
 func anthropicModelPage(ctx context.Context, c *client, id string) (string, string, error) {
 	slug := strings.TrimPrefix(id, "claude-")
 	slug = reDateSuffix.ReplaceAllString(slug, "")
 	candidates := []string{slug}
 	if parts := strings.Split(slug, "-"); len(parts) > 1 && isDigit(parts[0][0]) {
-		// claude-3-7-sonnet: the family last, as the oldest ids have it.
 		candidates = append(candidates, parts[len(parts)-1]+"-"+strings.Join(parts[:len(parts)-1], "-"))
 	}
 	for _, s := range candidates {
@@ -133,7 +124,6 @@ func anthropicModelPage(ctx context.Context, c *client, id string) (string, stri
 
 var reDateSuffix = regexp.MustCompile(`-\d{8}$`)
 
-// anthropicCompare reads the overview's comparison table: a column a current model.
 func anthropicCompare(text string, byID map[string]*observation) {
 	for _, t := range tables(text) {
 		if len(t) < 2 || !strings.EqualFold(t[0][0], "Feature") {
@@ -162,7 +152,6 @@ func anthropicCompare(text string, byID map[string]*observation) {
 	}
 }
 
-// anthropicFact reads one labelled cell, of the overview's table or a model page's.
 func anthropicFact(f map[string]any, label, cell string) {
 	v := plain(cell)
 	switch {
@@ -210,8 +199,6 @@ var (
 	reFrontName = regexp.MustCompile(`(?m)\A---\n(?:.*\n)*?title: (.+)\n`)
 )
 
-// anthropicPageFacts reads a model's page: its name (the page's title), its release date, its
-// headline limits, its row of the comparison table, and its ids on each platform.
 func anthropicPageFacts(text string, f map[string]any) {
 	if m := reFrontName.FindStringSubmatch(text); m != nil {
 		setFact(f, factName, strings.Trim(strings.TrimSpace(m[1]), `"`))
@@ -251,8 +238,6 @@ func anthropicPageFacts(text string, f map[string]any) {
 	}
 }
 
-// anthropicAPI reads GET /v1/models: each model's limits and its capability tree, as the API
-// states them.
 func anthropicAPI(ctx context.Context, c *client, key string) ([]observation, error) {
 	var out []observation
 	after := ""
@@ -298,8 +283,6 @@ func anthropicAPI(ctx context.Context, c *client, key string) ([]observation, er
 	return out, nil
 }
 
-// anthropicVersion is the API version the reference reads and probes with: the newest, as a
-// new integration would send it. Probes record it with what they saw.
 const anthropicVersion = "2026-10-21"
 
 func anthropicHeaders(key string) map[string]string {

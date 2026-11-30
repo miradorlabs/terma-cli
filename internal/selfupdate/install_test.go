@@ -8,8 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// The install method is told from the binary's path, through a link to it, and the version,
-// which comes first: a build that is not a release is a source build wherever it sits.
 func TestInstallOfTellsHowTermaWasInstalled(t *testing.T) {
 	unixLayouts(t)
 	t.Setenv("PATH", "")
@@ -21,7 +19,6 @@ func TestInstallOfTellsHowTermaWasInstalled(t *testing.T) {
 	executable(t, filepath.Join(brew, "bin", "brew"))
 	cask := filepath.Join(brew, "Caskroom", "terma", "1.0.0", "terma")
 	executable(t, cask)
-	// Homebrew's bin/terma is a link to the version it installed: the relay may start from it.
 	if err := os.Symlink(cask, filepath.Join(brew, "bin", "terma")); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +39,6 @@ func TestInstallOfTellsHowTermaWasInstalled(t *testing.T) {
 		{"source build", filepath.Join(root, "go", "bin", "terma"), "v1.0.0-3-g401af35", "darwin", semconv.TermaInstallMethodSource},
 		{"source build in a package manager's place", cask, "dev", "darwin", semconv.TermaInstallMethodSource},
 		{"source build in npm's place", global, "1.0.0-dirty", "linux", semconv.TermaInstallMethodSource},
-		// Windows: any npm layout is npm, which terma does not tell apart there.
 		{"windows npm", "C:/Users/d/AppData/Roaming/npm/node_modules/@miradorlabs/terma/vendor/terma.exe", "1.0.0", "windows", semconv.TermaInstallMethodNpm},
 		{"windows npm project", "C:/src/app/node_modules/@miradorlabs/terma/vendor/terma.exe", "1.0.0", "windows", semconv.TermaInstallMethodNpm},
 		{"windows archive", "C:/Users/d/bin/terma.exe", "1.0.0", "windows", semconv.TermaInstallMethodScript},
@@ -60,10 +56,6 @@ func TestInstallOfTellsHowTermaWasInstalled(t *testing.T) {
 	}
 }
 
-// terma.update.auto is on for a release binary terma replaces itself, or a Homebrew or global
-// npm install whose package manager it can run, with automatic updates on; off where only the
-// developer's choice or the environment stops it; and unsupported where nothing the
-// developer chooses would make it update, whatever they chose.
 func TestAutomaticIsTheRelaysOneRule(t *testing.T) {
 	unixLayouts(t)
 	t.Setenv("PATH", "")
@@ -101,18 +93,13 @@ func TestAutomaticIsTheRelaysOneRule(t *testing.T) {
 		{"homebrew in CI", homebrew, on, env(map[string]string{"CI": "1"}), semconv.TermaUpdateAutoOff},
 		{"global npm", npm, on, none, semconv.TermaUpdateAutoOn},
 		{"global npm, turned off", npm, off, none, semconv.TermaUpdateAutoOff},
-		// Its binary is replaced in place: npm itself is never needed.
 		{"global npm without npm", InstallOn(npmGlobal(t, filepath.Join(root, "custom")), "1.0.0", "linux"), on, none, semconv.TermaUpdateAutoOn},
-		// terma runs the package manager that owns the install, never another: without it,
-		// the developer is told the command.
 		{"homebrew not found", InstallOn(filepath.Join(root, "elsewhere", "Caskroom", "terma", "1.0.0", "terma"), "1.0.0", "darwin"), on, none, semconv.TermaUpdateAutoUnsupported},
 		{"windows npm", InstallOn("C:/Users/d/AppData/Roaming/npm/node_modules/@miradorlabs/terma/vendor/terma.exe", "1.0.0", "windows"), on, none, semconv.TermaUpdateAutoUnsupported},
 		{"npm project", InstallOn(filepath.Join(root, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"), "1.0.0", "darwin"), on, none, semconv.TermaUpdateAutoUnsupported},
 		{"source build", InstallOn(filepath.Join(root, ".local", "bin", "terma"), "dev", "darwin"), on, none, semconv.TermaUpdateAutoUnsupported},
 		{"windows", InstallOn("C:/Users/d/bin/terma.exe", "1.0.0", "windows"), on, none, semconv.TermaUpdateAutoUnsupported},
 		{"binary not found", InstallOn("", "1.0.0", "darwin"), on, none, semconv.TermaUpdateAutoUnsupported},
-		// Never off for an install that could not update anyway: the platform counts what
-		// would follow if the developer turned updates back on.
 		{"source build, turned off", InstallOn(filepath.Join(root, ".local", "bin", "terma"), "dev", "darwin"), off, none, semconv.TermaUpdateAutoUnsupported},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -123,9 +110,6 @@ func TestAutomaticIsTheRelaysOneRule(t *testing.T) {
 	}
 }
 
-// An install terma may not write, a root-owned npm prefix (its package's vendor folder),
-// another user's Homebrew or a binary installed with sudo, never updates by itself, however often it tried: unsupported,
-// until its permissions are put right.
 func TestAnInstallTermaMayNotWriteIsUnsupported(t *testing.T) {
 	unixLayouts(t)
 	if os.Geteuid() == 0 {

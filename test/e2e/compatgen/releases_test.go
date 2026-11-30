@@ -15,9 +15,6 @@ func check(harness, version, capability, platform, result string) e2e.CompatRow 
 	return e2e.CompatRow{Harness: harness, Version: version, Capability: capability, Platform: platform, Result: result}
 }
 
-// A build the history or the catalog already has is no release. A new one counts each
-// capability on each platform once, a failure in any test of it failing it, and not what was
-// skipped; it is said against the newest build known before it.
 func TestAReleaseIsABuildNoNightRanBefore(t *testing.T) {
 	hist := map[string]Entry{}
 	for _, e := range []Entry{
@@ -27,9 +24,9 @@ func TestAReleaseIsABuildNoNightRanBefore(t *testing.T) {
 		hist[e.key()] = e
 	}
 	rows := []e2e.CompatRow{
-		check("codex", "0.162.0", "relay.telemetry", "linux/amd64", "pass"), // known
+		check("codex", "0.162.0", "relay.telemetry", "linux/amd64", "pass"),
 		check("codex", "0.162.1", "relay.telemetry", "linux/amd64", "pass"),
-		check("codex", "0.162.1", "relay.telemetry", "linux/amd64", "pass"), // a second test of it
+		check("codex", "0.162.1", "relay.telemetry", "linux/amd64", "pass"),
 		check("codex", "0.162.1", "relay.telemetry", "darwin/arm64", "pass"),
 		check("codex", "0.162.1", "relay.desktop", "darwin/arm64", "not run"),
 		check("claude", "2.1.297", "relay.telemetry", "darwin/arm64", "pass"),
@@ -69,8 +66,6 @@ func TestAReleaseIsABuildNoNightRanBefore(t *testing.T) {
 	}
 }
 
-// A release's line counts what its own census found: what it added, and what it no longer
-// sends that the build before it did.
 func TestAReleaseSaysWhatItsCensusFound(t *testing.T) {
 	day := time.Date(2026, 10, 9, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -96,9 +91,6 @@ func TestAReleaseSaysWhatItsCensusFound(t *testing.T) {
 	}
 }
 
-// Every digest leads with each harness's verdict: does its newest build send all the
-// telemetry terma expects. A build that failed is said once, on its line, not again among the
-// compatibility changes; a harness that only sent a new field is green, the field a note.
 func TestTheDigestLeadsWithEachHarnessesVerdict(t *testing.T) {
 	d := Drift{GeneratedAt: time.Date(2026, 10, 12, 4, 0, 0, 0, time.UTC)}
 	if !strings.Contains(d.markdown(), "No harness was tested tonight") || !strings.Contains(slackDigestText(t, d), "No harness was tested tonight") {
@@ -128,7 +120,6 @@ func TestTheDigestLeadsWithEachHarnessesVerdict(t *testing.T) {
 	if got := d.slack()["text"]; got != "Harness drift: 1 harness not sending what terma expects" {
 		t.Errorf("summary %q", got)
 	}
-	// Only a new field: every harness green, the field noted, and no harness said failing.
 	d.Status[0].Failed, d.Status[1].OlderFailed, d.Compat = nil, nil, nil
 	d.Harnesses = []HarnessDrift{{Harness: "claude", Name: "Claude Code", Version: "2.1.297", Previous: "2.1.296",
 		Added:    []FieldChange{{Surface: "logs/tool_decision", Key: "permission_mode", Class: "unclassified"}},
@@ -146,10 +137,8 @@ func TestTheDigestLeadsWithEachHarnessesVerdict(t *testing.T) {
 	}
 }
 
-// slackItem is one block of a Slack payload, or one attachment, with its bar's colour.
 type slackItem struct{ colour, text string }
 
-// slackItems are d's Slack payload's blocks, then its attachments, as Slack shows them.
 func slackItems(t *testing.T, d Drift) []slackItem {
 	t.Helper()
 	data, err := json.Marshal(d.slack())
@@ -191,7 +180,6 @@ func slackItems(t *testing.T, d Drift) []slackItem {
 	return out
 }
 
-// slackDigestText is the text of d's Slack payload, in the order Slack shows it.
 func slackDigestText(t *testing.T, d Drift) string {
 	t.Helper()
 	var b strings.Builder
@@ -201,9 +189,6 @@ func slackDigestText(t *testing.T, d Drift) string {
 	return b.String()
 }
 
-// A harness's changes are its headline on Slack's own bar, for a colour says nothing of how
-// the build did, with what neither came nor went (the newly withheld); then one green
-// attachment of all that came and one red of all that went.
 func TestSlackColoursWhatCameAndWent(t *testing.T) {
 	d := Drift{GeneratedAt: time.Date(2026, 10, 12, 4, 0, 0, 0, time.UTC), Harnesses: []HarnessDrift{{
 		Harness: "codex", Name: "Codex CLI", Version: "0.162.1", Previous: "0.162.0",
@@ -229,7 +214,6 @@ func TestSlackColoursWhatCameAndWent(t *testing.T) {
 	if went.colour != removedColour || !strings.Contains(went.text, "_Surfaces no longer sent_\n`-metrics/codex.dropped`") || !strings.Contains(went.text, "`-gone`") {
 		t.Errorf("what went: %+v", went)
 	}
-	// The summary first, then under a divider the harnesses' changes, with nothing after them.
 	d.Harnesses = append(d.Harnesses, HarnessDrift{Harness: "pi", Name: "Pi", Version: "0.84.2", Previous: "0.84.2"})
 	d.Link = "https://ci/run/4"
 	items = slackItems(t, d)
@@ -247,8 +231,6 @@ func TestSlackColoursWhatCameAndWent(t *testing.T) {
 	}
 }
 
-// A build whose first night skipped every check is no release yet: its first night that runs
-// is, though the history has its skipped checks.
 func TestASkippedFirstNightIsNoRelease(t *testing.T) {
 	hist := map[string]Entry{}
 	for _, e := range []Entry{
@@ -263,8 +245,6 @@ func TestASkippedFirstNightIsNoRelease(t *testing.T) {
 	}
 }
 
-// Two releases of one harness in a night: a key both send is the older's news, and each says
-// whether its own census was partial; a harness new to the catalog is a first census in each.
 func TestTwoReleasesInANight(t *testing.T) {
 	day := time.Date(2026, 10, 9, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -294,7 +274,6 @@ func TestTwoReleasesInANight(t *testing.T) {
 	}
 }
 
-// Failures on two platforms with one short name say which each is.
 func TestTwoLinuxFailuresSayTheirArchitecture(t *testing.T) {
 	failed := []FailedCheck{{Capability: "relay.telemetry", Platform: "linux/amd64"}, {Capability: "relay.telemetry", Platform: "linux/arm64"}}
 	if got := strings.Join(failedNames(failed), "; "); !strings.Contains(got, "(linux/amd64); Telemetry reaches the project through the local relay (linux/arm64)") {
@@ -305,12 +284,10 @@ func TestTwoLinuxFailuresSayTheirArchitecture(t *testing.T) {
 	}
 }
 
-// A release links the comparison of its source with the build known before it, where the
-// source is public, though the night took no census of it; a harness's own does not.
 func TestAReleaseLinksItsSourceWithoutACensus(t *testing.T) {
 	d := Drift{Releases: []Release{
 		{Harness: "codex", Name: "Codex CLI", Version: "0.163.0", Previous: "0.162.1", Checks: 1},
-		{Harness: "codex", Name: "Codex CLI", Version: "0.1.0", Checks: 1}, // no build before it
+		{Harness: "codex", Name: "Codex CLI", Version: "0.1.0", Checks: 1},
 		{Harness: "claude", Name: "Claude Code", Version: "2.1.297", Previous: "2.1.296", Checks: 1},
 	}}
 	linkSources(&d, nil)
@@ -326,8 +303,6 @@ func TestAReleaseLinksItsSourceWithoutACensus(t *testing.T) {
 	}
 }
 
-// Lists that share a bar are a section each: new surfaces and new fields, each within a
-// section's limit, would together pass it, and be cut.
 func TestListsOnOneBarAreSectionsEach(t *testing.T) {
 	h := HarnessDrift{Harness: "codex", Name: "Codex CLI", Version: "0.163.0", Previous: "0.162.0"}
 	long := "logs/" + strings.Repeat("s", 150)
@@ -368,8 +343,6 @@ func TestListsOnOneBarAreSectionsEach(t *testing.T) {
 	}
 }
 
-// A build older than the newest known is no release, though nothing knows it: the catalog
-// forgets old censuses, and a build it forgot, run again, is no news.
 func TestAnOlderBuildIsNoRelease(t *testing.T) {
 	cat := Catalog{Censuses: []Census{{Harness: "codex", Version: "0.170.0"}}}
 	rows := []e2e.CompatRow{check("codex", "0.165.0", "relay.telemetry", "linux/amd64", "pass"), check("codex", "0.171.0", "relay.telemetry", "linux/amd64", "pass")}

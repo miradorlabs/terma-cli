@@ -20,11 +20,8 @@ import (
 
 const claudeSourceSystem = "claude"
 
-// SourceSystem is the platform's source_system identifier for Claude Code sessions.
 func (Agent) SourceSystem() string { return claudeSourceSystem }
 
-// claudeProjectsDir returns the directory holding per-project Claude Code transcripts,
-// honouring CLAUDE_CONFIG_DIR just as exporter.ConfigPath does.
 func claudeProjectsDir() (string, error) {
 	cfgPath, err := (exporter{}).ConfigPath()
 	if err != nil {
@@ -33,10 +30,6 @@ func claudeProjectsDir() (string, error) {
 	return filepath.Join(filepath.Dir(cfgPath), "projects"), nil
 }
 
-// DiscoverHistory lists local Claude Code transcripts under $CLAUDE_CONFIG_DIR/projects
-// (default ~/.claude/projects). Transcripts older than opts.Since are returned with
-// OutsideSince set, and those modified within opts.ActiveWindow of opts.Now are returned
-// with Active set so the caller can skip and report both without reading them.
 func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
 	projectsDir, err := claudeProjectsDir()
 	if err != nil {
@@ -125,10 +118,6 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 	return out, nil
 }
 
-// findClaudeSubagents lists regular .jsonl files in a session's subagents directory and
-// returns them sorted, their latest modification time, and the directory or entry that
-// could not be read for a reason other than not existing, empty when none (so callers fail
-// closed instead of treating unreadable children as absent).
 func findClaudeSubagents(dir string) ([]string, time.Time, string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -166,8 +155,6 @@ func findClaudeSubagents(dir string) ([]string, time.Time, string) {
 	return paths, latest, readErr
 }
 
-// peekClaudeSessionID scans the leading lines of a Claude Code transcript for its recorded
-// sessionId without loading the whole file.
 func peekClaudeSessionID(path string) string {
 	f, err := os.Open(path)
 	if err != nil {
@@ -192,8 +179,6 @@ func peekClaudeSessionID(path string) string {
 	return ""
 }
 
-// ReadHistory converts a Claude Code transcript (and any companion subagent transcripts)
-// into contiguous OTLP log segments grouped by recorded working directory.
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, _ agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newClaudeHistoryParser(file.SessionID, emit)
 	if err := p.readFile(ctx, file.Path, ""); err != nil {
@@ -218,8 +203,6 @@ func claudeSubagentIDFromPath(path string) string {
 
 var _ agents.HistorySource = Agent{}
 
-// readJSONLLines streams lines from path using bufio.Reader so arbitrarily large records
-// never hit bufio.Scanner's token limit.
 func readJSONLLines(ctx context.Context, path string, handle func(line []byte) error) error {
 	f, err := os.Open(path)
 	if err != nil {

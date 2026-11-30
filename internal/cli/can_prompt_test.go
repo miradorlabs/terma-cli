@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// canPrompt is prompt.Interactive's only caller: Interactive checks stdin alone, so an
-// agent with a pty would get the raw-mode picker.
 func TestPromptsAreGatedOnCanPrompt(t *testing.T) {
 	direct := regexp.MustCompile(`\bprompt\.Interactive\(\)`)
 	files, err := filepath.Glob("*.go")

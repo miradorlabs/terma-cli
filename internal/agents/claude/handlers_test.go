@@ -72,7 +72,6 @@ func TestClaudeSessionStampsOnlyItsOwnFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The committed file is consumed: a later unrelated commit is clean though the session is active.
 	hookruntest.WriteFile(t, root, "notes/again.md", "more\n")
 	_, _ = gitx.Git(ctx, root, "add", "notes/again.md")
 	_ = os.WriteFile(msgPath, []byte("more notes\n"), 0o644)

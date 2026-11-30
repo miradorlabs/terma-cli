@@ -14,7 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// codexIn points Codex's config at a temp dir, never the developer's real one.
 func codexIn(t *testing.T, contents string) (exporter, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -51,7 +50,6 @@ func codexExporter() harness.Exporter {
 	return e
 }
 
-// A realistic config.toml, none of which a connect may change.
 const codexSeed = `# Codex configuration
 model = "gpt-5"          # my model
 model_reasoning_effort = "high"
@@ -72,12 +70,11 @@ func TestCodexRenderWritesOneExporterPerSignal(t *testing.T) {
 	env := exporter{}.render(codexExporter())
 
 	want := map[string]string{
-		"trace_exporter":        `{ otlp-http = { endpoint = "https://otel.terma.ai/v1/traces", headers = { Authorization = "Bearer ter_srv_0123456789abcdef" }, protocol = "binary" } }`,
-		"exporter":              `{ otlp-http = { endpoint = "https://otel.terma.ai/v1/logs", headers = { Authorization = "Bearer ter_srv_0123456789abcdef" }, protocol = "binary" } }`,
-		"metrics_exporter":      `{ otlp-http = { endpoint = "https://otel.terma.ai/v1/metrics", headers = { Authorization = "Bearer ter_srv_0123456789abcdef" }, protocol = "binary" } }`,
-		"log_user_prompt":       "true",
-		"tool_result/max_bytes": "16384",
-		// Each attribution key is its own span_attributes entry; service.name is Codex's own.
+		"trace_exporter":                     `{ otlp-http = { endpoint = "https://otel.terma.ai/v1/traces", headers = { Authorization = "Bearer ter_srv_0123456789abcdef" }, protocol = "binary" } }`,
+		"exporter":                           `{ otlp-http = { endpoint = "https://otel.terma.ai/v1/logs", headers = { Authorization = "Bearer ter_srv_0123456789abcdef" }, protocol = "binary" } }`,
+		"metrics_exporter":                   `{ otlp-http = { endpoint = "https://otel.terma.ai/v1/metrics", headers = { Authorization = "Bearer ter_srv_0123456789abcdef" }, protocol = "binary" } }`,
+		"log_user_prompt":                    "true",
+		"tool_result/max_bytes":              "16384",
 		"span_attributes/enduser.id":         `"dev@example.com"`,
 		"span_attributes/mirador.project.id": `"proj_123"`,
 	}
@@ -86,8 +83,6 @@ func TestCodexRenderWritesOneExporterPerSignal(t *testing.T) {
 	}
 }
 
-// An unselected signal is left alone, not written as "none": for metrics that would
-// switch off OpenAI's own route.
 func TestCodexRenderLeavesUnselectedSignalsAlone(t *testing.T) {
 	t.Parallel()
 	env := exporter{}.render(harness.Exporter{Endpoint: termaEndpoint, Signals: []harness.Signal{harness.SignalLogs}})
@@ -101,8 +96,6 @@ func TestCodexRenderLeavesUnselectedSignalsAlone(t *testing.T) {
 	}
 }
 
-// Content always goes to the relay, which withholds it per the team's policy: prompts are
-// logged and Codex's or the user's own tool-output cap stays in force.
 func TestCodexRenderAlwaysCapturesContent(t *testing.T) {
 	t.Parallel()
 	on := exporter{}.render(harness.Exporter{Signals: harness.AllSignals})
@@ -114,7 +107,6 @@ func TestCodexRenderAlwaysCapturesContent(t *testing.T) {
 	}
 }
 
-// A connect appends one table and changes no other byte of a hand-written file.
 func TestCodexConnectPreservesFileByteForByte(t *testing.T) {
 	c, path := codexIn(t, codexSeed)
 
@@ -138,8 +130,6 @@ func TestCodexConnectPreservesFileByteForByte(t *testing.T) {
 	}
 }
 
-// An existing table is rewritten in place: the user's keys survive, and the next table's
-// comment stays with the next table.
 func TestCodexConnectRewritesExistingTableInPlace(t *testing.T) {
 	const seed = `model = "gpt-5"
 
@@ -171,8 +161,6 @@ command = "foo"
 	}
 }
 
-// A user attribute in span_attributes survives the connect, and disconnect gives back the
-// original text.
 func TestCodexConnectPreservesCustomSpanAttributes(t *testing.T) {
 	const seed = "[otel]\nspan_attributes = { team = \"payments\" }\n"
 	c, path := codexIn(t, seed)
@@ -192,7 +180,6 @@ func TestCodexConnectPreservesCustomSpanAttributes(t *testing.T) {
 	}
 }
 
-// An attribute added after the connect stays; Terma's own entries are still removed.
 func TestCodexDisconnectRemovesOnlyItsOwnSpanAttributes(t *testing.T) {
 	c, path := codexIn(t, "")
 	if err := c.Connect(codexExporter(), false); err != nil {
@@ -221,7 +208,6 @@ func TestCodexDisconnectRemovesOnlyItsOwnSpanAttributes(t *testing.T) {
 	}
 }
 
-// Terma overwrites a same-named user attribute and puts the user's value back on disconnect.
 func TestCodexDisconnectRestoresOverwrittenSpanAttribute(t *testing.T) {
 	const seed = "[otel]\nspan_attributes = { \"enduser.id\" = \"someone@example.com\" }\n"
 	c, path := codexIn(t, seed)
@@ -253,7 +239,6 @@ func TestCodexConnectCreatesFileWhenAbsent(t *testing.T) {
 	}
 }
 
-// A repeat setup leaves an unchanged config.toml alone, so watchers see no change.
 func TestCodexConnectAgainLeavesConfigUntouched(t *testing.T) {
 	c, path := codexIn(t, codexSeed)
 	if err := c.Connect(codexExporter(), false); err != nil {
@@ -275,7 +260,6 @@ func TestCodexConnectAgainLeavesConfigUntouched(t *testing.T) {
 	}
 }
 
-// A connect that writes a live server key leaves config.toml owner-only.
 func TestCodexConnectTightensFilePermissions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("unix file modes")
@@ -310,7 +294,6 @@ func TestCodexConnectRefusesMalformedConfig(t *testing.T) {
 	}
 }
 
-// Connect then disconnect leaves the file byte for byte as it was.
 func TestCodexDisconnectRestoresOriginalTextExactly(t *testing.T) {
 	c, path := codexIn(t, codexSeed)
 	if err := c.Connect(codexExporter(), false); err != nil {
@@ -357,7 +340,6 @@ func TestCodexDisconnectOnCleanFileIsANoop(t *testing.T) {
 	}
 }
 
-// A key edited since the connect is the user's: disconnect names it rather than deleting it.
 func TestCodexDisconnectLeavesEditedKeysAlone(t *testing.T) {
 	c, path := codexIn(t, "")
 	if err := c.Connect(codexExporter(), false); err != nil {
@@ -439,7 +421,6 @@ func TestCodexStatusNeverReturnsTheWholeKey(t *testing.T) {
 	}
 }
 
-// A metrics exporter with analytics off is not reported as metrics on.
 func TestCodexStatusDropsMetricsWhenAnalyticsDisabled(t *testing.T) {
 	c, _ := codexIn(t, "[analytics]\nenabled = false\n")
 	if err := c.Connect(codexExporter(), false); err != nil {
@@ -516,7 +497,6 @@ func TestCodexConflictsReportForeignExporter(t *testing.T) {
 	})
 }
 
-// Terma refuses the metrics signal rather than flipping the user's analytics opt-out.
 func TestCodexConflictsReportAnalyticsOptOut(t *testing.T) {
 	c, _ := codexIn(t, "[analytics]\nenabled = false\n")
 	conflicts, err := c.ConflictsWith(termaExporter())
@@ -526,7 +506,6 @@ func TestCodexConflictsReportAnalyticsOptOut(t *testing.T) {
 	if len(conflicts) != 1 || conflicts[0].Key != "analytics.enabled" || conflicts[0].Clearable {
 		t.Fatalf("got %+v, want analytics.enabled reported as unclearable", conflicts)
 	}
-	// The key this replaced never existed in Codex, so it opts out of nothing.
 	c, _ = codexIn(t, "analytics_enabled = false\n")
 	conflicts, err = c.ConflictsWith(termaExporter())
 	if err != nil {
@@ -544,7 +523,6 @@ func TestCodexConflictsReportAnalyticsOptOut(t *testing.T) {
 	}
 }
 
-// An exporter in a project's .codex/config.toml is inert, so it does not block a connect.
 func TestCodexIgnoresProjectConfig(t *testing.T) {
 	c, _ := codexIn(t, "")
 	repo := t.TempDir()
@@ -568,8 +546,6 @@ func TestCodexIgnoresProjectConfig(t *testing.T) {
 	}
 }
 
-// Every profile file's exporters are reported as advisory, naming the file, never
-// blocking.
 func TestCodexConflictsReportProfileFiles(t *testing.T) {
 	c, path := codexIn(t, "")
 	profile := filepath.Join(filepath.Dir(path), "work.config.toml")
@@ -595,7 +571,6 @@ func TestCodexConflictsReportProfileFiles(t *testing.T) {
 	}
 }
 
-// Managed layers parse the same way, and an explicit "none" counts as a destination.
 func TestCodexConflictsInManagedLayer(t *testing.T) {
 	t.Parallel()
 	layer := codexLayer{source: "/etc/codex/managed_config.toml", scope: harness.ScopeManaged, where: "managed"}
@@ -612,15 +587,12 @@ func TestCodexConflictsInManagedLayer(t *testing.T) {
 	if conflicts := codexConflictsInLayer(data, layer, harness.Exporter{Endpoint: termaEndpoint, Signals: []harness.Signal{harness.SignalMetrics}}); len(conflicts) != 0 {
 		t.Fatalf("got %+v, want none for a signal Terma is not exporting", conflicts)
 	}
-	// The same destination named in a higher layer changes nothing.
 	same := []byte("[otel]\nexporter = { otlp-http = { endpoint = \"" + termaEndpoint + "/v1/logs\", protocol = \"binary\" } }\n")
 	if conflicts := codexConflictsInLayer(same, layer, termaExporter()); len(conflicts) != 0 {
 		t.Fatalf("got %+v, want none for Terma's own endpoint", conflicts)
 	}
 }
 
-// A higher layer's content switches, attribution and analytics opt-out are reported only
-// when they contradict what Terma is about to write; content it always asks for.
 func TestCodexConflictsInLayerCoverPrivacySettings(t *testing.T) {
 	t.Parallel()
 	layer := codexLayer{source: "work.config.toml", scope: harness.ScopeProfile, where: "profile", advisory: true}
@@ -667,15 +639,12 @@ span_attributes = { "mirador.project.id" = "proj_other", team = "payments" }
 	if conflicts := codexConflictsInLayer(data, layer, agreeing); len(conflicts) != 0 {
 		t.Fatalf("got %+v, want none when the layer agrees with the connect", conflicts)
 	}
-	// A positive cap below terma's own still cuts the only record of a tool's output.
 	conflicts = codexConflictsInLayer([]byte("[otel]\ntool_result = { max_bytes = 2048 }\n"), layer, agreeing)
 	if len(conflicts) != 1 || conflicts[0].Key != "work.config.toml:otel.tool_result.max_bytes" {
 		t.Fatalf("got %+v, want Codex's 2048 default cap reported", conflicts)
 	}
 }
 
-// A config without a journal is somebody else's, here a company collector: nothing in it
-// is Terma's to count, name or remove.
 func TestCodexWithoutJournalTouchesNothing(t *testing.T) {
 	const seed = `[otel]
 environment = "prod"
@@ -712,7 +681,6 @@ span_attributes = { team = "payments" }
 	}
 }
 
-// A reconnect asking for less puts the metrics exporter back to what it was.
 func TestCodexReconnectWithFewerSignalsRestoresTheMetricsExporter(t *testing.T) {
 	for name, seed := range map[string]string{"explicit statsig": "[otel]\nmetrics_exporter = \"statsig\"\n", "absent": ""} {
 		t.Run(name, func(t *testing.T) {
@@ -737,7 +705,6 @@ func TestCodexReconnectWithFewerSignalsRestoresTheMetricsExporter(t *testing.T) 
 				t.Fatalf("metrics_exporter = %v, want the user's statsig back", got)
 			}
 
-			// The journal agrees, and a file that held only Terma's table goes away.
 			if _, err := c.Disconnect(); err != nil {
 				t.Fatalf("Disconnect: %v", err)
 			}
@@ -757,8 +724,6 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// Connect lifts Codex's tool-output cap to terma's own content bound, so a tool result
-// keeps what terma's own copy used to carry; disconnect restores the developer's cap.
 func TestCodexConnectRaisesTheToolOutputCapAndDisconnectRestoresIt(t *testing.T) {
 	const seed = "[otel]\ntool_result = { max_bytes = 8192 }\n"
 	c, path := codexIn(t, seed)
@@ -777,8 +742,6 @@ func TestCodexConnectRaisesTheToolOutputCapAndDisconnectRestoresIt(t *testing.T)
 	}
 }
 
-// A cap written as its own [otel.tool_result] section is raised and restored the same way;
-// it comes back as an inline table, as span_attributes does.
 func TestCodexConnectRaisesASectionToolOutputCap(t *testing.T) {
 	c, path := codexIn(t, "[otel]\nenvironment = \"dev\"\n\n[otel.tool_result]\nmax_bytes = 4096\n")
 	if err := c.Connect(codexExporter(), false); err != nil {
@@ -846,7 +809,6 @@ func TestCodexBackupCopiesTheOriginal(t *testing.T) {
 	}
 }
 
-// A symlinked config.toml is written through, leaving the link in place.
 func TestCodexConnectWritesThroughSymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks")

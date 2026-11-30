@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// One name per adapter, one adapter per event, and no flush after an unhandled event.
 func TestRegistryIsConsistent(t *testing.T) {
 	t.Parallel()
 	names := map[string]bool{}
@@ -36,7 +35,6 @@ func TestRegistryIsConsistent(t *testing.T) {
 			}
 			owners[event] = a.Name()
 			if a.Name() != "claude" && !strings.HasPrefix(event, a.Name()+"-") {
-				// Claude Code's committed events predate the prefix convention.
 				t.Errorf("%s: event %q should be prefixed with the adapter name", a.Name(), event)
 			}
 		}
@@ -59,7 +57,6 @@ func TestRegistryIsConsistent(t *testing.T) {
 	}
 }
 
-// Committed hook event names are pinned: renaming one breaks every repository that installed it.
 func TestEventNamesAreStable(t *testing.T) {
 	t.Parallel()
 	want := []string{
@@ -97,7 +94,6 @@ func TestEventNamesAreStable(t *testing.T) {
 	}
 }
 
-// Two adapters claiming one event would fail nowhere else: Handlers keeps the later one.
 func TestEventNamesAreUnique(t *testing.T) {
 	t.Parallel()
 	owner := map[string]string{}
@@ -116,7 +112,6 @@ func TestEventNamesAreUnique(t *testing.T) {
 
 var reg = Agents("")
 
-// An exporting agent's harness answers to the agent's name.
 func TestHarnessesAnswerToTheirAgentsName(t *testing.T) {
 	t.Parallel()
 	for _, e := range reg.With[agents.Exporting]() {
@@ -133,7 +128,6 @@ func TestHarnessesAnswerToTheirAgentsName(t *testing.T) {
 	}
 }
 
-// Every harness answers a status query against an empty sandbox without error.
 func TestEveryHarnessReportsStatusInASandbox(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -152,8 +146,6 @@ func TestEveryHarnessReportsStatusInASandbox(t *testing.T) {
 	}
 }
 
-// Every harness is a full agent in the support catalog, except Grok Build's attribution:
-// only search_replace's result proves an edit, and a write's is not known yet.
 func TestSupportCatalogCoversEveryHarness(t *testing.T) {
 	t.Parallel()
 	for _, h := range reg.Harnesses() {
@@ -172,8 +164,6 @@ func TestSupportCatalogCoversEveryHarness(t *testing.T) {
 	}
 }
 
-// An agent's label keys its sessions on disk and in trailers: a label the session store
-// refuses would leave every commit of that agent unstamped.
 func TestEveryToolLabelIsASessionKey(t *testing.T) {
 	t.Parallel()
 	for _, a := range reg.All() {
@@ -183,9 +173,6 @@ func TestEveryToolLabelIsASessionKey(t *testing.T) {
 	}
 }
 
-// Antigravity's hooks are checked with the POSIX command only, Grok Build's hooks and
-// export are verified on Linux alone, and nothing of Pi's extension was captured on Windows,
-// so Windows offers them as Coming Soon; the agents supported everywhere stay supported there.
 func TestAntigravityIsComingSoonOnWindows(t *testing.T) {
 	t.Parallel()
 	for goos, want := range map[string]bool{"linux": true, "darwin": true, "windows": false} {

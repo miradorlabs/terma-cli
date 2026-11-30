@@ -26,11 +26,10 @@ type teamsView struct {
 	Organizations []orgRow     `json:"organizations"`
 	Unlisted      string       `json:"unlisted,omitempty"`
 	Overlaps      []overlapRow `json:"overlaps"`
-	// Order is the order routing tries the ticked teams in, while any policies overlap.
-	Order    []string `json:"order,omitempty"`
-	Changes  []string `json:"changes,omitempty"`
-	Warnings []string `json:"warnings,omitempty"`
-	state    routing.State
+	Order         []string     `json:"order,omitempty"`
+	Changes       []string     `json:"changes,omitempty"`
+	Warnings      []string     `json:"warnings,omitempty"`
+	state         routing.State
 }
 
 type orgRow struct {
@@ -56,8 +55,6 @@ type teamRow struct {
 	Unreadable   string             `json:"unreadable,omitempty"`
 }
 
-// overlapRow is an entry two organizations' ticked teams both cover: Team collects it,
-// since its policy was updated more recently, and Other does not.
 type overlapRow struct {
 	Entry string `json:"entry"`
 	Team  string `json:"team"`
@@ -243,7 +240,6 @@ func (v *teamsView) org(id string, names teamNames) *orgRow {
 	return &v.Organizations[len(v.Organizations)-1]
 }
 
-// overlapRows are st's policy conflicts, each team named as doctor and setup name it.
 func overlapRows(st routing.State, names teamNames) []overlapRow {
 	var out []overlapRow
 	for _, o := range routing.Overlaps(st) {
@@ -270,7 +266,6 @@ func orgNotAccessibleErr(err error) bool {
 	return ok && e.OrgNotAccessible()
 }
 
-// teamLabel names t as doctor does: Personal, or its organization and team.
 func teamLabel(names teamNames, t routing.Team) string {
 	if t.Personal {
 		return personalLabel
@@ -278,8 +273,6 @@ func teamLabel(names teamNames, t routing.Team) string {
 	return orgTeamLabel(names.Orgs[t.OrganizationID], cmp.Or(names.Teams[t.TeamID], t.TeamID))
 }
 
-// sendingTo lists where a machine sends, one organization per line: "Org › TeamA, TeamB",
-// in the order first seen, with Personal last as "You › Personal".
 func sendingTo(teams []orgTeam) string {
 	var orgs []string
 	byOrg := map[string][]string{}
@@ -304,13 +297,11 @@ func sendingTo(teams []orgTeam) string {
 	return strings.Join(lines, "\n")
 }
 
-// orgTeam is one ticked team, named for sendingTo.
 type orgTeam struct {
 	org, team string
 	personal  bool
 }
 
-// orgTeamLabel names an organization's team as doctor does.
 func orgTeamLabel(org, team string) string { return doctor.TeamName(org, team) }
 
 type teamNames struct {

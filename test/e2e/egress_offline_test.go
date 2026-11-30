@@ -16,7 +16,6 @@ import (
 	"time"
 )
 
-// proxyClient is an HTTP client through p, trusting its CA when trust is set.
 func proxyClient(t *testing.T, p *EgressProxy, trust, h2 bool) *http.Client {
 	t.Helper()
 	proxyURL, _ := url.Parse(p.URL)
@@ -32,9 +31,6 @@ func proxyClient(t *testing.T, p *EgressProxy, trust, h2 bool) *http.Client {
 		ForceAttemptHTTP2: h2}}
 }
 
-// A client that trusts the run's CA reaches any HTTPS host through the proxy, over HTTP/1.1
-// or HTTP/2, and plain HTTP too: each request is answered locally (the hosts do not exist), and
-// recorded with its host, path, query and body, and no credential.
 func TestEgressProxyOffline(t *testing.T) {
 	p := StartEgressProxy(t)
 	for _, h2 := range []bool{false, true} {
@@ -89,13 +85,11 @@ func TestEgressProxyOffline(t *testing.T) {
 	}
 }
 
-// A client that does not trust the CA (a pinned host) fails, and the proxy records the host.
 func TestEgressProxyPinnedOffline(t *testing.T) {
 	p := StartEgressProxy(t)
 	if _, err := proxyClient(t, p, false, false).Get("https://pinned.example.invalid/"); err == nil {
 		t.Fatal("a client that does not trust the CA was answered")
 	}
-	// The proxy's side of the handshake ends when the client's alert arrives.
 	var reqs []ProviderRequest
 	for deadline := time.Now().Add(5 * time.Second); len(reqs) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		reqs = p.Requests()
@@ -105,8 +99,6 @@ func TestEgressProxyPinnedOffline(t *testing.T) {
 	}
 }
 
-// Requests are placed before, during and after the model calls the provider marks; Record puts
-// them in the profile, with the proxy's literals as placeholders.
 func TestEgressProxyWhenOffline(t *testing.T) {
 	p := StartEgressProxy(t)
 	client := proxyClient(t, p, true, false)
@@ -150,7 +142,6 @@ func TestEgressProxyWhenOffline(t *testing.T) {
 	}
 }
 
-// Env points every runtime at the proxy and its CA, and keeps loopback off it.
 func TestEgressProxyEnvOffline(t *testing.T) {
 	p := StartEgressProxy(t)
 	env := strings.Join(p.Env(), "\n")

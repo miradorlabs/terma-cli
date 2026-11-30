@@ -10,7 +10,6 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 )
 
-// The keys an agent makes safe on one metric alone, as composed, pinned like the safe keys.
 var pinnedMetricSafeKeys = map[string][]string{
 	"codex.shell_snapshot.command":           {"state"},
 	"codex.shell_snapshot.wait_ms":           {"state"},
@@ -36,8 +35,6 @@ func TestComposedMetricSafeKeysArePinned(t *testing.T) {
 	}
 }
 
-// Codex's shell snapshot state is safe on its two metrics, with content withheld, and on no
-// other: a metric of another name, its exemplars excepted, drops it as unclassified.
 func TestAKeyIsSafeOnItsMetricAlone(t *testing.T) {
 	t.Parallel()
 	point := func(metric string) (*part, *metricspb.NumberDataPoint, *metricspb.Exemplar) {
@@ -70,7 +67,6 @@ func TestAKeyIsSafeOnItsMetricAlone(t *testing.T) {
 	}
 }
 
-// Every kind of data point is judged with its metric's safe keys; the metric's scope is not.
 func TestEveryPointKindTakesItsMetricsSafeKeys(t *testing.T) {
 	t.Parallel()
 	attrs := func() []*commonpb.KeyValue { return []*commonpb.KeyValue{kv("state", "prewarm_ready")} }
@@ -101,8 +97,6 @@ func TestEveryPointKindTakesItsMetricsSafeKeys(t *testing.T) {
 	}
 }
 
-// Codex 0.163's new metric fields are safe on their own metrics, and a name as generic as
-// backend stays unclassified on another of Codex's (guardian_v2's, of other values).
 func TestCodexSandboxAndToolFieldsAreSafeOnTheirMetrics(t *testing.T) {
 	t.Parallel()
 	q := func(metric, key string) FieldQuery { return FieldQuery{Site: SiteMetric, Event: metric, Key: key} }

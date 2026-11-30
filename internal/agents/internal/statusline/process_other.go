@@ -5,7 +5,6 @@ package statusline
 import "os/exec"
 
 func configureProcess(cmd *exec.Cmd) {
-	// No process groups: the bounded wait closes the pipes but leaves descendants running.
 	cmd.WaitDelay = pipeDrain
 }
 

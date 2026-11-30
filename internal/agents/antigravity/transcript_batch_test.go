@@ -9,9 +9,6 @@ import (
 	"testing"
 )
 
-// A batch opens at a call line that asks for tools, and only then are GENERIC lines its
-// results. It is tainted by a call line asking for a refused call, or by a line that cannot be
-// read; the next call line begins clean. Its calls are judged once, and only when asked.
 func TestAntigravityBatch(t *testing.T) {
 	refused := antigravityToolCall{Name: "read_file", Args: json.RawMessage(`{"Path":"refused"}`)}
 	shown := antigravityToolCall{Name: "read_file", Args: json.RawMessage(`{"Path":"shown"}`)}
@@ -20,11 +17,11 @@ func TestAntigravityBatch(t *testing.T) {
 	unknown := func(b *antigravityBatch) { b.unknown() }
 	for _, tc := range []struct {
 		name        string
-		open, saved bool // as the state was saved
+		open, saved bool
 		steps       []step
 		wantOpen    bool
 		want        bool
-		judged      int // calls whose arguments were judged
+		judged      int
 	}{
 		{"nothing read", false, false, nil, false, false, 0},
 		{"an open batch carried over", true, false, nil, true, false, 0},
@@ -36,7 +33,6 @@ func TestAntigravityBatch(t *testing.T) {
 		{"a call line after an unreadable line", false, false, []step{unknown, begin(shown)}, true, false, 1},
 		{"an unreadable line after a call line", false, false, []step{begin(shown), unknown}, true, true, 0},
 		{"a call line with no calls after a refused one", false, false, []step{begin(refused), begin()}, false, false, 0},
-		// A batch passed before it is asked about is never judged.
 		{"a refused batch passed by the next", false, false, []step{begin(refused), begin(shown)}, true, false, 1},
 	} {
 		judged := 0
@@ -62,9 +58,6 @@ func TestAntigravityBatch(t *testing.T) {
 	}
 }
 
-// The reader marks a GENERIC line a tool result only inside a batch: not before any call
-// line, nor after one that asked for no tool. A batch with more results than calls marks
-// them all, and a read that stops inside a batch leaves it open for the next.
 func TestAntigravityReaderMarksResultsOnlyInsideABatch(t *testing.T) {
 	path := filepath.Join(t.TempDir(), antigravityTranscriptName)
 	lines := []string{resultLine(0), replyLine(1), resultLine(2), callLine(3, `{"name":"run_command","args":{}}`),
@@ -90,7 +83,6 @@ func TestAntigravityReaderMarksResultsOnlyInsideABatch(t *testing.T) {
 		}
 		return next
 	}
-	// The read stops before step 6, inside the batch of step 3.
 	state := read(antigravityCallState{Step: -1}, 5)
 	if !state.Batch || state.Tainted {
 		t.Fatalf("stopped inside a batch, the state is %+v", state)

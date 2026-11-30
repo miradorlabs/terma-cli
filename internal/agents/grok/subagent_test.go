@@ -11,9 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// The sessions and calls of headless_subagents_foreground_awaited_killed: the parent ran a
-// foreground subagent, then a background one it waited on, whose launch hook came before its
-// SubagentStart, then a background one it killed, whose SubagentStart came first.
 const (
 	toolsParent     = "01a20e97-9052-7770-a911-1b8197e5884f"
 	foregroundChild = "01a20e97-a2a1-7d51-a63e-1bc7006577fa"
@@ -26,9 +23,6 @@ const (
 	subagentsFixture = "headless_subagents_foreground_awaited_killed"
 )
 
-// subagentRecord is what a test expects of one terma.subagent.call or terma.subagent.end: an
-// empty kind, call id or duration means the attribute is absent. The duration is the number as
-// text, so a record that carries a zero is told from one that carries none.
 type subagentRecord struct {
 	agent, kind, call, status, durationMs string
 }
@@ -84,11 +78,6 @@ var (
 	killedEndRecord      = subagentRecord{agent: killedChild, status: "aborted"}
 )
 
-// The parent's spawn_subagent is the subagent's launching call: a foreground one completed,
-// with its kind and how long it ran; a background one async_launched, whichever came first,
-// its launch hook or its SubagentStart. Waiting on a background subagent that completed ends
-// it completed, with grok's duration in milliseconds, and killing one ends it aborted; neither
-// names a call, since neither launched it.
 func TestCapturedSubagentToolsReportTheRuns(t *testing.T) {
 	run := replay(t, subagentsFixture, replayOpts{})
 	calls, ends := subagentRecords(t, run.sp)
@@ -96,7 +85,6 @@ func TestCapturedSubagentToolsReportTheRuns(t *testing.T) {
 	sameRecords(t, "ends", ends, []subagentRecord{awaitedEndRecord, killedEndRecord})
 }
 
-// editTool rewrites the post_tool_use payloads of tool with edit.
 func editTool(tool string, edit func(m map[string]any)) func(string, []byte) []byte {
 	return func(event string, payload []byte) []byte {
 		if event != "post_tool_use" {
@@ -112,16 +100,12 @@ func editTool(tool string, edit func(m map[string]any)) func(string, []byte) []b
 	}
 }
 
-// setResponse sets a payload's tool result, in both of grok's keys.
 func setResponse(m map[string]any, result string) {
 	var v any
 	_ = json.Unmarshal([]byte(result), &v)
 	m["tool_response"], m["toolResult"] = v, v
 }
 
-// A background shell command's wait and kill have a subagent's shape: only a task terma saw
-// the session launch as a subagent ends one. The wait's result is the capture
-// headless_background_command's, cut to what terma reads.
 func TestShellTasksEndNoSubagent(t *testing.T) {
 	const shellTask = "97460317-abd9-43f1-9c4a-9a96e412bf07"
 	shellOutput := `{"type":"TaskOutput","Result":{"task_id":"` + shellTask + `","command":"sleep 3; echo bg-done","status":"completed","exit_code":0,` +
@@ -143,8 +127,6 @@ func TestShellTasksEndNoSubagent(t *testing.T) {
 	sameRecords(t, "ends", ends, nil)
 }
 
-// What the parent's subagent tools report beyond what grok was seen to send: nothing a result
-// does not say, and unknown for a result naming a subagent in a shape not seen.
 func TestSubagentToolResultsSendOnlyWhatTheySay(t *testing.T) {
 	withText := func(text string) func(m map[string]any) {
 		return func(m map[string]any) {
@@ -158,15 +140,11 @@ func TestSubagentToolResultsSendOnlyWhatTheySay(t *testing.T) {
 		edit        func(string, []byte) []byte
 		calls, ends []subagentRecord
 	}{
-		// The awaited subagent's launch names it nowhere else; its SubagentStart, which came
-		// after, still makes it known, so the wait still ends it.
 		"background text without the id line": {
 			edit:  editTool("spawn_subagent", withText("Subagent started in background.\ndescription: Read a.txt content")),
 			calls: []subagentRecord{foregroundCallRecord, killedCallRecord},
 			ends:  []subagentRecord{awaitedEndRecord, killedEndRecord},
 		},
-		// Only grok's own two lines are read: an id anywhere else in the text, the description
-		// the model wrote included, names nobody.
 		"text naming a subagent but not opening with grok's line": {
 			edit:  editTool("spawn_subagent", withText("Done.\nsubagent_id: "+awaitedChild)),
 			calls: []subagentRecord{foregroundCallRecord, killedCallRecord},
@@ -183,7 +161,6 @@ func TestSubagentToolResultsSendOnlyWhatTheySay(t *testing.T) {
 			calls: []subagentRecord{foregroundCallRecord, killedCallRecord},
 			ends:  []subagentRecord{awaitedEndRecord, killedEndRecord},
 		},
-		// The text alone says a launch went to the background: the input's flag is not read.
 		"a background launch whose input does not say so": {
 			edit: editTool("spawn_subagent", func(m map[string]any) {
 				if in, _ := m["tool_input"].(map[string]any); in != nil {
@@ -193,7 +170,6 @@ func TestSubagentToolResultsSendOnlyWhatTheySay(t *testing.T) {
 			calls: []subagentRecord{foregroundCallRecord, awaitedCallRecord, killedCallRecord},
 			ends:  []subagentRecord{awaitedEndRecord, killedEndRecord},
 		},
-		// The launch hook alone makes a subagent known: here its SubagentStart names nobody.
 		"a wait on a subagent only its launch hook named": {
 			edit: func(event string, payload []byte) []byte {
 				if event != "subagent_start" || !strings.Contains(string(payload), awaitedChild) {
@@ -204,7 +180,6 @@ func TestSubagentToolResultsSendOnlyWhatTheySay(t *testing.T) {
 			calls: []subagentRecord{foregroundCallRecord, awaitedCallRecord, killedCallRecord},
 			ends:  []subagentRecord{awaitedEndRecord, killedEndRecord},
 		},
-		// completed with an exit code that is not zero, or with none, is not taken for a success.
 		"a wait on a run that completed with a failing exit code": {
 			edit: editTool("get_command_or_subagent_output", func(m map[string]any) {
 				setResponse(m, `{"type":"TaskOutput","Result":{"task_id":"`+awaitedChild+`","status":"completed","exit_code":1,"duration_secs":4.08}}`)

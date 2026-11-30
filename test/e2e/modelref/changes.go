@@ -10,11 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// What changed: a model against itself the run before (its timeline), and a model against the
-// one before it in its family (its notes). Both compare a view of the snapshot, as JSON: what
-// the model is and does, not when or where it was read.
-
-// view is what a timeline compares of a snapshot.
 func view(s *Snapshot) map[string]any {
 	v := map[string]any{"facts": s.Facts, "listed": s.Listed}
 	docs := map[string]any{}
@@ -29,8 +24,6 @@ func view(s *Snapshot) map[string]any {
 		}
 		if p := s.API.Probes; p != nil {
 			api["probes"] = probeView(p)
-			// Which other models count tokens the same is derived from them all, after probing:
-			// compared run to run, kept out of what the probes themselves saw.
 			api["tokenizer_like"] = append([]string{}, p.TokenizerLike...)
 		}
 		v["api"] = api
@@ -57,8 +50,6 @@ func probeView(p *Probes) map[string]any {
 	return pv
 }
 
-// noteView is what a model's notes compare of it with the model before it: what it is and what
-// its API takes, not its name, dates, ids or pages, which differ from model to model by nature.
 func noteView(s *Snapshot) map[string]any {
 	facts := map[string]any{}
 	for _, k := range []string{factKnowledgeCutoff, factTrainingCutoff, factContextWindow, factMaxInput, factMaxOutput,
@@ -91,14 +82,12 @@ func useKey(u HarnessUse) string {
 	return k
 }
 
-// compare is every change from a to b, titled and classified.
 func compare(a, b map[string]any, names map[string]string) []refdiff.Change {
 	var out []refdiff.Change
 	for _, sec := range []string{"listed", "facts", "api", "harnesses", "docs"} {
 		x, inA := a[sec]
 		y, inB := b[sec]
 		if !inA || !inB {
-			// A section only one side has (no key then, a key now) is no change of the model.
 			continue
 		}
 		for _, c := range refdiff.Values([]string{sec}, x, y) {
@@ -112,9 +101,6 @@ func compare(a, b map[string]any, names map[string]string) []refdiff.Change {
 	return out
 }
 
-// impact is how much a change matters to someone choosing or calling the model: a refusal that
-// was not there, or a limit lowered, breaks a caller; a fact or probe otherwise is notable; a
-// page's text and the listing's detail are informational.
 func impact(c refdiff.Change) string {
 	switch c.Category {
 	case "listed":
@@ -158,7 +144,6 @@ var factLabels = map[string]string{
 var roleLabels = map[string]string{"default": "its default model", "alias": "alias", "subagents": "its subagents' model",
 	"compaction": "its compaction model", "fallback": "its fallback model", "side_request": "a side request's model"}
 
-// title says a change in a line a person reads.
 func title(c refdiff.Change, names map[string]string) string {
 	p := c.Path
 	switch c.Category {
@@ -173,7 +158,6 @@ func title(c refdiff.Change, names map[string]string) string {
 			label = p[1]
 		}
 		if len(p) == 3 {
-			// An item of a list: an effort level, a feature, a tool.
 			return fmt.Sprintf("%s %s: %s", label, map[string]string{"added": "added", "removed": "removed", "changed": "changed"}[c.Op], p[2])
 		}
 		return fmt.Sprintf("%s: %s", label, arrow(c, p[1]))
@@ -267,7 +251,6 @@ func acceptance(v any) string {
 	return fmt.Sprint(v)
 }
 
-// arrow is "before → after", each said as fact says it.
 func arrow(c refdiff.Change, fact string) string {
 	switch c.Op {
 	case "added":
@@ -278,7 +261,6 @@ func arrow(c refdiff.Change, fact string) string {
 	return say(c.Before, fact) + " → " + say(c.After, fact)
 }
 
-// say is a value as a person reads it: a token count as 128K or 1M, a yes or no.
 func say(v any, fact string) string {
 	switch x := v.(type) {
 	case nil:
@@ -318,7 +300,6 @@ func say(v any, fact string) string {
 	return fmt.Sprint(v)
 }
 
-// tokens is a token count as a vendor writes it: 128K, 1M, 1,048,576 where it is no round one.
 func tokens(n int64) string {
 	switch {
 	case n >= 1_000_000 && n%1_000_000 == 0:
@@ -342,8 +323,6 @@ func tokenNote(c refdiff.Change) string {
 	return fmt.Sprintf(" (%s: %d → %d)", c.Path[len(c.Path)-1], int(x), int(y))
 }
 
-// tokenRatio is how many more (or fewer) tokens b counts than a over the corpus, in percent;
-// ok false where either was not counted.
 func tokenRatio(a, b *Snapshot) (float64, bool) {
 	if a.API == nil || b.API == nil || a.API.Probes == nil || b.API.Probes == nil {
 		return 0, false

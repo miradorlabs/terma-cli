@@ -16,42 +16,22 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-// StatesDir names the state directory's folder of routing states, one file per profile.
 const StatesDir = "routing"
 
-// lockWait bounds how long a writer waits for another: every write is a read, a small
-// merge and a rename, and network calls happen before the lock is taken.
 const lockWait = 5 * time.Second
 
-// ErrNoState is Update or Delete finding no routing state: only setup Creates or
-// Replaces one, so a refresher never recreates a state that was lost.
 var ErrNoState = errors.New("no routing state for this profile")
 
-// ErrStateExists is Create finding an existing routing state for the profile.
 var ErrStateExists = errors.New("profile already has a routing state")
 
-// ErrAccountMismatch is a routing-state mutation finding that the state file on disk
-// belongs to a different account than the caller expects (distinct from
-// policy.ErrCredentialAccount, which reports a mismatched keychain credential during fetch).
 var ErrAccountMismatch = errors.New("routing state belongs to another account")
 
-// ErrStaleGeneration is a mutation finding that the routing state on disk changed since
-// the caller read it.
 var ErrStaleGeneration = errors.New("routing state changed since it was read")
 
-// Expect names the account (required) and optional state instance ID and generation checks
-// a routing state mutation requires on disk under the lock. Callers checking a generation
-// should obtain Expect from State.Expect() or State.ExpectConsent() so StateID is populated.
 type Expect struct {
-	// Account is the required State.Account; empty or invalid values are refused.
-	Account string
-	// StateID, when non-empty, requires State.StateID == StateID (guards against ABA
-	// matches after Delete+Create or Replace over a corrupt file). Required whenever
-	// Generation or ConsentGeneration is non-nil.
-	StateID string
-	// Generation, when non-nil, requires State.Generation == *Generation.
-	Generation *int64
-	// ConsentGeneration, when non-nil, requires State.ConsentGeneration == *ConsentGeneration.
+	Account           string
+	StateID           string
+	Generation        *int64
 	ConsentGeneration *int64
 }
 
@@ -81,7 +61,6 @@ func (e Expect) check(s State) error {
 	return nil
 }
 
-// StatePath is profile's routing state file under the state directory stateDir.
 func StatePath(stateDir, profile string) (string, error) {
 	if profile == "" || profile != filepath.Base(profile) || strings.HasPrefix(profile, ".") {
 		return "", errors.New("invalid profile name for a routing state")
@@ -89,9 +68,6 @@ func StatePath(stateDir, profile string) (string, error) {
 	return filepath.Join(stateDir, StatesDir, profile+".json"), nil
 }
 
-// Load is profile's routing state under stateDir; false when there is none. A state that
-// cannot be read, belongs to another profile, or carries an invalid account is an error:
-// it grants nothing, and it is never rebuilt from policy files.
 func Load(stateDir, profile string) (State, bool, error) {
 	path, err := StatePath(stateDir, profile)
 	if err != nil {
@@ -121,13 +97,6 @@ func load(path, profile string) (State, bool, error) {
 	return s, true, nil
 }
 
-// Update applies change to profile's existing routing state under its one lock if on-disk
-// state satisfies expect: read, verify expect, change, check, and write atomically with
-// the next generation (and next ConsentGeneration when Teams membership/order/identity
-// changed). ErrNoState when there is none; ErrAccountMismatch or
-// ErrStaleGeneration when expect is not met. A change that returns an error, alters
-// Profile/Account/StateID/Generation/ConsentGeneration, leaves the state broken, or
-// changes nothing writes nothing.
 func Update(stateDir, profile string, expect Expect, change func(*State) error) (State, error) {
 	if err := expect.valid(); err != nil {
 		return State{}, err
@@ -180,8 +149,6 @@ func Update(stateDir, profile string, expect Expect, change func(*State) error) 
 	return out, err
 }
 
-// Create writes profile's first routing state, stamped with account and a fresh StateID
-// and built by change from an empty State; ErrStateExists if one already exists.
 func Create(stateDir, profile, account string, change func(*State) error) (State, error) {
 	if !ValidAccount(account) {
 		return State{}, fmt.Errorf("invalid account %q", account)
@@ -204,11 +171,6 @@ func Create(stateDir, profile, account string, change func(*State) error) (State
 	return out, err
 }
 
-// Replace atomically writes a fresh routing state stamped with newAccount and a fresh
-// StateID under the lock. When expectPrev is non-nil, an existing readable state matching
-// expectPrev is required (failing closed on missing, corrupt, wrong account, or stale
-// generation). When expectPrev is nil, any missing, existing, or unreadable prior state
-// is replaced, advancing Generation and ConsentGeneration past any readable prior values.
 func Replace(stateDir, profile string, expectPrev *Expect, newAccount string, change func(*State) error) (State, error) {
 	if !ValidAccount(newAccount) {
 		return State{}, fmt.Errorf("invalid new account %q", newAccount)
@@ -245,9 +207,6 @@ func Replace(stateDir, profile string, expectPrev *Expect, newAccount string, ch
 	return out, err
 }
 
-// ReplaceCorrupt atomically replaces a corrupt or unreadable routing state file with a
-// fresh state stamped with newAccount under the lock. Returns ErrStateExists if a valid
-// state now exists on disk, or ErrNoState if the file was removed concurrently.
 func ReplaceCorrupt(stateDir, profile, newAccount string, change func(*State) error) (State, error) {
 	if !ValidAccount(newAccount) {
 		return State{}, fmt.Errorf("invalid new account %q", newAccount)
@@ -316,10 +275,6 @@ func consentFingerprint(s State) consentState {
 
 func (a consentState) equal(b consentState) bool { return slices.Equal(a, b) }
 
-// Delete removes profile's routing state under the lock if the on-disk state matches
-// expect. Returns ErrNoState if absent, or ErrAccountMismatch/ErrStaleGeneration if
-// expect is not satisfied. A corrupt state file fails to load and cannot be deleted
-// through Delete; recover or reset it via Replace(stateDir, profile, nil, ...).
 func Delete(stateDir, profile string, expect Expect) error {
 	if err := expect.valid(); err != nil {
 		return err
@@ -343,9 +298,6 @@ func Delete(stateDir, profile string, expect Expect) error {
 	})
 }
 
-// DeleteCorrupt removes a corrupt or unreadable routing state file under the lock.
-// Returns ErrNoState if the file is already absent, or ErrStaleGeneration if a valid
-// routing state now exists on disk (requiring a CAS Delete with its Expect).
 func DeleteCorrupt(stateDir, profile string) error {
 	path, err := StatePath(stateDir, profile)
 	if err != nil {

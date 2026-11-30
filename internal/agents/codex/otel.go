@@ -8,10 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// Render maps an Exporter onto the otel table as TOML text, entry tables one entry at a
-// time; an unselected signal is left as it was (for metrics, OpenAI's own route). Prompts
-// are always logged and tool output kept to terma's own content bound, not Codex's 2 KiB:
-// the relay withholds content per the team's policy.
 func (exporter) render(e harness.Exporter) map[string]string {
 	out := map[string]string{
 		codexLogUserPrompt: mustRenderTOML(true),
@@ -28,19 +24,15 @@ func (exporter) render(e harness.Exporter) map[string]string {
 	return out
 }
 
-// RuntimeArgs configures one launch through -c overrides; they carry Authorization, so
-// callers must never log them.
 func (c exporter) RuntimeArgs(e harness.Exporter) []string {
 	values := c.render(e)
-	// Codex splits override paths on every dot without TOML quoting, so an entry table,
-	// whose dotted attribute names would split, travels as one inline table value.
 	for _, table := range codexEntryTables {
 		entries := map[string]any{}
 		for k, text := range values {
 			if entry, ok := strings.CutPrefix(k, table+"/"); ok {
 				v, err := parseTOMLValue(text)
 				if err != nil {
-					panic(err) // render's own text always parses
+					panic(err)
 				}
 				entries[entry] = v
 				delete(values, k)
@@ -50,8 +42,6 @@ func (c exporter) RuntimeArgs(e harness.Exporter) []string {
 			values[table] = mustRenderTOML(entries)
 		}
 	}
-	// Unselected signals are turned off explicitly: otherwise Codex falls through to the
-	// user-level config, which may export to another project.
 	for _, key := range []string{codexLogExporter, codexTraceExporter, codexMetricsExporter} {
 		if _, ok := values[key]; !ok {
 			values[key] = mustRenderTOML(codexExporterNone)
@@ -72,8 +62,6 @@ func (c exporter) RuntimeArgs(e harness.Exporter) []string {
 	return args
 }
 
-// codexOTLPExporter is otlp-http with the binary protocol at the signal URL: Codex uses
-// an exporter endpoint as-is, so it must carry /v1/<signal>.
 func codexOTLPExporter(e harness.Exporter, s harness.Signal) map[string]any {
 	inner := map[string]any{
 		codexEndpointKey: e.SignalEndpoint(s),
@@ -85,7 +73,6 @@ func codexOTLPExporter(e harness.Exporter, s harness.Signal) map[string]any {
 	return map[string]any{codexExporterOTLPHTTP: inner}
 }
 
-// codexSpanAttributeValues omits service.name, which Codex stamps on the resource itself.
 func codexSpanAttributeValues(attrs map[string]string) map[string]any {
 	out := map[string]any{}
 	for k, v := range attrs {
@@ -100,14 +87,12 @@ func codexSpanAttributeValues(attrs map[string]string) map[string]any {
 func mustRenderTOML(v any) string {
 	s, err := renderTOMLValue(v)
 	if err != nil {
-		// Only values built above reach here, and every one of them renders.
 		panic(err)
 	}
 	return s
 }
 
 type codexExporterShape struct {
-	// Kind is none, statsig, otlp-http, otlp-grpc, "" when absent, or "unknown".
 	Kind     string
 	Endpoint string
 	Headers  map[string]any
@@ -138,14 +123,10 @@ func codexExporterOf(v any) codexExporterShape {
 	return codexExporterShape{Kind: "unknown"}
 }
 
-// codexBaseEndpoint strips the /v1/<signal> suffix; an endpoint without it is returned
-// as-is, so status says where it points.
 func codexBaseEndpoint(endpoint string, s harness.Signal) string {
 	return strings.TrimSuffix(endpoint, "/v1/"+string(s))
 }
 
-// codexTermaExporter reports otlp-http at exactly the signal URL; the key is not
-// compared, since a reconnect with a new key is the same destination.
 func codexTermaExporter(v any, endpoint string, s harness.Signal) bool {
 	shape := codexExporterOf(v)
 	return shape.Kind == codexExporterOTLPHTTP && endpoint != "" &&
@@ -176,15 +157,12 @@ func codexAnalyticsDisabled(doc map[string]any) bool {
 	return ok && !v
 }
 
-// canonicalOtel flattens the table for the journal, entry tables one entry each.
-// An unrenderable value is an error: dropped, disconnect could not restore it.
 func canonicalOtel(otel map[string]any) (map[string]string, error) {
 	out := make(map[string]string, len(otel))
 	for k, v := range otel {
 		if slices.Contains(codexEntryTables, k) {
 			attrs, ok := v.(map[string]any)
 			if !ok {
-				// Codex itself would refuse this file.
 				return nil, fmt.Errorf("%s.%s is %s, want a table (fix the file, then retry)",
 					otelTable, k, tomlTypeName(v))
 			}

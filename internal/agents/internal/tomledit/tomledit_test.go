@@ -42,7 +42,6 @@ exporter = { otlp-http = { endpoint = "https://otel.terma.ai/v1/logs", protocol 
 log_user_prompt = true
 `
 
-// A hand-written file keeps its comments, blank lines and key order; the table is appended.
 func TestSpliceAppendsWhenNoOtelTable(t *testing.T) {
 	t.Parallel()
 	const raw = `# my codex config
@@ -73,7 +72,6 @@ func TestSpliceIntoEmptyFile(t *testing.T) {
 	}
 }
 
-// A table in the middle is replaced in place; the next table's comment stays with it.
 func TestSpliceReplacesTableInPlace(t *testing.T) {
 	t.Parallel()
 	const raw = `model = "gpt-5"
@@ -104,7 +102,6 @@ command = "foo"
 	}
 }
 
-// Sub-tables and root-level dotted keys are folded into the one `[otel]` block.
 func TestSpliceFoldsSubtablesAndDottedKeys(t *testing.T) {
 	t.Parallel()
 	const raw = `otel.environment = "prod"
@@ -136,7 +133,6 @@ model = "gpt-5-mini"
 	}
 }
 
-// Names that merely start with "otel" belong to somebody else.
 func TestSpliceDoesNotMatchLookalikeTables(t *testing.T) {
 	t.Parallel()
 	const raw = `[otel_extra]
@@ -154,7 +150,6 @@ z = 2
 	}
 }
 
-// An emptied table leaves no doubled blank line or bare header.
 func TestSpliceRemovesEmptyTable(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ raw, want string }{
@@ -193,7 +188,6 @@ func TestSplicePreservesCRLF(t *testing.T) {
 	}
 }
 
-// A scanner mistake is caught by re-parsing rather than written.
 func TestVerifyRejectsAChangedDocument(t *testing.T) {
 	t.Parallel()
 	original := mustParse(t, "model = \"a\"\n")
@@ -241,7 +235,6 @@ func TestRenderRoundTrips(t *testing.T) {
 	}
 }
 
-// Inline table keys are sorted, so the same value always renders the same text.
 func TestRenderIsCanonical(t *testing.T) {
 	t.Parallel()
 	a, _ := Parse(`{ b = 1, a = 2 }`)
@@ -253,8 +246,6 @@ func TestRenderIsCanonical(t *testing.T) {
 	}
 }
 
-// Another table, as grok's [telemetry], is spliced as the otel table is: its own text alone,
-// a lookalike left as it was.
 func TestSpliceAnotherTable(t *testing.T) {
 	t.Parallel()
 	const raw = `# grok

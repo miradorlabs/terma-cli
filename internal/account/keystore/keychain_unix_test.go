@@ -10,8 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// Moving a key to keys.json deletes its keychain item only once the file is on disk: a
-// save that fails leaves the item, the only durable copy, where it was.
 func TestAFailedSaveKeepsTheKeyItem(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -33,8 +31,6 @@ func TestAFailedSaveKeepsTheKeyItem(t *testing.T) {
 	}
 }
 
-// A new key the keychain took, whose index the file then failed to save, is taken back
-// out of the keychain: nothing could otherwise find it.
 func TestAFailedSaveTakesBackANewKey(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -56,7 +52,6 @@ func TestAFailedSaveTakesBackANewKey(t *testing.T) {
 	}
 }
 
-// A relocation into the keychain whose file save fails takes the copies back.
 func TestAFailedRelocationTakesBackItsKeys(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

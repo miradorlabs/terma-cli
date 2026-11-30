@@ -5,18 +5,12 @@ import (
 	"strings"
 )
 
-// Rust source as lineage_clap.go reads it: tokens (lexRust), and of each file the items, their
-// attributes, fields and variants, and its use declarations (parseRustFile). Enough of Rust
-// to find what clap's derive makes a command line of, not a compiler's parse.
-
-// rustTok is a token of Rust source.
 type rustTok struct {
-	kind byte // i ident, s string, c char, p punctuation, n number
+	kind byte
 	text string
 	line int
 }
 
-// lexRust tokenizes src, without comments.
 func lexRust(src string) []rustTok {
 	var out []rustTok
 	line := 1
@@ -89,7 +83,7 @@ func lexRust(src string) []rustTok {
 				hashes++
 				j++
 			}
-			j++ // the quote
+			j++
 			end := strings.Index(src[j:], "\""+strings.Repeat("#", hashes))
 			if end < 0 {
 				end = len(src) - j
@@ -99,7 +93,6 @@ func lexRust(src string) []rustTok {
 			out = append(out, rustTok{'s', text, start})
 			i = j + end + 1 + hashes
 		case c == '\'':
-			// A char literal ('x', '\n', '\u{1F600}') or a lifetime ('a).
 			if i+2 < len(src) && src[i+1] == '\\' {
 				end := strings.IndexByte(src[i+2:], '\'')
 				if end >= 0 {
@@ -140,7 +133,7 @@ func lexRust(src string) []rustTok {
 				continue
 			}
 			if c >= 0x80 {
-				i++ // a non-ASCII byte outside a string: nothing clap reads
+				i++
 				continue
 			}
 			out = append(out, rustTok{'p', string(c), line})
@@ -171,7 +164,6 @@ func isRustIdentStart(c byte) bool { return c == '_' || c >= 'a' && c <= 'z' || 
 
 func isRustIdent(c byte) bool { return isRustIdentStart(c) || c >= '0' && c <= '9' }
 
-// rustAttr is an attribute: #[name(items)], each item a key or key = value.
 type rustAttr struct {
 	name  string
 	items []rustAttrItem
@@ -180,7 +172,7 @@ type rustAttr struct {
 
 type rustAttrItem struct {
 	key   string
-	value string // a string literal's text, or the tokens joined; "" for a bare key
+	value string
 	str   bool
 	line  int
 }
@@ -198,7 +190,6 @@ func (a rustAttr) get(key string) (string, bool) {
 	return "", false
 }
 
-// clapAttr reports whether a is one of clap's: arg, clap, command.
 func (a rustAttr) clap() bool { return a.name == "arg" || a.name == "clap" || a.name == "command" }
 
 type rustField struct {
@@ -210,21 +201,20 @@ type rustField struct {
 
 type rustVariant struct {
 	name   string
-	tuple  [][]rustTok // a tuple variant's types
-	fields []rustField // a struct variant's fields
+	tuple  [][]rustTok
+	fields []rustField
 	attrs  []rustAttr
 	line   int
 }
 
-// rustItem is a struct or enum, where it is defined.
 type rustItem struct {
 	file, crate string
 	name        string
 	enum        bool
 	attrs       []rustAttr
 	fields      []rustField
-	tuple       [][]rustTok // a tuple struct's types
-	alias       []rustTok   // a type alias's type
+	tuple       [][]rustTok
+	alias       []rustTok
 	variants    []rustVariant
 	line        int
 }
@@ -247,15 +237,12 @@ func (it *rustItem) derives(trait string) bool {
 	return false
 }
 
-// rustFile is what a file declares: its items and the names its use declarations bring in.
 type rustFile struct {
 	path, crate string
 	items       []*rustItem
-	uses        map[string][]string // local name → path
+	uses        map[string][]string
 }
 
-// parseRustFile reads the structs, enums and use declarations of a file, at any depth of
-// modules.
 func parseRustFile(p, crate, src string) *rustFile {
 	f := &rustFile{path: p, crate: crate, uses: map[string][]string{}}
 	toks := lexRust(src)
@@ -268,7 +255,7 @@ func parseRustFile(p, crate, src string) *rustFile {
 			attrs = append(attrs, parseAttr(toks[i+2:end]))
 			i = end
 		case t.kind == 'p' && t.text == "#" && i+2 < len(toks) && toks[i+1].text == "!" && toks[i+2].text == "[":
-			i = matchGroup(toks, i+2) // an inner attribute
+			i = matchGroup(toks, i+2)
 		case t.kind == 'i' && t.text == "use":
 			end := i + 1
 			for end < len(toks) && toks[end].text != ";" {
@@ -327,7 +314,6 @@ func parseRustFile(p, crate, src string) *rustFile {
 			i = end
 			attrs = nil
 		case t.kind == 'i' && (t.text == "pub" || t.text == "crate" || t.text == "mod"):
-			// What may come between an item's attributes and the item.
 		case t.kind == 'p' && t.text == "(" && i > 0 && toks[i-1].text == "pub":
 			i = matchGroup(toks, i)
 		case t.kind == 'p' && (t.text == "{" || t.text == "}" || t.text == ";"):
@@ -343,7 +329,6 @@ func parseRustFile(p, crate, src string) *rustFile {
 	return f
 }
 
-// matchGroup is the index of the bracket closing the one at i.
 func matchGroup(toks []rustTok, i int) int {
 	depth := 0
 	for j := i; j < len(toks); j++ {
@@ -364,7 +349,6 @@ func matchGroup(toks []rustTok, i int) int {
 	return len(toks) - 1
 }
 
-// splitTop splits toks at commas outside brackets (and angle brackets, where angles is set).
 func splitTop(toks []rustTok, angles bool) [][]rustTok {
 	var out [][]rustTok
 	depth, start := 0, 0
@@ -404,7 +388,6 @@ func parseAttr(toks []rustTok) rustAttr {
 		return a
 	}
 	a.line = toks[0].line
-	// The attribute's path: derive, arg, clap::arg.
 	j := 0
 	var name []string
 	for j < len(toks) && (toks[j].kind == 'i' || toks[j].text == "::") {
@@ -441,7 +424,6 @@ func parseAttr(toks []rustTok) rustAttr {
 				it.value = joinToks(rest)
 			}
 		case k < len(part) && part[k].text == "(":
-			// long("x"), short('x'): a method call's argument.
 			inner := part[k+1 : matchGroup(part, k)]
 			if len(inner) == 1 && (inner[0].kind == 's' || inner[0].kind == 'c') {
 				it.value, it.str = inner[0].text, true
@@ -462,7 +444,6 @@ func joinToks(toks []rustTok) string {
 	return sb.String()
 }
 
-// parseUse reads a use tree into names: each name it brings in, by the path it names.
 func parseUse(toks []rustTok, prefix []string, names map[string][]string) {
 	var p []string
 	for i := 0; i < len(toks); i++ {
@@ -495,7 +476,6 @@ func parseUse(toks []rustTok, prefix []string, names map[string][]string) {
 	}
 }
 
-// fieldStart skips a field's visibility.
 func skipVis(toks []rustTok) []rustTok {
 	if len(toks) > 0 && toks[0].text == "pub" {
 		toks = toks[1:]
@@ -506,7 +486,6 @@ func skipVis(toks []rustTok) []rustTok {
 	return toks
 }
 
-// leadingAttrs splits the attributes off the front of toks.
 func leadingAttrs(toks []rustTok) ([]rustAttr, []rustTok) {
 	var attrs []rustAttr
 	for len(toks) > 1 && toks[0].text == "#" && toks[1].text == "[" {

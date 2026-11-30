@@ -11,13 +11,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// OrderChanges says why the routing order is not fixed.
 const OrderChanges = "policies can change at any time: the most recently updated policy wins an overlap, so this order changes whenever a team updates its policy"
 
-// orderNote is doctor's footnote under the routing order.
 const orderNote = "Teams are tried top to bottom. The newest policy wins a shared repository."
 
-// PolicyAge says when t's policy was last updated, which places it in the routing order.
 func PolicyAge(t routing.Team) string {
 	switch {
 	case t.Personal:
@@ -28,7 +25,6 @@ func PolicyAge(t routing.Team) string {
 	return "policy updated " + t.Policy.UpdatedAt.Local().Format("2 Jan 2006 15:04")
 }
 
-// policyDate is when t's policy was updated, the year left out when it is now's.
 func policyDate(t routing.Team, now time.Time) string {
 	at := t.Policy.UpdatedAt.Local()
 	switch {
@@ -42,8 +38,6 @@ func policyDate(t routing.Team, now time.Time) string {
 	return "updated " + at.Format("2 Jan 2006")
 }
 
-// TeamRows are `terma status`'s rows for a routed profile: doctor's team sections, a line
-// each.
 func TeamRows(r Routing, now time.Time) []Row {
 	var rows []Row
 	for _, s := range r.teamSections(now) {
@@ -60,8 +54,6 @@ func TeamRows(r Routing, now time.Time) []Row {
 	return rows
 }
 
-// teamSections are doctor's view of a routed profile: each ticked team in the order routing
-// tries them, with its state and what it collects beneath it.
 func (r Routing) teamSections(now time.Time) []Section {
 	teams := Section{Title: "Where your data goes"}
 	if r.unusable() || len(r.State.Teams) == 0 {
@@ -88,8 +80,6 @@ func (r Routing) teamSections(now time.Time) []Section {
 	return []Section{teams}
 }
 
-// teamLine is t's line: its state as the mark, and why it cannot send when it cannot,
-// else when its policy was updated.
 func (r Routing) teamLine(t routing.Team, number string, now time.Time) Line {
 	l := Line{Mark: MarkOK, Text: number + r.label(t), Note: policyDate(t, now)}
 	switch t.StateAt(now) {
@@ -112,7 +102,6 @@ func (r Routing) teamLine(t routing.Team, number string, now time.Time) Line {
 	return l
 }
 
-// refusedNote says why a refused team is skipped.
 func refusedNote(c routing.ErrorClass) string {
 	switch c {
 	case routing.OrgAccessLost:
@@ -123,10 +112,6 @@ func refusedNote(c routing.ErrorClass) string {
 	return "refused, skipped"
 }
 
-// collected are the entry lines under each team, by enrollment: every repository entry its
-// policy lists. One a team earlier in routing order also lists, which Route sends there,
-// is marked and names that team, as is one such a team lists part of. A refused team is passed over, so it collects nothing;
-// a global Personal collects everything else.
 func (r Routing) collected(order []routing.Team) map[string][]Line {
 	out := map[string][]Line{}
 	for i, t := range order {
@@ -150,11 +135,8 @@ func (r Routing) collected(order []routing.Team) map[string][]Line {
 	return out
 }
 
-// maxListed is how many repositories doctor lists under a team before summing up the rest.
 const maxListed = 5
 
-// capEntries keeps the first n lines and says how many more there are, marked when one
-// of those is another team's.
 func capEntries(lines []Line, n int) []Line {
 	if len(lines) <= n {
 		return lines
@@ -166,7 +148,6 @@ func capEntries(lines []Line, n int) []Line {
 	return append(lines[:n:n], more)
 }
 
-// blockedLines are what the relay held and then dropped, by blocker.
 func (r Routing) blockedLines() []Line {
 	var out []Line
 	for _, k := range slices.Sorted(maps.Keys(r.Blocked)) {
@@ -183,8 +164,6 @@ func (r Routing) blockedLines() []Line {
 	return out
 }
 
-// policyEntries are the repository entries t's policy lists, in its order; none for a
-// global or unset policy, and none for an entry Route cannot read.
 func policyEntries(t routing.Team) []routing.Entry {
 	if t.Policy.Global() || t.Policy.Unset {
 		return nil
@@ -205,8 +184,6 @@ func pick[T any](cond bool, a, b T) T {
 	return b
 }
 
-// short names t in a note: its team name alone where no other ticked team shares it,
-// else its full label.
 func (r Routing) short(t routing.Team) string {
 	full := r.label(t)
 	name := cmp.Or(r.Teams[t.TeamID], t.TeamID)

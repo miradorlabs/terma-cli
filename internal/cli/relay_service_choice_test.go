@@ -6,10 +6,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 )
 
-// install keeps only a service this terma would write, with no relay for another
-// environment holding its port; one an earlier terma wrote (a removed command, another
-// binary or environment) is rewritten, never trusted for existing. A relay a hook started
-// in front of a current service is not a reason to rewrite it: the service takes over.
 func TestInstallKeepsOnlyACurrentService(t *testing.T) {
 	current := daemon.ServiceState{Installed: true, Current: true}
 	for _, tc := range []struct {
@@ -31,8 +27,6 @@ func TestInstallKeepsOnlyACurrentService(t *testing.T) {
 	}
 }
 
-// A relay is foreign when it delivers to another environment or predates routing support;
-// a routing-capable relay that recorded no environment cannot be judged.
 func TestForeignRelays(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

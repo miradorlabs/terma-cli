@@ -12,9 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// Partial censuses neither push the last whole one out of the catalog nor hide a removal: a
-// key the last whole census saw stays through five partial builds, and the next whole build
-// without it reports it removed, once.
 func TestPartialCensusesKeepTheWholeOne(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -46,7 +43,6 @@ func TestPartialCensusesKeepTheWholeOne(t *testing.T) {
 	}
 }
 
-// A build censused partially one night and whole the next is judged on the night it is whole.
 func TestAPartialBuildIsJudgedWhenWhole(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -66,9 +62,6 @@ func TestAPartialBuildIsJudgedWhenWhole(t *testing.T) {
 	}
 }
 
-// A key sent by the partial builds after the last whole census, and by more of them than a key
-// keeps builds of, is still judged gone when a whole build no longer sends it; and the digest
-// names the build it was judged against.
 func TestARemovalAcrossPartialBuilds(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	night := func(i int) time.Time { return day.Add(time.Duration(i) * 24 * time.Hour) }
@@ -93,8 +86,6 @@ func TestARemovalAcrossPartialBuilds(t *testing.T) {
 	}
 }
 
-// A key only a failed run saw, an error path's, is no evidence the build before sent it: a
-// whole build without it reports nothing removed.
 func TestAKeyOnlyAPartialRunSawIsNotRemoved(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -110,8 +101,6 @@ func TestAKeyOnlyAPartialRunSawIsNotRemoved(t *testing.T) {
 	}
 }
 
-// Ten partial builds in a row, the first five seeing a key and the rest not, prune neither
-// the key nor the whole census that saw it: the whole build after them reports it removed.
 func TestTenPartialBuildsKeepAKeyTheWholeCensusSaw(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	night := func(i int) time.Time { return day.Add(time.Duration(i) * 24 * time.Hour) }
@@ -136,9 +125,6 @@ func TestTenPartialBuildsKeepAKeyTheWholeCensusSaw(t *testing.T) {
 	}
 }
 
-// The nightly job censuses each build about three nights running: a build censused partially
-// one night and whole another, in either order, takes nothing from the failed night as
-// evidence. A key and a surface only the failed run sent are not reported gone from the next.
 func TestAWholeBuildTakesNothingFromItsFailedNight(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	night := func(i int) time.Time { return day.Add(time.Duration(i) * 24 * time.Hour) }
@@ -166,8 +152,6 @@ func TestAWholeBuildTakesNothingFromItsFailedNight(t *testing.T) {
 	}
 }
 
-// A build the catalog has only partially is new evidence when censused whole, though a newer
-// build comes the same night: what its whole census first reaches is new.
 func TestWhatAWholeCensusFirstReachesIsNew(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -186,11 +170,6 @@ func TestWhatAWholeCensusFirstReachesIsNew(t *testing.T) {
 	}
 }
 
-// Seeded histories of nightly runs as the nightly job runs them: each night the newest three
-// releases, a release now and then adding and dropping keys, runs that fail partway (seeing
-// part of what the build sends, and keys of an error path), builds not reached, and the
-// catalog read back from fields.json. Whatever goes into the catalog is said new that night,
-// and nothing said gone is sent by the build it was judged gone from.
 func TestNightlyHistories(t *testing.T) {
 	for seed := range int64(200) {
 		rng := rand.New(rand.NewPCG(uint64(seed), 1))
@@ -211,11 +190,11 @@ func TestNightlyHistories(t *testing.T) {
 			}
 			var rows []e2e.FieldRow
 			var runs []e2e.CensusRun
-			truly := map[string][]string{} // what each build sends, whatever a run saw
+			truly := map[string][]string{}
 			for b := max(0, len(sends)-3); b < len(sends); b++ {
 				v := fmt.Sprintf("0.%d.0", 100+b)
 				if rng.IntN(10) == 0 {
-					continue // not reached
+					continue
 				}
 				failed := rng.IntN(4) == 0
 				truly[v] = sends[b]
@@ -270,9 +249,6 @@ func TestNightlyHistories(t *testing.T) {
 	}
 }
 
-// A key one build of a night drops and a later one sends again says so; and a harness the
-// catalog has only partially, two builds censused whole tonight, has the newer judged against
-// the older.
 func TestAChainSaysWhatCameBack(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -298,8 +274,6 @@ func TestAChainSaysWhatCameBack(t *testing.T) {
 	}
 }
 
-// A build a census scenario of the night did not run lacks that scenario's surfaces: its census
-// is partial, though nothing failed.
 func TestABuildEveryScenarioDidNotRunIsPartial(t *testing.T) {
 	ran := censusRan([]e2e.CensusRun{
 		{Harness: "claude", Version: "2.1.3", Scenario: "TestClaudeInteractiveFields"},
@@ -312,8 +286,6 @@ func TestABuildEveryScenarioDidNotRunIsPartial(t *testing.T) {
 	}
 }
 
-// A key a build sends only sometimes, seen on one of its whole nights, is not gone from the
-// next build for missing tonight, when the build before is censused whole tonight without it.
 func TestASometimesKeyIsJudgedByTonight(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -327,7 +299,6 @@ func TestASometimesKeyIsJudgedByTonight(t *testing.T) {
 	}
 }
 
-// A new field an older build of the night brought says which.
 func TestANewFieldSaysItsBuild(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -341,7 +312,6 @@ func TestANewFieldSaysItsBuild(t *testing.T) {
 	}
 }
 
-// A key a night's chain drops, sends again and drops again is said once, as its last drop.
 func TestAKeyDroppedTwiceIsSaidOnce(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -365,8 +335,6 @@ func TestAKeyDroppedTwiceIsSaidOnce(t *testing.T) {
 	}
 }
 
-// A first census counts the surfaces and keys of the same builds; a new surface only an older
-// build of the night sent says which.
 func TestCountsAndSurfacesSayTheirBuilds(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	tonight := []e2e.FieldRow{field("0.164.0", "logs/codex.api_request", "model", "safe", day),
@@ -385,8 +353,6 @@ func TestCountsAndSurfacesSayTheirBuilds(t *testing.T) {
 	}
 }
 
-// A build judged against one whose census tonight is partial is judged by its earlier nights,
-// and says so: what it sent on some of them alone may read gone.
 func TestAJudgementAgainstEarlierNightsSaysSo(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -401,8 +367,6 @@ func TestAJudgementAgainstEarlierNightsSaysSo(t *testing.T) {
 	}
 }
 
-// The build judged against, censused whole tonight, is all it sent tonight: a key tonight's
-// census of it reached first, and the next build drops, is gone.
 func TestTheBaselineIsAllItSentTonight(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog

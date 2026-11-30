@@ -8,8 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// The hooks section is the hooks probe's where the build had one, and the plain turn's hooks
-// (hooks-first-turn) as {events: …} where it had not.
 func TestHooksSection(t *testing.T) {
 	first := json.RawMessage(`{"events":{"Stop":{"keys":["hook_event_name"],"count":1}}}`)
 	probe := json.RawMessage(`{"supported":["PreToolUse","Stop"],"source":"binary","events":{"Stop":{"fired":true,"count":2,"keys":["hook_event_name"],"kinds":{"hook_event_name":"text"},"env":["CLAUDE_PROJECT_DIR"]}}}`)
@@ -29,8 +27,6 @@ func TestHooksSection(t *testing.T) {
 	}
 }
 
-// What an event was handed is published with its values, normalized as the rest of the
-// snapshot is: the sandbox's paths, the session, ids and times as placeholders.
 func TestHooksExample(t *testing.T) {
 	probe := json.RawMessage(`{"supported":["Stop"],"source":"binary","events":{"Stop":{"fired":true,"count":1,"keys":["cwd","hook_event_name","session_id","transcript_path"],` +
 		`"kinds":{"cwd":"text","hook_event_name":"text","session_id":"text","transcript_path":"text"},"env":["CLAUDE_PROJECT_DIR","CLAUDE_CODE_MESSAGING_TOKEN"],` +
@@ -59,7 +55,6 @@ func TestHooksExample(t *testing.T) {
 	}
 }
 
-// A hooks change links by the event, a payload field by its last part, a variable by its name.
 func TestHooksNeedle(t *testing.T) {
 	for _, c := range []struct {
 		path []string
@@ -78,7 +73,6 @@ func TestHooksNeedle(t *testing.T) {
 	}
 }
 
-// A process id a hook's variable held is the run's: <pid>.
 func TestHooksPIDsPlaced(t *testing.T) {
 	h := pidsPlaced(map[string]any{"events": map[string]any{"PreToolUse": map[string]any{
 		"env_values": map[string]any{"CLAUDE_PID": "82807", "CLAUDE_EFFORT": "medium", "PID_FILE": "/x"}}}})

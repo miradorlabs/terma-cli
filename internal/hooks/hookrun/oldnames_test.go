@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// Where a terma before user tokens (v0.3.x) records pushes under the state directory, and
-// parks events and pushes in .git/terma.
 const (
 	olderPushesDir     = "pushes"
 	olderParkedEvents  = "events"
@@ -22,9 +20,6 @@ const (
 	olderParkedFileExt = ".jsonl"
 )
 
-// What a hook records or parks lands only under this version's names, never an older
-// terma's: a push recorded in the state directory, and events and pushes a sandboxed hook
-// parks in .git/terma.
 func TestRecordsAndParksLandOnlyUnderThisVersionsNames(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -48,7 +43,6 @@ func TestRecordsAndParksLandOnlyUnderThisVersionsNames(t *testing.T) {
 	outside, _ := signedIn(t, p, personA)
 	outside.AwaitPush = func(string) {}
 	prePush(t, p, outside, p.sha("HEAD"))
-	// The sandboxed push, unparked as pre-push opens the repository, is recorded there too.
 	if entries, _ := os.ReadDir(filepath.Join(p.stateDir, PushesDir)); len(entries) != 2 {
 		t.Errorf("%d push records under %s, want both pushes", len(entries), PushesDir)
 	}
@@ -57,9 +51,6 @@ func TestRecordsAndParksLandOnlyUnderThisVersionsNames(t *testing.T) {
 	}
 }
 
-// What an older terma recorded or parked under its own names is never read: a push record
-// in its state directory's pushes is not swept, nor one parked in .git/terma's pushes
-// recorded, nor a parked event queued, even when each names the sign-in in place.
 func TestAnOlderTermasRecordsAndParksAreNeverRead(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -67,7 +58,6 @@ func TestAnOlderTermasRecordsAndParksAreNeverRead(t *testing.T) {
 	if err := gitStore(p, personA).Touch(session.Session{ID: "sess-a", Tool: "claude-code"}, []string{"a.go"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	// A whole push record, tagged as this version writes it, moved under the older names.
 	recorder, _ := signedIn(t, p, personA)
 	recorder.AwaitPush = func(string) {}
 	prePush(t, p, recorder, commit(t, p, recorder, []string{"a.go"}, "sess-a"))

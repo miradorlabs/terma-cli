@@ -10,7 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// testCommand is a machine-wide hook entry's command, as setup writes it.
 var testCommand = hookmgr.UserHookCommand("/opt/terma/bin/terma")
 
 func TestClaudeSettingsMergeKeepsUnknownKeys(t *testing.T) {
@@ -87,7 +86,6 @@ func TestClaudeSettingsCreatedAndRemovedWhole(t *testing.T) {
 	}
 }
 
-// Hooks files keep `>` and `&` unescaped, the developer's own hooks included.
 func TestHookFilesAreNotHTMLEscaped(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -109,7 +107,6 @@ func TestHookFilesAreNotHTMLEscaped(t *testing.T) {
 	if strings.Contains(got, `\u00`) {
 		t.Fatalf("HTML-escaped characters in a committed file:\n%s", got)
 	}
-	// Quotes are JSON's own escapes; only HTML escaping would churn the file.
 	verbatim, _ := hookmgr.MarshalJSON(testCommand("session-start"), "", "")
 	if !strings.Contains(got, string(verbatim)) || !strings.Contains(got, "&&") {
 		t.Fatalf("guarded command not written verbatim:\n%s", got)
@@ -133,10 +130,9 @@ func TestHookFilesAreNotHTMLEscaped(t *testing.T) {
 	if doc.Hooks["SessionStart"][0].Hooks[0].Command != testCommand("session-start") {
 		t.Fatalf("terma hook parsed as %q", doc.Hooks["SessionStart"][0].Hooks[0].Command)
 	}
-	_ = os.Remove // keep os imported for readers extending this test with file checks
+	_ = os.Remove
 }
 
-// A first install still creates what is missing.
 func TestPlannersStillCreateWhatIsMissing(t *testing.T) {
 	t.Parallel()
 	plan, err := planUserHooks(t.TempDir(), testCommand, true)
@@ -148,7 +144,6 @@ func TestPlannersStillCreateWhatIsMissing(t *testing.T) {
 	}
 }
 
-// Managed settings carry one entry per event, calling terma by the managed path.
 func TestManagedSettings(t *testing.T) {
 	cmd := hookmgr.ManagedHookCommand("$HOME/.local/bin/terma")
 	claude, err := managedSettings(cmd)

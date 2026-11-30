@@ -59,9 +59,6 @@ func saveRoutingState(t *testing.T, stateDir string, st routing.State) {
 	}
 }
 
-// Routed heartbeats prefer Personal first, skip HTTP 403 ORG_NOT_ACCESSIBLE to the next
-// Active team without retiring or refreshing the sign-in or duplicating terma.user.id, and
-// fail closed when routing state belongs to another account or is corrupt.
 func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	type seenBeat struct {
 		auth    string
@@ -109,7 +106,6 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	st := routing.State{
 		Profile: config.DefaultProfile,
 		Account: account,
-		// Personal sits last in routing.State.Teams (per routing invariant), but heartbeat must try it first.
 		Teams: []routing.Team{
 			routedTeam("e-org", "team-org", "org-a", srv.URL, false, now),
 			routedTeam("e-personal", "team-personal", "org-p", srv.URL, true, now),
@@ -118,7 +114,6 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	saveRoutingState(t, testApp.stateDir, st)
 
 	opts := testHeartbeatOpts(t)
-	// 1. Personal is preferred first when both are Active.
 	if err := opts.HeartbeatSend(context.Background(), emptyBeat()); err != nil {
 		t.Fatalf("routed heartbeat: %v", err)
 	}
@@ -126,7 +121,6 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 		t.Fatalf("first beat = %+v; want team-personal with single user u-1", seen)
 	}
 
-	// 2. HTTP 403 ORG_NOT_ACCESSIBLE on Personal skips to team-org without retiring token or duplicating terma.user.id.
 	mu.Lock()
 	seen = nil
 	refuseProject = "team-personal"
@@ -140,12 +134,10 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	if len(seen[1].users) != 1 || seen[1].users[0] != "u-1" {
 		t.Fatalf("fallback beat terma.user.id = %v; want exactly [u-1]", seen[1].users)
 	}
-	// SignIn must still return the token (neither Refused nor Retired was called).
 	if tok, err := opts.SignIn.Token(t.Context(), account); err != nil || tok != fakeUserToken("u-1") {
 		t.Fatalf("SignIn.Token after 403 ORG_NOT_ACCESSIBLE = %q, %v; token must remain intact", tok, err)
 	}
 
-	// 3. Wrong State.Account fails closed with ErrNoKey.
 	mu.Lock()
 	seen = nil
 	mu.Unlock()
@@ -155,7 +147,6 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 		t.Fatalf("wrong-account beat = %v, seen=%+v; want ErrNoKey and 0 requests", err, seen)
 	}
 
-	// 4. Corrupt routing file fails closed (never falls back to legacy path).
 	path, err := routing.StatePath(testApp.stateDir, config.DefaultProfile)
 	if err != nil {
 		t.Fatal(err)
@@ -171,8 +162,6 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	}
 }
 
-// On a server-key routed profile, heartbeats go with keys.json, send no X-Mirador-Project
-// header, and stamp no terma.user.id.
 func TestTeamHeartbeatServerKeySendsNoProjectOrUser(t *testing.T) {
 	var gotAuth, gotProject string
 	var gotUsers int

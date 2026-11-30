@@ -17,19 +17,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// otlpSender delivers each event as one OTLP/HTTP JSON log record named after it, with
-// the project's server key, so the ingest host needs nothing terma-specific.
 type otlpSender struct {
-	// Endpoint is the OTLP base URL; /v1/logs is appended.
-	Endpoint  string
-	APIKey    string
-	ProjectID string
-	// NameProject sends ProjectID as X-Mirador-Project: a user token names its team.
+	Endpoint    string
+	APIKey      string
+	ProjectID   string
 	NameProject bool
 	Version     string
-	// UserID, set, names the Mirador user on the resource as terma.user.id, as the relay does.
-	UserID string
-	HTTP   *http.Client
+	UserID      string
+	HTTP        *http.Client
 }
 
 const (
@@ -45,7 +40,6 @@ type otlpAttr struct {
 	Value otlpValue `json:"value"`
 }
 
-// otlpValue is an OTLP AnyValue; an empty one is a null.
 type otlpValue struct {
 	String *string     `json:"stringValue,omitempty"`
 	Int    *string     `json:"intValue,omitempty"`
@@ -67,8 +61,6 @@ func attrOf(key string, v any) otlpAttr {
 	return otlpAttr{Key: key, Value: valueOf(v)}
 }
 
-// attrsOf encodes attrs in key order. A spooled line decodes a list as []any and a map
-// as map[string]any; an event not yet spooled may hold []string or []map[string]any.
 func attrsOf(attrs map[string]any) []otlpAttr {
 	out := make([]otlpAttr, 0, len(attrs))
 	for _, k := range slices.Sorted(maps.Keys(attrs)) {
@@ -121,10 +113,6 @@ func arrayOf[T any](items []T) *otlpValues {
 	return &otlpValues{Values: values}
 }
 
-// newHTTPClient clones http.DefaultTransport so each delivery pass owns an isolated
-// connection pool (never closed out from under concurrent callers) and refuses redirects:
-// Go keeps the Authorization header on a same-host https→http downgrade, which would
-// send the server key in cleartext.
 func newHTTPClient() *http.Client {
 	var transport http.RoundTripper
 	if t, ok := http.DefaultTransport.(*http.Transport); ok {
@@ -139,7 +127,6 @@ func newHTTPClient() *http.Client {
 	}
 }
 
-// Send implements spool.Sender.
 func (o *otlpSender) Send(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
 	return nil, o.send(ctx, events)
 }
@@ -224,11 +211,9 @@ func (o *otlpSender) send(ctx context.Context, events []spool.Event) error {
 	return nil
 }
 
-// IngestError is a non-2xx answer from the ingest host.
 type IngestError struct {
 	Status int
 	Detail string
-	// Reason is the google.rpc.ErrorInfo reason a user token's refusal carries, "" for none.
 	Reason string
 }
 
@@ -236,11 +221,8 @@ func (e *IngestError) Error() string {
 	return fmt.Sprintf("otlp ingest returned %d: %s", e.Status, e.Detail)
 }
 
-// Retired reports whether the host refused the sign-in as retired (SIGN_IN_RETIRED), in
-// the google.rpc.Status a user token's refusal carries.
 func (e *IngestError) Retired() bool { return e.Reason == sendas.ReasonSignInRetired }
 
-// KeyRefused reports whether the host rejected the credential rather than the request.
 func (e *IngestError) KeyRefused() bool {
 	return e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden
 }

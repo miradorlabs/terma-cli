@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// ExecutableOf names the file this test binary runs, where the system can tell.
 func TestExecutableOfNamesThisProcess(t *testing.T) {
 	t.Parallel()
 	got, ok := ExecutableOf(os.Getpid())

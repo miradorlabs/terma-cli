@@ -178,9 +178,6 @@ func (p *ompHistoryParser) handleSessionHeader(rec *ompLine, ts time.Time) error
 	if p.subagent && p.agentID == "" {
 		p.agentID = p.curSessionID
 	}
-	// OMP's /move rewrites header.cwd to the destination checkout while keeping earlier turns
-	// in the same file without per-turn cwd. Drop cwd so history upload skips it (no_cwd)
-	// instead of attributing earlier turns to the destination organization.
 	if len(rec.PreviousSessionFiles) > 0 {
 		p.cwd = ""
 	} else {
@@ -279,8 +276,6 @@ func (p *ompHistoryParser) handleAssistant(rec *ompLine, msg *ompMessage, entryT
 	if !copied {
 		if len(p.turnTraceID) == 0 {
 			p.openTurn(rec.ID)
-			// No preceding user message: start at step 1 so adapter/omp never fabricates a
-			// phantom empty user prompt from step==0 without gen_ai.input.messages.
 			p.stepNumber = 1
 		}
 		p.ensureSubagentStart(entryTS)
@@ -376,8 +371,6 @@ func (p *ompHistoryParser) finishFile() error {
 			}
 		case p.lastEmittedTitle == "":
 			if fallback := cmp.Or(p.slotTitle, p.headerTitle); fallback != "" {
-				// OMP rewrites header.title on rename without updating header.timestamp;
-				// emit as an undated title (TimeUnixNano=0, ObservedTimeUnixNano=lastTS).
 				if err := p.emitUndatedTitle(fallback, cmp.Or(p.lastTS, p.headerTime)); err != nil {
 					return err
 				}

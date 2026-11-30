@@ -8,14 +8,11 @@ import (
 	"fmt"
 )
 
-// PKCE holds one login attempt's proof-of-possession pair; only the challenge leaves this
-// process, so an intercepted code is not redeemable.
 type PKCE struct {
 	Verifier  string
 	Challenge string
 }
 
-// NewPKCE generates an RFC 7636 S256 pair.
 func NewPKCE() (*PKCE, error) {
 	verifier, err := randomHex(32)
 	if err != nil {
@@ -28,7 +25,6 @@ func NewPKCE() (*PKCE, error) {
 	}, nil
 }
 
-// newState generates the CSRF value a callback must echo back.
 func newState() (string, error) {
 	return randomHex(16)
 }

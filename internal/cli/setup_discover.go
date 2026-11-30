@@ -17,10 +17,9 @@ import (
 )
 
 type discoveredTeam struct {
-	team     routing.Team
-	orgName  string
-	teamName string
-	// description is the team's own, as its admin wrote it.
+	team        routing.Team
+	orgName     string
+	teamName    string
 	description string
 }
 
@@ -33,15 +32,9 @@ type setupDiscovery struct {
 	scoped           bool
 	stub             bool
 	baseline         setupBaseline
-	// untick are the teams the developer left unticked, which setup unticks if ticked.
-	untick map[string]bool
+	untick           map[string]bool
 }
 
-// discoverSetup fetches the signed-in developer's organizations and associated teams (and
-// their policies) under one continuous Terma-branded loading spinner. When --org or --team
-// is passed, discovery scopes to the named organization or team. Under TERMA_POLICY_STUB,
-// it still lists organizations and records the target organization, leaving stub policy
-// loading to setupTeams.
 func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *config.Config, cred *auth.Credential, wantOrg orgRef, wantTeam string) (*setupDiscovery, error) {
 	baseline := app.loadSetupBaseline(cfg.ProfileName, cfg.Account)
 	client, err := api.New(cfg, api.Options{Version: app.version, Credential: cred})
@@ -97,7 +90,6 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		}, nil
 	}
 
-	// Keep the same spinner running seamlessly while loading teams and their policies.
 	sp.Start("Fetching teams…")
 	listed := app.fetchTeams(ctx, client, cfg.AuthURL, targetOrgs)
 

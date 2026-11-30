@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// Canonical skip reasons reported in Summary.SkippedSessions and Summary.SkippedSegments.
 const (
 	SkipActive            = "active"
 	SkipOutsideSince      = "outside_since"
@@ -30,41 +29,28 @@ const (
 	SkipTeamBlockedPrefix = "team_blocked:"
 )
 
-// DefaultActiveWindow is how recently a session's files may have changed for an upload to
-// leave it out as still in progress, unless Options.ActiveWindow says otherwise.
 const DefaultActiveWindow = time.Hour
 
-// ProgressKind identifies the phase of a ProgressEvent callback.
 type ProgressKind string
 
-// Progress event kinds delivered to Options.Progress.
 const (
-	// ProgressStart fires once the upload lock is held and resume state is loaded, just
-	// before discovery begins.
-	ProgressStart    ProgressKind = "start"
-	ProgressDiscover ProgressKind = "discover"
-	ProgressHoldings ProgressKind = "holdings"
-	// ProgressPlan comes once, after every team's holdings check and before the first
-	// session is sent, with what is left to send in Plan.
-	ProgressPlan          ProgressKind = "plan"
-	ProgressSessionStart  ProgressKind = "session_start"
-	ProgressSessionDone   ProgressKind = "session_done"
-	ProgressSessionFailed ProgressKind = "session_failed"
-	// ProgressSessionSkipped is one session left out, its skip reason in SkipReason.
+	ProgressStart          ProgressKind = "start"
+	ProgressDiscover       ProgressKind = "discover"
+	ProgressHoldings       ProgressKind = "holdings"
+	ProgressPlan           ProgressKind = "plan"
+	ProgressSessionStart   ProgressKind = "session_start"
+	ProgressSessionDone    ProgressKind = "session_done"
+	ProgressSessionFailed  ProgressKind = "session_failed"
 	ProgressSessionSkipped ProgressKind = "session_skipped"
-	// ProgressRouteBlocked is a team whose remaining Skipped sessions wait for another run.
-	ProgressRouteBlocked ProgressKind = "route_blocked"
+	ProgressRouteBlocked   ProgressKind = "route_blocked"
 )
 
-// Phases in which ProgressRouteBlocked can be emitted. Only plan and upload blocks are
-// counted in Summary.TeamIssues; discovery blocks are counted in Summary.SkippedSegments.
 const (
 	BlockPhaseDiscovery = "discovery"
 	BlockPhasePlan      = "plan"
 	BlockPhaseUpload    = "upload"
 )
 
-// ProgressEvent reports live upload progress to the CLI.
 type ProgressEvent struct {
 	Kind         ProgressKind
 	RouteLabel   string
@@ -72,56 +58,41 @@ type ProgressEvent struct {
 	TeamID       string
 	SourceSystem string
 	SessionID    string
-	// Index and Total number a session within its team's resumed or new sessions.
-	Index int
-	Total int
-	// Overall numbers a session across every team's plan, of OverallTotal. Every session
-	// event is for a planned session.
+	Index        int
+	Total        int
 	Overall      int
 	OverallTotal int
 	Records      int
 	Bytes        int64
-	// SourceBytes is the size of the session's files on disk, as the plan counted them.
-	SourceBytes int64
-	Reason      string
-	// SkipReason is one of the Skip* reasons, for a skipped session or a blocked team.
-	SkipReason string
-	// Phase is BlockPhaseDiscovery, BlockPhasePlan, or BlockPhaseUpload on ProgressRouteBlocked.
-	Phase string
-	// Skipped is how many sessions a blocked team left out.
-	Skipped int
-	// Skips counts the sessions discovery left out, by skip reason.
-	Skips map[string]int
-	Plan  *UploadPlan
+	SourceBytes  int64
+	Reason       string
+	SkipReason   string
+	Phase        string
+	Skipped      int
+	Skips        map[string]int
+	Plan         *UploadPlan
 }
 
-// UploadPlan is what a run has left to send, in all and per team: in a dry run, before any
-// server is asked what it holds.
 type UploadPlan struct {
-	HoldingsChecked bool  `json:"holdings_checked"`
-	Sessions        int   `json:"sessions"`
-	ResumeSessions  int   `json:"resume_sessions"`
-	Records         int   `json:"records"`
-	SourceBytes     int64 `json:"source_bytes"`
-	// EstimatedBytes is measured in a dry run only.
-	EstimatedBytes int64 `json:"estimated_bytes,omitempty"`
-	// SkippedSessions counts the sessions planning left out (already_done,
-	// failed_previously, already_held), by skip reason; none of them is in Sessions.
+	HoldingsChecked bool           `json:"holdings_checked"`
+	Sessions        int            `json:"sessions"`
+	ResumeSessions  int            `json:"resume_sessions"`
+	Records         int            `json:"records"`
+	SourceBytes     int64          `json:"source_bytes"`
+	EstimatedBytes  int64          `json:"estimated_bytes,omitempty"`
 	SkippedSessions map[string]int `json:"skipped_sessions"`
 	Teams           []PlanTeam     `json:"teams"`
 }
 
-// PlanTeam is one team's share of an UploadPlan.
 type PlanTeam struct {
-	EnrollmentID   string `json:"enrollment_id"`
-	TeamID         string `json:"team_id"`
-	TeamLabel      string `json:"team_label"`
-	Sessions       int    `json:"sessions"`
-	ResumeSessions int    `json:"resume_sessions"`
-	Records        int    `json:"records"`
-	SourceBytes    int64  `json:"source_bytes"`
-	EstimatedBytes int64  `json:"estimated_bytes,omitempty"`
-	// SkippedSessions is this team's share of UploadPlan.SkippedSessions.
+	EnrollmentID    string         `json:"enrollment_id"`
+	TeamID          string         `json:"team_id"`
+	TeamLabel       string         `json:"team_label"`
+	Sessions        int            `json:"sessions"`
+	ResumeSessions  int            `json:"resume_sessions"`
+	Records         int            `json:"records"`
+	SourceBytes     int64          `json:"source_bytes"`
+	EstimatedBytes  int64          `json:"estimated_bytes,omitempty"`
 	SkippedSessions map[string]int `json:"skipped_sessions"`
 }
 
@@ -139,7 +110,6 @@ func sessionEvent(kind ProgressKind, b *routeBucket, sp *routeSessionPlan, skipR
 	}
 }
 
-// RoutePlan summarizes what a run (or --dry-run) plans to upload to one destination team.
 type RoutePlan struct {
 	EnrollmentID   string `json:"enrollment_id"`
 	TeamID         string `json:"team_id"`
@@ -150,7 +120,6 @@ type RoutePlan struct {
 	EstimatedBytes int64  `json:"estimated_bytes"`
 }
 
-// FailedSession names one permanently failed session and why it failed.
 type FailedSession struct {
 	EnrollmentID    string    `json:"enrollment_id"`
 	TeamID          string    `json:"team_id"`
@@ -163,8 +132,6 @@ type FailedSession struct {
 	FailedAt        time.Time `json:"failed_at"`
 }
 
-// TeamIssue records a destination-level failure (such as a failed holdings check or lost
-// org access) that caused sessions for that team to be skipped fail-closed.
 type TeamIssue struct {
 	EnrollmentID string `json:"enrollment_id"`
 	TeamID       string `json:"team_id"`
@@ -173,7 +140,6 @@ type TeamIssue struct {
 	Reason       string `json:"reason"`
 }
 
-// Summary is the complete structured outcome of one Upload run.
 type Summary struct {
 	DryRun          bool            `json:"dry_run,omitempty"`
 	Interrupted     bool            `json:"interrupted,omitempty"`
@@ -186,9 +152,7 @@ type Summary struct {
 	SkippedSegments map[string]int  `json:"skipped_segments,omitempty"`
 	Failed          []FailedSession `json:"failed,omitempty"`
 	TeamIssues      []TeamIssue     `json:"team_issues,omitempty"`
-	// Unreadable names up to three transcripts or directories discovery could not read;
-	// sessions that may depend on them were skipped as unreadable.
-	Unreadable []string `json:"unreadable,omitempty"`
+	Unreadable      []string        `json:"unreadable,omitempty"`
 }
 
 func newSummary(dryRun bool) Summary {
@@ -219,7 +183,6 @@ func (s *Summary) addSkippedSegment(reason string, n int) {
 	s.SkippedSegments[reason] += n
 }
 
-// maxUnreadablePaths caps Summary.Unreadable so one broken directory cannot flood output.
 const maxUnreadablePaths = 3
 
 func (s *Summary) addUnreadable(path string) {
@@ -229,7 +192,6 @@ func (s *Summary) addUnreadable(path string) {
 	s.Unreadable = append(s.Unreadable, path)
 }
 
-// SortedSkipKeys returns map keys sorted for deterministic output.
 func SortedSkipKeys(m map[string]int) []string {
 	keys := make([]string, 0, len(m))
 	for k, v := range m {

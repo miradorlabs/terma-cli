@@ -14,7 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// readCodexLines writes lines as a rollout and returns its segments and their native wire.
 func readCodexLines(t *testing.T, lines []string) ([]agents.HistorySegment, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "rollout-orphan.jsonl")
@@ -36,8 +35,6 @@ func readCodexLines(t *testing.T, lines []string) ([]agents.HistorySegment, stri
 	return segs, wire.String()
 }
 
-// An output whose call the parser no longer holds, because its turn was aborted before the
-// working directory changed, or never saw, is dropped: its call's working directory is unknown.
 func TestCodexOutputWithNoKnownCallIsDropped(t *testing.T) {
 	t.Parallel()
 	_, wire := readCodexLines(t, []string{
@@ -60,8 +57,6 @@ func TestCodexOutputWithNoKnownCallIsDropped(t *testing.T) {
 	}
 }
 
-// A call's pending record survives the bounded mid-session flush, so a long session's output
-// after that flush is still kept.
 func TestCodexOutputAfterBoundedFlushIsKept(t *testing.T) {
 	t.Parallel()
 	lines := []string{

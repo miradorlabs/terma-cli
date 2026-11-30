@@ -10,9 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// setupStatusLine wraps the status line, a global setting, of each agent the developer chose
-// that has one, and puts back the one terma wrapped for an agent no longer chosen, as its
-// hooks are taken out.
 func (app *App) setupStatusLine(errOut io.Writer, ui *setupUI, names []string) {
 	lines := doctor.StatusLineAgents(app.agents)
 	for _, a := range lines {
@@ -41,7 +38,6 @@ func (app *App) setupStatusLine(errOut io.Writer, ui *setupUI, names []string) {
 	}
 }
 
-// wrapStatusLine only warns on failure: the exporters are already written and working.
 func wrapStatusLine(errOut io.Writer, c agents.StatusLiner) (string, bool) {
 	changed, err := c.InstallStatusLine()
 	if err != nil {

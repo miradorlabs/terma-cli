@@ -135,9 +135,6 @@ func isDelta(t metricspb.AggregationTemporality) bool {
 	return t == metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA
 }
 
-// pointInterval returns a metric data point's placement interval: [StartTimeUnixNano,
-// TimeUnixNano] for DELTA points, and [TimeUnixNano, TimeUnixNano] for cumulative,
-// gauge, summary, or unspecified points whose StartTimeUnixNano is process start.
 func pointInterval(p timedPoint, delta bool) timeInterval {
 	if delta {
 		return makeInterval(p.GetStartTimeUnixNano(), p.GetTimeUnixNano())

@@ -9,7 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// A store resolved before git init and one resolved after address the same files.
 func TestStoreDirKeepsInFlightWritersTogether(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

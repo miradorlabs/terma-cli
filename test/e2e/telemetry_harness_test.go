@@ -14,13 +14,6 @@ import (
 const telemetryPrompt = "Run the requested tool, then reply exactly TERMA_TELEMETRY_REPLY."
 const telemetryCommand = "printf TERMA_TELEMETRY_TOOL"
 
-// These scenarios use real harnesses and exporters with deterministic provider
-// responses. No provider credentials, model compliance or paid calls are needed.
-//
-// Claude runs two ways. content exports machine-wide straight to the receiver, an exporter
-// the sandbox writes itself. relay-content/relay-redacted set it up the way
-// `terma setup` does for a developer: its exporter at the local relay, which forwards
-// the admitted repository's sessions under the team's policy, collecting content or not.
 func TestClaudeTelemetry(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, newest bool) {
 		for _, tc := range []struct {
@@ -65,7 +58,6 @@ func TestCodexTelemetry(t *testing.T) {
 				t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
 				sb := New(t, Isolated, WithCodex(b))
 				sb.ExcludeContent = exclude
-				// Only the relay withholds content, under the team's policy.
 				if exclude {
 					sb.UseRelay(RelayOptions{Start: true})
 				}
@@ -111,8 +103,6 @@ func writeCodexResponse(w http.ResponseWriter, call int32, item map[string]any) 
 	emit("response.completed", map[string]any{"response": map[string]any{"id": rid, "object": "response", "status": "completed", "output": []any{item}, "usage": map[string]any{"total_tokens": 16, "input_tokens": 12, "output_tokens": 4, "input_tokens_details": map[string]any{"cached_tokens": 3}, "output_tokens_details": map[string]any{"reasoning_tokens": 1}}}})
 }
 
-// claudeTelemetryProvider is a deterministic Anthropic Messages endpoint: the first call
-// asks for the Bash tool, the second replies with TERMA_TELEMETRY_REPLY.
 func claudeTelemetryProvider(calls *atomic.Int32) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/v1/messages") {
@@ -144,7 +134,6 @@ func claudeTelemetryProvider(calls *atomic.Int32) http.Handler {
 	})
 }
 
-// codexTelemetryProvider is the same for Codex's Responses endpoint.
 func codexTelemetryProvider(t *testing.T, calls *atomic.Int32) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/responses") {
@@ -160,7 +149,6 @@ func codexTelemetryProvider(t *testing.T, calls *atomic.Int32) http.Handler {
 		call := calls.Add(1)
 		var item map[string]any
 		if call == 1 {
-			// Select the exposed shell tool; tool naming differs across releases.
 			tool := ""
 			var args string
 			toolDefs, _ := request["tools"].([]any)
@@ -181,7 +169,6 @@ func codexTelemetryProvider(t *testing.T, calls *atomic.Int32) http.Handler {
 				}
 			}
 			if tool == "" {
-				// Current builds describe tools in the prompt instead of tools[].
 				tool = "exec_command"
 				args = `{"cmd":"printf TERMA_TELEMETRY_TOOL"}`
 			}

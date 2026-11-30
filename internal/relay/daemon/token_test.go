@@ -13,8 +13,6 @@ import (
 
 const authURL = "https://auth.example"
 
-// A teardown and setup under the same sign-in leave the token as it was, so an agent
-// still running with it is accepted by the relay that setup starts.
 func TestARetiredTokenIsRevivedForTheSameSignIn(t *testing.T) {
 	stateDir, _, _ := setUpRelay(t)
 	if err := RetireToken(stateDir, "org-a", authURL); err != nil {
@@ -31,7 +29,6 @@ func TestARetiredTokenIsRevivedForTheSameSignIn(t *testing.T) {
 		t.Fatalf("the relay's token after revival = %q, %v", now, err)
 	}
 
-	// The agent launched before teardown still presents "tok".
 	addr := freeAddr(t)
 	c := runConfig(stateDir, 0, nil)
 	c.Addr = addr
@@ -49,8 +46,6 @@ func TestARetiredTokenIsRevivedForTheSameSignIn(t *testing.T) {
 	}
 }
 
-// A token kept for one sign-in is never restored for another organization or
-// environment, and is discarded rather than kept for later.
 func TestARetiredTokenIsNotRevivedForAnotherSignIn(t *testing.T) {
 	t.Parallel()
 	for _, other := range []struct{ org, authURL string }{{"org-b", authURL}, {"org-a", "https://auth.other"}, {"", authURL}} {
@@ -70,7 +65,6 @@ func TestARetiredTokenIsNotRevivedForAnotherSignIn(t *testing.T) {
 	}
 }
 
-// Without a sign-in to keep it for, or once discarded, the token is only removed.
 func TestARetiredTokenNeedsASignIn(t *testing.T) {
 	t.Parallel()
 	stateDir, _, token := setUpRelay(t)
@@ -99,8 +93,6 @@ func TestARetiredTokenNeedsASignIn(t *testing.T) {
 	}
 }
 
-// A token an earlier terma retired names its organization, not an account: it is revived
-// for that organization's server key, the same sign-in.
 func TestAnEarlierTermasRetiredTokenIsRevivedForItsServerKey(t *testing.T) {
 	stateDir, _, _ := setUpRelay(t)
 	if err := RetireToken(stateDir, "org-a", authURL); err != nil {

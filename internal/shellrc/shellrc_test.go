@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// rcSandbox gives the test a home directory of its own and a login shell to claim.
 func rcSandbox(t *testing.T, shell string) string {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
@@ -32,8 +31,6 @@ func TestShellRCNamesTheFilesTheShellReads(t *testing.T) {
 		t.Fatalf("zsh honours ZDOTDIR: %+v", rc)
 	}
 
-	// An interactive bash reads .bashrc; a login bash reads the first of .bash_profile,
-	// .bash_login and .profile that exists and is readable. Both get the line, on every OS.
 	t.Setenv("SHELL", "/usr/local/bin/bash")
 	for _, step := range []struct {
 		create string
@@ -42,11 +39,11 @@ func TestShellRCNamesTheFilesTheShellReads(t *testing.T) {
 	}{
 		{"", 0, ".profile"},
 		{".bash_login", 0o644, ".bash_login"},
-		{".bash_profile", 0o200, ".bash_login"}, // write-only: bash skips it
+		{".bash_profile", 0o200, ".bash_login"},
 		{".bash_profile", 0o644, ".bash_profile"},
 	} {
 		if step.mode == 0o200 && os.Geteuid() == 0 {
-			continue // root reads it anyway
+			continue
 		}
 		if step.create != "" {
 			path := filepath.Join(home, step.create)
@@ -71,7 +68,6 @@ func TestShellRCNamesTheFilesTheShellReads(t *testing.T) {
 		t.Fatalf("fish line: %s", line)
 	}
 
-	// A shell terma cannot write for is said so, never guessed at.
 	for _, shell := range []string{"/bin/tcsh", "/usr/bin/nu", ""} {
 		t.Setenv("SHELL", shell)
 		if rc, ok := ShellRC(); ok {
@@ -80,8 +76,6 @@ func TestShellRCNamesTheFilesTheShellReads(t *testing.T) {
 	}
 }
 
-// TestPathLineEscapesHostilePaths: a path with shell metacharacters, sourced in /bin/sh,
-// runs nothing and puts the literal directory on PATH.
 func TestPathLineEscapesHostilePaths(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX shell rc")

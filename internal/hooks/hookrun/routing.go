@@ -13,16 +13,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// Routing holds a profile's routing state and compiled Router for one hook process.
-// When Env.Routing is non-nil it replaces Policy and Team; nil keeps the pre-cutover fallback.
 type Routing struct {
 	Profile            string
-	WithholdPlacements bool // Council 7: true while a live !RunInfo.Routing relay holds the lock.
+	WithholdPlacements bool
 	state              *routing.State
 	router             *routing.Router
 }
 
-// NewRouting builds a Routing for profile from st; nil fails closed (Usable() == false).
 func NewRouting(profile string, st *routing.State) *Routing {
 	rt := &Routing{Profile: profile}
 	if st != nil {
@@ -32,7 +29,6 @@ func NewRouting(profile string, st *routing.State) *Routing {
 	return rt
 }
 
-// LoadRouting loads profile's routing state under stateDir; missing or unreadable fails closed.
 func LoadRouting(stateDir, profile string) *Routing {
 	if st, ok, err := routing.Load(stateDir, profile); err == nil && ok {
 		return NewRouting(profile, &st)
@@ -40,10 +36,8 @@ func LoadRouting(stateDir, profile string) *Routing {
 	return NewRouting(profile, nil)
 }
 
-// Usable reports whether rt has a loaded, compiled routing state.
 func (rt *Routing) Usable() bool { return rt != nil && rt.router != nil }
 
-// GitHooks reports whether Route sends the repository at gitDir to a team with git_hooks on.
 func (rt *Routing) GitHooks(gitDir string, now time.Time) bool {
 	return rt.Usable() && gitDir != "" && rt.stampsCommits(rt.router.Route(locationOf(gitDir, gitx.RepositoryFS(gitDir)), now))
 }
@@ -116,7 +110,6 @@ func (d *dest) collected() bool {
 	return d != nil && (d.d.Outcome == routing.Send || d.d.Outcome == routing.Hold)
 }
 
-// Collected reports whether records in r may leave the machine.
 func (r *Repo) Collected() bool {
 	if r.dest != nil {
 		return r.dest.collected()
@@ -124,7 +117,6 @@ func (r *Repo) Collected() bool {
 	return r.ProjectID != ""
 }
 
-// RouteKey identifies r's routing destination for deduplicating repeated evidence snapshots.
 func (r *Repo) RouteKey() string {
 	if r.dest != nil {
 		return r.dest.d.EnrollmentID
@@ -138,9 +130,6 @@ func (r *Repo) routeSalt() string {
 	return "\x00" + r.RouteKey()
 }
 
-// PolicyFor is the collection policy r's records leave under: Env.Policy before routing,
-// and with it the last validated policy of the team routing sends or holds r for (delivery
-// applies that team's policy again as each record leaves), or none where it drops r.
 func (e Env) PolicyFor(r *Repo) config.Policy {
 	if e.Routing == nil {
 		return e.Policy
@@ -153,11 +142,6 @@ func (e Env) PolicyFor(r *Repo) config.Policy {
 	return config.NoPolicy("", "")
 }
 
-// RoutesWith reports whether the records of another place leave with r's: the checkout
-// whose git directory is gitDir, with that origin, or a folder outside git when gitDir is
-// "". Before routing the policy says so (it admits the checkout, or global mode collects
-// outside git); with it, routing sends or holds both for the same team, so a repository
-// routed to another team never shares r's content, whatever r's team lists.
 func (e Env) RoutesWith(r *Repo, gitDir, origin string) bool {
 	if e.Routing == nil {
 		if gitDir == "" {
@@ -172,7 +156,6 @@ func (e Env) RoutesWith(r *Repo, gitDir, origin string) bool {
 	return d.collected() && d.d.EnrollmentID == r.dest.d.EnrollmentID
 }
 
-// Routed stamps ev with r's routed destination when routed.
 func (e Env) Routed(r *Repo, ev spool.Event) spool.Event {
 	if e.Routing == nil || r == nil || r.dest == nil {
 		return ev
@@ -193,7 +176,6 @@ func (e Env) destine(ev spool.Event, d *dest) spool.Event {
 	return ev
 }
 
-// Turns judges and routes per-turn agent records by each turn's working directory.
 type Turns struct {
 	ctx    context.Context
 	env    Env
@@ -201,12 +183,10 @@ type Turns struct {
 	dests  map[string]*dest
 }
 
-// Turns returns a per-turn judge for this hook invocation.
 func (e Env) Turns(ctx context.Context) *Turns {
 	return &Turns{ctx: ctx, env: e, admits: map[string]bool{}, dests: map[string]*dest{}}
 }
 
-// Admits reports whether a turn in cwd may be spooled.
 func (t *Turns) Admits(cwd string) bool {
 	if cwd == "" {
 		return false
@@ -221,7 +201,6 @@ func (t *Turns) Admits(cwd string) bool {
 	return t.admits[cwd]
 }
 
-// RouteKey returns cwd's routed destination key (matching Repo.RouteKey), or "" if unrouted/uncollected.
 func (t *Turns) RouteKey(cwd string) string {
 	if d := t.dest(cwd); t.env.Routing != nil && cwd != "" && d.collected() {
 		return d.d.EnrollmentID
@@ -229,7 +208,6 @@ func (t *Turns) RouteKey(cwd string) string {
 	return ""
 }
 
-// Exclusive reports whether cwd is admitted, respects GIT_DIR isolation, and routes to r.
 func (t *Turns) Exclusive(r *Repo, cwd string) bool {
 	if cwd == "" || (os.Getenv("GIT_DIR") != "" && cwd != t.env.Cwd) || !t.Admits(cwd) {
 		return false
@@ -240,7 +218,6 @@ func (t *Turns) Exclusive(r *Repo, cwd string) bool {
 	return r != nil && r.dest != nil && t.RouteKey(cwd) == r.RouteKey()
 }
 
-// Routed stamps ev using cwd's routed destination.
 func (t *Turns) Routed(r *Repo, cwd string, ev spool.Event) spool.Event {
 	if t.env.Routing == nil || cwd == "" {
 		return t.env.Routed(r, ev)

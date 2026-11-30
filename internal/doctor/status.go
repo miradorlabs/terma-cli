@@ -18,18 +18,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// Row is one labelled line of context above doctor's checks; a row with no label continues
-// the one before it.
 type Row struct{ Label, Value string }
 
-// LocalReport is `terma status`: this machine and repository from local state alone, in
-// doctor's own verdicts, so the two cannot disagree. No network.
 type LocalReport struct {
 	Rows   []Row
 	Checks []Check
 }
 
-// Local reports env's machine and repository; env.Config must be loaded.
 func Local(ctx context.Context, env Env) (LocalReport, error) {
 	var rep LocalReport
 	add := func(label, format string, args ...any) {
@@ -131,7 +126,6 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		}
 	}
 
-	// Through the relay one line gives doctor's own verdict (RelayCheck).
 	var export Check
 	if claim.Enabled(env.StateDir) && p.Relay != nil {
 		export = RelayCheck(reg, p.Relay(), p.Keys, projectID, cfg.Environment, cfg.Harnesses, p.signInFix())
@@ -208,7 +202,6 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		add("Agent hooks", "%s", c.Detail)
 		rep.Checks = append(rep.Checks, c)
 	}
-	// Only a repository that should be stamped and is not counts against the machine.
 	if hooks.Status == Warn || hooks.Status == Fail {
 		rep.Checks = append(rep.Checks, hooks)
 	}
@@ -221,10 +214,8 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 	return rep, nil
 }
 
-// captureOff is why nothing is collected once the policy has expired (config.MaxPolicyAge).
 const captureOff = "the collection policy has not been refreshed for over a week"
 
-// machineRows are what this machine collects and where it reports.
 func machineRows(cfg *config.Config, routed bool) []Row {
 	var rows []Row
 	if !routed {
@@ -235,7 +226,6 @@ func machineRows(cfg *config.Config, routed bool) []Row {
 			rows = append(rows, Row{"Collecting", PolicySummary(cfg.Policy)})
 		}
 	}
-	// Name the backend whenever it is not production, by environment or by host overrides.
 	switch {
 	case cfg.Environment != config.EnvProd:
 		rows = append(rows, Row{"Environment", fmt.Sprintf("%s (%s)", cfg.Environment, cfg.AuthURL)})
@@ -245,7 +235,6 @@ func machineRows(cfg *config.Config, routed bool) []Row {
 	return rows
 }
 
-// workRows are a collected repository's active session and the agent edits not yet committed.
 func workRows(stateDir, root, gitDir string) ([]Row, error) {
 	storeDir, err := termaproject.StoreDir(stateDir, root, gitDir)
 	if err != nil {
@@ -271,8 +260,6 @@ func workRows(stateDir, root, gitDir string) ([]Row, error) {
 	return rows, nil
 }
 
-// repoPolicyRows are the repository's own policies, which narrow what its sessions ship;
-// the machine's line cannot show them.
 func repoPolicyRows(reg *agents.Registry, root string) []Row {
 	var rows []Row
 	for _, h := range reg.Harnesses() {
@@ -296,8 +283,6 @@ func keyOf(keys Keys, projectID string) string {
 	return keys("", projectID)
 }
 
-// AgentSummary describes one agent in a line and whether its spend reaches this project,
-// by the same judgement as the harness check (HarnessVerdict.Reaches).
 func AgentSummary(v HarnessVerdict, bound bool) (string, bool) {
 	return agentLine(v, bound), v.Reaches(bound)
 }
@@ -312,11 +297,9 @@ func agentLine(v HarnessVerdict, bound bool) string {
 	case RouteOtherProject:
 		return "→ reporting to team " + v.OtherProject + ", not this one — run `terma setup`"
 	case RouteRepoDecides:
-		// In a collected repository status must give doctor's answer for it.
 		if bound && !v.RepoAsks {
 			return "→ no telemetry: sessions here send nothing (run `terma setup`)"
 		}
-		// Neither "connected" (working) nor "not connected" (broken): repositories decide.
 		return "→ connected; repositories decide what is sent"
 	}
 	if v.Err != nil {
@@ -325,8 +308,6 @@ func agentLine(v HarnessVerdict, bound bool) string {
 	return "→ not connected"
 }
 
-// StatusLineSummary says whether the agent's status line feeds terma the plan's usage
-// windows.
 func StatusLineSummary(v StatusLineVerdict) string {
 	switch v.Capture {
 	case StatusLineUnknown:
@@ -348,8 +329,6 @@ func StatusLineSummary(v StatusLineVerdict) string {
 	return "not wrapped — plan usage is NOT captured (run `terma setup`)"
 }
 
-// shipment is the signals a repository's own policy lets its sessions ship; content is the
-// team policy's, shown on its own row.
 func shipment(st harness.Status) string {
 	signals := "nothing"
 	if len(st.Signals) > 0 {
@@ -363,7 +342,6 @@ func shipment(st harness.Status) string {
 	return signals
 }
 
-// PolicySummary is what a collection policy collects, in one line.
 func PolicySummary(p config.Policy) string {
 	entries := make([]string, len(p.Repositories))
 	for i, raw := range p.Repositories {
@@ -389,8 +367,6 @@ func PolicySummary(p config.Policy) string {
 	return scope + ", without prompts or tool content"
 }
 
-// entryLabel is how an entry of p's list reads: a wildcard as every repository under its
-// prefix, as the web app words it, any other entry as listed.
 func entryLabel(p config.Policy, raw string) string {
 	if e, ok := config.ParseEntry(raw, p.Wildcards); ok && e.Wildcard() {
 		return "every repository under " + strings.TrimSuffix(strings.TrimSpace(raw), "/*")

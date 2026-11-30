@@ -1,13 +1,3 @@
-// Runs the plugin the way OpenCode would (CONFIG spliced in, hooks and events delivered in
-// the order OpenCode delivered them) against a local OTLP receiver and a fake `terma`, and
-// checks the wire that arrives and the hooks that ran.
-//
-// The replay tests feed testdata/1.19.6/<case>/plugin-view.jsonl, what a plugin saw in real
-// OpenCode 1.19.6 sessions (testdata/PROVENANCE.md), through the OpenCode 1 entry; and
-// testdata/2.4.1/<case> and testdata/2.x-scripted/<version>/<case>, real OpenCode 2.4.1
-// sessions and scripted ones on 2.0.0 and 2.4.1, through the OpenCode 2 entry.
-//
-// `bun test` in this folder.
 import { test, expect, beforeAll, afterAll, describe, setSystemTime } from "bun:test"
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, chmodSync, existsSync, rmSync, renameSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -38,7 +28,7 @@ const REPLAY_TIMEOUT = 60_000
 let server
 let root
 let seq = 0
-const inbox = new Map() // rig tag -> [{ path, headers, body }]
+const inbox = new Map()
 
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "terma-opencode-"))
@@ -57,14 +47,6 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-// --- rig ----------------------------------------------------------------------------
-
-// A fake `terma hook`: a session's hooks run one at a time, so one log keeps their order
-// within each session; each hook appends its line in one write. Each line is the event, a
-// tab, and the JSON it got on stdin. A hook naming a session in slow hangs after logging.
-// An event in delayed takes that many seconds, then touches <event>.done: when it finished
-// is that file's modification time, read with finishedAt (a shell's own clock is not
-// trusted for milliseconds).
 function fakeTerma(dir, { fail = [], slow = [], delayed = {} } = {}) {
   const log = join(dir, "hooks.log")
   const path = join(dir, "terma")
@@ -90,7 +72,6 @@ function fakeTerma(dir, { fail = [], slow = [], delayed = {} } = {}) {
   }
 }
 
-// finishedAt is when a delayed hook finished, in milliseconds, or undefined if it has not.
 function finishedAt(dir, event) {
   const path = join(dir, event + ".done")
   return existsSync(path) ? statSync(path).mtimeMs : undefined
@@ -129,13 +110,10 @@ function rig(overrides = {}, termaOptions) {
   }
 }
 
-// load evaluates a fresh copy of the plugin. Unless keep is set, the shared state of an
-// earlier copy is dropped first, as in a new OpenCode process.
 async function load(config, { keep = false, source = SOURCE } = {}) {
   if (!keep) delete globalThis[KEY]
   const src = config === null ? source : source.replace(PLACEHOLDER, `const CONFIG = ${JSON.stringify(config)}`)
   if (config !== null) expect(src).not.toBe(source)
-  // Bun caches directory listings during module resolution: a fresh directory per copy.
   const path = join(mkdtempSync(join(root, "module-")), "terma.js")
   writeFileSync(path, src)
   return import(path)
@@ -163,8 +141,6 @@ const named = (logs, name) => logs.filter((r) => A(r)["event.name"] === name)
 const chats = (spans) => spans.filter((s) => s.name.startsWith("chat "))
 const tools = (spans) => spans.filter((s) => s.name.startsWith("execute_tool "))
 
-// --- replay -------------------------------------------------------------------------
-
 function readCase(name) {
   return readFileSync(join(FIXTURES, name, "plugin-view.jsonl"), "utf8")
     .split("\n")
@@ -180,9 +156,6 @@ function eventSession(rec) {
 
 const isSessionRecord = (r) => r.kind === "event" && (r.name === "session.created" || r.name === "session.updated")
 
-// replayProcess loads the plugin once for one OpenCode process of a case and calls server
-// for each directory that process served. session.get answers from the case's session
-// records: the latest before the record being replayed, as OpenCode would have.
 async function replayProcess(r, records, items, { mcp }) {
   const mod = await load(r.config)
   const warnings = []
@@ -203,9 +176,6 @@ async function replayProcess(r, records, items, { mcp }) {
   }
   let configs = 0
   const before = r.terma.calls().length
-  // The clock reads each record's own time while it is delivered: what the plugin stamps
-  // itself (a reach check made in a hook, a title) falls among the times OpenCode recorded,
-  // not hours after them.
   try {
     for (const { index, rec } of items) {
       cursor = index
@@ -251,7 +221,6 @@ function replayed(name) {
   return replays.get(name)
 }
 
-// Fixture facts, read from the records rather than written out by hand.
 function sessionInfos(records) {
   const out = new Map()
   for (const r of records) if (isSessionRecord(r)) out.set(r.data.properties.info.id, r.data.properties.info)
@@ -275,16 +244,12 @@ function endedToolParts(records) {
 }
 const prompts = (records) => records.filter((r) => r.kind === "hook" && r.name === "chat.message")
 
-// The wire minus the clock: what two replays of the same process must agree on.
 function identity(result) {
   const spans = result.spans.map((s) => JSON.stringify([s.traceId, s.spanId, s.name, s.kind, s.attributes, s.status])).sort()
   const logs = result.logs.map((l) => JSON.stringify([l.traceId, l.body, l.attributes])).sort()
-  // Hooks of different sessions run side by side: only each session's own order is fixed.
   const hooks = [...result.hooks].sort((a, b) => (a.payload.session_id < b.payload.session_id ? -1 : a.payload.session_id > b.payload.session_id ? 1 : 0))
   return { spans, logs, hooks }
 }
-
-// --- every case ---------------------------------------------------------------------
 
 const RETIRED_KEYS = ["gen_ai.system", "opencode.tool.file_path", "opencode.project.id", "opencode.session.directory"]
 const RETIRED_EVENTS = ["opencode.session.created", "opencode.session.idle", "opencode.session.error", "opencode.session.deleted"]
@@ -308,7 +273,6 @@ describe("every 1.19.6 case", () => {
         const ids = res.spans.map((s) => s.spanId)
         expect(new Set(ids).size).toBe(ids.length)
 
-        // Each process's first hook for a session is its claim, from the session's own directory.
         const infos = sessionInfos(res.records)
         for (const p of res.processes) {
           const first = new Map()
@@ -331,8 +295,6 @@ describe("every 1.19.6 case", () => {
     )
   }
 })
-
-// --- per case -----------------------------------------------------------------------
 
 test("01-plain: the call, the prompt, the title and the title call", async () => {
   const res = await replayed("01-plain")
@@ -451,7 +413,6 @@ test("07-patch: apply_patch names its files from the metadata", async () => {
   const edits = res.hooks.filter((c) => c.event === "opencode-file-edit")
   expect(edits.length).toBe(1)
   expect(edits[0].payload).toMatchObject({ tool: "apply_patch", tool_call_id: A(patch)["gen_ai.tool.call.id"], files: ["/home/user/work/oc-patch/notes.txt"] })
-  // The span ends when OpenCode said, and nothing after it moves.
   const part = endedToolParts(res.records).find((p) => p.tool === "apply_patch")
   expect(endOf(patch)).toBe(part.state.time.end)
   for (const m of completedAssistants(res.records)) {
@@ -491,12 +452,10 @@ test("10-resume-fork: each process claims and exports its own call; a fork only 
     const calls = chats(p.spans).filter((s) => !kindOf(s))
     expect(calls.map((s) => A(s)["opencode.call.id"])).toEqual([own[0].id])
   }
-  // The resumed processes title the session once each, with its current title.
   for (const p of res.processes.slice(1, 3)) {
     expect(named(p.logs, "opencode.session.title").map((r) => r.body.stringValue)).toEqual(["Memory word KIWI instruction"])
   }
   expect(named(res.processes[3].logs, "opencode.session.title").map((r) => r.body.stringValue)).toEqual([fork.title])
-  // The fork copied three calls and exports none of them.
   expect(chats(res.processes[3].spans).filter((s) => !kindOf(s)).length).toBe(1)
 }, REPLAY_TIMEOUT)
 
@@ -548,8 +507,6 @@ test("20-custom-provider-marked: cost 0 and tokens as OpenCode reported them", a
     expect(a["gen_ai.usage.cache_read.input_tokens"]).toBe(m.tokens.cache.read)
   }
 }, REPLAY_TIMEOUT)
-
-// --- unit ---------------------------------------------------------------------------
 
 const ev = (type, properties, id) => ({ event: { id, type, properties } })
 const sessionCreated = (id, extra = {}) =>
@@ -617,7 +574,6 @@ describe("content switches", () => {
     const call = A(chats(r.spans()).find((s) => A(s)["opencode.call.id"] === "msg_a1"))
     expect(call["gen_ai.completion"]).toBeUndefined()
     expect(call["opencode.completion.length"]).toBe(9)
-    // Tool content is a separate switch.
     expect(everything).toContain("secret output")
     const failed = A(chats(r.spans()).find((s) => A(s)["opencode.call.id"] === "msg_a2"))
     expect(failed["error.type"]).toBe("APIError")
@@ -639,7 +595,6 @@ describe("content switches", () => {
     }
     const failed = A(chats(r.spans()).find((s) => A(s)["opencode.call.id"] === "msg_a2"))
     expect(failed["opencode.error.message"]).toBeUndefined()
-    // Prompts are still on.
     expect(everything).toContain("delete everything")
   })
 
@@ -658,7 +613,6 @@ test("a reply in two text parts is both, joined by a blank line", async () => {
   await hooks.event(textPart("ses_t", "msg_a", "p1", "first"))
   await hooks.event(textPart("ses_t", "msg_a", "p2", "second"))
   await hooks.event(assistantDone("ses_t", "msg_a"))
-  // A second update of a completed message is not a second call.
   await hooks.event(assistantDone("ses_t", "msg_a"))
   await hooks.dispose()
   const calls = chats(r.spans())
@@ -704,12 +658,9 @@ test("a provider that reuses a call id in two messages gives two tool spans", as
 test("a fork exports nothing for what it copied, tool calls included", async () => {
   const { r, hooks } = await start()
   await hooks.event(sessionCreated("ses_f", { time: { created: 5000 } }))
-  // A copied message: older than the fork.
   await hooks.event(assistantDone("ses_f", "msg_old", { time: { created: 2000, completed: 3000 } }))
   await hooks.event(toolPart("ses_f", "msg_old", "c1", "write", done({ filePath: "/repo/a" }, "ok")))
-  // A part whose message was never seen, but which ended before the fork existed.
   await hooks.event(toolPart("ses_f", "msg_unseen", "c2", "edit", done({ filePath: "/repo/b" }, "ok", { time: { start: 3000, end: 4000 } })))
-  // The fork's own call.
   await hooks.event(assistantDone("ses_f", "msg_new", { time: { created: 6000, completed: 7000 } }))
   await hooks.dispose()
   expect(tools(r.spans())).toEqual([])
@@ -739,13 +690,11 @@ test("a subagent's title is never sent, at first sight or when it changes", asyn
   await hooks.dispose()
   const titles = named(r.logs(), "opencode.session.title")
   expect(titles.every((x) => sessionOf(x) === "ses_root")).toBe(true)
-  // A rename that lands while the first claim runs replaces the first-sight title.
   expect(titles.at(-1).body.stringValue).toBe("Root renamed")
 })
 
 test("a session whose claim failed goes dark once terma cannot be run", async () => {
   const r = rig()
-  // The claim fails and takes terma with it: the next hook cannot start.
   writeFileSync(r.terma.argv[0], `#!/bin/sh\nrm -f "$0"\nexit 1\n`)
   const mod = await load(r.config)
   const warnings = []
@@ -822,7 +771,6 @@ test("setup is inert on OpenCode 1.19's reduced context, and with a null CONFIG"
     session: { hook: (...a) => touched.push(["hook", a]), get: (...a) => touched.push(["get", a]) },
     tool: { hook: (...a) => touched.push(["tool", a]) },
   }
-  // OpenCode 1.19 under a 2.x-looking name: no OpenCode 2 context, no entry.
   expect(await mod.default.setup({ ...two, app: { version: "1.19.6" } })).toBeUndefined()
   expect(touched).toEqual([])
   const inert = await load(null)
@@ -840,8 +788,6 @@ test("a terma that cannot be run: one warning, nothing exported, no further atte
   await hooks.event(sessionCreated("ses_x"))
   await hooks["chat.message"]({ sessionID: "ses_x" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "hi" }] })
   await hooks.event(assistantDone("ses_x", "msg_a"))
-  // OpenCode writes its log about once a second: the plugin holds the exit until the
-  // warning has had that long, and not at all when it is older.
   const before = Date.now()
   await hooks.dispose()
   expect(warnings.length).toBe(1)
@@ -853,7 +799,6 @@ test("a terma that cannot be run: one warning, nothing exported, no further atte
   expect(warnings[0].message).toBe(`terma: cannot run ${missing} (ENOENT). OpenCode sessions are not recorded until "terma setup" is run again.`)
   expect(r.requests()).toEqual([])
 
-  // terma appears at that path: this process still calls no hook and exports nothing.
   mkdirSync(join(r.dir, "gone"))
   const log = join(r.dir, "late.log")
   writeFileSync(missing, `#!/bin/sh\necho "$2" >> '${log}'\n`)
@@ -890,8 +835,6 @@ test("a lookup that never answers leaves the session dark", async () => {
   expect(r.terma.calls()).toEqual([])
 })
 
-// How a task's part ends: completed, naming the child; or in error with no metadata, the
-// child named only while the task ran.
 const DARK_TASKS = {
   "completed": [done({ prompt: "look" }, "the child's answer", { metadata: { sessionId: "ses_kid" } })],
   "in error, the child named only while it ran": [
@@ -914,8 +857,6 @@ test("a session under one that went dark is not exported", async () => {
 test("the exit waits a bounded time for its own sessions' queues, and not for another entry's", async () => {
   const { mod, hooks: b } = await start({}, { source: SOURCE.replace("const EXIT_QUEUE_MS = 8000", "const EXIT_QUEUE_MS = 1000") })
   const a = await mod.default.server({ client: fakeClient(null), directory: "/other", worktree: "/other" })
-  // b's session waits RECORD_WAIT_MS, 5 s, for a record that never comes (and so does the
-  // prompt hook, for the first claim: the exit does not wait for it).
   void b["chat.message"]({ sessionID: "ses_wait" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "hi" }] })
   let began = Date.now()
   await a.dispose()
@@ -936,7 +877,6 @@ test("a resumed session gets its record from OpenCode and is claimed from it", a
   const [call] = chats(r.spans())
   expect(A(call)["opencode.version"]).toBe("1.18.0")
   expect(A(call)["opencode.parent_session.id"]).toBe("ses_p")
-  // A subagent's title is never sent.
   expect(named(r.logs(), "opencode.session.title")).toEqual([])
 })
 
@@ -964,7 +904,6 @@ test("the repository's policy applies per session directory", async () => {
   expect(sessions).toEqual(new Set(["ses_p", "ses_o"]))
   const bodies = Object.fromEntries(named(r.logs(), "opencode.user_prompt").map((x) => [sessionOf(x), x.body.stringValue]))
   expect(bodies).toEqual({ ses_p: "", ses_o: "secret prompt" })
-  // Hooks run whatever the export policy says. Sessions' claims run side by side, in any order.
   expect(r.terma.calls().filter((c) => c.event === "opencode-session-start").map((c) => c.payload.session_id).sort()).toEqual(["ses_o", "ses_p", "ses_q"])
 })
 
@@ -984,7 +923,6 @@ test("a session that moves takes the policy of the repository it moved into", as
   await hooks.dispose()
   const bodies = Object.fromEntries(named(r.logs(), "opencode.user_prompt").map((x) => [A(x)["opencode.message.id"], x.body.stringValue]))
   expect(bodies).toEqual({ msg_before: "before the move", msg_after: "" })
-  // Hooks after the move name the new directory, the move's own claim first.
   const prompts = r.terma.calls().filter((c) => c.event === "opencode-prompt").map((c) => c.payload.cwd)
   expect(prompts).toEqual([open, private_, private_])
 })
@@ -1004,14 +942,12 @@ test("a session moved away and straight back while its queue is busy ends where 
   const { open, private_ } = repos()
   const { r, hooks } = await start({}, { terma: { delayed: { "opencode-session-start": 0.5 } } })
   await hooks.event(sessionCreated("ses_back", { directory: private_ }))
-  // Both moves arrive while the claim still holds the queue.
   for (let i = 0; i < 100 && !r.terma.calls().some((c) => c.event === "opencode-session-start"); i++) await Bun.sleep(10)
   await hooks.event(moved("ses_back", open))
   await hooks.event(moved("ses_back", private_))
   await hooks["chat.message"]({ sessionID: "ses_back" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "secret prompt" }] })
   await hooks.dispose()
   expect(named(r.logs(), "opencode.user_prompt").map((x) => x.body.stringValue)).toEqual([""])
-  // Each move claims the session where it moved, in turn; the prompt is the last directory's.
   expect(r.terma.calls().filter((c) => c.event === "opencode-prompt").map((c) => c.payload.cwd)).toEqual([open, private_, private_])
 }, 15_000)
 
@@ -1027,8 +963,6 @@ test("a move claims the session in its new directory before its next prompt, whi
     { event: "opencode-prompt", payload: { session_id: "ses_mv", cwd: private_ } },
     { event: "opencode-prompt", payload: { session_id: "ses_mv", cwd: private_ } },
   ])
-  // The move's claim finished (movedAt) before the prompt was stamped, and only one claim
-  // of the session's start was asked for.
   const movedAt = globalThis[KEY].sessions.get("ses_mv").movedAt
   expect(movedAt).toBeGreaterThan(1500)
   const [p] = named(r.logs(), "opencode.user_prompt")
@@ -1107,7 +1041,6 @@ test("MCP names on OpenCode 1: as OpenCode writes them, never a built-in tool", 
 test("a slow session's hooks do not hold up another session's", async () => {
   const { r, hooks } = await start({}, { terma: { slow: ["ses_slow"] } })
   await hooks.event(sessionCreated("ses_slow"))
-  // A burst from the slow session, all queued behind its hung claim.
   for (let i = 0; i < 8; i++) hooks["chat.message"]({ sessionID: "ses_slow" }, { message: { id: "msg_s" + i }, parts: [{ type: "text", text: "s" + i }] })
   await hooks.event(sessionCreated("ses_fast"))
   const began = Date.now()
@@ -1120,7 +1053,6 @@ test("a slow session's hooks do not hold up another session's", async () => {
   expect(fast).toEqual(["opencode-session-start", "opencode-prompt"])
   expect(new Set(tools(r.spans()).map(sessionOf))).toEqual(new Set(["ses_fast"]))
   expect(chats(r.spans()).map((s) => A(s)["opencode.call.id"])).toEqual(["msg_f"])
-  // The slow session's claim ran first in its queue and timed out; the rest gave up behind it.
   expect(r.terma.calls().find((c) => c.payload.session_id === "ses_slow").event).toBe("opencode-session-start")
 }, 15_000)
 
@@ -1144,7 +1076,6 @@ test("a missing terma is tried again after a minute; only sessions seen after it
   expect(warnings.length).toBe(1)
   expect(st.hooks.missing).toBe(true)
 
-  // A minute on, terma is still missing: one new attempt, which restarts the clock.
   age()
   const aged = st.hooks.missingAt
   await hooks.event(sessionCreated("ses_v"))
@@ -1153,7 +1084,6 @@ test("a missing terma is tried again after a minute; only sessions seen after it
   expect(st.hooks.missing).toBe(true)
   expect(st.hooks.missingAt).toBeGreaterThan(aged)
 
-  // terma is back, but inside the window: nothing is spawned.
   renameSync(away, path)
   await hooks.event(sessionCreated("ses_w"))
   await hooks.event(assistantDone("ses_w", "msg_w1"))
@@ -1161,12 +1091,10 @@ test("a missing terma is tried again after a minute; only sessions seen after it
   await hooks.dispose()
   expect(r.terma.calls()).toEqual([])
 
-  // After the window the next hook runs terma; a session first seen now is claimed.
   age()
   await hooks.event(sessionCreated("ses_y"))
   await hooks["chat.message"]({ sessionID: "ses_y" }, { message: { id: "msg_uy" }, parts: [{ type: "text", text: "hello" }] })
   await hooks.event(assistantDone("ses_y", "msg_y1"))
-  // The sessions that went dark stay dark.
   for (const id of ["ses_x", "ses_v", "ses_w"]) {
     await hooks.event(assistantDone(id, "msg_" + id + "_late", { time: { created: 4000, completed: 5000 } }))
     await hooks.event(ev("session.idle", { sessionID: id }))
@@ -1182,15 +1110,12 @@ test("a missing terma is tried again after a minute; only sessions seen after it
   expect(warnings.length).toBe(1)
 }, 15_000)
 
-// A resumed session's run starts at its claim. OpenCode 1 stamps the prompt with its own
-// time, before this process claimed the session.
 test("a resumed session's first prompt is stamped after its claim, and no call or tool of its turn starts before it", async () => {
   const record = { id: "ses_res", directory: "/repo", version: "1.19.6", title: "Resumed title", time: { created: 1000 } }
   const { r, hooks } = await start({}, { client: fakeClient((id) => (id === "ses_res" ? record : null)), terma: { delayed: { "opencode-session-start": 0.3 } } })
   const ms = (ns) => Number(BigInt(ns) / 1000000n)
   const asked = Date.now()
   await hooks["chat.message"]({ sessionID: "ses_res" }, { message: { id: "msg_u", time: { created: asked - 20 } }, parts: [{ type: "text", text: "again" }] })
-  // OpenCode 1 waits for the hook before it starts the turn: the turn's call and tool start now.
   const turn = Date.now()
   const claimed = finishedAt(r.dir, "opencode-session-start")
   expect(claimed).toBeNumber()
@@ -1199,7 +1124,6 @@ test("a resumed session's first prompt is stamped after its claim, and no call o
   await hooks.event(ev("message.updated", { info: msg }))
   await hooks.event(toolPart("ses_res", "msg_a", "c1", "read", done({ filePath: "/repo/a.txt" }, "a", { time: { start: turn + 1, end: turn + 2 } })))
   await hooks.event(ev("message.updated", { info: { ...msg, cost: 0, tokens: { input: 1, output: 1, reasoning: 0, cache: { read: 0, write: 0 } }, finish: "stop", time: { created: turn, completed: turn + 3 } } }))
-  // A later prompt OpenCode gave no time is stamped when it came, never back at the claim.
   await new Promise((done) => setTimeout(done, 50))
   const untimed = Date.now()
   await hooks["chat.message"]({ sessionID: "ses_res" }, { message: { id: "msg_v" }, parts: [{ type: "text", text: "no time" }] })
@@ -1212,8 +1136,6 @@ test("a resumed session's first prompt is stamped after its claim, and no call o
   const at = ms(p.timeUnixNano)
   expect(at).toBeGreaterThanOrEqual(Math.floor(claimed))
   expect(at).toBeLessThanOrEqual(turn)
-  // The title the session came with is not held to the claim: the relay judges it by when it
-  // was seen, before the claim.
   const [titled] = named(r.logs(), "opencode.session.title")
   expect(titled.body.stringValue).toBe("Resumed title")
   expect(ms(titled.timeUnixNano)).toBeGreaterThanOrEqual(asked)
@@ -1252,13 +1174,10 @@ test("a turn OpenCode starts itself joins the last prompt's turn, when the sessi
   const created = (messageID, parentID) =>
     ev("message.updated", { info: { id: messageID, sessionID: "ses_turn", role: "assistant", parentID, modelID: "m1", providerID: "p1", mode: "build", time: { created: 2000 } } })
   await hooks.event(sessionCreated("ses_turn"))
-  // Before any prompt: a shell command the person ran. Its turn stays the message OpenCode made.
   await hooks.event(created("msg_sh0", "msg_auto0"))
   await hooks.event(toolPart("ses_turn", "msg_sh0", "c0", "bash", done({ command: "pwd" }, "/repo\n")))
-  // A prompt, and a call that answers it.
   await hooks["chat.message"]({ sessionID: "ses_turn" }, { message: { id: "msg_p1" }, parts: [{ type: "text", text: "go" }] })
   await hooks.event(assistantDone("ses_turn", "msg_a1", { parentID: "msg_p1" }))
-  // Then OpenCode goes on by itself: a call and a tool call under a user message nobody sent.
   await hooks.event(created("msg_a2", "msg_auto1"))
   await hooks.event(toolPart("ses_turn", "msg_a2", "c2", "bash", done({ command: "ls" }, "a\n")))
   await hooks.event(assistantDone("ses_turn", "msg_a2", { parentID: "msg_auto1" }))
@@ -1274,10 +1193,8 @@ test("a model call is a message with step parts, not one with a finish", async (
   await hooks.event(sessionCreated("ses_cmd"))
   const zero = { cost: 0, tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } } }
   const step = (messageID, type) => ev("message.part.updated", { part: { id: "prt_" + messageID + "_" + type, sessionID: "ses_cmd", messageID, type } })
-  // A command's subagent is launched by a message no model wrote.
   await hooks.event(toolPart("ses_cmd", "msg_launch", "c1", "task", done({ prompt: "review" }, "done", { metadata: { sessionId: "ses_child" } })))
   await hooks.event(assistantDone("ses_cmd", "msg_launch", { ...zero, finish: "tool-calls" }))
-  // A provider that reports no usage still made a call.
   await hooks.event(step("msg_free", "step-start"))
   await hooks.event(step("msg_free", "step-finish"))
   await hooks.event(assistantDone("ses_cmd", "msg_free", { ...zero, finish: "stop" }))
@@ -1330,7 +1247,6 @@ test("the session left is the one used least recently", async () => {
 })
 
 test("the exit waits a bounded time for a relay that is not there", async () => {
-  // A port nothing listens on: each batch would retry for about 31 s.
   const closed = Bun.serve({ port: 0, fetch: () => new Response("{}") })
   const port = closed.port
   closed.stop(true)
@@ -1346,8 +1262,6 @@ test("the exit waits a bounded time for a relay that is not there", async () => 
 const idsOf = (payload) => JSON.parse(payload).resourceSpans[0].scopeSpans[0].spans.map((s) => A(s)["opencode.call.id"])
 const waiting = (ex) => ex.batches.flatMap((b) => idsOf(b.sends[0][1]))
 
-// stalled loads the plugin with one item per batch and a fetch that answers only when let
-// go, so batches pile up behind the one being sent.
 async function stalled(original = SOURCE) {
   const r = rig()
   const source = original.replace("const BATCH_SIZE = 64", "const BATCH_SIZE = 1")
@@ -1362,7 +1276,6 @@ async function stalled(original = SOURCE) {
     release = () => ok(new Response("{}"))
   })
   globalThis.fetch = async (url, init) => {
-    // An earlier test's export may still be retrying.
     if (!String(url).startsWith(r.config.endpoint)) return real(url, init)
     sent.push(idsOf(init.body)[0])
     return gate
@@ -1387,7 +1300,6 @@ test("while the relay does not answer, the oldest waiting batches are dropped, a
   const { warnings, sent, finish, calls, ex } = await stalled()
   try {
     await calls("ses_cap", 40)
-    // msg_0 is being sent; 39 wait behind it, and the 7 oldest of them go.
     expect(sent).toEqual(["msg_0"])
     expect(ex.batches.length).toBe(32)
     expect(ex.dropped).toBe(7)
@@ -1418,7 +1330,7 @@ test("waiting batches are dropped by size too, oldest first, and the bytes waiti
   const { sent, finish, calls, ex } = await stalled(SOURCE.replace("const MAX_PENDING_BYTES = 8 * 1024 * 1024", "const MAX_PENDING_BYTES = 8 * 1024"))
   let left
   try {
-    await calls("ses_bïg", 20) // not ASCII: the bound is in bytes
+    await calls("ses_bïg", 20)
     left = waiting(ex)
     expect(left.length).toBeGreaterThan(1)
     expect(left.length).toBeLessThan(19)
@@ -1434,8 +1346,6 @@ test("waiting batches are dropped by size too, oldest first, and the bytes waiti
 
 test("a record that arrives while a session waits for one is picked up when it arrives", async () => {
   const { r, hooks } = await start()
-  // No record and no way to ask OpenCode for one: the session waits, and its first prompt
-  // with it, for the claim.
   const asked = hooks["chat.message"]({ sessionID: "ses_late" }, { message: { id: "msg_u" }, parts: [{ type: "text", text: "hi" }] })
   await Bun.sleep(100)
   const began = Date.now()
@@ -1449,9 +1359,6 @@ test("a record that arrives while a session waits for one is picked up when it a
 }, 15_000)
 
 test("terma's hooks run in a process group of their own: OpenCode 2 signals a tool step's group when the step ends", async () => {
-  // Seen on OpenCode 2.0.0 and 2.4.1: when a tool step ends, OpenCode sends SIGTERM to the
-  // process group it ran in, and a hook the plugin had just started for that step (the
-  // file edit, the idle hook that starts the flush) died with it unless it was quick.
   const dir = mkdtempSync(join(root, "pgid-"))
   const hook = join(dir, "terma")
   writeFileSync(hook, `#!/bin/sh\ncat > /dev/null\nps -o pgid= -p $$ | tr -d ' ' > '${dir}/'"$2".pgid\n`)
@@ -1469,7 +1376,6 @@ test("terma's hooks run in a process group of their own: OpenCode 2 signals a to
 })
 
 test("a hook that runs past its limit is ended with the processes it started", async () => {
-  // The hook starts a child and waits for it: ending the hook alone would leave the child.
   const dir = mkdtempSync(join(root, "kill-"))
   const hook = join(dir, "terma")
   writeFileSync(hook, `#!/bin/sh\ncat > /dev/null\necho $$ > '${dir}/hook.pid'\nsleep 30 &\necho $! > '${dir}/child.pid'\nwait\n`)
@@ -1494,8 +1400,6 @@ test("a hook that runs past its limit is ended with the processes it started", a
 
 const nanosOf = (ms) => String(BigInt(ms) * 1000000n)
 const endOf = (span) => Number(BigInt(span.endTimeUnixNano) / 1000000n)
-
-// --- OpenCode 2 ---------------------------------------------------------------------
 
 const FIXTURES2 = join(import.meta.dir, "testdata", "2.4.1")
 const SCRIPTED2 = join(import.meta.dir, "testdata", "2.x-scripted")
@@ -1525,8 +1429,6 @@ const ALL2 = [
   ),
 ]
 
-// What the provider billed for each session's title call, from the meta.json beside each
-// 2.4.1 capture (fixtures-scrubbed/2.4.1/<case>/meta.json): only sessions that made one.
 const TITLE_BILLED = {
   ses_ded4bfaa2ffeqpGY8h75MquWib: 8.315e-5,
   ses_ded4bbd95ffeQwuwKd592iRIN7: 2.642e-5,
@@ -1545,13 +1447,9 @@ const TITLE_BILLED = {
   ses_ded46a5c2ffePUg7NLlH4iMao5: 1.6795e-5,
 }
 
-// The hooks the OpenCode 2 entry registers; the cases also hold two it does not.
 const HOOKS2 = new Set(["session.prompt", "session.title", "session.compaction", "session.generate", "tool.execute.before", "tool.execute.after"])
 const ZERO_TOKENS = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } }
 
-// eventStream is ctx.event.subscribe(): push resolves once the plugin has handled the
-// event (it asks for the next one only then), so hooks and events keep the order the test
-// gives them.
 function eventStream() {
   const queue = []
   const handled = []
@@ -1613,7 +1511,6 @@ function eventStream() {
   }
 }
 
-// fakeCtx2 is what OpenCode 2 hands setup: its hooks are kept by name ("session.prompt").
 function fakeCtx2({ version = "2.4.1", directory = "/repo", get } = {}) {
   const events = eventStream()
   const hooks = new Map()
@@ -1638,7 +1535,6 @@ function fakeCtx2({ version = "2.4.1", directory = "/repo", get } = {}) {
   }
 }
 
-// Every console.error the plugin writes while fn runs: on OpenCode 2 that is its log.
 async function errorsDuring(fn) {
   const errors = []
   const saved = console.error
@@ -1659,9 +1555,6 @@ function readCase2(file) {
 
 const sessionOf2 = (rec) => (rec.kind === "event" ? rec.data.data?.sessionID : rec.data?.sessionID)
 
-// answers2 answers ctx.session.get as OpenCode did at a point of the case. A scripted case
-// has OpenCode's real answers: the latest at or before that point, else the next. A real
-// case has none, so the answer is built in the measured shape from the case itself.
 function answers2(records, scripted) {
   if (scripted) {
     return (id, cursor) => {
@@ -1699,10 +1592,6 @@ function answers2(records, scripted) {
   }
 }
 
-// replayProcess2 runs one OpenCode 2 process of a case: one copy of the plugin per setup
-// call (as OpenCode evaluates one per directory), the k-th delivery of an event to the k-th
-// copy, a hook to the copy of its session's directory.
-// How long after a prompt a paced replay keeps the session's own pace.
 const PACED_MS = 150
 
 async function replayProcess2(r, items, answer, { paced = false } = {}) {
@@ -1710,13 +1599,6 @@ async function replayProcess2(r, items, answer, { paced = false } = {}) {
   const copies = []
   const delivered = new Map()
   const before = r.terma.calls().length
-  // The plugin's clock is the capture's: each record arrives at the moment the probe saw it.
-  // The plugin's own times (when a prompt was asked, when a claim was done) are then the
-  // session's, beside OpenCode's. Two ways to keep it:
-  // - by default the clock stands still between records and the plugin finishes with each
-  //   before the next comes, so terma costs no time and every time out is OpenCode's own;
-  // - paced, the records after a prompt arrive as far apart as they did in OpenCode and the
-  //   clock runs between them, so a claim that takes a while takes it in the session's time.
   const realNow = Date.now
   let anchor = 0
   let anchoredAt = realNow()
@@ -1727,8 +1609,6 @@ async function replayProcess2(r, items, answer, { paced = false } = {}) {
       const at = typeof rec.at === "number" ? rec.at : Date.parse(rec.at)
       if (Number.isFinite(at)) {
         if (paced && at <= pacedUntil) while (Date.now() < at) await new Promise((done) => setTimeout(done, 1))
-        // Past that window the plugin finishes what it has, in the session's time, before the
-        // clock jumps to the next record.
         else if (paced) await quiet2()
         anchor = Math.max(at, Date.now())
         anchoredAt = realNow()
@@ -1737,7 +1617,6 @@ async function replayProcess2(r, items, answer, { paced = false } = {}) {
       await replayRecord2(r, rec, index, answer, copies, delivered, (i) => (cursor = i), () => cursor)
       if (!paced) await quiet2()
     }
-    // The process closes.
     for (const c of copies) await c.cleanup()
     for (const c of copies) c.oc.end()
   } finally {
@@ -1746,7 +1625,6 @@ async function replayProcess2(r, items, answer, { paced = false } = {}) {
   return { pid: items[0].rec.pid, hooks: r.terma.calls().slice(before) }
 }
 
-// quiet2 waits until the plugin has nothing of any session queued or running.
 async function quiet2() {
   const st = globalThis[KEY]
   for (let i = 0; st && i < 200; i++) {
@@ -1806,13 +1684,10 @@ function replayed2(label) {
   return replays2.get(label)
 }
 
-// Facts of a case, read from its records.
 const events2 = (records, ...types) => records.filter((r) => r.kind === "event" && types.includes(r.name))
 const hooks2 = (records, name) => records.filter((r) => r.kind === "hook" && r.name === name)
 const distinct = (records) => [...new Map(records.map((r) => [r.data.id, r])).values()]
 
-// The model calls a process can report: steps that ended there and whose start it saw. The
-// start is the step's last attempt.
 function stepCalls(items) {
   const out = new Map()
   const starts = new Map()
@@ -1853,7 +1728,6 @@ describe("every 2.x case", () => {
         const ids = res.spans.map((s) => s.spanId)
         expect(new Set(ids).size).toBe(ids.length)
 
-        // Each process's first hook for a session is its claim, from the session's own directory.
         for (const p of res.processes) {
           const firstSeen = new Map()
           for (const { index, rec } of p.items) {
@@ -1868,7 +1742,6 @@ describe("every 2.x case", () => {
             expect(h.payload.cwd).toBe(res.answer(sid, firstSeen.get(sid)).location.directory)
           }
         }
-        // A move claims the session in its new directory with a prompt hook of its own.
         const moves = distinct(events2(res.records, "session.moved")).filter((m) => m.data.data.location?.directory && m.data.data.location.directory !== m.data.location.directory)
         expect(res.hooks.filter((h) => h.event === "opencode-prompt").length).toBe(hooks2(res.records, "session.prompt").length + moves.length)
         expect(named(res.logs, "opencode.user_prompt").length).toBe(hooks2(res.records, "session.prompt").length)
@@ -1876,7 +1749,6 @@ describe("every 2.x case", () => {
         expect(res.hooks.filter((h) => h.event === "opencode-idle").length).toBe(ends.length)
         expect(res.warnings).toEqual([])
 
-        // Calls: one chat span per step, with OpenCode's own identity, usage and times.
         const calls = chats(res.spans).filter((s) => !kindOf(s))
         const expected = new Map(res.processes.flatMap((p) => [...stepCalls(p.items)]))
         expect(calls.map((s) => A(s)["opencode.call.id"]).sort()).toEqual([...expected.keys()].sort())
@@ -1901,15 +1773,11 @@ describe("every 2.x case", () => {
           }
         }
 
-        // A reader that orders a session by time finds every call under the prompt that asked
-        // for it: no span of a turn, and no title call a prompt started, begins before the
-        // prompt's own time. The plugin's clock here is the capture's (replayProcess2).
         const ms = (ns) => Number(BigInt(ns) / 1000000n)
         for (const record of named(res.logs, "opencode.user_prompt")) {
           const id = A(record)["opencode.message.id"]
           const mine = res.spans.filter((sp) => sessionOf(sp) === sessionOf(record) && (A(sp)["opencode.parent_message.id"] === id || A(sp)["opencode.call.id"] === "title:" + id))
           for (const sp of mine) expect(ms(sp.startTimeUnixNano)).toBeGreaterThanOrEqual(ms(record.timeUnixNano))
-          // And the prompt carries the moment it was asked: the probe saw the hook then.
           const hook = hooks2(res.records, "session.prompt").find((h) => h.data.messageID === id)
           const asked = typeof hook.at === "number" ? hook.at : Date.parse(hook.at)
           if (!hook.data.prompt.files?.length) expect(ms(record.timeUnixNano) - asked).toBeLessThan(50)
@@ -1923,9 +1791,6 @@ describe("every 2.x case", () => {
   }
 })
 
-// The fault this guards against was seen in a real session: terma's claim took about 20 ms,
-// OpenCode started the first step inside that time, and the prompt, stamped once the claim
-// was done, came out later than the call it had started.
 for (const label of ["2.4.1/01-plain", "2.4.1/02-tools", "2.4.1/09-subagent", "scripted 2.0.0/sub"]) {
   test(
     `${label}, at the session's own pace with a claim that takes a while: every prompt comes before the calls it starts`,
@@ -1944,16 +1809,10 @@ for (const label of ["2.4.1/01-plain", "2.4.1/02-tools", "2.4.1/09-subagent", "s
           expect(ms(sp.startTimeUnixNano)).toBeGreaterThanOrEqual(ms(record.timeUnixNano))
           expect(ms(sp.endTimeUnixNano)).toBeGreaterThanOrEqual(ms(sp.startTimeUnixNano))
         }
-        // The claim did hold this prompt back: it is later than the moment it was asked.
         const hook = hooks2(res.records, "session.prompt").find((h) => h.data.messageID === id)
         if (ms(record.timeUnixNano) - (typeof hook.at === "number" ? hook.at : Date.parse(hook.at)) >= 40) held++
       }
       expect(held).toBeGreaterThan(0)
-      // Usage is OpenCode's own, as in the unpaced replay, and so is every end, except that of
-      // a call that ended while its session was still being claimed: that one is held to its
-      // prompt. Which calls those are depends on how long the claim took on this machine (the
-      // subagent's call in 2.0.0/sub ends 50 ms after its prompt), so the rule is asserted
-      // whichever way it fell.
       const plain = await replayed2(label)
       const stamps = new Map(prompts.map((r) => [sessionOf(r) + " " + A(r)["opencode.message.id"], BigInt(r.timeUnixNano)]))
       const idOf = (sp) => A(sp)["opencode.call.id"] ?? A(sp)["gen_ai.tool.call.id"]
@@ -1967,8 +1826,6 @@ for (const label of ["2.4.1/01-plain", "2.4.1/02-tools", "2.4.1/09-subagent", "s
     REPLAY_TIMEOUT,
   )
 }
-
-// --- per 2.x case -------------------------------------------------------------------
 
 test("2.4.1 01-plain: the prompt, the title, and the title call with exactly its own usage", async () => {
   const res = await replayed2("2.4.1/01-plain")
@@ -2046,7 +1903,6 @@ for (const v of ["2.0.0", "2.4.1"]) {
 
     const always = await replayed2(`scripted ${v}/always`)
     const failed = chats(always.spans).filter((s) => !kindOf(s))
-    // 2.0.0 gave up after five attempts; the 2.4.1 capture ended while it still retried.
     expect(failed.length).toBe(v === "2.0.0" ? 1 : 0)
     if (failed.length > 0) {
       expect(failed[0].status).toEqual({ code: 2 })
@@ -2109,7 +1965,6 @@ for (const v of ["2.0.0", "2.4.1"]) {
     for (const f of files) expect(f.startsWith(dir + "/")).toBe(true)
     const write = spans.find((s) => A(s)["gen_ai.tool.name"] === "write")
     expect(A(write)["opencode.tool.files"]).toEqual([dir + "/rel-new.txt"])
-    // Only the edits that completed report a file edit.
     const completedEdits = spans.filter((s) => ["write", "edit", "patch"].includes(A(s)["gen_ai.tool.name"]) && A(s)["opencode.tool.status"] === "completed")
     const failedEdits = spans.filter((s) => ["write", "edit", "patch"].includes(A(s)["gen_ai.tool.name"]) && A(s)["opencode.tool.status"] !== "completed")
     expect(failedEdits.length).toBeGreaterThan(0)
@@ -2134,7 +1989,6 @@ test("2.4.1 05-mcp: the execute call from the events, each MCP call in it from t
   expect(fail["opencode.tool.status"]).toBe("error")
   expect(fail["gen_ai.tool.call.result"]).toBe("capture MCP failure on purpose")
   expect(byName.capture_fail.status).toEqual({ code: 2 })
-  // Each is in the step's turn.
   const [p] = hooks2(res.records, "session.prompt")
   for (const s of Object.values(byName)) expect(A(s)["opencode.parent_message.id"]).toBe(p.data.messageID)
 }, REPLAY_TIMEOUT)
@@ -2182,15 +2036,12 @@ for (const label of ["2.4.1/09-subagent", "scripted 2.0.0/sub", "scripted 2.4.1/
     }
     expect(res.hooks.find((h) => h.payload.session_id === child).event).toBe("opencode-session-start")
     if (res.processes.length > 1) {
-      // The child resumed alone in a new process still names its parent, and the parent,
-      // first seen there through an event, is claimed from its own record.
       const second = res.processes[1]
       const childCalls = chats(second.spans).filter((s) => sessionOf(s) === child)
       expect(childCalls.length).toBeGreaterThan(0)
       for (const s of childCalls) expect(A(s)["opencode.parent_session.id"]).toBe(parent)
       const claims = second.hooks.filter((h) => h.event === "opencode-session-start")
       expect(claims.find((h) => h.payload.session_id === child)?.payload).toEqual({ session_id: child, cwd: "/home/user/work/sub", parent_session_id: parent })
-      // 2.4.1 tells the parent the child finished; 2.0.0 does not, and the parent stays unseen.
       const parentSeen = second.items.some(({ rec }) => sessionOf2(rec) === parent && rec.kind === "event")
       expect(parentSeen).toBe(label.includes("2.4.1"))
       if (parentSeen) expect(claims.find((h) => h.payload.session_id === parent)?.payload).toEqual({ session_id: parent, cwd: "/home/user/work/sub" })
@@ -2252,10 +2103,8 @@ test("scripted 2.4.1 compact: a failed compaction is one failed span that keeps 
   expect(t.input).toBeGreaterThan(0)
   expect(c["gen_ai.usage.input_tokens"]).toBe(t.input)
   expect(c["gen_ai.usage.output_tokens"]).toBe(t.output)
-  // Zeros are not a usage.
   expect(failed.data.data.cost).toBe(0)
   expect(c["gen_ai.usage.total_cost"]).toBeUndefined()
-  // The title never arrived: its call is sent at close, without usage.
   const titleCalls = chats(res.spans).filter((s) => kindOf(s) === "title")
   expect(titleCalls.length).toBe(1)
   for (const key of Object.keys(A(titleCalls[0]))) expect(key).not.toMatch(/usage/)
@@ -2273,7 +2122,6 @@ test("2.4.1 10-resume-fork: each process claims its session and exports only its
   }
   const ids = res.spans.map((s) => s.spanId)
   expect(new Set(ids).size).toBe(ids.length)
-  // The resumed processes title the session from its record, once each.
   for (const p of res.processes.slice(1, 3)) expect(named(p.logs, "opencode.session.title").map((r) => r.body.stringValue)).toEqual(["Kiwi word request"])
 }, REPLAY_TIMEOUT)
 
@@ -2291,29 +2139,23 @@ test("scripted 2.4.1 svc: a queued prompt waits for its delivery; a moved sessio
   const res = await replayed2("scripted 2.4.1/svc")
   const prompts = hooks2(res.records, "session.prompt").map((r) => r.data.messageID)
   const calls = chats(res.spans).filter((s) => !kindOf(s))
-  // The second prompt was asked while the first step ran: that step stays in the first turn.
   const [firstStep] = events2(res.records, "session.step.started")
   const first = calls.find((s) => A(s)["opencode.call.id"] === firstStep.data.data.assistantMessageID)
   expect(A(first)["opencode.parent_message.id"]).toBe(prompts[0])
   const toolSpan = tools(res.spans).find((s) => A(s)["gen_ai.tool.call.id"].startsWith(firstStep.data.data.assistantMessageID + ":"))
   expect(A(toolSpan)["opencode.parent_message.id"]).toBe(prompts[0])
   expect(new Set(calls.map((s) => A(s)["opencode.parent_message.id"])).has(prompts[1])).toBe(true)
-  // The move: the hooks after it run in the new directory.
   const [moved] = events2(res.records, "session.moved")
   const to = moved.data.data.location.directory
   expect(moved.data.location.directory).not.toBe(to)
   const promptHooks = res.hooks.filter((h) => h.event === "opencode-prompt")
   expect(promptHooks.at(0).payload.cwd).toBe(moved.data.location.directory)
   expect(promptHooks.at(-1).payload.cwd).toBe(to)
-  // The rename by hand is a title like any other.
   expect(named(res.logs, "opencode.session.title").map((r) => r.body.stringValue)).toContain("Renamed by hand")
 }, REPLAY_TIMEOUT)
 
-// --- 2.x unit -----------------------------------------------------------------------
-
 let evt2 = 0
 const sid2 = "ses_two"
-// One OpenCode 2 event for the session, at OpenCode time `created`.
 const e2 = (type, created, data = {}, directory = "/repo") => ({ id: "evt_unit" + ++evt2, created, type, location: { directory }, data: { sessionID: sid2, ...data } })
 const record2 = (extra = {}) => ({ id: sid2, projectID: "prj", cost: 0, tokens: structuredClone(ZERO_TOKENS), time: { created: 1000, updated: 1000 }, location: { directory: "/repo" }, ...extra })
 
@@ -2362,7 +2204,6 @@ test("a prompt queued while a step runs: that step stays in its own turn", async
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "first" } })
   await oc.event(e2("session.inbox.delivered", 1100, { inboxID: "msg_A" }))
   await oc.event(e2("session.step.started", 1200, { assistantMessageID: "msg_s1", agent: "build", model: { id: "m1", providerID: "p1" }, started: 1200 }))
-  // Prompt B is asked now and delivered only after step 1 ended.
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_B", prompt: { text: "second" } })
   await oc.event(e2("session.tool.input.started", 1300, { assistantMessageID: "msg_s1", id: "c1", name: "glob" }))
   await oc.event(e2("session.tool.called", 1310, { assistantMessageID: "msg_s1", id: "c1", input: { pattern: "*.txt" } }))
@@ -2380,7 +2221,6 @@ test("a turn the harness starts itself stays in the last prompt's turn", async (
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "first" } })
   await oc.event(e2("session.inbox.delivered", 1100, { inboxID: "msg_A" }))
   await each(step2(oc, "msg_s1", { start: 1200, end: 1300 }))
-  // A background result is delivered: it is no prompt.
   await oc.event(e2("session.inbox.delivered", 1400, { inboxID: "msg_background" }))
   await each(step2(oc, "msg_s2", { start: 1500, end: 1600 }))
   await close()
@@ -2485,7 +2325,6 @@ test("a session OpenCode cannot describe, and whose creation was not seen, expor
 test("a session that moves claims its new directory; an event's own location moves nothing", async () => {
   const { r, oc, close } = await start2({}, { get: (id) => record2({ id, location: { directory: "/repo-a" } }) })
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "one" } })
-  // The moved event's own location is still the old directory.
   await oc.event({ ...e2("session.moved", 1500, { location: { directory: "/repo-b" }, subpath: "" }, "/repo-a") })
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_B", prompt: { text: "two" } })
   await oc.event(e2("session.inbox.delivered", 1600, { inboxID: "msg_B" }, "/repo-b"))
@@ -2493,7 +2332,6 @@ test("a session that moves claims its new directory; an event's own location mov
   await oc.event(e2("session.tool.input.started", 1710, { assistantMessageID: "msg_s1", id: "c1", name: "write" }, "/repo-b"))
   await oc.event(e2("session.tool.called", 1720, { assistantMessageID: "msg_s1", id: "c1", input: { path: "x.txt", content: "x" } }, "/repo-b"))
   await oc.event(e2("session.tool.success", 1730, { assistantMessageID: "msg_s1", id: "c1", content: [{ type: "text", text: "ok" }] }, "/repo-b"))
-  // An event that merely carries another directory.
   await oc.event(e2("session.text.ended", 1740, { assistantMessageID: "msg_s1", ordinal: 0, text: "done" }, "/elsewhere"))
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_C", prompt: { text: "three" } })
   await close()
@@ -2501,7 +2339,6 @@ test("a session that moves claims its new directory; an event's own location mov
   expect(calls).toEqual([
     ["opencode-session-start", "/repo-a"],
     ["opencode-prompt", "/repo-a"],
-    // The move claims the session where it went, before anything more of it leaves.
     ["opencode-prompt", "/repo-b"],
     ["opencode-prompt", "/repo-b"],
     ["opencode-file-edit", "/repo-b"],
@@ -2607,26 +2444,21 @@ describe("content switches on OpenCode 2", () => {
   })
 })
 
-// --- files a prompt attaches, a moved file, a person's own shell command --------------
-
 for (const v of ["2.0.0", "2.4.1"]) {
   test(`scripted ${v} svc2: a prompt with an attached file is the person's own text; a moved file names both paths; the person's shell command is no call`, async () => {
     const res = await replayed2(`scripted ${v}/svc2`)
     const attached = hooks2(res.records, "session.prompt").filter((r) => r.data.prompt.files?.length)
     expect(attached.length).toBe(2)
-    // The prompt is the person's own text: the file's content is in no record.
     for (const r of [...res.logs, ...res.spans]) expect(JSON.stringify(r)).not.toContain("ATTACHED-FILE-CANARY")
     expect(named(res.logs, "opencode.user_prompt").map((r) => r.body.stringValue)).toContain("Summarize @attach.txt please.")
     expect(res.hooks.filter((h) => h.event === "opencode-tool-reach")).toEqual([])
 
-    // The patch that moved notes.txt to moved.txt names both; the one that added and deleted, each.
     const dir = res.answer(sessionOf2(attached[0]), 0).location.directory
     const patches = tools(res.spans).filter((sp) => sp.name === "execute_tool patch").map((sp) => A(sp)["opencode.tool.files"].slice().sort())
     expect(patches).toEqual([[join(dir, "moved.txt"), join(dir, "notes.txt")], [join(dir, "added.txt"), join(dir, "calc.py")]])
     const edits = res.hooks.filter((h) => h.event === "opencode-file-edit").map((h) => h.payload.files.slice().sort())
     expect(edits).toEqual(patches)
 
-    // The shell command the person ran made no model call or tool span.
     expect(distinct(events2(res.records, "session.shell.started")).length).toBe(1)
     expect(tools(res.spans).every((sp) => sp.name === "execute_tool patch")).toBe(true)
   }, REPLAY_TIMEOUT)
@@ -2642,7 +2474,6 @@ test("an image pasted from the clipboard is the person's own input: the session 
   expect(named(r.logs(), "opencode.user_prompt").map((l) => l.body.stringValue)).toEqual(["What is in the screenshot?"])
   expect(chats(r.spans()).length).toBe(1)
   expect(r.terma.calls().map((c) => c.event)).toEqual(["opencode-session-start", "opencode-prompt"])
-  // Nothing of the image leaves.
   expect(JSON.stringify(r.requests())).not.toContain("iVBORw0KGgo")
 })
 
@@ -2658,10 +2489,8 @@ test("after a move every prompt carries its own time, later than the move", asyn
   await close()
   const at = Object.fromEntries(named(r.logs(), "opencode.user_prompt").map((l) => [A(l)["opencode.message.id"], Number(BigInt(l.timeUnixNano) / 1000000n)]))
   expect(Object.keys(at)).toEqual(["msg_A", "msg_B", "msg_C"])
-  // The third prompt is not stamped at the move: it was asked well after it.
   expect(at.msg_C).toBeGreaterThan(asked)
   expect(at.msg_C).toBeGreaterThan(at.msg_B)
-  // Two prompts asked apart never share the move's time.
   expect(new Set(Object.values(at)).size).toBe(3)
 })
 
@@ -2670,7 +2499,6 @@ test("a move there and back, the first arriving before the session's record, lea
   mkdirSync(join(quiet, ".git"))
   mkdirSync(join(quiet, ".opencode"))
   writeFileSync(join(quiet, ".opencode", "terma.json"), JSON.stringify({ includePrompts: false }))
-  // The claim takes a while, so the move back arrives while the first move still waits.
   const { r, oc, close } = await start2({}, { get: (id) => record2({ id, location: { directory: quiet } }), terma: { delayed: { "opencode-session-start": 0.2 } } })
   const first = oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "PROMPT-ONE" } })
   await oc.event(e2("session.moved", 1500, { location: { directory: "/repo-open" }, subpath: "" }, quiet))
@@ -2678,9 +2506,7 @@ test("a move there and back, the first arriving before the session's record, lea
   const second = oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_B", prompt: { text: "PROMPT-TWO" } })
   await Promise.all([first, second])
   await close()
-  // Asked in the withholding repository before the moves, and in it again after them.
   expect(named(r.logs(), "opencode.user_prompt").map((l) => l.body.stringValue)).toEqual(["", ""])
-  // Each move claims the session where it went, in turn.
   expect(r.terma.calls().filter((c) => c.event === "opencode-prompt").map((c) => c.payload.cwd)).toEqual([quiet, "/repo-open", quiet, quiet])
 }, 15_000)
 
@@ -2689,7 +2515,6 @@ test("a move that arrives before the session's record: what was asked before it 
   mkdirSync(join(quiet, ".git"))
   mkdirSync(join(quiet, ".opencode"))
   writeFileSync(join(quiet, ".opencode", "terma.json"), JSON.stringify({ includePrompts: false }))
-  // OpenCode answers the lookup after the move: its record already names the new directory.
   let release
   const answered = new Promise((done) => {
     release = done
@@ -2712,12 +2537,9 @@ test("a prompt is stamped no earlier than its session's claim, and the calls it 
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "hi" } })
   await oc.hook("session.title", { sessionID: sid2, model: { id: "m-title", providerID: "p1" } })
   await oc.event(e2("session.inbox.delivered", asked + 5, { inboxID: "msg_A" }))
-  // OpenCode started the step while terma was still claiming the session.
   await each(step2(oc, "msg_s1", { start: asked + 20, end: asked + 400 }))
   await oc.event(e2("session.renamed", asked + 410, { title: "A real title" }))
   await quiet2()
-  // With the claim made and nothing ahead of it, a prompt carries the moment it was asked,
-  // and the step it starts keeps OpenCode's own time.
   const again = Date.now()
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_B", prompt: { text: "more" } })
   await oc.event(e2("session.inbox.delivered", again + 5, { inboxID: "msg_B" }))
@@ -2727,14 +2549,11 @@ test("a prompt is stamped no earlier than its session's claim, and the calls it 
   const claimed = Math.floor(finishedAt(r.dir, "opencode-session-start"))
   const prompts = named(r.logs(), "opencode.user_prompt")
   const first = prompts.find((l) => A(l)["opencode.message.id"] === "msg_A")
-  // The relay files a record under the claim in force at its time: the prompt is not earlier.
   expect(ms(first.timeUnixNano)).toBeGreaterThanOrEqual(asked + 200)
   expect(ms(first.timeUnixNano)).toBeGreaterThanOrEqual(claimed)
   const turn1 = r.spans().filter((sp) => A(sp)["opencode.parent_message.id"] === "msg_A" || kindOf(sp) === "title")
   expect(turn1.map((sp) => sp.name).sort()).toEqual(["chat m-title", "chat m1"])
   for (const sp of turn1) expect(ms(sp.startTimeUnixNano)).toBeGreaterThanOrEqual(ms(first.timeUnixNano))
-  // Only the start moved, and no further than the prompt: the step ends when OpenCode said
-  // (or at its prompt, on a machine so slow that the claim outlasted the whole step).
   const call1 = chats(turn1).find((sp) => !kindOf(sp))
   expect(ms(call1.startTimeUnixNano)).toBe(ms(first.timeUnixNano))
   expect(ms(call1.endTimeUnixNano)).toBe(Math.max(asked + 400, ms(first.timeUnixNano)))
@@ -2746,8 +2565,6 @@ test("a prompt is stamped no earlier than its session's claim, and the calls it 
   expect(ms(call2.startTimeUnixNano)).toBe(again + 20)
 })
 
-// Seen on 2.4.1 in a resumed run: OpenCode does not wait for the claim, and a fast call
-// can run and end while terma is still claiming the session.
 test("a call that ends while its session is still being claimed is held to its prompt, start and end", async () => {
   const { r, oc, close } = await start2({}, { terma: { delayed: { "opencode-session-start": 0.2 } } })
   const ms = (ns) => Number(BigInt(ns) / 1000000n)
@@ -2756,7 +2573,6 @@ test("a call that ends while its session is still being claimed is held to its p
   await oc.hook("session.title", { sessionID: sid2, model: { id: "m-title", providerID: "p1" } })
   await oc.event(e2("session.inbox.delivered", asked + 5, { inboxID: "msg_A" }))
   await each(step2(oc, "msg_s1", { start: asked + 20, end: asked + 100 }))
-  // The title call is as fast: its title arrives during the claim too.
   await oc.event(e2("session.renamed", asked + 60, { title: "A real title" }))
   await close()
 
@@ -2773,8 +2589,6 @@ test("a call that ends while its session is still being claimed is held to its p
   expect(ms(t.timeUnixNano)).toBeGreaterThanOrEqual(at)
 })
 
-// A resumed session's title comes with its record, read before the claim. It keeps the time
-// it was seen: the relay judges it by that. The prompt is held to the claim.
 test("a resumed session's title read before its claim keeps its time; its prompt is stamped after the claim; a later rename keeps its time", async () => {
   const { r, oc, close } = await start2({}, { get: (id) => (id === sid2 ? record2({ title: "Resumed title" }) : null), terma: { delayed: { "opencode-session-start": 0.2 } } })
   const ms = (ns) => Number(BigInt(ns) / 1000000n)
@@ -2783,7 +2597,6 @@ test("a resumed session's title read before its claim keeps its time; its prompt
   await oc.event(e2("session.inbox.delivered", asked + 5, { inboxID: "msg_A" }))
   await each(step2(oc, "msg_s1", { start: asked + 20, end: asked + 400 }))
   await quiet2()
-  // Once claimed: the rename's own time.
   const renamed = Date.now() + 50
   await oc.event(e2("session.renamed", renamed, { title: "A new title" }))
   await close()
@@ -2829,7 +2642,6 @@ test("a rename right behind a move is stamped after the move's claim, not at its
   await oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "one" } })
   const before = Date.now()
   await oc.event(e2("session.moved", before, { location: { directory: "/repo-b" }, subpath: "" }, "/repo-a"))
-  // OpenCode's own time for the rename is before the claim in the new directory finished.
   await oc.event(e2("session.renamed", before + 1, { title: "Renamed after the move" }, "/repo-b"))
   await close()
   const [t] = named(r.logs(), "opencode.session.title")
@@ -2866,20 +2678,14 @@ test("a session that moves takes its new repository's own policy, from the move 
   mkdirSync(join(quiet, ".git"))
   mkdirSync(join(quiet, ".opencode"))
   writeFileSync(join(quiet, ".opencode", "terma.json"), JSON.stringify({ includePrompts: false }))
-  // Into a repository that withholds prompts, and out of one: the prompt asked before the
-  // move leaves under the old repository's rule, the one after under the new.
-  // Twice each: with the session's record already there when the move arrives, and with the
-  // move arriving while the first prompt, and the record it asked for, are still on their way.
   for (const known of [true, false]) {
     for (const [from, to, want] of [
       ["/repo-a", quiet, [["PROMPT-ONE", 10], ["", 10]]],
       [quiet, "/repo-a", [["", 10], ["PROMPT-TWO", 10]]],
     ]) {
-      // OpenCode 2 sets a copy up for the directory its sessions run in.
       const { r, oc, close } = await start2({}, { directory: from, get: (id) => record2({ id, location: { directory: from } }) })
       if (known) await oc.event(e2("session.inbox.delivered", 1000, { inboxID: "msg_none" }, from))
       const first = oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "PROMPT-ONE" } })
-      // The plugin has the move, and has not applied it yet, when the next prompt is asked.
       await oc.event(e2("session.moved", 1500, { location: { directory: to }, subpath: "" }, from))
       const second = oc.hook("session.prompt", { sessionID: sid2, messageID: "msg_B", prompt: { text: "PROMPT-TWO" } })
       await Promise.all([first, second])
@@ -2958,7 +2764,6 @@ test("a directory's copy that reloads closes its own sessions' pending title cal
   const b = fakeCtx2({ directory: "/b", get })
   const cleanupA = await (await load(r.config)).default.setup(a.ctx)
   const cleanupB = await (await load(r.config, { keep: true })).default.setup(b.ctx)
-  // The session runs in /b; /a's subscription is the first to see it.
   await a.event(e2("session.created", 1000, { location: { directory: "/b" }, version: "2.4.1" }, "/b"))
   await b.hook("session.prompt", { sessionID: sid2, messageID: "msg_A", prompt: { text: "hi" } })
   await b.hook("session.title", { sessionID: sid2, model: { id: "m-title", providerID: "p1" } })
@@ -2972,13 +2777,6 @@ test("a directory's copy that reloads closes its own sessions' pending title cal
   const calls = chats(r.spans()).filter((sp) => kindOf(sp) === "title")
   expect(calls.map((sp) => A(sp)["gen_ai.usage.input_tokens"])).toEqual([7])
 })
-
-// --- one scenario through both entries ----------------------------------------------
-//
-// The same session written once as plain data, rendered as OpenCode 1 hooks and events
-// for `server` and as OpenCode 2 ones for `setup`, with the same ids, times, tokens and
-// cost. The wire and the hook calls must be the same but for the differences each major
-// cannot avoid, named one by one below.
 
 const SAME = {
   id: "ses_same",
@@ -3024,8 +2822,6 @@ async function sameThrough1() {
   const mod = await load(r.config)
   const h = await mod.default.server({ client: fakeClient(null), directory: SAME.directory, worktree: SAME.directory })
   const info = { id: SAME.id, directory: SAME.directory, version: "1.19.6", title: "New session - 2026-11-25T00:00:00.000Z", time: { created: SAME.created } }
-  // The prompt is stamped no earlier than the session's claim, which in this scenario is
-  // done at the prompt's moment, as on OpenCode 2.
   const realNow = Date.now
   Date.now = () => SAME.prompt.time
   try {
@@ -3071,8 +2867,6 @@ async function sameThrough2() {
     const t = { input: totals.input, output: totals.output, reasoning: totals.reasoning, cache: { read: totals.read, write: totals.write } }
     return e("session.usage.updated", created, { cost: totals.cost, tokens: t })
   }
-  // OpenCode 2 gives a prompt no time: the plugin takes it from its own clock, as the hook
-  // fires and as the session's claim is done, which in this scenario is one moment.
   const realNow = Date.now
   Date.now = () => SAME.prompt.time
   try {
@@ -3104,8 +2898,6 @@ async function sameThrough2() {
   return r
 }
 
-// wireOf is what left, in a comparable form: spans by id, records by name and message,
-// hook calls in the order each session made them.
 function wireOf(r) {
   const spans = r
     .spans()
@@ -3118,28 +2910,21 @@ function wireOf(r) {
   return { spans, logs, hooks: r.terma.calls() }
 }
 
-// The differences the two majors cannot avoid, each removed by name.
 function withoutAllowed(w) {
   for (const x of [...w.spans, ...w.logs]) {
-    // Each major names its own version.
     delete x.attributes["opencode.version"]
   }
   for (const l of w.logs) {
     const name = l.attributes["event.name"]
     if (name === "opencode.user_prompt") {
-      // OpenCode 2's prompt hook names no agent, model or provider. Its time is the same:
-      // the moment the prompt was asked.
       for (const k of ["opencode.agent", "gen_ai.request.model", "gen_ai.provider.name"]) delete l.attributes[k]
     }
-    // An OpenCode 1 title change carries no time.
     if (name === "opencode.session.title") delete l.time
   }
   for (const s of w.spans) {
-    // OpenCode 1 cannot read the title call's usage.
     if (s.attributes["opencode.call.kind"] === "title") {
       for (const k of Object.keys(s.attributes)) if (/usage/.test(k)) delete s.attributes[k]
     }
-    // OpenCode 2 gives a tool call no title.
     delete s.attributes["opencode.tool.title"]
   }
   return w
@@ -3153,8 +2938,6 @@ test("one scenario through both entries gives the same wire and the same hook ca
   expect(one.spans.length).toBe(5)
   expect(two.logs.length).toBe(2)
 
-  // Two more differences, asserted rather than removed. Each major names a file argument its
-  // own way (filePath, path), so the arguments differ in that name and nothing else.
   for (const [a, b] of one.spans.map((s, i) => [s.attributes, two.spans[i].attributes])) {
     if (a["gen_ai.tool.call.arguments"] === undefined) continue
     const { filePath, ...rest } = JSON.parse(a["gen_ai.tool.call.arguments"])
@@ -3162,9 +2945,6 @@ test("one scenario through both entries gives the same wire and the same hook ca
     delete a["gen_ai.tool.call.arguments"]
     delete b["gen_ai.tool.call.arguments"]
   }
-  // The title call starts when the plugin sees the request, on its own clock in both; it ends
-  // at the rename's time on OpenCode 2 (never before it began) and on the plugin's clock on
-  // OpenCode 1.
   const titleCall = (w) => w.spans.find((s) => s.attributes["opencode.call.kind"] === "title")
   const clock = (ns) => Number(BigInt(ns) / 1000000n)
   for (const w of [one, two]) {

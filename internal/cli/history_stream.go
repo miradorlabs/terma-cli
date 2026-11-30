@@ -15,32 +15,18 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
-// The --json-stream lines of `terma history upload`, read by Terma Desktop.
 const (
-	// historyLineStart opens the run: what it asked for, and which agents have history
-	// terma can read (agents[].history).
-	historyLineStart = "start"
-	// historyLineDiscover is discovery done: files found, and sessions left out by reason.
-	historyLineDiscover = "discover"
-	// historyLineHoldings is one team's server being asked which sessions it holds.
-	historyLineHoldings = "holdings"
-	// historyLinePlan is what is left to send, in all and per team, before any is sent.
-	historyLinePlan = "plan"
-	// historyLineSessionStart is a planned session about to be sent.
-	historyLineSessionStart = "session_start"
-	// historyLineSessionDone is a session sent whole.
-	historyLineSessionDone = "session_done"
-	// historyLineSessionFailed is a session the server rejected; --retry-failed sends it again.
-	historyLineSessionFailed = "session_failed"
-	// historyLineSessionSkipped is a session left out, "reason" one of the skip reasons
-	// the summary counts.
+	historyLineStart          = "start"
+	historyLineDiscover       = "discover"
+	historyLineHoldings       = "holdings"
+	historyLinePlan           = "plan"
+	historyLineSessionStart   = "session_start"
+	historyLineSessionDone    = "session_done"
+	historyLineSessionFailed  = "session_failed"
 	historyLineSessionSkipped = "session_skipped"
-	// historyLineTeamBlocked is a team whose "skipped" remaining sessions wait for another run.
-	historyLineTeamBlocked = "team_blocked"
-	// historyLineSummary carries the Summary object (same schema as -o json) under "summary".
-	historyLineSummary = "summary"
-	// historyLineError ends a run that could not finish: {"code","message"} under "error".
-	historyLineError = "error"
+	historyLineTeamBlocked    = "team_blocked"
+	historyLineSummary        = "summary"
+	historyLineError          = "error"
 )
 
 type historyStreamAgent struct {
@@ -82,14 +68,13 @@ type historyStreamPlan struct {
 }
 
 type historyStreamSession struct {
-	Type string `json:"type"`
-	// Index numbers the session within the plan, of Total.
-	Index int `json:"index"`
-	Total int `json:"total"`
+	Type  string `json:"type"`
+	Index int    `json:"index"`
+	Total int    `json:"total"`
 	historyStreamTeam
 	SourceSystem string `json:"source_system"`
 	SessionID    string `json:"session_id"`
-	SourceBytes  int64  `json:"source_bytes"` // 0 when the session's files could not be read
+	SourceBytes  int64  `json:"source_bytes"`
 	Records      *int   `json:"records,omitempty"`
 	SentBytes    *int64 `json:"sent_bytes,omitempty"`
 	Reason       string `json:"reason,omitempty"`
@@ -125,11 +110,8 @@ type streamWriteReq struct {
 }
 
 const (
-	// historyStreamVersion is incremented only for breaking schema changes to --json-stream.
 	historyStreamVersion = 1
-	// cancelGracePeriod bounds how long a post-cancel stdout write waits before giving up
-	// on a stalled pipe so upload.lock cannot remain held.
-	cancelGracePeriod = 250 * time.Millisecond
+	cancelGracePeriod    = 250 * time.Millisecond
 )
 
 type streamAfterKey struct{}
@@ -141,11 +123,6 @@ func defaultStreamAfter(d time.Duration) (<-chan time.Time, func()) {
 	return t.C, func() { t.Stop() }
 }
 
-// historyStream writes --json-stream lines through one dedicated writer goroutine. Before
-// ctx is cancelled, writes block normally; once ctx is cancelled, any in-flight write and
-// the final line each get a bounded cancelGracePeriod attempt before giving up so a
-// stalled pipe cannot keep upload.lock held. A non-cancel write error cancels onWriteErr
-// so the upload stops immediately.
 type historyStream struct {
 	ctx          context.Context
 	w            io.Writer
@@ -264,8 +241,6 @@ func (s *historyStream) write(v any, final bool) bool {
 	}()
 
 	if s.gaveUp {
-		// An earlier write timed out after cancel; give this final line one bounded
-		// attempt from submission for the writer to come free and deliver it.
 		startGrace()
 		select {
 		case s.reqs <- req:
@@ -303,8 +278,6 @@ func (s *historyStream) write(v any, final bool) bool {
 	}
 }
 
-// awaitWriteOrGrace takes the writer's acknowledgement whenever it is ready alongside
-// deadline so a line whose bytes were fully delivered always counts as written.
 func awaitWriteOrGrace(done <-chan error, deadline <-chan time.Time) (err error, timedOut bool) {
 	select {
 	case err = <-done:
@@ -390,7 +363,6 @@ func (s *historyStream) summary(sum history.Summary) {
 	s.finalWritten = s.write(historyStreamSummary{Type: historyLineSummary, Summary: sum}, true)
 }
 
-// fail writes err as the run's last line on stdout and ends with err's exit code.
 func (s *historyStream) fail(err error) error {
 	code, exit := historyErrorOf(err)
 	s.finalWritten = s.write(historyStreamError{Type: historyLineError, Error: historyStreamFailure{Code: code, Message: err.Error()}}, true)

@@ -100,15 +100,11 @@ release.`,
 	cmd.Flags().BoolVar(&force, "force", false, "replace a source/development build with the latest published release")
 	cmd.Flags().StringVar(&automatic, "auto", "", "automatic updates: on, off, or status (default: on)")
 	cmd.Flags().BoolVar(&refresh, "refresh", false, "only refresh what terma installed on this machine (agents' status lines and plugins, the relay's service) to this version; runs by itself after an update")
-	// The new binary runs `update --refresh` after an upgrade; people run plain `update`.
 	_ = cmd.Flags().MarkHidden("refresh")
 	cmd.MarkFlagsMutuallyExclusive("auto", "check", "force", "refresh")
 	return cmd
 }
 
-// updatesSummary is how the terma install describes gets new releases, with automatic
-// updates on or off (auto): what setup and doctor say. It follows the relay's own rule
-// (selfupdate.Install.Automatic), so it never promises an update the relay would not make.
 func updatesSummary(install selfupdate.Install, auto bool) string {
 	m := install.Manager
 	unsupported := install.Automatic(selfupdate.Preferences{Auto: true}, func(string) string { return "" }) == semconv.TermaUpdateAutoUnsupported
@@ -116,12 +112,10 @@ func updatesSummary(install selfupdate.Install, auto bool) string {
 	case install.Method == semconv.TermaInstallMethodSource:
 		return "never for a development build: `terma update --force` installs the latest release"
 	case unsupported && install.CanUpdate() && m.Name != "":
-		// Another user's Homebrew, or a root-owned npm prefix.
 		return "through " + m.Name + ", run by a user who may write where it installed terma: `" + m.Command + "`"
 	case unsupported && m.Name != "":
 		return "through " + m.Name + ": `" + m.Command + "`"
 	case unsupported && install.CanUpdate():
-		// It may not write where it is installed, as when installed with sudo.
 		return "when you run `terma update` as a user who may write in " + filepath.Dir(install.Exe)
 	case unsupported:
 		return "by hand: download each new release from https://github.com/" + selfupdate.Repo + "/releases"
@@ -136,19 +130,12 @@ func updatesSummary(install selfupdate.Install, auto bool) string {
 	return "automatically: terma installs each new release in the background"
 }
 
-// Update phase bounds; a package manager may update its taps first, which takes minutes.
-// The refresh may restart the relay's service, which waits for the old relay to stop
-// (service.RestartWait, the longest stop wait on any platform), and has a minute for the
-// rest of its work.
 const (
 	downloadTimeout = 2 * time.Minute
 	upgradeTimeout  = selfupdate.UpgradeTimeout
 	refreshTimeout  = service.RestartWait + time.Minute
 )
 
-// updateOrRefresh is `terma update`: when there is nothing newer to install, this version's
-// refresh is the update, so running it again always brings what terma installed up to date.
-// A failed check or install refreshes nothing: its error is the whole answer.
 func (app *App) updateOrRefresh(ctx context.Context, client *selfupdate.Client, dir, exe string, out io.Writer, check, force bool) error {
 	installing, err := app.runUpdate(ctx, client, dir, exe, out, check, force)
 	if installing || check || err != nil {
@@ -157,11 +144,7 @@ func (app *App) updateOrRefresh(ctx context.Context, client *selfupdate.Client, 
 	return app.runRefresh(ctx, out)
 }
 
-// runUpdate reports whether it went on to install a newer version, whose own refresh then
-// runs; false with no error means there was nothing newer to install.
 func (app *App) runUpdate(ctx context.Context, client *selfupdate.Client, dir, exe string, out io.Writer, check, force bool) (bool, error) {
-	// Under the caller's lock: the relay may have installed a release since this process
-	// started, in which case its version says nothing about what is installed now.
 	if client.Replaced(exe) {
 		return false, selfupdate.ErrReplaced
 	}
@@ -206,8 +189,6 @@ func (app *App) runUpdate(ctx context.Context, client *selfupdate.Client, dir, e
 		fmt.Fprintf(out, "terma %s → %s available.\n", current, rel.Version())
 		return false, nil
 	}
-	// However terma was installed: the package a package manager would install comes from the
-	// same build as the archives, so asking it now would only install this version again.
 	if cache.Unbuilt {
 		return false, fmt.Errorf("terma %s is published, but %w", rel.Version(), selfupdate.ErrNotReady)
 	}
@@ -227,8 +208,6 @@ func (app *App) runUpdate(ctx context.Context, client *selfupdate.Client, dir, e
 	return true, nil
 }
 
-// upgradeManaged runs the package manager that owns the installation, then the new
-// binary's refresh; without that manager the developer is given the command.
 func (app *App) upgradeManaged(ctx context.Context, m selfupdate.Manager, current, latest string, out io.Writer) error {
 	if m.Project != "" {
 		return fmt.Errorf("this terma is a dependency of the project in %s; run `%s` there", m.Project, m.Command)
@@ -242,13 +221,11 @@ func (app *App) upgradeManaged(ctx context.Context, m selfupdate.Manager, curren
 	if err := app.runUpdateStep(ctx, out, m.Argv...); err != nil {
 		return fmt.Errorf("%s could not upgrade terma (%w); run `%s` yourself", m.Name, err, m.Command)
 	}
-	// Installed by hand, not by a background attempt the relay left running.
 	selfupdate.InstalledByHand(app.stateDir)
 	app.finishUpdate(ctx, m.Terma, out)
 	return nil
 }
 
-// finishUpdate has the new binary run the refresh, since this process is still the old one.
 func (app *App) finishUpdate(ctx context.Context, terma string, out io.Writer) {
 	ctx, cancel := context.WithTimeout(ctx, refreshTimeout)
 	defer cancel()
@@ -258,12 +235,10 @@ func (app *App) finishUpdate(ctx context.Context, terma string, out io.Writer) {
 	}
 }
 
-// runBackgroundStep runs one update program for the relay (selfupdate.RunDetached).
 func runBackgroundStep(ctx context.Context, out io.Writer, argv ...string) error {
 	return selfupdate.RunDetached(ctx, out, os.Environ(), argv...)
 }
 
-// runUpdateStep runs one update program attached to the terminal, so prompts reach the developer.
 func runUpdateStep(ctx context.Context, out io.Writer, argv ...string) error {
 	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, out, os.Stderr

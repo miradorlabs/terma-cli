@@ -40,7 +40,6 @@ func TestResultPage_SuccessAndFailure(t *testing.T) {
 		if strings.Contains(body, "{{") {
 			t.Errorf("%s: a placeholder was left unfilled", tc.name)
 		}
-		// Both icons are in the page; this rule shows the one that matches the note's tone.
 		if !strings.Contains(body, ".success .icon-error, .error .icon-success { display: none; }") {
 			t.Errorf("%s: nothing hides the other outcome's icon", tc.name)
 		}
@@ -58,7 +57,6 @@ func TestResultPage_SuccessAndFailure(t *testing.T) {
 	}
 }
 
-// TestResultPage_LoadsNothing proves the page draws offline: no URL but the inline font, which is the embedded file.
 func TestResultPage_LoadsNothing(t *testing.T) {
 	rec := httptest.NewRecorder()
 	writeSignedIn(rec)
@@ -77,7 +75,6 @@ func TestResultPage_LoadsNothing(t *testing.T) {
 	}
 }
 
-// TestResultPage_EscapesItsText covers markup and a placeholder in the detail: one is escaped, the other left as text.
 func TestResultPage_EscapesItsText(t *testing.T) {
 	rec := httptest.NewRecorder()
 	writeAuthFailed(rec, `<script>x</script>"><img onerror=x> {{font-face}}`)

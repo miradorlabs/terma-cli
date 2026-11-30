@@ -22,7 +22,6 @@ func TestPromptMatchingReconstructsCursorPosition(t *testing.T) {
 
 func TestReplyMatchingReconstructsIncrementalRedraw(t *testing.T) {
 	term := &Terminal{screen: vt10x.New(vt10x.WithSize(80, 24))}
-	// T is already on screen when the update inserts the reply around it.
 	_, _ = term.screen.Write([]byte("\x1b[1;3HT"))
 	term.Consume()
 	update := "\x1b[1;1H⏺ \x1b[1;4HERMA_OK"

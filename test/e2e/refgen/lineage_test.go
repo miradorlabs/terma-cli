@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-// lineageSnap is a build with the given commands (each helped, with its options), settings and
-// variables; nil leaves a part not observed.
 func lineageSnap(version string, cmds map[string][]string, settings []string, env []string) *Snapshot {
 	s := &Snapshot{SchemaVersion: schemaVersion, Harness: "codex", Version: version, CapturedAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)}
 	if cmds != nil {
@@ -56,7 +54,6 @@ func TestLineageRanges(t *testing.T) {
 	l := lineageFrom(
 		lineageSnap("1.0.0", map[string][]string{"codex": {"--old"}}, []string{"model"}, []string{"CODEX_HOME"}),
 		lineageSnap("1.1.0", map[string][]string{"codex": {"--old", "--new"}, "codex exec": {"--json"}}, []string{"model"}, nil),
-		// Not observed: no CLI, no config. It neither ends a range nor starts one.
 		lineageSnap("1.2.0", nil, nil, nil),
 		lineageSnap("1.3.0", map[string][]string{"codex": {"--new"}, "codex exec": {"--json"}}, []string{"model", "approval"}, []string{"CODEX_HOME"}),
 		lineageSnap("1.4.0", map[string][]string{"codex": {"--new", "--old"}}, []string{"approval"}, []string{"CODEX_HOME"}),
@@ -65,16 +62,13 @@ func TestLineageRanges(t *testing.T) {
 		t.Errorf("window = %+v", l.Window)
 	}
 	cases := map[string]LineageItem{
-		// In the oldest build: "or earlier". Gone at 1.3.0 and back at 1.4.0: two ranges.
 		"cli.commands.codex.options.--old": {Kind: kindOption, Ranges: []LineageRange{
 			{Since: "1.0.0", Until: str("1.1.0"), Removed: str("1.3.0")}, {Since: "1.4.0"}}},
 		"cli.commands.codex.options.--new": {Kind: kindOption, SinceBounded: true, Ranges: []LineageRange{{Since: "1.1.0"}}},
 		"cli.commands.codex exec":          {Kind: kindSubcommand, SinceBounded: true, Ranges: []LineageRange{{Since: "1.1.0", Until: str("1.3.0"), Removed: str("1.4.0")}}},
-		// 1.2.0 observed nothing: the range runs through it.
-		"config.options.model":    {Kind: kindSetting, Ranges: []LineageRange{{Since: "1.0.0", Until: str("1.3.0"), Removed: str("1.4.0")}}},
-		"config.options.approval": {Kind: kindSetting, SinceBounded: true, Ranges: []LineageRange{{Since: "1.3.0"}}},
-		// 1.1.0 read no variables and 1.2.0 nothing: neither ends the range.
-		"config.env_vars.CODEX_HOME": {Kind: kindEnvVar, Ranges: []LineageRange{{Since: "1.0.0"}}},
+		"config.options.model":             {Kind: kindSetting, Ranges: []LineageRange{{Since: "1.0.0", Until: str("1.3.0"), Removed: str("1.4.0")}}},
+		"config.options.approval":          {Kind: kindSetting, SinceBounded: true, Ranges: []LineageRange{{Since: "1.3.0"}}},
+		"config.env_vars.CODEX_HOME":       {Kind: kindEnvVar, Ranges: []LineageRange{{Since: "1.0.0"}}},
 	}
 	for id, want := range cases {
 		got := l.Items[id]
@@ -91,8 +85,6 @@ func TestLineageRanges(t *testing.T) {
 	}
 }
 
-// A command whose help was not read says nothing of its options; one gone, where the command
-// that listed it was read, is gone with them.
 func TestLineageUnhelpedCommand(t *testing.T) {
 	a := lineageSnap("1.0.0", map[string][]string{"codex": nil, "codex exec": {"--json"}}, nil, nil)
 	b := lineageSnap("1.1.0", map[string][]string{"codex": nil, "codex exec": nil}, nil, nil)
@@ -107,8 +99,6 @@ func TestLineageUnhelpedCommand(t *testing.T) {
 	}
 }
 
-// A setting a minified reading missed (a nested key, a top-level one marked unobserved) is not
-// observed: no range ends there.
 func TestLineageApproximateSettings(t *testing.T) {
 	snap := func(v string, keys ...string) *Snapshot {
 		s := lineageSnap(v, nil, keys, nil)
@@ -127,8 +117,6 @@ func TestLineageApproximateSettings(t *testing.T) {
 	}
 }
 
-// A render keeps the sources the lineage published before found, and a source makes an item
-// the builds leave open bounded.
 func TestLineageKeepsSources(t *testing.T) {
 	dir := t.TempDir()
 	versions := []string{"1.0.0", "1.1.0"}
@@ -150,7 +138,6 @@ func TestLineageKeepsSources(t *testing.T) {
 	if err := writeJSON(filepath.Join(dir, lineageFile), l); err != nil {
 		t.Fatal(err)
 	}
-	// A later render, with no source to read, keeps it.
 	byVersion["1.2.0"] = lineageSnap("1.2.0", map[string][]string{"codex": {"--old", "--new"}}, nil, nil)
 	if err := writeLineage(dir, "codex", append(versions, "1.2.0"), byVersion, nil); err != nil {
 		t.Fatal(err)
@@ -165,7 +152,6 @@ func TestLineageKeepsSources(t *testing.T) {
 	}
 }
 
-// The same history is the same file, byte for byte, however many times it is rendered.
 func TestLineageDeterministic(t *testing.T) {
 	dir := t.TempDir()
 	byVersion := map[string]*Snapshot{}
@@ -195,9 +181,6 @@ func TestLineageDeterministic(t *testing.T) {
 	}
 }
 
-// A nested setting is no older than its setting: first seen with it where its start is known,
-// it starts there too; one seen later, where nested settings were not read before, stays "or
-// earlier".
 func TestLineageNestedBounded(t *testing.T) {
 	l := &Lineage{Items: map[string]*LineageItem{
 		"config.options.marketplaces":              {Kind: kindSetting, Ranges: []LineageRange{{Since: "2.1.232"}}, SinceBounded: true},

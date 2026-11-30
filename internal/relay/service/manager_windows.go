@@ -15,13 +15,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-// On Windows the service is a per-user Run key value, needing no administrator, that starts
-// the launcher script at every logon.
-
 const runKeyPath = `Software\Microsoft\Windows\CurrentVersion\Run`
 
-// supervisorWait covers a supervisor noticing its launcher changed (a second) and the
-// relay's grace, StopWindow, before the supervisor kills it.
 const supervisorWait = RestartWait
 
 func (m Manager) installWindows(path string) error {
@@ -34,7 +29,7 @@ func (m Manager) installWindows(path string) error {
 	}
 	launcher := []byte(def)
 	if have, err := os.ReadFile(path); err == nil && string(have) == string(launcher) && supervisorRunning(m.RelayDir) {
-		return nil // installed as it is, and running
+		return nil
 	}
 	if err := config.WriteFileAtomic(path, launcher, 0o600); err != nil {
 		return err
@@ -51,7 +46,6 @@ func (m Manager) installWindows(path string) error {
 	if err := key.SetStringValue(m.Name, `"`+wscript+`" //B //Nologo "`+path+`"`); err != nil {
 		return fmt.Errorf("write the Run key: %w", err)
 	}
-	// The replaced launcher's supervisor retires on its own; start this one now, not at next logon.
 	if !waitSupervisorGone(m.RelayDir) {
 		return errors.New("the previous relay supervisor did not stop; the new one starts at the next logon")
 	}
@@ -73,14 +67,12 @@ func (m Manager) removeWindows(path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	// Without its launcher the supervisor stops the relay and exits.
 	if !waitSupervisorGone(m.RelayDir) && m.StopRelay != nil {
 		m.StopRelay()
 	}
 	return nil
 }
 
-// startWindows starts the supervisor the Run key would start at logon, unless one runs.
 func (m Manager) startWindows() error {
 	if supervisorRunning(m.RelayDir) || m.StartSupervisor == nil {
 		return nil

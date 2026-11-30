@@ -10,16 +10,13 @@ import (
 
 var now = time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC)
 
-// authURL is the sign-in environment every test team and its policies were fetched in.
 const authURL = "https://auth.example"
 
-// testAccount and bobAccount are valid 16-hex account keys for routing state tests.
 const (
 	testAccount = "0123456789abcdef"
 	bobAccount  = "fedcba9876543210"
 )
 
-// team is a selected team with a policy validated an hour before now.
 func team(org, id string, entries ...string) Team {
 	return Team{OrganizationID: org, AuthURL: authURL, TeamID: id, Policy: config.Policy{
 		Mode: config.ModeRepo, TeamID: id, OrganizationID: org, AuthURL: authURL, Repositories: entries, Wildcards: true, Revision: 1,
@@ -36,7 +33,6 @@ func personal(entries ...string) Team {
 	return t
 }
 
-// fixture is the scenario team list: Acme Platform, ClientCo Contractors and Personal.
 func fixture(t *testing.T, teams ...Team) *State {
 	t.Helper()
 	if teams == nil {
@@ -51,7 +47,6 @@ func fixture(t *testing.T, teams ...Team) *State {
 	return s
 }
 
-// updated is tm with its policy last updated at.
 func updated(tm Team, at time.Time) Team {
 	tm.Policy.UpdatedAt = at
 	return tm
@@ -64,7 +59,6 @@ func must(t *testing.T, err error) {
 	}
 }
 
-// enrollment is the enrollment of the selected team id.
 func enrollment(t *testing.T, s *State, id string) string {
 	t.Helper()
 	for _, tm := range s.Teams {
@@ -78,7 +72,6 @@ func enrollment(t *testing.T, s *State, id string) string {
 
 func repo(r string) Location { return Location{Kind: Repository, Repository: r} }
 
-// expect routes loc and checks the outcome and, unless want is "", the team.
 func expect(t *testing.T, s *State, loc Location, outcome Outcome, want string) {
 	t.Helper()
 	d := NewRouter(*s).Route(loc, now)
@@ -139,9 +132,6 @@ func TestRouteScenarios(t *testing.T) {
 	})
 }
 
-// When several organizations' policies match a repository, the most recently updated
-// policy wins it, whatever the entries' specificity; equal ages keep the order the teams
-// were ticked in.
 func TestNewestPolicyWins(t *testing.T) {
 	t.Parallel()
 	older, newer := now.Add(-48*time.Hour), now.Add(-time.Hour)
@@ -214,8 +204,6 @@ func TestNewestPolicyWins(t *testing.T) {
 	})
 }
 
-// An unknown location reaches personal only as the only team, Active and collecting
-// everything, and eligible when it arrived.
 func TestUnknownGoesToPersonalOnlyWhenNothingElseCouldClaimIt(t *testing.T) {
 	t.Parallel()
 	unknown := Location{Kind: Unknown}
@@ -232,8 +220,6 @@ func TestUnknownGoesToPersonalOnlyWhenNothingElseCouldClaimIt(t *testing.T) {
 	expect(t, alone, unknown, Hold, "")
 }
 
-// Overlaps names every entry two teams both cover, in one organization or two, and the
-// team Route gives it.
 func TestOverlaps(t *testing.T) {
 	t.Parallel()
 	older, newer := now.Add(-48*time.Hour), now.Add(-time.Hour)
@@ -253,7 +239,6 @@ func TestOverlaps(t *testing.T) {
 	}
 }
 
-// With three organizations on one repository, only the newest policy's wins are reported.
 func TestOverlapsNameOnlyTheRealWinner(t *testing.T) {
 	t.Parallel()
 	s := fixture(t,
@@ -270,7 +255,6 @@ func TestOverlapsNameOnlyTheRealWinner(t *testing.T) {
 	}
 }
 
-// On a tie among three teams, Overlaps names the team Route picks, the first ticked.
 func TestOverlapsOnATieNameTheTeamTickedFirst(t *testing.T) {
 	t.Parallel()
 	s := fixture(t,
@@ -289,7 +273,6 @@ func TestOverlapsOnATieNameTheTeamTickedFirst(t *testing.T) {
 	expect(t, s, repo("github.com/shared/api"), Send, "a-team")
 }
 
-// A team listing both o/* and o/x against another's o/x is one conflict, not two.
 func TestOverlapsListEachConflictOnce(t *testing.T) {
 	t.Parallel()
 	s := fixture(t,
@@ -300,8 +283,6 @@ func TestOverlapsListEachConflictOnce(t *testing.T) {
 	}
 }
 
-// Order is newest policy first, equal or unknown ages in ticked order, refused teams out,
-// and personal last.
 func TestOrder(t *testing.T) {
 	t.Parallel()
 	s := fixture(t,
@@ -321,8 +302,6 @@ func TestOrder(t *testing.T) {
 	}
 }
 
-// Route and Order agree: the team Route picks for a repository every team lists is the
-// first in Order, whatever the mix of dated, equal, undated and refused policies.
 func TestRouteFollowsOrder(t *testing.T) {
 	t.Parallel()
 	old := now.Add(-48 * time.Hour)
@@ -344,8 +323,6 @@ func TestRouteFollowsOrder(t *testing.T) {
 	}
 }
 
-// A newer policy that takes only part of an overlap leaves the rest of it contested: two
-// wildcards still conflict when a third, newer team lists one repository beneath them.
 func TestOverlapsKeepAPartlyTakenConflict(t *testing.T) {
 	t.Parallel()
 	s := fixture(t,

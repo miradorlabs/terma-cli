@@ -26,12 +26,10 @@ const (
 	accountB = "bbbbbbbbbbbbbbbb"
 )
 
-// testSignIn is a sign-in that can be switched to another account while the relay runs.
-// Its generation counts the changes of whose sign-in it is, as user-credentials.json's does.
 type testSignIn struct {
 	mu      sync.Mutex
 	account string
-	written string // the account last written, readable or not
+	written string
 	gen     uint64
 	refused []string
 	retired bool
@@ -43,12 +41,9 @@ func (s *testSignIn) set(account string) {
 	s.mu.Unlock()
 }
 
-// setLocked makes the sign-in read as account, bumping the generation when it is another
-// lane written than the last: another person's, none, or a server key's (whose switches
-// config.json counts). A sign-in that can't be read writes nothing. s.mu is held.
 func (s *testSignIn) setLocked(account string) {
 	if s.gen == 0 && s.account != sendas.AccountUnreadable {
-		s.written = s.account // the lane it was made with
+		s.written = s.account
 	}
 	s.account = account
 	if account != sendas.AccountUnreadable && account != s.written {
@@ -87,12 +82,11 @@ func (s *testSignIn) Retired(string) {
 	s.mu.Unlock()
 }
 
-// signInUpstream records each request's bearer and team, answering with the next status.
 type signInUpstream struct {
 	mu       sync.Mutex
 	srv      *httptest.Server
 	got      []string
-	sent     [][]byte // each request's body
+	sent     [][]byte
 	statuses []int
 	body     []byte
 }
@@ -123,8 +117,6 @@ func (u *signInUpstream) requests() []string {
 	return append([]string(nil), u.got...)
 }
 
-// signedInRelay runs a relay that sends with signIn, its outbox dir, every session claimed
-// for p1 under a policy that names no key.
 func signedInRelay(t *testing.T, u *signInUpstream, signIn SignIn, dir string) *Relay {
 	t.Helper()
 	r := newRelay(Options{Dir: dir, Token: token, Hold: time.Minute, SignIn: signIn,
@@ -145,10 +137,8 @@ func oneLog(session string) []byte {
 	return b
 }
 
-// queue writes a part into dir's outbox under account, as an earlier relay left it.
 func queue(t *testing.T, dir, account string) { t.Helper(); queueAt(t, dir, account, time.Now()) }
 
-// queueAt is queue for a part that arrived at.
 func queueAt(t *testing.T, dir, account string, at time.Time) {
 	t.Helper()
 	rt := routeOf(account, claim.Claim{ProjectID: "p1"})
@@ -157,8 +147,6 @@ func queueAt(t *testing.T, dir, account string, at time.Time) {
 	}
 }
 
-// A part leaves with the sign-in's token, naming its team, and only under the account that
-// collected it: another person's backlog waits for that person's sign-in.
 func TestPartsLeaveOnlyUnderTheirOwnSignIn(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -177,7 +165,6 @@ func TestPartsLeaveOnlyUnderTheirOwnSignIn(t *testing.T) {
 	if n := len(u.requests()); n != 1 {
 		t.Fatalf("%d requests: account B's backlog left under A", n)
 	}
-	// B signs in: B's backlog leaves, under B.
 	signIn.set(accountB)
 	r.sender(routeOf(accountB, claim.Claim{ProjectID: "p1"})).poke()
 	waitFor(t, func() bool { return len(u.requests()) == 2 })
@@ -186,16 +173,12 @@ func TestPartsLeaveOnlyUnderTheirOwnSignIn(t *testing.T) {
 	}
 }
 
-// anyAccountSignIn is a sign-in that hands its token out for any account, "" included, so
-// only the relay's own check of a route's lane keeps a part from leaving with it.
 type anyAccountSignIn struct{ testSignIn }
 
 func (s *anyAccountSignIn) Token(context.Context, string) (string, error) {
 	return "token-" + s.Account(), nil
 }
 
-// A route bound to no lane, which this version never writes, never leaves with a person's
-// token, even from a sign-in that would hand one out for it. It waits, and ages out.
 func TestARouteWithNoLaneNeverLeavesWithAUserToken(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -212,8 +195,6 @@ func TestARouteWithNoLaneNeverLeavesWithAUserToken(t *testing.T) {
 	}
 }
 
-// A 401 hands the token back to be rotated and the part is sent again; a 403 the sign-in's
-// retirement reports it; neither drops the part.
 func TestARefusedTokenIsRotatedAndThePartKept(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t, http.StatusUnauthorized)
@@ -222,7 +203,6 @@ func TestARefusedTokenIsRotatedAndThePartKept(t *testing.T) {
 	srv := httptest.NewServer(r.Handler())
 	defer srv.Close()
 	post(t, srv, "/v1/logs", oneLog("new"), "application/x-protobuf", token, false)
-	// The relay counts the part once it reads the 200, after the upstream has seen it.
 	waitFor(t, func() bool { return r.Stats().Snapshot().Counters["forwarded.logs"] == 1 })
 	if n := len(u.requests()); n != 2 {
 		t.Fatalf("%d requests, want the refused one and its retry", n)
@@ -235,7 +215,6 @@ func TestARefusedTokenIsRotatedAndThePartKept(t *testing.T) {
 	}
 }
 
-// What the outbox drops for room or age is counted where doctor reads it.
 func TestOutboxLossesAreRecorded(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -258,8 +237,6 @@ func TestOutboxLossesAreRecorded(t *testing.T) {
 	}
 }
 
-// switchingSignIn is a sign-in that switches to another account as a token is asked for:
-// the race between deciding a route may leave and sending it.
 type switchingSignIn struct {
 	testSignIn
 	to string
@@ -270,8 +247,6 @@ func (s *switchingSignIn) Token(ctx context.Context, account string) (string, er
 	return s.testSignIn.Token(ctx, account)
 }
 
-// A send asks for the token of the account that collected the parts: a sign-in switched
-// at that moment gives none, so A's parts never leave with B's token.
 func TestASwitchMidSendNeverLendsTheNewSignIn(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -284,9 +259,6 @@ func TestASwitchMidSendNeverLendsTheNewSignIn(t *testing.T) {
 	}
 }
 
-// A part is bound to the sign-in in place when it arrives, however long it waits for its
-// team's policy: once B has signed in, A's held part never leaves as B's, nor names B,
-// whom the policy it is placed under names.
 func TestAHeldPartKeepsTheAccountItArrivedUnder(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -338,16 +310,13 @@ func TestAHeldPartKeepsTheAccountItArrivedUnder(t *testing.T) {
 	}
 }
 
-// A profile set up with a server key sends only what no person's sign-in collected, its
-// no_person lane: a person's bound backlog and a route bound to no lane are never sent with
-// the key.
 func TestAServerKeyNeverSendsAPersonsBacklog(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
 	dir := t.TempDir()
 	queue(t, dir, accountA)
-	queue(t, dir, sendas.NoPersonLane) // the key's own
-	queue(t, dir, "")                  // no lane's, which this version never writes
+	queue(t, dir, sendas.NoPersonLane)
+	queue(t, dir, "")
 	r := newRelay(Options{Dir: dir, Token: token, SignIn: &testSignIn{account: sendas.NoPersonLane},
 		Resolve: func(claim.Claim) (Policy, error) {
 			return Policy{Endpoint: u.srv.URL, Key: "server-key", IncludePrompts: true, IncludeToolContent: true}, nil
@@ -363,7 +332,6 @@ func TestAServerKeyNeverSendsAPersonsBacklog(t *testing.T) {
 	}
 }
 
-// Losses are counted from the first one after a quiet window: older counts start over.
 func TestOutboxLossesStartOverAfterAQuietWindow(t *testing.T) {
 	t.Parallel()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token})
@@ -379,8 +347,6 @@ func TestOutboxLossesStartOverAfterAQuietWindow(t *testing.T) {
 	}
 }
 
-// switchOnRead is an export body whose first read switches the sign-in, as a switch landing
-// while the relay reads the request would.
 type switchOnRead struct {
 	r      io.Reader
 	onRead func()
@@ -392,8 +358,6 @@ func (b *switchOnRead) Read(p []byte) (int, error) {
 	return b.r.Read(p)
 }
 
-// An export is bound to the sign-in it arrived under, even when another one takes its place
-// while its body is still being read: it leaves under A's token, not B's.
 func TestAnExportKeepsTheSignInItArrivedUnder(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -412,7 +376,6 @@ func TestAnExportKeepsTheSignInItArrivedUnder(t *testing.T) {
 	if n := len(u.requests()); n != 0 {
 		t.Fatalf("%d requests left under B: %v", n, u.requests())
 	}
-	// A signs back in: the part, bound to A, leaves under A.
 	signIn.set(accountA)
 	r.sender(routeOf(accountA, claim.Claim{ProjectID: "p1"})).poke()
 	waitFor(t, func() bool { return len(u.requests()) == 1 })
@@ -421,7 +384,6 @@ func TestAnExportKeepsTheSignInItArrivedUnder(t *testing.T) {
 	}
 }
 
-// serverKeyRelay runs a relay on dir under a server key.
 func serverKeyRelay(t *testing.T, u *signInUpstream, dir string) *Relay {
 	t.Helper()
 	r := newRelay(Options{Dir: dir, Token: token, SignIn: &testSignIn{account: sendas.NoPersonLane},
@@ -435,7 +397,6 @@ func serverKeyRelay(t *testing.T, u *signInUpstream, dir string) *Relay {
 	return r
 }
 
-// A merged batch refused is sent again a part at a time.
 func TestARefusedBatchIsSentAPartAtATime(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t, http.StatusBadRequest)
@@ -449,8 +410,6 @@ func TestARefusedBatchIsSentAPartAtATime(t *testing.T) {
 	}
 }
 
-// A sign-in refused as retired is marked retired whatever status the refusal comes with,
-// a 401 included: never handed back to be refreshed as an expired token.
 func TestARetiredRefusalIsNeverTakenForAnExpiredToken(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t, http.StatusUnauthorized)
@@ -471,13 +430,10 @@ func TestARetiredRefusalIsNeverTakenForAnExpiredToken(t *testing.T) {
 	}
 }
 
-// tokenlessSignIn is a sign-in in place that gives no token, as a retired one does.
 type tokenlessSignIn struct{ testSignIn }
 
 func (s *tokenlessSignIn) Token(context.Context, string) (string, error) { return "", nil }
 
-// A route whose sign-in gives no token (retired, say) waits as one no sign-in may send: the
-// relay reads as idle, and nothing counts as an upstream retry.
 func TestARouteWithNoTokenWaitsIdle(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -485,7 +441,7 @@ func TestARouteWithNoTokenWaitsIdle(t *testing.T) {
 	queue(t, dir, accountA)
 	r := signedInRelay(t, u, &tokenlessSignIn{testSignIn{account: accountA}}, dir)
 	waitForCounters(t, r, func(c map[string]int) bool { return c["recovered_from_outbox"] == 1 })
-	time.Sleep(200 * time.Millisecond) // a pass, which would count a retry
+	time.Sleep(200 * time.Millisecond)
 	if _, idle := r.Idle(); !idle {
 		t.Fatal("the relay reads as busy while no sign-in may send its parts")
 	}
@@ -494,14 +450,11 @@ func TestARouteWithNoTokenWaitsIdle(t *testing.T) {
 	}
 }
 
-// An older relay's outbox, beside this one's, is fenced off both ways: what it holds is
-// never sent, even a part in the lane of the sign-in in place, and what arrives is never
-// written there.
 func TestAnOlderRelaysOutboxIsNeitherReadNorWritten(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
 	parent := t.TempDir()
-	older := filepath.Join(parent, "outbox") // where an older relay (v0.3.x) queues
+	older := filepath.Join(parent, "outbox")
 	queue(t, older, "")
 	queue(t, older, accountA)
 	r := signedInRelay(t, u, &testSignIn{account: accountA}, filepath.Join(parent, OutboxDir))
@@ -521,8 +474,6 @@ func TestAnOlderRelaysOutboxIsNeitherReadNorWritten(t *testing.T) {
 	}
 }
 
-// A sign-in refused as retired leaves its route waiting for a sign-in, as one that gives no
-// token does: the relay reads as idle at once, never kept awake for a retry (#166).
 func TestARetiredRefusalLeavesTheRelayIdle(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t, http.StatusUnauthorized)
@@ -542,7 +493,6 @@ func TestARetiredRefusalLeavesTheRelayIdle(t *testing.T) {
 	}
 }
 
-// boundedSignIn is testSignIn recording which of its calls were given a deadline.
 type boundedSignIn struct {
 	testSignIn
 	bounded []string
@@ -566,8 +516,6 @@ type roundTripper func(*http.Request) (*http.Response, error)
 
 func (f roundTripper) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
-// sendTimeout bounds the request alone: a refresh in Token or Refused may wait out another
-// process's lock and its own budget well past it, and must not leave the send expired (#165).
 func TestSendTimeoutBoundsOnlyTheRequest(t *testing.T) {
 	u := newSignInUpstream(t, http.StatusUnauthorized)
 	sig := &boundedSignIn{testSignIn: testSignIn{account: accountA}}

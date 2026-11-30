@@ -6,21 +6,15 @@ import (
 	"time"
 )
 
-// PolicyRefresher keeps each team's collection policy fresh while the relay runs, one fetch
-// in flight per team; a failed fetch leaves the last validated policy in force.
 type PolicyRefresher struct {
 	Interval time.Duration
-	// Every, when set, overrides Interval for team (e.g. RefusedRecheck for Refused teams).
-	Every func(team string) time.Duration
-	// Discover is how often the teams are listed, so a newly connected one is found.
+	Every    func(team string) time.Duration
 	Discover time.Duration
 	Teams    func() []string
-	// Fetched is when team's validated policy was fetched, zero when there is none.
-	Fetched func(team string) time.Time
-	Refresh func(ctx context.Context, team string) error
-	// Now and After are the clock; time.Now and time.After when nil.
-	Now   func() time.Time
-	After func(time.Duration) <-chan time.Time
+	Fetched  func(team string) time.Time
+	Refresh  func(ctx context.Context, team string) error
+	Now      func() time.Time
+	After    func(time.Duration) <-chan time.Time
 
 	mu       sync.Mutex
 	next     map[string]time.Time
@@ -46,8 +40,6 @@ func (p *PolicyRefresher) intervalFor(team string) time.Duration {
 	return p.Interval
 }
 
-// Nudge requests an immediate coalesced refresh for team. If a refresh for team is already
-// in flight, one follow-up refresh runs as soon as it finishes; multiple nudges coalesce.
 func (p *PolicyRefresher) Nudge(team string) {
 	if team == "" {
 		return
@@ -76,7 +68,6 @@ func (p *PolicyRefresher) Nudge(team string) {
 	}
 }
 
-// Run refreshes policies until ctx ends, and waits for the fetches it started.
 func (p *PolicyRefresher) Run(ctx context.Context) {
 	if p.Now == nil {
 		p.Now = time.Now

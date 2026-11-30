@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// Surfaces is Claude Code as one choice: the CLI and the desktop app read the same
-// user-level settings.
 func (a Agent) Surfaces() []agents.Surface {
 	return []agents.Surface{{
 		Name: name, DisplayName: "Claude Code & Desktop",

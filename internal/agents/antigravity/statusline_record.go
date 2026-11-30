@@ -13,9 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// The record of what setup replaced in agy's settings lives under terma's config
-// directory, as every setup change does.
-
 func (a Agent) statusLineRecordPath() string {
 	return filepath.Join(a.ConfigDir, config.SetupDir, antigravityStatusLineRecord)
 }
@@ -47,8 +44,6 @@ func (a Agent) statusLineRecord(settingsPath string) (*antigravityStatusLineReco
 	return recs[settingsPath], nil
 }
 
-// updateStatusLineRecords edits the record file under a lock; it holds the file's prior
-// content, so it is as private as the settings it came from.
 func (a Agent) updateStatusLineRecords(edit func(map[string]*antigravityStatusLineRecordEntry)) error {
 	if a.ConfigDir == "" {
 		return errors.New("antigravity: no config directory for the status line record")

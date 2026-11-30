@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 )
 
-// ompInstalled puts an OMP 19.1.0 in bin, first on PATH.
 func ompInstalled(t *testing.T, bin string) {
 	t.Helper()
 	omp, text := filepath.Join(bin, "omp"), "#!/bin/sh\necho omp/19.1.0\n"
@@ -24,8 +23,6 @@ func ompInstalled(t *testing.T, bin string) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// omp's exporter is its .env: doctor passes while its keys point at the relay, and fails
-// once one sends elsewhere, or a shell export omp reads ahead of the .env does.
 func TestRelayCheckReadsOmpsEnv(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -71,9 +68,6 @@ func TestRelayCheckReadsOmpsEnv(t *testing.T) {
 	}
 }
 
-// With no saved selection doctor judges every supported agent, OMP among them, but an OMP
-// that is not installed has no exporter to judge: a machine set up before OMP was
-// supported still passes, and one with OMP installed and not pointed still fails.
 func TestRelayCheckWithoutASelectionJudgesOmpOnlyWhereInstalled(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -98,9 +92,6 @@ func TestRelayCheckWithoutASelectionJudgesOmpOnlyWhereInstalled(t *testing.T) {
 	}
 }
 
-// The relay refuses an export that presents any token but its own, and OMP sends each signal
-// to its own endpoint as given: doctor fails an OMP whose .env carries another token, or a
-// traces endpoint without the traces path, from the .env or the shell, and never shows the token.
 func TestRelayCheckFailsOmpsWrongTokenOrPath(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -124,7 +115,6 @@ func TestRelayCheckFailsOmpsWrongTokenOrPath(t *testing.T) {
 	if strings.Contains(c.Detail+c.Fix, "tok-") {
 		t.Errorf("doctor shows a token: %+v", c)
 	}
-	// Before setup made a token there is none to compare: the check is skipped, not failed.
 	relay.Token = ""
 	if c := RelayCheck(reg, relay, keyed, "proj_x", "dev", []string{"omp"}, "terma setup"); c.Status != Pass {
 		t.Fatalf("RelayCheck with no relay token = %+v, want a pass", c)

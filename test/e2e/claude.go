@@ -15,18 +15,15 @@ import (
 	"github.com/google/uuid"
 )
 
-// Credentials for Claude Code, from the environment the suite was started with.
 type ClaudeCreds struct {
-	OAuthToken string // CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`: a subscription login
-	APIKey     string // ANTHROPIC_API_KEY: a Console/API-key route
+	OAuthToken string
+	APIKey     string
 }
 
-// ClaudeCredentials reads the credential environment.
 func ClaudeCredentials() ClaudeCreds {
 	return ClaudeCreds{OAuthToken: os.Getenv("CLAUDE_CODE_OAUTH_TOKEN"), APIKey: os.Getenv("ANTHROPIC_API_KEY")}
 }
 
-// Route is which credential a run uses.
 type Route string
 
 const (
@@ -34,7 +31,6 @@ const (
 	RouteAPIKey       Route = "api_key"
 )
 
-// ClaudeRun is one finished scenario.
 type ClaudeRun struct {
 	SessionID string
 	Route     Route
@@ -43,19 +39,15 @@ type ClaudeRun struct {
 	Raw       string
 }
 
-// Screens a session may show before the prompt. Spacing is loose: a TUI
-// positions words with cursor movement as often as with spaces.
 var (
-	promptRE = regexp.MustCompile(`(?m)^\s*❯`)
-	trustRE  = regexp.MustCompile(`(?i)trust\s*this\s*folder|Do\s*you\s*trust`)
-	themeRE  = regexp.MustCompile(`(?i)choose\s*the\s*text\s*style|text\s*style\s*that\s*looks\s*best`)
-	loginRE  = regexp.MustCompile(`(?i)select\s*login\s*method|Paste\s*code\s*here`)
-	bypassRE = regexp.MustCompile(`(?i)bypass\s*permissions\s*mode`)
-	// A dialog whose default is to leave: the "yes" answer is the second option.
+	promptRE    = regexp.MustCompile(`(?m)^\s*❯`)
+	trustRE     = regexp.MustCompile(`(?i)trust\s*this\s*folder|Do\s*you\s*trust`)
+	themeRE     = regexp.MustCompile(`(?i)choose\s*the\s*text\s*style|text\s*style\s*that\s*looks\s*best`)
+	loginRE     = regexp.MustCompile(`(?i)select\s*login\s*method|Paste\s*code\s*here`)
+	bypassRE    = regexp.MustCompile(`(?i)bypass\s*permissions\s*mode`)
 	yesSecondRE = regexp.MustCompile(`(?i)❯\s*No,?\s*exit`)
 )
 
-// claudeEnv is the environment the harness runs with for a route.
 func (sb *Sandbox) claudeEnv(route Route) []string {
 	env := append(sb.baseEnv(), sb.termaConfigEnv()...)
 	creds := ClaudeCredentials()
@@ -74,9 +66,6 @@ func (sb *Sandbox) claudeEnv(route Route) []string {
 	return env
 }
 
-// claudeArgs are the flags every scenario shares: a fixed model, no MCP, no
-// browser, no skills, a known session id, and in real-login mode Terma's scratch
-// settings in place of the developer's own user file.
 func (sb *Sandbox) claudeArgs(sessionID string, extra ...string) []string {
 	args := []string{"--model", "claude-haiku-4-5", "--strict-mcp-config", "--no-chrome", "--disable-slash-commands",
 		"--system-prompt", "Answer briefly and do exactly what is asked.", "--session-id", sessionID}
@@ -86,15 +75,10 @@ func (sb *Sandbox) claudeArgs(sessionID string, extra ...string) []string {
 	return append(args, extra...)
 }
 
-// ClaudeInteractive runs one interactive session: start, get past any dialog
-// a fresh config meets, send the prompt, wait for the reply, give the status
-// line and the exporter a moment, then exit. It fails the test on anything
-// unexpected rather than guessing its way through a screen.
 func (sb *Sandbox) ClaudeInteractive(route Route, prompt string, reply *regexp.Regexp, extra ...string) *ClaudeRun {
 	return sb.ClaudeInteractiveTurns(route, []string{prompt}, []*regexp.Regexp{reply}, nil, extra...)
 }
 
-// ClaudeInteractiveTurns can check delivery while the session is still open.
 func (sb *Sandbox) ClaudeInteractiveTurns(route Route, prompts []string, replies []*regexp.Regexp, afterTurn func(int, string), extra ...string) *ClaudeRun {
 	t := sb.T
 	t.Helper()
@@ -114,7 +98,7 @@ func (sb *Sandbox) ClaudeInteractiveTurns(route Route, prompts []string, replies
 	if err := claudePastDialogs(term, 90*time.Second); err != nil {
 		t.Fatalf("route %s: %v", route, err)
 	}
-	time.Sleep(1500 * time.Millisecond) // the start-of-session status line render
+	time.Sleep(1500 * time.Millisecond)
 	for turn, prompt := range prompts {
 		term.Consume()
 		if err := term.Type(prompt); err != nil {
@@ -123,14 +107,11 @@ func (sb *Sandbox) ClaudeInteractiveTurns(route Route, prompts []string, replies
 		if _, err := term.Expect(replies[turn], 90*time.Second); err != nil {
 			t.Fatalf("%v\n%s", err, tail(term.Text(), 3000))
 		}
-		// Give the status-line renderer and periodic OTel exporter time to run.
 		time.Sleep(7 * time.Second)
 		if afterTurn != nil {
 			afterTurn(turn, sessionID)
 		}
 	}
-	// Preserve the rendered screen before exit clears it; raw cursor commands
-	// alone do not retain the status line's position at the start of its row.
 	run.Text = term.Text()
 	_ = term.Send("\x03")
 	time.Sleep(400 * time.Millisecond)
@@ -141,9 +122,6 @@ func (sb *Sandbox) ClaudeInteractiveTurns(route Route, prompts []string, replies
 	return run
 }
 
-// claudePastDialogs answers the dialogs a fresh config directory may show, each once, until
-// the session shows its prompt. Dialogs are checked before the prompt because their option
-// lists use the same cursor.
 func claudePastDialogs(term *Terminal, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -155,7 +133,6 @@ func claudePastDialogs(term *Terminal, timeout time.Duration) error {
 		case 0:
 			return fmt.Errorf("claude asked to log in: no usable credential\n%s", tail(term.Text(), 1500))
 		case 1:
-			// The trust dialog defaults to "No, exit"; move to "Yes" first.
 			time.Sleep(500 * time.Millisecond)
 			if yesSecondRE.MatchString(term.TextSince()) {
 				_ = term.Send("\x1b[B")
@@ -172,8 +149,6 @@ func claudePastDialogs(term *Terminal, timeout time.Duration) error {
 	}
 }
 
-// approveClaudeKey records key as approved in Claude Code's state in sb, as it is for a
-// developer who has used it: an interactive session asks about a key it has not seen.
 func (sb *Sandbox) approveClaudeKey(key string) {
 	sb.T.Helper()
 	if len(key) < 20 {
@@ -184,8 +159,6 @@ func (sb *Sandbox) approveClaudeKey(key string) {
 	})
 }
 
-// editClaudeState rewrites Claude Code's state file in sb (.claude.json) with edit, starting
-// from an empty one where there is none yet.
 func (sb *Sandbox) editClaudeState(edit func(state map[string]any)) {
 	sb.T.Helper()
 	path := filepath.Join(sb.ClaudeConfig, ".claude.json")
@@ -197,20 +170,16 @@ func (sb *Sandbox) editClaudeState(edit func(state map[string]any)) {
 	sb.writeAbs(path, string(raw))
 }
 
-// ClaudeHeadless runs `claude -p` and returns its JSON result.
 func (sb *Sandbox) ClaudeHeadless(route Route, prompt string, extra ...string) (map[string]any, string) {
 	sb.T.Helper()
 	return sb.ClaudeHeadlessIn(sb.workDir(), route, prompt, extra...)
 }
 
-// ClaudeHeadlessIn is ClaudeHeadless started in dir, so several sessions can run at
-// once in different places.
 func (sb *Sandbox) ClaudeHeadlessIn(dir string, route Route, prompt string, extra ...string) (map[string]any, string) {
 	sb.T.Helper()
 	return sb.ClaudeHeadlessEnv(dir, nil, route, prompt, extra...)
 }
 
-// ClaudeHeadlessEnv is ClaudeHeadlessIn with env added for this one session and its hooks.
 func (sb *Sandbox) ClaudeHeadlessEnv(dir string, env []string, route Route, prompt string, extra ...string) (map[string]any, string) {
 	t := sb.T
 	t.Helper()
@@ -239,14 +208,12 @@ func (sb *Sandbox) ClaudeHeadlessEnv(dir string, env []string, route Route, prom
 	return result, sessionID
 }
 
-// APIRequests are the receiver's Claude api_request records for a session.
 func (sb *Sandbox) APIRequests(sessionID string, timeout time.Duration) []LogRecord {
 	return sb.Receiver.WaitLogs(timeout, func(l LogRecord) bool {
 		return l.Attrs["event.name"] == "api_request" && l.Attrs["session.id"] == sessionID
 	})
 }
 
-// SpendOf sums the harness's own cost estimate over records.
 func SpendOf(recs []LogRecord) float64 {
 	var total float64
 	for _, r := range recs {
@@ -264,8 +231,6 @@ func tail(s string, n int) string {
 	return "…" + s[len(s)-n:]
 }
 
-// keysOf turns an event's attribute map into the flat string map the golden
-// check reads.
 func keysOf(attrs map[string]any) map[string]string {
 	out := make(map[string]string, len(attrs))
 	for k, v := range attrs {
@@ -284,9 +249,6 @@ func containsAll(s string, subs ...string) []string {
 	return missing
 }
 
-// directClaude points Claude Code's user-level exporter straight at the receiver, once,
-// unless the scenario uses the relay: what a developer's settings held before the relay
-// was the only route.
 func (sb *Sandbox) directClaude() {
 	t := sb.T
 	t.Helper()

@@ -18,17 +18,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// serverKeyAuth is whoami's auth_type for a server key.
 const serverKeyAuth = "server_key"
 
-// useServerKey has s sign in with the team server key in TERMA_API_KEY rather than as a
-// person: the auth host names the key's organization and team, and once the key has
-// fetched the team's policy it is kept as the team's key, the profile records them, and a
-// 1-team routing.State (Account: no_person) is committed via CAS, so nothing but setup
-// needs TERMA_API_KEY again. Nothing is minted and no login is written; one already on
-// file only moves to where secrets are now kept.
-// org is --org and insecure --insecure-storage; a setup that fails before the key is kept
-// leaves the keystore, the secret storage and the profile's sign-in as they were.
 func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *string, insecure bool) {
 	s.SignIn = func(ctx context.Context, cfg *config.Config) (*config.Config, error) {
 		perms, err := app.serverKeySignIn(ctx, cfg, org)
@@ -75,8 +66,6 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *stri
 			if err := app.checkSetupBaseline(cfg.ProfileName, sendas.NoPersonLane, baseline, true); err != nil {
 				return err
 			}
-			// Keep the key only once it has proved it reads the policy, the routing state
-			// still matches baseline, and no pre-routing relay blocks activation.
 			if err := app.keepServerKey(cfg, insecure); err != nil {
 				return err
 			}
@@ -105,8 +94,6 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *stri
 	}
 }
 
-// reportServerKeyStore says where setup kept the server key, as reportCredentialStore does
-// for a login.
 func reportServerKeyStore(ui *setupUI, cfg *config.Config, insecure bool) {
 	file := output.TildePath(keystore.FilePath(cfg.Dir))
 	switch {
@@ -119,13 +106,8 @@ func reportServerKeyStore(ui *setupUI, cfg *config.Config, insecure bool) {
 	}
 }
 
-// serverKeySignIn records the organization and team of cfg's server key in cfg, marked as
-// signed in with it, and returns what the key may do. It refuses a credential that is no
-// team server key, a key that cannot ingest, and an --org or --team the key does not
-// belong to; it writes nothing.
 func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org orgRef) (keyPermissions, error) {
 	notAKey := errors.New("TERMA_API_KEY is set, but not to a team server key (" + serverkey.Display + "…) — set one, or unset it to sign in as a person")
-	// Checked before anything is sent, so another kind of credential never leaves the machine.
 	if !serverkey.Is(cfg.APIKey) {
 		return keyPermissions{}, notAKey
 	}
@@ -163,14 +145,7 @@ func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org org
 	return *id.Permissions, nil
 }
 
-// keepServerKey records insecure as where secrets are kept, stores cfg's server key there as
-// its team's key, in place of every agent's own key for the team, which the relay would
-// otherwise go on exporting with, and then records the key's organization and team on
-// cfg's profile, marked as signed in with it. A key it cannot store leaves the secret
-// storage as it was.
 func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
-	// A current key the keychain will not give up cannot be compared with the new one, so
-	// the keystore would keep its hosts for it (recordHosts): refuse until it can be read.
 	if _, err := keystore.Get(app.dir, cfg.Team); err != nil {
 		return fmt.Errorf("read this team's current key (%w): unlock the system keychain, then run `terma setup` again", err)
 	}
@@ -185,18 +160,12 @@ func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 	if err := keystore.DeleteHarnessKeys(app.dir, cfg.Team); err != nil {
 		return fmt.Errorf("store the server key: %w", err)
 	}
-	// A key an earlier setup kept elsewhere stays there on Set, and so does a login kept
-	// behind the key: move every secret to where secrets are now kept, as a browser sign-in
-	// does (settleSecrets).
 	if err := auth.Relocate(app.dir); err != nil {
 		return fmt.Errorf("move the sign-in credentials to where secrets are kept: %w", err)
 	}
 	if err := keystore.Relocate(app.dir); err != nil {
 		return fmt.Errorf("move the team keys to where secrets are kept: %w", err)
 	}
-	// A key, or a login kept behind it, that no keychain would take stays in its file: record
-	// that, as settleSecrets does, so later writes go straight to the file rather than wait on
-	// the keychain.
 	if !insecure && (keystore.StoredInFile(app.dir, cfg.Team) || auth.StoredInFile(app.dir, cfg.ProfileName)) {
 		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = true }); err != nil {
 			return err
@@ -205,10 +174,6 @@ func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 	return config.UpdateProfile(app.dir, cfg.ProfileName, func(p *config.Profile) { applyServerKey(p, cfg) })
 }
 
-// applyServerKey records a server key's organization and team, and the environment it
-// belongs to, as applyLogin does for a login, and marks the profile as signed in with it.
-// It unpairs the profile from any person's sign-in (config.Profile.Account): the key's team
-// was chosen under none, so a later login or sign-out never keeps it for that person.
 func applyServerKey(p *config.Profile, cfg *config.Config) {
 	p.Account = ""
 	p.SelectOrganization(cfg.OrganizationID, "")

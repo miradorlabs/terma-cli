@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// tarball is a tree as GitHub serves one: every path under one folder.
 func tarball(t *testing.T, files map[string]string) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -35,8 +34,6 @@ func tarball(t *testing.T, files map[string]string) []byte {
 	return buf.Bytes()
 }
 
-// fakeLibrary is a library that reads the tarballs it is given, by repo and tag, from no
-// network, and counts how often it read each.
 func fakeLibrary(t *testing.T, dir string, builds map[string][]byte) (*Library, map[string]int) {
 	t.Helper()
 	opened := map[string]int{}
@@ -53,7 +50,6 @@ func fakeLibrary(t *testing.T, dir string, builds map[string][]byte) (*Library, 
 	return l, opened
 }
 
-// withSource registers a harness for the test's duration.
 func withSource(t *testing.T, harness string, s Source) {
 	t.Helper()
 	prev, had := Sources[harness]
@@ -67,7 +63,6 @@ func withSource(t *testing.T, harness string, s Source) {
 	})
 }
 
-// lexAll lexes lines of lang, each line's code and its text.
 func lexAll(lang string, src ...string) (code []string, text [][]string) {
 	lx := newLexer(lang, true)
 	for _, line := range src {

@@ -17,8 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// A spooled event leaves as one log record: its name in EventName alone, its trace in
-// TraceId, lists as arrayValue and maps as kvlistValue, under terma's schema version.
 func TestOTLPSenderEncodesTheRecord(t *testing.T) {
 	t.Parallel()
 	var body []byte
@@ -108,7 +106,6 @@ func TestOTLPSenderEncodesTheRecord(t *testing.T) {
 }
 
 func TestFlushStalledHTTPAllowsAppendAndRetainsQueue(t *testing.T) {
-	// Serial: the 500 ms delivery deadline must outlast the server being scheduled.
 	s, _ := hookruntest.OpenSpool(t.TempDir())
 	if err := s.Append(spool.Event{Name: "first"}); err != nil {
 		t.Fatal(err)
@@ -136,7 +133,6 @@ func TestFlushStalledHTTPAllowsAppendAndRetainsQueue(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("sender never reached endpoint")
 	}
-	// This uses the real append lock while the network request is stalled.
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	if err := s.AppendContext(ctx, spool.Event{Name: "during-send"}); err != nil {

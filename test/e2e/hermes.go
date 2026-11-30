@@ -17,13 +17,6 @@ import (
 	"time"
 )
 
-// Hermes (Nous Research) has no usable OTLP export: terma's plugin
-// (internal/agents/hermes/plugin), written into $HERMES_HOME/plugins/terma and enabled in its
-// config.yaml, is its exporter and calls `terma hook hermes-*`. `terma relay setup
-// --harness hermes` writes it pointed at the relay; a direct run writes the same plugin
-// pointed at the receiver. Only the installed build is tested (`hermes` on PATH runs
-// its own virtualenv by absolute path, so a sandboxed HOME is fine).
-
 func forEachHermes(t *testing.T, run func(t *testing.T, b Binary)) {
 	t.Helper()
 	if !Enabled() {
@@ -39,12 +32,8 @@ func forEachHermes(t *testing.T, run func(t *testing.T, b Binary)) {
 	t.Run(b.Label(), func(t *testing.T) { scenarioOfBuild(t, b); run(t, b) })
 }
 
-// hermesHome is the sandbox's HERMES_HOME.
 func (sb *Sandbox) hermesHome() string { return filepath.Join(sb.Home, ".hermes") }
 
-// UseHermes points the sandbox's Hermes at an OpenAI-compatible endpoint, as its only
-// model, and puts HERMES_HOME in every environment the sandbox builds, so terma's
-// setup, Hermes and the hooks it starts agree on it.
 func (sb *Sandbox) UseHermes(url string) {
 	sb.ExtraEnv = append(sb.ExtraEnv, "HERMES_HOME="+sb.hermesHome())
 	sb.T.Cleanup(sb.stopHermesGateway)
@@ -57,8 +46,6 @@ func (sb *Sandbox) UseHermes(url string) {
 `, url))
 }
 
-// UseHermesPluginDirect writes terma's plugin pointed straight at the receiver and
-// enables it, as the direct half of a comparison.
 func (sb *Sandbox) UseHermesPluginDirect() {
 	t := sb.T
 	t.Helper()
@@ -78,16 +65,13 @@ func (sb *Sandbox) UseHermesPluginDirect() {
 	if !bytes.Contains(tmpl, []byte(marker)) {
 		t.Fatal("the Hermes plugin template has no configuration line")
 	}
-	quoted, _ := json.Marshal(string(cfg)) // a JSON string is a Python string literal here
+	quoted, _ := json.Marshal(string(cfg))
 	dir := filepath.Join(sb.hermesHome(), "plugins", "terma")
 	sb.writeAbs(filepath.Join(dir, "__init__.py"), strings.Replace(string(tmpl), marker, "CONFIG_JSON = "+string(quoted), 1))
 	sb.writeAbs(filepath.Join(dir, "plugin.yaml"), string(manifest))
 	sb.hermes("plugins", "enable", "terma")
 }
 
-// stopHermesGateway stops the gateway a Hermes run started in the sandbox's home and left
-// running (0.22 starts one for `hermes chat`, its pid in $HERMES_HOME/gateway.pid), before the
-// sandbox is removed: it goes on writing there, and outlives the test.
 func (sb *Sandbox) stopHermesGateway() {
 	data, err := os.ReadFile(filepath.Join(sb.hermesHome(), "gateway.pid"))
 	if err != nil {
@@ -99,7 +83,6 @@ func (sb *Sandbox) stopHermesGateway() {
 	if json.Unmarshal(data, &rec) != nil || rec.PID <= 1 {
 		return
 	}
-	// The pid is still Hermes's (not one a gateway that already exited left to another process).
 	if out, err := exec.Command("ps", "-o", "command=", "-p", fmt.Sprint(rec.PID)).Output(); err != nil || !bytes.Contains(out, []byte("hermes")) {
 		return
 	}
@@ -115,17 +98,11 @@ func (sb *Sandbox) stopHermesGateway() {
 	_ = p.Signal(syscall.SIGKILL)
 }
 
-// PrepareHermesHome has Hermes build the sandbox's HERMES_HOME its dependency environment
-// before anything is recorded. Since 0.22, dependency state is per data root: the first launch
-// under a HERMES_HOME other than the install's own downloads and syncs one (uv, from PyPI),
-// which a user's home already has, and which behind the recording proxy cannot be fetched at
-// all. Any command that is not --help or --version prepares it; `plugins list` does nothing else.
 func (sb *Sandbox) PrepareHermesHome() {
 	sb.T.Helper()
 	sb.hermes("plugins", "list")
 }
 
-// hermes runs a Hermes subcommand in the sandbox.
 func (sb *Sandbox) hermes(args ...string) string {
 	t := sb.T
 	t.Helper()
@@ -141,7 +118,6 @@ func (sb *Sandbox) hermes(args ...string) string {
 	return string(out)
 }
 
-// HermesRun runs one `hermes chat -q` in dir, tools approved, and returns its output.
 func (sb *Sandbox) HermesRun(b Binary, dir, prompt string) string {
 	t := sb.T
 	t.Helper()
@@ -159,10 +135,6 @@ func (sb *Sandbox) HermesRun(b Binary, dir, prompt string) string {
 	return out.String()
 }
 
-// hermesProvider is an OpenAI-compatible endpoint the way Hermes uses one: it lists
-// its model (GET /v1/models, which Hermes probes), answers the session-title request
-// (not streamed), and in the turn asks once for tool with args (none when tool is
-// empty) before replying, streaming with usage.
 func hermesProvider(calls *atomic.Int32, tool string, args map[string]any) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {

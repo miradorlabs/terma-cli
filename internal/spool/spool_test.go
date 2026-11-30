@@ -67,14 +67,12 @@ func TestFlushKeepsEventsOnFailureAndBacksOff(t *testing.T) {
 		t.Fatalf("first backoff should be 30s, got %s", next.Sub(now))
 	}
 
-	// Within the window: skipped without calling the sender.
 	called := false
 	res = s.Flush(context.Background(), SenderFunc(func(context.Context, []Event) ([]Event, error) { called = true; return nil, nil }),
 		FlushOptions{Now: now.Add(10 * time.Second)})
 	if !res.Skipped || called {
 		t.Fatalf("expected a skipped flush inside the backoff window: %+v called=%v", res, called)
 	}
-	// Force ignores the window.
 	res = s.Flush(context.Background(), SenderFunc(func(context.Context, []Event) ([]Event, error) { return nil, nil }),
 		FlushOptions{Now: now.Add(10 * time.Second), Force: true})
 	if res.Err != nil || res.Sent != 2 {
@@ -91,8 +89,8 @@ func TestBackoffDoubles(t *testing.T) {
 	_ = s.Append(Event{Name: "a"})
 	now := time.Date(2026, 9, 7, 12, 0, 0, 0, time.UTC)
 	fail := SenderFunc(func(context.Context, []Event) ([]Event, error) { return nil, errors.New("no") })
-	s.Flush(context.Background(), fail, FlushOptions{Now: now})                                    // 30s
-	s.Flush(context.Background(), fail, FlushOptions{Now: now.Add(31 * time.Second), Force: true}) // 60s
+	s.Flush(context.Background(), fail, FlushOptions{Now: now})
+	s.Flush(context.Background(), fail, FlushOptions{Now: now.Add(31 * time.Second), Force: true})
 	if got := s.NextAttempt().Sub(now.Add(31 * time.Second)); got != 60*time.Second {
 		t.Fatalf("second backoff %s, want 60s", got)
 	}
@@ -103,14 +101,12 @@ func TestFlushSkipsTornLinesAndKeepsConcurrentAppends(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := openBound(dir)
 	_ = s.Append(Event{Name: "ok"})
-	// A hook killed mid-write leaves garbage; the flusher must step over it.
 	f, _ := os.OpenFile(filepath.Join(dir, EventsFile), os.O_APPEND|os.O_WRONLY, 0o600)
 	_, _ = f.WriteString("{not json\n")
 	f.Close()
 	_ = s.Append(Event{Name: "ok2"})
 
 	sender := SenderFunc(func(_ context.Context, events []Event) ([]Event, error) {
-		// Simulate a hook appending while the batch is in flight.
 		return nil, s.Append(Event{Name: "late"})
 	})
 	res := s.Flush(context.Background(), sender, FlushOptions{Batch: 10})
@@ -122,7 +118,6 @@ func TestFlushSkipsTornLinesAndKeepsConcurrentAppends(t *testing.T) {
 	}
 }
 
-// Held events requeue at the tail, are not re-sent in the same pass, and return next flush.
 func TestHeldEventsRequeueWithoutLooping(t *testing.T) {
 	t.Parallel()
 	s, err := openBound(t.TempDir())
@@ -175,8 +170,6 @@ func TestHeldEventsRequeueWithoutLooping(t *testing.T) {
 	}
 }
 
-// One refused destination does not keep another's events queued: the pass acknowledges
-// what went out and ends as a failure without opening the spool-wide backoff.
 func TestPartialDeliveryAcknowledgesWhatWentOutAndCarriesOn(t *testing.T) {
 	t.Parallel()
 	s, err := openBound(t.TempDir())
@@ -205,7 +198,6 @@ func TestPartialDeliveryAcknowledgesWhatWentOutAndCarriesOn(t *testing.T) {
 		if len(undelivered) == 0 {
 			return held, nil
 		}
-		// Like the router: the refusal is reported once, later batches only defer.
 		partial := &PartialDelivery{Undelivered: undelivered}
 		if !reported {
 			partial.Err, reported = boom, true
@@ -248,7 +240,6 @@ func TestPartialDeliveryAcknowledgesWhatWentOutAndCarriesOn(t *testing.T) {
 	}
 }
 
-// A deferral leaves events queued and counted, with no error and no window.
 func TestPartialDeliveryThatOnlyDefersIsNotAFailure(t *testing.T) {
 	t.Parallel()
 	s, err := openBound(t.TempDir())
@@ -271,7 +262,6 @@ func TestPartialDeliveryThatOnlyDefersIsNotAFailure(t *testing.T) {
 	}
 }
 
-// A pass that reaches every destination clears a spool-wide window.
 func TestPartialDeliveryClearsAStaleSpoolWideWindow(t *testing.T) {
 	t.Parallel()
 	s, err := openBound(t.TempDir())
@@ -291,7 +281,6 @@ func TestPartialDeliveryClearsAStaleSpoolWideWindow(t *testing.T) {
 	}
 }
 
-// Each destination backs off on its own: 30 seconds doubling to an hour, reset by a delivery.
 func TestDestinationRetryWindows(t *testing.T) {
 	t.Parallel()
 	s, err := openBound(t.TempDir())
@@ -329,7 +318,6 @@ func TestDestinationRetryWindows(t *testing.T) {
 		t.Fatal("a destination's window is not the spool's")
 	}
 
-	// A window closed for longer than any event can wait is forgotten.
 	s.DestinationFailed("c", now.Add(MaxAge+2*time.Hour))
 	if got := s.loadRetryWindows(); len(got) != 1 {
 		t.Fatalf("windows closed past MaxAge were kept: %v", got)
@@ -391,7 +379,6 @@ func TestFlushMinIntervalSkipsARecentFlush(t *testing.T) {
 	}
 }
 
-// Writable's probe never reaches a sender, changes the count, or reorders the queue.
 func TestWritableLeavesTheQueueExactlyAsItWas(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -427,7 +414,6 @@ func TestWritableLeavesTheQueueExactlyAsItWas(t *testing.T) {
 			t.Fatalf("order changed: %v", got)
 		}
 	}
-	// And the probe is not something a flusher could ever be handed.
 	var sent []Event
 	res := s.Flush(context.Background(), SenderFunc(func(_ context.Context, evs []Event) ([]Event, error) {
 		sent = append(sent, evs...)
@@ -443,12 +429,10 @@ func TestWritableLeavesTheQueueExactlyAsItWas(t *testing.T) {
 	}
 }
 
-// A spool that exists but cannot be appended to fails Writable.
 func TestWritableReportsAnUnwritableSpool(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	s, _ := openBound(dir)
-	// A directory where the queue file belongs: open succeeds, writing fails.
 	if err := os.Mkdir(filepath.Join(dir, EventsFile), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +441,6 @@ func TestWritableReportsAnUnwritableSpool(t *testing.T) {
 	}
 }
 
-// A bound spool stamps the sign-in's account on what it appends, unless an event names one.
 func TestBindStampsTheAccount(t *testing.T) {
 	t.Parallel()
 	s, err := openBound(t.TempDir())
@@ -478,8 +461,6 @@ func TestBindStampsTheAccount(t *testing.T) {
 	}
 }
 
-// A spool bound to no person marks what it appends without an account as no person's,
-// whichever path appends it, and never binds it to a sign-in later.
 func TestASpoolBoundToNoPersonMarksItsEvents(t *testing.T) {
 	t.Parallel()
 	s, err := openBound(t.TempDir())
@@ -506,7 +487,6 @@ func TestASpoolBoundToNoPersonMarksItsEvents(t *testing.T) {
 	}
 }
 
-// openBound is Open bound to a person's account, as a signed-in hook's spool is.
 func openBound(dir string) (*Spool, error) {
 	s, err := Open(dir)
 	if err == nil {

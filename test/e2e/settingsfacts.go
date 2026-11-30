@@ -10,19 +10,8 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/configschema"
 )
 
-// What a closed harness's bundle says of its configuration: Claude Code's settings schema, the
-// zod object it validates settings.json with, and the Copilot CLI's settings registry, the list
-// its settings dialog and `copilot config` work from; and for either, the environment
-// variables its code reads. Both are read out of minified JavaScript: they are what the bundle
-// declares, read without running it, and BinaryFacts marks them heuristic.
-
-// claudeSettingsAnchor is the description of the first key of Claude Code's settings schema.
 var claudeSettingsAnchor = []byte("JSON Schema reference for Claude Code settings")
 
-// ClaudeSettingsIn are the options of the Claude Code settings schema bundled in data: the
-// object of zod schemas whose first key is $schema, each key's type, description, default and
-// values, nested objects' keys dotted. None where the bundle has no such object as text (a
-// build compiled to bytecode keeps only its strings).
 func ClaudeSettingsIn(data []byte) configschema.Options {
 	var best configschema.Options
 	for i := 0; ; {
@@ -32,7 +21,6 @@ func ClaudeSettingsIn(data []byte) configschema.Options {
 		}
 		at := i + j
 		i = at + len(claudeSettingsAnchor)
-		// The object opens just before its first key: `{$schema:` or `{"$schema":`.
 		lo := max(0, at-400)
 		start := -1
 		for _, key := range [][]byte{[]byte("{$schema:"), []byte(`{"$schema":`)} {
@@ -50,12 +38,8 @@ func ClaudeSettingsIn(data []byte) configschema.Options {
 	return best
 }
 
-// copilotRegistryRE is the start of the Copilot CLI's settings registry: a JSON array of
-// {"path","leafKind","description"} entries embedded in its script.
 var copilotRegistryRE = regexp.MustCompile(`\[\{"path":"[^"]+","leafKind":"`)
 
-// CopilotSettingsIn are the options of the Copilot CLI settings registry in js, its script:
-// each setting's path, kind, description and, for a choice, its values.
 func CopilotSettingsIn(js []byte) configschema.Options {
 	var best configschema.Options
 	for _, loc := range copilotRegistryRE.FindAllIndex(js, -1) {
@@ -87,14 +71,9 @@ func CopilotSettingsIn(js []byte) configschema.Options {
 	return best
 }
 
-// copilotKinds are the registry's kinds of leaf as an option's type.
 var copilotKinds = map[string]string{"boolean": "boolean", "string": "string", "number": "number", "enum": "string",
 	"string-array": "array", "json": "", "record-of-object": "object", "record-of-boolean": "object"}
 
-// JSEnvReadsIn are the environment variables a JavaScript bundle reads: `process.env.X` and
-// `process.env["X"]`, and, since a bundle mostly reads its own variables through a name it
-// keeps process.env under (`a.CLAUDE_CODE_ENTRYPOINT`), any property that starts with one of
-// prefixes, the harness's own.
 func JSEnvReadsIn(js []byte, prefixes []string) []string {
 	seen := map[string]bool{}
 	envName := func(at int) string {
@@ -136,14 +115,14 @@ func JSEnvReadsIn(js []byte, prefixes []string) []string {
 			at := i + j
 			i = at + len(dotted)
 			if at == 0 || !isJSIdent(js[at-1]) {
-				continue // a property of an expression's value, not a name's: no env
+				continue
 			}
 			end := at + 1
 			for end < len(js) && isEnvChar(js[end]) {
 				end++
 			}
 			if end < len(js) && isJSIdent(js[end]) {
-				continue // runs into lowercase: an identifier, not a variable
+				continue
 			}
 			if name := string(js[at+1 : end]); plausibleEnvVar(name, p) {
 				seen[name] = true

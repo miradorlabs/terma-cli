@@ -17,10 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// upgradedServerKeyMachine is a machine an earlier terma set up with a server key, as this
-// one finds it after an update: the profile's team in config.json, the key in keys.json and
-// the team's validated policy in policies/, and no routing state. It returns the fake auth
-// host, the ingest, the team and its key, with TERMA_API_KEY unset again.
 func upgradedServerKeyMachine(t *testing.T) (f *fakeAuth, ingest *recordingIngest, team, key string) {
 	t.Helper()
 	f = newFakeAuth(t)
@@ -39,7 +35,6 @@ func upgradedServerKeyMachine(t *testing.T) (f *fakeAuth, ingest *recordingInges
 	}
 	t.Setenv("TERMA_API_KEY", "")
 	ingest.take()
-	// What the earlier terma never wrote.
 	if err := os.RemoveAll(filepath.Join(testApp.stateDir, routing.StatesDir)); err != nil {
 		t.Fatal(err)
 	}
@@ -49,9 +44,6 @@ func upgradedServerKeyMachine(t *testing.T) (f *fakeAuth, ingest *recordingInges
 	return f, ingest, team, key
 }
 
-// An update's refresh turns an upgraded server-key machine's stored team, key and policy into
-// the one-team, no-person routing state setup writes, once: hooks then get their lane and
-// the spool delivers with the stored key again, with no TERMA_API_KEY and no setup run.
 func TestRefreshMigratesAnUpgradedServerKeyProfileToRoutingState(t *testing.T) {
 	f, ingest, team, key := upgradedServerKeyMachine(t)
 	statePath, err := routing.StatePath(testApp.stateDir, config.DefaultProfile)
@@ -75,7 +67,6 @@ func TestRefreshMigratesAnUpgradedServerKeyProfileToRoutingState(t *testing.T) {
 		t.Fatalf("migrated team = %+v, want the profile's team with its stored policy, active", tm)
 	}
 
-	// Hooks get the no-person lane, and the spool delivers with the stored key alone.
 	if hp := testApp.hookProfile(); !hp.Routing.Usable() || !hp.ServerKey || hp.Account != "" {
 		t.Fatalf("hooks after the migration: usable %v, server key %v, account %q", hp.Routing.Usable(), hp.ServerKey, hp.Account)
 	}
@@ -89,7 +80,6 @@ func TestRefreshMigratesAnUpgradedServerKeyProfileToRoutingState(t *testing.T) {
 		t.Fatalf("delivery after the migration: sent %d, requests %+v; want one with the stored server key and no team header", res.Sent, sent)
 	}
 
-	// Once: a second refresh, or a relay starting, writes nothing more.
 	if out, err := runTerma(t, "update", "--refresh"); err != nil || strings.Contains(out, statePath) {
 		t.Fatalf("second refresh: %v\n%s\nwant nothing written to %s", err, out, statePath)
 	}
@@ -101,8 +91,6 @@ func TestRefreshMigratesAnUpgradedServerKeyProfileToRoutingState(t *testing.T) {
 	}
 }
 
-// A relay of this build that starts on an upgraded server-key machine migrates it first: a
-// headless machine whose terma a package manager upgraded runs no `terma update`.
 func TestRelayStartMigratesAnUpgradedServerKeyProfile(t *testing.T) {
 	_, _, team, _ := upgradedServerKeyMachine(t)
 	done := make(chan error, 1)
@@ -118,14 +106,10 @@ func TestRelayStartMigratesAnUpgradedServerKeyProfile(t *testing.T) {
 	<-done
 }
 
-// The migration writes only for the profile it can vouch for from this machine's own files:
-// anything else stays as it was, failing closed, for `terma setup` to put right.
 func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		// spoil makes the machine one the migration must not write a state for.
+		name  string
 		spoil func(t *testing.T, team string)
-		// state is what routing/<profile>.json must hold afterwards: "" for no file.
 		state string
 	}{
 		{name: "no stored key", spoil: func(t *testing.T, team string) {
@@ -216,7 +200,6 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 		})
 	}
 
-	// A routing state already there, a person's included, is never replaced.
 	t.Run("a routing state of a person's sign-in", func(t *testing.T) {
 		f, _, team, _ := upgradedServerKeyMachine(t)
 		pol, _, err := config.ReadPolicy(testApp.stateDir, team)
@@ -244,9 +227,6 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 	})
 }
 
-// Like setup's first routing state, the migration's is never written while a relay of an
-// earlier build, which knows nothing of routing, holds the relay's lock: the refresh says
-// so and stays due, and the next one migrates.
 func TestServerKeyMigrationWaitsForAPreRoutingRelayToStop(t *testing.T) {
 	origWait := daemon.GateStopWait
 	daemon.GateStopWait = 120 * time.Millisecond
@@ -284,8 +264,6 @@ func TestServerKeyMigrationWaitsForAPreRoutingRelayToStop(t *testing.T) {
 	}
 }
 
-// A server key's team never collects everything, as setup holds it to: a stored policy in
-// global mode migrates to one that lists nothing, until the team lists repositories.
 func TestServerKeyMigrationHoldsAGlobalPolicyToItsRepositories(t *testing.T) {
 	_, _, team, _ := upgradedServerKeyMachine(t)
 	path, err := config.PolicyPath(testApp.stateDir, team)

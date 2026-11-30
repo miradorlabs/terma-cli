@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// stampsByKey is the resource attribute stamp each key's resources carried, a boolean as
-// "true" or "false"; a resource without one counts as "".
 func (u *upstream) stampsByKey(t *testing.T, stamp string) map[string][]string {
 	t.Helper()
 	u.mu.Lock()
@@ -36,7 +34,6 @@ func (u *upstream) stampsByKey(t *testing.T, stamp string) map[string][]string {
 	return out
 }
 
-// checkStamps asserts that every resource each key received carries want[stamp][key].
 func (u *upstream) checkStamps(t *testing.T, want map[string]map[string]string) {
 	t.Helper()
 	for stamp, byKey := range want {
@@ -54,9 +51,6 @@ func (u *upstream) checkStamps(t *testing.T, want map[string]map[string]string) 
 	}
 }
 
-// A claimed session's records carry the working tree its hooks ran in and the directory they
-// ran in, Claude Code's (A) and Codex's (B) alike, unless the team's policy withholds tool
-// content: a local path leaves only with the paths tool input names.
 func TestRelayStampsTheClaimsWorkingTree(t *testing.T) {
 	t.Parallel()
 	for _, codexContent := range []bool{true, false} {
@@ -81,10 +75,6 @@ func TestRelayStampsTheClaimsWorkingTree(t *testing.T) {
 	}
 }
 
-// Global mode places every part by its catch-all, which names no checkout: the root and the
-// directory come from the session's own claim for that project, at the part's time (a late record
-// from an earlier placement takes that one's), and a session no hook claimed has neither. B,
-// Codex's, waits on its own claim, to a project with no key here.
 func TestRelayStampsTheWorkingTreeUnderTheCatchAll(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -94,7 +84,7 @@ func TestRelayStampsTheWorkingTreeUnderTheCatchAll(t *testing.T) {
 		{ProjectID: "p-default", Root: "/work/before", Cwd: "/work/before", Since: t0.Add(-time.Hour)},
 		{ProjectID: "p-default", Root: "/work/now", Cwd: "/work/now/web", Since: t0.Add(-time.Minute)},
 	}})
-	f.claim("B", claim.Claim{ProjectID: "p2", Root: "/elsewhere", Cwd: "/elsewhere"}) // another project's claim names neither here
+	f.claim("B", claim.Claim{ProjectID: "p2", Root: "/elsewhere", Cwd: "/elsewhere"})
 	policies := map[string]Policy{"p-default": {Endpoint: u.srv.URL, Key: "key-default", IncludePrompts: true, IncludeToolContent: true}}
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, Lookup: f.lookup, Now: f.clock,
 		CatchAll: func() (claim.Claim, bool) { return claim.Claim{ProjectID: "p-default"}, true },
@@ -112,7 +102,6 @@ func TestRelayStampsTheWorkingTreeUnderTheCatchAll(t *testing.T) {
 	waitForCounters(t, r, func(c map[string]int) bool {
 		return c["forwarded.logs"] == 4 && c["held_parts"] == 1
 	})
-	// A record from between the two placements, sent late, takes the earlier placement's root and directory.
 	late := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
 		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "agent")}},
 		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{
@@ -155,9 +144,6 @@ func TestRelayStampsTheWorkingTreeUnderTheCatchAll(t *testing.T) {
 	}
 }
 
-// A part stamped while the policy collected tool content and sent after it stopped loses the
-// root and the directory as content when it is withheld again at send time, never as
-// unclassified keys.
 func TestWithholdDropsTheRootWithToolContent(t *testing.T) {
 	for _, flags := range [][2]bool{{true, true}, {true, false}, {false, true}, {false, false}} {
 		prompts, toolContent := flags[0], flags[1]
@@ -179,12 +165,10 @@ func TestWithholdDropsTheRootWithToolContent(t *testing.T) {
 	}
 }
 
-// The working tree and the directory are the relay's to name: what the agent put on its own
-// resource is dropped when no hook named them, and replaced when one did.
 func TestRelayNamesTheWorkingTreeNotTheAgent(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
-	f := newFixture() // A claims neither
+	f := newFixture()
 	f.claim("B", claim.Claim{ProjectID: "p2", Tool: "codex", Root: "/work/b", Cwd: "/work/b/cli"})
 	policies := allPolicies(u)
 	policies["p2"] = Policy{Endpoint: u.srv.URL, Key: "key-p2", IncludePrompts: true, IncludeToolContent: true}

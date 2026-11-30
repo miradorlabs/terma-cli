@@ -21,12 +21,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// testdata/pi_export/ is what terma's Pi extension (wire version 2) posted to the relay, one
-// file per case, every content switch of the extension on: a prompt with a write, an edit and
-// a failing command (tools); a message an extension put into the conversation (custom-message);
-// a compaction (compaction); a provider that refused the call (api-error); a child pi a bash
-// call started, linked to its parent (subagent). Each case's requests are posted in order, its
-// sessions claimed, a child's naming its parent as its start hook does.
 var piCases = []string{"tools", "custom-message", "compaction", "api-error", "subagent"}
 
 const piScope = "terma-pi"
@@ -36,9 +30,9 @@ type piCase struct {
 	bodies   [][]byte
 	spans    int
 	records  int
-	sessions map[string]string // session → its parent, "" for a root
-	sent     map[string]bool   // every attribute key the extension sent
-	events   map[string]bool   // every log record's event.name
+	sessions map[string]string
+	sent     map[string]bool
+	events   map[string]bool
 }
 
 func loadPiCase(t *testing.T, name string) piCase {
@@ -101,7 +95,6 @@ func loadPiCase(t *testing.T, name string) piCase {
 	return c
 }
 
-// piRelay is a relay under pol with the case's sessions claimed and its export posted.
 func piRelay(t *testing.T, c piCase, pol Policy) (*Relay, *upstream) {
 	t.Helper()
 	u := newUpstream(t)
@@ -126,8 +119,6 @@ func piRelay(t *testing.T, c piCase, pol Policy) (*Relay, *upstream) {
 	return r, u
 }
 
-// piForwarded is what upstream received: every attribute key with each value it carried,
-// and the bodies of the log records by event.
 type piForwarded struct {
 	values map[string][]*commonpb.AnyValue
 	bodies map[string][]string
@@ -179,10 +170,6 @@ func (u *upstream) pi(t *testing.T) piForwarded {
 	return out
 }
 
-// The keys the cases between them must carry through any policy (a turn, a call and a parent
-// link must never be lost to withholding), and the content each switch governs. A key a case
-// did not send is not looked for in it; piSafeIfSent are safe keys no captured case needs to
-// send (a fork's source, an MCP tool's names).
 var (
 	piSafe = []string{"session.id", "pi.version", "pi.mode", "pi.parent_session.id", "pi.turn.id", "pi.call.id", "pi.call.kind",
 		"pi.entry.id", "pi.thinking_level", "pi.compaction.reason", "pi.compaction.tokens_before", "pi.tool.outcome", "pi.tool.exit_code",
@@ -198,10 +185,6 @@ var (
 	piMustRecords = []string{"pi.user_prompt", "pi.session.title", "pi.custom_message"}
 )
 
-// Under each content policy every case's keys are classified, what the policy collects
-// arrives, the content it withholds stays here, and the ids, counts and names that place
-// and measure a call leave whatever it says. The prompt and the title follow the prompt
-// switch alone; a custom message, an error and a compaction summary leave only with both.
 func TestRelayAppliesEachPolicyToThePiExport(t *testing.T) {
 	t.Parallel()
 	sent, events := map[string]bool{}, map[string]bool{}
@@ -270,9 +253,6 @@ func TestRelayAppliesEachPolicyToThePiExport(t *testing.T) {
 	}
 }
 
-// In global mode a Pi session's spans and records wait for the extension's claim rather than
-// going to the default project: the extension claims every session before it exports any of
-// it. Unclaimed, they are dropped, never sent.
 func TestRelayHoldsAnUnclaimedPiSessionInGlobalMode(t *testing.T) {
 	t.Parallel()
 	c := loadPiCase(t, "tools")

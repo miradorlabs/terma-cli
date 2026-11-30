@@ -14,7 +14,6 @@ import (
 	"testing"
 )
 
-// tarball is a tree as GitHub serves one: every path under one folder.
 func tarball(t *testing.T, files map[string]string) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -38,8 +37,6 @@ func tarball(t *testing.T, files map[string]string) []byte {
 	return buf.Bytes()
 }
 
-// The builds of a fake Codex: 0.161.0 sends a persistence metric and tags a snapshot metric
-// with "state"; 0.162.0 still defines the metric, drops the turn's phase field, and adds a key.
 func fakeCodex(t *testing.T) map[string][]byte {
 	metrics := `const APPEND_METRIC: &str = "codex.rollout.persistence.append";
 `
@@ -65,12 +62,11 @@ func fakeCodex(t *testing.T) map[string][]byte {
 			"codex-rs/exec-server/src/telemetry.rs":       snapshot,
 			"codex-rs/cli/src/doctor.rs":                  doctor,
 			"codex-rs/core/src/turn.rs":                   "fn run() {\n    info_span!(\"turn\");\n}\n",
-			// Tests and comments name things too: neither counts.
-			"codex-rs/core/tests/suite/sku.rs":   `assert_eq!(attr("product_sku"), "codex");`,
-			"codex-rs/core/src/mcp.rs":           "// product_sku is bounded\nfn sku() {\n    tags.push((\"product_sku\", sku));\n}\n",
-			"codex-rs/core/src/mcp_tests.rs":     `"product_sku"`,
-			"codex-cli/bin/codex.js":             `"product_sku"`,
-			"codex-rs/core/src/unrelated_let.rs": "fn x() {\n    let product_sku = 1;\n}\n",
+			"codex-rs/core/tests/suite/sku.rs":            `assert_eq!(attr("product_sku"), "codex");`,
+			"codex-rs/core/src/mcp.rs":                    "// product_sku is bounded\nfn sku() {\n    tags.push((\"product_sku\", sku));\n}\n",
+			"codex-rs/core/src/mcp_tests.rs":              `"product_sku"`,
+			"codex-cli/bin/codex.js":                      `"product_sku"`,
+			"codex-rs/core/src/unrelated_let.rs":          "fn x() {\n    let product_sku = 1;\n}\n",
 		}),
 	}
 }
@@ -91,9 +87,6 @@ func withSource(t *testing.T, builds map[string][]byte) {
 	}
 }
 
-// A finding about Codex links the lines that name it at its build; one gone says whether the
-// new build's source still names it, or where the build before did; a key leads to the lines
-// beside its surface, not to every line that says its name.
 func TestSourceLinks(t *testing.T) {
 	withSource(t, fakeCodex(t))
 	d := Drift{Harnesses: []HarnessDrift{{Harness: "codex", Name: "Codex CLI", Version: "0.162.0", Previous: "0.161.0",
@@ -163,8 +156,6 @@ func TestSourceLinks(t *testing.T) {
 	}
 }
 
-// A build whose source cannot be read leaves its findings unlinked, and the digest says so;
-// a harness whose source is not public, or a night with nothing to link, reads nothing.
 func TestSourceLinksFailOpen(t *testing.T) {
 	withSource(t, map[string][]byte{})
 	d := Drift{Harnesses: []HarnessDrift{
@@ -192,19 +183,14 @@ func TestSourceLinksFailOpen(t *testing.T) {
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
-// What the real Codex tree does that a small one does not: a generic key named in hundreds
-// of lines before the one beside its metric, a metric named by a constant, test modules
-// inside source files, and a generic tag dropped from its metric but said elsewhere.
 func TestSourceLinksOnARealShapedTree(t *testing.T) {
 	before := map[string]string{
 		"codex-rs/otel/src/metrics/names.rs": "pub const TOOL_CALL_METRIC: &str = \"codex.tool.call\";\n",
 		"codex-rs/otel/src/events/telemetry.rs": "fn tool_call(name: &str) {\n    let mut tags = vec![];\n    tags.push((\"tool\", name));\n" +
 			"    self.counter(TOOL_CALL_METRIC, 1, &tags);\n}\n",
 		"codex-rs/exec/src/snapshot.rs": "fn record(state: &str) {\n    let tags = [(\"state\", state)];\n    metrics.counter(\"codex.shell_snapshot.command\", 1, &tags);\n}\n",
-		// A metric only a test module still names: no build sends it.
-		"codex-rs/proxy/src/policy.rs": "fn decide() {}\n\n#[cfg(test)]\nmod tests {\n    const LEGACY: &str = \"codex.proxy.block\";\n    fn t() { if x { y() } }\n}\n\nfn after_tests() {\n    emit(\"codex.proxy.allow\");\n}\n",
+		"codex-rs/proxy/src/policy.rs":  "fn decide() {}\n\n#[cfg(test)]\nmod tests {\n    const LEGACY: &str = \"codex.proxy.block\";\n    fn t() { if x { y() } }\n}\n\nfn after_tests() {\n    emit(\"codex.proxy.allow\");\n}\n",
 	}
-	// "tool" and "state" said in 120 files that sort before the ones that matter.
 	for i := range 120 {
 		before[fmt.Sprintf("codex-rs/a%03d/src/lib.rs", i)] = "fn f() {\n    report(\"tool\", \"state\");\n}\n"
 	}
@@ -220,7 +206,6 @@ func TestSourceLinksOnARealShapedTree(t *testing.T) {
 	h := d.Harnesses[0]
 	md := d.markdown()
 	for _, want := range []string{
-		// Beside the constant that names its metric, past the 120 other lines that say it.
 		"🟢 `+tool` on `metrics/codex.tool.call` · [telemetry.rs:3](",
 		"🔴 `-state` on `metrics/codex.shell_snapshot.command` · gone from 0.162.0's source, was in 0.161.0's: [snapshot.rs:2](",
 		"🔴 `-logs/codex.proxy.block` · named in neither build's source",
@@ -235,8 +220,6 @@ func TestSourceLinksOnARealShapedTree(t *testing.T) {
 	}
 }
 
-// The build before unread, a field still in the new build's source beside its surface still
-// says so; one named only away from its surface is left unlinked, not called gone.
 func TestSourceLinksWithoutTheBuildBefore(t *testing.T) {
 	withSource(t, map[string][]byte{"rust-v0.162.0": tarball(t, map[string]string{
 		"codex-rs/exec/src/snapshot.rs": "fn record(state: &str) {\n    let tags = [(\"state\", state)];\n    metrics.counter(\"codex.shell_snapshot.command\", 1, &tags);\n}\n",
@@ -259,8 +242,6 @@ func TestSourceLinksWithoutTheBuildBefore(t *testing.T) {
 	}
 }
 
-// A section the links would push past Slack's limit drops them, and keeps every finding;
-// a section with room keeps one link a finding.
 func TestSlackDropsLinksBeforeFindings(t *testing.T) {
 	says := &SourceSays{Version: "0.162.0", Refs: []SourceRef{
 		{Path: "codex-rs/a.rs", Line: 1, URL: "https://github.com/openai/codex/blob/rust-v0.162.0/codex-rs/" + strings.Repeat("d/", 80) + "a.rs#L1"},
@@ -283,8 +264,6 @@ func TestSlackDropsLinksBeforeFindings(t *testing.T) {
 
 func mustJSON(v any) []byte { b, _ := json.Marshal(v); return b }
 
-// A key as common as "model", named nowhere beside its surface, is left unlinked rather than
-// linked to lines that have nothing to do with it; one named in a few lines is linked.
 func TestSourceLinksLeaveACommonKeyUnplaced(t *testing.T) {
 	files := map[string]string{"codex-rs/otel/src/macros.rs": "macro_rules! log_event {\n    () => { info!(model = %m) };\n}\n"}
 	for i := range 10 {
@@ -303,9 +282,6 @@ func TestSourceLinksLeaveACommonKeyUnplaced(t *testing.T) {
 	}
 }
 
-// A file that names many surfaces (Codex keeps its log events in one): a key's line belongs
-// to the surface named nearest it, so a key gone from one event is gone, though another
-// event in the file still names it.
 func TestSourceLinksPlaceAKeyByTheSurfaceThatOwnsItsLine(t *testing.T) {
 	events := func(decisionCallID bool) string {
 		id := ""
@@ -323,7 +299,6 @@ func TestSourceLinksPlaceAKeyByTheSurfaceThatOwnsItsLine(t *testing.T) {
 	known := map[string][]string{"codex": {"codex.sandbox_outcome", "codex.tool_decision"}}
 	d := Drift{Harnesses: []HarnessDrift{{Harness: "codex", Name: "Codex CLI", Version: "0.162.0", Previous: "0.161.0",
 		Removed: []FieldChange{{Surface: "logs/codex.tool_decision", Key: "call_id"}}}}}
-	// Only knowing every surface the harness sends says the other call_id is sandbox_outcome's.
 	linkSources(&d, known)
 	h := d.Harnesses[0]
 	if got := renderLinks(h.Removed[0].Source.note(allLinks), false); !strings.Contains(got, "gone from 0.162.0's source, was in 0.161.0's: [session_telemetry.rs:4]") {
@@ -331,20 +306,13 @@ func TestSourceLinksPlaceAKeyByTheSurfaceThatOwnsItsLine(t *testing.T) {
 	}
 }
 
-// A key at the end of a function belongs to the surface named in it, though the next
-// function's metric is named nearer; and a raw string with hashes (r##"…"##) is text, whose
-// "/*" opens no comment.
 func TestSourceLinksPlaceAKeyInItsFunction(t *testing.T) {
-	// auth.error is 9 lines below its event's name and 4 above the next function's metric.
 	file := "fn websocket_connect() {\n    log_event!(\n        event.name = \"codex.websocket_connect\",\n" +
 		"        attempt = a,\n        duration_ms = d,\n        success = s,\n        error.message = e,\n" +
 		"        auth.mode = m,\n        auth.retry = r,\n        auth.attempt = n,\n        auth.recovery = v,\n" +
 		"        auth.error = x,\n    );\n}\nfn websocket_request() {\n    self.counter(\"codex.websocket.request\", 1, &[]);\n}\n" +
-		// Read as a plain string, the raw string's quote would end it and its "/*" open a
-		// comment that hides the code after it.
 		"\nfn script() -> &'static str {\n    r##\"a\"b /* c\"##\n}\n\nfn after() {\n    emit(\"codex.after_script\");\n}\n"
 	files := map[string]string{"codex-rs/otel/src/events/session_telemetry.rs": file}
-	// Said elsewhere too, so only its own event places it.
 	for i := range 4 {
 		files[fmt.Sprintf("codex-rs/login/src/e%d.rs", i)] = "fn f() {\n    report(\"auth.error\");\n}\n"
 	}
@@ -363,8 +331,6 @@ func TestSourceLinksPlaceAKeyInItsFunction(t *testing.T) {
 	}
 }
 
-// What is gone is linked against the build it was judged against, not the partial one after
-// it: the diff and the build before are the last whole census's.
 func TestSourceLinksJudgeAgainstTheLastWholeBuild(t *testing.T) {
 	withSource(t, map[string][]byte{
 		"rust-v0.161.0": tarball(t, map[string]string{"codex-rs/core/src/turn.rs": "fn run() {\n    span(\"turn\", attempt = a);\n}\n"}),
@@ -382,8 +348,6 @@ func TestSourceLinksJudgeAgainstTheLastWholeBuild(t *testing.T) {
 	}
 }
 
-// A build judged on a night its newer one's census was partial has what it no longer sends
-// linked at it, not at the newer build.
 func TestSourceLinksWhatIsGoneAtTheBuildJudged(t *testing.T) {
 	withSource(t, map[string][]byte{
 		"rust-v0.163.0": tarball(t, map[string]string{"codex-rs/core/src/turn.rs": "fn run() {\n    span(\"turn\", attempt = a);\n}\n"}),
@@ -398,8 +362,6 @@ func TestSourceLinksWhatIsGoneAtTheBuildJudged(t *testing.T) {
 	}
 }
 
-// Each removal of a night that judged several builds is linked at the build it went in,
-// against the build judged before that one.
 func TestSourceLinksEachRemovalAtItsOwnBuilds(t *testing.T) {
 	src := func(keys ...string) []byte {
 		body := "fn run() {\n    span(\"turn\""

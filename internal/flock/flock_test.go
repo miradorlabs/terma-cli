@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// Every platform's lock: one holder at a time, TryLock reports busy, Lock waits and
-// can be cancelled, and a released lock can be taken again.
 func TestLockExcludesAndReleases(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
@@ -35,8 +33,6 @@ func TestLockExcludesAndReleases(t *testing.T) {
 	again()
 }
 
-// A free lock is taken even when opening its file outlasted the caller's wait, as a virus
-// scan of a new file can on a loaded Windows runner: there is nothing to wait for.
 func TestAFreeLockIsTakenHoweverLongItsFileTookToOpen(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
@@ -47,8 +43,6 @@ func TestAFreeLockIsTakenHoweverLongItsFileTookToOpen(t *testing.T) {
 	unlock()
 }
 
-// slowOpen is a context whose wait ran out while the lock file at path was opened: done
-// from the moment the file exists.
 type slowOpen struct{ path string }
 
 func (slowOpen) Deadline() (time.Time, bool) { return time.Time{}, false }
@@ -61,7 +55,6 @@ func (c slowOpen) Err() error {
 	return nil
 }
 
-// A record fn deletes leaves no lock behind; one it keeps keeps its lock.
 func TestLockedRemovesTheLockOfADeletedFile(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "record.json")
@@ -80,8 +73,6 @@ func TestLockedRemovesTheLockOfADeletedFile(t *testing.T) {
 	}
 }
 
-// Remove deletes a held lock and frees it on every platform. Windows cannot delete an open
-// file, so a Remove that deleted before it released would leave the file there.
 func TestRemoveDeletesAHeldLockAndFreesIt(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
@@ -100,8 +91,6 @@ func TestRemoveDeletesAHeldLockAndFreesIt(t *testing.T) {
 	again()
 }
 
-// Holders of a lock that Locked removes after each use never fail to open it: on Windows a
-// waiter that opens it while it is being deleted is told access is denied, and waits.
 func TestLockedSurvivesItsLockBeingRemovedUnderIt(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "never-written")

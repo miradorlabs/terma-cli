@@ -12,9 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// ErrPlacementFailed signals that a hook could not persist or verify the session's placement
-// on disk, so a caller checking exit status fails closed rather than exporting under an
-// earlier placement.
 var ErrPlacementFailed = errors.New("placement not persisted")
 
 func (e Env) repoClaim(r *Repo, tool string) claim.Claim {

@@ -11,8 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// writeLegacy leaves what an older terma kept: work's org-a sign-in with its token in
-// credentials.json, and default's org-a and org-b sign-ins with theirs in the keychain.
 func writeLegacy(t *testing.T, dir string) {
 	t.Helper()
 	data := `{
@@ -38,8 +36,6 @@ func writeLegacy(t *testing.T, dir string) {
 	}
 }
 
-// LegacySignIns lists every sign-in credentials.json indexes, ordered by profile then
-// organization, with tokens read from the file or, when asked, the keychain.
 func TestLegacySignIns_ReadsFileAndKeychainTokens(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -70,7 +66,6 @@ func TestLegacySignIns_ReadsFileAndKeychainTokens(t *testing.T) {
 	}
 }
 
-// With no credentials.json there is nothing to list or forget.
 func TestLegacySignIns_NoFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -85,8 +80,6 @@ func TestLegacySignIns_NoFile(t *testing.T) {
 	}
 }
 
-// ForgetLegacy deletes every keychain item credentials.json names, then the file and its
-// lock, and leaves the current sign-in alone.
 func TestForgetLegacy_DeletesItemsFileAndLock(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -119,8 +112,6 @@ func TestForgetLegacy_DeletesItemsFileAndLock(t *testing.T) {
 	}
 }
 
-// A keychain that will not give up the older items keeps credentials.json, so a later
-// sign-in tries again.
 func TestForgetLegacy_KeepsTheFileWhenTheKeychainFails(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -135,8 +126,6 @@ func TestForgetLegacy_KeepsTheFileWhenTheKeychainFails(t *testing.T) {
 	}
 }
 
-// Sign-ins an older terma kept in the file with no keychain are forgotten without one: the
-// keychain has no item of theirs to remove, so its failing keeps nothing.
 func TestForgetLegacy_FileHeldSignInsNeedNoKeychain(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

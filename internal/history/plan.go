@@ -8,20 +8,16 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// routeWork is one team's share of the plan: the sessions it resumes, sent first and
-// without a holdings check, and those left after the holdings check.
 type routeWork struct {
 	b          *routeBucket
 	st         RouteState
 	resume     []*routeSessionPlan
 	upload     []*routeSessionPlan
-	prevFailed []FailedSession // stored permanent failures, appended in route order
-	skipped    map[string]int  // sessions planning left out, by skip reason
-	key        string          // the team's server key, on a server-key profile
+	prevFailed []FailedSession
+	skipped    map[string]int
+	key        string
 }
 
-// prepareRouteWork loads one team's state, partitions its sessions into done/failed/resume/
-// new candidates, and records its RoutePlan on sum.Planned.
 func prepareRouteWork(
 	opts Options,
 	existingStates map[string]RouteState,
@@ -38,8 +34,6 @@ func prepareRouteWork(
 		}
 	}
 	w := &routeWork{b: b, st: st, skipped: map[string]int{}}
-	// Sessions left out while planning are counted on the plan, not reported one by one: a
-	// machine that uploaded thousands before would otherwise repeat them on every run.
 	skipped := func(reason string) {
 		sum.addSkippedSession(reason, 1)
 		w.skipped[reason]++
@@ -52,7 +46,7 @@ func prepareRouteWork(
 			continue
 		}
 		if frec, failed := st.IsFailed(sp.key); failed && opts.RetryFailed {
-			w.resume = append(w.resume, sp) // no holdings check: part may be held already
+			w.resume = append(w.resume, sp)
 			continue
 		} else if failed {
 			skipped(SkipFailedPreviously)
@@ -97,10 +91,6 @@ func prepareRouteWork(
 	return w, candidateQueue, nil
 }
 
-// planRoute prepares one team's work for plan-first (--json-stream) uploads: outside a dry
-// run it checks org blocks, server key, live route state, and server holdings before any
-// session is uploaded. A failed holdings check stops only new candidates; resumed sessions
-// remain in the plan and still upload.
 func planRoute(
 	ctx context.Context,
 	opts Options,
@@ -120,15 +110,11 @@ func planRoute(
 		w.upload = candidateQueue
 		return w, nil
 	}
-	// An organization that refused access for an earlier team refuses this one too: it
-	// stops whole, and its server is not asked.
 	if reason, blocked := orgBlocked[b.team.OrganizationID]; blocked {
 		stopRouteWithIssue(b, len(w.resume)+len(candidateQueue), SkipOrgAccessLost, reason, BlockPhasePlan, report, sum)
 		w.resume = nil
 		return w, nil
 	}
-	// A server-key profile without this team's key can neither ask nor send: the team
-	// stops whole, before its server is asked.
 	key, keyOK := resolveRouteServerKey(opts, b, len(w.resume)+len(candidateQueue), BlockPhasePlan, report, sum)
 	if !keyOK {
 		w.resume = nil
@@ -138,8 +124,6 @@ func planRoute(
 	if len(candidateQueue) == 0 {
 		return w, nil
 	}
-	// A team that cannot be sent to now stops whole, its resumed sessions with it, as the
-	// first resumed session's own recheck would stop it.
 	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteTeam(opts, b.team.EnrollmentID, nowFn())
 	if fatalErr != nil {
 		return nil, fatalErr
@@ -157,15 +141,12 @@ func planRoute(
 		w.skipped[SkipAlreadyHeld] += held
 	}
 	if orgBlockedRoute {
-		w.resume = nil // org refused access: resumed sessions counted in the org issue
+		w.resume = nil
 	}
 	w.upload = upload
 	return w, nil
 }
 
-// runRouteLegacy runs one team in main's order (for non-stream modes): prepare, upload
-// resumed sessions first, then recheck, check server holdings for new candidates, and
-// upload remaining candidates.
 func runRouteLegacy(
 	ctx context.Context,
 	opts Options,
@@ -229,9 +210,6 @@ func runRouteLegacy(
 	return err
 }
 
-// applyOrgBlocksToPlanned blocks any earlier-planned team whose organization refused
-// access during a later team's holdings check, so the emitted plan counts only work that
-// will actually be attempted.
 func applyOrgBlocksToPlanned(works []*routeWork, orgBlocked map[string]string, report func(ProgressEvent), sum *Summary) {
 	if len(orgBlocked) == 0 {
 		return
@@ -251,10 +229,6 @@ func applyOrgBlocksToPlanned(works []*routeWork, orgBlocked map[string]string, r
 	}
 }
 
-// buildUploadPlan totals what is left to send to every team, numbering the session-team
-// uploads in the order they will be sent. SourceBytes is each transcript's own files on
-// disk, counted at most once in the top-level plan even when a transcript splits across
-// multiple teams.
 func buildUploadPlan(works []*routeWork, holdingsChecked bool) UploadPlan {
 	plan := UploadPlan{HoldingsChecked: holdingsChecked, Teams: []PlanTeam{}, SkippedSessions: map[string]int{}}
 	seenSource := map[string]bool{}
@@ -267,7 +241,6 @@ func buildUploadPlan(works []*routeWork, holdingsChecked bool) UploadPlan {
 			}
 		}
 		for _, sp := range slices.Concat(w.resume, w.upload) {
-			// The session's own files: a subagent's transcript is a session of its own.
 			if snap, reason := statHistoryFile(sp.file); reason == "" {
 				sp.sourceBytes = snap.size
 			}
@@ -293,8 +266,6 @@ func buildUploadPlan(works []*routeWork, holdingsChecked bool) UploadPlan {
 	return plan
 }
 
-// uploadRoute sends one team's planned sessions: the resumed ones first, then the new ones
-// its server did not hold.
 func uploadRoute(
 	ctx context.Context,
 	opts Options,

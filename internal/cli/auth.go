@@ -27,12 +27,8 @@ func (app *App) newAuthCommand() *cobra.Command {
 	return cmd
 }
 
-// signInAfterUpdate is what a machine an older terma signed in says once updated: its
-// per-organization sign-ins are retired, and nothing is signed in until the person signs
-// in once.
 const signInAfterUpdate = "terma was updated and now signs in once per person: run `terma setup` to sign in again"
 
-// The error codes `terma auth token` reports, a contract with the terma-mcp bridge.
 const (
 	tokenSignedOut   = "signed_out"
 	tokenNoTeam      = "no_team"
@@ -40,8 +36,6 @@ const (
 	tokenUnavailable = "unavailable"
 )
 
-// tokenGrant is everything `terma auth token` prints on success: an allowlist, built field
-// by field, so the refresh token can never reach it.
 type tokenGrant struct {
 	AccessToken    string      `json:"access_token"`
 	ExpiresAt      string      `json:"expires_at"`
@@ -56,12 +50,10 @@ type tokenTeam struct {
 	Name string `json:"name"`
 }
 
-// tokenFailure is what it prints instead, under "error"; its message names the fix.
 type tokenFailure struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
-	// cause goes to stderr, never stdout.
-	cause error
+	cause   error
 }
 
 var sha256Hex = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
@@ -110,8 +102,6 @@ only while the stored token is still the one refused, named by its SHA-256 in
 	return cmd
 }
 
-// writeTokenUsage reports arguments this terma does not take as a failure the bridge can
-// read: one that calls with them expects a different terma.
 func writeTokenUsage(cmd *cobra.Command, err error) error {
 	return writeTokenFailure(cmd.OutOrStdout(), cmd.ErrOrStderr(), &tokenFailure{Code: tokenUnavailable,
 		Message: "this terma does not take the arguments the terma-mcp bridge passed: run `terma update`, or update the bridge", cause: err})
@@ -127,8 +117,6 @@ func writeTokenFailure(stdout, stderr io.Writer, failure *tokenFailure) error {
 	return exitWith(1)
 }
 
-// authToken returns the signed-in developer's fresh access token and team, refreshed
-// first when it is about to expire, or when refusedSHA256 names the stored one.
 func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGrant, *tokenFailure) {
 	cfg, err := app.loadConfig()
 	if err != nil {
@@ -147,7 +135,6 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	}
 	client, err := api.New(cfg, api.Options{Version: app.version})
 	if errors.Is(err, auth.ErrNotLoggedIn) && auth.HasLegacySignIns(app.dir) {
-		// The bridge knows signed_out; the message says why.
 		return nil, &tokenFailure{Code: tokenSignedOut, Message: signInAfterUpdate}
 	}
 	if failure := tokenFailureOf(err, false); failure != nil {
@@ -182,7 +169,6 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	for _, p := range projects {
 		teams = append(teams, tokenTeam{ID: p.ID, Name: p.Name})
 	}
-	// Read last: listing the teams may itself have rotated the pair.
 	cred := client.Credential()
 	return &tokenGrant{
 		AccessToken:    cred.AccessToken,
@@ -194,8 +180,6 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	}, nil
 }
 
-// tokenFailureOf classifies err: a missing or rejected credential is signed_out, or
-// revoked once the server has seen it (exchanged), and anything else unavailable.
 func tokenFailureOf(err error, exchanged bool) *tokenFailure {
 	if err == nil {
 		return nil
@@ -206,7 +190,6 @@ func tokenFailureOf(err error, exchanged bool) *tokenFailure {
 	if errors.Is(err, auth.ErrSignInRetired) {
 		return &tokenFailure{Code: tokenSignedOut, Message: auth.ErrSignInRetired.Error(), cause: err}
 	}
-	// A 401 here is final: the client has already refreshed and retried once.
 	apiErr, isAPIErr := errors.AsType[*api.Error](err)
 	if errors.Is(err, auth.ErrNotLoggedIn) || isAPIErr && apiErr.Unauthenticated() {
 		if exchanged {

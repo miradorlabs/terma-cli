@@ -11,12 +11,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// codexExpectedDir holds, per shell call, the files its PreToolUse claimed and how each
-// stood before the call: a call the developer declines never runs, and gets no PostToolUse.
 var codexExpectedDir = hookrun.AgentStateDir(name, "expected")
 
-// expectedCall is one call's claims: repo-relative paths in Root, each with its state
-// before the call, nil when it did not exist.
 type expectedCall struct {
 	Root  string                `json:"root"`
 	Files map[string]*fileState `json:"files"`
@@ -42,8 +38,6 @@ func (s *fileState) same(t *fileState) bool {
 	return s.Size == t.Size && s.ModTime.Equal(t.ModTime)
 }
 
-// expect records sess's claim on files, which PreToolUse just added to its manifest. A file
-// the manifest already held is left out: an earlier edit claimed it.
 func expect(e hookrun.Env, r *hookrun.Repo, sess session.Session, held map[string]bool, files []string) {
 	call := expectedCall{Root: r.Root, Files: map[string]*fileState{}}
 	for _, f := range files {
@@ -60,7 +54,6 @@ func expect(e hookrun.Env, r *hookrun.Repo, sess session.Session, held map[strin
 		err = os.MkdirAll(dir, 0o700)
 	}
 	if err == nil {
-		// One file per call: parallel calls of a session never write the same one.
 		var f *os.File
 		if f, err = os.CreateTemp(dir, hookrun.EvidenceID(sess.ID)+".*.json"); err == nil {
 			_, err = f.Write(b)
@@ -72,9 +65,6 @@ func expect(e hookrun.Env, r *hookrun.Repo, sess session.Session, held map[strin
 	}
 }
 
-// settleExpected, at the end of a turn, withdraws the claims of the session's calls on files
-// they left as they were: the call was declined or wrote nothing there. A file two parallel
-// calls claimed is withdrawn only when neither changed it.
 func settleExpected(e hookrun.Env, r *hookrun.Repo, sessionID string) {
 	dir := filepath.Join(e.StateDir, codexExpectedDir)
 	paths, _ := filepath.Glob(filepath.Join(dir, hookrun.EvidenceID(sessionID)+".*.json"))
@@ -83,7 +73,7 @@ func settleExpected(e hookrun.Env, r *hookrun.Repo, sessionID string) {
 		var call expectedCall
 		b, err := os.ReadFile(p)
 		if err == nil && json.Unmarshal(b, &call) == nil && call.Root != r.Root {
-			continue // another checkout's: its own Stop settles it
+			continue
 		}
 		for f, before := range call.Files {
 			unchanged := before.same(statFile(filepath.Join(r.Root, filepath.FromSlash(f))))
@@ -106,7 +96,6 @@ func settleExpected(e hookrun.Env, r *hookrun.Repo, sessionID string) {
 	}
 }
 
-// heldFiles is the files sess's manifest in r holds.
 func heldFiles(r *hookrun.Repo, k session.Key) map[string]bool {
 	held := map[string]bool{}
 	manifests, _ := r.Store.Manifests()

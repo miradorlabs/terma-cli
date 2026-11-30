@@ -1,13 +1,5 @@
 //go:build js && wasm
 
-// Command wasm is refdiff compiled to WebAssembly, so that a reader's browser compares any
-// two versions of a harness with the comparison that made the published diffs. Run with Go's
-// wasm_exec.js, it defines one global:
-//
-//	harnessReferenceCompare(fromSnapshotJSON, toSnapshotJSON, changelogJSON) → diffJSON
-//
-// changelogJSON is a harness's changelog.json; the diff is in the diffs' schema, or
-// {"error": "…"} for input it cannot read.
 package main
 
 import (

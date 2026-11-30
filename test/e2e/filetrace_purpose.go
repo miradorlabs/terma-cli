@@ -6,10 +6,6 @@ import (
 	"strings"
 )
 
-// What a program the build started is for: the well-known command lines (execPurposes, the one
-// table of them) and how a command line is read for them.
-
-// isShell reports a shell's path or name.
 func isShell(argv0 string) bool {
 	switch filepath.Base(argv0) {
 	case "sh", "bash", "zsh", "dash", "fish", "ksh":
@@ -18,16 +14,8 @@ func isShell(argv0 string) bool {
 	return false
 }
 
-// execPurposes say what the well-known programs a build starts are for: an exec entry's
-// purpose is the first rule's whose pattern its normalized command line matches. A rule that
-// inherits gives its purpose to the programs the command starts that match none of their own
-// (the cat a shell snapshot runs is the snapshot's); one that does not (a sandbox) says what the
-// command itself does. A rule for tools says the same of a tool call's command and what it
-// starts (a sandbox, a login shell's own startup files); the rest describe the build acting on
-// its own and are not read into a tool's (the model's `git status` is not the build reading the
-// repository for its context). A purpose is presentation, never compared between builds.
 var execPurposes = []struct {
-	pattern string // what it matches, for a reader
+	pattern string
 	match   func(argv []string) bool
 	purpose string
 	inherit bool
@@ -116,8 +104,6 @@ var execPurposes = []struct {
 		purpose: "lists the repository's files"},
 }
 
-// execPurpose is the purpose execPurposes give a normalized command line, and whether the
-// programs it starts share it; tool says the command is a tool call's.
 func execPurpose(argv []string, tool bool) (string, bool) {
 	if len(argv) == 0 {
 		return "", false
@@ -130,7 +116,6 @@ func execPurpose(argv []string, tool bool) (string, bool) {
 	return "", false
 }
 
-// cmdName is a command line's program, by its base name.
 func cmdName(argv []string) string {
 	if len(argv) == 0 {
 		return ""
@@ -138,8 +123,6 @@ func cmdName(argv []string) string {
 	return filepath.Base(argv[0])
 }
 
-// shellScript is the script a shell's command line runs, its first argument that is no option
-// (`sh -c -l SCRIPT`, `zsh -lc SCRIPT`); "" for any other command line.
 func shellScript(argv []string) string {
 	if len(argv) < 2 || !isShell(argv[0]) {
 		return ""
@@ -152,8 +135,6 @@ func shellScript(argv []string) string {
 	return ""
 }
 
-// gitCommand is a git command line's subcommand past git's own options (`-c key=value`,
-// `-C dir`), and its arguments; "" for any other command line.
 func gitCommand(argv []string) (string, []string) {
 	if cmdName(argv) != "git" {
 		return "", nil

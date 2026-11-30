@@ -74,8 +74,6 @@ func makeRoutedCodexEnv(t *testing.T, stateDir, configDir, cwd string) (hookrun.
 	}, enrollments
 }
 
-// A rollout whose turns ran in two collected repositories and one uncollected one routes
-// each turn's reply to its own repository's enrollment, and the uncollected one to none.
 func TestCodexPerTurnRouting(t *testing.T) {
 	t.Setenv("CODEX_HOME", t.TempDir())
 	stateDir, configDir := t.TempDir(), t.TempDir()
@@ -86,7 +84,6 @@ func TestCodexPerTurnRouting(t *testing.T) {
 	env, enrollments := makeRoutedCodexEnv(t, stateDir, configDir, repoA)
 	ctx := context.Background()
 
-	// The rollout has turns in repoA, repoUn (withheld), and repoB routes each reply to its own enrollment.
 	sid2 := "018f3a2c-cx02-7000-8000-000000000002"
 	turnA, turnU, turnB := "01a0bae4-aaaa-7910-9022-15897b3021a1", "01a0bae4-uuuu-7910-9022-15897b3021a2", "01a0bae4-bbbb-7910-9022-15897b3021a3"
 	rollout := filepath.Join(os.Getenv("CODEX_HOME"), "sessions", "2026", "09", "19", "rollout-2026-09-19T12-18-12-"+sid2+".jsonl")
@@ -143,7 +140,6 @@ func TestCodexResumedCrossOrgWithholdsThreadTitle(t *testing.T) {
 	rollout := filepath.Join(os.Getenv("CODEX_HOME"), "sessions", "2026", "09", "19", "rollout-2026-09-19T12-18-12-"+sid+".jsonl")
 	titleIndex(t, `{"id":"`+sid+`","thread_name":"Secret Org A Prompt","updated_at":"2026-09-19T18:18:45Z"}`)
 
-	// Turn 1 in orgA -> stop in orgA queues the title for orgA.
 	turn1 := strings.Join([]string{
 		`{"type":"session_meta","payload":{"id":"` + sid + `","cwd":` + strconv.Quote(repoA) + `}}`,
 		`{"timestamp":"2026-09-19T18:18:39.000Z","type":"event_msg","payload":{"type":"task_started","turn_id":"` + turnA + `","trace_id":"ae2a5e6f8e0168ae5ec2efa2c8772c01"}}`,
@@ -158,7 +154,6 @@ func TestCodexResumedCrossOrgWithholdsThreadTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Resume thread in orgB (Turn 2) -> stop in orgB must NOT spool the orgA-derived thread title to orgB.
 	turn2 := turn1 + strings.Join([]string{
 		`{"timestamp":"2026-09-19T18:20:00.000Z","type":"event_msg","payload":{"type":"task_started","turn_id":"` + turnB + `","trace_id":"ae2a5e6f8e0168ae5ec2efa2c8772c02"}}`,
 		strings.TrimSuffix(turnContext(turnB, repoB), "\n"),

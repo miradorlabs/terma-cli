@@ -13,7 +13,6 @@ import (
 	"testing"
 )
 
-// The provider sees the request CaptureProvider records, whole; credentials are not kept.
 func TestCaptureProviderOffline(t *testing.T) {
 	b := Binary{Harness: "claude", Version: "9.9.9"}
 	var seen []byte
@@ -84,7 +83,6 @@ func TestProfileBodyOffline(t *testing.T) {
 	}
 }
 
-// One profile a line, sorted, failure kept; a run with none leaves no file behind.
 func TestWriteProfilesOffline(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "profiles.json")
@@ -130,11 +128,8 @@ func TestWriteProfilesOffline(t *testing.T) {
 	}
 }
 
-// A profile a test records without running a harness's build (a unit test's, of a made-up
-// version) is the test's to read, and never reaches profiles.json: the nightly once published a
-// Claude Code 9.9.8 and 9.9.9 so.
 func TestUnitTestProfilesAreNotWrittenOffline(t *testing.T) {
-	unrestricted(t) // its scenario is a codex one, whatever a run is limited to
+	unrestricted(t)
 	dir := t.TempDir()
 	profilesMu.Lock()
 	saved := profiles
@@ -167,8 +162,6 @@ func TestUnitTestProfilesAreNotWrittenOffline(t *testing.T) {
 	}
 }
 
-// A build's npm package folder, found through its node_modules/.bin link, is its <install>; an
-// executable outside node_modules has none.
 func TestNpmPackageRootOffline(t *testing.T) {
 	dir := t.TempDir()
 	pkg := filepath.Join(dir, "node_modules", "@scope", "agent")
@@ -195,7 +188,6 @@ func TestNpmPackageRootOffline(t *testing.T) {
 	}
 }
 
-// A recorded request keeps its query as sent but for a credential's value.
 func TestRedactQueryOffline(t *testing.T) {
 	for in, want := range map[string]string{
 		"":                                    "",

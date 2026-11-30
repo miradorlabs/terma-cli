@@ -5,9 +5,6 @@ import (
 	"time"
 )
 
-// At returns the placement covering pid at time at (empty ProjectID for Mark, false if
-// uncovered). Kinded claims refuse records before kept placements once Evicted and refuse
-// untimed records unless Evicted is false and covering placements agree on ProjectID/Kind/Repository/Profile/Account.
 func (c Claim) At(pid int, at time.Time) (Claim, bool) {
 	all := c.placements()
 	var covering []*Placement

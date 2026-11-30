@@ -6,8 +6,8 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	RunHookRecorder() // the hooks probe starts this binary as its recording hook
-	RunEchoMCP()      // the OpenCode MCP scenario starts it as its MCP server
+	RunHookRecorder()
+	RunEchoMCP()
 	code := m.Run()
 	if Enabled() {
 		dir := os.Getenv("TERMA_E2E_REPORT")
@@ -34,7 +34,6 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// track records the test's outcome for the report when it finishes.
 func track(t *testing.T) {
 	t.Cleanup(func() {
 		switch {
@@ -48,9 +47,6 @@ func track(t *testing.T) {
 	})
 }
 
-// claudeMode picks how Claude Code logs in for this run: an OAuth token from
-// `claude setup-token` runs the isolated shape; TERMA_E2E_REAL_LOGIN=1 uses the
-// developer's own login; neither means the subscription scenarios are not run.
 func claudeMode(t *testing.T) (Mode, Route) {
 	t.Helper()
 	creds := ClaudeCredentials()

@@ -1,5 +1,3 @@
-// Package gitx is the thin git surface hooks and installers need: bounded git
-// subprocesses, plus filesystem reads for the hook hot path.
 package gitx
 
 import (
@@ -17,10 +15,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Timeout bounds any single git call from a hook, so a wedged git never hangs a commit.
 const Timeout = 2 * time.Second
 
-// ErrNotRepo is returned for a directory git does not consider a repository.
 var ErrNotRepo = errors.New("not a git repository")
 
 var errNoCommit = errors.New("no commit at HEAD")
@@ -37,7 +33,6 @@ func runWithin(ctx context.Context, timeout time.Duration, dir string, args ...s
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
-		// A git killed at its deadline reports only "signal: killed".
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return "", fmt.Errorf("git %s: did not finish within %s", subcommand(args), timeout)
 		}
@@ -53,7 +48,6 @@ func runWithin(ctx context.Context, timeout time.Duration, dir string, args ...s
 	return strings.TrimRight(stdout.String(), "\n"), nil
 }
 
-// subcommand names the git command in args, past leading global options such as -c.
 func subcommand(args []string) string {
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -70,7 +64,6 @@ func subcommand(args []string) string {
 	return ""
 }
 
-// Locate resolves the worktree root and the git directory in one git call.
 func Locate(ctx context.Context, dir string) (root, gitDir string, err error) {
 	out, err := run(ctx, dir, "rev-parse", "--show-toplevel", "--absolute-git-dir")
 	if err != nil {
@@ -83,22 +76,16 @@ func Locate(ctx context.Context, dir string) (root, gitDir string, err error) {
 	return filepath.Clean(lines[0]), filepath.Clean(lines[1]), nil
 }
 
-// StagedFile is one path added, modified or renamed in the index.
 type StagedFile struct {
-	Path string
-	// OldPath is the path a rename moved the file from, "" for anything else.
+	Path    string
 	OldPath string
 }
 
-// StagedFiles lists the repo-relative paths added, modified or renamed in the index; -M
-// keeps rename detection on whatever diff.renames says, so a rename names its old path.
 func StagedFiles(ctx context.Context, dir string) ([]StagedFile, error) {
 	out, err := run(ctx, dir, "diff", "--cached", "--name-status", "-M", "--diff-filter=ACMR", "-z")
 	if err != nil {
 		return nil, err
 	}
-	// Each record is a status then its path, NUL-separated; a rename's status is followed
-	// by its old path and its new one. Paths are raw, so nothing trims them.
 	records := strings.Split(out, "\x00")
 	var files []StagedFile
 	for i := 0; i < len(records); i++ {
@@ -122,19 +109,16 @@ func StagedFiles(ctx context.Context, dir string) ([]StagedFile, error) {
 	return files, nil
 }
 
-// ConfigGet reads one key from the effective configuration ("" when unset).
 func ConfigGet(ctx context.Context, dir, key string) string {
 	out, _ := run(ctx, dir, "config", "--get", key)
 	return out
 }
 
-// ConfigSet writes a repository-local key.
 func ConfigSet(ctx context.Context, dir, key, value string) error {
 	_, err := run(ctx, dir, "config", "--local", key, value)
 	return err
 }
 
-// ConfigUnset removes a repository-local key; a missing key is not an error.
 func ConfigUnset(ctx context.Context, dir, key string) error {
 	_, err := run(ctx, dir, "config", "--local", "--unset", key)
 	if err != nil && strings.Contains(err.Error(), "exit status 5") {
@@ -146,8 +130,6 @@ func ConfigUnset(ctx context.Context, dir, key string) error {
 	return err
 }
 
-// Relativize turns an absolute path inside root into a slash-separated
-// repo-relative one; paths outside root come back empty.
 func Relativize(root, path string) string {
 	if !filepath.IsAbs(path) {
 		return filepath.ToSlash(filepath.Clean(path))
@@ -159,13 +141,11 @@ func Relativize(root, path string) string {
 	return filepath.ToSlash(rel)
 }
 
-// NormalizeRemote turns a git remote into a browsable https URL, or "" when it cannot be one.
 func NormalizeRemote(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return ""
 	}
-	// scp-like syntax: git@host:owner/repo(.git); a local path, C:\repo included, is none.
 	if !strings.Contains(raw, "://") {
 		at := strings.LastIndex(raw, "@")
 		colon := strings.Index(raw[at+1:], ":")
@@ -180,7 +160,6 @@ func NormalizeRemote(raw string) string {
 	if err != nil || u.Host == "" {
 		return ""
 	}
-	// Userinfo may hold a token.
 	u.User = nil
 	switch u.Scheme {
 	case "http", "https", "ssh", "git":
@@ -193,9 +172,6 @@ func NormalizeRemote(raw string) string {
 	return u.String()
 }
 
-// RepositoryID is a remote as a team policy names a repository, `host/path`: host
-// lowercased without port or credentials, path without `.git` or a trailing slash; "" for
-// a local path, a file:// URL, or a remote with no path.
 func RepositoryID(raw string) string {
 	u, err := url.Parse(NormalizeRemote(raw))
 	if err != nil || u.Hostname() == "" {
@@ -208,23 +184,16 @@ func RepositoryID(raw string) string {
 	return strings.ToLower(u.Hostname()) + "/" + path
 }
 
-// Git runs an arbitrary git command in dir, bounded by setupTimeout: it sets repositories
-// up, as tests do, and no hook calls it, so it is not held to a hook's Timeout. A loaded
-// CI runner can take longer than that to start git.
 func Git(ctx context.Context, dir string, args ...string) (string, error) {
 	return runWithin(ctx, setupTimeout, dir, args...)
 }
 
-// setupTimeout bounds a git call that is not on a hook's path.
 const setupTimeout = time.Minute
 
-// Origin is a repository as OpenTelemetry's vcs attributes name it.
 type Origin struct {
-	// Provider is "" for a host that names no provider.
 	Provider, Owner, Name string
 }
 
-// providers are the hosts whose provider vcs.provider.name has a word for.
 var providers = map[string]string{
 	"github.com":    semconv.VCSProviderNameGithub,
 	"gitlab.com":    semconv.VCSProviderNameGitlab,
@@ -232,8 +201,6 @@ var providers = map[string]string{
 	"gitea.com":     semconv.VCSProviderNameGitea,
 }
 
-// ParseOrigin splits a RepositoryID: its owner is everything between the host and the last
-// segment, a group path on GitLab; false for an id with no owner.
 func ParseOrigin(id string) (Origin, bool) {
 	host, path, _ := strings.Cut(id, "/")
 	i := strings.LastIndexByte(path, '/')

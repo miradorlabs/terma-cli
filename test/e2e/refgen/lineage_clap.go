@@ -9,21 +9,10 @@ import (
 	"unicode"
 )
 
-// Reading a Rust command line from its source: the commands and options clap's derive makes of
-// a tree's structs and enums, keyed as a snapshot keys them (cli.commands.<command>, and
-// cli.commands.<command>.options.<--flag>), each with the line that defines it. A struct that
-// derives Parser or Args gives its fields' options, those of the structs it flattens, and the
-// subcommands of the enum its subcommand field holds; an enum that derives Subcommand gives a
-// command for each variant. What a help text shows is what is kept: a hidden argument or
-// command is not, --help is on every command, --version where the command says version, and an
-// option marked global is on every command beneath its own. Types are found as rustc would:
-// through the file's use declarations, then the crate (by its Cargo.toml), then anywhere.
-
-// rustTree is a tree's Rust: its files' items by crate.
 type rustTree struct {
 	files  map[string]*rustFile
 	byName map[string][]*rustItem
-	crates map[string]string // crate name (as code names it) → its directory
+	crates map[string]string
 }
 
 var (
@@ -31,7 +20,6 @@ var (
 	cargoLibRE     = regexp.MustCompile(`(?m)^\[lib\][^\[]*?^name\s*=\s*"([^"]+)"`)
 )
 
-// newRustTree reads files (path → source; Cargo.toml files for the crates) into a tree.
 func newRustTree(files map[string][]byte) *rustTree {
 	t := &rustTree{files: map[string]*rustFile{}, byName: map[string][]*rustItem{}, crates: map[string]string{}}
 	for p, data := range files {
@@ -61,7 +49,6 @@ func newRustTree(files map[string][]byte) *rustTree {
 	return t
 }
 
-// crateOf is the crate a file is in: the one whose directory is the nearest above it.
 func (t *rustTree) crateOf(p string) string {
 	best, bestDir := "", ""
 	for name, dir := range t.crates {
@@ -72,7 +59,6 @@ func (t *rustTree) crateOf(p string) string {
 	return best
 }
 
-// resolve finds the item a type names, from a file.
 func (t *rustTree) resolve(from *rustFile, typ []rustTok) *rustItem {
 	it := t.resolvePath(from, typePath(typ), 0)
 	for hops := 0; it != nil && it.alias != nil && hops < 4; hops++ {
@@ -81,8 +67,6 @@ func (t *rustTree) resolve(from *rustFile, typ []rustTok) *rustItem {
 	return it
 }
 
-// platformAlias is, of a file's aliases named name, the one a macOS build takes (the reference
-// reads its command line on macOS), or else one no cfg limits.
 func platformAlias(f *rustFile, name string) *rustItem {
 	var plain, any *rustItem
 	for _, it := range f.items {
@@ -111,8 +95,6 @@ func platformAlias(f *rustFile, name string) *rustItem {
 	return any
 }
 
-// joinAttr is an attribute's items as one text: target_os="macos", or not(...) for a
-// predicate's call.
 func joinAttr(a rustAttr) string {
 	var parts []string
 	for _, it := range a.items {
@@ -161,8 +143,6 @@ func (t *rustTree) resolvePath(from *rustFile, p []string, hops int) *rustItem {
 	return t.inCrate(from.crate, name, mods, hops)
 }
 
-// inCrate finds name in a crate: an item of that name (in the module mods names, where more
-// than one has it), or a name its files re-export under it.
 func (t *rustTree) inCrate(crate, name string, mods []string, hops int) *rustItem {
 	var found []*rustItem
 	for _, it := range t.byName[name] {
@@ -197,7 +177,6 @@ func (t *rustTree) inCrate(crate, name string, mods []string, hops int) *rustIte
 	return nil
 }
 
-// typePath is the path a type names, its wrappers (Option, Box) taken off.
 func typePath(typ []rustTok) []string {
 	for {
 		var p []string
@@ -223,21 +202,17 @@ func typePath(typ []rustTok) []string {
 	}
 }
 
-// clapLocation is where a command or an option is defined.
 type clapLocation struct {
 	file string
 	line int
 }
 
-// clapOption is an option a struct gives, with whether it is global.
 type clapOption struct {
 	key    string
 	global bool
 	loc    clapLocation
 }
 
-// clapIndex is every command and option of the command line the tree's root struct is, by
-// id; nil where the tree has no such root.
 func (t *rustTree) clapIndex(root, bin string) map[string]clapLocation {
 	var it *rustItem
 	for _, cand := range t.byName[root] {
@@ -254,7 +229,6 @@ func (t *rustTree) clapIndex(root, bin string) map[string]clapLocation {
 	return out
 }
 
-// command adds a command's options, with those inherited, and its subcommands.
 func (t *rustTree) command(out map[string]clapLocation, name string, it *rustItem, inline []rustField, inherited []clapOption, depth int) {
 	if depth > 8 {
 		return
@@ -298,8 +272,6 @@ func (t *rustTree) command(out map[string]clapLocation, name string, it *rustIte
 	}
 }
 
-// commandSays reports whether a struct's command attributes set key (version, or a flag such
-// as disable_help_flag = true).
 func commandSays(attrs []rustAttr, key string) bool {
 	for _, a := range attrs {
 		if !a.clap() {
@@ -312,8 +284,6 @@ func commandSays(attrs []rustAttr, key string) bool {
 	return false
 }
 
-// args collects the options of fields, through the structs they flatten, and the enums their
-// subcommand fields hold.
 func (t *rustTree) args(opts *[]clapOption, subs *[]*rustItem, version *bool, fields []rustField, from *rustFile, depth int) {
 	if depth > 6 {
 		return
@@ -343,8 +313,6 @@ func (t *rustTree) args(opts *[]clapOption, subs *[]*rustItem, version *bool, fi
 				continue
 			}
 			sub := t.resolve(from, f.typ)
-			// A newtype that implements Args by hand around another (struct
-			// TuiSharedCliOptions(SharedCliOptions)) flattens what it wraps.
 			for hops := 0; sub != nil && !sub.enum && len(sub.fields) == 0 && len(sub.tuple) == 1 && hops < 3; hops++ {
 				sub = t.resolve(t.files[sub.file], sub.tuple[0])
 			}
@@ -366,7 +334,6 @@ func (t *rustTree) args(opts *[]clapOption, subs *[]*rustItem, version *bool, fi
 					v = strings.ReplaceAll(f.name, "_", "-")
 					v = strings.TrimPrefix(v, "r#")
 				} else {
-					// Named in its attribute: that line defines it.
 					for _, a := range clapAttrs {
 						for _, it := range a.items {
 							if it.key == "long" {
@@ -393,7 +360,6 @@ func (t *rustTree) args(opts *[]clapOption, subs *[]*rustItem, version *bool, fi
 	}
 }
 
-// subcommands adds each command an enum's variants make under parent.
 func (t *rustTree) subcommands(out map[string]clapLocation, parent string, en *rustItem, globals []clapOption, depth int) {
 	from := t.files[en.file]
 	for _, v := range en.variants {
@@ -445,7 +411,6 @@ func (t *rustTree) subcommands(out map[string]clapLocation, parent string, en *r
 				t.command(out, cmd, sub, nil, globals, depth+1)
 			}
 		case len(v.fields) > 0:
-			// A struct variant: its fields are the command's, in the enum's file.
 			holder := &rustItem{file: en.file, crate: en.crate, name: v.name, fields: v.fields, attrs: v.attrs, line: v.line}
 			t.command(out, cmd, holder, nil, globals, depth+1)
 		default:
@@ -454,7 +419,6 @@ func (t *rustTree) subcommands(out map[string]clapLocation, parent string, en *r
 	}
 }
 
-// kebab is a variant's name as clap names its command: AppServer is app-server.
 func kebab(s string) string {
 	var sb strings.Builder
 	rs := []rune(s)

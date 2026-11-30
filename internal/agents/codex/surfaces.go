@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// Surfaces is Codex as one choice: the TUI, the desktop app and the IDE extension share
-// ~/.codex's configuration, hooks and trust.
 func (a Agent) Surfaces() []agents.Surface {
 	return []agents.Surface{{
 		Name: name, DisplayName: "Codex TUI & Desktop",

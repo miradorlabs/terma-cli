@@ -94,8 +94,6 @@ func TestDoctorRecognizesOfficialNpmLauncher(t *testing.T) {
 	}
 }
 
-// A launcher an earlier package installed is still trusted by a later binary, which updated
-// itself in place under it; one never published is not.
 func TestDoctorTrustsEveryPublishedNpmLauncher(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("npm's Windows command wrapper has a different layout")
@@ -127,7 +125,6 @@ func TestDoctorTrustsEveryPublishedNpmLauncher(t *testing.T) {
 	}
 }
 
-// Only a different build is reported, not the same build, a link or a non-executable.
 func TestOtherTermasReportsOnlyADifferentBuild(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("links and executable bits are Unix's")
@@ -148,7 +145,6 @@ func TestOtherTermasReportsOnlyADifferentBuild(t *testing.T) {
 		t.Fatalf("nothing here disagrees with the primary: %v", others)
 	}
 
-	// A stale copy where PATH does not look, found through the well-known list.
 	stale := writeTerma(t, t.TempDir(), "build B, from this morning")
 	others := otherTermas(primary, []string{filepath.Dir(stale), filepath.Dir(stale)})
 	if len(others) != 1 || !strings.Contains(others[0], filepath.Base(filepath.Dir(stale))) || !strings.Contains(others[0], "installed ") {
@@ -156,7 +152,6 @@ func TestOtherTermasReportsOnlyADifferentBuild(t *testing.T) {
 	}
 }
 
-// A build off PATH needs nothing, and the command that puts a directory on PATH is one quoted line.
 func TestDoctorGivesTheCommandThatPutsTermaOnPath(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the command is for a Unix shell rc file")
@@ -169,7 +164,6 @@ func TestDoctorGivesTheCommandThatPutsTermaOnPath(t *testing.T) {
 	current := writeTerma(t, filepath.Join(t.TempDir(), "it's a build"), "this build")
 	dir := filepath.Dir(current)
 
-	// The hooks run terma by its full path, so they need nothing from PATH.
 	if check := BinaryCheck(current, nil); check.Status != Pass || !strings.Contains(check.Detail, "full path setup wrote") {
 		t.Fatalf("the hooks must not need PATH: %+v", check)
 	}
@@ -178,7 +172,6 @@ func TestDoctorGivesTheCommandThatPutsTermaOnPath(t *testing.T) {
 	if !ok || reload != "source ~/.zshrc" || !strings.HasSuffix(echo, " >> ~/.zshrc") {
 		t.Fatalf("zsh: %q, want the line appended to ~/.zshrc, then sourced", command)
 	}
-	// The quoting holds for a directory with a quote and a space in it.
 	if out, err := exec.Command("/bin/sh", "-c", echo).CombinedOutput(); err != nil {
 		t.Fatalf("%s: %v\n%s", echo, err, out)
 	}
@@ -187,7 +180,6 @@ func TestDoctorGivesTheCommandThatPutsTermaOnPath(t *testing.T) {
 		t.Fatalf("~/.zshrc = %q, want %q", data, rc.PathLine(dir)+"\n")
 	}
 
-	// bash: the interactive and the login startup file, then the interactive one sourced.
 	t.Setenv("SHELL", "/bin/bash")
 	line := `'export PATH="/opt/terma:$PATH"'`
 	if got, want := AddToPathCommand("/opt/terma"), "echo "+line+" >> ~/.bashrc && echo "+line+" >> ~/.profile && source ~/.bashrc"; got != want {

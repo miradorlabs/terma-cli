@@ -11,9 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-// WriteManaged writes the managed configuration an administrator deploys into dir. It needs
-// no sign-in; terma is the path the hooks call it by on the deployed machines, with $HOME
-// expanded per user.
 func WriteManaged(reg *agents.Registry, dir, terma string) ([]string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err

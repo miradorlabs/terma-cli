@@ -149,8 +149,6 @@ func TestOpenCodePromptHandlerFailsClosedWhenUnplaced(t *testing.T) {
 	}
 }
 
-// opencodeDriverHelpers builds the OpenCode 1 events the drivers feed the plugin: a
-// session's record, a tool call's part once it ended, and a completed model call.
 const opencodeDriverHelpers = `
 const now = Date.now()
 const created = (id, parentID) => ({ event: { type: "session.created", properties: { info: { id, parentID, directory: "/repoA", version: "1.19.6", title: "New session - 2026-01-01T00:00:00.000Z", time: { created: now - 1000 } } } } })

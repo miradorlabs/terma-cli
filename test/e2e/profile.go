@@ -25,95 +25,42 @@ import (
 	"unicode/utf8"
 )
 
-// The harness profile: what each harness build asks its model provider for on a user's first
-// turn, with nothing of terma's or the suite's in the way (its own system prompt, tools, model
-// and cache settings), and its command line help. A profile scenario (TestClaudeProfile,
-// TestCodexProfile) runs one turn with the build's defaults against a provider wrapped in
-// CaptureProvider and records the build's help (RecordHelp); TestMain writes the run's profiles
-// to report/profiles.json, as it writes the field census beside it. They are the raw evidence a
-// build's published snapshot is normalized from, and one build is compared against the build
-// before it.
-//
-// The plain turn also records what it changes nothing to read: the files the build wrote
-// (storage.go), its hooks' payloads and its executable (probes_oob.go, binaryfacts.go) and the
-// help of each subcommand (clihelp.go). What would change how the build behaves is a scenario of
-// its own, a profile row beside the plain turn's for the same build: its egress through a
-// recording proxy (egress.go, Test…ProfileEgress), and its own telemetry export, timed
-// (Test…ProfileTelemetry).
-
-// ProviderRequest is one request a harness build sent its model provider, as it sent it, but
-// for the values of headers that carry a credential.
 type ProviderRequest struct {
-	// Probe names what the scenario was finding out when the build sent it: "first-turn" for
-	// a profile's plain turn, or a behaviour probe's name ("retries", "compaction", …).
 	Probe  string              `json:"probe,omitempty"`
-	Host   string              `json:"host,omitempty"` // egress through the recording proxy only
+	Host   string              `json:"host,omitempty"`
 	Method string              `json:"method"`
 	Path   string              `json:"path"`
 	Query  string              `json:"query,omitempty"`
 	Header map[string][]string `json:"header,omitempty"`
-	// Body is a JSON body as sent (decompressed, where it was gzip); Text is any other body,
-	// "base64:" and its bytes where they are not text.
-	Body json.RawMessage `json:"body,omitempty"`
-	Text string          `json:"text,omitempty"`
-	// Status is what the fixture answered; At when the request arrived, so a probe can measure
-	// a build's backoff between retries.
-	Status int       `json:"status,omitempty"`
-	At     time.Time `json:"at"`
-	// When places an egress request against the run's model calls: "before" the first,
-	// "during" them, or "after" the last had been answered.
-	When string `json:"when,omitempty"`
-	// Error is why the recording proxy could not read a request: a CONNECT whose TLS the
-	// build refused (a pinned host) is kept with it, so the host is known to exist.
-	Error string `json:"error,omitempty"`
+	Body   json.RawMessage     `json:"body,omitempty"`
+	Text   string              `json:"text,omitempty"`
+	Status int                 `json:"status,omitempty"`
+	At     time.Time           `json:"at"`
+	When   string              `json:"when,omitempty"`
+	Error  string              `json:"error,omitempty"`
 }
 
-// Profile is what one profile scenario saw of one harness build.
 type Profile struct {
-	Harness  string `json:"harness"`
-	Version  string `json:"version"`
-	Scenario string `json:"scenario"`
-	Platform string `json:"platform"`
-	// Failed marks a scenario that failed for the build: its requests may stop short of a
-	// whole turn, or be an error path's.
-	Failed bool `json:"failed,omitempty"`
-	// unpublished marks a profile a test recorded that ran no harness's build, a unit test's of
-	// a made-up one: the test reads it back, and WriteProfiles leaves it out.
-	unpublished bool
-	// Command is the scenario's command line, the prompt left out: what it set that a
-	// user's own run would not (a fixture provider, a feature off) is said there.
-	Command  []string          `json:"command,omitempty"`
-	Requests []ProviderRequest `json:"requests"`
-	// Help is each help command's output, by its arguments joined with spaces.
-	Help map[string]string `json:"help,omitempty"`
-	// Placeholders map a literal of this run (a sandbox path, the fixture's URL, the prompt)
-	// to the name normalization puts in its place, so one build's snapshot reads the same
-	// whichever machine and night took it.
-	Placeholders map[string]string `json:"placeholders,omitempty"`
-	// Probes are behaviour probes' findings, by probe name, each its own shape (retries,
-	// compaction, caching across turns, subagents, tool output limits, model aliases, prices).
-	Probes map[string]json.RawMessage `json:"probes,omitempty"`
-	// Egress is every request the build made to anything but its model provider, through the
-	// recording proxy: telemetry, feature flags, update checks.
-	Egress []ProviderRequest `json:"egress,omitempty"`
-	// Files are what the build wrote to disk, by kind ("transcript", "settings"): each its
-	// path pattern and record shape.
-	Files map[string]json.RawMessage `json:"files,omitempty"`
-	// Binary is what the build's executable says of itself: runtime, bundled SDKs, size, and
-	// the environment variables and settings keys it reads.
-	Binary json.RawMessage `json:"binary,omitempty"`
-	// Notes say how the capture differed from the harness as a user runs it, where the
-	// scenario could not run it so (a desktop app driven without a person at it): they go into
-	// the snapshot's capture notes.
-	Notes []string  `json:"notes,omitempty"`
-	At    time.Time `json:"at"`
+	Harness      string `json:"harness"`
+	Version      string `json:"version"`
+	Scenario     string `json:"scenario"`
+	Platform     string `json:"platform"`
+	Failed       bool   `json:"failed,omitempty"`
+	unpublished  bool
+	Command      []string                   `json:"command,omitempty"`
+	Requests     []ProviderRequest          `json:"requests"`
+	Help         map[string]string          `json:"help,omitempty"`
+	Placeholders map[string]string          `json:"placeholders,omitempty"`
+	Probes       map[string]json.RawMessage `json:"probes,omitempty"`
+	Egress       []ProviderRequest          `json:"egress,omitempty"`
+	Files        map[string]json.RawMessage `json:"files,omitempty"`
+	Binary       json.RawMessage            `json:"binary,omitempty"`
+	Notes        []string                   `json:"notes,omitempty"`
+	At           time.Time                  `json:"at"`
 }
 
-// maxProfileBody bounds the body kept of one request; a harness's system prompt and tools are
-// well under it.
 const maxProfileBody = 16 << 20
 
-// credentialHeaders are the headers whose values are never kept, lowercase.
 var credentialHeaders = map[string]bool{
 	"authorization": true, "proxy-authorization": true, "x-api-key": true, "x-goog-api-key": true,
 	"api-key": true, "cookie": true, "chatgpt-account-id": true, "openai-organization": true,
@@ -127,7 +74,6 @@ var (
 	profiles   = map[profileID]*Profile{}
 )
 
-// profileOf is t's profile of b, made on first use; t's failure marks it failed.
 func profileOf(t *testing.T, b Binary) *Profile {
 	t.Helper()
 	scenario, _, _ := strings.Cut(t.Name(), "/")
@@ -149,14 +95,8 @@ func profileOf(t *testing.T, b Binary) *Profile {
 	return p
 }
 
-// captureScenarioName is a capture scenario's: Test<Harness>Profile… or Test<Harness>Probe…,
-// the profile and probe scenarios whose findings the Harness Reference publishes.
 var captureScenarioName = regexp.MustCompile(`^Test[A-Za-z0-9]*?(Profile|Probe)`)
 
-// scenarioOfBuild is scenarioOf for t, a scenario of build b's. A capture scenario that fails
-// before it records anything of b (its sandbox, a trace it could not start) still leaves its
-// profile of b, failed: the reference publishes b partial and captures it again, rather than
-// take a capture that lost a scenario for whole.
 func scenarioOfBuild(t *testing.T, b Binary) {
 	t.Helper()
 	scenarioOf(t, b.Harness)
@@ -169,7 +109,6 @@ func scenarioOfBuild(t *testing.T, b Binary) {
 	}
 }
 
-// failedCapture is t's profile of b, failed: the one it recorded, or an empty one.
 func failedCapture(t *testing.T, b Binary) *Profile {
 	p := profileOf(t, b)
 	profilesMu.Lock()
@@ -178,14 +117,11 @@ func failedCapture(t *testing.T, b Binary) *Profile {
 	return p
 }
 
-// CaptureProvider records every request harness build b sends next, in t's profile of b, as
-// its first turn's, then hands it on unchanged.
 func CaptureProvider(t *testing.T, b Binary, next http.Handler) http.Handler {
 	t.Helper()
 	return CaptureProbe(t, b, "first-turn", next)
 }
 
-// CaptureProbe is CaptureProvider for a behaviour probe: the requests are probe's.
 func CaptureProbe(t *testing.T, b Binary, probe string, next http.Handler) http.Handler {
 	t.Helper()
 	p := profileOf(t, b)
@@ -206,7 +142,6 @@ func CaptureProbe(t *testing.T, b Binary, probe string, next http.Handler) http.
 	})
 }
 
-// statusWriter keeps the status a fixture answered.
 type statusWriter struct {
 	http.ResponseWriter
 	status int
@@ -223,8 +158,6 @@ func (w *statusWriter) Flush() {
 	}
 }
 
-// Placeholder records that literal, wherever t's profile of b holds it, is name: "<repo>",
-// "<home>", "<provider>", "<prompt>".
 func Placeholder(t *testing.T, b Binary, literal, name string) {
 	t.Helper()
 	if literal == "" {
@@ -239,7 +172,6 @@ func Placeholder(t *testing.T, b Binary, literal, name string) {
 	p.Placeholders[literal] = name
 }
 
-// PlaceSandbox records the placeholders of sb's own paths.
 func PlaceSandbox(t *testing.T, b Binary, sb *Sandbox) {
 	t.Helper()
 	for literal, name := range map[string]string{sb.Repo: "<repo>", sb.Home: "<home>", sb.Dir: "<sandbox>",
@@ -251,11 +183,6 @@ func PlaceSandbox(t *testing.T, b Binary, sb *Sandbox) {
 	}
 }
 
-// npmPackageRoot is the folder of the npm package that holds the executable at path (through
-// its symlinks: node_modules/.bin/gemini is a link into the package), "" where it is none. A build
-// tells its model where its own files are (Gemini CLI its built-in skills, Pi its docs), and that
-// folder is where this machine installed it: a checkout's versions folder, a runner's tool cache,
-// a home.
 func npmPackageRoot(path string) string {
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
@@ -273,7 +200,6 @@ func npmPackageRoot(path string) string {
 	return ""
 }
 
-// RecordProbe records what behaviour probe name found of b; v is marshalled as JSON.
 func RecordProbe(t *testing.T, b Binary, name string, v any) {
 	t.Helper()
 	data, err := json.Marshal(v)
@@ -290,7 +216,6 @@ func RecordProbe(t *testing.T, b Binary, name string, v any) {
 	p.Probes[name] = data
 }
 
-// RecordFile records the shape of a kind of file b wrote ("transcript", "settings").
 func RecordFile(t *testing.T, b Binary, kind string, v any) {
 	t.Helper()
 	data, err := json.Marshal(v)
@@ -307,7 +232,6 @@ func RecordFile(t *testing.T, b Binary, kind string, v any) {
 	p.Files[kind] = data
 }
 
-// RecordBinary records what b's executable says of itself.
 func RecordBinary(t *testing.T, b Binary, v any) {
 	t.Helper()
 	data, err := json.Marshal(v)
@@ -321,7 +245,6 @@ func RecordBinary(t *testing.T, b Binary, v any) {
 	p.Binary = data
 }
 
-// RecordNote records how t's capture of b differed from b as a user runs it.
 func RecordNote(t *testing.T, b Binary, note string) {
 	t.Helper()
 	p := profileOf(t, b)
@@ -332,7 +255,6 @@ func RecordNote(t *testing.T, b Binary, note string) {
 	}
 }
 
-// RecordEgress records a request b made to anything but its model provider.
 func RecordEgress(t *testing.T, b Binary, req ProviderRequest) {
 	t.Helper()
 	p := profileOf(t, b)
@@ -341,7 +263,6 @@ func RecordEgress(t *testing.T, b Binary, req ProviderRequest) {
 	p.Egress = append(p.Egress, req)
 }
 
-// RedactHeader is h with lowercase names, and no credential's value.
 func RedactHeader(h http.Header) map[string][]string {
 	out := map[string][]string{}
 	for name, values := range h {
@@ -353,10 +274,6 @@ func RedactHeader(h http.Header) map[string][]string {
 	return out
 }
 
-// RedactQuery is a raw query string with no credential's value: a parameter whose name says it
-// holds a secret (key, token, signature, password, as a variable's does; sig), or whose value has
-// a credential's shape, is "[redacted]", as a credential header's value is. The rest is as sent,
-// in its order and encoding.
 func RedactQuery(raw string) string {
 	if raw == "" {
 		return raw
@@ -382,12 +299,10 @@ func RedactQuery(raw string) string {
 	return strings.Join(parts, "&")
 }
 
-// ProfileBody is a request body as a profile keeps it: JSON as sent, or text.
 func ProfileBody(encoding string, data []byte) (json.RawMessage, string) {
 	return profileBody(encoding, data)
 }
 
-// profileBody is data as a JSON body or, where it is not JSON, as text.
 func profileBody(encoding string, data []byte) (json.RawMessage, string) {
 	if strings.EqualFold(encoding, "gzip") {
 		if zr, err := gzip.NewReader(bytes.NewReader(data)); err == nil {
@@ -407,9 +322,6 @@ func profileBody(encoding string, data []byte) (json.RawMessage, string) {
 	return nil, "base64:" + base64.StdEncoding.EncodeToString(data)
 }
 
-// RecordHelp runs harness build b with args (its --help, a subcommand's) in env and records
-// what it printed in t's profile of b. A build whose help fails is recorded with what it
-// printed and the error, not failed: help is evidence, not a contract.
 func RecordHelp(t *testing.T, b Binary, env []string, args ...string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -432,7 +344,6 @@ func RecordHelp(t *testing.T, b Binary, env []string, args ...string) {
 	p.Help[strings.Join(args, " ")] = text
 }
 
-// RecordCommand records the command line t's profile of b ran, the prompt left out.
 func RecordCommand(t *testing.T, b Binary, args []string) {
 	t.Helper()
 	p := profileOf(t, b)
@@ -441,8 +352,6 @@ func RecordCommand(t *testing.T, b Binary, args []string) {
 	p.Command = append([]string{b.Harness}, args...)
 }
 
-// WriteProfiles writes this run's profiles to dir/profiles.json, one a line. A run that took
-// none writes none, and leaves no earlier run's behind.
 func WriteProfiles(dir string) error {
 	path := filepath.Join(dir, "profiles.json")
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {

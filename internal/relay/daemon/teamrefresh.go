@@ -14,13 +14,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// RefusedRecheck is how often a Refused enrollment is refreshed again to detect restored
-// membership or organization access.
 const RefusedRecheck = 24 * time.Hour
 
-// BindTeams wires daemon.Teams and its ordered CAS TeamRefresher into opts, returning the
-// refresher worker and an OnRelay hook so refresh transitions invalidate cached state and
-// immediately wake affected teamSenders past refusedBackoff.
 func BindTeams(d Deps, cfg *config.Config, opts *relay.Options) (worker func(context.Context), onRelay func(*relay.Relay)) {
 	teams := d.Teams(cfg)
 	var activeRelay atomic.Pointer[relay.Relay]
@@ -35,13 +30,6 @@ func BindTeams(d Deps, cfg *config.Config, opts *relay.Options) (worker func(con
 	return ref.Run, func(r *relay.Relay) { activeRelay.Store(r) }
 }
 
-// TeamRefresher keeps every selected team's collection policy fresh while the relay runs
-// across the active profile and any other configured profile whose routing state is
-// account-verified (State.Account == expectedAccount(cfg)). That ensures queued outbox
-// entries from a previous profile keep refreshing after an active-profile switch, while
-// failing closed on account mismatches, checking Refused teams every RefusedRecheck, and
-// committing every result through CAS routing.Update with pre-request per-enrollment
-// epoch snapshots.
 func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresher {
 	var ref *PolicyRefresher
 	clock := func() time.Time {
@@ -120,8 +108,6 @@ type committedProfile struct {
 	st  routing.State
 }
 
-// committedFor loads name's config and routing.State, failing closed (ok=false) when the
-// profile or routing state cannot be read or State.Account != expectedAccount(cfg).
 func (d Deps) committedFor(name string, active *config.Config) (committedProfile, bool) {
 	cfg := active
 	if active == nil || name != active.ProfileName {
@@ -153,10 +139,6 @@ func loadCommitted(cfg *config.Config) (committedProfile, bool) {
 	return committedProfile{cfg: cfg, st: st}, true
 }
 
-// committedRoutings returns every account-verified profile routing state: the active
-// profile first, then any ActiveProfile override and every remaining profile declared in
-// config.json in sorted order. Profiles with missing, unreadable, or account-mismatched
-// routing states are skipped (fail closed).
 func (d Deps) committedRoutings() []committedProfile {
 	if d.LoadConfig == nil {
 		return nil
@@ -196,8 +178,6 @@ func (d Deps) committedRoutings() []committedProfile {
 	return out
 }
 
-// findCommitted locates enrollment's account-verified owning profile, checking hint first
-// so per-enrollment lookups stay O(1) before falling back to scanning all profiles.
 func (d Deps) findCommitted(enrollment, hint string) (committedProfile, routing.Team, bool) {
 	if hint != "" && d.LoadConfig != nil {
 		if active, err := d.LoadConfig(); err == nil && active != nil {

@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// Independent threads can land on opposite sides of Codex's 1% persistence sample.
-// Regular metrics, logs and spans remain part of the equivalence contract.
 func TestWorkloadComparisonAllowsIndependentPersistenceSamples(t *testing.T) {
 	baseline := map[string]int{
 		"metric codex.token_usage": 1,
@@ -30,8 +28,6 @@ func TestWorkloadComparisonAllowsIndependentPersistenceSamples(t *testing.T) {
 	compareShapes(t, baseline, sampled, false)
 }
 
-// A call offering no tools, such as dsh's session title, gets a reply and leaves the
-// workload's tool step to the agent's own call, whichever arrives first.
 func TestWorkloadProviderStepsOnlyCallsOfferingTools(t *testing.T) {
 	var calls atomic.Int32
 	provider := httptest.NewServer(claudeWorkloadProvider(&calls, []claudeStep{{bash("printf ok")}}, false))

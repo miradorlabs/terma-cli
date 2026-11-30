@@ -21,12 +21,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// testdata/opencode_export/ is what terma's OpenCode plugin posted to the relay from OpenCode
-// 1.19.6, one file per case, every content switch of the plugin's on (README.md there): a
-// shell call, a write and an edit (tools); a task tool whose subagent ran in its own session
-// (subagent); an MCP tool (mcp); a tool a rule denied and one the person denied (denied-rule,
-// denied-ask); a provider that refused the call (api-error). Each case's requests are posted
-// in order, its sessions claimed, a subagent's naming its parent as its start hook does.
 var opencodeCases = []string{"tools", "subagent", "mcp", "denied-rule", "denied-ask", "api-error"}
 
 const opencodeScope = "terma-opencode"
@@ -37,8 +31,8 @@ type opencodeCase struct {
 	bodies   [][]byte
 	spans    int
 	records  int
-	sessions map[string]string // session → its parent, "" for a root
-	sent     map[string]bool   // every attribute key the plugin sent
+	sessions map[string]string
+	sent     map[string]bool
 }
 
 func loadOpenCodeCase(t *testing.T, name string) opencodeCase {
@@ -100,7 +94,6 @@ func loadOpenCodeCase(t *testing.T, name string) opencodeCase {
 	return c
 }
 
-// opencodeRelay is a relay under pol with the case's sessions claimed and its export posted.
 func opencodeRelay(t *testing.T, c opencodeCase, pol Policy) (*Relay, *upstream) {
 	t.Helper()
 	u := newUpstream(t)
@@ -125,8 +118,6 @@ func opencodeRelay(t *testing.T, c opencodeCase, pol Policy) (*Relay, *upstream)
 	return r, u
 }
 
-// opencodeForwarded is what upstream received: every attribute key with each value it
-// carried, and the bodies of the log records by event.
 type opencodeForwarded struct {
 	values map[string][]*commonpb.AnyValue
 	bodies map[string][]string
@@ -180,8 +171,6 @@ func (u *upstream) opencode(t *testing.T) opencodeForwarded {
 	return out
 }
 
-// The keys every case between them must carry through any policy, and the content each
-// switch governs. A key a case did not send is not looked for in it.
 var (
 	opencodeSafe = []string{"session.id", "opencode.version", "opencode.parent_session.id", "opencode.parent_message.id",
 		"opencode.message.id", "opencode.call.id", "opencode.call.kind", "opencode.agent", "opencode.completion.length",
@@ -195,11 +184,6 @@ var (
 	opencodeBodies     = []string{"opencode.user_prompt", "opencode.session.title"}
 )
 
-// Under each content policy, every case's keys are classified (none counted as no rule's),
-// what the policy collects arrives, the content it withholds stays here, and the ids, counts
-// and names that place and measure a call leave whatever it says. The error a provider
-// returned goes when either switch is off; the files a tool touched are a list of strings,
-// which follows the tool content switch alone.
 func TestRelayAppliesEachPolicyToTheOpenCodeExport(t *testing.T) {
 	t.Parallel()
 	sentAnywhere := map[string]bool{}
@@ -279,7 +263,6 @@ func policyName(p Policy) string {
 	return "/both-withheld"
 }
 
-// A subagent's spans and records name the session that opened it, under any policy.
 func TestRelayKeepsTheOpenCodeSubagentLink(t *testing.T) {
 	t.Parallel()
 	c := loadOpenCodeCase(t, "subagent")
@@ -310,9 +293,6 @@ func TestRelayKeepsTheOpenCodeSubagentLink(t *testing.T) {
 	}
 }
 
-// In global mode an OpenCode session's spans and records wait for the plugin's claim
-// rather than going to the default project: the plugin claims every session before it
-// exports any of it. Unclaimed, they are dropped, never sent.
 func TestRelayHoldsAnUnclaimedOpenCodeSessionInGlobalMode(t *testing.T) {
 	t.Parallel()
 	c := loadOpenCodeCase(t, "subagent")

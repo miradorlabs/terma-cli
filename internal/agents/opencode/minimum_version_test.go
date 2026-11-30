@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// Each major has its own minimum; a 0.x is older than 1's. A version terma cannot read, or a
-// later major it lists no minimum for, is not too old.
 func TestTooOldVersionByMajor(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

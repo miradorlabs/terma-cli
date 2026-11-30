@@ -22,26 +22,12 @@ import (
 	"time"
 )
 
-// Tracing on macOS: Endpoint Security, through eslogger, which logs every process's events on
-// the machine as JSON lines. It must run as root and its responsible process needs Full Disk
-// Access: the suite runs exactly `sudo -n /usr/bin/eslogger …` (a sudoers rule allows it and
-// nothing else), directly or through TERMA_E2E_ESLOGGER_VIA, a command prefix that runs it on
-// the same machine where the session has Full Disk Access (`ssh localhost`, Remote Login's
-// "Allow full disk access for remote users"). eslogger has no process filter: the trace keeps
-// the harness's process tree, followed from each event's parent and the forks it sees.
-// eslogger leaves out the events of its own process group, so a direct one runs in a group of
-// its own. It stops when its output pipe is closed (SIGPIPE at its next write; through SSH, the
-// session's end). Endpoint Security has no TCP or UDP events: lsof samples the tree's sockets
-// every 250 ms, which can miss one opened and closed between two samples.
-
-// esEvents are the events traced, those this macOS has.
 var esEvents = []string{
 	"open", "close", "create", "rename", "unlink", "link", "stat", "lookup", "readdir", "access", "truncate", "write",
 	"setextattr", "getextattr", "deleteextattr", "copyfile", "exec", "fork", "exit", "chdir", "uipc_bind", "uipc_connect",
 	"xpc_connect", "btm_launch_item_add", "tcc_modify", "get_task", "get_task_read", "get_task_inspect",
 }
 
-// esLauncher is how eslogger is started: a prefix before `sudo -n /usr/bin/eslogger`, or none.
 type esLauncher struct {
 	prefix []string
 	events []string
@@ -53,8 +39,6 @@ var (
 	esWhy  string
 )
 
-// esloggerAvailable is how this machine runs eslogger, or why it cannot: macOS, the sudoers rule,
-// and Full Disk Access, directly or through TERMA_E2E_ESLOGGER_VIA.
 func esloggerAvailable() (*esLauncher, string) {
 	esOnce.Do(func() {
 		if runtime.GOOS != "darwin" {
@@ -84,8 +68,6 @@ func esloggerAvailable() (*esLauncher, string) {
 	return esUse, esWhy
 }
 
-// sshOptions is an ssh prefix with options that fail at once where there is no key, rather
-// than ask for a password.
 func sshOptions(via []string) []string {
 	if filepath.Base(via[0]) != "ssh" {
 		return via
@@ -99,21 +81,15 @@ func sshOptions(via []string) []string {
 	return append(out, via[1:]...)
 }
 
-// command is the eslogger command for events.
 func (l *esLauncher) command(ctx context.Context, args ...string) *exec.Cmd {
 	argv := append(append(slices.Clone(l.prefix), "sudo", "-n", "/usr/bin/eslogger"), args...)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	// Its own process group: eslogger leaves out its group's events, which would be the
-	// harness's too.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	// The context ends it by closing its pipe, never by a signal to root's process.
 	cmd.Cancel = func() error { return nil }
 	cmd.WaitDelay = 15 * time.Second
 	return cmd
 }
 
-// preflight is why eslogger cannot trace this way, "" where it can: it lists its events, then
-// logs an exec of the preflight's own.
 func (l *esLauncher) preflight() string {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -132,7 +108,6 @@ func (l *esLauncher) preflight() string {
 		return err.Error()
 	}
 	defer tr.stop()
-	// An exec of the preflight's own, again until eslogger, once its client is up, logs one.
 	tr.setRoot(-1)
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
@@ -148,7 +123,6 @@ func (l *esLauncher) preflight() string {
 	return "no event arrived within 15s: " + tr.failed()
 }
 
-// esTrace is a running eslogger and the harness tree's lines it has kept.
 type esTrace struct {
 	cmd    *exec.Cmd
 	stdout io.ReadCloser
@@ -156,21 +130,16 @@ type esTrace struct {
 	done   chan struct{}
 	ready  chan struct{}
 
-	root atomic.Int64
-	seen atomic.Int64 // lines read, the tree's or not
-	mu   sync.Mutex
-	// early are lines before the root was known; lines the tree's.
-	early, lines [][]byte
-	members      map[int]bool
-	// lastSeq is the last message's number, lost how many Endpoint Security dropped.
+	root          atomic.Int64
+	seen          atomic.Int64
+	mu            sync.Mutex
+	early, lines  [][]byte
+	members       map[int]bool
 	lastSeq, lost int64
-	// rootExited is whether the harness's own exit has arrived: what eslogger and the pipe
-	// still held of the run has, too.
-	rootExited bool
-	exited     bool
+	rootExited    bool
+	exited        bool
 }
 
-// start starts eslogger logging events.
 func (l *esLauncher) start(ctx context.Context, events []string) (*esTrace, error) {
 	cmd := l.command(ctx, append([]string{"--format", "json"}, events...)...)
 	tr := &esTrace{cmd: cmd, done: make(chan struct{}), ready: make(chan struct{}), members: map[int]bool{}}
@@ -198,7 +167,6 @@ func (w *lockedWriter) Write(p []byte) (int, error) {
 	return w.w.Write(p)
 }
 
-// read keeps the lines of the harness's tree as they arrive.
 func (tr *esTrace) read() {
 	defer close(tr.done)
 	r := bufio.NewReaderSize(tr.stdout, 1<<20)
@@ -224,7 +192,6 @@ func (tr *esTrace) read() {
 	tr.mu.Unlock()
 }
 
-// esHead is what a line says of its process, for following the tree.
 type esHead struct {
 	GlobalSeq int64     `json:"global_seq_num"`
 	Process   esProcess `json:"process"`
@@ -250,14 +217,11 @@ func (tr *esTrace) take(line []byte) {
 	tr.keep(root, line)
 }
 
-// keep keeps line where its process is in the tree, adding the processes it starts.
 func (tr *esTrace) keep(root int, line []byte) {
 	var h esHead
 	if json.Unmarshal(line, &h) != nil {
 		return
 	}
-	// Endpoint Security numbers every message it sends a client: a gap is messages it dropped,
-	// a client too slow for the machine's events.
 	if tr.lastSeq > 0 && h.GlobalSeq > tr.lastSeq+1 {
 		tr.lost += h.GlobalSeq - tr.lastSeq - 1
 	}
@@ -280,7 +244,6 @@ func (tr *esTrace) keep(root int, line []byte) {
 	tr.lines = append(tr.lines, slices.Clone(line))
 }
 
-// setRoot names the harness's process: the lines before it are read again for it.
 func (tr *esTrace) setRoot(pid int) {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
@@ -298,7 +261,6 @@ func (tr *esTrace) kept() int {
 	return len(tr.lines)
 }
 
-// pids are the tree's processes so far.
 func (tr *esTrace) pids() []int {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
@@ -310,7 +272,6 @@ func (tr *esTrace) pids() []int {
 	return out
 }
 
-// failed is what eslogger said where it stopped, "" while it runs.
 func (tr *esTrace) failed() string {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
@@ -323,8 +284,6 @@ func (tr *esTrace) failed() string {
 	return "eslogger exited"
 }
 
-// stop ends eslogger by closing its output, and waits for it: it exits at its next write.
-// It reports whether it is gone.
 func (tr *esTrace) stop() error {
 	_ = tr.stdout.Close()
 	<-tr.done
@@ -338,9 +297,6 @@ func (tr *esTrace) stop() error {
 	return nil
 }
 
-// esloggerLeftovers are the eslogger processes still running, as pgrep lists them: eslogger,
-// or the sudo or ssh that started it, by what its command starts with; a shell whose command
-// line only names it is none.
 func esloggerLeftovers() string {
 	out, _ := exec.Command("pgrep", "-fl", "/usr/bin/eslogger").Output()
 	var left []string
@@ -354,8 +310,6 @@ func esloggerLeftovers() string {
 	return strings.Join(left, "\n")
 }
 
-// runESLogger runs cmd traced by eslogger and sampled by lsof, and returns what it printed and
-// the events of its tree; root is its process.
 func runESLogger(t *testing.T, l *esLauncher, cmd *exec.Cmd, settle time.Duration) (out []byte, events []TraceEvent, root int, err error) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -389,8 +343,6 @@ func runESLogger(t *testing.T, l *esLauncher, cmd *exec.Cmd, settle time.Duratio
 	sampling, stopSampling := context.WithCancel(context.Background())
 	go func() { sampled <- sampleSockets(sampling, tr.pids) }()
 	err = cmd.Wait()
-	// eslogger's output and the pipe (an SSH session's) hold events a while: the trace waits for
-	// the build's own exit to come through before it settles. One that never does is short.
 	short := true
 	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
 		tr.mu.Lock()
@@ -435,8 +387,6 @@ func runESLogger(t *testing.T, l *esLauncher, cmd *exec.Cmd, settle time.Duratio
 	return buf.Bytes(), events, root, err
 }
 
-// sampleSockets lists the sockets of the tree's processes every 250 ms with lsof, until ctx
-// ends: each listener and connection once, at the first sample that saw it.
 func sampleSockets(ctx context.Context, pids func() []int) []TraceEvent {
 	var out []TraceEvent
 	seen := map[string]bool{}
@@ -470,8 +420,6 @@ func sampleSockets(ctx context.Context, pids func() []int) []TraceEvent {
 	}
 }
 
-// ParseLsof reads `lsof -F pcfPnT` into listen and connect events, at the sample's time. A
-// macOS port from 49152 up is an ephemeral one.
 func ParseLsof(raw []byte, at time.Time) []TraceEvent {
 	var out []TraceEvent
 	pid := 0
@@ -525,7 +473,6 @@ func ParseLsof(raw []byte, at time.Time) []TraceEvent {
 	return out
 }
 
-// esProcess is an Endpoint Security process, as eslogger prints one.
 type esProcess struct {
 	AuditToken struct {
 		Pid int `json:"pid"`
@@ -539,7 +486,6 @@ type esFile struct {
 	Path string `json:"path"`
 }
 
-// esDestination is a create's or rename's destination: a file that exists, or a new path.
 type esDestination struct {
 	ExistingFile *esFile `json:"existing_file"`
 	NewPath      *struct {
@@ -560,16 +506,14 @@ func (d *esDestination) path() string {
 	return ""
 }
 
-// esLine is one eslogger event, the fields of every event the trace reads.
 type esLine struct {
 	Time    time.Time                  `json:"time"`
 	Process esProcess                  `json:"process"`
 	Event   map[string]json.RawMessage `json:"event"`
 }
 
-// esEvent holds the fields of the events the trace reads, by their eslogger names.
 type esEvent struct {
-	Target      json.RawMessage `json:"target"` // a file, or a process (get_task)
+	Target      json.RawMessage `json:"target"`
 	File        *esFile         `json:"file"`
 	Source      *esFile         `json:"source"`
 	SourceDir   *esFile         `json:"source_dir"`
@@ -593,7 +537,6 @@ type esEvent struct {
 	} `json:"item"`
 }
 
-// The open flags eslogger reports (fcntl.h's F-flags).
 const (
 	esFREAD  = 0x1
 	esFWRITE = 0x2
@@ -601,7 +544,6 @@ const (
 	esODIR   = 0x100000
 )
 
-// ParseESLog reads eslogger's JSON lines into events.
 func ParseESLog(lines [][]byte) []TraceEvent {
 	var out []TraceEvent
 	for _, line := range lines {

@@ -6,8 +6,6 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
-// The otel gateway's refusal of a user token is a google.rpc.Status, protobuf for the
-// relay's protobuf requests and JSON otherwise; its ErrorInfo's reason is read from both.
 func TestStatusReason(t *testing.T) {
 	t.Parallel()
 	info := protowire.AppendTag(nil, 1, protowire.BytesType)
@@ -32,8 +30,6 @@ func TestStatusReason(t *testing.T) {
 	}
 }
 
-// WireFields reads each field in order with its value, and stops at the first it can't
-// read; WireBytes is the first length-delimited field of a number.
 func TestWireFields(t *testing.T) {
 	t.Parallel()
 	msg := protowire.AppendTag(nil, 1, protowire.VarintType)
@@ -57,7 +53,6 @@ func TestWireFields(t *testing.T) {
 	if b := WireBytes(msg, 4); b != nil {
 		t.Fatalf("WireBytes(4) = %q, want none", b)
 	}
-	// A field cut short ends the walk: the fields before it are read, it and what follows not.
 	cut := msg[:len(msg)-1]
 	n := 0
 	for range WireFields(cut) {
@@ -71,7 +66,6 @@ func TestWireFields(t *testing.T) {
 	if b := WireBytes(short[:len(short)-1], 3); b != nil {
 		t.Fatalf("WireBytes read %q from a field cut short", b)
 	}
-	// A walk stopped early stops, and the same sequence walked again starts over.
 	seq := WireFields(msg)
 	for f := range seq {
 		if f.Num != 1 {

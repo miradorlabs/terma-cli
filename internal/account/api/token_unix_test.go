@@ -21,10 +21,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// A store that cannot record a refresh before it is sent sends nothing: had the process
-// died after the server rotated the token, the next one would present it as fresh after the
-// grace, and the server's reuse detection would revoke the session. Once the store takes
-// writes again, the refresh goes through and is kept.
 func TestClient_AStoreThatCannotRecordTheRefreshSendsNothing(t *testing.T) {
 	t.Parallel()
 	var redemptions atomic.Int32
@@ -72,8 +68,6 @@ func TestClient_AStoreThatCannotRecordTheRefreshSendsNothing(t *testing.T) {
 	}
 }
 
-// TestHoldCredentialLock is the hung process TestClient_RefreshGivesUpOnAHungHolder waits
-// behind: it takes the credential lock, says so, and never lets go until it is killed.
 func TestHoldCredentialLock(t *testing.T) {
 	dir := os.Getenv("TERMA_HOLD_CREDENTIAL_LOCK")
 	if dir == "" {
@@ -86,8 +80,6 @@ func TestHoldCredentialLock(t *testing.T) {
 	})
 }
 
-// A process that hangs holding the credential lock stalls no other: a refresh waits for
-// it no longer than its deadline, then fails without redeeming anything.
 func TestClient_RefreshGivesUpOnAHungHolder(t *testing.T) {
 	t.Parallel()
 	var redemptions atomic.Int32
@@ -142,10 +134,6 @@ func TestClient_RefreshGivesUpOnAHungHolder(t *testing.T) {
 	}
 }
 
-// A rotation the store failed to take, after it recorded the refresh, leaves it holding the
-// refresh token the server spent. The client keeps the live pair, and no later refresh
-// presents the spent one: the server's reuse detection would revoke the session. Once the
-// store takes writes again, the live pair is saved and rotates as usual.
 func TestClient_KeepsARotationTheStoreMissed(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -167,10 +155,8 @@ func TestClient_KeepsARotationTheStoreMissed(t *testing.T) {
 		spent[req.RefreshToken] = true
 		n++
 		if n == 1 {
-			// The store took the mark; it takes nothing more until the test lets it.
 			_ = os.Chmod(dir, 0o500)
 		}
-		// Each pair is already within the expiry skew, so every Refresh redeems again.
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"access_token": fmt.Sprintf("mir_cli_%d", n), "refresh_token": fmt.Sprintf("mir_clr_%d", n), "expires_in": 30,
 			"session_id": "session-1",
@@ -195,7 +181,6 @@ func TestClient_KeepsARotationTheStoreMissed(t *testing.T) {
 	if got := client.Credential().RefreshToken; got != "mir_clr_1" {
 		t.Fatalf("the client holds %q, want the live mir_clr_1", got)
 	}
-	// Still read-only: nothing more is sent, since nothing can be recorded.
 	if err := client.Refresh(context.Background()); err == nil {
 		t.Fatal("a refresh went out unrecorded")
 	}

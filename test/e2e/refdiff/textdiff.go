@@ -5,17 +5,12 @@ import (
 	"strings"
 )
 
-// Text diffs: a unified diff of two texts, line by line, with three lines of context, the
-// way a person reads a system prompt's change. A paragraph on one long line is compared
-// sentence by sentence, or a word changed in it would read as the whole paragraph changed.
-
 const (
 	diffContext = 3
 	longLine    = 300
 	maxLCS      = 25_000_000
 )
 
-// diffLines are a text's lines for comparing: long ones split after each sentence.
 func diffLines(s string) []string {
 	var out []string
 	for line := range strings.SplitSeq(s, "\n") {
@@ -37,13 +32,11 @@ func diffLines(s string) []string {
 }
 
 type edit struct {
-	op   byte // ' ', '-', '+'
+	op   byte
 	text string
 }
 
-// edits are the steps from a to b by their longest common subsequence.
 func edits(a, b []string) []edit {
-	// Trim the common head and tail first: prompts change in places.
 	pre := 0
 	for pre < len(a) && pre < len(b) && a[pre] == b[pre] {
 		pre++
@@ -55,7 +48,6 @@ func edits(a, b []string) []edit {
 	ma, mb := a[pre:len(a)-suf], b[pre:len(b)-suf]
 	n, m := len(ma), len(mb)
 	if n*m > maxLCS {
-		// Too large to compare line by line: the middle reads as replaced.
 		out := make([]edit, 0, len(a)+len(b))
 		for _, l := range a[:pre] {
 			out = append(out, edit{' ', l})
@@ -115,8 +107,6 @@ func edits(a, b []string) []edit {
 	return out
 }
 
-// unifiedDiff is the unified diff from a to b, and the characters it adds and removes; ""
-// where they are the same.
 func unifiedDiff(a, b string) (string, TextStats) {
 	es := edits(diffLines(a), diffLines(b))
 	var stats TextStats
@@ -132,7 +122,6 @@ func unifiedDiff(a, b string) (string, TextStats) {
 		return "", stats
 	}
 	var sb strings.Builder
-	// Hunks: runs of changes with their context, joined where the context would overlap.
 	for start := 0; start < len(es); {
 		for start < len(es) && es[start].op == ' ' {
 			start++

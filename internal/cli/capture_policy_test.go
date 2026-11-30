@@ -117,8 +117,6 @@ func TestPolicyRefreshFiltersAlreadyQueuedReplies(t *testing.T) {
 	}
 }
 
-// An exporter an earlier setup left pointing at the relay must not bypass the developer's
-// agents, even when a hook claims a session.
 func TestRelayRespectsHarnessSelection(t *testing.T) {
 	for _, test := range []struct {
 		name     string
@@ -256,8 +254,6 @@ func TestQueuedRelayExportsRespectHarnessDeselection(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("the selected harness never attempted delivery")
 	}
-	// Deselect the harness while its accepted part is on disk; the retry must re-read
-	// the selection.
 	choose("claude")
 	unblock()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
@@ -410,8 +406,6 @@ func TestPolicyRefreshOtherTeamKeepsSelectedCoverage(t *testing.T) {
 	}
 }
 
-// The hooks, the relay, delivery and doctor read the team's stored policy, so one that no
-// refresh has reached for over a week has expired for every one of them.
 func TestEveryReaderSeesTheStoredPolicy(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	t.Setenv("TERMA_POLICY_STUB", "")

@@ -1,5 +1,3 @@
-// Package output renders command results as a table for a person, and by default as
-// JSON for a pipe or an agent, which almost always wants to parse them.
 package output
 
 import (
@@ -18,10 +16,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Format is how a command renders its result: what --output accepts.
 type Format string
 
-// The output formats; Table is for a person at a terminal.
 const (
 	FormatTable Format = "table"
 	FormatJSON  Format = "json"
@@ -29,10 +25,8 @@ const (
 	FormatCSV   Format = "csv"
 )
 
-// AgentMode reports whether the CLI is being driven by a coding agent.
 func AgentMode() bool { return style.AgentMode() }
 
-// Interactive reports whether stdout is a terminal a human is likely watching.
 func Interactive() bool {
 	if AgentMode() {
 		return false
@@ -40,7 +34,6 @@ func Interactive() bool {
 	return term.IsTerminal(int(os.Stdout.Fd()))
 }
 
-// Resolve turns the --output flag into a format; unset, a non-terminal or agent caller gets JSON.
 func Resolve(flag string) (Format, error) {
 	switch strings.ToLower(strings.TrimSpace(flag)) {
 	case "":
@@ -61,13 +54,11 @@ func Resolve(flag string) (Format, error) {
 	}
 }
 
-// Table is the shape every list command produces, its cells already rendered.
 type Table struct {
 	Headers []string
 	Rows    [][]string
 }
 
-// Render writes the payload; JSON and YAML serialize the whole of data, not the table.
 func Render(w io.Writer, format Format, table Table, data any) error {
 	switch format {
 	case FormatJSON:
@@ -101,7 +92,6 @@ func renderTable(w io.Writer, table Table) error {
 }
 
 func renderCSV(w io.Writer, table Table) error {
-	// CSV cells pass through verbatim: encoding/csv quotes them, and sanitizing is the table's.
 	cw := csv.NewWriter(w)
 	if len(table.Headers) > 0 {
 		if err := cw.Write(table.Headers); err != nil {
@@ -115,7 +105,6 @@ func renderCSV(w io.Writer, table Table) error {
 	return cw.Error()
 }
 
-// KeyValues renders labelled fields for a person, the whole object for machines.
 func KeyValues(w io.Writer, format Format, pairs [][2]string, data any) error {
 	if format != FormatTable {
 		rows := make([][]string, 0, len(pairs))
@@ -131,7 +120,6 @@ func KeyValues(w io.Writer, format Format, pairs [][2]string, data any) error {
 	return tw.Flush()
 }
 
-// Truncate shortens s to limit runes with an ellipsis, never splitting a rune.
 func Truncate(s string, limit int) string {
 	if limit <= 1 || utf8.RuneCountInString(s) <= limit {
 		return s
@@ -139,8 +127,6 @@ func Truncate(s string, limit int) string {
 	return string([]rune(s)[:limit-1]) + "…"
 }
 
-// SanitizeTerminal drops C0/C1 control characters from a value bound for a terminal:
-// ingested telemetry could carry escapes that rewrite the screen or drive the clipboard.
 func SanitizeTerminal(s string) string {
 	if !strings.ContainsFunc(s, isControlRune) {
 		return s
@@ -165,7 +151,6 @@ func sanitizeRow(cells []string) []string {
 	return out
 }
 
-// TildePath abbreviates the home directory to ~, as a shell prompt would.
 func TildePath(path string) string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -180,7 +165,6 @@ func TildePath(path string) string {
 	return path
 }
 
-// And joins names as prose: "a", "a and b", "a, b and c".
 func And(names []string) string {
 	if len(names) < 2 {
 		return strings.Join(names, "")

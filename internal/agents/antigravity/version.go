@@ -16,65 +16,34 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// The version of the Antigravity binary running a hook rides on the session's start, its
-// observations and its tool calls as terma.main_agent.version. A hook's payload and
-// environment name neither, but the process that starts a hook is that binary, through one
-// shell: agy for the CLI, or the copy T3 Code bundles, run as `antigravity acp`. Asking it
-// takes 70 to 90 ms, so each binary's answer is kept under the state directory, keyed by
-// the binary's path, size and modification time.
-
-// antigravityVersionDir keeps one entry per Antigravity binary file, named by the hash of
-// its path, size and modification time. An update is another file, so it has an entry of its
-// own, and a session that outlives the update keeps finding the old one. The relay's sweep
-// ages entries out like other hook state (hookrun.Sweep), and a binary whose entry went is
-// asked once more.
 var antigravityVersionDir = hookrun.AgentStateDir(Agent{}.Name(), "versions")
 
 const (
-	// antigravityVersionDepth is how far up a hook's ancestors the binary is looked for: the
-	// hook's shell is the first, the binary the second.
-	antigravityVersionDepth = 4
-	// antigravityVersionLimit bounds asking a binary; one that has not answered by then is
-	// stopped and kept as not saying.
-	antigravityVersionLimit = 2 * time.Second
-	// antigravityVersionRetry is how long "would not say" is kept before the binary is asked
-	// again: a hang costs its limit once in that time, not at every hook, and a first run
-	// that was only slow is not held against the binary for good.
-	antigravityVersionRetry = time.Hour
-	// antigravityVersionOutput is as much of the answer as is read.
+	antigravityVersionDepth  = 4
+	antigravityVersionLimit  = 2 * time.Second
+	antigravityVersionRetry  = time.Hour
 	antigravityVersionOutput = 4 << 10
 )
 
-// antigravityBinaryNames are the names an Antigravity binary runs as. Only a file of one of
-// them is run.
 var antigravityBinaryNames = map[string]bool{"agy": true, "antigravity": true}
 
-// The lookup's seams, which tests replace. TestMain makes the ancestors none, so no test
-// runs a binary unless it sets them.
 var (
 	versionAncestors  = procinfo.Ancestors
 	versionExecutable = procinfo.ExecutableOf
 	askVersion        = askBinaryVersion
 )
 
-// antigravityVersionEntry is one binary's kept answer.
 type antigravityVersionEntry struct {
-	// Path is the binary's path, which the entry's name hashes.
-	Path string `json:"path"`
-	// Size and ModTime are the file's when it answered, in bytes and Unix nanoseconds.
-	Size    int64 `json:"size"`
-	ModTime int64 `json:"mod_time"`
-	// Version is its answer, reduced to the number; "" when it would not say.
+	Path    string `json:"path"`
+	Size    int64  `json:"size"`
+	ModTime int64  `json:"mod_time"`
 	Version string `json:"version"`
 }
 
-// lazyAntigravityVersion is the running binary's version, looked up on the first call and
-// kept for the hook's next.
 func lazyAntigravityVersion(ctx context.Context, env hookrun.Env) func() string {
 	return sync.OnceValue(func() string { return antigravityVersion(ctx, env.StateDir) })
 }
 
-// withAgentVersion adds the running binary's version to a when it is known.
 func withAgentVersion(a map[string]any, version func() string) map[string]any {
 	if version != nil {
 		if v := version(); v != "" {
@@ -84,9 +53,6 @@ func withAgentVersion(a map[string]any, version func() string) map[string]any {
 	return a
 }
 
-// antigravityVersion is the version of the Antigravity binary running this hook, "" when it
-// cannot tell: no such binary among the hook's nearest ancestors, a system that cannot say
-// what a process runs (Windows), or a binary that will not say. Never the agy on PATH.
 func antigravityVersion(ctx context.Context, stateDir string) string {
 	exe, ok := runningAntigravity()
 	if !ok {
@@ -114,8 +80,6 @@ func antigravityVersion(ctx context.Context, stateDir string) string {
 	return entry.Version
 }
 
-// runningAntigravity is the nearest of the hook's first ancestors whose file is named as an
-// Antigravity binary.
 func runningAntigravity() (procinfo.Executable, bool) {
 	ancestors := versionAncestors()
 	if len(ancestors) > antigravityVersionDepth {
@@ -129,8 +93,6 @@ func runningAntigravity() (procinfo.Executable, bool) {
 	return procinfo.Executable{}, false
 }
 
-// readAntigravityVersion is the kept entry at path, if it reads and holds a version terma
-// would have kept. One that holds none stands for antigravityVersionRetry, by the file's age.
 func readAntigravityVersion(path string) (antigravityVersionEntry, bool) {
 	var e antigravityVersionEntry
 	if path == "" {
@@ -148,8 +110,6 @@ func readAntigravityVersion(path string) (antigravityVersionEntry, bool) {
 	return e, true
 }
 
-// writeAntigravityVersion keeps e at path, through a temporary file and a rename. A failure
-// only means the binary is asked again at the next hook.
 func writeAntigravityVersion(path string, e antigravityVersionEntry) {
 	if path == "" {
 		return
@@ -161,11 +121,6 @@ func writeAntigravityVersion(path string, e antigravityVersionEntry) {
 	_ = hookrun.WriteState(path, b)
 }
 
-// askBinaryVersion runs exe with --version, no input and a deadline, and returns what it
-// printed and whether it was asked: a binary that started is answered for, even by its own
-// deadline or an exit status. One the hook's own deadline cut short was not asked, so
-// nothing is kept against it. It runs under the name it started as, also when it is reached
-// through another path (procinfo.Executable).
 func askBinaryVersion(parent context.Context, exe procinfo.Executable) (string, bool) {
 	ctx, cancel := context.WithTimeout(parent, antigravityVersionLimit)
 	defer cancel()
@@ -184,7 +139,6 @@ func askBinaryVersion(parent context.Context, exe procinfo.Executable) (string, 
 	return out.String(), true
 }
 
-// cappedBuffer keeps the first antigravityVersionOutput bytes written to it.
 type cappedBuffer struct{ bytes.Buffer }
 
 func (b *cappedBuffer) Write(p []byte) (int, error) {

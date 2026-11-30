@@ -38,7 +38,6 @@ func TestVersionLess(t *testing.T) {
 	}
 }
 
-// The documented judgement of a range reads every changelog in it, and none outside.
 func TestCompareRange(t *testing.T) {
 	snap := func(v string, tools ...string) *Snapshot {
 		s := &Snapshot{Harness: "claude", Version: v}
@@ -73,7 +72,6 @@ func TestCompareRange(t *testing.T) {
 	}
 }
 
-// The browser's comparison builds.
 func TestWasmBuilds(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the WebAssembly")
@@ -85,8 +83,6 @@ func TestWasmBuilds(t *testing.T) {
 	}
 }
 
-// Storage as a run left it: a database unread, a marker file, are not observed changes; a new
-// kind with records is.
 func TestStorageObserved(t *testing.T) {
 	a := &Snapshot{Harness: "codex", Version: "0.1.0", Storage: map[string]any{
 		"logs":         map[string]any{"format": "sqlite", "path": "<codex-home>/logs.db", "tables": map[string]any{"logs": []any{"id"}}},
@@ -100,7 +96,6 @@ func TestStorageObserved(t *testing.T) {
 	}
 }
 
-// A setting new at the top and in profiles is one change; one only a profile has is its own.
 func TestConfigProfilesCollapse(t *testing.T) {
 	opt := func(keys ...string) map[string]any {
 		m := map[string]any{}
@@ -121,8 +116,6 @@ func TestConfigProfilesCollapse(t *testing.T) {
 	}
 }
 
-// Many variables added and removed are one change; a command only listed in one build has no
-// options to compare.
 func TestEnvGroupedAndUnhelped(t *testing.T) {
 	vars := func(prefix string, n int) []any {
 		out := []any{}
@@ -142,8 +135,6 @@ func TestEnvGroupedAndUnhelped(t *testing.T) {
 	}
 }
 
-// Options read from minified code: a top-level setting new is a change; a nested one appearing,
-// or a type read another way, is not.
 func TestApproximateConfig(t *testing.T) {
 	src := "the settings schema its bundle declares (zod, read from minified code)"
 	a := &Snapshot{Harness: "claude", Version: "1", Config: map[string]any{"source": src, "options": map[string]any{
@@ -170,7 +161,6 @@ func TestBinarySizeTitle(t *testing.T) {
 	}
 }
 
-// The support section, typed, reads and writes the JSON it was published as, byte for byte.
 func TestSupportRoundTrips(t *testing.T) {
 	in := `{"capabilities":[{"id":"relay.telemetry","label":"Telemetry reaches the project","platform":"darwin/arm64","result":"pass"},{"id":"x","platform":"linux/amd64","result":"fail","why":"timed out"}],"status":"degraded"}`
 	var s Support
@@ -181,7 +171,6 @@ func TestSupportRoundTrips(t *testing.T) {
 	if err != nil || string(out) != in {
 		t.Errorf("round trip:\n got %s\nwant %s (%v)", out, in, err)
 	}
-	// Its generic form, which a diff compares, is the same.
 	snap := &Snapshot{Support: &s}
 	if !reflect.DeepEqual(snap.Tree()["support"].(map[string]any)["status"], "degraded") {
 		t.Errorf("tree = %v", snap.Tree()["support"])

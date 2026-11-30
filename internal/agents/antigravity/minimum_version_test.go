@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// fakeAgy puts an agy on PATH whose --version prints out and exits with code.
 func fakeAgy(t *testing.T, out string, code int) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -30,9 +29,6 @@ func fakeAgy(t *testing.T, out string, code int) {
 	t.Setenv("PATH", dir)
 }
 
-// An agy older than the first terma relies on, with no client's home, is not offered by
-// setup --yes, and setup refuses to write its hooks into ~/.gemini, saying why; removal
-// still works.
 func TestAntigravityTooOld(t *testing.T) {
 	fakeAgy(t, "1.1.9", 0)
 	home := isolatedHome(t)
@@ -52,9 +48,6 @@ func TestAntigravityTooOld(t *testing.T) {
 	}
 }
 
-// Beside a client's home, which runs the client's own agy, an old agy on PATH leaves only
-// ~/.gemini out: its plan is empty with a note saying why, the client's home is planned, and
-// Antigravity is offered.
 func TestAntigravityTooOldBesideAClientHome(t *testing.T) {
 	fakeAgy(t, "1.1.9", 0)
 	home := isolatedHome(t)
@@ -72,8 +65,6 @@ func TestAntigravityTooOldBesideAClientHome(t *testing.T) {
 	}
 }
 
-// With an old agy on PATH, doctor finds terma's hooks in place when every client's home has
-// them and ~/.gemini has none.
 func TestAntigravityTooOldDoctorPasses(t *testing.T) {
 	fakeAgy(t, "1.1.9", 0)
 	home := isolatedHome(t)
@@ -90,8 +81,6 @@ func TestAntigravityTooOldDoctorPasses(t *testing.T) {
 	}
 }
 
-// With an old agy on PATH, a refresh still gives a bare client's home terma's hook from
-// another that has it switched on, and puts none into a bare ~/.gemini.
 func TestAntigravityTooOldRefresh(t *testing.T) {
 	h := newRefreshHome(t)
 	fakeAgy(t, "1.1.9", 0)
@@ -112,8 +101,6 @@ func TestAntigravityTooOldRefresh(t *testing.T) {
 	}
 }
 
-// An agy at or past the floor is offered; one whose version cannot be read is too, and
-// doctor names its version as unknown.
 func TestAntigravityVersionProbe(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
@@ -146,8 +133,6 @@ func TestParseVersion(t *testing.T) {
 	}
 }
 
-// After terma moves, a refresh points the hooks it wrote at the terma it runs as; a file
-// without terma's hooks is never written.
 func TestAntigravityRefreshHooks(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

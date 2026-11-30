@@ -17,8 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// relayReport is how the machine-level relay setup reports to setup or install: ok and
-// warn per step, then for a developer's step, detail for the long form.
 type relayReport struct {
 	ok     func(label, what string)
 	warn   func(label, what string)
@@ -26,14 +24,11 @@ type relayReport struct {
 	detail io.Writer
 }
 
-// connectMachineRelay is the machine half of the relay: the token, each agent's user-level
-// exporter pointed at it, and the relay itself; claims decide per repository what leaves.
 func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, r relayReport) error {
 	targets := app.agents.RelayTargets(agents)
 	if err := app.releaseDeselected(ctx, targets, r); err != nil {
 		return err
 	}
-	// An agent with hooks alone still needs the token: without it every hook is off.
 	if len(agents) == 0 {
 		return nil
 	}
@@ -66,7 +61,6 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	return nil
 }
 
-// releaseDeselected undoes the relay exporter of every agent not in targets: global mode's catch-all would forward it.
 func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {
 	token, _ := daemon.Token(app.stateDir)
 	for _, e := range app.agents.With[agents.RelayExporter]() {
@@ -91,8 +85,6 @@ func (app *App) releaseDeselected(ctx context.Context, targets []string, r relay
 	return nil
 }
 
-// checkRelayAddr accepts a loopback host:port: the agents send to it and the relay takes
-// telemetry from local senders only.
 func checkRelayAddr(addr string) error {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -107,8 +99,6 @@ func checkRelayAddr(addr string) error {
 	return nil
 }
 
-// moveRelay records addr as where the relay listens and stops one running elsewhere; the
-// relay step that follows points the agents there and starts it again.
 func (app *App) moveRelay(addr string) error {
 	if err := checkRelayAddr(addr); err != nil {
 		return err
@@ -121,7 +111,6 @@ func (app *App) moveRelay(addr string) error {
 		return err
 	}
 	daemon.Stop(dir)
-	// The failure to listen on the old address would hold back the next start for a while.
 	_ = os.Remove(filepath.Join(dir, daemon.ErrorFile))
 	return nil
 }

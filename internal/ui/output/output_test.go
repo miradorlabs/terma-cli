@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-const esc = 0x1b // ANSI escape introducer
+const esc = 0x1b
 
 func TestSanitizeTerminal_StripsControlSequences(t *testing.T) {
 	t.Parallel()
@@ -39,7 +39,6 @@ func TestSanitizeTerminal_StripsControlSequences(t *testing.T) {
 
 func TestTruncate_IsRuneAware(t *testing.T) {
 	t.Parallel()
-	// The result always stays valid UTF-8.
 	cases := []struct {
 		name string
 		in   string
@@ -84,7 +83,6 @@ func TestRenderTable_SanitizesCells(t *testing.T) {
 
 func TestRenderCSV_KeepsFieldsVerbatim(t *testing.T) {
 	t.Parallel()
-	// A CSV field with an embedded newline or tab survives verbatim.
 	var buf bytes.Buffer
 	body := "line1\nline2\twith tab"
 	table := Table{Headers: []string{"NAME", "BODY"}, Rows: [][]string{{"svc", body}}}
@@ -102,7 +100,6 @@ func TestRenderCSV_KeepsFieldsVerbatim(t *testing.T) {
 
 func TestRenderJSON_LeavesEscapingToTheEncoder(t *testing.T) {
 	t.Parallel()
-	// JSON escapes control characters itself, so the value round-trips unsanitized.
 	var buf bytes.Buffer
 	data := map[string]string{"body": "a\x1bb"}
 	if err := Render(&buf, FormatJSON, Table{}, data); err != nil {

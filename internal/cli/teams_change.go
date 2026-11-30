@@ -23,8 +23,6 @@ type teamsChange struct {
 	changes, warnings []string
 }
 
-// applyTeamsWithView makes f's changes against st as one CAS routing-state write
-// (st.ExpectConsent): unticks/releases, then ticks. No keys are minted.
 func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st routing.State, v teamsView, listed bool, f teamsFlags) (teamsView, error) {
 	ctx := cmd.Context()
 	names := loadTeamNames(app.stateDir, cfg.ProfileName)

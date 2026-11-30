@@ -1,8 +1,3 @@
-// Command benchhooks installs the commit hooks a claimed agent session installs, through
-// the same code, for scripts/bench-hook.sh: the settings it reads come from the config
-// directory and the record it writes from the state directory (in the bench's sandbox
-// TERMA_CONFIG_DIR sets both), and the arguments are the terma the hooks run and the
-// checkout to install into.
 package main
 
 import (

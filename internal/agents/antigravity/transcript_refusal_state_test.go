@@ -12,11 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// A batch's taint across hooks: a state that begins mid-batch, the state saved between hooks,
-// a save that fails, and a hook that cannot have the conversation's lock.
-
-// A state that begins in the middle of a tainted batch still withholds the rest of it: the
-// taint is tracked before the boundary, as the results are.
 func TestAntigravityStateBegunMidBatchStillWithholds(t *testing.T) {
 	file := excludedFile(t)
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
@@ -38,8 +33,6 @@ func TestAntigravityStateBegunMidBatchStillWithholds(t *testing.T) {
 	}
 }
 
-// The taint is saved with the state: a hook that reads the call line and the next that reads
-// its result agree.
 func TestAntigravityTaintSurvivesAHookBoundary(t *testing.T) {
 	file := excludedFile(t)
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
@@ -62,8 +55,6 @@ func TestAntigravityTaintSurvivesAHookBoundary(t *testing.T) {
 	}
 }
 
-// A hook whose state cannot be saved moves no cursor, so the next hook reads the call line
-// again and still withholds its result.
 func TestAntigravityFailedStateWriteLetsNoResultThrough(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("a read-only folder does not stop this user writing")
@@ -93,9 +84,6 @@ func TestAntigravityFailedStateWriteLetsNoResultThrough(t *testing.T) {
 	}
 }
 
-// A hook that cannot have the conversation's lock sends its call as today, with no
-// arguments, and leaves the turn standing: the reader of the next hook withholds a refused
-// call's result from the transcript alone.
 func TestAntigravityHookWithoutTheLockSendsNoContent(t *testing.T) {
 	file := excludedFile(t)
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")

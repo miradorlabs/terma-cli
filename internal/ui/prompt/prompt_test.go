@@ -57,7 +57,6 @@ func TestRadioIsExclusiveAndNeverEmpty(t *testing.T) {
 	if got := selected(f); got[3] || !got[4] {
 		t.Fatalf("selected = %v, want local chosen and global cleared", got)
 	}
-	// Toggling the chosen radio again keeps it: one of the group is always selected.
 	f.handle(keyToggle)
 	if got := selected(f); got[3] || !got[4] {
 		t.Fatalf("selected = %v after re-toggle, want unchanged", got)
@@ -94,7 +93,6 @@ func TestCursorSkipsDisabledItemsAndStopsAtTheEnds(t *testing.T) {
 	if f.cursor != 0 {
 		t.Fatalf("cursor = %d, want 0", f.cursor)
 	}
-	// Space on a disabled item, if the cursor were ever there, changes nothing.
 	f.toggle(4)
 	if f.Items[4].Selected {
 		t.Fatal("a disabled item must not toggle")
@@ -141,7 +139,6 @@ func TestDecodeKeys(t *testing.T) {
 	}
 }
 
-// The line count render returns matches the frame it draws.
 func TestRenderCountsEveryLineItWrites(t *testing.T) {
 	t.Parallel()
 	f := form()
@@ -174,7 +171,6 @@ func TestRenderCountsEveryLineItWrites(t *testing.T) {
 	}
 }
 
-// A line wider than the terminal counts as the physical rows it wraps onto.
 func TestRenderCountsWrappedPhysicalRows(t *testing.T) {
 	t.Parallel()
 	f := &Form{
@@ -190,7 +186,6 @@ func TestRenderCountsWrappedPhysicalRows(t *testing.T) {
 		t.Fatalf("wrapped render must count physical rows: reported %d, logical lines %d", lines, logical)
 	}
 
-	// With an unknown width it is one row per line — what the model tests assume.
 	f.termWidth = 0
 	buf.Reset()
 	if got, logical := f.render(&buf, style.Plain()), strings.Count(buf.String(), "\r\n"); got != logical {
@@ -198,7 +193,6 @@ func TestRenderCountsWrappedPhysicalRows(t *testing.T) {
 	}
 }
 
-// Several keys in one read each count, in order.
 func TestTokensSplitsBatchedInput(t *testing.T) {
 	t.Parallel()
 	got := tokens([]byte("\x1b[B \x1b[A\r"))
@@ -211,7 +205,6 @@ func TestTokensSplitsBatchedInput(t *testing.T) {
 			t.Errorf("token %d = %q, want %q", i, got[i], want[i])
 		}
 	}
-	// A bare escape at the end is a key of its own, not a truncated sequence.
 	if got := tokens([]byte("x\x1b")); len(got) != 2 || decode(got[1]) != keyCancel {
 		t.Fatalf("trailing escape: %q", got)
 	}
@@ -229,7 +222,6 @@ func choice() *Form {
 	}
 }
 
-// A choice starts on the current item, so Enter keeps it.
 func TestChoiceEnterKeepsTheCurrentItem(t *testing.T) {
 	t.Parallel()
 	f := choice()
@@ -241,7 +233,6 @@ func TestChoiceEnterKeepsTheCurrentItem(t *testing.T) {
 	}
 }
 
-// The arrows move the cursor and Enter picks what is under it, and only that.
 func TestChoiceArrowsThenEnterPicksOne(t *testing.T) {
 	t.Parallel()
 	f := choice()
@@ -250,13 +241,12 @@ func TestChoiceArrowsThenEnterPicksOne(t *testing.T) {
 		t.Fatalf("selected = %v, want the last item alone", got)
 	}
 	f = choice()
-	drive(f, keyUp, keyUp, keyUp, keyToggle) // space picks too; the cursor stops at the top
+	drive(f, keyUp, keyUp, keyUp, keyToggle)
 	if got := selected(f); !got[0] || got[1] || got[2] {
 		t.Fatalf("selected = %v, want the first item alone", got)
 	}
 }
 
-// a and n are checkbox keys; in a choice they do nothing, and Esc still cancels.
 func TestChoiceIgnoresCheckboxKeys(t *testing.T) {
 	t.Parallel()
 	f := choice()
@@ -271,7 +261,6 @@ func TestChoiceIgnoresCheckboxKeys(t *testing.T) {
 	}
 }
 
-// A choice draws no boxes and says how to pick.
 func TestChoiceRendersAList(t *testing.T) {
 	t.Parallel()
 	f := choice()
@@ -306,12 +295,11 @@ func teamPicker(width int) *Form {
 	}
 }
 
-// Text beside a label is cut to the terminal's width with an ellipsis, never wrapped.
 func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 	t.Parallel()
 	for _, width := range []int{100, 60} {
 		var sim string
-		for _, l := range renderPlain(teamPicker(width))[2:] { // the items, below title and keys
+		for _, l := range renderPlain(teamPicker(width))[2:] {
 			if strings.Contains(l, "Sim") {
 				sim = l
 			}
@@ -323,7 +311,6 @@ func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 			t.Errorf("width %d: long description not cut with an ellipsis: %q", width, sim)
 		}
 	}
-	// An unknown width cuts at 80 columns.
 	for _, l := range renderPlain(teamPicker(0))[2:] {
 		if utf8.RuneCountInString(l) >= fallbackWidth {
 			t.Errorf("unknown width: line of %d columns: %q", utf8.RuneCountInString(l), l)
@@ -331,7 +318,6 @@ func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 	}
 }
 
-// Details start two columns after the longest label shown.
 func TestRenderAlignsDetailsToTheLongestLabel(t *testing.T) {
 	t.Parallel()
 	lines := renderPlain(teamPicker(200))
@@ -351,7 +337,6 @@ func TestRenderAlignsDetailsToTheLongestLabel(t *testing.T) {
 	}
 }
 
-// With nothing beside any label, no column is reserved for it.
 func TestRenderReservesNoDetailColumnWithoutDetails(t *testing.T) {
 	t.Parallel()
 	lines := renderPlain(&Form{Items: []Item{{Label: "A"}, {Label: "A much longer label"}}})
@@ -360,7 +345,6 @@ func TestRenderReservesNoDetailColumnWithoutDetails(t *testing.T) {
 	}
 }
 
-// A description is plain text: escapes and control characters in it neither style nor break the frame.
 func TestRenderDrawsDetailsAsPlainText(t *testing.T) {
 	t.Parallel()
 	lines := renderPlain(&Form{Items: []Item{{Label: "Sim", Detail: "Live \x1b[4mautonomous\x1b[24m\nagents\tand `cost`"}}})

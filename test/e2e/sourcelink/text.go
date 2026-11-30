@@ -10,43 +10,21 @@ import (
 	"unicode"
 )
 
-// Finding prose (FindText). A build's prompt is assembled from its source's text: a Markdown
-// file, a template literal, a run of concatenated strings, each with what the build fills in
-// (a path, a date, a tool's name) between. So the text of every line, a prose file's whole
-// line or the part of a string a line of code holds, is cut at what is filled in, and each
-// fragment long enough to be distinctive is indexed by its first words; a passage asked
-// about is matched against the fragments its words start, and the lines that hold the most
-// of it, close together in one file, are where it lives.
-
 const (
-	// keyWords is how many words a fragment is indexed by, and the fewest it may have.
-	keyWords = 4
-	// minFragment is the shortest fragment kept: a line shorter says too little to place a
-	// passage.
-	minFragment = 20
-	// maxFragmentHits leaves out a fragment the tree holds in more places: boilerplate (a
-	// license header) that places nothing.
+	keyWords        = 4
+	minFragment     = 20
 	maxFragmentHits = 25
-	// runGap is how far apart two lines of a file may be and still hold one passage: a
-	// paragraph break, a line of code between two strings.
-	runGap = 4
-	// minCover is how much of a passage a run must hold to be said to hold it, or most of a
-	// passage shorter than twice this.
-	minCover = 60
-	// maxTextRefs bounds the runs a passage is linked to.
-	maxTextRefs = 10
+	runGap          = 4
+	minCover        = 60
+	maxTextRefs     = 10
 )
 
-// placeholder is what a build fills into its text: ${expr}, {name}, {{name}}, %(name)s, %s.
 var placeholder = regexp.MustCompile(`\$\{[^{}]*\}|\{\{[^{}]*\}\}|\{[A-Za-z_][\w.\[\]'"]*(?:![rsa])?(?::[^{}]*)?\}|%\(\w+\)[sdrf]|%[sd]`)
 
-// fragments are the distinctive parts of a line's text, whitespace collapsed.
 func fragments(text string) []string {
 	var out []string
 	for _, part := range placeholder.Split(text, -1) {
 		words := strings.Fields(part)
-		// What is left of a sentence after what was filled in ("…today is %s: be careful")
-		// starts at its next word, as the passage's own words do.
 		for len(words) > 0 && !strings.ContainsFunc(words[0], func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
 			words = words[1:]
 		}
@@ -60,18 +38,15 @@ func fragments(text string) []string {
 	return out
 }
 
-// fragment is a piece of a tree's text, and the lines that hold it.
 type fragment struct {
 	text string
 	hits []Hit
 }
 
-// textIndex is a tree's text, its fragments by their first words.
 type textIndex struct {
 	byKey map[string][]*fragment
 }
 
-// keyOf is a fragment's first keyWords words.
 func keyOf(f string) string {
 	end, words := 0, 0
 	for end < len(f) {
@@ -89,8 +64,6 @@ func keyOf(f string) string {
 	return f[:min(end, len(f))]
 }
 
-// indexText reads the text of a tree of s: its prose files whole, and its code's strings,
-// outside tests.
 func indexText(r io.Reader, s Source, lang *language) (*textIndex, error) {
 	x := &textIndex{byKey: map[string][]*fragment{}}
 	seen := map[string]*fragment{}
@@ -129,7 +102,6 @@ func indexText(r io.Reader, s Source, lang *language) (*textIndex, error) {
 	return x, nil
 }
 
-// find is where a tree holds a passage: the runs of lines that hold the most of it.
 func (x *textIndex) find(s Source, version, text string) []Ref {
 	p := strings.Join(strings.Fields(text), " ")
 	var starts []int
@@ -140,7 +112,7 @@ func (x *textIndex) find(s Source, version, text string) []Ref {
 	}
 	type match struct {
 		hit        Hit
-		start, end int // the part of the passage the line holds
+		start, end int
 	}
 	var matches []match
 	for i := 0; i+keyWords <= len(starts); i++ {
@@ -157,8 +129,6 @@ func (x *textIndex) find(s Source, version, text string) []Ref {
 	slices.SortFunc(matches, func(a, b match) int {
 		return cmp.Or(strings.Compare(a.hit.Path, b.hit.Path), a.hit.Line-b.hit.Line, a.start-b.start)
 	})
-	// A run is a file's matching lines, each within runGap of the last; it holds the part of
-	// the passage its lines' fragments cover together.
 	type run struct {
 		path        string
 		first, last int

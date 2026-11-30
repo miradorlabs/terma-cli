@@ -28,8 +28,6 @@ func (o outbox) routes() ([]route, error) {
 	return out, nil
 }
 
-// routesUnder lists the routes below projects, the project directories of account's
-// directory, or of the outbox itself for "".
 func (o outbox) routesUnder(projects []os.DirEntry, account string) []route {
 	base := o.dir
 	if account != "" {

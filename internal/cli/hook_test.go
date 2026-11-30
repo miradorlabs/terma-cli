@@ -14,7 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// TERMA_HOOKS=0 leaves a commit unstamped; any other value leaves the hooks on.
 func TestHookKillSwitch(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
@@ -64,7 +63,6 @@ func TestHookKillSwitch(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// The session records the file it wrote; only a recorded file is stamped.
 	run(`{"session_id":"sess-kill-switch","cwd":"`+root+`","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"`+
 		filepath.ToSlash(filepath.Join(root, "a.txt"))+`"}}`, "post-tool-use")
 	git("add", "a.txt")
@@ -92,8 +90,6 @@ func TestHookKillSwitch(t *testing.T) {
 	if got := stamp(); !strings.Contains(got, "Agent-Session-Id: sess-kill-switch") {
 		t.Fatalf("not stamped with the switch off:\n%s", got)
 	}
-	// A machine torn down keeps the commit hooks in its repositories but not the relay's
-	// token: they then stamp and record nothing.
 	if err := os.Remove(claim.TokenPath(testApp.stateDir)); err != nil {
 		t.Fatal(err)
 	}

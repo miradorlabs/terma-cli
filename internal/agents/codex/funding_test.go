@@ -50,7 +50,6 @@ func TestCodexFundingLargeRolloutNullAndMalformed(t *testing.T) {
 	at := time.Now().UTC()
 	original := rolloutFixture(testCodexID, at, testCodexLimits)
 	_, record, _ := strings.Cut(original, "\n")
-	// The reader must find metadata at the head and quota in a bounded tail.
 	big := original + strings.Repeat("{\"type\":\"response_item\",\"text\":\"ignored\"}\n", 40000) + record
 	writeEvidenceFile(t, path, big)
 	if e := latestCodexQuota(t, context.Background(), testCodexID, path); e.Status != "present" {
@@ -100,8 +99,6 @@ func TestCodexFundingRejectsSymlinksAndReportsUnreadableDiscovery(t *testing.T) 
 	}
 }
 
-// latestCodexQuota reads a rollout as the hooks do and returns the newest quota, or the
-// reader's status when the open was refused.
 func latestCodexQuota(t *testing.T, ctx context.Context, sessionID, transcript string) hookrun.FundingEvidence {
 	t.Helper()
 	var last *hookrun.FundingEvidence

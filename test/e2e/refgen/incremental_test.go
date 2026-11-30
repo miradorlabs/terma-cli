@@ -12,7 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// copyTree copies every file under src to dst.
 func copyTree(t *testing.T, src, dst string) {
 	t.Helper()
 	for path, data := range treeBytes(t, src) {
@@ -26,9 +25,6 @@ func copyTree(t *testing.T, src, dst string) {
 	}
 }
 
-// A republish into a published tree (one pass over each observed field, files that hold their
-// bytes already left as they are) writes what a full render (-full: every field walked, every
-// file written) writes, a snapshot published before a machine-path rule among them.
 func TestIncrementalRenderIsAFullOne(t *testing.T) {
 	pub := t.TempDir()
 	for i, v := range []string{"1.0.0", "1.0.1", "1.0.2"} {
@@ -37,7 +33,6 @@ func TestIncrementalRenderIsAFullOne(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// As published before a rule: a machine path, and a run id, in an observed value.
 	path := filepath.Join(pub, "claude", "versions", "1.0.1.json")
 	var s Snapshot
 	if err := readJSON(path, &s); err != nil {
@@ -83,7 +78,6 @@ func TestIncrementalRenderIsAFullOne(t *testing.T) {
 	}
 }
 
-// A republish that changes nothing rewrites nothing.
 func TestRepublishLeavesUnchangedFiles(t *testing.T) {
 	dir := t.TempDir()
 	n := night{now: time.Date(2026, 11, 3, 5, 0, 0, 0, time.UTC), profiles: []e2e.Profile{claudeProfile("1.0.0", "Be.", []string{"Bash"}, "", ""), claudeProfile("1.0.1", "Be!", []string{"Bash"}, "", "")}}
@@ -110,7 +104,6 @@ func TestRepublishLeavesUnchangedFiles(t *testing.T) {
 	}
 }
 
-// Which sections a snapshot has is what its JSON says, read from its fields.
 func TestSectionPresentIsTheJSONs(t *testing.T) {
 	for _, s := range []*Snapshot{
 		{},
@@ -127,7 +120,6 @@ func TestSectionPresentIsTheJSONs(t *testing.T) {
 	}
 }
 
-// hasUUID finds a uuid wherever uuidPattern would, and more.
 func TestHasUUID(t *testing.T) {
 	for s, want := range map[string]bool{
 		`"local_88d385d8-fbba-4414-a316-90943ceface5"`: true,
@@ -145,8 +137,6 @@ func TestHasUUID(t *testing.T) {
 	}
 }
 
-// A newer build shows an older one's run missed a path: the older one is marked so, and its
-// diff from the build before it, published without the marking, is made again.
 func TestUnobservedMarkingRemakesDiffs(t *testing.T) {
 	dir := t.TempDir()
 	path := func(names ...string) map[string]any {

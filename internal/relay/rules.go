@@ -13,7 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// rules compose every agent's telemetry shape once: a key that is content for any agent is content for all.
 type rules struct {
 	sessionKeys          []shape.SessionKey
 	startEvents          []string
@@ -28,23 +27,20 @@ type rules struct {
 	bodyPrefixes         []string
 	safeKeys             map[string]bool
 	safePrefixes         []string
-	metricSafeKeys       map[string][]string // metric name → keys safe on its data points
-	homeRelativeScopes   []string            // scopes whose records write the home directory as ~
+	metricSafeKeys       map[string][]string
+	homeRelativeScopes   []string
 }
 
 const defaultMarker = "<REDACTED>"
 
-// generic is content no one agent owns.
 var generic = shape.CaptureRules{
 	PromptDropFields: []string{"gen_ai.prompt", "gen_ai.completion", "gen_ai.input.messages", "gen_ai.output.messages",
 		"gen_ai.system_instructions", "gen_ai.tool.definitions", "gen_ai.tool.description", "gen_ai.agent.description",
 		"gen_ai.request.stop_sequences",
 		"error", "reason", "reasoning", "metadata", "value", "key", "from", "db"},
-	// The GenAI conventions' envelopes carry tool calls and their results as parts beside the text.
 	MessageFields:        []string{"gen_ai.input.messages", "gen_ai.output.messages"},
 	ResourcePromptFields: []string{"process.command_args", "process.command_line"},
-	// cwd is a local path, as file_path is.
-	ToolContentFields: []string{"gen_ai.tool.call.arguments", "gen_ai.tool.call.result", "file_path", "result", "cwd"},
+	ToolContentFields:    []string{"gen_ai.tool.call.arguments", "gen_ai.tool.call.result", "file_path", "result", "cwd"},
 }
 
 func compose(correlators []shape.Correlator, capturers []shape.Capturer) *rules {
@@ -63,7 +59,6 @@ func compose(correlators []shape.Correlator, capturers []shape.Capturer) *rules 
 		r.startEvents = union(r.startEvents, cor.StartEvents)
 	}
 	r.sessionKeys = slices.SortedFunc(maps.Values(byAttr), func(a, b shape.SessionKey) int {
-		// A key scoped to an agent's records is read there ahead of the same key unscoped.
 		return cmp.Or(cmp.Compare(a.Rank, b.Rank), strings.Compare(a.Attr, b.Attr), strings.Compare(b.Scope, a.Scope))
 	})
 	r.safeKeys, r.safePrefixes = maps.Clone(genericSafeKeys), slices.Clone(genericSafePrefixes)
@@ -106,7 +101,6 @@ func union(set, add []string) []string {
 	return set
 }
 
-// agent is the capture rules of the agent whose MarkerKeys attrs carry, if any.
 func (r *rules) agent(attrs []*commonpb.KeyValue) (shape.CaptureRules, bool) {
 	for _, a := range r.agents {
 		for _, kv := range attrs {
@@ -125,8 +119,6 @@ func (r *rules) marker(attrs []*commonpb.KeyValue) string {
 	return defaultMarker
 }
 
-// principal is the opaque id that stands in for attrs' withheld email (shape.Principal); nil
-// when attrs carry no scope and email for it.
 func (r *rules) principal(attrs []*commonpb.KeyValue) *commonpb.KeyValue {
 	a, ok := r.agent(attrs)
 	if !ok || a.Principal.Email == "" {

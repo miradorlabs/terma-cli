@@ -13,49 +13,24 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/sourcelink"
 )
 
-// Where a public harness's items came from: for each item already there in the oldest build
-// tracked, the earliest release whose source defines it and the commit that added it, read
-// from a local clone of its repository (lineage_clone.go). A one-time backfill, run by hand
-// with -lineage-sources; every later render keeps what it found, and needs no clone. An item
-// is read from a release the way a snapshot reads it: its command line by the commands and
-// options clap's derive makes (lineage_clap.go), its settings by the configuration sources
-// -source reads (config.go), its variables by the names its code reads (sourcelink). The
-// releases are walked back from the oldest build tracked until one does not define the item;
-// the answer is the release after it, and the commit, of those between the two releases that
-// touch its definition, the first whose tree defines it and whose parent's does not. A release
-// the reading cannot tell (no command line found, no settings read) or a commit not found
-// leaves the item without a source rather than guess.
-//
-// Each source also says where its release defines the item, and where the newest build
-// tracked does (current): a render moves current to a newer build by looking in the file it
-// was in first, and searches the tree only where it is gone from there.
-
-// lineageHarnesses are the harnesses whose lineage sources are looked up: the root struct of
-// their command line, and the command it is.
 var lineageHarnesses = map[string]struct{ root, bin string }{
 	"codex": {root: "MultitoolCli", bin: "codex"},
 }
 
-// maxCandidates bounds the commits checked, of those a release's range has that touch an
-// item's definition.
 const maxCandidates = 8
 
-// sourceSourcer looks up and refreshes a harness's lineage sources.
 type sourceSourcer struct {
 	harness string
 	src     sourcelink.Source
-	clone   *sourceClone        // nil: no lookups, and a current location read from lib
-	lib     *sourcelink.Library // the run's, for the newest build's tree
+	clone   *sourceClone
+	lib     *sourcelink.Library
 	lookups bool
 	log     io.Writer
 
-	revs    map[string]*revIndex // by version, or commit
+	revs    map[string]*revIndex
 	envLibs map[string]*sourcelink.Library
 }
 
-// lineageSourcers is the run's sourcer for each harness: one that can look sources up where
-// asked (lookup) and a clone can be had, one that only moves current locations where only the
-// run's source library (-source) can be read, none otherwise.
 func lineageSourcers(root string, links *sourceLinker, lookup bool) (func(string) lineageSourcer, error) {
 	byHarness := map[string]lineageSourcer{}
 	for h := range lineageHarnesses {
@@ -86,15 +61,10 @@ func lineageSourcers(root string, links *sourceLinker, lookup bool) (func(string
 	}, nil
 }
 
-// revIndex is what one release (or commit) of the source defines, by item id, where.
 type revIndex struct {
-	items map[string]SourceLocation
-	// known says, by kind, whether the reading could tell: where it could not, an item of that
-	// kind absent is not observed.
-	known map[string]bool
-	read  map[string]bool // the kinds read
-	// settings is how its settings were read: the configuration source, without the file a
-	// struct was found in.
+	items    map[string]SourceLocation
+	known    map[string]bool
+	read     map[string]bool
 	settings string
 }
 
@@ -103,9 +73,6 @@ func (r *revIndex) has(id string) (bool, bool) {
 	return ok, r.known[kindOfID(id)]
 }
 
-// hasLike is has, where the reference read its settings as ref says: a release whose settings
-// were read another way (a struct's fields before the schema was generated) tells only of the
-// top-level ones, which every way reads alike; of a nested one it says nothing.
 func (r *revIndex) hasLike(id, ref string) (bool, bool) {
 	ok, known := r.has(id)
 	if kindOfID(id) == kindSetting && r.settings != ref && strings.ContainsAny(strings.TrimPrefix(id, "config.options."), ".[") {
@@ -114,7 +81,6 @@ func (r *revIndex) hasLike(id, ref string) (bool, bool) {
 	return ok, known
 }
 
-// kindOfID is an item's kind from its id.
 func kindOfID(id string) string {
 	switch {
 	case strings.HasPrefix(id, "cli.commands.") && strings.Contains(id, ".options."):
@@ -129,19 +95,12 @@ func kindOfID(id string) string {
 	return ""
 }
 
-// treeReader reads one tree of the source: its files, and the variables its code reads.
 type treeReader struct {
 	files func(want func(string) bool) (map[string][]byte, error)
 	env   func() ([]string, error)
 	close func()
 }
 
-// reader reads version (a release, or a commit by its full name) from the clone where there is
-// one, else from the run's library.
-//
-// From a clone, its files are read once, straight from git (the parts of the tree that ship and
-// the configuration files, of the kinds the lineage reads), and its variables through a
-// tarball of the whole tree, as -source reads them.
 func (s *sourceSourcer) reader(version string) treeReader {
 	if s.clone == nil {
 		return treeReader{
@@ -202,8 +161,6 @@ func (s *sourceSourcer) reader(version string) treeReader {
 	}
 }
 
-// index is what a version of the source defines of the kinds asked for, each kind read once a
-// run.
 func (s *sourceSourcer) index(version string, kinds ...string) *revIndex {
 	r := s.revs[version]
 	if r == nil {
@@ -213,7 +170,7 @@ func (s *sourceSourcer) index(version string, kinds ...string) *revIndex {
 	var need []string
 	for _, k := range kinds {
 		if k == kindSubcommand {
-			k = kindOption // read together
+			k = kindOption
 		}
 		if !r.read[k] && !slices.Contains(need, k) {
 			need = append(need, k)
@@ -276,7 +233,7 @@ func (s *sourceSourcer) index(version string, kinds ...string) *revIndex {
 				r.settings = cs.file + cs.what
 				file := from
 				if _, ok := files[file]; !ok {
-					if i := strings.LastIndex(from, " in "); i >= 0 { // "ConfigToml in <file>"
+					if i := strings.LastIndex(from, " in "); i >= 0 {
 						file = from[i+4:]
 					}
 				}
@@ -289,7 +246,7 @@ func (s *sourceSourcer) index(version string, kinds ...string) *revIndex {
 			if names, err := tr.env(); err == nil {
 				r.known[kindEnvVar] = true
 				for _, n := range names {
-					r.items["config.env_vars."+n] = SourceLocation{} // located on demand: envLocation
+					r.items["config.env_vars."+n] = SourceLocation{}
 				}
 			}
 		}
@@ -297,7 +254,6 @@ func (s *sourceSourcer) index(version string, kinds ...string) *revIndex {
 	return r
 }
 
-// ships reports whether a file is in the part of the tree that ships (the source's Dirs).
 func (s *sourceSourcer) ships(p string) bool {
 	if len(s.src.Dirs) == 0 {
 		return true
@@ -305,13 +261,10 @@ func (s *sourceSourcer) ships(p string) bool {
 	return slices.ContainsFunc(s.src.Dirs, func(d string) bool { return strings.HasPrefix(p, d) })
 }
 
-// rustTestFile reports a file of tests, which defines no command the build has.
 func rustTestFile(p string) bool {
 	return strings.Contains(p, "/tests/") || strings.HasSuffix(p, "_tests.rs") || strings.HasSuffix(p, "_test.rs") || strings.Contains(p, "/benches/")
 }
 
-// settingLeaf is the last name of a setting's key: config_file of agents.<name>.config_file,
-// mcp_servers of mcp_servers.<name>.
 func settingLeaf(key string) string {
 	parts := strings.Split(key, ".")
 	for i := len(parts) - 1; i >= 0; i-- {
@@ -323,15 +276,11 @@ func settingLeaf(key string) string {
 	return key
 }
 
-// settingNeedle matches a line that defines a setting: its property in a JSON schema, its
-// field in a struct.
 func settingNeedle(key string) string {
 	leaf := regexp.QuoteMeta(settingLeaf(key))
 	return `"` + leaf + `"` + reSpaces + `:|` + wordStart + leaf + reSpaces + `:`
 }
 
-// settingLine is the line of data that defines key: of the lines that name its last part,
-// the first after one that names its parent, or the first.
 func settingLine(data []byte, key string) int {
 	if data == nil {
 		return 0
@@ -365,17 +314,12 @@ func settingLine(data []byte, key string) int {
 	return first
 }
 
-// Needles are POSIX extended regular expressions, which git log -G and Go's regexp both read:
-// neither \b nor \s.
 const (
 	wordStart = `(^|[^A-Za-z0-9_])`
 	wordEnd   = `([^A-Za-z0-9_]|$)`
 	reSpaces  = `[[:space:]]*`
 )
 
-// needleOfID matches a line that defines an item, wherever it is: a flag's long name quoted or
-// its field, a command's name quoted or its variant, a setting's property or field, a
-// variable's name quoted.
 func needleOfID(id string) string {
 	switch kindOfID(id) {
 	case kindOption:
@@ -394,7 +338,6 @@ func needleOfID(id string) string {
 	return ""
 }
 
-// camel is a command's name as its variant spells it: app-server is AppServer.
 func camel(s string) string {
 	var sb strings.Builder
 	for part := range strings.SplitSeq(s, "-") {
@@ -405,9 +348,6 @@ func camel(s string) string {
 	return sb.String()
 }
 
-// envLocation is where version's code reads a variable: the first line that quotes it.
-// A version's tree is kept, and its names indexed, until closeEnvLibs: many variables are
-// looked for in one version.
 func (s *sourceSourcer) envLocation(version, name string) (SourceLocation, bool) {
 	lib := s.lib
 	if s.clone != nil {
@@ -428,7 +368,6 @@ func (s *sourceSourcer) envLocation(version, name string) (SourceLocation, bool)
 	return SourceLocation{Tag: s.src.TagOf(version), Version: version, File: r.Path, Line: r.Line, Permalink: r.URL}, true
 }
 
-// closeEnvLibs removes the trees envLocation kept, but those of keep.
 func (s *sourceSourcer) closeEnvLibs(keep ...string) {
 	for v, lib := range s.envLibs {
 		if !slices.Contains(keep, v) {
@@ -438,7 +377,6 @@ func (s *sourceSourcer) closeEnvLibs(keep ...string) {
 	}
 }
 
-// location is where version defines id, false where it does not.
 func (s *sourceSourcer) location(version, id string) (SourceLocation, bool) {
 	kind := kindOfID(id)
 	if kind == kindEnvVar {
@@ -455,7 +393,6 @@ func (s *sourceSourcer) logf(format string, args ...any) {
 	}
 }
 
-// lookup finds the source of each item in the oldest build tracked that has none.
 func (s *sourceSourcer) lookup(l *Lineage) error {
 	if !s.lookups || s.clone == nil || len(l.Items) == 0 {
 		return nil
@@ -482,8 +419,6 @@ func (s *sourceSourcer) lookup(l *Lineage) error {
 	kinds := []string{kindOption, kindSubcommand, kindSetting, kindEnvVar}
 	s.logf("looking up %d items, from %s back", len(open), l.Window.Oldest)
 	top := s.index(releases[oldest], kinds...)
-	// since[id] is the oldest release found defining it so far, in a run back from the oldest
-	// build; an id the oldest release does not define (as this reads it) cannot be told.
 	since := map[string]int{}
 	var walking []string
 	for _, id := range open {
@@ -494,13 +429,10 @@ func (s *sourceSourcer) lookup(l *Lineage) error {
 			s.logf("%s: not read from %s", id, s.src.TagOf(l.Window.Oldest))
 		}
 	}
-	found := map[string]int{} // id → the release that introduced it
+	found := map[string]int{}
 	firstRelease := map[string]bool{}
-	// unread[id] is a release, older than since[id], the reading could not tell: the item
-	// absent before it may have come in it, so is not told.
 	unread := map[string]bool{}
 	for i := oldest - 1; i >= 0 && len(walking) > 0; i-- {
-		// Only the kinds still being walked: a release's variables take a tarball to read.
 		var need []string
 		for _, id := range walking {
 			if k := kindOfID(id); !slices.Contains(need, k) {
@@ -540,7 +472,6 @@ func (s *sourceSourcer) lookup(l *Lineage) error {
 	newest := l.Window.Newest
 	n := 0
 	ids := slices.Sorted(keysOf(found))
-	// By release, so each release's tree is read once.
 	slices.SortStableFunc(ids, func(a, b string) int { return found[a] - found[b] })
 	defer s.closeEnvLibs()
 	for _, id := range ids {
@@ -576,16 +507,12 @@ func (s *sourceSourcer) lookup(l *Lineage) error {
 	return nil
 }
 
-// stillThere reports whether the newest build that observed an item has it.
 func stillThere(it *LineageItem) bool {
 	return len(it.Ranges) > 0 && it.Ranges[len(it.Ranges)-1].Until == nil
 }
 
 func keysOf[V any](m map[string]V) func(func(string) bool) { return keys(m) }
 
-// introducingCommit is the commit after prev, up to version's tag, that added id: of those
-// that touch a line its needle matches, the first whose tree defines it and whose first
-// parent's does not.
 func (s *sourceSourcer) introducingCommit(id, prev, version string) (string, bool) {
 	kind := kindOfID(id)
 	tag := "refs/tags/" + s.src.TagOf(version)
@@ -636,16 +563,12 @@ func (s *sourceSourcer) introducingCommit(id, prev, version string) (string, boo
 		}
 		parent, err := s.clone.git(nil, "rev-parse", c+"^")
 		if err != nil {
-			return c, true // a root commit
+			return c, true
 		}
-		// Its parent seen without it: a parent read another way says nothing.
 		if ok, known := s.definesAt(strings.TrimSpace(string(parent)), id, kind, ref); !ok && known {
 			return c, true
 		}
 	}
-	// Nothing that touches its own definition added it (an option a new command inherits, or
-	// flattens): the first commit on the release's first-parent line that defines it, found by
-	// halving the line, its parent seen without it.
 	out, err := s.clone.git(nil, "rev-list", "--first-parent", "--reverse", rng)
 	if err != nil {
 		return "", false
@@ -660,7 +583,7 @@ func (s *sourceSourcer) introducingCommit(id, prev, version string) (string, boo
 	}
 	parent, err := s.clone.git(nil, "rev-parse", line[i]+"^")
 	if err != nil {
-		return line[i], true // a root commit
+		return line[i], true
 	}
 	if ok, known := s.definesAt(strings.TrimSpace(string(parent)), id, kind, ref); !ok && known {
 		return line[i], true
@@ -668,15 +591,10 @@ func (s *sourceSourcer) introducingCommit(id, prev, version string) (string, boo
 	return "", false
 }
 
-// definesAt reports whether a commit's tree defines id, and whether it could tell, its
-// settings compared with those read as ref.
 func (s *sourceSourcer) definesAt(commit, id, kind, ref string) (bool, bool) {
 	return s.index(commit, kind).hasLike(id, ref)
 }
 
-// refresh moves each source's current location to the newest build tracked: where it was
-// found before, in the file it was in, the matching line nearest the one it was on; or else
-// wherever the tree defines it.
 func (s *sourceSourcer) refresh(l *Lineage) error {
 	defer s.closeEnvLibs()
 	newest := l.Window.Newest
@@ -700,7 +618,6 @@ func (s *sourceSourcer) refresh(l *Lineage) error {
 	if len(stale) == 0 {
 		return nil
 	}
-	// The files the stale locations were in, read in one pass over the tree.
 	var read map[string][]byte
 	if len(files) > 0 {
 		tr := s.reader(newest)
@@ -723,7 +640,6 @@ func (s *sourceSourcer) refresh(l *Lineage) error {
 	return nil
 }
 
-// lineIn is the line of data that needle matches nearest near, 0 where none does.
 func lineIn(data []byte, needle string, near int) int {
 	re, err := regexp.Compile(needle)
 	if data == nil || err != nil {

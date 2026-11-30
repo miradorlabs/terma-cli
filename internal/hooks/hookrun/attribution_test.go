@@ -22,14 +22,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-// Real sessions, read back from prd log_records: a Claude Code session and the Codex thread
-// of the terma-cli#32 reproduction.
 const (
 	claudeSession = "5e757e6f-3040-4c57-b37d-01d44cc43053"
 	codexSession  = "01a11fd5-7d48-7843-b64c-2cf93f9b39b5"
 )
 
-// skipUnlessReadOnlyDirs skips where a directory's mode cannot stand in for a sandbox's refusal.
 func skipUnlessReadOnlyDirs(t *testing.T) {
 	t.Helper()
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
@@ -37,7 +34,6 @@ func skipUnlessReadOnlyDirs(t *testing.T) {
 	}
 }
 
-// commitAs stages rel and runs the commit hooks around git commit, as git does, returning HEAD.
 func commitAs(t *testing.T, env func(args ...string) Env, root, msg string, rel ...string) string {
 	t.Helper()
 	ctx := context.Background()
@@ -61,10 +57,6 @@ func commitAs(t *testing.T, env func(args ...string) Env, root, msg string, rel 
 	return strings.TrimSpace(sha)
 }
 
-// terma-cli#32: Codex runs `git commit … && git log -1` in its workspace-write sandbox, where
-// the commit's hooks may write .git but not the state directory. The commit's events wait in
-// the git directory, also for a repository whose session store is a workspace's under the
-// state directory, and the next hook outside the sandbox but prepare-commit-msg spools them, once.
 func TestASandboxedCommitIsSpooledByTheNextHook(t *testing.T) {
 	skipUnlessReadOnlyDirs(t)
 	for _, tc := range []struct {
@@ -91,7 +83,6 @@ func sandboxedCommit(t *testing.T, workspace bool) {
 	}
 	store, refused := hookruntest.Store(t, root), []string{spoolDir, stateDir}
 	if workspace {
-		// A session begun before `git init` keeps its store under the state directory.
 		dir := filepath.Join(stateDir, project.WorkspacesDir, fmt.Sprintf("%x", sha256.Sum256([]byte(root))))
 		store, refused = session.Open(dir), append(refused, dir)
 	}
@@ -101,7 +92,6 @@ func sandboxedCommit(t *testing.T, workspace bool) {
 	}
 	hookruntest.WriteFile(t, root, "pairs/e4b.txt", "b\n")
 
-	// The sandbox: the state directory refuses every write, as Codex's seatbelt refused it.
 	readOnly := func(mode os.FileMode) {
 		t.Helper()
 		for _, dir := range refused {
@@ -121,7 +111,6 @@ func sandboxedCommit(t *testing.T, workspace bool) {
 	}
 
 	readOnly(0o700)
-	// prepare-commit-msg keeps to its budget and leaves the parked events to the next hook.
 	msgPath := filepath.Join(t.TempDir(), "COMMIT_EDITMSG")
 	if err := os.WriteFile(msgPath, []byte("next\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -132,7 +121,6 @@ func sandboxedCommit(t *testing.T, workspace bool) {
 	if entries, _ := os.ReadDir(spoolDir); len(entries) != 0 {
 		t.Fatalf("prepare-commit-msg unparked: %v", entries)
 	}
-	// Codex's PostToolUse hook runs outside the sandbox, and resolves the repository first.
 	for range 2 {
 		if _, err := env().Repo(context.Background()); err != nil {
 			t.Fatal(err)
@@ -152,9 +140,6 @@ func sandboxedCommit(t *testing.T, workspace bool) {
 	}
 }
 
-// terma-cli#34: one commit carries a Claude Code session, a Codex session, and a Codex
-// session whose id is the Claude Code session's. Each stays its own, with its own agent,
-// from the manifests to the trailers, the file owners, the manifests retired and the export.
 func TestAMixedCommitKeepsEachSessionsAgent(t *testing.T) {
 	t.Parallel()
 	root, stateDir, sp := hookruntest.Project(t)
@@ -225,9 +210,6 @@ func TestAMixedCommitKeepsEachSessionsAgent(t *testing.T) {
 	}
 }
 
-// A session edits a file, then `git mv`s it and commits with `git add -A`: the index names
-// only the new path, the manifest the old one. The rename is the session's, and the commit
-// retires the old path.
 func TestARenamedEditIsTheSessions(t *testing.T) {
 	t.Parallel()
 	root, stateDir, sp := hookruntest.Project(t)
@@ -267,8 +249,6 @@ func TestARenamedEditIsTheSessions(t *testing.T) {
 	}
 }
 
-// A session stamped without Agent-Tool, which terma never writes, is exported as it is: no
-// agent, rather than another session's or a stand-in.
 func TestASessionWithNoAgentHasNoAgent(t *testing.T) {
 	t.Parallel()
 	got := sessionsAttr(uniqueSessions(trailer.Parse("x\n\nAgent-Session-Id: s1\nAgent-Session-Id: s2\nAgent-Tool: codex\n", "#")))
@@ -280,12 +260,8 @@ func TestASessionWithNoAgentHasNoAgent(t *testing.T) {
 	}
 }
 
-// A push from the sandbox: pre-push cannot record it in the state directory, so the record
-// waits in the repository's store, and the next hook outside the sandbox reports it, once.
-// The commit's trailers are a real mixed commit's (3e6c16f in terma-sim-sandbox).
 func TestASandboxedPushIsReportedByTheNextHook(t *testing.T) {
 	skipUnlessReadOnlyDirs(t)
-	// git push has exited by the time a hook outside the sandbox runs.
 	gone := exec.Command("true")
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)

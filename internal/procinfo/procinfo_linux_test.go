@@ -9,9 +9,6 @@ import (
 	"testing"
 )
 
-// A process whose file was removed since it started still names that file's path, and
-// reaches the file it runs through /proc. Not parallel: a child another test forks while the
-// copy is open for writing would keep it busy (ETXTBSY) when this one starts it.
 func TestExecutableOfARemovedFile(t *testing.T) {
 	sleep, err := exec.LookPath("sleep")
 	if err != nil {

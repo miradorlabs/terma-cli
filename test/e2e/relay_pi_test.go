@@ -13,12 +13,6 @@ import (
 	"time"
 )
 
-// Pi through the real `terma setup --harness pi` and the relay. The scenarios Pi can only
-// reach through its terminal app or an RPC session (/compact, /resume, /reload, /clone,
-// queued prompts) are proved on Pi's own recorded events by the extension's replay tests in
-// internal/agents/pi/extension_test.go, each named below where it stands in for a scenario.
-
-// piToolSandbox is an admitted repository whose Pi is asked for one call of tool.
 func piToolSandbox(tool string, args map[string]any) func(t *testing.T) *Sandbox {
 	return func(t *testing.T) *Sandbox {
 		sb := New(t, Isolated)
@@ -31,8 +25,6 @@ func piToolSandbox(tool string, args map[string]any) func(t *testing.T) *Sandbox
 	}
 }
 
-// piSpans and piRecords are what reached upstream of session under terma's Pi scope; ""
-// is every session.
 func piSpans(e telemetryEvidence, session string) []Span {
 	var out []Span
 	for _, s := range e.spans {
@@ -53,8 +45,6 @@ func piRecords(e telemetryEvidence, session, event string) []LogRecord {
 	return out
 }
 
-// waitPi waits until upstream holds a span of every session, then a little longer for what
-// follows it, and returns what arrived.
 func (sb *Sandbox) waitPi(sessions ...string) telemetryEvidence {
 	sb.T.Helper()
 	var e telemetryEvidence
@@ -81,8 +71,6 @@ func piTool(spans []Span, name string) (Span, bool) {
 	return spans[i], true
 }
 
-// Pi through the relay: terma's extension exports the same spans and logs as it does
-// pointed straight at the receiver, and the relay drops none of an opted-in session's.
 func TestRelayWorkloadsPi(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.equivalent")
@@ -110,10 +98,6 @@ func TestRelayWorkloadsPi(t *testing.T) {
 	})
 }
 
-// One prompt with a write, an edit, a failing command and a tool Pi does not have, under
-// each team policy: the calls and their outcomes leave whatever the policy says, with their
-// turn; the prompt and the reply follow the prompt switch; arguments, results and files
-// follow tool content; and the commit of the write is credited to the session.
 func TestRelayPi(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.telemetry")
@@ -188,8 +172,6 @@ func TestRelayPi(t *testing.T) {
 	})
 }
 
-// A resumed run in a new process is the same session and sends nothing twice; a fork is a
-// new session naming its source and sends nothing it copied.
 func TestRelayPiResumeAndFork(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -225,10 +207,6 @@ func TestRelayPiResumeAndFork(t *testing.T) {
 	})
 }
 
-// A fork sends only a name it set itself. The source's name entry is stamped far in the
-// future before the fork, as a fork made in the name's millisecond, or after a clock stepped
-// back, sees it: later than the fork's own header. The fork still sends no title and no body
-// with the source's name; a fork named at the start sends that name alone.
 func TestRelayPiForkNames(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -257,7 +235,6 @@ func TestRelayPiForkNames(t *testing.T) {
 	})
 }
 
-// stampPiNames sets the time of every name entry in session's file to at.
 func (sb *Sandbox) stampPiNames(session, at string) {
 	t := sb.T
 	t.Helper()
@@ -298,8 +275,6 @@ func (sb *Sandbox) stampPiNames(session, at string) {
 	}
 }
 
-// A tool_call handler of another extension that rewrites a call's input: the call's span,
-// its files and the file touch name what the tool wrote, not what the model asked for.
 func TestRelayPiRewrittenToolInput(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -339,8 +314,6 @@ func TestRelayPiRewrittenToolInput(t *testing.T) {
 	})
 }
 
-// A provider error Pi retries: the failed attempt is a call of its own, status error, in
-// the same turn as the answer.
 func TestRelayPiRetry(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -368,14 +341,10 @@ func TestRelayPiRetry(t *testing.T) {
 	})
 }
 
-// A child pi a bash call starts works for the session that started it, whether the call
-// runs `pi` or `node` on Pi's own cli.js; one whose parent shell has exited before it starts
-// is reparented, and is a session of its own. The parent's spans of those bash calls arrive.
 func TestRelayPiChildren(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		track(t)
 		const opts = " -p --model fake/m --offline --no-context-files --no-skills"
-		// Pi's launcher is its cli.js; run it with node, as a tool or a script might.
 		cli, err := filepath.EvalSymlinks(b.Path)
 		if err != nil {
 			t.Fatal(err)
@@ -395,7 +364,6 @@ func TestRelayPiChildren(t *testing.T) {
 				piCall("call_node", "bash", map[string]any{"command": calls["call_node"]}),
 				piCall("call_orphan", "bash", map[string]any{"command": calls["call_orphan"]}),
 			}})
-		// The children announce their sessions too, so the parent is the session of its prompt.
 		sb.PiRun(b, sb.Repo, "TERMA_PARENT")
 		var e telemetryEvidence
 		waitUntil(60*time.Second, func() bool {
@@ -441,14 +409,6 @@ func TestRelayPiChildren(t *testing.T) {
 	})
 }
 
-// A session in a repository its own team collects, with another organization's team also
-// selected, reads that organization's checkout in each form Pi names a path (absolute, a file
-// URL, @ before a file URL, ~, a grep whose path starts ~/; grep is opt-in: --tools), with a
-// bash cat, and with the file attached on the command line. Each session is recorded as its
-// own team's: its prompt and its tool spans arrive under that team, the file's text with
-// them since content is on, and nothing of it under the other team. A write into the other
-// checkout keeps the session's own telemetry under its team, and the file touch goes to the
-// team that collects the file, naming it; a failed edit there touches nothing.
 func TestRelayPiAcrossOrganizations(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		const otherOrigin = "github.com/someone/other"
@@ -482,8 +442,6 @@ func TestRelayPiAcrossOrganizations(t *testing.T) {
 			"TERMA_FORM_EDIT":  call("c7", "edit", map[string]any{"path": secret, "edits": []any{map[string]any{"oldText": "NOT THERE", "newText": "x"}}}),
 			"TERMA_FORM_WRITE": call("c8", "write", map[string]any{"path": filepath.Join(other, "new.txt"), "content": "TERMA_CROSS_WRITE\n"}),
 		}
-		// Pi's grep runs ripgrep, which it downloads on first use: the form is left out where
-		// none is installed (CI installs it).
 		if _, err := exec.LookPath("rg"); err != nil {
 			t.Log("rg is not installed: the grep form is left out")
 			delete(reads, "TERMA_FORM_GREP_TD")
@@ -573,8 +531,6 @@ func TestRelayPiAcrossOrganizations(t *testing.T) {
 	})
 }
 
-// A message an extension returns from before_agent_start: the prompt and the custom message
-// both arrive, both in the prompt's turn.
 func TestRelayPiInjectedMessage(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -594,9 +550,6 @@ func TestRelayPiInjectedMessage(t *testing.T) {
 	})
 }
 
-// Pi outside any admitted repository, and in a repository no team collects: its extension
-// exports to the relay, the relay holds the unclaimed session and drops it, and nothing
-// reaches upstream.
 func TestRelayPiOutsideARepository(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.only_opted_in")
@@ -631,9 +584,6 @@ func TestRelayPiOutsideARepository(t *testing.T) {
 	})
 }
 
-// A Pi below 1.5.0 is refused by setup, which writes nothing and keeps the agents recorded
-// before. (That a hand-placed extension stays inert in such a Pi is proved by
-// TestReplayHostCheck.)
 func TestPiBelowTheMinimum(t *testing.T) {
 	if !Enabled() {
 		t.Skip("live tests run only with TERMA_E2E=1")
@@ -657,8 +607,6 @@ func TestPiBelowTheMinimum(t *testing.T) {
 	}
 }
 
-// An extension an earlier terma wrote (wire version 1) is rewritten in place by `terma
-// update --refresh`, keeping where it sends, and Pi then exports version 2.
 func TestPiExtensionRefreshedInPlace(t *testing.T) {
 	forEachPi(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -683,15 +631,3 @@ func TestPiExtensionRefreshedInPlace(t *testing.T) {
 		}
 	})
 }
-
-// Covered by the replay tests rather than a live Pi, each needing the terminal app or an RPC
-// session this suite does not drive:
-//   - a compaction, and two with the same summary: TestReplayCompactionThreshold,
-//     TestReplayTwoCompactions, TestReplayCompactionsWithOneSummary, TestReplayDraftCompaction;
-//   - /resume back into a session another process wrote to: TestReplayResumeIntoChangedSession;
-//   - /reload and then a commit (one start, one end: the session stays the active one):
-//     TestReplayReload;
-//   - two prompts queued and delivered together: TestReplayCustomMessages/21-queued-pair;
-//   - a clone of a session that ends in a custom message: TestReplayCustomMessages/22-clone-after-custom;
-//   - a call that did not run for each reason (blocked, unknown, invalid): TestReplayToolOutcomes
-//     (an unknown tool is also in TestRelayPi).

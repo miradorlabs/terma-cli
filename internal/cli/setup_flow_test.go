@@ -44,7 +44,6 @@ func (s *recordingSpinner) Stop() {
 	*s.events = append(*s.events, "spinner:stop")
 }
 
-// policyAt is a per-repository policy body for repos, last updated at updated.
 func policyAt(updated string, repos ...string) string {
 	quoted := make([]string, len(repos))
 	for i, r := range repos {
@@ -54,7 +53,6 @@ func policyAt(updated string, repos ...string) string {
 		strings.Join(quoted, ","), updated)
 }
 
-// setupMachine signs a fresh machine in to gateway, ready for `terma setup`.
 func setupMachine(t *testing.T, gateway *fakeAuth) {
 	t.Helper()
 	authSandbox(t, gateway)
@@ -79,8 +77,6 @@ func enrolledTeams(t *testing.T) []string {
 	return ids
 }
 
-// Setup signs in, fetches organizations and teams under one spinner, asks which teams to
-// send to, then which agents, and enrolls only the teams left ticked.
 func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 	gateway := newFakeAuth(t)
 	acmeWeb, acmeAPI, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID, projectsIn(orgB().ID)[0].ID
@@ -109,7 +105,6 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 		mu.Unlock()
 		items := slices.Clone(form.Items)
 		for i := range items {
-			// Untick Acme API in the team picker; choose Codex in the agent picker.
 			items[i].Selected = items[i].Label == "Acme Web" || items[i].Label == "Beta Core" || strings.Contains(items[i].Label, "Codex")
 		}
 		return items, nil
@@ -125,7 +120,6 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 		"spinner:stop",
 		"form:" + teamPickerTitle,
 		"form:Which coding agents do you use?",
-		// From the agent picker to the summary, one spinner names each step.
 		"spinner:start:Applying team policies…",
 		"spinner:update:Starting the relay…",
 		"spinner:update:Writing agent hooks…",
@@ -142,7 +136,6 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 		t.Errorf("unexpected conflict for disjoint policies:\n%s", out)
 	}
 
-	// --verbose prints each step as it goes, so no spinner runs past the picker.
 	events = nil
 	if out, err := runTerma(t, "setup", "--verbose", "--harness", "codex"); err != nil {
 		t.Fatalf("setup --verbose: %v\n%s", err, out)
@@ -152,7 +145,6 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 	}
 }
 
-// A developer whose only organization is personal is asked nothing about teams.
 func TestSetupPersonalOnlyAsksNoTeams(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.orgs = []organization{orgPersonal()}
@@ -180,7 +172,6 @@ func TestSetupPersonalOnlyAsksNoTeams(t *testing.T) {
 	}
 }
 
-// Cancelling the team picker records nothing.
 func TestSetupCancelAtTeamPickerCommitsNothing(t *testing.T) {
 	gateway := newFakeAuth(t)
 	setupMachine(t, gateway)
@@ -201,8 +192,6 @@ func TestSetupCancelAtTeamPickerCommitsNothing(t *testing.T) {
 	}
 }
 
-// Overlapping policies, in one organization or two, are reported, never asked about: the
-// newer policy collects.
 func TestSetupReportsPolicyConflicts(t *testing.T) {
 	gateway := newFakeAuth(t)
 	acmeWeb, acmeAPI, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID, projectsIn(orgB().ID)[0].ID
@@ -242,8 +231,6 @@ func TestSetupReportsPolicyConflicts(t *testing.T) {
 	}
 }
 
-// A re-run that cannot read one ticked team's policy keeps that team, and its summary
-// still names it beside the caution.
 func TestSetupRerunSummaryKeepsATeamWhosePolicyFailed(t *testing.T) {
 	gateway := newFakeAuth(t)
 	acmeWeb, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgB().ID)[0].ID
@@ -268,8 +255,6 @@ func TestSetupRerunSummaryKeepsATeamWhosePolicyFailed(t *testing.T) {
 	}
 }
 
-// A re-run keeps the developer's choices: --yes enrolls no organization team left unticked,
-// and --team adds the team it names to those ticked.
 func TestSetupRerunKeepsTeamChoices(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.orgs = []organization{orgA(), orgB(), orgPersonal()}
@@ -311,8 +296,6 @@ func TestSetupRerunKeepsTeamChoices(t *testing.T) {
 	}
 }
 
-// With organization teams, the picker offers Personal too, and a re-run keeps it unticked
-// once the developer unticked it.
 func TestSetupPickerOffersPersonalAndKeepsItUnticked(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.orgs = []organization{orgA(), orgPersonal()}
@@ -363,8 +346,6 @@ func TestSetupPickerOffersPersonalAndKeepsItUnticked(t *testing.T) {
 	}
 }
 
-// Setup's summary names the personal organization's team "Personal", whatever the team is
-// called, and lists no repositories.
 func TestSetupSummaryNamesPersonalAndListsNoRepositories(t *testing.T) {
 	team := func(org, id string, personal bool, pol config.Policy) routing.Team {
 		return routing.Team{OrganizationID: org, TeamID: id, Personal: personal, Policy: pol}

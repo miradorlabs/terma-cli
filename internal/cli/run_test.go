@@ -8,26 +8,19 @@ import (
 	"time"
 )
 
-// termaRun is the one way a test executes the command tree; the zero value has no
-// deadline and no extra environment.
 type termaRun struct {
-	// within bounds the run, so a wait at the browser or on a feed fails in seconds.
 	within time.Duration
 	env    map[string]string
-	// stdin is what the command reads, the test's own stdin when nil.
-	stdin io.Reader
+	stdin  io.Reader
 }
 
-// within is a run bounded by d, a call because a composite literal cannot open an if.
 func within(d time.Duration) termaRun { return termaRun{within: d} }
 
-// exec runs `terma args...` without the update notice and returns the two streams apart.
 func (r termaRun) exec(t *testing.T, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
 	for k, v := range r.env {
 		t.Setenv(k, v)
 	}
-	// A run's flags are its own; the next test starts from zero.
 	defer func() { testApp.flags = globalFlags{} }()
 
 	ctx := context.Background()
@@ -50,7 +43,6 @@ func (r termaRun) exec(t *testing.T, args ...string) (stdout, stderr string, err
 	return out.String(), errOut.String(), err
 }
 
-// combined is exec with the streams read as one.
 func (r termaRun) combined(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	stdout, stderr, err := r.exec(t, args...)

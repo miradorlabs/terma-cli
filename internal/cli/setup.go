@@ -23,32 +23,23 @@ import (
 )
 
 type setupFlags struct {
-	harnesses string
-	// org is --org: the organization to sign into, by name or id; "" asks among several.
-	org       string
-	noBrowser bool
-	assumeYes bool
-	// relayService is --relay-service: "on", "off", or "" to keep the recorded choice.
-	relayService string
-	// relayAddr is --relay-addr: a loopback address to move the relay to, "" to keep it.
-	relayAddr string
-	// managedConfig is --managed-config's directory for the managed hooks, which
-	// call terma at managedTerma.
-	managedConfig string
-	managedTerma  string
-	verbose       bool
-	// insecureStorage is --insecure-storage: credentials in plain-text files, not the keychain.
+	harnesses       string
+	org             string
+	noBrowser       bool
+	assumeYes       bool
+	relayService    string
+	relayAddr       string
+	managedConfig   string
+	managedTerma    string
+	verbose         bool
 	insecureStorage bool
-	// desktopGrant is the hidden --desktop-grant: Terma Desktop signs this CLI in over
-	// stdin and stdout (signInWithGrant), for the --org and --team it names.
-	desktopGrant bool
+	desktopGrant    bool
 }
 
 func (app *App) newSetupCommand() *cobra.Command {
 	var f setupFlags
 	cmd := &cobra.Command{
-		Use: "setup",
-		// login was its own command; onboarding emails already sent say `terma login`.
+		Use:     "setup",
 		Aliases: []string{"login"},
 		Short:   "Sign in, load your organizations and teams, choose coding agents, and write hooks",
 		Long: `Gets this machine ready to use terma, once per developer:
@@ -92,7 +83,6 @@ rotate it.`,
 	cmd.Flags().BoolVar(&f.insecureStorage, "insecure-storage", false, "save credentials in plain text instead of the system keychain")
 	cmd.Flags().StringVar(&f.managedConfig, "managed-config", "", "write the machine-wide hooks as managed configuration into this directory, for your organization to deploy, and exit")
 	cmd.Flags().StringVar(&f.managedTerma, "managed-terma", "$HOME/.local/bin/terma", "with --managed-config: where terma is installed on the machines")
-	// Hidden like auth and hook: Terma Desktop runs it, people do not.
 	cmd.Flags().BoolVar(&f.desktopGrant, "desktop-grant", false, "sign in with a code Terma Desktop writes on stdin (with -y, --org and --team ids)")
 	_ = cmd.Flags().MarkHidden("desktop-grant")
 	return cmd
@@ -123,7 +113,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	if f.desktopGrant && cfg.APIKey != "" {
 		return errors.New("TERMA_API_KEY is set — unset it for Terma Desktop to sign in as the developer")
 	}
-	// Under --desktop-grant, stdout's first line is the grant's: the header goes to stderr.
 	headerOut := out
 	if f.desktopGrant {
 		headerOut = cmd.ErrOrStderr()
@@ -141,8 +130,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			return err
 		}
 	}
-	// Sign-in places secrets by it, and later writes follow; a failed sign-in restores it. A
-	// server key's setup records it only when it keeps the key (keepServerKey).
 	wasInsecure := config.InsecureStorage(app.dir)
 	if cfg.APIKey == "" {
 		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = f.insecureStorage }); err != nil {
@@ -156,8 +143,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	team := ""
 	var chosenOrg *organization
 	var disc *setupDiscovery
-	// From the agent picker to the summary, a spinner says which step setup is on; --verbose
-	// prints each step instead, and Terma Desktop drives --desktop-grant.
 	sp := app.startSpinner(cmd.ErrOrStderr())
 	defer sp.Stop()
 	phase := func(text string) {
@@ -190,7 +175,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				reportCredentialStore(ui, cfg, f.insecureStorage)
 				app.settleSecrets(ui, cfg, f.insecureStorage)
 			} else {
-				// A stored session it reused was already saved under the storage being tried.
 				_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = wasInsecure })
 				_ = auth.Relocate(app.dir)
 			}
@@ -202,8 +186,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			}
 			return app.chooseSetupTeams(cmd, disc, f.assumeYes)
 		},
-		// A machine-level preference, not a connection. An agent that would refuse the relay
-		// stops setup here, before the choice is recorded or any exporter changes.
 		ChooseAgents: func(ctx context.Context, _ *config.Config) ([]string, error) {
 			names, err := app.chooseHarnesses(cmd, f)
 			if err == nil {
@@ -251,7 +233,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				detail: ui.Detail(),
 			})
 			if err != nil {
-				// An agent the relay refused (one too old, say) was not set up after all.
 				ui.drop("Agents")
 			}
 			return err
@@ -279,8 +260,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	}
 	res, err := setup.Run(cmd.Context(), cfg, steps)
 	sp.Stop()
-	// A team picker left after the agents were recorded is still a cancellation, but not
-	// one that recorded nothing.
 	if errors.Is(err, errCancelled) {
 		switch {
 		case team != "":
@@ -308,7 +287,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	return nil
 }
 
-// reportUpdates says how this installation gets new releases.
 func (app *App) reportUpdates(ui *setupUI) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -320,13 +298,11 @@ func (app *App) reportUpdates(ui *setupUI) {
 	}
 	install := selfupdate.InstallOf(exe, app.version)
 	if install.Method == semconv.TermaInstallMethodSource {
-		return // a development build: nothing to tell a developer trying it
+		return
 	}
 	ui.Summary("Updates", updatesSummary(install, p.Auto))
 }
 
-// stopFirst stops a spinner before anything is written to its stream, so the two never
-// share a line; the next step's text starts it again.
 type stopFirst struct {
 	sp progressSpinner
 	w  io.Writer

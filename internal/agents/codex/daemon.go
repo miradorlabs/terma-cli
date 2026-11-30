@@ -9,16 +9,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
-// Codex's app-server daemon reads [otel] only when it starts, so a config change reaches
-// its threads only after `codex app-server daemon restart`.
-
-// daemon is a running Codex app-server daemon.
 type daemon struct {
 	PID     int
 	Started time.Time
 }
 
-// runningDaemon reports the daemon for $CODEX_HOME if its record names a live process.
 func runningDaemon() (daemon, bool) {
 	home, err := codexHome()
 	if err != nil {

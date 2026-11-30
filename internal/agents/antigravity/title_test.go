@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// name writes the conversation's annotations as agy does, the name and the other fields it
-// keeps beside it.
 func (g *transcriptRig) name(body string) {
 	g.t.Helper()
 	path := antigravityAnnotations(&antigravityHookInput{ConversationID: g.id, TranscriptPath: g.transcript})
@@ -25,7 +23,6 @@ func (g *transcriptRig) name(body string) {
 	}
 }
 
-// titles is the names spooled since the last drain.
 func (g *transcriptRig) titles() []string {
 	g.t.Helper()
 	var out []string
@@ -40,8 +37,6 @@ func (g *transcriptRig) titles() []string {
 	return out
 }
 
-// The name agy gave a conversation goes at the Stop of the turn it was given in, once, and a
-// rename goes at the next turn's start.
 func TestAntigravityTitleGoesOnceAndOnRename(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(1)
@@ -60,7 +55,6 @@ func TestAntigravityTitleGoesOnceAndOnRename(t *testing.T) {
 		t.Fatalf("titles at Stop: %q", got)
 	}
 
-	// Unchanged: nothing more.
 	g.write(8)
 	g.hook(preInvocation, begin("8"))
 	g.hook(stop, stopped)
@@ -68,7 +62,6 @@ func TestAntigravityTitleGoesOnceAndOnRename(t *testing.T) {
 		t.Fatalf("an unchanged title went again: %q", got)
 	}
 
-	// Renamed between turns, with the other fields agy keeps.
 	g.name(`title:"Renamed \"made-up\" — title" tags:"a" archived:false last_user_view_time:{seconds:1}`)
 	g.hook(preInvocation, begin("8"))
 	if got := g.titles(); strings.Join(got, ",") != `Renamed "made-up" — title` {
@@ -76,7 +69,6 @@ func TestAntigravityTitleGoesOnceAndOnRename(t *testing.T) {
 	}
 }
 
-// A name agy gives after the turn's Stop goes at the next turn's start.
 func TestAntigravityTitleAfterStopGoesNextTurn(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.turnOne()
@@ -91,7 +83,6 @@ func TestAntigravityTitleAfterStopGoesNextTurn(t *testing.T) {
 	}
 }
 
-// The name restates the first prompt, so it goes only where prompts may.
 func TestAntigravityTitleFollowsThePromptSwitch(t *testing.T) {
 	for _, tc := range []struct {
 		name                               string
@@ -159,8 +150,6 @@ func TestReadAntigravityTitle(t *testing.T) {
 	}
 }
 
-// The annotations sit beside the brain folder, under the conversation's own id; a transcript
-// of another shape names none.
 func TestAntigravityAnnotationsPath(t *testing.T) {
 	id := turnsConversation
 	home := filepath.Join(t.TempDir(), "antigravity-acp")

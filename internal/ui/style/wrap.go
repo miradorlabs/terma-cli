@@ -9,9 +9,6 @@ import (
 	"golang.org/x/term"
 )
 
-// Columns is w's width when a person watches it as a terminal, else 0: output that is not
-// watched, or that an agent or a dumb terminal reads, is never wrapped, so a copied line
-// stays whole.
 func Columns(w io.Writer) int {
 	if !Terminal(w) {
 		return 0
@@ -26,8 +23,6 @@ func Columns(w io.Writer) int {
 	return cols
 }
 
-// Wrap breaks s at spaces into lines of at most width columns, never inside a `quoted
-// command`; a word longer than width gets a line of its own. Width 0 or less is no limit.
 func Wrap(s string, width int) []string {
 	if width <= 0 {
 		return []string{s}
@@ -48,7 +43,6 @@ func Wrap(s string, width int) []string {
 	return append(out, line)
 }
 
-// words splits s at spaces outside backquotes.
 func words(s string) []string {
 	var out []string
 	var b strings.Builder

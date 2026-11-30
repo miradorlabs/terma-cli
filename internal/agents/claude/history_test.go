@@ -40,19 +40,16 @@ func TestClaudeDiscoverHistoryFiltersWindowAndActive(t *testing.T) {
 		}
 	}
 
-	// Eligible session (2 days old) with a subagent file (3 hours old).
 	eligiblePath := filepath.Join(projDir, "11111111-1111-1111-1111-111111111111.jsonl")
 	subPath := filepath.Join(projDir, "11111111-1111-1111-1111-111111111111", "subagents", "agent-sub1.jsonl")
 	writeFileWithMtime(eligiblePath, `{"type":"user","sessionId":"11111111-1111-1111-1111-111111111111","cwd":"/repo/a","timestamp":"2026-11-23T10:00:00Z","message":{"role":"user","content":"hi"}}`+"\n", now.Add(-48*time.Hour))
 	writeFileWithMtime(subPath, `{"type":"user","sessionId":"11111111-1111-1111-1111-111111111111","agentId":"sub1","cwd":"/repo/a","timestamp":"2026-11-25T09:00:00Z","message":{"role":"user","content":"sub"}}`+"\n", now.Add(-3*time.Hour))
 
-	// Active session (modified 20 minutes ago via subagent even though main is 2 hours old).
 	activeMain := filepath.Join(projDir, "22222222-2222-2222-2222-222222222222.jsonl")
 	activeSub := filepath.Join(projDir, "22222222-2222-2222-2222-222222222222", "subagents", "agent-live.jsonl")
 	writeFileWithMtime(activeMain, `{"type":"user","sessionId":"22222222-2222-2222-2222-222222222222"}`+"\n", now.Add(-2*time.Hour))
 	writeFileWithMtime(activeSub, `{"type":"user","sessionId":"22222222-2222-2222-2222-222222222222"}`+"\n", now.Add(-20*time.Minute))
 
-	// Outside --since (120 days old).
 	oldPath := filepath.Join(projDir, "33333333-3333-3333-3333-333333333333.jsonl")
 	writeFileWithMtime(oldPath, `{"type":"user","sessionId":"33333333-3333-3333-3333-333333333333"}`+"\n", now.Add(-120*24*time.Hour))
 
@@ -81,7 +78,6 @@ func TestClaudeDiscoverHistoryFiltersWindowAndActive(t *testing.T) {
 		t.Errorf("old file = %+v, want Active=false, OutsideSince=true", f)
 	}
 
-	// A zero window marks nothing active, a transcript dated in the future included.
 	futurePath := filepath.Join(projDir, "44444444-4444-4444-4444-444444444444.jsonl")
 	writeFileWithMtime(futurePath, `{"type":"user","sessionId":"44444444-4444-4444-4444-444444444444"}`+"\n", now.Add(time.Hour))
 	files, err = (Agent{}).DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{Since: now.Add(-90 * 24 * time.Hour), Now: now})
@@ -102,15 +98,11 @@ func TestClaudeReadHistoryFidelitySegmentsAndContentFilter(t *testing.T) {
 	lines := []string{
 		`{"type":"api-request","sessionId":"sess-cc-1","id":"reqref-1","querySource":"repl_main_thread","params":{"model":"claude-opus-5-5","output_config":{"effort":"high"}}}`,
 		`{"type":"user","uuid":"u-1","promptId":"p-1","sessionId":"sess-cc-1","cwd":"/work/repo-a","version":"2.1.301","entrypoint":"cli","timestamp":"2026-10-01T10:00:00.123Z","message":{"role":"user","content":"SECRET_PROMPT_REPO_A"}}`,
-		// Streamed assistant chunks for the same requestId: thinking -> tool_use -> final stop_reason.
 		`{"type":"assistant","uuid":"a-1a","sessionId":"sess-cc-1","cwd":"/work/repo-a","version":"2.1.301","timestamp":"2026-10-01T10:00:01.000Z","requestId":"req_01ABC","requestRef":"reqref-1","message":{"id":"msg_01","role":"assistant","model":"claude-opus-5-5","content":[{"type":"thinking","thinking":"hmm"}],"usage":{"input_tokens":100,"output_tokens":5,"cache_read_input_tokens":500,"cache_creation_input_tokens":200}}}`,
 		`{"type":"assistant","uuid":"a-1b","sessionId":"sess-cc-1","cwd":"/work/repo-a","version":"2.1.301","timestamp":"2026-10-01T10:00:02.500Z","requestId":"req_01ABC","requestRef":"reqref-1","costUSD":0.0125,"durationMs":2300,"message":{"id":"msg_01","role":"assistant","model":"claude-opus-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"echo SECRET_TOOL_CMD"}}],"usage":{"input_tokens":100,"output_tokens":42,"cache_read_input_tokens":500,"cache_creation_input_tokens":200,"cache_creation":{"ephemeral_5m_input_tokens":150,"ephemeral_1h_input_tokens":50},"speed":"standard"}}}`,
 		`{"type":"user","uuid":"u-tr-1","promptId":"p-1","sessionId":"sess-cc-1","cwd":"/work/repo-a","timestamp":"2026-10-01T10:00:03.000Z","permissionDecision":{"decision":"accept","source":"user_temporary"},"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"SECRET_TOOL_OUT","is_error":false}]}}`,
-		// Final text reply in repo-a.
 		`{"type":"assistant","uuid":"a-2","sessionId":"sess-cc-1","cwd":"/work/repo-a","timestamp":"2026-10-01T10:00:04.000Z","requestId":"req_02DEF","message":{"id":"msg_02","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"SECRET_REPLY_REPO_A"}],"usage":{"input_tokens":120,"output_tokens":18,"cache_read_input_tokens":600,"cache_creation_input_tokens":0}}}`,
-		// Entry with missing cwd (must be emitted in its own Cwd=="" segment).
 		`{"type":"user","uuid":"u-nocwd","promptId":"p-2","sessionId":"sess-cc-1","timestamp":"2026-10-01T10:01:00.000Z","message":{"role":"user","content":"NO_CWD_PROMPT"}}`,
-		// Resumed in a second repo (/work/repo-b) using requestRef without requestId.
 		`{"type":"user","uuid":"u-3","promptId":"p-3","sessionId":"sess-cc-1","cwd":"/work/repo-b","timestamp":"2026-10-01T10:02:00.000Z","message":{"role":"user","content":"PROMPT_REPO_B"}}`,
 		`{"type":"assistant","uuid":"a-3","sessionId":"sess-cc-1","cwd":"/work/repo-b","timestamp":"2026-10-01T10:02:02.000Z","requestRef":"reqref-b","effort":"medium","message":{"id":"msg_03","role":"assistant","model":"claude-sonnet-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"REPLY_REPO_B"}],"usage":{"input_tokens":50,"output_tokens":10,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}`,
 	}
@@ -137,7 +129,6 @@ func TestClaudeReadHistoryFidelitySegmentsAndContentFilter(t *testing.T) {
 		t.Fatalf("segment cwds = [%q, %q, %q], want [/work/repo-a, \"\", /work/repo-b]", segs[0].Cwd, segs[1].Cwd, segs[2].Cwd)
 	}
 
-	// Verify repo-a records match Claude Code's live OTLP log structure and deterministic IDs.
 	rl := segs[0].NativeLogs.ResourceLogs[0]
 	if got := kvStr(rl.Resource.Attributes, "service.name"); got != "claude-code" {
 		t.Errorf("service.name = %q, want claude-code", got)
@@ -172,7 +163,6 @@ func TestClaudeReadHistoryFidelitySegmentsAndContentFilter(t *testing.T) {
 			toolRes = lr
 		}
 	}
-	// Streamed chunks for req_01ABC must coalesce into 1 api_request, plus req_02DEF = 2 total.
 	if counts["api_request"] != 2 || counts["user_prompt"] != 1 || counts["assistant_response"] != 1 || counts["tool_result"] != 1 || counts["tool_decision"] != 1 {
 		t.Fatalf("repo-a event counts = %v, want api_request=2 user_prompt=1 assistant_response=1 tool_result=1 tool_decision=1", counts)
 	}
@@ -214,7 +204,6 @@ func TestClaudeReadHistoryFidelitySegmentsAndContentFilter(t *testing.T) {
 		t.Errorf("tool_result duration_ms = %d, want 500", got)
 	}
 
-	// Verify repo-b uses client_request_id when only requestRef is present.
 	repoBRecs := segs[2].NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords
 	foundRef := false
 	for _, lr := range repoBRecs {
@@ -226,7 +215,6 @@ func TestClaudeReadHistoryFidelitySegmentsAndContentFilter(t *testing.T) {
 		t.Errorf("repo-b api_request missing client_request_id=reqref-b")
 	}
 
-	// Verify relay content filter leaves zero unclassified keys and strips withheld secrets.
 	filter := relay.NewContentFilter([]shape.Capturer{Agent{}})
 	filtered := proto.CloneOf(segs[0].NativeLogs)
 	_, unclassified := filter.FilterLogs(filtered, false, false)
@@ -438,8 +426,6 @@ func kvBoolTrue(attrs []*commonpb.KeyValue, key string) bool {
 	return false
 }
 
-// A tool_result whose tool_use was never seen is dropped: its call's working directory is
-// unknown. One whose tool_use came before the bounded mid-session flush is kept.
 func TestClaudeToolResultWithNoKnownCallIsDropped(t *testing.T) {
 	t.Parallel()
 	lines := []string{

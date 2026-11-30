@@ -11,18 +11,15 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// Every handler refuses a session id unsafe as a file name or query value, whichever key
-// carries it, without failing the hook.
 func TestNoHandlerSpoolsAnUnsafeSessionID(t *testing.T) {
 	root, stateDir, sp := hookruntest.Project(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	unsafe := []string{"../../etc/passwd", "two\nlines", strings.Repeat("a", 4096)}
-	// Control: with a safe id the same payloads are recorded.
 	const safe = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 	for event, handle := range reg.Handlers() {
 		if event == "statusline" {
-			continue // renders another command's output; it names no session of its own
+			continue
 		}
 		for _, id := range append([]string{safe}, unsafe...) {
 			payload, _ := json.Marshal(map[string]any{

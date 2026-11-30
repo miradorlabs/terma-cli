@@ -9,11 +9,6 @@ import (
 	"testing"
 )
 
-// Golden key sets are how the suite notices interface drift: the attribute
-// names a harness emitted on a surface the last time someone looked. A key
-// that disappears fails the test; a new one is reported so the matrix can grow.
-// E2E_UPDATE_GOLDEN=1 rewrites the files from what was observed.
-
 func goldenPath(name string) string {
 	dir := os.Getenv("TERMA_E2E_GOLDEN")
 	if dir == "" {
@@ -22,9 +17,6 @@ func goldenPath(name string) string {
 	return filepath.Join(dir, name+".json")
 }
 
-// CheckKeys compares the observed key set for a surface with its golden file.
-// strict fails on a missing key; the newest build is checked strictly, older
-// builds only report their differences, since the golden describes the newest.
 func CheckKeys(t *testing.T, name string, observed map[string]string, strict bool) {
 	t.Helper()
 	keys := make([]string, 0, len(observed))

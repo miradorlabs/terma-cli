@@ -13,8 +13,6 @@ import (
 	"time"
 )
 
-// The storage walker records what a turn wrote, by kind, its paths with the run's literals in
-// placeholders, and leaves out what was there before and what the sandbox owns.
 func TestStorageShapesOffline(t *testing.T) {
 	dir := t.TempDir()
 	config, home := filepath.Join(dir, "claude"), filepath.Join(dir, "home")
@@ -37,7 +35,6 @@ func TestStorageShapesOffline(t *testing.T) {
 		Kinds:   []StorageKind{{regexp.MustCompile(`^<claude-config>/projects/.*\.jsonl$`), "transcript"}},
 	}
 	before := SnapshotFiles(opts.Roots...)
-	// What the turn writes, a moment later so a rewritten file's time moves.
 	time.Sleep(10 * time.Millisecond)
 	write(filepath.Join(config, "settings.json"), `{"env":{"X":"1"}}`)
 	write(filepath.Join(config, "projects", "-work-repo", session+".jsonl"),
@@ -67,7 +64,6 @@ func TestStorageShapesOffline(t *testing.T) {
 			t.Errorf("assistant record = %v", got)
 		}
 	}
-	// A map of more keys than a record has is one "*".
 	if s := shapes["claude"]; s == nil || s.Format != "json" || !slices.Contains(s.Keys, "flags.*.on") || slices.Contains(s.Keys, "flags.flag_1") {
 		t.Errorf(".claude.json = %+v", s)
 	}
@@ -99,7 +95,6 @@ func mustJSON(v any) string {
 	return string(data)
 }
 
-// A SQLite database is recorded with its tables and columns, its journals beside it.
 func TestStorageSQLiteOffline(t *testing.T) {
 	if _, err := exec.LookPath("sqlite3"); err != nil {
 		t.Skip("no sqlite3")
@@ -160,8 +155,6 @@ func TestFileFormatOffline(t *testing.T) {
 	}
 }
 
-// Normalization replaces the run's literals, ids, times and long numbers, and a harness's own
-// rewrites.
 func TestStorageNormalizeOffline(t *testing.T) {
 	opts := StorageOptions{Replace: map[string]string{"/tmp/sb/repo": "<repo>"},
 		Rewrite: []StorageRewrite{{regexp.MustCompile(`^(session-<time>-)[0-9a-f]{8}(\.json)$`), "${1}<id>${2}"}}}

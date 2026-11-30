@@ -1,14 +1,3 @@
-// releasesign makes and uses the release signing key: the release workflow signs
-// checksums.txt with it (GoReleaser's signs step), and terma installs only a release
-// whose checksums.txt a pinned public key signed (internal/selfupdate).
-//
-//	go run ./scripts/releasesign keygen <keyfile>                 writes the private key, prints the public key
-//	go run ./scripts/releasesign sign <tag> <file> <sigfile>      signs file under tag with $TERMA_SIGNING_KEY
-//	go run ./scripts/releasesign verify <tag> <file> <sigfile> [<public key hex>]
-//
-// The private key file holds the 32-byte seed as hex, which TERMA_SIGNING_KEY holds too;
-// while a key is rotated, TERMA_SIGNING_KEY holds both seeds, separated by whitespace, and
-// the signature file gets a line from each.
 package main
 
 import (
@@ -54,8 +43,6 @@ func run(args []string) error {
 	return fmt.Errorf("unknown command %q", args[0])
 }
 
-// keygen writes a new private key to path, readable by its owner alone, and prints the
-// public key to commit. The private key never reaches the terminal.
 func keygen(path string) error {
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -76,7 +63,6 @@ func keygen(path string) error {
 	return nil
 }
 
-// privateKeys are TERMA_SIGNING_KEY's seeds, hex, one or more.
 func privateKeys() ([]ed25519.PrivateKey, error) {
 	var keys []ed25519.PrivateKey
 	for _, h := range strings.Fields(os.Getenv("TERMA_SIGNING_KEY")) {
@@ -108,7 +94,6 @@ func sign(tag, path, sigPath string) error {
 	return os.WriteFile(sigPath, sig, 0o644)
 }
 
-// verify checks a signature against the given public key, else the keys built into terma.
 func verify(args []string) error {
 	tag := args[0]
 	data, err := os.ReadFile(args[1])

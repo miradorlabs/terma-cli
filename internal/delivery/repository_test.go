@@ -20,9 +20,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// Every event queued in a repository leaves naming it, the ones spooled without it (by a
-// terma that did not stamp it yet) too; one that names its own keeps it, and one from
-// outside git names none.
 func TestEveryEventLeavesNamingItsRepository(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
@@ -105,8 +102,6 @@ func TestEveryEventLeavesNamingItsRepository(t *testing.T) {
 	}
 }
 
-// The URL delivery stamps keys back, on the server, to exactly the repository the event was
-// admitted under, and to the key of the origin a touch, commit or push stamps itself.
 func TestRepositoryURLKeysBackToItsAdmission(t *testing.T) {
 	t.Parallel()
 	for origin, stamp := range map[string]string{
@@ -141,8 +136,6 @@ func TestRepositoryURLKeysBackToItsAdmission(t *testing.T) {
 	}
 }
 
-// serverKey is mirador-platform's gitactivity.RepoKeyFromURL (#2259), the key the server
-// reads from vcs.repository.url.full, but for its UTF-8 check, which no key here fails.
 func serverKey(raw string) string {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Hostname() == "" {

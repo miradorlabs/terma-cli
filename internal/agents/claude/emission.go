@@ -6,11 +6,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// TelemetrySwitch is Claude Code's master switch, which only the user file holds.
 func (exporter) TelemetrySwitch() string { return claudeEnableTelemetry }
 
-// EmissionStatus combines the user, repository and settings.local.json switches; it cannot see
-// managed settings or a --settings argument.
 func (c exporter) EmissionStatus(root string) (harness.Status, error) {
 	path, err := (exporter{}).ConfigPath()
 	if err != nil {

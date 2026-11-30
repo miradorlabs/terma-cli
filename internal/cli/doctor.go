@@ -30,13 +30,10 @@ remaining steps to complete setup.`,
 	return cmd
 }
 
-// executeDoctor prints doctor's context, then runs its checks, printing each as it
-// finishes, and closes with what needs the developer.
 func (app *App) executeDoctor(cmd *cobra.Command, env doctor.Env) doctor.Report {
 	pr := doctor.NewPrinter(cmd.OutOrStdout())
 	pr.Sections(doctor.Context(env))
 	pr.Title("Checks")
-	// Streamed: delivery can take long enough that a report printed at the end looks like a hang.
 	sp := spinner.New(cmd.ErrOrStderr())
 	report := doctor.Run(cmd.Context(), env, doctor.Progress{
 		Start: func(name string) { sp.Start(name + "…") },

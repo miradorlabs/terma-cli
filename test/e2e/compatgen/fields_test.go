@@ -29,17 +29,11 @@ func field(version, surface, key, class string, at time.Time, kinds ...string) e
 	}
 	r := e2e.FieldRow{Harness: "codex", Version: version, Surface: surface, Key: key, Class: class, Kinds: kinds, Platform: "darwin/arm64", At: at}
 	if class == "unclassified" {
-		// What `terma relay classify` keeps of an unclassified key on a record.
 		r.Kept = []string{e2e.KindNumber, e2e.KindBool}
 	}
 	return r
 }
 
-// A run's census against the catalog: a key no build had is new, a key the previous newest
-// build had on a surface still seen is removed, a surface not seen is said apart, and an
-// unclassified key with text values is withheld while one with only numbers passes, on a
-// record; on a resource the relay withholds it whatever its value. The catalog then has every
-// build each key was seen in.
 func TestFieldDriftAndCatalog(t *testing.T) {
 	dir := t.TempDir()
 	day1 := time.Date(2026, 10, 9, 4, 0, 0, 0, time.UTC)
@@ -54,7 +48,6 @@ func TestFieldDriftAndCatalog(t *testing.T) {
 	if err := run(c, day1); err != nil {
 		t.Fatal(err)
 	}
-	// `terma relay classify` keeps no kind of value of an unclassified resource attribute.
 	pid := func(at time.Time) e2e.FieldRow {
 		r := field("0.162.0", "resource", "process.parent_pid", "unclassified", at, e2e.KindNumber)
 		r.Kept = nil
@@ -100,7 +93,6 @@ func TestFieldDriftAndCatalog(t *testing.T) {
 	if got := keys(h.Withheld); !slices.Equal(got, []string{"product_sku", "process.parent_pid"}) {
 		t.Errorf("withheld %v: an unclassified number passes on a record, not on a resource", got)
 	}
-	// The next night, the same key withheld is a reminder, not a change.
 	c.fieldRuns = []string{writeFieldRun(t, dir, "f3.json", []e2e.FieldRow{
 		pid(day2.Add(24 * time.Hour)),
 		field("0.162.0", "logs/codex.api_request", "model", "safe", day2.Add(24*time.Hour)),
@@ -139,8 +131,6 @@ func TestFieldDriftAndCatalog(t *testing.T) {
 	}
 }
 
-// The Slack message says each harness's changes, links the run, and on a quiet day says so
-// in one line rather than staying silent.
 func TestSlackDigest(t *testing.T) {
 	at := time.Date(2026, 10, 10, 4, 0, 0, 0, time.UTC)
 	busy := Drift{GeneratedAt: at, Link: "https://ci/run/2", Harnesses: []HarnessDrift{{Harness: "claude", Name: "Claude Code", Version: "2.1.296", Previous: "2.1.295",
@@ -152,8 +142,6 @@ func TestSlackDigest(t *testing.T) {
 			t.Errorf("slack payload lacks %q: %s", want, data)
 		}
 	}
-	// The headline on Slack's own bar, then what came in a green attachment, signed as a diff
-	// signs it, with no bullet or mark.
 	if items := slackItems(t, busy); !slices.Contains(items, slackItem{"", "*Claude Code 2.1.296 (was 2.1.295): 1 new field*"}) ||
 		!slices.Contains(items, slackItem{addedColour, "_New fields_\n`+to_mode` on `logs/permission_mode_changed` (safe)"}) {
 		t.Errorf("no green attachment of what came: %+v", slackItems(t, busy))
@@ -170,8 +158,6 @@ func TestSlackDigest(t *testing.T) {
 	}
 }
 
-// A key keeps the first build it was seen in and its newest keepVersions; a harness its
-// newest keepCensuses censuses; and the catalog is written one entry a line.
 func TestCatalogIsBounded(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -195,7 +181,6 @@ func TestCatalogIsBounded(t *testing.T) {
 	if err := json.Unmarshal(data, &back); err != nil {
 		t.Fatalf("%v:\n%s", err, data)
 	}
-	// {, generated_at, "censuses": [, an entry a line, ], "fields": [, an entry a line, ], }
 	if lines := strings.Count(string(data), "\n"); lines != 3+keepCensuses+2+len(cat.Fields)+2 {
 		t.Errorf("%d lines, want one per entry:\n%s", lines, data)
 	}
@@ -204,8 +189,6 @@ func TestCatalogIsBounded(t *testing.T) {
 	}
 }
 
-// A Slack section is cut at the end of a line, so neither a character, a code span nor an
-// escape is split.
 func TestClip(t *testing.T) {
 	s := "*Codex*\n• `ключ` on `traces/x`\n• `ключ2` on `traces/y`"
 	got := clip(s, len("*Codex*\n• `ключ` on `traces/x`\n• `кл"))
@@ -224,9 +207,6 @@ func TestClip(t *testing.T) {
 	}
 }
 
-// A key every kept census has aged past leaves the catalog, and a key's kinds and class are
-// its newest build's: a key an old build sent as text and a new one as a number is no longer
-// withheld.
 func TestCatalogKeepsWhatItsCensusesSaw(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -250,8 +230,6 @@ func TestCatalogKeepsWhatItsCensusesSaw(t *testing.T) {
 	}
 }
 
-// A key withheld one night and classified by the next is no longer withheld, though the
-// harness shipped no new build: the class, and what the relay keeps, are the latest run's.
 func TestCatalogTakesTheLatestClassOfABuild(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -268,10 +246,6 @@ func TestCatalogTakesTheLatestClassOfABuild(t *testing.T) {
 	}
 }
 
-// A night that changed everything is still one message Slack takes: at most 50 blocks and
-// attachments, their text within the budget, and a line saying how many harnesses were left
-// for the run's summary, each kept or left whole. Many small changes meet the limit first (no
-// room for another harness's three), a few long ones the budget.
 func TestSlackDigestFitsOneMessage(t *testing.T) {
 	for _, c := range []struct {
 		name            string
@@ -298,8 +272,6 @@ func TestSlackDigestFitsOneMessage(t *testing.T) {
 		if len(items) > maxBlocks || size > slackBudget+sectionLimit || (maxBlocks-len(items) < 3) != c.blocksFull {
 			t.Errorf("%s: %d blocks and attachments, %d characters of text", c.name, len(items), size)
 		}
-		// The last harness kept is whole: what went is its last bar, before the line saying
-		// what was left out.
 		if last := items[len(items)-2]; last.colour != removedColour {
 			t.Errorf("%s: a harness cut short, its last bar %+v", c.name, last)
 		}
@@ -312,8 +284,6 @@ func TestSlackDigestFitsOneMessage(t *testing.T) {
 	}
 }
 
-// A headline counts each change in its own plural: "surfaces no longer sent", not "surface no
-// longer sents".
 func TestHeadlinePlurals(t *testing.T) {
 	h := HarnessDrift{Name: "Codex CLI", Version: "0.162.1", Previous: "0.162.0", Unseen: []GoneSurface{{Surface: "a"}, {Surface: "b"}},
 		Added: []FieldChange{{Key: "k"}}, Withheld: []FieldChange{{Key: "k"}, {Key: "l"}}}
@@ -322,9 +292,6 @@ func TestHeadlinePlurals(t *testing.T) {
 	}
 }
 
-// One run that both censuses a build anew and re-censuses whole one the catalog has partial
-// lands both, whatever order it visits them in: an append that grows the censuses must not
-// lose the update.
 func TestMergeLandsEveryCensusOfARun(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	for range 50 {
@@ -344,8 +311,6 @@ func TestMergeLandsEveryCensusOfARun(t *testing.T) {
 	}
 }
 
-// FIELDS.md shows a harness as its newest whole census has it: a partial census's absences
-// are no evidence a key is gone.
 func TestFieldsShowsTheNewestWholeCensus(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -365,8 +330,6 @@ func TestFieldsShowsTheNewestWholeCensus(t *testing.T) {
 	}
 }
 
-// A harness no census has taken whole yet shows the keys its partial ones saw, marked partial,
-// rather than none.
 func TestFieldsShowsAHarnessCensusedOnlyInPart(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog

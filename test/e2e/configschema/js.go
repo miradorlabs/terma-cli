@@ -7,20 +7,14 @@ import (
 	"unicode/utf8"
 )
 
-// Reading JavaScript and TypeScript, as much of it as a schema written in code needs: its
-// tokens (comments dropped, the JSDoc before a token kept on it), and the brackets they nest
-// in. A group is a bracketed list, its items the token runs between its top-level commas; what
-// a schema says is read from those runs (schema.go), never by evaluating anything.
-
-// tok is a token, or a bracketed group of them.
 type tok struct {
-	kind  byte   // 'i' a name, 's' a string, 'n' a number, 'p' punctuation, 'r' a regular expression, '(' '[' '{' a group
-	text  string // a name, a string's value, a number, punctuation
-	doc   string // the JSDoc comment just before it
+	kind  byte
+	text  string
+	doc   string
 	items [][]*tok
-	at    int  // its offset
-	file  int  // the file it is in, of those a reader of modules was given
-	nl    bool // a line ended before it
+	at    int
+	file  int
+	nl    bool
 }
 
 func (t *tok) is(kind byte, text string) bool { return t != nil && t.kind == kind && t.text == text }
@@ -29,22 +23,18 @@ type lexJS struct {
 	src  []byte
 	i    int
 	doc  string
-	prev *tok // the last token read at this level, which says whether "/" starts a regex
+	prev *tok
 	file int
 }
 
-// punct3, punct2 are the punctuation of more than one character a schema's code uses.
 var (
 	punct4 = []string{">>>="}
 	punct3 = []string{"...", "===", "!==", "**=", "<<=", ">>=", ">>>", "&&=", "||=", "??="}
 	punct2 = []string{"=>", "?.", "??", "&&", "||", "==", "!=", "<=", ">=", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "**", "<<", ">>"}
 )
 
-// parseJS reads src from offset at: one group where at is a bracket (to its close), or the
-// whole of it as one group's single item otherwise. It reads at most limit bytes (none: all).
 func parseJS(src []byte, at, limit int) *tok { return parseFile(src, at, limit, 0) }
 
-// parseFile is parseJS, its tokens marked as the file'th of a reader's.
 func parseFile(src []byte, at, limit, file int) *tok {
 	end := len(src)
 	if limit > 0 && at+limit < end {
@@ -61,7 +51,6 @@ func parseFile(src []byte, at, limit, file int) *tok {
 	return l.group(&tok{kind: 'p', text: "", at: at})
 }
 
-// group reads the items of the group open starts, to its closing bracket.
 func (l *lexJS) group(open *tok) *tok {
 	closer := map[string]string{"(": ")", "[": "]", "{": "}", "": ""}[open.text]
 	g := &tok{kind: '(', at: open.at, doc: open.doc, file: l.file}
@@ -89,7 +78,6 @@ func (l *lexJS) group(open *tok) *tok {
 				l.prev = sub
 				continue
 			case ")", "]", "}":
-				// A stray closer: the text was not what this reads well. End the group here.
 				g.items = append(g.items, item)
 				return g
 			case ",":
@@ -114,7 +102,6 @@ func isIdentStart(c byte) bool {
 
 func isIdentPart(c byte) bool { return isIdentStart(c) || c >= '0' && c <= '9' }
 
-// regexAllowed reports whether a "/" after prev starts a regular expression.
 func (l *lexJS) regexAllowed() bool {
 	p := l.prev
 	if p == nil {
@@ -130,14 +117,13 @@ func (l *lexJS) regexAllowed() bool {
 	case 's', 'n', 'r', '(', '[':
 		return false
 	case '{':
-		return true // a block's end: a statement may start
+		return true
 	case 'p':
 		return p.text != ")" && p.text != "]" && p.text != "}" && p.text != "++" && p.text != "--"
 	}
 	return true
 }
 
-// next is the next token, nil at the end.
 func (l *lexJS) next() *tok {
 	src := l.src
 	nl := false
@@ -230,7 +216,6 @@ func (l *lexJS) token() *tok {
 	return &tok{kind: 'p', text: string(c), at: start}
 }
 
-// quoted reads a string in quote q, its escapes undone.
 func (l *lexJS) quoted(q byte) string {
 	src := l.src
 	l.i++
@@ -245,7 +230,7 @@ func (l *lexJS) quoted(q byte) string {
 			l.i++
 			l.escape(&b)
 		case c == '\n':
-			return b.String() // unterminated: what was misread ends at the line
+			return b.String()
 		default:
 			b.WriteByte(c)
 			l.i++
@@ -254,7 +239,6 @@ func (l *lexJS) quoted(q byte) string {
 	return b.String()
 }
 
-// escape reads the escape after a backslash into b.
 func (l *lexJS) escape(b *strings.Builder) {
 	src := l.src
 	c := src[l.i]
@@ -288,7 +272,6 @@ func (l *lexJS) escape(b *strings.Builder) {
 			if v, err := strconv.ParseUint(string(src[l.i:l.i+4]), 16, 16); err == nil {
 				r := rune(v)
 				l.i += 4
-				// A surrogate pair, as a bundle writes an emoji.
 				if r >= 0xD800 && r < 0xDC00 && l.i+6 <= len(src) && src[l.i] == '\\' && src[l.i+1] == 'u' {
 					if lo, err := strconv.ParseUint(string(src[l.i+2:l.i+6]), 16, 16); err == nil && lo >= 0xDC00 && lo < 0xE000 {
 						r = (r-0xD800)<<10 + (rune(lo) - 0xDC00) + 0x10000
@@ -305,7 +288,6 @@ func (l *lexJS) escape(b *strings.Builder) {
 	}
 }
 
-// template reads a template literal; what it interpolates reads as "${…}".
 func (l *lexJS) template() string {
 	src := l.src
 	l.i++
@@ -322,7 +304,6 @@ func (l *lexJS) template() string {
 		case c == '$' && l.i+1 < len(src) && src[l.i+1] == '{':
 			l.i += 2
 			b.WriteString("${…}")
-			// Skip the interpolation, its nested strings and braces with it.
 			sub := &lexJS{src: src, i: l.i}
 			depth := 0
 			for {
@@ -349,8 +330,6 @@ func (l *lexJS) template() string {
 	return b.String()
 }
 
-// jsDocText is a JSDoc comment's text: its leading stars gone, its lines joined, its tags
-// after the first left out but @deprecated.
 func jsDocText(body string) string {
 	var parts []string
 	for line := range strings.Lines(body) {

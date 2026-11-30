@@ -24,38 +24,23 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// The desktop apps: Claude Desktop (Claude.app), whose Code tab runs Claude Code through the
-// Agent SDK, and the Codex app (ChatGPT.app, com.openai.codex), which runs its threads in the
-// `codex app-server` it bundles. Each is versioned by its own release, fetched from its
-// vendor's update feed as the app's own updater fetches it, and its profile is taken by
-// running the app itself (profile_desktop_test.go): the agent it starts, with the options and
-// environment it gives it, is the app's own, and so is every request it makes. A profile can
-// say only what the app did on the machine that ran it, so they run on a hosted CI runner (a
-// fresh machine with a desktop session), never on a developer's: TERMA_E2E_DESKTOP_APPS=1
-// opts in, and the scenarios change machine-wide state (managed preferences, a trusted CA)
-// that they put back after.
-
-// DesktopApp is a desktop app release, installed for a scenario.
 type DesktopApp struct {
-	Harness  string // "claude-desktop", "codex-desktop"
-	Version  string // CFBundleShortVersionString, the release's own
-	Build    string // CFBundleVersion
+	Harness  string
+	Version  string
+	Build    string
 	BundleID string
-	Name     string // the bundle's folder name, "Claude.app"
-	Bundle   string // the .app
+	Name     string
+	Bundle   string
 	URL      string
 	Released time.Time
-	// Signing is what the bundle's signature said before it first ran here.
-	Signing *Signing
+	Signing  *Signing
 }
 
-// Executable is the app's main executable.
 func (a DesktopApp) Executable() string {
 	exe, _ := plistValue(filepath.Join(a.Bundle, "Contents", "Info.plist"), "CFBundleExecutable")
 	return filepath.Join(a.Bundle, "Contents", "MacOS", exe)
 }
 
-// desktopEnabled says whether this machine may run the desktop apps' profiles.
 func desktopEnabled() (bool, string) {
 	switch {
 	case !Enabled():
@@ -75,9 +60,6 @@ func desktopEnabled() (bool, string) {
 	return true, ""
 }
 
-// DesktopApps are the releases of harness's app to profile, installed: the versions
-// TERMA_E2E_<HARNESS>_APP_VERSIONS lists ("latest", "lastN" or versions, as the feed has
-// them), by default the newest.
 func DesktopApps(t *testing.T, harness string) []DesktopApp {
 	t.Helper()
 	list := map[string]func() ([]DesktopRelease, error){"claude-desktop": claudeDesktopReleases, "codex-desktop": codexDesktopReleases}[harness]
@@ -125,7 +107,6 @@ func DesktopApps(t *testing.T, harness string) []DesktopApp {
 	return out
 }
 
-// forEachDesktopApp runs run for each release of harness's app to profile.
 func forEachDesktopApp(t *testing.T, harness string, run func(t *testing.T, app DesktopApp)) {
 	t.Helper()
 	if ok, why := desktopEnabled(); !ok {
@@ -136,9 +117,6 @@ func forEachDesktopApp(t *testing.T, harness string, run func(t *testing.T, app 
 	}
 }
 
-// ensureDesktopApp downloads release's archive and unpacks its app, as the app's updater
-// does (ditto keeps the bundle's signature), under versions/<harness>/<version>/, and reads
-// its signature before it first runs.
 func ensureDesktopApp(harness string, r DesktopRelease) (DesktopApp, error) {
 	dir, err := filepath.Abs(filepath.Join(versionsDir(), harness, r.Version))
 	if err != nil {
@@ -188,8 +166,6 @@ func ensureDesktopApp(harness string, r DesktopRelease) (DesktopApp, error) {
 	return app, nil
 }
 
-// downloadFile writes what url serves to path, however large (an app's archive is most of a
-// gigabyte, past what fetch keeps in memory), tried again as fetch tries.
 func downloadFile(url, path string) error {
 	client := &http.Client{Timeout: 30 * time.Minute}
 	var err error
@@ -231,7 +207,6 @@ func downloadFile(url, path string) error {
 	return err
 }
 
-// appIn is the .app in dir, "" where there is none.
 func appIn(dir string) string {
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
@@ -242,23 +217,16 @@ func appIn(dir string) string {
 	return ""
 }
 
-// plistValue is one top-level string of a property list.
 func plistValue(path, key string) (string, error) {
 	out, err := exec.Command("plutil", "-extract", key, "raw", "-o", "-", path).Output()
 	return strings.TrimSpace(string(out)), err
 }
 
-// isAppBundle reports whether path is an application bundle.
 func isAppBundle(path string) bool {
 	st, err := os.Stat(filepath.Join(path, "Contents", "Info.plist"))
 	return err == nil && !st.IsDir()
 }
 
-// --- What an app bundles --------------------------------------------------------------
-
-// ClaudeDesktopPin is the Claude Code build a Claude Desktop release runs in its Code tab,
-// as the release pins it: the version, the manifest's checksums, where it downloads it from,
-// and the Agent SDK it drives it with.
 type ClaudeDesktopPin struct {
 	Version  string `json:"version"`
 	Manifest struct {
@@ -278,12 +246,8 @@ type ClaudeDesktopPin struct {
 	SDKWrapperVersion string `json:"sdkWrapperVersion"`
 }
 
-// claudePinJSON is the pin as the app's bundle declares it: JSON in a JavaScript string, its
-// base URL Claude Code's releases or (from 4.23118.1) a release candidate's under them,
-// `claude-code-releases/rc/<commit>`; never the SSH helper's pin beside it.
 var claudePinJSON = regexp.MustCompile(`JSON\.parse\('(\{"version":"[^"']+","manifest":\{[^']*?"baseUrl":"[^"']*claude-code-releases(?:/[^"']*)?"[^']*?\})'\)`)
 
-// claudeDesktopPinOf reads the pin from app's app.asar.
 func claudeDesktopPinOf(app DesktopApp) (ClaudeDesktopPin, error) {
 	var pin ClaudeDesktopPin
 	files, err := readAsar(filepath.Join(app.Bundle, "Contents", "Resources", "app.asar"), func(name string) bool {
@@ -309,8 +273,6 @@ func claudeDesktopPinOf(app DesktopApp) (ClaudeDesktopPin, error) {
 	return pin, errors.New("the app's bundle pins no Claude Code build")
 }
 
-// readAsar reads the files of an Electron archive that want names, by path, its unpacked ones
-// aside.
 func readAsar(path string, want func(string) bool) (map[string][]byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -362,14 +324,12 @@ func readAsar(path string, want func(string) bool) (map[string][]byte, error) {
 	return out, nil
 }
 
-// CodexPackage is what the Codex app says of the Codex it bundles (codex-cli/codex-package.json).
 type CodexPackage struct {
 	Version    string `json:"version"`
 	Target     string `json:"target"`
 	Entrypoint string `json:"entrypoint"`
 }
 
-// codexDesktopCLI is the Codex app bundles, and the executable the app runs.
 func codexDesktopCLI(app DesktopApp) (CodexPackage, string, error) {
 	dir := filepath.Join(app.Bundle, "Contents", "Resources", "codex-cli")
 	var pkg CodexPackage
@@ -387,23 +347,14 @@ func codexDesktopCLI(app DesktopApp) (CodexPackage, string, error) {
 	return pkg, exe, nil
 }
 
-// --- Running an app ----------------------------------------------------------------------
-
-// RunningApp is a desktop app started for a scenario.
 type RunningApp struct {
-	App DesktopApp
-	PID int
-	t   *testing.T
-	// Debug is where screenshots and the app's window are kept for a run to look at
-	// afterwards ($TERMA_E2E_DESKTOP_DEBUG), "" for none.
+	App   DesktopApp
+	PID   int
+	t     *testing.T
 	Debug string
 	once  sync.Once
 }
 
-// LaunchDesktopApp starts app as the Finder does, through Launch Services (`open`), with the
-// environment a login session gives the apps it starts (loginEnv) and none of the test's or the
-// CI runner's, env added, and args on its command line, and waits for its process. It quits
-// with t.
 func LaunchDesktopApp(t *testing.T, app DesktopApp, env []string, args ...string) *RunningApp {
 	t.Helper()
 	cmd := []string{"-n", "-a", app.Bundle}
@@ -413,7 +364,6 @@ func LaunchDesktopApp(t *testing.T, app DesktopApp, env []string, args ...string
 	if len(args) > 0 {
 		cmd = append(append(cmd, "--args"), args...)
 	}
-	// open hands the app its own environment: a login session's, not this process's.
 	launch := desktopCmd("open", cmd...)
 	launch.Env = loginEnv()
 	if out, err := launch.CombinedOutput(); err != nil {
@@ -441,7 +391,6 @@ func LaunchDesktopApp(t *testing.T, app DesktopApp, env []string, args ...string
 	return r
 }
 
-// Quit asks the app to quit, as its menu does, and ends it if it does not.
 func (r *RunningApp) Quit() {
 	r.once.Do(func() {
 		_ = desktopCmd("osascript", "-e", fmt.Sprintf("tell application id %q to quit", r.App.BundleID)).Run()
@@ -456,8 +405,6 @@ func (r *RunningApp) Quit() {
 	})
 }
 
-// Snap keeps a screenshot of the screen and the app's window (its accessibility tree) as
-// name, where the run keeps them.
 func (r *RunningApp) Snap(name string) {
 	if r.Debug == "" {
 		return
@@ -468,7 +415,6 @@ func (r *RunningApp) Snap(name string) {
 	}
 }
 
-// Keep copies what the run keeps of path (a log the app wrote) into the debug folder.
 func (r *RunningApp) Keep(path string) {
 	if r.Debug == "" {
 		return
@@ -491,7 +437,6 @@ var (
 	uiErr  error
 )
 
-// desktopUI runs the accessibility driver (desktop/ui.swift), built once a run.
 func desktopUI(t *testing.T, command string, pid int, args ...string) (string, error) {
 	uiOnce.Do(func() {
 		dir, err := os.MkdirTemp("", "terma-desktopui")
@@ -518,8 +463,6 @@ func desktopUI(t *testing.T, command string, pid int, args ...string) (string, e
 	return string(out), err
 }
 
-// Press presses the first element of the app's window labelled label, waiting up to timeout
-// for it to be there.
 func (r *RunningApp) Press(label string, timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -538,14 +481,12 @@ func (r *RunningApp) Press(label string, timeout time.Duration) bool {
 	}
 }
 
-// Key presses a key (return, tab, escape) with the app in front.
 func (r *RunningApp) Key(name string) {
 	if out, err := desktopUI(r.t, "key", r.PID, name); err != nil {
 		r.t.Fatalf("press %s in %s: %v: %s", name, r.App.Name, err, out)
 	}
 }
 
-// Window is the app's window as the accessibility API reads it, one element a line.
 func (r *RunningApp) Window() string {
 	out, _ := desktopUI(r.t, "dump", r.PID)
 	return out

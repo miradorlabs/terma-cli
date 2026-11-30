@@ -73,7 +73,6 @@ func TestConcurrentFlushWaitsWithoutResending(t *testing.T) {
 	if !errors.Is(res.Err, context.DeadlineExceeded) {
 		t.Fatalf("second flush=%+v", res)
 	}
-	// A waiting flusher must not hold the append lock either.
 	if err := s.Append(Event{Name: "late"}); err != nil {
 		t.Fatal(err)
 	}

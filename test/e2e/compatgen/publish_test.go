@@ -8,10 +8,6 @@ import (
 	"testing"
 )
 
-// The nightly job's git steps, run as it runs them on two nights in a row, each a fresh
-// checkout of main: the first creates compat-matrix, the second starts from what the first
-// published and publishes over it. The second is the one that broke: the restored catalog sat
-// untracked in the way of the checkout.
 func TestPublishTwoNights(t *testing.T) {
 	for _, tool := range []string{"git", "bash"} {
 		if _, err := exec.LookPath(tool); err != nil {
@@ -67,7 +63,6 @@ func TestPublishTwoNights(t *testing.T) {
 		run(tmp, "git", "clone", "-q", "-b", "main", origin, wt)
 		run(wt, "bash", script, "restore")
 		if night == 2 {
-			// What the first night published, back in place and ignored, as the job renders over it.
 			for _, f := range []string{"docs/FIELDS.md", "docs/compat/history.json", "docs/compat/fields.json", "docs/harnesses/index.json", "docs/harnesses/claude/diffs/0.9.0..1.0.0.json"} {
 				if b, err := os.ReadFile(filepath.Join(wt, f)); err != nil || string(b) != "night 1\n" {
 					t.Fatalf("night 2 restored %s as %q (%v)", f, b, err)
@@ -78,7 +73,6 @@ func TestPublishTwoNights(t *testing.T) {
 			write(wt, f, "night "+string(rune('0'+night))+"\n")
 		}
 		if night == 1 {
-			// A diff only the first night writes: the second, which no longer does, takes it out.
 			write(wt, "docs/harnesses/claude/diffs/0.9.0..1.0.0.json", "night 1\n")
 		} else {
 			if err := os.Remove(filepath.Join(wt, "docs/harnesses/claude/diffs/0.9.0..1.0.0.json")); err != nil {
@@ -91,7 +85,6 @@ func TestPublishTwoNights(t *testing.T) {
 		run(wt, "bash", script, "publish")
 	}
 
-	// Between nights, the frequent check publishes a new build's reference alone.
 	between := filepath.Join(tmp, "between")
 	run(tmp, "git", "clone", "-q", "-b", "main", origin, between)
 	run(between, "bash", script, "restore")
@@ -99,8 +92,6 @@ func TestPublishTwoNights(t *testing.T) {
 	write(between, "docs/compat/history.json", "not to be published\n")
 	run(between, "bash", script, "publish-reference")
 
-	// The Model Reference publishes its own tree, twice: the second run starts from the first's,
-	// with the Harness Reference beside it to read, and changes nothing else.
 	for i, content := range []string{"models 1\n", "models 2\n"} {
 		models := filepath.Join(tmp, "models"+string(rune('1'+i)))
 		run(tmp, "git", "clone", "-q", "-b", "main", origin, models)
@@ -119,8 +110,6 @@ func TestPublishTwoNights(t *testing.T) {
 			t.Fatalf("the Model Reference is not ignored on main:\n%s", s)
 		}
 		if i == 1 {
-			// Another job publishes while this one renders: its publish starts from the branch as
-			// it is then, and keeps what the other published.
 			other := filepath.Join(tmp, "other")
 			run(tmp, "git", "clone", "-q", "-b", "main", origin, other)
 			run(other, "bash", script, "restore")
@@ -129,12 +118,10 @@ func TestPublishTwoNights(t *testing.T) {
 		}
 		run(models, "bash", script, "publish-models")
 	}
-	// A run that changed nothing commits nothing.
 	same := filepath.Join(tmp, "models-same")
 	run(tmp, "git", "clone", "-q", "-b", "main", origin, same)
 	run(same, "bash", script, "restore-models")
 	run(same, "bash", script, "publish-models")
-	// And the Harness Reference's next publish leaves the Model Reference where it is.
 	after := filepath.Join(tmp, "after")
 	run(tmp, "git", "clone", "-q", "-b", "main", origin, after)
 	run(after, "bash", script, "restore")
@@ -142,8 +129,6 @@ func TestPublishTwoNights(t *testing.T) {
 	write(after, "docs/harnesses/claude/versions/1.0.2.json", "after\n")
 	run(after, "bash", script, "publish-reference")
 
-	// An origin that cannot be read fails the restore: starting from nothing would publish every
-	// model as new.
 	lost := filepath.Join(tmp, "lost")
 	run(tmp, "git", "clone", "-q", "-b", "main", origin, lost)
 	run(lost, "git", "remote", "set-url", "origin", filepath.Join(tmp, "gone.git"))
@@ -179,8 +164,6 @@ func TestPublishTwoNights(t *testing.T) {
 		t.Error("compat-matrix carries main's files")
 	}
 
-	// A check that captured a new build publishes the matrix and field catalog its capture
-	// extended with its reference: there is no night to publish them any more.
 	contracts := filepath.Join(tmp, "contracts")
 	run(tmp, "git", "clone", "-q", "-b", "main", origin, contracts)
 	run(contracts, "bash", script, "restore")

@@ -18,8 +18,6 @@ func captureCodexFunding(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 	if e.Spool == nil || !session.ValidID(in.SessionID) {
 		return
 	}
-	// Inside a subagent the cursor follows the child's rollout; evidence stays under the
-	// session, with the agent named.
 	rollout := codexRolloutID(in)
 	path := filepath.Join(e.StateDir, codexFundingCursorDir, hookrun.EvidenceID(rollout)+".json")
 	if os.MkdirAll(filepath.Dir(path), 0o700) != nil {
@@ -36,14 +34,10 @@ func captureCodexFunding(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 		e.Logf("invalid funding cursor; replaying rollout")
 		cursor = quotaCursor{}
 	}
-	// A session's first capture sweeps the directory: nothing else removes a finished cursor.
 	if os.IsNotExist(cursorErr) {
 		defer hookrun.PruneState(filepath.Dir(path), e.Time().Add(-spool.MaxAge))
 	}
-	// Resolved once: empty on the API-key route or when unreadable, never a guessed id.
 	accountID, _ := oauthAccountID()
-	// A Team workspace's account_id cannot tell members apart, so the email, which the native
-	// export never carries, travels too, and the seat id the relay sends for a withheld one.
 	userEmail := oauthEmail()
 	ctx, cancel := context.WithTimeout(ctx, codexCaptureTimeout)
 	defer cancel()
@@ -52,14 +46,11 @@ func captureCodexFunding(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 		attrs := hookrun.AgentAttrs(ev.Attrs, in.AgentID, in.AgentType)
 		attrs[semconv.GenAIMainAgentNameKey] = codexTool
 		attrs[semconv.TermaEvidenceSourceKey], attrs[semconv.TermaEvidenceStatusKey] = ev.Source, ev.Status
-		// Only a present ChatGPT quota snapshot carries the account: without rate-limit evidence
-		// (a local or custom provider) it is not this account's usage.
 		if ev.Status == hookrun.StatusPresent {
 			if accountID != "" {
 				attrs[semconv.TermaAccountIDKey] = accountID
 			}
 			if userEmail != "" {
-				// Delivery withholds the email with content; the seat id stays in its place.
 				attrs[semconv.UserEmailKey] = userEmail
 				if accountID != "" {
 					attrs[semconv.TermaAccountSeatIDKey] = shape.SeatID(accountID, userEmail)
@@ -81,7 +72,6 @@ func captureCodexFunding(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 	if readErr != nil {
 		e.Logf("funding capture: %v", readErr)
 	}
-	// Capture progress separately: backlog is not a new unavailable quota.
 	if status != "caught_up" && status != "append_failed" {
 		name := semconv.TermaSessionCaptureEvent
 		if status == "not_ready" {

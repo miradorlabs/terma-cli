@@ -8,10 +8,8 @@ import (
 	"testing"
 )
 
-// termaNotifyLine is the notify line an earlier terma's connect wrote into config.toml.
 const termaNotifyLine = `notify = ["terma", "hook", "codex-notify"] # managed by terma (codex-notify adapter)`
 
-// recordDisplaced records, as that connect did, the notifier it displaced in configPath.
 func recordDisplaced(t *testing.T, dir, configPath string, previous []string) {
 	t.Helper()
 	if err := updateCodexNotifyRecord(dir, func(rec *codexNotifyRecord) { rec.Chains[configPath] = previous }); err != nil {
@@ -27,8 +25,6 @@ func TestRunPreviousCodexNotifyGuardsOnlyTermaArgv(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A user program whose path merely contains "terma" and "codex-notify" is not refused as
-	// a recursive chain.
 	recordDisplaced(t, configDir, cp, []string{"/opt/terma-tools/codex-notify-desktop"})
 	if err := runPreviousNotify(context.Background(), configDir, "{}"); err != nil && strings.Contains(err.Error(), "recursive") {
 		t.Fatalf("legitimate notifier refused as recursive: %v", err)
@@ -39,7 +35,6 @@ func TestRunPreviousCodexNotifyGuardsOnlyTermaArgv(t *testing.T) {
 	}
 }
 
-// Removing a notify line that displaced nothing gives back the file connect found, byte for byte.
 func TestCodexNotifyRemoveRestoresTheFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("CODEX_HOME", home)
@@ -66,7 +61,6 @@ func TestCodexNotifyRemoveRestoresTheFile(t *testing.T) {
 	}
 }
 
-// A developer's own notifier, even a multiline one, is not terma's, and removal leaves it.
 func TestCodexNotifyRemoveLeavesAForeignNotifier(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("CODEX_HOME", home)
@@ -108,7 +102,6 @@ func TestCodexNotifyRestoresUserProgram(t *testing.T) {
 	if rec, _, err := loadCodexNotifyRecord(configDir); err != nil || len(rec.Chains) != 0 {
 		t.Fatalf("the record outlived the restore: %+v (%v)", rec, err)
 	}
-	// A missing config file has no notify of terma's, and removal is a no-op.
 	_ = os.Remove(path)
 	if st, err := c.notifySetting(); err != nil || st.Terma {
 		t.Fatalf("missing file: %+v %v", st, err)
@@ -118,7 +111,6 @@ func TestCodexNotifyRestoresUserProgram(t *testing.T) {
 	}
 }
 
-// Each Codex config gets its own displaced notifier back, and one that had none gets none.
 func TestCodexNotifyKeepsOneChainPerConfig(t *testing.T) {
 	configDir := t.TempDir()
 	homeA, homeB, homeC := t.TempDir(), t.TempDir(), t.TempDir()

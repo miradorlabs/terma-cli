@@ -15,8 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// The payloads below are the Copilot runtime's own (CLI 1.0.96, alone and inside VS Code
-// 1.141), with the ids and paths changed.
 const copilotSession = "09748795-2e7e-4e23-b449-81fce5ede88b"
 
 func payload(event, cwd, rest string) string {
@@ -26,8 +24,6 @@ func payload(event, cwd, rest string) string {
 	return `{"hook_event_name":"` + event + `","session_id":"` + copilotSession + `","timestamp":"2026-10-13T14:58:27.831Z","cwd":"` + hookruntest.InJSON(cwd) + `"` + rest + `}`
 }
 
-// The session a hook announces is the one stamped on the commit of the files its edit
-// tools wrote, whether the tool named them in a path or in an apply_patch envelope.
 func TestCopilotSessionIsStampedOnItsCommit(t *testing.T) {
 	t.Parallel()
 	root, stateDir, sp := hookruntest.Project(t)
@@ -35,7 +31,6 @@ func TestCopilotSessionIsStampedOnItsCommit(t *testing.T) {
 	env := func(stdin string) hookrun.Env {
 		return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: t.TempDir(), Policy: hookruntest.Admitting(root), Stdin: strings.NewReader(stdin), Spool: sp, Version: "test"}
 	}
-	// The CLI submits the prompt before it starts the session.
 	if err := prompt(ctx, env(payload("UserPromptSubmit", root, `"prompt":"add two files"`))); err != nil {
 		t.Fatal(err)
 	}
@@ -76,8 +71,6 @@ func TestCopilotSessionIsStampedOnItsCommit(t *testing.T) {
 	}
 }
 
-// Only a tool that wrote, and whose runtime did not report a failure, records a file: a
-// read, a shell command and a refused edit record none.
 func TestCopilotRecordsOnlyEditsThatHappened(t *testing.T) {
 	t.Parallel()
 	root, stateDir, sp := hookruntest.Project(t)
@@ -99,9 +92,6 @@ func TestCopilotRecordsOnlyEditsThatHappened(t *testing.T) {
 	}
 }
 
-// Each edit tool spells its file differently: the Copilot runtime's path, VS Code's own
-// agent's filePath and per-replacement filePath, and an apply_patch envelope as the whole
-// input or under "input".
 func TestEditedPaths(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -125,7 +115,6 @@ func TestEditedPaths(t *testing.T) {
 	}
 }
 
-// Every handler survives input it cannot understand: a failing hook gets removed.
 func TestCopilotHandlersIgnoreBadInput(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -140,9 +129,6 @@ func TestCopilotHandlersIgnoreBadInput(t *testing.T) {
 	}
 }
 
-// The hooks file is terma's own beside the developer's: five events by the names both the
-// CLI and VS Code answer with one payload, each running terma by its `command`, and gone
-// whole once its hooks are.
 func TestUserHooksFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

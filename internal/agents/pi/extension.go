@@ -12,9 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
-// Pi has no OpenTelemetry of its own, so terma's extension is its exporter, spliced with
-// the machine's configuration and written into Pi's agent directory.
-
 //go:embed terma.ts
 var extensionTemplate string
 
@@ -33,7 +30,6 @@ type extensionConfig struct {
 	HookCommand        []string          `json:"hookCommand"`
 }
 
-// relayExtension exports all content to the local relay, which applies each project's policy.
 func relayExtension(cfg agents.RelayConfig) extensionConfig {
 	return extensionConfig{Endpoint: cfg.Endpoint, Headers: relayexport.Headers(cfg),
 		IncludePrompts: true, IncludeToolContent: true, HookCommand: cfg.HookCommand}
@@ -54,7 +50,6 @@ func renderExtension(cfg extensionConfig) (string, error) {
 	return strings.Replace(extensionTemplate, extensionConfigMarker, extensionConfigPrefix+string(data)+extensionConfigSuffix, 1), nil
 }
 
-// writeExtension renders cfg to path, private to this user since it holds the relay's token.
 func writeExtension(path string, cfg extensionConfig) (string, error) {
 	text, err := renderExtension(cfg)
 	if err != nil {
@@ -63,8 +58,6 @@ func writeExtension(path string, cfg extensionConfig) (string, error) {
 	return path, relayexport.WriteOwn(path, []byte(text), 0o600)
 }
 
-// readExtensionConfig is the configuration an extension file was written with: the JSON
-// on its config line, version 1 (the config's shape, the same at every wire version).
 func readExtensionConfig(data []byte) (*extensionConfig, bool) {
 	_, rest, ok := strings.Cut(string(data), extensionConfigPrefix)
 	if !ok {
@@ -78,9 +71,6 @@ func readExtensionConfig(data []byte) (*extensionConfig, bool) {
 	return &cfg, true
 }
 
-// refreshExtension re-splices an installed Pi extension's configuration into this build's
-// template, an earlier wire version's included, and puts this terma in place of a hook
-// command that names a bare terma or one that is gone.
 func refreshExtension() (string, bool, error) {
 	path, err := extensionFile()
 	if err != nil {

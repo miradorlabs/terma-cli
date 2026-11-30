@@ -15,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// Options configures one Upload run.
 type Options struct {
 	StateDir         string
 	Profile          string
@@ -37,14 +36,12 @@ type Options struct {
 	UserIDFor        func(team routing.Team, endpoint string) string
 	TeamLabel        func(team routing.Team) string
 	Since            time.Time
-	// ActiveWindow is how recently a session's files may have changed for it to be left
-	// out as still in progress; nil means DefaultActiveWindow, and zero leaves none out.
 	ActiveWindow     *time.Duration
 	MaxReqBytes      int
 	DryRun           bool
-	RetryFailed      bool // re-send sessions a team rejected before, with the in-progress ones
-	PlanFirst        bool // plan all teams before sending and emit plan (--json-stream only)
-	FailOnSignInLost bool // abort with SignInLostError on lost sign-in (--json-stream only)
+	RetryFailed      bool
+	PlanFirst        bool
+	FailOnSignInLost bool
 	CheckSignInLost  func(ctx context.Context, account string) error
 	Now              func() time.Time
 	Progress         func(ProgressEvent)
@@ -57,21 +54,17 @@ type routeSessionPlan struct {
 	source         agents.HistorySource
 	records        int
 	estimatedBytes int64
-	sourceBytes    int64 // the session's files on disk, as the plan reports them
-	overall        int   // 1-based position across every team's plan, 0 before the plan
+	sourceBytes    int64
+	overall        int
 }
 
 type routeBucket struct {
 	team     routing.Team
 	label    string
 	sessions map[string]*routeSessionPlan
-	rejected int // sessions the server rejected permanently in a row
+	rejected int
 }
 
-// Upload discovers past local sessions across all registered HistorySource agents, splits
-// and routes every segment by its recorded working directory, checks server holdings per
-// destination team, filters records through the relay content filter, and streams OTLP
-// log chunks serially at 2 MiB/s per route while maintaining per-route resume state.
 func Upload(ctx context.Context, opts Options) (Summary, error) {
 	sum := newSummary(opts.DryRun)
 	nowFn := opts.Now
@@ -180,8 +173,6 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		})
 	}
 
-	// Plan-first (--json-stream): every team's plan and server holdings are known before
-	// the first session is sent, so the plan line can say how much is left in all.
 	works := make([]*routeWork, 0, len(enrollmentIDs))
 	for _, eid := range enrollmentIDs {
 		if err := ctx.Err(); err != nil {
@@ -341,7 +332,6 @@ func discoverAndPlan(
 				records    int
 			}
 			var segSums []segSummary
-			// Pass 1 never retains protobuf payloads in memory (even on --dry-run).
 			err := src.ReadHistory(ctx, f, agents.HistoryReadOptions{IncludeSupplemental: false}, func(seg agents.HistorySegment) error {
 				if err := ctx.Err(); err != nil {
 					return err
@@ -403,7 +393,6 @@ func discoverAndPlan(
 				sum.addSkippedSession(statSkip, 1)
 				continue
 			}
-			// Pass 2 (bounded memory) streams segments one at a time for dry-run estimates.
 			byRoute, merr := measureDryRunSession(ctx, opts, src, f, key, resolver, existingStates, resumableByRoute, userIDFor, sum)
 			if merr != nil {
 				if errors.Is(merr, context.Canceled) {

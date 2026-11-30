@@ -16,29 +16,16 @@ import (
 	"time"
 )
 
-// The out-of-band captures of the harnesses with no plain profile turn here: one scenario each,
-// Test<Harness>ProfileEgress, runs one turn of the build's defaults behind the recording proxy,
-// with what the sandbox's own setup turns off for its other scenarios turned back on (Gemini's
-// usage statistics and update checks, OpenCode's autoupdate and sharing, DeepSeek's session
-// telemetry, Pi's --offline), and none of terma's plugins, whose traffic is terma's. The same
-// turn's files, the hooks a harness runs itself (Gemini's), and the build's executable and help
-// are recorded beside its egress. Copilot CLI's runs against a provider of the user's (BYOK), the
-// fixture; its signing is recorded by TestCopilotProfileBinary, which takes no turn.
-
-// otherProfile is how one harness's out-of-band profile turn is taken.
 type otherProfile struct {
 	program     string
 	isModelCall func(*http.Request) bool
 	provider    func(calls *atomic.Int32) http.Handler
-	// setup points sb's harness at the provider at url, as its defaults otherwise have it.
-	setup func(sb *Sandbox, url string)
-	// run takes the turn and returns the command line it ran, the prompt left out.
-	run func(t *testing.T, sb *Sandbox, b Binary) []string
-	// exclude are the files setup wrote, as StorageOptions name them.
-	exclude []string
-	kinds   []StorageKind
-	rewrite []StorageRewrite
-	hooks   bool
+	setup       func(sb *Sandbox, url string)
+	run         func(t *testing.T, sb *Sandbox, b Binary) []string
+	exclude     []string
+	kinds       []StorageKind
+	rewrite     []StorageRewrite
+	hooks       bool
 }
 
 func profileOtherOutOfBand(t *testing.T, b Binary, h otherProfile) {
@@ -75,7 +62,6 @@ func profileOtherOutOfBand(t *testing.T, b Binary, h otherProfile) {
 	RecordHelpTree(t, b, sb.termaEnv(), h.program)
 }
 
-// runProfileCommand runs b with args in dir, in env, and fails t if it fails.
 func runProfileCommand(t *testing.T, b Binary, dir string, env []string, args ...string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
@@ -88,7 +74,6 @@ func runProfileCommand(t *testing.T, b Binary, dir string, env []string, args ..
 	}
 }
 
-// editJSON rewrites the JSON object at path with edit.
 func editJSON(t *testing.T, path string, edit func(doc map[string]any)) {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -118,7 +103,6 @@ func TestGeminiProfileEgress(t *testing.T) {
 			provider:    func(calls *atomic.Int32) http.Handler { return geminiProvider(calls, "", nil) },
 			setup: func(sb *Sandbox, url string) {
 				sb.UseGemini(url)
-				// The API-key login stays; usage statistics and update checks are Gemini's defaults.
 				editJSON(t, filepath.Join(sb.Home, ".gemini", "settings.json"), func(doc map[string]any) {
 					delete(doc, "privacy")
 					delete(doc, "general")
@@ -135,15 +119,12 @@ func TestGeminiProfileEgress(t *testing.T) {
 				{regexp.MustCompile(`/chats/`), "transcript"},
 				{regexp.MustCompile(`^<home>/\.gemini/tmp/[^/]+/logs\.json$`), "history"},
 			},
-			// A chat's file ends in the first eight hex digits of its session's id.
 			rewrite: []StorageRewrite{{regexp.MustCompile(`^(session-<time>-)[0-9a-f]{8}(\.jsonl?)$`), "${1}<id>${2}"}},
 			hooks:   true,
 		})
 	})
 }
 
-// geminiHooksExtension writes terma's Gemini extension, its hooks calling the recording shim,
-// as terma's setup has them call terma.
 func (sb *Sandbox) geminiHooksExtension() {
 	shim := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma")
 	hooks := map[string]any{}
@@ -245,7 +226,6 @@ func TestDshProfileEgress(t *testing.T) {
 			provider:    func(calls *atomic.Int32) http.Handler { return claudeWorkloadProvider(calls, nil, false) },
 			setup: func(sb *Sandbox, url string) {
 				sb.UseDsh(url)
-				// DeepSeek's own session telemetry is on by default.
 				sb.ExtraEnv = slices.DeleteFunc(sb.ExtraEnv, func(kv string) bool { return strings.HasPrefix(kv, "DSH_TELEMETRY_MODE=") })
 			},
 			run: func(t *testing.T, sb *Sandbox, b Binary) []string {
@@ -257,10 +237,6 @@ func TestDshProfileEgress(t *testing.T) {
 	})
 }
 
-// TestCopilotProfileEgress: `copilot -p` against the Anthropic Messages fixture (BYOK, as
-// TestCopilotProfile), with auto-update and the CLI's own telemetry as their defaults have them:
-// what a build sends besides its model requests when it is pointed at a provider of the user's.
-// The build under test still runs: the proxy forwards no update.
 func TestCopilotProfileEgress(t *testing.T) {
 	forEachCopilotBuild(t, func(t *testing.T, b Binary) {
 		profileOtherOutOfBand(t, b, otherProfile{
@@ -281,10 +257,6 @@ func TestCopilotProfileEgress(t *testing.T) {
 	})
 }
 
-// TestCopilotProfileTelemetry records how each Copilot CLI build exports its own telemetry, with
-// the exporter terma's launch sets (internal/agents/copilot LaunchEnv: OTel on, OTLP over
-// http/json, message content captured) pointed at the timing receiver, in a BYOK turn against the
-// fixture, as TestClaudeProfileTelemetry does for Claude Code.
 func TestCopilotProfileTelemetry(t *testing.T) {
 	forEachCopilotBuild(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -307,8 +279,6 @@ func TestCopilotProfileTelemetry(t *testing.T) {
 	})
 }
 
-// TestCopilotProfileBinary records each Copilot CLI build's executable, its signing and its
-// help, with no turn: as TestClaudeProfileBinary, for a backfill of many builds' facts.
 func TestCopilotProfileBinary(t *testing.T) {
 	if !Enabled() {
 		t.Skip("live tests run only with TERMA_E2E=1")
@@ -326,9 +296,6 @@ func TestCopilotProfileBinary(t *testing.T) {
 	}
 }
 
-// TestGeminiProfileTelemetry records how each Gemini CLI build exports its own telemetry, with
-// the exporter the field census's direct runs use (UseGeminiDirect), as
-// TestClaudeProfileTelemetry does for Claude Code.
 func TestGeminiProfileTelemetry(t *testing.T) {
 	forEachGemini(t, func(t *testing.T, b Binary) {
 		track(t)

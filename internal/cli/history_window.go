@@ -17,21 +17,17 @@ import (
 )
 
 const (
-	// maxActiveWindowDays bounds --active-window (100 years, well inside time.Duration's ~292 years).
 	maxActiveWindowDays = 100 * 365
 	maxActiveWindow     = maxActiveWindowDays * 24 * time.Hour
 )
 
-// The error codes a --json-stream run reports, each with an exit code of its own.
 const (
-	historyErrUploadRunning = "upload_running" // another upload holds this profile's lock
-	historyErrNotSetUp      = "not_set_up"     // no `terma setup` yet, or set up for another account
-	historyErrSignedOut     = "signed_out"     // not signed in, or the sign-in was lost or retired
-	historyErrFailed        = "failed"         // anything else; exit code 1
+	historyErrUploadRunning = "upload_running"
+	historyErrNotSetUp      = "not_set_up"
+	historyErrSignedOut     = "signed_out"
+	historyErrFailed        = "failed"
 )
 
-// historyError is a failure of `terma history upload` with its --json-stream code. Its
-// message is the one text mode prints.
 type historyError struct {
 	code string
 	exit int
@@ -41,7 +37,6 @@ type historyError struct {
 func (e *historyError) Error() string { return e.err.Error() }
 func (e *historyError) Unwrap() error { return e.err }
 
-// historyErrorOf is err's code and exit code.
 func historyErrorOf(err error) (code string, exit int) {
 	if he, ok := errors.AsType[*historyError](err); ok {
 		return he.code, he.exit
@@ -49,8 +44,6 @@ func historyErrorOf(err error) (code string, exit int) {
 	return historyErrFailed, 1
 }
 
-// parseHistorySince parses --since as a positive relative window (e.g. 90d, 24h) or an
-// absolute date/timestamp (2006-01-02 or RFC3339).
 func parseHistorySince(spec string, now time.Time) (time.Time, error) {
 	s := strings.TrimSpace(spec)
 	if s == "" {
@@ -78,9 +71,6 @@ func parseHistorySince(spec string, now time.Time) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("invalid --since %q: use a duration like 90d or 48h, or a date like 2026-08-01", spec)
 }
 
-// parseHistoryActiveWindow parses --active-window as a non-negative whole-second window
-// (1h, 90m, 30s, 2d, or 0) up to maxActiveWindow. Decimal values (e.g. 1.5h) and
-// non-whole-second durations are refused so active_window_seconds is always exact.
 func parseHistoryActiveWindow(spec string) (time.Duration, error) {
 	s := strings.TrimSpace(spec)
 	if strings.Contains(s, ".") {
@@ -116,9 +106,6 @@ func parseHistoryActiveWindow(spec string) (time.Duration, error) {
 	return d, nil
 }
 
-// historyUsageError reports arguments `history upload` does not take. A --json-stream run
-// ends with an error line, as every other failure of one does. Flags are read up to the
-// one refused, so --json-stream after it is looked for in the process's arguments.
 func historyUsageError(cmd *cobra.Command, jsonStream bool, err error) error {
 	if !jsonStream && !argsAskForJSONStream(cmd.Flags(), os.Args[1:]) {
 		return err
@@ -129,10 +116,7 @@ func historyUsageError(cmd *cobra.Command, jsonStream bool, err error) error {
 	return s.exitError(ret)
 }
 
-// argsAskForJSONStream reports whether args set --json-stream as a flag: not as the value of
-// another of flags' flags that takes one, and not set to false.
 func argsAskForJSONStream(flags *pflag.FlagSet, args []string) bool {
-	// takesValue reports whether the flag a names reads the next argument as its value.
 	takesValue := func(a string) bool {
 		var f *pflag.Flag
 		switch {
@@ -187,9 +171,6 @@ func checkStreamSignIn(dir, profile string) error {
 	return nil
 }
 
-// confirmSignInLost re-reads the profile's stored sign-in before reporting signed_out.
-// A replacement valid sign-in, another account, or an environment mismatch returns nil so
-// it is not misclassified as a lost sign-in.
 func confirmSignInLost(dir, profile, authURL string) func(context.Context, string) error {
 	return func(_ context.Context, account string) error {
 		ident, err := auth.LoadIdentity(dir, profile)

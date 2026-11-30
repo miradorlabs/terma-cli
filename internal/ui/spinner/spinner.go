@@ -1,5 +1,3 @@
-// Package spinner animates terma's mark beside a line of text while a command waits;
-// anywhere but a terminal a person watches, every method is a no-op.
 package spinner
 
 import (
@@ -24,9 +22,6 @@ type frame struct {
 	leftShade, rightShade shade
 }
 
-// frames animates Terma's 2x2 mark across two half-block cells (~1:1 square footprint),
-// starting on the signature diagonal (▀▄) and sweeping clockwise through bright, brand,
-// and muted violet tones so the mark stays crisp on both dark and light terminals.
 var frames = []frame{
 	{"▀", "▄", shadeBright, shadeBrand},
 	{"▀", "▀", shadeBrand, shadeBright},
@@ -40,7 +35,6 @@ var frames = []frame{
 
 const interval = 100 * time.Millisecond
 
-// Spinner animates one line of text in place. Zero value is inert; use New.
 type Spinner struct {
 	w io.Writer
 	p style.Palette
@@ -53,7 +47,6 @@ type Spinner struct {
 	active bool
 }
 
-// New returns a spinner that draws on w only when w is a terminal.
 func New(w io.Writer) *Spinner {
 	if !style.Terminal(w) {
 		return &Spinner{}
@@ -61,7 +54,6 @@ func New(w io.Writer) *Spinner {
 	return &Spinner{w: w, p: style.For(w)}
 }
 
-// Start begins animating beside text, or changes the text of a running spinner.
 func (s *Spinner) Start(text string) {
 	if s.w == nil {
 		return
@@ -83,7 +75,6 @@ func (s *Spinner) Start(text string) {
 	go s.run(s.stop, s.done, s.redraw)
 }
 
-// Stop ends the animation and clears its line, returning once the last frame is gone.
 func (s *Spinner) Stop() {
 	if s.w == nil {
 		return

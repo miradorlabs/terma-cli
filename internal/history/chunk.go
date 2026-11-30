@@ -17,37 +17,25 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// MaxRequestBytes caps each OTLP /v1/logs request body at 3.5 MiB so requests stay safely
-// beneath the ingest gateway's 4 MiB limit.
 const MaxRequestBytes = 3584 << 10
 
-// TargetChunkBytes is the size a chunk aims for: the ingest gateway reads a request body for
-// at most 30 s, and a request this size clears that at about 140 kbit/s of upload, where a
-// MaxRequestBytes one needs about 1 Mbit/s. Only a chunk holding one larger record exceeds it.
 const TargetChunkBytes = 512 << 10
 
-// Chunk is one marshaled OTLP protobuf payload ready to send to Path (/v1/logs or /v1/traces).
 type Chunk struct {
 	Path    string
 	Body    []byte
 	Records int
 }
 
-// PreparedSegment holds the filtered and stamped OTLP log and trace batches for one segment.
 type PreparedSegment struct {
 	Logs   *logspb.LogsData
 	Traces *tracepb.TracesData
 }
 
-// Empty reports whether p contains neither log records nor trace spans.
 func (p PreparedSegment) Empty() bool {
 	return p.Logs == nil && p.Traces == nil
 }
 
-// PrepareSegment applies the destination team's content policy and resource stamps to one
-// transcript segment, preserving terma.session.historical=true on every resource, log
-// record, and span. Native logs and traces pass through the relay's ContentFilter;
-// supplemental terma-scoped records are filtered per event kind according to the team policy.
 func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol config.Policy, stamp relay.StampOptions) (PreparedSegment, int) {
 	prompts, toolContent := pol.Content()
 	stamp.IncludeToolContent = toolContent
@@ -106,9 +94,6 @@ func PrepareSegment(seg agents.HistorySegment, filter *relay.ContentFilter, pol 
 	return out, total
 }
 
-// stampSupplemental applies terma resource metadata and checkout stamps to supplemental
-// terma-scoped log batches, normalizing file-touch records to the checkout and stripping
-// local checkout paths when toolContent is withheld.
 func stampSupplemental(msg *logspb.LogsData, opts relay.StampOptions) {
 	relay.StampLogs(msg, opts)
 	var keptRL []*logspb.ResourceLogs
@@ -221,9 +206,6 @@ func prepareSegmentForUpload(seg agents.HistorySegment, filter *relay.ContentFil
 	return prepared, total
 }
 
-// TrimLogsAfter drops log records newer than maxRecordTime when resuming a transcript
-// modified after an interrupted upload (turns added later are already handled by live
-// collection) and returns the number of records kept.
 func TrimLogsAfter(msg *logspb.LogsData, maxRecordTime time.Time) int {
 	if msg == nil {
 		return 0
@@ -268,10 +250,6 @@ func logRecordTime(lr *logspb.LogRecord) time.Time {
 	return time.Time{}
 }
 
-// ChunkWriter streams prepared OTLP log and trace batches into bounded protobuf chunks
-// (<= maxBytes), emitting each completed chunk via onChunk so peak memory stays bounded to
-// one chunk per signal at a time. A chunk with more than one record also stays at or under
-// target.
 type ChunkWriter struct {
 	maxBytes   int
 	target     int
@@ -282,7 +260,6 @@ type ChunkWriter struct {
 	traces     *traceChunker
 }
 
-// NewChunkWriter constructs a streaming OTLP chunk writer bounded by maxBytes.
 func NewChunkWriter(maxBytes int, onChunk func(Chunk) error) *ChunkWriter {
 	if maxBytes <= 0 {
 		maxBytes = MaxRequestBytes
@@ -297,9 +274,6 @@ func NewChunkWriter(maxBytes int, onChunk func(Chunk) error) *ChunkWriter {
 	}
 }
 
-// Add appends one prepared LogsData batch, flushing completed chunks whenever adding a
-// record would take a chunk that holds records past the target, or past maxBytes. Returns
-// *PermanentError if a single record cannot fit in maxBytes.
 func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
 	for _, rl := range batch.GetResourceLogs() {
 		resOverhead := proto.Size(rl.Resource) + len(rl.SchemaUrl) + 32
@@ -324,7 +298,6 @@ func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
 				if activeSL == nil {
 					grow += scopeOverhead
 				}
-				// The soft target is judged on the estimate; maxBytes, below, on the exact size.
 				if w.target < w.maxBytes && w.curRecords > 0 && w.estBytes+grow > w.target {
 					if err := w.flushLogs(); err != nil {
 						return err
@@ -336,8 +309,6 @@ func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
 				}
 				activeSL.LogRecords = append(activeSL.LogRecords, lr)
 				w.estBytes += recSize
-				// Only run exact proto.Size(w.cur) when our conservative upper-bound
-				// estimate crosses maxBytes, resyncing estBytes when w.cur still fits.
 				if w.estBytes <= w.maxBytes {
 					w.curRecords++
 					continue
@@ -347,7 +318,6 @@ func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
 					w.curRecords++
 					continue
 				}
-				// Undo append and flush current batch if it already has records.
 				activeSL.LogRecords = activeSL.LogRecords[:len(activeSL.LogRecords)-1]
 				if len(activeSL.LogRecords) == 0 {
 					w.cur.ResourceLogs = w.cur.ResourceLogs[:len(w.cur.ResourceLogs)-1]
@@ -375,7 +345,6 @@ func (w *ChunkWriter) Add(batch *logspb.LogsData) error {
 	return nil
 }
 
-// Flush marshals and emits any remaining buffered trace spans and log records.
 func (w *ChunkWriter) Flush() error {
 	if w.traces != nil {
 		if err := w.traces.flush(); err != nil {

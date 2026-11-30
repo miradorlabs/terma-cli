@@ -10,13 +10,6 @@ import (
 	"time"
 )
 
-// Claude Desktop's Code tab through the relay (claude_desktop.go for the launch): the
-// build Desktop pins, started the way Desktop starts it, with the exporter only in
-// the user's settings — where `terma relay setup` put it. On one relay, a session in
-// the admitted repository, one in a worktree Desktop's "use worktree" mode would create
-// (<repo>/.claude/worktrees/<name>, a linked worktree), and a personal one: the first
-// two reach their project with its key, under Desktop's own service name, and the
-// personal one reaches nothing.
 func TestRelayClaudeDesktop(t *testing.T) {
 	forEachClaudeDesktop(t, func(t *testing.T, b Binary) {
 		Proves(t, "claude-desktop", b.Version, "relay.desktop")
@@ -29,7 +22,6 @@ func TestRelayClaudeDesktop(t *testing.T) {
 		defer provider.Close()
 		sb.ClaudeBaseURL = provider.URL
 
-		// A linked worktree is admitted by its main repository's origin.
 		wt := filepath.Join(sb.Repo, ".claude", "worktrees", "desk")
 		sb.git("worktree", "add", "-q", "-b", "claude/desk", wt)
 		personal := filepath.Join(sb.Dir, "personal")
@@ -47,7 +39,7 @@ func TestRelayClaudeDesktop(t *testing.T) {
 		for (len(reached(sb.Receiver)[repoSID]) == 0 || len(reached(sb.Receiver)[wtSID]) == 0) && time.Now().Before(deadline) {
 			time.Sleep(time.Second)
 		}
-		time.Sleep(8 * time.Second) // past the hold: the personal session is dropped by now
+		time.Sleep(8 * time.Second)
 		got := reached(sb.Receiver)
 		for name, sid := range map[string]string{"repository": repoSID, "worktree": wtSID} {
 			if r := got[sid]; !maps.Equal(r, asPerson(sb.ProjectID)) {

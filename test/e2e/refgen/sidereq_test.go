@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// A snapshot published while an empty side_requests was left out reads as observed and empty
-// where its first turn was captured, and stays not observed where it was not.
 func TestLoadEmptySideRequests(t *testing.T) {
 	dir := t.TempDir()
 	versions := filepath.Join(dir, "claude", "versions")
@@ -34,7 +32,6 @@ func TestLoadEmptySideRequests(t *testing.T) {
 	}
 }
 
-// A platform a build's files were traced on is one it was captured on.
 func TestPlatformsIncludeTraces(t *testing.T) {
 	s := &Snapshot{Platform: "darwin/arm64", Filesystem: map[string]any{"linux/amd64": map[string]any{}, "darwin/arm64": map[string]any{}}}
 	if got := platformsOf(s); len(got) != 2 || got[0] != "darwin/arm64" || got[1] != "linux/amd64" {

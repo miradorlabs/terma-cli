@@ -17,10 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// normalizeFilesTouched resolves each edited file path on a terma.files.touched record to
-// its own git checkout (handling sibling linked worktrees while dropping nested checkouts of
-// other repositories), converts paths to checkout-relative slash form, and stamps
-// terma.checkout.id via hookrun.CheckoutID when the checkout exists on disk.
 func normalizeFilesTouched(lr *logspb.LogRecord, checkout relay.CheckoutInfo) []*logspb.LogRecord {
 	if checkout.Origin == "" {
 		return nil
@@ -95,7 +91,6 @@ func normalizeFilesTouched(lr *logspb.LogRecord, checkout relay.CheckoutInfo) []
 				}
 				continue
 			}
-			// Existing directory outside git: never attribute to the session's repository.
 			if _, err := os.Stat(filepath.Dir(abs)); err == nil {
 				continue
 			}

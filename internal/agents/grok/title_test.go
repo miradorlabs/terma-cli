@@ -11,12 +11,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// captureSessions is the group folder of the captured transcript paths: each payload names
-// ~/.grok/sessions/<encoded cwd>/<session>/updates.jsonl.
 var captureSessions = regexp.MustCompile(`/home/dev/\.grok/sessions/[^/"]+/`)
 
-// titled replays fixture with every transcript path moved under a sessions folder of the test's
-// own, where summaries[<session>] is written as that session's summary.json.
 func titled(t *testing.T, fixture string, summaries map[string]string, o replayOpts) *replayRun {
 	t.Helper()
 	dir := t.TempDir()
@@ -34,7 +30,6 @@ func titled(t *testing.T, fixture string, summaries map[string]string, o replayO
 	return replay(t, fixture, o)
 }
 
-// titles are the names spooled, as "<session> <title>".
 func (r *replayRun) titles(t *testing.T) []string {
 	t.Helper()
 	var out []string
@@ -50,9 +45,6 @@ func (r *replayRun) titles(t *testing.T) []string {
 
 const forkSession = "01a20a05-009b-7230-b3e5-fa045ca9d84d"
 
-// The name grok gave a session goes once, from its first Stop, however many Stops and the
-// SessionEnd read it again; a summary grok has not titled yet, or one terma cannot read, sends
-// nothing.
 func TestTitleGoesOnceFromTheSummary(t *testing.T) {
 	run := titled(t, "headless_fork_2_fork_session", map[string]string{
 		forkSession: `{"info":{"id":"` + forkSession + `"},"session_summary":"x","generated_title":"  Fix the login bug  ","num_messages":3}`,
@@ -78,7 +70,6 @@ func TestTitleGoesOnceFromTheSummary(t *testing.T) {
 	})
 }
 
-// A rename is a new name: it goes at the next Stop.
 func TestTitleRenameGoesAgain(t *testing.T) {
 	dir := t.TempDir()
 	summary := filepath.Join(dir, "g", forkSession, "summary.json")
@@ -99,7 +90,6 @@ func TestTitleRenameGoesAgain(t *testing.T) {
 	}
 }
 
-// A subagent's session is not titled; its parent is.
 func TestTitleNamesNoSubagent(t *testing.T) {
 	run := titled(t, "headless_subagent_worktree", map[string]string{
 		worktreeParent: `{"generated_title":"Parent task"}`,
@@ -110,8 +100,6 @@ func TestTitleNamesNoSubagent(t *testing.T) {
 	}
 }
 
-// The name restates the first prompt: with grok not among the developer's agents it is not
-// spooled. The policy's prompt switch is delivery's (internal/delivery).
 func TestTitleNeedsConsent(t *testing.T) {
 	run := titled(t, "headless_fork_2_fork_session", map[string]string{forkSession: `{"generated_title":"Fix the login bug"}`},
 		replayOpts{agents: []string{"claude"}})
@@ -120,8 +108,6 @@ func TestTitleNeedsConsent(t *testing.T) {
 	}
 }
 
-// Only the session's own updates.jsonl leads to a summary: a transcript path of another shape,
-// or another session's, names none.
 func TestTitleReadsOnlyTheSessionsOwnSummary(t *testing.T) {
 	for name, path := range map[string]string{
 		"another session": "g/01a20a05-ffff-7230-b3e5-fa045ca9d84d/updates.jsonl",

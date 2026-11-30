@@ -9,7 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// testCommand is a machine-wide hook entry's command, as setup writes it.
 var testCommand = hookmgr.UserHookCommand("/opt/terma/bin/terma")
 
 func TestCursorHooksMergeKeepsUnknownKeysAndUserHooks(t *testing.T) {
@@ -69,8 +68,6 @@ func TestCursorHooksMergeKeepsUnknownKeysAndUserHooks(t *testing.T) {
 	}
 }
 
-// The version is not ownership evidence: the same value could have existed before
-// install or arrived from a colleague, so uninstall removes commands and keeps it.
 func TestCursorUninstallPreservesSchemaVersion(t *testing.T) {
 	t.Parallel()
 	for _, before := range []string{"", `{"version":1}`, `{"version":42}`} {
@@ -114,7 +111,6 @@ func TestCursorHooksRefusesMalformedFile(t *testing.T) {
 	}
 }
 
-// Capture continues through follow-up loops without changing anyone else's limit.
 func TestCursorObservationHooksPreserveUserPolicy(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -135,7 +131,6 @@ func TestCursorObservationHooksPreserveUserPolicy(t *testing.T) {
 	if string(doc.Hooks["stop"][0]["loop_limit"]) != "2" || string(doc.Hooks["stop"][1]["loop_limit"]) != "null" {
 		t.Fatal(doc.Hooks["stop"])
 	}
-	// subagentStop has the same five-loop default; only stop-shaped hooks get the null.
 	if string(doc.Hooks["subagentStop"][0]["loop_limit"]) != "null" || doc.Hooks["afterAgentResponse"][0]["loop_limit"] != nil {
 		t.Fatal(doc.Hooks["subagentStop"], doc.Hooks["afterAgentResponse"])
 	}

@@ -9,7 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// geminiHookInput is a hook's stdin; session_id is the session.id its telemetry carries.
 type geminiHookInput struct {
 	SessionID string          `json:"session_id"`
 	Cwd       string          `json:"cwd"`
@@ -48,7 +47,6 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// prompt is BeforeAgent: reading the payload lets dispatch claim the session from it.
 func prompt(_ context.Context, env hookrun.Env) error {
 	_, _ = readGeminiInput(env)
 	return nil
@@ -81,7 +79,6 @@ func afterTool(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// sessionEnd clears the active session; manifests stay for the commit to come.
 func sessionEnd(ctx context.Context, env hookrun.Env) error {
 	in, ok := readGeminiInput(env)
 	if !ok {

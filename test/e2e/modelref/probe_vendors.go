@@ -7,18 +7,11 @@ import (
 	"time"
 )
 
-// Each vendor's probe cases. The plain request asks for one short word, so an accepted case
-// costs a few input tokens and at most maxProbeOutput output tokens; a refused one costs
-// nothing. The cases are the parameters a coding agent sets (sampling, thinking and effort,
-// forced tool use, structured output, the output limit) and the ones a vendor has changed
-// before.
-
 const (
 	probePrompt    = "Reply with the word ok."
 	maxProbeOutput = 16
 )
 
-// probeTool is a function tool for the tool-choice cases.
 var probeTool = map[string]any{
 	"name":        "get_time",
 	"description": "Returns the current time in a time zone.",
@@ -31,7 +24,6 @@ var probeSchema = map[string]any{
 	"additionalProperties": false,
 }
 
-// overLimit is one token over the model's stated output limit, 0 where none is stated.
 func overLimit(m *Snapshot) int64 {
 	if n, ok := m.Facts[factMaxOutput].(int64); ok {
 		return n + 1
@@ -218,8 +210,6 @@ func xaiProbe(ctx context.Context, c *client, key string, m *Snapshot) *Probes {
 	return runProbes(ctx, c, t, "POST /v1/chat/completions", time.Now().UTC())
 }
 
-// shapeOf reads a plain answer's shape from its body: the model it names under modelKey, and the
-// keys of the usage object under usageKey.
 func shapeOf(modelKey, usageKey string) func(body []byte) ResponseShape {
 	return func(body []byte) ResponseShape {
 		var r map[string]any
@@ -229,7 +219,6 @@ func shapeOf(modelKey, usageKey string) func(body []byte) ResponseShape {
 	}
 }
 
-// countFrom is the count a token-counting endpoint answered with, in its field key.
 func countFrom(resp *apiResponse, err error, key string) (int, error) {
 	if err != nil {
 		return 0, err

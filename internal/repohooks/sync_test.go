@@ -11,18 +11,15 @@ import (
 
 var now = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 
-// collecting is a validated policy of the given mode that stamps commits.
 func collecting(mode string, repositories ...string) config.Policy {
 	return config.Policy{Mode: mode, Repositories: repositories, GitHooks: true,
 		TeamID: "team_1", FetchedAt: now.Add(-time.Minute)}
 }
 
-// A claimed session installs terma's hooks only where the policy asks for them.
 func TestSyncInstallsOnlyWhereThePolicyAsks(t *testing.T) {
 	listed := collecting(config.ModeRepo, "github.com/acme/repo")
 	for name, tc := range map[string]struct {
-		policy config.Policy
-		// prepare returns the directory the session ran in.
+		policy  config.Policy
 		prepare func(t *testing.T, root, gitDir string) string
 		want    bool
 	}{
@@ -73,8 +70,6 @@ func TestSyncInstallsOnlyWhereThePolicyAsks(t *testing.T) {
 	}
 }
 
-// A policy switched off adds no hooks anywhere new and leaves the ones it added: hooks
-// never come and go with the policy.
 func TestAPolicySwitchedOffLeavesTheHooksItAdded(t *testing.T) {
 	root, gitDir := scratch(t)
 	git(t, root, "remote", "add", "origin", "git@github.com:acme/repo.git")
@@ -97,8 +92,6 @@ func TestAPolicySwitchedOffLeavesTheHooksItAdded(t *testing.T) {
 	}
 }
 
-// A repository terma never installed into is never touched, whatever the policy says: a
-// repository with its own hooks path keeps its own hooks and gets no .pre-terma.
 func TestSyncLeavesARepositoryItNeverInstalledIntoAlone(t *testing.T) {
 	root, gitDir := scratch(t)
 	git(t, root, "remote", "add", "origin", "git@github.com:acme/repo.git")
@@ -117,8 +110,6 @@ func TestSyncLeavesARepositoryItNeverInstalledIntoAlone(t *testing.T) {
 	}
 }
 
-// A core.hooksPath in git's global config means git never reads .git/hooks, so nothing
-// is installed there.
 func TestSyncSkipsARepositoryUnderAGlobalHooksPath(t *testing.T) {
 	root, gitDir := scratch(t)
 	git(t, root, "config", "--global", "core.hooksPath", filepath.Join(t.TempDir(), "hooks"))

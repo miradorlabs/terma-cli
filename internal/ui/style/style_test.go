@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// Only a terminal gets colour, never a buffer.
 func TestForABufferIsPlain(t *testing.T) {
 	t.Parallel()
 	p := For(&bytes.Buffer{})
@@ -64,11 +63,9 @@ func TestHeaderLaysInfoBesideTheLogo(t *testing.T) {
 			t.Fatalf("header missing %q:\n%s", want, h)
 		}
 	}
-	t.Logf("\n%s", h) // eyeball with -v
+	t.Logf("\n%s", h)
 }
 
-// A quoted command is drawn as one on a terminal, its backticks dropped so a copy is the
-// command alone; plain text keeps the quotes that mark it.
 func TestCommandsDrawsQuotedCommands(t *testing.T) {
 	t.Parallel()
 	const msg = "Run `source ~/.zshrc` in this terminal, then `terma update --refresh`."
@@ -86,8 +83,6 @@ func TestCommandsDrawsQuotedCommands(t *testing.T) {
 	}
 }
 
-// Highlight is the writer itself when the writer gets plain text, and a styled writer
-// keeps answering For and Terminal about the writer underneath.
 func TestHighlight(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer

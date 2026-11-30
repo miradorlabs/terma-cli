@@ -14,11 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// ConfigureRelay sends Copilot's own exporters to the local relay: the one VS Code's agent
-// host runs, from VS Code's user settings, and the CLI's, which reads only its
-// environment, through a shell function that starts it with `terma launch`. A settings or
-// startup file terma cannot write is said and left: neither stops setup, nor the other.
-// With neither pointed, the result is pending, so setup does not report the agent as exporting.
 func (a Agent) ConfigureRelay(_ context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
 	var out agents.RelayResult
 	a.configureVSCode(cfg, &out)
@@ -35,8 +30,6 @@ func (a Agent) ConfigureRelay(_ context.Context, cfg agents.RelayConfig) (agents
 func (a Agent) configureVSCode(cfg agents.RelayConfig, out *agents.RelayResult) {
 	dirs := vscodeUserDirs(false)
 	if variable, set := shellEndpoint(strings.TrimPrefix(cfg.Endpoint, "http://")); set {
-		// What an earlier setup wrote goes first, wherever a record says it is: its content
-		// switch would now serve that endpoint.
 		took := false
 		for _, path := range a.undoPaths() {
 			changed, _, err := a.disconnectVSCode(path, cfg.Token)
@@ -71,8 +64,6 @@ func (a Agent) configureVSCode(cfg agents.RelayConfig, out *agents.RelayResult) 
 			out.Notes = append(out.Notes, note)
 		}
 	}
-	// The settings stay written: they are right, and export once the variables are gone. Until
-	// then they wait on the developer, so setup does not say Copilot exports to the relay.
 	if names := shellTLS(); names != "" && len(out.Paths) > 0 {
 		out.Pending = true
 		out.Notes = append(out.Notes, names+" exported in your shell keeps Copilot in VS Code exporting to an https:// endpoint alone, so it sends nothing to the relay. Unset "+names+" where VS Code starts, then restart VS Code.")
@@ -84,7 +75,6 @@ func (a Agent) configureVSCode(cfg agents.RelayConfig, out *agents.RelayResult) 
 }
 
 func configureCLI(out *agents.RelayResult) {
-	// A CLI that is not installed has nothing to start; setup run again after it is writes this.
 	if _, err := exec.LookPath(command); err != nil {
 		return
 	}
@@ -113,9 +103,6 @@ func configureCLI(out *agents.RelayResult) {
 	}
 }
 
-// UnconfigureRelay restores VS Code's settings to what they held before setup, wherever a
-// record says setup wrote them, and takes the CLI's function out of the shell startup
-// files, each whatever becomes of the other.
 func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {
 	var out agents.RelayResult
 	var errs []error
@@ -137,15 +124,6 @@ func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayRe
 	return out, errors.Join(append(errs, err)...)
 }
 
-// RelayPointed reports whether the exporter of VS Code's agent host sends to the relay at
-// addr. It is unknown on a machine with no VS Code Copilot runs in, where only the CLI's
-// environment could say, where an endpoint in the shell keeps setup from writing the
-// settings, and where a TLS setting in the shell keeps the agent host from exporting to
-// settings that point at the relay: RelayProblem says those. Settings not written yet are
-// not pointed, TLS setting or not: setup writes them.
-// Accepted risk: an organization's Copilot telemetry policy outranks the settings and is not
-// read, so under one that manages the exporter this reports pointed while the relay gets
-// nothing. Upgrade path: read the managed configuration once its shape is known (README).
 func (Agent) RelayPointed(addr string) (pointed, known bool) {
 	dirs := vscodeUserDirs(false)
 	for _, dir := range dirs {
@@ -160,7 +138,6 @@ func (Agent) RelayPointed(addr string) (pointed, known bool) {
 	return len(dirs) > 0, len(dirs) > 0
 }
 
-// RelayProblem names what still keeps Copilot's telemetry from the relay at addr after setup.
 func (Agent) RelayProblem(addr string) (detail, fix string, ok bool) {
 	if variable, set := shellEndpoint(addr); set && len(vscodeUserDirs(false)) > 0 {
 		return variable + " is exported in your shell, and VS Code reads it ahead of its settings, so Copilot in VS Code exports where it says and not to the relay",
@@ -185,15 +162,8 @@ func (Agent) RelayProblem(addr string) (detail, fix string, ok bool) {
 	return "", "", false
 }
 
-// LaunchCommand is the Copilot CLI.
 func (Agent) LaunchCommand() string { return command }
 
-// LaunchEnv is the CLI's exporter, pointed at the relay with all content: the relay
-// withholds what the team's policy does not collect. The token rides the endpoint path, as
-// in VS Code's settings: a header would also go to a per-signal endpoint of the
-// developer's own. Those, and a file exporter, would take the export elsewhere, and a TLS
-// setting would stop it at the relay's plain HTTP, so they are cleared for this one process.
-// The CLI keeps all of these out of what it runs.
 func (Agent) LaunchEnv(cfg agents.RelayConfig) (set map[string]string, unset []string) {
 	unset = append([]string{
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",

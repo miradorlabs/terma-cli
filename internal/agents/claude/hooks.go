@@ -7,7 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-// claudeHooks are the hooks that forward each event's JSON to the binary.
 var claudeHooks = []struct {
 	Event   string
 	Matcher string
@@ -15,20 +14,14 @@ var claudeHooks = []struct {
 }{
 	{"SessionStart", "", "session-start"},
 	{"SessionEnd", "", "session-end"},
-	// Edits build the manifest; the Agent tool's response (Task in older builds) is the only place a
-	// subagent's model is named.
 	{"PostToolUse", "Edit|Write|MultiEdit|NotebookEdit|Agent|Task", "post-tool-use"},
 	{"Stop", "", "stop"},
 	{"StopFailure", "", "stop-failure"},
-	// The one hook before a turn exports anything, so the relay is up and the session claimed first.
-	// It must print nothing: its stdout goes to the model.
 	{"UserPromptSubmit", "", "user-prompt-submit"},
 	{"SubagentStart", "", "subagent-start"},
 	{"SubagentStop", "", "subagent-stop"},
 }
 
-// planUserHooks merges terma's machine-wide hooks into <configDir>/settings.json; unknown
-// keys survive byte-for-byte.
 func planUserHooks(configDir string, command func(event string) string, install bool) (hookmgr.Plan, error) {
 	return planClaude(configDir, "settings.json", command, install)
 }
@@ -47,12 +40,10 @@ func planClaude(root, path string, command func(event string) string, install bo
 		}
 		own = append(own, entry)
 	}
-	// PreToolUse ran a check this build no longer makes: refresh and teardown take it out.
 	own = append(own, hookmgr.EventHook{Event: "PreToolUse"})
 	return hookmgr.MergeEventHooks(root, hookmgr.HooksFile{Path: path}, own, install)
 }
 
-// refreshUserHooks rewrites terma's machine-wide entries in settings.json to this build's.
 func refreshUserHooks(path string) (bool, error) {
 	data, err := hookmgr.ReadFile(path)
 	if err != nil || data == nil {

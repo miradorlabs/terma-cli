@@ -9,11 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// A hook that runs after its call's result was read, and the order a conversation's events
-// leave in.
-
-// A tool whose hook runs after its result was read (agy's schedule) needs no hook for its
-// result: it goes when its batch is clean and is withheld when the batch is tainted.
 func TestAntigravityResultReadBeforeItsHookFollowsItsBatch(t *testing.T) {
 	file := excludedFile(t)
 	for _, tc := range []struct {
@@ -40,8 +35,6 @@ func TestAntigravityResultReadBeforeItsHookFollowsItsBatch(t *testing.T) {
 			if args, _ := stepContent(g.drain(), "step-2"); !args {
 				t.Error("the late hook's arguments did not go")
 			}
-			// The design's known limit (5.6): a call whose hook runs after its result was read is
-			// stamped after that result, so in the replay this tool's result comes before its call.
 			call := byID(hookruntest.Named(g.seen, semconv.TermaToolCallEvent))["step-2"]
 			result := byID(hookruntest.Named(g.seen, semconv.TermaToolResultEvent))["step-2"]
 			if !call.Time.After(result.Time) {
@@ -51,13 +44,10 @@ func TestAntigravityResultReadBeforeItsHookFollowsItsBatch(t *testing.T) {
 	}
 }
 
-// Every event of a conversation leaves strictly later than the one stamped before it, the
-// hooks' own included, and each result after its call; two PostToolUse hooks at once too.
 func TestAntigravityEventsLeaveInOrder(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.turnOne()
 	g.drain()
-	// The session start sorts before the first turn's prompt.
 	if len(g.seen) < 2 || g.seen[0].Name != semconv.TermaSessionStartEvent || g.seen[1].Name != semconv.TermaUserMessageEvent {
 		t.Errorf("the conversation opens with %v", hookruntest.Names(g.seen))
 	}
@@ -69,7 +59,6 @@ func TestAntigravityEventsLeaveInOrder(t *testing.T) {
 		last = e.Time
 	}
 
-	// Two calls of a parallel batch whose hooks run at once.
 	p := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	batch := `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-20T16:51:47Z","model":"gemini-3.8-flash-low","input_tokens":5,"cache_read_tokens":0,"output_tokens":1,"tool_calls":[{"name":"run_command","args":{"CommandLine":"made-up"}},{"name":"run_command","args":{"CommandLine":"made-up"}}]}`
 	p.lines = []string{p.lines[0], batch}

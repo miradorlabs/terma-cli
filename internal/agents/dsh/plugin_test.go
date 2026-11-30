@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// The plugin is private (it holds the relay's token), carries its configuration, and is
-// inserted into dsh's home patch once, after whatever the developer's patch holds.
 func TestWritePluginInsertsItselfOnce(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DSH_HOME", home)
@@ -45,7 +43,6 @@ func TestWritePluginInsertsItselfOnce(t *testing.T) {
 	}
 }
 
-// Removing the plugin takes out only terma's insert, and the patch with it when nothing else was there.
 func TestRemovePluginTakesOutItsInsert(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DSH_HOME", home)

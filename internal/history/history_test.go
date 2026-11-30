@@ -166,7 +166,7 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.
 	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	repoB := initTestGitRepo(t, "https://github.com/org-b/repo-b.git")
-	deletedDir := filepath.Join(t.TempDir(), "gone-work-repo") // does not exist on disk!
+	deletedDir := filepath.Join(t.TempDir(), "gone-work-repo")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
 	st := routing.State{
@@ -181,7 +181,6 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.
 				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/repo-b"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", TeamID: "team-b", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 			{
-				// Personal collects everything the org teams do not list — deletedDir MUST NOT leak here!
 				EnrollmentID: "enr-personal", TeamID: "team-personal", OrganizationID: "org-personal", Personal: true, AuthURL: "https://auth.example.com",
 				Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-personal", TeamID: "team-personal", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
@@ -251,7 +250,6 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.
 
 func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 	t.Parallel()
-	// 1. Verify 125 session IDs split into chunks of <= 50 and filter length <= 3800 (< 4096).
 	var ids []string
 	for i := range 125 {
 		ids = append(ids, fmt.Sprintf("sess-%03d-abcdef0123456789", i))
@@ -269,8 +267,6 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 		}
 	}
 
-	// 2. Real APIHoldingsChecker hitting httptest GET /v1/ai/sessions with pagination + two orgs:
-	// Org A holds sess-held (sent live weeks ago with no local claim) and returns 503 on Org C (fail closed!).
 	var mu sync.Mutex
 	seenFilters := map[string][]string{}
 	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -305,7 +301,6 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 			})
 			return
 		}
-		// team-b holds nothing -> sess-old-live MUST still upload to team-b!
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"project_id": proj,
 			"sessions":   []any{},
@@ -368,7 +363,6 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 			}, api.Options{Version: "test", ProjectID: teamID})
 		},
 	}
-	// Note: api.Client only sends X-Mirador-Project when apiKey==""; override via custom checker wrapping apiSrv with user cred:
 	checker.ClientFor = func(teamID string) (*api.Client, error) {
 		cfg := &config.Config{APIURL: apiSrv.URL, AuthURL: "https://auth.example.com", Dir: stateDir, ProfileName: "default"}
 		cred := newTestUserCred("https://auth.example.com", now)
@@ -437,10 +431,8 @@ func TestRestrictivePolicyFiltersContentAndKeepsHistoricalMarker(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// Restrictive policy: IncludePrompts=false, IncludeToolContent=false.
 	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", false, false)
 	seg := makeNativeSegment("claude", "s-redacted", repoA, "SECRET_USER_PROMPT", now.Add(-3*time.Hour))
-	// Add tool_input and supplemental reply that must both be withheld!
 	seg.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords[0].Attributes = append(
 		seg.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords[0].Attributes,
 		&commonpb.KeyValue{Key: "tool_input", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: `{"cmd":"SECRET_CMD"}`}}},
@@ -515,7 +507,6 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
 
-	// Session 1 spans 2 chunks (using small MaxReqBytes); cancel context after chunk 1 to test resume!
 	makeTwoChunkSeg := func(sid string) agents.HistorySegment {
 		seg := makeNativeSegment("claude", sid, repoA, strings.Repeat("A", 500), now.Add(-5*time.Hour))
 		rec2 := proto.CloneOf(seg.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords[0])
@@ -584,12 +575,11 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 				Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: account, tokens: []string{"tok"}}, BytesPerSec: 1 << 30,
 			},
 			EndpointFor: func(string) string { return srv.URL },
-			MaxReqBytes: 1650, // forces s-interrupted (2 records ~1400B + ~600B) into 2 chunks
+			MaxReqBytes: 1650,
 			Now:         func() time.Time { return now },
 		}
 	}
 
-	// Run 1: interrupts after chunk 1 of s-interrupted.
 	sum1, err1 := Upload(runCtx, makeOpts("acc1", stubHoldings{}))
 	if !errors.Is(err1, context.Canceled) || !sum1.Interrupted {
 		t.Fatalf("run 1 = (%+v, %v), want Interrupted + context.Canceled", sum1, err1)
@@ -599,11 +589,6 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 		t.Fatalf("after interrupt state = %+v (found=%v err=%v), want s-interrupted in_progress", loaded, found, err)
 	}
 
-	// Run 2: resume! Server holdings claims s-interrupted is ALREADY held (because chunk 1 landed),
-	// AND s-bad returns OTLP partial_success rejection.
-	// Expected:
-	// - s-interrupted resumes FIRST and SKIPS holdings check!
-	// - s-bad is marked failed with reason, upload continues to s-good!
 	mu.Lock()
 	postOrder = nil
 	failPartial = true
@@ -634,7 +619,6 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 		t.Fatalf("run 2 failed = %+v, want s-bad with partial_success reason", sum2.Failed)
 	}
 
-	// Run 3: repeat run sends NOTHING, skips done & failed, and still lists s-bad in Failed!
 	mu.Lock()
 	postOrder = nil
 	holdingsChecked = map[string][]string{}
@@ -653,7 +637,6 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 		t.Errorf("repeat run failed = %+v, want s-bad with Previously=true", sum3.Failed)
 	}
 
-	// Account isolation: switching sign-in to acc2 has clean state and does not inherit acc1's done/failed state.
 	st2, found2, err := LoadState(stateDir, "acc2", "default", "enr-team-a", "team-a")
 	if err != nil || found2 || len(st2.Done) != 0 || len(st2.Failed) != 0 {
 		t.Fatalf("acc2 state leaked acc1 data: found=%v st=%+v err=%v", found2, st2, err)
@@ -674,7 +657,6 @@ func newTestUserCred(authURL string, _ time.Time) *auth.Credential {
 func TestOriginMismatchFailsClosed(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
-	// Directory on disk now points at org-b/repo-b, while transcript recorded org-a/repo-a.
 	reusedDir := initTestGitRepo(t, "https://github.com/org-b/repo-b.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
@@ -740,7 +722,6 @@ func TestLivePolicyRecheckStopsBeforeSendingStaleChunks(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		mu.Lock()
 		posts++
-		// Tighten policy immediately after chunk 1 succeeds!
 		curState = stTight
 		mu.Unlock()
 		w.WriteHeader(http.StatusOK)
@@ -801,13 +782,11 @@ func TestResumedFileSkippedAndNotMarkedDoneIfModifiedMidUpload(t *testing.T) {
 		}
 		_ = os.Chtimes(p, now.Add(-3*time.Hour), now.Add(-3*time.Hour))
 	}
-	// Simulate user resuming f1 AFTER discovery classified it inactive (mtime is now 5m ago).
 	_ = os.Chtimes(f1, now.Add(-5*time.Minute), now.Add(-5*time.Minute))
 
 	posts := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		posts++
-		// Simulate user appending to f2 while its upload is in flight!
 		_ = os.WriteFile(f2, []byte("{}\n{\"new\":true}\n"), 0o600)
 		_ = os.Chtimes(f2, now.Add(-1*time.Minute), now.Add(-1*time.Minute))
 		w.WriteHeader(http.StatusOK)
@@ -856,7 +835,6 @@ func TestConcurrentUploadLockAndRouteErrorResumableAndResumeQueueAccounting(t *t
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
 
-	// 1. Concurrent lock blocks second non-dry-run upload, while dry-run still works.
 	unlock, err := LockUpload(stateDir, "acc1", "default")
 	if err != nil {
 		t.Fatal(err)
@@ -876,8 +854,6 @@ func TestConcurrentUploadLockAndRouteErrorResumableAndResumeQueueAccounting(t *t
 	}
 	unlock()
 
-	// 2. Pre-seed s-resume as in_progress + 2 candidates; server returns 401 -> stops route with
-	// ONE TeamIssue covering all 3 sessions, leaves s-resume in_progress (NOT failed), and next run succeeds!
 	rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
 	rs.MarkInProgress("claude", "s-resume", now.Add(-time.Hour), 1, 100)
 	if err := SaveState(stateDir, rs); err != nil {
@@ -927,7 +903,6 @@ func TestConcurrentUploadLockAndRouteErrorResumableAndResumeQueueAccounting(t *t
 		t.Fatalf("expected 1 TeamIssue skipping 3 sessions, got issues=%+v skipped=%v", sum1.TeamIssues, sum1.SkippedSessions)
 	}
 
-	// Fix credentials and re-run -> all 3 sessions upload cleanly!
 	denyAuth = false
 	sum2, err := Upload(context.Background(), opts)
 	if err != nil {
@@ -951,7 +926,6 @@ func TestHoldingsRetiredErrorAndServerKeyWrongEnv(t *testing.T) {
 		segments: map[string][]agents.HistorySegment{"s-1": {makeNativeSegment("claude", "s-1", repoA, "hi", now.Add(-3*time.Hour))}},
 	}
 
-	// Pre-marked auth.ErrSignInRetired (without *api.Error) must abort with *SignInRetiredError.
 	_, err := Upload(context.Background(), Options{
 		StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
 		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil),
@@ -963,7 +937,6 @@ func TestHoldingsRetiredErrorAndServerKeyWrongEnv(t *testing.T) {
 		t.Fatalf("retired holdings error = %v, want *SignInRetiredError", err)
 	}
 
-	// Server-key profile with mismatched ServerKeyAuthURL must skip as wrong_environment even when team.AuthURL is empty.
 	stSK := singleTeamRoutingState(now, sendas.NoPersonLane, "org-a", "team-a", "github.com/org-a/repo-a", true, true)
 	stSK.Teams[0].AuthURL = ""
 	sumSK, err := Upload(context.Background(), Options{
@@ -1064,7 +1037,6 @@ func TestPreAttemptStopsOnRebindAndOnPolicyTightenDuring429Retry(t *testing.T) {
 			Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "acc1", tokens: []string{"tok"}},
 			BytesPerSec: 1 << 30, InitialBackoff: time.Millisecond,
 			Sleep: func(_ context.Context, _ time.Duration) error {
-				// Policy disables prompts while waiting on 429 Retry-After!
 				mu.Lock()
 				curState = stTight
 				mu.Unlock()
@@ -1084,7 +1056,6 @@ func TestPreAttemptStopsOnRebindAndOnPolicyTightenDuring429Retry(t *testing.T) {
 		t.Fatalf("expected policy_changed skip, got %+v", sum)
 	}
 
-	// Now verify a ConsentGeneration bump (a change to the selected teams) aborts before sending!
 	stRebound := stOpen
 	stRebound.ConsentGeneration = 2
 	posts = 0
@@ -1133,7 +1104,6 @@ func TestUnreadableFileSkippedAndOutsideGitHasNoRepoRoot(t *testing.T) {
 	outsideDir := t.TempDir()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
-	// Personal team collecting OutsideGit so we also assert CheckoutInfo.Root is NOT set outside git!
 	st := routing.State{
 		Account: "acc1",
 		Teams: []routing.Team{{
@@ -1179,7 +1149,6 @@ func TestUnreadableFileSkippedAndOutsideGitHasNoRepoRoot(t *testing.T) {
 	if sum.SentSessions != 1 || sum.SkippedSessions[SkipUnreadable] != 1 {
 		t.Fatalf("unexpected summary: %+v", sum)
 	}
-	// Verify OutsideGit resource did NOT stamp terma.repository.root or worktree.linked.
 	if received == nil || len(received.ResourceLogs) == 0 {
 		t.Fatal("expected uploaded outside-git logs")
 	}
@@ -1190,8 +1159,6 @@ func TestUnreadableFileSkippedAndOutsideGitHasNoRepoRoot(t *testing.T) {
 	}
 }
 
-// A permanent failure recorded long ago, whose transcript is no longer discovered, still
-// shows in the summary beside a session that uploads.
 func TestAgedOutPermanentFailureStaysInSummary(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -1255,7 +1222,6 @@ func TestOtherTeamPolicyRefreshClaimingPersonalRepoAbortsRetry(t *testing.T) {
 			},
 		},
 	}
-	// Background refresh of Org A adds newly-claimed (bumps Generation only, NOT ConsentGeneration!).
 	stAfter := stBefore
 	stAfter.Generation = 2
 	stAfter.Teams = append([]routing.Team(nil), stBefore.Teams...)
@@ -1313,8 +1279,6 @@ func TestOtherTeamPolicyRefreshClaimingPersonalRepoAbortsRetry(t *testing.T) {
 	}
 }
 
-// A segment's recorded branch is stamped when its checkout no longer says, and a parent
-// whose spawned child is still active waits for it, skipped as active with its child.
 func TestActiveChildHoldsItsParentAndHistoricalBranch(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -1374,8 +1338,6 @@ func TestActiveChildHoldsItsParentAndHistoricalBranch(t *testing.T) {
 	}
 }
 
-// A routine TeamRefresher tick during a 429 retry (Generation and FetchedAt only) does not
-// abort the route.
 func TestRoutineFetchedAtTickDoesNotAbortRoute(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -1396,7 +1358,6 @@ func TestRoutineFetchedAtTickDoesNotAbortRoute(t *testing.T) {
 			},
 		},
 	}
-	// Routine 1-minute TeamRefresher tick: bumps Generation and FetchedAt ONLY (no policy/repo change).
 	stTick := stBefore
 	stTick.Generation = 2
 	stTick.Teams = append([]routing.Team(nil), stBefore.Teams...)
@@ -1463,8 +1424,6 @@ func TestRoutineFetchedAtTickDoesNotAbortRoute(t *testing.T) {
 	}
 }
 
-// A session whose companion transcript discovery could not read fails closed as unreadable
-// and names the path; a clean session beside it still uploads.
 func TestCompanionReadErrorFailsClosed(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()

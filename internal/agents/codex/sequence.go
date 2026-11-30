@@ -15,8 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// quotaCursor holds no transcript text: an offset past acknowledged records, an anchor
-// that detects a rewritten file, and the turn carried across bounded reads.
 type quotaCursor struct {
 	SeenQuota bool   `json:"seen_quota,omitempty"`
 	Identity  string `json:"identity"`
@@ -42,8 +40,6 @@ func cursorAnchor(f *os.File, offset int64) string {
 	return fundingHash(string(b))
 }
 
-// readFunding emits each newly observed quota, unchanged and null ones included, at
-// most 1 MiB and 256 records per call; the caller spools before persisting the cursor.
 func readFunding(ctx context.Context, sessionID, transcript string, cursor quotaCursor, admits func(cwd string) bool, emit func(hookrun.FundingEvidence) error) (quotaCursor, string, error) {
 	f, status := openCodexRollout(ctx, sessionID, transcript)
 	if f == nil {
@@ -73,7 +69,6 @@ func readFunding(ctx context.Context, sessionID, transcript string, cursor quota
 		}
 		e.Attrs[semconv.TermaObservationStreamKey] = cursor.Stream
 		e.Attrs[semconv.TermaObservationIDKey] = fundingHash(sessionID + cursor.Stream + fmt.Sprint(offset) + e.Status)
-		// A gap in a withheld turn leaves, but not which turn it was, nor where it ran.
 		if cursor.TurnID != "" && cursor.Admitted {
 			e.Attrs[semconv.TermaTurnIDKey] = cursor.TurnID
 		}
@@ -114,7 +109,6 @@ func readFunding(ctx context.Context, sessionID, transcript string, cursor quota
 				cursor.Offset += int64(len(data))
 				return checkpoint("backlog", nil)
 			}
-			// The end of a read chunk is not an oversized line: retry from its start next time.
 			if len(data) < codexTailLimit {
 				if cursor.Offset+int64(len(data)) < st.Size() {
 					return checkpoint("backlog", nil)

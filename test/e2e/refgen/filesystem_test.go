@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// filesRow is a files profile's row of a build on a platform.
 func filesRow(version, platform string, paths map[string]any) e2e.Profile {
 	probe, _ := json.Marshal(map[string]any{"platform": platform, "tracer": "strace", "paths": paths,
 		"exec": map[string]any{
@@ -28,9 +27,6 @@ func filesRow(version, platform string, paths map[string]any) e2e.Profile {
 		Probes:       map[string]json.RawMessage{"filesystem": probe}}
 }
 
-// A files profile is published by platform in the filesystem section, never as the build's
-// first turn; a night that traced one platform keeps another's from before; and what builds
-// either side have and a build's run missed is marked unobserved.
 func TestFilesystemSection(t *testing.T) {
 	first := claudeProfile("1.0.0", "Be brief.", []string{"Bash", "Read"}, "", "")
 	linux := filesRow("1.0.0", "linux/amd64", map[string]any{"/tmp/TestX/001/home/.claude.json": map[string]any{"ops": []string{"read"}, "phases": []string{"startup"}}})
@@ -46,8 +42,6 @@ func TestFilesystemSection(t *testing.T) {
 	if paths["<home>/.claude.json"] == nil {
 		t.Fatalf("filesystem = %v", s.Filesystem)
 	}
-	// Each command's parents, role and purpose are published, its parents' literals in their
-	// placeholders as the exec list's keys are.
 	exec, _ := fs["exec"].(map[string]any)
 	git, _ := exec["git status"].(map[string]any)
 	if git["role"] != "harness" || git["purpose"] != "reads the repository's state for the model's context" || !reflect.DeepEqual(git["parents"], []any{}) {
@@ -56,17 +50,14 @@ func TestFilesystemSection(t *testing.T) {
 	if cat, _ := exec["cat"].(map[string]any); !reflect.DeepEqual(cat["parents"], []any{"/bin/zsh -c -l SNAPSHOT_FILE=<home>/s.sh"}) {
 		t.Errorf("cat = %v", cat)
 	}
-	// A fixed port is no run's loopback address.
 	if l, _ := fs["sockets"].(map[string]any)["listening"].(map[string]any); l["tcp 127.0.0.1:7777"] == nil {
 		t.Errorf("listening = %v", l)
 	}
-	// A build only its files profile saw is published with it alone.
 	only := night{now: time.Now(), profiles: []e2e.Profile{filesRow("1.0.5", "linux/amd64", nil)}}.tonight(buildID{"claude", "1.0.5"})
 	if only.Filesystem["linux/amd64"] == nil || only.Prompt != nil {
 		t.Errorf("files-only build = %+v", only)
 	}
 
-	// Another night traced macOS alone: Linux's is kept.
 	mac := filesRow("1.0.0", "darwin/arm64", map[string]any{})
 	tonight := night{now: time.Now(), profiles: []e2e.Profile{mac}}.tonight(buildID{"claude", "1.0.0"})
 	merged := merge(s, tonight, time.Now())
@@ -74,7 +65,6 @@ func TestFilesystemSection(t *testing.T) {
 		t.Errorf("merged platforms = %v", fsPlatforms(merged.Filesystem))
 	}
 
-	// Three builds: the middle one's run missed a path both others touched.
 	by := map[string]*Snapshot{}
 	for v, p := range map[string][]string{"1": {"<home>/a", "<home>/b"}, "2": {"<home>/a"}, "3": {"<home>/a", "<home>/b"}} {
 		paths := map[string]any{}
@@ -101,8 +91,6 @@ func fsPlatforms(m map[string]any) []string {
 	return out
 }
 
-// missedBetween finds what the pass over every other set found: the keys a set before and a set
-// after have and a set has not, for any sets.
 func TestMissedBetweenMatchesEveryPair(t *testing.T) {
 	naive := func(sets []map[string]bool) [][]string {
 		out := make([][]string, len(sets))
@@ -135,7 +123,7 @@ func TestMissedBetweenMatchesEveryPair(t *testing.T) {
 		sets := make([]map[string]bool, rng.IntN(8))
 		for i := range sets {
 			if rng.IntN(5) == 0 {
-				continue // takes no part
+				continue
 			}
 			sets[i] = map[string]bool{}
 			for range rng.IntN(6) {

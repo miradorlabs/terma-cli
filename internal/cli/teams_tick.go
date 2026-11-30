@@ -16,8 +16,6 @@ type tick struct {
 	notes                         []string
 }
 
-// prepareTick fetches t's policy on the shared user-token client. Only a personal
-// organization may collect everything; non-personal global policies collect nothing.
 func prepareTick(ctx context.Context, client *api.Client, authURL string, o orgRow, t teamRow) (*tick, error) {
 	personal := o.Type == "personal"
 	pol, err := fetchTeamPolicy(ctx, client, authURL, o.ID, t.ID)

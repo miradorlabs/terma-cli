@@ -24,8 +24,6 @@ func cursorToolRun(t *testing.T, env hookrun.Env, hook, turn string, fields map[
 	}
 }
 
-// Every tool call is one event keyed on Cursor's call id, with name, duration and outcome,
-// and none of tool_input, tool_output or error_message.
 func TestCursorToolCallsAreRecordedWithoutContent(t *testing.T) {
 	t.Parallel()
 	env := testEnv(t)
@@ -103,8 +101,6 @@ func TestCursorToolCallsAreRecordedWithoutContent(t *testing.T) {
 	}
 }
 
-// Bad values are dropped one at a time, never repaired, and a payload that names
-// neither a tool nor a call is not an event.
 func TestCursorToolCallValidation(t *testing.T) {
 	t.Parallel()
 	env := testEnv(t)

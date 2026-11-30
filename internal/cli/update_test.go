@@ -124,7 +124,6 @@ func TestUpdateCheckAndSourceBuildGuard(t *testing.T) {
 			}
 
 			if version != "1.0.0" {
-				// A source build is left in place (update then only refreshes) and told about --force.
 				out.Reset()
 				installed, err := testApp.runUpdate(context.Background(), c, dir, exe, &out, false, false)
 				if err != nil || installed || !strings.Contains(out.String(), "--force") {
@@ -155,7 +154,6 @@ func TestUpdateCheckExplainsMissingRelease(t *testing.T) {
 	}
 }
 
-// Already on the latest release, `terma update` is the refresh, so it is safe to run again.
 func TestUpdateOnTheLatestReleaseRefreshes(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	sandboxMachine(t)
@@ -175,7 +173,6 @@ func TestUpdateOnTheLatestReleaseRefreshes(t *testing.T) {
 		}
 	}
 
-	// --check only reports.
 	out.Reset()
 	if err := testApp.updateOrRefresh(context.Background(), c, t.TempDir(), "unused", &out, true, false); err != nil {
 		t.Fatal(err)
@@ -185,7 +182,6 @@ func TestUpdateOnTheLatestReleaseRefreshes(t *testing.T) {
 	}
 }
 
-// A failed check refreshes nothing: the error is the whole answer.
 func TestUpdateThatCannotCheckRefreshesNothing(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	sandboxMachine(t)
@@ -202,9 +198,6 @@ func TestUpdateThatCannotCheckRefreshesNothing(t *testing.T) {
 	}
 }
 
-// npmGlobalIn lays out npm's global install of terma in prefix, as `npm install -g` does: the
-// package, its launcher and vendor binary, and prefix's bin/terma linked to the launcher. It
-// returns the vendor binary.
 func npmGlobalIn(t *testing.T, prefix string) string {
 	t.Helper()
 	pkg := filepath.Join(prefix, "lib", "node_modules", "@miradorlabs", "terma")
@@ -225,9 +218,6 @@ func npmGlobalIn(t *testing.T, prefix string) string {
 	return filepath.Join(pkg, "vendor", "terma")
 }
 
-// Setup says how this installation gets new releases: by itself, through the package
-// manager that owns it in the background, through that manager by hand when terma cannot
-// run it, or not at all.
 func TestUpdatesSummary(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix package-manager layouts")
@@ -276,7 +266,6 @@ func TestUpdatesSummary(t *testing.T) {
 		{"homebrew, turned off", filepath.Join(brew, "Caskroom", "terma", "1.2.0", "terma"), "1.2.0", "darwin", false, "`terma update --auto on`"},
 		{"homebrew not found", filepath.Join(home, "Caskroom", "terma", "1.2.0", "terma"), "1.2.0", "darwin", true, "through Homebrew: `brew upgrade terma`"},
 		{"npm", npmGlobal, "1.2.0", "linux", true, "automatically, in place: terma updates the npm package's binary itself"},
-		// Its binary is replaced in place: no npm is needed.
 		{"npm not found", homeGlobal, "1.2.0", "linux", true, "npm's own record (`npm ls -g`) catches up at your next `npm i -g`"},
 		{"npm, turned off", npmGlobal, "1.2.0", "linux", false, "`terma update --auto on`"},
 		{"npm project", filepath.Join(home, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"), "1.2.0", "linux", true, "through npm: `npm install @miradorlabs/terma@latest`"},
@@ -296,8 +285,6 @@ func TestUpdatesSummary(t *testing.T) {
 	}
 }
 
-// Every updater this process runs knows the executable it started from, captured as the
-// process starts: a command that ran a while, or the relay, may outlive its version.
 func TestTheUpdaterKnowsTheBinaryTheProcessStartedFrom(t *testing.T) {
 	app := New(builtin.Agents, "1.2.0")
 	exe, err := os.Executable()
@@ -313,8 +300,6 @@ func TestTheUpdaterKnowsTheBinaryTheProcessStartedFrom(t *testing.T) {
 	}
 }
 
-// `terma update` from a process whose binary another install has replaced meanwhile does
-// nothing but say so: its version no longer says what is installed.
 func TestUpdateRefusesOnceAnotherInstallReplacedTerma(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -349,10 +334,6 @@ func TestUpdateRefusesOnceAnotherInstallReplacedTerma(t *testing.T) {
 	}
 }
 
-// `terma update` on a release GitHub already names the latest, but whose build has not
-// uploaded its files yet, says the release is still being built, and leaves the binary alone;
-// so does --check, rather than call it available. Both record it as unbuilt, as the
-// background look does, so no later command announces it.
 func TestUpdateSaysWhenTheLatestReleaseIsStillBeingBuilt(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("in-place updates are Unix-only")
@@ -384,7 +365,6 @@ func TestUpdateSaysWhenTheLatestReleaseIsStillBeingBuilt(t *testing.T) {
 	if !selfupdate.LoadCache(stateDir).Unbuilt {
 		t.Fatal("update recorded a release with no files as built")
 	}
-	// A package manager is not asked for it either: its package comes from the same build.
 	managed := filepath.Join(t.TempDir(), "Cellar", "terma", "1.0.0", "bin", "terma")
 	if err := os.MkdirAll(filepath.Dir(managed), 0o700); err != nil {
 		t.Fatal(err)
@@ -400,9 +380,6 @@ func TestUpdateSaysWhenTheLatestReleaseIsStillBeingBuilt(t *testing.T) {
 	}
 }
 
-// `terma update` and --check keep the record of the last install tried when they record
-// their own look: a release the background update holds back after a failed install is not
-// tried again at its next pass because a developer checked meanwhile.
 func TestUpdateKeepsTheLastInstallTried(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `{"tag_name":"v1.0.1","assets":[]}`)
@@ -422,8 +399,6 @@ func TestUpdateKeepsTheLastInstallTried(t *testing.T) {
 	}
 }
 
-// The relay updates itself only as a release it could replace, outside CI and the opt-out,
-// exactly when its heartbeat says terma.update.auto on; otherwise it asks GitHub nothing.
 func TestTheRelayUpdatesOnlyWhereItCould(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a Windows relay never replaces itself")
@@ -443,7 +418,6 @@ func TestTheRelayUpdatesOnlyWhereItCould(t *testing.T) {
 	if dev.Method != semconv.TermaInstallMethodSource || testApp.updateAuto(dev) != semconv.TermaUpdateAutoUnsupported || testApp.relayUpdater(dev) != nil {
 		t.Fatalf("a development build's relay updates itself: %s, auto %s", dev.Method, testApp.updateAuto(dev))
 	}
-	// A pass that looked would have recorded its check.
 	looked := func() bool { return !selfupdate.LoadCache(release.stateDir).CheckedAt.IsZero() }
 	for _, env := range []string{"CI", "TERMA_NO_UPDATE_CHECK"} {
 		t.Run(env, func(t *testing.T) {
@@ -463,14 +437,12 @@ func TestTheRelayUpdatesOnlyWhereItCould(t *testing.T) {
 	if got := release.updateAuto(install); got != semconv.TermaUpdateAutoOff {
 		t.Fatalf("turned off, terma.update.auto = %q", got)
 	}
-	// The relay already running reads the choice at each pass, as its heartbeat does.
 	if p, err := updater.Update(t.Context()); p != (daemon.Pass{}) || err != nil || looked() {
 		t.Fatalf("turned off, the relay's pass = %+v, %v, looked %v", p, err, looked())
 	}
 	if err := selfupdate.SavePreferences(release.dir, selfupdate.Preferences{Auto: true}); err != nil {
 		t.Fatal(err)
 	}
-	// A Homebrew install updates through the brew that owns it, and only where there is one.
 	prefix := t.TempDir()
 	cask := filepath.Join(prefix, "Caskroom", "terma", "1.2.0", "terma")
 	if brew := selfupdate.InstallOf(cask, "1.2.0"); release.relayUpdater(brew) != nil ||
@@ -489,11 +461,6 @@ func TestTheRelayUpdatesOnlyWhereItCould(t *testing.T) {
 	}
 }
 
-// A relay that updated itself has the new release refresh what terma installed, then, when
-// a hook started it, starts its successor, since no service will: both from where its
-// install's new release is found, a package manager's link rather than the versioned path
-// it ran from. A service's relay is restarted by its service manager, and one that made way
-// for a newer hook's terma is started again by that hook.
 func TestOnlyAnUpdatedHookStartedRelayStartsItsSuccessor(t *testing.T) {
 	script := selfupdate.InstallOn("/home/d/.local/bin/terma", "1.3.0", "linux")
 	brew := selfupdate.InstallOn("/home/linuxbrew/.linuxbrew/Caskroom/terma/1.3.0/terma", "1.3.0", "linux")
@@ -518,7 +485,6 @@ func TestOnlyAnUpdatedHookStartedRelayStartsItsSuccessor(t *testing.T) {
 			app.stateDir = t.TempDir()
 			spawned, refreshed := false, false
 			app.spawnRelay = func(exe, stateDir, version string) {
-				// As the release it now runs, not the relay's own.
 				spawned = exe == tc.from && stateDir == app.stateDir && version == "1.3.1"
 			}
 			app.backgroundStep = func(_ context.Context, _ io.Writer, argv ...string) error {
@@ -534,8 +500,6 @@ func TestOnlyAnUpdatedHookStartedRelayStartsItsSuccessor(t *testing.T) {
 	}
 }
 
-// doctor says how this terma updates, what it last installed by itself, which a relay only
-// logs, and why its last automatic install of a newer release failed, until it is retried.
 func TestDoctorShowsTheLastAutomaticUpdate(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a Windows binary updates by hand")
@@ -546,7 +510,6 @@ func TestDoctorShowsTheLastAutomaticUpdate(t *testing.T) {
 	if rows := app.updateRows(exe); len(rows) != 1 || rows[0].Label != "Updates" || !strings.Contains(rows[0].Value, "automatically") {
 		t.Fatalf("rows before any update: %+v", rows)
 	}
-	// A development build never updates, so doctor does not say how it would.
 	dev := New(builtin.Agents, "dev")
 	dev.dir, dev.stateDir = app.dir, app.stateDir
 	if rows := dev.updateRows(exe); len(rows) != 0 {
@@ -571,9 +534,6 @@ func TestDoctorShowsTheLastAutomaticUpdate(t *testing.T) {
 	}
 }
 
-// A global npm install updates in place, so setup, doctor, the heartbeat and the relay say
-// and do the same whatever PATH they run with: the developer's shell, with node and npm, or
-// the relay service's, with neither.
 func TestAGlobalNpmInstallUpdatesTheSameUnderAnyPath(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix npm layouts")
@@ -606,9 +566,6 @@ func TestAGlobalNpmInstallUpdatesTheSameUnderAnyPath(t *testing.T) {
 	}
 }
 
-// A relay whose binary another install replaced, as Homebrew left to finish by an earlier
-// relay does, takes it for one it installed itself, and so restarts on it from the stable
-// link, rather than run a binary the upgrade removed and install nothing more.
 func TestARelayWhoseBinaryWasReplacedRestartsOnIt(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix Homebrew layout")
@@ -639,11 +596,6 @@ func TestARelayWhoseBinaryWasReplacedRestartsOnIt(t *testing.T) {
 	if err := os.Symlink(terma("1.2.0"), link); err != nil {
 		t.Fatal(err)
 	}
-	// Newer (Homebrew left to finish), the same (`brew reinstall`, install.sh again) or older
-	// (`npm rebuild` of npm's recorded version): the relay restarts on what is installed, and
-	// its successor updates it if it is behind.
-	// So does a downgrade by hand with automatic updates off: the relay must not go on as a
-	// release the developer took off the machine.
 	for _, tc := range []struct {
 		next, want string
 		off        bool
@@ -662,15 +614,12 @@ func TestARelayWhoseBinaryWasReplacedRestartsOnIt(t *testing.T) {
 			if updater == nil {
 				t.Fatal("no updater for a Homebrew install with its brew")
 			}
-			// Homebrew moves the link while the relay runs.
 			if err := os.Remove(link); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.Symlink(terma(tc.next), link); err != nil {
 				t.Fatal(err)
 			}
-			// Not while an interactive `terma update` holds the update lock: its refresh asks
-			// the relay to make way itself.
 			unlock, err := selfupdate.Lock(app.stateDir)
 			if err != nil {
 				t.Fatal(err)
@@ -682,7 +631,6 @@ func TestARelayWhoseBinaryWasReplacedRestartsOnIt(t *testing.T) {
 			if p, err := updater.Update(t.Context()); p != (daemon.Pass{Installed: tc.want, Replaced: true}) || err != nil {
 				t.Fatalf("the relay's pass = %+v, %v; want %q in place", p, err, tc.want)
 			}
-			// Said once: the passes while the relay waits to restart find it again.
 			if p, err := updater.Update(t.Context()); p != (daemon.Pass{}) || err != nil {
 				t.Fatalf("the next pass = %+v, %v; want none", p, err)
 			}
@@ -690,9 +638,6 @@ func TestARelayWhoseBinaryWasReplacedRestartsOnIt(t *testing.T) {
 	}
 }
 
-// A release the relay's own pass installed is no other install's when the binary it started
-// from is found replaced, as Homebrew's versioned keg is on Linux after the relay's upgrade;
-// another release found there is, once.
 func TestTheRelayTellsItsOwnInstallsFromAnotherInstalls(t *testing.T) {
 	t.Parallel()
 	var put relayInstalls

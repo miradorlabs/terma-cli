@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-// A linked worktree's events go to the developer's team, as the main checkout's do.
 func TestWorktreeEventsReportTheMainRepositoryAndProject(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -56,9 +55,6 @@ func TestWorktreeEventsReportTheMainRepositoryAndProject(t *testing.T) {
 			t.Fatalf("%s from %s: attrs %v", e.Name, e.SessionID, e.Attrs)
 		}
 	}
-	// Each session's claim names its own working tree, the linked worktree's and not its main
-	// checkout's, with git's name for the worktree and the branch its own HEAD is on; both share
-	// the repository's origin.
 	mainRoot, _ := filepath.EvalSymlinks(main)
 	_, remote := gitx.OriginFS(filepath.Join(main, ".git"))
 	for sid, want := range map[string]claim.Claim{
@@ -72,8 +68,6 @@ func TestWorktreeEventsReportTheMainRepositoryAndProject(t *testing.T) {
 	}
 }
 
-// A session that reached its checkout through a symlink still names the resolved working
-// tree, on its claim and on its commit's record, as the platform compares paths.
 func TestTheWorkingTreeIsSymlinkResolved(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -110,9 +104,6 @@ func TestTheWorkingTreeIsSymlinkResolved(t *testing.T) {
 	}
 }
 
-// A session started in the main checkout that edits a file in a linked worktree of the same
-// repository records it in the worktree's manifest, so a commit there carries its trailer;
-// the edit does not claim the session for the worktree.
 func TestAWorktreeCommitIsStampedForASessionInTheMainCheckout(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -157,8 +148,6 @@ func TestAWorktreeCommitIsStampedForASessionInTheMainCheckout(t *testing.T) {
 	}
 }
 
-// A session whose cwd is reported symlink-resolved, editing a file named through the link,
-// records it in its own manifest: both name one checkout.
 func TestAFileNamedThroughASymlinkIsTheSessionsOwn(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -181,8 +170,6 @@ func TestAFileNamedThroughASymlinkIsTheSessionsOwn(t *testing.T) {
 	}
 }
 
-// A worktree's manifests mirrored from a main-checkout session expire like its own: a touch older than
-// ManifestRetention, never committed, does not stamp a developer's commit of the file weeks later.
 func TestAMirroredWorktreeManifestExpires(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -230,8 +217,6 @@ func TestAMirroredWorktreeManifestExpires(t *testing.T) {
 	}
 }
 
-// A mirrored worktree manifest older than ManifestRetention stamps nothing, though no later touch in the worktree
-// pruned it: a developer's commit of the file weeks later is the developer's.
 func TestAnExpiredMirroredManifestStampsNothing(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -275,9 +260,6 @@ func TestAnExpiredMirroredManifestStampsNothing(t *testing.T) {
 	}
 }
 
-// A hook's prediction before a tool call (Codex's PreToolUse) stays in the session's own checkout: a prediction
-// mirrored into a linked worktree could not be withdrawn when the call is declined or writes nothing, and would stamp
-// a developer's later commit there.
 func TestAPredictionIsNotMirroredIntoAWorktree(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()

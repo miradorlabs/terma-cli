@@ -7,29 +7,23 @@ import (
 	"time"
 )
 
-// How each attempt ends decides when its release is tried again: a failure a day later,
-// one to try again soon after a wait that doubles, a stopped one or another install's at
-// once; and an attempt at another release starts its own count.
 func TestAnAttemptsEndDecidesItsRetry(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 10, 22, 9, 0, 0, 0, time.UTC)
-	earlier := now.Add(-5 * time.Minute) // an attempt before, that left its package manager running
+	earlier := now.Add(-5 * time.Minute)
 	notYet := fmt.Errorf("left at 1.0.0: %w", ErrNotOffered)
 	busy := fmt.Errorf("locked: %w", ErrBusy)
 	for _, tc := range []struct {
-		name    string
-		before  Attempt
-		release string
-		end     func(a *Attempt)
-		// after is the attempt's retries, failure, stopped and interrupted after it ends;
-		// retry is how long after it its release is held, 0 for not at all.
+		name        string
+		before      Attempt
+		release     string
+		end         func(a *Attempt)
 		retries     int
 		failure     string
 		stopped     bool
 		interrupted bool
 		retry       time.Duration
 	}{
-		// Held as any attempt is, which no pass asks of a release no longer newer.
 		{"installed", Attempt{Attempted: "1.0.1", Retries: 2, Failure: "x", Interrupted: earlier}, "1.0.1",
 			(*Attempt).installed, 0, "", false, false, AttemptInterval},
 		{"failed", Attempt{}, "1.0.1", func(a *Attempt) { a.failed(errors.New("exit status 1")) },
@@ -50,8 +44,6 @@ func TestAnAttemptsEndDecidesItsRetry(t *testing.T) {
 			1, "", true, false, 0},
 		{"stopped, its package manager left running", Attempt{}, "1.0.1", func(a *Attempt) { a.stopped(true) },
 			0, "", true, true, 0},
-		// The retry meets the package manager the stopped attempt left still running, busy:
-		// what that one installs is still the background update's.
 		{"busy after an interrupted attempt", Attempt{Attempted: "1.0.1", Interrupted: earlier, Stopped: true}, "1.0.1", func(a *Attempt) { a.failed(busy) },
 			1, busy.Error(), false, true, RetryInterval},
 		{"another install's", Attempt{Interrupted: earlier}, "1.0.1", func(a *Attempt) { a.failed(ErrReplaced) },
@@ -72,7 +64,6 @@ func TestAnAttemptsEndDecidesItsRetry(t *testing.T) {
 					t.Errorf("held %s after: %v, want %v", at, got, want)
 				}
 			}
-			// A later build is never held back by an earlier one's attempt.
 			if a.held(tc.release, "1.0.1", now) {
 				t.Error("a later build is held back")
 			}
@@ -80,10 +71,6 @@ func TestAnAttemptsEndDecidesItsRetry(t *testing.T) {
 	}
 }
 
-// A release an attempt left a package manager installing has landed when the terma running
-// is it, an earlier build made the attempt, and the file system says it was put in place
-// while that manager could have been running: from the attempt to UpgradeTimeout after it.
-// Before or after, someone else installed it, by hand perhaps.
 func TestAnInterruptedAttemptLandsOnItsRelease(t *testing.T) {
 	t.Parallel()
 	began := time.Date(2026, 10, 22, 9, 0, 0, 0, time.UTC)
@@ -109,14 +96,11 @@ func TestAnInterruptedAttemptLandsOnItsRelease(t *testing.T) {
 			t.Errorf("%s: landed = %v, want %v", tc.name, got, tc.want)
 		}
 	}
-	// A retry that begins later, and finds the manager busy, keeps the first attempt's time.
 	a.begin("1.0.1", "1.0.0", began.Add(20*time.Minute))
 	a.failed(fmt.Errorf("locked: %w", ErrBusy))
 	if !a.landed("1.0.1", began.Add(3*time.Minute)) {
 		t.Error("a retry lost the claim of the manager the first attempt left")
 	}
-	// One that also leaves its manager running extends the window to its own: either may
-	// have installed the release.
 	if a.landed("1.0.1", began.Add(30*time.Minute)) {
 		t.Error("a release installed after the first manager's time is claimed before a later one ran")
 	}
@@ -125,7 +109,6 @@ func TestAnInterruptedAttemptLandsOnItsRelease(t *testing.T) {
 	if !a.landed("1.0.1", began.Add(30*time.Minute)) || !a.landed("1.0.1", began.Add(3*time.Minute)) {
 		t.Error("the window is not from the first left-running attempt to the latest's time")
 	}
-	// A stop that left nothing running claims nothing.
 	idle := Attempt{AttemptAt: began, Attempted: "1.0.1", AttemptedBy: "1.0.0"}
 	idle.stopped(false)
 	if idle.landed("1.0.1", began.Add(time.Minute)) {

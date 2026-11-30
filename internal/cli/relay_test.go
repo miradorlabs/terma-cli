@@ -32,14 +32,12 @@ func freeAddr(t *testing.T) string {
 func relaySandbox(t *testing.T) string {
 	t.Helper()
 	sandboxMachine(t)
-	// The agents the machine has installed would answer doctor's export check.
 	fakeClaudeOnPath(t)
 	useConfigDir(t, t.TempDir())
 	t.Setenv("CODEX_HOME", t.TempDir())
 	return claim.Dir(testApp.stateDir)
 }
 
-// setup points the agents at the relay with the local token, journaled for disconnect.
 func TestRelaySetupPointsAgentsAtTheRelay(t *testing.T) {
 	relaySandbox(t)
 	addr := freeAddr(t)
@@ -61,7 +59,6 @@ func TestRelaySetupPointsAgentsAtTheRelay(t *testing.T) {
 	if !claim.Enabled(testApp.stateDir) {
 		t.Fatal("hooks do not see the relay as set up")
 	}
-	// Idempotent: the token is kept, so the agents' configuration does not churn.
 	if _, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +74,6 @@ func TestRelaySetupPointsAgentsAtTheRelay(t *testing.T) {
 	}
 }
 
-// Without setup there is no token, and the relay refuses to run.
 func TestRelayRunNeedsSetup(t *testing.T) {
 	relaySandbox(t)
 	out, err := within(5*time.Second).combined(t, "relay", "run", "--addr", freeAddr(t))
@@ -86,7 +82,6 @@ func TestRelayRunNeedsSetup(t *testing.T) {
 	}
 }
 
-// Racing hooks leave exactly one relay: it holds relay.lock, and a second exits at once.
 func TestRelayRunsOnce(t *testing.T) {
 	dir := relaySandbox(t)
 	addr := freeAddr(t)
@@ -104,7 +99,6 @@ func TestRelayRunsOnce(t *testing.T) {
 	}
 }
 
-// A squatter on the relay's port is reported by run, and named by status.
 func TestRelayReportsASquatter(t *testing.T) {
 	dir := relaySandbox(t)
 	squatter, err := net.Listen("tcp", "127.0.0.1:0")
@@ -122,7 +116,6 @@ func TestRelayReportsASquatter(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, daemon.ErrorFile)); err != nil {
 		t.Fatal("the failure was not recorded for doctor")
 	}
-	// Doctor names the squatter first; the recorded failure is there once the port is free.
 	facts := testApp.relayFacts()
 	if c := doctor.RelayCheck(testApp.agents, facts, testApp.storedKeys, "proj_x", "", nil, "terma setup"); c.Status != doctor.Fail || !strings.Contains(c.Detail, "another process is listening on "+addr) {
 		t.Errorf("squatted relay: %+v", c)
@@ -133,7 +126,6 @@ func TestRelayReportsASquatter(t *testing.T) {
 	}
 }
 
-// doctor's export check on a relayed machine names what stops sessions leaving, with fixes.
 func TestRelayDoctorCheck(t *testing.T) {
 	relaySandbox(t)
 	addr := freeAddr(t)
@@ -167,8 +159,6 @@ func TestRelayDoctorCheck(t *testing.T) {
 	}
 }
 
-// An agent daemon started before `terma relay setup` still exports where it did: setup
-// says so, and doctor warns until it restarts, which terma never does itself.
 func TestRelayCodexDaemonPredatesSetup(t *testing.T) {
 	relaySandbox(t)
 	codex := os.Getenv("CODEX_HOME")
@@ -196,13 +186,12 @@ func TestRelayCodexDaemonPredatesSetup(t *testing.T) {
 	if c := doctor.RelayCheck(testApp.agents, testApp.relayFacts(), testApp.storedKeys, "proj_x", "", nil, "terma setup"); c.Status != doctor.Warn || !strings.Contains(c.Fix, "codex app-server daemon restart") {
 		t.Fatalf("a daemon from before the setup: %+v", c)
 	}
-	record(time.Now().Add(time.Minute)) // restarted since
+	record(time.Now().Add(time.Minute))
 	if c := doctor.RelayCheck(testApp.agents, testApp.relayFacts(), testApp.storedKeys, "proj_x", "", nil, "terma setup"); c.Status != doctor.Pass {
 		t.Fatalf("a daemon started after the setup: %+v", c)
 	}
 }
 
-// status says what doctor says about a relayed machine, in one line.
 func TestRelayStatusAgreesWithDoctor(t *testing.T) {
 	relaySandbox(t)
 	gitRepo(t)
@@ -219,9 +208,6 @@ func TestRelayStatusAgreesWithDoctor(t *testing.T) {
 	}
 }
 
-// `terma relay run` records the environment it delivers to, which doctor compares with
-// the profile's: the relay a hook starts without TERMA_ENV must be told apart. One started
-// by hand is not the service's, even never idling, so setup replaces it with the service.
 func TestRelayRunRecordsItsEnvironment(t *testing.T) {
 	dir := relaySandbox(t)
 	addr := freeAddr(t)
@@ -254,8 +240,6 @@ func TestRelayRunRecordsItsEnvironment(t *testing.T) {
 	}
 }
 
-// doctor reads the relay's record through the lock: a relay holding it that recorded
-// another environment fails the export check, with the fix that replaces it.
 func TestRelayDoctorFailsARelayInAnotherEnvironment(t *testing.T) {
 	dir := relaySandbox(t)
 	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", freeAddr(t)); err != nil {
@@ -286,7 +270,6 @@ func TestRelayDoctorFailsARelayInAnotherEnvironment(t *testing.T) {
 	}
 }
 
-// disconnect undoes what terma wrote into an agent's own configuration, as teardown does.
 func disconnect(t *testing.T, agent string) {
 	t.Helper()
 	if _, err := harnessOf(t, agent).Disconnect(); err != nil {
@@ -294,19 +277,11 @@ func disconnect(t *testing.T, agent string) {
 	}
 }
 
-// The relay's service gives it time to finish a token refresh it has begun, and to save
-// the pair it gets: the exchange's budget and the two keychain writes a refresh may make
-// under the credential lock, each of which can wait out secret.WriteTimeout on a prompt.
-// A relay killed sooner may lose a pair the server rotated to. The relay cannot import
-// the API client, so the two are held together here.
 func TestRelayStopWindowCoversARefresh(t *testing.T) {
 	t.Parallel()
 	if want := api.RefreshBudget + 2*secret.WriteTimeout; service.StopWindow < want {
 		t.Fatalf("service.StopWindow = %v; want at least %v, a refresh's budget and its keychain writes", service.StopWindow, want)
 	}
-	// `terma update --refresh` may restart the service, waiting for the relay to stop:
-	// RestartWait is the longest stop wait on every platform (internal/relay/service pins
-	// them), and the rest of the minute covers StopRelay and the quick commands around it.
 	if want := service.RestartWait + 30*time.Second; refreshTimeout < want {
 		t.Fatalf("refreshTimeout = %v; want at least %v, the relay's restart and the refresh's own work", refreshTimeout, want)
 	}

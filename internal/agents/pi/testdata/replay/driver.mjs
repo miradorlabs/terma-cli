@@ -1,32 +1,3 @@
-// Replays one recorded Pi process through terma's Pi extension under Node, with a stand-in
-// for Pi's extension API built from the recording, and writes what the extension sent.
-//
-// Usage: node driver.mjs '<options as JSON>'
-//   ext          the rendered extension (its directory gets the fake host modules)
-//   recording    one <case>.<n>.jsonl file: one Pi process
-//   out          a directory for the result and stand-in files
-//   host         the fake @earendil-works/pi-coding-agent's exports ({VERSION, CONFIG_DIR_NAME});
-//                VERSION null takes the recording's; the whole option null leaves the module out
-//   modules      other resolvable bare modules (e.g. "@oh-my-pi/pi-utils")
-//   failPosts    how many posts answer 503 before the relay answers 200
-//   trace        note, as each handler settles, whether it returned a promise and which hooks
-//                the hook log holds by then
-//
-// The hook command is the extension's own CONFIG; the Go test points it at a script that
-// logs each call. Date.now() returns the current event's recorded time.
-//
-// Recording lines (see trim.py in the space's tools): _process, _session (first sight of a
-// session, or its file opened again), _entries (what a session gained before the next
-// event), and Pi's events with the parts of ctx an extension reads. A test can add _idle,
-// which waits until no hook is queued.
-//
-// A _session line whose header names a parentSession and that has parentHeaderId gets a
-// stand-in for the source's file: its header, then the source's entries. Those are the
-// line's parentEntries when it has them (a source in another process: its session_info
-// entries are enough), else, when the header's parentSession is the file of a session this
-// replay holds (a fork or clone in the same process), that session's entries as they stand.
-// parentMissing: true writes no stand-in, a source file that cannot be read.
-
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -34,8 +5,6 @@ import { pathToFileURL } from "node:url"
 const opts = JSON.parse(process.argv[2])
 const lines = readFileSync(opts.recording, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
 mkdirSync(opts.out, { recursive: true })
-
-// --- the host's modules ---
 
 const proc = lines.find((l) => l.e === "_process") ?? {}
 const extDir = dirname(opts.ext)
@@ -54,8 +23,6 @@ if (opts.host) {
 }
 for (const m of opts.modules ?? []) fakeModule(m, "export const present = true\n")
 
-// --- the clock and the relay ---
-
 let now = lines.find((l) => typeof l.t === "number")?.t ?? 0
 Date.now = () => now
 
@@ -70,8 +37,6 @@ globalThis.fetch = async (url, init) => {
   }
   return new Response("", { status: 200 })
 }
-
-// --- sessions ---
 
 const sessions = new Map()
 let standIns = 0
@@ -125,8 +90,6 @@ function context(c) {
   }
 }
 
-// --- the extension ---
-
 const extURL = pathToFileURL(opts.ext).href
 let mod = null
 let imports = 0
@@ -165,7 +128,6 @@ for (const l of lines) {
   if (l.e === "_process") continue
   if (l.e === "_session") {
     const s = session(l.sessionId)
-    // The session's file opened again (a reload, a resume): its entries are listed again.
     s.entries = []
     s.byId = new Map()
     s.file = l.sessionFile || undefined
@@ -208,7 +170,6 @@ for (const l of lines) {
     await load(reload)
     table = await runFactory(id)
   } else if (!table) {
-    // A session nested inside the process has a runner of its own.
     await load(false)
     table = await runFactory(id)
   }
@@ -224,15 +185,12 @@ for (const l of lines) {
   }
 }
 
-// --- wait for the queues ---
-
 const state = globalThis[Symbol.for("terma.pi.state/1")]
 function idle() {
   if (!state) return true
   const ex = state.exporter
   return ex.spans.length === 0 && ex.records.length === 0 && ex.batches.length === 0 && !ex.draining && state.hooks.pending === 0
 }
-// Real time: the fake clock stands still after the last event.
 const start = performance.now()
 let quiet = 0
 while (performance.now() - start < 30000) {

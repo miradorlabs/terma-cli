@@ -9,11 +9,6 @@ import (
 	"strings"
 )
 
-// The *FS functions read the filesystem instead of running git: a git subprocess
-// costs 10–15 ms on macOS, and prepare-commit-msg has a 50 ms budget.
-
-// LocateFS finds the worktree root and git directory for dir without running git; ok
-// is false when nothing was found or the layout is unusual enough to ask git.
 func LocateFS(dir string) (root, gitDir string, ok bool) {
 	if gd := os.Getenv("GIT_DIR"); gd != "" {
 		wt := os.Getenv("GIT_WORK_TREE")
@@ -62,7 +57,6 @@ func LocateFS(dir string) (root, gitDir string, ok bool) {
 	}
 }
 
-// readGitdirFile parses a `.git` file ("gitdir: <path>").
 func readGitdirFile(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -75,8 +69,6 @@ func readGitdirFile(path string) string {
 	return strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
 }
 
-// CommonDirFS is the primary `.git` for a git directory: the directory itself, or
-// the one its `commondir` file names in a linked worktree.
 func CommonDirFS(gitDir string) string {
 	data, err := os.ReadFile(filepath.Join(gitDir, "commondir"))
 	if err != nil {
@@ -92,8 +84,6 @@ func CommonDirFS(gitDir string) string {
 	return filepath.Clean(target)
 }
 
-// LinkedWorktreeFS reports whether gitDir is a linked worktree's, with git's name for it
-// and the main checkout's root ("" for a bare repository's worktree).
 func LinkedWorktreeFS(gitDir string) (name, mainRoot string, ok bool) {
 	if gitDir == "" {
 		return "", "", false
@@ -109,8 +99,6 @@ func LinkedWorktreeFS(gitDir string) (name, mainRoot string, ok bool) {
 	return filepath.Base(gitDir), mainRoot, true
 }
 
-// CommentCharFS reads core.commentChar from global then repository config; includes
-// are not followed, so a value set only through one reads as "#".
 func CommentCharFS(gitDir string) string {
 	value := ""
 	for _, path := range globalConfigPaths() {
@@ -127,9 +115,6 @@ func CommentCharFS(gitDir string) string {
 	return value
 }
 
-// OriginFS reads remote.origin.url from the common dir's config, so a linked worktree shares
-// it: its RepositoryID, and its URL through NormalizeRemote. Includes are not followed. Both
-// are "" outside git.
 func OriginFS(gitDir string) (id, url string) {
 	if gitDir == "" {
 		return "", ""
@@ -138,10 +123,6 @@ func OriginFS(gitDir string) (id, url string) {
 	return RepositoryID(raw), NormalizeRemote(raw)
 }
 
-// BranchFS is the local branch a checkout's HEAD is on, from its git directory's HEAD file,
-// without running git: a linked worktree's own HEAD, not its main checkout's, and a branch
-// with no commits yet by its name. "" outside git, on a detached HEAD, on an unreadable one,
-// and in a reftable repository, whose HEAD file is a stub naming refs/heads/.invalid.
 func BranchFS(gitDir string) string {
 	if gitDir == "" {
 		return ""
@@ -156,16 +137,14 @@ func BranchFS(gitDir string) string {
 	}
 	branch, _ := strings.CutPrefix(strings.TrimSpace(ref), "refs/heads/")
 	if branch == strings.TrimSpace(ref) {
-		return "" // a symbolic ref outside refs/heads names no branch
+		return ""
 	}
 	if strings.HasPrefix(branch, ".") || strings.Contains(branch, "/.") {
-		return "" // no branch name has a component starting with a dot: reftable's stub
+		return ""
 	}
 	return branch
 }
 
-// GlobalHooksPathFS reads core.hooksPath from git's global config, without running git;
-// includes are not followed.
 func GlobalHooksPathFS() string {
 	value := ""
 	for _, path := range globalConfigPaths() {
@@ -176,8 +155,6 @@ func GlobalHooksPathFS() string {
 	return value
 }
 
-// HooksPathFS reads core.hooksPath as the checkout's own config sets it, without running
-// git: the shared local value, and the worktree-scoped one, which outranks it.
 func HooksPathFS(gitDir string) (local, worktree string) {
 	common := CommonDirFS(gitDir)
 	local, _ = configValue(filepath.Join(common, "config"), "core", "hookspath")
@@ -187,18 +164,15 @@ func HooksPathFS(gitDir string) (local, worktree string) {
 	return local, worktree
 }
 
-// RepositoryFS is OriginFS's RepositoryID alone.
 func RepositoryFS(gitDir string) string {
 	id, _ := OriginFS(gitDir)
 	return id
 }
 
 func globalConfigPaths() []string {
-	// GIT_CONFIG_GLOBAL replaces both of git's own global files.
 	if p := os.Getenv("GIT_CONFIG_GLOBAL"); p != "" {
 		return []string{p}
 	}
-	// Git reads $HOME, Git for Windows included; os.UserHomeDir is %USERPROFILE% there.
 	home := os.Getenv("HOME")
 	if home == "" {
 		home, _ = os.UserHomeDir()
@@ -217,7 +191,6 @@ func globalConfigPaths() []string {
 	return paths
 }
 
-// configValue returns the last value of key in section from one git config file.
 func configValue(path, section, key string) (string, bool) {
 	values := configValues(path, section, key)
 	if len(values) == 0 {
@@ -226,7 +199,6 @@ func configValue(path, section, key string) (string, bool) {
 	return values[len(values)-1], true
 }
 
-// configValues returns every value of key in section from one git config file, in order.
 func configValues(path, section, key string) []string {
 	f, err := os.Open(path)
 	if err != nil {
@@ -260,44 +232,32 @@ func configValues(path, section, key string) []string {
 	return values
 }
 
-// FileStat is one path in a commit with git's line delta for it, whoever wrote the lines.
 type FileStat struct {
-	Path string
-	// OldPath is the path a rename moved the file from, "" for anything else.
+	Path    string
 	OldPath string
 	Added   int
 	Deleted int
-	// Binary means git printed "-": the counts are absent, never report them as 0.
-	Binary bool
+	Binary  bool
 }
 
-// Commit is what post-commit needs from HEAD, read in one git call.
 type Commit struct {
 	SHA         string
 	AuthorEmail string
 	Message     string
 	Files       []FileStat
-	// Branch is the local branch HEAD is on, or "" when detached.
-	Branch string
-	// Parents are the parent shas in git's order.
-	Parents []string
+	Branch      string
+	Parents     []string
 }
 
-// IsMerge reports whether the commit has more than one parent; in post-commit that is
-// a conflicted merge finished with `git commit`.
 func (c Commit) IsMerge() bool { return len(c.Parents) > 1 }
 
-// squashSubject is the first line git writes to SQUASH_MSG for `git merge --squash`.
 const squashSubject = "Squashed commit of the following:"
 
-// IsSquash reports whether the message keeps `git merge --squash`'s default subject,
-// the only trace left once git unlinks SQUASH_MSG.
 func (c Commit) IsSquash() bool {
 	subject, _, _ := strings.Cut(c.Message, "\n")
 	return strings.HasPrefix(strings.TrimSpace(subject), squashSubject)
 }
 
-// Paths is the plain file list, in git's order.
 func (c Commit) Paths() []string {
 	if len(c.Files) == 0 {
 		return nil
@@ -309,9 +269,6 @@ func (c Commit) Paths() []string {
 	return paths
 }
 
-// LastCommit reads HEAD's sha, author, refs, parents, message and numstat in one git
-// call (~13.5 ms, nearly all process start); -M detects renames, never copies, whatever
-// diff.renames says.
 func LastCommit(ctx context.Context, dir string) (Commit, error) {
 	out, err := run(ctx, dir, "log", "-1", "-z", "--format=%H%x1f%ae%x1f%D%x1f%P%x1f%B%x1e", "--numstat", "-M", "HEAD")
 	if err != nil {
@@ -332,11 +289,7 @@ func LastCommit(ctx context.Context, dir string) (Commit, error) {
 	}, nil
 }
 
-// parseNumstat reads the `--numstat -z` block. A rename spans three records (counts
-// with an empty path, old path, new path) and is recorded under the new path, with the
-// old one beside it; paths are raw, so nothing trims them.
 func parseNumstat(block string) []FileStat {
-	// The NUL and newline after the --format record are framing, not the first path.
 	block = strings.TrimPrefix(block, "\x00")
 	block = strings.TrimPrefix(block, "\n")
 	records := strings.Split(block, "\x00")
@@ -356,7 +309,6 @@ func parseNumstat(block string) []FileStat {
 		}
 		oldPath := ""
 		if path == "" {
-			// Rename: the next two records are the old and the new path.
 			if i+2 >= len(records) {
 				break
 			}
@@ -379,7 +331,6 @@ func parseNumstat(block string) []FileStat {
 	return out
 }
 
-// parseCount reads one numstat count; ok is false for git's "-" or anything not a number.
 func parseCount(field string) (int, bool) {
 	n, err := strconv.Atoi(field)
 	if err != nil || n < 0 {
@@ -388,7 +339,6 @@ func parseCount(field string) (int, bool) {
 	return n, true
 }
 
-// branchFromRefs pulls the local branch out of git's %D list ("HEAD -> main, origin/main").
 func branchFromRefs(refs string) string {
 	for ref := range strings.SplitSeq(refs, ",") {
 		ref = strings.TrimSpace(ref)
@@ -399,7 +349,6 @@ func branchFromRefs(refs string) string {
 	return ""
 }
 
-// unquoteConfigValue strips quotes and a trailing comment the way git reads a value.
 func unquoteConfigValue(v string) string {
 	v = strings.TrimSpace(v)
 	if strings.HasPrefix(v, "\"") {

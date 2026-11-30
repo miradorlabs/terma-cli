@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-// Concurrent touches of one manifest keep every file; flock excludes per open file, so
-// goroutines contend exactly as processes do.
 func TestConcurrentTouchesKeepEveryFile(t *testing.T) {
 	t.Parallel()
 	store := patient(Open(t.TempDir()))
@@ -44,7 +42,6 @@ func TestConcurrentTouchesKeepEveryFile(t *testing.T) {
 	}
 }
 
-// Reading a repository's state does not create it, lock file included.
 func TestConsumeAndPruneCreateNothing(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "terma")
@@ -60,7 +57,6 @@ func TestConsumeAndPruneCreateNothing(t *testing.T) {
 	}
 }
 
-// A SetActive racing Touch's refresh of the active session is never overwritten.
 func TestANewSessionSurvivesTouchesOfTheOldOne(t *testing.T) {
 	t.Parallel()
 	for round := range 40 {
@@ -81,14 +77,12 @@ func TestANewSessionSurvivesTouchesOfTheOldOne(t *testing.T) {
 			}
 		})
 		wg.Wait()
-		// A Touch of the old session never brings it back.
 		if active, _ := store.Active(time.Now(), 0); active == nil || active.ID != "sess-new" {
 			t.Fatalf("round %d: the active session is %+v, want the newly announced one", round, active)
 		}
 	}
 }
 
-// Prune retires a stale active session without waiting on its own lock.
 func TestPruneDoesNotWaitOnItsOwnLock(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -108,14 +102,11 @@ func TestPruneDoesNotWaitOnItsOwnLock(t *testing.T) {
 	}
 }
 
-// patient gives a store a wait no test will outlast, so tests of the lock's exclusion do
-// not measure the machine.
 func patient(s *Store) *Store {
 	s.lockWait = time.Minute
 	return s
 }
 
-// A lock that cannot be had in time costs the hook its exclusivity, never its write.
 func TestTouchGoesAheadWhenTheLockCannotBeHad(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -145,8 +136,6 @@ func TestTouchGoesAheadWhenTheLockCannotBeHad(t *testing.T) {
 	}
 }
 
-// Merges racing the parent's own touches keep every file in the parent's manifest and
-// leave no child's.
 func TestConcurrentMergesAndTouchesLoseNothing(t *testing.T) {
 	t.Parallel()
 	store := patient(Open(t.TempDir()))
@@ -188,8 +177,6 @@ func TestConcurrentMergesAndTouchesLoseNothing(t *testing.T) {
 	}
 }
 
-// Touches that all miss the lock keep every file, and the next locked writer folds them
-// into the manifest and leaves no delta behind.
 func TestContendedTouchesLoseNothing(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -217,7 +204,6 @@ func TestContendedTouchesLoseNothing(t *testing.T) {
 	}
 
 	release()
-	// The folding writer must take the lock, not race the parallel tests for it in 1 ms.
 	store.lockWait = time.Second
 	if err := store.Touch(sess, []string{"last.go"}, time.Now()); err != nil {
 		t.Fatal(err)
@@ -230,8 +216,6 @@ func TestContendedTouchesLoseNothing(t *testing.T) {
 	}
 }
 
-// Consume and Prune see a session's deltas: a committed file is retired wherever it was
-// recorded, and a stale session leaves nothing behind to revive it.
 func TestConsumeAndPruneFoldDeltas(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -273,8 +257,6 @@ func fileCount(t *testing.T, store *Store) int {
 	return len(manifests[0].Files)
 }
 
-// Writers that get the lock and writers that miss it, racing a Consume that folds deltas
-// mid-flight, keep every file: a fold removes only the deltas it read.
 func TestMixedLockedAndContendedWritersLoseNothing(t *testing.T) {
 	t.Parallel()
 	for round := range 20 {
@@ -310,7 +292,6 @@ func TestMixedLockedAndContendedWritersLoseNothing(t *testing.T) {
 	}
 }
 
-// A merge folds both sessions' deltas into the target and leaves none of either behind.
 func TestMergeFoldsDeltasOfBothSessions(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -345,8 +326,6 @@ func TestMergeFoldsDeltasOfBothSessions(t *testing.T) {
 	}
 }
 
-// A session whose every touch missed the lock has no manifest file, yet it claims the
-// commit that carries its files, as a manifest's session would.
 func TestASessionKnownOnlyByDeltasIsAttributed(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -375,8 +354,6 @@ func TestASessionKnownOnlyByDeltasIsAttributed(t *testing.T) {
 	}
 }
 
-// A record parked while another hook unparks waits out the production lock timeout and
-// survives the drain; a drainer that cannot take the store hands nothing on and removes nothing.
 func TestParkDuringUnparkKeepsTheRecord(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "terma")

@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// RouteTarget is the resolved destination team, location, and checkout metadata for one segment cwd.
 type RouteTarget struct {
 	Team     routing.Team
 	Location routing.Location
@@ -29,9 +28,6 @@ type cachedCwd struct {
 	skipReason string
 }
 
-// cwdResolver resolves each segment's recorded working directory through the same
-// repository detection and routing.Router rules live hooks use, caching per-cwd lookups
-// so a large transcript only inspects each directory once.
 type cwdResolver struct {
 	state            routing.State
 	router           *routing.Router
@@ -56,10 +52,6 @@ func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyT
 	}
 }
 
-// resolve maps (cwd, fallbackRepoURL, fallbackBranch) to a destination RouteTarget or a
-// skip reason. Empty cwd always skips with "no_cwd". A missing directory on disk fails
-// closed with "missing_cwd" unless the transcript itself recorded a hosted git origin for
-// that directory, so a deleted work repository can never fall back to personal.
 func (r *cwdResolver) resolve(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (RouteTarget, bool, string) {
 	cwd = strings.TrimSpace(cwd)
 	if cwd == "" {
@@ -128,9 +120,6 @@ func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBr
 	}
 	info, statErr := os.Stat(abs)
 	if statErr != nil || !info.IsDir() {
-		// Deleted or moved working directory: never climb to a parent folder (which could
-		// falsely classify a deleted org repo as OutsideGit -> Personal). Only route when
-		// the transcript itself recorded a hosted repository URL for this directory.
 		if recordedOrigin != "" {
 			return routing.Location{Kind: routing.Repository, Repository: recordedOrigin}, relay.CheckoutInfo{
 				Remote: gitx.NormalizeRemote(fallbackRepoURL),
@@ -155,9 +144,6 @@ func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBr
 			checkout.Worktree = wtName
 		}
 		if routing.Owner(origin) != "" {
-			// If the transcript recorded a hosted origin for this directory and disk now
-			// points at a different repository, fail closed rather than sending one
-			// organization's transcript to another.
 			if recordedOrigin != "" && !strings.EqualFold(origin, recordedOrigin) {
 				return routing.Location{}, relay.CheckoutInfo{}, SkipOriginMismatch
 			}
@@ -166,8 +152,6 @@ func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBr
 			return routing.Location{Kind: routing.Repository, Repository: origin}, checkout, ""
 		}
 	}
-	// If the transcript recorded a hosted repository for this directory but disk is no
-	// longer that repository, fail closed instead of falling back to OutsideGit/Personal.
 	if recordedOrigin != "" {
 		return routing.Location{}, relay.CheckoutInfo{}, SkipOriginMismatch
 	}
@@ -204,9 +188,6 @@ func buildChildrenMap(files []agents.HistoryFile) map[string][]agents.HistoryFil
 	return out
 }
 
-// collectFamily resolves the spawn tree relevant to f: walking up bidirectional
-// ParentSessionID edges and collecting each ancestor and its bidirectional subagent tree
-// except f itself, so active or unreadable companions still keep the session out until quiet.
 func collectFamily(
 	f agents.HistoryFile,
 	bySession map[string]agents.HistoryFile,
@@ -243,8 +224,6 @@ func collectFamily(
 	return companions
 }
 
-// familyReadError returns the first transcript or directory discovery could not read for
-// f or any member of its spawn family, empty when every one was read.
 func familyReadError(f agents.HistoryFile, companions []agents.HistoryFile) string {
 	if f.CompanionReadError != "" {
 		return f.CompanionReadError

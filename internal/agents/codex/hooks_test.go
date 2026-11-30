@@ -13,7 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// codexFile is the shape terma writes and Codex parses.
 type codexFile struct {
 	Description string `json:"description"`
 	Hooks       map[string][]struct {
@@ -36,7 +35,6 @@ func parseCodex(t *testing.T, raw string) codexFile {
 	return doc
 }
 
-// testCommand is a machine-wide hook entry's command, as setup writes it.
 var testCommand = hookmgr.UserHookCommand("/opt/terma/bin/terma")
 
 func TestCodexEntryHashMatchesCodexCommandHook(t *testing.T) {
@@ -47,7 +45,6 @@ func TestCodexEntryHashMatchesCodexCommandHook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Codex hashes the normalized event and one handler as canonical JSON.
 	const want = "sha256:ae8637e929149228466634e56f77ed92ad8a390d93a06ced7ef184a8ae102b4a"
 	if got != want {
 		t.Fatalf("Codex hook hash = %s, want %s", got, want)
@@ -84,7 +81,6 @@ func TestCodexHooksMergeKeepsDescriptionAndUserGroups(t *testing.T) {
 	if post[0].Matcher == nil || *post[0].Matcher != "^shell$" || post[0].Hooks[0].Command != "./audit.sh" {
 		t.Fatalf("user's PostToolUse group changed: %+v", post[0])
 	}
-	// terma's group carries no matcher: the binary decides which calls touched a file.
 	if post[1].Matcher != nil {
 		t.Fatalf("terma's group should carry no matcher, got %q", *post[1].Matcher)
 	}
@@ -92,11 +88,9 @@ func TestCodexHooksMergeKeepsDescriptionAndUserGroups(t *testing.T) {
 	if ours.Command != testCommand("codex-post-tool-use") || ours.Type != "command" {
 		t.Fatalf("terma's PostToolUse handler wrong: %+v", ours)
 	}
-	// PostToolUse fires on every tool call, so it must not make the agent wait.
 	if !ours.Async {
 		t.Fatal("PostToolUse must be async")
 	}
-	// PreToolUse makes the agent wait, so a commit in the same call finds the files it writes.
 	if pre := doc.Hooks["PreToolUse"]; len(pre) != 1 || pre[0].Hooks[0].Command != testCommand("codex-pre-tool-use") || pre[0].Hooks[0].Async {
 		t.Fatalf("PreToolUse must be terma's synchronous hook: %+v", pre)
 	}
@@ -170,7 +164,6 @@ func TestCodexHooksCreateAndRemoveWholeFile(t *testing.T) {
 	if len(doc.Hooks) != len(codexHooks) {
 		t.Fatalf("want %d events, got %d", len(codexHooks), len(doc.Hooks))
 	}
-	// Codex denies unknown fields, so an unknown key would reject the whole file.
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(hookruntest.ReadFile(t, root, "hooks.json")), &top); err != nil {
 		t.Fatal(err)
@@ -201,7 +194,6 @@ func TestCodexHooksRefuseMalformedFile(t *testing.T) {
 	}
 }
 
-// The key is how Codex names an entry in its trust records: `…/hooks.json:subagent_start:0:0`.
 func TestCodexEntryKeyIsCodexsOwn(t *testing.T) {
 	t.Parallel()
 	for entry, want := range map[Entry]string{
@@ -216,7 +208,6 @@ func TestCodexEntryKeyIsCodexsOwn(t *testing.T) {
 	}
 }
 
-// Only terma's entries are listed, wherever a developer's own sit beside them.
 func TestCodexTermaEntriesFindsTermasAmongOthers(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -245,7 +236,6 @@ func TestCodexTermaEntriesFindsTermasAmongOthers(t *testing.T) {
 	}
 }
 
-// requirements.toml carries each committed event once, calling terma by the managed path.
 func TestManagedRequirements(t *testing.T) {
 	t.Parallel()
 	cmd := hookmgr.ManagedHookCommand("$HOME/.local/bin/terma")

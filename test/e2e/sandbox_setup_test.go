@@ -10,9 +10,6 @@ import (
 	"time"
 )
 
-// Run this offline too: provider credentials must never be needed to prepare the real
-// CLI's sandbox, whose setup writes the agents' machine-wide hooks into the sandbox and
-// nowhere else.
 func TestSandboxSetupWithoutProviderCredentials(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "terma")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -31,13 +28,9 @@ func TestSandboxSetupWithoutProviderCredentials(t *testing.T) {
 			t.Errorf("%s has no machine-wide hooks calling the recording shim: %v\n%s", f, err, data)
 		}
 	}
-	// Setup leaves git's own configuration alone: the commit hooks go into each repository
-	// an agent session is claimed in, never into a hooks path. git exits 1 on an unset key,
-	// so the config is read as a file.
 	if cfg, err := os.ReadFile(sb.gitConfigGlobal()); err == nil && strings.Contains(strings.ToLower(string(cfg)), "hookspath") {
 		t.Errorf("setup wrote a hooks path into git's global config:\n%s", cfg)
 	}
-	// The scratch repository has had no agent session yet, so it has none of terma's hooks.
 	for _, h := range []string{"prepare-commit-msg", "post-commit"} {
 		if _, err := os.Stat(filepath.Join(sb.Repo, ".git", "hooks", h)); err == nil {
 			t.Errorf("setup installed %s before any session was claimed", h)

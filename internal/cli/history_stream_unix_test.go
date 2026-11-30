@@ -24,8 +24,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/history"
 )
 
-// readOneLine reads bytes from f until '\n' without buffering ahead, so unread bytes remain
-// in the OS pipe for pipe-full tests.
 func readOneLine(f *os.File) (string, error) {
 	var buf bytes.Buffer
 	var b [1]byte
@@ -43,8 +41,6 @@ func readOneLine(f *os.File) (string, error) {
 	}
 }
 
-// pipeWritable reports whether the write end of an OS pipe currently has buffer space
-// (POLLOUT set), without writing any bytes or changing non-blocking state.
 func pipeWritable(f *os.File) (bool, error) {
 	rc, err := f.SyscallConn()
 	if err != nil {
@@ -66,8 +62,6 @@ func pipeWritable(f *os.File) (bool, error) {
 	return writable, pollErr
 }
 
-// pipeUnreadBytes returns the number of unread bytes currently buffered in the OS pipe
-// read end via FIONREAD.
 func pipeUnreadBytes(f *os.File) (int, error) {
 	rc, err := f.SyscallConn()
 	if err != nil {
@@ -83,8 +77,6 @@ func pipeUnreadBytes(f *os.File) (int, error) {
 	return n, ioctlErr
 }
 
-// saveFileBackedSignIn writes the fixture's sign-in into user-credentials.json so a child
-// terma binary reads it without touching the host system keychain.
 func saveFileBackedSignIn(t *testing.T, fx *historyFixture) {
 	t.Helper()
 	if err := config.UpdateFile(fx.cfgDir, func(f *config.File) { f.InsecureStorage = true }); err != nil {
@@ -96,9 +88,6 @@ func saveFileBackedSignIn(t *testing.T, fx *historyFixture) {
 	}
 }
 
-// runStreamSignalInterrupt runs `terma history upload --json-stream` in a subprocess, waits
-// until /v1/logs is in flight, sends sig, and waits until the child's HTTP request context
-// cancels before the server handler returns, verifying exit code and literal "interrupted":true.
 func runStreamSignalInterrupt(t *testing.T, sig os.Signal, wantCode int) {
 	t.Helper()
 	bin := termaBinary(t)
@@ -112,8 +101,6 @@ func runStreamSignalInterrupt(t *testing.T, sig os.Signal, wantCode int) {
 			case hitLogs <- struct{}{}:
 			default:
 			}
-			// Wait deterministically for the child to cancel the in-flight HTTP request in
-			// response to the signal rather than racing a 200 response ahead of signal handling.
 			select {
 			case <-reqCtx.Done():
 			case <-time.After(15 * time.Second):
@@ -160,28 +147,19 @@ func runStreamSignalInterrupt(t *testing.T, sig os.Signal, wantCode int) {
 	assertSummaryInterrupted(t, stdout.String(), true)
 }
 
-// Interrupting a --json-stream upload with SIGINT ends with a summary whose wire key
-// "interrupted" is true (and no error line) and process exit code 130.
 func TestHistoryUploadJSONStreamInterruptExit130(t *testing.T) {
 	runStreamSignalInterrupt(t, os.Interrupt, 130)
 }
 
-// Interrupting a --json-stream upload with SIGTERM ends with a summary whose wire key
-// "interrupted" is true (and no error line) and process exit code 143.
 func TestHistoryUploadJSONStreamInterruptExit143(t *testing.T) {
 	runStreamSignalInterrupt(t, syscall.SIGTERM, 143)
 }
 
-// A reader that stops draining stdout must not keep upload.lock held after an interrupt:
-// once the OS pipe is provably full at capacity and the child is blocked in write(1),
-// sending SIGINT makes the child give up after cancelGracePeriod, release the lock, and exit 130.
 func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 	bin := termaBinary(t)
 	fx := newHistoryFixture(t)
 	saveFileBackedSignIn(t, fx)
 
-	// 600 sessions emit ~240 KiB of stream lines, far exceeding both macOS's expanded
-	// 64 KiB pipe (BIG_PIPE_SIZE) and Linux's 64 KiB pipe buffer.
 	const totalSessions = 600
 	oldTime := time.Now().UTC().Add(-4 * time.Hour)
 	projectDir := filepath.Dir(fx.ccPath)
@@ -221,8 +199,6 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 
-	// Wait for the child's "start" line (emitted only after upload.lock is acquired), without
-	// ever touching upload.lock from the parent.
 	type lineRes struct {
 		line string
 		err  error
@@ -253,9 +229,6 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 		t.Fatalf("timed out waiting for start line (stderr=%q)", stderr.String())
 	}
 
-	// Stop reading pr and wait until the pipe stops accepting writes (POLLOUT clear) with
-	// unread bytes present AND both unread bytes and uploaded session count stay flat for
-	// 150ms, proving the child is blocked in write(1) regardless of OS pipe buffer size.
 	fillDeadline := time.NewTimer(30 * time.Second)
 	defer fillDeadline.Stop()
 	ticker := time.NewTicker(10 * time.Millisecond)
@@ -298,7 +271,6 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 		<-done
 		t.Fatalf("child already uploaded %d/%d sessions before pipe blocked", lastSent, totalSessions)
 	}
-	// Close parent's write end before signalling so only the child owns it.
 	_ = pw.Close()
 
 	if err := cmd.Process.Signal(os.Interrupt); err != nil {
@@ -317,7 +289,6 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 		t.Fatalf("process hung on full unread stdout pipe after SIGINT (unread=%d sent=%d); stderr=%q", lastUnread, lastSent, stderr.String())
 	}
 
-	// Lock must be released immediately after exit.
 	unlock, err := history.LockUpload(fx.stateDir, fx.account, config.DefaultProfile)
 	if err != nil {
 		t.Fatalf("upload.lock still held after interrupted exit: %v", err)
@@ -325,8 +296,6 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 	unlock()
 }
 
-// R2: When HOME and config/state directory variables are unset, `terma` fails before any
-// command runs (matching main): empty stdout, the directory error on stderr, exit 1.
 func TestHistoryUploadJSONStreamHomeUnsetSubprocess(t *testing.T) {
 	bin := termaBinary(t)
 	var cleanEnv []string
@@ -370,8 +339,6 @@ func TestHistoryUploadJSONStreamHomeUnsetSubprocess(t *testing.T) {
 	}
 }
 
-// fillPipeFull fills the write end of an OS pipe down to the last byte so any subsequent
-// blocking write from a child process will block indefinitely unless the read end is drained.
 func fillPipeFull(t *testing.T, w *os.File) {
 	t.Helper()
 	rc, err := w.SyscallConn()
@@ -417,9 +384,6 @@ func fillPipeFull(t *testing.T, w *os.File) {
 	}
 }
 
-// A --json-stream --dry-run whose stdout is closed by the reader and whose stderr pipe is
-// full and never read must exit promptly with a non-zero status (by default SIGPIPE) and
-// never hang on a stderr write after SIGINT.
 func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 	bin := termaBinary(t)
 
@@ -435,9 +399,6 @@ func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 		shimDir := t.TempDir()
 		inGitMarker := filepath.Join(shimDir, "in_git")
 		releaseGitMarker := filepath.Join(shimDir, "release_git")
-		// Pause discovery after `start` is emitted, then let discovery finish after the
-		// reader has closed stdout so the next stream write (`discover`) hits broken pipe
-		// while signal.Notify is active and stderr is full and unread.
 		shim := fmt.Sprintf("#!/bin/sh\nif [ ! -f %q ]; then\n  : > %q\n  while [ ! -f %q ]; do sleep 0.01; done\nfi\nexec %q \"$@\"\n",
 			inGitMarker, inGitMarker, releaseGitMarker, realGit)
 		if err := os.WriteFile(filepath.Join(shimDir, "git"), []byte(shim), 0o755); err != nil {
@@ -497,7 +458,6 @@ func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 			t.Fatalf("timed out waiting for dry-run discovery to invoke git (waitErr=%v)", waitErr)
 		}
 
-		// Close stdout, then let discovery proceed to write `discover` to the closed pipe.
 		if err := outR.Close(); err != nil {
 			t.Fatalf("close stdout read end: %v", err)
 		}
@@ -505,8 +465,6 @@ func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 			t.Fatalf("release git shim: %v", err)
 		}
 
-		// With default SIGPIPE the process dies immediately on the next stdout write.
-		// If SIGPIPE were ignored it would block on full stderr and swallow this SIGINT.
 		select {
 		case waitErr := <-waitCh:
 			if waitErr == nil {
@@ -658,7 +616,6 @@ func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 		waitCh := make(chan error, 1)
 		go func() { waitCh <- cmd.Wait() }()
 
-		// If fail() writes to stderr before stdout, it blocks on full errW and swallows this SIGINT.
 		select {
 		case waitErr := <-waitCh:
 			if waitErr == nil {
@@ -758,8 +715,6 @@ func TestHistoryUploadJSONStreamClosedStdoutFullStderrExits(t *testing.T) {
 	})
 }
 
-// readStartLine reads the initial stream line within timeout, failing promptly if the child
-// exits early or hangs before emitting `start`.
 func readStartLine(t *testing.T, outR *os.File, cmd *exec.Cmd, waitCh <-chan error, timeout time.Duration) {
 	t.Helper()
 	type res struct {

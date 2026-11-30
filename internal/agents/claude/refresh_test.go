@@ -5,13 +5,11 @@ import (
 	"testing"
 )
 
-// A wrap from an earlier build is upgraded, keeping its recorded renderer and every option.
 func TestRefreshStatusLineUpgradesAnOlderWrap(t *testing.T) {
 	c, path := claudeIn(t, `{"statusLine": {"type": "command", "command": "my-renderer --fancy", "padding": 2}}`)
 	if _, err := c.InstallStatusLine(); err != nil {
 		t.Fatal(err)
 	}
-	// The bare invocation, without the fallback guard.
 	s, err := loadSettings(path)
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +41,6 @@ func TestRefreshStatusLineUpgradesAnOlderWrap(t *testing.T) {
 	}
 }
 
-// A refresh never installs, and leaves an unrecorded copy of terma's command alone.
 func TestRefreshStatusLineNeverInstalls(t *testing.T) {
 	for name, settings := range map[string]string{
 		"absent":    `{"model": "opus"}`,

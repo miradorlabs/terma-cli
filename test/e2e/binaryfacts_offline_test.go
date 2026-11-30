@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// Environment variable names come out of a JavaScript bundle, and out of a Rust build's packed
-// literals, without the constants, prefixes and stray bytes beside them.
 func TestEnvVarsInOffline(t *testing.T) {
 	js := `if(process.env.CLAUDE_CODE_USE_BEDROCK)x();let a=process.env;a.ANTHROPIC_DEFAULT_OPUS_MODEL=o.pin;` +
 		`"set ANTHROPIC_API_KEY to use the API";e.CLAUDE_CODE_ENTRYPOINT="cli";var CLAUDE_CODE_TOOL_NAMES = {};` +
@@ -38,7 +36,6 @@ func TestEnvVarsInOffline(t *testing.T) {
 	}
 }
 
-// Claude Code's settings keys are the run of zod thunks around the anchor, and no other.
 func TestSettingsKeysInOffline(t *testing.T) {
 	desc := `.optional().describe("a description")`
 	bundle := `x={getter:()=>A()}` + string(make([]byte, 9000)) +
@@ -66,7 +63,6 @@ func TestBundledVersionsOffline(t *testing.T) {
 	}
 }
 
-// A compiled build's facts: its digest and size, and the runtime its strings name.
 func TestBinaryFactsOfOffline(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "claude")
@@ -88,7 +84,6 @@ func TestBinaryFactsOfOffline(t *testing.T) {
 		t.Errorf("facts = %+v", f)
 	}
 
-	// An npm package: its engines, installed SDKs, and its source's variables.
 	pkg := filepath.Join(dir, "node_modules", "@x", "agent")
 	writeFile(t, filepath.Join(pkg, "package.json"), `{"engines":{"node":">=20"}}`)
 	writeFile(t, filepath.Join(pkg, "dist", "cli.js"), "#!/usr/bin/env node\nprocess.env.GEMINI_API_KEY\n")
@@ -102,8 +97,6 @@ func TestBinaryFactsOfOffline(t *testing.T) {
 		t.Errorf("package facts = %+v", f)
 	}
 
-	// Hermes since 0.22: a user-bin launcher that hands on to the checkout's, which runs a Python
-	// of its own on a bootstrap that puts the checkout on sys.path (shlex.join's quoting).
 	root := filepath.Join(dir, "hermes-agent")
 	python := filepath.Join(dir, "tools", "cpython-3.14.1", "bin", "python3.14")
 	writeFile(t, python, "")

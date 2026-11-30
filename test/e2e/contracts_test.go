@@ -9,15 +9,11 @@ import (
 	"time"
 )
 
-// A small reporter lets offline fixtures prove that malformed evidence fails
-// the same checks used against real harnesses.
 type contractReporter interface {
 	Helper()
 	Errorf(string, ...any)
 }
 
-// Spool and rollout JSON decode numbers as float64; the receiver flattens OTLP
-// values to strings. Do not turn absent, null, boolean or malformed data into 0.
 func checkNumber(t contractReporter, label string, raw any, min, max float64, integer bool) float64 {
 	t.Helper()
 	var text string
@@ -66,8 +62,6 @@ func checkClaudeRequests(t contractReporter, reqs []LogRecord) {
 		for _, k := range []string{"input_tokens", "cache_read_tokens", "cache_creation_tokens"} {
 			input += checkNumber(t, label+"."+k, r.Attrs[k], 0, math.Inf(1), true)
 		}
-		// Claude's cache buckets are separate input categories; an entirely
-		// cached prompt need not report any uncached input_tokens.
 		checkPositive(t, label+".total_input_tokens", input, true)
 		checkPositive(t, label+".output_tokens", r.Attrs["output_tokens"], true)
 		checkPositive(t, label+".cost_usd", r.Attrs["cost_usd"], false)
@@ -89,12 +83,11 @@ func checkClaudeQuota(t contractReporter, quota Event, reqs []LogRecord) {
 		_, used := quota.Attrs[usedKey]
 		_, reset := quota.Attrs[resetKey]
 		if window == "spend_limit" && !used && !reset {
-			continue // Only gateways expose this window.
+			continue
 		}
 		checkNumber(t, "quota."+usedKey, quota.Attrs[usedKey], 0, math.Inf(1), false)
 		checkFutureReset(t, "quota."+resetKey, quota.Attrs[resetKey], quota.Time)
 	}
-	// The snapshot joins the session's calls by session.id alone.
 	if quota.SessionID != "" {
 		for _, r := range reqs {
 			if r.Attrs["session.id"] == quota.SessionID {
@@ -113,7 +106,6 @@ func checkCodexCompleted(t contractReporter, completed []LogRecord) {
 		input := checkNumber(t, label+".input_token_count", r.Attrs["input_token_count"], 0, math.Inf(1), true)
 		totalInput += input
 		totalOutput += checkNumber(t, label+".output_token_count", r.Attrs["output_token_count"], 0, math.Inf(1), true)
-		// Codex's cached count is a subset of input, unlike Claude's buckets.
 		checkNumber(t, label+".cached_token_count", r.Attrs["cached_token_count"], 0, input, true)
 	}
 	checkPositive(t, "turn.input_token_count", totalInput, true)

@@ -27,8 +27,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Each test here is a way the relay could leak, lose, reorder or misattribute a record.
-
 func logsOf(session string, n int, extra ...*commonpb.KeyValue) *logspb.LogsData {
 	var recs []*logspb.LogRecord
 	for i := range n {
@@ -59,7 +57,6 @@ func (u *upstream) seqs(t *testing.T) []string {
 	return out
 }
 
-// OTLP/JSON's hex trace and span ids reach upstream intact, not decoded as base64 noise.
 func TestRelayKeepsOTLPJSONHexIDs(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -87,7 +84,6 @@ func TestRelayKeepsOTLPJSONHexIDs(t *testing.T) {
 	}
 }
 
-// A record arriving after its session's claim does not overtake that session's held records.
 func TestRelayKeepsASessionsOrderAcrossTheHold(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -109,7 +105,6 @@ func TestRelayKeepsASessionsOrderAcrossTheHold(t *testing.T) {
 	}
 }
 
-// A few huge exports for sessions nobody claims must not exhaust memory.
 func TestRelayBoundsTheHoldByBytes(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -131,7 +126,6 @@ func TestRelayBoundsTheHoldByBytes(t *testing.T) {
 	}
 }
 
-// A full hold evicts spans of unnamed traces before a session's records.
 func TestRelayEvictsUnnamedTracesFirst(t *testing.T) {
 	t.Parallel()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, Lookup: func(string, time.Time) (claim.Claim, bool) { return claim.Claim{}, false }})
@@ -147,7 +141,6 @@ func TestRelayEvictsUnnamedTracesFirst(t *testing.T) {
 	}
 }
 
-// A project an agent names on its resource does not choose where its records go: the claim does.
 func TestRelayOverridesAProjectTheAgentNamed(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -164,7 +157,6 @@ func TestRelayOverridesAProjectTheAgentNamed(t *testing.T) {
 	}
 }
 
-// A session named only on the resource is still that session's.
 func TestRelayReadsTheSessionFromTheResource(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -179,7 +171,6 @@ func TestRelayReadsTheSessionFromTheResource(t *testing.T) {
 	waitFor(t, func() bool { return r.Stats().Snapshot().Counters["forwarded.logs"] == 2 })
 }
 
-// A span flood with a fresh trace id each cannot grow the trace index without bound.
 func TestRelayBoundsTheTraceIndex(t *testing.T) {
 	t.Parallel()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, Lookup: func(string, time.Time) (claim.Claim, bool) { return claim.Claim{}, false }, Resolve: func(claim.Claim) (Policy, error) { return Policy{}, ErrNoKey }})
@@ -191,7 +182,6 @@ func TestRelayBoundsTheTraceIndex(t *testing.T) {
 	}
 }
 
-// Under concurrent exports, mid-way claims and a stop, every record is accounted for exactly once.
 func TestRelayAccountsForEveryRecordUnderLoad(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -232,7 +222,7 @@ func TestRelayAccountsForEveryRecordUnderLoad(t *testing.T) {
 	f.claims["E"] = claim.Claim{ProjectID: "p2"}
 	f.mu.Unlock()
 	wg.Wait()
-	time.Sleep(200 * time.Millisecond) // past the hold, and a sweep
+	time.Sleep(200 * time.Millisecond)
 	cancel()
 	<-done
 	c := r.Stats().Snapshot().Counters
@@ -252,7 +242,6 @@ func sum(c map[string]int, prefix string) int {
 	return n
 }
 
-// A stopping relay still delivers what it accepted, even to a slow host, within its grace.
 func TestRelayDrainsOnStop(t *testing.T) {
 	t.Parallel()
 	var got atomic.Int64
@@ -290,7 +279,6 @@ func TestRelayDrainsOnStop(t *testing.T) {
 	}
 }
 
-// A host that fails transiently gets each part exactly once after it recovers.
 func TestRelayRetriesATransientFailure(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int64
@@ -321,7 +309,6 @@ func TestRelayRetriesATransientFailure(t *testing.T) {
 	}
 }
 
-// Malformed input is refused, never forwarded and never a panic.
 func TestRelayRefusesMalformedExports(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -345,7 +332,6 @@ func TestRelayRefusesMalformedExports(t *testing.T) {
 	}
 }
 
-// FuzzDecode checks that the decoder and splitter never panic and every record lands in one part.
 func FuzzDecode(f *testing.F) {
 	seed, _ := proto.Marshal(mixedLogs())
 	f.Add(seed, false)
@@ -368,8 +354,6 @@ func FuzzDecode(f *testing.F) {
 	})
 }
 
-// A session resumed by another process where no hook runs is not covered by the first
-// process's claim; the claiming process's records still go.
 func TestRelayClaimCoversOnlyItsProcesses(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -396,9 +380,9 @@ func TestRelayClaimCoversOnlyItsProcesses(t *testing.T) {
 		}
 		_ = resp.Body.Close()
 	}
-	send(101) // the claiming agent
-	send(555) // the same session, resumed by another process
-	send(0)   // a sender that cannot be resolved: it may be the resumed one too
+	send(101)
+	send(555)
+	send(0)
 	waitFor(t, func() bool { return r.Stats().Snapshot().Counters["forwarded.logs"] == 1 })
 	f.mu.Lock()
 	f.now = f.now.Add(2 * time.Minute)
@@ -410,8 +394,6 @@ func TestRelayClaimCoversOnlyItsProcesses(t *testing.T) {
 	}
 }
 
-// What a stopping relay still holds is dropped under the reason that held it, so a claimed
-// session's loss names the claim's gap rather than "unclaimed".
 func TestRelayExitNamesWhyHeld(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -436,8 +418,6 @@ func TestRelayExitNamesWhyHeld(t *testing.T) {
 	}
 }
 
-// A mid-turn log record naming the session and trace releases the turn's held child spans,
-// which outlive the ordinary hold while they wait.
 func TestRelayLearnsTracesFromLogs(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -451,7 +431,6 @@ func TestRelayLearnsTracesFromLogs(t *testing.T) {
 	child := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{Name: "handle_responses", TraceId: trace}}}}}}}
 	body, _ := proto.Marshal(child)
 	post(t, srv, "/v1/traces", body, "application/x-protobuf", token, false)
-	// Past the ordinary hold, well inside the trace hold: still waiting.
 	f.mu.Lock()
 	f.now = f.now.Add(10 * time.Second)
 	f.mu.Unlock()
@@ -471,7 +450,6 @@ func TestRelayLearnsTracesFromLogs(t *testing.T) {
 	})
 }
 
-// BenchmarkRelayExport measures one 50-record export across 5 claimed sessions, claims read from disk.
 func BenchmarkRelayExport(b *testing.B) {
 	dir := b.TempDir()
 	now := time.Now()
@@ -502,7 +480,6 @@ func BenchmarkRelayExport(b *testing.B) {
 	b.ReportMetric(float64(b.N*50)/b.Elapsed().Seconds(), "records/s")
 }
 
-// procRelay is a relay whose senders the test names: send(pid, ...) posts as pid.
 type procRelay struct {
 	t      *testing.T
 	r      *Relay
@@ -510,7 +487,7 @@ type procRelay struct {
 	u      *upstream
 	srv    *httptest.Server
 	sender atomic.Int64
-	dead   sync.Map // pid → true once the test says the process exited
+	dead   sync.Map
 }
 
 func newProcRelay(t *testing.T) *procRelay {
@@ -541,7 +518,7 @@ func (pr *procRelay) advance(d time.Duration) {
 
 func (pr *procRelay) exit(pid int) {
 	pr.dead.Store(pid, true)
-	pr.r.sweep() // seen gone
+	pr.r.sweep()
 	pr.advance(exitGrace + time.Second)
 }
 
@@ -558,7 +535,6 @@ func (pr *procRelay) send(pid int, path string, m proto.Message) {
 	_ = resp.Body.Close()
 }
 
-// codexMetric is a metric that names no session anywhere.
 func codexMetric() *metricspb.MetricsData {
 	return &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{Resource: &resourcepb.Resource{}, ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{
 		{Name: "codex.turn.token_usage", Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{DataPoints: []*metricspb.HistogramDataPoint{{Count: 1}}}}},
@@ -588,12 +564,10 @@ func (pr *procRelay) metricsBy(auth string) []map[string]string {
 	return out
 }
 
-// Sessionless metrics wait while their process runs, then go, marked inferred, to the one
-// claimed session it named.
 func TestRelayAttributesSessionlessMetricsOnceTheProcessExits(t *testing.T) {
 	t.Parallel()
 	pr := newProcRelay(t)
-	pr.send(100, "/v1/logs", logsOf("B", 1)) // B: p2, the process's one session
+	pr.send(100, "/v1/logs", logsOf("B", 1))
 	pr.send(100, "/v1/metrics", codexMetric())
 	time.Sleep(100 * time.Millisecond)
 	pr.advance(time.Minute)
@@ -608,25 +582,23 @@ func TestRelayAttributesSessionlessMetricsOnceTheProcessExits(t *testing.T) {
 	}
 }
 
-// A process that named several sessions, or never exits within the hold, has its metrics
-// dropped, never guessed.
 func TestRelayRefusesAmbiguousProcesses(t *testing.T) {
 	t.Parallel()
 	pr := newProcRelay(t)
-	pr.send(200, "/v1/logs", logsOf("A", 1)) // p1
-	pr.send(200, "/v1/logs", logsOf("C", 1)) // unclaimed
+	pr.send(200, "/v1/logs", logsOf("A", 1))
+	pr.send(200, "/v1/logs", logsOf("C", 1))
 	pr.send(200, "/v1/metrics", codexMetric())
-	pr.send(300, "/v1/logs", logsOf("A", 1)) // p1
-	pr.send(300, "/v1/logs", logsOf("B", 1)) // p2
+	pr.send(300, "/v1/logs", logsOf("A", 1))
+	pr.send(300, "/v1/logs", logsOf("B", 1))
 	pr.send(300, "/v1/metrics", codexMetric())
-	pr.send(301, "/v1/logs", logsOf("A", 1)) // p1, and still running
+	pr.send(301, "/v1/logs", logsOf("A", 1))
 	pr.send(301, "/v1/metrics", codexMetric())
-	pr.send(0, "/v1/metrics", codexMetric()) // a sender nobody could name
+	pr.send(0, "/v1/metrics", codexMetric())
 	time.Sleep(200 * time.Millisecond)
 	pr.dead.Store(200, true)
 	pr.dead.Store(300, true)
 	pr.r.sweep()
-	pr.advance(31 * time.Minute) // past the hold
+	pr.advance(31 * time.Minute)
 	if got := pr.metricsBy(""); len(got) != 0 {
 		t.Fatalf("an ambiguous process's metric was forwarded: %v", got)
 	}
@@ -636,7 +608,6 @@ func TestRelayRefusesAmbiguousProcesses(t *testing.T) {
 	}
 }
 
-// Metrics that arrive before their process names a session wait until it names one and exits.
 func TestRelayHoldsMetricsUntilTheProcessNamesItsSession(t *testing.T) {
 	t.Parallel()
 	pr := newProcRelay(t)
@@ -649,7 +620,6 @@ func TestRelayHoldsMetricsUntilTheProcessNamesItsSession(t *testing.T) {
 	waitFor(t, func() bool { return len(pr.metricsBy("Bearer key-p1")) == 1 })
 }
 
-// A span of a trace nothing names goes with its process's one session once the process exits.
 func TestRelayAttributesUnnamedTracesOnceTheProcessExits(t *testing.T) {
 	t.Parallel()
 	pr := newProcRelay(t)
@@ -667,12 +637,10 @@ func TestRelayAttributesUnnamedTracesOnceTheProcessExits(t *testing.T) {
 	}
 }
 
-// A shared process that has shown one claimed session does not send an unnamed trace's
-// spans to that project: they wait for the trace and follow it.
 func TestRelayNeverAttributesAnUnnamedTraceOfARunningSharedProcess(t *testing.T) {
 	t.Parallel()
 	pr := newProcRelay(t)
-	pr.send(600, "/v1/logs", codexLogs("A", "Codex Desktop", 1)) // claimed, p1
+	pr.send(600, "/v1/logs", codexLogs("A", "Codex Desktop", 1))
 	trace := []byte("personal-trace-1")
 	early := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{Resource: &resourcepb.Resource{}, ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{
 		{Name: "handle_responses", TraceId: trace, SpanId: []byte("span0001")},
@@ -693,7 +661,6 @@ func TestRelayNeverAttributesAnUnnamedTraceOfARunningSharedProcess(t *testing.T)
 	}
 }
 
-// A claim that lands before its key holds the session's parts until the key is there.
 func TestRelayWaitsForAKey(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -709,7 +676,7 @@ func TestRelayWaitsForAKey(t *testing.T) {
 	runRelay(t, r)
 	srv := httptest.NewServer(r.Handler())
 	defer srv.Close()
-	body, _ := proto.Marshal(logsOf("D", 2)) // D is claimed for p3
+	body, _ := proto.Marshal(logsOf("D", 2))
 	post(t, srv, "/v1/logs", body, "application/x-protobuf", token, false)
 	r.sweep()
 	if c := r.Stats().Snapshot().Counters; c["forwarded.logs"] != 0 || sum(c, "dropped.") != 0 {
@@ -720,8 +687,6 @@ func TestRelayWaitsForAKey(t *testing.T) {
 	waitFor(t, func() bool { return r.Stats().Snapshot().Counters["forwarded.logs"] == 2 })
 }
 
-// A conversation start waits past the ordinary hold for its first turn's claim; an
-// unclaimed one is dropped when the trace hold ends.
 func TestRelayConversationStartWaitsForTheFirstTurn(t *testing.T) {
 	t.Parallel()
 	pr := newProcRelay(t)
@@ -761,13 +726,11 @@ func codexLogs(session, originator string, n int) *logspb.LogsData {
 	return logsOf(session, n, kv("originator", originator))
 }
 
-// An unclaimed conversation is never adopted, whatever its policies, client or neighbours,
-// and its process, having named two sessions, has its metrics dropped.
 func TestRelayAdoptsNothing(t *testing.T) {
 	t.Parallel()
 	pr := newProcRelay(t)
-	pr.send(700, "/v1/logs", codexLogs("A", "codex-tui", 1))                            // claimed, p1
-	pr.send(700, "/v1/logs", codexStart("personal", "codex-tui", "never", "read-only")) // looks like the title generator
+	pr.send(700, "/v1/logs", codexLogs("A", "codex-tui", 1))
+	pr.send(700, "/v1/logs", codexStart("personal", "codex-tui", "never", "read-only"))
 	pr.send(700, "/v1/logs", codexLogs("personal", "codex-tui", 1))
 	pr.send(700, "/v1/metrics", codexMetric())
 	time.Sleep(200 * time.Millisecond)
@@ -787,8 +750,6 @@ func TestRelayAdoptsNothing(t *testing.T) {
 	}
 }
 
-// A session resumed in another bound repository: records from the first run's process
-// still go to the first project, even after the move; the second run's go to the second.
 func TestRelayRoutesEachRunOfAResumedSession(t *testing.T) {
 	t.Parallel()
 	pr := newProcRelay(t)
@@ -805,7 +766,6 @@ func TestRelayRoutesEachRunOfAResumedSession(t *testing.T) {
 	if len(byAuth["Bearer key-p1"]) != 1 || len(byAuth["Bearer key-p2"]) != 2 {
 		t.Fatalf("p1 got %d, p2 got %d", len(byAuth["Bearer key-p1"]), len(byAuth["Bearer key-p2"]))
 	}
-	// A process neither run named is held and dropped.
 	pr.send(300, "/v1/logs", logsOf("R", 1))
 	pr.f.mu.Lock()
 	pr.f.now = pr.f.now.Add(2 * time.Minute)
@@ -813,8 +773,6 @@ func TestRelayRoutesEachRunOfAResumedSession(t *testing.T) {
 	waitFor(t, func() bool { return pr.r.Stats().Snapshot().Counters["dropped.uncovered_process.logs"] == 1 })
 }
 
-// In global mode unclaimed and sessionless records go to the team's project at once; a
-// session whose hook claims every one (B, Codex's) goes by that claim instead.
 func TestRelayCatchAllInGlobalMode(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -858,8 +816,6 @@ func TestRelayCatchAllInGlobalMode(t *testing.T) {
 	}
 }
 
-// A stopping relay waits for a heartbeat still in flight, so its outcome is counted
-// before Run returns.
 func TestRelayStopWaitsForAHeartbeatInFlight(t *testing.T) {
 	t.Parallel()
 	f := newFixture()
@@ -870,14 +826,13 @@ func TestRelayStopWaitsForAHeartbeatInFlight(t *testing.T) {
 		HeartbeatSend: func(ctx context.Context, _ *logspb.LogsData) error {
 			close(sending)
 			<-ctx.Done()
-			time.Sleep(50 * time.Millisecond) // a sender slow to give up
+			time.Sleep(50 * time.Millisecond)
 			finished.Store(true)
 			return ctx.Err()
 		}})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { r.Run(ctx); close(done) }()
-	// Move the clock until a beat starts, however late Run takes its start time.
 	for beating := false; !beating; {
 		f.mu.Lock()
 		f.now = f.now.Add(61 * time.Second)
@@ -895,8 +850,6 @@ func TestRelayStopWaitsForAHeartbeatInFlight(t *testing.T) {
 	}
 }
 
-// The heartbeat goes every period through HeartbeatSend, never the outbox, and names
-// terma's version, the machine and the reason, timestamped when sent.
 func TestRelayHeartbeat(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -921,8 +874,7 @@ func TestRelayHeartbeat(t *testing.T) {
 	srv := httptest.NewServer(r.Handler())
 	defer srv.Close()
 	count := func() int { mu.Lock(); defer mu.Unlock(); return len(beats) }
-	time.Sleep(20 * time.Millisecond) // Run takes its start time before the clock moves
-	// The first beat comes a minute after the start, delivered or not.
+	time.Sleep(20 * time.Millisecond)
 	f.mu.Lock()
 	f.now = f.now.Add(61 * time.Second)
 	f.mu.Unlock()
@@ -932,7 +884,6 @@ func TestRelayHeartbeat(t *testing.T) {
 	f.mu.Unlock()
 	waitFor(t, func() bool { return count() == 2 })
 
-	// Asked for one (as `terma setup` does), it beats now, with the reason given.
 	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/heartbeat?reason=setup", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	if resp, err := srv.Client().Do(req); err != nil || resp.StatusCode != http.StatusOK {
@@ -963,8 +914,6 @@ func TestRelayHeartbeat(t *testing.T) {
 	if got := attr(rec.Attributes, semconv.HostNameKey); got != host {
 		t.Errorf("heartbeat host.name = %q, want %q", got, host)
 	}
-	// The requested beat carries its reason, host and counters, never an exit reason. Each
-	// beat's send is counted after it left, so this one reports the interval beat's.
 	for _, kv := range rec.Attributes[2:] {
 		if !strings.HasPrefix(kv.Key, semconv.TermaRelayHeartbeatCounterKey+".") {
 			t.Errorf("the requested beat carries %s", kv.Key)
@@ -978,7 +927,6 @@ func TestRelayHeartbeat(t *testing.T) {
 	}
 }
 
-// A failed sender lookup is retried at the connection's next export, not kept for its life.
 func TestRelayRetriesAFailedSenderLookup(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -998,7 +946,7 @@ func TestRelayRetriesAFailedSenderLookup(t *testing.T) {
 	srv.Config.ConnContext = r.ConnContext
 	srv.Start()
 	defer srv.Close()
-	client := &http.Client{} // keep-alive: both exports on one connection
+	client := &http.Client{}
 	for range 2 {
 		body, _ := proto.Marshal(logsOf("A", 1))
 		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/logs", bytes.NewReader(body))
@@ -1011,7 +959,6 @@ func TestRelayRetriesAFailedSenderLookup(t *testing.T) {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		_ = resp.Body.Close()
 	}
-	// The first export's unknown sender is dropped, never a widened claim; the second is covered.
 	waitFor(t, func() bool { return r.Stats().Snapshot().Counters["forwarded.logs"] >= 1 })
 	if n := lookups.Load(); n != 2 {
 		t.Fatalf("looked up %d times, want a retry after the failure", n)

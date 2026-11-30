@@ -16,8 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-// Cursor reports a finished subagent under the parent conversation, with the files it
-// modified joining that conversation's manifest.
 func TestCursorSubagentStopRecordsOutcomeAndFiles(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
@@ -75,8 +73,6 @@ func TestCursorSubagentStopRecordsOutcomeAndFiles(t *testing.T) {
 	}
 }
 
-// A subagent's afterFileEdit under its own conversation id is folded into the parent's,
-// so the commit carries one trailer.
 func TestCursorSubagentEditsAreFoldedIntoTheParentConversation(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
@@ -93,7 +89,6 @@ func TestCursorSubagentEditsAreFoldedIntoTheParentConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	hookruntest.WriteFile(t, root, "src/sub.go", "package src\n")
-	// The subagent's edit, under the subagent's own conversation.
 	if err := fileEdit(ctx, env(`{"conversation_id":"`+child+`",`+roots+`,"hook_event_name":"afterFileEdit","file_path":"`+filepath.Join(root, "src", "sub.go")+`"}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +123,6 @@ func TestCursorSubagentEditsAreFoldedIntoTheParentConversation(t *testing.T) {
 		t.Fatalf("files touched: %+v", touched)
 	}
 
-	// The commit carries one trailer, and it is the conversation a person can find.
 	if _, err := gitx.Git(ctx, root, "add", "src/sub.go"); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +139,6 @@ func TestCursorSubagentEditsAreFoldedIntoTheParentConversation(t *testing.T) {
 	}
 }
 
-// A subagent hook that names only the conversation that spawned it is filed there.
 func TestCursorHookWithOnlyAParentConversationIsTheParents(t *testing.T) {
 	t.Parallel()
 	in, err := readCursorInput(strings.NewReader(`{"parent_conversation_id":"conv_parent_1","hook_event_name":"subagentStop"}`))

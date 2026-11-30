@@ -19,39 +19,21 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// agy names a conversation in the background once it begins, with a model call of its own,
-// and again when the developer renames it. No hook's payload carries the name, and the status
-// line's only in an interactive agy. agy keeps it in <appDataDir>/annotations/<id>.pbtxt, a
-// ConversationAnnotations in protobuf text format beside the brain folder that holds the
-// transcript. Each turn's start and its Stop read it and spool a new or changed name as
-// terma.session.title. The name restates the first prompt, so it goes only where the hook may
-// send prompts (contentFor), and at delivery under the policy's prompt switch.
-
-// sourceAntigravityAnnotations is terma.evidence.source for the name agy's annotations hold.
 const sourceAntigravityAnnotations = "antigravity_annotations"
 
-// antigravityTitleDir holds a hash of the name each conversation last spooled.
 var antigravityTitleDir = hookrun.AgentStateDir(Agent{}.Name(), "titles")
 
-// antigravityAnnotationsMaxBytes bounds the read: a conversation's annotations are a name,
-// a few flags and tags.
 const antigravityAnnotationsMaxBytes = 64 << 10
 
-// antigravityAnnotations is the path of the conversation's annotations, beside the brain
-// folder its transcript is in; "" without a transcript of agy's shape.
 func antigravityAnnotations(in *antigravityHookInput) string {
 	transcript := antigravityTranscript(in)
 	if transcript == "" {
 		return ""
 	}
-	// <appDataDir>/brain/<conversationId>/.system_generated/logs/transcript_full.jsonl
 	appData := filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(transcript)))))
 	return filepath.Join(appData, "annotations", in.id()+".pbtxt")
 }
 
-// annotationsTitle is the one field terma reads of agy's ConversationAnnotations, as a
-// message of its own: the text format names fields, so the number is not read, and every
-// other field is passed over.
 var annotationsTitle = sync.OnceValues(func() (protoreflect.MessageDescriptor, error) {
 	file, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
 		Name:    proto.String("terma/antigravity/annotations.proto"),
@@ -74,9 +56,6 @@ var annotationsTitle = sync.OnceValues(func() (protoreflect.MessageDescriptor, e
 	return file.Messages().Get(0), nil
 })
 
-// readAntigravityTitle is the name the conversation's annotations at path hold, trimmed;
-// found is false before agy has named it. A file that is not a regular one, too long or not
-// in the text format is an error.
 func readAntigravityTitle(path string) (title string, found bool, err error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 	if err != nil {
@@ -112,9 +91,6 @@ func readAntigravityTitle(path string) (title string, found bool, err error) {
 	return title, title != "", nil
 }
 
-// spoolTitle spools the conversation's name when it is new or changed, while the hook holds
-// the conversation, which it does only with a transcript of agy's shape, and may send its
-// prompts.
 func (c *antigravityConversation) spoolTitle() {
 	if !c.held || !c.contentFor().prompts {
 		return

@@ -17,17 +17,10 @@ import (
 	"time"
 )
 
-// OpenCode through the relay: terma's plugin exports OTLP/JSON with session.id and
-// calls terma's hooks itself, so this is the JSON path end to end. Every scenario runs
-// on each build of TERMA_E2E_OPENCODE_VERSIONS, the plugin written by `terma relay
-// setup`, as setup writes it: running this terma by its absolute path.
-
 const (
 	openCodePrompt = "Reply exactly TERMA_TELEMETRY_REPLY. TERMA_OPENCODE_PROMPT"
-	// openCodeScope and openCodeWire are the plugin's instrumentation scope and the wire
-	// contract its version names.
-	openCodeScope = "terma-opencode"
-	openCodeWire  = "2"
+	openCodeScope  = "terma-opencode"
+	openCodeWire   = "2"
 )
 
 func openCodeAgentRecords(e telemetryEvidence, sid string) int {
@@ -45,8 +38,6 @@ func openCodeAgentRecords(e telemetryEvidence, sid string) int {
 	return n
 }
 
-// openCodeSpans are the plugin's spans of session sid upstream received, those whose name
-// starts with prefix.
 func openCodeSpans(e telemetryEvidence, sid, prefix string) []Span {
 	var out []Span
 	for _, s := range e.spans {
@@ -57,13 +48,10 @@ func openCodeSpans(e telemetryEvidence, sid, prefix string) []Span {
 	return out
 }
 
-// openCodeCalls are session sid's model calls of the conversation: its chat spans but the
-// title's and a compaction's.
 func openCodeCalls(e telemetryEvidence, sid string) []Span {
 	return slices.DeleteFunc(openCodeSpans(e, sid, "chat "), func(s Span) bool { return s.Attrs["opencode.call.kind"] != "" })
 }
 
-// openCodeRecords are the plugin's log records of session sid named event.
 func openCodeRecords(e telemetryEvidence, sid, event string) []LogRecord {
 	var out []LogRecord
 	for _, r := range e.logs {
@@ -74,8 +62,6 @@ func openCodeRecords(e telemetryEvidence, sid, event string) []LogRecord {
 	return out
 }
 
-// termaDelivered are the hook events named name of session sid that a flush delivered
-// upstream: never what still waits in the spool.
 func termaDelivered(e telemetryEvidence, name, sid string) []LogRecord {
 	var out []LogRecord
 	for _, r := range e.logs {
@@ -86,8 +72,6 @@ func termaDelivered(e telemetryEvidence, name, sid string) []LogRecord {
 	return out
 }
 
-// describeToolSpans says what each tool call reported, for a failure message: its status,
-// denial, exit code, files and the start of its result.
 func describeToolSpans(spans []Span) string {
 	var out []string
 	for _, s := range spans {
@@ -102,8 +86,6 @@ func describeToolSpans(spans []Span) string {
 	return strings.Join(out, "; ")
 }
 
-// describeTermaRecords lists every record terma itself delivered, by name and session, for a
-// failure message.
 func describeTermaRecords(e telemetryEvidence) string {
 	var out []string
 	for _, r := range e.logs {
@@ -114,8 +96,6 @@ func describeTermaRecords(e telemetryEvidence) string {
 	return strings.Join(out, ", ")
 }
 
-// openCodeLeaks names every attribute and body of the plugin's spans and records that
-// carries a marker.
 func openCodeLeaks(e telemetryEvidence, markers ...string) []string {
 	var out []string
 	hit := func(where, v string) {
@@ -144,7 +124,6 @@ func openCodeLeaks(e telemetryEvidence, markers ...string) []string {
 	return out
 }
 
-// waitUntil polls ok for up to timeout and reports whether it came true.
 func waitUntil(timeout time.Duration, ok func() bool) bool {
 	for deadline := time.Now().Add(timeout); ; time.Sleep(250 * time.Millisecond) {
 		if ok() {
@@ -156,17 +135,12 @@ func waitUntil(timeout time.Duration, ok func() bool) bool {
 	}
 }
 
-// openCodeRelay is a sandbox whose OpenCode, b, talks to a scripted provider answering with
-// steps, chosen at `terma setup`, and exports through a running relay under a team policy
-// that collects content or withholds it. scripted builds the steps once the sandbox's folders
-// are known.
 func openCodeRelay(t *testing.T, b Binary, content bool, scripted func(sb *Sandbox) []openCodeStep, opts ...func(sb *Sandbox)) *Sandbox {
 	t.Helper()
 	track(t)
 	return openCodeRelayIn(New(t, Isolated), b, content, scripted, opts...)
 }
 
-// openCodeRelayIn is openCodeRelay in a sandbox the scenario built.
 func openCodeRelayIn(sb *Sandbox, b Binary, content bool, scripted func(sb *Sandbox) []openCodeStep, opts ...func(sb *Sandbox)) *Sandbox {
 	t := sb.T
 	t.Helper()
@@ -186,8 +160,6 @@ func openCodeRelayIn(sb *Sandbox, b Binary, content bool, scripted func(sb *Sand
 	return sb
 }
 
-// finishOpenCode stops the relay and fails a scenario whose withheld content met a key no
-// rule names, or whose export puts a call before the prompt that asked for it.
 func finishOpenCode(t *testing.T, sb *Sandbox) {
 	t.Helper()
 	sb.StopRelay()
@@ -195,16 +167,11 @@ func finishOpenCode(t *testing.T, sb *Sandbox) {
 	noteRelayStats(t.Name(), c)
 	failUnclassified(t, c)
 	checkOpenCodePromptOrder(t, sb.Receiver.evidence())
-	// A hook runs in a process group of its own, so OpenCode's signal at a step's end no
-	// longer stops it: each must still end by itself or at the plugin's deadline.
 	if !waitUntil(10*time.Second, func() bool { return len(sb.termaHookProcesses()) == 0 }) {
 		t.Errorf("terma hook processes of the sandbox were left running: %v", sb.termaHookProcesses())
 	}
 }
 
-// checkOpenCodePromptOrder holds every prompt upstream received to its place in time: a
-// reader that orders a session by time finds each model call, tool call and title call under
-// the prompt that started it, so none of them starts before that prompt's own time.
 func checkOpenCodePromptOrder(t *testing.T, e telemetryEvidence) {
 	t.Helper()
 	for _, r := range e.logs {
@@ -275,7 +242,6 @@ func TestRelayOpenCode(t *testing.T) {
 				if !content && len(leaked) > 0 {
 					t.Errorf("content withheld, but it reached upstream in: %v", leaked)
 				}
-				// The reply's length leaves whatever the policy, so a withheld reply still counts.
 				if !slices.ContainsFunc(openCodeCalls(e, sid), func(s Span) bool { return s.Attrs["opencode.completion.length"] != "" }) {
 					t.Errorf("no model call carried the reply's length")
 				}
@@ -285,13 +251,6 @@ func TestRelayOpenCode(t *testing.T) {
 	})
 }
 
-// OpenCode outside an opted-in repository reaches nothing upstream, while an opted-in
-// session running alongside it on the same relay arrives.
-//
-// Continuing a session from another directory is not a resume-elsewhere case for
-// OpenCode: a session belongs to its project, and `opencode run --session <id> --dir
-// <other>` runs in the session's own project directory (1.18.33, --print-logs). It
-// also never exits there after finishing its turn, terma or not, so it is not driven.
 func TestRelayOpenCodeNegative(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.only_opted_in")
@@ -324,12 +283,6 @@ func TestRelayOpenCodeNegative(t *testing.T) {
 	})
 }
 
-// One run with a shell call and a file write: each model call is a chat span of the plugin's
-// version 2 wire with its own id, each tool call a span with its status and an id qualified
-// by its assistant message, and the write a terma.files.touched naming that same id. The
-// idle hook at the turn's end starts the flush: the hook records reach upstream with no
-// `terma spool flush` of the test's. With content withheld, no prompt, reply, argument,
-// result or file path leaves in the plugin's export, and the reply's length does.
 func TestOpenCodeToolsAndEdit(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		for _, content := range []bool{true, false} {
@@ -349,8 +302,6 @@ func TestOpenCodeToolsAndEdit(t *testing.T) {
 						len(openCodeSpans(e, sid, "execute_tool ")) >= 2 && len(openCodeRecords(e, sid, "opencode.user_prompt")) > 0
 				})
 				if !arrived {
-					// Doctor says why the relay holds what it received (an unread policy or key, a
-					// sender its claim does not cover).
 					t.Fatalf("the session did not arrive whole: %d calls, %d tool spans, %d prompts, %d touches; relay %v\ntool spans: %s\nterma's records: %s\ndoctor:\n%s",
 						len(openCodeCalls(e, sid)), len(openCodeSpans(e, sid, "execute_tool ")), len(openCodeRecords(e, sid, "opencode.user_prompt")),
 						len(termaDelivered(e, "terma.files.touched", sid)), sb.RelayStats(), describeToolSpans(openCodeSpans(e, sid, "execute_tool ")), describeTermaRecords(e), sb.doctor())
@@ -365,8 +316,6 @@ func TestOpenCodeToolsAndEdit(t *testing.T) {
 				if len(ids) < 4 {
 					t.Errorf("model calls by id: %v, want three of the conversation and the title's", ids)
 				}
-				// The call that writes the title: OpenCode 2 reports its usage, which the plugin gives
-				// it; OpenCode 1 gives a plugin nothing of it, so it has no tokens there.
 				var titles []Span
 				for _, s := range openCodeSpans(e, sid, "chat ") {
 					if s.Attrs["opencode.call.kind"] == "title" {
@@ -417,8 +366,6 @@ func TestOpenCodeToolsAndEdit(t *testing.T) {
 	})
 }
 
-// A second process continues the session: its hooks claim it again, so its call is
-// forwarded, not held as a process no claim covers, and the relay drops nothing.
 func TestOpenCodeResume(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		sb := openCodeRelay(t, b, true, nil)
@@ -444,8 +391,6 @@ func TestOpenCodeResume(t *testing.T) {
 	})
 }
 
-// A provider that numbers its call ids per response gives call_0 twice: the plugin
-// qualifies each by its assistant message, so two calls arrive as two.
 func TestOpenCodeRepeatedToolCallID(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		first := openCodeCallFor(b, "call_0", openCodeIntent{shell: "printf one", description: "first"})
@@ -474,11 +419,6 @@ func TestOpenCodeRepeatedToolCallID(t *testing.T) {
 	})
 }
 
-// An MCP tool's span names its server and tool, which OpenCode 1 joins into one name, and
-// carries the server's real result. OpenCode 2 offers an MCP tool only in code mode: the model
-// calls `execute` with code that calls it. 2.4.1 reports that inner call to a plugin, so it is
-// a span of its own beside execute's, with both names and its real result; 2.0.0 reports
-// nothing of it, so execute's is the only span there.
 func TestOpenCodeMCP(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		const server = "termaecho"
@@ -508,7 +448,6 @@ func TestOpenCodeMCP(t *testing.T) {
 			if !ok || execute.Attrs["opencode.mcp.server"] != "" || execute.Attrs["opencode.tool.status"] != "completed" {
 				t.Errorf("the execute call: %v", execute.Attrs)
 			}
-			// Whether the build ran the MCP tool at all: 2.0.0 does not offer it to code mode.
 			t.Logf("execute's result on %s: %s", b.Version, execute.Attrs["gen_ai.tool.call.result"])
 			if want == 1 {
 				finishOpenCode(t, sb)
@@ -530,11 +469,6 @@ func TestOpenCodeMCP(t *testing.T) {
 	})
 }
 
-// A subagent's session names the session that opened it on each of its spans and records,
-// and in its terma.session.start, and the call that launched it (task on OpenCode 1,
-// subagent on OpenCode 2) names the subagent's session, with content withheld too. On 2.4.1
-// the subagent runs in the background and the launching call returns at once; on 2.0.0 and
-// OpenCode 1 it runs before the call returns.
 func TestOpenCodeSubagent(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		launch := openCodeCallFor(b, "call_task", openCodeIntent{subagent: "Reply exactly TERMA_TELEMETRY_REPLY. TERMA_OPENCODE_PROMPT", description: "scripted child"})
@@ -587,8 +521,6 @@ func TestOpenCodeSubagent(t *testing.T) {
 	})
 }
 
-// The plugin runs terma by the absolute path setup recorded, so a run whose PATH holds no
-// terma is still claimed and recorded.
 func TestOpenCodeTermaOffPath(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		sb := openCodeRelay(t, b, true, nil)
@@ -619,10 +551,6 @@ func TestOpenCodeTermaOffPath(t *testing.T) {
 	})
 }
 
-// The terma setup recorded is moved away: the plugin can claim no session, so nothing of
-// it reaches upstream, and `terma doctor` names the path that is gone. On OpenCode 1 the
-// plugin says so once in OpenCode's log; OpenCode 2 gives a plugin no log, and its warning
-// goes to the server's stderr, which no file keeps.
 func TestOpenCodeTermaRemoved(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		sb := openCodeRelay(t, b, true, nil)
@@ -631,8 +559,6 @@ func TestOpenCodeTermaRemoved(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The terma the plugin runs, as setup recorded it, is pointed at a copy that is then
-		// removed: the plugin stays byte for byte what this build writes for its configuration.
 		moved := filepath.Join(sb.Dir, "moved-terma", "terma")
 		recorded, _ := json.Marshal(abs(sb.Terma))
 		gone, _ := json.Marshal(moved)
@@ -670,7 +596,6 @@ func TestOpenCodeTermaRemoved(t *testing.T) {
 			}
 		}
 
-		// Doctor looks at OpenCode only where it is on the PATH, where UseOpenCode put it.
 		if out := sb.doctor(); !strings.Contains(out, moved) {
 			t.Errorf("terma doctor does not name %s:\n%s", moved, out)
 		}
@@ -678,9 +603,6 @@ func TestOpenCodeTermaRemoved(t *testing.T) {
 	})
 }
 
-// The real `terma setup` with OpenCode chosen and on the PATH: it writes the plugin into the
-// sandbox's OpenCode plugins folder, running the terma setup ran from by its absolute path,
-// tells the person to restart OpenCode, and leaves `terma doctor` nothing to report about it.
 func TestOpenCodeSetup(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -710,7 +632,6 @@ func TestOpenCodeSetup(t *testing.T) {
 		if !ok || json.Unmarshal([]byte(line), &cfg) != nil {
 			t.Fatalf("the plugin's CONFIG is not setup's: %q", line)
 		}
-		// Setup runs from the sandbox's terma on the PATH (Setup), and records it as it ran.
 		shim := filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "terma")
 		if len(cfg.HookCommand) != 2 || cfg.HookCommand[0] != shim || cfg.HookCommand[1] != "hook" {
 			t.Errorf("the plugin runs %q, want %s hook", cfg.HookCommand, shim)
@@ -718,9 +639,6 @@ func TestOpenCodeSetup(t *testing.T) {
 		if !strings.Contains(cfg.Endpoint, sb.relayAddr) {
 			t.Errorf("the plugin exports to %q, not the relay on %s", cfg.Endpoint, sb.relayAddr)
 		}
-		// Doctor names an agent only where it finds a problem (TestOpenCodeTermaRemoved): with
-		// OpenCode chosen and on the PATH, nothing fails or warns but the sandbox's own recording
-		// terma, which every sandbox puts first on the PATH, and the agents export.
 		doctor := sb.doctor()
 		exporting := false
 		for l := range strings.Lines(doctor) {
@@ -740,10 +658,6 @@ func TestOpenCodeSetup(t *testing.T) {
 	})
 }
 
-// One OpenCode 2 background service holds sessions in several directories, and every
-// directory's copy of the plugin receives every event: each session still arrives once,
-// under its own repository, and a session in a folder no team collects arrives not at all.
-// The service outlives each run, so the test stops it, and fails if it is left running.
 func TestOpenCodeBackgroundService(t *testing.T) {
 	forEachOpenCode(t, func(t *testing.T, b Binary, _ bool) {
 		if !openCode2(b) {
@@ -755,7 +669,6 @@ func TestOpenCodeBackgroundService(t *testing.T) {
 		other := sb.newRepo("other", "https://github.com/acme/other.git")
 		stray := sb.newRepo("stray", "https://github.com/someone/stray.git")
 		write := openCodeCallFor(b, "call_w", openCodeIntent{writePath: filepath.Join(other, file), content: "TERMA_SERVICE\n"})
-		// The first run asks for no tool; the second's first request writes the file.
 		openCodeRelayIn(sb, b, true, func(*Sandbox) []openCodeStep {
 			return []openCodeStep{{text: "TERMA_TELEMETRY_REPLY"}, {calls: []openCodeCall{write}}}
 		})
@@ -769,7 +682,6 @@ func TestOpenCodeBackgroundService(t *testing.T) {
 				t.Errorf("opencode service %s: %v\n%s", verb, err, out)
 			}
 		}
-		// Registered before the service starts, so a failure anywhere below still stops it.
 		t.Cleanup(func() {
 			service("stop")
 			if !waitUntil(15*time.Second, func() bool { return len(sb.openCodeProcesses(b)) == 0 }) {
@@ -799,7 +711,6 @@ func TestOpenCodeBackgroundService(t *testing.T) {
 			t.Fatalf("the service's sessions did not arrive whole: first %d calls, second %d calls, %d touches; relay %v",
 				len(openCodeCalls(e, first)), len(openCodeCalls(e, second)), len(termaDelivered(e, "terma.files.touched", second)), sb.RelayStats())
 		}
-		// What arrives a little later would be a copy: give it the time.
 		time.Sleep(5 * time.Second)
 		e = sb.Receiver.evidence()
 
@@ -828,7 +739,6 @@ func TestOpenCodeBackgroundService(t *testing.T) {
 					t.Errorf("session %s's call %s arrived %d times", sid, key, n)
 				}
 			}
-			// Its prompt once too, under its own repository.
 			prompts := openCodeRecords(e, sid, "opencode.user_prompt")
 			if len(prompts) != 1 {
 				t.Errorf("session %s has %d prompt records, want one", sid, len(prompts))
@@ -874,8 +784,6 @@ func TestOpenCodeBackgroundService(t *testing.T) {
 	})
 }
 
-// recordRepository is the repository a record names: the relay's stamp on its resource, or
-// the hook's own attribute.
 func recordRepository(r LogRecord) string {
 	if v := r.Resource["vcs.repository.url.full"]; v != "" {
 		return v
@@ -883,9 +791,6 @@ func recordRepository(r LogRecord) string {
 	return r.Attrs["vcs.repository.url.full"]
 }
 
-// openCodeProcesses are the running processes of b that belong to the sandbox: on Linux those
-// whose executable is b and whose HOME is the sandbox's; elsewhere every process of b, found
-// by its path.
 func (sb *Sandbox) openCodeProcesses(b Binary) []string {
 	exe, err := filepath.EvalSymlinks(b.Path)
 	if err != nil {
@@ -914,9 +819,6 @@ func (sb *Sandbox) openCodeProcesses(b Binary) []string {
 	return out
 }
 
-// termaHookProcesses are the `terma hook` processes running for this sandbox: on Linux those
-// whose environment names its home, elsewhere every `terma hook opencode-…` (the scenarios
-// run one at a time).
 func (sb *Sandbox) termaHookProcesses() []string {
 	var out []string
 	if runtime.GOOS == "linux" {
@@ -946,8 +848,6 @@ func (sb *Sandbox) termaHookProcesses() []string {
 	return out
 }
 
-// UseOpenCodeMCP adds the echo MCP server to the sandbox's OpenCode config as server, so
-// OpenCode offers its tool as <server>_echo.
 func (sb *Sandbox) UseOpenCodeMCP(server string) {
 	t := sb.T
 	t.Helper()

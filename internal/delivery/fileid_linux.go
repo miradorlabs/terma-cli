@@ -8,13 +8,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// fileIdentity returns a stable identifier for the current OS file instance at path.
-// O_APPEND writes by hooks preserve this identity, while spool.ackBatch's atomic rename
-// creates a fresh file instance. ext4 and XFS hand a freed inode number to the next file
-// they create, so the queue that replaces an acknowledged one can carry an earlier
-// queue's inode: the file's birth time tells the two apart, as the creation time does on
-// Windows. A filesystem that keeps no birth time, or a kernel or sandbox without statx,
-// falls back to device and inode.
 func fileIdentity(path string) string {
 	var st unix.Statx_t
 	if err := unix.Statx(unix.AT_FDCWD, path, 0, unix.STATX_INO|unix.STATX_BTIME, &st); err != nil {

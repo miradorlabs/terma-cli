@@ -11,12 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// The behaviour section: what the behaviour probes found of a build (retries, fallback,
-// compaction, subagents, tool output limits, caching across turns), read from their requests
-// where the requests say it, from their recorded findings where they do not.
-
-// deriveBehavior reads the behaviour probes: their requests where the requests say it, their
-// recorded findings where they do not.
 func deriveBehavior(s *Snapshot, p e2e.Profile) {
 	beh := map[string]any{}
 	probes := map[string]bool{}
@@ -82,7 +76,6 @@ func deriveBehavior(s *Snapshot, p e2e.Profile) {
 				beh[behaviorKey(probe)] = c
 			}
 		case probe == "compaction-setup":
-			// The turns that fill the context before a compaction: no finding of their own.
 		case probe == "subagent":
 			if sa := subagentOf(reqs, mainSystem); sa != nil {
 				beh["subagents"] = sa
@@ -116,20 +109,14 @@ func deriveBehavior(s *Snapshot, p e2e.Profile) {
 				s.Hooks = pidsPlaced(m)
 			}
 		case "hooks-first-turn":
-			// The payloads of the hooks the plain turn ran ({events: …}): the hooks section where
-			// the build had no hooks probe.
 			if _, probed := p.Probes["hooks"]; !probed {
 				if m, ok := v.(map[string]any); ok {
 					s.Hooks = m
 				}
 			}
 		case "telemetry", "signing", "across-turns", "filesystem", "launch", "app-server":
-			// Merged with the census in deriveTelemetry; the binary's in deriveOutOfBand; the
-			// caching's from the requests.
 		default:
 			if code, ok := strings.CutPrefix(name, "retries-"); ok {
-				// What the probe saw of the run's end (whether it succeeded, its error) joins
-				// what its requests say of the retries.
 				retries, _ := beh["retries"].(map[string]any)
 				if retries == nil {
 					retries = map[string]any{"statuses": map[string]any{}}
@@ -142,8 +129,6 @@ func deriveBehavior(s *Snapshot, p e2e.Profile) {
 					statuses[code] = st
 				}
 				if m, ok := v.(map[string]any); ok {
-					// A run cut short by the probe's own time limit (a busy machine) says nothing
-					// of how the build retries: not observed.
 					if e, _ := m["error"].(string); strings.Contains(e, "did not finish") {
 						delete(statuses, code)
 						continue
@@ -173,8 +158,6 @@ func deriveBehavior(s *Snapshot, p e2e.Profile) {
 	}
 }
 
-// behaviorKey is where a probe's findings sit in the behaviour section: its name, with
-// underscores.
 func behaviorKey(probe string) string {
 	switch probe {
 	case "subagent":
@@ -183,7 +166,6 @@ func behaviorKey(probe string) string {
 	return strings.ReplaceAll(probe, "-", "_")
 }
 
-// probeRequests are probe's requests, model calls or not, in arrival order.
 func probeRequests(p e2e.Profile, probe string) []e2e.ProviderRequest {
 	var out []e2e.ProviderRequest
 	for _, r := range p.Requests {
@@ -195,8 +177,6 @@ func probeRequests(p e2e.Profile, probe string) []e2e.ProviderRequest {
 	return out
 }
 
-// retriesOf is what a retry probe's requests say: how many attempts the build made, the
-// waits between them, and whether it waited out the fixture's retry-after of 2 s.
 func retriesOf(reqs []e2e.ProviderRequest) map[string]any {
 	var model []e2e.ProviderRequest
 	for _, r := range reqs {
@@ -223,7 +203,6 @@ func retriesOf(reqs []e2e.ProviderRequest) map[string]any {
 		"recovered": len(model) > 0 && model[len(model)-1].Status < 400}
 }
 
-// fallbackModel is a model the build turned to after a failure, "" where it kept its own.
 func fallbackModel(reqs []e2e.ProviderRequest) string {
 	first := firstModel(reqs)
 	for _, r := range reqs {
@@ -276,7 +255,6 @@ func names(tools []map[string]any) []string {
 	return out
 }
 
-// lastUserText is the text of a model request's last user turn.
 func lastUserText(b map[string]any) string {
 	var items []any
 	switch wire(b) {
@@ -309,11 +287,7 @@ func lastUserText(b map[string]any) string {
 
 var summaryHint = regexp.MustCompile(`(?i)summar|compact`)
 
-// compactionOf is the compaction request of a compaction probe: the one whose own prompt
-// asks for a summary, its prompt and model, and the input tokens the fixture had reported
-// before it.
 func compactionOf(reqs []e2e.ProviderRequest) map[string]any {
-	// The first that asks for one: the turns after it carry the summary in their context.
 	for i := range reqs {
 		b := body(reqs[i])
 		if wire(b) == "" {
@@ -326,19 +300,13 @@ func compactionOf(reqs []e2e.ProviderRequest) map[string]any {
 			sys += t.(map[string]any)["text"].(string)
 		}
 		if summaryHint.MatchString(text) || summaryHint.MatchString(sys) && len(toolsOf(b)) == 0 {
-			// Its own instruction, not the system prompt around it: that is the agent's, and says
-			// again each change of the prompt section.
 			return map[string]any{"model": b["model"], "prompt": text, "tools": len(toolsOf(b))}
 		}
 	}
 	return nil
 }
 
-// subagentOf is a subagent's request in a subagent probe: a model call whose system prompt
-// is not the agent's own.
 func subagentOf(reqs []e2e.ProviderRequest, mainSHA string) map[string]any {
-	// A request that says it is a subagent's: Claude Code's billing header, Codex's turn
-	// metadata naming an agent other than the root.
 	for _, r := range reqs {
 		b := body(r)
 		w := wire(b)
@@ -359,7 +327,7 @@ func subagentOf(reqs []e2e.ProviderRequest, mainSHA string) map[string]any {
 			continue
 		}
 		if len(toolsOf(b)) == 0 {
-			continue // an auxiliary call, not an agent
+			continue
 		}
 		return map[string]any{"model": b["model"], "system": pr["system"], "tools": names(toolsOf(b))}
 	}
@@ -370,8 +338,6 @@ var (
 	truncationMarker = regexp.MustCompile(`(?i)[^\n]{0,40}(truncat|omitted|elided|characters? (?:were )?removed|too large|persisted-output)[^\n]{0,40}`)
 )
 
-// isSubagent reports a request a subagent sent: Claude Code marks it in its billing header,
-// Codex names the agent in its turn metadata, "/root" for the agent the user runs.
 func isSubagent(r e2e.ProviderRequest, b map[string]any) bool {
 	if strings.Contains(string(r.Body), "cc_is_subagent=true") {
 		return true
@@ -384,8 +350,6 @@ func isSubagent(r e2e.ProviderRequest, b map[string]any) bool {
 	return json.Unmarshal([]byte(raw), &turn) == nil && turn.Agent != "" && turn.Agent != "/root"
 }
 
-// toolOutputOf is what a tool output probe's build sent back of the tool's ~400 KB: the
-// length of the longest tool result and the marker it put where it cut.
 func toolOutputOf(reqs []e2e.ProviderRequest) map[string]any {
 	longest := ""
 	for _, r := range reqs {
@@ -402,8 +366,6 @@ func toolOutputOf(reqs []e2e.ProviderRequest) map[string]any {
 	if m := truncationMarker.FindString(longest); m != "" {
 		out["marker"] = strings.TrimSpace(m)
 	}
-	// The probe's tool numbers its lines (TERMA-LINE-000001…): the numbers that reached the
-	// model say which part the build kept.
 	var first, last, kept int
 	for _, m := range numberedLine.FindAllStringSubmatch(longest, -1) {
 		n, _ := strconv.Atoi(m[1])
@@ -427,12 +389,10 @@ func toolOutputOf(reqs []e2e.ProviderRequest) map[string]any {
 	return out
 }
 
-// numberedLine is a line of the tool output probe's command; probeLines how many it prints.
 var numberedLine = regexp.MustCompile(`TERMA-LINE-0*(\d+)`)
 
 const probeLines = 25000
 
-// toolResults are the texts of the tool results a model request sends back.
 func toolResults(b map[string]any) []string {
 	var out []string
 	var walk func(v any)
@@ -473,8 +433,6 @@ func toolResults(b map[string]any) []string {
 	return out
 }
 
-// acrossTurns is how a session's requests turn to turn keep the cache: the turns seen, where
-// each puts its breakpoints, whether the cache key stays, and the prefix they share.
 func acrossTurns(reqs []e2e.ProviderRequest) map[string]any {
 	var model []map[string]any
 	for _, r := range reqs {

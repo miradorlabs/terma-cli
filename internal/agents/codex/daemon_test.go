@@ -29,7 +29,6 @@ func TestRunningCodexDaemon(t *testing.T) {
 	if !ok || d.PID != os.Getpid() || !d.Started.Equal(time.Unix(1790672124, 0)) {
 		t.Fatalf("daemon = %+v, %v", d, ok)
 	}
-	// A record left behind by a daemon that exited names no live process.
 	write(1<<22-3, 1790672124)
 	if _, ok := runningDaemon(); ok {
 		t.Fatal("a dead daemon's record counted as running")

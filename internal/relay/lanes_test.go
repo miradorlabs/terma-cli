@@ -19,9 +19,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// laneRelay runs a relay on a fresh outbox, every session claimed for p1 and sent to u,
-// with key as the team's server key ("" sends with signIn), that waits retry for a sign-in
-// that can't be read; and serves its exports.
 func laneRelay(t *testing.T, u *signInUpstream, signIn SignIn, key string, retry time.Duration) (*Relay, *httptest.Server) {
 	t.Helper()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, SignIn: signIn,
@@ -39,7 +36,6 @@ func laneRelay(t *testing.T, u *signInUpstream, signIn SignIn, key string, retry
 	return r, srv
 }
 
-// queuedIn is how many parts r's outbox holds, on every route.
 func queuedIn(r *Relay) int {
 	routes, _ := r.outbox.routes()
 	n := 0
@@ -50,10 +46,9 @@ func queuedIn(r *Relay) int {
 	return n
 }
 
-// What arrives under a server key is bound to the no_person lane, and the key sends it.
 func TestAServerKeysPartLandsOnTheNoPersonRoute(t *testing.T) {
 	t.Parallel()
-	u := newSignInUpstream(t, http.StatusServiceUnavailable) // so it is seen queued first
+	u := newSignInUpstream(t, http.StatusServiceUnavailable)
 	r, srv := laneRelay(t, u, &testSignIn{account: sendas.NoPersonLane}, "server-key", time.Second)
 	post(t, srv, "/v1/logs", oneLog("keyed"), "application/x-protobuf", token, false)
 	if entries, _ := r.outbox.list(routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p1"})); len(entries) != 1 {
@@ -66,9 +61,6 @@ func TestAServerKeysPartLandsOnTheNoPersonRoute(t *testing.T) {
 	}
 }
 
-// A route is one lane, and leaves only under its own credential: no person's only under a
-// server key, a person's only under that person's sign-in, and neither a route with no lane
-// nor one of a lane it doesn't know under either.
 func TestEachLaneLeavesOnlyUnderItsOwnCredential(t *testing.T) {
 	t.Parallel()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, SignIn: &testSignIn{account: accountA}})
@@ -92,16 +84,12 @@ func TestEachLaneLeavesOnlyUnderItsOwnCredential(t *testing.T) {
 			t.Errorf("lane %q under a server key %v: may leave %v, want %v", c.account, c.serverKey, got, c.may)
 		}
 	}
-	// A profile just switched to a server key, sent by a policy that names no key yet: no
-	// person's lane is no sign-in's, though it is what the sign-in reads.
 	keyed := newRelay(Options{Dir: t.TempDir(), Token: token, SignIn: &testSignIn{account: sendas.NoPersonLane}})
 	if keyed.mayLeave(routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p1"}), false) {
 		t.Error("no person's parts may leave with no server key")
 	}
 }
 
-// What a server key collected never leaves once a person signs in, not even with their
-// token, and leaves again once the key is back.
 func TestAPersonsSignInNeverSendsTheNoPersonRoute(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -117,8 +105,6 @@ func TestAPersonsSignInNeverSendsTheNoPersonRoute(t *testing.T) {
 	}
 }
 
-// A person's profile signed out binds what arrives to no lane: it is lost as it is placed,
-// counted as signed_out in the stats and where doctor reads losses, and nothing is written.
 func TestASignedOutPartIsLostAndCounted(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -136,8 +122,6 @@ func TestASignedOutPartIsLostAndCounted(t *testing.T) {
 	}
 }
 
-// scriptedSignIn answers Account from accounts in turn, then with the last for good, and
-// counts the asks.
 type scriptedSignIn struct {
 	testSignIn
 	smu      sync.Mutex
@@ -161,8 +145,6 @@ func (s *scriptedSignIn) asks() int {
 	return s.asked
 }
 
-// A sign-in that can't be read is asked again for a short while; one still unreadable then
-// loses what arrived, counted as unreadable, and writes nothing.
 func TestAnUnreadableSignInIsRetriedThenLost(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -173,7 +155,6 @@ func TestAnUnreadableSignInIsRetriedThenLost(t *testing.T) {
 	if waited := time.Since(start); waited < 300*time.Millisecond || waited > 3*time.Second {
 		t.Fatalf("the export was answered after %v; want it to wait out the retry, and no longer", waited)
 	}
-	// Once as the relay starts, then at the export and again at its retry.
 	if n := signIn.asks(); n < 3 {
 		t.Fatalf("the sign-in was asked %d times; want it asked again", n)
 	}
@@ -186,9 +167,6 @@ func TestAnUnreadableSignInIsRetriedThenLost(t *testing.T) {
 	}
 }
 
-// A relay that has read no lane yet, since its sign-in could not be read when it started,
-// takes the lane its first export's retry reads (arrivalLane): a sign-in written as that
-// export arrives binds it to the sign-in once it reads, and it leaves under that sign-in.
 func TestAFirstExportBeforeAnyLaneTakesTheLaneItsRetryReads(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -204,12 +182,9 @@ func TestAFirstExportBeforeAnyLaneTakesTheLaneItsRetryReads(t *testing.T) {
 	}
 }
 
-// A switch with A's parts already queued: what arrives while signed out between is lost
-// and counted, what arrives under B leaves under B, and A's queued parts stay A's, never
-// leaving under B.
 func TestASwitchKeepsTheQueuedPartsTheirCollectors(t *testing.T) {
 	t.Parallel()
-	u := newSignInUpstream(t, http.StatusServiceUnavailable) // A's first send fails: A's part stays queued
+	u := newSignInUpstream(t, http.StatusServiceUnavailable)
 	signIn := &testSignIn{account: accountA}
 	r, srv := laneRelay(t, u, signIn, "", time.Second)
 	post(t, srv, "/v1/logs", oneLog("A's"), "application/x-protobuf", token, false)
@@ -219,7 +194,7 @@ func TestASwitchKeepsTheQueuedPartsTheirCollectors(t *testing.T) {
 	signIn.set(accountB)
 	post(t, srv, "/v1/logs", oneLog("B's"), "application/x-protobuf", token, false)
 	waitFor(t, func() bool { return len(u.requests()) == 2 })
-	time.Sleep(2500 * time.Millisecond) // past A's backoff, when its sender tries again
+	time.Sleep(2500 * time.Millisecond)
 	if got := u.requests(); !slices.Equal(got, []string{"Bearer token-" + accountA + " p1", "Bearer token-" + accountB + " p1"}) {
 		t.Fatalf("sent %q; want A's failed send, then only B's own part under B", got)
 	}
@@ -231,7 +206,6 @@ func TestASwitchKeepsTheQueuedPartsTheirCollectors(t *testing.T) {
 	}
 }
 
-// The heartbeat carries what was lost by reason, signed_out and unreadable apart.
 func TestTheHeartbeatCarriesLossesByReason(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -264,12 +238,8 @@ func TestTheHeartbeatCarriesLossesByReason(t *testing.T) {
 	}
 }
 
-// A part collected with no sign-in is never held, since it can never leave: one waiting for
-// a policy that can't be read (Resolve fails, as with config.json unreadable) is lost at
-// once, counted by its reason, and never pushes a genuine held part out of the hold.
 func TestALostPartIsNeverHeld(t *testing.T) {
 	t.Parallel()
-	// The relay reads the sign-in once as it starts, then once per export.
 	signIn := &scriptedSignIn{accounts: []string{accountA, accountA, sendas.AccountUnreadable}}
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, SignIn: signIn,
 		Lookup:  func(string, time.Time) (claim.Claim, bool) { return claim.Claim{ProjectID: "p1"}, true },
@@ -292,12 +262,6 @@ func TestALostPartIsNeverHeld(t *testing.T) {
 	}
 }
 
-// A sign-in that stayed unreadable through a retry is not waited out again at the next
-// export, which waits a couple of polls and is lost; once it reads, the retry is back.
-//
-// The second export's wait is told by how often it read the sign-in, not by the clock: a
-// slow machine (a loaded Windows runner) makes the export's own handling take longer, but
-// can only make it read less often, so a couple of polls never reads as the whole retry.
 func TestAStillUnreadableSignInIsNotWaitedOutAgain(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -307,7 +271,6 @@ func TestAStillUnreadableSignInIsNotWaitedOutAgain(t *testing.T) {
 	post(t, srv, "/v1/logs", oneLog("first"), "application/x-protobuf", token, false)
 	before := signIn.reads()
 	post(t, srv, "/v1/logs", oneLog("second"), "application/x-protobuf", token, false)
-	// unreadableBrief is two polls: a read at arrival, then one at each poll.
 	if n := signIn.reads() - before; n > int(unreadableBrief/unreadablePoll)+1 {
 		t.Fatalf("the second export read the sign-in %d times; want only a couple of polls, not the retry's %d", n, int(retry/unreadablePoll)+1)
 	}
@@ -322,8 +285,6 @@ func TestAStillUnreadableSignInIsNotWaitedOutAgain(t *testing.T) {
 	}
 }
 
-// countedSignIn is testSignIn counting the reads of its lane, which only an export's
-// arrival and the relay's start make.
 type countedSignIn struct {
 	testSignIn
 	n atomic.Int64
@@ -336,8 +297,6 @@ func (s *countedSignIn) Lane() (string, uint64) {
 
 func (s *countedSignIn) reads() int { return int(s.n.Load()) }
 
-// readsAgainSignIn is a sign-in that can't be read until armed, then reads as accountA from
-// the read after the next: one written as an export arrives.
 type readsAgainSignIn struct {
 	testSignIn
 	armed bool
@@ -362,8 +321,6 @@ func (s *readsAgainSignIn) Lane() (string, uint64) {
 	return a, gen
 }
 
-// After a failed retry, an export whose sign-in reads again a poll after it arrives is
-// kept, not lost with the one before.
 func TestASignInThatReadsAgainAfterAFailedRetryIsUsed(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -378,12 +335,10 @@ func TestASignInThatReadsAgainAfterAFailedRetryIsUsed(t *testing.T) {
 	}
 }
 
-// rewrittenSignIn is a sign-in being rewritten: unreadable until a moment after rewrite,
-// whoever reads it, then as the account written.
 type rewrittenSignIn struct {
 	testSignIn
 	until  time.Time
-	misses int // reads while unreadable
+	misses int
 }
 
 func (s *rewrittenSignIn) rewrite(account string, takes time.Duration) {
@@ -411,9 +366,6 @@ func (s *rewrittenSignIn) Lane() (string, uint64) {
 	return s.account, s.gen
 }
 
-// A retry ends only on the lane read last: the same person's sign-in rewritten as an
-// export arrives (a token rotation) keeps the export in that person's lane, but a switch
-// to another person, or to a server key, loses it as unreadable, never in the new lane.
 func TestARetryEndsOnlyOnTheLaneReadLast(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -436,7 +388,6 @@ func TestARetryEndsOnlyOnTheLaneReadLast(t *testing.T) {
 			srv := httptest.NewServer(r.Handler())
 			defer srv.Close()
 			postProto(t, srv, "/v1/logs", logsOf("first", 1))
-			// The second export reads the sign-in mid-write, then, at its retry, as c.after.
 			signIn.rewrite(c.after, 5*unreadablePoll)
 			start := time.Now()
 			postProto(t, srv, "/v1/logs", logsOf("second", 1))
@@ -463,8 +414,6 @@ func TestARetryEndsOnlyOnTheLaneReadLast(t *testing.T) {
 	}
 }
 
-// rewriteRelay is a relay whose every session is claimed for p1, its sign-in signIn, that
-// waits a second for one that can't be read; it is not run, so nothing leaves.
 func rewriteRelay(t *testing.T, signIn SignIn) (*Relay, *httptest.Server) {
 	t.Helper()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, SignIn: signIn,
@@ -478,8 +427,6 @@ func rewriteRelay(t *testing.T, signIn SignIn) (*Relay, *httptest.Server) {
 	return r, srv
 }
 
-// laneParts is how many parts r's outbox holds in account's lane for p1, and how many it
-// lost as unreadable.
 func laneParts(t *testing.T, r *Relay, account string) (queued, unreadable int) {
 	t.Helper()
 	r.sweep()
@@ -491,9 +438,6 @@ func laneParts(t *testing.T, r *Relay, account string) (queued, unreadable int) 
 	return len(entries), l.Counts["unreadable"]
 }
 
-// A retry ends only on the lane in place when its export arrived: another export that reads
-// B while it waits moves the lane read last to B, and says nothing of whose the waiting
-// export is, so it is lost, while the other is B's.
 func TestARetryIsNotSettledByAnotherExportsRead(t *testing.T) {
 	t.Parallel()
 	signIn := &rewrittenSignIn{testSignIn: testSignIn{account: accountA}}
@@ -501,7 +445,6 @@ func TestARetryIsNotSettledByAnotherExportsRead(t *testing.T) {
 	signIn.rewrite(accountB, time.Hour)
 	done := exportAsync(srv, logsOf("first", 1))
 	waitFor(t, func() bool { return signIn.missed() > 0 })
-	// B is written whole before the first export's next poll, and a second export reads it.
 	signIn.rewrite(accountB, 0)
 	postProto(t, srv, "/v1/logs", logsOf("second", 1))
 	if err := <-done; err != nil {
@@ -514,8 +457,6 @@ func TestARetryIsNotSettledByAnotherExportsRead(t *testing.T) {
 	}
 }
 
-// A switch from A to B and back to A while an export's retry waits, seen by another export
-// that read B, loses the waiting export, though its retry reads A again: it may be B's.
 func TestASwitchAndBackWithinARetryLosesTheExport(t *testing.T) {
 	t.Parallel()
 	signIn := &rewrittenSignIn{testSignIn: testSignIn{account: accountA}}
@@ -525,7 +466,6 @@ func TestASwitchAndBackWithinARetryLosesTheExport(t *testing.T) {
 	waitFor(t, func() bool { return signIn.missed() > 0 })
 	signIn.rewrite(accountB, 0)
 	postProto(t, srv, "/v1/logs", logsOf("second", 1))
-	// Back to A before the first export's next poll.
 	signIn.rewrite(accountA, 0)
 	if err := <-done; err != nil {
 		t.Fatal(err)
@@ -537,8 +477,6 @@ func TestASwitchAndBackWithinARetryLosesTheExport(t *testing.T) {
 	}
 }
 
-// Two other exports that read B, then A, while an export's retry waits leave the lane A's
-// as it was, but changed twice: the waiting export is lost, though its retry reads A.
 func TestASwitchAndBackSeenByTwoExportsLosesTheWaitingOne(t *testing.T) {
 	t.Parallel()
 	signIn := &rewrittenSignIn{testSignIn: testSignIn{account: accountA}}
@@ -560,9 +498,6 @@ func TestASwitchAndBackSeenByTwoExportsLosesTheWaitingOne(t *testing.T) {
 	}
 }
 
-// Reads of the sign-in that finish out of order never move the lane back: a read that
-// started before one already applied is stale, and leaves the lane, its generation and the
-// changes alone, at an older generation or the same one (a switch to a server key leaves it).
 func TestAStaleReadNeverMovesTheLaneBack(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -588,8 +523,6 @@ func TestAStaleReadNeverMovesTheLaneBack(t *testing.T) {
 	}
 }
 
-// A sign-in read at generation 0 after a later one, as a terma that drops the generation
-// writes it, is a change like any other, and the lane follows it from then on.
 func TestAGenerationStartedAgainIsFollowed(t *testing.T) {
 	t.Parallel()
 	var l laneState
@@ -601,16 +534,12 @@ func TestAGenerationStartedAgainIsFollowed(t *testing.T) {
 	}
 }
 
-// A switch from A to B and back to A that no export reads, written as an export arrives,
-// reads at the retry as A again, but at another generation of the sign-in: the export may
-// be B's, so it is lost, never kept as A's.
 func TestASwitchAndBackNoExportReadLosesTheExport(t *testing.T) {
 	t.Parallel()
 	signIn := &rewrittenSignIn{testSignIn: testSignIn{}}
 	signIn.set(accountA)
 	r, srv := rewriteRelay(t, signIn)
 	postProto(t, srv, "/v1/logs", logsOf("first", 1))
-	// To B and back to A, with no export between; A is still being written as the next arrives.
 	signIn.rewrite(accountB, 0)
 	signIn.rewrite(accountA, 2*unreadablePoll)
 	postProto(t, srv, "/v1/logs", logsOf("second", 1))
@@ -620,9 +549,6 @@ func TestASwitchAndBackNoExportReadLosesTheExport(t *testing.T) {
 	}
 }
 
-// A switch from A to a server key and back to A that no export reads, written as an export
-// arrives, reads at the retry as A at another generation: the export may be the key's, so it
-// is lost, never credited to A.
 func TestAServerKeyRoundTripNoExportReadLosesTheExport(t *testing.T) {
 	t.Parallel()
 	signIn := &rewrittenSignIn{testSignIn: testSignIn{}}
@@ -639,8 +565,6 @@ func TestAServerKeyRoundTripNoExportReadLosesTheExport(t *testing.T) {
 	}
 }
 
-// exportAsync posts m to srv's logs endpoint in the background, sending on the channel
-// returned its error, or nil once it is answered 200.
 func exportAsync(srv *httptest.Server, m proto.Message) <-chan error {
 	done := make(chan error, 1)
 	go func() {
@@ -667,8 +591,6 @@ func exportAsync(srv *httptest.Server, m proto.Message) <-chan error {
 	return done
 }
 
-// A relay knows the lane in place as it starts: its first export, met by a switch to B, is
-// lost, never B's; one started while the sign-in can't be read knows none, and takes B.
 func TestARelayStartsKnowingItsLane(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

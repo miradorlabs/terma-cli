@@ -15,22 +15,17 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// testdata/codex_rollout_resumed.jsonl is a real codex-cli 0.159.3 rollout, trimmed: turn 1
-// ran in one working copy, `codex exec resume` ran turn 2 in another.
 const (
 	resumedTurn1 = "01a103c9-6a50-7041-81d0-2f7d4ad05581"
 	resumedTurn2 = "01a103c9-f2e2-7233-a90b-7fdc1beaabc2"
 )
 
-// stopResumed writes the resumed rollout with turn 1 in first and turn 2 in second, names
-// the thread during turn 1, runs Stop in the listed working copy and returns the spool.
 func stopResumed(t *testing.T, env hookrun.Env, first, second string) []spool.Event {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "codex_rollout_resumed.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The working copies go into JSON strings, so a Windows path's backslashes are escaped.
 	inJSON := func(s string) string { q, _ := json.Marshal(s); return string(q[1 : len(q)-1]) }
 	rollout := strings.NewReplacer("{{UNLISTED}}", inJSON(first), "{{LISTED}}", inJSON(second), "{{ID}}", replySession).Replace(string(b))
 	path := filepath.Join(os.Getenv("CODEX_HOME"), "sessions", "2026", "10", "03", "rollout-2026-10-03T23-01-33-"+replySession+".jsonl")
@@ -44,8 +39,6 @@ func stopResumed(t *testing.T, env hookrun.Env, first, second string) []spool.Ev
 	return hookruntest.Spooled(t, env.Spool)
 }
 
-// A thread resumed in a listed repository sends nothing its earlier, unlisted turn
-// produced: no reply, quota snapshot, or the name it was given.
 func TestCodexResumedThreadSendsNothingFromItsUnlistedTurn(t *testing.T) {
 	other := hookruntest.InitRepo(t)
 	env := fundingEnv(t)
@@ -75,7 +68,6 @@ func TestCodexResumedThreadSendsNothingFromItsUnlistedTurn(t *testing.T) {
 	}
 }
 
-// A thread listed from its first turn loses nothing.
 func TestCodexListedThreadSendsEveryTurn(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -89,10 +81,6 @@ func TestCodexListedThreadSendsEveryTurn(t *testing.T) {
 	}
 }
 
-// A withheld turn stays withheld across reads: a backlog that ends inside it, then a listed
-// turn after it. A turn without a turn_context, as review and compaction turns are, is
-// judged by where the thread runs: kept in the listed repository, withheld once a resume
-// announces another directory.
 func TestCodexRolloutReadersWithholdUnlistedTurnsAcrossReads(t *testing.T) {
 	admits := func(cwd string) bool { return cwd == "listed" }
 	turn := func(id, cwd string, n int, text string) string {
@@ -168,8 +156,6 @@ func TestCodexRolloutReadersWithholdUnlistedTurnsAcrossReads(t *testing.T) {
 	}
 }
 
-// The name waits while the rollout ends mid-record, which may be the turn_context that
-// withholds the newest turn.
 func TestCodexTitleWaitsForAWholeRollout(t *testing.T) {
 	other := hookruntest.InitRepo(t)
 	env := fundingEnv(t)
@@ -195,9 +181,6 @@ func TestCodexTitleWaitsForAWholeRollout(t *testing.T) {
 	}
 }
 
-// A turn a read admitted is judged again by the next: the policy may have dropped it in
-// between. Withheld survives a rewritten rollout, and a gap in a withheld turn does not
-// name it.
 func TestCodexRolloutAdmissionIsRecheckedAndSticky(t *testing.T) {
 	listed := true
 	admits := func(cwd string) bool { return cwd == "repo" && listed }

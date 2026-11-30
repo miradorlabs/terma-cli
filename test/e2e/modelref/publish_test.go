@@ -21,7 +21,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// testRun is a run that read every source its observations name.
 func testRun(now time.Time, obs ...observation) *run {
 	r := &run{now: now, read: map[string]bool{}, failed: map[string]string{}, keyed: map[string]bool{"anthropic": true}}
 	for _, o := range obs {
@@ -86,8 +85,6 @@ func readTimeline(t *testing.T, dir, id string) Timeline {
 	return tl
 }
 
-// A run that finds what the run before found writes the same bytes: nothing to commit every
-// quarter hour.
 func TestPublishIsStable(t *testing.T) {
 	dir := t.TempDir()
 	obs := []observation{docsObs("claude-fable-5-1", fable51), docsObs("claude-fable-5-2", fable52),
@@ -127,8 +124,6 @@ func TestTimelineRecordsAChange(t *testing.T) {
 	}
 }
 
-// A source that was not read this time (an outage) keeps saying what it said: no fact goes away
-// and no model is unlisted for it.
 func TestAnOutageIsNoChange(t *testing.T) {
 	dir := t.TempDir()
 	mustPublish(t, dir, testRun(testNow, docsObs("claude-fable-5-2", fable52),
@@ -165,7 +160,6 @@ func TestUnlistedWhenTheVendorStopsListing(t *testing.T) {
 	}
 }
 
-// A fact one model's sources state and the other's do not is unknown there, not news.
 func TestNotesCompareWhatBothState(t *testing.T) {
 	dir := t.TempDir()
 	res := mustPublish(t, dir, testRun(testNow, docsObs("claude-fable-5-1", fable51), docsObs("claude-fable-5-2", fable52)))
@@ -261,8 +255,6 @@ func TestDisagreements(t *testing.T) {
 	}
 }
 
-// A long timeline keeps its newest steps in timeline.json and the older ones in archives counted
-// from the oldest, which a later step never rewrites; reading them back gives every step.
 func TestTimelineIsPaged(t *testing.T) {
 	dir := t.TempDir()
 	tl := Timeline{SchemaVersion: schemaVersion, ID: "m"}
@@ -291,8 +283,6 @@ func TestTimelineIsPaged(t *testing.T) {
 	}
 }
 
-// A run that only finds the vendor's page text edited records it on the model's timeline, and
-// keeps it out of the feed.
 func TestPageEditsStayOutOfTheFeed(t *testing.T) {
 	dir := t.TempDir()
 	mustPublish(t, dir, testRun(testNow, docsObs("claude-fable-5-2", fable52)))
@@ -309,27 +299,21 @@ func TestPageEditsStayOutOfTheFeed(t *testing.T) {
 	}
 }
 
-// A model two of its vendor's lists name stays listed while one of them could not be read, even
-// where the other, read, no longer names it; it is unlisted once both were read without it.
 func TestUnlistedOnlyWhenEveryListSaysSo(t *testing.T) {
 	dir := t.TempDir()
 	api := observation{source: "anthropic-api", vendor: "anthropic", id: "claude-fable-5-1", listed: true, facts: map[string]any{}}
 	mustPublish(t, dir, testRun(testNow, docsObs("claude-fable-5-1", fable51), api, docsObs("claude-fable-5-2", fable52)))
-	// The docs no longer list it; the API was not read (it timed out).
 	r := testRun(testNow.Add(time.Hour), docsObs("claude-fable-5-2", fable52))
 	r.failed["anthropic-api"] = "timeout"
 	if res := mustPublish(t, dir, r); !res.snaps["claude-fable-5-1"].Listed {
 		t.Fatal("unlisted while the API, which listed it, was not read")
 	}
-	// Both read, neither lists it.
 	r = testRun(testNow.Add(2*time.Hour), docsObs("claude-fable-5-2", fable52), observation{source: "anthropic-api", vendor: "anthropic", id: "claude-fable-5-2", listed: true, facts: map[string]any{}})
 	if res := mustPublish(t, dir, r); res.snaps["claude-fable-5-1"].Listed {
 		t.Error("still listed once every list was read without it")
 	}
 }
 
-// An API whose key was taken away is no list: a model its docs drop is unlisted, though the API,
-// read before, named it.
 func TestAKeyRemovedIsNoOutage(t *testing.T) {
 	dir := t.TempDir()
 	api := observation{source: "anthropic-api", vendor: "anthropic", id: "claude-fable-5-1", listed: true, facts: map[string]any{}}
@@ -341,8 +325,6 @@ func TestAKeyRemovedIsNoOutage(t *testing.T) {
 	}
 }
 
-// A vendor's changelog not read this run keeps the entries the notes had of it: the notes are
-// written the same.
 func TestNotesKeepAChangelogNotRead(t *testing.T) {
 	dir := t.TempDir()
 	log := map[string][]ChangelogEntry{"anthropic": {{Date: "2026-11-09", URL: "u", Text: "* We launched Claude Fable 5.2."}}}
@@ -367,9 +349,6 @@ func TestNotesKeepAChangelogNotRead(t *testing.T) {
 	}
 }
 
-// A model its vendor's index still links, whose page could not be read this run, stays listed
-// with what its page said before; a model the reference does not follow yet is not taken up from
-// a link alone.
 func TestALinkedPageNotReadIsNoChange(t *testing.T) {
 	const base = "https://developers.openai.com/api/docs"
 	index := "# Models\n\n- [GPT-6.1 Sol](/api/docs/models/gpt-6.1-sol.md): x\n- [GPT-7](/api/docs/models/gpt-7.md): y\n"
@@ -387,7 +366,7 @@ func TestALinkedPageNotReadIsNoChange(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := testRun(at, obs...)
-		r.read["openai-docs"] = true // read whole: its index answered
+		r.read["openai-docs"] = true
 		res, err := publish(dir, r, prev, nil, map[string][]ChangelogEntry{}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -414,9 +393,6 @@ func TestALinkedPageNotReadIsNoChange(t *testing.T) {
 	}
 }
 
-// The models a run's probes observed are those whose plain request was answered: a model the API
-// keeps failing is not, so the daily probe is due again for it alone, and only its plain request
-// is sent.
 func TestOnlyAnsweredProbesAreObserved(t *testing.T) {
 	calls := map[string]int{}
 	var mu sync.Mutex
@@ -453,15 +429,12 @@ func TestOnlyAnsweredProbesAreObserved(t *testing.T) {
 	if calls["claude-fable-5-1"] != 1 {
 		t.Errorf("a model whose plain request went unanswered was sent %d requests, want 1", calls["claude-fable-5-1"])
 	}
-	// Next run, daily: only the failing model is due.
 	failing, answered := res.snaps["claude-fable-5-1"], res.snaps["claude-fable-5-2"]
 	if !needsProbe(failing, "daily", time.Time{}, testNow.Add(15*time.Minute)) || needsProbe(answered, "daily", testNow, testNow.Add(15*time.Minute)) {
 		t.Error("daily: want only the failing model due")
 	}
 }
 
-// A Google page that lists several models, not read this run, keeps every one of them listed with
-// what it said before, not only the one its link names.
 func TestEveryModelOfAPageNotReadStays(t *testing.T) {
 	dir := t.TempDir()
 	page := "https://ai.google.dev/gemini-api/docs/models/gemini-9-flash"
@@ -471,7 +444,6 @@ func TestEveryModelOfAPageNotReadStays(t *testing.T) {
 	}
 	r := testRun(testNow, model("gemini-9-flash"), model("gemini-9-flash-preview"))
 	mustPublish(t, dir, r)
-	// The page 404s: its link yields one stale observation, named for the link.
 	r = testRun(testNow.Add(time.Hour))
 	r.read["google-docs"] = true
 	r.obs = []observation{{source: "google-docs", vendor: "google", id: "gemini-9-flash", url: page, listed: true, stale: true}}
@@ -487,7 +459,6 @@ func TestEveryModelOfAPageNotReadStays(t *testing.T) {
 	}
 }
 
-// A model only a vendor's API listed is listed by nothing once its key is taken away.
 func TestAModelOnlyAKeylessAPIListedIsUnlisted(t *testing.T) {
 	dir := t.TempDir()
 	api := observation{source: "anthropic-api", vendor: "anthropic", id: "claude-x-1", listed: true, facts: map[string]any{}}
@@ -499,7 +470,6 @@ func TestAModelOnlyAKeylessAPIListedIsUnlisted(t *testing.T) {
 	}
 }
 
-// generated_at is the newest change any timeline holds, the ones the feed leaves out included.
 func TestGeneratedAtFollowsEveryTimeline(t *testing.T) {
 	dir := t.TempDir()
 	mustPublish(t, dir, testRun(testNow, docsObs("claude-fable-5-2", fable52)))

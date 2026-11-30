@@ -26,8 +26,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// Missing, corrupt, or wrong-account routing.State fails closed across hooks, relay,
-// and spool delivery with zero fallback to Profile.Team.
 func TestRoutingStateFailClosedAcrossHooksRelayAndDelivery(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -84,16 +82,13 @@ func TestRoutingStateFailClosedAcrossHooksRelayAndDelivery(t *testing.T) {
 				t.Fatalf("seed routing state: found=%v err=%v", found, err)
 			}
 			enrID := st.Teams[0].EnrollmentID
-			// Break routing.State while Profile.Team remains set to acmeWeb.
 			tc.breakState(t, testApp.stateDir, f.srv.URL, activeAcct)
 
-			// 1. Hooks fail closed: Routing is unusable, zero fallback to Profile.Team.
 			hp := testApp.hookProfile()
 			if hp.Routing.Usable() || hp.Account != sendas.AccountUnreadable {
 				t.Fatalf("hookProfile = usable:%v account:%q, want fail-closed", hp.Routing.Usable(), hp.Account)
 			}
 
-			// 2. Relay fails closed: Router.Route holds with WhyNoState (never Send) and heartbeat refuses.
 			cfg, err := testApp.loadConfig()
 			if err != nil {
 				t.Fatal(err)
@@ -122,7 +117,6 @@ func TestRoutingStateFailClosedAcrossHooksRelayAndDelivery(t *testing.T) {
 				t.Fatalf("relay HeartbeatSend sent %d requests despite %s routing.State", len(got), tc.name)
 			}
 
-			// 3. Delivery fails closed: both an enrollment-tagged event and a legacy AttrProjectID event send nothing.
 			s := spoolForTest(t)
 			if err := s.Append(spool.Event{
 				Name: "terma.commit", Time: time.Now(), Repository: appRepo, Account: activeAcct,
@@ -148,8 +142,6 @@ func TestRoutingStateFailClosedAcrossHooksRelayAndDelivery(t *testing.T) {
 	}
 }
 
-// --desktop-grant -y --org --team ticks ONLY --team (preserving already-ticked teams for
-// the same account), accepts binding defaults under -y, and NEVER enables Personal.
 func TestDesktopGrantTicksOnlyRequestedTeamPreservesExistingAndNeverEnablesPersonal(t *testing.T) {
 	gateway := grantSandbox(t)
 	personalOrgEntry := organization{ID: "33333333-3333-4333-8333-333333333333", Name: "Personal", Role: "owner", Type: "personal"}
@@ -163,7 +155,6 @@ func TestDesktopGrantTicksOnlyRequestedTeamPreservesExistingAndNeverEnablesPerso
 	}
 	gateway.grant("grant-1", deskUser)
 
-	// First grant: only teamA is ticked; binding accepted under -y; Personal NOT enabled.
 	stdin1 := identityLine(deskUser, orgA().ID) + `{"code":"grant-1"}` + "\n"
 	if out, stderr, err := desktopSetup(t, stdin1, orgA().ID, teamA); err != nil {
 		t.Fatalf("desktop setup 1: %v\n%s%s", err, out, stderr)
@@ -180,7 +171,6 @@ func TestDesktopGrantTicksOnlyRequestedTeamPreservesExistingAndNeverEnablesPerso
 		t.Fatalf("Teams after grant 1 = %+v, want only [%s] (non-personal)", st.Teams, teamA)
 	}
 
-	// Second grant (same user, different org/team): preserves teamA, adds ONLY teamB, never enables Personal.
 	stdin2 := identityLine(deskUser, orgB().ID)
 	if out, stderr, err := desktopSetup(t, stdin2, orgB().ID, teamB); err != nil {
 		t.Fatalf("desktop setup 2: %v\n%s%s", err, out, stderr)
@@ -201,8 +191,6 @@ func TestDesktopGrantTicksOnlyRequestedTeamPreservesExistingAndNeverEnablesPerso
 	}
 }
 
-// Server-key setup validates the key's team and environment, keeps the key in keys.json,
-// writes a 1-team routing.State with Account: "no_person", and delivers with NO X-Mirador-Project header.
 func TestServerKeySetupWritesNoPersonRoutingStateAndOmitsProjectHeader(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -242,7 +230,6 @@ func TestServerKeySetupWritesNoPersonRoutingStateAndOmitsProjectHeader(t *testin
 		t.Fatalf("ServerKeySignIn=%v ServerKeyAuthURL=%q, want true / %q", cfg.ServerKeySignIn, cfg.ServerKeyAuthURL, f.srv.URL)
 	}
 
-	// Unset TERMA_API_KEY and flush a routed event: delivered with stored server key and NO X-Mirador-Project.
 	t.Setenv("TERMA_API_KEY", "")
 	s := spoolForTest(t)
 	appendEvent(t, s, team, time.Now())
@@ -258,7 +245,6 @@ func TestServerKeySetupWritesNoPersonRoutingStateAndOmitsProjectHeader(t *testin
 		t.Fatalf("server-key request auth=%q X-Mirador-Project=%q, want Bearer <key> and empty project header", sent[0].auth, sent[0].project)
 	}
 
-	// Environment mismatch (TERMA_AUTH_URL points elsewhere) must fail closed.
 	t.Setenv("TERMA_AUTH_URL", "https://other.example.test")
 	appendEvent(t, s, team, time.Now())
 	res2, err := testApp.flushSpool(t.Context(), true, 0)
@@ -270,8 +256,6 @@ func TestServerKeySetupWritesNoPersonRoutingStateAndOmitsProjectHeader(t *testin
 	}
 }
 
-// Activation in terma setup and terma update --refresh refuses to write routing.State
-// while a pre-routing relay (!RunInfo.Routing) holds the relay lock.
 func TestActivationGatesOnRoutingCapableRelay(t *testing.T) {
 	origWait := daemon.GateStopWait
 	daemon.GateStopWait = 120 * time.Millisecond
@@ -299,19 +283,16 @@ func TestActivationGatesOnRoutingCapableRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Setup refuses activation and writes NO routing.State while the pre-routing relay holds the lock.
 	if _, err := runTerma(t, "setup", "-y", "--relay-service", "off"); err == nil || !strings.Contains(err.Error(), "pre-routing relay") {
 		t.Fatalf("setup with pre-routing relay = %v, want pre-routing relay error", err)
 	}
 	if _, found, err := routing.Load(testApp.stateDir, config.DefaultProfile); err != nil || found {
 		t.Fatalf("routing.State was written despite pre-routing relay: found=%v err=%v", found, err)
 	}
-	// terma update --refresh also refuses while the pre-routing relay holds the lock.
 	if _, err := runTerma(t, "update", "--refresh"); err == nil || !strings.Contains(err.Error(), "pre-routing relay") {
 		t.Fatalf("update --refresh with pre-routing relay = %v, want pre-routing relay error", err)
 	}
 
-	// Once the pre-routing relay releases the lock, setup succeeds and writes routing.State.
 	unlock()
 	if out, err := runTerma(t, "setup", "-y", "--relay-service", "off"); err != nil {
 		t.Fatalf("setup after pre-routing relay exited: %v\n%s", err, out)
@@ -321,8 +302,6 @@ func TestActivationGatesOnRoutingCapableRelay(t *testing.T) {
 	}
 }
 
-// Cross-user sign-in on the same profile (alice -> bob) replaces routing.State via CAS
-// Replace and rejects stale Alice writers with routing.ErrAccountMismatch.
 func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -339,7 +318,6 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 	gateway.grant("alice-code", alice)
 	gateway.grant("bob-code", bob)
 
-	// Alice sets up first.
 	if out, stderr, err := desktopSetup(t, identityLine(alice, orgA().ID)+`{"code":"alice-code"}`+"\n", orgA().ID, teamA); err != nil {
 		t.Fatalf("alice setup: %v\n%s%s", err, out, stderr)
 	}
@@ -352,7 +330,6 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 		t.Fatalf("alice Account = %q, want %q", aliceSnap.Account, aliceAcct)
 	}
 
-	// Bob signs in on the same profile: routing.Replace CAS swaps the owner to Bob.
 	if out, stderr, err := desktopSetup(t, identityLine(bob, orgB().ID)+`{"code":"bob-code"}`+"\n", orgB().ID, teamB); err != nil {
 		t.Fatalf("bob setup: %v\n%s%s", err, out, stderr)
 	}
@@ -365,7 +342,6 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 		t.Fatalf("bob state = account:%q stateID:%q, want %q and fresh StateID", bobSnap.Account, bobSnap.StateID, bobAcct)
 	}
 
-	// Stale Alice writers (Update on ExpectConsent, Update on Expect, Delete on Expect) are all rejected.
 	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, aliceSnap.ExpectConsent(), func(s *routing.State) error {
 		return nil
 	}); !errors.Is(err, routing.ErrAccountMismatch) {
@@ -385,13 +361,10 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 	}
 }
 
-// Pre-activation destination-less spool events and old-layout outbox parts outside .teams/
-// are dropped and counted under no_destination, never routed to Profile.Team.
 func TestPreActivationDestinationlessSpoolAndOldOutboxDroppedAndCounted(t *testing.T) {
 	f, ingest := pairingSandbox(t)
 	acct := auth.AccountKey(f.srv.URL, "u-1")
 
-	// 1. Pre-activation destination-less spool event (Enrollment == "", legacy AttrProjectID set).
 	s := spoolForTest(t)
 	if err := s.Append(spool.Event{
 		Name: "terma.commit", Time: time.Now(), Repository: appRepo, Account: acct,
@@ -414,7 +387,6 @@ func TestPreActivationDestinationlessSpoolAndOldOutboxDroppedAndCounted(t *testi
 		t.Fatalf("spool losses = %v, want no_destination=1", spoolLosses.Counts)
 	}
 
-	// 2. Old-layout relay outbox part outside .teams/ is deleted and counted in losses.json.
 	outboxDir := filepath.Join(claim.Dir(testApp.stateDir), relay.OutboxDir)
 	legacyDir := filepath.Join(outboxDir, "@"+acct, acmeWeb, "codex", "_")
 	if err := os.MkdirAll(legacyDir, 0o700); err != nil {
@@ -439,8 +411,6 @@ func TestPreActivationDestinationlessSpoolAndOldOutboxDroppedAndCounted(t *testi
 	}
 }
 
-// Re-signing in via terma setup refreshes all sibling enrollments of the same account
-// so SignInNeeded clears cleanly across every enrolled team.
 func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -458,7 +428,6 @@ func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
 		t.Fatalf("setup teamB: %v\n%s%s", err, out, stderr)
 	}
 
-	// Mark both enrollments SignInNeeded.
 	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
 	if err != nil || !found || len(st.Teams) != 2 {
 		t.Fatalf("pre-recovery state: found=%v len=%d err=%v", found, len(st.Teams), err)
@@ -474,7 +443,6 @@ func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Re-run setup for teamA: refreshes BOTH teamA and sibling teamB, clearing SignInNeeded on both.
 	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, teamA); err != nil {
 		t.Fatalf("recovery setup: %v\n%s%s", err, out, stderr)
 	}
@@ -489,12 +457,10 @@ func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
 	}
 }
 
-// terma teardown removes routing/<profile>.json via CAS and cleans state directories.
 func TestTeardownRemovesRoutingStateAndStateDirs(t *testing.T) {
 	f, _ := pairingSandbox(t)
 	_ = f
 	hookruntest.RelayOn(t, testApp.stateDir)
-	// Seed state directories that teardown must clean.
 	dirs := []string{"runs", hookrun.PushesDir, spool.Dir, config.PoliciesDir, claim.DirName}
 	for _, d := range dirs {
 		p := filepath.Join(testApp.stateDir, d)
@@ -519,7 +485,6 @@ func TestTeardownRemovesRoutingStateAndStateDirs(t *testing.T) {
 	}
 }
 
-// terma switch is removed as part of the PR 10 cutover.
 func TestSwitchCommandIsRemoved(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	root := testApp.NewRootCommand()
@@ -554,8 +519,6 @@ func runDesktopSetupApp(app *App, stdin, orgID, teamID string) (string, string, 
 	return stdout.String(), stderr.String(), err
 }
 
-// A delayed Alice setup blocked during policy fetch must fail closed and leave Bob's
-// newly committed routing.State completely untouched.
 func TestStaleAliceSetupCannotOverwriteBobRoutingState(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -589,7 +552,6 @@ func TestStaleAliceSetupCannotOverwriteBobRoutingState(t *testing.T) {
 		aliceDone <- err
 	}()
 
-	// Wait until Alice has signed in and is blocked inside /v1/policy, then complete Bob's setup.
 	<-aliceEntered
 	if out, stderr, err := desktopSetup(t, identityLine(bob, orgB().ID)+`{"code":"bob-race"}`+"\n", orgB().ID, teamB); err != nil {
 		close(releaseAlice)
@@ -613,8 +575,6 @@ func TestStaleAliceSetupCannotOverwriteBobRoutingState(t *testing.T) {
 	}
 }
 
-// A setup target policy fetch that blocks while a concurrent transition advances the
-// enrollment's epoch (e.g., SignInNeeded) must not clear the newer transition.
 func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -633,7 +593,6 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 	enrID := initial.Teams[0].EnrollmentID
 	startEpoch := initial.Teams[0].Epoch
 
-	// Advance teamA's epoch with SignIn while the second setup's policy fetch is in flight.
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	gateway.onPolicy = func(_ http.ResponseWriter, _ *http.Request) bool {
@@ -677,8 +636,6 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 	}
 }
 
-// Passing a Personal organization (Type: "personal") to --desktop-grant is rejected with
-// GrantBadInput and writes neither credentials nor routing.State.
 func TestDesktopGrantRejectsPersonalOrganization(t *testing.T) {
 	gateway := grantSandbox(t)
 	pers := organization{ID: "33333333-3333-4333-8333-333333333333", Name: "Personal", Role: "owner", Type: "personal"}
@@ -702,8 +659,6 @@ func TestDesktopGrantRejectsPersonalOrganization(t *testing.T) {
 	}
 }
 
-// During sign-in recovery, a 403 ORG_NOT_ACCESSIBLE on one sibling enrollment refuses
-// ALL sibling enrollments in that organization, even when another sibling returned 503.
 func TestSetupRecoveryAppliesOrgAccessLostToAllSiblings(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -726,8 +681,6 @@ func TestSetupRecoveryAppliesOrgAccessLostToAllSiblings(t *testing.T) {
 		t.Fatalf("setup teamB: %v\n%s%s", err, out, stderr)
 	}
 
-	// On recovery setup for orgB/teamB: orgA/teamA1 gets 403 ORG_NOT_ACCESSIBLE while
-	// orgA/teamA2 gets 503 transient. Both orgA siblings must become Refused.
 	gateway.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
 		switch r.URL.Query().Get("project_id") {
 		case teamA1:
@@ -762,8 +715,6 @@ func TestSetupRecoveryAppliesOrgAccessLostToAllSiblings(t *testing.T) {
 	}
 }
 
-// A pre-routing relay that starts while setup's policy fetch is in flight (after the early
-// check passed) still prevents setup from writing routing.State.
 func TestActivationGateBlocksPreRoutingRelayStartedInFlight(t *testing.T) {
 	origWait := daemon.GateStopWait
 	daemon.GateStopWait = 120 * time.Millisecond
@@ -808,8 +759,6 @@ func TestActivationGateBlocksPreRoutingRelayStartedInFlight(t *testing.T) {
 	}
 }
 
-// Switching a server-key profile from team1 (orgA) to team2 (orgB) that lists the same
-// repository computes fresh bindings for team2 rather than leaving the repo Pending.
 func TestServerKeyTeamSwitchReplacesTheTeam(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -831,7 +780,6 @@ func TestServerKeyTeamSwitchReplacesTheTeam(t *testing.T) {
 		t.Fatalf("state after keyA = %+v found=%v err=%v", stA, found, err)
 	}
 
-	// Switch server key to teamB in orgB listing the exact same repo.
 	t.Setenv("TERMA_API_KEY", keyB)
 	if out, err := runTerma(t, "setup", "-y", "--relay-service", "off"); err != nil {
 		t.Fatalf("server-key setup B: %v\n%s", err, out)
@@ -845,9 +793,6 @@ func TestServerKeyTeamSwitchReplacesTheTeam(t *testing.T) {
 	}
 }
 
-// When an enrolled target team returns 403 ORG_NOT_ACCESSIBLE during setup, setup records
-// org-wide OrgAccessLost for the target and all its org siblings AND still recovers
-// other-org enrollments from SignInNeeded before returning the error.
 func TestSetupTargetOrgAccessLostRefusesAllOrgSiblingsAndRecoversOthers(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -869,7 +814,6 @@ func TestSetupTargetOrgAccessLostRefusesAllOrgSiblingsAndRecoversOthers(t *testi
 	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, teamB); err != nil {
 		t.Fatalf("setup teamB: %v\n%s%s", err, out, stderr)
 	}
-	// Mark teamB SignInNeeded to prove other-org recovery still happens when target orgA returns 403.
 	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
 	if err != nil || !found {
 		t.Fatalf("routing.Load: found=%v err=%v", found, err)
@@ -886,7 +830,6 @@ func TestSetupTargetOrgAccessLostRefusesAllOrgSiblingsAndRecoversOthers(t *testi
 		t.Fatal(err)
 	}
 
-	// Target orgA/teamA1 returns 403 ORG_NOT_ACCESSIBLE while sibling orgA/teamA2 returns 503.
 	gateway.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
 		switch r.URL.Query().Get("project_id") {
 		case teamA1:
@@ -921,9 +864,6 @@ func TestSetupTargetOrgAccessLostRefusesAllOrgSiblingsAndRecoversOthers(t *testi
 	}
 }
 
-// If a server-key setup snapshots teamA (skipping already-bound repos) and another setup
-// switches the profile to teamB before the first commits, the stale setup is rejected so
-// teamB is untouched and no repo is ever left Pending.
 func TestConcurrentServerKeySetupRejectsStaleReplacement(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -941,7 +881,6 @@ func TestConcurrentServerKeySetupRejectsStaleReplacement(t *testing.T) {
 		t.Fatalf("initial server-key setup A: %v\n%s", err, out)
 	}
 
-	// Setup A re-runs for teamA and blocks in /v1/policy while Setup B switches to teamB.
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	f.onPolicy = func(_ http.ResponseWriter, r *http.Request) bool {
@@ -964,9 +903,6 @@ func TestConcurrentServerKeySetupRejectsStaleReplacement(t *testing.T) {
 	}()
 
 	<-entered
-	// Switch profile to keyB via a separate command with keyB in config override / env:
-	// since env is process-wide, directly run server-key commit for teamB via routing.Replace
-	// (simulating concurrent server-key setup B completing while A is blocked in FetchWithKey).
 	stA, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
 	if err != nil || !found {
 		close(release)
@@ -995,9 +931,6 @@ func TestConcurrentServerKeySetupRejectsStaleReplacement(t *testing.T) {
 	}
 }
 
-// Live-account validation runs under routing/<profile>.lock: if Bob signs back in while
-// Alice waits for the routing lock to replace Bob's unchanged StateID, Alice's Replace
-// aborts under the lock and leaves Bob's routing.State untouched.
 func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -1022,7 +955,6 @@ func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 	aliceAcct := auth.AccountKey(gateway.srv.URL, alice)
 	bobAcct := auth.AccountKey(gateway.srv.URL, bob)
 
-	// Alice signs in and snapshots Bob's routing state as baseline.
 	if err := saveSignIn(testApp.dir, storedSessionOf(gateway, alice)); err != nil {
 		t.Fatal(err)
 	}
@@ -1037,8 +969,6 @@ func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 		},
 	}
 
-	// Hold routing/<profile>.json.lock so Alice's Replace blocks waiting on the lock after
-	// its pre-lock check passes, then switch live sign-in back to Bob before releasing lock!
 	statePath, err := routing.StatePath(testApp.stateDir, config.DefaultProfile)
 	if err != nil {
 		t.Fatal(err)
@@ -1053,7 +983,6 @@ func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 		aliceDone <- cerr
 	}()
 
-	// Give Alice a moment to pass the pre-lock check and block on flock.Locked, then sign Bob back in.
 	time.Sleep(30 * time.Millisecond)
 	if err := saveSignIn(testApp.dir, storedSessionOf(gateway, bob)); err != nil {
 		unlockRouting()
@@ -1094,7 +1023,6 @@ func TestTeardownRemovesRoutingStateForAllProfiles(t *testing.T) {
 			t.Fatalf("routing.Create(%s): %v", profile, err)
 		}
 	}
-	// Also place a corrupt routing state under an unconfigured/stale profile name.
 	corruptPath, err := routing.StatePath(testApp.stateDir, "staging")
 	if err != nil {
 		t.Fatal(err)

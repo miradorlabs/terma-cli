@@ -12,12 +12,10 @@ func TestOmpRefreshMachineUpdatesInstalledExtension(t *testing.T) {
 	t.Setenv(envAgentDir, dir)
 	path := filepath.Join(dir, extensionPath)
 
-	// Absent file: no-op.
 	if got, changed, err := (Agent{}).RefreshMachine(); err != nil || changed || got != path {
 		t.Fatalf("RefreshMachine(absent) = (%q, %v, %v); want (%q, false, nil)", got, changed, err, path)
 	}
 
-	// Inert raw template: no-op.
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +26,6 @@ func TestOmpRefreshMachineUpdatesInstalledExtension(t *testing.T) {
 		t.Fatalf("RefreshMachine(inert) = (%v, %v); want (false, nil)", changed, err)
 	}
 
-	// Outdated installed extension: rewritten with current template, config preserved.
 	old := `// Terma old extension
 const CONFIG: TermaConfig | null = {"version":1,"hookCommand":["/custom/terma","hook"],"relay":"http://127.0.0.1:43180"} /* terma:config */
 export default function () {}
@@ -48,7 +45,6 @@ export default function () {}
 			t.Errorf("refreshed extension missing %s", want)
 		}
 	}
-	// Second refresh is a no-op.
 	if _, changed, err := (Agent{}).RefreshMachine(); err != nil || changed {
 		t.Fatalf("RefreshMachine(current) = (%v, %v); want (false, nil)", changed, err)
 	}

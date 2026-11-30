@@ -10,8 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// Moving tokens to the file deletes their keychain item only once the file is on disk:
-// a save that fails leaves the item, the only durable copy, where it was.
 func TestAFailedSaveKeepsTheKeychainItem(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -33,8 +31,6 @@ func TestAFailedSaveKeepsTheKeychainItem(t *testing.T) {
 	}
 }
 
-// Tokens the keychain took for a profile's first sign-in, whose index the file then failed
-// to save, are taken back out of the keychain: nothing could otherwise find them.
 func TestAFailedSaveTakesBackANewCredential(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -53,8 +49,6 @@ func TestAFailedSaveTakesBackANewCredential(t *testing.T) {
 	}
 }
 
-// A relocation into the keychain whose file save fails takes the copies back: the file
-// still holds the tokens, and nothing would track the keychain's.
 func TestAFailedRelocationTakesBackItsCopies(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

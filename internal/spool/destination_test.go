@@ -8,9 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// Routed destination metadata (Profile, Enrollment) round-trips
-// alongside the #152 lane tags (Account / NoPerson) in events-v2.jsonl, while untagged
-// events still drop and count in spool/losses/ even when destination fields are set.
 func TestDestinationMetadataRoundTripAndLaneAccounting(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -19,7 +16,6 @@ func TestDestinationMetadataRoundTripAndLaneAccounting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Unbound spool drops events even if they carry destination metadata, counting them as unreadable.
 	if err := sp.Append(Event{
 		Time:       time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC),
 		Name:       "terma.commit",
@@ -37,7 +33,6 @@ func TestDestinationMetadataRoundTripAndLaneAccounting(t *testing.T) {
 		t.Fatalf("losses = %+v (err=%v), want unreadable=1", losses, err)
 	}
 
-	// Account-bound event preserves all destination fields alongside Account.
 	const acct = "0123456789abcdef"
 	sp.Bind(acct)
 	want := Event{
@@ -52,7 +47,6 @@ func TestDestinationMetadataRoundTripAndLaneAccounting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// NoPerson event preserves destination fields alongside NoPerson.
 	sp.BindNoPerson()
 	wantNoPerson := Event{
 		Time:       time.Date(2026, 11, 20, 12, 6, 0, 0, time.UTC),

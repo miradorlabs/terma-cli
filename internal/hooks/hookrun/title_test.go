@@ -13,9 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// A session's name is spooled once per change: not before the agent has named the session,
-// not again while the name stays the same, and not when it cannot be read. It is cut to
-// TitleMaxBytes on a character's edge, and carries the agent's attributes and the project.
 func TestSpoolTitleSendsEachNameOnce(t *testing.T) {
 	t.Parallel()
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
@@ -25,7 +22,7 @@ func TestSpoolTitleSendsEachNameOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	long := "a" + strings.Repeat("é", TitleMaxBytes) // é is two bytes from an odd offset: the cut falls inside one
+	long := "a" + strings.Repeat("é", TitleMaxBytes)
 	attrs := map[string]any{"agent": "copilot"}
 	for _, read := range []struct {
 		title string
@@ -37,7 +34,7 @@ func TestSpoolTitleSendsEachNameOnce(t *testing.T) {
 		{"Fix the build", true, nil},
 		{"", false, errors.New("unreadable")},
 		{long, true, nil},
-		{long + "more", true, nil}, // the same name once cut
+		{long + "more", true, nil},
 	} {
 		SpoolTitle(env, r, "titles", "sess-title-1", attrs, func() (string, bool, error) { return read.title, read.found, read.err })
 	}
@@ -72,8 +69,8 @@ func TestTruncateBytesCutsOnACharactersEdge(t *testing.T) {
 		{"short", 10, "short"},
 		{"exact", 5, "exact"},
 		{"abcdef", 3, "abc"},
-		{"aé", 2, "a"}, // é is two bytes: cutting at 2 would split it
-		{"日本", 4, "日"}, // three bytes each
+		{"aé", 2, "a"},
+		{"日本", 4, "日"},
 		{"é", 1, ""},
 	} {
 		if got := TruncateBytes(tc.s, tc.n); got != tc.want {

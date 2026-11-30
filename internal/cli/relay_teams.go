@@ -19,9 +19,6 @@ import (
 
 const heartbeatOrgNotAccessible = "ORG_NOT_ACCESSIBLE"
 
-// selectedTeamUser returns the signed-in Mirador user ID for team when sending to cfg's
-// own environment and ingest host ("" on a server-key profile or foreign host), reading
-// user-credentials.json alone so it never prompts the keychain.
 func (app *App) selectedTeamUser(cfg *config.Config, team routing.Team, endpoint string) string {
 	if cfg.ServerKeySignIn || team.AuthURL != cfg.AuthURL || !sameHost(endpoint, cfg.OTLPURL) {
 		return ""
@@ -47,9 +44,6 @@ func (app *App) loadProfileConfig(name string) (*config.Config, error) {
 	return config.Load(app.dir, app.stateDir, overrides)
 }
 
-// teamHeartbeatSend delivers a heartbeat to the first Active team of cfg's environment
-// (Personal first, then selected org teams) from routing/<profile>.json. Missing, corrupt,
-// or wrong-account routing state fails closed without falling back to Profile.Team.
 func (app *App) teamHeartbeatSend(ctx context.Context, src *signInSource, cfg *config.Config, lane string, beat *logspb.LogsData) error {
 	if app.stateDir == "" || cfg.ProfileName == "" {
 		return relay.ErrNoKey

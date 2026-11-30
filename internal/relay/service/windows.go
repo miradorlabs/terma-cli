@@ -6,8 +6,6 @@ import (
 	"strings"
 )
 
-// Windows is the script the Run key starts at logon: terma.exe started directly would open a
-// console window at every logon, so wscript starts it hidden.
 func Windows(exe string, env map[string]string) string {
 	q := func(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
 	var b strings.Builder

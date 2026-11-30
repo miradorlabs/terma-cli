@@ -22,8 +22,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// twoOrgState selects team-a (org-a, repo app) and team-b (org-b, repo secret), and a
-// Personal team when personal is true.
 func twoOrgState(now time.Time, personal bool) routing.State {
 	team := func(eid, teamID, org string, pol config.Policy) routing.Team {
 		pol.IncludePrompts, pol.IncludeToolContent = true, true
@@ -45,7 +43,6 @@ func twoOrgState(now time.Time, personal bool) routing.State {
 	return st
 }
 
-// captureServer records each request body by destination team.
 func captureServer(t *testing.T) (*httptest.Server, func() map[string]string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -93,7 +90,6 @@ func checkSent(t *testing.T, got string, want, leaks []string) {
 	}
 }
 
-// writeOldFile writes path with an mtime three hours before now.
 func writeOldFile(t *testing.T, path string, now time.Time) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -156,7 +152,6 @@ func TestWatchDirCompanionNotDiscoveredOrUnstatableSkipsSession(t *testing.T) {
 		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 			t.Skip("needs a directory that lists but cannot be searched")
 		}
-		// No known companion, so the only entry that cannot be stat'ed is the listed one.
 		sum := run(t, false, func(watch string) {
 			writeOldFile(t, filepath.Join(watch, "agent-new.jsonl"), now)
 			if err := os.Chmod(watch, 0o444); err != nil {
@@ -217,8 +212,6 @@ func TestDryRunLeavesOutSessionWithRecordOverRequestLimit(t *testing.T) {
 	}
 }
 
-// refusedOverlapState selects team-a (org-a, Active, lists app and shared) and team-b
-// (org-b, lists shared and secret, newer policy) with refusals as team-b's count.
 func refusedOverlapState(now time.Time, refusals int) routing.State {
 	st := twoOrgState(now, false)
 	st.Teams[0].Policy.Repositories = []string{"github.com/org-a/app", "github.com/org-x/shared"}
@@ -229,8 +222,6 @@ func refusedOverlapState(now time.Time, refusals int) routing.State {
 	return st
 }
 
-// A Refused team is passed over, as the live hooks' routing does: what it lists goes to the
-// next team that lists it, or nowhere. A Suspended team still holds what it lists.
 func TestRefusedTeamIsPassedOverAndSuspendedTeamStillHolds(t *testing.T) {
 	t.Parallel()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
@@ -281,8 +272,6 @@ func TestRefusedTeamIsPassedOverAndSuspendedTeamStillHolds(t *testing.T) {
 	}
 }
 
-// Two Active organization teams that list the same repository: it goes to the one whose
-// policy was updated most recently, whatever order the teams were selected in.
 func TestRepositoryListedByTwoTeamsGoesToTheNewerPolicy(t *testing.T) {
 	t.Parallel()
 	shared := initTestGitRepo(t, "https://github.com/org-x/shared.git")
@@ -302,8 +291,6 @@ func TestRepositoryListedByTwoTeamsGoesToTheNewerPolicy(t *testing.T) {
 	}
 }
 
-// A new UpdatedAt can move a repository to another team, so it stops an upload's route; a
-// refresh that only ticks FetchedAt and Generation does not.
 func TestRoutingPoliciesMatchComparesUpdatedAtNotFetchedAt(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)

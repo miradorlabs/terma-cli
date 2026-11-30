@@ -18,9 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// checkDesktopGrant refuses a `terma setup --desktop-grant` that could stop to ask: Terma
-// Desktop names the organization and the team by id and answers nothing else. orgID is
-// --org; the team is the root's --team.
 func (app *App) checkDesktopGrant(f setupFlags) error {
 	switch {
 	case !f.assumeYes:
@@ -37,11 +34,6 @@ func (app *App) checkDesktopGrant(f setupFlags) error {
 	return nil
 }
 
-// signInWithGrant is setup's sign-in under --desktop-grant: Terma Desktop writes who it is
-// signed in as on stdin; this CLI's stored sign-in of that same user is reused, else the
-// desktop delegates a user session of its own to this CLI's PKCE challenge
-// (auth.LoginWithGrant). A sign-in of another user is never kept. Then the organization
-// is --org, which must be one the user belongs to, and the desktop's when it names one.
 func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID string) (*config.Config, *organization, error) {
 	ctx := cmd.Context()
 	in, out := cmd.InOrStdin(), cmd.OutOrStdout()
@@ -55,12 +47,6 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 	if desktop.OrgID != "" && !strings.EqualFold(desktop.OrgID, orgID) {
 		return nil, nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "org_id does not match --org"}
 	}
-	// The user is the one the auth host answers for. Ids compare without regard to case,
-	// as ReadGrantIdentity reads them.
-	// The desktop's user's sign-in is reused only for an --org that user belongs to, checked
-	// before the reuse records anything: a refused grant changes nothing.
-	// The organization it is checked as is the one recorded: never listed a second time,
-	// whose answer could differ after the reuse has recorded the sign-in.
 	var chosen *organization
 	sameDesktop := func(verified *auth.Credential, whoami identityResponse) (bool, error) {
 		if !strings.EqualFold(cmp.Or(whoami.UserID, verified.UserID), desktop.UserID) {
@@ -78,8 +64,6 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 	if err != nil {
 		return nil, nil, err
 	}
-	// A reused sign-in is announced only once --org is checked below, so stdout says
-	// {"reused":true} or {"error":…}, never both.
 	if !reused {
 		installation, err := config.InstallationID(app.dir)
 		if err != nil {
@@ -91,31 +75,22 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 			return nil, nil, err
 		}
 		if !strings.EqualFold(cred.UserID, desktop.UserID) {
-			// Never kept, and best-effort ended, so it does not linger on the web.
 			_ = app.revokeSession(ctx, cfg, cred)
 			return nil, nil, &auth.GrantError{Code: auth.GrantIdentityMismatch,
 				Message: "the code signed in another user than Terma Desktop's"}
 		}
 		cred.Label = auth.DesktopLabel()
-		// --org is checked before the new sign-in replaces any stored one: a grant refused for
-		// it keeps nothing, and ends what it made.
-		// The pair as the check left it: a 401 there rotates it, and the one it spent must
-		// never be stored or revoked.
 		if cred, chosen, err = app.checkGrantOrganization(ctx, cfg, cred, orgID); err != nil {
-			// Ended only when the check was answered: after a failure, a refresh it tried may
-			// have left the token spent, and revoking a spent token ends the whole family.
 			if _, refused := errors.AsType[*auth.GrantError](err); refused {
 				_ = app.revokeSession(ctx, cfg, cred)
 			}
 			return nil, nil, err
 		}
-		// Another user's stored sign-in is replaced and ended.
 		if err := app.storeLogin(ctx, cfg, cred); err != nil {
 			return nil, nil, err
 		}
 		signedIn = cred
 	}
-	// The organization checked above, from the account service's own list, is recorded.
 	if err := recordOrganization(app.dir, cfg.ProfileName, signedIn, chosen); err != nil {
 		return nil, nil, err
 	}
@@ -128,13 +103,9 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 	return cfg, chosen, err
 }
 
-// checkGrantOrganization refuses, as bad input, an --org the signed-in user does not belong
-// to, judged with cred before it is stored, and returns that organization. It returns the
-// pair as the check left it, which a refresh on a 401 may have rotated: the one it spent is
-// never to be used again.
 func (app *App) checkGrantOrganization(ctx context.Context, cfg *config.Config, cred *auth.Credential, orgID string) (*auth.Credential, *organization, error) {
 	unstored := *cfg
-	unstored.ProfileName = "" // read with cred alone: nothing is stored or refreshed into the profile yet
+	unstored.ProfileName = ""
 	client, err := api.New(&unstored, api.Options{Version: app.version, Credential: cred})
 	if err != nil {
 		return cred, nil, err
@@ -144,9 +115,6 @@ func (app *App) checkGrantOrganization(ctx context.Context, cfg *config.Config, 
 	return client.Credential(), org, err
 }
 
-// grantOrganization is --org among the organizations the signed-in user's sign-in lists (or
-// the error listing them). The list reads the account service's own records, so one it
-// leaves out, or none at all, is the desktop's bad input; any other failure is not.
 func grantOrganization(orgs []organization, err error, orgID string) (*organization, error) {
 	switch {
 	case err != nil:
@@ -164,8 +132,6 @@ func grantOrganization(orgs []organization, err error, orgID string) (*organizat
 	return org, err
 }
 
-// writeGrantFailure prints a failed grant as `terma auth token` prints its failures: the
-// cause on stderr, {"error": {"code", "message"}} on stdout, and exit code 1.
 func writeGrantFailure(stdout, stderr io.Writer, failure *auth.GrantError) error {
 	fmt.Fprintf(stderr, "terma setup: %s: %v\n", failure.Code, failure)
 	type grantFailure struct {

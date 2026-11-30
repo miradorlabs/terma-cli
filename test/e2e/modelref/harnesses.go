@@ -16,14 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// The join with the Harness Reference (docs/harnesses): which coding-agent harness builds use a
-// model, and how. Each build's snapshot says the model a session starts on, the aliases it
-// offers, and the models its compaction, subagents, fallback and side requests ask for. The
-// reference reads the Harness Reference as its readers do, from where it is published, and
-// keeps what each build uses in harness-builds.json beside the models: a run reads each
-// harness's index and only the builds it has not read before, never the whole tree.
-
-// harnessSnapshot is what the join reads of a build's snapshot.
 type harnessSnapshot struct {
 	Model *struct {
 		Default *string           `json:"default"`
@@ -46,11 +38,8 @@ type harnessSnapshot struct {
 	} `json:"side_requests"`
 }
 
-// harnessBuildsFile is the file, beside the models, that keeps what each build uses.
 const harnessBuildsFile = "harness-builds.json"
 
-// harnessBuilds is harness-builds.json: what each tracked harness build uses, by harness id and
-// version, as the join last read it.
 type harnessBuilds struct {
 	SchemaVersion int                         `json:"schema_version"`
 	Harnesses     map[string]*harnessOfBuilds `json:"harnesses"`
@@ -61,21 +50,14 @@ type harnessOfBuilds struct {
 	Builds map[string]*buildModels `json:"builds"`
 }
 
-// buildModels is what one build uses. A build whose models were not captured (a capture that
-// failed, a build only listed) says nothing of them: Captured false.
 type buildModels struct {
-	// CapturedAt is when the Harness Reference last captured the build, as its index says: a build
-	// captured again (a partial capture the night completes) is read again.
 	CapturedAt string     `json:"captured_at,omitempty"`
 	Captured   bool       `json:"captured"`
 	Uses       []buildUse `json:"uses,omitempty"`
 }
 
-// harnessSource reads a file of the Harness Reference by its path below docs/harnesses: from a
-// folder, or over HTTP from where it is published. A file that is not there is errNotFound.
 type harnessSource func(ctx context.Context, path string) ([]byte, error)
 
-// harnessesAt is the source at loc: a URL (https://…/docs/harnesses) or a folder.
 func harnessesAt(c *client, loc string) harnessSource {
 	if strings.HasPrefix(loc, "https://") || strings.HasPrefix(loc, "http://") {
 		base := strings.TrimSuffix(loc, "/")
@@ -93,9 +75,6 @@ func harnessesAt(c *client, loc string) harnessSource {
 	}
 }
 
-// readHarnessBuilds brings cache up to date with the Harness Reference: each harness's builds as
-// its index lists them now, reading only those cache does not hold. What cannot be read this time
-// (the index, a harness's index, a build) keeps what cache said: an outage is no change.
 func readHarnessBuilds(ctx context.Context, src harnessSource, cache *harnessBuilds) (*harnessBuilds, []error) {
 	out := &harnessBuilds{SchemaVersion: schemaVersion, Harnesses: map[string]*harnessOfBuilds{}}
 	if cache == nil || cache.Harnesses == nil {
@@ -112,9 +91,6 @@ func readHarnessBuilds(ctx context.Context, src harnessSource, cache *harnessBui
 		err = json.Unmarshal(data, &index)
 	}
 	if err != nil {
-		// Not there, or not read: either way nothing new is known of the harnesses, and what was
-		// read of them before stands (a missing index is a CDN's hiccup or a move, not every
-		// harness gone).
 		cache.SchemaVersion = schemaVersion
 		if errors.Is(err, errNotFound) && len(cache.Harnesses) == 0 {
 			return cache, nil
@@ -175,7 +151,6 @@ func readHarnessBuilds(ctx context.Context, src harnessSource, cache *harnessBui
 		for i, v := range todo {
 			switch {
 			case readErrs[i] != nil:
-				// Read again next time; what was read of it before stands meanwhile.
 				errs = append(errs, readErrs[i])
 				if before != nil && before.Builds[v] != nil {
 					now.Builds[v] = before.Builds[v]
@@ -184,7 +159,6 @@ func readHarnessBuilds(ctx context.Context, src harnessSource, cache *harnessBui
 				read[i].CapturedAt = capturedAt[v]
 				now.Builds[v] = read[i]
 			case before != nil && before.Builds[v] != nil:
-				// Its file not there this time: what was read of it before stands.
 				now.Builds[v] = before.Builds[v]
 			}
 		}
@@ -193,13 +167,9 @@ func readHarnessBuilds(ctx context.Context, src harnessSource, cache *harnessBui
 	return out, errs
 }
 
-// readBuild is what one build's snapshot says it uses; nil, and no error, for a build whose file is
-// not there.
 func readBuild(ctx context.Context, src harnessSource, harness, version string) (*buildModels, error) {
 	data, err := src(ctx, harness+"/versions/"+version+".json")
 	if errors.Is(err, errNotFound) {
-		// Listed and not there (yet, or for now): nothing read, so nothing kept; read again next
-		// run.
 		return nil, nil
 	}
 	if err != nil {
@@ -215,9 +185,6 @@ func readBuild(ctx context.Context, src harnessSource, harness, version string) 
 	return &buildModels{Captured: true, Uses: buildUses(&s)}, nil
 }
 
-// harnessUses says, by model id as each harness names it (normalized, norm), every way a
-// harness's builds use it: oldest build first, and current where the harness's newest build whose
-// models were captured still does.
 func harnessUses(hb *harnessBuilds) map[string][]HarnessUse {
 	out := map[string][]HarnessUse{}
 	ids := make([]string, 0, len(hb.Harnesses))
@@ -269,7 +236,6 @@ func harnessUses(hb *harnessBuilds) map[string][]HarnessUse {
 	return out
 }
 
-// buildUse is one way a build uses a model.
 type buildUse struct {
 	Model  string         `json:"model"`
 	Role   string         `json:"role"`
@@ -277,7 +243,6 @@ type buildUse struct {
 	Params map[string]any `json:"params,omitempty"`
 }
 
-// buildUses are the ways one build uses models.
 func buildUses(s *harnessSnapshot) []buildUse {
 	var out []buildUse
 	add := func(m *string, role, label string, params map[string]any) {
@@ -318,8 +283,6 @@ func buildUses(s *harnessSnapshot) []buildUse {
 	return out
 }
 
-// harnessModel is a model id as a harness writes it, as its vendor does: without a context
-// suffix (claude-opus-5-5[1m]) or a cloud's prefix (us.anthropic.claude-…, anthropic/…).
 func harnessModel(m string) string {
 	m = reBracket.ReplaceAllString(m, "")
 	if i := strings.LastIndex(m, "/"); i >= 0 {
@@ -333,8 +296,6 @@ func harnessModel(m string) string {
 
 var reBracket = regexp.MustCompile(`\[[^\]]*\]$`)
 
-// usesFor are a model's uses: those under its own id, and under an id its vendor gives it as
-// well (an alias, a dated snapshot of it).
 func usesFor(all map[string][]HarnessUse, s *Snapshot) []HarnessUse {
 	ids := []string{norm(s.ID)}
 	for _, key := range []string{factAliases, factSnapshots} {
@@ -344,7 +305,6 @@ func usesFor(all map[string][]HarnessUse, s *Snapshot) []HarnessUse {
 			}
 		}
 	}
-	// A dated id (claude-opus-4-5-20251101) is also used by its undated name.
 	if d := reDateSuffix.ReplaceAllString(s.ID, ""); d != s.ID {
 		ids = append(ids, norm(d))
 	}

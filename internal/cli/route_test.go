@@ -68,13 +68,9 @@ func wantRouteLines(t *testing.T, out string, want ...string) {
 	}
 }
 
-// route explain matches Router.Route across exact, wildcard, personal, an overlap the
-// newer policy wins, blocked team states (suspended, expired, sign_in_needed), and a refused
-// team passed over.
 func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	st, names := routePlanState(t)
 
-	// Wildcard, exact, personal, outside git.
 	out, v := explainText(st, names, "git@github.com:Acme/api.git")
 	wantRouteLines(t, out, "Goes to:   Acme › Platform", "Entry:     github.com/acme/*")
 	if v.Outcome != routing.Send || v.Team == nil || v.Team.TeamID != teamsAcmeWeb {
@@ -87,7 +83,6 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	out, _ = explainText(st, names, "")
 	wantRouteLines(t, out, "Location:  outside any repository", "Goes to:   Personal\n")
 
-	// Two organizations list it: the newer policy collects, and the other is named.
 	overlapSt, _ := routePlanState(t)
 	overlapSt.Teams[1].Policy.Repositories = []string{"github.com/acme/api"}
 	overlapSt.Teams[0].Policy.UpdatedAt = time.Now().Add(-48 * time.Hour)
@@ -97,12 +92,10 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	if v.Outcome != routing.Send || v.Team == nil || v.Team.TeamID != betaCore {
 		t.Fatalf("overlap view = %+v", v)
 	}
-	// Neither policy is newer: the team ticked first collects, and the reason says so.
 	overlapSt.Teams[0].Policy.UpdatedAt, overlapSt.Teams[1].Policy.UpdatedAt = time.Time{}, time.Time{}
 	out, _ = explainText(overlapSt, names, "github.com/acme/api")
 	wantRouteLines(t, out, "Goes to:   Acme › Platform", "Beta Labs › Contractors lists github.com/acme/api, but its policy is no newer, so the team ticked first collects it")
 
-	// Blocked states: SignInNeeded (single terma setup fix), Suspended, Expired; a refused team is passed over.
 	signInSt, _ := routePlanState(t)
 	signInSt.Teams[0].SignInNeeded = true
 	out, v = explainText(signInSt, names, "github.com/acme/api")
@@ -151,8 +144,6 @@ func TestRouteExplainUnknownRule(t *testing.T) {
 	}
 }
 
-// End-to-end CLI tests for terma route explain: cwd, explicit path, --json, -o json,
-// missing/unreadable/wrong-account routing.State, and server-key profile.
 func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 	repo := gitRepo(t)
 	if out, err := exec.Command("git", "-C", repo, "remote", "add", "origin", "https://github.com/acme/web.git").CombinedOutput(); err != nil {
@@ -164,14 +155,12 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 		return err
 	})
 
-	// Explicit path + human output.
 	out, err := runTerma(t, "route", "explain", repo)
 	if err != nil {
 		t.Fatalf("route explain: %v\n%s", err, out)
 	}
 	wantRouteLines(t, out, "Location:  github.com/acme/web (a repository)", "Goes to:   "+teamsAcmeWeb, "Entry:     github.com/acme/web")
 
-	// Cwd + --json and -o json.
 	t.Chdir(repo)
 	for _, flags := range [][]string{{"route", "explain", "--json"}, {"route", "explain", "-o", "json"}} {
 		stdout, stderr, err := termaRun{}.exec(t, flags...)
@@ -187,12 +176,10 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 		}
 	}
 
-	// Unsupported output format fails.
 	if _, _, err := (termaRun{}).exec(t, "route", "explain", "-o", "yaml"); err == nil {
 		t.Fatal("expected error for -o yaml")
 	}
 
-	// Wrong-account routing.State fails closed.
 	otherAcct := auth.AccountKey(f.srv.URL, "bob")
 	if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, otherAcct, func(s *routing.State) error {
 		_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
@@ -209,7 +196,6 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 		t.Fatalf("wrong-account view = %+v (err=%v)", wrongV, err)
 	}
 
-	// Corrupt/unreadable routing.State fails closed.
 	p, err := routing.StatePath(testApp.stateDir, config.DefaultProfile)
 	if err != nil {
 		t.Fatal(err)
@@ -223,7 +209,6 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 	}
 	wantRouteLines(t, out, "nothing leaves this machine", "cannot be read", "Fix:       terma setup")
 
-	// Missing routing.State fails closed.
 	_ = os.Remove(p)
 	stdout, _, err = termaRun{}.exec(t, "route", "explain", "--json")
 	if err != nil {
@@ -234,7 +219,6 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 		t.Fatalf("missing view = %+v (err=%v)", missingV, err)
 	}
 
-	// Server-key profile (no_person lane) routes cleanly and reports server_key: true.
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(pr *config.Profile) {
 		pr.ServerKeySignIn = true
 		pr.ServerKeyAuthURL = f.srv.URL
@@ -263,7 +247,6 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 		t.Fatalf("server-key view = %+v (err=%v)", skV, err)
 	}
 
-	// Malformed .git marker must fail closed with an error instead of falling back to OutsideGit/Personal.
 	brokenDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(brokenDir, ".git"), []byte("not-a-gitdir-line\n"), 0o600); err != nil {
 		t.Fatal(err)

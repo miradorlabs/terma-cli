@@ -74,7 +74,6 @@ func TestTouchAndAttribute(t *testing.T) {
 		t.Fatalf("unexpected manifests: %+v", manifests)
 	}
 
-	// Staged content from both sessions plus a human-only file: two trailers.
 	got := Attribute([]string{"src/a.go", "docs/readme.md", "human.txt"}, manifests)
 	if len(got) != 2 || got[0].SessionID != "s1" || got[0].Tool != "claude-code/2.1.0" || got[1].SessionID != "s2" {
 		t.Fatalf("unexpected attribution: %+v", got)
@@ -83,7 +82,6 @@ func TestTouchAndAttribute(t *testing.T) {
 		t.Fatalf("unexpected files: %+v", got[0].Files)
 	}
 
-	// Files no session recorded are nobody's, however many sessions are open.
 	if got := Attribute([]string{"human.txt"}, manifests); len(got) != 0 {
 		t.Fatalf("work no session recorded was attributed: %+v", got)
 	}
@@ -145,7 +143,6 @@ func TestPruneDropsOldManifests(t *testing.T) {
 	}
 }
 
-// A subagent's manifest folds into its parent's, so the commit is stamped once.
 func TestMergeFoldsOneSessionIntoAnother(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -211,7 +208,6 @@ func TestMergeEdges(t *testing.T) {
 	if _, err := store.Merge("conv-child", Session{ID: "conv-new"}, now); err == nil {
 		t.Error("a target with no tool must be refused")
 	}
-	// A target that does not exist yet is made.
 	if err := store.Touch(Session{ID: "conv-child", Tool: "cursor"}, []string{"a.go"}, now); err != nil {
 		t.Fatal(err)
 	}
@@ -224,8 +220,6 @@ func TestMergeEdges(t *testing.T) {
 	}
 }
 
-// Harnesses choose their own ids: the same id from two tools is two sessions, recorded,
-// attributed and consumed apart.
 func TestOneIDFromTwoToolsIsTwoSessions(t *testing.T) {
 	t.Parallel()
 	s := newStore(t)
@@ -256,7 +250,6 @@ func TestOneIDFromTwoToolsIsTwoSessions(t *testing.T) {
 	}
 }
 
-// What Park keeps survives a delivery that fails, and is handed on once.
 func TestUnparkDropsOnlyWhatWasDelivered(t *testing.T) {
 	t.Parallel()
 	s := newStore(t)

@@ -11,17 +11,8 @@ import (
 	"strings"
 )
 
-// Claude Code exports the title it generates in the terminal, but the desktop app names a Code
-// tab session in its own process, and a /rename makes no model call: either name lands only in
-// the transcript, as a custom-title record beside the ai-title one.
-
-// claudeTitleTail bounds the transcript read: Claude Code appends the session's title records
-// again at every turn, so the latest sits near the end of a transcript of any size.
 const claudeTitleTail = 1 << 20
 
-// readTranscriptTitle returns the session's latest name in the transcript's last
-// claudeTitleTail bytes: a custom-title over the ai-title Claude Code generated, an emptied
-// custom-title falling back to it; found is false before either is written.
 func readTranscriptTitle(path, sessionID string) (title string, found bool, err error) {
 	buf, err := readTranscriptTail(path)
 	if err != nil {
@@ -52,8 +43,6 @@ func readTranscriptTitle(path, sessionID string) (title string, found bool, err 
 	return title, title != "", nil
 }
 
-// readRoutedTranscriptTitle scans the transcript so titles are withheld unless every
-// recorded cwd belongs exclusively to the current route (and at least one cwd is present).
 func readRoutedTranscriptTitle(path, sessionID string, matches func(string) bool) (string, bool, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -101,8 +90,6 @@ func readRoutedTranscriptTitle(path, sessionID string, matches func(string) bool
 	}
 }
 
-// readTranscriptTail returns the whole lines in the transcript's last claudeTitleTail bytes, or
-// none before the transcript exists.
 func readTranscriptTail(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -122,7 +109,6 @@ func readTranscriptTail(path string) ([]byte, error) {
 		return nil, err
 	}
 	if off > 0 {
-		// The tail starts inside a line.
 		_, buf, _ = bytes.Cut(buf, []byte("\n"))
 	}
 	return buf, nil

@@ -25,7 +25,6 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// Captured output never sees a frame.
 func TestSpinnerIsInertOffATerminal(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
@@ -33,13 +32,12 @@ func TestSpinnerIsInertOffATerminal(t *testing.T) {
 	s.Start("checking")
 	time.Sleep(2 * interval)
 	s.Stop()
-	s.Stop() // idempotent
+	s.Stop()
 	if buf.Len() != 0 {
 		t.Fatalf("wrote %q to a buffer", buf.String())
 	}
 }
 
-// Updating the text on a running spinner redraws promptly with the new message.
 func TestSpinnerUpdatesTextWithoutStopping(t *testing.T) {
 	t.Parallel()
 	var buf syncBuffer
@@ -68,7 +66,6 @@ func TestSpinnerUpdatesTextWithoutStopping(t *testing.T) {
 	}
 }
 
-// The mark sweeps clockwise across the two half-block cells without repeating a frame.
 func TestFramesSweepTheFourSquares(t *testing.T) {
 	t.Parallel()
 	if len(frames) != 8 {

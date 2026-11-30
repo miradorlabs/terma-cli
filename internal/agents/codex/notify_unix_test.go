@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// Removing terma's notify writes through a symlinked config.toml instead of renaming over
-// the link, and keeps the file's mode.
 func TestCodexNotifyWritesThroughSymlinkAndKeepsTheMode(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("CODEX_HOME", home)
@@ -42,7 +40,6 @@ func TestCodexNotifyWritesThroughSymlinkAndKeepsTheMode(t *testing.T) {
 	}
 }
 
-// Concurrent removals under different CODEX_HOMEs each clear their own chain and keep the rest.
 func TestConcurrentNotifyClearsKeepEveryOtherConfig(t *testing.T) {
 	t.Parallel()
 	configDir := t.TempDir()

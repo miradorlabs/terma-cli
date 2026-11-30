@@ -19,31 +19,20 @@ import (
 	"time"
 )
 
-// publishing is a fake GitHub whose latest release changes between an updater's passes, as
-// releases do under a relay that keeps running.
 type publishing struct {
-	mu sync.Mutex
-	// tag is the latest release's, published just now: only a patch installs without a soak.
-	tag string
-	// built says whether its build has uploaded its files yet; absent names one still to come.
-	built  bool
-	absent string
-	// open names a file whose download answers already while the API lists it as being sent.
-	open string
-	// refuse, set, is the status every download answers with, as a throttled address gets.
-	refuse int
-	// duringArchive, set, runs as the archive is asked for, before any of it is sent.
-	duringArchive func(r *http.Request)
-	// lookups counts the API's answers, probes the downloads asked after without the API.
+	mu              sync.Mutex
+	tag             string
+	built           bool
+	absent          string
+	open            string
+	refuse          int
+	duringArchive   func(r *http.Request)
 	lookups, probes int
-	// agents are the User-Agents that asked.
-	agents map[string]bool
+	agents          map[string]bool
 }
 
-// binaryOf is the terma a release tagged tag installs.
 func binaryOf(tag string) []byte { return []byte("terma " + tag) }
 
-// serve starts the fake, with tag as its latest release.
 func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Server {
 	t.Helper()
 	p.tag, p.built, p.agents = tag, built, map[string]bool{}
@@ -102,33 +91,28 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 	return srv
 }
 
-// change alters what the fake publishes, between an updater's passes.
 func (p *publishing) change(to func(p *publishing)) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	to(p)
 }
 
-// asked is how many API lookups and download probes the fake has answered.
 func (p *publishing) asked() (lookups, probes int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.lookups, p.probes
 }
 
-// askedAs are the User-Agents the fake has answered.
 func (p *publishing) askedAs() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Sorted(maps.Keys(p.agents))
 }
 
-// builtAssets are the files of a release whose build has finished, for this platform.
 func builtAssets() []Asset {
 	return []Asset{{Name: AssetName(runtime.GOOS, runtime.GOARCH)}, {Name: checksumsName}, {Name: SignatureName}}
 }
 
-// installedAt is the terma now at exe.
 func installedAt(t *testing.T, exe string) string {
 	t.Helper()
 	data, err := os.ReadFile(exe)
@@ -138,8 +122,6 @@ func installedAt(t *testing.T, exe string) string {
 	return string(data)
 }
 
-// lookedBefore is the state directory of a machine on version whose last look, a minute
-// ago, found nothing newer: its next asks the release page before the API.
 func lookedBefore(t *testing.T, version string) string {
 	t.Helper()
 	stateDir := t.TempDir()
@@ -147,10 +129,6 @@ func lookedBefore(t *testing.T, version string) string {
 	return stateDir
 }
 
-// A process that installed a release goes on as it: the relay, which keeps running until its
-// agents pause, installs the release after it too, rather than taking its own install for
-// another's and installing nothing more until it restarts. It looks no more often for that,
-// and still says which build is asking and trying.
 func TestAProcessInstallsTheReleaseAfterTheOneItInstalled(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -164,7 +142,6 @@ func TestAProcessInstallsTheReleaseAfterTheOneItInstalled(t *testing.T) {
 	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.1" || installedAt(t, exe) != "terma v1.0.1" {
 		t.Fatalf("Auto = %+v, binary %q; want 1.0.1 installed", o, installedAt(t, exe))
 	}
-	// Nothing newer yet: it is not a process whose binary another install replaced.
 	if o := c.Auto(context.Background(), configDir, stateDir, exe, nil); o != (Outcome{}) {
 		t.Fatalf("Auto = %+v on the release it installed, want nothing to do", o)
 	}
@@ -175,14 +152,12 @@ func TestAProcessInstallsTheReleaseAfterTheOneItInstalled(t *testing.T) {
 	if cache := LoadCache(stateDir); cache.Current != "1.0.2" || cache.Latest != "1.0.2" || cache.AttemptedBy != "1.0.0" {
 		t.Fatalf("the check records %+v, want 1.0.2 current and latest, tried by the 1.0.0 that runs", cache)
 	}
-	// One lookup per release: the pass between them asked the release page alone.
 	if lookups, _ := github.asked(); lookups != 2 {
 		t.Fatalf("%d API lookups for two releases", lookups)
 	}
 	if got := github.askedAs(); !slices.Equal(got, []string{userAgentPrefix + "1.0.0"}) {
 		t.Fatalf("asked as %v, want only the build that is running", got)
 	}
-	// Another install's release is still left alone, whatever this process installed before.
 	next := exe + ".next"
 	if err := os.WriteFile(next, []byte("by hand"), 0o755); err != nil {
 		t.Fatal(err)
@@ -196,11 +171,6 @@ func TestAProcessInstallsTheReleaseAfterTheOneItInstalled(t *testing.T) {
 	}
 }
 
-// A release GitHub already names the latest, but whose build still waits for its approval or
-// has not finished, is not tried: trying it would fail and hold it back a day
-// (AttemptInterval). Each of the relay's passes asks after its signature instead, a command
-// asks nothing between its hourly looks and says nothing of it, and the pass after its files
-// arrive installs it: the one time the release is looked up in the API.
 func TestAReleaseStillBeingBuiltIsWaitedFor(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -223,8 +193,6 @@ func TestAReleaseStillBeingBuiltIsWaitedFor(t *testing.T) {
 			t.Fatalf("pass %d: %d API lookups and %d download probes, want none and one a pass", pass, lookups, probes)
 		}
 	}
-	// A command says nothing of it, to a developer who turned automatic updates off either,
-	// and asks nothing within the hour of the last look.
 	notifying := t.TempDir()
 	if err := SavePreferences(notifying, Preferences{Auto: false}); err != nil {
 		t.Fatal(err)
@@ -244,9 +212,6 @@ func TestAReleaseStillBeingBuiltIsWaitedFor(t *testing.T) {
 	}
 }
 
-// A release is built once its signature, its checksums and this platform's archive each
-// answer as a download. The signature is asked for first, so a release still waiting costs
-// one request; without any one of the three it is not built.
 func TestAReleaseIsBuiltOnlyWithAllItsFiles(t *testing.T) {
 	t.Parallel()
 	archiveName := AssetName(runtime.GOOS, runtime.GOARCH)
@@ -264,8 +229,6 @@ func TestAReleaseIsBuiltOnlyWithAllItsFiles(t *testing.T) {
 	}
 }
 
-// A release whose files answer as downloads while the API still lists one as being sent is
-// not tried either: the next look asks again, and installs it once the API has it whole.
 func TestAReleaseTheAPIStillListsAsUploadingIsWaitedFor(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -288,9 +251,6 @@ func TestAReleaseTheAPIStillListsAsUploadingIsWaitedFor(t *testing.T) {
 	}
 }
 
-// A release that followed the one the last look found, and has no files yet, is not tried in
-// its place: a command within the hour of that look still looks the release up before it
-// installs, finds the follower, and leaves it for the next look to ask after.
 func TestAReleaseThatFollowedUnbuiltIsNotAttempted(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -310,9 +270,6 @@ func TestAReleaseThatFollowedUnbuiltIsNotAttempted(t *testing.T) {
 	}
 }
 
-// A look or a lookup its process was stopped during, as a relay's is that restarts, is not
-// one that failed: nothing is recorded, so the next process looks at once rather than after
-// a failed look's backoff.
 func TestALookCutShortByItsProcessStoppingIsNoFailedLook(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -343,8 +300,6 @@ func TestALookCutShortByItsProcessStoppingIsNoFailedLook(t *testing.T) {
 	}
 }
 
-// Asking after a release's files and being refused, as a throttled address is, is a failed
-// look: it backs off as one does, and is not followed by a lookup in the rate-limited API.
 func TestARefusedDownloadProbeIsAFailedLook(t *testing.T) {
 	t.Parallel()
 	github := publishing{refuse: http.StatusTooManyRequests}
@@ -360,16 +315,12 @@ func TestARefusedDownloadProbeIsAFailedLook(t *testing.T) {
 		if !cache.Failed || cache.Failures != 1 || cache.Attempted != "" || cache.Latest != "1.0.0" {
 			t.Fatalf("pass %d: the check records %+v, want one failed look and no attempt", pass, cache)
 		}
-		// The second pass falls within the backoff, and asks nothing at all.
 		if lookups, probes := github.asked(); lookups != 0 || probes != 1 {
 			t.Fatalf("pass %d: %d API lookups and %d download probes after the download page refused", pass, lookups, probes)
 		}
 	}
 }
 
-// An install cut short because its process was told to stop, as a relay is that restarts on
-// the release before while the next downloads, is not the release's failure: it is not held
-// back, and the next process to pass installs it.
 func TestAnInstallCutShortByItsProcessStoppingIsNoAttempt(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -377,7 +328,6 @@ func TestAnInstallCutShortByItsProcessStoppingIsNoAttempt(t *testing.T) {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	// The process is stopped with the archive on its way, and has gone before any arrives.
 	github := publishing{duringArchive: func(r *http.Request) {
 		stop()
 		<-r.Context().Done()
@@ -399,9 +349,6 @@ func TestAnInstallCutShortByItsProcessStoppingIsNoAttempt(t *testing.T) {
 	}
 }
 
-// A release whose install failed is held back from the build that tried it and from earlier
-// ones, not from a later build: a relay still running an earlier terma, going on as the
-// release it installed, may fail for a reason of its own, such as a release key it lacks.
 func TestALaterBuildIsNotHeldBackByAnEarlierBuildsFailedInstall(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -435,9 +382,6 @@ func TestALaterBuildIsNotHeldBackByAnEarlierBuildsFailedInstall(t *testing.T) {
 	}
 }
 
-// A binary rewritten where it stands is no longer the one this process started from, though
-// it is the same file: its size and time say so, as they would of a later install's file
-// given the inode of one this process installed.
 func TestABinaryChangedInPlaceIsAnotherInstalls(t *testing.T) {
 	t.Parallel()
 	exe, started := oldBinary(t)
@@ -445,7 +389,6 @@ func TestABinaryChangedInPlaceIsAnotherInstalls(t *testing.T) {
 	if c.Replaced(exe) {
 		t.Fatal("the binary the process started from counts as replaced")
 	}
-	// The same length a minute on: its time alone says it is another's.
 	later := started.ModTime().Add(time.Minute)
 	if err := os.Chtimes(exe, later, later); err != nil {
 		t.Fatal(err)
@@ -467,9 +410,6 @@ func TestABinaryChangedInPlaceIsAnotherInstalls(t *testing.T) {
 	}
 }
 
-// A release is ready once its archive for this platform, its checksums and their signature
-// are each wholly uploaded; one still being sent is not there yet. Without its signature it
-// is unsigned as well, which `terma update` refuses whatever the reason.
 func TestAReleaseIsReadyOnceItsFilesAreUploaded(t *testing.T) {
 	t.Parallel()
 	whole := []Asset{{Name: "terma_Linux_arm64.tar.gz", State: "uploaded"}, {Name: checksumsName, State: "uploaded"}, {Name: SignatureName, State: "uploaded"}}

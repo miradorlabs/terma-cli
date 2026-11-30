@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// A HostName the user set wins, as it does for the kernel; else the Sharing name.
 func TestFirstSetFollowsMacOSOrder(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -23,8 +22,6 @@ func TestFirstSetFollowsMacOSOrder(t *testing.T) {
 	}
 }
 
-// scutil reads a set key and answers "" for an unset one, which scutil reports by exiting 1
-// (HostName, on most Macs).
 func TestScutilReadsSystemConfiguration(t *testing.T) {
 	t.Parallel()
 	for _, key := range []string{"LocalHostName", "HostName"} {

@@ -15,15 +15,6 @@ import (
 	"testing"
 )
 
-// GitHub Copilot CLI (@github/copilot) exports traces and metrics from its environment
-// alone, which `terma launch copilot` sets as the shell function setup writes does, and
-// runs terma's hooks from its user-level hooks directory (internal/agents/copilot).
-// Builds come from npm. It has no local provider fixture: these scenarios run against
-// GitHub's service with COPILOT_GITHUB_TOKEN, and are not run without it.
-
-// CopilotBinaries resolves the Copilot CLI builds to test (TERMA_E2E_COPILOT_VERSIONS,
-// the same spec as the others'). The default leaves out "installed": VS Code puts a
-// `copilot` on PATH that only offers to install the CLI.
 func CopilotBinaries(t *testing.T) []Binary {
 	t.Helper()
 	spec := cmp.Or(os.Getenv("TERMA_E2E_COPILOT_VERSIONS"), "last1")
@@ -47,7 +38,6 @@ func forEachCopilot(t *testing.T, run func(t *testing.T, b Binary)) {
 	}
 }
 
-// ensureCopilot installs one Copilot CLI release under the versions directory.
 func ensureCopilot(version string) (string, error) {
 	dir := filepath.Join(versionsDir(), "copilot", version)
 	bin := filepath.Join(dir, "node_modules", ".bin", "copilot")
@@ -64,10 +54,6 @@ func ensureCopilot(version string) (string, error) {
 	return abs(bin), nil
 }
 
-// UseCopilot makes b the `copilot` on the sandbox's PATH, signed in by the token, with
-// its own home, and sets the machine up again with Copilot chosen: its hooks are the
-// machine-wide ones only `terma setup` writes, and its exporter the shell function
-// setup defines for the login shell, which is zsh here on every platform.
 func (sb *Sandbox) UseCopilot(b Binary) {
 	t := sb.T
 	t.Helper()
@@ -84,9 +70,6 @@ func (sb *Sandbox) UseCopilot(b Binary) {
 
 var copilotResume = regexp.MustCompile(`--resume=([0-9a-f-]{36})`)
 
-// CopilotTools names the tools session ran, from the runtime's own session log
-// (session-state/<id>/events.jsonl), and the model each turn used: what a failure needs
-// to say which tool or model terma's hooks did not expect.
 func (sb *Sandbox) CopilotTools(session string) string {
 	data, err := os.ReadFile(filepath.Join(sb.Home, ".copilot", "session-state", session, "events.jsonl"))
 	if err != nil {
@@ -111,8 +94,6 @@ func (sb *Sandbox) CopilotTools(session string) string {
 	return strings.Join(seen, ", ")
 }
 
-// CopilotRun runs one headless `copilot -p` in dir, tools approved, the way the shell
-// function starts it, and returns the session id it reports and what it printed.
 func (sb *Sandbox) CopilotRun(dir, prompt string) (session, output string) {
 	t := sb.T
 	t.Helper()
@@ -134,16 +115,8 @@ func (sb *Sandbox) CopilotRun(dir, prompt string) (session, output string) {
 	return session, out.String()
 }
 
-// copilotAttempts is how many sessions a scenario runs before it fails because the model
-// never ran the tool its prompt asks for.
 const copilotAttempts = 3
 
-// CopilotRunTool runs, as CopilotRun does, the prompt that setup returns with a fresh
-// sandbox, in that sandbox's repository, until ran reports that the tool the prompt asks
-// for ran. The model behind the token now and then answers without running it, which
-// says nothing about terma, so that session is set aside, its relay stopped, and the
-// scenario starts again in another sandbox, whose receiver, relay and spool hold only the
-// new session. A tool that never runs in copilotAttempts sessions fails the test.
 func CopilotRunTool(t *testing.T, setup func() (*Sandbox, string), ran func(*Sandbox) bool) (sb *Sandbox, session, output string) {
 	t.Helper()
 	for attempt := 1; ; attempt++ {
@@ -162,7 +135,6 @@ func CopilotRunTool(t *testing.T, setup func() (*Sandbox, string), ran func(*San
 	}
 }
 
-// fileIn reports whether name exists in sb's repository.
 func fileIn(name string) func(*Sandbox) bool {
 	return func(sb *Sandbox) bool {
 		_, err := os.Stat(filepath.Join(sb.Repo, name))

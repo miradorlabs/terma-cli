@@ -10,18 +10,14 @@ import (
 	"testing"
 )
 
-// maxLines is where a source file has usually grown a second job.
 const maxLines = 450
 
-// longFiles hold one job that reads best whole.
 var longFiles = map[string]string{
 	"internal/session/session.go":                   "the store: every writer under one lock, read together",
 	"internal/agents/internal/tomledit/tomledit.go": "one table's splice, verified before it is written, reviewed as one",
 	"internal/semconv/semconv.go":                   "rendered whole from the Weaver registry, never edited by hand",
 }
 
-// No source file outgrows its job: split one past maxLines by responsibility, or say here
-// why it is one.
 func TestNoSourceFileOutgrowsItsJob(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -52,15 +48,8 @@ func TestNoSourceFileOutgrowsItsJob(t *testing.T) {
 	}
 }
 
-// templates are the engines whose execution looks methods up by name through reflection. A binary that can run one
-// keeps every exported method of every reachable type, because the linker can no longer tell which are unused: one
-// html/template page once made terma 3 MB (22%) larger. Fill a page with strings.Replacer and html.EscapeString.
 var templates = []string{"html/template", "text/template"}
 
-// TestNoTemplateEngine keeps template engines out of the binary: no package of terma's imports one, and the
-// terma binary does not link html/template at all, even through a dependency. text/template is linked through
-// cobra, which executes it only for a custom template (SetHelpTemplate and the like), so a call to one of those
-// would bring the cost back unseen here.
 func TestNoTemplateEngine(t *testing.T) {
 	t.Parallel()
 	binary := false

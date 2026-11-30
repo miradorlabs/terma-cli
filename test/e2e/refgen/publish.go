@@ -19,38 +19,25 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/sourcelink"
 )
 
-// Publishing: the night's snapshots merged into the published ones, each harness's versions
-// compared in order, and the whole written back. A diff whose two snapshots the night did not
-// change is kept as it was (with what its changelog and source said then); one the night did
-// is made again. A diff no longer between neighbours (a version came between them) is removed.
-
-// options are what one run may reach beyond its inputs.
 type options struct {
-	fetch  bool   // release dates and changelogs from the web
-	linker linker // source links; nil leaves changes unlinked
-	site   string // the reference's public site, for announcements' links
-	// lineage reads a harness's source for where its items came from; nil, or a nil
-	// sourcer, keeps the sources its lineage has (lineage.go).
+	fetch   bool
+	linker  linker
+	site    string
 	lineage func(harness string) lineageSourcer
 }
 
-// linker says where a harness's public source names what a change is about.
 type linker interface {
 	link(harness, from, to string, c *Change) *SourceNote
 }
 
-// published is what a run starts from.
 type published struct {
 	snapshots  map[string]map[string]*Snapshot
 	diffs      map[string]map[string]*Diff
 	versions   map[string]map[string]VersionEntry
 	changelogs map[string]map[string]ChangelogNote
-	// rescrubbed are the snapshots whose machine paths load named (scrubMachine): published
-	// before a rule that names them, their diffs are made again.
 	rescrubbed map[buildID]bool
 }
 
-// checkBuild says why id's harness or version cannot name a file of the published tree.
 func checkBuild(id buildID) error {
 	if err := e2e.CheckPathName("harness", id.harness); err != nil {
 		return err
@@ -80,17 +67,12 @@ func load(dir string) (published, error) {
 			if err := readJSON(f, &s); err != nil {
 				return p, err
 			}
-			// A snapshot's version names the file it is written back to: one that could name a
-			// file outside the tree is refused.
 			if err := checkBuild(buildID{h, s.Version}); err != nil {
 				return p, fmt.Errorf("%s: %w", f, err)
 			}
-			// A snapshot published while an empty side_requests was left out: its first turn
-			// was captured (it has a prompt), so its side requests were read, and there were none.
 			if s.Prompt != nil && s.SideRequests == nil {
 				s.SideRequests = []any{}
 			}
-			// What was published before a machine-path rule named it is named now.
 			if scrubMachine(&s) {
 				p.rescrubbed[buildID{h, s.Version}] = true
 			}
@@ -102,7 +84,6 @@ func load(dir string) (published, error) {
 			if err := readJSON(f, &d); err != nil {
 				return p, err
 			}
-			// What was published of a changelog is bounded as a fetched one is.
 			if d.Changelog != nil {
 				b := d.Changelog.Bounded()
 				d.Changelog = &b
@@ -145,8 +126,6 @@ func writeJSON(path string, v any) error {
 	return writeFile(path, buf.Bytes())
 }
 
-// writeFile writes data to path, but leaves a file that holds data already as it is: a
-// republish rewrites only what changed (refgen -full rewrites every file).
 func writeFile(path string, data []byte) error {
 	if !fullRender {
 		if have, err := os.ReadFile(path); err == nil && bytes.Equal(have, data) {
@@ -159,14 +138,11 @@ func writeFile(path string, data []byte) error {
 	return os.WriteFile(path, data, 0o644)
 }
 
-// publish merges the night into dir, and says which versions to announce.
 func publish(dir string, n night, opt options) ([]Announcement, error) {
 	pub, err := load(dir)
 	if err != nil {
 		return nil, err
 	}
-	// The newest version of each harness published before the run: a version newer than it,
-	// published by the run, is news.
 	before := map[string]string{}
 	partialBefore := map[buildID]bool{}
 	for h, byVersion := range pub.snapshots {
@@ -175,8 +151,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			partialBefore[buildID{h, v}] = s.Capture.Partial
 		}
 	}
-	// Each harness id and version names a folder or file of the tree: one that would name
-	// something outside it (a vendor's feed's ../../x) is refused before anything is written.
 	for _, id := range n.builds() {
 		if err := checkBuild(id); err != nil {
 			return nil, err
@@ -188,9 +162,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			pub.snapshots[id.harness] = map[string]*Snapshot{}
 		}
 		old := pub.snapshots[id.harness][id.version]
-		// A build's page begins with its capture: terma's checks and the field census of a build
-		// no capture took (the night's contracts of a build the frequent check has yet to
-		// capture) update a published page, never begin one.
 		if old == nil && !n.captures(id) {
 			continue
 		}
@@ -201,15 +172,10 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			at := n.now
 			merged.Capture.AttemptedAt = &at
 			if merged.Capture.Attempts == 0 && old != nil {
-				merged.Capture.Attempts = 1 // a page from before attempts were counted had one
+				merged.Capture.Attempts = 1
 			}
 			merged.Capture.Attempts++
 		}
-		// A capture is whole when every job of it finished, no scenario of it failed, and it took
-		// the build's first turn, which a scenario that failed before it recorded anything (the
-		// build's download, its sandbox) leaves untaken; a harness no profile scenario captures
-		// (T3) has its terma checks alone. A page already whole stays whole: a capture that failed
-		// beside it (a run by hand overlapping the schedule) takes nothing it lacked.
 		unfinished := slices.Contains(n.unfinished, id)
 		failed := n.failedScenario(id)
 		firstTurn := len(tonight.Capture.Command) > 0 || metaOf(id.harness).unprofiled
@@ -228,8 +194,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 		}
 		pub.snapshots[id.harness][id.version] = merged
 	}
-	// The history holds every build's checks: a build the night did not run keeps its verdict
-	// up to date all the same (a check's result corrected, a label renamed).
 	for h, byVersion := range pub.snapshots {
 		for v, s := range byVersion {
 			if changed[buildID{h, v}] {
@@ -250,7 +214,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 
 	var notes changelogs
 	var news []Announcement
-	// Each harness's files, written once every harness has passed the machine guard.
 	var writes []func() error
 	var recent []RecentEntry
 	index := Index{SchemaVersion: schemaVersion, GeneratedAt: n.now, Harnesses: []HarnessEntry{}}
@@ -260,7 +223,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 		for v := range byVersion {
 			versions = append(versions, v)
 		}
-		// Stable, and a total order: 1.2 and 1.2.0 rank alike, and their strings break the tie.
 		slices.SortStableFunc(versions, refdiff.VersionCompare)
 		meta := metaOf(h)
 		var dates map[string]time.Time
@@ -268,8 +230,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			dates = releaseDates(meta)
 		}
 
-		// A build a newer one shows missed something is marked so after its snapshot was
-		// read: its diffs either side are made again, not reused from before the marking.
 		marks := unobservedMarks(versions, byVersion)
 		markUnobserved(versions, byVersion)
 		markUnobservedEvents(versions, byVersion)
@@ -280,8 +240,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			}
 		}
 
-		// The vendor's reference tonight goes with tonight's newest build that has its
-		// configuration captured; an older build keeps what it got when it was the newest.
 		if opt.fetch {
 			if d := fetchDocs(h, n.now); d != nil {
 				for i := len(versions) - 1; i >= 0; i-- {
@@ -358,7 +316,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 			}
 			entries = append(entries, e)
 		}
-		// Newest first, as a person reads a changelog.
 		for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
 			entries[i], entries[j] = entries[j], entries[i]
 		}
@@ -383,8 +340,6 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 				cl.Versions[d.To] = *d.Changelog
 			}
 		}
-		// Nothing that names the machine is written: the guard reads every observed value of the
-		// harness's snapshots and diffs before any file of the run is.
 		if err := machineGuard(h, byVersion, diffs); err != nil {
 			return nil, err
 		}
@@ -417,13 +372,9 @@ func publish(dir string, n night, opt options) ([]Announcement, error) {
 	return news, writeJSON(filepath.Join(dir, "index.json"), index)
 }
 
-// recentLimit bounds the feed.
 const recentLimit = 200
 
-// recentOf is the feed: the newest versions across every harness, newest release first.
 func recentOf(entries []RecentEntry, now time.Time) Recent {
-	// A version whose release date is known goes by it; one whose is not (an app no registry
-	// dates) after them, by when it was captured: a backfill captures old builds tonight.
 	sort.SliceStable(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
 		switch {
@@ -443,7 +394,6 @@ func recentOf(entries []RecentEntry, now time.Time) Recent {
 	return Recent{SchemaVersion: schemaVersion, GeneratedAt: now, Versions: entries}
 }
 
-// writeHarness writes one harness's tree, and removes what no longer belongs in it.
 func writeHarness(dir string, entry HarnessEntry, entries []VersionEntry, snaps map[string]*Snapshot, diffs map[string]*Diff, cl Changelogs) error {
 	for v, s := range snaps {
 		if err := writeJSON(filepath.Join(dir, "versions", v+".json"), s); err != nil {
@@ -480,8 +430,6 @@ func writeHarness(dir string, entry HarnessEntry, entries []VersionEntry, snaps 
 	return writeJSON(filepath.Join(dir, "index.json"), HarnessIndex{SchemaVersion: schemaVersion, Harness: entry, Versions: entries})
 }
 
-// timelineOf is every step of a harness's versions, newest first: each version's changes from
-// the one before it, without their values, so a range of versions reads as what each step did.
 func timelineOf(harness string, entries []VersionEntry, diffs map[string]*Diff) Timeline {
 	t := Timeline{SchemaVersion: schemaVersion, Harness: harness, Steps: []TimelineStep{}}
 	for _, e := range entries {
@@ -498,15 +446,8 @@ func timelineOf(harness string, entries []VersionEntry, diffs map[string]*Diff) 
 	return t
 }
 
-// timelineSteps is how many steps timeline.json holds, and each archive at most: the newest
-// steps, which a harness's page reads, in one bounded file, and every older one in a file of its
-// own (refgen -timeline-steps).
 var timelineSteps = 25
 
-// writeTimeline writes t's newest steps (at most per) to timeline.json, and the older ones to
-// timeline-1.json, timeline-2.json and on, per steps each counted from the oldest, so a full
-// archive's steps never move; an archive no longer needed is removed. A harness of per steps or
-// fewer has every step in timeline.json, and no archives.
 func writeTimeline(dir string, t Timeline, per int) error {
 	if per < 1 {
 		per = 1
@@ -515,7 +456,6 @@ func writeTimeline(dir string, t Timeline, per int) error {
 	if len(t.Steps) > per {
 		head.Steps, older = t.Steps[:per], t.Steps[per:]
 	}
-	// Oldest first, in archives of per steps from the oldest.
 	slices.Reverse(older)
 	n := 0
 	for len(older) > 0 {
@@ -523,7 +463,7 @@ func writeTimeline(dir string, t Timeline, per int) error {
 		chunk := older[:min(per, len(older))]
 		older = older[len(chunk):]
 		steps := slices.Clone(chunk)
-		slices.Reverse(steps) // newest first, as every timeline lists them
+		slices.Reverse(steps)
 		name := fmt.Sprintf("timeline-%d.json", n)
 		head.Archives = append(head.Archives, TimelineArchive{File: name, First: chunk[0].Version, Last: chunk[len(chunk)-1].Version, Steps: len(chunk)})
 		if err := writeJSON(filepath.Join(dir, name), Timeline{SchemaVersion: t.SchemaVersion, Harness: t.Harness, Steps: steps}); err != nil {
@@ -542,7 +482,6 @@ func writeTimeline(dir string, t Timeline, per int) error {
 	return writeJSON(filepath.Join(dir, "timeline.json"), head)
 }
 
-// promptMarkdown is a build's prompts as one text a person reads, "" where none was captured.
 func promptMarkdown(name string, s *Snapshot) string {
 	if s.Prompt == nil {
 		return ""
@@ -580,17 +519,12 @@ func sameSections(a, b *Snapshot) bool {
 	return true
 }
 
-// The few fields of a snapshot's generic sections publishing reads, typed: each a view of the
-// section's JSON (view), its other keys left out.
 type (
-	// binaryView is the binary section's signature verdict.
 	binaryView struct {
 		Signing *struct {
 			Status jsonString `json:"status"`
 		} `json:"signing"`
 	}
-	// promptView is the prompt section's texts: the system prompt's blocks, the injected
-	// context's, and an interactive session's.
 	promptView struct {
 		System      []promptBlock `json:"system"`
 		Context     []promptBlock `json:"context"`
@@ -602,18 +536,15 @@ type (
 	promptBlock struct {
 		Text string `json:"text"`
 	}
-	// configView is where the config section's options were read from, and their keys.
 	configView struct {
 		Source  string                     `json:"source"`
 		Options map[string]json.RawMessage `json:"options"`
 	}
-	// telemetryView is the network section's vendor telemetry: each endpoint's events.
 	telemetryView map[string]struct {
 		Events map[string]json.RawMessage `json:"events"`
 	}
 )
 
-// jsonString is a JSON string where the value is one: null or any other kind reads as none.
 type jsonString struct {
 	s  string
 	ok bool
@@ -624,7 +555,6 @@ func (j *jsonString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// ptr is the string, nil where there was none.
 func (j jsonString) ptr() *string {
 	if !j.ok {
 		return nil
@@ -633,8 +563,6 @@ func (j jsonString) ptr() *string {
 	return &s
 }
 
-// view reads v, generic JSON or any value, into out, a typed view of the fields a reader
-// needs: a field whose JSON is of another kind than out's is left zero, the rest still read.
 func view(v, out any) {
 	if data, err := json.Marshal(v); err == nil {
 		_ = json.Unmarshal(data, out)
@@ -671,7 +599,6 @@ func platformsOf(s *Snapshot) []string {
 			}
 		}
 	}
-	// A platform the build's files and processes were traced on is one it was captured on.
 	for p := range s.Filesystem {
 		seen[p] = true
 	}
@@ -685,8 +612,6 @@ func supportOf(s *Snapshot) string {
 	return "untested"
 }
 
-// firstTracked is the date of the oldest version tracked: its release, or else when it was
-// first captured.
 func firstTracked(entries []VersionEntry) string {
 	var first time.Time
 	for _, e := range entries {
@@ -704,10 +629,6 @@ func firstTracked(entries []VersionEntry) string {
 	return first.Format("2006-01-02")
 }
 
-// markUnobserved says, of each build whose settings were read from minified code, the
-// top-level settings its reading did not find though builds before and after it have them:
-// the reader missed them there (a block of the schema it did not follow), not the build. A
-// diff takes them for not observed, rather than removed and added again.
 func markUnobserved(versions []string, byVersion map[string]*Snapshot) {
 	tops := make([]map[string]bool, len(versions))
 	approx := make([]bool, len(versions))
@@ -737,7 +658,6 @@ func markUnobserved(versions []string, byVersion map[string]*Snapshot) {
 	}
 }
 
-// unobservedMarks is each version's unobservedMark.
 func unobservedMarks(versions []string, byVersion map[string]*Snapshot) map[string]string {
 	out := make(map[string]string, len(versions))
 	for _, v := range versions {
@@ -746,8 +666,6 @@ func unobservedMarks(versions []string, byVersion map[string]*Snapshot) map[stri
 	return out
 }
 
-// unobservedMark is what a snapshot says it did not observe, its settings', telemetry
-// endpoints' and filesystem platforms' "unobserved", as one comparable string.
 func unobservedMark(s *Snapshot) string {
 	marks := map[string]any{}
 	if u, ok := s.Config["unobserved"]; ok {
@@ -764,14 +682,10 @@ func unobservedMark(s *Snapshot) string {
 			marks["filesystem "+plat] = m["unobserved"]
 		}
 	}
-	data, _ := json.Marshal(marks) // map keys sorted
+	data, _ := json.Marshal(marks)
 	return string(data)
 }
 
-// missedBetween is, for each of sets (one a version, in order; nil one that takes no part), the
-// keys some set before it and some set after it have and it has not, sorted: nil for a nil set.
-// Each key's first and last set say it, so it takes one pass over the sets and one over the
-// keys for each, not a pass over every other set for each.
 func missedBetween(sets []map[string]bool) [][]string {
 	first, last := map[string]int{}, map[string]int{}
 	for i, s := range sets {
@@ -801,11 +715,8 @@ func missedBetween(sets []map[string]bool) [][]string {
 	return out
 }
 
-// markUnobservedEvents says, of each build's vendor telemetry endpoint, the events builds
-// before and after it reported there and its run did not: an event a run reports only
-// sometimes (a sampled sweep, a feature check), not one the build stopped sending.
 func markUnobservedEvents(versions []string, byVersion map[string]*Snapshot) {
-	type seen = map[string]map[string]bool // endpoint → event names
+	type seen = map[string]map[string]bool
 	per := make([]seen, len(versions))
 	for i, v := range versions {
 		per[i] = seen{}
@@ -824,7 +735,7 @@ func markUnobservedEvents(versions []string, byVersion map[string]*Snapshot) {
 			}
 		}
 	}
-	missed := map[string][][]string{} // endpoint → each version's gaps there
+	missed := map[string][][]string{}
 	for i, v := range versions {
 		tel, _ := byVersion[v].Network["telemetry"].(map[string]any)
 		for ep, raw := range tel {
@@ -842,23 +753,18 @@ func markUnobservedEvents(versions []string, byVersion map[string]*Snapshot) {
 	}
 }
 
-// markPartial marks s partial, saying why its latest attempt was.
 func markPartial(s *Snapshot, note string) {
 	s.Capture.Partial = true
 	s.Capture.Notes = append(slices.DeleteFunc(s.Capture.Notes, isPartialNote), note)
 }
 
-// isPartialNote reports one of the notes a partial capture carries.
 func isPartialNote(note string) bool { return note == failedNote || note == unfinishedNote }
 
-// failedScenario reports a scenario of the night that failed for the build: any of its profiles
-// (the first turn's, a probe's, a platform's files profile) or its field census.
 func (n night) failedScenario(id buildID) bool {
 	return slices.ContainsFunc(n.profiles, func(p e2e.Profile) bool { return p.Harness == id.harness && p.Version == id.version && p.Failed }) ||
 		slices.ContainsFunc(n.census, func(c CensusRun) bool { return c.Harness == id.harness && c.Version == id.version && c.Failed })
 }
 
-// captures reports a build the night captured, or set out to: a profile of it, or an attempt.
 func (n night) captures(id buildID) bool {
 	if slices.Contains(n.attempted, id) {
 		return true

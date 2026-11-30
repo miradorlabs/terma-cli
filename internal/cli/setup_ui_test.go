@@ -10,7 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// flat is s with every run of whitespace one space, for matching wrapped output.
 func flat(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func TestWrapStep(t *testing.T) {
@@ -29,7 +28,6 @@ func TestWrapStep(t *testing.T) {
 	}
 }
 
-// Two overlapping teams that share a label are counted as two teams, by enrollment.
 func TestConflictLineNamesTeamsSharingALabel(t *testing.T) {
 	team := func(id, org string) routing.Team {
 		return routing.Team{EnrollmentID: id, OrganizationID: org, TeamID: id,
@@ -42,7 +40,6 @@ func TestConflictLineNamesTeamsSharingALabel(t *testing.T) {
 	}
 }
 
-// Output nobody watches is never wrapped, so a copied line stays whole.
 func TestSetupUIDoesNotWrapAPipe(t *testing.T) {
 	var buf bytes.Buffer
 	u := newSetupUI(&buf, false)

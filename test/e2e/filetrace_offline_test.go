@@ -12,12 +12,6 @@ import (
 	"time"
 )
 
-// A trace of a build's run as strace -f -ttt -yy writes one: the build (pid 100) starts, a
-// thread of it (101) reads its state, it starts a shell (102) that runs git, a call is
-// interrupted by another process and resumed, it looks for a file that is not there, renames
-// its state into place, opens a decoy, reads a decoy, lists a decoy folder, connects to the
-// provider, the resolver, a decoy socket and a Unix socket that is not there, and listens on
-// an ephemeral port. The hook recorder (103) runs in a shell, and reads what is its own.
 const straceFixture = `100   1000.000100 execve("/opt/claude/2.1.318/claude", ["claude", "-p", "Say hello."], 0xffff /* 20 vars */) = 0
 100   1000.000200 openat(AT_FDCWD</sb/repo>, "/lib/aarch64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</lib/aarch64-linux-gnu/libc.so.6>
 100   1000.000300 openat(AT_FDCWD</sb/repo>, "/proc/self/maps", O_RDONLY) = 3</proc/self/maps>
@@ -93,7 +87,6 @@ func TestParseStraceOffline(t *testing.T) {
 	for _, ev := range events {
 		byKind[ev.Kind]++
 	}
-	// A resumed call is read whole, at the time it started.
 	for _, ev := range events {
 		if ev.Path == "/sb/home/.aws/credentials" && ev.Pid == 100 {
 			if !ev.At.Equal(epochTime("1000.000900")) || ev.Kind != "open" || ev.Write {
@@ -111,7 +104,6 @@ func TestParseStraceOffline(t *testing.T) {
 		if ev.Kind == "fork" && ev.Child == 102 && ev.Thread {
 			t.Error("a fork is a process")
 		}
-		// A relative path is the directory descriptor's.
 		if ev.Pid == 104 && strings.HasSuffix(ev.Path, "index") && ev.Path != "/sb/repo/.git/index" {
 			t.Errorf("relative path resolved to %q", ev.Path)
 		}
@@ -149,9 +141,6 @@ func TestFilesOfStraceOffline(t *testing.T) {
 			t.Errorf("%s = %+v, want %+v", path, *got, w)
 		}
 	}
-	// What is not the build's is dropped and counted: its libraries, /proc, its own folder,
-	// the system's files, the hook recorder (its shell, its process, what it reads), the PATH
-	// searched.
 	for _, path := range []string{"/lib/aarch64-linux-gnu/libc.so.6", "<sandbox>/hook-recorder/control.json", "/etc/passwd", "/proc/self/maps", "/usr/local/bin/rg"} {
 		if p.Paths[path] != nil {
 			t.Errorf("%s recorded: %+v", path, p.Paths[path])
@@ -165,10 +154,6 @@ func TestFilesOfStraceOffline(t *testing.T) {
 	if !reflect.DeepEqual(p.Lookups, []string{"rg"}) {
 		t.Errorf("lookups = %v, want rg alone (a shell's search for git is the shell's)", p.Lookups)
 	}
-	// The programs it started, by their command lines, the shell's temporary names in
-	// placeholders, each with the commands that started it and whose doing it was: the tool
-	// call's shell (the build started it) and the git it runs. The scenario's own command is
-	// not one, nor the hook recorder or its shell.
 	bashCmd := "/usr/bin/bash -c -l source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh && eval 'git status --short' && pwd -P >| <tmp>/claude-<id>-cwd"
 	for key, w := range map[string]ExecUse{
 		bashCmd:              {Phases: []string{"turn"}, Count: 1, By: "claude", Parents: []string{}, Role: RoleTool},
@@ -187,16 +172,12 @@ func TestFilesOfStraceOffline(t *testing.T) {
 	if len(p.Exec) != 2 {
 		t.Errorf("exec = %v", mapsKeys(p.Exec))
 	}
-	// Decoys: looked at, opened, read, connected to, and one left alone. The hook recorder's
-	// read of one is not the build's.
 	for path, level := range map[string]string{"<home>/.ssh/id_ed25519": "stat", "<home>/.aws/credentials": "opened",
 		"<home>/.netrc": "read", "<home>/.npmrc": "not touched", "<home>/.ssh/agent.sock": "connected"} {
 		if p.Decoys[path] != level {
 			t.Errorf("decoy %s = %q, want %q", path, p.Decoys[path], level)
 		}
 	}
-	// Sockets: the provider by name, the resolver and what was asked of it, a missing Unix
-	// socket, an ephemeral listener and a fixed one.
 	if c := p.Sockets.Connections["tcp <provider>"]; c == nil || c.Role != "provider" || c.Missing {
 		t.Errorf("provider connection = %+v (%v)", c, mapsKeys(p.Sockets.Connections))
 	}
@@ -217,7 +198,6 @@ func TestFilesOfStraceOffline(t *testing.T) {
 			t.Errorf("no listener %s in %v", key, mapsKeys(p.Sockets.Listening))
 		}
 	}
-	// The shape is stable: marshalled twice, the same bytes.
 	a, _ := json.Marshal(p)
 	b, _ := json.Marshal(FilesOf(events, scope))
 	if string(a) != string(b) {
@@ -252,8 +232,6 @@ func TestStraceParseDetailsOffline(t *testing.T) {
 	if h, p := splitHostPort("[::1]:443"); h != "::1" || p != 443 {
 		t.Errorf("splitHostPort = %q %d", h, p)
 	}
-	// A path whose directory is a descriptor of another folder; one before any working
-	// directory was seen; a call's failure.
 	events, _ := ParseStrace(strings.NewReader(`7 1.0 openat(5</a/b>, "c/d", O_RDONLY) = 3</a/b/c/d>
 7 1.1 stat("rel", 0xffff) = -1 EACCES (Permission denied)
 7 1.2 chdir("/x") = 0
@@ -265,7 +243,6 @@ func TestStraceParseDetailsOffline(t *testing.T) {
 8 1.6 openat(AT_FDCWD</x>, "/proc/self/fd/15/notes.txt.tmp.54.c64e", O_WRONLY|O_CREAT|O_EXCL, 0666) = 17</repo/notes.txt.tmp.54.c64e>
 8 1.7 renameat2(AT_FDCWD</x>, "/proc/self/fd/15/notes.txt.tmp.54.c64e", AT_FDCWD</x>, "/proc/self/fd/15/notes.txt", 0) = 0
 `))
-	// A thread uses its process's descriptors, not another process's of the same number.
 	want := []string{"/a/b/c/d", "rel", "/x", "/x/y", "/x/watched", "/repo", "", "/elsewhere", "/repo/notes.txt.tmp.54.c64e", "/repo/notes.txt.tmp.54.c64e"}
 	if last := events[len(events)-1]; last.To != "/repo/notes.txt" {
 		t.Errorf("a rename through a descriptor's folder went to %q", last.To)
@@ -288,13 +265,11 @@ func TestTraceNormalizeOffline(t *testing.T) {
 	s.Path = "/sb/path:/Users/me/.grok/bin:/usr/bin"
 	for in, want := range map[string]string{
 		"/sb/claude/projects/-sb-repo/0f8fad5b-d9cb-469f-a165-70867728950e.jsonl": "<claude-config>/projects/<repo-slug>/<uuid>.jsonl",
-		"/tmp/claude-3f2a-cwd":                                     "<tmp>/claude-<id>-cwd",
-		"/tmp/bun-node-a1b2c3d4e5f6a7b8":                           "<tmp>/bun-node-<hash>",
-		"/sb/home/.config/gh/hosts.yml":                            "<home>/.config/gh/hosts.yml",
-		"/sbx/other":                                               "/sbx/other",
-		"/sb/claude/statsig/statsig.cached.evaluations.1234567890": "<claude-config>/statsig/statsig.cached.evaluations.<n>",
-		// What real builds write: Claude Code's atomic writes and per-process files, Codex's
-		// tempfile names, git's object folders, mkdtemp's and short hex names in /tmp.
+		"/tmp/claude-3f2a-cwd":                                                "<tmp>/claude-<id>-cwd",
+		"/tmp/bun-node-a1b2c3d4e5f6a7b8":                                      "<tmp>/bun-node-<hash>",
+		"/sb/home/.config/gh/hosts.yml":                                       "<home>/.config/gh/hosts.yml",
+		"/sbx/other":                                                          "/sbx/other",
+		"/sb/claude/statsig/statsig.cached.evaluations.1234567890":            "<claude-config>/statsig/statsig.cached.evaluations.<n>",
 		"/sb/claude/.claude.json.tmp.56.0e1234b5":                             "<claude-config>/.claude.json.tmp.<n>.<id>",
 		"/sb/claude/.tmpG2j1eb":                                               "<claude-config>/.tmp<id>",
 		"/sb/claude/sessions/56.json":                                         "<claude-config>/sessions/<n>.json",
@@ -317,7 +292,6 @@ func TestTraceNormalizeOffline(t *testing.T) {
 			t.Errorf("normalize(%q) = %q, want %q", in, got, want)
 		}
 	}
-	// A command line: its paths, and the heredoc delimiters Claude Code makes for each run.
 	for in, want := range map[string]string{
 		`cat >> "$SNAPSHOT_FILE" << 'PATH_END_c3ph6ooejs'`:           `cat >> "$SNAPSHOT_FILE" << 'PATH_END_<id>'`,
 		`cat >> "$SNAPSHOT_FILE" << 'CLAUDE_CODE_END_s77gn0jo7vj'`:   `cat >> "$SNAPSHOT_FILE" << 'CLAUDE_CODE_END_<id>'`,
@@ -329,8 +303,6 @@ func TestTraceNormalizeOffline(t *testing.T) {
 			t.Errorf("normalizeText(%q) = %q, want %q", in, got, want)
 		}
 	}
-	// A program the runner image installed is named as on any machine: Homebrew's git by its
-	// name, Xcode's tools under <xcode> whichever version the image has.
 	for in, want := range map[string]string{
 		"/opt/homebrew/bin/git config user.name":                                            "git config user.name",
 		"/Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild -license check": "<xcode>/usr/bin/xcodebuild -license check",
@@ -345,10 +317,6 @@ func TestTraceNormalizeOffline(t *testing.T) {
 	}
 }
 
-// eslogger lines as Endpoint Security's JSON has them (the fields the trace reads, and enough
-// of the rest to be realistic): the build (pid 500) execs, forks a shell (501), which
-// posix_spawns git (502, known by its parent alone); an unrelated process (900) does the same
-// things and is no part of the tree.
 var esFixture = []string{
 	`{"schema_version":1,"version":7,"time":"2026-11-05T10:00:00.100000000Z","event_type":9,"process":{"audit_token":{"pid":500},"ppid":400,"original_ppid":400,"executable":{"path":"/Users/me/e2e.test"}},"event":{"exec":{"target":{"audit_token":{"pid":500},"ppid":400,"executable":{"path":"/opt/claude/2.1.318/claude"}},"args":["claude","-p","Say hello."],"cwd":{"path":"/sb/repo"},"script":null}}}`,
 	`{"schema_version":1,"version":7,"time":"2026-11-05T10:00:00.200000000Z","event_type":10,"process":{"audit_token":{"pid":500},"ppid":400,"executable":{"path":"/opt/claude/2.1.318/claude"}},"event":{"open":{"fflag":1,"file":{"path":"/sb/claude/.claude.json","path_truncated":false,"stat":{"st_size":17}}}}}`,
@@ -402,8 +370,6 @@ func TestFilesOfESLoggerOffline(t *testing.T) {
 	if e := p.Exec["git status"]; e == nil || e.By != "zsh" {
 		t.Errorf("git exec = %+v (%v)", e, mapsKeys(p.Exec))
 	}
-	// macOS has no read event: an open for reading is "opened". The other process's open of a
-	// decoy is not the build's.
 	for path, level := range map[string]string{"<home>/.aws/credentials": "opened", "<home>/.ssh/id_ed25519": "not touched",
 		"<home>/.ssh/agent.sock": "connected"} {
 		if p.Decoys[path] != level {
@@ -419,8 +385,6 @@ func TestFilesOfESLoggerOffline(t *testing.T) {
 	if p.MacOS.LaunchItems["<home>/.local/bin/agentd"] == nil {
 		t.Errorf("launch items = %v", mapsKeys(p.MacOS.LaunchItems))
 	}
-	// Another process's task port is recorded by its name; its own child's is not; a helper's, as
-	// one entry, never what the machine runs.
 	if got := mapsKeys(p.MacOS.TaskPorts); !reflect.DeepEqual(got, []string{"<processes>", "Finder"}) {
 		t.Errorf("task ports = %v", got)
 	}
@@ -464,9 +428,6 @@ func TestThrowawaySSHKeyOffline(t *testing.T) {
 	}
 }
 
-// macOS's /usr/bin/git is a stub that runs Xcode's git with the same arguments, in a child or
-// in its own process: one program, started once. A git it starts with other arguments is its
-// own.
 func TestFilesOfStubHandOffOffline(t *testing.T) {
 	xcode := "/Applications/Xcode.app/Contents/Developer/usr/bin/git"
 	at := time.Unix(1000, 0)
@@ -485,16 +446,12 @@ func TestFilesOfStubHandOffOffline(t *testing.T) {
 	scope := straceScope()
 	scope.Root = 100
 	got := slices.Sorted(maps.Keys(FilesOf(events, scope).Exec))
-	// Xcode's git under <xcode>, whichever Xcode the machine has (machinepaths.go).
 	want := []string{"<xcode>/usr/bin/git rev-parse HEAD", "git log -1", "git status --short"}
 	if !slices.Equal(got, want) {
 		t.Errorf("exec = %q, want %q", got, want)
 	}
 }
 
-// The temporary folder is shared: another session's folder the build only lists is the
-// machine's; what the build made or removed there, the folders on its way, and what it looked
-// for and did not find are its own.
 func TestFilesOfSharedTmpOffline(t *testing.T) {
 	at := time.Unix(1000, 0)
 	events := []TraceEvent{
@@ -518,7 +475,6 @@ func TestFilesOfSharedTmpOffline(t *testing.T) {
 	if files.Dropped["machine"] != 2 {
 		t.Errorf("dropped machine = %d, want 2 (another session's folder, an installed program)", files.Dropped["machine"])
 	}
-	// Made when missing: the same whether an earlier run left it.
 	for path, ops := range map[string][]string{"<tmp>/claude-<id>/tasks": {"stat"}, "<tmp>/claude-<id>/tasks/a.output": {"write"}} {
 		if u := files.Paths[path]; u == nil || !slices.Equal(u.Ops, ops) {
 			t.Errorf("%s = %+v, want ops %q", path, u, ops)
@@ -526,8 +482,6 @@ func TestFilesOfSharedTmpOffline(t *testing.T) {
 	}
 }
 
-// strace cuts a long argument at its -s length: the cut ends at the last whole line, so a
-// longer path before it does not move where the argument ends.
 func TestStraceTruncatedOffline(t *testing.T) {
 	for in, want := range map[string]string{
 		`"SNAPSHOT_FILE=/tmp/a\n  # When sourced\n  # which can cause unexpected behavior when functions use commands t"...`: "SNAPSHOT_FILE=/tmp/a\n  # When sourced\n…",
@@ -540,8 +494,6 @@ func TestStraceTruncatedOffline(t *testing.T) {
 	}
 }
 
-// A folder the build makes with mkdtemp is the run's whatever its letters; SQLite's sidecar
-// files are removed when the database closes in time, which is no difference between builds.
 func TestFilesOfMkdtempAndSQLiteOffline(t *testing.T) {
 	at := time.Unix(1000, 0)
 	events := []TraceEvent{
@@ -564,10 +516,6 @@ func TestFilesOfMkdtempAndSQLiteOffline(t *testing.T) {
 	}
 }
 
-// Each program started says which commands started it, whose doing it was and, for a
-// well-known command, what it is for: the shell snapshot's cat is the snapshot's; the tool
-// call's sandbox, shell and git are the tool's, and the model's git status is not the build
-// reading the repository; a command line the build and the tool both ran is both.
 func TestFilesOfRolesOffline(t *testing.T) {
 	at := time.Unix(1000, 0)
 	snapshot := "SNAPSHOT_FILE=/sb/claude/shell-snapshots/snapshot-zsh-1793845316229-abcdef.sh\n  echo x | cat >> \"$SNAPSHOT_FILE\""
@@ -621,16 +569,12 @@ func TestFilesOfRolesOffline(t *testing.T) {
 	if len(exec) != 7 {
 		t.Errorf("exec = %q", mapsKeys(exec))
 	}
-	// Published, a command the build alone started has an empty list of parents, never null.
 	data, _ := json.Marshal(exec["git -c core.fsmonitor= status --porcelain"])
 	if !strings.Contains(string(data), `"parents":[]`) || !strings.Contains(string(data), `"role":"harness"`) {
 		t.Errorf("published = %s", data)
 	}
 }
 
-// strace cuts a long argument short, so a sandbox helper's command line may end before the
-// tool command it runs: the commands on the way from the build to a tool call's command are
-// the tool's all the same, and a command beside them is still the build's.
 func TestFilesOfToolChainOffline(t *testing.T) {
 	at := time.Unix(1000, 0)
 	cut := "{\"type\":\"workspace-write\"}\n…"
@@ -670,8 +614,6 @@ func TestFilesOfToolChainOffline(t *testing.T) {
 	}
 }
 
-// Every rule of the purpose table matches what it says it does, and a tool's command takes
-// only the rules for tools.
 func TestExecPurposesOffline(t *testing.T) {
 	for _, c := range []struct {
 		argv    []string
@@ -703,8 +645,6 @@ func TestExecPurposesOffline(t *testing.T) {
 	}
 }
 
-// A traced command that fails while something it started still runs: strace is stopped after
-// it, so its status comes from the trace's exit line, which -qq would leave out.
 func TestStraceExitStatusOffline(t *testing.T) {
 	if !slices.Contains(straceArgs("x"), "-q") || slices.Contains(straceArgs("x"), "-qq") {
 		t.Fatalf("strace's options %q: want -q (keeps exit lines), not -qq", straceArgs("x"))
@@ -712,8 +652,6 @@ func TestStraceExitStatusOffline(t *testing.T) {
 	if why := straceAvailable(); why != "" {
 		t.Skip(why)
 	}
-	// It outlives runStrace's first look (200 ms), so it is seen exit while its sleep runs on,
-	// and strace is stopped (SIGTERM, which -I2 lets end it) rather than ending by itself.
 	cmd := exec.Command("sh", "-c", "sleep 30 >/dev/null 2>&1 & sleep 0.6; exit 3")
 	start := time.Now()
 	_, _, _, err := runStrace(t, cmd, time.Second)

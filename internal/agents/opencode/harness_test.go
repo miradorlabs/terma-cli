@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// opencodeIn sandboxes OpenCode's config directory (XDG_CONFIG_HOME) and terma's own.
 func opencodeIn(t *testing.T) (exporter, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -32,8 +31,6 @@ func opencodeExporter(t *testing.T, h exporter, helper bool) harness.Exporter {
 	return e
 }
 
-// The embedded plugin has exactly one config placeholder, or every connect installs an
-// inert plugin.
 func TestOpenCodeTemplateHasOneConfigLineAndOneExport(t *testing.T) {
 	t.Parallel()
 	if n := strings.Count(opencodePluginSource, opencodeConfigPlaceholder); n != 1 {
@@ -45,8 +42,6 @@ func TestOpenCodeTemplateHasOneConfigLineAndOneExport(t *testing.T) {
 			exports = append(exports, line)
 		}
 	}
-	// Both majors load every file in the plugins folder and treat its exports as the
-	// plugin: one default export, { id, server, setup }, and nothing else.
 	if len(exports) != 1 || !strings.HasPrefix(exports[0], "export default {") {
 		t.Fatalf("plugin exports %q, want exactly one `export default {`", exports)
 	}
@@ -88,7 +83,6 @@ func TestOpenCodeConnectWritesPluginAndHelper(t *testing.T) {
 	if !reflect.DeepEqual(cfg.HookCommand, []string{"terma", "hook"}) {
 		t.Errorf("hook command = %v", cfg.HookCommand)
 	}
-	// No secret in the file, so it is readable like any other plugin.
 	if info, _ := os.Stat(path); info.Mode().Perm() != 0o644 {
 		t.Errorf("plugin mode = %o, want 0644", info.Mode().Perm())
 	}
@@ -98,7 +92,6 @@ func TestOpenCodeConnectWritesPluginAndHelper(t *testing.T) {
 	if harness.KeyFromHelper(e.HelperPath) != e.APIKey {
 		t.Fatal("helper does not hold the key")
 	}
-	// The user's own config was never touched.
 	if _, err := os.Stat(filepath.Join(filepath.Dir(filepath.Dir(path)), "opencode.json")); err == nil {
 		t.Fatal("connect wrote opencode.json")
 	}
@@ -225,14 +218,11 @@ func TestOpenCodeLocalPolicyCarriesNoDestination(t *testing.T) {
 	if _, err := os.Stat(path); err == nil {
 		t.Error("policy file survived")
 	}
-	// The global plugin was never written by a local connect.
 	if global, _ := (exporter{}).ConfigPath(); exists(global) {
 		t.Error("a local connect wrote the global plugin")
 	}
 }
 
-// OpenCode's shell-driven native export is reported but never blocks: it cannot disclose
-// terma's key.
 func TestOpenCodeConflictsAreAdvisoryOnly(t *testing.T) {
 	h, _ := opencodeIn(t)
 	e := opencodeExporter(t, h, true)
@@ -264,8 +254,6 @@ func TestOpenCodeDetectDoesNotFailWhenAbsent(t *testing.T) {
 	}
 }
 
-// An installed plugin gets this build's source around its own configuration, and keeps
-// its file mode; an absent or inert one is left alone.
 func TestRefreshPluginKeepsItsConfiguration(t *testing.T) {
 	h, path := opencodeIn(t)
 	h.hook = []string{filepath.Join(t.TempDir(), "terma"), "hook"}

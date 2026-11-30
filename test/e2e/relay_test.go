@@ -20,26 +20,9 @@ import (
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 )
 
-// The local relay, end to end: real Claude Code and Codex
-// builds export through their global configuration to `terma relay run` on loopback,
-// terma's hooks claim the sessions in a repository the team admits, and the receiver stands in
-// for Terma upstream. What these prove:
-//
-//   - an opted-in session arrives whole: every contract the direct export meets, the
-//     project stamped on it, the project's key on every request;
-//   - content leaves only as the team's policy allows;
-//   - nothing else reaches upstream — a session outside any repository, in a
-//     repository the team does not list, or in one this machine holds no key for;
-//   - a cold start (relay not running when the agent starts) loses nothing.
-
-// checkOnlyClaimed fails if anything the agent exported reached upstream without
-// belonging to the claimed session and project. terma's own records (termaService) are
-// the hooks' delivery and the relay's heartbeat, not what it forwarded, and are skipped.
 func checkOnlyClaimed(t contractReporter, e telemetryEvidence, key, sid, project string) {
 	t.Helper()
 	agent := func(res map[string]string) bool { return !termaService(res) }
-	// A record naming no session passes only as the relay's inference, said on its
-	// resource: attributed by the process that sent it, to this session.
 	inferred := func(res map[string]string) bool {
 		return res["terma.relay.attribution"] == "process" && res["terma.relay.session.id"] == sid
 	}
@@ -62,7 +45,6 @@ func checkOnlyClaimed(t contractReporter, e telemetryEvidence, key, sid, project
 			t.Errorf("span %s attributed by process to another session: %v", s.Name, s.Resource)
 		}
 		for _, k := range []string{"session.id", "conversation.id", "thread.id"} {
-			// A numeric thread.id is Codex's OS thread number, not a session.
 			if v := s.Attrs[k]; v != "" && v != sid && !(k == "thread.id" && isDigits(v)) {
 				t.Errorf("relay forwarded span %s of another session: %s=%q", s.Name, k, v)
 			}
@@ -87,15 +69,10 @@ func isDigits(s string) bool {
 	return s != ""
 }
 
-// fromTerma reports a record terma sends itself, not an agent: its hooks' events, and the
-// relay's heartbeat, which names the machine and no project (a minute in, and as each
-// relay stops).
 func fromTerma(r LogRecord) bool { return termaService(r.Resource) }
 
-// termaService reports a resource of terma's own records, not an agent's.
 func termaService(res map[string]string) bool { return TermaService(res["service.name"]) }
 
-// agentRecords counts what reached upstream from an agent rather than from terma itself.
 func agentRecords(e telemetryEvidence) int {
 	n := len(e.spans) + len(e.metrics)
 	for _, r := range e.logs {
@@ -106,12 +83,6 @@ func agentRecords(e telemetryEvidence) int {
 	return n
 }
 
-// failUnclassified fails a scenario whose withheld content met an attribute key the
-// relay has not classified (internal/relay/allow.go): the relay dropped it, as it must,
-// and someone has to decide whether it is safe metadata to let through or content. With
-// TERMA_E2E_UNCLASSIFIED=note, as the nightly runs, it notes them instead: a harness that
-// sends a new field still sends all the telemetry terma expects, and the field census and
-// its digest say what is to classify.
 func failUnclassified(t *testing.T, c map[string]int) {
 	t.Helper()
 	var keys []string
@@ -140,7 +111,6 @@ func failUnclassified(t *testing.T, c map[string]int) {
 }
 
 func noteRelayStats(name string, c map[string]int) {
-	// Totals per counter family — every drop reason by name, whatever it is.
 	totals := map[string]int{}
 	for k, v := range c {
 		family := k
@@ -161,14 +131,10 @@ func noteRelayStats(name string, c map[string]int) {
 	Note(name, "relay: "+strings.Join(parts, " "))
 }
 
-// leakedFields names every span, span event and log field upstream received that
-// carries one of the scenario's content markers: what to add to the relay's withheld
-// fields when a harness release starts exporting content somewhere new.
 func leakedFields(e telemetryEvidence) []string {
 	return leakedFieldsOf(e, telemetryPrompt, "TERMA_TELEMETRY_REPLY", "TERMA_TELEMETRY_TOOL")
 }
 
-// leakedFieldsOf is leakedFields for the given markers.
 func leakedFieldsOf(e telemetryEvidence, markers ...string) []string {
 	var out []string
 	hit := func(where, k, v string) {
@@ -195,8 +161,6 @@ func leakedFieldsOf(e telemetryEvidence, markers ...string) []string {
 		}
 		hit("log "+r.Attrs["event.name"], "body", r.Body)
 	}
-	// A resource can restate what was said too: Gemini CLI's process.command_args
-	// carries a prompt passed with -p. Metric points are checked for the same reason.
 	for _, s := range e.spans {
 		for k, v := range s.Resource {
 			hit("span resource", k, v)
@@ -220,7 +184,6 @@ func leakedFieldsOf(e telemetryEvidence, markers ...string) []string {
 	return dedupe(out)
 }
 
-// dedupe keeps the first of each repeated field name, in order.
 func dedupe(in []string) []string {
 	seen := map[string]bool{}
 	var out []string
@@ -237,8 +200,6 @@ func relayMode(content bool) string {
 	return map[bool]string{true: "content", false: "withheld"}[content]
 }
 
-// Claude Code through the relay: the full contract of a direct export, only the
-// claimed session, the project on every resource.
 func TestRelayClaude(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, newest bool) {
 		ProvesAll(t, b, "relay.telemetry")
@@ -275,9 +236,6 @@ func TestRelayClaude(t *testing.T) {
 	})
 }
 
-// checkWorkingTree: the session's records carry the working tree and the directory its hooks
-// ran in, which Claude Code's own records never name, and only while the policy collects tool
-// content; and the sandbox's origin and branch, in its main checkout, under any policy.
 func checkWorkingTree(t contractReporter, e telemetryEvidence, key, sid, repo string, content bool) {
 	t.Helper()
 	want := ""
@@ -295,7 +253,6 @@ func checkWorkingTree(t contractReporter, e telemetryEvidence, key, sid, repo st
 			continue
 		}
 		n++
-		// Claude Code runs at the checkout's root here, so the directory its hooks ran in is the root too.
 		for _, stamp := range []string{"terma.repository.root", "terma.working_directory"} {
 			if got := r.Resource[stamp]; got != want {
 				t.Errorf("%s: %s = %q, want %q", r.Attrs["event.name"], stamp, got, want)
@@ -312,8 +269,6 @@ func checkWorkingTree(t contractReporter, e telemetryEvidence, key, sid, repo st
 	}
 }
 
-// Codex through the relay. Its metrics name no session and never pass; its child
-// spans pass through their trace.
 func TestRelayCodex(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, newest bool) {
 		ProvesAll(t, b, "relay.telemetry")
@@ -341,8 +296,6 @@ func TestRelayCodex(t *testing.T) {
 					t.Logf("content upstream received: %v", leakedFields(sb.Receiver.evidence()))
 				}
 				checkTelemetrySchemaAt(t, sb.Receiver.evidence(), "codex", "relay/codex-"+relayMode(content), newest)
-				// Codex's metrics name no session: they are attributed once `codex exec`
-				// has exited, and the relay has seen it gone for its grace.
 				sb.WaitRelayCount("attributed_by_process.metrics", 1, 30*time.Second)
 				sb.StopRelay()
 				c := sb.RelayStats()
@@ -362,10 +315,6 @@ func TestRelayCodex(t *testing.T) {
 	})
 }
 
-// Nothing leaves for a session no admitted repository claimed: one outside any repository
-// and one in a repository the team does not list, which their hooks mark not collected,
-// one whose hooks are off, and one in the admitted repository on a machine that holds no
-// key for its project.
 func TestRelayNegativeControls(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.only_opted_in")
@@ -379,7 +328,6 @@ func TestRelayNegativeControls(t *testing.T) {
 			return sid
 		}
 		expectNothing := func(t *testing.T, sb *Sandbox, reason string) {
-			// Past the hold, and past the relay's one-second sweep.
 			time.Sleep(hold + 3*time.Second)
 			if n := agentRecords(sb.Receiver.evidence()); n != 0 {
 				t.Errorf("%d agent records reached upstream for a session nobody opted in", n)
@@ -417,8 +365,6 @@ func TestRelayNegativeControls(t *testing.T) {
 			})
 		}
 		t.Run("hooks-off", func(t *testing.T) {
-			// An opted-in repository with its key, but TERMA_HOOKS=0: no hook claims, so
-			// nothing is forwarded — the kill switch holds for telemetry too.
 			track(t)
 			t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 			sb := New(t, Isolated, WithClaude(b))
@@ -431,8 +377,6 @@ func TestRelayNegativeControls(t *testing.T) {
 			track(t)
 			t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 			sb := New(t, Isolated, WithClaude(b))
-			// Only a profile set up with a server key can lack one: a person's sends with
-			// their sign-in.
 			sb.UseRelay(RelayOptions{Start: true, Hold: hold, ServerKey: true, NoKey: true})
 			run(t, sb)
 			expectNothing(t, sb, "no_key")
@@ -440,8 +384,6 @@ func TestRelayNegativeControls(t *testing.T) {
 	})
 }
 
-// The relay is not running when the agent starts: the first hook that claims the
-// session starts it, before the agent's first export, so the whole contract arrives.
 func TestRelayColdStart(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.cold_start")
@@ -468,11 +410,6 @@ func TestRelayColdStart(t *testing.T) {
 	})
 }
 
-// A claim that arrives after the session's first exports — a Codex session whose
-// hooks were trusted mid-way, a hook that timed out — releases what the relay held,
-// as long as it lands inside the hold. The session runs with no hook at all (a hook
-// where the team does not collect would mark it, and the relay drop it at once), and
-// the claim is written the way a hook writes it, seconds later.
 func TestRelayLateClaim(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.late_claim")
@@ -495,7 +432,6 @@ func TestRelayLateClaim(t *testing.T) {
 		if n := agentRecords(sb.Receiver.evidence()); n != 0 {
 			t.Fatalf("%d records reached upstream before any claim", n)
 		}
-		// A hook's claim names the sign-in it was made under; the relay refuses another's.
 		claim := fmt.Sprintf(`{"project_id":%q,"tool":"claude-code","account":%q,"repository":{"origin":"github.com/acme/repo"},"claimed_at":%q}`, sb.ProjectID, sb.profileLane("default"), time.Now().UTC().Format(time.RFC3339Nano))
 		sb.writeAbs(filepath.Join(sb.TermaConfig, "relay", "claims", sid+".json"), claim+"\n")
 		deadline := time.Now().Add(30 * time.Second)
@@ -517,9 +453,6 @@ func TestRelayLateClaim(t *testing.T) {
 	})
 }
 
-// reached maps each session that reached upstream to the keys it was sent with, the
-// teams their X-Mirador-Project headers named ("team " for none) and the projects on its
-// resources.
 func reached(r *Receiver) map[string]map[string]bool {
 	out := map[string]map[string]bool{}
 	note := func(session, what string) {
@@ -566,8 +499,6 @@ func reached(r *Receiver) map[string]map[string]bool {
 	return out
 }
 
-// checkSentAsPerson fails t for any export that reached the receiver other than with the
-// signed-in person's access token naming team: a person's profile never sends with a key.
 func (sb *Sandbox) checkSentAsPerson(t *testing.T, team string) {
 	t.Helper()
 	reqs := sb.Receiver.Requests()
@@ -581,22 +512,15 @@ func (sb *Sandbox) checkSentAsPerson(t *testing.T, team string) {
 	}
 }
 
-// asPerson is how reached records a session sent only with the signed-in person's access
-// token, naming team in the header and on the resource.
 func asPerson(team string) map[string]bool {
 	return map[string]bool{"key " + personBearer(): true, "team " + team: true, "project " + team: true}
 }
 
-// Two opted-in projects and a personal session at once, through one relay: each
-// project's session reaches only that project, sent with the person's sign-in naming
-// only that team, and the personal one reaches nothing.
 func TestRelayConcurrentProjects(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.concurrent_projects")
 		track(t)
 		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
-		// Both teams list both repositories; which team a session's hooks claim it for is
-		// the profile they run under.
 		sb := New(t, Isolated, WithClaude(b), WithRepositories("github.com/acme/repo", "github.com/acme/other"))
 		const otherProject = "proj_other"
 		other := filepath.Join(sb.Dir, "other")
@@ -609,7 +533,6 @@ func TestRelayConcurrentProjects(t *testing.T) {
 		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"config", "user.email", "live@terma.test"}, {"config", "user.name", "Terma Live"}, {"remote", "add", "origin", "git@github.com:acme/other.git"}, {"commit", "-q", "--allow-empty", "-m", "init"}} {
 			sb.gitIn(other, args...)
 		}
-		// The second team is a second profile, set up before the relay starts: setup stops it.
 		sb.SignIn("other")
 		otherEnv := []string{"TERMA_PROFILE=other"}
 		sb.Setup(otherEnv, "--team", otherProject, "--harness", setupHarnesses)
@@ -624,8 +547,6 @@ func TestRelayConcurrentProjects(t *testing.T) {
 		var wg sync.WaitGroup
 		for name, dir := range map[string]string{"live": sb.Repo, "other": other, "personal": personal} {
 			wg.Go(func() {
-				// One provider serves all three, and whichever call comes first is asked
-				// to run the tool: every session gets the turns and the tool to do it.
 				var env []string
 				if name == "other" {
 					env = otherEnv
@@ -650,7 +571,7 @@ func TestRelayConcurrentProjects(t *testing.T) {
 			}
 			time.Sleep(time.Second)
 		}
-		time.Sleep(7 * time.Second) // past the hold: the personal session has had its chance to leak
+		time.Sleep(7 * time.Second)
 		got = reached(sb.Receiver)
 		for sid, facts := range want {
 			if fmt.Sprint(got[sid]) != fmt.Sprint(facts) {
@@ -667,8 +588,6 @@ func TestRelayConcurrentProjects(t *testing.T) {
 	})
 }
 
-// The relay started by a Codex hook: Codex runs the hook, so a relay it starts must
-// still be able to listen and to reach upstream, and the whole contract arrives.
 func TestRelayCodexColdStart(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.cold_start")
@@ -694,12 +613,8 @@ func TestRelayCodexColdStart(t *testing.T) {
 	})
 }
 
-// fileSecret is written into a file by one tool and read back by another: the withheld
-// scenario fails if it reaches upstream anywhere — an attribute, a span event, a body.
 const fileSecret = "TERMA_FILE_SECRET_CONTENT"
 
-// claudeScriptedProvider asks for each tool call in steps in turn, one per request,
-// then replies with TERMA_TELEMETRY_REPLY.
 func claudeScriptedProvider(calls *atomic.Int32, steps []map[string]any) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/v1/messages") {
@@ -732,9 +647,6 @@ func claudeScriptedProvider(calls *atomic.Int32, steps []map[string]any) http.Ha
 	})
 }
 
-// File tools carry file contents: Write's input, Read's output, Edit's strings. With
-// tool content withheld none of it may leave, wherever a Claude release puts it; with
-// it allowed, the relay must not have removed it.
 func TestRelayClaudeFileToolsContent(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		for _, content := range []bool{false, true} {
@@ -791,8 +703,6 @@ func TestRelayClaudeFileToolsContent(t *testing.T) {
 	})
 }
 
-// resumeClaude resumes session sid headlessly in dir, the way a developer would with
-// `claude --resume`, and returns the session id the resumed run reports.
 func (sb *Sandbox) resumeClaude(dir, sid, prompt string) (string, error) {
 	args := []string{"-p", prompt, "--output-format", "json", "--max-turns", "3", "--tools", "Bash", "--allowedTools", "Bash",
 		"--model", "claude-haiku-4-5", "--strict-mcp-config", "--no-chrome", "--disable-slash-commands", "--resume", sid}
@@ -812,9 +722,6 @@ func (sb *Sandbox) resumeClaude(dir, sid, prompt string) (string, error) {
 	return result.SessionID, nil
 }
 
-// A session claimed in an opted-in repository, resumed somewhere personal: if Claude
-// keeps the session id, the claim (valid for hours) would forward the personal work.
-// This records what happens rather than assuming it.
 func TestRelayResumedElsewhere(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.resumed_elsewhere")

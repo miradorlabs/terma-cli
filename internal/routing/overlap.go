@@ -2,17 +2,11 @@ package routing
 
 import "slices"
 
-// Overlap is an entry two selected teams' policies both cover: Route sends what it
-// matches to Winner, which comes first in Order, and never to Other.
 type Overlap struct {
-	// Entry is the narrower of the two entries, which is what both cover.
 	Entry         string
 	Winner, Other Team
 }
 
-// Order is the order Route tries s's teams in: the organization teams that can collect,
-// most recently updated policy first (equal or unknown ages keep the order ticked), then
-// personal. A refused team is passed over, so it is left out.
 func Order(s State) []Team {
 	var out []Team
 	for _, t := range s.Teams {
@@ -35,9 +29,6 @@ func Order(s State) []Team {
 	return out
 }
 
-// Overlaps lists every pair of entries in which two selected teams, in one organization or
-// two, claim the same repositories, with the team Route gives them to. A refused team claims nothing,
-// and a pair whose winner itself loses the entry to a team earlier in Order is left out.
 func Overlaps(s State) []Overlap {
 	order := Order(s)
 	rank := func(t Team) int {
@@ -74,13 +65,10 @@ func Overlaps(s State) []Overlap {
 	return out
 }
 
-// same reports whether o and v name one entry between the same two teams.
 func (o Overlap) same(v Overlap) bool {
 	return o.Entry == v.Entry && o.Winner.EnrollmentID == v.Winner.EnrollmentID && o.Other.EnrollmentID == v.Other.EnrollmentID
 }
 
-// outranked reports whether a team Route tries first covers all of e, so the winner
-// collects none of it.
 func outranked(first []Team, e Entry) bool {
 	for _, t := range first {
 		for _, te := range entries(t) {
@@ -92,7 +80,6 @@ func outranked(first []Team, e Entry) bool {
 	return false
 }
 
-// entries are t's parsed repository entries; none for a policy that lists none.
 func entries(t Team) []Entry {
 	if t.Policy.Global() || t.Policy.Unset {
 		return nil

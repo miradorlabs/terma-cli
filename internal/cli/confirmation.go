@@ -7,8 +7,6 @@ import (
 	"strings"
 )
 
-// readConfirmation consumes only the current answer: buffering a pipe here would
-// discard answers intended for later prompts when the temporary reader is dropped.
 func readConfirmation(in io.Reader, singleKey, def bool) (bool, error) {
 	var line strings.Builder
 	var key [1]byte
@@ -34,7 +32,6 @@ func readConfirmation(in io.Reader, singleKey, def bool) (bool, error) {
 		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				// An empty pipe never accepts the default, but printf y is valid.
 				return strings.TrimSpace(line.String()) != "" && yesAnswer(line.String(), def), nil
 			}
 			return false, fmt.Errorf("read confirmation: %w", err)

@@ -47,7 +47,6 @@ func TestTelemetryEveryExportNeedsAuthorization(t *testing.T) {
 	checkExportRequests(t, e)
 	e.requests[2].Authorization = "Bearer wrong"
 	mustReject(t, "wrong/missing authorization", func(r contractReporter) { checkExportRequests(r, e) })
-	// A person's sign-in names the team it sends to.
 	e.requests[2].Authorization = personBearer()
 	mustReject(t, "wrong/missing authorization", func(r contractReporter) { checkExportRequests(r, e) })
 	e.requests[2].Project = "proj_live"
@@ -63,7 +62,6 @@ func TestTelemetryChecksLaterRecordsAndSession(t *testing.T) {
 	good := LogRecord{Time: time.Now(), Resource: map[string]string{"service.name": "fixture"}, Attrs: map[string]string{"event.name": "tool_result", "session.id": "s", "event.timestamp": time.Now().Format(time.RFC3339Nano), "tool_use_id": "call"}}
 	e := telemetryEvidence{logs: []LogRecord{good}}
 	e.logsFor(t, "tool_result", "session.id", "s", 1, "tool_use_id")
-	// A healthy first record must not hide a later broken record.
 	broken := good
 	broken.Attrs = map[string]string{"event.name": "tool_result", "session.id": "s", "event.timestamp": good.Attrs["event.timestamp"]}
 	e.logs = append(e.logs, broken)
@@ -115,7 +113,6 @@ func TestTelemetryTraceCorrelation(t *testing.T) {
 func TestTelemetryRedactionScansRawPayloads(t *testing.T) {
 	payload := &collogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{{ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: telemetryPrompt}}}}}}}}}
 	e := telemetryEvidence{requests: []ExportRequest{{Path: "/v1/logs", Payload: payload}}}
-	// The content is in the native envelope, not in our flattened attribute maps.
 	mustReject(t, "excluded content leaked", func(r contractReporter) { checkRedaction(r, e, "codex") })
 	payload.ResourceLogs[0].ScopeLogs[0].LogRecords[0].Body = &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "<REDACTED>"}}
 	checkRedaction(t, e, "codex")
@@ -143,9 +140,6 @@ func TestCodexUsageSelectionKeepsMalformedRecords(t *testing.T) {
 	mustReject(t, "input_token_count", func(r contractReporter) { checkCodexCompleted(r, usage) })
 }
 
-// A missing session end fails the contract unless the run names Codex's upstream
-// SessionEnd race in TERMA_E2E_KNOWN_UPSTREAM, which only pull-request CI does; the
-// session start stays required either way, and nothing else is tolerated by that name.
 func TestHookLifecycleToleratesOnlyTheNamedUpstreamFailure(t *testing.T) {
 	start := LogRecord{Resource: map[string]string{"service.name": "terma-cli", "mirador.project.id": "p", "terma.schema.version": "2"},
 		EventName: "terma.session.start", Attrs: map[string]string{"session.id": "s", "gen_ai.main_agent.name": "codex"}}

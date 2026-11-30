@@ -11,10 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 )
 
-// OMP exports its own telemetry, so terma's extension is hooks only: it hands sessions,
-// prompts, file edits and a subagent's parent to `terma hook omp-*`, and asks OMP for full
-// content where every signal goes to the relay, whose address it holds, never its token.
-
 //go:embed terma-omp.ts
 var extensionTemplate string
 
@@ -45,8 +41,6 @@ func renderExtension(hookCommand []string, relay string) (string, error) {
 	return strings.Replace(extensionTemplate, extensionConfigMarker, extensionConfigPrefix+string(data)+extensionConfigSuffix, 1), nil
 }
 
-// writeExtension renders the extension to path, private to this user like the rest of
-// OMP's agent directory.
 func writeExtension(path string, hookCommand []string, relay string) (string, error) {
 	text, err := renderExtension(hookCommand, relay)
 	if err != nil {
@@ -63,15 +57,12 @@ func parseExtensionConfig(data []byte) (cfg extensionConfig, head, tail string, 
 	if literal, tail, ok = strings.Cut(rest, extensionConfigSuffix); !ok {
 		return extensionConfig{}, "", "", false
 	}
-	// A configuration that is no rendered one (the template's null) leaves the extension inert.
 	if json.Unmarshal([]byte(literal), &cfg) != nil || cfg.Version != 1 || cfg.Relay == "" || len(cfg.HookCommand) == 0 || strings.TrimSpace(cfg.HookCommand[0]) == "" {
 		return extensionConfig{}, "", "", false
 	}
 	return cfg, head, tail, true
 }
 
-// extensionCurrent reports whether path holds the extension this terma renders, with a
-// configuration naming a hook command, whichever, and the relay at addr (host:port).
 func extensionCurrent(path, addr string) bool {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -81,7 +72,6 @@ func extensionCurrent(path, addr string) bool {
 	return ok && cfg.Relay == "http://"+addr && head+extensionConfigMarker+tail == extensionTemplate
 }
 
-// refreshExtension re-splices an installed OMP extension's configuration into this build's template.
 func refreshExtension() (string, bool, error) {
 	dir, err := ompAgentDir()
 	if err != nil {

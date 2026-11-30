@@ -7,8 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 )
 
-// A team whose policy installs no commit hook is told how to get commit-level accuracy, as
-// a next step, never a step marked !. With hooks on it is not told.
 func TestSetupRecommendsCommitHooksWhenThePolicyHasThemOff(t *testing.T) {
 	for _, tc := range []struct {
 		gitHooks string

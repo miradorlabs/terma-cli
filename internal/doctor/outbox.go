@@ -8,13 +8,8 @@ import (
 	"time"
 )
 
-// OutboxLossWindow is how long doctor reports a loss of the relay's outbox: as long as the
-// outbox keeps a part.
 const OutboxLossWindow = 14 * 24 * time.Hour
 
-// outboxLosses say, by the relay's and the hooks' reason (relay.OutboxLosses,
-// spool.ReadLosses), what each loss was, in the
-// order doctor lists them.
 var outboxLosses = []struct{ reason, what string }{
 	{"outbox_full", "because the outbox was full"},
 	{"outbox_expired", "older than it keeps them"},
@@ -25,11 +20,6 @@ var outboxLosses = []struct{ reason, what string }{
 	{"no_destination", "with no routed destination"},
 }
 
-// OutboxCheck reports what the relay and hooks lost of what they collected, by reason:
-// records past the outbox's room or age, which means sends failed for long; claimed records
-// dropped from memory while they waited for a team's policy or key the relay couldn't read; and
-// records collected with no sign-in to send them as. A reason it has no words for is
-// listed by name.
 func OutboxCheck(r Relay) Check {
 	var lost []string
 	known := map[string]bool{}
@@ -48,8 +38,6 @@ func OutboxCheck(r Relay) Check {
 	if !r.OutboxLossAt.IsZero() {
 		detail += "; the last at " + r.OutboxLossAt.Local().Format("2006-01-02 15:04")
 	}
-	// Sends that failed for long, and a sign-out, are this machine's to fix; a policy or key
-	// the relay couldn't read is not.
 	fix := ""
 	switch {
 	case r.OutboxLosses["outbox_full"]+r.OutboxLosses["outbox_expired"] > 0:
@@ -60,8 +48,6 @@ func OutboxCheck(r Relay) Check {
 	return Check{Status: Warn, Detail: detail, Fix: fix}
 }
 
-// lostRecently reports whether the relay or a hook lost any record within OutboxLossWindow: an older
-// loss is history.
 func (r Relay) lostRecently() bool {
 	for _, n := range r.OutboxLosses {
 		if n > 0 {
@@ -71,7 +57,6 @@ func (r Relay) lostRecently() bool {
 	return false
 }
 
-// relayFacts is the relay's state, the zero one when there is no probe.
 func relayFacts(p Probes) Relay {
 	if p.Relay == nil {
 		return Relay{}

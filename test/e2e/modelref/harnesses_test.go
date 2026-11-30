@@ -20,8 +20,6 @@ func writeFile(t *testing.T, path, data string) {
 	}
 }
 
-// The newest build tracked may say nothing of models (a capture that failed; a test's build
-// published by mistake, 9.9.9): what is current is what the newest build with models uses.
 func TestHarnessUses(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "index.json"), `{"harnesses":[{"id":"claude","name":"Claude Code"}]}`)
@@ -59,17 +57,14 @@ func TestHarnessUses(t *testing.T) {
 	if side := find("claude-haiku-5-5", "side_request"); side == nil || side.Builds != 1 {
 		t.Errorf("haiku side request = %+v", side)
 	}
-	// A dated model is used by its undated name too.
 	s := &Snapshot{ID: "claude-opus-5-5", Facts: map[string]any{}}
 	if got := usesFor(uses, s); len(got) != 3 || got[0].Role != "default" {
 		t.Errorf("usesFor = %+v", got)
 	}
 }
 
-// A run reads only the builds it has not read before; a build a harness's index no longer lists
-// goes; a harness whose index cannot be read keeps what was read of it.
 func TestHarnessBuildsAreIncremental(t *testing.T) {
-	var mu sync.Mutex // the join reads builds at once
+	var mu sync.Mutex
 	read := map[string]int{}
 	files := map[string]string{
 		"index.json":                  `{"harnesses":[{"id":"claude","name":"Claude Code"},{"id":"codex","name":"Codex CLI"}]}`,
@@ -114,9 +109,6 @@ func TestHarnessBuildsAreIncremental(t *testing.T) {
 	}
 }
 
-// A build published partial (no models captured) and captured again later is read again, so
-// its models count and it becomes the newest build that uses them; a missing harness index keeps
-// what was read before.
 func TestHarnessBuildCapturedAgainIsReadAgain(t *testing.T) {
 	var mu sync.Mutex
 	files := map[string]string{
@@ -157,8 +149,6 @@ func TestHarnessBuildCapturedAgainIsReadAgain(t *testing.T) {
 	}
 }
 
-// A build the index lists whose file is not there this run is not taken for a build without
-// models: it is read again next run, and what was read of it before stands meanwhile.
 func TestAMissingBuildFileIsReadAgain(t *testing.T) {
 	var mu sync.Mutex
 	files := map[string]string{

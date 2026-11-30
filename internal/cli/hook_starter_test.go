@@ -12,8 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// `terma hook` reads its own process's environment: a Claude Code hook entry grok started
-// claims and queues nothing, and the same call without grok's mark claims the session.
 func TestHookStandsDownInAProcessGrokStarted(t *testing.T) {
 	root := collectedRepo(t)
 	payload := `{"session_id":"grok-session","hook_event_name":"SessionStart","cwd":"` + hookruntest.InJSON(root) + `"}`

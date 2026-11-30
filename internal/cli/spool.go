@@ -35,8 +35,6 @@ or on demand here. A backend outage costs nothing at commit time.`,
 	return cmd
 }
 
-// newSpoolAwaitPushCommand is the detached half of the pre-push hook: it waits for git push
-// to exit, then spools the push the hook recorded.
 func (app *App) newSpoolAwaitPushCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:    "await-push <record>",
@@ -50,7 +48,6 @@ func (app *App) newSpoolAwaitPushCommand() *cobra.Command {
 	}
 }
 
-// pushEnv is what reporting a push needs: the spool, routing state, and a flush once spooled.
 func (app *App) pushEnv() hookrun.Env {
 	_, lane, rt := app.routedSnapshot(app.loadConfig)
 	env := hookrun.Env{
@@ -117,7 +114,6 @@ policy withholds or no longer collects.`,
 			if res.Err != nil {
 				return res.Err
 			}
-			// Held and waiting events are unfinished work, and every other counter is a loss.
 			if res.Held > 0 || res.Failed > 0 || res.Lost() {
 				return exitWith(ExitIncomplete)
 			}
@@ -130,8 +126,6 @@ policy withholds or no longer collects.`,
 	return cmd
 }
 
-// describeFlush words a flush pass: what was delivered, then one clause per reason an
-// event was not; `terma spool flush` and doctor share it so they agree on the terms.
 func describeFlush(res delivery.Result, signInFix string) (delivered string, undelivered []string) {
 	delivered = fmt.Sprintf("%d event%s", res.Sent, plural(res.Sent))
 	if forSignIn := res.Held - res.Blocked - res.Unrouted; forSignIn > 0 {
@@ -186,7 +180,6 @@ func plural(n int) string {
 	return "s"
 }
 
-// delivery is how this build sends the spool.
 func (app *App) delivery() delivery.Router {
 	return delivery.Router{
 		ConfigDir:    app.dir,
@@ -205,9 +198,7 @@ func (app *App) delivery() delivery.Router {
 	}
 }
 
-// flushSpool delivers everything queued.
 func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Duration) (delivery.Result, error) {
-	// Teardown retires the relay's token; a flush started across it sends nothing.
 	if !claim.Enabled(app.stateDir) {
 		return delivery.Result{}, errTornDown
 	}
@@ -215,7 +206,6 @@ func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Dur
 	if s == nil {
 		return delivery.Result{}, errors.New("cannot open the spool directory")
 	}
-	// A push whose detached reporter never finished is reported here, and sent now.
 	env := app.pushEnv()
 	env.Flush = nil
 	hookrun.SweepPushes(ctx, env)
@@ -228,11 +218,6 @@ func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Dur
 	return r.Flush(ctx, s, cfg, force, minInterval), nil
 }
 
-// enrolledUser is accountUser under multi-org routing: who what terma sends to team, an
-// enrollment in profile's routing state, at endpoint under account names, by Mirador user
-// id. It reads user-credentials.json alone, never the keychain, and names only account's
-// user in team's and profile's environment, never a server-key profile or someone who
-// signed in since.
 func (app *App) enrolledUser(profile string, team routing.Team, endpoint, account string) string {
 	if account == "" || account == sendas.NoPersonLane {
 		return ""

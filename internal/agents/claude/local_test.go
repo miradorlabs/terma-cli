@@ -11,8 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// localClaudeIn builds a sandboxed repository whose project file already holds terma's session
-// hooks and returns the harness bound to it.
 func localClaudeIn(t *testing.T, settings string) (exporter, string) {
 	t.Helper()
 	repo := t.TempDir()
@@ -42,8 +40,6 @@ const hooksOnly = `{
 
 func localExporter() harness.Exporter { return fullExporter() }
 
-// A committed project file can only switch telemetry off: Claude Code ignores one that
-// enables or redirects it, so all-on writes nothing, and content is always on.
 func TestLocalRenderCarriesOnlyOffValues(t *testing.T) {
 	h, _ := localClaudeIn(t, "")
 	if env := h.render(localExporter()); len(env) != 0 {
@@ -58,7 +54,6 @@ func TestLocalRenderCarriesOnlyOffValues(t *testing.T) {
 	}
 }
 
-// The zero value is still the global harness.
 func TestGlobalRenderStillCarriesEverything(t *testing.T) {
 	t.Parallel()
 	env := exporter{}.render(localExporter())
@@ -82,14 +77,12 @@ func TestLocalConfigPathIsTheProjectFile(t *testing.T) {
 	if err != nil || got != path {
 		t.Fatalf("ConfigPath = %q, %v; want %q", got, err, path)
 	}
-	// CLAUDE_CONFIG_DIR moves the user file, not the repository's.
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	if got, _ := h.ConfigPath(); got != path {
 		t.Fatalf("ConfigPath moved with CLAUDE_CONFIG_DIR to %q", got)
 	}
 }
 
-// A local connect adds its off values beside the hooks, and disconnect puts the file back exactly.
 func TestLocalConnectAndDisconnectRoundTrip(t *testing.T) {
 	h, path := localClaudeIn(t, hooksOnly)
 
@@ -108,7 +101,6 @@ func TestLocalConnectAndDisconnectRoundTrip(t *testing.T) {
 	if _, ok := doc[claudeOtelHeadersHelper]; ok {
 		t.Error("a headers helper has no place in a project file")
 	}
-	// No credential in the file, so its mode is the user's own, not 0600.
 	if info, _ := os.Stat(path); info.Mode().Perm() != 0o644 {
 		t.Errorf("mode = %o, want 0644 — nothing secret was written", info.Mode().Perm())
 	}
@@ -134,7 +126,6 @@ func TestLocalConnectAndDisconnectRoundTrip(t *testing.T) {
 	}
 }
 
-// An earlier terma's on values are cleared by the next connect, the hooks kept.
 func TestLocalConnectClearsAnEarlierTermasOnValues(t *testing.T) {
 	h, path := localClaudeIn(t, `{"env":{"CLAUDE_CODE_ENHANCED_TELEMETRY_BETA":"1","OTEL_LOGS_EXPORTER":"otlp","OTEL_METRICS_EXPORTER":"otlp","OTEL_TRACES_EXPORTER":"otlp","OTEL_LOG_USER_PROMPTS":"1","OTEL_LOG_ASSISTANT_RESPONSES":"1","OTEL_LOG_TOOL_DETAILS":"1","OTEL_LOG_TOOL_CONTENT":"1"},"hooks":{"Stop":[]}}`)
 	if st, err := h.Status(); err != nil || st.HasPolicy {
@@ -151,7 +142,6 @@ func TestLocalConnectClearsAnEarlierTermasOnValues(t *testing.T) {
 	}
 }
 
-// A project file's own endpoint is a conflict to report, never something the local layer deletes.
 func TestLocalConnectLeavesAProjectEndpointAlone(t *testing.T) {
 	h, path := localClaudeIn(t, `{"env":{"OTEL_EXPORTER_OTLP_ENDPOINT":"https://other.example.com","FOO":"bar"}}`)
 
@@ -176,7 +166,6 @@ func TestLocalConnectLeavesAProjectEndpointAlone(t *testing.T) {
 	}
 }
 
-// A local layer is a policy: present, not connected, and what it leaves unsaid is inherited.
 func TestLocalStatusReportsPresenceNotConnection(t *testing.T) {
 	h, _ := localClaudeIn(t, hooksOnly)
 	e := localExporter()
@@ -203,7 +192,6 @@ func TestLocalStatusReportsPresenceNotConnection(t *testing.T) {
 	}
 }
 
-// Without a journal only a value terma writes is removed; a developer's own "console" stays.
 func TestLocalDisconnectWithoutJournalKeepsValuesTermaNeverWrites(t *testing.T) {
 	h, path := localClaudeIn(t, `{"env":{
 		"OTEL_LOGS_EXPORTER":"console",
@@ -238,7 +226,6 @@ func TestLocalDisconnectWithoutJournalKeepsValuesTermaNeverWrites(t *testing.T) 
 	}
 }
 
-// A colleague's committed layer, with no journal here, loses only the local keys.
 func TestLocalDisconnectWithoutJournalRemovesOnlyLocalKeys(t *testing.T) {
 	h, path := localClaudeIn(t, `{"env":{
 		"OTEL_TRACES_EXPORTER":"otlp",
@@ -262,7 +249,6 @@ func TestLocalDisconnectWithoutJournalRemovesOnlyLocalKeys(t *testing.T) {
 	}
 }
 
-// Only settings.local.json and the shell outrank a repository's settings.json.
 func TestLocalConflictsComeFromWhatOutranksTheProjectFile(t *testing.T) {
 	h, path := localClaudeIn(t, "")
 	repo := filepath.Dir(filepath.Dir(path))
@@ -313,8 +299,6 @@ func TestLocalConflictsComeFromWhatOutranksTheProjectFile(t *testing.T) {
 	}
 }
 
-// From the global connect, a content switch an earlier terma left in a repository is named
-// as such, with the install that removes it.
 func TestGlobalConflictsNameTermaOwnedLocalLayer(t *testing.T) {
 	h, path := localClaudeIn(t, hooksOnly)
 	if err := h.Connect(localExporter(), false); err != nil {
@@ -349,8 +333,6 @@ func unclearableKeys(conflicts []harness.Conflict) []string {
 	return out
 }
 
-// earlierTermaWrote puts values into a repository's settings as an earlier terma's local
-// connect did, journal included, since this one writes no content switch.
 func earlierTermaWrote(t *testing.T, dir, path string, values map[string]string) {
 	t.Helper()
 	doc := readJSON(t, path)
@@ -379,8 +361,6 @@ func earlierTermaWrote(t *testing.T, dir, path string, values map[string]string)
 	}
 }
 
-// A content switch an earlier terma left in a repository reads as stale, never as the
-// repository's policy, and the next connect removes it, signals kept.
 func TestLocalConnectRemovesAnEarlierTermasContentSwitch(t *testing.T) {
 	h, path := localClaudeIn(t, hooksOnly)
 	e := localExporter()

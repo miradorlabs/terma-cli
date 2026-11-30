@@ -15,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-// held takes store's lock for the test, so every writer misses it and writes a delta.
 func held(t *testing.T, store *Store) {
 	t.Helper()
 	if err := os.MkdirAll(store.dir, dirMode); err != nil {
@@ -28,9 +27,6 @@ func held(t *testing.T, store *Store) {
 	t.Cleanup(release)
 }
 
-// A session first written as a delta, while another writer held the store, is its writer's:
-// a later write under another account that misses the lock too is refused, not recorded as a
-// delta of its own (PR #152, comment 7101173452).
 func TestADeltaClaimsTheSession(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -49,9 +45,6 @@ func TestADeltaClaimsTheSession(t *testing.T) {
 	}
 }
 
-// Two accounts' writers racing to write a new session, some under the lock and some missing
-// it, leave it one account's: every write of that account is recorded, every write of the
-// other is refused, and none of the loser's files is in the manifest.
 func TestRacingAccountsLeaveOneOwner(t *testing.T) {
 	t.Parallel()
 	const a, b = "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"
@@ -101,9 +94,6 @@ func TestRacingAccountsLeaveOneOwner(t *testing.T) {
 	}
 }
 
-// An owner file that can't be read names no one can check: every write is refused, locked or
-// not, and the session is not owned. One missing beside a manifest is claimed for the account
-// the manifest names, never the writer's.
 func TestAnOwnerIsReadOrTheWriteFails(t *testing.T) {
 	t.Parallel()
 	sess := Session{ID: "sess-1", Tool: "codex"}
@@ -146,8 +136,6 @@ func TestAnOwnerIsReadOrTheWriteFails(t *testing.T) {
 	if o, err := store.owner(sess.Key()); err != nil || !o.claimed || o.account != "aaaaaaaaaaaaaaaa" {
 		t.Errorf("owner %+v, %v; want it claimed for the manifest's A", o, err)
 	}
-	// Same under the lock-missed path: B's unlocked touch of A's manifest with no owner file
-	// claims it for A and refuses B.
 	if err := os.Remove(store.ownerPath(sess.Key())); err != nil {
 		t.Fatal(err)
 	}
@@ -168,8 +156,6 @@ func TestAnOwnerIsReadOrTheWriteFails(t *testing.T) {
 	}
 }
 
-// An unlocked first Touch that names no one claims "" for good, just like a locked first
-// Touch: a later write under A keeps the session naming no one.
 func TestAnUnlockedUnnamedFirstTouchClaimsNoOneForGood(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -188,9 +174,6 @@ func TestAnUnlockedUnnamedFirstTouchClaimsNoOneForGood(t *testing.T) {
 	}
 }
 
-// An owner left with nothing else of its session, by a writer killed after its claim, is
-// pruned at retention; a fresh one may be a writer's about to record, and stays — keeping
-// the store from being retired until the owner ages out.
 func TestALoneOwnerIsPrunedAtRetention(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -210,7 +193,6 @@ func TestALoneOwnerIsPrunedAtRetention(t *testing.T) {
 	if fileExists(store.ownerPath(old)) || !fileExists(store.ownerPath(fresh)) {
 		t.Errorf("old owner kept %v, fresh kept %v; want only the fresh one", fileExists(store.ownerPath(old)), fileExists(store.ownerPath(fresh)))
 	}
-	// Retire keeps a store holding only a fresh lone owner, and removes it once aged out.
 	retired := Open(t.TempDir())
 	if err := os.MkdirAll(retired.dir, dirMode); err != nil {
 		t.Fatal(err)
@@ -237,8 +219,6 @@ func TestALoneOwnerIsPrunedAtRetention(t *testing.T) {
 	}
 }
 
-// Failing to create a brand-new owner file in a read-only store directory returns an I/O
-// error rather than ErrAccountConflict, so unwritable stores are not miscounted as conflicts.
 func TestReadOnlyStoreDoesNotReportAccountConflict(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root ignores chmod 0o500")
@@ -263,8 +243,6 @@ func TestReadOnlyStoreDoesNotReportAccountConflict(t *testing.T) {
 	}
 }
 
-// Prune gives up when another writer holds the store lock, leaving manifests and owner files
-// untouched until the lock is free.
 func TestPruneSkipsWhenStoreLockIsHeld(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -295,9 +273,6 @@ func TestPruneSkipsWhenStoreLockIsHeld(t *testing.T) {
 	}
 }
 
-// If a concurrent prune removes an aged owner while an unlocked Touch is landing its delta,
-// the post-write claim either restores A's owner (blocking a subsequent B touch) or, if B
-// already claimed the session, removes A's delta and returns ErrAccountConflict.
 func TestUnlockedTouchHandlesRemovedOrReplacedOwner(t *testing.T) {
 	t.Parallel()
 	t.Run("owner removed uncontested", func(t *testing.T) {

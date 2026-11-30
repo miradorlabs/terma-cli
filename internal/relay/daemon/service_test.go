@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// Separate configuration directories must not share a service.
 func TestRelayServiceNames(t *testing.T) {
 	t.Parallel()
 	a, b := serviceName(t.TempDir()), serviceName(t.TempDir())

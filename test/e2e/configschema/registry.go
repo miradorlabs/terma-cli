@@ -5,12 +5,6 @@ import (
 	"strings"
 )
 
-// Reading options a program registers one call at a time (omp's register({ id, type,
-// values, default, ui: { description } })): each call's object literal is an option, its id its
-// path. Values and defaults that name a constant are what the constant holds, where the
-// modules say; an id built at run time (a template, a loop's) is no option here.
-
-// FromRegistry is the options files register by calls of call, each module by its path.
 func FromRegistry(files map[string][]byte, call string) Options {
 	m := readModules(files)
 	in := &interp{lookup: m.lookup}
@@ -29,8 +23,6 @@ func FromRegistry(files map[string][]byte, call string) Options {
 	return out
 }
 
-// walkCalls calls each with the object literal every call of name is given, and the JSDoc of
-// the statement it is in.
 func walkCalls(g *tok, name string, each func(obj *tok, doc string)) {
 	for _, item := range g.items {
 		doc := ""
@@ -52,10 +44,8 @@ func walkCalls(g *tok, name string, each func(obj *tok, doc string)) {
 	}
 }
 
-// registryKinds are a registration's types as an option's.
 var registryKinds = map[string]string{"enum": "string", "record": "object", "list": "array", "int": "integer"}
 
-// registered is the option a registration's object declares.
 func (in *interp) registered(obj *tok, doc string) (string, Option, bool) {
 	fields := map[string][]*tok{}
 	for _, it := range obj.items {
@@ -107,7 +97,6 @@ func (in *interp) registered(obj *tok, doc string) (string, Option, bool) {
 	return path, o, true
 }
 
-// constant is the literal an expression holds, or the constant it names holds.
 func (in *interp) constant(seq []*tok) (any, bool) {
 	if v, ok := literal(seq); ok {
 		return v, true
@@ -120,12 +109,8 @@ func (in *interp) constant(seq []*tok) (any, bool) {
 	return nil, false
 }
 
-// rustStructRE is a struct's declaration.
 var rustFieldRE = regexp.MustCompile(`^\s*pub(?:\([^)]*\))?\s+([a-z_][a-z0-9_]*)\s*:\s*(.+?),?\s*$`)
 
-// FromRustStruct is the options the fields of struct name in src declare: an old Codex's
-// ConfigToml, each serde field its key, its doc comment its description, its type what its
-// Rust type plainly is. Nested tables are not followed.
 func FromRustStruct(src []byte, name string) Options {
 	text := string(src)
 	start := regexp.MustCompile(`(?m)^pub struct ` + regexp.QuoteMeta(name) + `\s*\{`).FindStringIndex(text)
@@ -170,7 +155,6 @@ func FromRustStruct(src []byte, name string) Options {
 	return out
 }
 
-// rustKind is the kind of value a Rust type plainly holds, "" for a type of its own.
 func rustKind(t string) string {
 	t = strings.TrimSpace(t)
 	for {

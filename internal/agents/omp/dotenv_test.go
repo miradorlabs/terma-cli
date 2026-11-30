@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// The .env reads as omp reads it: each want is node:util parseEnv's output for its input in
-// the Bun 1.4.4 runtime OMP 19.1.0 ships (`BUN_BE_BUN=1 omp`), less the names OMP drops.
 func TestEnvFileReadsAsParseEnv(t *testing.T) {
 	t.Parallel()
 	cases := map[string]struct {

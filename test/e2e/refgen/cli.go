@@ -9,16 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// The command line, itemized. A build's help texts (each command's --help, and -h where it
-// says something else) are read into its commands: each command's options, by their long name,
-// with their other names, the value they take, their description, default, allowed values and
-// the environment variable that sets them; its arguments; and the commands it lists, with their
-// descriptions. The layouts the harnesses print are a few (Commander's two columns, clap's long
-// and short forms, yargs', argparse's), and read the same way: a heading ("Options:"), then
-// entries whose description sits beside them or on the lines below, further in. A description is
-// read as one line however the terminal wrapped it, so a narrower terminal is no change.
-
-// cliOption is one option of one command.
 type cliOption struct {
 	Names       []string `json:"names"`
 	Value       string   `json:"value,omitempty"`
@@ -28,27 +18,22 @@ type cliOption struct {
 	Env         string   `json:"env,omitempty"`
 }
 
-// cliCommand is one command: the build's own ("claude"), or one it lists ("codex exec").
 type cliCommand struct {
 	Usage       []string              `json:"usage,omitempty"`
 	Description string                `json:"description,omitempty"`
 	Options     map[string]*cliOption `json:"options,omitempty"`
 	Arguments   map[string]*cliOption `json:"arguments,omitempty"`
-	// Helped marks a command whose own help was read; one only listed has its description.
-	Helped bool `json:"helped"`
+	Helped      bool                  `json:"helped"`
 }
 
 var (
 	headingRe = regexp.MustCompile(`^([A-Za-z][A-Za-z ]*):\s*$`)
 	usageRe   = regexp.MustCompile(`(?i)^\s*usage:\s*(\S+)`)
-	// Notes an option's description ends with: clap's [default: x] [possible values: a, b]
-	// [env: X=], Commander's (choices: "a", "b", default: "x"), yargs' [default: x] [choices: …].
 	bracketRe = regexp.MustCompile(`\[(default|possible values|choices|env|aliases|alias)s?:\s*([^\]]*)\]`)
 	parenRe   = regexp.MustCompile(`\((choices|default|env):\s*([^()]*)\)`)
 	spaces    = regexp.MustCompile(`\s+`)
 )
 
-// helpSection is what a heading in a help text lists.
 func helpSection(heading string) string {
 	h := strings.ToLower(heading)
 	switch {
@@ -64,13 +49,11 @@ func helpSection(heading string) string {
 
 func indentOf(line string) int { return len(line) - len(strings.TrimLeft(line, " ")) }
 
-// helpEntry is an entry of a help section: its head, and its description's lines.
 type helpEntry struct {
 	head string
 	desc []string
 }
 
-// parseHelp reads a help text into its usage lines, description and sections' entries.
 func parseHelp(text string) (usage []string, description string, sections map[string][]helpEntry) {
 	sections = map[string][]helpEntry{}
 	lines := strings.Split(strings.ReplaceAll(text, "\t", "    "), "\n")
@@ -119,8 +102,6 @@ func parseHelp(text string) (usage []string, description string, sections map[st
 		if entryIndent < 0 {
 			entryIndent = ind
 		}
-		// A new entry starts at the section's entry indent (an option's a little further in,
-		// where clap aligns long names past short ones); anything deeper is description.
 		starts := ind <= entryIndent+4 && (section != "options" || strings.HasPrefix(trimmed, "-"))
 		if starts && ind < entryIndent {
 			entryIndent = ind
@@ -142,8 +123,6 @@ func parseHelp(text string) (usage []string, description string, sections map[st
 	return usage, strings.TrimSpace(strings.Join(desc, " ")), sections
 }
 
-// splitColumns splits an entry's line at the first gap of two spaces or more: its head, and the
-// description beside it.
 func splitColumns(line string) (head, rest string) {
 	if i := strings.Index(line, "  "); i > 0 {
 		return strings.TrimSpace(line[:i]), strings.TrimSpace(line[i:])
@@ -151,7 +130,6 @@ func splitColumns(line string) (head, rest string) {
 	return line, ""
 }
 
-// joinDescription is a description's lines as one text: a paragraph a line, wrapping undone.
 func joinDescription(lines []string) string {
 	var paras []string
 	var p []string
@@ -168,8 +146,6 @@ func joinDescription(lines []string) string {
 	return strings.TrimSpace(strings.Join(paras, "\n"))
 }
 
-// parseOption reads an option's head ("-c, --config <key=value>", "--allowedTools,
-// --allowed-tools <tools...>", "-m MODEL, --model MODEL") and description.
 func parseOption(e helpEntry) *cliOption {
 	o := &cliOption{}
 	for part := range strings.SplitSeq(e.head, ",") {
@@ -192,8 +168,6 @@ func parseOption(e helpEntry) *cliOption {
 	return o
 }
 
-// noteOff takes the notes an option's description ends with (its default, choices and
-// environment variable) into o, and is the description without them.
 func noteOff(desc string, o *cliOption) string {
 	take := func(kind, value string) {
 		value = strings.TrimSpace(value)
@@ -215,7 +189,6 @@ func noteOff(desc string, o *cliOption) string {
 	}
 	desc = bracketRe.ReplaceAllString(desc, "")
 	for _, m := range parenRe.FindAllStringSubmatch(desc, -1) {
-		// Commander's "(choices: "a", "b", default: "x")" holds both.
 		body := m[2]
 		if kind := strings.ToLower(m[1]); kind == "choices" {
 			if i := strings.Index(body, "default:"); i >= 0 {
@@ -226,7 +199,6 @@ func noteOff(desc string, o *cliOption) string {
 		take(m[1], body)
 	}
 	desc = parenRe.ReplaceAllString(desc, "")
-	// Spaces left where a note was taken out go; the paragraphs stay.
 	paras := strings.Split(desc, "\n")
 	for i, p := range paras {
 		paras[i] = strings.TrimSpace(spaces.ReplaceAllString(p, " "))
@@ -240,7 +212,6 @@ func noteOff(desc string, o *cliOption) string {
 	return strings.Join(out, "\n")
 }
 
-// optionKey is what an option is known by: its first long name, or its first.
 func optionKey(o *cliOption) string {
 	for _, n := range o.Names {
 		if strings.HasPrefix(n, "--") {
@@ -253,8 +224,6 @@ func optionKey(o *cliOption) string {
 	return ""
 }
 
-// commandName is a listed command's name: "mcp [options]" → mcp, "add|a <x>" → add, its first
-// word without the alias.
 func commandName(head string) string {
 	f := strings.Fields(head)
 	if len(f) == 0 {
@@ -267,8 +236,6 @@ func commandName(head string) string {
 	return name
 }
 
-// itemizeCLI reads a build's help texts into its commands, keyed by how a person types them
-// ("codex", "codex exec").
 func itemizeCLI(program string, help map[string]string) map[string]*cliCommand {
 	commands := map[string]*cliCommand{}
 	get := func(name string) *cliCommand {
@@ -277,11 +244,10 @@ func itemizeCLI(program string, help map[string]string) map[string]*cliCommand {
 		}
 		return commands[name]
 	}
-	// Each command's own help: --help where there is one, its -h where there is not.
 	byCommand := map[string]string{}
 	for args, text := range help {
 		if strings.Contains(text, "[fork/exec") || strings.Contains(text, "no such file or directory]") {
-			continue // the build was not there to ask: nothing observed
+			continue
 		}
 		cmd, long := strings.CutSuffix(args, " --help")
 		if args == "--help" {
@@ -342,8 +308,6 @@ func itemizeCLI(program string, help map[string]string) map[string]*cliCommand {
 	return commands
 }
 
-// programOf is what a build's help calls it, from its usage line ("Usage: claude [options]");
-// harness where it says nothing.
 func programOf(harness string, help map[string]string) string {
 	if m := usageRe.FindStringSubmatch(help["--help"]); m != nil {
 		return strings.TrimSuffix(m[1], ":")
@@ -354,7 +318,6 @@ func programOf(harness string, help map[string]string) string {
 	return harness
 }
 
-// deriveCLI is the build's help texts, and its commands itemized from them.
 func deriveCLI(s *Snapshot, p e2e.Profile) {
 	if len(p.Help) == 0 {
 		cliProbes(s, p)
@@ -377,9 +340,6 @@ func deriveCLI(s *Snapshot, p e2e.Profile) {
 	cliProbes(s, p)
 }
 
-// cliProbes are what a desktop app's profile says of how it runs its agent: the agent's command
-// line and environment as the app started it (cli.launch), and the JSON-RPC methods of an
-// app-server the app drives (cli.app_server).
 func cliProbes(s *Snapshot, p e2e.Profile) {
 	for probe, key := range map[string]string{"launch": "launch", "app-server": "app_server"} {
 		raw, ok := p.Probes[probe]

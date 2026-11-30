@@ -4,9 +4,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// The local relay forwards only what hooks claimed in the repositories the team collects; its
-// commands are hidden because setup runs them.
-
 func (app *App) newRelayCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    "relay",

@@ -12,7 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// The wildcard grammar, and an older policy reading `/*` literally.
 func TestParseEntry(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -61,9 +60,6 @@ func TestParseEntry(t *testing.T) {
 	}
 }
 
-// Refreshes change a team's grant only from the current epoch: every state-changing
-// outcome (including success) advances the epoch so neither a delayed success nor a
-// delayed refusal/transient can overwrite a newer transition.
 func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 	t.Parallel()
 	s := fixture(t)
@@ -79,7 +75,6 @@ func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 	}
 	state := func() TeamState { return s.team(id).StateAt(now) }
 
-	// A delayed refusal or transient started before a newer success cannot undo the success.
 	beforeSuccess := s.team(id).Epoch
 	if !apply(Refresh{EnrollmentID: id, Epoch: beforeSuccess, Policy: ok(2), At: now}) || s.team(id).Epoch != beforeSuccess+1 {
 		t.Fatalf("success did not advance epoch: %+v", s.team(id))
@@ -122,7 +117,6 @@ func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 	if apply(Refresh{EnrollmentID: id, Epoch: beforeSignIn, Policy: ok(4)}) || state() != SignInNeeded {
 		t.Fatal("a success started under the refused sign-in cleared it")
 	}
-	// Single OrgAccessLost transitions immediately to Refused and stamps RefusedAt.
 	orgLostAt := now.Add(2 * time.Minute)
 	apply(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Failure: OrgAccessLost, At: orgLostAt})
 	if state() != Refused || s.team(id).LastError != OrgAccessLost || !s.team(id).RefusedAt.Equal(orgLostAt) {
@@ -145,9 +139,6 @@ func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 	}
 }
 
-// Org-wide ORG_NOT_ACCESSIBLE refuses all matching-epoch enrollments in that organization,
-// spares any sibling whose epoch already advanced via a newer success, and leaves other
-// organizations and Personal untouched.
 func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 	t.Parallel()
 	s := fixture(t,
@@ -163,21 +154,18 @@ func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 	eClient := enrollment(t, s, "clientco-contractors")
 	ePers := enrollment(t, s, "personal")
 
-	// An enrollment in the same organization ID on a different auth environment must be untouched.
 	otherEnv := team("acme", "acme-staging", "github.com/acme/staging")
 	otherEnv.AuthURL = "https://auth.staging.example"
 	otherEnv.Policy.AuthURL = otherEnv.AuthURL
 	eOtherEnv, err := s.Select(otherEnv)
 	must(t, err)
 
-	// Pre-request epoch snapshot across acme (including the other-env enrollment to verify authURL filtering).
 	snapshot := map[string]int64{
 		ePlat:     s.team(ePlat).Epoch,
 		eMob:      s.team(eMob).Epoch,
 		eFresh:    s.team(eFresh).Epoch,
 		eOtherEnv: s.team(eOtherEnv).Epoch,
 	}
-	// acme-fresh completes a newer successful refresh before the 403 arrives.
 	freshPol := config.Policy{
 		Mode: config.ModeRepo, TeamID: "acme-fresh", OrganizationID: "acme", AuthURL: authURL,
 		Repositories: []string{"github.com/acme/fresh"}, Wildcards: true, Revision: 2, FetchedAt: now,
@@ -187,7 +175,6 @@ func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 	}
 
 	at := now.Add(5 * time.Minute)
-	// Empty org, empty authURL, or empty snapshot are no-ops.
 	if s.ApplyOrgAccessLost("", authURL, snapshot, at) || s.ApplyOrgAccessLost("acme", "", snapshot, at) || s.ApplyOrgAccessLost("acme", authURL, nil, at) {
 		t.Fatal("ApplyOrgAccessLost accepted empty org, authURL, or snapshot")
 	}
@@ -200,26 +187,22 @@ func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 			t.Errorf("enrollment %s = %+v, want Refused/OrgAccessLost at %v", refusedID, tm, at)
 		}
 	}
-	// Sibling with newer epoch, other auth environment, other org, and Personal are untouched.
 	for _, activeID := range []string{eFresh, eOtherEnv, eClient, ePers} {
 		if st := s.team(activeID).StateAt(now); st != Active {
 			t.Errorf("enrollment %s became %s, want Active", activeID, st)
 		}
 	}
-	// Re-applying the stale snapshot is a no-op and preserves RefusedAt.
 	if s.ApplyOrgAccessLost("acme", authURL, snapshot, at.Add(time.Hour)) {
 		t.Fatal("stale snapshot modified already-advanced enrollments")
 	}
 	if !s.team(ePlat).RefusedAt.Equal(at) {
 		t.Fatal("RefusedAt changed on stale re-apply")
 	}
-	// A refused team is passed over: its repositories go down the stack.
 	expect(t, s, repo("github.com/acme/api"), Send, "personal")
 	expect(t, s, repo("github.com/clientco/app"), Send, "clientco-contractors")
 	expect(t, s, repo("github.com/dawson/side"), Send, "personal")
 }
 
-// Personal stays last, and a team joins only with its own validated policy.
 func TestSelect(t *testing.T) {
 	t.Parallel()
 	s := &State{Profile: "default", Account: testAccount}
@@ -245,8 +228,6 @@ func TestSelect(t *testing.T) {
 	}
 }
 
-// The state is per profile, written under one lock: concurrent writers lose nothing, a
-// broken change writes nothing, and another profile's file is never read.
 func TestUpdate(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -312,13 +293,10 @@ func TestUpdate(t *testing.T) {
 	}
 }
 
-// CAS writes guard against stale interactive sessions, Delete+Create ABA races, and
-// cross-account writers (Alice vs Bob).
 func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 
-	// Invalid accounts are refused by Create, Update, Replace, and Delete.
 	for _, bad := range []string{"", "unreadable", "short", "0123456789ABCDEF", "zzzzzzzzzzzzzzzz"} {
 		if _, err := Create(dir, "default", bad, func(*State) error { return nil }); err == nil {
 			t.Errorf("Create accepted invalid account %q", bad)
@@ -337,12 +315,10 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		}
 	}
 
-	// Server-key profile lane ("no_person") is a valid account owner.
 	if _, err := Create(dir, "srv", "no_person", func(*State) error { return nil }); err != nil {
 		t.Fatalf("Create with no_person: %v", err)
 	}
 
-	// Callback tampering with Profile, Account, StateID, or Generation is refused in Create.
 	for name, tamper := range map[string]func(*State) error{
 		"profile":    func(s *State) error { s.Profile = "other"; return nil },
 		"account":    func(s *State) error { s.Account = bobAccount; return nil },
@@ -354,7 +330,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		}
 	}
 
-	// Alice creates her routing state at generation 1.
 	alice1, err := Create(dir, "default", testAccount, func(s *State) error {
 		return tick(s, "acme", "acme")
 	})
@@ -363,7 +338,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatalf("alice1 = %+v", alice1)
 	}
 
-	// Bob cannot update or delete Alice's state.
 	if _, err := Update(dir, "default", Expect{Account: bobAccount}, func(s *State) error {
 		return tick(s, "bob", "bob")
 	}); !errors.Is(err, ErrAccountMismatch) {
@@ -373,7 +347,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatalf("Bob Delete on Alice state: got %v, want ErrAccountMismatch", err)
 	}
 
-	// Concurrent writer advances Alice's state to generation 2 using State.Expect().
 	alice2, err := Update(dir, "default", alice1.Expect(), func(s *State) error {
 		return tick(s, "clientco", "clientco")
 	})
@@ -382,7 +355,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatalf("alice2 = %+v, want gen=2 same StateID", alice2)
 	}
 
-	// A stale interactive session holding alice1.Expect() is rejected and writes nothing.
 	if _, err := Update(dir, "default", alice1.Expect(), func(s *State) error {
 		return tick(s, "acme", "stale")
 	}); !errors.Is(err, ErrStaleGeneration) {
@@ -392,7 +364,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatalf("stale generation Delete: got %v, want ErrStaleGeneration", err)
 	}
 
-	// Callback tampering with Profile, Account, StateID, or Generation is refused in Update and Replace.
 	for name, tamper := range map[string]func(*State) error{
 		"profile":    func(s *State) error { s.Profile = "other"; return nil },
 		"account":    func(s *State) error { s.Account = bobAccount; return nil },
@@ -407,7 +378,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		}
 	}
 
-	// Conditional Replace rejects wrong previous account or stale generation.
 	if _, err := Replace(dir, "default", &Expect{Account: bobAccount}, bobAccount, func(*State) error { return nil }); !errors.Is(err, ErrAccountMismatch) {
 		t.Fatalf("Replace with wrong expectPrev account: %v", err)
 	}
@@ -415,8 +385,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatalf("Replace with stale expectPrev generation: %v", err)
 	}
 
-	// Bob signs in via setup and atomically replaces Alice's state; generation advances,
-	// a new StateID is minted, and Alice's teams do not carry over.
 	alice2Exp := alice2.Expect()
 	bob1, err := Replace(dir, "default", &alice2Exp, bobAccount, func(s *State) error {
 		return tick(s, "bobco", "bobco")
@@ -429,15 +397,12 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatal("SameGeneration matched states of different accounts")
 	}
 
-	// Alice's in-flight refresher or open `terma teams` session is now rejected.
 	if _, err := Update(dir, "default", Expect{Account: testAccount}, func(s *State) error {
 		return tick(s, "acme", "alice-late")
 	}); !errors.Is(err, ErrAccountMismatch) {
 		t.Fatalf("Alice late Update after Bob Replace: got %v, want ErrAccountMismatch", err)
 	}
 
-	// Unconditional Replace (expectPrev == nil) recovers even from a corrupt file on disk,
-	// minting a fresh StateID so stale Expect snapshots never ABA-match.
 	path, _ := StatePath(dir, "default")
 	must(t, os.WriteFile(path, []byte("{corrupt"), 0o600))
 	if _, _, err := Load(dir, "default"); err == nil {
@@ -452,8 +417,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatalf("recovered = %+v", recovered)
 	}
 
-	// ABA guard: Delete followed by Create for the same account starts at generation 1 with
-	// a new StateID, rejecting any writer holding recovered.Expect() from before Delete.
 	must(t, Delete(dir, "default", recovered.Expect()))
 	if _, ok, err := Load(dir, "default"); err != nil || ok {
 		t.Fatalf("after Delete: ok=%v err=%v", ok, err)
@@ -475,14 +438,11 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatalf("stale Expect after Delete+Create: got %v, want ErrStaleGeneration", err)
 	}
 
-	// Hand-built Expect with Generation set but empty StateID is refused to prevent ABA bugs.
 	bareGen := int64(1)
 	if _, err := Update(dir, "default", Expect{Account: bobAccount, Generation: &bareGen}, func(*State) error { return nil }); err == nil {
 		t.Fatal("Update accepted Generation without StateID")
 	}
 
-	// Unconditional Replace (expectPrev == nil) over a readable state advances Generation
-	// past the existing state's generation and mints a fresh StateID.
 	recreated2, err := Replace(dir, "default", nil, testAccount, func(*State) error { return nil })
 	must(t, err)
 	if recreated2.Generation != recreated.Generation+1 || recreated2.StateID == recreated.StateID || recreated2.Account != testAccount {
@@ -490,10 +450,6 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 	}
 }
 
-// StoreTeamPolicy requires team, organization, and auth environment matching the Team,
-// downgrades a non-personal team's global policy to repository mode on disk, preserves
-// global mode for a personal team, and refuses a backward revision without altering the
-// stored policy.
 func TestStoreTeamPolicyValidation(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -522,8 +478,6 @@ func TestStoreTeamPolicyValidation(t *testing.T) {
 		t.Fatalf("after rejected backward write: %+v, ok=%v, err=%v", got, ok, err)
 	}
 
-	// ApplyRefresh and StoreTeamPolicy persist the exact same downgraded policy when a
-	// non-personal team returns ModeGlobal.
 	globalPol := config.Policy{
 		Mode: config.ModeGlobal, TeamID: "team-a", OrganizationID: "acme", AuthURL: authURL,
 		Revision: 4, Repositories: []string{"github.com/acme/api"}, FetchedAt: now,
@@ -545,7 +499,6 @@ func TestStoreTeamPolicyValidation(t *testing.T) {
 		t.Fatalf("non-personal global stored unsanitized: file=%+v state=%+v, ok=%v, err=%v", got, committed.team(enrID).Policy, ok, err)
 	}
 
-	// Direct StoreTeamPolicy on an unsanitized non-personal global Team also downgrades.
 	unsanitized := baseTeam
 	unsanitized.Policy = globalPol
 	unsanitized.Policy.Revision = 5
@@ -555,7 +508,6 @@ func TestStoreTeamPolicyValidation(t *testing.T) {
 		t.Fatalf("direct non-personal global stored unsanitized: %+v, ok=%v, err=%v", got, ok, err)
 	}
 
-	// A personal team keeps ModeGlobal when persisted.
 	personalGlobal := Team{
 		TeamID: "personal-team", OrganizationID: "personal-org", AuthURL: authURL, Personal: true,
 		Policy: config.Policy{Mode: config.ModeGlobal, TeamID: "personal-team", OrganizationID: "personal-org", AuthURL: authURL, Revision: 1, FetchedAt: now},
@@ -567,8 +519,6 @@ func TestStoreTeamPolicyValidation(t *testing.T) {
 	}
 }
 
-// Re-refusing an already-Refused team across Terminal and OrgAccessLost keeps the
-// original RefusedAt timestamp while advancing Epoch and updating LastError.
 func TestRefusedAtPreservedAcrossRefusalReasons(t *testing.T) {
 	t.Parallel()
 	s := fixture(t, team("acme", "acme-platform", "github.com/acme/*"))
@@ -600,10 +550,6 @@ func TestRefusedAtPreservedAcrossRefusalReasons(t *testing.T) {
 	}
 }
 
-// Background policy refreshes advance Generation without advancing ConsentGeneration, so
-// interactive editors using ExpectConsent() succeed across refreshes while concurrent
-// team edits or account switches are rejected with ErrStaleGeneration /
-// ErrAccountMismatch.
 func TestConsentGenerationAndExpectConsent(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -621,7 +567,6 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 		t.Fatalf("after Create: gen=%d consent=%d", st.Generation, st.ConsentGeneration)
 	}
 
-	// Background refresh advances Generation (1->2) but NOT ConsentGeneration (stays 1).
 	p2 := pol(2)
 	refreshed, err := Update(dir, "default", Expect{Account: testAccount}, func(s *State) error {
 		_, err := s.ApplyRefresh(Refresh{EnrollmentID: enrID, Epoch: 0, Policy: &p2, At: now})
@@ -632,7 +577,6 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 		t.Fatalf("after refresh: gen=%d consent=%d, want 2, 1", refreshed.Generation, refreshed.ConsentGeneration)
 	}
 
-	// Exact Expect() from st fails, but ExpectConsent() from st succeeds across the refresh!
 	if _, err := Update(dir, "default", st.Expect(), func(s *State) error {
 		return tick(s, "acme", "acme-api")
 	}); !errors.Is(err, ErrStaleGeneration) {
@@ -646,14 +590,12 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 		t.Fatalf("after Select: gen=%d consent=%d, want 3, 2", bound.Generation, bound.ConsentGeneration)
 	}
 
-	// A second consent writer using st.ExpectConsent() is now rejected with ErrStaleGeneration.
 	if _, err := Update(dir, "default", st.ExpectConsent(), func(s *State) error {
 		return tick(s, "acme", "acme-other")
 	}); !errors.Is(err, ErrStaleGeneration) {
 		t.Fatalf("stale ExpectConsent after Select: got %v, want ErrStaleGeneration", err)
 	}
 
-	// ApplyOrgAccessLost advances Generation without advancing ConsentGeneration.
 	orgLost, err := Update(dir, "default", Expect{Account: testAccount}, func(s *State) error {
 		s.ApplyOrgAccessLost("acme", authURL, map[string]int64{enrID: 1}, now)
 		return nil
@@ -663,7 +605,6 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 		t.Fatalf("after ApplyOrgAccessLost: gen=%d consent=%d, want 4, 2", orgLost.Generation, orgLost.ConsentGeneration)
 	}
 
-	// Deselect advances ConsentGeneration, and Replace advances it past the prior value.
 	deselected, err := Update(dir, "default", bound.ExpectConsent(), func(s *State) error {
 		s.Deselect(enrID)
 		return nil
@@ -678,7 +619,6 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 		t.Fatalf("after Replace: consent=%d, want 4", replaced.ConsentGeneration)
 	}
 
-	// Expect with ConsentGeneration but empty StateID is refused.
 	g := int64(2)
 	if _, err := Update(dir, "default", Expect{Account: testAccount, ConsentGeneration: &g}, func(s *State) error {
 		return nil
@@ -687,7 +627,6 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 	}
 }
 
-// State.Team returns a defensive copy whose slice mutations cannot alias State.
 func TestTeamReturnsDefensiveCopy(t *testing.T) {
 	t.Parallel()
 	s := fixture(t, team("acme", "acme-platform", "github.com/acme/api"))
@@ -751,7 +690,6 @@ func TestDeleteCorruptAndReplaceCorruptUnderLock(t *testing.T) {
 	}
 }
 
-// tick selects a new team id in organization org, for a test that needs some write.
 func tick(s *State, org, id string) error {
 	_, err := s.Select(team(org, id))
 	return err

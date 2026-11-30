@@ -9,9 +9,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// fileIdentity returns a stable identifier for the current OS file instance at path.
-// O_APPEND writes by hooks preserve this identity, while spool.ackBatch's atomic rename
-// creates a fresh file instance with a new identity.
 func fileIdentity(path string) string {
 	f, err := os.Open(path)
 	if err != nil {

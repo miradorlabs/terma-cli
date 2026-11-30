@@ -15,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// sessionStart reports a spawned thread's parent from its child rollout.
 func TestCodexSubagentHooksAndSpawnedThreadParent(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	stateDir := t.TempDir()
@@ -78,8 +77,6 @@ func TestCodexSubagentHooksAndSpawnedThreadParent(t *testing.T) {
 	}
 }
 
-// A spawned thread's hooks keep the root's session_id, name the child as agent_id, and
-// point transcript_path at the child's own rollout.
 func TestCodexSpawnedThreadArrivesThroughSubagentStart(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	ctx := context.Background()
@@ -140,7 +137,6 @@ func TestCodexSpawnedThreadArrivesThroughSubagentStart(t *testing.T) {
 	if _, ok := start.Attrs[semconv.TermaSessionParentIDKey]; ok {
 		t.Error("the child is a facet of the root's session, not a session with a parent")
 	}
-	// Read as the session's rollout this was a session_mismatch and no quota at all.
 	if len(quotas) != 1 {
 		t.Fatalf("quota events = %d, want the child's one: %s", len(quotas), hookruntest.Names(all))
 	}
@@ -150,7 +146,6 @@ func TestCodexSpawnedThreadArrivesThroughSubagentStart(t *testing.T) {
 	}
 }
 
-// A transcript that is not the named agent's is the session's: only the file name decides.
 func TestCodexRolloutIDFollowsTheTranscriptName(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, agent, transcript, want string }{

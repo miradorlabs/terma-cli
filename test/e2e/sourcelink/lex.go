@@ -4,18 +4,10 @@ import (
 	"strings"
 )
 
-// Lexing a line of source. A lexer gives each line's code, its comments dropped and each
-// string that names something kept as "…" (so a line's strings are the odd parts of it split
-// at `"`), and, for FindText, the text its strings hold, each line's part of a string its
-// own piece. What a line starts inside of (a block comment, a multi-line string) it carries
-// to the next.
-
 type lexer interface {
 	line(s string) (code string, text []string)
 }
 
-// rustLexer reads Rust: its code as compatgen always has (code), and the text of its strings
-// with the general lexer, which follows a string across lines.
 type rustLexer struct {
 	st   lexState
 	text *lx
@@ -30,17 +22,11 @@ func (r *rustLexer) line(s string) (string, []string) {
 	return c, text
 }
 
-// lexState is what a line of Rust starts inside of: a block comment, or a raw string and the
-// quote and hashes that end it.
 type lexState struct {
-	block  int // block comments open: Rust nests them
+	block  int
 	rawEnd string
 }
 
-// code is a line's code: its strings kept, its comments dropped, "//" to the end of the line
-// and "/* … */" across lines, and its raw strings (r#"…"#) emptied, since what they hold is
-// text (JSON, a shell script) that names nothing. st carries what the line starts inside of
-// to the next.
 func code(line string, st *lexState) string {
 	var b strings.Builder
 	inString := false
@@ -77,7 +63,7 @@ func code(line string, st *lexState) string {
 				st.rawEnd = `"` + strings.Repeat("#", hashes)
 				i += 1 + hashes
 			} else {
-				b.WriteByte(c) // r#ident, a raw identifier
+				b.WriteByte(c)
 			}
 		case inString:
 			b.WriteByte(c)
@@ -88,7 +74,7 @@ func code(line string, st *lexState) string {
 				inString = false
 			}
 		case c == '\'' && i+2 < len(line) && line[i+2] == '\'':
-			b.WriteString("'_'") // a character, which names nothing: '"' is no string
+			b.WriteString("'_'")
 			i += 2
 		case c == '\'' && next == '\\' && i+3 < len(line) && line[i+3] == '\'':
 			b.WriteString("'_'")
@@ -108,8 +94,6 @@ func code(line string, st *lexState) string {
 	return b.String()
 }
 
-// rawStart reports whether the r at i starts a raw string, r"…" or a byte one, br"…": it does
-// not end an identifier.
 func rawStart(line string, i int) bool {
 	if i > 0 && line[i-1] == 'b' {
 		i--
@@ -121,12 +105,9 @@ func isIdent(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
-// testModule follows a Rust source file's test module (#[cfg(test)] mod … { … }, or mod
-// tests { … }), whose lines are no build's code: a constant a test keeps names nothing the
-// build sends.
 type testModule struct {
-	cfg   bool // the last attribute was #[cfg(test)]
-	depth int  // inside the module, its braces open
+	cfg   bool
+	depth int
 }
 
 func (m *testModule) skip(line string) bool {
@@ -135,7 +116,6 @@ func (m *testModule) skip(line string) bool {
 		m.depth += braces(line)
 		return true
 	}
-	// The attribute on its own line, or on the module's ("#[cfg(test)] mod tests {").
 	if rest, ok := strings.CutPrefix(t, "#[cfg(test)]"); ok {
 		if m.cfg, t = true, strings.TrimSpace(rest); t == "" {
 			return true
@@ -154,7 +134,6 @@ func (m *testModule) skip(line string) bool {
 	return false
 }
 
-// braces counts the braces a line of code opens, less those it closes, outside its strings.
 func braces(line string) int {
 	n := 0
 	for i, part := range strings.Split(line, `"`) {
@@ -165,39 +144,32 @@ func braces(line string) int {
 	return n
 }
 
-// The general lexer, for TypeScript and JavaScript, Python, and the text of Rust's strings.
-// What a line is inside of is a stack: a string or a comment on top of code, and a template
-// literal's interpolation (`${…}`) code again on top of the template, which may hold
-// another.
-
 const (
-	kString   = iota // a string, which ends at close
-	kTemplate        // a template literal, whose ${ starts code
-	kInterp          // the code of a template literal's ${…}
-	kBlock           // a block comment
+	kString = iota
+	kTemplate
+	kInterp
+	kBlock
 )
 
 type frame struct {
 	kind  int
-	close string // what ends a string: its quote, a triple quote, a raw string's quote and hashes
-	raw   bool   // its backslashes are text
-	multi bool   // it may span lines: a template literal, a triple-quoted string, a Rust string
-	cont  bool   // a one-line string continued past the line's end by a backslash
-	doc   bool   // a docstring: text, but no code
-	depth int    // an interpolation's braces open; a nested block comment's comments
-	piece int    // the line the string's current piece began on, -1 for a line before
-	code  []byte // the current piece as written, for the line's code
-	text  []byte // the current piece as it reads, for FindText
+	close string
+	raw   bool
+	multi bool
+	cont  bool
+	doc   bool
+	depth int
+	piece int
+	code  []byte
+	text  []byte
 }
 
-// lx is the general lexer. lang is "typescript", "python" or "rust"; text says whether to
-// keep the text of strings.
 type lx struct {
 	lang  string
 	text  bool
 	stack []frame
-	n     int  // the line being read
-	last  byte // the last byte of code the line before ended with
+	n     int
+	last  byte
 }
 
 func newLexer(lang string, text bool) lexer {
@@ -222,8 +194,6 @@ func (l *lx) line(s string) (string, []string) {
 	l.n++
 	var code []byte
 	var text []string
-	// The line's last byte of code that is not a space: what says a "/" starts a regular
-	// expression, or a triple-quoted string a docstring.
 	sig := func() byte {
 		for i := len(code) - 1; i >= 0; i-- {
 			if code[i] != ' ' && code[i] != '\t' {
@@ -262,14 +232,13 @@ func (l *lx) line(s string) (string, []string) {
 		case f != nil && (f.kind == kString || f.kind == kTemplate):
 			switch {
 			case !f.raw && c == '\\' && next == 0:
-				f.cont = true // the string goes on past the line's end
+				f.cont = true
 				i++
 			case !f.raw && c == '\\':
 				f.code = append(f.code, c, next)
 				f.text = append(f.text, unescape(next)...)
 				i += 2
 			case f.raw && l.lang == "python" && c == '\\' && next != 0:
-				// A raw Python string keeps its backslashes, but one still escapes a quote.
 				f.code = append(f.code, c, next)
 				f.text = append(f.text, c, next)
 				i += 2
@@ -288,7 +257,7 @@ func (l *lx) line(s string) (string, []string) {
 				i++
 			}
 
-		default: // code, at the top of the file or in an interpolation
+		default:
 			if f != nil && f.kind == kInterp {
 				if c == '{' {
 					f.depth++
@@ -309,15 +278,13 @@ func (l *lx) line(s string) (string, []string) {
 				continue
 			}
 			if n < 0 {
-				i = len(s) // a comment to the end of the line
+				i = len(s)
 				continue
 			}
 			code = append(code, c)
 			i++
 		}
 	}
-	// A one-line string not closed by the end of its line (JSX text's apostrophe, a quote
-	// the lexer misread) ends there, and is no string; a multi-line one's piece is the line's.
 	for f := l.top(); f != nil && f.kind == kString && !f.multi && !f.cont; f = l.top() {
 		l.pop()
 	}
@@ -335,9 +302,6 @@ func (l *lx) line(s string) (string, []string) {
 
 func (l *lx) pop() { l.stack = l.stack[:len(l.stack)-1] }
 
-// piece ends a string's current piece: on code, as "…" where it began on this line and is
-// no docstring (its quotes made plain, so the line splits at `"` into its strings), and as
-// text.
 func (l *lx) piece(code []byte, text *[]string, f *frame) []byte {
 	if f.piece == l.n && !f.doc {
 		code = append(code, '"')
@@ -358,9 +322,6 @@ func (l *lx) piece(code []byte, text *[]string, f *frame) []byte {
 	return code
 }
 
-// open starts what begins at s[i] in code, if anything does: a string, a comment, a regular
-// expression. It returns where to go on from, ok if it consumed something, or -1 for a
-// comment to the end of the line.
 func (l *lx) open(s string, i int, code *[]byte, sig func() byte) (int, bool) {
 	c := s[i]
 	next := byte(0)
@@ -413,7 +374,7 @@ func (l *lx) open(s string, i int, code *[]byte, sig func() byte) (int, bool) {
 		case c == '"':
 			return str(i, `"`, false, true)
 		}
-	default: // typescript, javascript
+	default:
 		switch {
 		case c == '/' && next == '/':
 			return -1, false
@@ -435,15 +396,11 @@ func (l *lx) open(s string, i int, code *[]byte, sig func() byte) (int, bool) {
 	return i, false
 }
 
-// pyString starts a Python string whose prefix begins at start and quote at q: a triple
-// quote may span lines, and one that opens a statement is a docstring.
 func (l *lx) pyString(s string, start, q int, code *[]byte, sig func() byte) (int, bool) {
 	prefix := strings.ToLower(s[start:q])
 	raw := strings.Contains(prefix, "r")
 	quote := s[q : q+1]
 	if strings.HasPrefix(s[q:], strings.Repeat(quote, 3)) {
-		// A docstring opens its line, after a def, a class or nothing, not inside an
-		// expression the line before left open or a run of strings.
 		doc := sig() == 0 && strings.IndexByte("([{,=+%\"'", l.last) < 0
 		l.stack = append(l.stack, frame{kind: kString, close: strings.Repeat(quote, 3), raw: raw, multi: true, doc: doc, piece: l.n})
 		return q + 3, true
@@ -452,8 +409,6 @@ func (l *lx) pyString(s string, start, q int, code *[]byte, sig func() byte) (in
 	return q + 1, true
 }
 
-// regexAfter reports whether a "/" after code starts a regular expression rather than
-// dividing: it follows an operator, an opening bracket, a keyword, or nothing.
 func regexAfter(code []byte, sig, lineBefore byte) bool {
 	if sig == 0 {
 		sig = lineBefore
@@ -476,8 +431,6 @@ func regexAfter(code []byte, sig, lineBefore byte) bool {
 	return false
 }
 
-// regexEnd is where the regular expression starting at s[i] ends, past its flags, or 0 if it
-// does not end on the line (and so the "/" divides).
 func regexEnd(s string, i int) int {
 	class := false
 	for j := i + 1; j < len(s); j++ {
@@ -499,7 +452,6 @@ func regexEnd(s string, i int) int {
 	return 0
 }
 
-// unescape is how an escaped character reads: a newline or tab as a space, a quote as itself.
 func unescape(c byte) []byte {
 	switch c {
 	case 'n', 'r', 't':

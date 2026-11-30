@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// Disconnect puts back what each key held before terma, removes what terma added, and
-// leaves alone a key someone has edited since.
 func TestJournalRestoresOnlyWhatTermaStillOwns(t *testing.T) {
 	t.Parallel()
 	existing := map[string]string{"A": "theirs", "EDITED": "before"}
@@ -30,8 +28,6 @@ func TestJournalRestoresOnlyWhatTermaStillOwns(t *testing.T) {
 	}
 }
 
-// A reconnect keeps the value from before terma, so the eventual disconnect restores
-// that and not an intermediate terma value; an edit made since is what gets restored.
 func TestJournalCarriesThePreTermaValueAcrossReconnects(t *testing.T) {
 	t.Parallel()
 	first := NewJournal("agent", "/cfg", map[string]string{"A": "theirs", "B": "theirs"},
@@ -72,8 +68,6 @@ func TestJournalSaveLoadDelete(t *testing.T) {
 	}
 }
 
-// A backup is private whatever the original's mode, and a second connect keeps the
-// first backup unless asked to replace it.
 func TestBackupFile(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "settings.json")
@@ -118,8 +112,6 @@ func TestSignals(t *testing.T) {
 	}
 }
 
-// The helper script carries the key and nothing a shell would interpret; a key that
-// could break out of it is refused.
 func TestHeadersHelper(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

@@ -14,24 +14,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// errServerKeyProfileMoved is a server-key profile that changed while its routing state
-// was being written for it: nothing is written, and the next run reads it anew.
 var errServerKeyProfileMoved = errors.New("the server-key profile changed while its routing state was written")
 
-// migrateServerKeyRouting gives every server-key profile an earlier terma set up the
-// routing state this one routes by, and returns the files it wrote. An earlier terma kept
-// such a profile's team in config.json, its key in keys.json and its policy in
-// policies/<team>.json, and collected from those alone; this one collects nothing without
-// routing/<profile>.json, which only `terma setup` wrote, so a headless machine would stop
-// collecting when it updated, with only `terma doctor` to say so.
-//
-// It runs where an update lands (refresh.Refresher: `terma update`, the relay's own
-// update, the first command under a newer release) and as a relay of this build starts
-// (writeServerKeyRouting), never from a hook: a hook only reads the routing state, and
-// goes on failing closed without one. It reads what is on this machine and nothing else,
-// so it signs in to nothing. Like setup's own first routing state, one is written only
-// while no relay of an earlier build can be running (daemon.WithRoutingRelayGate), and only
-// a machine with a profile to migrate takes that gate, which stops a running relay.
 func (app *App) migrateServerKeyRouting(context.Context) ([]string, error) {
 	names := app.serverKeyProfilesToMigrate()
 	if len(names) == 0 {
@@ -46,9 +30,6 @@ func (app *App) migrateServerKeyRouting(context.Context) ([]string, error) {
 	return wrote, err
 }
 
-// serverKeyProfilesToMigrate are the profiles migrateServerKeyProfile would write a routing
-// state for now: none on a machine that needs no migration, which is every one but a
-// server-key machine on its first run of this build.
 func (app *App) serverKeyProfilesToMigrate() []string {
 	if app.stateDir == "" {
 		return nil
@@ -73,8 +54,6 @@ func (app *App) serverKeyProfilesToMigrate() []string {
 	return names
 }
 
-// writeServerKeyRouting migrates each of the profiles names and returns the files it
-// wrote. Its caller holds the relay's lock, or is the relay that holds it.
 func (app *App) writeServerKeyRouting(names []string) ([]string, error) {
 	var wrote []string
 	var errs []error
@@ -89,12 +68,6 @@ func (app *App) writeServerKeyRouting(names []string) ([]string, error) {
 	return wrote, errors.Join(errs...)
 }
 
-// serverKeyTeam is the one team the server-key profile name collects for, with the policy
-// an earlier terma validated for it, as setup's own first routing state would hold it
-// (useServerKey): false unless the profile is signed in with a server key for the
-// environment it is in, the key is on file, and the stored policy was fetched for that
-// team, in that organization and environment. A key the keychain will not give up now is
-// taken as not on file, and the next run asks again.
 func (app *App) serverKeyTeam(name string) (routing.Team, bool) {
 	cfg, err := app.loadProfileConfig(name)
 	if err != nil || !cfg.ServerKeySignIn || cfg.Team == "" || cfg.OrganizationID == "" || cfg.AuthURL == "" || cfg.AuthURL != cfg.ServerKeyAuthURL {
@@ -107,19 +80,12 @@ func (app *App) serverKeyTeam(name string) (routing.Team, bool) {
 	if key, err := keystore.Get(app.dir, cfg.Team); err != nil || !serverkey.Is(key) {
 		return routing.Team{}, false
 	}
-	// Only a personal organization may collect everything, as setup holds a server key's team to.
 	if pol.Global() {
 		pol.Mode, pol.Repositories = config.ModeRepo, nil
 	}
 	return routing.Team{OrganizationID: cfg.OrganizationID, AuthURL: cfg.AuthURL, TeamID: cfg.Team, Policy: pol}, true
 }
 
-// migrateServerKeyProfile writes the one-team, no-person routing state of the server-key
-// profile name when it has none, as `TERMA_API_KEY=… terma setup` does, and reports the
-// file it wrote. A profile that is not such a profile, or already has a routing state, is left as
-// it is: so is one whose state cannot be read, which stays failing closed until setup
-// replaces it. The state is created under its lock only if there is still none
-// (routing.Create), and only while the profile still names the same server-key team.
 func (app *App) migrateServerKeyProfile(name string) (string, bool, error) {
 	target, ok := app.serverKeyTeam(name)
 	if !ok {

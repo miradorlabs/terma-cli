@@ -13,7 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// configView has no field for the API key, only which credential type is in play.
 type configView struct {
 	Profile          string `json:"profile"`
 	ConfigFile       string `json:"config_file"`
@@ -114,7 +113,6 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				return err
 			}
 
-			// By name: a map's order changes from run to run.
 			rows := make([][]string, 0, len(file.Profiles))
 			for _, name := range slices.Sorted(maps.Keys(file.Profiles)) {
 				marker := " "

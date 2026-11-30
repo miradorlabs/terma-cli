@@ -1,22 +1,4 @@
 // Terma telemetry plugin for OpenCode.
-//
-// Installed by `terma setup` into OpenCode's plugins directory, where OpenCode loads it at
-// startup; `terma teardown` removes it. Do not edit: the next setup or update rewrites it.
-// CONFIG below is the only part that differs per machine.
-//
-// What it does: turns OpenCode's own record of a session into OpenTelemetry (one span per
-// model call, one per tool call, a log record per prompt and per title) and posts it as
-// OTLP/JSON to terma's relay. Claiming a session for a repository and reporting file edits
-// are handed to `terma hook <event>`, where the logic lives. It changes no request and reads
-// no response.
-//
-// One file serves both majors: OpenCode 1 calls `server`, OpenCode 2 calls `setup`, and
-// both translate into the same emitter, so both send the same wire. OpenCode 2 evaluates
-// the module once per directory, so everything the plugin keeps is data in one object on
-// globalThis, shared by every copy; a copy evaluated later works on it with its own code.
-//
-// Dependency-free on purpose. OpenCode loads directory plugins without installing
-// anything for them, so this file uses only what Bun and Node ship.
 
 const CONFIG = null /* terma:config */
 
@@ -25,60 +7,26 @@ import { existsSync, readFileSync } from "node:fs"
 import { spawn, execFile } from "node:child_process"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 
-// --- limits -------------------------------------------------------------------------
-
-// Every rule here that runs on the clock, and why:
-// - BATCH_DELAY_MS: a batch leaves this long after its first item, so a quiet session still sends.
-// - post's back-off (1 s, doubling, MAX_RETRIES times) and HEADERS_TTL_MS: a relay may restart.
-// - HOOK_TIMEOUT_MS, HOOK_KILL_GRACE_MS: a hung hook is ended, so its session's queue moves on.
-// - HOOK_QUEUE_WAIT_MS: a hook's caller stops waiting once the hook has waited this long for its
-//   turn in the hook queue.
-// - MISSING_RETRY_MS: a terma that could not be run is not tried again on every hook.
-// - RECORD_WAIT_MS: a session with no record is given up on (goes dark), not held forever.
-// - At exit, one after another: the entry's session queues get EXIT_QUEUE_MS, the hooks still
-//   running HOOK_TIMEOUT_MS, the flush EXIT_FLUSH_MS, OpenCode 1's log LOG_SETTLE_MS.
-// - update() stamps what follows a move 1 ms after its claim, so none of it sorts before the claim.
-
-// Bodies are bounded so a single reply or tool result cannot make an export enormous.
 const MAX_TEXT = 64 * 1024
 const MAX_TOOL_CONTENT = 16 * 1024
 const MAX_TOOL_TITLE = 512
 const MAX_ERROR = 1024
-// The exporter batches: this many items, or this long after the first, whichever first.
 const BATCH_SIZE = 64
 const BATCH_DELAY_MS = 3000
 const MAX_RETRIES = 5
-// Batches waiting while the relay does not answer; the oldest go first, so a long-running
-// server cannot grow the queue forever.
 const MAX_PENDING_BATCHES = 32
-// What waits is bounded in bytes as well as in number.
 const MAX_PENDING_BYTES = 8 * 1024 * 1024
-// The headers helper is re-run this often, matching Claude Code's cadence.
 const HEADERS_TTL_MS = 29 * 60 * 1000
-// A session's hooks run one at a time; a hung one is terminated so its queue keeps moving.
 const HOOK_TIMEOUT_MS = 2000
 const HOOK_KILL_GRACE_MS = 250
 const MAX_HOOK_QUEUE = 64
-// How long a hook may wait in its session's hook queue before its caller stops waiting: a
-// prompt held for its session's claim waits a bounded time.
 const HOOK_QUEUE_WAIT_MS = 10000
-// A terma that could not be run is tried again this long after the last attempt.
 const MISSING_RETRY_MS = 60 * 1000
-// OpenCode 1 writes its log about once a second and drops what is unwritten when it exits:
-// a process that ends sooner than this after terma's warning would lose it.
 const LOG_SETTLE_MS = 1500
-// How long the exit waits for what is still queued to be sent: a relay that is down must
-// not hold OpenCode open.
 const EXIT_FLUSH_MS = 4000
-// The longest the exit waits for its sessions' queued work.
 const EXIT_QUEUE_MS = 8000
-// How long a session waits for its record before it is given up on (fail closed).
 const RECORD_WAIT_MS = 5000
-// What the plugin remembers is bounded, so a long-running server cannot grow it forever;
-// only the ids of sessions that went dark are kept for good (see darken).
 const MAX_SESSIONS = 512
-// Who opened whom is remembered far longer than a session is kept, so a family holds
-// together on a long-running server (see parents).
 const MAX_PARENTS = 65536
 const MAX_EVENTS = 8192
 const MAX_PER_SESSION = 1024
@@ -87,22 +35,13 @@ const MAX_SMALL = 256
 const SCOPE = { name: "terma-opencode", version: "2" }
 const DEFAULT_HOOK = ["terma", "hook"]
 const EDIT_TOOLS = new Set(["write", "edit", "apply_patch", "patch"])
-// OpenCode 1's own tools whose names could pass for <server>_<tool>.
 const BUILTIN_UNDERSCORE_TOOLS = new Set(["apply_patch", "plan_enter", "plan_exit"])
-// OpenCode 1.x names the placeholder this way until the title call answers.
 const PLACEHOLDER_TITLE = /^New session - \d{4}-\d{2}-\d{2}T/
 const RULE_REFUSAL = "The user has specified a rule which prevents"
 
-// --- state --------------------------------------------------------------------------
-
-// The one shared object. Data, promises and the resolvers of those promises only: a later
-// copy of this file (OpenCode 2 evaluates one per directory, and again after a rewrite) must
-// be able to work on it with its own functions, so nothing in it does a copy's work.
-// A change to its shape bumps the number in the key, so a copy never reads another shape.
 const KEY = Symbol.for("terma.opencode.state/2")
 const state = (globalThis[KEY] ??= newState())
 
-// This copy's entry loggers; a missing terma is reported through the newest.
 const loggers = []
 
 function newState() {
@@ -112,12 +51,11 @@ function newState() {
       spans: [],
       records: [],
       timer: null,
-      // Batches waiting to be sent, oldest first: { cfg, sends: [[path, payload]], items, bytes }.
       batches: [],
-      pendingBytes: 0, // the bytes of the batches waiting
+      pendingBytes: 0,
       draining: false,
-      inflight: Promise.resolve(), // resolves once the batches queued so far are sent or given up on
-      dropped: 0, // items in batches dropped while the relay did not answer
+      inflight: Promise.resolve(),
+      dropped: 0,
       droppedWarned: false,
       headers: null,
       headersAt: 0,
@@ -126,17 +64,11 @@ function newState() {
       missing: false,
       missingAt: 0,
       warned: false,
-      // Every hook queue with a hook waiting or running, sessions that left the map included.
       running: new Set(),
-      // The queue of hooks that name no session this process keeps.
       unowned: { hookQueue: Promise.resolve(), hookPending: 0 },
     },
     sessions: new Map(),
-    // The ids of sessions that went dark, kept for good: a session that has ended or been
-    // forgotten still keeps what is below it dark.
     dark: new Set(),
-    // session id -> the id of the session that opened it, for every subagent seen: a family
-    // is walked through this, never through sessions, which are forgotten when idle.
     parents: new Map(),
     seenEvents: new Set(),
     owners: 0,
@@ -163,8 +95,6 @@ function settings(raw) {
   }
 }
 
-// configure makes this evaluation's CONFIG the one every copy uses. What is queued leaves
-// with the destination it was collected for, and a refresh that moved terma gets a retry.
 function configure(st, raw) {
   const next = settings(raw)
   const route = (c) => JSON.stringify([c.endpoint, c.headers, c.headersHelper, c.hookCommand])
@@ -190,9 +120,6 @@ function remember(coll, key, value, max = MAX_PER_SESSION) {
   while (coll.size > max) coll.delete(coll.keys().next().value)
 }
 
-// fresh is whether this process has not handled the event yet: an event can reach it more
-// than once (OpenCode 2 sends every event to every directory's subscription). An event
-// with no id is never dropped.
 function fresh(event) {
   const id = event?.id
   if (typeof id !== "string" || !id) return true
@@ -208,10 +135,6 @@ function sleep(ms, unref = false) {
   })
 }
 
-// --- ids and encoding ---------------------------------------------------------------
-
-// Trace and span ids are derived, not random: the same session always maps to the same
-// trace and the same call to the same span, so a redelivered export dedups downstream.
 function sha(s) {
   return createHash("sha256").update(s).digest("hex")
 }
@@ -221,8 +144,6 @@ function traceId(sessionID) {
 function spanId(kind, id) {
   return sha("terma-opencode-span:" + kind + ":" + id).slice(0, 16)
 }
-// qualify names a tool call by its assistant message: some providers number their call ids
-// per response (call_0, call_1), so the provider's id alone repeats within a session.
 function qualify(messageID, callID) {
   return String(messageID ?? "") + ":" + String(callID ?? "")
 }
@@ -240,7 +161,6 @@ function truncate(s, max) {
   return s.length > max ? s.slice(0, max) + "…" : s
 }
 
-// attr renders one OTLP attribute; unsupported or empty values are dropped.
 function attr(key, value) {
   if (value === undefined || value === null || value === "") return null
   switch (typeof value) {
@@ -269,8 +189,6 @@ function attrs(obj) {
   return out
 }
 
-// --- exporter -----------------------------------------------------------------------
-
 function exportItem(kind, item) {
   const ex = state.exporter
   ex[kind].push(item)
@@ -280,16 +198,9 @@ function exportItem(kind, item) {
   }
   if (ex.timer) return
   ex.timer = setTimeout(flush, BATCH_DELAY_MS)
-  // Never keep the process alive for a pending export.
   ex.timer.unref?.()
 }
 
-// flush queues everything collected as one batch, its request bodies built now with the
-// config in force, and returns a promise that resolves once every batch queued so far is sent
-// or given up on. One drain sends them in order, so two sends never race, and a failed batch
-// is retried with the same bytes. While the relay does not answer, the oldest waiting batches
-// are dropped, past MAX_PENDING_BATCHES or MAX_PENDING_BYTES; the newest is never dropped for
-// its size alone.
 function flush() {
   const ex = state.exporter
   if (ex.timer) {
@@ -328,9 +239,6 @@ function flush() {
   return ex.inflight
 }
 
-// drain sends the waiting batches one at a time, front first, until none is left, each
-// batch's requests in order. A batch leaves the queue, and its bytes the count, as it is
-// sent, so the one in flight is never the one dropped.
 async function drain(ex) {
   try {
     while (ex.batches.length > 0) {
@@ -357,22 +265,17 @@ async function post(cfg, path, payload) {
       })
       await res.arrayBuffer().catch(() => {})
       if (res.ok) return
-      // A rejected credential will not fix itself by retrying; a 5xx or 429 might.
       if (res.status === 401 || res.status === 403) {
         if (state.config === cfg) state.exporter.headers = null
         return
       }
       if (res.status < 500 && res.status !== 429) return
     } catch {
-      // Network error: retry below.
     }
     if (attempt < MAX_RETRIES) await sleep(Math.min(30000, 1000 * 2 ** attempt))
   }
 }
 
-// authHeaders runs the helper script (the key never sits in this file) or falls back to
-// inline headers. Only the config in force is cached: a batch collected under an earlier
-// one leaves with that one's headers.
 async function authHeaders(cfg) {
   const ex = state.exporter
   const current = state.config === cfg
@@ -398,21 +301,6 @@ async function authHeaders(cfg) {
   return headers
 }
 
-// --- hook runner --------------------------------------------------------------------
-
-// runHook hands an event to `terma hook <event>` on a queue: the session's own (a FIFO, so
-// its claim always finishes before its other hooks) or, for a session this process does
-// not keep, state.hooks.unowned. Queues do not wait for each other. A hook's limit is
-// HOOK_TIMEOUT_MS, counted from its turn. What can happen to a hook, and what its caller
-// gets:
-//   runs and exits 0                         true
-//   runs and exits non-zero                  false
-//   waits past HOOK_QUEUE_WAIT_MS for its    false then; it still runs in its turn
-//   turn
-//   runs past its limit                      false; it is ended with its process group, and
-//                                            its queue moves on once it is gone
-//   queue full (MAX_HOOK_QUEUE) or terma     false at once; it is not started
-//   cannot be run
 function runHook(lane, event, payload) {
   const h = state.hooks
   if (termaMissing() || lane.hookPending >= MAX_HOOK_QUEUE) return Promise.resolve(false)
@@ -440,7 +328,6 @@ function runHook(lane, event, payload) {
   lane.hookPending++
   h.running.add(lane)
   const slot = lane.hookQueue.then(() => {
-    // Its turn: the run limit starts now, not when it was queued.
     clearTimeout(queued)
     if (!settled) running = giveUp(HOOK_TIMEOUT_MS + HOOK_KILL_GRACE_MS + 500)
     return spawnHook(argv, event, payload)
@@ -480,9 +367,6 @@ function spawnHook(argv, event, payload) {
         resolveExit()
       }
     }
-    // The hook leads a process group of its own, so the group is signalled: a child of the
-    // hook (git) ends with it. Where there is no group, or it cannot be signalled, the hook
-    // alone is.
     const sendKill = (sig) => {
       try {
         if (grouped && child.pid > 1) return void process.kill(-child.pid, sig)
@@ -510,11 +394,6 @@ function spawnHook(argv, event, payload) {
     }, HOOK_TIMEOUT_MS)
     timer.unref?.()
     try {
-      // In a process group of its own: OpenCode 2 signals the group a tool step ran in when
-      // the step ends, which killed a hook started for that step (a file edit, the idle
-      // hook that starts the flush) wherever terma took longer than that to start. Windows
-      // has no process groups: before OpenCode is supported there, decide how a hook is kept
-      // apart from the step's signals and how a hung hook's children are ended.
       child = spawn(argv[0], [...argv.slice(1), event], { stdio: ["pipe", "ignore", "ignore"], detached: grouped })
       child.on("spawn", termaFound)
       child.on("error", (err) => {
@@ -537,9 +416,6 @@ function spawnHook(argv, event, payload) {
   return { result, exit }
 }
 
-// termaLost stops every further hook for a while and says so once per config, in
-// OpenCode's own log: a session nobody claimed must not be exported, and a person should
-// learn why nothing arrives. The first hook after MISSING_RETRY_MS tries terma again.
 function termaLost(command, code) {
   const h = state.hooks
   h.missing = true
@@ -552,33 +428,28 @@ function termaLost(command, code) {
   } catch {}
 }
 
-// termaFound clears a missing terma once a hook starts again. Sessions that went dark
-// while it was missing stay dark; sessions seen from now on are claimed as usual.
 function termaFound() {
   state.hooks.missing = false
   state.hooks.missingAt = 0
 }
 
-// termaMissing is whether hooks are off now: terma could not be run, recently.
 function termaMissing() {
   const h = state.hooks
   return h.missing && Date.now() - h.missingAt < MISSING_RETRY_MS
 }
 
-// --- sessions -----------------------------------------------------------------------
-
 function newSession(id, owner) {
   return {
     id,
     known: false,
-    latest: null, // a record that arrived before the first one was applied
-    recordArrived: null, // resolves firstSight's wait when a record arrives before the session is known
-    first: null, // the session's first sight (its record and its claim), as a promise
+    latest: null,
+    recordArrived: null,
+    first: null,
     parentID: "",
     directory: "",
-    askedDirectory: "", // the directory most recently moved to, applied or still queued
-    movedAt: 0, // when the last move's claim finished; nothing after it is stamped earlier
-    claimedAt: 0, // when this process's first claim of the session finished, likewise
+    askedDirectory: "",
+    movedAt: 0,
+    claimedAt: 0,
     version: "",
     created: 0,
     title: "",
@@ -586,26 +457,23 @@ function newSession(id, owner) {
     lastTitleTime: 0,
     queue: Promise.resolve(),
     busy: 0,
-    hookQueue: Promise.resolve(), // its hooks, one at a time, in the order they were asked for
+    hookQueue: Promise.resolve(),
     hookPending: 0,
     claimed: false,
     dark: false,
     policy: {},
     owner,
-    messages: new Map(), // messageID -> { parentID, created, copied }
-    texts: new Map(), // messageID -> Map(partID -> text), first-seen order
+    messages: new Map(),
+    texts: new Map(),
     doneCalls: new Set(),
     doneTools: new Set(),
-    asked: new Map(), // permission request id -> qualified call id
+    asked: new Map(),
     rejected: new Set(),
     pendingTitle: null,
-    entry: {}, // an entry point's own per-session data
+    entry: {},
   }
 }
 
-// sight is called for every hook and event that names a session, before anything else.
-// The first time a process sees a session, its queue starts with "get the record, then
-// claim", so everything the session sends waits, in order, behind its claim.
 function sight(sessionID, { record, fetch, owner } = {}) {
   if (typeof sessionID !== "string" || !sessionID) return null
   let s = state.sessions.get(sessionID)
@@ -616,7 +484,6 @@ function sight(sessionID, { record, fetch, owner } = {}) {
     if (record) s.latest = record
     s.first = run(s, () => firstSight(s, fetch))
   } else {
-    // Kept in order of last use, so prune drops the session idle longest.
     state.sessions.delete(sessionID)
     state.sessions.set(sessionID, s)
     if (record) {
@@ -642,10 +509,6 @@ function prune() {
 
 async function firstSight(s, lookup) {
   let rec = s.latest
-  // No record yet: wait, RECORD_WAIT_MS at most, for OpenCode's answer to the lookup or an
-  // event that carries one, whichever first; an answer with no record does not end the wait,
-  // and an event's record wins. Without one the session's directory and parent are unknown,
-  // so it is never claimed and never exported.
   if (!rec) {
     let timer
     let fetched = null
@@ -672,54 +535,37 @@ async function firstSight(s, lookup) {
   s.version = str(rec.version)
   s.created = num(rec.created) ?? 0
   const titled = (s.title = str(rec.title))
-  // Seen now, before the claim, as OpenCode 2's lookup does.
   const titleSeenAt = Date.now()
   s.policy = repoPolicy(s.directory)
   s.claimed = await runHook(s, "opencode-session-start", base(s))
-  // The claim starts this process's run of the session: nothing of it is stamped before it,
-  // so the relay files it under this claim.
   s.claimedAt = Date.now()
-  // A timeout or a refusal is not fatal: the relay holds an unclaimed session and the
-  // next prompt claims it again. A terma that cannot be run is.
   if (!s.claimed && termaMissing()) {
     darken(s)
     return
   }
-  // The title the session came with, which is what titles a resumed session. One that
-  // arrived during the claim is not sent here: it has its own place in the queue, behind
-  // whatever was queued before it.
   if (!s.parentID && isRealTitle(titled)) {
     s.sentTitle = titled
     emitTitle(s, titled, titleSeenAt)
   }
 }
 
-// adopt notes which session opened s, on the session and in parents.
 function adopt(s, parentID) {
   s.parentID = parentID
   if (parentID && parentID !== s.id) remember(state.parents, s.id, parentID, MAX_PARENTS)
 }
 
 function update(s, rec) {
-  // Compared with the last move asked for, not the last one applied: a move back while an
-  // earlier move still waits in the queue is a move too.
   if (rec.directory && rec.directory !== (s.askedDirectory || s.directory)) {
-    // A session that moved is under the policy of the repository it is in now. The move
-    // takes its place in the queue: what was said before it leaves under the old one.
     const directory = rec.directory
     s.askedDirectory = directory
     run(s, async () => {
       s.directory = directory
       s.policy = repoPolicy(directory)
-      // The relay files a record under the claim in force at its time: claim the session
-      // in its new directory before anything more of it leaves, and stamp nothing earlier.
-      // If the move claim fails, the relay still holds the previous directory's claim:
-      // darken the session rather than risk routing new records to the old organization.
       if (!(await runHook(s, "opencode-prompt", base(s)))) {
         darken(s)
         return
       }
-      s.movedAt = Date.now() + 1 // strictly after the claim, never the same millisecond
+      s.movedAt = Date.now() + 1
     })
   }
   if (rec.parentID) adopt(s, rec.parentID)
@@ -730,8 +576,6 @@ function update(s, rec) {
   }
 }
 
-// run appends fn to the session's queue. Everything a session emits or calls goes through
-// it. Whether the session may still send is decided when fn runs, not when it was queued.
 function run(s, fn) {
   if (!s) return Promise.resolve()
   s.busy++
@@ -739,7 +583,6 @@ function run(s, fn) {
     try {
       if (!blocked(s)) await fn()
     } catch {
-      // A telemetry failure must never surface in the agent.
     } finally {
       s.busy--
     }
@@ -752,14 +595,11 @@ function blocked(s) {
   return s.dark || isDark(s)
 }
 
-// darken gives up on a session that could not be claimed: nothing of it is exported.
 function darken(s) {
   s.dark = true
   state.dark.add(s.id)
 }
 
-// isDark is whether a session, or one above it, went dark (never given its record, or
-// never claimed for want of terma): what is below it derives from it, so it stays dark too.
 function isDark(s) {
   let id = s.id
   for (let i = 0; i < 16 && id; i++) {
@@ -769,8 +609,6 @@ function isDark(s) {
   return false
 }
 
-// repoPolicy reads the repository's own overlay (.opencode/terma.json at the root of the
-// session's checkout): which signals ship from it, and whether content is captured.
 function repoPolicy(directory) {
   if (!directory) return {}
   let root = directory
@@ -791,7 +629,6 @@ function repoPolicy(directory) {
     if (typeof local.includeToolContent === "boolean") out.includeToolContent = local.includeToolContent
     return out
   } catch {
-    // No local policy, or one this plugin cannot read: the global settings stand.
     return {}
   }
 }
@@ -809,10 +646,6 @@ function policyOf(s) {
 function isRealTitle(t) {
   return typeof t === "string" && t.trim() !== "" && !PLACEHOLDER_TITLE.test(t)
 }
-
-// --- emitter ------------------------------------------------------------------------
-//
-// The only place a wire name appears. Entries call these from inside run(session, ...).
 
 function base(s) {
   return { session_id: s.id, cwd: s.directory, parent_session_id: s.parentID || undefined }
@@ -843,9 +676,6 @@ function emitRecord(s, name, body, extra, time) {
   })
 }
 
-// call is one model call: c = { id, kind?, messageID?, turn?, model, provider, agent?,
-// start, end, tokens?: { input, output, reasoning, cacheRead, cacheWrite }, cost?,
-// finish?, text?, error?: { type, message }, compactionReason? }.
 function call(s, c) {
   const p = policyOf(s)
   const a = {
@@ -853,15 +683,12 @@ function call(s, c) {
     "opencode.call.id": c.id,
     "opencode.call.kind": c.kind,
     "opencode.message.id": c.messageID,
-    // An auxiliary call (title, compaction) belongs to no turn.
     "opencode.parent_message.id": c.kind ? undefined : c.turn,
     "gen_ai.request.model": c.model,
     "gen_ai.provider.name": c.provider,
     "opencode.agent": c.agent,
     "opencode.compaction.reason": c.compactionReason,
   }
-  // A failed call reports what it was billed, and nothing where it was billed nothing:
-  // OpenCode gives a call that never reached the model zeros, which are not a usage.
   const used = c.error ? (v) => (num(v) > 0 ? v : undefined) : num
   const t = c.tokens ?? {}
   a["gen_ai.usage.input_tokens"] = used(t.input)
@@ -872,13 +699,11 @@ function call(s, c) {
   a["gen_ai.usage.total_cost"] = used(c.cost)
   if (c.error) {
     a["error.type"] = c.error.type
-    // A provider's error can quote a prompt or a tool's arguments.
     if (p.includePrompts && p.includeToolContent) a["opencode.error.message"] = truncate(str(c.error.message), MAX_ERROR)
   } else {
     a["gen_ai.response.finish_reasons"] = typeof c.finish === "string" ? c.finish : undefined
     const text = str(c.text)
     if (text) {
-      // The length always ships, so a reply withheld by policy still counts as one.
       a["opencode.completion.length"] = text.length
       if (p.includePrompts) a["gen_ai.completion"] = truncate(text, MAX_TEXT)
     }
@@ -894,9 +719,6 @@ function call(s, c) {
   })
 }
 
-// tool is one tool call that ended, including one that never ran: t = { messageID, callID,
-// name, turn?, start, end, status, denial?, exitCode?, input?, output?, title?, files?,
-// mcp?: { server, tool }, subagentSession? }.
 function tool(s, t) {
   const p = policyOf(s)
   const id = qualify(t.messageID, t.callID)
@@ -930,21 +752,14 @@ function tool(s, t) {
     attributes: attrs({ ...a, ...common(s) }),
     status: t.status === "completed" ? { code: 1 } : { code: 2 },
   })
-  // The touch names the call, so the platform joins it to this span; only a completed
-  // edit changed a file. The hook has its own policy, so it runs whatever content says.
   if (EDIT_TOOLS.has(t.name) && t.status === "completed" && files.length > 0) {
     runHook(s, "opencode-file-edit", { ...base(s), tool: t.name, tool_call_id: id, files })
   }
 }
 
-// prompt is one prompt: p = { messageID, text, agent?, model?, provider?, time? }. No
-// prompt text ever goes to a hook.
 function prompt(s, pr) {
   const text = str(pr.text)
-  // No earlier than the session's claim or its last move: the relay files a record by its
-  // time, under the claim in force then.
   const floor = Math.max(s.claimedAt ?? 0, s.movedAt)
-  // A prompt OpenCode gave no time is stamped now, never back at the floor.
   const time = floor ? Math.max(num(pr.time) ?? Date.now(), floor) : pr.time
   emitRecord(s, "opencode.user_prompt", policyOf(s).includePrompts ? truncate(text, MAX_TEXT) : "", {
     "opencode.message.id": pr.messageID,
@@ -956,18 +771,12 @@ function prompt(s, pr) {
   runHook(s, "opencode-prompt", base(s))
 }
 
-// title records a root session's new title: never the placeholder, never for a subagent
-// (its title would replace the parent's), never the same text twice in a row.
 function title(s, t) {
   if (s.parentID || !isRealTitle(t.title) || t.title === s.sentTitle) return
   s.sentTitle = t.title
   emitTitle(s, t.title, t.time)
 }
 
-// emitTitle stamps the moment the plugin saw the title, made strictly later than the
-// session's previous title, so two titles of a session never share an identity, and no
-// earlier than its last move, as a prompt is. Not held to the claim: the relay judges a
-// title seen before it by the time it was seen.
 function emitTitle(s, text, time) {
   const at = Math.max(num(time) ?? Date.now(), s.lastTitleTime + 1, s.movedAt)
   s.lastTitleTime = at
@@ -996,17 +805,11 @@ function end(s, reason) {
   if (state.sessions.get(s.id) === s) state.sessions.delete(s.id)
 }
 
-// endUnknown ends a session this process never kept, as when an old one is deleted from a
-// list: it is not claimed, titled or exported, only ended.
 function endUnknown(rec, reason) {
   if (isDark(rec)) return
   runHook(state.hooks.unowned, "opencode-session-end", { session_id: rec.id, cwd: rec.directory, reason })
 }
 
-// shutdown sends the pending title call of every session this entry first saw, then waits
-// in three steps, each with its own limit: for those sessions' queues (EXIT_QUEUE_MS, 8 s),
-// for the hooks still running, any entry's (HOOK_TIMEOUT_MS and the kill grace, 2.25 s),
-// and for the flush (EXIT_FLUSH_MS, 4 s). At worst the exit is held for their sum, about 14 s.
 async function shutdown(owner) {
   const now = Date.now()
   for (const s of state.sessions.values()) {
@@ -1025,29 +828,6 @@ async function shutdown(owner) {
   await Promise.race([flush(), sleep(EXIT_FLUSH_MS, true)])
 }
 
-// --- where things leave -------------------------------------------------------------
-//
-// Where anything leaves. "queued" is a step of the session's queue (run), where a session
-// that went dark is skipped.
-//   a model or tool call's span        queued
-//   a prompt or title record           queued; its time is held to the claim and last move
-//   the file-edit, prompt, idle and    queued, from the step that sends what they belong to;
-//   session-end hooks                  they carry no content
-//   the claim (session-start hook)     the queue's first step; nothing precedes it
-//   a move's claim (prompt hook)       the move's turn in the session's queue (update)
-//   the end of a session never kept    its own hook queue; an id and a folder only
-// The OpenCode 2 entry (setup) sends through the same functions, from:
-//   every event of a session           queued (handle2), and so every span, title and hook
-//                                      an event brings
-//   the prompt, title, side-question   queued
-//   and compaction hooks, a code-mode
-//   call's end
-//   the title its record brings when   queued at the end of the queue, not with the claim:
-//   first looked up                    the lookup can answer after later events were queued
-//   a deleted session never kept       the end of a session never kept, above
-
-// --- OpenCode 1 entry ---------------------------------------------------------------
-
 function recordOf(info) {
   if (!info || typeof info !== "object" || typeof info.id !== "string" || !info.id) return null
   return {
@@ -1060,11 +840,9 @@ function recordOf(info) {
   }
 }
 
-// The files a file tool read or changed, absolute.
 function filesOf1(s, name, st) {
   let list = []
   if (name === "read" || name === "write" || name === "edit") list = [st.input?.filePath]
-  // A patch that moves a file wrote the new path and removed the old one.
   else if (name === "apply_patch" && Array.isArray(st.metadata?.files)) list = st.metadata.files.flatMap((f) => [f?.filePath, f?.movePath])
   const files = list
     .filter((f) => typeof f === "string" && f)
@@ -1072,11 +850,6 @@ function filesOf1(s, name, st) {
   return [...new Set(files)]
 }
 
-// OpenCode 1 names an MCP tool <server>_<tool>, the server's name with anything but
-// letters, digits, "-" and "_" made "_". Each name is tried as configured, as OpenCode
-// writes it, and with every non-alphanumeric made "_"; the longest match wins, then the
-// earlier form. OpenCode's own tools are never a server's. servers is the names the
-// tool's own directory configured.
 function mcpOf1(name, servers) {
   if (BUILTIN_UNDERSCORE_TOOLS.has(name)) return undefined
   let best = null
@@ -1092,10 +865,6 @@ function mcpOf1(name, servers) {
   return best ? { server: best.server, tool: name.slice(best.prefix.length + 1) } : undefined
 }
 
-// entry1 is a session's OpenCode 1 data, made once with its whole shape: steps, the
-// assistant messages a model step was seen for; prompts, the user messages that were real
-// prompts; lastPrompt, the last real prompt's id, the turn a self-started message joins;
-// subagents, the session each task call opened, by qualified call id.
 function entry1(s) {
   const e = s.entry
   if (!e.steps) {
@@ -1107,9 +876,6 @@ function entry1(s) {
   return e
 }
 
-// The turn a message belongs to is the prompt that opened it. OpenCode also starts turns
-// itself, under a user message no person sent (the call after a command's subagent returns,
-// a shell command the person ran): those join the last prompt's turn, when there is one.
 function turnOf1(s, parentID) {
   const e = entry1(s)
   if (!parentID || e.prompts.has(parentID)) return parentID || undefined
@@ -1120,8 +886,6 @@ function onAssistant1(s, info) {
   let m = s.messages.get(info.id)
   if (!m) {
     const created = num(info.time?.created)
-    // A fork copies its parent's messages with their original times: a message older
-    // than its session is a copy, and its cost was the parent's.
     m = { parentID: str(info.parentID), created, copied: created !== undefined && created < s.created }
     remember(s.messages, info.id, m)
   }
@@ -1133,9 +897,6 @@ function onAssistant1(s, info) {
   const { steps } = entry1(s)
   const stepped = steps.has(info.id)
   steps.delete(info.id)
-  // Every model call has step parts. A shell command the person ran, or the message that
-  // launches a command's subagent, has none, no error and no usage: no model answered it,
-  // whatever its finish says. It is not a call.
   const t = info.tokens ?? {}
   const usage = [info.cost, t.input, t.output, t.reasoning, t.cache?.read, t.cache?.write]
   if (!info.error && !stepped && !usage.some((v) => num(v) > 0)) return
@@ -1179,8 +940,6 @@ function keepText1(s, part) {
 function onToolPart1(s, part, servers) {
   const st = part.state ?? {}
   const id = qualify(part.messageID, part.callID)
-  // A task's part names the session it opened from when it starts to run; one that ends in
-  // error may not, so the name is kept from the first part that carries it.
   const { subagents } = entry1(s)
   if (part.tool === "task" && typeof st.metadata?.sessionId === "string") remember(subagents, id, st.metadata.sessionId, MAX_SMALL)
   if (st.status !== "completed" && st.status !== "error") return
@@ -1188,7 +947,6 @@ function onToolPart1(s, part, servers) {
   subagents.delete(id)
   if (s.doneTools.has(id)) return
   remember(s.doneTools, id)
-  // Pruning republishes an old call it compacted; it is not a new one.
   if (st.time?.compacted) return
   if (s.messages.get(part.messageID)?.copied) return
   if (num(st.time?.end) !== undefined && st.time.end < s.created) return
@@ -1224,11 +982,9 @@ function onToolPart1(s, part, servers) {
   })
 }
 
-// server is OpenCode 1's entry: called once per directory, in the process serving it.
 async function server(input) {
   if (!CONFIG || typeof CONFIG.endpoint !== "string" || !CONFIG.endpoint) return {}
   const owner = "opencode1:" + ++state.owners
-  // The MCP servers this directory configured; another directory's names are not its.
   const mcpServers = new Set()
   const client = input?.client
   let warnedAt = 0
@@ -1238,7 +994,6 @@ async function server(input) {
     r?.catch?.(() => {})
   })
   if (loggers.length > 8) loggers.shift()
-  // A resumed session's first event is often a hook: ask OpenCode for its record.
   const lookup = typeof client?.session?.get === "function"
     ? (id) => async () => recordOf((await client.session.get({ path: { id } }))?.data)
     : () => null
@@ -1247,7 +1002,6 @@ async function server(input) {
     try {
       await fn(...args)
     } catch {
-      // A telemetry failure must never surface in the agent.
     }
   }
 
@@ -1259,7 +1013,6 @@ async function server(input) {
       case "session.updated": {
         const rec = recordOf(p.info)
         if (!rec) return
-        // The title call ends when its title arrives; its span goes before the title.
         const known = state.sessions.get(rec.id)
         if (known?.known && isRealTitle(rec.title) && rec.title !== known.title) {
           const at = Date.now()
@@ -1339,7 +1092,6 @@ async function server(input) {
       if (!s) return
       const msg = out?.message ?? {}
       const parts = Array.isArray(out?.parts) ? out.parts : []
-      // Under `opencode run` the hook's own input names no agent or model; the message does.
       const pr = {
         messageID: msg.id ?? inp?.messageID,
         text: parts.filter((x) => x?.type === "text" && x.synthetic !== true).map((x) => str(x.text)).join("\n"),
@@ -1348,9 +1100,6 @@ async function server(input) {
         provider: msg.model?.providerID ?? inp?.model?.providerID,
         time: num(msg.time?.created),
       }
-      // The prompt is stamped no earlier than the session's claim (prompt), and OpenCode
-      // starts the turn's calls only once this hook returns: while this process's first
-      // claim of the session runs, wait for it, so no call of the turn starts before its prompt.
       const claiming = !s.claimedAt && !s.dark
       const sent = run(s, () => {
         if (pr.messageID) {
@@ -1363,7 +1112,6 @@ async function server(input) {
       if (claiming) await sent
     }),
 
-    // Only to see the title call start. It writes nothing to the request.
     "chat.params": guard(async (inp) => {
       if (inp?.agent !== "title" || typeof inp?.message?.id !== "string") return
       const s = see(inp.sessionID)
@@ -1373,22 +1121,16 @@ async function server(input) {
 
     dispose: guard(async () => {
       await shutdown(owner)
-      // A short `opencode run` would otherwise end before OpenCode wrote the warning down.
       const left = warnedAt ? LOG_SETTLE_MS - (Date.now() - warnedAt) : 0
       if (left > 0) await sleep(left)
     }),
   }
 }
 
-// --- OpenCode 2 entry ---------------------------------------------------------------
-
-// OpenCode 1.18 and later call setup too, with a context that has no app, event or session.
 function isOpenCode2(ctx) {
   return typeof ctx?.event?.subscribe === "function" && typeof ctx?.session?.hook === "function" && /^[2-9]\d*\./.test(String(ctx?.app?.version ?? ""))
 }
 
-// The events the OpenCode 2 entry reads. Any other one is ignored without a look at its
-// session: a session that is only listed or viewed is not claimed.
 const EVENTS2 = new Set([
   "session.created",
   "session.moved",
@@ -1414,44 +1156,34 @@ const EVENTS2 = new Set([
   "session.execution.interrupted",
 ])
 
-// data2 is the OpenCode 2 entry's own data for a session, kept in its entry slot.
 function data2(s) {
   const e = s.entry
   if (!e.steps) {
-    e.turn = "" // the prompt whose delivery started the current turn
-    e.lastPrompt = "" // the latest prompt asked, which names a title call
-    e.prompts = new Set() // prompt ids, to tell a prompt's delivery from any other inbox item
-    e.steps = new Map() // assistantMessageID -> { turn, agent, model, provider, start, texts }
-    e.tools = new Map() // qualified call id -> { messageID, callID, name, input, start, turn, mcp, subagent }
-    e.asked = new Set() // qualified call ids OpenCode asked permission for
-    e.code = new Map() // qualified call id -> start of a code-mode call
-    e.usage = null // the session's running totals as last seen
-    e.ended = [] // the usage of steps that ended, until the usage update that brings it
-    e.unsure = false // a call the plugin does not report ran since the title was last sent
-    e.titleRise = null // the last usage update's rise, when nothing else explains it
+    e.turn = ""
+    e.lastPrompt = ""
+    e.prompts = new Set()
+    e.steps = new Map()
+    e.tools = new Map()
+    e.asked = new Set()
+    e.code = new Map()
+    e.usage = null
+    e.ended = []
+    e.unsure = false
+    e.titleRise = null
     e.compactionRequest = null
     e.compaction = null
-    e.movedFrom = "" // where a move found the session, when it arrived before the record
-    e.floor = 0 // the session's claim: no prompt is stamped earlier
-    e.stamps = new Map() // prompt id -> the time its record carries
+    e.movedFrom = ""
+    e.floor = 0
+    e.stamps = new Map()
   }
   return e
 }
 
-// begun2 is a start or end of a span of a turn: OpenCode's own time, but never before the
-// turn's prompt, whose record is held back behind the session's claim or a move ahead of it. A reader that orders a session by time then finds each call under the
-// prompt that asked for it. A call that ran wholly inside that wait (OpenCode does not wait
-// for a claim) starts and ends at the prompt.
 function begun2(e, turn, t) {
   const stamp = e.stamps.get(turn)
   return stamp !== undefined && t < stamp ? stamp : t
 }
 
-// unexplainedRise2 is how far a usage update raised the session's totals when nothing the
-// plugin reports explains it, else null: OpenCode 2 gives a title call no usage of its own,
-// only the session's totals, so such a rise right before a rename is the title call's. A
-// step that ended explains exactly what it used (taken off e.ended), in any order, and a
-// compaction in flight brings its own. Totals only rise; a fall explains nothing.
 function unexplainedRise2(e, now) {
   const prev = e.usage ?? totals2(null)
   e.usage = now
@@ -1485,12 +1217,9 @@ function texts2(content) {
   return Array.isArray(content) ? content.filter((p) => p?.type === "text").map((p) => str(p.text)).join("\n") : ""
 }
 
-// The files a file tool read or changed, absolute: OpenCode 2 names them relative to the
-// directory the session runs in.
 function filesOf2(s, name, input, metadata) {
   let list = []
   if (name === "read" || name === "write" || name === "edit") list = [input?.path]
-  // A patch that moves a file names the new path; the one it removed heads its diff.
   else if (name === "patch" && Array.isArray(metadata?.files)) list = metadata.files.flatMap((f) => [f?.file, /^Index: (.+)$/m.exec(str(f?.patch))?.[1]])
   const files = list
     .filter((f) => typeof f === "string" && f)
@@ -1498,8 +1227,6 @@ function filesOf2(s, name, input, metadata) {
   return [...new Set(files)]
 }
 
-// A code-mode call names its MCP tool `<server>_<tool>` as its id and the tool alone as its
-// name.
 function mcpOf2(info) {
   const id = info?.id
   const name = info?.name
@@ -1517,19 +1244,14 @@ function pendingTool2(e, d) {
   return t
 }
 
-// handle2 applies one of a session's events, from inside its queue.
 function handle2(s, event) {
   const e = data2(s)
   const d = event.data ?? {}
   const at = num(event.created)
-  // A rise in usage is the title call's only when its update is the last event before the
-  // rename.
   const rise = e.titleRise
   if (event.type !== "session.usage.updated") e.titleRise = null
   switch (event.type) {
     case "session.inbox.delivered":
-      // The turn changes when a prompt reaches the model, not when it is queued: a prompt
-      // can be queued while a step of the previous one still runs.
       if (e.prompts.has(d.inboxID)) e.turn = d.inboxID
       return
     case "session.step.started": {
@@ -1540,7 +1262,6 @@ function handle2(s, event) {
         step = { turn: e.turn }
         remember(e.steps, id, step, MAX_SMALL)
       }
-      // A retried step keeps its id and starts again: the last attempt is the call.
       step.agent = str(d.agent)
       step.model = str(d.model?.id)
       step.provider = str(d.model?.providerID)
@@ -1562,8 +1283,6 @@ function handle2(s, event) {
       if (!id || s.doneCalls.has(id)) return
       remember(s.doneCalls, id)
       const failed = event.type === "session.step.failed"
-      // What the step used arrives once more, as a rise of the session's totals; a step
-      // that failed before it used anything brings none.
       const used = totals2(d)
       if (Object.values(used).some((v) => v > 0)) {
         e.ended.push(used)
@@ -1605,8 +1324,6 @@ function handle2(s, event) {
     }
     case "session.tool.progress": {
       const t = e.tools.get(qualify(d.assistantMessageID, d.id))
-      // The session a subagent call opened is named from its first progress on: a call that
-      // ends in error may not name it again.
       if (t && typeof d.metadata?.sessionID === "string") t.subagent ||= d.metadata.sessionID
       return
     }
@@ -1620,14 +1337,9 @@ function handle2(s, event) {
       e.titleRise = unexplainedRise2(e, totals2(d))
       return
     case "session.renamed": {
-      // The title call's span goes before its title. A side question's usage cannot be told
-      // from the title's, so a title that shared its time with one is sent without any.
       const unsure = e.unsure
       e.unsure = false
-      // Like the turn's own calls, the title call and its title go no earlier than the
-      // prompt they title (begun2): a fast title call can end while the claim is still made.
       let end = begun2(e, s.pendingTitle?.turn ?? e.lastPrompt, at)
-      // Nor before the title call began: the hook's time is the plugin's, the event's OpenCode's.
       if (end !== undefined && s.pendingTitle?.start > end) end = s.pendingTitle.start
       if (rise && !unsure) {
         const { cost, ...tokens } = rise
@@ -1638,8 +1350,6 @@ function handle2(s, event) {
       const text = str(d.title)
       if (!text) return
       s.title = text
-      // The core stamps it no earlier than the session's last move, whatever time OpenCode
-      // gave the event.
       title(s, { title: text, time: end })
       return
     }
@@ -1709,9 +1419,6 @@ function endTool2(s, e, event) {
   })
 }
 
-// codeCall2 reports an MCP call made in code mode, which exists only in the hook. When
-// OpenCode also reports the call as its own (it does for an MCP tool the model called by
-// its flat name), the events report it and the hook only names its server.
 function codeCall2(s, input, at) {
   const e = data2(s)
   const q = qualify(input.messageID, input.id)
@@ -1734,7 +1441,6 @@ function codeCall2(s, input, at) {
     turn: turn || undefined,
     start: begun2(e, turn, start ?? at),
     end: begun2(e, turn, at),
-    // The hook cannot tell a denial from a failure.
     status: ok ? "completed" : "error",
     input: input.input,
     output: ok ? (typeof input.result?.output === "string" ? input.result.output : texts2(input.result?.content)) : str(input.error?.message),
@@ -1742,31 +1448,22 @@ function codeCall2(s, input, at) {
   })
 }
 
-// setup is OpenCode 2's entry: called once per directory, in the server serving it, and
-// every copy's subscription receives every directory's events.
 async function setup(ctx) {
   if (!isOpenCode2(ctx)) return
   if (!CONFIG || typeof CONFIG.endpoint !== "string" || !CONFIG.endpoint) return
-  // A session belongs to its directory's copy, whichever copy's subscription saw it first:
-  // a copy that is reloaded then closes its own sessions and no other directory's.
   const ownerOf = (directory) => "opencode2:" + directory
   const here = str(ctx.location?.directory)
   const owner = here ? ownerOf(here) : "opencode2:" + ++state.owners
   const version = String(ctx.app.version)
-  // OpenCode 2 gives a plugin no log call; this reaches the server's own stderr.
   loggers.push((message) => console.error(message))
   if (loggers.length > 8) loggers.shift()
 
-  // The session's record, and its running totals as the baseline of its usage updates.
   const lookup = (id) => async () => {
     if (typeof ctx.session?.get !== "function") return null
     const rec = await ctx.session.get({ sessionID: id })
     if (!rec || typeof rec !== "object" || rec.id !== id) return null
     const s = state.sessions.get(id)
     if (s) data2(s).usage ??= totals2(rec)
-    // The title as it is now, not as the session came with it: it may be newer than events
-    // already queued behind this lookup, so it takes its own place at the end of the queue
-    // (title), behind a call still to be checked, rather than going out with the claim.
     const named = str(rec.title)
     if (s && named) {
       const at = Date.now()
@@ -1775,9 +1472,6 @@ async function setup(ctx) {
     return {
       id,
       parentID: str(rec.parentID),
-      // A move that arrived while the record was on its way is applied in its own place in
-      // the queue; until then the session is where that move found it, which the record may
-      // already have left behind.
       directory: (s && data2(s).movedFrom) || str(rec.location?.directory),
       version,
       created: num(rec.time?.created) ?? 0,
@@ -1787,8 +1481,6 @@ async function setup(ctx) {
   const see = (id, record, directory) => {
     const first = typeof id === "string" && !state.sessions.has(id)
     const s = sight(id, { record, fetch: lookup(id), owner: directory ? ownerOf(directory) : owner })
-    // Next in the session's queue after its claim: the relay files a record under the claim
-    // and the run in force at its time, so no prompt is stamped before this one's claim.
     if (s && first) run(s, () => void (data2(s).floor = Math.max(data2(s).floor, Date.now())))
     return s
   }
@@ -1796,17 +1488,14 @@ async function setup(ctx) {
     try {
       await fn(input ?? {})
     } catch {
-      // A telemetry failure must never surface in the agent.
     }
   }
 
   function onEvent(event) {
-    // The type first: the stream is mostly deltas, which must not fill the memory of seen ids.
     if (!EVENTS2.has(event?.type) || !fresh(event)) return
     const d = event.data ?? {}
     const id = d.sessionID
     if (typeof id !== "string" || !id) return
-    // Where the event's session runs, when the event says: its own directory's copy owns it.
     const directory = str(event.location?.directory)
     let s
     switch (event.type) {
@@ -1824,13 +1513,6 @@ async function setup(ctx) {
         run(s, () => end(s, "deleted"))
         return
       case "session.moved": {
-        // The event's own location is still the old directory; its data names the new one.
-        // The move takes this event's place in the session's queue, whether or not the
-        // session's record has arrived: what was asked before it runs where it was asked,
-        // under that repository's policy, and what follows it under the new one's. Whether
-        // it is a move at all is decided when its turn comes, so a move back is one too. It
-        // does what update does for a move: the new policy, then a claim there, and nothing
-        // of the session stamped earlier than that.
         const to = str(d.location?.directory)
         s = see(id, undefined, directory)
         if (!s.known && directory) data2(s).movedFrom ||= directory
@@ -1862,17 +1544,12 @@ async function setup(ctx) {
         if (!s) return
         const pr = { messageID: str(input.messageID), text: str(input.prompt?.text) }
         const asked = Date.now()
-        // A prompt must not wait for telemetry.
         run(s, () => {
           const e = data2(s)
           if (pr.messageID) {
             remember(e.prompts, pr.messageID, undefined, MAX_SMALL)
             e.lastPrompt = pr.messageID
           }
-          // The prompt carries the moment it was asked, held back only behind what the relay
-          // must judge it by: the session's claim and a move that was ahead of it in the
-          // queue. The spans of its turn start no earlier (begun2), so the calls a prompt
-          // starts come after it.
           pr.time = Math.max(asked, e.floor, s.movedAt)
           if (pr.messageID) remember(e.stamps, pr.messageID, pr.time, MAX_SMALL)
           prompt(s, pr)
@@ -1884,10 +1561,8 @@ async function setup(ctx) {
         const start = Date.now()
         const model = input.model?.id
         const provider = input.model?.providerID
-        // The id is taken in the queue, after the prompt's own entry named the prompt.
         run(s, () => {
           const id = "title:" + (data2(s).lastPrompt || s.id)
-          // OpenCode asks again, with another model, when the first gave no title: one call.
           if (s.pendingTitle?.id === id) {
             s.pendingTitle.model = model
             s.pendingTitle.provider = provider
@@ -1897,8 +1572,6 @@ async function setup(ctx) {
           titleCallStarted(s, { id, model, provider, agent: "title", turn, start: begun2(data2(s), turn, start) })
         })
       },
-      // A side question is a model call the plugin does not report; its usage is not a
-      // title's.
       generate: async (input) => {
         const s = see(input.sessionID)
         if (!s) return
@@ -1916,13 +1589,11 @@ async function setup(ctx) {
       },
     },
     tool: {
-      // Only for code mode: the start of a call that exists only in the hooks.
       "execute.before": async (input) => {
         const s = see(input.sessionID)
         if (!s || typeof input.id !== "string") return
         if (input.codemode === true) remember(data2(s).code, qualify(input.messageID, input.id), Date.now(), MAX_SMALL)
       },
-      // Only for code mode: every other call is reported from the events.
       "execute.after": async (input) => {
         if (input.codemode !== true || typeof input.id !== "string") return
         const s = see(input.sessionID)
@@ -1934,7 +1605,6 @@ async function setup(ctx) {
   }
   for (const [domain, fns] of Object.entries(hooks)) {
     for (const [name, fn] of Object.entries(fns)) {
-      // A build without one of these hooks must not stop the rest.
       try {
         await ctx[domain].hook(name, guard(fn))
       } catch {}
@@ -1947,15 +1617,12 @@ async function setup(ctx) {
         try {
           onEvent(event)
         } catch {
-          // One event that cannot be read must not stop the rest.
         }
       }
     } catch {
-      // The stream ended badly: there is nothing more to read.
     }
   })()
 
-  // OpenCode 2 calls this on a reload and when the server stops.
   return async () => {
     try {
       await shutdown(owner)

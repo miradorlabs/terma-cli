@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// The variables each language's code reads, by name or by a constant that holds one; a test, a
-// test module, a comment and a variable only set name none.
 func TestEnvReads(t *testing.T) {
 	cases := []struct {
 		lang  string
@@ -28,7 +26,6 @@ func TestEnvReads(t *testing.T) {
 				"fn telemetry() { env_var_present(KEY_ENV); env_var_present(\"CODEX_REFRESH_URL\"); }\n",
 			"codex-rs/rmcp-client/src/bin/test_stdio_server.rs": "fn main() { std::env::var(\"MCP_TEST_PID_FILE\"); }\n",
 			"codex-rs/linux-sandbox/build.rs":                   "fn main() { std::env::var(\"TARGET\"); }\n",
-			// A wrapper called with a constant from another module, by reference.
 			"codex-rs/login/src/auth.rs": "pub const CODEX_ACCESS_TOKEN_ENV_VAR: &str = \"CODEX_ACCESS_TOKEN\";\n" +
 				"fn read_non_empty_env_var(key: &str) -> Option<String> {\n    std::env::var(key).ok()\n}\n" +
 				"fn token() { read_non_empty_env_var(&crate::auth::CODEX_ACCESS_TOKEN_ENV_VAR); }\n",
@@ -63,7 +60,6 @@ func TestEnvReads(t *testing.T) {
 	}
 }
 
-// Files reads any file the caller asks for, shipped or not: a schema generated into docs/.
 func TestFiles(t *testing.T) {
 	withSource(t, "files", Source{Repo: "o/files", Tag: "v%s", Dirs: []string{"packages/"}, Lang: "typescript"})
 	lib, _ := fakeLibrary(t, "", map[string][]byte{"o/files@v1": tarball(t, map[string]string{

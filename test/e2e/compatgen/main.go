@@ -1,20 +1,3 @@
-// Command compatgen keeps terma's compatibility matrix and field catalog: it merges the live
-// suite's runs (report/compat.json, one per run and platform) into the history
-// (docs/compat/history.json), and renders the matrix people read
-// (docs/COMPATIBILITY.md) and the data the website reads (docs/compat/compat.json); and it
-// merges each run's field census (report/fields.json) into the field catalog
-// (docs/compat/fields.json), rendered as docs/FIELDS.md.
-//
-//	go run ./compatgen -run report/compat.json [-fields report/fields.json] [-digest report [-source]]
-//
-// With -digest it first writes what the runs changed against the history and catalog as they
-// were: report/drift.json, drift.md, and slack.json for a Slack incoming webhook. With -source
-// the digest links each finding to the lines of a public harness source that name it
-// (source.go).
-//
-// The history keeps, per harness build, platform and capability, the latest result
-// with when it ran and when it first passed; a build that stops being tested keeps its
-// last result, dated. Nothing here runs a harness.
 package main
 
 import (
@@ -39,36 +22,31 @@ type runsFlag []string
 func (r *runsFlag) String() string     { return strings.Join(*r, ",") }
 func (r *runsFlag) Set(v string) error { *r = append(*r, v); return nil }
 
-// Entry is one harness build × platform × capability in the history.
 type Entry struct {
 	Harness     string    `json:"harness"`
 	Version     string    `json:"version"`
 	Platform    string    `json:"platform"`
 	Capability  string    `json:"capability"`
-	Result      string    `json:"result"` // pass | fail | not run
+	Result      string    `json:"result"`
 	LastRun     time.Time `json:"last_run"`
 	FirstPassed time.Time `json:"first_passed,omitzero"`
 	Terma       string    `json:"terma,omitempty"`
 	Test        string    `json:"test,omitempty"`
-	// Why says why a check did not run, where its scenario said (e2e.SkipBuild).
-	Why string `json:"why,omitempty"`
+	Why         string    `json:"why,omitempty"`
 }
 
 func (e Entry) key() string {
 	return e.Harness + "|" + e.Version + "|" + e.Platform + "|" + e.Capability
 }
 
-// config is what one compatgen run reads and writes.
 type config struct {
-	runs, fieldRuns []string
-	censusRuns      []string
-	// noteRuns are runs' notes.json: the unclassified keys their tripwire noted.
+	runs, fieldRuns   []string
+	censusRuns        []string
 	noteRuns          []string
 	history, md, json string
 	catalog, fieldsMD string
 	digest, link      string
-	// source links the digest's findings to the source of harnesses whose source is public.
-	source bool
+	source            bool
 }
 
 func main() {
@@ -184,7 +162,6 @@ func run(c config, now time.Time) error {
 	return writeFile(c.md, []byte(render(entries, now)))
 }
 
-// writeDigest writes d as drift.json, drift.md and slack.json in dir.
 func writeDigest(dir string, d Drift) error {
 	if err := writeJSON(filepath.Join(dir, "drift.json"), d); err != nil {
 		return err
@@ -195,10 +172,6 @@ func writeDigest(dir string, d Drift) error {
 	return writeJSON(filepath.Join(dir, "slack.json"), d.slack())
 }
 
-// merge files e in the history: a newer result replaces an older one; the first pass
-// is remembered; a run that did not get to a capability keeps what was known of it, unless
-// it says why: a scenario that cannot drive the build (e2e.SkipBuild) says the build is
-// untested, and what was known of it came from a driver that could not drive it either.
 func merge(hist map[string]Entry, e Entry) {
 	prev, ok := hist[e.key()]
 	if ok && prev.LastRun.After(e.LastRun) {
@@ -216,11 +189,8 @@ func merge(hist map[string]Entry, e Entry) {
 	hist[e.key()] = e
 }
 
-// --- rendering -----------------------------------------------------------------------
-
 var icon = map[string]string{"pass": "✅", "fail": "❌", "not run": "⚪"}
 
-// platformShort names a platform in a cell.
 func platformShort(p string) string {
 	switch {
 	case strings.HasPrefix(p, "darwin"):
@@ -233,7 +203,6 @@ func platformShort(p string) string {
 	return p
 }
 
-// maxVersions is how many of a harness's builds the matrix shows, newest first.
 const maxVersions = 4
 
 func render(entries []Entry, now time.Time) string {
@@ -255,8 +224,6 @@ func render(entries []Entry, now time.Time) string {
 			fmt.Fprintf(&b, "| %s | — | not yet covered | — |\n", h.Name)
 			continue
 		}
-		// The newest build verified is the newest that ran a check: one every check of which
-		// was skipped (a driver that cannot drive it yet) is in its table, not here.
 		var ran []Entry
 		for _, e := range es {
 			if e.Result != "not run" {
@@ -326,8 +293,6 @@ func render(entries []Entry, now time.Time) string {
 	return b.String()
 }
 
-// cell is a harness build's result for a capability across platforms: the worst of
-// them, and where and when each ran.
 func cell(es []Entry, version, capability string) (result, where string, ok bool) {
 	rank := map[string]int{"not run": 0, "pass": 1, "fail": 2}
 	var parts []string
@@ -351,7 +316,6 @@ func cell(es []Entry, version, capability string) (result, where string, ok bool
 	return result, strings.Join(parts, ", ") + " · " + last.Format("2006-01-02"), ok
 }
 
-// versionsOf lists a harness's builds, newest first.
 func versionsOf(es []Entry) []string {
 	var vs []string
 	for _, e := range es {
@@ -363,8 +327,6 @@ func versionsOf(es []Entry) []string {
 	return vs
 }
 
-// versionLess orders versions as the reference ranks them (refdiff.VersionCompare, the one
-// ordering of versions in this module), a tag's leading v aside.
 func versionLess(a, b string) bool {
 	return refdiff.VersionLess(strings.TrimPrefix(a, "v"), strings.TrimPrefix(b, "v"))
 }
@@ -373,8 +335,6 @@ func contains(list []string, s string) bool {
 	return slices.Contains(list, s)
 }
 
-// website is the matrix as the website reads it: the capabilities and harnesses, named,
-// and every result.
 func website(entries []Entry, now time.Time) any {
 	return map[string]any{
 		"generated_at": now.Format(time.RFC3339),
@@ -383,8 +343,6 @@ func website(entries []Entry, now time.Time) any {
 		"results":      entries,
 	}
 }
-
-// --- files ---------------------------------------------------------------------------
 
 func readJSON(path string, v any) error {
 	data, err := os.ReadFile(path)

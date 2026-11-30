@@ -13,15 +13,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-// installationIDFileName holds this installation's id: one plain value, so no extension.
 const installationIDFileName = "installation-id"
 
 var installationIDPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
-// InstallationID is this installation's stable id, a random UUID made the first time it
-// is asked for and kept in the config directory dir. Every sign-in sends it, so the web
-// app groups a machine's sessions. It identifies nothing but
-// this config directory, and authorizes nothing.
 func InstallationID(dir string) (string, error) {
 	if id, ok := readInstallationID(dir); ok {
 		return id, nil
@@ -29,7 +24,6 @@ func InstallationID(dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	// Two first runs at once must agree on one id.
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	path := filepath.Join(dir, installationIDFileName)
@@ -51,7 +45,6 @@ func InstallationID(dir string) (string, error) {
 	return id, nil
 }
 
-// StoredInstallationID is the installation id when one was made, without making one.
 func StoredInstallationID(dir string) string {
 	id, _ := readInstallationID(dir)
 	return id
@@ -66,7 +59,6 @@ func readInstallationID(dir string) (string, bool) {
 	return id, installationIDPattern.MatchString(id)
 }
 
-// newUUID is a random (version 4) UUID.
 func newUUID() (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {

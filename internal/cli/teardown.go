@@ -49,7 +49,6 @@ machine set up with a server key, it stops the key being this machine's sign-in;
 key itself is revoked in the Terma web app.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			// Refused before anything changes, so teardown never stops halfway.
 			if signOut {
 				cfg, err := app.loadConfig()
 				if err != nil {
@@ -91,11 +90,7 @@ key itself is revoked in the Terma web app.`,
 	return cmd
 }
 
-// undoSetup restores everything setup changed outside terma's own state and stops the
-// relay for good; it leaves the sign-in, keys and repositories alone. keepToken keeps the
-// relay's token aside for a setup under the same sign-in (daemon.RetireToken).
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
-	// Before the journals and the relay's token, which recognise what terma wrote, go.
 	if err := app.releaseDeselected(ctx, nil, relayReport{
 		ok:   func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
 		then: func(step string) { fmt.Fprintln(out, step) },
@@ -117,14 +112,11 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		}
 	}
 
-	// The machine-wide hooks point into the config directory, the relay service into the state directory, and both at this binary.
 	say := func(what string) { fmt.Fprintln(out, strings.TrimSpace(what)) }
 	if err := app.globalMode().Remove(say); err != nil {
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
 	}
-	_ = os.Remove(filepath.Join(app.dir, config.SetupDir)) // only once every record has gone
-	// Without its token the relay refuses to run and hooks write no claims, so no hook can
-	// start it again. It goes first, so nothing restarts the relay stopped below.
+	_ = os.Remove(filepath.Join(app.dir, config.SetupDir))
 	if err := app.retireRelayToken(keepToken); err != nil {
 		return fmt.Errorf("remove the relay's token: %w", err)
 	}
@@ -144,16 +136,12 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	if err := app.removeRoutingState(); err != nil {
 		return fmt.Errorf("remove routing state: %w", err)
 	}
-	// Only a warning: everything that had to happen in order has, and --sign-out still should.
 	if err := app.removeHookState(); err != nil {
 		fmt.Fprintf(out, "Warning: %v; run `terma teardown` again to finish.\n", err)
 	}
 	return nil
 }
 
-// removeRoutingState deletes every profile's routing/<profile>.json via CAS Delete (or
-// DeleteCorrupt under the lock when a file is unreadable), retrying on a concurrent
-// refresh or repair.
 func (app *App) removeRoutingState() error {
 	profiles, err := app.routingProfilesToRemove()
 	if err != nil {
@@ -229,8 +217,6 @@ func (app *App) removeProfileRoutingState(profile string) error {
 	return routing.ErrStaleGeneration
 }
 
-// removeHookState removes what hooks kept per session, which only they would prune, and
-// the policies they ran under.
 func (app *App) removeHookState() error {
 	var errs []error
 	for _, name := range append(app.hookStateDirs(), hookrun.AgentsDir, hookrun.PushesDir, termaproject.WorkspacesDir, spool.Dir, config.PoliciesDir) {
@@ -242,7 +228,6 @@ func (app *App) removeHookState() error {
 	return nil
 }
 
-// retireRelayToken removes the relay's token, keeping it for this sign-in when keep.
 func (app *App) retireRelayToken(keep bool) error {
 	account, authURL := "", ""
 	if !keep {
@@ -257,10 +242,6 @@ func (app *App) retireRelayToken(keep bool) error {
 
 var errNoSessionWithAPIKey = errors.New("TERMA_API_KEY is set — there is no session to sign out of; unset it to use the stored credential")
 
-// signOut revokes this profile's session server-side and deletes the local credential,
-// and an older terma's per-organization sign-ins with it. A failed revoke still clears the
-// local file: the developer asked to be signed out. A profile set up with a server key stops
-// counting it as its sign-in; the key itself is revoked only in the Terma web app.
 func (app *App) signOut(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	cfg, err := app.loadConfig()
@@ -276,10 +257,6 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		}
 		fmt.Fprintln(out, "Signed out of the team's server key; it keeps working until you revoke it in the Terma web app.")
 	}
-	// Deleted under the credential lock, then revoked: once the stored copy is gone, no
-	// refresh in another process (the relay's) presents its token, so the revoke never
-	// sends a spent one, which would be reuse and end the whole family, a Terma Desktop
-	// session it was delegated from included. No network call holds the lock.
 	var cred *auth.Credential
 	err = auth.Locked(cmd.Context(), app.dir, func(tx *auth.Tx) error {
 		var err error
@@ -288,8 +265,6 @@ func (app *App) signOut(cmd *cobra.Command) error {
 			return err
 		}
 		err = tx.SignOutIf(cfg.ProfileName, cred.RefreshToken)
-		// Revoked only once the store no longer lists it: a copy still stored is one a
-		// refresh may spend after the lock, and revoking a spent token is reuse.
 		if still, lerr := auth.LoadIdentity(app.dir, cfg.ProfileName); (lerr == nil && still.SessionID == cred.SessionID) ||
 			(lerr != nil && !errors.Is(lerr, auth.ErrNotLoggedIn)) {
 			cred = nil
@@ -297,7 +272,6 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		return err
 	})
 	if cred != nil {
-		// Read, and gone from the store even when its keychain item could not be removed.
 		if err := app.revokeSession(cmd.Context(), cfg, cred); err != nil {
 			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke the session server-side (%v).\n", err)
 		}
@@ -316,8 +290,6 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		return nil
 	case errors.Is(err, auth.ErrNotLoggedIn):
 	case secret.IsUnavailable(err) || errors.Is(err, auth.ErrTokensUnreadable):
-		// Tokens that cannot be read sign the machine out all the same: only the
-		// server-side revoke needs them.
 		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read the session to revoke it server-side (%v).\n", err)
 		if err := auth.DeleteCredential(app.dir, cfg.ProfileName); secret.IsUnavailable(err) {
 			return fmt.Errorf("signed out, but %w: delete the keychain items of the service %s by hand", err, secret.Service(app.dir))

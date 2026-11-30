@@ -17,8 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// Runs the installed Claude Code against local Messages API and OTLP servers, without credentials.
-// Run with TERMA_CLAUDE_NATIVE_TEST=1; TERMA_CLAUDE_BINARY selects the binary.
 func TestClaudeRouteNativeExport(t *testing.T) {
 	if os.Getenv("TERMA_CLAUDE_NATIVE_TEST") != "1" {
 		t.Skip("set TERMA_CLAUDE_NATIVE_TEST=1 for the native Claude contract test")
@@ -127,7 +125,6 @@ func TestClaudeRouteNativeExport(t *testing.T) {
 	linked := addRouteWorktree(t, root)
 	run(linked)
 	assertExport()
-	// Losing the helper must not prevent agent use.
 	if err := os.Remove(helper); err != nil {
 		t.Fatal(err)
 	}

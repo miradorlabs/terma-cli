@@ -21,13 +21,8 @@ import (
 
 const codexSourceSystem = "codex"
 
-// SourceSystem is the platform's source_system identifier for Codex sessions.
 func (Agent) SourceSystem() string { return codexSourceSystem }
 
-// DiscoverHistory lists local Codex rollouts under $CODEX_HOME/sessions and
-// $CODEX_HOME/archived_sessions (default ~/.codex). Rollouts older than opts.Since are
-// returned with OutsideSince set, and those modified within opts.ActiveWindow of opts.Now
-// are returned with Active set so the caller can skip and report them without reading.
 func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
 	home, err := codexHome()
 	if err != nil {
@@ -40,8 +35,6 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 	activeWindow := max(0, opts.ActiveWindow)
 
 	bySession := map[string]agents.HistoryFile{}
-	// unreadable is the first rollout or directory discovery could not read. A rollout
-	// it cannot read may be any session's parent or child, so every session fails closed.
 	unreadable := ""
 	noteUnreadable := func(path string) {
 		if unreadable == "" {
@@ -133,20 +126,14 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 	return out, nil
 }
 
-// codexSessionIDFromFilename extracts the session UUID suffix from a rollout filename such
-// as rollout-2026-10-03T22-01-34-019d2b54-7a10-7000-8000-000000000001.jsonl.
 func codexSessionIDFromFilename(base string) string {
 	stem := strings.TrimSuffix(strings.TrimPrefix(base, "rollout-"), ".jsonl")
-	// Rollout prefix is YYYY-MM-DDTHH-MM-SS- (20 chars) followed by the session id.
 	if len(stem) > 20 && stem[4] == '-' && stem[7] == '-' && stem[10] == 'T' && stem[19] == '-' {
 		return stem[20:]
 	}
 	return stem
 }
 
-// peekCodexRolloutMeta reads the rollout's first lines for session_meta's session id and
-// optional spawned subagent parent_thread_id. unreadable is true when opening or reading
-// fails with a non-ErrNotExist error so family privacy checks fail closed.
 func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable bool) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -195,8 +182,6 @@ func peekCodexRolloutMeta(path string) (sessionID, parentID string, unreadable b
 	return "", "", false
 }
 
-// ReadHistory converts a Codex rollout file into contiguous OTLP log segments grouped by
-// recorded working directory.
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newCodexHistoryParser(file.SessionID, opts.IncludeSupplemental, emit)
 	f, err := os.Open(file.Path)

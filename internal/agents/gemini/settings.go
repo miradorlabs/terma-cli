@@ -13,7 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// geminiHome is where Gemini keeps .gemini: GEMINI_CLI_HOME, else the home directory.
 func geminiHome() (string, error) {
 	if d := os.Getenv("GEMINI_CLI_HOME"); d != "" {
 		return d, nil
@@ -44,9 +43,6 @@ var geminiHookEvents = []struct{ gemini, terma string }{
 	{"SessionEnd", "gemini-session-end"},
 }
 
-// connectRelay points Gemini's exporter at endpoint and writes terma's extension. The
-// settings file has no headers setting, so the relay's token rides the endpoint path:
-// OTEL_EXPORTER_OTLP_HEADERS would reach everything Gemini runs.
 func connectRelay(endpoint string, hookCommand []string) (settings, extension string, err error) {
 	if settings, err = settingsPath(); err != nil {
 		return "", "", err
@@ -63,7 +59,6 @@ func connectRelay(endpoint string, hookCommand []string) (settings, extension st
 	if tel == nil {
 		tel = map[string]any{}
 	}
-	// The relay withholds content per project, so the exporter sends it all.
 	for k, v := range map[string]any{"enabled": true, "target": "local", "otlpEndpoint": endpoint, "otlpProtocol": "http", "logPrompts": true, "traces": true} {
 		tel[k] = v
 	}
@@ -75,7 +70,6 @@ func connectRelay(endpoint string, hookCommand []string) (settings, extension st
 	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
 		return "", "", err
 	}
-	// The endpoint carries the relay's token: private to this user.
 	if err := config.WriteFileAtomic(settings, append(data, '\n'), 0o600); err != nil {
 		return "", "", err
 	}
@@ -103,10 +97,8 @@ func connectRelay(endpoint string, hookCommand []string) (settings, extension st
 	return settings, extension, config.WriteFileAtomic(filepath.Join(extension, "hooks", "hooks.json"), append(hooksJSON, '\n'), 0o600)
 }
 
-// relayTelemetryKeys are the telemetry settings connectRelay writes.
 var relayTelemetryKeys = []string{"enabled", "target", "otlpEndpoint", "otlpProtocol", "logPrompts", "traces"}
 
-// disconnectRelay removes terma's extension and the telemetry settings still sending to the relay with token.
 func disconnectRelay(token string) ([]string, error) {
 	extension, err := extensionDir()
 	if err != nil {
@@ -120,7 +112,6 @@ func disconnectRelay(token string) ([]string, error) {
 	if err != nil {
 		return removed.Paths, err
 	}
-	// Only settings holding the token are terma's to parse: the developer's own may not be JSON.
 	data, _ := os.ReadFile(settings)
 	if token == "" || !bytes.Contains(data, []byte("/"+token)) {
 		return removed.Paths, nil
@@ -133,7 +124,6 @@ func disconnectRelay(token string) ([]string, error) {
 	if ep, _ := tel["otlpEndpoint"].(string); !strings.HasSuffix(ep, "/"+token) {
 		return removed.Paths, nil
 	}
-	// Gemini's earlier values were not kept, so terma's keys go.
 	for _, k := range relayTelemetryKeys {
 		delete(tel, k)
 	}
@@ -147,7 +137,6 @@ func disconnectRelay(token string) ([]string, error) {
 	return append(removed.Paths, settings), config.WriteFileAtomic(settings, append(out, '\n'), 0o600)
 }
 
-// shellQuoteArgs renders args as one POSIX shell command line, as Gemini runs hooks.
 func shellQuoteArgs(args []string) string {
 	quoted := make([]string, len(args))
 	for i, a := range args {

@@ -13,14 +13,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/project"
 )
 
-// A headers helper is a 0700 script an agent runs to fetch its OTLP headers, so its
-// settings file carries a path and never the server key.
-
-// HelpersDir is where every helper script lives under the config directory dir.
 func HelpersDir(dir string) string { return filepath.Join(dir, "helpers") }
 
-// HelperFilePath names the script for one agent and project, re-validating the id where it
-// becomes a path, since a "../" in it would put a live key wherever it pointed.
 func HelperFilePath(dir string, h Harness, projectID string) (string, error) {
 	if !project.ValidID(projectID) {
 		return "", fmt.Errorf("invalid team id %q: expected letters, digits, dot, dash or underscore", projectID)
@@ -30,7 +24,6 @@ func HelperFilePath(dir string, h Harness, projectID string) (string, error) {
 
 var helperKeyRE = serverkey.Pattern
 
-// WriteHelper writes the script 0700 in a 0700 directory: it holds a secret and must be executable.
 func WriteHelper(path, key string) error {
 	if strings.ContainsAny(key, `'"\$`+"`\n") {
 		return errors.New("key contains characters that cannot be embedded in a helper script")
@@ -47,7 +40,6 @@ echo '{"Authorization": "Bearer %s"}'
 	return config.WriteFileAtomic(path, []byte(script), 0o700)
 }
 
-// KeyFromHelper extracts the key from a helper script, tolerating hand edits, or "" when there is none.
 func KeyFromHelper(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -56,7 +48,6 @@ func KeyFromHelper(path string) string {
 	return helperKeyRE.FindString(string(data))
 }
 
-// DeleteHelper removes a headers helper script; one already gone is not an error.
 func DeleteHelper(path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -64,8 +55,6 @@ func DeleteHelper(path string) error {
 	return nil
 }
 
-// IsOwnHelper reports whether a configured headers-helper value points into Terma's
-// helpers directory under dir; anyone else's script is a conflict.
 func IsOwnHelper(dir, value string) bool {
 	abs, err := filepath.Abs(strings.TrimSpace(value))
 	if err != nil {

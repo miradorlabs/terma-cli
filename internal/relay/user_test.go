@@ -14,10 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// Every part the relay sends names the user its policy names, by id, whichever agent sent it
-// and under any content policy, and none of the agent's own: Claude Code's (A, content
-// collected) and Codex's (B, content withheld) name the signed-in user; a part whose policy
-// names no one (E) names no one at all.
 func TestRelayNamesTheUserOnEveryPart(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -48,8 +44,6 @@ func TestRelayNamesTheUserOnEveryPart(t *testing.T) {
 	}
 }
 
-// A queued part is checked again against the policy when it is sent: a stricter one by then
-// keeps the user the relay named.
 func TestQueuedPartKeepsItsUserUnderAStricterPolicy(t *testing.T) {
 	t.Parallel()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token})
@@ -69,10 +63,6 @@ func TestQueuedPartKeepsItsUserUnderAStricterPolicy(t *testing.T) {
 	}
 }
 
-// A part names the policy's user only when its lane is that user's account: one that
-// arrived under another person, or under no one (a server key's), and is placed after a
-// switch names no one, so its terma.user.id is never another person's than the sign-in it
-// leaves with. Whatever the agent sent under the key is gone either way.
 func TestAPartNamesOnlyItsOwnAccountsUser(t *testing.T) {
 	t.Parallel()
 	pol := Policy{User: "user-b", UserAccount: accountB}
@@ -91,7 +81,6 @@ func TestAPartNamesOnlyItsOwnAccountsUser(t *testing.T) {
 			t.Errorf("%+v names %q, want %q", c, got, c.want)
 		}
 	}
-	// A part bound to no lane names no one, even under a policy whose user has no account.
 	m := logsOf("A", 1)
 	nameUser(&part{msg: m}, Policy{User: "user-b"})
 	if got := attr(m.ResourceLogs[0].Resource.GetAttributes(), semconv.TermaUserIDKey); got != "" {

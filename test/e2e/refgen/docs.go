@@ -7,19 +7,10 @@ import (
 	"time"
 )
 
-// What a harness's vendor documents of its configuration, beside what the build reads. A build
-// is the truth of what it reads; the vendor's reference says what each setting means, its type,
-// its default and where it goes, and what it leaves out is news: a setting the build reads that
-// no page mentions. A reference describes the vendor's current release, not every build, so it
-// is fetched each night and kept with that night's newest build (Snapshot.Docs), never compared
-// as a change of the build: a page's edit is no release.
-
-// docSources are the pages a harness's configuration is documented on, as markdown.
 var docSources = map[string]struct{ settings, env string }{
 	"claude": {settings: "https://code.claude.com/docs/en/settings-reference.md", env: "https://code.claude.com/docs/en/env-vars.md"},
 }
 
-// docSetting is one setting as its reference describes it.
 type docSetting struct {
 	Description string `json:"description,omitempty"`
 	Type        string `json:"type,omitempty"`
@@ -27,7 +18,7 @@ type docSetting struct {
 	Scope       string `json:"scope,omitempty"`
 	ScopeNote   string `json:"scope_note,omitempty"`
 	Topic       string `json:"topic,omitempty"`
-	Read        bool   `json:"read"` // the build reads it
+	Read        bool   `json:"read"`
 }
 
 var (
@@ -36,15 +27,11 @@ var (
 	docBullet  = regexp.MustCompile(`^\* \*\*([^*]+)\*\*:\s*(.*)$`)
 	docEnvRow  = regexp.MustCompile("^\\| `([A-Z][A-Z0-9_]+)` \\| (.*) \\|\\s*$")
 	mdLink     = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
-	// A scope is a link to the scopes table, or a name in backticks before any note.
-	docScopes = regexp.MustCompile("\\[`([^`]+)`\\]\\(#scopes\\)")
+	docScopes  = regexp.MustCompile("\\[`([^`]+)`\\]\\(#scopes\\)")
 )
 
-// plainText is markdown as text: links as their words.
 func plainText(s string) string { return strings.TrimSpace(mdLink.ReplaceAllString(s, "$1")) }
 
-// parseSettingsDoc reads a settings reference: each setting under its heading, its first
-// paragraph its description, its bullets its scope, type and default.
 func parseSettingsDoc(md string) map[string]*docSetting {
 	out := map[string]*docSetting{}
 	var cur *docSetting
@@ -75,8 +62,6 @@ func parseSettingsDoc(md string) map[string]*docSetting {
 			inDesc = false
 			switch m[1] {
 			case "Scope":
-				// "[`Any file`](#scopes). For a self-hosted …": the scopes are the names in
-				// backticks; what follows is a note.
 				if names := docScopes.FindAllStringSubmatch(m[2], -1); len(names) > 0 {
 					var ss []string
 					for _, n := range names {
@@ -107,7 +92,6 @@ func parseSettingsDoc(md string) map[string]*docSetting {
 	return out
 }
 
-// parseEnvDoc reads an environment variable reference's table: each variable and what it does.
 func parseEnvDoc(md string) map[string]string {
 	out := map[string]string{}
 	for line := range strings.SplitSeq(md, "\n") {
@@ -118,7 +102,6 @@ func parseEnvDoc(md string) map[string]string {
 	return out
 }
 
-// vendorDocs are a harness's references, read once a run.
 type vendorDocs struct {
 	settings  map[string]*docSetting
 	env       map[string]string
@@ -126,7 +109,6 @@ type vendorDocs struct {
 	fetchedAt time.Time
 }
 
-// fetchDocs reads harness's references, nil where it has none or none could be read.
 func fetchDocs(harness string, now time.Time) *vendorDocs {
 	src, ok := docSources[harness]
 	if !ok {
@@ -147,13 +129,8 @@ func fetchDocs(harness string, now time.Time) *vendorDocs {
 	return d
 }
 
-// globalScope is a setting kept outside the settings files (Claude Code's ~/.claude.json),
-// which a settings schema does not hold: not reading it is no sign of not knowing it.
 func globalScope(scope string) bool { return strings.Contains(strings.ToLower(scope), "global") }
 
-// docsOf is what the references say of s's build: each documented setting and variable, and
-// whether the build reads it; the settings and variables it reads that no reference mentions;
-// those documented that it does not read.
 func docsOf(s *Snapshot, d *vendorDocs) map[string]any {
 	opts, _ := s.Config["options"].(map[string]any)
 	readTop := map[string]bool{}
