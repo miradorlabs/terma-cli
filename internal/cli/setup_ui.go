@@ -17,18 +17,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-// setupUI reports setup's steps, verdict and next steps; successful steps and details
-// print only under --verbose.
 type setupUI struct {
-	out    io.Writer
-	detail io.Writer
-	p      style.Palette
-	warned bool
-	// lines are the checklist, printed together at finish so prompts never split it, and
-	// labels the label of each line's step (a wrapped line's too).
-	lines, labels []string
-	next          []string
-	// title closes a run that needs nothing more; warnTitle, when set, one that does.
+	out              io.Writer
+	detail           io.Writer
+	p                style.Palette
+	warned           bool
+	lines, labels    []string
+	next             []string
 	title, warnTitle string
 }
 
@@ -42,23 +37,17 @@ func newSetupUI(out io.Writer, verbose bool) *setupUI {
 
 const stepLabelWidth = 13
 
-// OK reports a step that did what it should.
 func (u *setupUI) OK(label, what string) { u.line(u.detail, u.p.OK("✓"), label, what) }
 
-// Summary keeps user-facing choices visible without exposing setup internals.
 func (u *setupUI) Summary(label, what string) { u.keep(u.p.OK("✓"), label, what) }
 
-// Warn reports a step that needs the developer, whose fix is a next step.
 func (u *setupUI) Warn(label, what string) {
 	u.warned = true
 	u.keep(u.p.Warn("!"), label, what)
 }
 
-// Caution reports something setup settled for the developer that they should know of,
-// without leaving them a step.
 func (u *setupUI) Caution(label, what string) { u.keep(u.p.Warn("!"), label, what) }
 
-// keep adds a checklist line, wrapping what under itself.
 func (u *setupUI) keep(mark, label, what string) {
 	const indent = 2 + 1 + 1 + stepLabelWidth + 1
 	lines := wrapStep(what, style.Columns(u.out)-indent)
@@ -70,7 +59,6 @@ func (u *setupUI) keep(mark, label, what string) {
 	}
 }
 
-// drop takes back the checklist lines of label: a step a later one undid.
 func (u *setupUI) drop(label string) {
 	var lines, labels []string
 	for i, l := range u.lines {
@@ -81,22 +69,18 @@ func (u *setupUI) drop(label string) {
 	u.lines, u.labels = lines, labels
 }
 
-// Detail takes the long form, shown under --verbose.
 func (u *setupUI) Detail() io.Writer { return u.detail }
 
 func (u *setupUI) line(out io.Writer, mark, label, what string) {
 	fmt.Fprintf(out, "  %s %-*s %s\n", mark, stepLabelWidth, label, u.p.Commands(what))
 }
 
-// Then adds a step left for the developer, once.
 func (u *setupUI) Then(step string) {
 	if !slices.Contains(u.next, step) {
 		u.next = append(u.next, step)
 	}
 }
 
-// policyFetched says which team is now in force, and what is left to do about its policy:
-// a policy to set up, a list to fill in, or commit hooks to turn on.
 func (u *setupUI) policyFetched(team string, pol config.Policy) {
 	if team != "" {
 		u.Summary("Team", team)
@@ -104,8 +88,6 @@ func (u *setupUI) policyFetched(team string, pol config.Policy) {
 	u.policyNextSteps(pol, !pol.AdmitsNone(), doctor.GitHooksOff(pol, time.Now()))
 }
 
-// teamsConfigured summarizes the enrolled organizations and the teams st ticks, including
-// one whose policy could not be read this run, which keeps its last one.
 func (u *setupUI) teamsConfigured(orgs []organization, st routing.State, names teamNames) {
 	if len(orgs) > 1 {
 		u.Summary("Organizations", strings.Join(orgNamesList(orgs), ", "))
@@ -124,8 +106,6 @@ func (u *setupUI) teamsConfigured(orgs []organization, st routing.State, names t
 	u.policyNextSteps(st.Teams[0].Policy, anyAdmits, gitHooksOff)
 }
 
-// policyNextSteps warns when nothing is collected at all, and otherwise asks for commit
-// hooks where a policy has them off.
 func (u *setupUI) policyNextSteps(pol config.Policy, admits, gitHooksOff bool) {
 	switch {
 	case !admits:
@@ -136,20 +116,16 @@ func (u *setupUI) policyNextSteps(pol config.Policy, admits, gitHooksOff bool) {
 	}
 }
 
-// reportConflicts names the selected teams whose policies list the same repositories.
 func (u *setupUI) reportConflicts(st routing.State, names teamNames) {
 	if line := conflictLine(st, names); line != "" {
 		u.Caution("Conflict", line)
 	}
 }
 
-// doctorStep is setup's one pointer to `terma doctor`, which explains every ! line.
 const doctorStep = "Run `terma doctor` to check everything and see which team collects each repository."
 
-// conflictStep points to where each conflict is explained.
 const conflictStep = "Run `terma doctor` to see which team collects each repository."
 
-// conflictLine names the teams in st whose policies overlap, or is "" when none do.
 func conflictLine(st routing.State, names teamNames) string {
 	var ids, labels []string
 	for _, o := range routing.Overlaps(st) {
@@ -158,7 +134,6 @@ func conflictLine(st routing.State, names teamNames) string {
 				continue
 			}
 			ids = append(ids, t.EnrollmentID)
-			// Each name is quoted, as a team name may hold commas, "and" or "›".
 			if l := "'" + teamLabel(names, t) + "'"; !slices.Contains(labels, l) {
 				labels = append(labels, l)
 			}
@@ -188,7 +163,6 @@ func orgNamesList(orgs []organization) []string {
 	return out
 }
 
-// printLines prints the checklist so far.
 func (u *setupUI) printLines() {
 	if len(u.lines) > 0 {
 		fmt.Fprintln(u.out)
@@ -199,8 +173,6 @@ func (u *setupUI) printLines() {
 	u.lines, u.labels = nil, nil
 }
 
-// headline opens the summary: the title in bold green, or the warn title in bold yellow
-// when a step needs the developer.
 func (u *setupUI) headline() {
 	if u.warned {
 		fmt.Fprintf(u.out, "\n%s\n", u.p.Warn(u.p.Bold("! "+cmp.Or(u.warnTitle, u.title+". Some steps need you."))))
@@ -226,8 +198,6 @@ func (u *setupUI) finish() {
 	}
 }
 
-// wrapStep breaks a next step into lines of at most width columns, never inside a
-// `quoted command`, keeping the step's own line breaks.
 func wrapStep(step string, width int) []string {
 	var out []string
 	for para := range strings.SplitSeq(step, "\n") {
@@ -236,8 +206,6 @@ func wrapStep(step string, width int) []string {
 	return out
 }
 
-// setupHeaderInfo is the column beside the logo; it reads only local state, so it is safe
-// to show before signing in.
 func (app *App) setupHeaderInfo(cfg *config.Config, p style.Palette) []string {
 	info := []string{p.Bold("Terma CLI") + " " + p.Dim("("+app.version+")")}
 

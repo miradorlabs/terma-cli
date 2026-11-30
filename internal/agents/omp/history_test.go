@@ -44,7 +44,6 @@ func TestOmpDiscoverHistorySubagentsForksContinuationsAndOrphans(t *testing.T) {
 	}
 
 	proj := "--work-repo-a--"
-	// 1. Completed parent session with direct subagent + nested grandchild subagent.
 	parentRel := filepath.Join(proj, "2026-11-20T10-00-00-000Z_parent1.jsonl")
 	parentPath := writeFile(parentRel,
 		`{"type":"title","title":"Parent title","updatedAt":"2026-11-20T10:01:00Z"}`+"\n"+
@@ -60,19 +59,16 @@ func TestOmpDiscoverHistorySubagentsForksContinuationsAndOrphans(t *testing.T) {
 		now.Add(-5*24*time.Hour+2*time.Minute),
 	)
 
-	// 2. Sibling fork (parentSession points to parentPath, lives at top level — NOT a subagent).
 	writeFile(filepath.Join(proj, "2026-11-21T10-00-00-000Z_fork1.jsonl"),
 		`{"type":"session","version":3,"id":"fork1","timestamp":"2026-11-21T10:00:00Z","cwd":"/work/repo-a","parentSession":`+mustJSON(parentPath)+`}`+"\n",
 		now.Add(-4*24*time.Hour),
 	)
 
-	// 3. Sibling continuation (continuationOf — independent top-level session).
 	writeFile(filepath.Join(proj, "2026-11-22T10-00-00-000Z_cont1.jsonl"),
 		`{"type":"session","version":3,"id":"cont1","timestamp":"2026-11-22T10:00:00Z","cwd":"/work/repo-a","continuationOf":"parent1"}`+"\n",
 		now.Add(-3*24*time.Hour),
 	)
 
-	// 4. Active parent via recent subagent mtime (parent old, subagent written 10m ago).
 	activeParentRel := filepath.Join(proj, "2026-11-24T10-00-00-000Z_active1.jsonl")
 	activeParentPath := writeFile(activeParentRel,
 		`{"type":"session","version":3,"id":"active1","timestamp":"2026-11-24T10:00:00Z","cwd":"/work/repo-a"}`+"\n",
@@ -83,20 +79,17 @@ func TestOmpDiscoverHistorySubagentsForksContinuationsAndOrphans(t *testing.T) {
 		now.Add(-10*time.Minute),
 	)
 
-	// 5. Session older than --since.
 	writeFile(filepath.Join(proj, "2026-06-01T10-00-00-000Z_old1.jsonl"),
 		`{"type":"session","version":3,"id":"old1","timestamp":"2026-06-01T10:00:00Z","cwd":"/work/repo-a"}`+"\n",
 		now.Add(-120*24*time.Hour),
 	)
 
-	// 6. Orphaned subagent directory whose parent .jsonl was deleted.
 	missingParent := filepath.Join(agentDir, "sessions", proj, "2026-11-23T10-00-00-000Z_goneparent.jsonl")
 	writeFile(filepath.Join(proj, "2026-11-23T10-00-00-000Z_goneparent", "0-orphan.jsonl"),
 		`{"type":"session","version":3,"id":"orphan1","timestamp":"2026-11-23T10:00:10Z","cwd":"/work/repo-a","parentSession":`+mustJSON(missingParent)+`}`+"\n",
 		now.Add(-2*24*time.Hour),
 	)
 
-	// 7. Symlinked .jsonl must be skipped.
 	symTarget := filepath.Join(t.TempDir(), "escape.jsonl")
 	if err := os.WriteFile(symTarget, []byte(`{"type":"session","id":"sym1","cwd":"/work/repo-a"}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -157,7 +150,6 @@ func TestOmpDiscoverHistorySubagentsForksContinuationsAndOrphans(t *testing.T) {
 		t.Errorf("orphan1 should carry ParentSessionID=goneparent for fail-closed handling, got %+v", orph)
 	}
 
-	// A zero window marks nothing active, a transcript dated in the future included.
 	futurePath := filepath.Join(agentDir, "sessions", proj, "2026-11-26T13-00-00-000Z_future1.jsonl")
 	writeFile(futurePath, `{"type":"session","id":"future1","cwd":"/work/repo-a"}`+"\n", now.Add(time.Hour))
 	zeroFiles, err := (Agent{}).DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{
@@ -232,21 +224,15 @@ func TestOmpReadHistorySpansSupplementalDeterminismAndRedaction(t *testing.T) {
 		`{"type":"model_change","id":"mc1","timestamp":"2026-11-20T10:00:00.300Z","model":"anthropic/claude-sonnet-4-6","role":"default"}`,
 		`{"type":"title_change","id":"tc1","timestamp":"2026-11-20T10:00:00.400Z","title":"Renamed Session"}`,
 		`{"type":"title_change","id":"tc2","timestamp":"2026-11-20T10:00:00.500Z","title":"Renamed Session"}`,
-		// Turn 1: user message with text + image (base64 must not appear in OTLP output).
 		`{"type":"message","id":"u1","timestamp":"2026-11-20T10:00:01Z","message":{"role":"user","content":[{"type":"text","text":"SECRET-USER-PROMPT"},{"type":"image","data":"SECRET-BASE64-PAYLOAD","mimeType":"image/png"}],"timestamp":1795168801000}}`,
-		// Step 0 assistant response with thinking, text, and 3 tool calls: write (confirmed), write (internal agent:// URL), bash (failing exitCode).
 		`{"type":"message","id":"a1","timestamp":"2026-11-20T10:00:03Z","message":{"role":"assistant","provider":"amazon-bedrock","model":"claude-sonnet-4-6","upstreamModel":"claude-sonnet-4-6-20261101","responseId":"resp_1","stopReason":"toolUse","duration":1500,"ttft":250,"timestamp":1795168803000,"usage":{"input":100,"output":50,"cacheRead":200,"cacheWrite":300,"reasoningTokens":12,"cost":{"input":0.01,"output":0.02,"cacheRead":0.001,"cacheWrite":0.002,"total":0.033}},"content":[{"type":"thinking","thinking":"SECRET-THINKING"},{"type":"text","text":"SECRET-STEP0-TEXT"},{"type":"toolCall","id":"call_w1","name":"write","arguments":{"path":"/work/repo/main.go","content":"SECRET-CODE"}},{"type":"toolCall","id":"call_w2","name":"write","arguments":{"path":"agent://scratch/note.md","content":"SECRET-NOTE"}},{"type":"toolCall","id":"call_b1","name":"bash","arguments":{"command":"cat /work/repo/main.go"}}]}}`,
-		// Tool results: confirmed write, internal URL write (no files.touched), failing bash (exitCode 2), and an orphan toolResult (dropped).
 		`{"type":"message","id":"tr1","timestamp":"2026-11-20T10:00:04Z","message":{"role":"toolResult","toolCallId":"call_w1","toolName":"write","content":[{"type":"text","text":` + mustJSON(hugeText) + `}],"details":` + hugeDetails + `,"isError":false,"timestamp":1795168804000}}`,
 		`{"type":"message","id":"tr2","timestamp":"2026-11-20T10:00:04.200Z","message":{"role":"toolResult","toolCallId":"call_w2","toolName":"write","content":[{"type":"text","text":"ok"}],"isError":false,"timestamp":1795168804200}}`,
 		`{"type":"message","id":"tr3","timestamp":"2026-11-20T10:00:04.500Z","message":{"role":"toolResult","toolCallId":"call_b1","toolName":"bash","content":[{"type":"text","text":"SECRET-STDERR"}],"details":{"exitCode":2},"isError":false,"timestamp":1795168804500}}`,
 		`{"type":"message","id":"tr_orphan","timestamp":"2026-11-20T10:00:04.600Z","message":{"role":"toolResult","toolCallId":"unknown_call","toolName":"read","content":[{"type":"text","text":"orphan"}],"isError":false,"timestamp":1795168804600}}`,
-		// Step 1 assistant response finishing the turn (must NOT repeat gen_ai.input.messages).
 		`{"type":"message","id":"a2","timestamp":"2026-11-20T10:00:06Z","message":{"role":"assistant","provider":"openai-codex","model":"gpt-5","stopReason":"stop","duration":800,"timestamp":1795168806000,"usage":{"input":10,"output":20},"content":[{"type":"text","text":"SECRET-FINAL-REPLY"}]}}`,
-		// Auxiliary model_usage: oneshot + judgment.
 		`{"type":"model_usage","id":"mu1","timestamp":"2026-11-20T10:00:07Z","purpose":"compaction_summary","provider":"anthropic","model":"claude-haiku-4-5","stopReason":"stop","duration":300,"ttft":50,"usage":{"input":50,"output":10,"cacheRead":5,"cacheWrite":0,"cost":{"total":0.001}}}`,
 		`{"type":"model_usage","id":"mu2","timestamp":"2026-11-20T10:00:08Z","purpose":"ttsr","provider":"anthropic","model":"claude-haiku-4-5","stopReason":"error","duration":200,"usage":{"input":20,"output":5},"judgment":{"match":true}}`,
-		// User bashExecution entry.
 		`{"type":"message","id":"be1","timestamp":"2026-11-20T10:00:09Z","message":{"role":"bashExecution","command":"ls /work/extra","timestamp":1795168809000}}`,
 	}, "\n") + "\n"
 
@@ -288,14 +274,11 @@ func TestOmpReadHistorySpansSupplementalDeterminismAndRedaction(t *testing.T) {
 		t.Fatalf("got %d segments, want 2 (parent + subagent)", len(segs1))
 	}
 
-	// Deterministic trace & span IDs across re-reads.
 	if !proto.Equal(segs1[0].NativeTraces, segs2[0].NativeTraces) || !proto.Equal(segs1[1].NativeTraces, segs2[1].NativeTraces) {
 		t.Fatalf("ReadHistory produced non-deterministic traces across identical runs")
 	}
 
-	// Inspect parent segment spans.
 	parentSpans := collectSpans(segs1[0].NativeTraces)
-	// Expected: chat(a1), tool(call_w1), tool(call_w2), tool(call_b1), chat(a2), oneshot(mu1), judgment(mu2) = 7 spans (orphan dropped).
 	if len(parentSpans) != 7 {
 		t.Fatalf("parent spans = %d, want 7", len(parentSpans))
 	}
@@ -338,7 +321,6 @@ func TestOmpReadHistorySpansSupplementalDeterminismAndRedaction(t *testing.T) {
 		t.Errorf("chat0 missing gen_ai.system_instructions")
 	}
 
-	// Step 1 chat span must NOT re-attach gen_ai.input.messages or system_instructions.
 	chat1 := parentSpans[4]
 	if spInt(chat1, "omp.gen_ai.agent.step.number") != 1 {
 		t.Errorf("chat1 step = %d, want 1", spInt(chat1, "omp.gen_ai.agent.step.number"))
@@ -353,7 +335,6 @@ func TestOmpReadHistorySpansSupplementalDeterminismAndRedaction(t *testing.T) {
 		t.Errorf("steps in one turn must share TraceId: %s vs %s", hex.EncodeToString(chat0.TraceId), hex.EncodeToString(chat1.TraceId))
 	}
 
-	// Tool spans: write (truncated result, huge details projected cleanly), bash (error status from exitCode 2).
 	toolW1 := parentSpans[1]
 	if res := spStr(toolW1, semconv.GenAIToolCallResultKey); len(res) > ompMaxToolText+4096 || strings.Contains(res, "DDDDDDDD") || !strings.Contains(res, "/work/repo/a.go") {
 		t.Errorf("toolW1 huge result not capped/projected cleanly (len=%d)", len(res))
@@ -363,7 +344,6 @@ func TestOmpReadHistorySpansSupplementalDeterminismAndRedaction(t *testing.T) {
 		t.Errorf("toolBash exitCode=2 should mark error status, got status=%q code=%v", spStr(toolBash, "omp.gen_ai.tool.status"), toolBash.GetStatus())
 	}
 
-	// Auxiliary spans: oneshot step=-1, judgment op=judgment + error status.
 	auxOneshot := parentSpans[5]
 	if spInt(auxOneshot, "omp.gen_ai.agent.step.number") != -1 || spStr(auxOneshot, "omp.gen_ai.oneshot.kind") != "compaction_summary" {
 		t.Errorf("auxOneshot attrs unexpected: step=%d kind=%q", spInt(auxOneshot, "omp.gen_ai.agent.step.number"), spStr(auxOneshot, "omp.gen_ai.oneshot.kind"))
@@ -373,7 +353,6 @@ func TestOmpReadHistorySpansSupplementalDeterminismAndRedaction(t *testing.T) {
 		t.Errorf("auxJudge attrs unexpected")
 	}
 
-	// Supplemental logs on parent: 1 dated title ("Renamed Session", deduped) + 1 files.touched (call_w1 only; call_w2 agent:// excluded).
 	parentSupp := collectLogRecords(segs1[0].SupplementalLogs)
 	var titles []string
 	var touchedCalls []string
@@ -392,7 +371,6 @@ func TestOmpReadHistorySpansSupplementalDeterminismAndRedaction(t *testing.T) {
 		t.Errorf("touchedCalls = %v, want [call_w1]", touchedCalls)
 	}
 
-	// Inspect subagent segment: resource parent ID, agent identity, supplemental session.start.
 	subSeg := segs1[1]
 	if subSeg.SessionID != "sess-main" {
 		t.Errorf("subSeg SessionID = %q, want sess-main", subSeg.SessionID)
@@ -412,7 +390,6 @@ func TestOmpReadHistorySpansSupplementalDeterminismAndRedaction(t *testing.T) {
 		t.Errorf("subagent supplemental start unexpected: %+v", subSupp)
 	}
 
-	// ContentFilter redaction check on generated OMP traces (both parent and subagent).
 	filter := relay.NewContentFilter([]shape.Capturer{Agent{}})
 	for idx, seg := range segs1 {
 		cloned := proto.CloneOf(seg.NativeTraces)
@@ -445,24 +422,18 @@ func TestOmpWindowsParentSessionPaths(t *testing.T) {
 }
 
 func TestOmpCouncilRegressionCases(t *testing.T) {
-	// 1. Fork copied prefix is NOT re-emitted as spans;
-	// new entries after header.timestamp emit spans normally; oversized write args are bounded;
-	// updated systemPrompt re-emits; assistant without user starts at step 1.
 	dir := t.TempDir()
 	forkPath := filepath.Join(dir, "2026-11-21T10-00-00-000Z_forked.jsonl")
 	hugeBody := strings.Repeat("Z", ompMaxToolArgs+8192)
 	forkJSONL := strings.Join([]string{
 		`{"type":"session","version":3,"id":"forked","timestamp":"2026-11-21T10:00:00Z","cwd":"/work/repo","parentSession":"parent-id"}`,
 		`{"type":"session_init","id":"i0","timestamp":"2026-11-20T10:00:00Z","systemPrompt":"sys-v1"}`,
-		// Copied prefix (2026-11-20 < header 2026-11-21): must NOT emit spans.
 		`{"type":"message","id":"old_u","timestamp":"2026-11-20T10:00:01Z","message":{"role":"user","content":"old prompt","timestamp":1795168801000}}`,
 		`{"type":"message","id":"old_a","timestamp":"2026-11-20T10:00:02Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"toolUse","timestamp":1795168802000,"usage":{"input":99,"output":99},"content":[{"type":"toolCall","id":"old_c1","name":"read","arguments":{"path":"/work/org-b/copied.txt;/work/org-c/other.txt"}}]}}`,
 		`{"type":"message","id":"old_tr","timestamp":"2026-11-20T10:00:03Z","message":{"role":"toolResult","toolCallId":"old_c1","toolName":"read","content":[{"type":"text","text":"ok"}],"details":{"displayReadTargets":["/work/org-d/target.txt"]},"isError":false,"timestamp":1795168803000}}`,
 		`{"type":"model_usage","id":"old_mu","timestamp":"2026-11-20T10:00:04Z","purpose":"compaction","model":"claude-haiku-4-5","stopReason":"stop","usage":{"input":10,"output":5}}`,
-		// Post-fork entries (2026-11-21 >= header): assistant without user starts at step 1, oversized write args bounded.
 		`{"type":"message","id":"new_a1","timestamp":"2026-11-21T10:00:05Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"toolUse","duration":200,"timestamp":1795255205000,"usage":{"input":10,"output":20},"content":[{"type":"toolCall","id":"new_w1","name":"write","arguments":{"path":"/work/repo/big.txt","content":` + mustJSON(hugeBody) + `}},{"type":"toolCall","id":"new_b1","name":"bash","arguments":{"cwd":"~/org-e-repo","command":"ls"}},{"type":"toolCall","id":"new_e1","name":"edit","arguments":{"path":"/work/repo/a.go","move":"/work/org-f/b.go"}}]}}`,
 		`{"type":"message","id":"new_tr1","timestamp":"2026-11-21T10:00:06Z","message":{"role":"toolResult","toolCallId":"new_w1","toolName":"write","content":[{"type":"text","text":"wrote"}],"isError":false,"timestamp":1795255206000}}`,
-		// Updated system prompt on resume triggers a fresh gen_ai.system_instructions.
 		`{"type":"session_init","id":"i1","timestamp":"2026-11-21T10:00:07Z","systemPrompt":"sys-v2"}`,
 		`{"type":"message","id":"new_u2","timestamp":"2026-11-21T10:00:08Z","message":{"role":"user","content":"second turn","timestamp":1795255208000}}`,
 		`{"type":"message","id":"new_a2","timestamp":"2026-11-21T10:00:09Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"stop","duration":100,"timestamp":1795255209000,"usage":{"input":5,"output":5},"content":[{"type":"text","text":"done"}]}}`,
@@ -481,7 +452,6 @@ func TestOmpCouncilRegressionCases(t *testing.T) {
 		t.Fatal(err)
 	}
 	spans := collectSpans(segs[0].NativeTraces)
-	// Only post-fork spans: new_a1, new_w1 toolResult, new_a2 (3 spans; old_a, old_tr, old_mu skipped).
 	if len(spans) != 3 {
 		t.Fatalf("fork spans = %d, want 3 (copied prefix must not be re-emitted)", len(spans))
 	}
@@ -498,7 +468,6 @@ func TestOmpCouncilRegressionCases(t *testing.T) {
 		t.Errorf("updated systemPrompt was not emitted on subsequent chat span")
 	}
 
-	// 2. XDG_DATA_HOME discovery + SeenWatchFiles for stale copied subagents.
 	xdg := t.TempDir()
 	t.Setenv("PI_CODING_AGENT_DIR", "")
 	t.Setenv("PI_CONFIG_DIR", filepath.Join(t.TempDir(), ".omp"))
@@ -527,7 +496,6 @@ func TestOmpCouncilRegressionCases(t *testing.T) {
 		t.Errorf("stale copied subagent %q missing from SeenWatchFiles: %v", staleSub, discovered[0].SeenWatchFiles)
 	}
 
-	// Empty/incomplete companion file must NOT be added to SeenWatchFiles.
 	emptySub := filepath.Join(xdgProj, "2026-11-23T10-00-00-000Z_xdg1", "1-incomplete.jsonl")
 	_ = os.WriteFile(emptySub, []byte(""), 0o600)
 	_ = os.Chtimes(emptySub, old, old)
@@ -539,7 +507,6 @@ func TestOmpCouncilRegressionCases(t *testing.T) {
 		t.Errorf("incomplete empty subagent %q must NOT be in SeenWatchFiles", emptySub)
 	}
 
-	// 3. Promoted-model exception & assistantSpanTimes chronological ordering.
 	promPath := filepath.Join(dir, "2026-11-22T10-00-00-000Z_prom1.jsonl")
 	promJSONL := strings.Join([]string{
 		`{"type":"session","version":3,"id":"prom1","timestamp":"2026-11-22T10:00:00Z","cwd":"/work/repo"}`,
@@ -571,8 +538,6 @@ func TestOmpCouncilRegressionCases(t *testing.T) {
 		t.Errorf("span times = [%d, %d], want [%d, %d]", promSpans[0].StartTimeUnixNano, promSpans[0].EndTimeUnixNano, wantStart, wantEnd)
 	}
 
-	// 4. Local file:// decoding, OMP path aliases (@, :, quotes, \\?\), remote file:// fail-closed,
-	// and ompParentSessionID filename-first & non-regular-path safety.
 	if got, unk := decodeOmpPath("file:///work/org-b/plan%201.md"); unk || got != "/work/org-b/plan 1.md" {
 		t.Errorf("decodeOmpPath(file://) = (%q, %v)", got, unk)
 	}
@@ -603,7 +568,6 @@ func TestOmpCouncilRegressionCases(t *testing.T) {
 }
 
 func TestOmpRound6SecurityRegressions(t *testing.T) {
-	// 1. @../, @./, @.., and quotes after @ / :.
 	for _, tc := range []struct{ in, want string }{
 		{"@../org-b/secret.txt", "../org-b/secret.txt"},
 		{"@./../org-b/secret.txt", "./../org-b/secret.txt"},
@@ -617,7 +581,6 @@ func TestOmpRound6SecurityRegressions(t *testing.T) {
 		}
 	}
 
-	// 2. Windows drive / UNC paths fail closed on non-Windows hosts instead of joining under cwd.
 	if runtime.GOOS != "windows" {
 		t.Setenv("WSL_DISTRO_NAME", "")
 		t.Setenv("WSL_INTEROP", "")
@@ -628,7 +591,6 @@ func TestOmpRound6SecurityRegressions(t *testing.T) {
 		}
 	}
 
-	// 3. Oversized (> 1 MiB) session header returns an error from peekOmpSessionHeader and fails closed in DiscoverHistory.
 	agentDir := t.TempDir()
 	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
 	projDir := filepath.Join(agentDir, "sessions", "--work-repo--")
@@ -644,8 +606,6 @@ func TestOmpRound6SecurityRegressions(t *testing.T) {
 		t.Errorf("peekOmpSessionHeader should return error when 1 MiB cap is exhausted without session header")
 	}
 
-	// 4. Subagent recursion past depth 8 fails closed with CompanionReadError when a depth-9 .jsonl exists,
-	// while a depth-8 leaf without deeper transcripts stays clean.
 	writeChain := func(rootName, rootID string, totalDepth int) {
 		parentPath := filepath.Join(projDir, rootName+".jsonl")
 		if err := os.WriteFile(parentPath, []byte(`{"type":"session","version":3,"id":"`+rootID+`","timestamp":"2026-11-23T10:00:00Z","cwd":"/work/repo"}`+"\n"), 0o600); err != nil {
@@ -667,8 +627,8 @@ func TestOmpRound6SecurityRegressions(t *testing.T) {
 			curDir = filepath.Join(curDir, subStem)
 		}
 	}
-	writeChain("2026-11-23T10-00-00-000Z_s-depth8", "s-depth8", 9)  // depth 0..8 leaves (clean)
-	writeChain("2026-11-23T10-00-00-000Z_s-depth9", "s-depth9", 10) // has depth 9 beyond cap (fail closed)
+	writeChain("2026-11-23T10-00-00-000Z_s-depth8", "s-depth8", 9)
+	writeChain("2026-11-23T10-00-00-000Z_s-depth9", "s-depth9", 10)
 
 	files, err := (Agent{}).DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{Now: time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)})
 	if err != nil {
@@ -713,7 +673,6 @@ func TestOmpChangesJournalSidecar(t *testing.T) {
 		return full
 	}
 
-	// 1. Normal session with <stem>/changes.jsonl (no session header) + orphan subdir holding only changes.jsonl.
 	writeAged("2026-11-23T10-00-00-000Z_s-changes.jsonl",
 		`{"type":"session","version":3,"id":"s-changes","timestamp":"2026-11-23T10:00:00Z","cwd":"/work/repo"}`+"\n", oldTime)
 	changesPath := writeAged(filepath.Join("2026-11-23T10-00-00-000Z_s-changes", "changes.jsonl"),
@@ -721,13 +680,11 @@ func TestOmpChangesJournalSidecar(t *testing.T) {
 	writeAged(filepath.Join("2026-11-23T10-00-00-000Z_s-changes", "0-deleted-sub", "changes.jsonl"),
 		"{\"type\":\"change\",\"path\":\"b.go\"}\n", oldTime)
 
-	// 2. Session with oversized (> 1 MiB first line) changes.jsonl must not trigger CompanionReadError.
 	writeAged("2026-11-23T09-00-00-000Z_s-big-changes.jsonl",
 		`{"type":"session","version":3,"id":"s-big-changes","timestamp":"2026-11-23T09:00:00Z","cwd":"/work/repo"}`+"\n", oldTime)
 	bigChangesPath := writeAged(filepath.Join("2026-11-23T09-00-00-000Z_s-big-changes", "changes.jsonl"),
 		`{"type":"change","diff":"`+strings.Repeat("X", (1<<20)+64)+`"}`+"\n", oldTime)
 
-	// 3. Session with freshly-started incomplete subagent transcript (not changes.jsonl) must NOT be exempted.
 	writeAged("2026-11-23T08-00-00-000Z_s-starting.jsonl",
 		`{"type":"session","version":3,"id":"s-starting","timestamp":"2026-11-23T08:00:00Z","cwd":"/work/repo"}`+"\n", oldTime)
 	startingSub := writeAged(filepath.Join("2026-11-23T08-00-00-000Z_s-starting", "1-starting.jsonl"),
@@ -773,7 +730,6 @@ func TestOmpChangesJournalSidecar(t *testing.T) {
 func TestOmpURLsChangesJournalAndForks(t *testing.T) {
 	cwd := t.TempDir()
 
-	// 1. ssh:// and other unknown schemes fail closed; OMP's internal URLs resolve to nothing.
 	if _, unk := resolveOmpPath("ssh://client-host/work/repo/README.md"); !unk {
 		t.Errorf("ssh:// URI should fail closed with unknown=true")
 	}
@@ -784,8 +740,6 @@ func TestOmpURLsChangesJournalAndForks(t *testing.T) {
 		t.Errorf("agent:// URI should be safely ignored, got (%q, %v)", got, unk)
 	}
 
-	// 2. Changes.jsonl vs changes.jsonl content check.
-	// Changes.jsonl (task subagent named Changes) is NOT exempted even alongside changes.jsonl.
 	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
 		subDir := filepath.Join(cwd, "sub-case")
 		if err := os.MkdirAll(subDir, 0o755); err != nil {
@@ -817,12 +771,10 @@ func TestOmpURLsChangesJournalAndForks(t *testing.T) {
 		t.Errorf("empty 0-byte changes.jsonl must not be exempted")
 	}
 
-	// 3. /tan bare parentSession ID.
 	if !matchesParentSession(filepath.Join(cwd, "p", "tan-1.jsonl"), filepath.Join(cwd, "p.jsonl"), "parent-123", "parent-123", false) {
 		t.Errorf("matchesParentSession should match bare parent session ID for /tan children")
 	}
 
-	// 4. Top-level /fork with bare parent ID stays non-subagent (emits title, no session.start).
 	agentDir := t.TempDir()
 	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
 	projDir := filepath.Join(agentDir, "sessions", "--work-repo--")
@@ -949,11 +901,6 @@ func spStrArr(sp *tracepb.Span, key string) []string {
 	return nil
 }
 
-// A sessions folder that moved keeps its subagents: their headers name the parent where it
-// used to be, and it is the same parent from the top-level transcript's name down. The
-// subagents OMP copied into a fork's folder name the original session and stay out.
-// OMP's local:// files, local://results.jsonl included, do not hold a session back, while a
-// session transcript left in that folder, or a task the model named "local", still counts.
 func TestOmpDiscoverHistoryRelocatedSessionsAndLocalFiles(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
@@ -979,23 +926,18 @@ func TestOmpDiscoverHistoryRelocatedSessionsAndLocalFiles(t *testing.T) {
 	}
 	oldProj := "/Users/before/.omp/agent/sessions/--work-repo--/"
 
-	// Moved: the subagent and its own subagent name their parents under the old home.
 	write("2026-11-20T10-00-00-000Z_moved1.jsonl", `{"type":"session","version":3,"id":"moved1","timestamp":"2026-11-20T10:00:00Z","cwd":"/work/repo"}`+"\n")
 	sub := write(filepath.Join("2026-11-20T10-00-00-000Z_moved1", "0-explore.jsonl"), header("sub1", oldProj+"2026-11-20T10-00-00-000Z_moved1.jsonl"))
 	grand := write(filepath.Join("2026-11-20T10-00-00-000Z_moved1", "0-explore", "0-finder.jsonl"), header("grand1", oldProj+"2026-11-20T10-00-00-000Z_moved1/0-explore.jsonl"))
-	// A fork of it, whose folder holds OMP's copy of the original's subagent.
 	write("2026-11-21T10-00-00-000Z_fork1.jsonl", header("fork1", oldProj+"2026-11-20T10-00-00-000Z_moved1.jsonl"))
 	copied := write(filepath.Join("2026-11-21T10-00-00-000Z_fork1", "0-explore.jsonl"), header("sub1", oldProj+"2026-11-20T10-00-00-000Z_moved1.jsonl"))
-	// local:// files of a session and of its subagent.
 	write("2026-11-22T10-00-00-000Z_local1.jsonl", `{"type":"session","version":3,"id":"local1","timestamp":"2026-11-22T10:00:00Z","cwd":"/work/repo"}`+"\n")
 	write(filepath.Join("2026-11-22T10-00-00-000Z_local1", "local", "results.jsonl"), `{"row":1}`+"\n")
 	write(filepath.Join("2026-11-22T10-00-00-000Z_local1", "local", "mcp", "big.jsonl"), `{"blob":"`+strings.Repeat("x", 1<<20+10)+`"}`+"\n")
 	localSub := write(filepath.Join("2026-11-22T10-00-00-000Z_local1", "0-explore.jsonl"), header("lsub1", filepath.Join(proj, "2026-11-22T10-00-00-000Z_local1.jsonl")))
 	write(filepath.Join("2026-11-22T10-00-00-000Z_local1", "0-explore", "local", "notes.jsonl"), `{"note":1}`+"\n")
-	// A session transcript left in a local:// folder still holds its session back.
 	write("2026-11-23T10-00-00-000Z_local2.jsonl", `{"type":"session","version":3,"id":"local2","timestamp":"2026-11-23T10:00:00Z","cwd":"/work/repo"}`+"\n")
 	write(filepath.Join("2026-11-23T10-00-00-000Z_local2", "local", "0-gone.jsonl"), header("gone1", "/elsewhere/x.jsonl"))
-	// A task named "local" whose transcript was deleted leaves its subagent's transcript orphaned.
 	write("2026-11-24T10-00-00-000Z_local3.jsonl", `{"type":"session","version":3,"id":"local3","timestamp":"2026-11-24T10:00:00Z","cwd":"/work/repo"}`+"\n")
 	write(filepath.Join("2026-11-24T10-00-00-000Z_local3", "local", "0-kid.jsonl"), header("kid1", filepath.Join(proj, "2026-11-24T10-00-00-000Z_local3", "local.jsonl")))
 
@@ -1021,7 +963,6 @@ func TestOmpDiscoverHistoryRelocatedSessionsAndLocalFiles(t *testing.T) {
 			t.Errorf("%s has no companion error; a session transcript in its local folder must hold it back", id)
 		}
 	}
-	// The same rule on Windows, case- and slash-insensitively.
 	if !sameParentSessionPath(`D:\Omp\Sessions\--r--\2026-11-20T10-00-00-000Z_s1\0-a.jsonl`, `D:\Omp\Sessions\--r--\2026-11-20T10-00-00-000Z_s1.jsonl`, `c:/users/old/.omp/agent/sessions/--r--/2026-11-20t10-00-00-000z_s1.jsonl`, true) {
 		t.Errorf("sameParentSessionPath should match a moved Windows sessions folder")
 	}

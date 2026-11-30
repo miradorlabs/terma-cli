@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// The payloads below are reduced live payloads whose description, prompt and reply are sentinels,
-// so a test can say none of it reaches the spool.
 const (
 	sentinelDescription = "NEVER-EXPORT-DESCRIPTION"
 	sentinelPrompt      = "NEVER-EXPORT-PROMPT"
@@ -46,7 +44,6 @@ func runPostToolUse(t *testing.T, root string, sp *spool.Spool, payload string) 
 	}
 }
 
-// A waited-for subagent's Agent tool response names its model and how the run went.
 func TestClaudeSubagentCallCarriesTheModelAndTheRollUp(t *testing.T) {
 	root := newRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
@@ -72,7 +69,6 @@ func TestClaudeSubagentCallCarriesTheModelAndTheRollUp(t *testing.T) {
 	if got := hookruntest.Num(ev.Attrs[semconv.TermaOperationDurationMsKey]); got != 6311 {
 		t.Errorf("duration = %v, want 6311", got)
 	}
-	// The run's roll-up and the last request's usage are never sent.
 	for _, key := range []string{"service_tier", "speed", "final_context_tokens", "tool_call_count", "edit_file_count", "lines_added", "lines_removed", "read_count", "total_tokens", "input_tokens", "output_tokens", "is_async"} {
 		if got, ok := ev.Attrs[key]; ok {
 			t.Errorf("%s = %v is sent", key, got)
@@ -86,7 +82,6 @@ func TestClaudeSubagentCallCarriesTheModelAndTheRollUp(t *testing.T) {
 	}
 }
 
-// A background launch has no totals, and they stay absent: a zero would read as nothing used.
 func TestClaudeSubagentCallLaunchedInTheBackgroundHasNoTotals(t *testing.T) {
 	root := newRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
@@ -107,7 +102,6 @@ func TestClaudeSubagentCallLaunchedInTheBackgroundHasNoTotals(t *testing.T) {
 	}
 }
 
-// No field of claudeAgentResult decodes the task's prompt or the reply.
 func TestClaudeSubagentCallNeverCarriesWhatWasSaid(t *testing.T) {
 	root := newRepo(t)
 	for _, response := range []string{completedAgentResponse, launchedAgentResponse} {
@@ -180,7 +174,6 @@ func TestClaudeSubagentCallVariants(t *testing.T) {
 	}
 }
 
-// An edit names its tool call, so the platform can fold it into Claude's own record of that call.
 func TestEditNamesItsToolCall(t *testing.T) {
 	root := newRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
@@ -196,7 +189,6 @@ func TestEditNamesItsToolCall(t *testing.T) {
 	}
 }
 
-// `claude --agent <name>` stamps agent_type on every hook; without agent_id it is not a subagent.
 func TestAgentTypeWithoutAnAgentIDIsNotASubagent(t *testing.T) {
 	root := newRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())

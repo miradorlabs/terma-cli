@@ -1,33 +1,4 @@
 // Terma extension for Pi (@earendil-works/pi-coding-agent).
-//
-// Written by `terma relay setup --harness pi` into ~/.pi/agent/extensions/terma.ts; do not
-// edit — the next setup rewrites it. CONFIG below is the only part that differs per machine
-// (the raw template ships `CONFIG = null` and is inert).
-//
-// Pi has no OpenTelemetry of its own, so this extension is its exporter, following the
-// GenAI semantic conventions under scope `terma-pi` version 2:
-// - one `chat {model}` span per model call, built at `turn_end` from Pi's own message, entry
-//   id and clock, and one per compaction and per other spend Pi stores in the session;
-// - one `execute_tool {tool}` span per tool call, from `tool_execution_start` and `_end`,
-//   held until the `turn_end` of the call that issued it;
-// - a log record per prompt, per message an extension put into the conversation and per
-//   session name, each read from the session's own entries, with the entry's id and time.
-// Every span and record names its session (`session.id`, Pi's own id), the Pi build and
-// mode, and, where they apply, the session a subagent works for and the one a fork came
-// from. Ids are derived, never random, so a redelivered export is the same export.
-//
-// Session lifecycle, prompts and file edits are handed to `terma hook pi-*`, which claims
-// the session for the local relay and records commit attribution. The relay decides what
-// leaves the machine and withholds content per team; this extension sends prompt and tool
-// content only as CONFIG allows.
-//
-// Pi runs the factory again for every session a process opens, a session nested inside a
-// process shares it, and `/reload` evaluates this module again from scratch. So everything
-// the extension keeps, queues and timers included, is data in one object on globalThis,
-// shared by every copy of the module; a copy evaluated later works on it with its own code.
-//
-// Dependency-free: Pi loads extensions with jiti, and this file uses only Node's fetch and
-// node:crypto, node:child_process, node:fs, node:os, node:path and node:url.
 
 const CONFIG: TermaConfig | null = null /* terma:config */
 
@@ -47,44 +18,29 @@ type TermaConfig = {
   hookCommand: string[]
 }
 
-// --- limits -------------------------------------------------------------------------
-
-// The oldest Pi this extension records: 1.1.0 brought `durationMs`, 1.5.0 the flag that tells
-// a provider's billed cost from Pi's own estimate.
 const MIN_PI = "1.5.0"
 
-// Bodies are bounded so a single reply or tool result cannot make an export enormous.
 const MAX_TEXT = 64 * 1024
 const MAX_TOOL_CONTENT = 16 * 1024
 const MAX_ERROR = 1024
-// The exporter batches: this many items, or this long after the first, whichever first.
 const BATCH_SIZE = 64
 const BATCH_DELAY_MS = 1000
-// A failed post is sent again, the same bytes, after 1 s, doubling, this many times.
 const MAX_RETRIES = 5
-// Batches waiting while the relay does not answer; the oldest go first.
 const MAX_PENDING_BATCHES = 32
 const MAX_PENDING_BYTES = 8 * 1024 * 1024
 const POST_TIMEOUT_MS = 10000
-// A hook that hangs is terminated, so the queue behind it moves on.
 const HOOK_TIMEOUT_MS = 2000
 const HOOK_KILL_GRACE_MS = 250
 const MAX_HOOK_QUEUE = 64
-// How long leaving a session waits for its end hook and the last export together.
 const EXIT_MS = 4000
-// What the extension remembers is bounded, so a long-running process cannot grow it forever.
 const MAX_SESSIONS = 256
 const MAX_TOOLS = 1024
 const MAX_HELD = 1024
-// How far a walk up the session tree goes, and how far the walk for a tool call's issuer.
 const MAX_WALK = 100000
 const MAX_ISSUER_WALK = 256
-// The parent link: how many processes up the walk looks, and how long `ps` may take.
 const MAX_ANCESTORS = 32
 const PS_TIMEOUT_MS = 1000
-// How much of an MCP server's or tool's name is sent.
 const MAX_MCP_NAME = 256
-// A fork's source is the id in the first line of its file, read at most this far.
 const MAX_HEADER = 16 * 1024
 
 const AGENT = "pi"
@@ -93,24 +49,17 @@ const SPAN_KIND_INTERNAL = 1
 const SPAN_KIND_CLIENT = 3
 const FILE_TOOLS = new Set(["read", "write", "edit"])
 const EDIT_TOOLS = new Set(["write", "edit"])
-// Pi's own MCP tools that are not named mcp__<server>__<tool> (its isMcpToolName).
 const MCP_RESOURCE_TOOLS = new Set(["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"])
-// Pi turns each of these into a plain space before it resolves a path.
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g
 
-// --- state --------------------------------------------------------------------------
-
-// A tool call between its `tool_execution_start` and `_end`.
 type Tool = {
   name: string
   args: unknown
   start: number
-  // The assistant entry that issued it, found at its start; "" when not found.
   entry: string
   files: string[] | null
 }
 
-// A tool span waiting for the `turn_end` of the call that issued it.
 type Held = {
   toolCallId: string
   entry: string
@@ -123,14 +72,12 @@ type Held = {
 
 type Session = {
   id: string
-  // How many of getEntries() have been read.
   read: number
   mode: string
   forkedFrom: string
   parent: string
   tools: Map<string, Tool>
   held: Held[]
-  // What session_before_compact kept for the next compaction entry.
   compact: { reason: string; at: number } | null
 }
 
@@ -150,15 +97,11 @@ type State = {
     dropped: number
   }
   hooks: { queue: Promise<void>; pending: number }
-  // TERMA_PI_PARENT as this process inherited it, read before anything here writes it, and
-  // the parent session it names once judged ("" none; null not judged yet).
   inherited: string
   link: string | null
   sessions: Map<string, Session>
 }
 
-// The one shared object. A change another copy of this file could misread bumps the number
-// in the key, so no copy works on state it would misread.
 const KEY = Symbol.for("terma.pi.state/1")
 const st: State = ((globalThis as any)[KEY] ??= newState())
 
@@ -193,9 +136,6 @@ function remember<V>(coll: Map<string, V>, key: string, value: V, max: number) {
   while (coll.size > max) coll.delete(coll.keys().next().value as string)
 }
 
-// within settles with p, or with fallback after ms. Its timer does not keep the process
-// alive, unless hold asks it to: leaving a session waits for its last export, and a retry
-// that waits on its own unref'd timer must still get its turn within that bound.
 function within<T>(p: Promise<T>, ms: number, fallback: T, hold = false): Promise<T> {
   let t: any
   return Promise.race([
@@ -214,8 +154,6 @@ function sleep(ms: number): Promise<void> {
   })
 }
 
-// --- values -------------------------------------------------------------------------
-
 function str(v: unknown): string {
   return typeof v === "string" ? v : ""
 }
@@ -228,8 +166,6 @@ function cut(s: string, max: number): string {
   return s.length > max ? s.slice(0, max) : s
 }
 
-// textOf is the text parts of a message's content, in order, joined by a newline; content
-// may be a plain string. Thinking parts are never read.
 function textOf(content: unknown): string {
   if (typeof content === "string") return content
   if (!Array.isArray(content)) return ""
@@ -239,7 +175,6 @@ function textOf(content: unknown): string {
     .join("\n")
 }
 
-// timeOf is an entry's own time, in ms.
 function timeOf(e: any): number {
   const t = typeof e?.timestamp === "string" ? Date.parse(e.timestamp) : num(e?.timestamp)
   return t !== undefined && Number.isFinite(t) ? t : Date.now()
@@ -257,13 +192,10 @@ function atLeast(version: string, min: string): boolean {
   return true
 }
 
-// --- ids and encoding ---------------------------------------------------------------
-
 function sha(s: string): string {
   return createHash("sha256").update(s).digest("hex")
 }
 
-// traceId is stable per session, so a session's spans form one trace.
 function traceId(session: string): string {
   return sha(AGENT + ":" + session).slice(0, 32)
 }
@@ -276,8 +208,6 @@ function toolSpanId(toolCallId: string): string {
   return sha("terma-pi-span:tool:" + toolCallId).slice(0, 16)
 }
 
-// qualify names a tool call by its session and the model call that issued it: entry ids
-// are unique only inside one session, and some providers repeat their own call ids.
 function qualify(session: string, callId: string, toolCallId: string): string {
   return session + ":" + callId + ":" + toolCallId
 }
@@ -286,7 +216,6 @@ function nanos(ms: number): string {
   return (BigInt(Math.round(ms)) * 1000000n).toString()
 }
 
-// A number sent as a double whatever its value (a cost of 0 or 1 included).
 type Double = { __double: number }
 
 function double(n: number): Double {
@@ -301,8 +230,6 @@ type AnyValue = {
   arrayValue?: { values: { stringValue: string }[] }
 }
 
-// attr renders one OTLP attribute. false and 0 are sent; undefined, null, "" and an empty
-// list are not.
 function attr(key: string, v: unknown): { key: string; value: AnyValue } | null {
   if (v === undefined || v === null || v === "") return null
   switch (typeof v) {
@@ -335,8 +262,6 @@ function attrs(m: Record<string, unknown>) {
   return out
 }
 
-// --- exporter -----------------------------------------------------------------------
-
 function exportItem(kind: "spans" | "records", item: unknown) {
   const ex = st.exporter
   ex[kind].push(item)
@@ -346,14 +271,9 @@ function exportItem(kind: "spans" | "records", item: unknown) {
   }
   if (ex.timer) return
   ex.timer = setTimeout(() => void flush(), BATCH_DELAY_MS)
-  // Never keep the process alive for a pending export.
   ex.timer?.unref?.()
 }
 
-// flush queues everything collected as one batch, its request bodies serialised now, and
-// returns a promise that resolves once every batch queued so far is sent or given up on.
-// One drain sends them in order, and a failed batch is retried with the same bytes. While
-// the relay does not answer, the oldest waiting batches are dropped.
 function flush(): Promise<void> {
   const ex = st.exporter
   if (ex.timer) {
@@ -414,17 +334,14 @@ async function post(cfg: TermaConfig, path: string, payload: string) {
       })
       await res.arrayBuffer().catch(() => {})
       if (res.ok) return
-      // A rejected credential will not fix itself by retrying; a 5xx or 429 might.
       if (res.status === 401 || res.status === 403) return
       if (res.status < 500 && res.status !== 429) return
     } catch {
-      // Network error: retry below. A telemetry failure never surfaces in the agent.
     }
     if (attempt < MAX_RETRIES) await sleep(Math.min(30000, 1000 * 2 ** attempt))
   }
 }
 
-// common are the attributes every span and record of a session carries.
 function common(s: Session): Record<string, unknown> {
   return {
     "session.id": s.id,
@@ -435,7 +352,6 @@ function common(s: Session): Record<string, unknown> {
   }
 }
 
-// emitSpan queues a span.
 function emitSpan(s: Session, spanId: string, name: string, kind: number, start: number, end: number, a: Record<string, unknown>, error: boolean) {
   exportItem("spans", {
     traceId: traceId(s.id),
@@ -449,7 +365,6 @@ function emitSpan(s: Session, spanId: string, name: string, kind: number, start:
   })
 }
 
-// emitRecord queues a log record stamped with its entry's own time, never the clock.
 function emitRecord(s: Session, event: string, body: string, a: Record<string, unknown>, time: number) {
   const t = nanos(time)
   exportItem("records", {
@@ -463,11 +378,6 @@ function emitRecord(s: Session, event: string, body: string, a: Record<string, u
   })
 }
 
-// --- terma hook ---------------------------------------------------------------------
-
-// spawnHook runs `terma hook <event>` with the payload on stdin. result settles with whether
-// it exited cleanly in time; exit once the child has exited, so the queue behind it moves
-// only then. A timed-out child is terminated.
 function spawnHook(cfg: TermaConfig, event: string, payload: Record<string, unknown>): { result: Promise<boolean>; exit: Promise<void> } {
   let resolveExit!: () => void
   const exit = new Promise<void>((r) => {
@@ -536,9 +446,6 @@ function spawnHook(cfg: TermaConfig, event: string, payload: Record<string, unkn
   return { result, exit }
 }
 
-// queuedHook hands an event to terma in FIFO order, so a session's start always finishes
-// before the session's prompts and file edits, and they finish before the session ends. The
-// next hook starts only once the last has exited.
 function queuedHook(event: string, payload: Record<string, unknown>): Promise<boolean> {
   const cfg = st.config
   const h = st.hooks
@@ -563,11 +470,6 @@ function queuedHook(event: string, payload: Record<string, unknown>): Promise<bo
   )
 }
 
-// --- paths --------------------------------------------------------------------------
-
-// normalized is a path as Pi's normalizePath leaves it, in Pi's order: Unicode spaces become
-// spaces, one leading @ goes, ~ becomes the home directory, otherwise a file:// URL becomes
-// its path.
 function normalized(p: string, piTool: boolean): string {
   let s = piTool ? p.replace(UNICODE_SPACES, " ") : p
   if (piTool && s.startsWith("@")) s = s.slice(1)
@@ -577,15 +479,10 @@ function normalized(p: string, piTool: boolean): string {
   return s
 }
 
-// where is the absolute path Pi's tools open for a path argument (its resolveToCwd): the
-// file attribute and the file edit name that place, not the path as the model wrote it.
-// It throws for a value Pi could not open either.
 function where(p: string, cwd: string): string {
   return resolve(normalized(cwd, false), normalized(p, true))
 }
 
-// filesOf is the file a read, write or edit call names, where Pi opens it; null for any
-// other tool, and for a path Pi could not open.
 function filesOf(tool: string, args: any, cwd: string): string[] | null {
   const path = args?.path
   if (!FILE_TOOLS.has(tool) || typeof path !== "string" || !path) return null
@@ -595,8 +492,6 @@ function filesOf(tool: string, args: any, cwd: string): string[] | null {
     return null
   }
 }
-
-// --- sessions -----------------------------------------------------------------------
 
 function sessionIdOf(ctx: any): string {
   try {
@@ -656,9 +551,6 @@ function leafOf(ctx: any): string {
   }
 }
 
-// forkSource is the id of the session a fork or clone came from: its header names the
-// source's file, and the source's id is the one in that file's own header line, never the
-// file's name (a session opened with --session can have any name).
 function forkSource(ctx: any): string {
   let fd: number | undefined
   try {
@@ -683,8 +575,6 @@ function forkSource(ctx: any): string {
   }
 }
 
-// parentPid is a process's parent, read from /proc on Linux and from ps on macOS; 0 when it
-// cannot be told.
 function parentPid(pid: number): number {
   try {
     if (process.platform === "linux") {
@@ -700,9 +590,6 @@ function parentPid(pid: number): number {
   return 0
 }
 
-// link is the session this process works for: the inherited TERMA_PI_PARENT, `<pid>:<session>`,
-// accepted only when that pid is another process and an ancestor of this one, so a stale
-// value left in a daemon's or a reparented process's environment links nothing. Judged once.
 function link(): string {
   if (st.link !== null) return st.link
   st.link = ""
@@ -740,11 +627,6 @@ function newSession(id: string, ctx: any): Session {
   }
 }
 
-// sight is the session an event belongs to. Every handler asks it first: the first time a
-// process sees a session it starts reading that session's entries at their end, so nothing
-// it already held is sent (a resume, a fork's copied history), and sends its current name.
-// A session first seen on an event other than its start, a session nested inside the
-// process, is claimed here.
 function sight(ctx: any, viaStart = false): Session | null {
   const id = sessionIdOf(ctx)
   if (!id) return null
@@ -765,10 +647,6 @@ function sight(ctx: any, viaStart = false): Session | null {
   return s
 }
 
-// setPosition starts the read of a session's entries at their end, and sends the name the
-// session set itself before this process looked (--name, another process), the same entry
-// as the same event; never a cleared name's predecessor, nor one a fork or clone copied
-// from its source (copiedName).
 function setPosition(s: Session, ctx: any) {
   const entries = entriesOf(ctx)
   s.read = entries.length
@@ -782,16 +660,6 @@ function setPosition(s: Session, ctx: any) {
   }
 }
 
-// copiedName tells whether a session's name entry came from the session it was forked or
-// cloned from, and so is not this session's to send. Pi copies a source's entries with their
-// ids and times and stamps the new header now: an entry older than the header was copied,
-// and one at or after it can be too, in the header's millisecond or on a clock that stepped
-// back. A fork or clone's header names the source's file, and such an entry is the session's
-// own only when that file can be read and holds no name entry with its id, as Pi never gives
-// a new entry an id the session already holds. Where the file cannot be read (deleted, or
-// never written: Pi writes none before a first reply) the entry counts as copied: a name is
-// sent as it is set, so only its resend at a later start is lost. A session whose header
-// names no source, an in-memory clone among them, owns an entry from the header's time on.
 function copiedName(ctx: any, e: any): boolean {
   let header: any
   try {
@@ -818,11 +686,6 @@ function copiedName(ctx: any, e: any): boolean {
   return false
 }
 
-// --- the read of new entries --------------------------------------------------------
-
-// readNew sends what the session gained since the last read, from Pi's own entries: prompts,
-// messages an extension put into the conversation, names, compactions and other spend. In
-// one open session the list only grows, in the order Pi wrote it.
 function readNew(s: Session, ctx: any) {
   const entries = entriesOf(ctx)
   if (s.read > entries.length) s.read = entries.length
@@ -856,9 +719,6 @@ function onEntry(s: Session, ctx: any, e: any) {
   }
 }
 
-// turnOf is the turn an entry is in: the first user message at or above it, else the
-// nearest message an extension put in (a run such a message started). A child session's
-// events carry no turn: its prompts are the parent agent's text.
 function turnOf(s: Session, ctx: any, id: string): string {
   if (s.parent) return ""
   let custom = ""
@@ -873,7 +733,6 @@ function turnOf(s: Session, ctx: any, id: string): string {
   return custom
 }
 
-// prompt: every prompt of the person is a turn of its own.
 function prompt(s: Session, e: any) {
   const cfg = st.config!
   const text = textOf(e.message?.content)
@@ -884,8 +743,6 @@ function prompt(s: Session, e: any) {
   }, timeOf(e))
 }
 
-// customMessage: an extension can put anything into one, a file's content included, so its
-// text leaves only when both prompts and tool content are collected.
 function customMessage(s: Session, ctx: any, e: any) {
   const cfg = st.config!
   const text = textOf(e.content)
@@ -896,7 +753,6 @@ function customMessage(s: Session, ctx: any, e: any) {
   }, timeOf(e))
 }
 
-// title: a child session's name is not sent; its events are filed under its parent's.
 function title(s: Session, e: any) {
   if (s.parent) return
   const name = typeof e.name === "string" ? e.name : ""
@@ -904,9 +760,6 @@ function title(s: Session, e: any) {
   emitRecord(s, AGENT + ".session.title", st.config!.includePrompts ? name : "", { "pi.entry.id": e.id }, timeOf(e))
 }
 
-// usageAttrs are a call's token counts and cost. A call that completed sends every count,
-// zeros included; a failed or aborted one leaves out each count that is 0, and its cost
-// unless it is above 0 or the provider billed it.
 function usageAttrs(u: any, failed: boolean): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   if (!u || typeof u !== "object") return out
@@ -926,8 +779,6 @@ function usageAttrs(u: any, failed: boolean): Record<string, unknown> {
   return out
 }
 
-// oauth is whether the call used a sign-in rather than a key, which Pi can tell only for the
-// model in force: asked only when that is the call's own model.
 function oauth(ctx: any, provider: unknown, model: unknown): boolean | undefined {
   try {
     const m = ctx?.model
@@ -939,15 +790,12 @@ function oauth(ctx: any, provider: unknown, model: unknown): boolean | undefined
   }
 }
 
-// compaction is one chat span in no turn. The entry is the identity, never the object on
-// the session_compact event, which Pi picks by its summary text.
 function compaction(s: Session, ctx: any, e: any) {
   const cfg = st.config!
   const kept = s.compact
   s.compact = null
   const end = timeOf(e)
   const start = kept && kept.at <= end ? kept.at : end
-  // A summary an extension wrote was made with a model of its own.
   const model = e.fromHook === true ? undefined : modelOf(ctx)
   const provider = model ? str(model.provider) : ""
   const modelId = model ? str(model.id) : ""
@@ -966,8 +814,6 @@ function compaction(s: Session, ctx: any, e: any) {
   }, false)
 }
 
-// spend is a call Pi paid for outside the conversation (a cache warming), stored only as a
-// usage entry: a chat span of its kind, in no turn.
 function spend(s: Session, e: any) {
   const t = timeOf(e)
   const model = str(e.model)
@@ -981,9 +827,6 @@ function spend(s: Session, e: any) {
   }, false)
 }
 
-// --- model calls and tools ----------------------------------------------------------
-
-// chat is a model call at its turn_end, which names its entry; Pi's own clock times it.
 function chat(s: Session, ctx: any, m: any, callId: string, turn: string) {
   if (!m || typeof m !== "object") return
   const cfg = st.config!
@@ -1012,8 +855,6 @@ function chat(s: Session, ctx: any, m: any, callId: string, turn: string) {
   }, stop === "error")
 }
 
-// issuer is the assistant entry that issued a top-level tool call: Pi stores it before the
-// tool starts, so a walk up from the leaf finds it.
 function issuer(ctx: any, toolCallId: string): string {
   let cur = leafOf(ctx)
   for (let i = 0; cur && i < MAX_ISSUER_WALK; i++) {
@@ -1026,7 +867,6 @@ function issuer(ctx: any, toolCallId: string): string {
   return ""
 }
 
-// sendTool queues a held tool span as a call of the model call that issued it.
 function sendTool(s: Session, ctx: any, h: Held, callId: string, turn: string) {
   const id = qualify(s.id, callId, h.toolCallId)
   emitSpan(s, toolSpanId(id), "execute_tool " + h.name, SPAN_KIND_INTERNAL, h.start, h.end, {
@@ -1039,15 +879,6 @@ function sendTool(s: Session, ctx: any, h: Held, callId: string, turn: string) {
   }, h.error)
 }
 
-// --- the host -----------------------------------------------------------------------
-
-// hostVersion is the version of the Pi this extension records in, "" for any other host.
-// A host rewrites literal import specifiers to its own modules, so the literal import of
-// Pi's package always gives the host's own: Pi's in Pi, and Oh My Pi's own package, with its
-// own version, inside Oh My Pi. That module's CONFIG_DIR_NAME says which host it is. Only a
-// host that does not export it is asked whether Oh My Pi's own module is there, which inside
-// Pi can also resolve to a stray package on disk. The retired @mariozechner Pi has no
-// @earendil-works package and is not recorded.
 async function hostVersion(): Promise<string> {
   let host: any
   try {
@@ -1068,8 +899,6 @@ async function hostVersion(): Promise<string> {
   return atLeast(version, MIN_PI) ? version : ""
 }
 
-// --- the extension ------------------------------------------------------------------
-
 export default async function (pi: any) {
   if (!CONFIG) return
   if (!pi || typeof pi.on !== "function") return
@@ -1078,8 +907,6 @@ export default async function (pi: any) {
   st.config = CONFIG
   st.version = version
 
-  // Every handler returns nothing, whatever happens inside it: a result would change what Pi
-  // does, and an error in some handlers blocks the action.
   const on = (name: string, fn: (event: any, ctx: any) => unknown) =>
     pi.on(name, (event: any, ctx: any) => {
       try {
@@ -1090,13 +917,9 @@ export default async function (pi: any) {
       }
     })
 
-  // A start: terma claims the session and makes it the active one for the next commit. A
-  // reload goes on with the session it had, so it starts nothing and resets nothing.
   on("session_start", (event, ctx) => {
     const id = sessionIdOf(ctx)
     if (!id) return
-    // A reload of a session this process has never seen is a Pi that was open before setup
-    // wrote the extension: its first start here.
     if (str(event?.reason) === "reload" && st.sessions.has(id)) {
       sight(ctx, true)
       return
@@ -1110,8 +933,6 @@ export default async function (pi: any) {
     if (known) {
       s.mode = modeOf(ctx) || s.mode
       s.parent = link()
-      // A /resume back into a session opens its file afresh: what another process wrote to
-      // it meanwhile is not this process's to send.
       setPosition(s, ctx)
     }
     const model = modelOf(ctx)
@@ -1124,14 +945,10 @@ export default async function (pi: any) {
     })
   })
 
-  // A session nested inside the process fires no start; its first event is its input, which
-  // comes before its prompt is stored.
   on("input", (_event, ctx) => {
     sight(ctx)
   })
 
-  // Every prompt is a claim too: a session whose start was missed, or a relay that stopped
-  // between turns, is covered before the turn exports anything.
   on("before_agent_start", (_event, ctx) => {
     const s = sight(ctx)
     if (!s) return
@@ -1177,16 +994,12 @@ export default async function (pi: any) {
     if (s) s.compact = null
   })
 
-  // A shell command waits, bounded, for the hooks queued ahead of it, a file edit's among
-  // them: a commit the command makes then sees every edit handed over before it.
   on("tool_call", (event, ctx) => {
     sight(ctx)
     if (str(event?.toolName) !== "bash" || st.hooks.pending === 0) return
     return within(st.hooks.queue, HOOK_TIMEOUT_MS + HOOK_KILL_GRACE_MS + 500, undefined)
   })
 
-  // A call's arguments are the model's as Pi announces it; a call that runs replaces them at
-  // tool_result with what it ran with.
   on("tool_execution_start", (event, ctx) => {
     const s = sight(ctx)
     if (!s) return
@@ -1194,17 +1007,11 @@ export default async function (pi: any) {
     if (!id) return
     const name = str(event?.toolName)
     const parent = str(event?.parentToolCallId)
-    // A nested call's entry holds only the outer call, so it is its parent's.
     const entry = parent ? (s.tools.get(parent)?.entry ?? "") : issuer(ctx, id)
     const files = filesOf(name, event?.args, cwdOf(ctx))
     remember(s.tools, id, { name, args: event?.args, start: Date.now(), entry, files }, MAX_TOOLS)
   })
 
-  // tool_result comes only for a call that ran, with the input it ran with: Pi validates the
-  // model's arguments into a copy, and a tool_call handler may rewrite that copy. The call's
-  // span reports that input and the file it names. The edit is handed over as the tool
-  // returns; a shell command after it waits for the hand-over (tool_call), so a commit sees
-  // it.
   on("tool_result", (event, ctx) => {
     const s = sight(ctx)
     if (!s) return
@@ -1230,7 +1037,6 @@ export default async function (pi: any) {
     })
   })
 
-  // The span ends on this extension's clock, at this event.
   on("tool_execution_end", (event, ctx) => {
     const s = sight(ctx)
     if (!s) return
@@ -1244,7 +1050,6 @@ export default async function (pi: any) {
     const start = duration !== undefined ? end - duration : (t?.start ?? end)
     const isError = event?.isError === true
     const r = event?.result && typeof event.result === "object" ? event.result : {}
-    // Only an MCP tool's details name its server and tool; any other tool's are its content.
     const toolName = str(event?.toolName) || t?.name || ""
     const mcp = toolName.startsWith("mcp__") || MCP_RESOURCE_TOOLS.has(toolName)
     const server = mcp ? r.details?.server : undefined
@@ -1269,8 +1074,6 @@ export default async function (pi: any) {
     if (s.held.length > MAX_HELD) s.held.shift()
   })
 
-  // Leaving a session: what it gained is read and sent, and its end handed over, within
-  // EXIT_MS together. A reload goes on with the session: it only sends.
   on("session_shutdown", async (event, ctx) => {
     const s = sight(ctx)
     if (!s) return

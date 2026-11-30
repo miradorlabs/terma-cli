@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
-// hooksOff runs the handlers agy's hooks reach with hooks off, with the Env the dispatcher
-// builds for them: no payload, spool or policy. Each still answers {}.
 func hooksOff(t *testing.T, stateDir string, events ...string) {
 	t.Helper()
 	off := Agent{}.WhenHooksOff()
@@ -26,9 +24,6 @@ func hooksOff(t *testing.T, stateDir string, events ...string) {
 	}
 }
 
-// The reviewer's sequence: turn 1 is followed, hooks go off while it ends and turn 8
-// begins, and come back during turn 8. Nothing of turn 8 leaves as turn 1's; the next
-// turn begun with hooks on sends its own calls.
 func TestAntigravityHooksOffEndsTheTurn(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	t.Setenv(antigravityConversationEnv, g.id)
@@ -61,7 +56,6 @@ func TestAntigravityHooksOffEndsTheTurn(t *testing.T) {
 	}
 }
 
-// With no valid conversation in agy's environment, a hook with hooks off only answers.
 func TestAntigravityHooksOffWithNoConversationOnlyAnswers(t *testing.T) {
 	for _, id := range []string{"", "../not an id"} {
 		t.Run(id, func(t *testing.T) {

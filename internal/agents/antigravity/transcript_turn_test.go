@@ -18,32 +18,21 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// Which turn, checkout and sign-in a call goes under: only its own turn's, as the turn's
-// first hook recorded them.
-
-// overlongPrompt12 is turn 13's prompt, too long to read.
 func overlongPrompt12() string {
 	return `{"step_index":12,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-20T16:52:01Z","content":"` + strings.Repeat("x", antigravityLineLimit) + `"}`
 }
 
-// withOverlongTurn13 makes the rig's fixture turns 8 and 13 with turn 13's prompt too long
-// to read, and returns the fixture as it was.
 func withOverlongTurn13(g *transcriptRig) []string {
 	orig := g.lines
 	g.lines = append(append([]string{}, orig[:12]...), overlongPrompt12(), orig[13], orig[14], orig[15], orig[16])
 	return orig
 }
 
-// dropTurn13sPrompt rewrites the transcript as compaction might: turn 8's prompt and calls,
-// turn 13's calls, and not turn 13's prompt.
 func dropTurn13sPrompt(g *transcriptRig, orig []string) {
 	g.lines = append(append([]string{}, orig[7:12]...), orig[13:17]...)
 	g.write(len(g.lines))
 }
 
-// The reviewer's sequence: turn 13 begins where the policy collects nothing, its prompt too
-// long to read, and a rewrite drops that prompt. Nothing of turn 13 ever leaves, whatever
-// hook runs after, and the next collected turn's calls go.
 func TestAntigravityExcludedTurnNeverLeavesAfterARewrite(t *testing.T) {
 	for _, excludedStop := range []bool{true, false} {
 		t.Run(map[bool]string{true: "stop where excluded", false: "no hook where excluded after the start"}[excludedStop], func(t *testing.T) {
@@ -75,7 +64,6 @@ func TestAntigravityExcludedTurnNeverLeavesAfterARewrite(t *testing.T) {
 					t.Fatalf("the excluded Stop spooled %v", got)
 				}
 			}
-			// Stray hooks back in the collected checkout, with no turn begun there.
 			g.hook(postInvocation, invoked)
 			check("stray PostInvocation", "")
 			g.hook(stop, stopped)
@@ -86,7 +74,6 @@ func TestAntigravityExcludedTurnNeverLeavesAfterARewrite(t *testing.T) {
 			g.add(orig[18], orig[19])
 			g.hook(stop, stopped)
 			check("the next collected turn", "step-19 turn-18")
-			// Nothing turn 13 said ever left; turn 18's prompt and reply did.
 			for step := int64(12); step <= 16; step++ {
 				if g.spoke(step) {
 					t.Errorf("turn 13's step %d left", step)
@@ -99,8 +86,6 @@ func TestAntigravityExcludedTurnNeverLeavesAfterARewrite(t *testing.T) {
 	}
 }
 
-// The same sequence in one collected checkout: turn 13's calls go as turn 13's, never as
-// turn 8's, though its prompt was never read and is gone.
 func TestAntigravityTurnWithAnUnreadPromptKeepsItsID(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	orig := withOverlongTurn13(g)
@@ -129,8 +114,6 @@ func TestAntigravityTurnWithAnUnreadPromptKeepsItsID(t *testing.T) {
 	}
 }
 
-// A conversation resumed with no cursor: the turns before terma watched never leave and are
-// not counted lost; the turn whose start a hook saw goes.
 func TestAntigravityResumedConversationSendsOnlyTheTurnItSawBegin(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(18)
@@ -148,8 +131,6 @@ func TestAntigravityResumedConversationSendsOnlyTheTurnItSawBegin(t *testing.T) 
 	}
 }
 
-// A collected turn cancelled after a call no hook read, then a turn where the policy
-// collects nothing, then a collected one: the old call never leaves, the new turn's go.
 func TestAntigravityCancelledCallNeverLeavesPastAnExcludedTurn(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	excluded := hookruntest.InitRepo(t)
@@ -174,15 +155,11 @@ func TestAntigravityCancelledCallNeverLeavesPastAnExcludedTurn(t *testing.T) {
 	if s := g.calls(); s != "step-24 turn-24" {
 		t.Fatalf("sent %s", s)
 	}
-	// The cancelled call's reply (step 19) and the excluded turn's prompt (step 21) never
-	// left; each collected turn's own prompt did.
 	if g.spoke(19) || g.spoke(21) || !g.spoke(17) || !g.spoke(23) {
 		t.Errorf("spoke 19 %v, 21 %v, 17 %v, 23 %v", g.spoke(19), g.spoke(21), g.spoke(17), g.spoke(23))
 	}
 }
 
-// A hook of a turn begun in another collected checkout sends nothing; a turn begun in the
-// second checkout sends only its own calls, under that checkout's repository.
 func TestAntigravityTurnBegunElsewhereSendsNothingHere(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	second := hookruntest.InitRepo(t)
@@ -206,14 +183,11 @@ func TestAntigravityTurnBegunElsewhereSendsNothingHere(t *testing.T) {
 		!strings.HasSuffix(calls[0].Repository.Origin, filepath.Base(second)) {
 		t.Fatalf("the second checkout sent %v", calls)
 	}
-	// Back in the first checkout, turn 22 is not its own.
 	g.add(strings.Replace(call22, `"step_index":22`, `"step_index":23`, 1))
 	g.hook(stop, stopped)
 	if s := g.calls(); s != "" {
 		t.Fatalf("the first checkout sent %s of a turn begun in the second", s)
 	}
-	// Turn 18's reply, passed by the hook in the second checkout, never left; turn 22's
-	// prompt left from the second checkout, its own.
 	if g.spoke(19) {
 		t.Error("turn 18's reply left from another checkout")
 	}
@@ -224,8 +198,6 @@ func TestAntigravityTurnBegunElsewhereSendsNothingHere(t *testing.T) {
 	}
 }
 
-// A hook of a running turn where the policy collects nothing ends the turn: the rest of it
-// never leaves, even from hooks back in the collected checkout.
 func TestAntigravityTurnEndsAtAHookWhereThePolicyCollectsNothing(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	excluded := hookruntest.InitRepo(t)
@@ -243,18 +215,14 @@ func TestAntigravityTurnEndsAtAHookWhereThePolicyCollectsNothing(t *testing.T) {
 	if s := g.calls(); s != "" {
 		t.Fatalf("the rest of the turn sent %s", s)
 	}
-	// The excluded hook read nothing: the next collecting hook passes steps 9 and 11.
 	if n := g.lost(); n != 2 {
 		t.Fatalf("counted %d lost, want steps 9 and 11", n)
 	}
-	// What the rest of the turn said never left either.
 	if g.spoke(10) || g.spoke(11) {
 		t.Error("the rest of the turn's result or reply left")
 	}
 }
 
-// A call of a turn begun under one sign-in is never sent under another's, nor later under
-// the first's once a hook of the other has passed it.
 func TestAntigravityCallNeverGoesInAnotherSignInsLane(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	first := g.sp
@@ -292,8 +260,6 @@ func TestAntigravityCallNeverGoesInAnotherSignInsLane(t *testing.T) {
 	}
 }
 
-// A hook that cannot take the conversation's lock sends nothing and moves nothing; the next
-// sends each call once. Hooks at once send each call once between them.
 func TestAntigravityCallsGoOnceUnderTheLock(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -349,8 +315,6 @@ func TestAntigravityCallsGoOnceUnderTheLock(t *testing.T) {
 	}
 }
 
-// recordTrip is a hook's context that, at its nth check, lets the next turn begin: as a
-// later turn's first hook does, between two lines this hook reads.
 type recordTrip struct {
 	context.Context
 	n    int
@@ -364,8 +328,6 @@ func (c *recordTrip) Err() error {
 	return c.Context.Err()
 }
 
-// A hook reads the record again before each send: a call read after the next turn began is
-// never sent as this hook's turn.
 func TestAntigravityRecordIsReadAgainBeforeEachSend(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -376,8 +338,6 @@ func TestAntigravityRecordIsReadAgainBeforeEachSend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The check before step 14: the hook reads on from line 8, one check a line, and line i
-	// is step i.
 	ctx := &recordTrip{Context: context.Background(), n: 7, trip: func() {
 		beginAntigravityTurn(env, r, &antigravityHookInput{ConversationID: g.id, InitialNumSteps: []byte("13")})
 	}}
@@ -390,8 +350,6 @@ func TestAntigravityRecordIsReadAgainBeforeEachSend(t *testing.T) {
 	}
 }
 
-// With no turn record, a hook sends nothing: terma did not see the turn begin, or its
-// first hook gave no initialNumSteps to name it by.
 func TestAntigravityNoTurnRecordSendsNothing(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(7)
@@ -408,7 +366,6 @@ func TestAntigravityNoTurnRecordSendsNothing(t *testing.T) {
 	if s := g.calls(); s != "step-9 turn-8,step-11 turn-8" {
 		t.Fatalf("turn 8 sent %s", s)
 	}
-	// Turn 13's first hook names no step: turn 8's record goes, and nothing of turn 13 leaves.
 	g.write(13)
 	g.hook(preInvocation, `"invocationNum":0`)
 	g.write(17)
@@ -419,8 +376,6 @@ func TestAntigravityNoTurnRecordSendsNothing(t *testing.T) {
 	}
 }
 
-// A prompt that joins a running turn (no new invocation 0) leaves the turn as it was: the
-// calls after it still go, under the turn's id.
 func TestAntigravityPromptJoinedMidTurnKeepsTheTurn(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -434,8 +389,6 @@ func TestAntigravityPromptJoinedMidTurnKeepsTheTurn(t *testing.T) {
 	}
 }
 
-// Stop ends the turn: a later turn whose first hook never ran (agy starts every prompt and
-// every wake at invocation 0) sends nothing as the turn before's.
 func TestAntigravityStopEndsTheTurn(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -457,15 +410,11 @@ func TestAntigravityStopEndsTheTurn(t *testing.T) {
 	}
 }
 
-// A payload too large to read, as every hook's is in a turn whose prompt is, ends the turn
-// terma was following: a hook of that turn terma can read later sends nothing as the turn
-// before's.
 func TestAntigravityUnreadablePayloadEndsTheTurn(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
 	g.hook(preInvocation, begin("8"))
 	g.write(12)
-	// Turn 8 is cancelled: no Stop ends it.
 	g.hook(postInvocation, invoked)
 	if s := g.calls(); s != "step-9 turn-8,step-11 turn-8" {
 		t.Fatalf("turn 8 sent %s", s)

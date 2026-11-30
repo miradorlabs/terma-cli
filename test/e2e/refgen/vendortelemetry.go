@@ -8,18 +8,8 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// A harness's own telemetry to its vendor, from the requests the recording proxy saw: Claude
-// Code's event_logging batches, Gemini CLI's Clearcut log. Each event is named where it says
-// its event_name (an event's own object, or the JSON a field holds as a string, as Clearcut's
-// source_extension_json): what the build reports, by event, how often a run reported it, and
-// the fields it carries. Never their values: the names say what is reported, the values are
-// the run's (its device, its session).
-
-// eventField is the name an event is known by.
 const eventField = "event_name"
 
-// vendorTelemetry is what the egress said of the build's telemetry, by endpoint ("POST
-// api.anthropic.com/api/event_logging/v2/batch"): each event's count and fields.
 func vendorTelemetry(egress []e2e.ProviderRequest) map[string]any {
 	out := map[string]any{}
 	for _, r := range egress {
@@ -63,8 +53,6 @@ func vendorTelemetry(egress []e2e.ProviderRequest) map[string]any {
 	return out
 }
 
-// collectEvents finds every event in v: an object that names its event_name, its fields two
-// keys deep; a string holding JSON is read as what it holds.
 func collectEvents(v any, events map[string]map[string]bool, counts map[string]int) {
 	switch x := v.(type) {
 	case map[string]any:
@@ -100,7 +88,6 @@ func collectEvents(v any, events map[string]map[string]bool, counts map[string]i
 	}
 }
 
-// sortedEventNames are an endpoint's events, for tests.
 func sortedEventNames(ep map[string]any) []string {
 	evs, _ := ep["events"].(map[string]any)
 	out := make([]string, 0, len(evs))

@@ -12,14 +12,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// newRepo is a repository with private terma and Claude Code config directories.
 func newRepo(t *testing.T) string {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	return hookruntest.InitRepo(t)
 }
 
-// newFundingEnv is a hook environment in a repository bound to project-a, with no developer
-// credential leaking in.
 func newFundingEnv(t *testing.T) hookrun.Env {
 	t.Helper()
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
@@ -40,7 +37,6 @@ func jsonString(v string) string {
 	return string(b)
 }
 
-// The reader refuses a payload past the bound by name.
 func TestReaderRefusesOversizedInput(t *testing.T) {
 	t.Parallel()
 	const valid = `{"session_id":"valid"}`
@@ -52,7 +48,6 @@ func TestReaderRefusesOversizedInput(t *testing.T) {
 	}
 }
 
-// appendLogin appends to the transcript a /login the session ran itself, as Claude Code records it.
 func appendLogin(t *testing.T, transcript, sessionID string, at time.Time) {
 	t.Helper()
 	f, err := os.OpenFile(transcript, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)

@@ -2,28 +2,20 @@ package config
 
 import "fmt"
 
-// Environment names. Only production is public; help text never mentions the others.
 const (
 	EnvProd  = "prod"
 	EnvDev   = "dev"
 	EnvLocal = "local"
 )
 
-// Endpoints is one environment's hosts; a credential is bound to the auth host that minted it.
 type Endpoints struct {
-	// APIURL is the data plane, AuthURL the credential surface, AppURL the login approval page.
 	APIURL  string
 	AuthURL string
 	AppURL  string
-	// OTLPURL is the ingest host agents and the spool export to.
 	OTLPURL string
-	// MCPURL is the MCP gateway the terma-mcp bridge forwards an agent's tool calls to.
-	MCPURL string
+	MCPURL  string
 }
 
-// environments are the built-in hosts; TERMA_*_URL or `terma config set` overrides any
-// but the MCP gateway's, which only TERMA_MCP_URL does.
-// Pre-production runs on the shared Mirador dev backend.
 var environments = map[string]Endpoints{
 	EnvProd: {
 		APIURL:  "https://api.terma.ai",
@@ -40,7 +32,6 @@ var environments = map[string]Endpoints{
 		MCPURL:  "https://mcp-dev.terma.ai/mcp",
 	},
 	EnvLocal: {
-		// A local app in front of the dev backend: there is no local account service.
 		APIURL:  "https://api-dev.terma.ai",
 		AuthURL: "https://auth-dev.terma.ai",
 		AppURL:  "http://localhost:3000",
@@ -49,7 +40,6 @@ var environments = map[string]Endpoints{
 	},
 }
 
-// Production defaults.
 const (
 	DefaultAPIURL  = "https://api.terma.ai"
 	DefaultAuthURL = "https://auth.terma.ai"
@@ -58,8 +48,6 @@ const (
 	DefaultMCPURL  = "https://mcp.terma.ai/mcp"
 )
 
-// EndpointsFor resolves a named environment; an unknown name is an error, so a typo
-// never sends a pre-production login to production.
 func EndpointsFor(env string) (Endpoints, error) {
 	if env == "" {
 		env = EnvProd

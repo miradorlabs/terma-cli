@@ -15,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// claudeIn points the config, and terma's journal directory, at a temp dir.
 func claudeIn(t *testing.T, contents string) (exporter, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -78,7 +77,6 @@ func fullExporter() harness.Exporter {
 	}
 }
 
-// Content always goes to the relay, which withholds it per the team's policy.
 func TestRenderCapturesContent(t *testing.T) {
 	t.Parallel()
 	env := exporter{}.render(fullExporter())
@@ -102,7 +100,6 @@ func TestRenderCapturesContent(t *testing.T) {
 	}
 }
 
-// A signal left out is written as an explicit "none".
 func TestRenderDisablesUnselectedSignals(t *testing.T) {
 	t.Parallel()
 	env := exporter{}.render(harness.Exporter{Signals: []harness.Signal{harness.SignalLogs}})
@@ -167,7 +164,6 @@ func TestConnectCreatesFileWhenAbsent(t *testing.T) {
 	}
 }
 
-// A repeat setup leaves an unchanged settings file alone, so watchers see no change.
 func TestConnectAgainLeavesSettingsUntouched(t *testing.T) {
 	c, path := claudeIn(t, `{"model":"opus"}`)
 	if err := c.Connect(fullExporter(), false); err != nil {
@@ -192,7 +188,6 @@ func TestConnectAgainLeavesSettingsUntouched(t *testing.T) {
 	}
 }
 
-// The settings file now holds a live server key.
 func TestConnectTightensFilePermissions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("unix file modes")
@@ -211,7 +206,6 @@ func TestConnectTightensFilePermissions(t *testing.T) {
 	}
 }
 
-// Merging into an unparseable file would discard settings it cannot see.
 func TestConnectRefusesMalformedSettings(t *testing.T) {
 	const original = `{"model": "opus",,,`
 	c, path := claudeIn(t, original)
@@ -256,7 +250,6 @@ func TestDisconnectRemovesOnlyManagedKeys(t *testing.T) {
 	}
 }
 
-// Connect then disconnect on an empty file leaves no orphaned `"env": {}`.
 func TestDisconnectRestoresAnUntouchedFile(t *testing.T) {
 	c, path := claudeIn(t, `{"model":"opus"}`)
 
@@ -321,7 +314,6 @@ func TestStatusRoundTrip(t *testing.T) {
 	}
 }
 
-// Without the beta flag Claude Code emits no spans, so traces are not on.
 func TestStatusDoesNotClaimTracesWithoutTheBetaFlag(t *testing.T) {
 	c, _ := claudeIn(t, `{"env":{
 		"CLAUDE_CODE_ENABLE_TELEMETRY":"1",
@@ -344,7 +336,6 @@ func TestStatusDoesNotClaimTracesWithoutTheBetaFlag(t *testing.T) {
 	}
 }
 
-// Status output lands in screenshots.
 func TestStatusNeverReturnsTheWholeKey(t *testing.T) {
 	const key = "ter_srv_0123456789abcdef0123456789abcdef"
 	c, _ := claudeIn(t, "")
@@ -370,7 +361,6 @@ func TestStatusNeverReturnsTheWholeKey(t *testing.T) {
 	}
 }
 
-// Writing to ~/.claude while Claude Code reads elsewhere would silently do nothing.
 func TestConfigPathHonoursClaudeConfigDir(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", "/tmp/elsewhere")
 
@@ -383,7 +373,6 @@ func TestConfigPathHonoursClaudeConfigDir(t *testing.T) {
 	}
 }
 
-// A comma or equals sign would corrupt the other OTEL_RESOURCE_ATTRIBUTES entries.
 func TestResourceAttributesRejectSeparators(t *testing.T) {
 	t.Parallel()
 	e := harness.Exporter{ResourceAttributes: map[string]string{
@@ -437,7 +426,6 @@ func TestBackupIsSkippedWhenThereIsNoFile(t *testing.T) {
 }
 
 func TestDetectDoesNotFailWhenClaudeIsAbsent(t *testing.T) {
-	// An empty PATH must read as not installed, not as an error.
 	t.Setenv("PATH", t.TempDir())
 
 	if d := (exporter{}).Detect(context.Background()); d.Found {

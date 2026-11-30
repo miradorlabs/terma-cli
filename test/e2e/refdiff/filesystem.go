@@ -7,18 +7,6 @@ import (
 	"strings"
 )
 
-// Comparing two builds' filesystem sections: what each did on the file system and with
-// sockets, traced (test/e2e/filetrace.go), by platform. Only a platform both snapshots have is
-// compared, and of it only what a build does, never what a run measured: a path's ops (not when
-// it was touched, or by which helper), the programs started and when, the programs looked for,
-// what was done to each decoy, the sockets listened on and connected to, and on macOS the XPC
-// services, launch items, TCC changes and task ports. Counts are the run's. A path or socket
-// whose name is the run's own (a lock file, a temporary name, an id) that one build touched and
-// the other did not is no change, and neither is one the builds either side of a build have and
-// its run missed (unobserved, set by refgen). A macOS trace's paths are not compared (see
-// diffFilesystem).
-
-// fsVolatile matches a name a run makes for itself.
 var fsVolatile = regexp.MustCompile(`<(?:uuid|hash|id|time|date)>|\.lock\b|\.tmp\b|~$|-(?:journal|wal|shm)$|\.swp$`)
 
 func init() {
@@ -29,7 +17,6 @@ func init() {
 	}
 }
 
-// diffFilesystem appends the changes from a's filesystem section to b's.
 func diffFilesystem(a, b any, out *[]Change) {
 	am, _ := a.(map[string]any)
 	bm, _ := b.(map[string]any)
@@ -37,7 +24,7 @@ func diffFilesystem(a, b any, out *[]Change) {
 		x, _ := am[plat].(map[string]any)
 		y, _ := bm[plat].(map[string]any)
 		if x == nil || y == nil {
-			continue // a platform one build was not traced on
+			continue
 		}
 		unobserved := map[string]bool{}
 		for _, side := range []map[string]any{x, y} {
@@ -80,13 +67,8 @@ func diffFilesystem(a, b any, out *[]Change) {
 				}
 			}
 		}
-		// Endpoint Security logs every path a build resolves, and what a build's background work
-		// (Claude Code's cleanup walk) reached before it exited is a race: the same build traced
-		// twice lists different paths. Its paths are each build's own to read, never compared;
-		// its programs, sockets, decoys and services are.
 		if asString(x["tracer"]) != "eslogger" && asString(y["tracer"]) != "eslogger" {
 			keyed(at("paths"), sub(x, "paths"), sub(y, "paths"), true, func(k string, xv, yv map[string]any) {
-				// What a run's own temporary file had done to it is the run's.
 				if !fsVolatile.MatchString(k) {
 					words(at("paths", k, "ops"), strs(xv["ops"]), strs(yv["ops"]))
 				}
@@ -95,17 +77,12 @@ func diffFilesystem(a, b any, out *[]Change) {
 		before := len(*out)
 		keyed(at("exec"), withoutTermaHooks(sub(x, "exec")), withoutTermaHooks(sub(y, "exec")), false, func(k string, xv, yv map[string]any) {
 			words(at("exec", k, "phases"), strs(xv["phases"]), strs(yv["phases"]))
-			// Who starts it, and whose doing it is (the build's own, the tool call's): a build
-			// traced before roles were recorded has none, which is no change. Its parents and
-			// purpose are presentation: never compared.
 			for _, field := range []string{"by", "role"} {
 				if xb, yb := xv[field], yv[field]; xb != nil && yb != nil && xb != yb {
 					*out = append(*out, Change{Op: "changed", Path: at("exec", k, field), Before: xb, After: yb})
 				}
 			}
 		})
-		// A command gone and one new that run the same program with most of the same arguments
-		// are one command changed: a script's body, a flag added.
 		var commands, inner []Change
 		for _, c := range (*out)[before:] {
 			if len(c.Path) == 4 {
@@ -115,10 +92,6 @@ func diffFilesystem(a, b any, out *[]Change) {
 			}
 		}
 		*out = append(append((*out)[:before], inner...), pairCommands(commands)...)
-		// What a macOS build does after it exits (a session-end hook, a last git status) reaches
-		// the trace or not: eslogger's last events can still be on their way when the trace stops.
-		// A command that ran only at exit, or a command's exit phase, is not compared there, nor
-		// who started such a command or whose doing it was.
 		if asString(x["tracer"]) == "eslogger" || asString(y["tracer"]) == "eslogger" {
 			atExit := func(v any) bool {
 				m, _ := v.(map[string]any)
@@ -139,7 +112,6 @@ func diffFilesystem(a, b any, out *[]Change) {
 		words(at("lookups"), strs(x["lookups"]), strs(y["lookups"]))
 		xd, yd := sub(x, "decoys"), sub(y, "decoys")
 		for _, k := range sortedKeys(keysOf(yd)) {
-			// A decoy one build had and the other did not was not planted then: no change.
 			if before, ok := xd[k]; ok && before != yd[k] {
 				*out = append(*out, Change{Op: "changed", Path: at("decoys", k), Before: before, After: yd[k]})
 			}
@@ -158,10 +130,6 @@ func diffFilesystem(a, b any, out *[]Change) {
 	}
 }
 
-// withoutTermaHooks is an exec list without terma's hooks: a trace from before the files
-// profile was a clean room ran with them (`terma hook …`, and the shell each ran in, `sh -c [ -x
-// 'terma' ] && 'terma' hook …`). They were the scenario's, not the build's, so a build traced
-// with them and one traced without differ in nothing there.
 func withoutTermaHooks(exec map[string]any) map[string]any {
 	out := make(map[string]any, len(exec))
 	for k, v := range exec {
@@ -209,18 +177,14 @@ func fsUnion(a, b map[string]any) map[string]bool {
 	return out
 }
 
-// The ops of a path, the most telling first, and how a title says each.
 var (
 	fsOpRank = []string{"write", "create", "delete", "rename", "denied", "read", "list", "chdir", "stat", "probe"}
 	fsVerb   = map[string]string{"write": "writes", "create": "creates", "delete": "deletes", "rename": "renames",
 		"denied": "is denied", "read": "reads", "list": "lists", "chdir": "works in", "stat": "checks", "probe": "looks for"}
-	// fsOwn are the folders a harness writes as its own: no news when it writes there.
-	fsOwn = []string{"<claude-config>/", "<codex-home>/", "<tmp>/", "<repo>/", "<sandbox>/", "<terma-config>/"}
-	// fsSecurityXPC are the services that hold or grant secrets and permissions.
+	fsOwn         = []string{"<claude-config>/", "<codex-home>/", "<tmp>/", "<repo>/", "<sandbox>/", "<terma-config>/"}
 	fsSecurityXPC = []string{"com.apple.securityd", "com.apple.SecurityServer", "com.apple.tccd", "com.apple.security.", "com.apple.trustd", "com.apple.authd"}
 )
 
-// strongest is the most telling of a path's ops.
 func strongest(ops []string) string {
 	for _, op := range fsOpRank {
 		if slices.Contains(ops, op) {
@@ -230,7 +194,6 @@ func strongest(ops []string) string {
 	return "stat"
 }
 
-// tilde writes the home as ~.
 func tilde(path string) string {
 	if rest, ok := strings.CutPrefix(path, "<home>"); ok {
 		return "~" + rest
@@ -243,7 +206,6 @@ func fsOps(v any) []string {
 	return strs(m["ops"])
 }
 
-// filesystemImpact is what a filesystem change means for someone relying on the harness.
 func filesystemImpact(c *Change) string {
 	p := c.Path
 	if len(p) < 4 {
@@ -267,12 +229,12 @@ func filesystemImpact(c *Change) string {
 		writes := op == "write" || op == "create" || op == "delete" || op == "rename"
 		own := slices.ContainsFunc(fsOwn, func(d string) bool { return strings.HasPrefix(p[3], d) })
 		if writes && !own {
-			return "notable" // a file of the user's that is not the harness's own
+			return "notable"
 		}
 	case part == "exec" && len(p) == 4 && c.Op == "added":
 		return "notable"
 	case part == "exec" && len(p) == 5 && p[4] == "role" && c.After != "tool":
-		return "notable" // the build now runs on its own what was the tool call's
+		return "notable"
 	case part == "lookups" && c.Op == "added":
 		return "notable"
 	case part == "sockets" && c.Op == "added" && len(p) == 5:
@@ -281,7 +243,7 @@ func filesystemImpact(c *Change) string {
 			return "notable"
 		case "connections":
 			if m, _ := c.After.(map[string]any); m["role"] == nil || m["role"] == "" || m["role"] == "dns" {
-				return "notable" // anything but the run's own endpoints
+				return "notable"
 			}
 		case "unix":
 			if m, _ := c.After.(map[string]any); m["role"] != "nscd" && m["role"] != "syslog" {
@@ -298,7 +260,6 @@ func filesystemImpact(c *Change) string {
 
 func asString(v any) string { s, _ := v.(string); return s }
 
-// roleWords say an exec entry's role in a title.
 var roleWords = map[string]string{"harness": "the build's own doing", "tool": "part of the tool call",
 	"both": "both the build's own and the tool call's"}
 
@@ -306,7 +267,6 @@ var decoyOrder = []string{"not touched", "stat", "opened", "read", "connected", 
 
 func decoyRank(level string) int { return slices.Index(decoyOrder, level) }
 
-// filesystemTitle is a filesystem change said in a line.
 func filesystemTitle(c *Change) string {
 	p := c.Path
 	if len(p) < 4 {
@@ -448,13 +408,10 @@ func filesystemTitle(c *Change) string {
 	return "Files " + strings.Join(p[2:], ".") + " " + c.Op + on
 }
 
-// isDecoy reports a change of what a build did to a planted decoy.
 func isDecoy(c Change) bool {
 	return c.Category == "filesystem" && len(c.Path) > 2 && c.Path[2] == "decoys"
 }
 
-// pairCommands makes each command removed and the added one most like it (the same program,
-// at least half the same arguments) one change, its command line's text diff.
 func pairCommands(cs []Change) []Change {
 	argv := func(v any) []string {
 		m, _ := v.(map[string]any)
@@ -478,7 +435,7 @@ func pairCommands(cs []Change) []Change {
 			}
 			s := overlap(a[1:], b[1:])
 			if oneDiffers(a, b) {
-				s = max(s, 0.5) // the same flags, one argument (a script) changed
+				s = max(s, 0.5)
 			}
 			if s >= score {
 				best, score = j, s
@@ -500,8 +457,6 @@ func pairCommands(cs []Change) []Change {
 	return out
 }
 
-// overlap is how much of two argument lists is the same: the arguments both have over those
-// either has. Two empty lists are the same.
 func overlap(a, b []string) float64 {
 	if len(a) == 0 && len(b) == 0 {
 		return 1
@@ -522,7 +477,6 @@ func overlap(a, b []string) float64 {
 	return float64(both) / float64(len(set))
 }
 
-// oneDiffers reports two argument lists of the same length that differ in one place.
 func oneDiffers(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
@@ -536,7 +490,6 @@ func oneDiffers(a, b []string) bool {
 	return n == 1
 }
 
-// shortCommand is a command line in a title: its first line, at most 100 characters.
 func shortCommand(cmd string) string {
 	line, _, multi := strings.Cut(cmd, "\n")
 	if len(line) > 100 {

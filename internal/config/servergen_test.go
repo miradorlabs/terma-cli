@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// SetServerKeySignIn bumps ServerKeyGeneration only when the profile switches between the
-// server key and a person, in the same config.json write as the switch; a profile written
-// with no count reads as 0.
 func TestServerKeySwitchesBumpTheGeneration(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

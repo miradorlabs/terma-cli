@@ -7,9 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// The verdict status and doctor share: the right host and another project is not
-// connected, a machine-wide config exporting nothing leaves it to the repository, and a
-// configuration that cannot emit reaches nothing whatever its route.
 func TestJudgeHarness(t *testing.T) {
 	t.Parallel()
 	const host, project = "https://ingest.example", "proj_1"
@@ -18,7 +15,7 @@ func TestJudgeHarness(t *testing.T) {
 		name         string
 		facts        HarnessFacts
 		route        Route
-		bound, loose bool // Reaches in a bound repository, and outside one
+		bound, loose bool
 	}{
 		{"connected here", HarnessFacts{Status: harness.Status{Connected: true, Endpoint: host, ProjectID: project, Signals: sends}}, RouteGlobal, true, true},
 		{"right host, another project", HarnessFacts{Status: harness.Status{Connected: true, Endpoint: host, ProjectID: "proj_2", Signals: sends}}, RouteOtherProject, false, false},

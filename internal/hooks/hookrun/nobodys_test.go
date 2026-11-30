@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// With Personal ticked beside an organization's team, an edit of a scratch file is no
-// one's (nobodys) and reported to no team, while one in the developer's home is Personal's.
 func TestRoutedScratchEditsAreReportedToNoTeam(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
@@ -78,12 +76,10 @@ func TestNobodysFolders(t *testing.T) {
 			t.Errorf("nobodys(%q) = %v, want %v", dir, got, want)
 		}
 	}
-	// A home that is the filesystem's root owns no device and no scratch space.
 	t.Setenv("HOME", "/")
 	if !nobodys("/dev") || !nobodys("/tmp/x") {
 		t.Errorf("with HOME=/: nobodys(/dev) = %v, nobodys(/tmp/x) = %v, want both", nobodys("/dev"), nobodys("/tmp/x"))
 	}
-	// A home under one of the system's folders (FreeBSD's /usr/home) is still the developer's.
 	t.Setenv("HOME", "/usr/home/dev")
 	if nobodys("/usr/home/dev/notes") || !nobodys("/usr/bin") || !nobodys("/dev/fd") {
 		t.Errorf("with HOME=/usr/home/dev: nobodys(home's notes) = %v, nobodys(/usr/bin) = %v, nobodys(/dev/fd) = %v", nobodys("/usr/home/dev/notes"), nobodys("/usr/bin"), nobodys("/dev/fd"))

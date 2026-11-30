@@ -1,23 +1,4 @@
 // Terma plugin for DeepSeek Harness (dsh, @deepseek-ai/dsh).
-//
-// Written into $DSH_HOME/plugins/terma-relay.mjs by `terma relay setup --harness dsh`,
-// and inserted by absolute path into $DSH_HOME/cordis.patch.yml, the home layer every
-// profile loads; do not edit — the next setup rewrites it. CONFIG below is the only part
-// that differs per machine (the raw template ships `CONFIG = null` and is inert).
-//
-// dsh's own OTLP goes to DeepSeek's collector and carries no usage, so this plugin is its
-// exporter, under the GenAI semantic conventions: a `chat {model}` span per model
-// response with its usage (from the assistant/message session event), one for each
-// auxiliary call too (the session title, seen through the llm/stream waterfall with its
-// purpose), an `execute_tool {tool}` span per tool call, and a `dsh.user_prompt` and a
-// `dsh.assistant_response` log per turn. Every record names dsh's session
-// (`session-<uuid>`) as `session.id`. Session lifecycle, prompts and file edits are handed
-// to `terma hook dsh-*`, which claims the session for the local relay and records commit
-// attribution. dsh computes no cost; the platform prices the tokens.
-//
-// It sets no environment: dsh passes its own to every tool, and a tool must never inherit
-// terma's endpoint or token. Dependency-free: only Node's fetch, node:crypto and
-// node:child_process.
 
 const CONFIG = null /* terma:config */
 
@@ -28,8 +9,6 @@ export const name = "terma"
 
 const MAX_TEXT = 64 * 1024
 const MAX_TOOL_TEXT = 16 * 1024
-
-// --- ids and attributes --------------------------------------------------------------
 
 const hex = (n) => randomBytes(n).toString("hex")
 const traceId = (session) => createHash("sha256").update("dsh:" + session).digest("hex").slice(0, 32)
@@ -56,14 +35,11 @@ function truncate(s, max) {
   return t.length > max ? t.slice(0, max) : t
 }
 
-// text is what a message's content says, whatever shape dsh gave it.
 function text(content) {
   if (typeof content === "string") return content
   if (!Array.isArray(content)) return ""
   return content.map((c) => (typeof c === "string" ? c : c && c.type === "text" ? c.text : "")).filter(Boolean).join("\n")
 }
-
-// --- export ----------------------------------------------------------------------------
 
 const RESOURCE = { attributes: attrs({ "service.name": "dsh", "telemetry.sdk.name": "terma-dsh" }) }
 const SCOPE = { name: "terma-dsh", version: "1" }
@@ -81,7 +57,6 @@ async function post(path, body) {
       signal: AbortSignal.timeout(10000),
     })
   } catch {
-    // A telemetry failure must never surface in the agent.
   }
 }
 
@@ -134,12 +109,6 @@ function usageAttrs(u) {
   }
 }
 
-// --- terma hook ------------------------------------------------------------------------
-
-// termaHook hands an event to `terma hook dsh-*` in FIFO order, as this process's child —
-// which lets its claim name this process and ensures session-start finishes before the
-// session's prompts and file edits.
-// A timed-out child is terminated and the queue only advances once child exit is confirmed.
 const HOOK_TIMEOUT_MS = 2000, HOOK_KILL_GRACE_MS = 250, MAX_HOOK_QUEUE = 64
 let hookQueue = Promise.resolve()
 let hookPending = 0
@@ -185,13 +154,11 @@ function termaHook(event, payload) {
   })
 }
 
-// --- the plugin -------------------------------------------------------------------------
-
 const EDIT_TOOLS = new Set(["write", "edit", "multi_edit"])
 
-const cwds = new Map() // session → workspace
-const stepStart = new Map() // session → when its model step began
-const calls = new Map() // callId → { name, args, start }
+const cwds = new Map()
+const stepStart = new Map()
+const calls = new Map()
 const ended = new Set()
 
 function sessionOf(session, event) {
@@ -239,8 +206,6 @@ export function apply(ctx) {
       case "user/message": {
         const prompt = text(d.content)
         record(s, "dsh.user_prompt", CONFIG.includePrompts ? truncate(prompt, MAX_TEXT) : "", { prompt_length: prompt.length })
-        // Every prompt claims too: a session whose start the plugin missed, or a relay
-        // that stopped between turns, is covered before the turn exports.
         termaHook("dsh-prompt", { session_id: s, cwd })
         break
       }
@@ -288,8 +253,6 @@ export function apply(ctx) {
     }
   })
 
-  // Every model call passes through here, auxiliary ones included: those (the session
-  // title) have a purpose and no assistant/message event, so their usage is spanned here.
   ctx.on("llm/stream", async function* (options, next) {
     const start = Date.now()
     let usage
@@ -309,7 +272,6 @@ export function apply(ctx) {
     }
   })
 
-  // dsh names no session end: the process's is the session's.
   process.once("beforeExit", async () => {
     for (const [s, cwd] of cwds) {
       if (ended.has(s)) continue

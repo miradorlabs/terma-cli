@@ -22,7 +22,6 @@ func (s *Spool) size(t *testing.T) int64 {
 	return info.Size()
 }
 
-// Only the lock wait is charged the append budget, never the encode.
 func TestAppendBudgetsOnlyTheLockWait(t *testing.T) {
 	t.Parallel()
 	s, _ := openBound(t.TempDir())
@@ -33,7 +32,6 @@ func TestAppendBudgetsOnlyTheLockWait(t *testing.T) {
 	if n, _, err := s.Pending(); err != nil || n != 1 {
 		t.Fatalf("the event must be queued: n=%d err=%v", n, err)
 	}
-	// A wait that really does outlast the budget is still refused.
 	unlock, err := flock.Lock(context.Background(), filepath.Join(s.dir, lockFile))
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +46,6 @@ func TestAppendBudgetsOnlyTheLockWait(t *testing.T) {
 }
 
 func TestFlushDeadlineSpansBatches(t *testing.T) {
-	// Serial: the first batch must be sent well inside the 50 ms deadline.
 	s, _ := openBound(t.TempDir())
 	for _, name := range []string{"sent", "timed-out", "not-attempted"} {
 		if err := s.Append(Event{Name: name}); err != nil {
@@ -92,7 +89,7 @@ func TestFlushCancellationBeforeAcknowledgementPreservesBatch(t *testing.T) {
 		if err := s.Append(Event{Name: "late"}); err != nil {
 			t.Fatal(err)
 		}
-		cancel() // accepted remotely, but no local acknowledgement yet
+		cancel()
 		return nil, nil
 	}), FlushOptions{})
 	if !errors.Is(res.Err, context.Canceled) {
@@ -125,7 +122,6 @@ func TestPeekCannotPruneAnInflightBatch(t *testing.T) {
 	t.Parallel()
 	s, _ := openBound(t.TempDir())
 	_ = s.Append(Event{Name: "in-flight"})
-	// Big enough to exceed MaxBytes, small enough to encode quickly.
 	oversized := Event{Name: "large", Attrs: map[string]any{"data": strings.Repeat("x", 2<<20)}}
 	var encoded int64
 	res := s.Flush(context.Background(), SenderFunc(func(_ context.Context, events []Event) ([]Event, error) {
@@ -168,8 +164,6 @@ func TestPeekCannotPruneAnInflightBatch(t *testing.T) {
 		}
 		return nil, nil
 	}), FlushOptions{})
-	// Pruning cuts to MaxBytes/2: it may remove some of what was appended, never the
-	// newest event, and never re-reads the acknowledged prefix.
 	if res.Err != nil || res.Pruned == 0 || res.Dropped != 0 {
 		t.Fatalf("the oversized tail must prune, not fail: %+v", res)
 	}
@@ -183,7 +177,6 @@ func TestPeekCannotPruneAnInflightBatch(t *testing.T) {
 	}
 }
 
-// A torn line and an expired event leave together but are counted apart.
 func TestFlushSeparatesExpiryFromUnreadableLines(t *testing.T) {
 	t.Parallel()
 	s, _ := openBound(t.TempDir())
@@ -213,7 +206,6 @@ func TestFlushDoesNotAcknowledgeAChangedPrefix(t *testing.T) {
 	now := time.Now()
 	_ = s.Append(Event{Name: "first", Time: now})
 	res := s.Flush(context.Background(), SenderFunc(func(context.Context, []Event) ([]Event, error) {
-		// A flusher that takes only flush.lock acknowledges the event mid-send, then an append lands.
 		if err := os.WriteFile(s.path(), nil, fileMode); err != nil {
 			t.Fatal(err)
 		}

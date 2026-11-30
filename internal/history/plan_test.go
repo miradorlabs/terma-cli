@@ -20,9 +20,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// checkPlanAccounting checks the promise the progress events make: one plan, before any
-// session starts, and every session it counts ends in exactly one done, failed or skipped
-// event of its own, or in a later team_blocked count.
 func checkPlanAccounting(t *testing.T, events []ProgressEvent) *UploadPlan {
 	t.Helper()
 	var plan *UploadPlan
@@ -65,9 +62,6 @@ func checkPlanAccounting(t *testing.T, events []ProgressEvent) *UploadPlan {
 	return plan
 }
 
-// A team that cannot be sent to when it is planned stops whole, with its resumed sessions,
-// in one issue and before anything is sent; another team of an organization that refused
-// access stops when its turn comes, without its server being asked.
 func TestPlanStopsATeamWholeWhenItCannotBeSent(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
@@ -131,7 +125,6 @@ func TestPlanStopsATeamWholeWhenItCannotBeSent(t *testing.T) {
 	t.Run("recheck fails", func(t *testing.T) {
 		t.Parallel()
 		calls := 0
-		// The first reload is team-a's plan-time recheck; every later one succeeds.
 		reload := func() (routing.State, error) {
 			if calls++; calls == 1 {
 				return routing.State{}, errors.New("team selections changed")
@@ -169,9 +162,6 @@ func TestPlanStopsATeamWholeWhenItCannotBeSent(t *testing.T) {
 		}
 	})
 
-	// team-b's holdings check finds the organization refusing access after team-a's passed:
-	// the whole organization is blocked before the plan is emitted, so neither team is in the
-	// plan and nothing is attempted.
 	t.Run("organization refuses a later team", func(t *testing.T) {
 		t.Parallel()
 		lost := &api.Error{StatusCode: http.StatusForbidden, Reason: api.ReasonOrgNotAccessible, Message: "organization is not accessible"}
@@ -205,15 +195,11 @@ func (f checkerFunc) Check(_ context.Context, team routing.Team, _ []string) (He
 	return NewHeldSet(), nil
 }
 
-// A planned session that turns out to be in progress when its turn comes ends in a
-// session_skipped event with its place in the plan.
 func TestPlannedSessionSkippedDuringUploadIsReported(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
-	// Discovery does not mark it active; the uploader's own check, just before reading,
-	// finds it changed within the window.
 	src := &stubHistorySource{
 		source: "claude",
 		files:  []agents.HistoryFile{{SourceSystem: "claude", SessionID: "s-live", ModTime: now.Add(-10 * time.Minute)}},
@@ -240,8 +226,6 @@ func TestPlannedSessionSkippedDuringUploadIsReported(t *testing.T) {
 	}
 }
 
-// A zero window counts nothing as changed within it, a modification time in the future
-// (clock skew, a restored file) included.
 func TestChangedWithinZeroWindow(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
@@ -253,8 +237,6 @@ func TestChangedWithinZeroWindow(t *testing.T) {
 	}
 }
 
-// A server-key profile without the team's key stops the team whole while planning, in one
-// send_failed issue, without asking its server what it holds.
 func TestPlanStopsATeamWithoutItsServerKey(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
@@ -385,7 +367,6 @@ func TestUploadPlanFirstUnfinishedIncludesPrevFailed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Team B already has a stored permanent failure from an earlier run.
 	rsB := NewRouteState("acc1", "default", "enr-b", "team-b")
 	rsB.MarkFailed("claude", "sess-b", now.Add(-time.Hour), "HTTP 400: bad payload", 2)
 	if err := SaveState(stateDir, rsB); err != nil {
@@ -572,7 +553,6 @@ func TestUploadDiscoveryBlockedTwoTeamsSorted(t *testing.T) {
 	stB := singleTeamRoutingState(now, "acc1", "org-b", "team-b", "github.com/org-b/repo-b", true, true)
 	stA.Teams[0].Refusals = 1
 	stB.Teams[0].Refusals = 1
-	// Place team-b before team-a in state and discovery so emission order must come from sorting.
 	st := routing.State{Account: "acc1", Teams: []routing.Team{stB.Teams[0], stA.Teams[0]}}
 	src := &stubHistorySource{
 		source: "claude",
@@ -684,7 +664,6 @@ func TestUploadDiscoveryBlockedResumableOutsideSince(t *testing.T) {
 				t.Fatalf("resume state not preserved while blocked: found=%v err=%v", found, err)
 			}
 
-			// Once the team is unblocked, a second run resumes and uploads the older session.
 			st.Teams[0].Refusals = 0
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 			defer srv.Close()
@@ -791,7 +770,6 @@ func TestUploadLateCancelAfterAllWorkDoneIsNotInterrupted(t *testing.T) {
 			"sb1": {makeNativeSegment("claude", "sb1", repoB, "b", now.Add(-3*time.Hour))},
 		},
 	}
-	// Team B's only session is already held, so team B has nothing to upload after team A finishes.
 	holdings := holdingsFunc(func(_ context.Context, team routing.Team, _ []string) (HeldSet, error) {
 		hs := NewHeldSet()
 		if team.TeamID == "team-b" {

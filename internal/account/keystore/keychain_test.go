@@ -21,7 +21,6 @@ func keysFile(t *testing.T, dir string) string {
 	return string(data)
 }
 
-// keys.json indexes the projects and their hosts; the keys themselves are in the keychain.
 func TestKeysLiveInTheKeychain(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -72,8 +71,6 @@ func TestKeysWithoutAKeychainGoToTheFile(t *testing.T) {
 	}
 }
 
-// A key the keychain holds but will not give up now is an error, never "no key", so the
-// relay neither mints another nor drops what waits for it.
 func TestALockedKeychainIsNotAMissingKey(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -92,7 +89,6 @@ func TestALockedKeychainIsNotAMissingKey(t *testing.T) {
 	}
 }
 
-// A key moved to the file by --insecure-storage takes its keychain item along.
 func TestInsecureStorageTakesTheKeyItemAlong(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -113,8 +109,6 @@ func TestInsecureStorageTakesTheKeyItemAlong(t *testing.T) {
 	}
 }
 
-// Relocate moves every key to where secrets now live: into the keychain, and back into
-// keys.json under insecure storage, harness keys included.
 func TestRelocateMovesEveryKey(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -160,8 +154,6 @@ func TestRelocateWithNoKeysWritesNothing(t *testing.T) {
 	}
 }
 
-// A key whose keychain write timed out lands in keys.json, and the item the write may yet
-// fill is marked and removed by the next write, so no untracked copy of a key remains.
 func TestATimedOutKeyWriteIsCleanedUp(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -173,7 +165,6 @@ func TestATimedOutKeyWriteIsCleanedUp(t *testing.T) {
 		t.Fatalf("a timed-out write must leave the key in keys.json, its item marked:\n%s", f)
 	}
 	unlock()
-	// The abandoned write lands late.
 	if err := secret.Set(dir, projectItem("proj-1"), testKey); err != nil {
 		t.Fatal(err)
 	}
@@ -188,8 +179,6 @@ func TestATimedOutKeyWriteIsCleanedUp(t *testing.T) {
 	}
 }
 
-// DeleteHarnessKeys forgets a project's harness keys and their keychain items, and keeps
-// the project's own key and every other project's.
 func TestDeleteHarnessKeysLeavesTheProjectsKey(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

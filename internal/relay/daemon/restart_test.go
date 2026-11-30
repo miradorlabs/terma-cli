@@ -23,7 +23,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// freeAddr is a loopback address nothing listens on.
 func freeAddr(t *testing.T) string {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -37,11 +36,9 @@ func freeAddr(t *testing.T) string {
 
 type relayRun struct {
 	cancel context.CancelFunc
-	// up is closed once the relay listened on addr, at upAt.
-	up   chan struct{}
-	addr net.Addr
-	upAt time.Time
-	// done is closed once Run returned res, at doneAt.
+	up     chan struct{}
+	addr   net.Addr
+	upAt   time.Time
 	done   chan struct{}
 	res    Result
 	doneAt time.Time
@@ -81,7 +78,6 @@ func (r *relayRun) await(t *testing.T, what string) {
 	}
 }
 
-// stop asks the relay to stop and waits until Run returns.
 func (r *relayRun) stop(t *testing.T, what string) {
 	t.Helper()
 	r.cancel()
@@ -92,8 +88,6 @@ func (r *relayRun) stop(t *testing.T, what string) {
 	}
 }
 
-// A stopped relay closes its port and drops what it held, counting it: held records live
-// in memory alone, so the next relay starts with none of them.
 func TestARestartDropsWhatTheRelayHeld(t *testing.T) {
 	stateDir, dir, token := setUpRelay(t)
 	addr := freeAddr(t)
@@ -129,8 +123,6 @@ func postSessionlessSpans(t *testing.T, addr, tokenPath string, n int) {
 	}
 }
 
-// exportSpans sends n spans of one trace, of session when it isn't "", and answers the
-// relay's status code.
 func exportSpans(addr, tokenPath, session string, n int) (int, error) {
 	tok, err := os.ReadFile(tokenPath)
 	if err != nil {
@@ -175,8 +167,6 @@ func counters(t *testing.T, path string) map[string]int {
 	return snap.Counters
 }
 
-// A relay stopped while it reads an export answers it and accounts for what it held: the
-// final sweep waits for the handler, so the span is counted at exit, never lost unseen.
 func TestARelayCountsTheExportItWasReadingWhenStopped(t *testing.T) {
 	stateDir, dir, token := setUpRelay(t)
 	c := runConfig(stateDir, 0, nil)
@@ -192,8 +182,6 @@ func TestARelayCountsTheExportItWasReadingWhenStopped(t *testing.T) {
 	}
 }
 
-// An export still arriving when the shutdown stops waiting for it is cut off, not
-// answered and then lost.
 func TestAnExportTheShutdownGivesUpOnIsCutOff(t *testing.T) {
 	stateDir, dir, token := setUpRelay(t)
 	c := runConfig(stateDir, 0, nil)
@@ -209,8 +197,6 @@ func TestAnExportTheShutdownGivesUpOnIsCutOff(t *testing.T) {
 	}
 }
 
-// exportAcrossTheStop sends half of a one-span export, stops the relay, sends the rest
-// after pause and reports whether the relay answered 200.
 func exportAcrossTheStop(t *testing.T, addr, tokenPath string, stop func(), pause time.Duration) bool {
 	t.Helper()
 	tok, err := os.ReadFile(tokenPath)
@@ -230,7 +216,7 @@ func exportAcrossTheStop(t *testing.T, addr, tokenPath string, stop func(), paus
 	half := len(body) / 2
 	fmt.Fprintf(conn, "POST /v1/traces HTTP/1.1\r\nHost: relay\r\nAuthorization: Bearer %s\r\nContent-Type: application/x-protobuf\r\nContent-Length: %d\r\n\r\n%s",
 		bytes.TrimSpace(tok), len(body), body[:half])
-	time.Sleep(100 * time.Millisecond) // the handler is reading the body
+	time.Sleep(100 * time.Millisecond)
 	stop()
 	time.Sleep(pause)
 	_, _ = conn.Write(body[half:])
@@ -243,8 +229,6 @@ func exportAcrossTheStop(t *testing.T, addr, tokenPath string, stop func(), paus
 	return resp.StatusCode == http.StatusOK
 }
 
-// A newer terma's hook asks the relay of an earlier release to make way: the relay steps
-// aside, and asks to be started again, as the newer terma.
 func TestARelayStepsAsideForANewerRelease(t *testing.T) {
 	runsThis(t, true)
 	stateDir, _, _ := setUpRelay(t)
@@ -263,8 +247,6 @@ func TestARelayStepsAsideForANewerRelease(t *testing.T) {
 	}
 }
 
-// Only a later release takes over: the same or an earlier one, a build that is not a
-// release, and a service that would start another install again all leave the relay be.
 func TestARelayKeepsRunningUnlessALaterReleaseWouldReplaceIt(t *testing.T) {
 	for _, tc := range []struct {
 		name, relay, hook string
@@ -296,7 +278,6 @@ func TestARelayKeepsRunningUnlessALaterReleaseWouldReplaceIt(t *testing.T) {
 	}
 }
 
-// A relay asked to make way while it holds waits for its hold to empty, and steps aside once it has.
 func TestAReplacedRelayWaitsForItsHoldToEmpty(t *testing.T) {
 	stateDir, dir, token := setUpRelay(t)
 	c := runConfig(stateDir, 0, nil)
@@ -312,7 +293,7 @@ func TestAReplacedRelayWaitsForItsHoldToEmpty(t *testing.T) {
 		t.Fatalf("the relay stepped aside while it held: %+v", r.res)
 	case <-time.After(3 * time.Second):
 	}
-	ahead.Store(int64(relay.DefaultTraceHold + time.Minute)) // the held spans expire
+	ahead.Store(int64(relay.DefaultTraceHold + time.Minute))
 	select {
 	case <-r.done:
 	case <-time.After(5 * time.Second):
@@ -323,8 +304,6 @@ func TestAReplacedRelayWaitsForItsHoldToEmpty(t *testing.T) {
 	}
 }
 
-// A relay asked to make way whose hold never empties steps aside replacedMaxWait after the
-// request, and counts what it still held as dropped at exit.
 func TestAReplacedRelayStepsAsideAtTheCapWhileItHolds(t *testing.T) {
 	was := replacedMaxWait
 	replacedMaxWait = 3 * time.Second
@@ -353,7 +332,6 @@ func TestAReplacedRelayStepsAsideAtTheCapWhileItHolds(t *testing.T) {
 	}
 }
 
-// A request naming another relay's pid, one that has since exited, is cleared and ignored.
 func TestARequestForAnotherRelayIsIgnored(t *testing.T) {
 	stateDir, dir, _ := setUpRelay(t)
 	path := filepath.Join(dir, ReplaceFile)
@@ -372,7 +350,6 @@ func TestARequestForAnotherRelayIsIgnored(t *testing.T) {
 	}
 }
 
-// awaitRecord waits until the relay r has recorded itself, which it does just after it listens.
 func awaitRecord(t *testing.T, r *relayRun, dir string) {
 	t.Helper()
 	r.await(t, "the relay")
@@ -386,17 +363,13 @@ func awaitRecord(t *testing.T, r *relayRun, dir string) {
 	}
 }
 
-// askToMakeWay is a newer terma's request to the relay running in this process.
 func askToMakeWay(t *testing.T, dir string) {
 	t.Helper()
-	// Atomically, as Supersede writes it: the relay's check reads and removes the file, and
-	// would lose a request it found still empty.
 	if err := config.WriteFileAtomicNoSync(filepath.Join(dir, ReplaceFile), fmt.Appendf(nil, "%d\n", os.Getpid()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// runsThis stands in for whether the installed service starts this terma.
 func runsThis(t *testing.T, yes bool) {
 	was := serviceRunsThis
 	serviceRunsThis = func(string) bool { return yes }

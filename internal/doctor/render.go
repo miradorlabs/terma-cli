@@ -10,30 +10,23 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-// Section is one titled block of doctor's report.
 type Section struct {
-	Title string
-	Lines []Line
-	// Footnote is a short aside under the lines, drawn dim.
+	Title    string
+	Lines    []Line
 	Footnote string
 }
 
-// Line is one entry of a section: a verdict mark, an optional key, its text, and a quieter
-// note beside or under it. Depth nests it under the line before.
 type Line struct {
 	Mark  Mark
 	Key   string
 	Text  string
 	Note  string
 	Depth int
-	// Quiet draws the text dim, as an aside to the line above.
 	Quiet bool
 }
 
-// Mark is the glyph a line opens with.
 type Mark int
 
-// The marks: none, and one per check status.
 const (
 	NoMark Mark = iota
 	MarkOK
@@ -42,7 +35,6 @@ const (
 	MarkSkip
 )
 
-// markOf is the mark for a check's status.
 func markOf(s Status) Mark {
 	switch s {
 	case Pass:
@@ -55,22 +47,17 @@ func markOf(s Status) Mark {
 	return MarkSkip
 }
 
-// NameWidth is the column check names pad to, so a streamed report lines up.
 const NameWidth = 24
 
-// keyWidth is the column a key/value line's key pads to.
 const keyWidth = 12
 
-// Printer draws doctor's report to a writer in its palette, wrapping to Cols (0: no wrap).
 type Printer struct {
-	W    io.Writer
-	P    style.Palette
-	Cols int
-	// started says something was printed, so the next title needs a blank line first.
+	W       io.Writer
+	P       style.Palette
+	Cols    int
 	started bool
 }
 
-// NewPrinter draws to w, coloured and wrapped only on a terminal.
 func NewPrinter(w io.Writer) *Printer {
 	return &Printer{W: w, P: style.For(w), Cols: style.Columns(w)}
 }
@@ -89,7 +76,6 @@ func (pr *Printer) glyph(m Mark) string {
 	return " "
 }
 
-// Title starts a section.
 func (pr *Printer) Title(t string) {
 	if pr.started {
 		fmt.Fprintln(pr.W)
@@ -98,7 +84,6 @@ func (pr *Printer) Title(t string) {
 	fmt.Fprintln(pr.W, pr.P.Bold(t))
 }
 
-// Sections draws each section in turn.
 func (pr *Printer) Sections(ss []Section) {
 	for _, s := range ss {
 		pr.Title(s.Title)
@@ -113,12 +98,9 @@ func (pr *Printer) Sections(ss []Section) {
 	}
 }
 
-// Line draws l: its text after the mark, wrapped with a hanging indent, and its note on
-// the same line when both fit, else beneath the text.
 func (pr *Printer) Line(l Line) {
 	lead := "  " + pr.glyph(l.Mark) + " " + strings.Repeat("   ", l.Depth)
 	if l.Depth > 0 && l.Mark != NoMark {
-		// A nested line's mark sits just before its text.
 		lead = strings.Repeat(" ", 2+3*l.Depth) + pr.glyph(l.Mark) + " "
 	}
 	hang := strings.Repeat(" ", 4+3*l.Depth)
@@ -133,8 +115,6 @@ func (pr *Printer) Line(l Line) {
 	pr.wrapped(lead, hang, l.Text, l.Note)
 }
 
-// Check draws one check's line. A warning's or failure's fix waits for Summary; a skip's,
-// which is only information, is drawn under it.
 func (pr *Printer) Check(c Check) {
 	pr.started = true
 	lead := "  " + pr.glyph(markOf(c.Status)) + " " + pad(c.Name, NameWidth) + "  "
@@ -153,8 +133,6 @@ func (pr *Printer) Check(c Check) {
 	}
 }
 
-// Summary closes the report: what needs the developer, each with its fix on a line of its
-// own, or that setup is ready.
 func (pr *Printer) Summary(r Report) {
 	type action struct {
 		fix   string
@@ -207,8 +185,6 @@ func (pr *Printer) Summary(r Report) {
 	}
 }
 
-// fix draws a fix: a command alone on its line, whole, so it copies as it is; prose
-// wrapped, its quoted commands drawn as commands.
 func (pr *Printer) fix(lead, hang, fix string) {
 	if first, rest, ok := strings.Cut(fix, "\n"); ok {
 		pr.fix(lead, hang, first)
@@ -226,8 +202,6 @@ func (pr *Printer) fix(lead, hang, fix string) {
 	}
 }
 
-// bareCommand is fix when it is a command and nothing else: wholly quoted, or a terma
-// command with no aside.
 func bareCommand(fix string) (string, bool) {
 	if inner, ok := strings.CutPrefix(fix, "`"); ok && strings.HasSuffix(inner, "`") && !strings.Contains(inner[:len(inner)-1], "`") {
 		return inner[:len(inner)-1], true
@@ -238,8 +212,6 @@ func bareCommand(fix string) (string, bool) {
 	return "", false
 }
 
-// wrapped draws text after lead, continuing at hang, with note beside it when it fits on
-// the last line and beneath it otherwise.
 func (pr *Printer) wrapped(lead, hang, text, note string) {
 	width := pr.width(hang)
 	lines := style.Wrap(text, width)
@@ -261,14 +233,12 @@ func (pr *Printer) wrapped(lead, hang, text, note string) {
 	}
 }
 
-// block draws text after lead, wrapped at hang, every line in draw.
 func (pr *Printer) block(lead, hang, text string, draw func(string) string) {
 	for i, l := range style.Wrap(text, pr.width(hang)) {
 		fmt.Fprintln(pr.W, pick(i == 0, lead, hang)+draw(l))
 	}
 }
 
-// width is what is left of a line after indent, or 0 when nothing wraps.
 func (pr *Printer) width(indent string) int {
 	if pr.Cols <= 0 {
 		return 0
@@ -278,18 +248,14 @@ func (pr *Printer) width(indent string) int {
 
 func runes(s string) int { return utf8.RuneCountInString(s) }
 
-// pad right-pads s with spaces to n columns.
 func pad(s string, n int) string { return s + strings.Repeat(" ", max(n-runes(s), 0)) }
 
-// RenderCheck prints one check's line.
 func RenderCheck(w io.Writer, c Check) { NewPrinter(w).Check(c) }
 
-// RenderSummary names the remaining setup actions, without claiming measured coverage.
 func RenderSummary(w io.Writer, r Report) {
 	(&Printer{W: w, P: style.For(w), Cols: style.Columns(w), started: true}).Summary(r)
 }
 
-// fixText draws the terma command a fix leads with, and any quoted in it, as commands.
 func fixText(p style.Palette, fix string) string {
 	if !strings.HasPrefix(fix, "terma ") {
 		return p.Commands(fix)

@@ -9,18 +9,15 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// procPrefix keys a part that names neither session nor trace by the process that sent it.
 const procPrefix = "proc:"
 
 func procKey(pid int) string { return procPrefix + strconv.Itoa(pid) }
 
-// Past maxProcSessions a process counts as serving many sessions.
 const (
 	maxProcs        = 4096
 	maxProcSessions = 256
 )
 
-// exitGrace lets an exporter's shutdown flush still name a session before its process is attributed.
 const exitGrace = 10 * time.Second
 
 type procState struct {
@@ -30,9 +27,6 @@ type procState struct {
 	exitedAt time.Time
 }
 
-// decideExited attributes a sessionless part sent at at to the one session its exited
-// sender named, if claimed, under the placement in force at at: a process that moved
-// repositories sent its earlier parts from the earlier one.
 func (r *Relay) decideExited(pid int, at time.Time, narrow bool, lane string) (claim.Claim, Policy, string, bool, attribution) {
 	session, why := r.exitedSession(pid)
 	if session == "" {
@@ -45,7 +39,6 @@ func (r *Relay) decideExited(pid int, at time.Time, narrow bool, lane string) (c
 	return c, pol, "", true, attribution{how: semconv.TermaRelayAttributionProcess, session: session}
 }
 
-// exitedSession is the one session pid named, once it has exited; else "" and why not.
 func (r *Relay) exitedSession(pid int) (string, string) {
 	r.mu.Lock()
 	st := r.procs[pid]
@@ -70,7 +63,6 @@ func (r *Relay) exitedSession(pid int) (string, string) {
 	return sessions[0], ""
 }
 
-// procOf is the process a part keyed by its process (procKey) came from.
 func procOf(key string) (int, bool) {
 	p, ok := strings.CutPrefix(key, procPrefix)
 	if !ok {
@@ -80,10 +72,6 @@ func procOf(key string) (int, bool) {
 	return n, true
 }
 
-// collectsNone reports whether every session pid has named is, at at, marked not
-// collected for it: a part naming nothing from it can then never leave, since naming
-// another session would make it ambiguous. An unnamed span may yet be named, so only
-// parts naming no trace either go by this.
 func (r *Relay) collectsNone(pid int, at time.Time) bool {
 	r.mu.Lock()
 	st := r.procs[pid]
@@ -138,14 +126,12 @@ func (r *Relay) watchProcesses(now time.Time) {
 	for pid, st := range r.procs {
 		switch {
 		case !st.exitedAt.IsZero():
-			// Kept past the longest hold, so the sweep that drops its parts still knows why.
 			if now.Sub(st.exitedAt) > 2*r.opts.TraceHold {
 				delete(r.procs, pid)
 			}
 		case alive != nil && !alive(pid):
 			st.exitedAt = now
 		case now.Sub(st.lastSeen) > 2*r.opts.TraceHold:
-			// Never exits, or its pid was reused; either way nothing held can be its.
 			delete(r.procs, pid)
 		}
 	}

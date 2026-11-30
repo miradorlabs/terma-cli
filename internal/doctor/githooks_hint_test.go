@@ -9,9 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// The recommendation is for a team whose policy is in force and collects something but
-// installs no commit hook; with no policy, an expired one, or nothing collected, turning
-// hooks on is not what the developer needs to hear.
 func TestGitHooksOffOnlyForAPolicyInForceThatCollects(t *testing.T) {
 	now := time.Now()
 	off := func(edit func(*config.Policy)) config.Policy {
@@ -41,8 +38,6 @@ func TestGitHooksOffOnlyForAPolicyInForceThatCollects(t *testing.T) {
 	}
 }
 
-// Doctor's commit-hooks line under a policy with hooks off is a skip, never a warning, and
-// carries the recommendation as its → line; with hooks on it does not.
 func TestDoctorRecommendsCommitHooksWhenThePolicyHasThemOff(t *testing.T) {
 	root := unboundRepo(t)
 	gitDir := filepath.Join(root, ".git")

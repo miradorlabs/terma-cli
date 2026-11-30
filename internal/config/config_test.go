@@ -65,7 +65,6 @@ func TestLoad_PrecedenceIsFlagThenEnvThenProfile(t *testing.T) {
 }
 
 func TestLoad_FallsBackToDefaultsWithNoConfigFile(t *testing.T) {
-	// Asserts production defaults, so it must not inherit the developer's TERMA_ENV.
 	t.Setenv("TERMA_ENV", "")
 	dir := seedConfig(t, nil)
 
@@ -85,7 +84,6 @@ func TestLoad_TrimsTrailingSlashFromURLs(t *testing.T) {
 	t.Parallel()
 	dir := seedConfig(t, nil)
 
-	// Paths are concatenated onto these, so a trailing slash would produce //v1/...
 	cfg, err := Load(dir, dir, Overrides{APIURL: "https://api.example/", AppURL: "https://app.example/"})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -119,8 +117,6 @@ func TestUpdateProfile_CreatesTheProfileAndPersists(t *testing.T) {
 	}
 }
 
-// The config is private like every file terma writes: it names the developer's
-// organization and team.
 func TestSaveFile_WritesConfigPrivate(t *testing.T) {
 	t.Parallel()
 	dir := seedConfig(t, &File{ActiveProfile: DefaultProfile, Profiles: map[string]*Profile{}})
@@ -134,8 +130,6 @@ func TestSaveFile_WritesConfigPrivate(t *testing.T) {
 	}
 }
 
-// TestLoad_RefusesCleartextRemoteEndpoints: every host receives a secret, so http to a
-// remote host is refused.
 func TestLoad_RefusesCleartextRemoteEndpoints(t *testing.T) {
 	t.Parallel()
 	dir := seedConfig(t, nil)
@@ -160,7 +154,6 @@ func TestLoad_RefusesCleartextRemoteEndpoints(t *testing.T) {
 	}
 }
 
-// TestLoad_AllowsCleartextLoopback keeps a local stack without a certificate working.
 func TestLoad_AllowsCleartextLoopback(t *testing.T) {
 	t.Parallel()
 	dir := seedConfig(t, nil)
@@ -168,7 +161,7 @@ func TestLoad_AllowsCleartextLoopback(t *testing.T) {
 	for _, host := range []string{
 		"http://localhost:9999",
 		"http://127.0.0.1:9999",
-		"http://127.0.0.2:9999", // still 127.0.0.0/8
+		"http://127.0.0.2:9999",
 		"http://[::1]:9999",
 	} {
 		t.Run(host, func(t *testing.T) {
@@ -179,7 +172,6 @@ func TestLoad_AllowsCleartextLoopback(t *testing.T) {
 	}
 }
 
-// TestLoad_RejectsNonHTTPSchemes: file:// would be handed to the browser opener verbatim.
 func TestLoad_RejectsNonHTTPSchemes(t *testing.T) {
 	t.Parallel()
 	dir := seedConfig(t, nil)
@@ -193,10 +185,7 @@ func TestLoad_RejectsNonHTTPSchemes(t *testing.T) {
 	}
 }
 
-// TestLoad_DefaultsToProductionOnEveryHost: with no configuration, every endpoint is production.
 func TestLoad_DefaultsToProductionOnEveryHost(t *testing.T) {
-	// Asserts production defaults, so it must not inherit the developer's TERMA_ENV, nor
-	// the TERMA_MCP_URL a bridge developer exports.
 	t.Setenv("TERMA_ENV", "")
 	t.Setenv("TERMA_MCP_URL", "")
 	dir := seedConfig(t, nil)
@@ -217,8 +206,6 @@ func TestLoad_DefaultsToProductionOnEveryHost(t *testing.T) {
 	}
 }
 
-// The MCP gateway follows the environment, and TERMA_MCP_URL overrides it: the URL the
-// terma-mcp bridge is handed (MIR-542).
 func TestLoad_MCPURL(t *testing.T) {
 	dir := seedConfig(t, nil)
 	for _, tc := range []struct{ env, override, want string }{
@@ -237,7 +224,6 @@ func TestLoad_MCPURL(t *testing.T) {
 			t.Errorf("TERMA_ENV=%q TERMA_MCP_URL=%q: MCPURL = %q, want %q", tc.env, tc.override, cfg.MCPURL, tc.want)
 		}
 	}
-	// Only `terma auth token` uses it, so a bad one fails that, not every command.
 	t.Setenv("TERMA_MCP_URL", "http://mcp.example/mcp")
 	cfg, err := Load(dir, dir, Overrides{})
 	if err != nil {
@@ -248,9 +234,7 @@ func TestLoad_MCPURL(t *testing.T) {
 	}
 }
 
-// TestLoad_EndpointsAreOverriddenIndependently: overriding one host leaves the others alone.
 func TestLoad_EndpointsAreOverriddenIndependently(t *testing.T) {
-	// Asserts production defaults, so it must not inherit the developer's TERMA_ENV.
 	t.Setenv("TERMA_ENV", "")
 	dir := seedConfig(t, nil)
 
@@ -266,7 +250,6 @@ func TestLoad_EndpointsAreOverriddenIndependently(t *testing.T) {
 	}
 }
 
-// TestLoad_EndpointPrecedence pins the order: flag, environment variable, profile.
 func TestLoad_EndpointPrecedence(t *testing.T) {
 	dir := seedConfig(t, &File{
 		ActiveProfile: DefaultProfile,
@@ -320,7 +303,6 @@ func TestProfileSelectOrganization(t *testing.T) {
 	}
 }
 
-// Concurrent UpdateFile calls keep every independent change.
 func TestUpdateProfileConcurrentChoices(t *testing.T) {
 	t.Parallel()
 	dir := seedConfig(t, nil)

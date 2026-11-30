@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// What changed in the hooks section, said in a line each: events a build knows, the fields and
-// variables a hook is handed, and what its answer does.
 func TestHookChanges(t *testing.T) {
 	snap := func(v string, hooks map[string]any) *Snapshot {
 		return &Snapshot{Harness: "claude", Version: v, Hooks: hooks}
@@ -18,7 +16,6 @@ func TestHookChanges(t *testing.T) {
 		for _, k := range keys {
 			kinds[k.(string)] = "text"
 		}
-		// The values an event was handed differ from run to run: never a change.
 		example := map[string]any{"hook_event_name": "PreToolUse", "prompt_id": fmt.Sprint(keys...)}
 		values := map[string]any{"CLAUDE_PROJECT_DIR": "<repo>", "CLAUDE_EFFORT": fmt.Sprint(env...)}
 		return map[string]any{"fired": true, "count": float64(1), "keys": keys, "kinds": kinds, "env": env,
@@ -41,8 +38,7 @@ func TestHookChanges(t *testing.T) {
 				map[string]any{"exit_2": "does not block the tool; message to the model"}),
 		},
 		"not_fired": map[string]any{"PreCompact": "none of the probe's runs fired it", "Stop": "none of the probe's runs fired it"},
-		// Whether the probe trusted its hooks is a note of the capture's.
-		"trust": "trusted",
+		"trust":     "trusted",
 	})
 	d := New(a, b, nil, time.Now())
 	byID := map[string]Change{}
@@ -68,8 +64,6 @@ func TestHookChanges(t *testing.T) {
 			t.Errorf("%s = %q (%s), want %q (%s)", id, c.Title, c.Impact, want.title, want.impact)
 		}
 	}
-	// A field's kind and why an event did not fire say again what another change says.
-	// Whether an event fired is the run's: what is supported says what the build does.
 	for _, c := range d.Changes {
 		if strings.Contains(c.ID, ".example") || strings.Contains(c.ID, ".env_values") {
 			t.Errorf("an example's value read as a change: %s", c.ID)
@@ -91,8 +85,6 @@ func ids(cs []Change) []string {
 	return out
 }
 
-// Builds probed different ways fired different tools in different terminals: what their events
-// were handed is not compared, and what each supports is.
 func TestHookMethodsNotCompared(t *testing.T) {
 	old := &Snapshot{Harness: "claude", Version: "1.0.0", Hooks: map[string]any{
 		"supported": []any{"PreToolUse"}, "source": "binary",

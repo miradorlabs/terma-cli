@@ -1,7 +1,3 @@
-// Package history discovers past local agent sessions, splits and routes them per
-// working directory, skips sessions the destination team already holds, filters them
-// through the relay content policy, and uploads them through a dedicated paced transport
-// without touching the shared live relay outbox.
 package history
 
 import (
@@ -20,16 +16,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// Dir is the subdirectory under terma's state directory that holds per-route upload state.
 const Dir = "history"
 
-// ErrUploadRunning is returned when another `terma history upload` holds this profile's lock.
 var ErrUploadRunning = errors.New("another `terma history upload` is already running for this profile")
 
 const stateSchemaVersion = 1
 
-// RouteState tracks per-route historical upload progress, isolated per sign-in account
-// and profile so switching sign-in never mixes resume state.
 type RouteState struct {
 	Version    int                      `json:"version"`
 	Account    string                   `json:"account"`
@@ -41,7 +33,6 @@ type RouteState struct {
 	Failed     map[string]FailedRecord  `json:"failed,omitempty"`
 }
 
-// SessionRecord summarizes one session in the in_progress or done map.
 type SessionRecord struct {
 	SourceSystem  string    `json:"source_system"`
 	SessionID     string    `json:"session_id"`
@@ -51,7 +42,6 @@ type SessionRecord struct {
 	Bytes         int64     `json:"bytes,omitempty"`
 }
 
-// FailedRecord records a session permanently rejected by the ingest gateway.
 type FailedRecord struct {
 	SourceSystem    string    `json:"source_system"`
 	SessionID       string    `json:"session_id"`
@@ -60,12 +50,10 @@ type FailedRecord struct {
 	RejectedRecords int64     `json:"rejected_records,omitempty"`
 }
 
-// SessionKey uniquely identifies a session across agent source systems.
 func SessionKey(sourceSystem, sessionID string) string {
 	return sourceSystem + ":" + sessionID
 }
 
-// NewRouteState returns an initialized empty state for one account/profile/enrollment route.
 func NewRouteState(account, profile, enrollment, teamID string) RouteState {
 	return RouteState{
 		Version:    stateSchemaVersion,
@@ -79,8 +67,6 @@ func NewRouteState(account, profile, enrollment, teamID string) RouteState {
 	}
 }
 
-// StatePath returns <stateDir>/history/@<account>/<profile>/<enrollment>.json after
-// validating every path component so no caller can escape the state directory.
 func StatePath(stateDir, account, profile, enrollment string) (string, error) {
 	if stateDir == "" {
 		return "", errors.New("history state requires a state directory")
@@ -97,8 +83,6 @@ func StatePath(stateDir, account, profile, enrollment string) (string, error) {
 	return filepath.Join(stateDir, Dir, "@"+account, profile, enrollment+".json"), nil
 }
 
-// LockUpload acquires a non-blocking exclusive advisory lock for one account/profile upload
-// so two concurrent runs never duplicate uploads or overwrite each other's RouteState.
 func LockUpload(stateDir, account, profile string) (func(), error) {
 	if stateDir == "" {
 		return nil, errors.New("history lock requires a state directory")
@@ -129,8 +113,6 @@ func validPathSegment(seg string) bool {
 		!strings.ContainsAny(seg, `/\`)
 }
 
-// LoadState reads a route's resume state without creating or modifying files on disk.
-// When the file does not exist it returns an initialized empty state and found=false.
 func LoadState(stateDir, account, profile, enrollment, teamID string) (RouteState, bool, error) {
 	path, err := StatePath(stateDir, account, profile, enrollment)
 	if err != nil {
@@ -165,7 +147,6 @@ func LoadState(stateDir, account, profile, enrollment, teamID string) (RouteStat
 	return st, true, nil
 }
 
-// SaveState persists st atomically to its account- and route-isolated path.
 func SaveState(stateDir string, st RouteState) error {
 	path, err := StatePath(stateDir, st.Account, st.Profile, st.Enrollment)
 	if err != nil {
@@ -183,15 +164,12 @@ func SaveState(stateDir string, st RouteState) error {
 	return config.WriteFileAtomic(path, b, 0o600)
 }
 
-// MarkInProgress records a session in in_progress before its first upload request.
-// When the session is already in_progress with a recorded SourceModTime, the earlier
-// snapshot timestamp is preserved so a resumed upload never re-sends newer live turns.
 func (s *RouteState) MarkInProgress(sourceSystem, sessionID string, at time.Time, records int, bytes int64, sourceModTime ...time.Time) {
 	if s.InProgress == nil {
 		s.InProgress = map[string]SessionRecord{}
 	}
 	k := SessionKey(sourceSystem, sessionID)
-	delete(s.Failed, k) // a failed session tried again (--retry-failed) is in progress now
+	delete(s.Failed, k)
 	var mod time.Time
 	if prev, ok := s.InProgress[k]; ok && !prev.SourceModTime.IsZero() {
 		mod = prev.SourceModTime
@@ -208,8 +186,6 @@ func (s *RouteState) MarkInProgress(sourceSystem, sessionID string, at time.Time
 	}
 }
 
-// MarkDone moves a session from in_progress (or failed, when tried again) to done after all
-// requests succeed with zero rejections.
 func (s *RouteState) MarkDone(sourceSystem, sessionID string, at time.Time, records int, bytes int64) {
 	if s.Done == nil {
 		s.Done = map[string]SessionRecord{}
@@ -226,7 +202,6 @@ func (s *RouteState) MarkDone(sourceSystem, sessionID string, at time.Time, reco
 	}
 }
 
-// MarkFailed moves a session from in_progress to failed with the permanent rejection reason.
 func (s *RouteState) MarkFailed(sourceSystem, sessionID string, at time.Time, reason string, rejected int64) {
 	if s.Failed == nil {
 		s.Failed = map[string]FailedRecord{}
@@ -242,19 +217,16 @@ func (s *RouteState) MarkFailed(sourceSystem, sessionID string, at time.Time, re
 	}
 }
 
-// IsDone reports whether the session key has already completed for this route.
 func (s *RouteState) IsDone(key string) bool {
 	_, ok := s.Done[key]
 	return ok
 }
 
-// IsFailed reports whether the session key previously failed permanently for this route.
 func (s *RouteState) IsFailed(key string) (FailedRecord, bool) {
 	rec, ok := s.Failed[key]
 	return rec, ok
 }
 
-// IsInProgress reports whether the session key was interrupted mid-upload for this route.
 func (s *RouteState) IsInProgress(key string) bool {
 	_, ok := s.InProgress[key]
 	return ok
@@ -288,8 +260,6 @@ func preloadStates(opts Options) (map[string]RouteState, map[string]map[string]b
 	return existing, byRoute, resumable, nil
 }
 
-// appendAgedOutFailures keeps stored permanent failures visible in Summary.Failed even
-// after the original transcript ages out of --since or is removed from disk.
 func appendAgedOutFailures(teams []routing.Team, existing map[string]RouteState, labelFor func(routing.Team) string, sum *Summary) {
 	seen := make(map[string]bool, len(sum.Failed))
 	for _, f := range sum.Failed {

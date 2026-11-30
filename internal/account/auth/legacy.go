@@ -13,22 +13,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// A terma before user tokens signed in once per organization, and kept each sign-in in
-// credentials.json, its tokens in the keychain item credential/<profile>/<organization>.
-// Those sessions are retired: signing in deletes them, after a best-effort revoke.
-
-// LegacySignIn is one sign-in an older terma left, as credentials.json indexes it.
 type LegacySignIn struct {
 	Profile        string
 	OrganizationID string
 	SessionID      string
 	UserID         string
 	AuthURL        string
-	// AccessToken is "" when its keychain item is gone or could not be read.
-	AccessToken string
-	// inFile is that credentials.json holds the tokens, and no keychain item may: an
-	// older terma with no keychain kept them there.
-	inFile bool
+	AccessToken    string
+	inFile         bool
 }
 
 type legacyCredential struct {
@@ -48,10 +40,6 @@ func legacyItemName(profile, organizationID string) string {
 	return "credential/" + profile + "/" + organizationID
 }
 
-// LegacySignIns lists the sign-ins an older terma left under the config directory dir,
-// ordered by profile and organization. With tokens, it reads each one's access token from
-// the keychain when the file does not hold it, for a revoke; a keychain that cannot give
-// one up leaves it "".
 func LegacySignIns(dir string, tokens bool) ([]LegacySignIn, error) {
 	data, err := os.ReadFile(config.LegacyCredentialsPath(dir))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -61,7 +49,6 @@ func LegacySignIns(dir string, tokens bool) ([]LegacySignIn, error) {
 		return nil, fmt.Errorf("read the older sign-ins: %w", err)
 	}
 	var file legacyFile
-	// An unreadable file is still one to delete.
 	_ = json.Unmarshal(data, &file)
 	var out []LegacySignIn
 	for profile, p := range file {
@@ -91,17 +78,11 @@ func LegacySignIns(dir string, tokens bool) ([]LegacySignIn, error) {
 	return out, nil
 }
 
-// HasLegacySignIns reports whether an older terma left sign-ins under dir.
 func HasLegacySignIns(dir string) bool {
 	_, err := os.Stat(config.LegacyCredentialsPath(dir))
 	return err == nil
 }
 
-// ForgetLegacy deletes the sign-ins an older terma left: every keychain item
-// credentials.json names, then the file and its lock. A keychain item that cannot be
-// removed is reported, and the file stays so a later sign-in tries again. A sign-in the
-// file holds the tokens of has no item to remove, as forget judges it, so a machine with
-// no keychain loses its older sign-ins too.
 func ForgetLegacy(dir string) error {
 	signIns, err := LegacySignIns(dir, false)
 	if err != nil {

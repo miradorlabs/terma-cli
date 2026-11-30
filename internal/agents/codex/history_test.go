@@ -41,12 +41,9 @@ func TestCodexDiscoverHistoryFiltersDeduplicatesAndMarksActive(t *testing.T) {
 		}
 	}
 
-	// Same session in both sessions/ and archived_sessions/ — deduplicates keeping newer.
 	writeRollout("sessions/2026/11/20/rollout-2026-11-20T10-00-00-11111111-1111-1111-1111-111111111111.jsonl", "11111111-1111-1111-1111-111111111111", now.Add(-5*24*time.Hour))
 	writeRollout("archived_sessions/2026/11/20/rollout-2026-11-20T10-00-00-11111111-1111-1111-1111-111111111111.jsonl", "11111111-1111-1111-1111-111111111111", now.Add(-4*24*time.Hour))
-	// Active session (15 minutes ago).
 	writeRollout("sessions/2026/11/25/rollout-2026-11-25T11-45-00-22222222-2222-2222-2222-222222222222.jsonl", "22222222-2222-2222-2222-222222222222", now.Add(-15*time.Minute))
-	// Older than 90d.
 	writeRollout("sessions/2026/06/01/rollout-2026-06-01T10-00-00-33333333-3333-3333-3333-333333333333.jsonl", "33333333-3333-3333-3333-333333333333", now.Add(-120*24*time.Hour))
 
 	files, err := (Agent{}).DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{
@@ -74,7 +71,6 @@ func TestCodexDiscoverHistoryFiltersDeduplicatesAndMarksActive(t *testing.T) {
 		t.Errorf("old file = %+v, want OutsideSince=true", f)
 	}
 
-	// A zero window marks nothing active, a rollout dated in the future included.
 	writeRollout("sessions/2026/11/25/rollout-2026-11-25T13-00-00-44444444-4444-4444-4444-444444444444.jsonl", "44444444-4444-4444-4444-444444444444", now.Add(time.Hour))
 	files, err = (Agent{}).DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{Since: now.Add(-90 * 24 * time.Hour), Now: now})
 	if err != nil {
@@ -122,7 +118,6 @@ func TestCodexReadHistoryResumedRolloutFidelityAndContentFilter(t *testing.T) {
 		t.Fatalf("segment cwds = [%q, %q]", segs[0].Cwd, segs[1].Cwd)
 	}
 
-	// Verify segment 0 native logs match Codex's live OTLP log structure.
 	rl := segs[0].NativeLogs.ResourceLogs[0]
 	if got := cxStr(rl.Resource.Attributes, "service.name"); got != "codex_exec" {
 		t.Errorf("service.name = %q, want codex_exec", got)
@@ -154,8 +149,6 @@ func TestCodexReadHistoryResumedRolloutFidelityAndContentFilter(t *testing.T) {
 			prompts = append(prompts, lr)
 		}
 	}
-	// Turn 1 has 1 conversation_starts, 1 user_prompt (not duplicated!), 2 token_usage_records,
-	// and 2 tool_result records (inner exec_command + outer code-mode exec wrapper, matching live Codex 0.160+).
 	if counts["codex.conversation_starts"] != 1 || counts["codex.user_prompt"] != 1 || counts["codex.sse_event"] != 2 || counts["codex.tool_result"] != 2 {
 		t.Fatalf("segment 0 event counts = %v, want conversation_starts=1 user_prompt=1 sse_event=2 tool_result=2", counts)
 	}
@@ -178,7 +171,6 @@ func TestCodexReadHistoryResumedRolloutFidelityAndContentFilter(t *testing.T) {
 		t.Errorf("model call 0 tool_token_count = %d, want 15384", got)
 	}
 
-	// Supplemental assistant replies should exist for segment 0 and contain no repo-b text.
 	if segs[0].SupplementalLogs == nil || len(segs[0].SupplementalLogs.ResourceLogs[0].ScopeLogs[0].LogRecords) != 2 {
 		t.Fatalf("segment 0 supplemental replies = %+v, want 2", segs[0].SupplementalLogs)
 	}
@@ -191,8 +183,6 @@ func TestCodexReadHistoryResumedRolloutFidelityAndContentFilter(t *testing.T) {
 		t.Errorf("segment 1 (repo-b) leaked repo-a content")
 	}
 
-	// Content filter under restrictive policy leaves zero unclassified keys, redacts prompts,
-	// drops tool arguments/output, and keeps terma.session.historical=true.
 	filter := relay.NewContentFilter([]shape.Capturer{Agent{}})
 	filtered := proto.CloneOf(segs[0].NativeLogs)
 	_, unclassified := filter.FilterLogs(filtered, false, false)
@@ -219,7 +209,6 @@ func TestCodexReadHistoryLegacyTokenCountAndMissingCwd(t *testing.T) {
 		`{"timestamp":"2026-09-01T10:00:00Z","type":"session_meta","payload":{"id":"sess-legacy","originator":"codex_cli_rs","cli_version":"0.140.0"}}`,
 		`{"timestamp":"2026-09-01T10:00:01Z","type":"event_msg","payload":{"type":"user_message","message":"hello legacy"}}`,
 		`{"timestamp":"2026-09-01T10:00:02Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":500,"cached_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":10,"total_tokens":550},"last_token_usage":{"input_tokens":500,"cached_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":10,"total_tokens":550}}}}`,
-		// Duplicate rate-limit snapshot with identical total_tokens must not emit a second call.
 		`{"timestamp":"2026-09-01T10:00:02.500Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":500,"cached_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":10,"total_tokens":550},"last_token_usage":{"input_tokens":500,"cached_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":10,"total_tokens":550}}}}`,
 	}
 	path := filepath.Join(t.TempDir(), "rollout-legacy.jsonl")
@@ -262,7 +251,6 @@ func TestCodexToolFailureTraceResetAndRepeatedLegacyPrompts(t *testing.T) {
 		`{"timestamp":"2026-10-03T22:01:04Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"exec-fail","command":["/bin/sh","-c","false"],"status":"failed","exit_code":1}}}`,
 		`{"timestamp":"2026-10-03T22:01:05Z","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call-fail","output":[{"type":"input_text","text":"{\"exit_code\":1,\"output\":\"boom\"}"}]}}`,
 		`{"timestamp":"2026-10-03T22:01:06Z","type":"token_usage_record","payload":{"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}}}`,
-		// Turn 2 starts via turn_context without task_complete: trace_id MUST clear!
 		`{"timestamp":"2026-10-03T22:02:00Z","type":"turn_context","payload":{"turn_id":"turn-2","cwd":"/work/a"}}`,
 		`{"timestamp":"2026-10-03T22:02:01Z","type":"event_msg","payload":{"type":"user_message","message":"continue"}}`,
 	}
@@ -329,7 +317,6 @@ func TestCodexCrossCwdToolArgsDroppedAndResumedStartUsesSegmentTimestamp(t *test
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// repo-a's turn produced no record of its own, so it is no segment.
 	if len(segs) != 1 || segs[0].Cwd != workPath("repo-b") {
 		t.Fatalf("got %d segments %+v, want one in %s", len(segs), segs, workPath("repo-b"))
 	}
@@ -359,7 +346,6 @@ func TestCodexDiscoverHistoryNamesASubagentsParent(t *testing.T) {
 	parentPath := filepath.Join(sessDir, "rollout-2026-10-03T10-00-00-"+parentID+".jsonl")
 	childPath := filepath.Join(sessDir, "rollout-2026-10-03T10-01-00-"+childID+".jsonl")
 
-	// function_call arguments is a JSON string that holds JSON, so it is encoded twice.
 	argvArgs := jsonText(jsonText(map[string]any{
 		"command": []string{"/bin/sh", "-c", "cat " + filepath.ToSlash(workPath("repo-b/secret.go"))},
 		"workdir": workPath("repo-b"),
@@ -431,8 +417,6 @@ func cxBoolTrue(attrs []*commonpb.KeyValue, key string) bool {
 	return false
 }
 
-// workPath returns rel (written with forward slashes) under a made-up absolute root, as
-// this operating system writes one: /work/<rel> on Unix, C:\work\<rel> on Windows.
 func workPath(rel string) string {
 	if runtime.GOOS == "windows" {
 		return `C:\work\` + filepath.FromSlash(rel)
@@ -440,7 +424,6 @@ func workPath(rel string) string {
 	return "/work/" + rel
 }
 
-// fileURL returns the file:// URL for the absolute path p.
 func fileURL(p string) string {
 	s := filepath.ToSlash(p)
 	if !strings.HasPrefix(s, "/") {
@@ -449,7 +432,6 @@ func fileURL(p string) string {
 	return "file://" + s
 }
 
-// jsonText returns v encoded as JSON, for splicing into a fixture line.
 func jsonText(v any) string {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -518,7 +500,6 @@ func TestCodexUntimedPromptStaysUntimed(t *testing.T) {
 						continue
 					}
 					found = true
-					// An untimed prompt stays untimed rather than taking a made-up time.
 					if lr.TimeUnixNano != 0 || lr.ObservedTimeUnixNano != 0 {
 						t.Errorf("untimed prompt got time %d/%d, want 0", lr.TimeUnixNano, lr.ObservedTimeUnixNano)
 					}

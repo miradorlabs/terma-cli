@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// lookupCache makes a busy session cost one file read a second rather than one per part,
-// with deliverMu held.
 type lookupCache struct {
 	mu       sync.Mutex
 	claims   map[string]cachedClaim
@@ -18,10 +16,9 @@ type lookupCache struct {
 }
 
 type cachedClaim struct {
-	c  claim.Claim
-	ok bool
-	at time.Time
-	// reread are the processes this claim was read again for (lookupFor), not named in it.
+	c      claim.Claim
+	ok     bool
+	at     time.Time
 	reread []int
 }
 
@@ -31,11 +28,6 @@ type cachedPolicy struct {
 	at  time.Time
 }
 
-// lookupFor is lookup for a part of pid stamped at: the claim, and its placement covering pid
-// then. A cached claim that does not place pid may have been read before pid claimed the
-// session (a resumed process's session-start), so it is read again, once per process until
-// the cache's moment passes: left unplaced, the part would carry no run, and a sweep of the
-// paused run before it would take it.
 func (r *Relay) lookupFor(session string, pid int, at time.Time) (claim.Claim, bool, claim.Claim, bool) {
 	now := r.opts.Now()
 	if ttl := r.opts.ClaimCacheTTL; ttl > 0 {
@@ -78,10 +70,6 @@ func (r *Relay) lookup(session string) (claim.Claim, bool) {
 	return c, ok
 }
 
-// resolve is c's policy for a part in lane, the sign-in it leaves under. Its answer is kept
-// per lane, and one resolved under another person's sign-in (Policy.Account) is never
-// served: within the cache's moment a switch would otherwise send B's part, with B's token,
-// to the team A's profile chose.
 func (r *Relay) resolve(c claim.Claim, lane string) (Policy, bool) {
 	now := r.opts.Now()
 	key := strings.Join([]string{lane, c.ProjectID, c.Tool, c.Repository.Origin}, "\x00")

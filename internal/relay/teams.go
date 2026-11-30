@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Router places records on a routed machine using routing.State.
 type Router interface {
 	Active() bool
 	UnknownToPersonal() bool
@@ -21,7 +20,6 @@ type Router interface {
 	Selected(enrollment, account string) bool
 }
 
-// Rechecker re-evaluates destination-pinned parts under a single routing state snapshot.
 type Rechecker interface {
 	StateID() string
 	Generation() int64
@@ -30,33 +28,26 @@ type Rechecker interface {
 }
 
 type (
-	// Outcome classifies Router.Route's placement decision.
 	Outcome int
-	// Why names the reason a routed part is held or dropped.
-	Why string
-	// Verdict classifies a Rechecker's decision for a pinned or queued part.
+	Why     string
 	Verdict int
-	// Record is the telemetry interval and placement metadata supplied to Router.Route.
-	Record struct {
+	Record  struct {
 		Session, Account        string
 		Placement               claim.Claim
 		At, EndAt               time.Time
 		Placed, Narrow, Claimed bool
 	}
-	// Routed is the decision returned by Router.Route for a telemetry part.
 	Routed struct {
 		Outcome Outcome
 		Queued  Queued
 		Why     Why
 		Blocker string
 	}
-	// Rechecked is the verdict returned by a Rechecker for a pinned or queued entry.
 	Rechecked struct {
 		Verdict Verdict
 		Why     Why
 		Blocker string
 	}
-	// Queued is a routed record's pinned destination in pinnedHold and .teams/ outbox headers.
 	Queued struct {
 		Profile    string    `json:"profile,omitempty"`
 		Enrollment string    `json:"enrollment"`
@@ -87,7 +78,6 @@ func newTeamState() teamState {
 	}
 }
 
-// Routing outcomes, recheck verdicts, and hold/drop reasons.
 const (
 	Hold Outcome = iota
 	Send
@@ -95,9 +85,7 @@ const (
 	Wait Verdict = iota
 	SendNow
 	Discard
-	WhyUnknown Why = "unknown_location"
-	// WhyMixed drops a span or delta metric whose interval straddles two placements; keeps
-	// the "mixed_run" wire/counter reason name.
+	WhyUnknown    Why = "unknown_location"
 	WhyMixed      Why = "mixed_run"
 	WhyBlocked    Why = "team_blocked"
 	WhyNoTeam     Why = "no_team"
@@ -107,10 +95,8 @@ const (
 
 func (w Why) reason() string { return cmp.Or(string(w), string(WhyUnknown)) }
 
-// EffectiveEnd returns EndAt when non-zero, falling back to At.
 func (rec Record) EffectiveEnd() time.Time { return nonZeroTime(rec.EndAt, rec.At) }
 
-// EffectiveEnd returns EndAt when non-zero, falling back to At.
 func (q Queued) EffectiveEnd() time.Time { return nonZeroTime(q.EndAt, q.At) }
 func nonZeroTime(a, b time.Time) time.Time {
 	if !a.IsZero() {
@@ -275,7 +261,6 @@ func (r *Relay) allTeamSenders() []*sender {
 	return slices.Collect(maps.Values(r.teamSenders))
 }
 
-// OnStateChange invalidates cached team policies and immediately wakes matching teamSenders.
 func (r *Relay) OnStateChange(enrollments ...string) {
 	r.invalidateTeamPolicy(enrollments...)
 	for _, s := range r.allTeamSenders() {

@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// fsProbe is a files profile as a snapshot holds it, from JSON.
 func fsProbe(t *testing.T, raw string) map[string]any {
 	t.Helper()
 	var m map[string]any
@@ -17,10 +16,6 @@ func fsProbe(t *testing.T, raw string) map[string]any {
 	return m
 }
 
-// What changed in the filesystem section, said in a line each: paths read and written, commands
-// started, programs looked for, decoys touched, sockets, and macOS's own; and what is no change:
-// counts, a run's temporary names, what builds either side have and a run missed, a platform
-// one build was not traced on.
 func TestFilesystemChanges(t *testing.T) {
 	a := fsProbe(t, `{"platform": "linux/amd64", "tracer": "strace",
 	  "paths": {
@@ -80,7 +75,7 @@ func TestFilesystemChanges(t *testing.T) {
 	  "macos": {"xpc": {}, "launch_items": {}, "tcc": {}, "task_ports": {}}}`)
 	from := &Snapshot{Harness: "claude", Version: "1.0.0", Filesystem: map[string]any{"linux/amd64": a, "darwin/arm64": macBefore}}
 	to := &Snapshot{Harness: "claude", Version: "1.0.1", Filesystem: map[string]any{"linux/amd64": b, "darwin/arm64": mac,
-		"linux/arm64": a}} // a platform the older build was not traced on: no change
+		"linux/arm64": a}}
 	d := New(from, to, nil, time.Now())
 	byID := map[string]Change{}
 	for _, c := range d.Changes {
@@ -125,11 +120,6 @@ func TestFilesystemChanges(t *testing.T) {
 			t.Errorf("%s = %q (%s), want %q (%s)", id, c.Title, c.Impact, want.title, want.impact)
 		}
 	}
-	// No change: counts and when a path was touched or by which helper, what was dropped, a
-	// decoy planted in one build alone, a run's temporary names (a lock, a temporary file),
-	// what the builds either side have and this run missed, a platform one build lacks; a
-	// command's parents and purpose, and a role one build was traced too early to have; terma's
-	// hooks, which a build traced before the clean room ran.
 	for _, id := range []string{
 		L + "exec./bin/sh -c [ -x 'terma' ] && 'terma' hook --user stop || true", L + "exec.terma hook --user stop",
 		L + "exec.git status --porcelain.parents", L + "exec.git status --porcelain.purpose", L + "exec.uname -s",
@@ -148,23 +138,18 @@ func TestFilesystemChanges(t *testing.T) {
 			t.Errorf("a platform one build was not traced on is no change: %s", c.ID)
 		}
 	}
-	// A socket named by a process id is the same socket build to build.
 	if c := byID[L+"sockets.unix.<tmp>/cc-socks/<n>.sock"]; c.Title != "Now listens on the Unix socket <tmp>/cc-socks/<n>.sock (linux/amd64)" {
 		t.Errorf("pid-named socket = %+v", c)
 	}
-	// A command whose script changed is one change, its text diff.
 	if c := byID[L+"exec.bash -c -l S=1\necho new"]; c.Op != "changed" || c.TextDiff == nil ||
 		!strings.HasPrefix(c.Title, "Command changed: `bash -c -l S=1 …` (+") {
 		t.Errorf("changed command = %+v", c)
 	}
-	// A decoy the build touches reads first among the notable changes.
 	if h := Highlights(d, 2); len(h) == 0 || h[0] != "Reads ~/.aws/credentials (a planted decoy) (linux/amd64)" && h[0] != "Connects to the decoy ssh-agent socket ~/.ssh/agent.sock (linux/amd64)" {
 		t.Errorf("highlights = %v", h)
 	}
 }
 
-// A macOS trace's paths differ between two runs of one build (what its background work reached
-// before it exited), so they are not compared; its programs are.
 func TestFilesystemMacOSPathsNotComparedOffline(t *testing.T) {
 	before := fsProbe(t, `{"platform": "darwin/arm64", "tracer": "eslogger",
 	  "paths": {"<claude-config>/logs": {"ops": ["probe"], "phases": ["startup"]}},
@@ -184,8 +169,6 @@ func TestFilesystemMacOSPathsNotComparedOffline(t *testing.T) {
 	}
 }
 
-// A macOS build's exit reaches its trace or not: a command run only at exit, or a command's exit
-// phase, is no change there.
 func TestFilesystemMacOSExitNotComparedOffline(t *testing.T) {
 	probe := func(exec string) map[string]any {
 		return fsProbe(t, `{"platform": "darwin/arm64", "tracer": "eslogger", "paths": {}, "lookups": [], "decoys": {},

@@ -13,17 +13,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// upgrades stands in for the package managers the relay runs (Client.upgrade): each call
-// answers with the next of answers, an error or a version it then installs as Homebrew would,
-// in a keg of its own with the brewed link moved to it.
 type upgrades struct {
-	b     brewed
-	t     *testing.T
-	asked []UpgradeRequest
-	// answers are what each call does in turn: a version installs it, an error fails, a func
-	// runs and its answer stands.
-	answers []any
-	// removeOld has an install remove the keg the relay started from, as a cask upgrade does.
+	b         brewed
+	t         *testing.T
+	asked     []UpgradeRequest
+	answers   []any
 	removeOld bool
 }
 
@@ -47,7 +41,6 @@ func (u *upgrades) upgrade(ctx context.Context, m Manager, r UpgradeRequest) (st
 	return answer.(string), nil
 }
 
-// install puts version in a keg of its own and moves the link to it.
 func (u *upgrades) install(version string) {
 	keg := filepath.Join(u.b.prefix, "Caskroom", "terma", version, "terma")
 	termaScript(u.t, keg, version)
@@ -64,8 +57,6 @@ func (u *upgrades) install(version string) {
 	}
 }
 
-// relayAt is the relay's client at version, started from path, as launchd starts it from
-// the brewed link and Linux names its keg, looking at github.
 func relayAt(t *testing.T, version, path, github string, u *upgrades) *Client {
 	t.Helper()
 	started, err := os.Stat(path)
@@ -79,9 +70,6 @@ func relayAt(t *testing.T, version, path, github string, u *upgrades) *Client {
 	return c
 }
 
-// The relay upgrades a Homebrew install through Homebrew under the rules of an install in
-// place, says nothing, and records what it did for the next command to say once; it then goes
-// on as the release it installed. An interactive command leaves the install to the relay.
 func TestTheRelayUpgradesAPackageManagersInstallThroughIt(t *testing.T) {
 	b := newBrewed(t)
 	b.brew(t, "exit 0")
@@ -119,10 +107,6 @@ func TestTheRelayUpgradesAPackageManagersInstallThroughIt(t *testing.T) {
 	}
 }
 
-// A release Homebrew's tap or npm's registry does not have yet, or that found Homebrew busy,
-// is asked for again soon, backing off, not held back a day as a failed install is, and
-// without asking GitHub's API again: the pass's look of the latest tag is enough. Only the
-// first tries have Homebrew update its taps. A failure is held a day, and kept for doctor.
 func TestAReleaseItsPackageManagerDoesNotOfferYetIsTriedAgainSoon(t *testing.T) {
 	b := newBrewed(t)
 	b.brew(t, "exit 0")
@@ -148,7 +132,6 @@ func TestAReleaseItsPackageManagerDoesNotOfferYetIsTriedAgainSoon(t *testing.T) 
 		t.Fatal("asked again at once")
 	}
 	for i, wait := range []time.Duration{RetryInterval, 2 * RetryInterval} {
-		// Not yet: the wait doubles with each.
 		ago(wait - time.Minute)
 		if pass(); len(u.asked) != i+1 {
 			t.Fatalf("retry %d came before %s", i+1, wait)
@@ -182,8 +165,6 @@ func TestAReleaseItsPackageManagerDoesNotOfferYetIsTriedAgainSoon(t *testing.T) 
 	}
 }
 
-// A tap a release or more behind installs the release it names, between the one running and
-// the latest: it is installed and said, and the latest is asked for again soon.
 func TestALaggingTapInstallsTheReleaseBetween(t *testing.T) {
 	b := newBrewed(t)
 	b.brew(t, "exit 0")
@@ -204,9 +185,6 @@ func TestALaggingTapInstallsTheReleaseBetween(t *testing.T) {
 	}
 }
 
-// On Linux the relay's executable is its keg, the link resolved, which a cask upgrade
-// removes and a formula's leaves behind: either way the relay that upgraded goes on to
-// restart from the link, and takes the keg it ran from for another install's.
 func TestTheRelayRunningFromItsKegUpgradesThroughTheLink(t *testing.T) {
 	for _, removeOld := range []bool{true, false} {
 		t.Run(fmt.Sprintf("old keg removed %v", removeOld), func(t *testing.T) {
@@ -233,23 +211,16 @@ func TestTheRelayRunningFromItsKegUpgradesThroughTheLink(t *testing.T) {
 	}
 }
 
-// A relay stopped while its package manager ran leaves the release free to try at once,
-// and when the manager, left to finish, installed it, the next relay, on that release, says
-// so once, as for any other update: only when the release's keg is from the time the manager
-// could have been running, and only when a manager was left running at all.
 func TestAnUpgradeTheRelayWasStoppedDuringIsSaidByTheNext(t *testing.T) {
 	said := "terma updated itself in the background: 1.0.0 → 1.0.1 (Homebrew)."
 	for _, tc := range []struct {
-		name string
-		stop error
-		// installed is when the release's keg was put in place, after the attempt began.
+		name      string
+		stop      error
 		installed time.Duration
 		want      string
 	}{
 		{"left running, installed meanwhile", fmt.Errorf("%w: %w", context.Canceled, errLeftRunning), 2 * time.Minute, said},
-		// Installed long after: by hand, not by the manager the relay left.
 		{"left running, installed long after", fmt.Errorf("%w: %w", context.Canceled, errLeftRunning), 2 * time.Hour, ""},
-		// Stopped before Homebrew started (RunDetached refused to start it).
 		{"nothing left running", context.Canceled, 2 * time.Minute, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -271,7 +242,7 @@ func TestAnUpgradeTheRelayWasStoppedDuringIsSaidByTheNext(t *testing.T) {
 			if cache.Interrupted.IsZero() != (tc.stop == context.Canceled) || !cache.Stopped || cache.held(cache.Latest, "1.0.0", time.Now()) {
 				t.Fatalf("after the stop the attempt is %+v", cache.Attempt)
 			}
-			u.install("1.0.1") // the manager finishes, or someone installs it
+			u.install("1.0.1")
 			keg := filepath.Join(b.prefix, "Caskroom", "terma", "1.0.1")
 			at := cache.AttemptAt.Add(tc.installed)
 			if err := os.Chtimes(keg, at, at); err != nil {
@@ -288,8 +259,6 @@ func TestAnUpgradeTheRelayWasStoppedDuringIsSaidByTheNext(t *testing.T) {
 	}
 }
 
-// What a command installed by itself it says at once, so the next command does not say it
-// again.
 func TestAnUpdateACommandMadeIsToldOnce(t *testing.T) {
 	unixLayouts(t)
 	var github publishing
@@ -310,9 +279,6 @@ func TestAnUpdateACommandMadeIsToldOnce(t *testing.T) {
 	}
 }
 
-// A relay told to stop during its pass's look, which then answers from the last record,
-// starts no install: neither the package manager, which would outlive it or be stopped
-// halfway with it, nor an attempt on record.
 func TestARelayStoppingDuringItsLookStartsNoInstall(t *testing.T) {
 	b := newBrewed(t)
 	b.brew(t, "exit 0")
@@ -322,7 +288,6 @@ func TestARelayStoppingDuringItsLookStartsNoInstall(t *testing.T) {
 	u := &upgrades{b: b, t: t, answers: []any{fmt.Errorf("Homebrew left terma at 1.0.0: %w", ErrNotOffered)}}
 	relay := relayAt(t, "1.0.0", b.link, srv.URL, u)
 	relay.Auto(context.Background(), configDir, stateDir, b.link, nil)
-	// Due for its retry.
 	cache := LoadCache(stateDir)
 	cache.AttemptAt = time.Now().Add(-RetryInterval - time.Minute)
 	SaveCache(stateDir, cache)
@@ -341,9 +306,6 @@ func TestARelayStoppingDuringItsLookStartsNoInstall(t *testing.T) {
 	}
 }
 
-// A relay back on the release before, whose retry meets the package manager the stopped
-// attempt left still running, busy, keeps the attempt interrupted: what that manager goes on
-// to install is the background update's, said once by the relay on it.
 func TestARetryThatFindsTheLeftUpgradeBusyStillClaimsIt(t *testing.T) {
 	b := newBrewed(t)
 	b.brew(t, "exit 0")
@@ -360,7 +322,6 @@ func TestARetryThatFindsTheLeftUpgradeBusyStillClaimsIt(t *testing.T) {
 		fmt.Errorf("Homebrew could not upgrade terma to 1.0.1: %w", ErrBusy),
 	}
 	relayAt(t, "1.0.0", b.link, srv.URL, u).Auto(ctx, configDir, stateDir, b.link, nil)
-	// The service starts the relay again, still on 1.0.0: Homebrew has not moved the link yet.
 	again := relayAt(t, "1.0.0", b.link, srv.URL, u)
 	if o := again.Auto(context.Background(), configDir, stateDir, b.link, nil); !errors.Is(o.Err, ErrBusy) {
 		t.Fatalf("the retry = %+v, want Homebrew busy", o)
@@ -368,7 +329,7 @@ func TestARetryThatFindsTheLeftUpgradeBusyStillClaimsIt(t *testing.T) {
 	if cache := LoadCache(stateDir); cache.Interrupted.IsZero() || cache.Retries != 1 {
 		t.Fatalf("after the busy retry the attempt is %+v", cache.Attempt)
 	}
-	u.install("1.0.1") // the left manager finishes
+	u.install("1.0.1")
 	next := relayAt(t, "1.0.1", b.link, srv.URL, &upgrades{b: b, t: t})
 	next.Auto(context.Background(), configDir, stateDir, b.link, nil)
 	if line := TellUpdated(stateDir); line != "terma updated itself in the background: 1.0.0 → 1.0.1 (Homebrew)." {
@@ -376,8 +337,6 @@ func TestARetryThatFindsTheLeftUpgradeBusyStillClaimsIt(t *testing.T) {
 	}
 }
 
-// Only an install by `terma update` takes an interrupted attempt off the background's
-// account; its look alone (`terma update --check`) leaves the claim.
 func TestOnlyAnInstallByHandUnclaims(t *testing.T) {
 	stateDir := t.TempDir()
 	began := time.Now()
@@ -393,9 +352,6 @@ func TestOnlyAnInstallByHandUnclaims(t *testing.T) {
 	}
 }
 
-// A global npm install updates in place, as the install script's: the relay replaces the
-// package's vendor binary, which the shim only runs, with the signed release, and never runs
-// npm or node, which a service's PATH has neither of.
 func TestAGlobalNpmInstallUpdatesInPlaceWithoutNpm(t *testing.T) {
 	unixLayouts(t)
 	t.Setenv("PATH", "/usr/bin:/bin")

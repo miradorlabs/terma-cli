@@ -49,8 +49,6 @@ func TestReadinessDeduplicatesActions(t *testing.T) {
 	}
 }
 
-// A check's line holds its name and detail; a failure's fix waits for the summary, which
-// gives a command a line of its own.
 func TestRenderCheckAndSummary(t *testing.T) {
 	t.Parallel()
 	c := Check{Status: Fail, Name: "commit hooks in effect", Detail: "hooks missing", Fix: "terma setup"}
@@ -66,7 +64,6 @@ func TestRenderCheckAndSummary(t *testing.T) {
 	}
 }
 
-// A fix's command is drawn only on a terminal; plain output is the fix as written.
 func TestFixTextIsPlainOffATerminal(t *testing.T) {
 	t.Parallel()
 	for _, fix := range []string{"terma setup", "terma setup (a later line puts the real binaries back in front)", "run `source ~/.zshrc` or open a new terminal"} {
@@ -76,8 +73,6 @@ func TestFixTextIsPlainOffATerminal(t *testing.T) {
 	}
 }
 
-// Context is doctor's header: it names a non-production backend and the directories, and
-// outside a repository says only that.
 func TestContextNamesTheDirectoriesAndTheBackendOutsideARepository(t *testing.T) {
 	t.Parallel()
 	if s := Context(Env{}); s != nil {
@@ -95,8 +90,6 @@ func TestContextNamesTheDirectoriesAndTheBackendOutsideARepository(t *testing.T)
 	}
 }
 
-// At a terminal's width every line wraps under its own column, except a command, which
-// keeps a line of its own, whole, so it copies as it is.
 func TestPrinterWrapsToTheTerminalButNeverACommand(t *testing.T) {
 	t.Parallel()
 	cmd := `echo 'export PATH="$HOME/VSCodeProject/terma-cli-setup-flow/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc`

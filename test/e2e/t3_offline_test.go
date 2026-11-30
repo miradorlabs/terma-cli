@@ -9,9 +9,6 @@ import (
 	"golang.org/x/net/websocket"
 )
 
-// t3Server answers the routes the driver probes as a build of one shape: snapshot and shell are
-// what it answers GET /api/orchestration/snapshot and /shell with ("json", "html", "400" for
-// another protocol), the shell after starting answers of 503 while it attaches its routes.
 func t3Server(t *testing.T, snapshot, shell string, starting int32) *T3 {
 	t.Helper()
 	var calls atomic.Int32
@@ -51,9 +48,6 @@ func t3Server(t *testing.T, snapshot, shell string, starting int32) *T3 {
 	return &T3{t: t, url: srv.URL, token: "token"}
 }
 
-// The driver speaks the API a build serves, once its routes answer: 0.0.x serves its
-// orchestration snapshot (and a shell route of its own), 0.1.x its shell snapshot alone, and a
-// build on another protocol neither.
 func TestT3API(t *testing.T) {
 	for _, c := range []struct {
 		name, snapshot, shell string
@@ -72,7 +66,6 @@ func TestT3API(t *testing.T) {
 	}
 }
 
-// A run has ended when its status is one T3 settles it with, never a live one.
 func TestT3SettledRuns(t *testing.T) {
 	for _, live := range []string{"idle", "preparing", "queued", "starting", "running", "waiting"} {
 		if t3SettledRuns[live] {
@@ -86,8 +79,6 @@ func TestT3SettledRuns(t *testing.T) {
 	}
 }
 
-// An RPC call over T3's WebSocket sends one request and returns the Exit that names it, past
-// whatever else the server says first.
 func TestT3RPC(t *testing.T) {
 	var got map[string]any
 	srv := httptest.NewServer(websocket.Handler(func(ws *websocket.Conn) {

@@ -26,7 +26,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// execWith runs `terma args...` with a custom context and stdout writer.
 func execWith(t *testing.T, ctx context.Context, out io.Writer, args ...string) (stderr string, err error) {
 	t.Helper()
 	defer func() { testApp.flags = globalFlags{} }()
@@ -40,8 +39,6 @@ func execWith(t *testing.T, ctx context.Context, out io.Writer, args ...string) 
 	return errOut.String(), err
 }
 
-// checkStreamPlanAccounting checks that every session in plan.sessions reaches exactly one
-// terminal outcome (session_done, session_failed, session_skipped, or post-plan team_blocked.skipped).
 func checkStreamPlanAccounting(t *testing.T, lines []map[string]any) {
 	t.Helper()
 	planIdx := -1
@@ -94,14 +91,10 @@ func (w *hookWriter) String() string {
 	return w.buf.String()
 }
 
-// withStreamAfterCtx injects a test clock into ctx so cancel-grace tests run
-// deterministically without mutating package state or sleeping against wall time.
 func withStreamAfterCtx(ctx context.Context, fn streamAfterFunc) context.Context {
 	return context.WithValue(ctx, streamAfterKey{}, fn)
 }
 
-// assertSummaryInterrupted checks the literal JSON wire key "interrupted" (not only the
-// Go struct field) on the stream's final summary line.
 func assertSummaryInterrupted(t *testing.T, rawOut string, want bool) {
 	t.Helper()
 	raw := strings.TrimRight(rawOut, "\n")
@@ -127,9 +120,6 @@ func assertSummaryInterrupted(t *testing.T, rawOut string, want bool) {
 	}
 }
 
-// D2 + R3: Single writer with per-submission bounded grace after cancel; ack wins over
-// timer; signal exit code beats exitWith(1) when cancel prevents the final line; non-cancel
-// write errors stop the upload; process never exits 0 without a complete final line.
 func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 	t.Run("cancel during write still ends on complete summary when reader drains within grace", func(t *testing.T) {
 		fx := newHistoryFixture(t)
@@ -165,7 +155,6 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			t.Fatalf("last line = %v, want complete summary (types=%s)", last, streamTypes(lines))
 		}
 		assertSummaryInterrupted(t, w.String(), true)
-		// Never hit /v1/logs because cancel happened during session_start write.
 		if fx.receivedBy("team-a") != 0 {
 			t.Errorf("received team-a = %d, want 0", fx.receivedBy("team-a"))
 		}
@@ -187,8 +176,6 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 		var w hookWriter
 		cancelled := false
 		w.fn = func(p []byte) (int, error) {
-			// Cancel right as session_done is about to be written (after HTTP 200 completed)
-			// and drain once the grace timer is armed.
 			if !cancelled && bytes.Contains(p, []byte(`"type":"session_done"`)) {
 				cancelled = true
 				cancel()
@@ -295,8 +282,6 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 	})
 
 	t.Run("writer ack wins over already-ready grace timer so delivered summary exits 0", func(t *testing.T) {
-		// Pin the ack-vs-timer tie-break deterministically across 1000 iterations with both
-		// channels ready simultaneously.
 		for range 1000 {
 			done := make(chan error, 1)
 			done <- nil
@@ -307,8 +292,6 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			}
 		}
 
-		// End-to-end: cancelling right after plan in a dry run still writes the final
-		// summary cleanly and exits 0 (non-interrupted).
 		newHistoryFixture(t)
 		graceCh := make(chan time.Time)
 		ctx, cancel := context.WithCancel(withStreamAfterCtx(context.Background(), func(time.Duration) (<-chan time.Time, func()) {
@@ -406,7 +389,6 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			w.mu.Lock()
 			n, err := w.buf.Write(p)
 			w.mu.Unlock()
-			// Team A's sole planned upload just finished; team B has nothing to send.
 			if bytes.Contains(p, []byte(`"type":"session_done"`)) {
 				cancel()
 			}
@@ -467,9 +449,6 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 	})
 }
 
-// D3: Already-retired sign-in is caught up front in stream mode (even with nothing to send),
-// and "no token at send" through the CLI distinguishes lost sign-in (signed_out, exit 6)
-// from an environment mismatch (send_failed, exit 1).
 func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 	t.Run("retired identity with nothing to send fails up front in stream mode", func(t *testing.T) {
 		fx := newHistoryFixture(t)
@@ -483,7 +462,6 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// Stream mode: only error signed_out, exit 6 (no start, no summary).
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 6 {
 			t.Fatalf("stream exit = %v, want 6\n%s", err, out)
@@ -496,7 +474,6 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 			t.Errorf("error code = %q, want %q", code, "signed_out")
 		}
 
-		// Text mode keeps main's behavior (D1): nothing to send succeeds cleanly.
 		textOut, _, textErr := termaRun{}.exec(t, "history", "upload")
 		if textErr != nil {
 			t.Fatalf("text mode err = %v, want nil\n%s", textErr, textOut)
@@ -508,8 +485,6 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 		if err := os.Remove(fx.cxPath); err != nil {
 			t.Fatal(err)
 		}
-		// Resume state skips holdings so BeforeAttempt passes and attempt 0 hits
-		// Transport.credential -> signIn.Token() -> refresh refused -> ("", nil) -> CheckSignInLost (confirmSignInLost).
 		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
 		rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 		if err := history.SaveState(fx.stateDir, rs); err != nil {
@@ -542,8 +517,6 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 		if err := os.Remove(fx.cxPath); err != nil {
 			t.Fatal(err)
 		}
-		// Credential is for a different auth host; routing state matches its AccountKey, and
-		// resume state skips holdings so send reaches signInSource.Token directly.
 		otherAuth := "https://other-auth.example.test"
 		cred := storedSession(&fakeAuth{srv: fx.srv})
 		cred.AuthURL = otherAuth
@@ -585,7 +558,6 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 	})
 }
 
-// R2: Pre-stream flag conflict (--output= with empty value) emits an error line in --json-stream mode.
 func TestHistoryUploadJSONStreamD4PreStreamErrors(t *testing.T) {
 	t.Run("empty --output= is rejected", func(t *testing.T) {
 		newHistoryFixture(t)
@@ -603,15 +575,11 @@ func TestHistoryUploadJSONStreamD4PreStreamErrors(t *testing.T) {
 	})
 }
 
-// D6 + Codex uploader.go:349: An older resumable session outside --since on a
-// discovery-blocked team emits team_blocked (phase "discovery") and accounts for it in
-// summary.skipped_segments, then resumes and uploads once the team is unblocked.
 func TestHistoryUploadJSONStreamOutsideSinceResumableBlocked(t *testing.T) {
 	fx := newHistoryFixture(t)
 	if err := os.Remove(fx.cxPath); err != nil {
 		t.Fatal(err)
 	}
-	// Age team-a's transcript beyond --since=24h, and mark it in_progress in resume state.
 	veryOld := time.Now().UTC().Add(-10 * 24 * time.Hour)
 	if err := os.Chtimes(fx.ccPath, veryOld, veryOld); err != nil {
 		t.Fatal(err)
@@ -653,7 +621,6 @@ func TestHistoryUploadJSONStreamOutsideSinceResumableBlocked(t *testing.T) {
 		t.Errorf("summary = %+v, want skipped_segments[team_blocked:suspended]=1 and empty team_issues", sum)
 	}
 
-	// Unblock team-a: the second run resumes and uploads the older session.
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
 		for i := range s.Teams {
 			s.Teams[i].Refusals = 0
@@ -671,8 +638,6 @@ func TestHistoryUploadJSONStreamOutsideSinceResumableBlocked(t *testing.T) {
 	}
 }
 
-// Cancelling a real context during discovery ends on summary (interrupted: true) without
-// emitting discover or plan.
 func TestHistoryUploadJSONStreamCancelDuringDiscovery(t *testing.T) {
 	newHistoryFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -684,7 +649,6 @@ func TestHistoryUploadJSONStreamCancelDuringDiscovery(t *testing.T) {
 		n, err := w.buf.Write(p)
 		w.mu.Unlock()
 		if bytes.Contains(p, []byte(`"type":"start"`)) {
-			// Cancel immediately once start is written so discovery sees a live cancelled context.
 			cancel()
 		}
 		return n, err
@@ -706,8 +670,6 @@ func TestHistoryUploadJSONStreamCancelDuringDiscovery(t *testing.T) {
 	}
 }
 
-// Mid-upload team stops (send_failed, org_access_lost on send, and 5 consecutive
-// rejections) all emit team_blocked with phase "upload" and reconcile with plan.sessions.
 func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
 	t.Run("send_failed stops team mid-upload", func(t *testing.T) {
 		fx := newHistoryFixture(t)
@@ -762,7 +724,6 @@ func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
 		}
 		checkStreamPlanAccounting(t, lines)
 
-		// Restore org access and verify a second run uploads both teams' sessions.
 		if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
 			for i := range s.Teams {
 				s.Teams[i].Refusals = 0
@@ -793,7 +754,6 @@ func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
 		}
 		oldTime := time.Now().UTC().Add(-4 * time.Hour)
 		projectDir := filepath.Dir(fx.ccPath)
-		// Add 5 more Claude sessions (total 6 for team-a).
 		for i := 2; i <= 6; i++ {
 			sid := fmt.Sprintf("11111111-1111-1111-1111-11111111111%d", i)
 			p := filepath.Join(projectDir, sid+".jsonl")
@@ -829,8 +789,6 @@ func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
 	})
 }
 
-// R4: Replacing the sign-in with another valid session for the same user mid-run is NOT
-// misclassified as signed_out (exit 6).
 func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 	t.Run("re-login with new session id mid-run continues without signed_out", func(t *testing.T) {
 		fx := newHistoryFixture(t)
@@ -870,10 +828,6 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 		if err := saveSignIn(fx.cfgDir, replacement); err != nil {
 			t.Fatal(err)
 		}
-		// Simulate relay_signin.go returning ("", nil) on a transient session-id mismatch
-		// while a valid replacement session is stored on disk; confirmSignInLost must
-		// re-read identity/credential and return nil so Transport reports TransientError
-		// rather than SignInLostError.
 		signIn := &stubEmptySignIn{account: fx.account}
 		tr := &history.Transport{
 			Version:        "test",
@@ -899,7 +853,6 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 		if !errors.As(err, &transient) {
 			t.Fatalf("Transport.Send = %v, want *history.TransientError", err)
 		}
-		// Contrast: deleting the credential causes the same hook to report SignInLostError.
 		if err := auth.DeleteCredential(fx.cfgDir, config.DefaultProfile); err != nil {
 			t.Fatal(err)
 		}
@@ -937,8 +890,6 @@ func (s *stubEmptySignIn) Token(context.Context, string) (string, error) { retur
 func (s *stubEmptySignIn) Refused(context.Context, string)               {}
 func (s *stubEmptySignIn) Retired(string)                                {}
 
-// R1 + R5: Pin every row of R1's table in --json-stream mode (complementary to
-// TestHistoryUploadD1TextAndJSONMatchMain for text and -o json).
 func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 	t.Run("row 1 sign-out during team B holdings", func(t *testing.T) {
 		fx := newHistoryFixture(t)
@@ -1069,7 +1020,6 @@ func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 		if code, _ := lastError(t, out); code != "signed_out" {
 			t.Errorf("code = %q, want signed_out", code)
 		}
-		// Plan-first planned both A and B before sending A.
 		sumLine := lines[len(lines)-2]["summary"].(map[string]any)
 		planned := sumLine["planned"].([]any)
 		if len(planned) != 2 {
@@ -1459,9 +1409,6 @@ func TestHistoryUploadJSONStreamPreflightKeychainTokens(t *testing.T) {
 }
 
 func TestHistoryUploadJSONStreamFinalWriteBlockedAfterEarlierTimeout(t *testing.T) {
-	// Item 2: After an earlier write times out (s.gaveUp = true), the writer unblocks and
-	// accepts the final summary write, and then the final write itself blocks. The final
-	// write must time out within its own single cancelGracePeriod deadline and never hang.
 	newHistoryFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -1521,8 +1468,6 @@ func TestHistoryUploadJSONStreamFinalWriteBlockedAfterEarlierTimeout(t *testing.
 		cancel()
 		<-timer1Started
 		timer1 <- time.Now()
-		// Wait until summary starts its own grace timer, then release session_start so the
-		// writer accepts summary and blocks inside summary's Write; then fire timer2.
 		<-timer2Started
 		close(releaseFirst)
 		<-finalBlocked
@@ -1570,7 +1515,7 @@ func TestHistoryUploadJSONStreamFinalWriteBlockedAfterEarlierTimeout(t *testing.
 			timer1 := make(chan time.Time, 1)
 			timer1 <- time.Now()
 			timer2 := make(chan time.Time, 1)
-			timer2 <- time.Now() // single-tick timer already ready when final write submits
+			timer2 <- time.Now()
 			var calls atomic.Int32
 			clockCtx := withStreamAfterCtx(ctx, func(time.Duration) (<-chan time.Time, func()) {
 				if calls.Add(1) == 1 {
@@ -1586,8 +1531,6 @@ func TestHistoryUploadJSONStreamFinalWriteBlockedAfterEarlierTimeout(t *testing.
 				s.close()
 				t.Fatal("first blocked write unexpectedly succeeded")
 			}
-			// Release first write right as final write runs so s.reqs and timer2 race,
-			// while the second write blocks indefinitely in w.Write.
 			close(releaseFirst)
 			<-firstEntered
 
@@ -1614,8 +1557,6 @@ func TestHistoryUploadJSONStreamFinalWriteBlockedAfterEarlierTimeout(t *testing.
 }
 
 func TestHistoryUploadJSONStreamBlockedStartThenDrainingGetsSummary(t *testing.T) {
-	// Item 4: If writing `start` blocks and runs out its 250 ms grace after a signal, the
-	// run has already started and must still attempt `summary` in its own 250 ms window.
 	newHistoryFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -1665,7 +1606,6 @@ func TestHistoryUploadJSONStreamBlockedStartThenDrainingGetsSummary(t *testing.T
 		cancel()
 		<-timer1Started
 		timer1 <- time.Now()
-		// Wait until summary starts its own grace window, then drain the reader.
 		<-timer2Started
 		close(releaseStart)
 	}()
@@ -1685,8 +1625,6 @@ func TestHistoryUploadJSONStreamBlockedStartThenDrainingGetsSummary(t *testing.T
 }
 
 func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
-	// Item 5: A server-key profile has no user sign-in to lose; 403 SIGN_IN_RETIRED on
-	// holdings or ingest must never emit signed_out / exit 6 in --json-stream mode.
 	setupServerKey := func(t *testing.T) *historyFixture {
 		t.Helper()
 		fx := newHistoryFixture(t)

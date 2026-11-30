@@ -11,33 +11,19 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// KeyTeams is doctor's check key for the profile's multi-org routing state and enrollments.
 const KeyTeams = "teams"
 
-// Routing is the profile's routing state and runtime observations as doctor judges them.
-// Env.Routing is nil only in synthetic single-team doctor tests.
 type Routing struct {
-	State routing.State
-	// Err says why routing/<profile>.json could not be read; Missing that it does not exist.
-	Err     error
-	Missing bool
-	// ActiveAccount is the active profile lane: a 16-hex account key, sendas.NoPersonLane
-	// for a server-key profile, "" when signed out, or sendas.AccountUnreadable when the
-	// sign-in and profile account cannot be read or paired. State.Account != ActiveAccount
-	// fails closed across hooks, relay, and delivery.
-	ActiveAccount string
-	// ServerKey is true when the profile signs in with a team server key (no_person lane).
-	ServerKey bool
-	// SingleTeamLabel is TeamLabel(cfg), used when one selected team has an unset policy.
+	State           routing.State
+	Err             error
+	Missing         bool
+	ActiveAccount   string
+	ServerKey       bool
 	SingleTeamLabel string
-	// Teams and Orgs name teams and organizations by ID.
-	Teams, Orgs map[string]string
-	// Blocked counts records the relay held and dropped by blocker ("team:<enrollment>",
-	// "overflow").
-	Blocked map[string]int
+	Teams, Orgs     map[string]string
+	Blocked         map[string]int
 }
 
-// label names t for a reader: Personal, or TeamName of its organization and team.
 func (r Routing) label(t routing.Team) string {
 	if t.Personal {
 		return "Personal"
@@ -45,9 +31,6 @@ func (r Routing) label(t routing.Team) string {
 	return TeamName(r.Orgs[t.OrganizationID], cmp.Or(r.Teams[t.TeamID], t.TeamID))
 }
 
-// TeamName names an organization's team: the team alone when its name already starts
-// with the organization's first word, the organization alone when the team's name adds
-// nothing to it, else both.
 func TeamName(org, team string) string {
 	first, _, _ := strings.Cut(org, " ")
 	switch {
@@ -59,7 +42,6 @@ func TeamName(org, team string) string {
 	return org + " › " + team
 }
 
-// genericTeams are team names that say nothing their organization's name does not.
 var genericTeams = map[string]bool{"default": true, "general": true, "main": true, "team": true}
 
 func (r Routing) setupFix() string {
@@ -76,14 +58,10 @@ func (r Routing) teamsFix() string {
 	return "terma teams"
 }
 
-// unusable reports whether r's routing state fails closed (nothing is sent).
 func (r Routing) unusable() bool {
 	return r.Err != nil || r.Missing || r.ActiveAccount == "" || r.ActiveAccount == sendas.AccountUnreadable || r.State.Account != r.ActiveAccount
 }
 
-// TeamsCheck judges the profile's routing state and ticked enrollments. Missing, unreadable,
-// or wrong-account routing state fails closed. Suspended/refused enrollments fail;
-// expired policies and SignInNeeded warn (remediated with a single `terma setup`).
 func TeamsCheck(r Routing, now time.Time) Check {
 	switch {
 	case r.Err != nil:
@@ -106,7 +84,6 @@ func TeamsCheck(r Routing, now time.Time) Check {
 		parts = append(parts, r.label(t)+" ("+words(string(st))+")")
 		switch st {
 		case routing.Suspended, routing.Refused:
-			// Route passes a refused team over; a suspended one still holds what it lists.
 			failing = append(failing, r.label(t)+" is "+words(string(st))+" ("+refusalWords(t.LastError)+"), and "+pick(st == routing.Refused, "is skipped", "blocks what it lists"))
 			if r.ServerKey {
 				failFix = cmp.Or(failFix, r.setupFix())
@@ -152,8 +129,6 @@ func refusalWords(c routing.ErrorClass) string {
 	return "its refreshes were refused"
 }
 
-// RoutedRepository is where Router.Route sends a session started in gitDir ("" outside
-// git), and the team it goes to when sent.
 func RoutedRepository(r Routing, gitDir string, repoErr error, now time.Time) (Check, *routing.Team) {
 	if repoErr != nil {
 		return Check{Status: Fail, Detail: repoErr.Error()}, nil
@@ -186,8 +161,6 @@ func RoutedRepository(r Routing, gitDir string, repoErr error, now time.Time) (C
 	return Check{Status: Warn, Detail: where + ": no ticked team collects it, so nothing here is collected"}, nil
 }
 
-// routedProjectID is the team ID doctor checks against for relay/spool/backend when
-// routing by teams: the repository's routed team, else the first active (or selected) team.
 func routedProjectID(r Routing, team *routing.Team, now time.Time) string {
 	if team != nil {
 		return team.TeamID

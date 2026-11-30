@@ -20,48 +20,27 @@ import (
 	"github.com/tailscale/hujson"
 )
 
-// agy's status line payload carries the plan, its quota buckets and the signed-in email, and
-// the only way to see it is to be the statusLine command. So terma puts `terma hook
-// antigravity-statusline` in agy's settings, in front of the developer's own command, which
-// it runs with the same bytes; with none, terma's draws nothing and stacks under agy's
-// built-in line, which stays as it was. The settings file is edited member by member, so
-// the rest of it is kept byte for byte, and teardown puts back the file as it was when
-// nothing else changed it since, else the statusLine member as it was.
-
 const (
-	antigravityStatusLineKey = "statusLine"
-	// antigravityStatusLineEvent is the render hook terma's command runs.
+	antigravityStatusLineKey    = "statusLine"
 	antigravityStatusLineEvent  = "antigravity-statusline"
 	antigravityStatusLineMarker = "terma hook " + antigravityStatusLineEvent
-	// antigravityStatusLineRecord keeps, per settings path, what terma installed and replaced.
 	antigravityStatusLineRecord = "antigravity-statusline.json"
 )
 
-// antigravityStatusLineRecordEntry is what terma installed in one settings file, and what it
-// replaced there.
 type antigravityStatusLineRecordEntry struct {
-	// Previous is the statusLine value terma replaced, as written, "" when there was none;
-	// text, since the record's own indentation would reformat raw JSON.
 	Previous string `json:"previous,omitempty"`
-	// Renderer is the command terma runs behind its own, "" when none ran before.
 	Renderer string `json:"renderer,omitempty"`
-	// Before is the whole file before terma's edit; Existed says whether there was one.
-	Before  []byte `json:"before,omitempty"`
-	Existed bool   `json:"existed"`
-	// After hashes the file as terma wrote it: a file still that way is put back as Before.
-	After string `json:"after"`
+	Before   []byte `json:"before,omitempty"`
+	Existed  bool   `json:"existed"`
+	After    string `json:"after"`
 }
 
-// antigravitySettingsPath is agy's user settings file.
 func antigravitySettingsPath() (string, error) {
 	home, err := os.UserHomeDir()
 	return filepath.Join(home, ".gemini", "antigravity-cli", "settings.json"), err
 }
 
-// antigravityStatusLineCommand is the installed command: terma when it is on the PATH, else
-// the developer's own, else nothing.
 func antigravityStatusLineCommand(previous string) string {
-	// /bin/sh by absolute path: the fallback runs precisely when the PATH is not what it was.
 	fallback := "exit 0"
 	if strings.TrimSpace(previous) != "" {
 		fallback = "exec /bin/sh -c " + statusline.Quote(previous)
@@ -69,8 +48,6 @@ func antigravityStatusLineCommand(previous string) string {
 	return "command -v terma >/dev/null 2>&1 && exec " + antigravityStatusLineMarker + " || " + fallback
 }
 
-// isAntigravityStatusLineOurs recognizes the installed guard and a direct invocation, never
-// a substring: a renderer may print terma's command name.
 func isAntigravityStatusLineOurs(command string) bool {
 	command = strings.TrimSpace(command)
 	if strings.HasPrefix(command, "command -v terma >/dev/null 2>&1 && exec "+antigravityStatusLineMarker+" || ") {
@@ -83,7 +60,6 @@ func isAntigravityStatusLineOurs(command string) bool {
 	return len(fields) >= 3 && fields[0] == "terma" && fields[1] == "hook" && fields[2] == antigravityStatusLineEvent
 }
 
-// antigravityStatusLineEntry is a statusLine member's fields, each as written.
 type antigravityStatusLineEntry map[string]json.RawMessage
 
 func (s antigravityStatusLineEntry) str(key string) (string, error) {
@@ -98,7 +74,6 @@ func (s antigravityStatusLineEntry) str(key string) (string, error) {
 	return v, nil
 }
 
-// disabled is enabled: false, under which agy draws only its built-in line.
 func (s antigravityStatusLineEntry) disabled() bool {
 	var on bool
 	raw, ok := s["enabled"]
@@ -125,11 +100,8 @@ func hashBytes(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// InstallStatusLine puts terma's command in agy's status line, in front of the developer's
-// own, idempotently, and reports whether the file changed.
 func (a Agent) InstallStatusLine() (bool, error) {
 	if runtime.GOOS == "windows" {
-		// agy runs a status line there with cmd; terma's command is POSIX.
 		return false, errors.New("the status line of agy is not wrapped on Windows")
 	}
 	path, err := antigravitySettingsPath()
@@ -163,7 +135,6 @@ func (a Agent) InstallStatusLine() (bool, error) {
 			if !prev.disabled() {
 				return false, nil
 			}
-			// agy draws nothing of a line set "enabled": false: setup switches terma's back on.
 			delete(prev, "enabled")
 			return a.rewriteStatusLine(path, s, prev)
 		}
@@ -173,7 +144,6 @@ func (a Agent) InstallStatusLine() (bool, error) {
 		}
 	}
 	if renderer == "" {
-		// Nothing of the developer's draws: terma's command prints nothing, under agy's own line.
 		delete(entry, "enabled")
 		entry["stack_with_default"] = json.RawMessage("true")
 	}
@@ -188,7 +158,6 @@ func (a Agent) InstallStatusLine() (bool, error) {
 	}
 	after := s.pack()
 	rec := antigravityStatusLineRecordEntry{Previous: previous, Renderer: renderer, Before: s.data, Existed: s.existed, After: hashBytes(after)}
-	// Record first: agy runs the new command the moment the settings change.
 	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { recs[path] = &rec }); err != nil {
 		return false, err
 	}
@@ -198,9 +167,6 @@ func (a Agent) InstallStatusLine() (bool, error) {
 	return true, nil
 }
 
-// RefreshMachine rewrites what terma wrote into agy's files to this build's: its hooks in
-// the hooks file and its status line command, each only where terma wrote it, carrying on
-// past a failure of either. It names each file it changed.
 func (a Agent) RefreshMachine() (string, bool, error) {
 	var changed []string
 	var errs []error
@@ -215,8 +181,6 @@ func (a Agent) RefreshMachine() (string, bool, error) {
 	return strings.Join(changed, ", "), len(changed) > 0, errors.Join(errs...)
 }
 
-// refreshStatusLine rewrites an older form of terma's status line command, never
-// installing one, and leaves a line switched off as it is.
 func (a Agent) refreshStatusLine() (string, bool, error) {
 	path, err := antigravitySettingsPath()
 	if err != nil || runtime.GOOS == "windows" {
@@ -244,9 +208,6 @@ func (a Agent) refreshStatusLine() (string, bool, error) {
 	return path, changed, err
 }
 
-// rewriteStatusLine writes entry, terma's own status line changed in place, and keeps the
-// record able to restore the file: whole while nothing else changed it since setup, else
-// the statusLine member alone.
 func (a Agent) rewriteStatusLine(path string, s *antigravitySettings, entry antigravityStatusLineEntry) (bool, error) {
 	installed, err := hookmgr.MarshalJSON(map[string]json.RawMessage(entry), "", "")
 	if err != nil {
@@ -273,8 +234,6 @@ func (a Agent) rewriteStatusLine(path string, s *antigravitySettings, entry anti
 	return true, s.write(after)
 }
 
-// RemoveStatusLine puts back what terma replaced, if the file still holds terma's command:
-// the whole file when nothing else changed it since, else the statusLine member alone.
 func (a Agent) RemoveStatusLine() (bool, error) {
 	path, err := antigravitySettingsPath()
 	if err != nil {
@@ -292,9 +251,6 @@ func (a Agent) RemoveStatusLine() (bool, error) {
 		}
 	}
 	if err != nil {
-		// Teardown, and setup for any other agent, run this: a file terma never wrapped is
-		// not its to judge, and one it cannot parse that no longer holds terma's command
-		// leaves nothing to restore. A file it cannot read at all keeps the record.
 		if rec == nil {
 			return false, nil
 		}
@@ -306,7 +262,6 @@ func (a Agent) RemoveStatusLine() (bool, error) {
 	}
 	command, _ := cur.str("command")
 	if cur == nil || !isAntigravityStatusLineOurs(command) {
-		// A leftover record describes a wrap the developer has since undone.
 		return false, a.deleteStatusLineRecord(path)
 	}
 	switch {
@@ -331,8 +286,6 @@ func (a Agent) RemoveStatusLine() (bool, error) {
 	return true, a.deleteStatusLineRecord(path)
 }
 
-// StatusLineState is agy's status line as terma sees it. agy has no settings file that
-// outranks the user's, but a session's --settings, which is never saved.
 func (a Agent) StatusLineState(string) (agents.StatusLineState, error) {
 	path, err := antigravitySettingsPath()
 	st := agents.StatusLineState{ConfigPath: path}
@@ -366,7 +319,6 @@ func (a Agent) StatusLineState(string) (agents.StatusLineState, error) {
 	return st, nil
 }
 
-// statusLineRenderer is the command terma runs behind its own, from the records under dir.
 func statusLineRenderer(dir string) (string, error) {
 	path, err := antigravitySettingsPath()
 	if err != nil {

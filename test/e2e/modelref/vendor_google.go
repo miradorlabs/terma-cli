@@ -10,11 +10,6 @@ import (
 	"time"
 )
 
-// Google (the Gemini API). Its docs serve a page as Markdown with .md.txt appended, written in
-// Markdoc: a model's facts are a table of {% section %} cells. The models index links each
-// model's page; a model is one the reference follows where it reads text and writes text alone
-// (not a voice, image, live or embedding model).
-
 var google = &vendor{
 	id: "google", name: "Google",
 	docsURL:      "https://ai.google.dev/gemini-api/docs/models",
@@ -59,7 +54,6 @@ func googleDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 		url := googleDocsBase + "/models/" + id
 		text, err := c.text(ctx, url+".md.txt")
 		if errors.Is(err, errNotFound) {
-			// Linked and not there (yet, or for now): listed still, as it was.
 			out = append(out, observation{source: "google-docs", vendor: "google", id: id, url: url, listed: true, stale: true})
 			continue
 		}
@@ -78,7 +72,6 @@ func googleDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 			out = append(out, o)
 		}
 	}
-	// Every model's release date, lifecycle and replacement.
 	dep := googleDocsBase + "/deprecations"
 	text, err := c.text(ctx, dep+".md.txt")
 	if errors.Is(err, errNotFound) {
@@ -90,9 +83,6 @@ func googleDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 	return append(out, googleDeprecations(text, dep, now)...), nil
 }
 
-// googlePage reads a model's page: one table of properties a model code it lists (a page may
-// list a stable model and its previews), each a model the reference follows if it writes text
-// alone.
 func googlePage(text, url string) []observation {
 	var out []observation
 	title := ""
@@ -179,8 +169,6 @@ func googlePage(text, url string) []observation {
 	return out
 }
 
-// googleProps are a model table's rows by their property's name, lowercase: each row is a
-// "* {% section %}{% icon /%}Name{% /section %}" cell, then the value's cell, up to "---".
 func googleProps(block string) map[string]string {
 	props := map[string]string{}
 	for _, row := range strings.Split(block, "\n  ---") {
@@ -197,8 +185,6 @@ func googleProps(block string) map[string]string {
 	return props
 }
 
-// googleAPI reads GET /v1beta/models: each model's token limits, its generation methods and its
-// sampling defaults, as the API states them.
 func googleAPI(ctx context.Context, c *client, key string) ([]observation, error) {
 	var out []observation
 	token := ""

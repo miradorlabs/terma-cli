@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// A passage of a prompt is found where it lives: a Markdown file, a template literal with
-// what the build fills in, a run of Python strings; a phrase every tool says places nothing,
-// and neither do tests or comments.
 func TestFindText(t *testing.T) {
 	prompt := "You are Codex, a coding agent based on GPT-5.\n\n## General\n\n" +
 		"- When searching for text or files, prefer using `rg` because it is much faster.\n" +
@@ -34,7 +31,6 @@ func TestFindText(t *testing.T) {
 		t.Errorf("the Markdown prompt: %+v", refs)
 	}
 
-	// As the build sent it: its directory filled in, its lines rewrapped.
 	sent := "You are an interactive CLI agent specializing in software engineering tasks. Your current working " +
 		"directory is <repo>, and you must stay inside it at all times. # Core Mandates - **Conventions:** " +
 		"Rigorously adhere to existing project conventions."
@@ -54,7 +50,6 @@ func TestFindText(t *testing.T) {
 	}
 }
 
-// Python's concatenated strings hold a prompt a line at a time, each line a piece of it.
 func TestFindTextInPythonStrings(t *testing.T) {
 	files := map[string]string{
 		"agent/prompt_builder.py": "DEFAULT_AGENT_IDENTITY = (\n" +

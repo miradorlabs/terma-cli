@@ -16,19 +16,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// testdata/omp_traces.json is the trace export omp 19.0.1's native exporter sent for one
-// prompt (OTLP/JSON, content capture full), with every content value replaced by
-// CONTENT<key>: an edit that failed twice and then landed, a write, a read, and a task
-// tool whose subagent ran a bash command. The subagent's spans carry its own session in
-// gen_ai.conversation.id, in the parent's trace.
 const (
 	ompParent = "00000002-0000-7000-8000-000000000001"
 	ompChild  = "00000002-0000-7000-8000-000000000002"
 	ompSpans  = 17
 )
 
-// ompRelay is a relay under pol with omp's session and its subagent's claimed, the
-// subagent's claim naming its parent as its start hook does, and the export posted.
 func ompRelay(t *testing.T, pol Policy) (*Relay, *upstream) {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join("testdata", "omp_traces.json"))
@@ -52,8 +45,6 @@ func ompRelay(t *testing.T, pol Policy) (*Relay, *upstream) {
 	return r, u
 }
 
-// parentsBySession is the terma.session.parent.id each forwarded span's resource carried,
-// by the span's session.
 func (u *upstream) parentsBySession(t *testing.T) map[string][]string {
 	t.Helper()
 	u.mu.Lock()
@@ -80,9 +71,6 @@ func (u *upstream) parentsBySession(t *testing.T) map[string][]string {
 	return out
 }
 
-// With content withheld, omp's prompts, replies, tool calls and their input and output stay
-// here; its sessions, models, tokens, cost and each tool call's outcome leave, and every key
-// it sends is one a rule names.
 func TestRelayWithholdsOmpContent(t *testing.T) {
 	t.Parallel()
 	r, u := ompRelay(t, Policy{})
@@ -103,8 +91,6 @@ func TestRelayWithholdsOmpContent(t *testing.T) {
 	}
 }
 
-// With prompts collected and tool content withheld, a reply leaves; a tool call's input
-// does not, nor the request that restates every tool's result.
 func TestRelayWithholdsOmpToolContent(t *testing.T) {
 	t.Parallel()
 	_, u := ompRelay(t, Policy{IncludePrompts: true})
@@ -119,9 +105,6 @@ func TestRelayWithholdsOmpToolContent(t *testing.T) {
 	}
 }
 
-// The relay names its home directory only on the parts of an agent that writes paths from
-// `~` (shape.CaptureRules.HomeRelativeScopes): omp's carry none, tool content or not, so what
-// is stored for an agent that never needed it does not change.
 func TestRelayStampsNoHomeDirectoryOnOmp(t *testing.T) {
 	t.Parallel()
 	_, u := ompRelay(t, Policy{IncludePrompts: true, IncludeToolContent: true})
@@ -130,8 +113,6 @@ func TestRelayStampsNoHomeDirectoryOnOmp(t *testing.T) {
 	}
 }
 
-// A subagent's records carry the session that opened it, from its claim; its parent's carry
-// none.
 func TestRelayStampsTheParentSession(t *testing.T) {
 	t.Parallel()
 	_, u := ompRelay(t, Policy{IncludePrompts: true, IncludeToolContent: true})

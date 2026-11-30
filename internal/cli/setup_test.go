@@ -28,8 +28,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/prompt"
 )
 
-// After teardown removes the policies, setup without a terminal reuses the team the profile
-// selected, even in an organization with several teams.
 func TestSetupAfterTeardownReusesTheSelectedTeam(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -51,10 +49,6 @@ func TestSetupAfterTeardownReusesTheSelectedTeam(t *testing.T) {
 	}
 }
 
-// On a terminal, the team an earlier setup saved is only the picker's default in an
-// organization with several, where a team created since is easily the one meant; --team
-// and an organization with one team are taken without asking, and a saved team since
-// deleted gives way to the only one, or, when setup cannot ask, is refused by name.
 func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -93,7 +87,6 @@ func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
 			cmd := &cobra.Command{}
 			cmd.SetIn(strings.NewReader(""))
 			cmd.SetContext(t.Context())
-			// No terminal here, so a picker fails: what matters is whether setup asked.
 			name, err := testApp.selectPolicyTeam(cmd, cfg, c.ask)
 			if asked := err != nil && strings.Contains(err.Error(), "no terminal to prompt on"); asked != c.asks {
 				t.Fatalf("selectPolicyTeam = %q, %v; asked %v, want %v", name, err, asked, c.asks)
@@ -111,7 +104,6 @@ func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
 	}
 }
 
-// setup records the collection policy and points the agents at the relay, no repository involved.
 func TestSetupFetchesThePolicyAndPointsAgentsAtTheRelay(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -130,7 +122,6 @@ func TestSetupFetchesThePolicyAndPointsAgentsAtTheRelay(t *testing.T) {
 	if strings.Contains(out, "Collects") {
 		t.Fatalf("setup listed what the team collects:\n%s", out)
 	}
-	// The test binary is a development build, so setup says nothing about updates.
 	if strings.Contains(out, "Updates") {
 		t.Fatalf("setup reported updates for a development build:\n%s", out)
 	}
@@ -147,7 +138,6 @@ func TestSetupFetchesThePolicyAndPointsAgentsAtTheRelay(t *testing.T) {
 	}
 }
 
-// A team that lists no repositories collects nothing, and setup says so as a step left to do.
 func TestSetupWarnsWhenTheTeamListsNoRepositories(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -169,8 +159,6 @@ func TestSetupWarnsWhenTheTeamListsNoRepositories(t *testing.T) {
 	}
 }
 
-// A team no admin has given a collection policy collects nothing; setup and doctor say the
-// policy does not exist yet and who sets it up, not that the team lists no repositories.
 func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.orgs = []organization{orgB()}
@@ -192,7 +180,6 @@ func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 	if strings.Contains(out, "lists no repositories") || strings.Contains(out, doctor.NoRepositoriesStep) {
 		t.Errorf("setup blamed an empty repository list:\n%s", out)
 	}
-	// No policy has git_hooks off too, but the step is the policy, not commit hooks.
 	if strings.Contains(out, doctor.GitHooksOffStep) {
 		t.Errorf("setup recommended commit hooks to a team with no policy:\n%s", out)
 	}
@@ -200,16 +187,12 @@ func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 	if err != nil || !loaded.Policy.Unset || !loaded.Policy.AdmitsNone() {
 		t.Fatalf("stored policy = %+v, %v; want unset and admitting nothing", loaded.Policy, err)
 	}
-	// Doctor names the team and organization it asked, to hold against the web app's.
 	out, _ = runTerma(t, "doctor")
 	if !regexp.MustCompile(`! team "Beta Core" \(bbbbbbbb\) in Beta Labs has no collection policy\n`).MatchString(out) || !strings.Contains(out, doctor.NoPolicyStep) {
 		t.Errorf("doctor did not say which team has no policy:\n%s", out)
 	}
 }
 
-// A team policy whose list holds a wildcard is stored as 2.x: setup on a fresh machine (the
-// desktop's connect step runs the same setup) reads it and keeps it marked so hooks and the
-// relay admit by it.
 func TestSetupReadsAWildcardPolicy(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.orgs = []organization{orgB()}
@@ -240,13 +223,11 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 	form := testApp.harnessSelectionForm(chosen)
 	wantOrder := []string{"claude", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok", "cursor", "hermes", "gemini", "dsh"}
 	if !testApp.agents.IsSupported("antigravity") {
-		// Coming Soon on Windows: with the other Coming Soon agents, in registry order.
 		wantOrder = []string{"claude", "codex", "copilot", "omp", "cursor", "opencode", "pi", "hermes", "gemini", "dsh", "antigravity", "grok"}
 	}
 	if len(form.Items) != len(wantOrder) {
 		t.Fatalf("picker has %d items, want %d", len(form.Items), len(wantOrder))
 	}
-	// The supported agents lead the list, each selectable, under the name setup shows.
 	leading := []string{"Claude Code & Desktop", "Codex TUI & Desktop", "Copilot (beta)", "OMP 18.18.2+ (beta)"}
 	if testApp.agents.IsSupported("antigravity") {
 		leading = []string{"Claude Code & Desktop", "Codex TUI & Desktop", "Copilot (beta)", "OpenCode (beta)", "OMP 18.18.2+ (beta)", "Pi 1.5.0+ (beta)", "Antigravity 1.2.4+ (beta)", "Grok Build (beta)"}
@@ -257,7 +238,6 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 		}
 	}
 	for i, name := range wantOrder {
-		// A Coming Soon agent is listed under its own name, without a surface's marker.
 		display := name
 		if a, ok := testApp.agents.Lookup(name); ok && !testApp.agents.IsSupported(name) {
 			display = a.DisplayName()
@@ -279,8 +259,6 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 	}
 }
 
-// On Windows Antigravity, Grok Build, OpenCode and Pi are Coming Soon, listed under their own
-// names: "(beta)" marks what setup offers, and it offers them on macOS and Linux only.
 func TestHarnessSelectionAntigravityOnWindows(t *testing.T) {
 	app := New(func(dir string) *agents.Registry { return builtin.AgentsOn(dir, "windows") }, "dev")
 	app.binDirs = func() []string { return nil }
@@ -341,8 +319,6 @@ func TestHarnessSelectionFlags(t *testing.T) {
 	}
 }
 
-// Only the agents detected on this machine are ticked, and marked so; an agent recorded by
-// an earlier setup but not detected now is neither ticked nor recorded by --yes.
 func TestHarnessSelectionTicksOnlyDetectedAgents(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	ctx := context.Background()
@@ -352,7 +328,6 @@ func TestHarnessSelectionTicksOnlyDetectedAgents(t *testing.T) {
 			detected = append(detected, n)
 		}
 	}
-	// Antigravity, grok and OpenCode are not on the emptied PATH.
 	for _, name := range []string{"grok", "opencode"} {
 		if slices.Contains(detected, name) {
 			t.Fatalf("%s detected with an empty PATH: %v", name, detected)
@@ -384,8 +359,6 @@ func TestHarnessSelectionTicksOnlyDetectedAgents(t *testing.T) {
 	}
 }
 
-// setup is the developer's own command, so it records their environment as the relay's:
-// a relay a hook starts later runs in it even when the hook's shell lacks TERMA_ENV.
 func TestSetupRecordsTheRelayEnvironment(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -410,8 +383,6 @@ func TestSetupRecordsTheRelayEnvironment(t *testing.T) {
 	}
 }
 
-// Antigravity exports nothing to the relay, but hooks run only while the relay's token
-// exists: setup with it alone still mints the token, and writes agy's hooks.
 func TestSetupWithAntigravityAloneTurnsHooksOn(t *testing.T) {
 	if !testApp.agents.IsSupported("antigravity") {
 		t.Skip("Antigravity is Coming Soon on Windows")
@@ -427,7 +398,6 @@ func TestSetupWithAntigravityAloneTurnsHooksOn(t *testing.T) {
 	if !claim.Enabled(testApp.stateDir) {
 		t.Fatal("setup left no relay token, so every hook is off")
 	}
-	// The relay it starts reports this machine, as it does for an exporting agent.
 	if !strings.Contains(out, "Check-in") {
 		t.Errorf("setup did not check in:\n%s", out)
 	}
@@ -440,8 +410,6 @@ func TestSetupWithAntigravityAloneTurnsHooksOn(t *testing.T) {
 		t.Errorf("doctor faults hooks that are in place:\n%s", out)
 	}
 
-	// Its hooks are all it reports through: doctor says when they are switched off, and
-	// doctor and status when they are gone.
 	disabled := strings.Replace(string(hooks), `"terma": {`, `"terma": {"enabled": false, `, 1)
 	if err := os.WriteFile(path, []byte(disabled), 0o600); err != nil {
 		t.Fatal(err)
@@ -460,9 +428,6 @@ func TestSetupWithAntigravityAloneTurnsHooksOn(t *testing.T) {
 	}
 }
 
-// T3 Code runs its own Antigravity from a home of its own: setup writes terma's hook there
-// too, beside the developer's other named hooks, and names the file when asked to show what
-// it wrote; teardown takes it out.
 func TestSetupWritesAgyHooksIntoT3CodesHomes(t *testing.T) {
 	if !testApp.agents.IsSupported("antigravity") {
 		t.Skip("Antigravity is Coming Soon on Windows")
@@ -506,10 +471,6 @@ func TestSetupWritesAgyHooksIntoT3CodesHomes(t *testing.T) {
 	}
 }
 
-// An agy on PATH too old for terma's hooks holds back only ~/.gemini, the home it uses:
-// setup leaves that out, says why, and still writes T3 Code's home, which runs T3 Code's
-// own agy.
-// Setup that refuses an agent too old for terma does not tick it among the agents it set up.
 func TestSetupRefusingAnOldPiTicksNoAgents(t *testing.T) {
 	if !testApp.agents.IsSupported("pi") || runtime.GOOS == "windows" {
 		t.Skip("Pi is Coming Soon on Windows")
@@ -532,8 +493,6 @@ func TestSetupRefusingAnOldPiTicksNoAgents(t *testing.T) {
 	}
 }
 
-// Setup that refuses an agent too old for terma leaves an earlier setup as it was: the
-// agents it recorded, and the exporter of each of them.
 func TestSetupRefusingAnOldPiKeepsTheEarlierSetup(t *testing.T) {
 	if !testApp.agents.IsSupported("pi") || runtime.GOOS == "windows" {
 		t.Skip("Pi is Coming Soon on Windows")
@@ -627,9 +586,6 @@ func TestSetupWithAnOldAgyWritesT3CodesHomes(t *testing.T) {
 	}
 }
 
-// A ~/.gemini/config/hooks.json that does not parse, as agy's comments and trailing commas
-// do not, holds up neither setup for another agent nor teardown, which still retires the
-// relay's token.
 func TestSetupAndTeardownPassAMalformedAgyHooksFile(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -657,7 +613,6 @@ func TestSetupAndTeardownPassAMalformedAgyHooksFile(t *testing.T) {
 	}
 }
 
-// Setup leaves an agent it was not asked for and never configured alone, even when its config does not parse.
 func TestSetupLeavesAnUnconfiguredAgentsConfigAlone(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -684,7 +639,6 @@ func TestSetupLeavesAnUnconfiguredAgentsConfigAlone(t *testing.T) {
 	}
 }
 
-// An agent dropped at a later setup stops sending to the relay, while the agent still chosen keeps it.
 func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -697,7 +651,6 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 	if err := os.WriteFile(codexConfig, []byte(mine), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// An agent terma never configured, whose own settings terma cannot parse, is no obstacle.
 	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
 	geminiSettings := filepath.Join(os.Getenv("GEMINI_CLI_HOME"), ".gemini", "settings.json")
 	geminiMine := "// mine\n{}\n"
@@ -739,7 +692,6 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 		t.Fatalf("Claude Code, still chosen, left the relay:\n%s", read(claudeSettings))
 	}
 
-	// And the other way round: dropping Claude Code takes its env block off the relay.
 	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
 		t.Fatalf("setup without Claude Code: %v\n%s", err, out)
 	}
@@ -761,13 +713,11 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 	}
 }
 
-// otlpRequest is one request an ingest host received: the key it came with and its body.
 type otlpRequest struct {
 	auth, project string
 	body          []byte
 }
 
-// recordingIngest is an ingest host that takes every request and keeps it.
 type recordingIngest struct {
 	*httptest.Server
 	mu       sync.Mutex
@@ -788,7 +738,6 @@ func newRecordingIngest(t *testing.T) *recordingIngest {
 	return h
 }
 
-// take returns the requests received since the last take.
 func (h *recordingIngest) take() []otlpRequest {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -797,21 +746,13 @@ func (h *recordingIngest) take() []otlpRequest {
 	return got
 }
 
-// The cutover when Terma Desktop moves the CLI to another organization (the organization-
-// model council's item 1a), on user tokens: one sign-in serves both organizations, so the
-// switch exchanges one code. Work in flight keeps its team and that team's restrictions:
-// every request names, in X-Mirador-Project, the team its events were queued for, never the
-// new one, and a relay on the new organization never sends the claimed session under the
-// new team's wider policy. A switch back collects for the old team under its own policy.
 func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 	gateway := grantSandbox(t)
-	t.Setenv("TERMA_POLICY_STUB", "") // the real fetches, which the auth gateway scopes
+	t.Setenv("TERMA_POLICY_STUB", "")
 	gateway.scopedPolicies = true
 	teamA, personal := teamOrgTeam(), personalTeam()
 	gateway.policyBodies = map[string]string{
-		// The SHARED organization's team: one repository, no prompts, no tool content.
-		teamA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":true,"exclude_tool_content":true}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		// Second organization's team has a wider capture policy (prompts + tool content).
+		teamA:    `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":true,"exclude_tool_content":true}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 		personal: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/side"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 	}
 	ingest := newRecordingIngest(t)
@@ -826,9 +767,8 @@ func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 		if stdout, stderr, err := desktopSetup(t, stdin, org.ID, team); err != nil {
 			t.Fatalf("setup for %s: %v\n%s%s", org.Name, err, stdout, stderr)
 		}
-		ingest.take() // setup's own check-in is not the delivery under test
+		ingest.take()
 	}
-	// resolve is what a relay started now does with the claim of session sid.
 	resolve := func(sid string) (relay.Policy, error) {
 		t.Helper()
 		c, ok := claim.Read(testApp.stateDir, sid, time.Now())
@@ -849,7 +789,6 @@ func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 		return ingest.take()
 	}
 	token := "Bearer " + fakeUserToken(deskUser)
-	// Each request names, as its team, the one whose events it carries.
 	checkTeams := func(sent []otlpRequest) {
 		t.Helper()
 		for _, r := range sent {
@@ -864,7 +803,6 @@ func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 		}
 	}
 
-	// On the SHARED organization: events queued for team A, and a session claimed for it.
 	setupFor(orgA(), teamA, "to-team")
 	s := spoolForTest(t)
 	appendEvent(t, s, teamA, time.Now())
@@ -880,22 +818,17 @@ func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 		t.Fatalf("before the switch the claim resolves to %+v, %v; want team A's policy and no key", pol, err)
 	}
 
-	// Onboarding moves the CLI to Personal: the same sign-in, no second code.
 	setupFor(personalOrg(), personal, "")
-	appendEvent(t, s, personal, time.Now()) // Personal's own, which must still go
+	appendEvent(t, s, personal, time.Now())
 	sent := flush()
 	if !slices.ContainsFunc(sent, func(r otlpRequest) bool { return r.project == personal }) {
 		t.Fatal("Personal's own event was not delivered: the pass proves nothing")
 	}
 	checkTeams(sent)
-	// A relay started on Personal never sends the claimed session under Personal's wider
-	// policy: at most under team A's own restrictions.
 	if pol, err := resolve("in-flight"); err == nil && (pol.IncludePrompts || pol.IncludeToolContent || pol.Unadmitted) {
 		t.Fatalf("on Personal the claim for team A resolves to %+v", pol)
 	}
 
-	// The desktop switches back: the stored sign-in serves, and team A collects under its own
-	// policy.
 	setupFor(orgA(), teamA, "")
 	if gateway.exchanges.Load() != 1 {
 		t.Fatalf("the switches exchanged %d codes; the one sign-in serves both organizations", gateway.exchanges.Load())
@@ -915,9 +848,6 @@ func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 	}
 }
 
-// agy reads its hooks file as JSONC. A comment or trailing comma the developer adds after
-// setup holds up neither setup run again nor teardown, which retires the relay's token
-// and leaves the comment in place.
 func TestSetupAndTeardownPatchACommentedAgyHooksFile(t *testing.T) {
 	if !testApp.agents.IsSupported("antigravity") {
 		t.Skip("Antigravity is Coming Soon on Windows")

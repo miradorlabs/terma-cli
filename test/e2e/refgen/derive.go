@@ -13,14 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// Deriving a snapshot from a normalized profile. A harness's model request says most of it:
-// its model and parameters, system prompt and injected context, tools, cache breakpoints,
-// headers and betas. Four wire formats cover the harnesses: Anthropic Messages, OpenAI
-// Responses, OpenAI Chat Completions and Gemini's generateContent. The behaviour probes'
-// requests say how the build retries, compacts, truncates and delegates; the out-of-band
-// captures fill the rest as they recorded it.
-
-// body is a request's JSON body as a map, nil where it has none.
 func body(r e2e.ProviderRequest) map[string]any {
 	var m map[string]any
 	if len(r.Body) == 0 || json.Unmarshal(r.Body, &m) != nil {
@@ -29,7 +21,6 @@ func body(r e2e.ProviderRequest) map[string]any {
 	return m
 }
 
-// wire is the format of a model request, "" for a request that is not one.
 func wire(b map[string]any) string {
 	switch {
 	case b == nil:
@@ -47,7 +38,6 @@ func wire(b map[string]any) string {
 	return ""
 }
 
-// hasAnthropicBlocks reports messages whose content is Anthropic's typed blocks.
 func hasAnthropicBlocks(b map[string]any) bool {
 	msgs, _ := b["messages"].([]any)
 	for _, m := range msgs {
@@ -63,7 +53,6 @@ func hasAnthropicBlocks(b map[string]any) bool {
 	return false
 }
 
-// modelRequests are probe's requests that are model calls, in arrival order.
 func modelRequests(p e2e.Profile, probe string) []e2e.ProviderRequest {
 	var out []e2e.ProviderRequest
 	for _, r := range p.Requests {
@@ -75,9 +64,6 @@ func modelRequests(p e2e.Profile, probe string) []e2e.ProviderRequest {
 	return out
 }
 
-// mainRequest is the first turn's agent request: of the first turn's model calls, the one
-// offering the most tools, then the largest. An auxiliary call (a title, a quota check) offers
-// fewer.
 func mainRequest(p e2e.Profile) (e2e.ProviderRequest, bool) {
 	reqs := modelRequests(p, "first-turn")
 	if len(reqs) == 0 {
@@ -93,7 +79,6 @@ func mainRequest(p e2e.Profile) (e2e.ProviderRequest, bool) {
 	return best, true
 }
 
-// deriveRequestSections fills the sections a model request says.
 func deriveRequestSections(s *Snapshot, p e2e.Profile) {
 	main, ok := mainRequest(p)
 	if !ok {
@@ -110,8 +95,6 @@ func deriveRequestSections(s *Snapshot, p e2e.Profile) {
 		s.Tools = append(s.Tools, t)
 		offered[t["name"].(string)] = true
 	}
-	// Tools a build names but defers (their schemas loaded on demand, through its tool search):
-	// known to the model by name alone.
 	for _, name := range deferredTools(b) {
 		if !offered[name] {
 			s.Tools = append(s.Tools, map[string]any{"name": name, "deferred": true})
@@ -125,8 +108,6 @@ func deriveRequestSections(s *Snapshot, p e2e.Profile) {
 	s.SideRequests = deriveSideRequests(p, main)
 }
 
-// modelParamsSkip are the body keys a model section does not list as parameters: what the
-// other sections say, and what every request carries.
 var modelParamsSkip = map[string]bool{"model": true, "messages": true, "system": true, "tools": true, "input": true,
 	"instructions": true, "contents": true, "systemInstruction": true, "system_instruction": true, "stream": true,
 	"metadata": true, "max_tokens": true, "max_output_tokens": true, "max_completion_tokens": true,
@@ -156,7 +137,6 @@ func deriveModel(b map[string]any, w string) map[string]any {
 	return m
 }
 
-// textBlock is one piece of prompt text, with the cache marker it carried.
 func textBlock(text string, cache any) map[string]any {
 	blk := map[string]any{"text": text, "chars": len(text), "sha256": sum(text)}
 	if cache != nil {
@@ -165,7 +145,6 @@ func textBlock(text string, cache any) map[string]any {
 	return blk
 }
 
-// cacheOf is a cache_control marker with its TTL said, Anthropic's default where it is not.
 func cacheOf(cc any) map[string]any {
 	m, _ := cc.(map[string]any)
 	out := map[string]any{}
@@ -183,7 +162,6 @@ func sum(s string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// texts are the text pieces of a content value: a string, or blocks with text.
 func texts(content any) []map[string]any {
 	switch c := content.(type) {
 	case string:
@@ -201,7 +179,6 @@ func texts(content any) []map[string]any {
 	return nil
 }
 
-// isPrompt reports the scenario's own prompt, which is no part of what the build adds.
 func isPrompt(text string) bool { return strings.TrimSpace(text) == "<prompt>" }
 
 func derivePrompt(b map[string]any, w string) map[string]any {
@@ -222,8 +199,6 @@ func derivePrompt(b map[string]any, w string) map[string]any {
 			if first["role"] == "user" {
 				addContext("user", first["content"])
 			}
-			// A system message among the turns (Claude Code's environment, its deferred tools and
-			// agent types) is the build's too.
 			for _, msg := range msgs {
 				if m, _ := msg.(map[string]any); m["role"] == "system" {
 					addContext("system", m["content"])
@@ -275,7 +250,6 @@ func derivePrompt(b map[string]any, w string) map[string]any {
 	return promptOf(system, context)
 }
 
-// promptOf is a prompt section from its system and context pieces.
 func promptOf(system, context []map[string]any) map[string]any {
 	all := strings.Builder{}
 	sys := make([]any, 0, len(system))
@@ -291,8 +265,6 @@ func promptOf(system, context []map[string]any) map[string]any {
 	return map[string]any{"system": sys, "context": ctx, "chars": all.Len(), "sha256": sum(all.String())}
 }
 
-// toolsOf are the tools a model request offers, each {name, description, input_schema,
-// sha256}, sorted by name. Codex nests its tools in namespaces, in an input item of their own.
 func toolsOf(b map[string]any) []map[string]any {
 	var raw []any
 	if t, ok := b["tools"].([]any); ok {
@@ -361,7 +333,6 @@ func toolsOf(b map[string]any) []map[string]any {
 	return out
 }
 
-// breakpoints are where a request marks the cache: each {at, type, ttl}.
 func breakpoints(b map[string]any) []any {
 	out := []any{}
 	var walk func(path string, v any)
@@ -408,13 +379,11 @@ func deriveCaching(b map[string]any, w string) map[string]any {
 	return c
 }
 
-// volatileHeaders say nothing of a build: the transport's, or what changes request to request.
 var volatileHeaders = map[string]bool{"content-length": true, "connection": true, "host": true, "accept-encoding": true,
 	"x-stainless-retry-count": true, "x-stainless-timeout": true, "content-type": true, "accept": true,
 	"x-stainless-arch": true, "x-stainless-os": true, "x-stainless-runtime-version": true,
 	"traceparent": true, "tracestate": true, "baggage": true}
 
-// identifierHint names the headers and body keys that identify an install, a user or a session.
 var identifierHint = regexp.MustCompile(`(?i)(session|install|user_id|device|account|thread|window|conversation|request-id|machine|turn-metadata)`)
 
 func deriveRequest(r e2e.ProviderRequest, b map[string]any, w string) map[string]any {
@@ -474,8 +443,6 @@ func nonNil(s []string) []string {
 	return s
 }
 
-// deriveSideRequests are the first turn's requests besides its agent request: connectivity
-// checks, analytics, auxiliary model calls (a title, a quota check), each once.
 func deriveSideRequests(p e2e.Profile, main e2e.ProviderRequest) []any {
 	seen := map[string]bool{}
 	out := []any{}
@@ -525,8 +492,6 @@ func sortedKeys(m map[string]bool) []string {
 	return out
 }
 
-// deriveOutOfBand fills what the out-of-band captures recorded: egress, files, the binary
-// and what it reads.
 func deriveOutOfBand(s *Snapshot, p e2e.Profile) {
 	if len(p.Egress) > 0 {
 		seen := map[string]bool{}
@@ -551,7 +516,6 @@ func deriveOutOfBand(s *Snapshot, p e2e.Profile) {
 				e["when"] = r.When
 			}
 			if r.Error != "" {
-				// A host whose TLS the build refused to the recording proxy: pinned.
 				e["error"] = r.Error
 			}
 			egress = append(egress, e)
@@ -588,11 +552,10 @@ func deriveOutOfBand(s *Snapshot, p e2e.Profile) {
 			if len(cfg) > 0 {
 				s.Config = cfg
 			}
-			delete(bin, "sha256") // a build's bytes differ from platform to platform; size says enough
+			delete(bin, "sha256")
 			s.Binary = bin
 		}
 	}
-	// Who signed the build, with which certificate, and whether Gatekeeper still accepts it.
 	if raw, ok := p.Probes["signing"]; ok {
 		var sig map[string]any
 		if json.Unmarshal(raw, &sig) == nil {
@@ -604,14 +567,10 @@ func deriveOutOfBand(s *Snapshot, p e2e.Profile) {
 	}
 }
 
-// deferredList is where Claude Code lists the tools it defers: after it says their schemas
-// are not loaded, one name a line, to the first blank line.
 var deferredList = regexp.MustCompile(`(?s)(?:schemas are NOT loaded|deferred tools?)[^\n]*:\n((?:[A-Za-z_][\w.:-]*\n)+)`)
 
-// deferredTools are the tools a model request names without offering them.
 func deferredTools(b map[string]any) []string {
 	var raw string
-	// The list is in a message's text: read it unescaped.
 	var walk func(v any)
 	walk = func(v any) {
 		switch x := v.(type) {
@@ -642,8 +601,6 @@ func deferredTools(b map[string]any) []string {
 	return slices.Compact(out)
 }
 
-// pidsPlaced is a hooks section with the process ids its events' variables held in
-// placeholders (CLAUDE_PID=<pid>): a capture taken before the probe placed them publishes none.
 func pidsPlaced(hooks map[string]any) map[string]any {
 	events, _ := hooks["events"].(map[string]any)
 	for _, ev := range events {

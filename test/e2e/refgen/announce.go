@@ -9,74 +9,51 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// Announcements: a harness's new version, said where people will see it (the team's Slack,
-// later the public on X), linking to its page in the reference. A version is news once: the
-// run it is first captured, if it is newer than every version of the harness captured
-// before, whatever its capture found. A backfill (older versions) and a harness published for
-// the first time (every version at once) announce nothing. A release announced while its
-// capture was partial is news to the team once more, when a retry makes it whole: what terma's
-// checks then say.
-
-// Announcement is one new version, said ready for each place it is posted.
 type Announcement struct {
-	Harness      string   `json:"harness"`
-	Name         string   `json:"name"`
-	Version      string   `json:"version"`
-	Previous     string   `json:"previous,omitempty"`
-	URL          string   `json:"url"`
-	CompareURL   string   `json:"compare_url,omitempty"`
-	Changes      int      `json:"changes"`
-	Impact       ImpactN  `json:"impact"`
-	Undocumented *int     `json:"undocumented"`
-	Highlights   []string `json:"highlights"`
-	Signing      *string  `json:"signing"`
-	// Support is terma's verdict on the build (refdiff.Support's status), Failed the checks that
-	// failed, by label, and Partial whether its capture failed: what the team needs to know of a
-	// release first, whether terma still works with it.
-	Support string   `json:"support"`
-	Failed  []string `json:"failed,omitempty"`
-	Partial bool     `json:"partial,omitempty"`
-	// Completed marks a release announced partial that a retry captured whole: the team's news
-	// alone, with no public post (Text).
-	Completed bool `json:"completed,omitempty"`
-	// Text is the announcement as a post of at most 280 characters, a link counted as X
-	// counts one (23).
-	Text  string        `json:"text"`
-	Slack *SlackMessage `json:"slack"`
+	Harness      string        `json:"harness"`
+	Name         string        `json:"name"`
+	Version      string        `json:"version"`
+	Previous     string        `json:"previous,omitempty"`
+	URL          string        `json:"url"`
+	CompareURL   string        `json:"compare_url,omitempty"`
+	Changes      int           `json:"changes"`
+	Impact       ImpactN       `json:"impact"`
+	Undocumented *int          `json:"undocumented"`
+	Highlights   []string      `json:"highlights"`
+	Signing      *string       `json:"signing"`
+	Support      string        `json:"support"`
+	Failed       []string      `json:"failed,omitempty"`
+	Partial      bool          `json:"partial,omitempty"`
+	Completed    bool          `json:"completed,omitempty"`
+	Text         string        `json:"text"`
+	Slack        *SlackMessage `json:"slack"`
 }
 
-// SlackMessage is an announcement as Slack's chat.postMessage takes it: its fallback text, its
-// blocks, and no link previews. Fields are in the order the JSON lists them.
 type SlackMessage struct {
 	Blocks      []SlackBlock `json:"blocks"`
 	Text        string       `json:"text"`
 	UnfurlLinks bool         `json:"unfurl_links"`
 }
 
-// SlackBlock is a section of text, or a row of buttons (actions).
 type SlackBlock struct {
 	Elements []SlackButton `json:"elements,omitempty"`
 	Text     *SlackText    `json:"text,omitempty"`
 	Type     string        `json:"type"`
 }
 
-// SlackButton is a button that opens a link.
 type SlackButton struct {
 	Text SlackText `json:"text"`
 	Type string    `json:"type"`
 	URL  string    `json:"url"`
 }
 
-// SlackText is a text object: mrkdwn or plain_text.
 type SlackText struct {
 	Text string `json:"text"`
 	Type string `json:"type"`
 }
 
-// ImpactN counts a version's changes by impact.
 type ImpactN map[string]int
 
-// newestPublished is the newest version with a page, "" for none.
 func newestPublished(byVersion map[string]*Snapshot) string {
 	newest := ""
 	for v := range byVersion {
@@ -87,21 +64,14 @@ func newestPublished(byVersion map[string]*Snapshot) string {
 	return newest
 }
 
-// announce is what a harness has to announce after the run: its versions published now that are
-// newer than the newest published before, each stamped announced, and the releases announced
-// before whose capture was partial before the run (partialBefore) and is whole now.
 func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map[string]*Diff, byVersion map[string]*Snapshot, before string,
 	partialBefore func(version string) bool, now time.Time) []Announcement {
 	if before == "" || site == "" {
 		return nil
 	}
 	var out []Announcement
-	// entries are newest first; announce oldest first, as they came out.
 	for i := len(entries) - 1; i >= 0; i-- {
 		e := entries[i]
-		// A page begins with a capture, or a capture that failed (publish): a version newer than
-		// every page before the run is a release this run captured, whatever its capture found,
-		// a harness terma tests through others (T3 Code) included.
 		s := byVersion[e.Version]
 		release := versionLess(before, e.Version)
 		completed := !release && partialBefore(e.Version) && !s.Capture.Partial && s.Capture.AnnouncedAt != nil
@@ -132,8 +102,6 @@ func announce(site string, entry HarnessEntry, entries []VersionEntry, diffs map
 	return out
 }
 
-// failedChecks are the labels of s's capability checks that failed, each once, with the platforms
-// it failed on where it did not fail on all.
 func failedChecks(s *Snapshot) []string {
 	if s.Support == nil {
 		return nil
@@ -164,7 +132,6 @@ func failedChecks(s *Snapshot) []string {
 	return out
 }
 
-// teamVerdict is what a says of terma and the build, for the team: whether it works, and what broke.
 func teamVerdict(a Announcement) string {
 	var v string
 	switch a.Support {
@@ -186,7 +153,6 @@ func teamVerdict(a Announcement) string {
 	return v
 }
 
-// postText is a as one short post: name and version, what changed, and the link.
 func postText(a Announcement) string {
 	const limit, link = 280, 23
 	head := fmt.Sprintf("%s %s is out.", a.Name, a.Version)
@@ -209,8 +175,6 @@ func postText(a Announcement) string {
 	return text + "\n" + a.URL
 }
 
-// slackMessage is a as a Slack message: its headline, what changed, and buttons to its page
-// and to the comparison with the version before.
 func slackMessage(a Announcement) *SlackMessage {
 	section := func(text string) SlackBlock {
 		return SlackBlock{Type: "section", Text: &SlackText{Type: "mrkdwn", Text: text}}
@@ -219,7 +183,6 @@ func slackMessage(a Announcement) *SlackMessage {
 		return SlackButton{Type: "button", Text: SlackText{Type: "plain_text", Text: label}, URL: url}
 	}
 	if a.Completed {
-		// What changed was said when it came out: now, what terma's checks say of it whole.
 		return &SlackMessage{Text: fmt.Sprintf("%s %s is captured whole now (%s with terma): %s", a.Name, a.Version, verdictWord(a.Support), a.URL),
 			Blocks: []SlackBlock{section(fmt.Sprintf("*%s %s* is captured whole now", a.Name, a.Version)), section(teamVerdict(a)),
 				{Type: "actions", Elements: []SlackButton{button("View changelog", a.URL)}}}}
@@ -270,7 +233,6 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// verdictWord is terma's verdict in a word, for a notification's plain text.
 func verdictWord(support string) string {
 	switch support {
 	case "supported":

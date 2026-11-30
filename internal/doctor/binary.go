@@ -15,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// WellKnownBinDirs are where a terma binary gets installed besides wherever PATH points.
 func WellKnownBinDirs() []string {
 	dirs := []string{"/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/bin"}
 	if home, err := os.UserHomeDir(); err == nil {
@@ -27,8 +26,6 @@ func WellKnownBinDirs() []string {
 	return dirs
 }
 
-// otherTermas lists the terma binaries along PATH and in binDirs that are a different
-// build from primary, comparing contents and never running what it finds.
 func otherTermas(primary string, binDirs []string) []string {
 	want, err := installedBinaryDigest(primary)
 	if err != nil {
@@ -47,7 +44,6 @@ func otherTermas(primary string, binDirs []string) []string {
 		}
 		candidate := filepath.Join(dir, name)
 		info, err := os.Stat(candidate)
-		// Windows has no executable bit; the .exe name is what makes it one.
 		if err != nil || info.IsDir() || runtime.GOOS != "windows" && info.Mode()&0o111 == 0 || os.SameFile(info, primaryInfo) {
 			continue
 		}
@@ -77,17 +73,12 @@ func fileDigest(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// npmLauncherDigests pin every published npm launcher (npm/bin/terma.js), which doctor must
-// never run to learn where it points. A global install's binary updates itself in place, so
-// it may sit under the launcher of an earlier package: a launcher's digest stays here after
-// the launcher changes.
 var npmLauncherDigests = map[string]bool{
-	"a90d18d5df9946c37f39c80fe34f178202a1f65bf58abffaf0eb1f6f4f15cedb": true, // to 0.2.8
+	"a90d18d5df9946c37f39c80fe34f178202a1f65bf58abffaf0eb1f6f4f15cedb": true,
 	"48e57926316e12bfed1500041467fa10d9e0500cdaed0515975c0b2ae389360a": true,
+	"975549f919c46f30bb1d9fa0e8f7b6b4d52b8add1ef8a066c17842830a92702b": true,
 }
 
-// InstalledBinary resolves the official npm launcher to its vendor binary, and anything
-// else, an edited launcher included, to itself.
 func InstalledBinary(path string) string {
 	if runtime.GOOS == "windows" {
 		return path
@@ -111,8 +102,6 @@ func installedBinaryDigest(path string) (string, error) {
 	return fileDigest(InstalledBinary(path))
 }
 
-// AddToPathCommand is the command a developer runs to put dir on PATH for good in their
-// own shell; terma never runs it.
 func AddToPathCommand(dir string) string {
 	rc, ok := shellrc.ShellRC()
 	if !ok {
@@ -130,7 +119,6 @@ func AddToPathCommand(dir string) string {
 	return command.String() + ReloadCommand(shellPath(rc.Paths[0]))
 }
 
-// shellPath writes ~/… when that needs no quoting, else the full path in single quotes.
 func shellPath(path string) string {
 	const plain = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._-~"
 	if short := output.TildePath(path); !strings.ContainsFunc(short, func(r rune) bool { return !strings.ContainsRune(plain, r) }) {
@@ -139,8 +127,6 @@ func shellPath(path string) string {
 	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
 
-// BinaryCheck checks the terma on PATH is exe's build, looking for other builds along PATH
-// and in binDirs; the hooks themselves run terma by the full path setup wrote into them.
 func BinaryCheck(exe string, binDirs []string) Check {
 	path, err := exec.LookPath("terma")
 	if err != nil {
@@ -153,8 +139,6 @@ func BinaryCheck(exe string, binDirs []string) Check {
 				Fix:    "Put this build first on PATH.\n`" + AddToPathCommand(filepath.Dir(exe)) + "`"}
 		}
 	}
-	// An app started from the Dock gets the system PATH, so its hooks may run a second
-	// copy in /usr/local/bin instead of this one.
 	if others := otherTermas(path, binDirs); len(others) > 0 {
 		return Check{Status: Warn,
 			Detail: path + binaryBuildLabel(path) + "; a different build is also installed: " + strings.Join(others, ", "),
@@ -163,7 +147,6 @@ func BinaryCheck(exe string, binDirs []string) Check {
 	return Check{Status: Pass, Detail: path + binaryBuildLabel(path)}
 }
 
-// binaryBuildLabel reads build metadata without running an executable found on PATH.
 func binaryBuildLabel(path string) string {
 	info, err := buildinfo.ReadFile(InstalledBinary(path))
 	if err != nil {
@@ -180,7 +163,6 @@ func binaryBuildLabel(path string) string {
 	return ""
 }
 
-// ReloadCommand re-reads a startup file in the running shell.
 func ReloadCommand(file string) string {
 	switch filepath.Base(os.Getenv("SHELL")) {
 	case "zsh", "bash", "fish":

@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// A launcher is written once into every startup file the shell reads, replaced in place
-// when written again, and removed leaving the developer's own lines exactly as they were.
 func TestLauncherInstallsOnceAndRemovesCleanly(t *testing.T) {
 	home := rcSandbox(t, "bash")
 	mine := "export EDITOR=vim\nalias ll='ls -l'\n"
@@ -37,7 +35,6 @@ func TestLauncherInstallsOnceAndRemovesCleanly(t *testing.T) {
 	if !LauncherInstalled("agentx") || LauncherInstalled("other") {
 		t.Fatal("LauncherInstalled does not read the block it wrote")
 	}
-	// A login shell reads only its login file: without the block there, it is not installed.
 	login, _ := os.ReadFile(want[1])
 	if err := os.WriteFile(want[1], []byte(mine+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -51,7 +48,6 @@ func TestLauncherInstallsOnceAndRemovesCleanly(t *testing.T) {
 	if again, err := InstallLauncher("agentx"); err != nil || len(again) > 0 {
 		t.Fatalf("a second install changed %v, %v", again, err)
 	}
-	// The developer's lines after the block stay after it.
 	rc := filepath.Join(home, ".bashrc")
 	data, _ := os.ReadFile(rc)
 	if err := os.WriteFile(rc, append(data, "export LATER=1\n"...), 0o600); err != nil {
@@ -72,7 +68,6 @@ func TestLauncherInstallsOnceAndRemovesCleanly(t *testing.T) {
 	}
 }
 
-// A startup file that is a link into a dotfiles checkout is written through, keeping the link.
 func TestLauncherWritesThroughALink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no shell startup files on Windows")
@@ -98,8 +93,6 @@ func TestLauncherWritesThroughALink(t *testing.T) {
 	}
 }
 
-// A begin marker whose end marker the developer deleted is not a block: what they wrote
-// below it survives a second install and a removal, which touch only the whole block.
 func TestLauncherLeavesWhatFollowsAnOrphanedMarker(t *testing.T) {
 	home := rcSandbox(t, "zsh")
 	rc := filepath.Join(home, ".zshrc")
@@ -123,13 +116,10 @@ func TestLauncherLeavesWhatFollowsAnOrphanedMarker(t *testing.T) {
 	if data, _ := os.ReadFile(rc); string(data) != mine {
 		t.Fatalf("after removal:\n%q\nwant:\n%q", data, mine)
 	}
-	// A marker inside a longer line is not a marker.
 	if _, _, found := cutLauncher("echo '"+begin+"'\n# <<< terma launch agentx <<< trailing\n", "agentx"); found {
 		t.Fatal("found a block where no line is a marker")
 	}
 
-	// An end marker left above with no begin hides nothing: the block below it is still
-	// the one a second install replaces and a removal takes out.
 	_, end := launcherMarkers("agentx")
 	stray := end + "\nexport B=2\n"
 	if err := os.WriteFile(rc, []byte(stray), 0o644); err != nil {
@@ -152,7 +142,6 @@ func TestLauncherLeavesWhatFollowsAnOrphanedMarker(t *testing.T) {
 	}
 }
 
-// A shell terma writes nothing for, an unusable name and the kill switch are each said, never guessed around.
 func TestLauncherRefusesWhatItCannotWrite(t *testing.T) {
 	rcSandbox(t, "nu")
 	if _, err := InstallLauncher("agentx"); err != ErrNoShell {
@@ -176,8 +165,6 @@ func TestLauncherRefusesWhatItCannotWrite(t *testing.T) {
 	}
 }
 
-// The block parses in every shell that may source the file, defines the function where no
-// alias holds the name, and leaves an alias of that name, and the shell's start, alone.
 func TestLauncherBlockIsSafeToSource(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no POSIX shells on Windows")
@@ -190,7 +177,6 @@ func TestLauncherBlockIsSafeToSource(t *testing.T) {
 		}
 		t.Run(shell, func(t *testing.T) {
 			dir := t.TempDir()
-			// A stand-in for the real command, and for terma, on PATH.
 			for name, body := range map[string]string{
 				"agentx": "#!/bin/sh\necho \"real $*\"\n",
 				"terma":  "#!/bin/sh\necho \"terma $*\"\n",
@@ -213,7 +199,6 @@ func TestLauncherBlockIsSafeToSource(t *testing.T) {
 			if got := run(block+"agentx -p 'two words'", both); got != "terma launch agentx -- -p two words" {
 				t.Errorf("with terma: %q", got)
 			}
-			// Without terma on PATH the command runs as it always did.
 			bare := t.TempDir()
 			if err := os.WriteFile(filepath.Join(bare, "agentx"), []byte("#!/bin/sh\necho \"real $*\"\n"), 0o755); err != nil {
 				t.Fatal(err)
@@ -221,9 +206,6 @@ func TestLauncherBlockIsSafeToSource(t *testing.T) {
 			if got := run(block+"agentx -p x", bare+":/usr/bin:/bin"); got != "real -p x" {
 				t.Errorf("without terma: %q", got)
 			}
-			// An alias of the same name is the developer's: the block defines nothing over it.
-			// Sourced as a startup file is, a command at a time, so the alias is known when
-			// the shell reads the block.
 			aliased := "alias agentx='echo aliased'\n" + block + "agentx now\n"
 			if shell == "bash" {
 				aliased = "shopt -s expand_aliases\n" + aliased
@@ -235,7 +217,6 @@ func TestLauncherBlockIsSafeToSource(t *testing.T) {
 			if got := run(". "+rc, both); got != "aliased now" {
 				t.Errorf("beside an alias: %q", got)
 			}
-			// So is a function of the same name, and sourcing the file twice changes nothing.
 			own := "agentx() { echo \"mine $*\"; }\n" + block + block + "agentx now\n"
 			if err := os.WriteFile(rc, []byte(own), 0o600); err != nil {
 				t.Fatal(err)
@@ -246,7 +227,6 @@ func TestLauncherBlockIsSafeToSource(t *testing.T) {
 			if got := run("set -eu\n"+block+block+"agentx -p x", both); got != "terma launch agentx -- -p x" {
 				t.Errorf("sourced twice under set -eu: %q", got)
 			}
-			// With the command not installed yet, the shell still starts.
 			if got := run("set -eu\n"+block+"echo started", "/usr/bin:/bin"); got != "started" {
 				t.Errorf("with no such command: %q", got)
 			}
@@ -254,8 +234,6 @@ func TestLauncherBlockIsSafeToSource(t *testing.T) {
 	}
 }
 
-// fish reads its own syntax, from a file of terma's own, and defines the function only where
-// the developer has none of that name.
 func TestLauncherBlockForFish(t *testing.T) {
 	home := rcSandbox(t, "fish")
 	changed, err := InstallLauncher("agentx")

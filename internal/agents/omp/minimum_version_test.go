@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// ompOnPath puts an omp whose --version prints version first on PATH.
 func ompOnPath(t *testing.T, version string) {
 	t.Helper()
 	bin := t.TempDir()
@@ -16,10 +15,6 @@ func ompOnPath(t *testing.T, version string) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// OMP before 18.18.2 loads its agent .env into its own environment, so every tool it runs
-// would inherit the relay's endpoints and their token: setup leaves such an OMP alone, and
-// doctor fails it, and setup does not pick it as installed. An OMP 18.18.2 or later, or one
-// setup cannot run, is set up as before.
 func TestOMPBefore18_18_2IsRefused(t *testing.T) {
 	for _, c := range []struct {
 		version string
@@ -32,8 +27,6 @@ func TestOMPBefore18_18_2IsRefused(t *testing.T) {
 		t.Run(c.version, func(t *testing.T) {
 			a, env := ompIn(t)
 			ompOnPath(t, c.version)
-			// Setup selects what is installed for --yes: an OMP it would refuse is not, so it
-			// cannot stop the other agents' setup; asked for by name, it is refused.
 			if installed := a.Installed(context.Background()); installed == c.refused {
 				t.Errorf("installed %v for OMP %s", installed, c.version)
 			}

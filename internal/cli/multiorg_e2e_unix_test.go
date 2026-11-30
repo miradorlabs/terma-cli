@@ -32,9 +32,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// e2eIngest stands in for the Mirador ingest host (pinned via TERMA_OTLP_URL). It captures
-// every request's bearer token, X-Mirador-Project header, and body, and can refuse specific
-// team IDs with 403 ORG_NOT_ACCESSIBLE to exercise org-wide revocation recovery.
 type e2eIngest struct {
 	*httptest.Server
 	mu          sync.Mutex
@@ -164,8 +161,6 @@ func e2eOTLPLogBody(t *testing.T, sessionID, marker string, at time.Time) string
 	return p
 }
 
-// runAgentSession runs a real built `terma hook --user session-start` in root and exports
-// one OTLP log record from that same shell process so the relay verifies the claim PID.
 func runAgentSession(t *testing.T, bin, root, sessionID, marker, relayAddr, relayToken string) {
 	t.Helper()
 	body := e2eOTLPLogBody(t, sessionID, marker, time.Now())
@@ -192,10 +187,6 @@ exec curl -sSf -o /dev/null -H "Authorization: Bearer $TOKEN" -H "Content-Type: 
 	}
 }
 
-// runCrossOrgReadAndPostExport runs the retired Claude pre-tool-use hook for both a Read
-// targeting crossFile in another org and an untraceable Bash command, followed by
-// user-prompt-submit and an OTLP log export (at now+5s) via `exec curl` so the HTTP
-// client shares the shell PID recorded by the hooks.
 func runCrossOrgReadAndPostExport(t *testing.T, bin, startRoot, crossFile, sessionID, postMarker, relayAddr, relayToken string) {
 	t.Helper()
 	postBody := e2eOTLPLogBody(t, sessionID, postMarker, time.Now().Add(5*time.Second))
@@ -273,22 +264,12 @@ func startE2ERelay(t *testing.T, configDir, stateDir string) (stop func()) {
 	return stop
 }
 
-// TestMultiOrgSingleTokenEndToEnd exercises the complete single-user-token multi-org stack
-// on an isolated scratch machine:
-//  1. Multi-org routing across two shared orgs (Acme, Beta Labs) + Personal on one user token.
-//  2. Cross-org reads and untraceable bash commands never pause a session: telemetry keeps
-//     delivering to the session's checkout org, no runs/ ledger is created, and doctor stays clear.
-//  3. Org-wide 403 ORG_NOT_ACCESSIBLE refusing every Acme enrollment via coalesced refresh nudge
-//     without retiring Alice's user token, while Beta Labs and Personal keep delivering.
-//  4. Account switch CAS (alice -> bob) rejecting stale alice writers and failing closed on
-//     wrong-account routing.State in route explain and doctor.
 func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	for _, tool := range []string{"git", "sh", "curl"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("needs %s", tool)
 		}
 	}
-	// Build terma before sandboxMachine moves HOME away from the Go build cache.
 	bin := termaBinary(t)
 
 	f := newFakeAuth(t)
@@ -336,8 +317,6 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		return false
 	}
 
-	// 1. Sign in as alice via terma setup --desktop-grant for Acme API, then tick Acme Web,
-	// Beta Core, and Personal on the SAME user token (zero extra sign-ins).
 	const (
 		aliceID = "11111111-aaaa-4aaa-8aaa-111111111111"
 		bobID   = "22222222-bbbb-4bbb-8bbb-222222222222"
@@ -374,7 +353,6 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	betaRepo := e2eGitCheckout(t, "beta/core")
 	personalRepo := e2eGitCheckout(t, "me/scratch")
 
-	// Route explain matches each destination before sending.
 	for repo, want := range map[string]string{
 		acmeRepo:     "Goes to:   Acme",
 		betaRepo:     "Goes to:   Beta Core",
@@ -386,7 +364,6 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		}
 	}
 
-	// Send sessions in Acme, Beta Labs, and Personal; flush spool and verify isolation.
 	aliceToken := fakeUserToken(aliceID)
 	runAgentSession(t, bin, acmeRepo, "e2e-acme-1", "marker-acme-1", addr, relayToken)
 	runAgentSession(t, bin, betaRepo, "e2e-beta-1", "marker-beta-1", addr, relayToken)
@@ -401,14 +378,12 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		{"e2e-beta-1", "marker-beta-1", betaCore},
 		{"e2e-personal-1", "marker-personal-1", teamsPersonalTeam},
 	} {
-		// Verify OTLP telemetry reached the exact team with Alice's single user token.
 		d := ingest.await(t, want.marker, func(d e2eDelivery) bool {
 			return strings.Contains(d.body, "claude_code.user_prompt")
 		})
 		if d.token != aliceToken || d.project != want.project {
 			t.Fatalf("%s telemetry: token=%q project=%q, want %q / %q", want.session, d.token, d.project, aliceToken, want.project)
 		}
-		// Verify every delivery for this session (both hook and telemetry) went ONLY to want.project.
 		deliveries := ingest.matches(want.session)
 		if len(deliveries) < 2 {
 			t.Fatalf("%s deliveries = %d, want >= 2 (hook + telemetry)", want.session, len(deliveries))
@@ -420,9 +395,6 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		}
 	}
 
-	// 2. Cross-org reads and untraceable bash commands do not pause the session: start in
-	// Acme, send a pre record, fire retired pre-tool-use hooks for a Beta Read and opaque
-	// Bash command, then export a post record. Everything stays in Acme with no runs/ ledger.
 	betaFile := filepath.Join(betaRepo, "README.md")
 	if err := os.WriteFile(betaFile, []byte("beta content\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -457,8 +429,6 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		t.Fatalf("doctor reported a paused session after cross-org read:\n%s", docOut)
 	}
 
-	// 3. Org-wide 403 ORG_NOT_ACCESSIBLE on Acme: refuse both Acme enrollments via coalesced
-	// refresh nudge while keeping Alice's user token, Beta Labs, and Personal working.
 	policiesBefore := f.policies.Load()
 	acmeRevoked.Store(true)
 	ingest.setRefused(acmeAPI, teamsAcmeWeb)
@@ -498,7 +468,6 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	if f.policies.Load() <= policiesBefore {
 		t.Fatalf("policy refresh did not run after ingest 403 nudge (before=%d after=%d)", policiesBefore, f.policies.Load())
 	}
-	// Alice's single user token must NOT have been retired or revoked.
 	if cred, err := auth.LoadCredential(configDir, config.DefaultProfile); err != nil || cred.AccessToken != aliceToken {
 		t.Fatalf("user token after org 403 = %+v, %v; must remain active", cred, err)
 	}
@@ -511,7 +480,6 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	if explainOut, err := runTerma(t, "route", "explain", acmeRepo); err != nil || !strings.Contains(explainOut, orgInaccessibleNote) {
 		t.Fatalf("route explain after org 403 (%v):\n%s", err, explainOut)
 	}
-	// Beta Labs and Personal still deliver on Alice's token.
 	runAgentSession(t, bin, betaRepo, "e2e-beta-2", "marker-beta-2", addr, relayToken)
 	runAgentSession(t, bin, personalRepo, "e2e-personal-2", "marker-personal-2", addr, relayToken)
 	if out, err := runTerma(t, "spool", "flush"); err != nil {
@@ -524,13 +492,10 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		t.Fatalf("Personal delivery after Acme 403 = %+v", d)
 	}
 
-	// Capture Alice's routing CAS expectation before stopping relay and switching accounts.
 	aliceAcct := st.Account
 	aliceExpect := st.Expect()
 	stopRelay()
 
-	// 4. Account switch CAS (alice -> bob): replaces routing.State for bob, revokes alice's
-	// session, and rejects stale alice CAS writers with ErrAccountMismatch.
 	f.grant("code-bob", bobID)
 	bobStdin := identityLine(bobID, orgB().ID) + `{"code":"code-bob"}` + "\n"
 	if stdout, stderr, err := (termaRun{within: 30 * time.Second, stdin: strings.NewReader(bobStdin)}).exec(t,
@@ -551,14 +516,12 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	}); !errors.Is(err, routing.ErrAccountMismatch) {
 		t.Fatalf("stale alice CAS update err = %v, want ErrAccountMismatch", err)
 	}
-	// Under bob, beta/core routes to Beta Core and acme/api is not collected.
 	if out, err := runTerma(t, "route", "explain", betaRepo); err != nil || !strings.Contains(out, "Goes to:   Beta Core") {
 		t.Fatalf("bob route explain beta (%v):\n%s", err, out)
 	}
 	if out, err := runTerma(t, "route", "explain", acmeRepo); err != nil || !strings.Contains(out, "nothing leaves this machine") {
 		t.Fatalf("bob route explain acme (%v):\n%s", err, out)
 	}
-	// Stamping a wrong-account routing.State fails closed in both route explain and doctor.
 	if _, err := routing.Replace(stateDir, config.DefaultProfile, nil, aliceAcct, func(s *routing.State) error {
 		return nil
 	}); err != nil {
@@ -570,7 +533,6 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	if docOut, docErr := runTerma(t, "doctor"); docErr == nil || !strings.Contains(docOut, "belongs to another account") {
 		t.Fatalf("wrong-account doctor (err=%v):\n%s", docErr, docOut)
 	}
-	// Verify spool has no leftover un-flushed alice records leaked to bob.
 	sp, err := spool.Open(filepath.Join(stateDir, spool.Dir))
 	if err != nil {
 		t.Fatal(err)

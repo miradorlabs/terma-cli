@@ -1,5 +1,3 @@
-// Package prompt draws a form of checkboxes and radio buttons on a terminal without a
-// TUI framework: a pure model driven by decoded keys, and Run, the raw-mode driver.
 package prompt
 
 import (
@@ -18,48 +16,35 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-// Kind is how an Item toggles.
 type Kind int
 
 const (
-	// Check is an independent on/off switch.
 	Check Kind = iota
-	// Radio is one of a group: selecting it deselects the others with the same Group.
 	Radio
 )
 
-// Item is one line of a form.
 type Item struct {
-	Label string
-	// Detail is printed after the label, dimmed.
-	Detail string
-	Kind   Kind
-	// Group ties Radio items together; ignored for Check.
+	Label    string
+	Detail   string
+	Kind     Kind
 	Group    int
 	Selected bool
-	// Disabled items are drawn but cannot be toggled or landed on; Reason replaces Detail.
 	Disabled bool
 	Reason   string
-	// Heading is a section title printed above this item.
-	Heading string
+	Heading  string
 }
 
-// Form is the model: a title, its items, and where the cursor is.
 type Form struct {
-	Title string
-	Items []Item
-	// Choice makes the form a pick-one list: no boxes, the cursor starts on the Selected item.
+	Title  string
+	Items  []Item
 	Choice bool
 
-	cursor int
-	// termWidth lets render count wrapped physical rows for the redraw; zero assumes no wrapping.
+	cursor    int
 	termWidth int
 }
 
-// ErrCancelled is returned when the user backs out (Esc, q, or Ctrl-C).
 var ErrCancelled = errors.New("cancelled")
 
-// ErrNoTerminal is returned by Run when stdin is not a terminal.
 var ErrNoTerminal = errors.New("no terminal to prompt on")
 
 type key int
@@ -75,14 +60,10 @@ const (
 	keyCancel
 )
 
-// Interactive reports whether both ends of a prompt are terminals: with stdin piped
-// there is a terminal to draw on but no keys to read.
 func Interactive() bool {
 	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stderr.Fd()))
 }
 
-// Run shows the form on stderr, lets the user edit it, and returns the items in their
-// final state, leaving the form on screen.
 func Run(f *Form) ([]Item, error) {
 	if !Interactive() {
 		return nil, ErrNoTerminal
@@ -94,7 +75,6 @@ func Run(f *Form) ([]Item, error) {
 	if err != nil {
 		return nil, fmt.Errorf("raw terminal: %w", err)
 	}
-	// A terminal left in raw mode swallows the next Enter and echoes nothing.
 	defer func() { _ = term.Restore(fd, state) }()
 
 	out := os.Stderr
@@ -107,7 +87,6 @@ func Run(f *Form) ([]Item, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read key: %w", err)
 		}
-		// One read can carry several keys; apply them all, then redraw once.
 		var done, cancelled bool
 		for _, tok := range tokens(buf[:n]) {
 			if done, cancelled = f.handle(decode(tok)); done || cancelled {
@@ -118,7 +97,6 @@ func Run(f *Form) ([]Item, error) {
 			fmt.Fprint(out, "\r\n")
 			return nil, ErrCancelled
 		}
-		// Back up over the frame's physical rows and clear to the end of the screen.
 		fmt.Fprintf(out, "\x1b[%dA\r\x1b[0J", lines)
 		f.termWidth = terminalWidth()
 		lines = f.render(out, style.For(out))
@@ -129,7 +107,6 @@ func Run(f *Form) ([]Item, error) {
 	}
 }
 
-// Choose shows items as a pick-one list and returns the index picked; Enter keeps the Selected one.
 func Choose(title string, items []Item) (int, error) {
 	f := &Form{Title: title, Items: items, Choice: true}
 	chosen, err := Run(f)
@@ -144,7 +121,6 @@ func Choose(title string, items []Item) (int, error) {
 	return -1, ErrCancelled
 }
 
-// tokens splits raw input into keypresses: a CSI sequence (ESC [ x) or a single byte.
 func tokens(b []byte) [][]byte {
 	var out [][]byte
 	for i := 0; i < len(b); {
@@ -159,7 +135,6 @@ func tokens(b []byte) [][]byte {
 	return out
 }
 
-// init puts the cursor on the first enabled item, or a Choice form's selected one.
 func (f *Form) init() {
 	f.cursor = 0
 	if f.Choice {
@@ -262,7 +237,7 @@ func decode(b []byte) key {
 		return keyNone
 	case len(b) == 1:
 		switch b[0] {
-		case 0x1b, 'q', 0x03, 0x04: // Esc, q, Ctrl-C, Ctrl-D
+		case 0x1b, 'q', 0x03, 0x04:
 			return keyCancel
 		case 'k':
 			return keyUp
@@ -281,10 +256,8 @@ func decode(b []byte) key {
 	return keyNone
 }
 
-// clearLine erases a line before it is redrawn, so a shorter frame leaves no tail.
 const clearLine = "\x1b[2K"
 
-// render draws the form and returns the physical rows written; raw mode needs \r\n.
 func (f *Form) render(w io.Writer, p style.Palette) int {
 	dim, bold, brand := p.Dim, p.Bold, p.Brand
 	lines := 0
@@ -303,7 +276,6 @@ func (f *Form) render(w io.Writer, p style.Palette) int {
 		line("")
 	}
 
-	// Labels pad to the longest one only when some item has text beside it.
 	width, side, sections := 0, false, false
 	for _, it := range f.Items {
 		width = max(width, utf8.RuneCountInString(it.Label))
@@ -313,7 +285,6 @@ func (f *Form) render(w io.Writer, p style.Palette) int {
 	if !side {
 		width = 0
 	}
-	// What precedes the text beside a label: cursor, box unless a choice, label, gap.
 	lead := 2 + width + len(detailGap)
 	if sections {
 		lead += len(sectionIndent)
@@ -360,13 +331,10 @@ func (f *Form) render(w io.Writer, p style.Palette) int {
 	return lines
 }
 
-// sectionIndent sets the items under a section's heading in from it.
 const sectionIndent = "  "
 
-// detailGap separates the label column from the text beside it.
 const detailGap = "  "
 
-// fallbackWidth is the width text beside a label is cut to when the terminal's is unknown.
 const fallbackWidth = 80
 
 func checkbox(it Item, brand func(string) string) string {
@@ -381,8 +349,6 @@ func checkbox(it Item, brand func(string) string) string {
 	return "[ ]"
 }
 
-// aside is the text beside an item's label, as plain text on one line: a disabled item's
-// Reason, else its Detail.
 func (it Item) aside() string {
 	s := it.Detail
 	if it.Disabled && it.Reason != "" {
@@ -391,8 +357,6 @@ func (it Item) aside() string {
 	return plain(s)
 }
 
-// plain drops escape sequences and control characters, so text from elsewhere, such as a
-// team's description, can neither style the frame nor break a line.
 func plain(s string) string {
 	s = csiEscape.ReplaceAllString(s, "")
 	s = strings.Map(func(r rune) rune {
@@ -404,7 +368,6 @@ func plain(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// truncate cuts s to n columns, ending in "…" when it had to cut; nothing fits below two.
 func truncate(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s
@@ -416,14 +379,12 @@ func truncate(s string, n int) string {
 	return strings.TrimRight(string(r[:n-1]), " ") + "…"
 }
 
-// csiEscape matches a CSI escape: the colours the palette emits, or any other.
 var csiEscape = regexp.MustCompile("\x1b\\[[0-9;?]*[ -/]*[@-~]")
 
 func visibleWidth(s string) int {
 	return utf8.RuneCountInString(csiEscape.ReplaceAllString(s, ""))
 }
 
-// rows is how many physical rows a rendered line occupies once wrapped.
 func (f *Form) rows(s string) int {
 	if f.termWidth <= 0 {
 		return 1
@@ -434,7 +395,6 @@ func (f *Form) rows(s string) int {
 	return 1
 }
 
-// terminalWidth is stderr's column count, or 0 when unknown.
 func terminalWidth() int {
 	if w, _, err := term.GetSize(int(os.Stderr.Fd())); err == nil && w > 0 {
 		return w

@@ -18,11 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// The envelopes of one OMP 19.0.1 chat span in a tool loop, in the shape its native exporter
-// sends them, with what was said and the tool's input and output replaced by markers: the
-// request restates the prompt, the model's reasoning and tool call, and the tool's result; the
-// response reasons, replies and calls the tool again. omp.gen_ai.request.messages restates the
-// same in OMP's own role/content shape.
 const (
 	ompInputEnvelope = `[{"role":"user","parts":[{"type":"text","content":"PROMPT<text>"}]},` +
 		`{"role":"assistant","parts":[{"type":"reasoning","content":"REASONING<in>"},{"type":"tool_call","id":"call_1","name":"bash","arguments":{"command":"TOOL<arguments-in>"}}]},` +
@@ -32,11 +27,6 @@ const (
 	ompRequestMessages = `[{"role":"user","content":"PROMPT<request>"},{"role":"toolResult","content":"TOOL<request-result>"}]`
 )
 
-// With prompts collected and tool content withheld, an OMP chat's envelopes keep what was said
-// (the prompt, the reply and the model's reasoning) and lose every tool call's arguments and
-// result, each message keeping its role so the turn's shape survives. omp.gen_ai.request.messages,
-// whose shape is OMP's own, leaves only when both are collected; with prompts withheld no
-// envelope leaves.
 func TestRelayWithholdsToolPartsOfOmpMessageEnvelopes(t *testing.T) {
 	t.Parallel()
 	said := []string{"PROMPT<text>", "REASONING<in>", "REASONING<out>", "REPLY<text>"}
@@ -91,8 +81,6 @@ func TestRelayWithholdsToolPartsOfOmpMessageEnvelopes(t *testing.T) {
 	}
 }
 
-// The same leak through Copilot's envelopes: a denied file read's path and its tool's response
-// stay here with prompts collected and tool content withheld, and the prompt and reply leave.
 func TestRelayWithholdsToolPartsOfCopilotMessageEnvelopes(t *testing.T) {
 	t.Parallel()
 	_, u, _ := copilotRelayOf(t, Policy{IncludePrompts: true}, true, copilotDeniedConversation, readTestdata(t, "copilot_cli_denied_tool_traces.json"))
@@ -108,14 +96,12 @@ func TestRelayWithholdsToolPartsOfCopilotMessageEnvelopes(t *testing.T) {
 	}
 }
 
-// An envelope the relay cannot read as one, or a part it does not know as what was said, is
-// withheld: whole for the first, the part for the second. A second pass changes nothing.
 func TestMessageEnvelopeWithholdingFailsClosed(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name string
 		in   *commonpb.AnyValue
-		want string // "" when the attribute is withheld whole
+		want string
 	}{
 		{"not JSON", strValue("PROMPT<text> TOOL<result>"), ""},
 		{"an object", strValue(`{"role":"user","parts":[]}`), ""},
@@ -173,8 +159,6 @@ func TestMessageEnvelopeWithholdingFailsClosed(t *testing.T) {
 	}
 }
 
-// relayOmpChat sends one OMP chat span carrying the envelopes through a relay under pol and
-// returns the bytes upstream received and the forwarded span's string attributes.
 func relayOmpChat(t *testing.T, pol Policy) (string, map[string]string) {
 	t.Helper()
 	u := newUpstream(t)
@@ -221,7 +205,6 @@ func relayOmpChat(t *testing.T, pol Policy) (string, map[string]string) {
 	return sent, attrs
 }
 
-// envelopeRoles is the role of each message in raw, which must be an envelope.
 func envelopeRoles(t *testing.T, raw string) []string {
 	t.Helper()
 	var msgs []struct {

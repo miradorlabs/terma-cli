@@ -12,7 +12,6 @@ import (
 	"testing"
 )
 
-// The desktop apps' update feeds are read for their releases, oldest first, one a version.
 func TestDesktopFeedsOffline(t *testing.T) {
 	squirrel := `{"currentRelease":"4.16336.0","releases":[{"version":"4.16336.0","updateTo":{"name":"Claude 4.16336.0","version":"4.16336.0",
 		"pub_date":"2026-11-03T07:13:41.864Z","url":"https://downloads.claude.ai/releases/darwin/universal/4.16336.0/Claude-61c5.zip","notes":""}}]}`
@@ -40,9 +39,6 @@ func TestDesktopFeedsOffline(t *testing.T) {
 	}
 }
 
-// The Claude Code build a Claude Desktop release pins is read from its archive's JavaScript:
-// a release, or (from 4.23118.1) a release candidate under its commit, whose manifest names its
-// base URL too; never the SSH helper's pin beside it.
 func TestClaudeDesktopPinOffline(t *testing.T) {
 	ssh := `function BEt(){return JSON.parse('{"version":"b308","manifest":{"platforms":{}},"baseUrl":"https://downloads.claude.ai/claude-ssh-releases"}')}`
 	for _, tc := range []struct {
@@ -84,7 +80,6 @@ func TestClaudeDesktopPinOffline(t *testing.T) {
 	}
 }
 
-// writeAsar writes an Electron archive of files.
 func writeAsar(t *testing.T, path string, files map[string]string) {
 	t.Helper()
 	type node struct {
@@ -128,7 +123,6 @@ func writeAsar(t *testing.T, path string, files map[string]string) {
 
 func itoa(n int) string { data, _ := json.Marshal(n); return string(data) }
 
-// How a process was started is read back from the kernel: this test's own command line.
 func TestProcArgsOffline(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("KERN_PROCARGS2 is macOS's")
@@ -146,7 +140,6 @@ func TestProcArgsOffline(t *testing.T) {
 	}
 }
 
-// An app-server's methods are read from its JSON schema bundle, by the file that names them.
 func TestAppServerSurfaceOffline(t *testing.T) {
 	dir := t.TempDir()
 	req := `{"oneOf":[{"type":"object","properties":{"method":{"enum":["thread/start"]},"params":{}}},
@@ -165,14 +158,10 @@ func TestAppServerSurfaceOffline(t *testing.T) {
 	}
 }
 
-// How an app started its agent keeps the app's own variables' values, a secret's redacted and
-// a list of folders <path>, and leaves the login session's out: a child started so is read back.
 func TestLaunchScrubOffline(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("KERN_PROCARGS2 is macOS's")
 	}
-	// The test binary as the hooks probe's recorder, which waits on its standard input: a
-	// platform binary's (/bin/sleep's) environment the kernel keeps from other processes.
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -200,11 +189,9 @@ func TestLaunchScrubOffline(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, l.EnvValues[k], v)
 		}
 	}
-	// Set otherwise than this process has it: the app's doing, its value the machine's.
 	if l.EnvValues["HOME"] != "<session>" || l.EnvValues["PATH"] != "<path>" {
 		t.Errorf("HOME and PATH: %v", l.EnvValues)
 	}
-	// What the app passes on as it has it is counted, not listed.
 	cmd2 := exec.Command(exe, hookRecorderArg, t.TempDir(), "Probe", hookMatchAll)
 	cmd2.Env = append(os.Environ(), "CLAUDE_CODE_ENTRYPOINT=claude-desktop-3p")
 	stdin2, _ := cmd2.StdinPipe()
@@ -225,7 +212,6 @@ func TestLaunchScrubOffline(t *testing.T) {
 	}
 }
 
-// A property list of an organization's managed preferences.
 func TestPlistXMLOffline(t *testing.T) {
 	got := string(plistXML(map[string]any{"inferenceProvider": "gateway", "disableAutoUpdates": true, "url": "http://127.0.0.1:1/?a=1&b=<2>"}))
 	for _, want := range []string{"<key>disableAutoUpdates</key>\n\t<true/>", "<key>inferenceProvider</key>\n\t<string>gateway</string>", "a=1&amp;b=&lt;2&gt;"} {
@@ -235,7 +221,6 @@ func TestPlistXMLOffline(t *testing.T) {
 	}
 }
 
-// The machine's names an app writes into a value of its own are placeholders.
 func TestMachineNamesOffline(t *testing.T) {
 	m := machine{home: "/Users/runner", user: "runner", host: "Mac-1730000000000.local"}
 	none := map[string]string{}
@@ -249,8 +234,6 @@ func TestMachineNamesOffline(t *testing.T) {
 	if got := machineNames("host.name=Mac-1730000000000.local,peer=Mac-1730000000000", none, m); got != "host.name=<host>,peer=<host>" {
 		t.Errorf("the machine's name: %q", got)
 	}
-	// The run's places go before the user's name inside them: a path is <app>/…, <home>/…, never
-	// /Users/<user>/…, whatever order the places are given in.
 	app := DesktopApp{Bundle: "/Users/runner/work/terma-cli/terma-cli/test/e2e/versions/codex-desktop/26.1029.70936/ChatGPT.app"}
 	places := map[string]string{"/Users/runner": "<home>", app.Bundle: "<app>", filepath.Dir(app.Bundle): "<app-dir>",
 		"/Users/runner/work/terma-cli/terma-cli": "<checkout>"}
@@ -266,13 +249,11 @@ func TestMachineNamesOffline(t *testing.T) {
 			t.Errorf("machineNames(%q)\n got %q\nwant %q", in, got, want)
 		}
 	}
-	// Without the run's places (a value the places miss), MachinePaths still names the home.
 	if got := machineNames("/Users/runner/Library/Logs/x.jsonl", none, m); got != "<home>/Library/Logs/x.jsonl" {
 		t.Errorf("a home the places missed: %q", got)
 	}
 }
 
-// A desktop app's places: its bundle and folder, the checkout the suite runs from, the home.
 func TestDesktopPlacesOffline(t *testing.T) {
 	app := DesktopApp{Bundle: "/x/test/e2e/versions/codex-desktop/1.0/ChatGPT.app"}
 	got := desktopPlaces(app, "/Users/runner")
@@ -287,8 +268,6 @@ func TestDesktopPlacesOffline(t *testing.T) {
 	}
 }
 
-// A change to machine-wide state as root runs only on a throwaway runner: a developer's machine
-// runs eslogger and lsof under sudo, nothing else.
 func TestRootChangesGuardOffline(t *testing.T) {
 	for _, c := range []struct {
 		actions, runner, allow string
@@ -318,7 +297,6 @@ func TestRootChangesGuardOffline(t *testing.T) {
 	}
 }
 
-// Every sudo the suite runs is eslogger's, or goes through rootCommand.
 func TestSudoOnlyThroughGuardOffline(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	for _, f := range files {
@@ -342,8 +320,6 @@ func TestSudoOnlyThroughGuardOffline(t *testing.T) {
 	}
 }
 
-// A desktop release's version names the folder it is unpacked in: a feed's version that would
-// name one outside it is refused.
 func TestDesktopFeedRefusesEscapingVersionOffline(t *testing.T) {
 	squirrel := `{"releases":[{"updateTo":{"version":"../../../escaped","url":"https://x/a.zip","pub_date":"2026-11-01T00:00:00Z"}}]}`
 	if _, err := ParseDesktopFeed("claude-desktop", []byte(squirrel)); err == nil || !strings.Contains(err.Error(), "escaped") {

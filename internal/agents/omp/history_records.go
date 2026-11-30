@@ -409,8 +409,6 @@ func boundOmpToolArgs(raw json.RawMessage) string {
 	if len(compact) <= ompMaxToolArgs {
 		return compact
 	}
-	// Preserve small path/command metadata for target-resource extraction while capping huge
-	// write/edit bodies so a single span stays well beneath the 3.5 MiB OTLP ceiling.
 	var in ompToolInput
 	if json.Unmarshal(raw, &in) == nil {
 		proj := map[string]any{"_truncated": true}

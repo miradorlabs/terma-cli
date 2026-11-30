@@ -11,8 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// Rollout shapes as Codex writes them: task_started carries turn_id and the OTel trace_id,
-// turn_context repeats turn_id alone, and a reply is a response_item with Codex's own id.
 const (
 	replyTurnA  = "01a0bae4-4a41-7910-9022-15897b3021ae"
 	replyTraceA = "ae2a5e6f8e0168ae5ec2efa2c8772b02"
@@ -48,7 +46,6 @@ func readReplies(t *testing.T, path string, c replyCursor, maxText int) (replyCu
 	return next, status, out
 }
 
-// Codex's replies come out in order, each in its turn, named by the trace id.
 func TestCodexRepliesCarryTheirTurnAndCodexsOwnIdentity(t *testing.T) {
 	path := sequenceFixture(t,
 		replyTaskStarted(replyTurnA, replyTraceA)+replyTurnContext(replyTurnA)+
@@ -75,12 +72,9 @@ func TestCodexRepliesCarryTheirTurnAndCodexsOwnIdentity(t *testing.T) {
 			t.Errorf("reply %d = %+v, want %+v", i, got, w)
 		}
 	}
-	// When it was said, not when it was read.
 	if !replies[0].At.Equal(time.Date(2026, 9, 19, 18, 18, 41, 265_000_000, time.UTC)) {
 		t.Errorf("reply time = %v", replies[0].At)
 	}
-	// Only an assistant message is a reply: not a prompt, instructions, a tool call, or
-	// task_complete's summary.
 	for _, r := range replies {
 		if strings.Contains(r.Text, "remove") || strings.Contains(r.Text, "permissions") || strings.Contains(r.Text, "never read") {
 			t.Errorf("captured something that is not a reply: %q", r.Text)
@@ -91,7 +85,6 @@ func TestCodexRepliesCarryTheirTurnAndCodexsOwnIdentity(t *testing.T) {
 	}
 }
 
-// The cursor carries the turn, both its ids, across hook invocations.
 func TestCodexRepliesKeepTheTurnBetweenReads(t *testing.T) {
 	half := replyMessage("assistant", "msg_a1", "commentary", "2026-09-19T18:18:41.265Z", "Working on it.")
 	path := sequenceFixture(t, replyTaskStarted(replyTurnA, replyTraceA)+replyTurnContext(replyTurnA)+half[:len(half)/2])
@@ -106,10 +99,8 @@ func TestCodexRepliesKeepTheTurnBetweenReads(t *testing.T) {
 	}
 }
 
-// A long reply is cut on a rune boundary and says so; an empty one is not a reply; a
-// message without Codex's id gets one a replay reproduces.
 func TestCodexRepliesAreBoundedAndAlwaysIdentified(t *testing.T) {
-	long := strings.Repeat("é", 40) // two bytes each
+	long := strings.Repeat("é", 40)
 	path := sequenceFixture(t, replyTaskStarted(replyTurnA, replyTraceA)+replyTurnContext(replyTurnA)+
 		replyMessage("assistant", "msg_long", "final_answer", "2026-09-19T18:18:41.000Z", long)+
 		replyMessage("assistant", "msg_blank", "commentary", "2026-09-19T18:18:42.000Z", "  \n ")+
@@ -130,8 +121,6 @@ func TestCodexRepliesAreBoundedAndAlwaysIdentified(t *testing.T) {
 	}
 }
 
-// A replaced rollout is read again from the top under the same ids; a full batch is
-// backlog, not loss.
 func TestCodexRepliesSurviveARewrittenRolloutAndABacklog(t *testing.T) {
 	var body strings.Builder
 	body.WriteString(replyTaskStarted(replyTurnA, replyTraceA) + replyTurnContext(replyTurnA))
@@ -156,7 +145,6 @@ func TestCodexRepliesSurviveARewrittenRolloutAndABacklog(t *testing.T) {
 	}
 }
 
-// A failed append leaves the cursor before the reply, so the next hook sends it.
 func TestCodexRepliesAreNotAcknowledgedUntilSpooled(t *testing.T) {
 	path := sequenceFixture(t, replyTaskStarted(replyTurnA, replyTraceA)+replyTurnContext(replyTurnA)+
 		replyMessage("assistant", "msg_a1", "commentary", "2026-09-19T18:18:41.000Z", "one")+

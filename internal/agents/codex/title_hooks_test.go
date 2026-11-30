@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// titleIndex writes session_index.jsonl: one line per naming, renames appended, other
-// threads interleaved.
 func titleIndex(t *testing.T, lines ...string) {
 	t.Helper()
 	hookruntest.WriteFile(t, os.Getenv("CODEX_HOME"), "session_index.jsonl", strings.Join(lines, "\n")+"\n")
@@ -43,8 +41,6 @@ func stopCodexTitles(t *testing.T, env hookrun.Env) []spool.Event {
 	return titles
 }
 
-// A turn's end spools the thread's name once, for the session it names, stamped with when
-// Codex wrote it.
 func TestCodexStopSpoolsTheThreadName(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -69,13 +65,11 @@ func TestCodexStopSpoolsTheThreadName(t *testing.T) {
 	if got.SessionID != replySession || !got.Time.Equal(time.Date(2026, 9, 27, 12, 53, 23, 735_966_000, time.UTC)) {
 		t.Errorf("session %q at %v: a title is stamped with when Codex wrote it, in the session it names", got.SessionID, got.Time)
 	}
-	// An unchanged name is not sent again.
 	if again := stopCodexTitles(t, env); len(again) != 0 {
 		t.Fatalf("title spooled twice: %+v", again)
 	}
 }
 
-// The latest rename wins and is a new event, even if an earlier line sorts after it.
 func TestCodexRenameSpoolsTheNewName(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -94,8 +88,6 @@ func TestCodexRenameSpoolsTheNewName(t *testing.T) {
 	}
 }
 
-// An unnamed thread spools and remembers nothing, so a later turn sends the name once it
-// exists.
 func TestCodexTitleNotYetWritten(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -113,7 +105,6 @@ func TestCodexTitleNotYetWritten(t *testing.T) {
 	}
 }
 
-// The name restates the first prompt: it travels under the consent a reply does.
 func TestCodexTitleNeedsTheConsentPromptsTravelUnder(t *testing.T) {
 	for _, c := range []struct {
 		name     string
@@ -130,7 +121,6 @@ func TestCodexTitleNeedsTheConsentPromptsTravelUnder(t *testing.T) {
 			env.Policy.IncludePrompts = !c.withheld
 			c.setup(t, &env)
 			titleIndex(t, titleLine(replySession, "Rate this project", "2026-09-27T12:53:23Z"))
-			// The hook knows no policy; delivery withholds a title the team's prompts-off does.
 			if got := delivered(env, stopCodexTitles(t, env)); len(got) != c.want {
 				t.Fatalf("delivered %d titles, want %d", len(got), c.want)
 			}
@@ -138,7 +128,6 @@ func TestCodexTitleNeedsTheConsentPromptsTravelUnder(t *testing.T) {
 	}
 }
 
-// A rename has no length limit of its own; the title is cut on a rune boundary.
 func TestCodexTitleIsBounded(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)

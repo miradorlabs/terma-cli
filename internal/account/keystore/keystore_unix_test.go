@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// Concurrent installs in two repositories each keep their own project's key.
 func TestConcurrentSetsKeepEveryKey(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

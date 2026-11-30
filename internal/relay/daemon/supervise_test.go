@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// supervisedChild re-runs this test binary into TestSupervisedChild as the supervised relay.
 func supervisedChild(mode string) *exec.Cmd {
 	c := exec.Command(os.Args[0], "-test.run=^TestSupervisedChild$")
 	c.Env = append(os.Environ(), "TERMA_SUPERVISED_CHILD="+mode)
@@ -36,7 +35,6 @@ func testSupervisor() Supervisor {
 		Healthy: time.Hour, Poll: 5 * time.Millisecond}
 }
 
-// The stop file stops the relay it names; a stale one naming another pid is cleared.
 func TestStopFileStopsOnlyTheRelayItNames(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -54,7 +52,6 @@ func TestStopFileStopsOnlyTheRelayItNames(t *testing.T) {
 	}
 }
 
-// A relay that exits asking to be restarted is started again while the service is installed.
 func TestSuperviseRestartsTheRelayUntilRemoved(t *testing.T) {
 	t.Parallel()
 	var starts atomic.Int32
@@ -73,7 +70,6 @@ func TestSuperviseRestartsTheRelayUntilRemoved(t *testing.T) {
 	}
 }
 
-// A relay that exits 0 is not started again, and the supervisor ends with it.
 func TestSuperviseEndsWithARelayDoneForGood(t *testing.T) {
 	t.Parallel()
 	var starts atomic.Int32
@@ -92,7 +88,6 @@ func TestSuperviseEndsWithARelayDoneForGood(t *testing.T) {
 	}
 }
 
-// Removing the service stops the running relay — asked first — and the supervisor.
 func TestSuperviseStopsTheRelayWhenRemoved(t *testing.T) {
 	t.Parallel()
 	var removed, asked atomic.Bool

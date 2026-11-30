@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// at renders refs as path:line, for comparing.
 func at(refs []Ref) string {
 	var out []string
 	for _, r := range refs {
@@ -19,10 +18,6 @@ func at(refs []Ref) string {
 	return strings.Join(out, " ")
 }
 
-// A TypeScript tree: a constant that names an event is followed to where it is used, an enum
-// member by its enum's name; an import of the constant is no use of it; tests, test folders,
-// declarations and comments name nothing; an environment variable is named by
-// process.env; an object literal's key is a field.
 func TestFindTypeScript(t *testing.T) {
 	files := map[string]string{
 		"packages/core/src/telemetry/constants.ts": "export const EVENT_API_REQUEST = 'gemini_cli.api_request';\n" +
@@ -50,9 +45,7 @@ func TestFindTypeScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	for needle, want := range map[string]string{
-		// The constant's line, then its use, not its import.
 		"gemini_cli.api_request": "packages/core/src/telemetry/constants.ts:1 packages/core/src/telemetry/loggers.ts:8",
-		// A constant whose string is on the next line: the string's line, then the constant's.
 		"gemini_cli.tool_call":   "packages/core/src/telemetry/constants.ts:3 packages/core/src/telemetry/constants.ts:2 packages/core/src/telemetry/loggers.ts:15",
 		"yolo":                   "packages/core/src/config/models.ts:3 packages/core/src/config/models.ts:7",
 		"GEMINI_API_KEY":         "packages/core/src/env.ts:2",
@@ -72,7 +65,6 @@ func TestFindTypeScript(t *testing.T) {
 	if u := got["gemini_cli.api_request"][1].URL; u != "https://github.com/acme/ts/blob/v1.0.0/packages/core/src/telemetry/loggers.ts#L8" {
 		t.Errorf("url %s", u)
 	}
-	// Each use is in the function that sends the event.
 	hits, err := l.Scan(Sources["fakets"], "1.0.0", map[Needle]bool{{Text: "gemini_cli.api_request"}: true, {Text: "gemini_cli.tool_call"}: true})
 	if err != nil {
 		t.Fatal(err)
@@ -85,8 +77,6 @@ func TestFindTypeScript(t *testing.T) {
 	}
 }
 
-// What starts a TypeScript function: declarations, arrows, methods and classes; not a
-// control statement or a call.
 func TestTypeScriptFunctionStarts(t *testing.T) {
 	for line, want := range map[string]bool{
 		"export async function logApiRequest(config: Config): Promise<void> {": true,
@@ -113,9 +103,6 @@ func TestTypeScriptFunctionStarts(t *testing.T) {
 	}
 }
 
-// A Python tree: a module's constant is followed to where it is used, not a class's; tests,
-// conftest and test folders name nothing; comments and docstrings name nothing; a keyword
-// argument is a field; def starts a function.
 func TestFindPython(t *testing.T) {
 	files := map[string]string{
 		"agent/telemetry.py": "\"\"\"Telemetry: emits \"hermes.in_docstring\".\"\"\"\nfrom agent.names import (\n    TOOL_EVENT,\n)\n\n" +
@@ -159,8 +146,6 @@ func TestFindPython(t *testing.T) {
 	}
 }
 
-// Rust is read as compatgen reads Codex: its tests and comments name nothing, a constant is
-// followed past its import, and a tracing macro's field is a field.
 func TestFindRust(t *testing.T) {
 	files := map[string]string{
 		"codex-rs/otel/src/names.rs": "pub const TOOL_CALL_METRIC: &str = \"codex.tool.call\";\n",
@@ -182,9 +167,6 @@ func TestFindRust(t *testing.T) {
 	}
 }
 
-// A build is read once a process however many lookups ask about it, and once a cache
-// directory: a second library on the same directory reads nothing from the network. A build
-// that cannot be read says why, once.
 func TestLibraryReadsEachBuildOnce(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{"src/a.ts": "emit('one');\nemit('two');\n", "src/prompt.md": "You are a helpful agent that writes careful code.\n"}
@@ -222,7 +204,6 @@ func TestLibraryReadsEachBuildOnce(t *testing.T) {
 	}
 }
 
-// A library with no directory keeps its tarballs only until Close.
 func TestLibraryWithoutADirectoryCleansUp(t *testing.T) {
 	withSource(t, "fakets", Source{Repo: "acme/ts", Tag: "v%s", Lang: "typescript"})
 	l, _ := fakeLibrary(t, "", map[string][]byte{"acme/ts@v1.0.0": tarball(t, map[string]string{"a.ts": "emit('x');\n"})})
@@ -239,8 +220,6 @@ func TestLibraryWithoutADirectoryCleansUp(t *testing.T) {
 	}
 }
 
-// Every harness whose source is public has a tag for its version, a language it is read in,
-// and links on GitHub; Hermes's builds before 0.21.6 are tagged by date.
 func TestSources(t *testing.T) {
 	for _, h := range []string{"codex", "gemini", "opencode", "pi", "omp", "dsh", "t3", "hermes"} {
 		s, ok := Sources[h]
@@ -274,7 +253,6 @@ func TestSources(t *testing.T) {
 	if !slices.Contains(Sources["opencode"].Dirs, "packages/opencode/") || Sources["opencode"].holds("packages/console/app.ts") {
 		t.Errorf("opencode reads %v", Sources["opencode"].Dirs)
 	}
-	// Documentation is not the build, wherever it sits.
 	for file, want := range map[string]bool{
 		"agent/prompt_builder.py":                  true,
 		"website/docs/developer-guide/prompts.md":  false,

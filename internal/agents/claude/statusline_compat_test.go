@@ -12,7 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// Prefixing must not split ANSI/OSC sequences, normalize newlines or drop trailing resets.
 func TestStatusLineExoticOutputPreserved(t *testing.T) {
 	cases := map[string][]byte{
 		"empty":               {},

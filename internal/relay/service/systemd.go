@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// Systemd renders a user service with the supplied configuration environment.
 func Systemd(exe string, env map[string]string) string {
 	var b strings.Builder
 	b.WriteString("[Unit]\nDescription=terma local OTLP relay\n\n[Service]\n")

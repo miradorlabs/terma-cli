@@ -17,11 +17,7 @@ import (
 )
 
 const (
-	// TargetBytesPerSec is the measured safe upload ceiling from MIR-717: 2 MiB/s of OTLP
-	// request bytes, one request in flight at a time per route.
-	TargetBytesPerSec = 2 << 20
-	// defaultRequestTimeout gives a slow uplink twice the gateway's 30 s body read, so the
-	// gateway, not this client, decides when a request was too slow.
+	TargetBytesPerSec     = 2 << 20
 	defaultRequestTimeout = 60 * time.Second
 	defaultInitialBackoff = time.Second
 	defaultMaxBackoff     = 60 * time.Second
@@ -32,8 +28,6 @@ const (
 	otlpTracesPath        = "/v1/traces"
 )
 
-// PermanentError reports that the ingest gateway permanently rejected records (for example,
-// HTTP 200 OTLP partial_success with rejected_log_records > 0, or a non-retryable 4xx).
 type PermanentError struct {
 	Status   int
 	Rejected int64
@@ -42,8 +36,6 @@ type PermanentError struct {
 
 func (e *PermanentError) Error() string { return e.Reason }
 
-// OrgAccessLostError reports HTTP 403 ORG_NOT_ACCESSIBLE for one organization's team,
-// without retiring the shared user sign-in token.
 type OrgAccessLostError struct {
 	Detail string
 }
@@ -55,7 +47,6 @@ func (e *OrgAccessLostError) Error() string {
 	return e.Detail
 }
 
-// SignInRetiredError reports SIGN_IN_RETIRED from the ingest gateway.
 type SignInRetiredError struct {
 	Detail string
 }
@@ -67,8 +58,6 @@ func (e *SignInRetiredError) Error() string {
 	return e.Detail
 }
 
-// SignInLostError reports that the profile's sign-in is gone (signed out, expired, or
-// unrenewable) and cannot continue the upload.
 type SignInLostError struct {
 	Err error
 }
@@ -80,7 +69,6 @@ func (e *SignInLostError) Error() string {
 	return e.Err.Error()
 }
 
-// Unwrap returns the underlying sign-in error.
 func (e *SignInLostError) Unwrap() error { return e.Err }
 
 func signInGoneError(err error) error {
@@ -93,10 +81,6 @@ func signInGoneError(err error) error {
 	return nil
 }
 
-// RouteError reports an authentication, authorization, or endpoint configuration failure
-// (such as HTTP 401 after refresh, HTTP 403, or HTTP 404). Unlike PermanentError, it stops
-// the route while leaving the current session in_progress so fixing credentials or
-// configuration lets the next run resume it.
 type RouteError struct {
 	Status int
 	Reason string
@@ -104,8 +88,6 @@ type RouteError struct {
 
 func (e *RouteError) Error() string { return e.Reason }
 
-// TransientError reports a retryable delivery failure that exhausted its retry budget;
-// the session remains in_progress so the next run resumes it.
 type TransientError struct {
 	Err error
 }
@@ -113,7 +95,6 @@ type TransientError struct {
 func (e *TransientError) Error() string { return e.Err.Error() }
 func (e *TransientError) Unwrap() error { return e.Err }
 
-// SendRequest describes one OTLP POST (/v1/logs or /v1/traces) on a route.
 type SendRequest struct {
 	Endpoint         string
 	Path             string
@@ -133,9 +114,6 @@ func (r SendRequest) signalPath() string {
 	return otlpLogsPath
 }
 
-// Transport delivers historical OTLP chunks directly to /v1/logs or /v1/traces without
-// touching the shared live relay outbox. One pacer instance per route enforces serial
-// delivery at 2 MiB/s.
 type Transport struct {
 	Version        string
 	HTTP           *http.Client
@@ -149,8 +127,6 @@ type Transport struct {
 	Sleep          func(context.Context, time.Duration) error
 }
 
-// NewHTTPClient returns an isolated HTTP client that refuses redirects so bearer tokens
-// can never be replayed or downgraded.
 func NewHTTPClient() *http.Client {
 	var tr http.RoundTripper
 	if base, ok := http.DefaultTransport.(*http.Transport); ok {
@@ -165,13 +141,11 @@ func NewHTTPClient() *http.Client {
 	}
 }
 
-// RoutePacer paces serial uploads on one destination route at BytesPerSec.
 type RoutePacer struct {
 	t           *Transport
 	nextAllowed time.Time
 }
 
-// NewRoutePacer returns a per-route pacer bound to t.
 func (t *Transport) NewRoutePacer() *RoutePacer {
 	return &RoutePacer{t: t}
 }
@@ -214,8 +188,6 @@ func (t *Transport) paceDuration(n int) time.Duration {
 	return time.Duration(int64(n) * int64(time.Second) / t.rate())
 }
 
-// Send transmits req serially under this route's 2 MiB/s pacer, retrying 429, 5xx, 408,
-// and transient network errors with exponential backoff honoring Retry-After.
 func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 	t := p.t
 	client := t.HTTP
@@ -263,7 +235,6 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 
 		sendStart := t.now()
 		status, respBody, retryAfterVal, doErr := t.postOnce(ctx, client, req, bearer, nameProject)
-		// Advance pacer by the OTLP request bytes sent so sustained throughput stays <= 2 MiB/s.
 		base := sendStart
 		if p.nextAllowed.After(base) {
 			base = p.nextAllowed
@@ -415,7 +386,6 @@ func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendR
 	return resp.StatusCode, body, resp.Header.Get("Retry-After"), nil
 }
 
-// parseRetryAfter parses either delta-seconds or an HTTP-date Retry-After header value.
 func parseRetryAfter(v string, now time.Time, capWait time.Duration) time.Duration {
 	v = strings.TrimSpace(v)
 	if v == "" {

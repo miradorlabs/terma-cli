@@ -6,19 +6,12 @@ import (
 	"time"
 )
 
-// A vendor's API changelog, cut into entries: each list item under a dated heading (or, where
-// a date's text is no list, the whole of it), with the date it is under. A model's notes are
-// the entries that name it, by its id or its name.
-
-// dateState is what reading a changelog's headings in order knows: the year a heading without
-// one is in, and the month the heading before named.
 type dateState struct {
 	now       time.Time
 	year      int
 	lastMonth int
 }
 
-// changelogEntries reads a vendor's changelog into entries, newest first as it lists them.
 func changelogEntries(ctx context.Context, c *client, v *vendor, now time.Time) ([]ChangelogEntry, error) {
 	text, err := c.text(ctx, v.changelogMD)
 	if err != nil {
@@ -49,7 +42,6 @@ func splitChangelog(text string, v *vendor, now time.Time) []ChangelogEntry {
 				continue
 			}
 			if date != "" && level <= dateLevel {
-				// Another heading at the dates' level or above (a month's) closes the date.
 				flush()
 				date = ""
 				continue
@@ -61,8 +53,6 @@ func splitChangelog(text string, v *vendor, now time.Time) []ChangelogEntry {
 	return out
 }
 
-// changelogItems are a date's entries: its list items, each with the lines that continue it, or
-// its sections' text where it has no list (xAI's notes are a heading and a paragraph each).
 func changelogItems(lines []string) []string {
 	var items []string
 	var cur []string
@@ -96,7 +86,6 @@ func changelogItems(lines []string) []string {
 	return items
 }
 
-// mentions are the entries that name the model.
 func mentions(entries []ChangelogEntry, id, name string) []ChangelogEntry {
 	out := []ChangelogEntry{}
 	for _, e := range entries {

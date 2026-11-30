@@ -17,12 +17,6 @@ import (
 	"unicode/utf16"
 )
 
-// The replay harness: testdata/replay/driver.mjs runs the rendered extension under Node
-// against one recorded Pi process (testdata/replay/<version>/<case>.<n>.jsonl, real events
-// recorded on that Pi build), and this file parses what it sent: every post to the relay and
-// every `terma hook` call, in order.
-
-// nodeForTest is a Node that runs TypeScript, or the test is skipped.
 func nodeForTest(t *testing.T) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -32,7 +26,6 @@ func nodeForTest(t *testing.T) string {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	// The extension is TypeScript, which only a Node that strips types loads (22.18+, 23.6+).
 	if out, err := exec.Command(node, "-p", "process.features.typescript").Output(); err != nil || !slices.Contains([]string{"strip", "transform"}, strings.TrimSpace(string(out))) {
 		t.Skip("node does not run TypeScript")
 	}
@@ -44,24 +37,15 @@ func recording(version, name string) string {
 }
 
 type replayOptions struct {
-	// Host is the fake Pi module's exports; nil is Pi as recorded (its VERSION, ".pi").
-	Host map[string]any
-	// NoHost leaves Pi's module out.
-	NoHost bool
-	// Modules are other bare modules that resolve beside the extension.
-	Modules []string
-	// FailPosts answer 503 before the relay answers 200.
-	FailPosts int
-	// Parent is the TERMA_PI_PARENT the process inherits.
-	Parent string
-	// SlowHook is a hook event whose call sleeps 0.3 s before it logs and exits.
-	SlowHook string
-	// Trace notes each handler as it settles (replayed.Settled).
-	Trace bool
-	// NoPrompts and NoToolContent switch content off in the extension's CONFIG.
+	Host                     map[string]any
+	NoHost                   bool
+	Modules                  []string
+	FailPosts                int
+	Parent                   string
+	SlowHook                 string
+	Trace                    bool
 	NoPrompts, NoToolContent bool
-	// Inert writes the raw template, whose CONFIG is null.
-	Inert bool
+	Inert                    bool
 }
 
 type hookCall struct {
@@ -75,8 +59,6 @@ type post struct {
 	Status int    `json:"status"`
 }
 
-// settle is a handler as it settled: whether it returned a promise, and the hook events
-// logged by then.
 type settle struct {
 	Event   string   `json:"e"`
 	Tool    string   `json:"tool"`
@@ -162,7 +144,6 @@ exit 0
 		}
 		env = append(env, kv)
 	}
-	// Pi's ~ is the home directory the recordings were scrubbed to.
 	env = append(env, "HOME=/home/user", "TERMA_TEST_HOOK_LOG="+hookLog)
 	if o.Parent != "" {
 		env = append(env, "TERMA_PI_PARENT="+o.Parent)
@@ -211,8 +192,6 @@ exit 0
 	}
 	return &r
 }
-
-// --- OTLP/JSON ---
 
 type otlpValue struct {
 	StringValue *string    `json:"stringValue"`
@@ -395,8 +374,6 @@ func parseOTLP(t *testing.T, p post) ([]otlpSpan, []otlpRecord) {
 	return spans, records
 }
 
-// --- what was sent ---
-
 func (r *replayed) chats() []otlpSpan {
 	var out []otlpSpan
 	for _, s := range r.Spans {
@@ -407,7 +384,6 @@ func (r *replayed) chats() []otlpSpan {
 	return out
 }
 
-// calls are the conversation's model calls: chat spans of no other kind.
 func (r *replayed) calls() []otlpSpan {
 	var out []otlpSpan
 	for _, s := range r.chats() {
@@ -458,7 +434,6 @@ func (r *replayed) hooks(event string) []map[string]any {
 	return out
 }
 
-// everyAttrs are the attributes of every span and record sent.
 func (r *replayed) everyAttrs() []otlpAttrs {
 	var out []otlpAttrs
 	for _, s := range r.Spans {
@@ -470,8 +445,6 @@ func (r *replayed) everyAttrs() []otlpAttrs {
 	return out
 }
 
-// ids are every id a span or record was sent under: span ids, call ids, entry ids, tool
-// call ids.
 func (r *replayed) ids() []string {
 	var out []string
 	for _, s := range r.Spans {
@@ -479,7 +452,6 @@ func (r *replayed) ids() []string {
 	}
 	for _, a := range r.everyAttrs() {
 		for _, k := range []string{"pi.call.id", "pi.entry.id", "gen_ai.tool.call.id"} {
-			// A tool span names the call that issued it; only a chat span is that call.
 			if k == "pi.call.id" && a.str("gen_ai.operation.name") != "chat" {
 				continue
 			}
@@ -498,8 +470,6 @@ func (r *replayed) allBodies() string {
 	}
 	return b.String()
 }
-
-// --- recordings ---
 
 type line = map[string]any
 
@@ -538,7 +508,6 @@ func writeLines(t *testing.T, lines []line) string {
 	return path
 }
 
-// get walks a decoded JSON value by keys.
 func get(v any, keys ...string) any {
 	for _, k := range keys {
 		m, ok := v.(map[string]any)
@@ -570,7 +539,6 @@ func events(lines []line, name string) []line {
 	return out
 }
 
-// entries are every entry the recording lists, in order, with the session it was listed for.
 type listed struct {
 	Session string
 	Entry   map[string]any
@@ -592,7 +560,6 @@ func entries(lines []line) []listed {
 	return out
 }
 
-// entriesBefore are the ids of the entries a session holds when its event at index i fires.
 func entriesBefore(lines []line, session string, i int) map[string]bool {
 	out := map[string]bool{}
 	for _, l := range lines[:i] {
@@ -614,7 +581,6 @@ func indexOf(lines []line, pred func(line) bool) int {
 	return -1
 }
 
-// jsLen is a string's length as JavaScript counts it, in UTF-16 code units.
 func jsLen(s string) int64 { return int64(len(utf16.Encode([]rune(s)))) }
 
 func textOfContent(c any) string {

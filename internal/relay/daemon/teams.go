@@ -28,8 +28,6 @@ var (
 	errWrongAccount     = errors.New("team belongs to another account")
 )
 
-// TeamsDeps are the CLI hooks daemon.Teams uses to resolve endpoints, users, harnesses,
-// and profile configurations.
 type TeamsDeps struct {
 	AgentName    func(tool string) string
 	RelayTargets func(selected []string) []string
@@ -40,8 +38,6 @@ type TeamsDeps struct {
 	Profile      func(name string) (*config.Config, error)
 }
 
-// Teams implements relay.Router over account-verified routing.State files,
-// using the profile's single user token (or keys.json on a server-key profile).
 type Teams struct {
 	cfg  *config.Config
 	deps TeamsDeps
@@ -66,7 +62,6 @@ type cachedUser struct {
 	at time.Time
 }
 
-// NewTeams returns a multi-org relay.Router for cfg's profile.
 func NewTeams(cfg *config.Config, deps TeamsDeps) *Teams {
 	if deps.Now == nil {
 		deps.Now = time.Now
@@ -80,14 +75,11 @@ func NewTeams(cfg *config.Config, deps TeamsDeps) *Teams {
 
 var _ relay.Router = (*Teams)(nil)
 
-// UnknownToPersonal reports whether unplaced records currently route to Personal.
 func (t *Teams) UnknownToPersonal() bool {
 	pr := t.route("", false)
 	return pr.ok && routing.UnknownToPersonal(pr.st, t.deps.Now())
 }
 
-// Route decides where rec goes under its placement's profile (or the relay's start profile
-// when unplaced) and pins held destinations whenever routing assigns an enrollment.
 func (t *Teams) Route(rec relay.Record) relay.Routed {
 	profile := ""
 	if rec.Placed {
@@ -129,7 +121,6 @@ func (t *Teams) Route(rec relay.Record) relay.Routed {
 	return relay.Routed{Outcome: relay.Drop, Why: relay.WhyNoTeam}
 }
 
-// Recheck starts a recheck pass over enrollment's pinned/queued records for account.
 func (t *Teams) Recheck(enrollment, account string) relay.Rechecker {
 	pr, found, waits := t.owner(enrollment, account, true)
 	return &recheck{
@@ -200,17 +191,11 @@ func (p *recheck) Entry(q relay.Queued) relay.Rechecked {
 	return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyNoTeam}
 }
 
-// Selected reports whether enrollment is still selected for account, returning true while a
-// potentially owning routing state cannot be read or belongs to another account.
 func (t *Teams) Selected(enrollment, account string) bool {
 	_, found, waits := t.owner(enrollment, account, true)
 	return found || waits
 }
 
-// Resolve builds the relay.Policy for enrollment under account: user-token profiles leave
-// Policy.Key empty so teamSender sends with SignIn.Token + X-Mirador-Project, while
-// server-key profiles validate cfg.Team and cfg.ServerKeyAuthURL and populate Policy.Key
-// from keys.json so no X-Mirador-Project header is sent.
 func (t *Teams) Resolve(enrollment, tool, account string) (relay.Policy, error) {
 	pr, found, _ := t.owner(enrollment, account, true)
 	if !found {

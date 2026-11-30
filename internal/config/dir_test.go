@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// TestDirsResolveInOrder runs on every CI platform, the Windows job included: the
-// %APPDATA% and %LOCALAPPDATA% cases expect them only there.
 func TestDirsResolveInOrder(t *testing.T) {
 	home := t.TempDir()
 	onWindows := func(windows, other string) string {
@@ -21,8 +19,7 @@ func TestDirsResolveInOrder(t *testing.T) {
 		name                  string
 		env                   map[string]string
 		wantConfig, wantState string
-		// wantDefault is DefaultStateDir, which ignores the TERMA_ variables; empty means wantState.
-		wantDefault string
+		wantDefault           string
 	}{{
 		name:       "home defaults",
 		wantConfig: filepath.Join(home, ".config", "terma"),
@@ -69,7 +66,6 @@ func TestDirsResolveInOrder(t *testing.T) {
 			if got, err := StateDir(); err != nil || got != tc.wantState {
 				t.Errorf("StateDir() = %q, %v; want %q", got, err, tc.wantState)
 			}
-			// The relay service's label is its state directory's hash unless it is this one.
 			want := cmp.Or(tc.wantDefault, tc.wantState)
 			if got, err := DefaultStateDir(); err != nil || got != want {
 				t.Errorf("DefaultStateDir() = %q, %v; want %q", got, err, want)

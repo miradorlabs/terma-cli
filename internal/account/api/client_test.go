@@ -18,7 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// newTestClient builds a client against a stub server, its credential store in a temp dir.
 func newTestClient(t *testing.T, url string, cred *auth.Credential, projectID string) *Client {
 	t.Helper()
 	return newSplitTestClient(t, url, url, cred, projectID)
@@ -162,14 +161,11 @@ func TestClient_RefreshesExpiredTokenBeforeRequesting(t *testing.T) {
 	if saved.RefreshToken != "mir_clr_rotated" {
 		t.Errorf("stored refresh token = %q, want the rotated one", saved.RefreshToken)
 	}
-	// A credential stored without the user's id gains it from the refresh.
 	if saved.UserID != "user-1" {
 		t.Errorf("stored user id = %q, want the refresh's user-1", saved.UserID)
 	}
 }
 
-// A refresh that names no user keeps the session's, and its label: it is the same sign-in,
-// so one Terma Desktop delegated stays one for doctor.
 func TestClient_RefreshKeepsTheSessionsUserAndLabel(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -293,8 +289,6 @@ func TestClient_DoesNotRefreshUnderAServerKey(t *testing.T) {
 	}
 }
 
-// TestClient_RoutesCredentialCallsToTheAuthHost pins that a refresh triggered by a
-// data-plane read goes to the auth host.
 func TestClient_RoutesCredentialCallsToTheAuthHost(t *testing.T) {
 	t.Parallel()
 	var dataPaths, authPaths []string
@@ -356,8 +350,6 @@ func TestClient_RoutesCredentialCallsToTheAuthHost(t *testing.T) {
 	}
 }
 
-// TestClient_RefusesACredentialFromAnotherDeployment refuses a token minted by another
-// auth host before sending it, naming both hosts.
 func TestClient_RefusesACredentialFromAnotherDeployment(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -388,7 +380,6 @@ func TestClient_RefusesACredentialFromAnotherDeployment(t *testing.T) {
 	}
 }
 
-// A credential needs an issuing host before the client can send it.
 func TestClient_AcceptsACredentialFromTheSameEnvironment(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -418,7 +409,6 @@ func TestClient_AcceptsACredentialFromTheSameEnvironment(t *testing.T) {
 	}
 }
 
-// TestClient_StampsTheIssuingHostOnLogin records the issuing host on a new credential.
 func TestClient_StampsTheIssuingHostOnLogin(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -445,7 +435,6 @@ func TestClient_StampsTheIssuingHostOnLogin(t *testing.T) {
 	}
 }
 
-// An error without the gateway's envelope keeps its message.
 func TestAPIErrorKeepsItsMessage(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -486,9 +475,6 @@ func TestParseErrorBoundsAPlainBody(t *testing.T) {
 	}
 }
 
-// A pair another process rotated while this client held the old one is taken from the
-// store, not redeemed again: the server revokes a session whose spent refresh token
-// comes back.
 func TestClient_TakesAPairAnotherProcessRotated(t *testing.T) {
 	t.Parallel()
 	var redemptions atomic.Int32
@@ -521,9 +507,6 @@ func TestClient_TakesAPairAnotherProcessRotated(t *testing.T) {
 	}
 }
 
-// A session the store no longer holds (one a sign-in replaced, being revoked with its
-// refresh token) is over: its token is never presented again, which would race the revoke
-// into reuse, and the stored sign-in stays untouched.
 func TestClient_RefreshOfASupersededSessionStoresNothing(t *testing.T) {
 	t.Parallel()
 	var redemptions atomic.Int32
@@ -560,10 +543,6 @@ func TestClient_RefreshOfASupersededSessionStoresNothing(t *testing.T) {
 	}
 }
 
-// Under the lock the stored pair decides, not the one held: read without the lock, that
-// can pair a rotation's tokens with the expiry before it, while another process's write
-// has reached the keychain and not yet credentials.json. Neither refresh may rotate a
-// token nobody refused, or that has not expired.
 func TestClient_DecidesFromTheStoredPair(t *testing.T) {
 	t.Parallel()
 	var redemptions atomic.Int32
@@ -595,9 +574,6 @@ func TestClient_DecidesFromTheStoredPair(t *testing.T) {
 	}
 }
 
-// A token endpoint that never answers holds the credential lock no longer than the
-// refresh's budget of retries: the refresh ends the sign-in, and the next writer takes the
-// lock at once.
 func TestClient_RefreshOfAHungEndpointLetsTheLockGo(t *testing.T) {
 	shortRetries(t, time.Second, 100*time.Millisecond)
 	hung := make(chan struct{})
@@ -629,9 +605,6 @@ func TestClient_RefreshOfAHungEndpointLetsTheLockGo(t *testing.T) {
 	}
 }
 
-// A refresh waits for the credential lock longer than its request timeout: a healthy
-// holder may keep it through its own exchange and keychain writes, and the refresh behind
-// it then takes the pair as that holder left it.
 func TestClient_RefreshWaitsOutAHolderPastTheRequestTimeout(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -667,9 +640,6 @@ func TestClient_RefreshWaitsOutAHolderPastTheRequestTimeout(t *testing.T) {
 	}
 }
 
-// A caller waits for this process's refresh slot only as long as its own context allows.
-// A sibling that holds the slot while it waits minutes for the credential lock must not
-// hold it up.
 func TestClient_RefreshWaitFollowsTheCallersContext(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -682,8 +652,6 @@ func TestClient_RefreshWaitFollowsTheCallersContext(t *testing.T) {
 		ExpiresAt: time.Now().Add(-time.Hour)}
 	client := newTestClient(t, srv.URL, expired, "")
 
-	// Another process holds the credential lock. It lets go when the test is done, or
-	// after a few seconds, so a caller stuck behind the sibling fails rather than hangs.
 	release, held, holder := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	go func() {
 		holder <- auth.Locked(t.Context(), client.dir, func(*auth.Tx) error {
@@ -725,9 +693,6 @@ func TestClient_RefreshWaitFollowsTheCallersContext(t *testing.T) {
 	}
 }
 
-// A credential the file indexes but whose keychain item is missing, perhaps only for a
-// moment, is not a sign-out. The refresh must fail without redeeming anything: a rotation
-// it could not store would leave a spent refresh token in the store.
 func TestClient_RefreshRefusesAnIndexedCredentialWithoutTokens(t *testing.T) {
 	t.Parallel()
 	var redemptions atomic.Int32
@@ -739,7 +704,6 @@ func TestClient_RefreshRefusesAnIndexedCredentialWithoutTokens(t *testing.T) {
 	expired := &auth.Credential{AccessToken: "mir_cli_stale", RefreshToken: "mir_clr_stale", SessionID: "session-1",
 		ExpiresAt: time.Now().Add(-time.Hour)}
 	client := newTestClient(t, srv.URL, expired, "")
-	// The keychain item auth keeps for the default profile's sign-in.
 	if err := secret.Delete(client.dir, "user-credential/"+config.DefaultProfile); err != nil {
 		t.Fatalf("the credential's keychain item: %v", err)
 	}

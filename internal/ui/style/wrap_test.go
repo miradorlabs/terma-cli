@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// Wrap breaks at spaces within the width, never inside a quoted command, and not at all
-// without a width.
 func TestWrap(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

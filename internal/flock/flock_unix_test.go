@@ -54,7 +54,6 @@ func TestTryLockReportsAHeldLockAsBusy(t *testing.T) {
 	if _, err := TryLock(path); !IsBusy(err) {
 		t.Fatalf("a held lock should be busy, got %v", err)
 	}
-	// The two entry points exclude each other: they are one lock.
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
 	if _, err := Lock(ctx, path); !errors.Is(err, context.DeadlineExceeded) {
@@ -68,7 +67,6 @@ func TestTryLockReportsAHeldLockAsBusy(t *testing.T) {
 	again()
 }
 
-// TryLock never follows a planted link to lock or create a file elsewhere.
 func TestTryLockRefusesASymlink(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -85,7 +83,6 @@ func TestTryLockRefusesASymlink(t *testing.T) {
 	}
 }
 
-// Locked creates the file's directory and runs one caller at a time.
 func TestLockedSerializesItsCallers(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "new", "state.json")
@@ -111,8 +108,6 @@ func TestLockedSerializesItsCallers(t *testing.T) {
 	}
 }
 
-// A waiter whose lock file is removed while it waits locks the file the path names
-// afterwards, so it still excludes whoever opens the path next.
 func TestLockFollowsARemovedLockFile(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
@@ -128,7 +123,7 @@ func TestLockFollowsARemovedLockFile(t *testing.T) {
 		}
 		got <- unlock
 	}()
-	time.Sleep(20 * time.Millisecond) // the waiter has opened the file
+	time.Sleep(20 * time.Millisecond)
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}

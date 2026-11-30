@@ -108,8 +108,6 @@ func appendUsageAttrs(attrs []*commonpb.KeyValue, u *ompUsage) []*commonpb.KeyVa
 	if u == nil {
 		return attrs
 	}
-	// OMP's live exporter sums non-cached input + cacheRead + cacheWrite into
-	// gen_ai.usage.input_tokens (telemetry.ts:applyUsageAttributes).
 	inputTotal := u.Input + u.CacheRead + u.CacheWrite
 	total := u.TotalTokens
 	if total == 0 {
@@ -205,8 +203,6 @@ func userContentToOtelParts(raw json.RawMessage) ([]ompOtelPart, bool) {
 				hasContent = true
 			}
 		case "image":
-			// Omit raw base64 bytes so image prompts never exceed OTLP size limits while
-			// adapter/omp still counts image-only prompts via type=="blob".
 			parts = append(parts, ompOtelPart{Type: "blob", Modality: "image", MimeType: blk.MimeType})
 			hasContent = true
 		}
@@ -264,8 +260,6 @@ func buildOmpToolResultJSON(rawContent, rawDetails json.RawMessage, details *omp
 		if len(trimmedDetails) <= ompMaxRawDetails {
 			out["details"] = json.RawMessage(trimmedDetails)
 		} else if details != nil {
-			// Project only small structured fields (keeping meta.source when present) when
-			// raw details exceed the size cap.
 			projected := *details
 			projected.Meta = nil
 			if len(details.Meta) > 0 {
@@ -321,9 +315,6 @@ func assistantSpanTimes(msg *ompMessage, entryTS time.Time) (start, end time.Tim
 			start = end
 		}
 	} else if msg.Timestamp > 0 {
-		// In pi-ai / OMP, msg.Timestamp is stamped at stream creation (request start) while
-		// entryTS is written at persistence. Start at msg.Timestamp and cap end at entryTS so
-		// timelines stay ordered while never projecting past subsequent tool results.
 		start = time.UnixMilli(msg.Timestamp).UTC()
 		end = start
 		if dur > 0 {

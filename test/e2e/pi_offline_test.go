@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// PiSession's choice of the start a run announced: only a start later than every one seen
-// before the run is new, and of two the earlier is the run's.
 func TestStartAfter(t *testing.T) {
 	at := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	start := func(session string, d time.Duration) Event {

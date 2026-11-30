@@ -9,7 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// Commander's two columns, wrapped; an option whose head is too long for its column; notes.
 const commanderHelp = `Usage: claude [options] [command] [prompt]
 
 Claude Code - starts an interactive session by default, use -p/--print for
@@ -36,7 +35,6 @@ Commands:
                                         installation
 `
 
-// clap's long form: names a line, the description below it, notes in brackets.
 const clapHelp = `Run Codex non-interactively
 
 Usage: codex exec [OPTIONS] [PROMPT]
@@ -131,8 +129,6 @@ func TestItemizeClap(t *testing.T) {
 	}
 }
 
-// A narrower terminal wraps a description elsewhere: no change. A new allowed value, a moved
-// default and a removed flag are each one.
 func TestCLIChanges(t *testing.T) {
 	wrapped := map[string]string{"exec --help": clapHelp}
 	narrow := map[string]string{"exec --help": `Run Codex non-interactively

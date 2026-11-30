@@ -15,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// antigravityPayload is a recorded agy payload with the workspace substituted.
 func antigravityPayload(root, event string, extra string) string {
 	common := `"artifactDirectoryPath":"/home/dev/.gemini/antigravity-cli/brain/6ac5e722-b53c-4798-8cc5-9d1d035b68da","conversationId":"6ac5e722-b53c-4798-8cc5-9d1d035b68da","modelName":"gemini-3.8-flash-high","transcriptPath":"/home/dev/.gemini/antigravity-cli/brain/6ac5e722-b53c-4798-8cc5-9d1d035b68da/.system_generated/logs/transcript_full.jsonl","workspacePaths":["` + hookruntest.InJSON(root) + `"]`
 	_ = event
@@ -46,7 +45,6 @@ func TestAntigravityConversationIsStampedOnItsCommit(t *testing.T) {
 		}
 	}
 
-	// Turn one: a fresh conversation announces itself on its first invocation only.
 	run(preInvocation, antigravityPayload(root, "PreInvocation", `"initialNumSteps":1,"invocationNum":0`))
 	run(preInvocation, antigravityPayload(root, "PreInvocation", `"initialNumSteps":3,"invocationNum":1`))
 	starts := 0
@@ -65,12 +63,9 @@ func TestAntigravityConversationIsStampedOnItsCommit(t *testing.T) {
 	hookruntest.WriteFile(t, root, "hello.txt", "hello\n")
 	run(postToolUse, antigravityPayload(root, "PostToolUse", `"error":"","stepIdx":2,"toolCall":{"args":{"CodeContent":"hello","Description":"Create hello.txt","Overwrite":true,"TargetFile":"`+hookruntest.InJSON(filepath.Join(root, "hello.txt"))+`","toolAction":"Creating file","toolSummary":"Create hello.txt"},"name":"write_to_file"}`))
 	run(postToolUse, antigravityPayload(root, "PostToolUse", `"error":"","stepIdx":4,"toolCall":{"args":{"AllowMultiple":false,"EndLine":1,"Instruction":"Change hello to goodbye","ReplacementContent":"goodbye","StartLine":1,"TargetContent":"hello","TargetFile":"`+hookruntest.InJSON(filepath.Join(root, "hello.txt"))+`","toolAction":"Editing file","toolSummary":"Update hello.txt"},"name":"replace_file_content"}`))
-	// A read is not an edit, and a file outside the repository is not ours.
 	run(postToolUse, antigravityPayload(root, "PostToolUse", `"error":"","stepIdx":6,"toolCall":{"args":{"AbsolutePath":"`+hookruntest.InJSON(filepath.Join(root, "hello.txt"))+`"},"name":"view_file"}`))
-	// Absolute on every OS: on Windows /etc/hosts is relative, and would land in the repository.
 	outside := filepath.Join(t.TempDir(), "hosts")
 	run(postToolUse, antigravityPayload(root, "PostToolUse", `"error":"","stepIdx":7,"toolCall":{"args":{"TargetFile":"`+hookruntest.InJSON(outside)+`"},"name":"write_to_file"}`))
-	// Spooled drains, so the steps' events are read once.
 	stepEvents := hookruntest.Spooled(t, sp)
 	touched := 0
 	for _, e := range stepEvents {
@@ -84,8 +79,6 @@ func TestAntigravityConversationIsStampedOnItsCommit(t *testing.T) {
 	if touched != 2 {
 		t.Fatalf("expected two files-touched events (write, replace), got %d", touched)
 	}
-	// Every step is a tool call — the read and the write outside the repository too —
-	// keyed on agy's own step index and placed in the turn it belongs to.
 	var calls []map[string]any
 	for _, e := range stepEvents {
 		if e.Name == semconv.TermaToolCallEvent {
@@ -106,7 +99,6 @@ func TestAntigravityConversationIsStampedOnItsCommit(t *testing.T) {
 			t.Errorf("call %d reports a duration agy never gave: %v", i, c)
 		}
 	}
-	// What a call was given is content and never travels.
 	for _, e := range stepEvents {
 		if e.Name != semconv.TermaToolCallEvent {
 			continue
@@ -117,7 +109,6 @@ func TestAntigravityConversationIsStampedOnItsCommit(t *testing.T) {
 			}
 		}
 	}
-	// An edit's files-touched event carries the call's ids: the same step, not a second call.
 	for _, e := range stepEvents {
 		if e.Name == semconv.TermaFilesTouchedEvent && (e.Attrs[semconv.TermaTurnIDKey] != "turn-1" || !strings.HasPrefix(e.Attrs[semconv.GenAIToolCallIDKey].(string), "step-")) {
 			t.Errorf("files touched is not tied to its call: %v", e.Attrs)
@@ -136,7 +127,6 @@ func TestAntigravityConversationIsStampedOnItsCommit(t *testing.T) {
 			}
 		}
 	}
-	// (The turn's start was observed too — sequence 1 — and drained with the session start.)
 	if observations != 2 || stop == nil {
 		t.Fatalf("expected PostInvocation and Stop observations, got %d", observations)
 	}
@@ -172,8 +162,6 @@ func TestAntigravityConversationIsStampedOnItsCommit(t *testing.T) {
 	}
 }
 
-// A turn in a resumed or continuing conversation refreshes the active session without
-// announcing a second start, and what a later turn writes is still stamped on its commit.
 func TestAntigravityLaterTurnsRefreshWithoutRestarting(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	ctx := context.Background()
@@ -201,7 +189,6 @@ func TestAntigravityLaterTurnsRefreshWithoutRestarting(t *testing.T) {
 			}
 		}
 	}
-	// The continuing conversation still owns what it writes, so a commit of it is stamped.
 	hookruntest.WriteFile(t, root, "b.txt", "x\n")
 	if err := postToolUse(ctx, env(antigravityPayload(root, "PostToolUse", `"error":"","stepIdx":2,"toolCall":{"args":{"CodeContent":"x","TargetFile":"`+hookruntest.InJSON(filepath.Join(root, "b.txt"))+`"},"name":"write_to_file"}`))); err != nil {
 		t.Fatal(err)
@@ -238,8 +225,6 @@ func TestAntigravityHandlersIgnoreBadInputAndStillAck(t *testing.T) {
 	}
 }
 
-// agy sets the conversation in the hook's environment as well as the payload; a
-// payload that omits it still finds its session.
 func TestAntigravityConversationFallsBackToTheEnvironment(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
@@ -260,8 +245,6 @@ func TestAntigravityConversationFallsBackToTheEnvironment(t *testing.T) {
 	}
 }
 
-// A turn is named by where it began, from a recording of two turns of one resumed
-// conversation.
 func TestAntigravityTurnsAreNamedByWhereTheyBegan(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	ctx := context.Background()
@@ -273,7 +256,6 @@ func TestAntigravityTurnsAreNamedByWhereTheyBegan(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A step before terma has seen any turn begin: reported, and placed in no turn.
 	run(postToolUse, `"error":"","stepIdx":0,"toolCall":{"args":{},"name":"view_file"}`)
 
 	run(preInvocation, `"initialNumSteps":1,"invocationNum":0`)
@@ -311,7 +293,6 @@ func TestAntigravityTurnsAreNamedByWhereTheyBegan(t *testing.T) {
 	}
 }
 
-// A PostToolUse with a step but no toolCall still leaves as a call, without arguments.
 func TestAntigravityPostToolUseWithoutAToolCall(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(1)
@@ -327,7 +308,6 @@ func TestAntigravityPostToolUseWithoutAToolCall(t *testing.T) {
 	}
 }
 
-// A payload naming neither a tool nor a step is not a call terma can describe.
 func TestAntigravityToolCallNeedsANameOrAStep(t *testing.T) {
 	t.Parallel()
 	if _, ok := antigravityToolCallAttrs(&antigravityHookInput{}, "turn-1", nil); ok {
@@ -345,16 +325,15 @@ func TestAntigravityToolCallNeedsANameOrAStep(t *testing.T) {
 func TestAntigravityEditedPaths(t *testing.T) {
 	t.Parallel()
 	cases := map[string][]string{
-		`{"name":"write_to_file","args":{"TargetFile":"/w/a.go","CodeContent":"x"}}`:       {"/w/a.go"},
-		`{"name":"multi_replace_file_content","args":{"TargetFile":"/w/b.go"}}`:            {"/w/b.go"},
-		`{"name":"str_replace_editor","args":{"command":"str_replace","path":"/w/c.py"}}`:  {"/w/c.py"},
-		`{"name":"str_replace_editor","args":{"command":"view","path":"/w/c.py"}}`:         nil,
-		`{"name":"view_file","args":{"AbsolutePath":"/w/a.go"}}`:                           nil,
-		`{"name":"run_command","args":{"CommandLine":"sed -i s/a/b/ /w/a.go","Cwd":"/w"}}`: nil,
-		`{"name":"notebook_edit","args":{"notebook_path":"/w/n.ipynb"}}`:                   {"/w/n.ipynb"},
-		`{"name":"delete_file","args":{"TargetFile":"/w/old.go"}}`:                         {"/w/old.go"},
-		`{"name":"write_to_file","args":{"TargetFile":""}}`:                                nil,
-		// agy 1.5.13's own tools.
+		`{"name":"write_to_file","args":{"TargetFile":"/w/a.go","CodeContent":"x"}}`:                                        {"/w/a.go"},
+		`{"name":"multi_replace_file_content","args":{"TargetFile":"/w/b.go"}}`:                                             {"/w/b.go"},
+		`{"name":"str_replace_editor","args":{"command":"str_replace","path":"/w/c.py"}}`:                                   {"/w/c.py"},
+		`{"name":"str_replace_editor","args":{"command":"view","path":"/w/c.py"}}`:                                          nil,
+		`{"name":"view_file","args":{"AbsolutePath":"/w/a.go"}}`:                                                            nil,
+		`{"name":"run_command","args":{"CommandLine":"sed -i s/a/b/ /w/a.go","Cwd":"/w"}}`:                                  nil,
+		`{"name":"notebook_edit","args":{"notebook_path":"/w/n.ipynb"}}`:                                                    {"/w/n.ipynb"},
+		`{"name":"delete_file","args":{"TargetFile":"/w/old.go"}}`:                                                          {"/w/old.go"},
+		`{"name":"write_to_file","args":{"TargetFile":""}}`:                                                                 nil,
 		`{"id":"call_1","name":"write_file","args":{"Content":"x","Overwrite":true,"Path":"/w/d.txt"}}`:                     {"/w/d.txt"},
 		`{"id":"call_2","name":"edit_file","args":{"Path":"/w/d.txt","Replacement":"y","Target":"x"}}`:                      {"/w/d.txt"},
 		`{"id":"call_3","name":"read_file","args":{"Path":"/w/d.txt"}}`:                                                     nil,
@@ -373,7 +352,6 @@ func TestAntigravityEditedPaths(t *testing.T) {
 	}
 }
 
-// The reader refuses a payload past the bound by name.
 func TestReaderRefusesOversizedInput(t *testing.T) {
 	t.Setenv(antigravityConversationEnv, "")
 	if _, err := readAntigravityInput(strings.NewReader(`{"conversationId":"valid"}`)); err != nil {
@@ -385,9 +363,6 @@ func TestReaderRefusesOversizedInput(t *testing.T) {
 	}
 }
 
-// antigravity1513Payload is a payload agy 1.5.13 sent, recorded through `terma setup`'s
-// hooks and scrubbed: the common fields every hook gets since 1.5.4, with the prompt in
-// lastUserInput.
 func antigravity1513Payload(root, event, extra string) string {
 	const id = "c85c4a14-b449-4d7f-8d65-38a4a6acf178"
 	return `{"artifactDirectoryPath":"/home/dev/.gemini/antigravity-cli/brain/` + id + `","conversationId":"` + id + `","cwd":"` + hookruntest.InJSON(root) +
@@ -395,9 +370,6 @@ func antigravity1513Payload(root, event, extra string) string {
 		`/.system_generated/logs/transcript_full.jsonl","workspacePaths":["` + hookruntest.InJSON(root) + `"],` + extra + `}`
 }
 
-// agy 1.5.13 through the machine-wide hooks: each runs in ~/.gemini/config, outside any
-// repository, so the payload's cwd places the session; write_file and edit_file name the
-// file by Path; a failed read is a failed step; and the commit is stamped.
 func TestAntigravity1513ConversationThroughMachineWideHooks(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	ctx := context.Background()
@@ -422,11 +394,9 @@ func TestAntigravity1513ConversationThroughMachineWideHooks(t *testing.T) {
 	run(postToolUse, antigravity1513Payload(root, "PostToolUse", `"error":"","stepIdx":3,"toolCall":{"args":{"CommandLine":"cat agy-live.txt","IsDaemon":false,"WaitMsBeforeAsync":5000,"toolSummary":"Read agy-live.txt contents"},"id":"call_15193050319603992998","name":"run_command"}`))
 	run(postInvocation, antigravity1513Payload(root, "PostInvocation", `"initialNumSteps":4,"invocationNum":1`))
 	run(stop, antigravity1513Payload(root, "Stop", `"continuationActive":false,"error":"","executionNum":0,"fullyIdle":true,"terminationReason":"NO_TOOL_CALL"`))
-	// A later turn: an edit, then a read that fails.
 	run(preInvocation, antigravity1513Payload(root, "PreInvocation", `"initialNumSteps":6,"invocationNum":0`))
 	hookruntest.WriteFile(t, root, "agy-live.txt", "second turn\n")
 	run(postToolUse, antigravity1513Payload(root, "PostToolUse", `"error":"","stepIdx":8,"toolCall":{"args":{"Path":"`+hookruntest.InJSON(file)+`","Replacement":"second turn","Target":"first turn"},"id":"call_7055438953673328586","name":"edit_file"}`))
-	// An edit that fails changes nothing, so it claims no file.
 	hookruntest.WriteFile(t, root, "other.txt", "mine\n")
 	run(postToolUse, antigravity1513Payload(root, "PostToolUse", `"error":"target content not found","stepIdx":11,"toolCall":{"args":{"Path":"`+hookruntest.InJSON(filepath.Join(root, "other.txt"))+`","Replacement":"x","Target":"absent"},"id":"call_2","name":"edit_file"}`))
 	run(postToolUse, antigravity1513Payload(root, "PostToolUse", `"error":"file does not exist","stepIdx":13,"toolCall":{"args":{"Path":"`+hookruntest.InJSON(filepath.Join(root, "missing-agy-file.txt"))+`"},"id":"call_3430319919917972303","name":"read_file"}`))
@@ -477,23 +447,18 @@ func TestAntigravity1513ConversationThroughMachineWideHooks(t *testing.T) {
 	}
 }
 
-// The payload's cwd, the agent's working directory, wins over the workspace: a session in
-// a subfolder of one workspace, or with --add-dir, is placed where agy runs it.
 func TestAntigravityPayloadSessionPrefersCwd(t *testing.T) {
 	t.Parallel()
 	s, ok := Agent{}.PayloadSession([]byte(`{"conversationId":"c1","cwd":"/w/sub","workspacePaths":["/w","/other"]}`))
 	if !ok || s.ID != "c1" || s.Cwd != "/w/sub" {
 		t.Fatalf("PayloadSession = %+v, %v", s, ok)
 	}
-	// agy before 1.5.4 sends no cwd.
 	s, ok = Agent{}.PayloadSession([]byte(`{"conversationId":"c1","workspacePaths":["/w"]}`))
 	if !ok || s.Cwd != "/w" {
 		t.Fatalf("PayloadSession without cwd = %+v, %v", s, ok)
 	}
 }
 
-// With hooks off, or terma torn down while a session runs, every hook still answers with
-// the {} agy expects.
 func TestAntigravityAnswersWithHooksOff(t *testing.T) {
 	t.Parallel()
 	off := Agent{}.WhenHooksOff()
@@ -508,8 +473,6 @@ func TestAntigravityAnswersWithHooksOff(t *testing.T) {
 	}
 }
 
-// A payload without its conversation id takes it from ANTIGRAVITY_CONVERSATION_ID, as the
-// handlers do.
 func TestAntigravityPayloadSessionFallsBackToTheEnvironment(t *testing.T) {
 	t.Setenv(antigravityConversationEnv, "env-conversation")
 	s, ok := Agent{}.PayloadSession([]byte(`{"cwd":"/w"}`))

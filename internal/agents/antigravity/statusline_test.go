@@ -21,7 +21,6 @@ import (
 	"github.com/tailscale/hujson"
 )
 
-// agySettings is the shape agy 1.5.13 writes its settings in.
 const agySettings = "{\n  \"trustedWorkspaces\": [\n    \"/home/dev/repo\"\n  ]\n}"
 
 func statusLineHome(t *testing.T) (Agent, string) {
@@ -50,7 +49,6 @@ func statusLineOf(t *testing.T, path string) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// agy reads it as JSONC.
 	std, err := hujson.Standardize(b)
 	var doc map[string]any
 	if err == nil {
@@ -112,8 +110,6 @@ func TestAntigravityStatusLineWithoutASettingsFileLeavesNone(t *testing.T) {
 	}
 }
 
-// The developer's own status line keeps running behind terma's, its options kept; once agy
-// has changed something else in the file, teardown puts back their member alone.
 func TestAntigravityStatusLineWrapsTheDevelopersOwn(t *testing.T) {
 	a, path := statusLineHome(t)
 	own := `{"type": "command", "command": "~/bin/my-line --short", "padding": 1}`
@@ -133,7 +129,6 @@ func TestAntigravityStatusLineWrapsTheDevelopersOwn(t *testing.T) {
 		t.Fatalf("state %+v", st)
 	}
 
-	// agy trusts a new folder meanwhile.
 	b, _ := os.ReadFile(path)
 	writeSettings(t, path, strings.Replace(string(b), `"trustedWorkspaces": []`, `"trustedWorkspaces": ["/home/dev/new"]`, 1))
 	if restored, err := a.RemoveStatusLine(); err != nil || !restored {
@@ -145,8 +140,6 @@ func TestAntigravityStatusLineWrapsTheDevelopersOwn(t *testing.T) {
 	}
 }
 
-// A status line the developer switched off draws nothing of theirs: terma's stacks under
-// agy's own, and teardown switches theirs back off.
 func TestAntigravityStatusLineSwitchedOff(t *testing.T) {
 	a, path := statusLineHome(t)
 	own := `{"command":"my-line","enabled":false}`
@@ -166,8 +159,6 @@ func TestAntigravityStatusLineSwitchedOff(t *testing.T) {
 	}
 }
 
-// A status line the developer replaced after setup is theirs: teardown leaves it, and
-// doctor says terma's was replaced.
 func TestAntigravityStatusLineReplacedIsLeftAlone(t *testing.T) {
 	a, path := statusLineHome(t)
 	writeSettings(t, path, agySettings)
@@ -186,7 +177,6 @@ func TestAntigravityStatusLineReplacedIsLeftAlone(t *testing.T) {
 	}
 }
 
-// olderInstall makes the file what an older terma wrote: its command, and a record of it.
 func olderInstall(t *testing.T, a Agent, path string) {
 	t.Helper()
 	if _, err := a.InstallStatusLine(); err != nil {
@@ -221,8 +211,6 @@ func TestAntigravityStatusLineRefreshRewritesAnOlderCommand(t *testing.T) {
 	}
 }
 
-// A refresh after something else changed the file never lets teardown put the old file
-// back over that change.
 func TestAntigravityStatusLineRefreshKeepsOtherChanges(t *testing.T) {
 	a, path := statusLineHome(t)
 	writeSettings(t, path, agySettings)
@@ -241,8 +229,6 @@ func TestAntigravityStatusLineRefreshKeepsOtherChanges(t *testing.T) {
 	}
 }
 
-// Teardown runs for every agent: an agy settings file terma never wrapped, even a broken
-// one, is left alone and stops nothing.
 func TestAntigravityStatusLineTeardownIgnoresAFileItNeverWrapped(t *testing.T) {
 	a, path := statusLineHome(t)
 	writeSettings(t, path, `{"statusLine": "not an object"`)
@@ -307,7 +293,6 @@ func TestAntigravityStatusLineSpoolsPlanQuotaAndAccountOnChange(t *testing.T) {
 			t.Errorf("account[%q] = %v, want %v", k, account[0].Attrs[k], want)
 		}
 	}
-	// Nothing of the payload's content, paths or display names leaves.
 	for _, e := range events {
 		for k, v := range e.Attrs {
 			if s, ok := v.(string); ok && (strings.Contains(s, root) || strings.Contains(s, "Flash")) {
@@ -316,7 +301,6 @@ func TestAntigravityStatusLineSpoolsPlanQuotaAndAccountOnChange(t *testing.T) {
 		}
 	}
 
-	// A redraw that changed nothing spools nothing; a used bucket does.
 	if _, code := render(payload, ""); code != 0 {
 		t.Fatalf("no renderer: code %d", code)
 	}
@@ -329,8 +313,6 @@ func TestAntigravityStatusLineSpoolsPlanQuotaAndAccountOnChange(t *testing.T) {
 	}
 }
 
-// A redraw under another terma sign-in queues the plan, quota and account again for that
-// account, even within the heartbeat (issue #176).
 func TestAntigravityStatusLineQueuesAgainUnderAnotherAccount(t *testing.T) {
 	root, stateDir, sp := hookruntest.Project(t)
 	payload := statusLinePayload(t, root)
@@ -365,8 +347,6 @@ func TestAntigravityStatusLineQueuesAgainUnderAnotherAccount(t *testing.T) {
 	}
 }
 
-// Before the first prompt agy has no conversation yet: the payload names none, and terma
-// has nothing to file the plan under.
 func TestAntigravityStatusLineBeforeTheConversationSpoolsNothing(t *testing.T) {
 	root, stateDir, sp := hookruntest.Project(t)
 	payload := strings.ReplaceAll(statusLinePayload(t, root), "6db6b4cf-dcf8-445c-baff-a3e4f649d8ce", "")
@@ -380,7 +360,6 @@ func TestAntigravityStatusLineBeforeTheConversationSpoolsNothing(t *testing.T) {
 	}
 }
 
-// With hooks off the renderer still draws, and nothing is captured.
 func TestAntigravityStatusLineHooksOffStillRenders(t *testing.T) {
 	root, stateDir, _ := hookruntest.Project(t)
 	var out bytes.Buffer
@@ -390,8 +369,6 @@ func TestAntigravityStatusLineHooksOffStillRenders(t *testing.T) {
 	}
 }
 
-// agy draws nothing of a status line set "enabled": false: setup switches terma's back on,
-// and teardown still puts back the file as it was before setup.
 func TestAntigravityStatusLineSetupSwitchesTermasBackOn(t *testing.T) {
 	a, path := statusLineHome(t)
 	writeSettings(t, path, agySettings)
@@ -420,9 +397,6 @@ func TestAntigravityStatusLineSetupSwitchesTermasBackOn(t *testing.T) {
 	}
 }
 
-// A settings file terma cannot read is left alone when it no longer holds terma's
-// command, so teardown and setup for another agent go on; one that still does names the
-// file in its error.
 func TestAntigravityStatusLineUnreadableFileAfterSetup(t *testing.T) {
 	a, path := statusLineHome(t)
 	writeSettings(t, path, agySettings)
@@ -446,8 +420,6 @@ func TestAntigravityStatusLineUnreadableFileAfterSetup(t *testing.T) {
 	}
 }
 
-// A settings file teardown cannot read at all keeps the record: the wrap may still be in
-// it, with the developer's own status line behind it.
 func TestAntigravityStatusLineUnreadableFileKeepsTheRecord(t *testing.T) {
 	a, path := statusLineHome(t)
 	writeSettings(t, path, agySettings)
@@ -469,8 +441,6 @@ func TestAntigravityStatusLineUnreadableFileKeepsTheRecord(t *testing.T) {
 	}
 }
 
-// agy reads its settings as JSONC: comments and trailing commas stay through setup, and
-// teardown puts the file back byte for byte, or keeps them when only the member goes back.
 func TestAntigravityStatusLineKeepsJSONC(t *testing.T) {
 	a, path := statusLineHome(t)
 	jsonc := "{\n  // folders agy trusts\n  \"trustedWorkspaces\": [\n    \"/home/dev/repo\", // mine\n  ],\n}\n"
@@ -489,7 +459,6 @@ func TestAntigravityStatusLineKeepsJSONC(t *testing.T) {
 		t.Fatalf("not restored byte for byte:\n%s", b)
 	}
 
-	// Changed by agy since setup: only the member goes, the comments stay.
 	if _, err := a.InstallStatusLine(); err != nil {
 		t.Fatal(err)
 	}
@@ -505,8 +474,6 @@ func TestAntigravityStatusLineKeepsJSONC(t *testing.T) {
 	}
 }
 
-// A comment just before the settings' closing brace stays through setup and teardown,
-// on one line with what it follows or in an empty object.
 func TestAntigravityStatusLineKeepsACommentBeforeTheClosingBrace(t *testing.T) {
 	for _, content := range []string{
 		`{"other":true /* keep */}`,
@@ -523,7 +490,6 @@ func TestAntigravityStatusLineKeepsACommentBeforeTheClosingBrace(t *testing.T) {
 			if !strings.Contains(string(b), "keep") || statusLineOf(t, path)["command"] != antigravityStatusLineCommand("") {
 				t.Fatalf("after install:\n%s", b)
 			}
-			// Teardown after another change, so only the member goes back.
 			writeSettings(t, path, strings.Replace(string(b), "{", "{\"agy\": 1,", 1))
 			if _, err := a.RemoveStatusLine(); err != nil {
 				t.Fatal(err)
@@ -535,10 +501,6 @@ func TestAntigravityStatusLineKeepsACommentBeforeTheClosingBrace(t *testing.T) {
 	}
 }
 
-// On a routed machine the quota is stamped with the team routing sends the checkout to, as
-// the account event beside it is: one that names no destination is dropped at delivery
-// (no_destination). The snapshot is keyed on that route, so a redraw that changed nothing
-// queues nothing, and the same snapshot routed to another team is new to that team.
 func TestAntigravityStatusLineRoutesQuotaAndKeysItOnTheRoute(t *testing.T) {
 	root, stateDir, sp := hookruntest.Project(t)
 	sp.Bind(routedAccount)

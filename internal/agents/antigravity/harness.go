@@ -13,8 +13,6 @@ import (
 
 var agyVersionRE = regexp.MustCompile(`\d+\.\d+(\.\d+)?`)
 
-// detections are the agy binaries already asked for their version, by path and file: doctor
-// and setup ask once per agy, however many hooks they judge.
 var detections sync.Map
 
 func detect(ctx context.Context) harness.Detection {

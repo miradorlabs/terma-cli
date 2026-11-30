@@ -54,7 +54,6 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 	}
 	account := auth.AccountKey(f.srv.URL, "u-1")
 
-	// Set a stale single-team policy on config.json to prove routed flush skips refreshOnce.
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
 		p.Team = "team-old-single"
 	}); err != nil {
@@ -114,7 +113,6 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 			Name: semconv.TermaToolCallEvent, Repository: config.Repository{Origin: "github.com/beta/lib"},
 			Profile: config.DefaultProfile, Enrollment: enr["team-b"],
 		},
-		// Destination-less event: must drop and count as no_destination, exiting ExitIncomplete.
 		spool.Event{
 			Name: semconv.TermaCommitEvent, Repository: config.Repository{Origin: "github.com/acme/app"},
 			Profile: config.DefaultProfile,

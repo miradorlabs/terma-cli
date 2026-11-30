@@ -7,9 +7,6 @@ import (
 	"strings"
 )
 
-// codexNormalizeCwd turns a recorded working directory (possibly a file:// URL) into a
-// path. A relative result is taken against fallback when there is one, since
-// CommandExecution and FileChange items can record a cwd relative to the session's.
 func codexNormalizeCwd(raw, fallback string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -24,11 +21,6 @@ func codexNormalizeCwd(raw, fallback string) string {
 	return s
 }
 
-// fileURLPath returns the path a file:// URL names, as the operating system writes it.
-// On Unix that is the URL's path, host ignored. On Windows (windows true) the slashes
-// turn to backslashes, a drive URL (file:///C:/x) loses the slash before its drive
-// letter, and a host other than localhost makes a UNC path (\\host\share\x). It never
-// reads runtime.GOOS itself, so both forms can be tested on any machine.
 func fileURLPath(raw string, windows bool) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Path == "" {

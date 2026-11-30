@@ -19,7 +19,7 @@ func TestPolicyBlocksCodexReplyCapture(t *testing.T) {
 	for _, mode := range []string{config.ModeRepo, config.ModeGlobal} {
 		for _, rule := range []string{"prompts", "agent"} {
 			if mode == config.ModeGlobal && rule == "agent" {
-				continue // global mode collects every agent's sessions
+				continue
 			}
 			t.Run(mode+"/"+rule, func(t *testing.T) {
 				env := fundingEnv(t)
@@ -42,8 +42,6 @@ func TestPolicyBlocksCodexReplyCapture(t *testing.T) {
 	}
 }
 
-// delivered is what the spool's delivery, under env's config directory, sends of events
-// under the team's policy when they leave, asking Codex's own consent as the command line does.
 func delivered(env hookrun.Env, events []spool.Event) []spool.Event {
 	r := delivery.Router{ConfigDir: env.ConfigDir, Consent: func(_ string, c hookrun.Consent) bool { return repliesConsented(c) }}
 	var out []spool.Event
@@ -55,9 +53,6 @@ func delivered(env hookrun.Env, events []spool.Event) []spool.Event {
 	return out
 }
 
-// The team's policy alone decides what Codex's hook events carry when they leave. They
-// reach the spool, not the relay, so the hooks record them whole and delivery withholds
-// what the policy does not collect.
 func TestTeamPolicyWithholdsCodexHookContent(t *testing.T) {
 	for label, team := range map[string]config.Policy{
 		"prompts and tool content off": {Mode: config.ModeRepo},

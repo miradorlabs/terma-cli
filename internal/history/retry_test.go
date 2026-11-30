@@ -13,7 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// rejectingServer answers 400 to every request whose body does not contain accept.
 func rejectingServer(t *testing.T, accept string) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +28,6 @@ func rejectingServer(t *testing.T, accept string) *httptest.Server {
 	return srv
 }
 
-// numberedSessions returns n sessions in repo, s-01 first, each with one prompt naming it.
 func numberedSessions(repo string, n int, now time.Time) *stubHistorySource {
 	src := &stubHistorySource{source: "claude", segments: map[string][]agents.HistorySegment{}}
 	for i := 1; i <= n; i++ {
@@ -51,8 +49,6 @@ func newlyFailed(sum Summary) []string {
 	return ids
 }
 
-// After five sessions in a row that the server rejects, the route stops with a team issue
-// that names --retry-failed, and the sessions after them are not marked failed.
 func TestRouteStopsAfterConsecutiveRejections(t *testing.T) {
 	t.Parallel()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
@@ -79,7 +75,6 @@ func TestRouteStopsAfterConsecutiveRejections(t *testing.T) {
 	}
 }
 
-// A session the server accepts resets the count of rejections in a row.
 func TestAcceptedSessionResetsRejectionCount(t *testing.T) {
 	t.Parallel()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
@@ -90,7 +85,6 @@ func TestAcceptedSessionResetsRejectionCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// s-01, s-02 fail; s-03 is accepted; s-04 to s-08 fail and stop the route before s-09.
 	if got := newlyFailed(sum); len(got) != 7 || sum.SentSessions != 1 {
 		t.Errorf("failed %v, sent %d; want 7 failed and 1 sent", got, sum.SentSessions)
 	}
@@ -99,8 +93,6 @@ func TestAcceptedSessionResetsRejectionCount(t *testing.T) {
 	}
 }
 
-// A session that failed in an earlier run is skipped without --retry-failed, and sent and
-// marked done with it; dry run plans it only with the flag.
 func TestRetryFailedSendsPreviouslyFailedSession(t *testing.T) {
 	t.Parallel()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")

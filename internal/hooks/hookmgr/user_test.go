@@ -19,8 +19,6 @@ func TestUserHookCommandShape(t *testing.T) {
 	}
 }
 
-// The managed files an organization deploys hold every one of terma's hooks, each
-// calling terma through $HOME, and parse as the agents read them.
 func TestManagedConfig(t *testing.T) {
 	t.Parallel()
 	cmd := ManagedHookCommand("$HOME/.local/bin/terma")
@@ -57,7 +55,6 @@ func TestWindowsHookCommandShape(t *testing.T) {
 			t.Fatalf("a Windows command made from %q", other)
 		}
 	}
-	// Only an unquoted absolute interpreter leads the line.
 	for _, bad := range []string{`C:\Program Files\cmd.exe`, `C:\W%x%\cmd.exe`, `C:\Jo's\cmd.exe`, `C:\{w}\cmd.exe`, `cmd.exe`, `\\srv\share\cmd.exe`} {
 		if _, ok := WindowsHookCommand(bad, UserHookCommand(terma)("codex-stop")); ok {
 			t.Fatalf("a Windows command led by %q", bad)
@@ -76,8 +73,6 @@ func TestSystemCmd(t *testing.T) {
 	}
 }
 
-// TermaPaths reads back the executables UserHookCommand put into a file, quoting and JSONC
-// comments included, and nothing from a command terma did not write.
 func TestTermaPaths(t *testing.T) {
 	t.Parallel()
 	odd := "/opt/it's terma/bin/terma"

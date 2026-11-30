@@ -29,12 +29,8 @@ const (
 
 var ompFilenameRe = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z_(.+)\.jsonl$`)
 
-// SourceSystem is the platform's source_system identifier for OMP sessions.
 func (Agent) SourceSystem() string { return ompSourceSystem }
 
-// ompSessionsDirs returns the session roots OMP stores per-project transcripts in:
-// <ompAgentDir>/sessions (honouring PI_CODING_AGENT_DIR and PI_CONFIG_DIR) plus
-// $XDG_DATA_HOME/omp/sessions when PI_CODING_AGENT_DIR is unset and XDG_DATA_HOME is set.
 func ompSessionsDirs() ([]string, error) {
 	dir, err := ompAgentDir()
 	if err != nil {
@@ -52,11 +48,6 @@ func ompSessionsDirs() ([]string, error) {
 	return roots, nil
 }
 
-// DiscoverHistory lists local OMP transcripts under <ompAgentDir>/sessions (default
-// ~/.omp/agent/sessions) and $XDG_DATA_HOME/omp/sessions when XDG_DATA_HOME is set.
-// Subagent companion transcripts under <parent-stem>/<agent>.jsonl (and nested subagents
-// below them) are attached as ExtraPaths on their root parent session; forks and
-// continuations live as sibling top-level files and stay independent sessions.
 func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOptions) ([]agents.HistoryFile, error) {
 	sessionsDirs, err := ompSessionsDirs()
 	if err != nil {
@@ -149,8 +140,6 @@ func (Agent) DiscoverHistory(ctx context.Context, opts agents.HistoryDiscoverOpt
 					CompanionReadError: subErr,
 				})
 			}
-			// Discover orphaned subagent transcripts whose parent .jsonl was deleted so history
-			// upload fails closed on them instead of silently dropping or re-parenting them.
 			for _, ent := range entries {
 				if err := ctx.Err(); err != nil {
 					return nil, err
@@ -192,10 +181,6 @@ type ompSessionHeader struct {
 	ContinuationOf string `json:"continuationOf"`
 }
 
-// findOmpSubagents recursively discovers companion subagent transcripts inside stemDir
-// whose header's parentSession points to parentPath, returning them sorted parent-before-child,
-// every watched directory, any non-matching .jsonl files already present in those directories,
-// the latest modification time, and the first unreadable path if any.
 func findOmpSubagents(ctx context.Context, parentPath, parentID, stemDir string) (paths, watchDirs, seenWatch []string, latest time.Time, readErr string) {
 	watchDirs = []string{stemDir}
 	var walk func(curParent, curParentID, curDir string, depth int)
@@ -242,8 +227,6 @@ func findOmpSubagents(ctx context.Context, parentPath, parentID, stemDir string)
 				continue
 			}
 			if hdr.Type != "session" || !session.ValidID(hdr.ID) {
-				// Incomplete or non-session file: do not exempt in seenWatch so recheck
-				// treats a freshly-started subagent transcript as active.
 				continue
 			}
 			if !matchesParentSession(subPath, curParent, curParentID, hdr.ParentSession, runtime.GOOS == "windows") {
@@ -264,8 +247,6 @@ func findOmpSubagents(ctx context.Context, parentPath, parentID, stemDir string)
 				}
 			}
 		}
-		// If an intermediate subagent transcript was deleted while a nested subdirectory
-		// still holds grandchild transcripts (or cannot be read), fail closed on the parent.
 		for _, ent := range entries {
 			if ctx.Err() != nil {
 				return
@@ -327,8 +308,6 @@ func findOrphanOmpSubagents(ctx context.Context, expectedParent, dir, missingPar
 	return out
 }
 
-// peekOmpSessionHeader reads the leading lines of an OMP transcript (skipping any optional
-// fixed-width first-line title slot) and returns its session header.
 func peekOmpSessionHeader(path string) (ompSessionHeader, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -359,9 +338,6 @@ func peekOmpSessionHeader(path string) (ompSessionHeader, error) {
 	return ompSessionHeader{}, nil
 }
 
-// ReadHistory converts an OMP transcript (and any companion subagent transcripts) into
-// OTLP trace segments (matching OMP's live @oh-my-pi/pi-agent-core spans) plus supplemental
-// terma-cli log records (session titles, subagent starts, and confirmed file touches).
 func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	p := newOmpHistoryParser(file.SessionID, opts.IncludeSupplemental, emit)
 	pathToID := map[string]string{}

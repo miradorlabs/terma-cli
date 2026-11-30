@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// pathRig is a collected checkout, a second collected one, an excluded one, an excluded clone
-// nested in the collected one, a folder of the collected one, and a folder in no repository.
 type pathRig struct {
 	collected, other, excluded, nested, sub, none string
 	pol                                           config.Policy
@@ -44,8 +42,6 @@ func newPathRig(t *testing.T) pathRig {
 	return g
 }
 
-// Which checkout owns a path, judged by the policy: collected, excluded, in none, or not
-// placed. Where gitx places a path is its own test (gitx.TestPlaceFS).
 func TestAntigravityPathOwner(t *testing.T) {
 	g := newPathRig(t)
 	link := filepath.Join(g.collected, "into-excluded")
@@ -71,16 +67,11 @@ func TestAntigravityPathOwner(t *testing.T) {
 			t.Errorf("%s: owner %d, want %d", tc.name, got, tc.want)
 		}
 	}
-	// Global mode collects every checkout.
 	if got := newAntigravityPaths(hookrun.Env{Policy: config.Policy{Mode: config.ModeGlobal}}, nil).owner("", filepath.Join(g.excluded, "file.txt")); got != ownerCollected {
 		t.Errorf("global mode: owner %d", got)
 	}
 }
 
-// A call of one of agy's own file and folder tools is judged by the paths under its keys:
-// refused when one is in a checkout the policy does not collect, or cannot be placed. A file in
-// no repository is shown; a folder there is refused outside global mode. Every tool and key of
-// the table is checked, and arguments terma cannot judge are refused.
 func TestAntigravityJudgesAgysOwnFileAndFolderTools(t *testing.T) {
 	g := newPathRig(t)
 	link := filepath.Join(g.collected, "into-excluded")
@@ -92,7 +83,6 @@ func TestAntigravityJudgesAgysOwnFileAndFolderTools(t *testing.T) {
 		want       bool
 	}
 	for name, tool := range antigravityPathTools {
-		// at is what the tool names in dir: the folder itself, or its file.
 		at := func(dir string) string {
 			if tool.folder {
 				return dir
@@ -146,9 +136,6 @@ func TestAntigravityJudgesAgysOwnFileAndFolderTools(t *testing.T) {
 	}
 }
 
-// A decision, not a gap: terma judges no other tool's arguments, an MCP tool's, a shell
-// command's or one it has never seen, whatever they name. Claude Code's and Codex's tools are
-// not checked either; their content goes under the session's consent.
 func TestAntigravityOtherToolsAreNotJudgedAsClaudeCodesAndCodexsAreNot(t *testing.T) {
 	g := newPathRig(t)
 	for _, c := range otherToolCalls(filepath.Join(g.excluded, "file.txt")) {
@@ -162,8 +149,6 @@ func TestAntigravityOtherToolsAreNotJudgedAsClaudeCodesAndCodexsAreNot(t *testin
 	}
 }
 
-// otherToolCalls are calls of tools outside antigravityPathTools whose arguments name path in
-// ways a table tool's would be refused for; the last has no arguments.
 func otherToolCalls(path string) []string {
 	q := `"` + hookruntest.InJSON(path) + `"`
 	return []string{
@@ -175,7 +160,6 @@ func otherToolCalls(path string) []string {
 	}
 }
 
-// argsJSON is v as a call's arguments.
 func argsJSON(t *testing.T, v any) json.RawMessage {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -185,9 +169,6 @@ func argsJSON(t *testing.T, v any) json.RawMessage {
 	return b
 }
 
-// The reader judges a call line's calls by name and arguments: one refused call refuses the
-// line, and a line of other tools is never refused, an argument-less one included. With no
-// rule to judge by, any call is refused.
 func TestAntigravityCallsRefused(t *testing.T) {
 	g := newPathRig(t)
 	refuses := func(name string, args json.RawMessage) bool {
@@ -223,8 +204,6 @@ func TestAntigravityCallsRefused(t *testing.T) {
 	}
 }
 
-// Content goes only when every workspace is in a checkout the policy collects: a second
-// workspace in an excluded checkout, or outside git, stops it; global mode collects both.
 func TestAntigravityWorkspacesMustAllBeCollected(t *testing.T) {
 	g := newPathRig(t)
 	collected := func(pol config.Policy, cwd string, workspaces ...string) bool {
@@ -243,7 +222,6 @@ func TestAntigravityWorkspacesMustAllBeCollected(t *testing.T) {
 		{"no list: the cwd", g.collected, nil, true},
 		{"no list, the cwd excluded", g.excluded, nil, false},
 		{"a relative entry", g.collected, []string{"."}, false},
-		// A removed clone nested in a collected checkout is not judged by the checkout above it.
 		{"a workspace that does not exist", g.collected, []string{g.collected, filepath.Join(g.collected, "vendor", "removed")}, false},
 		{"no list, the cwd removed", filepath.Join(g.collected, "removed"), nil, false},
 		{"a file", g.collected, []string{filepath.Join(g.collected, "file.txt")}, false},
@@ -255,15 +233,12 @@ func TestAntigravityWorkspacesMustAllBeCollected(t *testing.T) {
 	if !collected(config.Policy{Mode: config.ModeGlobal}, g.collected, g.collected, g.none) {
 		t.Error("global mode withheld a workspace outside git")
 	}
-	// A workspace outside git alone: not collected in repository mode, collected in global
-	// mode, as a session outside git is.
 	if collected(g.pol, g.none, g.none) {
 		t.Error("repository mode collected a workspace outside git")
 	}
 	if !collected(config.Policy{Mode: config.ModeGlobal}, g.none, g.none) {
 		t.Error("global mode withheld a lone workspace outside git")
 	}
-	// A link in a collected checkout to a folder of an excluded one is judged where it leads.
 	sub := filepath.Join(g.excluded, "sub")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
@@ -277,9 +252,6 @@ func TestAntigravityWorkspacesMustAllBeCollected(t *testing.T) {
 	}
 }
 
-// Where a path's checkout cannot be trusted, it is unresolved: a path that starts with "~",
-// and every path with GIT_DIR in the hook's environment, so no workspace is collected then,
-// global mode or not, and no call of a table tool is shown.
 func TestAntigravityPathOwnerFailsClosed(t *testing.T) {
 	g := newPathRig(t)
 	for _, tc := range []struct {

@@ -5,16 +5,11 @@ import (
 	"strings"
 )
 
-// The two public catalogs: models.dev (an open, community-kept catalog) and OpenRouter (a
-// router whose model list says what it serves). Neither decides which models the reference
-// follows; each fills facts the vendor's pages leave out, and is named where it says one.
-
 const (
 	modelsDevURL  = "https://models.dev/api.json"
 	openRouterURL = "https://openrouter.ai/api/v1/models"
 )
 
-// modelsDev reads models.dev's catalog for every vendor the reference follows.
 func modelsDev(ctx context.Context, c *client) ([]observation, error) {
 	var cat map[string]struct {
 		Models map[string]struct {
@@ -88,8 +83,6 @@ func modelsDev(ctx context.Context, c *client) ([]observation, error) {
 	return out, nil
 }
 
-// openRouter reads OpenRouter's model list for every vendor the reference follows. Its
-// variants (claude-fable-5.2:batch) are its own, and left out.
 func openRouter(ctx context.Context, c *client) ([]observation, error) {
 	var list struct {
 		Data []struct {
@@ -182,7 +175,6 @@ func lower(ss []string) []string {
 	return out
 }
 
-// catalogs are the public catalogs, read once a run.
 var catalogs = []struct {
 	name string
 	read func(ctx context.Context, c *client) ([]observation, error)
@@ -191,7 +183,6 @@ var catalogs = []struct {
 	{"openrouter", openRouter},
 }
 
-// pageRead is a page and when it was read, for a source that keeps it.
 func pageRead(title, url, text string) Page {
 	return Page{Title: title, URL: url, Text: strings.TrimSpace(text) + "\n"}
 }

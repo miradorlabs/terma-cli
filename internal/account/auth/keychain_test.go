@@ -19,15 +19,12 @@ func credentialsFile(t *testing.T, dir string) string {
 	return string(data)
 }
 
-// rotated is session's sign-in after a refresh.
 func rotated(session string) *Credential {
 	c := sessionCredential(session)
 	c.AccessToken, c.RefreshToken = "access-rotated", "refresh-rotated"
 	return c
 }
 
-// Signing in puts the tokens in the keychain and only the index in the file, and a
-// refresh keeps them there.
 func TestTokensLiveInTheKeychain(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -66,8 +63,6 @@ func TestInsecureStorageKeepsTokensInTheFile(t *testing.T) {
 	}
 }
 
-// With no keychain to use, signing in falls back to the file, as gh does, and later
-// refreshes stay there.
 func TestNoKeychainFallsBackToTheFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -90,8 +85,6 @@ func TestNoKeychainFallsBackToTheFile(t *testing.T) {
 	}
 }
 
-// A refresh while the keychain is locked writes the rotated pair to the file, which a
-// reader prefers, so the rotation is never lost.
 func TestARefreshTheKeychainRefusesLandsInTheFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -108,8 +101,6 @@ func TestARefreshTheKeychainRefusesLandsInTheFile(t *testing.T) {
 	}
 }
 
-// A refresh the keychain refuses for this one item, while it takes others, lands in the
-// file too.
 func TestARefreshTheKeychainRefusesForItsItemLandsInTheFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -129,8 +120,6 @@ func TestARefreshTheKeychainRefusesForItsItemLandsInTheFile(t *testing.T) {
 	}
 }
 
-// A locked keychain is not a signed-out developer: nothing may read it as ErrNotLoggedIn
-// and drop the credential.
 func TestALockedKeychainIsNotSignedOut(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -174,8 +163,6 @@ func TestSigningOutRemovesTheKeychainItem(t *testing.T) {
 	}
 }
 
-// Signing in again returns the session it displaced with its tokens, read before the
-// new ones overwrote the item, so the caller can revoke it.
 func TestSigningInAgainReturnsTheDisplacedSessionsTokens(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -191,8 +178,6 @@ func TestSigningInAgainReturnsTheDisplacedSessionsTokens(t *testing.T) {
 	}
 }
 
-// Signing in with --insecure-storage moves keychain-held tokens to the file and takes the
-// item along, so nothing is left in the keychain for sign-out to miss.
 func TestInsecureStorageTakesTheKeychainItemAlong(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -213,8 +198,6 @@ func TestInsecureStorageTakesTheKeychainItemAlong(t *testing.T) {
 	}
 }
 
-// LoadIdentity answers who is signed in from the file alone: a locked keychain does not
-// hide the user.
 func TestLoadIdentityNeverReadsTheKeychain(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -228,8 +211,6 @@ func TestLoadIdentityNeverReadsTheKeychain(t *testing.T) {
 	}
 }
 
-// Moving keychain-held tokens to the file while the keychain is locked marks the item
-// left behind, and sign-out removes it once the keychain lets it go.
 func TestAnItemTheKeychainKeptIsRemovedAtSignOut(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -258,8 +239,6 @@ func TestAnItemTheKeychainKeptIsRemovedAtSignOut(t *testing.T) {
 	}
 }
 
-// A refresh the keychain refuses lands in the file and marks the old item it left; the
-// next refresh, with the keychain back, removes that item and clears the mark.
 func TestARefusedRefreshMarksTheItemItLeft(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -285,8 +264,6 @@ func TestARefusedRefreshMarksTheItemItLeft(t *testing.T) {
 	}
 }
 
-// A keychain write that times out may still land after the tokens went to the file: the
-// credential is marked, and sign-out removes whatever the write left.
 func TestATimedOutWriteIsCleanedUpAtSignOut(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -298,7 +275,6 @@ func TestATimedOutWriteIsCleanedUpAtSignOut(t *testing.T) {
 		t.Fatalf("a timed-out write must leave the tokens in the file, marked:\n%s", credentialsFile(t, dir))
 	}
 	unlock()
-	// The abandoned write lands late.
 	if err := secret.Set(dir, itemName(config.DefaultProfile), `{"access_token":"late"}`); err != nil {
 		t.Fatal(err)
 	}
@@ -310,8 +286,6 @@ func TestATimedOutWriteIsCleanedUpAtSignOut(t *testing.T) {
 	}
 }
 
-// With no keychain at all, nothing is marked: signing out of a file-only credential never
-// asks the keychain or reports a removal it could not make.
 func TestNoKeychainMarksNothing(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -324,8 +298,6 @@ func TestNoKeychainMarksNothing(t *testing.T) {
 	}
 }
 
-// Relocate moves every profile's tokens: into the file under insecure storage, and back
-// into the keychain without it.
 func TestRelocateMovesEveryCredential(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -366,8 +338,6 @@ func TestRelocateMovesEveryCredential(t *testing.T) {
 	}
 }
 
-// A relocation whose keychain write times out keeps the tokens in the file and marks the
-// item the write may yet fill, so nothing is left untracked.
 func TestADelayedRelocationKeepsItsMark(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -387,8 +357,6 @@ func TestADelayedRelocationKeepsItsMark(t *testing.T) {
 	}
 }
 
-// A sign-in that replaces another in the keychain, and whose file then fails to save, puts
-// the old tokens back: the file still indexes the old sign-in.
 func TestAFailedReplacementRestoresTheOldTokens(t *testing.T) {
 	dir := t.TempDir()
 	old := sessionCredential("old")
@@ -398,7 +366,6 @@ func TestAFailedReplacementRestoresTheOldTokens(t *testing.T) {
 	if StoredInFile(dir, config.DefaultProfile) {
 		t.Skip("no keychain to keep the tokens in")
 	}
-	// The file is read, the new tokens go to the keychain, and then the file's write fails.
 	write := writeCredentialFile
 	writeCredentialFile = func(string, []byte, os.FileMode) error { return errors.New("disk full") }
 	t.Cleanup(func() { writeCredentialFile = write })
@@ -412,9 +379,6 @@ func TestAFailedReplacementRestoresTheOldTokens(t *testing.T) {
 	}
 }
 
-// A read that finds one session's index beside another session's tokens, as a read between
-// a sign-in's keychain write and its file write would, takes no tokens: never one
-// session's identity with another's tokens.
 func TestAnIndexNeverPairsWithAnotherSessionsTokens(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -424,7 +388,6 @@ func TestAnIndexNeverPairsWithAnotherSessionsTokens(t *testing.T) {
 	if StoredInFile(dir, config.DefaultProfile) {
 		t.Skip("no keychain to keep the tokens in")
 	}
-	// The next sign-in's tokens are in the keychain; its index is not written yet.
 	if err := secret.Set(dir, itemName(config.DefaultProfile), `{"access_token":"access-b","refresh_token":"refresh-b","session_id":"b"}`); err != nil {
 		t.Fatal(err)
 	}

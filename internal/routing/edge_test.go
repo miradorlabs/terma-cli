@@ -10,7 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// An origin in any form a remote takes lands on the same key as the policy's entry.
 func TestOneNormaliserForEveryForm(t *testing.T) {
 	t.Parallel()
 	s := fixture(t, team("acme", "acme-platform", "github.com/acme/secret"), personal())
@@ -36,8 +35,6 @@ func TestOneNormaliserForEveryForm(t *testing.T) {
 	}
 }
 
-// Normalize is idempotent, so a key stored normalised compares equal to every reading of
-// it: `.GIT` strips like `.git`, and percent-encoding names no repository.
 func TestNormalizeIsIdempotent(t *testing.T) {
 	t.Parallel()
 	for _, form := range []string{
@@ -63,7 +60,6 @@ func TestNormalizeIsIdempotent(t *testing.T) {
 	}
 }
 
-// Blocked teams hold rather than pass on, and nothing malformed reaches personal.
 func TestRouteEdges(t *testing.T) {
 	t.Parallel()
 	t.Run("a blocked personal team holds what it collects", func(t *testing.T) {
@@ -94,8 +90,6 @@ func TestRouteEdges(t *testing.T) {
 	})
 }
 
-// Route compiles each team's entries once per state: a relay that routes many records
-// keeps one Router per state it loads.
 func BenchmarkRoute(b *testing.B) {
 	for _, n := range []int{10, 100, 500} {
 		s := State{Profile: "default", Account: testAccount}
@@ -122,7 +116,6 @@ func BenchmarkRoute(b *testing.B) {
 	}
 }
 
-// Normalize is idempotent.
 func FuzzNormalize(f *testing.F) {
 	for _, seed := range []string{
 		"git@github.com:acme/api.Git", "https://user:tok@github.com:443/acme/api.GIT/", "github.com/acme/a%3fb",
@@ -139,7 +132,6 @@ func FuzzNormalize(f *testing.F) {
 	})
 }
 
-// A team is selected only with its organization.
 func TestSelectNeedsAnOrganization(t *testing.T) {
 	t.Parallel()
 	s := &State{Profile: "default", Account: testAccount}
@@ -148,9 +140,6 @@ func TestSelectNeedsAnOrganization(t *testing.T) {
 	}
 }
 
-// An encoded wildcard is refused, a policy fetched for another
-// organization or environment never becomes a team's grant, and a 401 shows over a
-// suspension.
 func TestNoGrantFromEncodedEntriesOrForeignPolicies(t *testing.T) {
 	t.Parallel()
 	for _, raw := range []string{"github.com/acme/%2A", "github.com/acme%2F%2A", "github.com/acme/%61pi"} {
@@ -184,9 +173,6 @@ func TestNoGrantFromEncodedEntriesOrForeignPolicies(t *testing.T) {
 	}
 }
 
-// Ownership is strict, and holds for a loaded state as for Select and ApplyRefresh: a
-// policy without its organization and environment is no team's, since every fetch stamps
-// both (internal/policy). A wildcard is only an entry typed ending in `/*`.
 func TestOwnershipIsStrictEverywhere(t *testing.T) {
 	t.Parallel()
 	for _, raw := range []string{"github.com/acme/*.git", "github.com/acme/*/", "github.com/acme/*.GIT"} {

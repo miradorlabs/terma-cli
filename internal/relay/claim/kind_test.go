@@ -12,7 +12,6 @@ import (
 
 func repoAt(origin string) config.Repository { return config.Repository{Origin: origin} }
 
-// placed is a location-only placement: a kind and where, no project.
 func placed(kind Kind, origin, cwd string, pids ...int) Claim {
 	c := Claim{Kind: kind, Cwd: cwd, PIDs: pids}
 	if origin != "" {
@@ -30,8 +29,6 @@ func mustRead(t *testing.T, dir, sid string, now time.Time) Claim {
 	return c
 }
 
-// A placement with a kind may name a location alone, and the top level mirrors it; one
-// with neither a project nor a kind is still refused.
 func TestLocationOnlyPlacements(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -54,9 +51,6 @@ func TestLocationOnlyPlacements(t *testing.T) {
 	}
 }
 
-// samePlace compares the kind, the project and the repository, and outside git the
-// directory: another directory outside git is another place, another directory in a
-// checkout is the same one.
 func TestSamePlaceComparesTheLocation(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -82,8 +76,6 @@ func TestSamePlaceComparesTheLocation(t *testing.T) {
 	}
 }
 
-// A Mark is never read as a run outside git: its placement keeps no kind and no project,
-// and a location-only placement after it is another place.
 func TestAMarkIsNotOutsideGit(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -105,8 +97,6 @@ func TestAMarkIsNotOutsideGit(t *testing.T) {
 	}
 }
 
-// writeSpread writes n placements in distinct repositories, a minute apart from t0, for
-// pid 10, and returns the claim.
 func writeSpread(t *testing.T, dir, sid string, t0 time.Time, n int, kinds bool) Claim {
 	t.Helper()
 	for i := range n {
@@ -121,9 +111,6 @@ func writeSpread(t *testing.T, dir, sid string, t0 time.Time, n int, kinds bool)
 	return mustRead(t, dir, sid, t0.Add(time.Duration(n)*time.Minute))
 }
 
-// The claim records that it dropped a placement. With kinds, a record older than every
-// kept placement is then not covered, nor is one without a time; the records the kept
-// placements cover still are. A legacy claim reads as it always has.
 func TestEviction(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -144,7 +131,6 @@ func TestEviction(t *testing.T) {
 	if _, ok := c.At(10, time.Time{}); ok {
 		t.Fatal("a record without a time was covered after an eviction")
 	}
-	// The mark stays once set, through a write that evicts nothing.
 	latest := Claim{ProjectID: fmt.Sprintf("p%d", maxPlacements), Account: testAccount, Kind: KindRepository, Repository: repoAt(fmt.Sprintf("github.com/acme/r%d", maxPlacements)), PIDs: []int{11}}
 	if !Write(dir, "kinds", latest, t0.Add(time.Hour)) {
 		t.Fatal("a new process in the latest placement was not written")
@@ -165,8 +151,6 @@ func TestEviction(t *testing.T) {
 	}
 }
 
-// The first export can race the session's first hook: with nothing evicted, a record older
-// than every placement takes the earliest covering one.
 func TestFirstExportRacesItsHook(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -177,7 +161,6 @@ func TestFirstExportRacesItsHook(t *testing.T) {
 	if got, ok := c.At(10, t0.Add(-time.Second)); !ok || got.Kind != KindRepository {
 		t.Fatalf("the racing export = %+v, %v", got, ok)
 	}
-	// Another run's first records, in its own process, are its own too.
 	Write(dir, "s", placed(KindRepository, "github.com/acme/web", "/src/web", 20), t0.Add(2*time.Minute))
 	c = mustRead(t, dir, "s", t0)
 	if got, ok := c.At(20, t0.Add(30*time.Second)); !ok || got.Repository.Origin != "github.com/acme/web" {
@@ -185,8 +168,6 @@ func TestFirstExportRacesItsHook(t *testing.T) {
 	}
 }
 
-// A record without a time uses the latest placement only if nothing was evicted and every
-// placement covering it has one Kind and Repository.
 func TestUntimestampedRecords(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -203,7 +184,6 @@ func TestUntimestampedRecords(t *testing.T) {
 		t.Fatalf("a record without a time across two locations = %+v", got)
 	}
 
-	// Two runs in their own processes: a record's process alone places it.
 	Write(dir, "runs", placed(KindRepository, "github.com/acme/api", "/src/api", 10), t0)
 	Write(dir, "runs", placed(KindRepository, "github.com/acme/web", "/src/web", 20), t0.Add(time.Minute))
 	c := mustRead(t, dir, "runs", t0)
@@ -215,7 +195,6 @@ func TestUntimestampedRecords(t *testing.T) {
 	}
 }
 
-// A claim written as before kinds carries none of the new fields, byte for byte.
 func TestLegacyClaimsStayAsTheyWere(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -236,9 +215,6 @@ func TestLegacyClaimsStayAsTheyWere(t *testing.T) {
 	}
 }
 
-// A placement names the profile its hook routed under, and one under another profile is
-// another place: a record made before the switch keeps the profile it was placed under, one
-// made after takes the new one.
 func TestAPlacementNamesItsProfile(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -262,15 +238,11 @@ func TestAPlacementNamesItsProfile(t *testing.T) {
 			t.Errorf("At(%v) = %+v, want profile %s", at, got, want)
 		}
 	}
-	// An untimestamped record spanning a profile switch is not covered.
 	if got, ok := c.At(10, time.Time{}); ok {
 		t.Fatalf("untimed record across profile switch was covered: %+v", got)
 	}
 }
 
-// Location-only claims preserve #152's Account lane and subagent Parent across Write/At,
-// separate placements made under different accounts, and keep CatchAll separate from
-// Profile (never persisted to JSON).
 func TestKindClaimPreservesAccountParentAndCatchAll(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -282,7 +254,6 @@ func TestKindClaimPreservesAccountParentAndCatchAll(t *testing.T) {
 		t.Fatal("alice placement was not written")
 	}
 
-	// Same repo under Bob's account is a distinct placement; blank Parent keeps prev.Parent.
 	bob := placed(KindRepository, "github.com/acme/api", "/src/api", 10)
 	bob.Account, bob.Profile = "bbbbbbbbbbbbbbbb", "default"
 	if !Write(dir, "s", bob, t0.Add(time.Minute)) {
@@ -302,7 +273,6 @@ func TestKindClaimPreservesAccountParentAndCatchAll(t *testing.T) {
 	if got, ok := c.At(10, t0.Add(2*time.Minute)); !ok || got.Account != "bbbbbbbbbbbbbbbb" || got.Profile != "default" || got.Parent != "parent-sess" {
 		t.Fatalf("bob record At = %+v, %v", got, ok)
 	}
-	// An untimestamped record spanning an account switch is refused.
 	if got, ok := c.At(10, time.Time{}); ok {
 		t.Fatalf("untimed record across account switch was covered: %+v", got)
 	}

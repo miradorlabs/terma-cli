@@ -8,8 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// A key a failed run of a build saw as text, and its whole census only as a number, is not
-// withheld: the whole run's kinds replace the failed run's, and a failed run after adds none.
 func TestAWholeRunsKindsReplaceAFailedRuns(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	failed := map[string]bool{"codex\x000.164.0": true}
@@ -28,7 +26,6 @@ func TestAWholeRunsKindsReplaceAFailedRuns(t *testing.T) {
 			t.Errorf("%s: kinds %v, withheld %v", order, f.Kinds, f.withheld())
 		}
 	}
-	// Nor does a failed run of a newer build.
 	var cat Catalog
 	mergeFields(&cat, []e2e.FieldRow{number}, nil)
 	newer := field("0.165.0", "logs/codex.api_request", "attempt", "unclassified", day.Add(48*time.Hour))
@@ -38,8 +35,6 @@ func TestAWholeRunsKindsReplaceAFailedRuns(t *testing.T) {
 	}
 }
 
-// A failed run's class, and what the relay keeps, carry through: they are the terma under
-// test's answer, not the harness's, so a key it classified since is no longer withheld.
 func TestAFailedRunsClassCarriesThrough(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -52,9 +47,6 @@ func TestAFailedRunsClassCarriesThrough(t *testing.T) {
 	}
 }
 
-// A key's kinds follow the newest build a whole census saw it in, whatever order the runs came
-// in: an older build's whole census after a newer build's failed run, and one night's builds
-// written in string order (2.0.10 before 2.0.9).
 func TestKindsFollowTheNewestWholeBuildInAnyOrder(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	row := func(v string, n int, kinds ...string) e2e.FieldRow {

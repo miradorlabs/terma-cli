@@ -28,9 +28,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// TestHistoryUploadNeverEvictsLiveOutbox verifies that even when the shared live relay
-// outbox is already backlogged (upstream returning 503), running a multi-session history
-// upload never writes to the live outbox and causes zero live telemetry drops.
 func TestHistoryUploadNeverEvictsLiveOutbox(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -51,7 +48,6 @@ func TestHistoryUploadNeverEvictsLiveOutbox(t *testing.T) {
 	defer liveUpstream.Close()
 
 	reg := builtin.Agents("")
-	// Start a real live relay whose upstream is temporarily 503 so live parts sit in the outbox.
 	r := relay.New(relay.Options{
 		Dir:         outboxDir,
 		Token:       "relay-tok",
@@ -73,7 +69,6 @@ func TestHistoryUploadNeverEvictsLiveOutbox(t *testing.T) {
 	relaySrv := httptest.NewServer(r.Handler())
 	defer relaySrv.Close()
 
-	// Push 5 live exports into the relay outbox while upstream is returning 503.
 	for i := range 5 {
 		liveMsg := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
 			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
@@ -112,7 +107,6 @@ func TestHistoryUploadNeverEvictsLiveOutbox(t *testing.T) {
 		t.Fatal("expected live outbox files queued while upstream returns 503")
 	}
 
-	// Now run a history upload with sizable payloads in the same stateDir.
 	var histMu sync.Mutex
 	histPosts := 0
 	histUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -164,7 +158,6 @@ func TestHistoryUploadNeverEvictsLiveOutbox(t *testing.T) {
 		t.Fatalf("history upload sent=%d posts=%d, want 2/2", sum.SentSessions, histPosts)
 	}
 
-	// Verify live outbox had zero evictions/drops and zero extra files written by history upload.
 	outboxFilesAfter := countFiles(t, outboxDir)
 	if outboxFilesAfter != outboxFilesBefore {
 		t.Errorf("live outbox file count changed during history upload: before=%d after=%d", outboxFilesBefore, outboxFilesAfter)

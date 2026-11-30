@@ -57,9 +57,8 @@ func TestCursorOrderedTurnSnapshots(t *testing.T) {
 		cursorRun(t, env, "beforeSubmitPrompt", turn, private)
 		cursorRun(t, env, "afterAgentResponse", turn, private)
 		cursorRun(t, env, "stop", turn, private)
-		cursorRun(t, env, "stop", turn, private) // Adjacent duplicate only.
+		cursorRun(t, env, "stop", turn, private)
 	}
-	// Account/usage disappearance must replace the prior observation, not carry it forward.
 	cursorRun(t, env, "stop", "turn-b", map[string]any{"user_email": nil, "status": "aborted"})
 	evs := cursorObservations(t, env.Spool)
 	if len(evs) != 7 {
@@ -169,7 +168,6 @@ func TestCursorPendingReplayKeepsIdentity(t *testing.T) {
 	if err = json.Unmarshal(b, &state); err != nil {
 		t.Fatal(err)
 	}
-	// Simulate a crash after append but before acknowledging the checkpoint.
 	state.Pending = &original
 	b, _ = json.Marshal(state)
 	if err = os.WriteFile(path, b, 0o600); err != nil {
@@ -211,8 +209,6 @@ func TestCursorFailedAppendIsRecoveredBeforeNextTurn(t *testing.T) {
 	}
 }
 
-// A checkpointed observation keeps the account that collected it: retried after someone
-// else signed in, it still leaves only under its own.
 func TestCursorPendingKeepsItsAccount(t *testing.T) {
 	env := testEnv(t)
 	badDir := t.TempDir()
@@ -236,8 +232,6 @@ func TestCursorPendingKeepsItsAccount(t *testing.T) {
 	}
 }
 
-// One collected under a server key stays no person's: retried once a person has signed in,
-// it is still not theirs.
 func TestCursorPendingOfNoPersonStaysNoPersons(t *testing.T) {
 	env := testEnv(t)
 	badDir := t.TempDir()

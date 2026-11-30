@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// maxConsecutiveRejections is how many sessions in a row the server may reject on a route
-// before the rest of that route waits for the next run.
 const maxConsecutiveRejections = 5
 
 type preAttemptStopError struct {
@@ -51,8 +49,6 @@ func uploadOneSession(
 		report(sessionEvent(ProgressSessionSkipped, b, sp, reason))
 	}
 
-	// Re-stat transcript and spawn-family files right before reading so a session resumed
-	// while earlier routes were draining is never uploaded mid-write or marked done early.
 	preSnap, statSkip := statSessionFiles(sp.file, sp.companions)
 	if statSkip != "" {
 		skipped(statSkip)
@@ -64,7 +60,6 @@ func uploadOneSession(
 		return false, nil
 	}
 
-	// Recheck live routing state and team policy before reading and preparing segments.
 	freshState, freshTeam, skipReason, reasonDetail, ok, fatalErr := recheckRouteTeam(opts, b.team.EnrollmentID, now)
 	if fatalErr != nil {
 		return true, fatalErr
@@ -113,8 +108,6 @@ func uploadOneSession(
 		return nil
 	}
 
-	// Stream segments into one bounded <= maxReqBytes OTLP chunk at a time,
-	// recording in_progress immediately before the first POST.
 	markedInProgress := false
 	var stateSaveErr error
 	totalRecs := 0
@@ -211,7 +204,6 @@ func uploadOneSession(
 			if err := markSessionFailed(opts.StateDir, st, b, sp, perm, nowFn(), report, sum); err != nil || perm.Status == 0 {
 				return err != nil, err
 			}
-			// A server that rejects session after session will likely reject the rest too.
 			if b.rejected++; b.rejected >= maxConsecutiveRejections {
 				reason := fmt.Sprintf("the server rejected %d sessions in a row (last: %s); fix the cause and run `terma history upload --retry-failed`", b.rejected, perm.Reason)
 				return stopRouteWithIssue(b, remaining-1, SkipSendFailed, reason, BlockPhaseUpload, report, sum), nil
@@ -241,8 +233,6 @@ func uploadOneSession(
 		return false, nil
 	}
 
-	// Re-stat right before marking done: if the user resumed the session while we were
-	// uploading it, keep it in_progress so later turns are never skipped.
 	postSnap, statSkip := statSessionFiles(sp.file, sp.companions)
 	if statSkip != "" {
 		skipped(statSkip)
@@ -253,7 +243,6 @@ func uploadOneSession(
 		return false, nil
 	}
 
-	// Move to done ONLY after every request succeeded with zero rejected records.
 	st.MarkDone(sp.file.SourceSystem, sp.file.SessionID, nowFn(), totalRecs, totalBytes)
 	if err := SaveState(opts.StateDir, *st); err != nil {
 		return true, fmt.Errorf("save history state: %w", err)
@@ -268,9 +257,6 @@ func uploadOneSession(
 	return false, nil
 }
 
-// changedWithin reports whether files changed at mod are still within window of now. A
-// zero window counts nothing as changed within it, a modification time in the future
-// included.
 func changedWithin(now, mod time.Time, window time.Duration) bool {
 	return window > 0 && now.Sub(mod) < window
 }

@@ -18,7 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/project"
 )
 
-// Routed parts live under <dir>/.teams/@<account>/<enrollment>/<tool>/<name>.pb.
 const teamsDir, maxHeader = ".teams", 64 << 10
 
 var errCorruptHeader = errors.New("corrupt team header")
@@ -127,8 +126,6 @@ func pruneEmptyUp(dir string, levels int) {
 	}
 }
 
-// PurgeOldOutbox deletes pre-cutover parts outside .teams/ under dir, leaves .teams/ untouched,
-// and records dropped records in losses.json under "no_destination".
 func PurgeOldOutbox(dir string, now time.Time) (int, error) {
 	o, dropped := outbox{dir: dir}, 0
 	routes, err := o.routes()

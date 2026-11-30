@@ -6,15 +6,11 @@ import (
 	"testing"
 )
 
-// The real thing: TERMA_SOURCELINK_LIVE=1 reads a release of each harness from GitHub (into
-// DefaultDir, or TERMA_SOURCELINK_CACHE) and finds names and a passage of its prompt that
-// release is known to hold. Run with -v to see what it found. Normal runs read no network.
-
 type liveCase struct {
 	harness, version string
-	needles          []string // each named somewhere in the build's code
-	text             string   // a passage of a prompt the build holds
-	textIn           string   // the file that holds it
+	needles          []string
+	text             string
+	textIn           string
 }
 
 var liveCases = []liveCase{
@@ -31,7 +27,6 @@ var liveCases = []liveCase{
 	{
 		harness: "gemini", version: "0.66.0",
 		needles: []string{"gemini_cli.api_request", "gemini_cli.tool_call", "read_file", "run_shell_command", "GEMINI_API_KEY"},
-		// As the build sends it: the template literal's escaped backticks read as backticks.
 		text: "# Core Mandates\n\n## Security & System Integrity\n- **Credential Protection:** Never log, print, or commit " +
 			"secrets, API keys, or sensitive credentials. Rigorously protect `.env` files, `.git`, and system configuration " +
 			"folders.\n- **Source Control:** Do not stage or commit changes unless specifically requested by the user.",
@@ -49,14 +44,12 @@ var liveCases = []liveCase{
 	{
 		harness: "hermes", version: "0.22.7",
 		needles: []string{"HERMES_HOME", "terminal", "read_file"},
-		// Concatenated Python strings, their escaped quotes read as quotes.
 		text: "You are Hermes Agent, built by Nous Research. Be direct: match the length of your reply to the weight of " +
 			"the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, " +
 			"what's verified, and what's left, never a replay of the process. No filler (\"Great question,\" \"I'd be happy " +
 			"to\"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see.",
 		textIn: "agent/prompt_builder.py",
 	},
-	// A build from before Hermes tagged by version, read at its date's tag.
 	{harness: "hermes", version: "0.20.4", needles: []string{"HERMES_HOME"}},
 	{
 		harness: "pi", version: "1.5.0",
@@ -126,8 +119,6 @@ func TestLiveSources(t *testing.T) {
 				t.Logf("prompt passage: %s", r.URL)
 				in = in || r.Path == c.textIn
 			}
-			// Codex keeps the passage word for word in each of three models' prompts, which
-			// tie, so the file that holds it need not be first.
 			if !in || len(refs) > 0 && !s.holds(refs[0].Path) {
 				t.Errorf("the prompt passage is in %s: %+v", c.textIn, refs)
 			}

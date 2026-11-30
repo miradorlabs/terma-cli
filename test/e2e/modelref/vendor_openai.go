@@ -11,18 +11,12 @@ import (
 	"time"
 )
 
-// OpenAI. Its docs serve a page as Markdown with .md appended. The models index links each
-// model's page; a model is one the reference follows where its page says it reads text and
-// writes text through the Responses or Chat Completions API (not an embedding, image, voice or
-// moderation model).
-
 var openAI = &vendor{
 	id: "openai", name: "OpenAI",
 	docsURL:      "https://developers.openai.com/api/docs/models",
 	changelogURL: "https://developers.openai.com/api/docs/changelog",
 	changelogMD:  "https://developers.openai.com/api/docs/changelog.md",
 	changelogDate: func(h string, level int, st *dateState) string {
-		// "## November, 2026" sets the year; "### Nov 5" is a day of it.
 		switch level {
 		case 2:
 			if d := isoDate(strings.ReplaceAll(h, ",", "")); d != "" {
@@ -65,7 +59,6 @@ func openAIDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 		url := openAIDocsBase + p
 		text, err := c.text(ctx, url+".md")
 		if errors.Is(err, errNotFound) {
-			// Linked and not there (yet, or for now): listed still, as it was.
 			out = append(out, observation{source: "openai-docs", vendor: "openai", id: path.Base(p), url: url, listed: true, stale: true})
 			continue
 		}
@@ -77,7 +70,6 @@ func openAIDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 			out = append(out, o)
 		}
 	}
-	// What is going away, when, and what to use instead.
 	dep := openAIDocsBase + "/api/docs/deprecations"
 	text, err := c.text(ctx, dep+".md")
 	if errors.Is(err, errNotFound) {
@@ -91,13 +83,11 @@ func openAIDocs(ctx context.Context, c *client, now time.Time) ([]observation, e
 
 var (
 	reOpenAIModelID = regexp.MustCompile("(?m)^Model ID: `([^`]+)`")
-	// The levels run to the sentence's end, which may wrap: no level has a full stop in it.
 	reOpenAIEffort  = regexp.MustCompile("`reasoning\\.effort` supports ([^.]+)\\.")
 	reOpenAITitle   = regexp.MustCompile(`(?m)^# (.+)$`)
 	reOpenAITagline = regexp.MustCompile(`(?m)^> ([^\n]+)$`)
 )
 
-// openAIPage reads a model's page; ok false for a model the reference does not follow.
 func openAIPage(text, url string) (observation, bool) {
 	f := map[string]any{}
 	id := ""
@@ -201,7 +191,6 @@ func openAIPage(text, url string) (observation, bool) {
 		docs: map[string]Page{"overview": pageRead("Model page", url, text)}}, true
 }
 
-// openAIAPI reads GET /v1/models: the ids the key may use and when each was created.
 func openAIAPI(ctx context.Context, c *client, key string) ([]observation, error) {
 	var list struct {
 		Data []map[string]any `json:"data"`
@@ -219,8 +208,6 @@ func openAIAPI(ctx context.Context, c *client, key string) ([]observation, error
 		if n, ok := m["created"].(float64); ok && n > 0 {
 			f[factReleasedAt] = time.Unix(int64(n), 0).UTC().Format(time.DateOnly)
 		}
-		// The API lists every model the key may use, embeddings and images too: only a model
-		// its docs list is followed (listed false), and this fills what the docs leave out.
 		out = append(out, observation{source: "openai-api", vendor: "openai", id: id,
 			url: "https://api.openai.com/v1/models/" + id, facts: f, listing: m})
 	}

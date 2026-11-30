@@ -177,8 +177,6 @@ func TestDiffClassifies(t *testing.T) {
 	}
 }
 
-// A section only one snapshot has is not compared: an older build captured before a capture
-// existed did not lack what the newer one shows.
 func TestDiffSkipsSectionsOnlyOneHas(t *testing.T) {
 	a := &Snapshot{Harness: "codex", Version: "0.1.0", Support: &refdiff.Support{Status: "supported"}}
 	b := &Snapshot{Harness: "codex", Version: "0.1.1", Support: &refdiff.Support{Status: "supported"}, Tools: []any{map[string]any{"name": "shell"}}}
@@ -195,8 +193,6 @@ func TestChangelogSections(t *testing.T) {
 	}
 }
 
-// Two nights: the first publishes one build, the second a newer one; the diff between them
-// is written, the first build's snapshot kept, the indexes say both.
 func TestPublishTwoNights(t *testing.T) {
 	dir := t.TempDir()
 	first := night{now: time.Date(2026, 11, 3, 5, 0, 0, 0, time.UTC), profiles: []e2e.Profile{claudeProfile("1.0.0", "Be brief.", []string{"Bash"}, "a-2025", "")},
@@ -242,7 +238,6 @@ func TestPublishTwoNights(t *testing.T) {
 	if err != nil || !strings.Contains(string(md), "Be briefer.") {
 		t.Errorf("prompt markdown = %s, %v", md, err)
 	}
-	// A build arriving between two published ones replaces their diff with two.
 	third := night{now: time.Date(2026, 11, 5, 5, 0, 0, 0, time.UTC), profiles: []e2e.Profile{claudeProfile("1.0.0-rc.1", "Be brief!", []string{"Bash"}, "a-2025", "")}}
 	third.profiles[0].Version = "1.0.1-rc.1"
 	if _, err := publish(dir, third, options{}); err != nil {
@@ -258,8 +253,6 @@ func TestPublishTwoNights(t *testing.T) {
 	}
 }
 
-// A build a run set out to capture and captured nothing of is published, partial, so the
-// hourly check does not take it for new again; a later capture fills it in.
 func TestAttemptedBuildIsPublished(t *testing.T) {
 	dir := t.TempDir()
 	n := night{now: time.Now(), attempted: []buildID{{"codex", "0.200.0"}}}
@@ -286,8 +279,6 @@ func TestAttemptedBuildIsPublished(t *testing.T) {
 	}
 }
 
-// A capture that fails again takes nothing new, so the build's captured_at stays; its
-// attempted_at is the last attempt's, which the frequent check waits from before it tries again.
 func TestEveryAttemptIsStamped(t *testing.T) {
 	dir := t.TempDir()
 	first := time.Date(2026, 11, 12, 6, 0, 0, 0, time.UTC)
@@ -307,8 +298,6 @@ func TestEveryAttemptIsStamped(t *testing.T) {
 	}
 }
 
-// A job of the run that did not finish (a platform's capture) leaves the build partial, though
-// another job captured it whole; a later whole run makes it whole.
 func TestUnfinishedJobLeavesTheBuildPartial(t *testing.T) {
 	dir := t.TempDir()
 	id := buildID{"claude", "1.0.0"}
@@ -334,8 +323,6 @@ func TestUnfinishedJobLeavesTheBuildPartial(t *testing.T) {
 	}
 }
 
-// A build's signature is published with its binary, and its certificate's revocation reads as
-// a notable change; when it was checked does not.
 func TestSigningChange(t *testing.T) {
 	sig := func(status string, at time.Time) json.RawMessage {
 		data, _ := json.Marshal(map[string]any{"format": "developer-id", "team_id": "2DC432GLL2", "status": status, "checked_at": at})
@@ -388,8 +375,6 @@ func TestDiffSides(t *testing.T) {
 	}
 }
 
-// A version newer than every one captured before is announced, once; an older one arriving
-// late (a backfill) and a harness's first publication are not.
 func TestAnnouncements(t *testing.T) {
 	dir := t.TempDir()
 	opt := options{site: "https://terma.ai"}
@@ -430,8 +415,6 @@ func TestAnnouncements(t *testing.T) {
 	}
 }
 
-// A night that captures a build the same as before moves nothing: its capture time stays, so
-// a feed does not read every build as changed tonight.
 func TestSameCaptureKeepsItsTime(t *testing.T) {
 	dir := t.TempDir()
 	at := time.Date(2026, 11, 1, 5, 0, 0, 0, time.UTC)
@@ -456,8 +439,6 @@ func TestSameCaptureKeepsItsTime(t *testing.T) {
 	}
 }
 
-// A capability tested on a platform for one build alone was not tested on the other there:
-// no change. A model named in words in the changelog is documented.
 func TestSupportPlatformsAndModelWords(t *testing.T) {
 	a := &Snapshot{Harness: "codex", Version: "0.1.0", Model: map[string]any{"default": "gpt-6-astra"},
 		Support: &refdiff.Support{Status: "supported", Capabilities: []refdiff.Capability{
@@ -477,8 +458,6 @@ func TestSupportPlatformsAndModelWords(t *testing.T) {
 	}
 }
 
-// The proxied turn is the published first turn; the plain one, with live flags, is kept apart
-// and never compared.
 func TestProxiedFirstTurn(t *testing.T) {
 	plain := claudeProfile("1.0.0", "Live flags on.", []string{"Bash"}, "", "")
 	proxied := claudeProfile("1.0.0", "Shipped defaults.", []string{"Bash"}, "", "")
@@ -510,7 +489,6 @@ func TestProxiedFirstTurn(t *testing.T) {
 	}
 }
 
-// The capture's command is the published turn's, not that of a probe whose scenario sorts first.
 func TestCaptureCommandIsTheTurns(t *testing.T) {
 	probe := e2e.Profile{Harness: "claude", Version: "1.0.0", Platform: "darwin/arm64", Scenario: "TestClaudeProbeHooks",
 		Command: []string{"claude", "--allowedTools", "Bash"}}
@@ -536,8 +514,6 @@ func TestIsSubagent(t *testing.T) {
 	}
 }
 
-// A signature's facts survive normalization, and a new certificate is one change; when each
-// build was signed is none.
 func TestSigningNormalizedAndCompared(t *testing.T) {
 	sig := func(serial, signedAt string) json.RawMessage {
 		data, _ := json.Marshal(map[string]any{"status": "valid", "signed_at": signedAt, "checked_at": "2026-11-04T04:35:53Z",
@@ -561,8 +537,6 @@ func TestSigningNormalizedAndCompared(t *testing.T) {
 	}
 }
 
-// A command's -h is read where its --help is missing, and itemized the same way; the full
-// texts are compared too.
 func TestShortHelp(t *testing.T) {
 	p := claudeProfile("1.0.0", "Be brief.", []string{"Bash"}, "", "")
 	p.Help = map[string]string{"--help": "Usage: codex [OPTIONS]\n\nOptions:\n  --model <M>  Model\n", "-h": "Usage: codex [OPTIONS]\n\nOptions:\n  --model <M>\n",
@@ -595,7 +569,6 @@ func TestLatestProfiles(t *testing.T) {
 	if len(got) != 2 || got[0].Scenario != "TestClaudeProfile" || got[1].Failed {
 		t.Errorf("latest = %+v", got)
 	}
-	// A later pass that failed does not replace an earlier whole one.
 	got = latestProfiles([]e2e.Profile{b, c, a})
 	if len(got) != 2 || got[0].Failed || got[0].Scenario != "TestClaudeProbeCompaction" {
 		t.Errorf("a failed later pass replaced a whole one: %+v", got)
@@ -610,8 +583,6 @@ const settingsDocMD = "# All settings\n\n## Model and responses\n\n### `model`\n
 
 const envDocMD = "## Variables\n\n| Variable | Purpose |\n| :- | :- |\n| `ANTHROPIC_API_KEY` | API key sent as `X-Api-Key` header |\n| `DOCUMENTED_ONLY` | Not read |\n"
 
-// The reference goes with the newest build: what it documents, whether the build reads it, and
-// what the build reads that it does not mention; a global config key is not counted unread.
 func TestVendorDocs(t *testing.T) {
 	saved := fetcher
 	t.Cleanup(func() { fetcher = saved })
@@ -657,8 +628,6 @@ func TestDocScope(t *testing.T) {
 	}
 }
 
-// A setting a minified reading missed on one build, though builds either side have it, is not
-// observed there: no removal and no addition between them.
 func TestUnobservedSettings(t *testing.T) {
 	src := "the settings schema its bundle declares (zod, read from minified code)"
 	snap := func(v string, keys ...string) *Snapshot {
@@ -688,8 +657,6 @@ func TestUnobservedSettings(t *testing.T) {
 	}
 }
 
-// A system message among the turns is prompt context; the tools it names as deferred are
-// tools, and one that becomes deferred is one change.
 func TestDeferredToolsAndSystemMessages(t *testing.T) {
 	deferredText := "# Environment\nThe following deferred tools are available. Their schemas are NOT loaded, use ToolSearch:\nWebFetch\nWebSearch\n\nAgent types:\n- claude"
 	p := claudeProfile("1.0.1", "Be brief.", []string{"Bash", "ToolSearch"}, "", "")
@@ -728,9 +695,6 @@ func TestDeferredToolsAndSystemMessages(t *testing.T) {
 	}
 }
 
-// A harness's own telemetry is read from its egress: Claude Code's events by their
-// event_data's event_name, Clearcut's from the JSON its field holds; names and fields, no
-// values; a run's count is no change.
 func TestVendorTelemetry(t *testing.T) {
 	claudeBatch := json.RawMessage(`{"events":[{"event_type":"ClaudeCodeInternalEvent","event_data":{"event_name":"tengu_feature_ok","device_id":"abc","env":{"platform":"darwin"}}},` +
 		`{"event_type":"ClaudeCodeInternalEvent","event_data":{"event_name":"tengu_feature_ok","device_id":"abc"}},{"event_data":{"event_name":"tengu_run_hook","session_id":"s"}}]}`)
@@ -768,7 +732,6 @@ func TestVendorTelemetry(t *testing.T) {
 	}
 }
 
-// A run's id after an underscore is the run's too: Claude Desktop's session ids.
 func TestNormalizeUnderscoredUUID(t *testing.T) {
 	for in, want := range map[string]string{
 		"local_88d385d8-fbba-4414-a316-90943ceface5":                                "local_<uuid>",
@@ -783,8 +746,6 @@ func TestNormalizeUnderscoredUUID(t *testing.T) {
 	}
 }
 
-// Versions that rank alike (1.2 and 1.2.0) are listed in one order whatever order the published
-// tree gave them, each diffed with its neighbour.
 func TestVersionsSortWithTieBreak(t *testing.T) {
 	for range 5 {
 		dir := t.TempDir()
@@ -814,8 +775,6 @@ func TestVersionsSortWithTieBreak(t *testing.T) {
 	}
 }
 
-// A harness id or version that could name a file outside the published tree is refused before
-// anything is written: a vendor's feed is not trusted to stay inside it.
 func TestPublishRefusesEscapingNames(t *testing.T) {
 	for _, id := range []buildID{{"claude", "../../../escaped"}, {"../claude", "1.0.0"}, {"claude", "1.0..2"}, {"claude", ".hidden"}, {"claude", "1.0/2"}} {
 		root := t.TempDir()
@@ -837,7 +796,6 @@ func TestPublishRefusesEscapingNames(t *testing.T) {
 			t.Errorf("%v: wrote %q", id, written)
 		}
 	}
-	// A published snapshot whose version would escape is refused as it is loaded.
 	dir := t.TempDir()
 	if err := writeJSON(filepath.Join(dir, "claude", "versions", "x.json"), &Snapshot{Harness: "claude", Version: "../../../escaped"}); err != nil {
 		t.Fatal(err)
@@ -852,8 +810,6 @@ func TestPublishRefusesEscapingNames(t *testing.T) {
 	}
 }
 
-// A changelog loaded back from what was published (changelog.json, an old diff's) is bounded
-// as a fetched one is, before it is published again.
 func TestLoadedChangelogIsBounded(t *testing.T) {
 	dir := t.TempDir()
 	for i, v := range []string{"1.0.0", "1.0.1"} {
@@ -896,8 +852,6 @@ func TestLoadedChangelogIsBounded(t *testing.T) {
 	}
 }
 
-// An announcement's Slack message is the JSON it was when it was built of maps: what posts it
-// reads the same fields.
 func TestSlackMessageJSON(t *testing.T) {
 	undoc, sig := 2, "revoked"
 	for a, want := range map[*Announcement]string{
@@ -913,8 +867,6 @@ func TestSlackMessageJSON(t *testing.T) {
 	}
 }
 
-// Publishing reads a section's few fields through a typed view: what it reads is the same, and a
-// field of another kind than it expects is left out without losing the rest.
 func TestSectionViews(t *testing.T) {
 	s := &Snapshot{Version: "1.0.0", Platform: "darwin/arm64",
 		Support: &refdiff.Support{Status: "degraded", Capabilities: []refdiff.Capability{{ID: "a", Platform: "linux/amd64"}, {ID: "b"}}},
@@ -946,12 +898,10 @@ func TestSectionViews(t *testing.T) {
 	}
 }
 
-// timeline.json holds the newest steps; the older ones are in archives of the same size counted
-// from the oldest; together they are every step, once.
 func TestTimelineArchives(t *testing.T) {
 	steps := func(n int) Timeline {
 		tl := Timeline{SchemaVersion: 1, Harness: "codex"}
-		for i := n; i >= 1; i-- { // newest first
+		for i := n; i >= 1; i-- {
 			tl.Steps = append(tl.Steps, TimelineStep{Version: fmt.Sprintf("1.0.%d", i), Previous: fmt.Sprintf("1.0.%d", i-1), Changes: []TimelineChange{}})
 		}
 		return tl
@@ -994,7 +944,6 @@ func TestTimelineArchives(t *testing.T) {
 		t.Errorf("%d steps of 60", len(seen))
 	}
 	full, _ := os.ReadFile(filepath.Join(dir, "timeline-1.json"))
-	// A step more: the full archive stays as it was, the partial one takes the step.
 	if err := writeTimeline(dir, steps(61), 25); err != nil {
 		t.Fatal(err)
 	}
@@ -1004,7 +953,6 @@ func TestTimelineArchives(t *testing.T) {
 	if a := read(dir, "timeline.json").Archives; a[1].Steps != 11 || a[1].Last != "1.0.36" {
 		t.Errorf("archives = %+v", a)
 	}
-	// Fewer steps than one file holds: no archives, and none left behind.
 	if err := writeTimeline(dir, steps(20), 25); err != nil {
 		t.Fatal(err)
 	}
@@ -1020,9 +968,6 @@ func TestTimelineArchives(t *testing.T) {
 	}
 }
 
-// A release is announced once, at its first publication, with terma's verdict and the checks that
-// failed: a capture that failed in part too, saying so, since that is news of a break as well. The
-// capture that makes it whole announces nothing again.
 func TestReleaseIsAnnouncedOnceWithTermasVerdict(t *testing.T) {
 	dir := t.TempDir()
 	opt := options{site: "https://terma.ai"}
@@ -1041,7 +986,6 @@ func TestReleaseIsAnnouncedOnceWithTermasVerdict(t *testing.T) {
 		t.Fatalf("announced %+v (%v)", news, err)
 	}
 	a := news[0]
-	// relay.telemetry is the core check: failing it on a platform is the build unsupported.
 	if a.Support != "unsupported" || !a.Partial || len(a.Failed) != 1 || a.Failed[0] != "Telemetry reaches the project (linux/amd64)" {
 		t.Errorf("announcement = %+v", a)
 	}
@@ -1052,7 +996,6 @@ func TestReleaseIsAnnouncedOnceWithTermasVerdict(t *testing.T) {
 	if err := readJSON(filepath.Join(dir, "claude", "index.json"), &idx); err != nil || !idx.Versions[0].Partial {
 		t.Fatalf("index = %+v (%v)", idx.Versions, err)
 	}
-	// The retry that captures it whole tells the team once more, its verdict alone and no post.
 	whole := night{now: time.Now(), profiles: []e2e.Profile{claudeProfile("1.0.1", "Be briefer.", []string{"Bash"}, "", "")}}
 	news, _ = publish(dir, whole, opt)
 	if len(news) != 1 || !news[0].Completed || news[0].Partial || news[0].Text != "" ||
@@ -1064,7 +1007,6 @@ func TestReleaseIsAnnouncedOnceWithTermasVerdict(t *testing.T) {
 	}
 }
 
-// A build no announcement named (a backfill) is told of to no one when a retry makes it whole.
 func TestBackfillMadeWholeIsNotAnnounced(t *testing.T) {
 	dir := t.TempDir()
 	opt := options{site: "https://terma.ai"}
@@ -1081,8 +1023,6 @@ func TestBackfillMadeWholeIsNotAnnounced(t *testing.T) {
 	}
 }
 
-// A build's page begins with its capture: terma's checks of a build no capture took (the night's
-// contracts of one the frequent check has yet to capture) begin no page, and update one there is.
 func TestChecksAloneBeginNoPage(t *testing.T) {
 	dir := t.TempDir()
 	row := func(v, result string) HistoryEntry {
@@ -1109,9 +1049,6 @@ func TestChecksAloneBeginNoPage(t *testing.T) {
 	}
 }
 
-// A night that measured less of a build's telemetry than the last keeps what it did not measure:
-// the census alone keeps the probe's export and metric types, the probe alone every surface and
-// its keys; what it did measure replaces the old.
 func TestMergeKeepsTelemetryTonightDidNotMeasure(t *testing.T) {
 	parse := func(doc string) map[string]any {
 		var v map[string]any
@@ -1145,37 +1082,29 @@ func TestMergeKeepsTelemetryTonightDidNotMeasure(t *testing.T) {
 		t.Errorf("tonight's probe did not replace the probe's findings: %v", got)
 	}
 
-	// The census records a surface by its keys: one the probe alone saw (a metric without
-	// attributes) is left out, as a night with both leaves it out.
 	bare := parse(`{"export":{"protocol":"http/json"},"surfaces":{"metrics/m":{"type":"gauge"},"metrics/bare":{"type":"sum"}}}`)
 	got = merge(snap(parse(whole)), snap(bare), now).Telemetry
 	if b, ok := got["surfaces"].(map[string]any)["metrics/bare"]; ok {
 		t.Errorf("a surface the census never recorded came in with the probe: %v", b)
 	}
 
-	// The probe sees fewer surfaces than the census: one it did not see keeps its findings.
 	withHistogram := parse(`{"export":{"protocol":"http/protobuf"},"surfaces":{"metrics/m":{"keys":{},"type":"sum"},"metrics/h":{"keys":{},"type":"histogram"}}}`)
 	got = merge(snap(withHistogram), snap(probeOnly), now).Telemetry
 	if h, _ := got["surfaces"].(map[string]any)["metrics/h"].(map[string]any); h["type"] != "histogram" || h["keys"] == nil {
 		t.Errorf("a surface tonight's probe did not see lost what it had: %v", h)
 	}
 
-	// A night with both whose probe did not see a surface (its turn did not make it) keeps the
-	// findings of the probe that did.
 	unseen := parse(`{"export":{"protocol":"http/protobuf"},"surfaces":{"logs/a":{"keys":{"k":{"class":"safe"}}},"metrics/m":{"keys":{}}}}`)
 	got = merge(snap(parse(whole)), snap(unseen), now).Telemetry
 	if m := got["surfaces"].(map[string]any)["metrics/m"].(map[string]any); m["type"] != "sum" {
 		t.Errorf("a surface tonight's probe did not see lost its type: %v", m)
 	}
 
-	// A surface that is not an object is nothing measured, never a crash.
 	odd := parse(`{"export":{"protocol":"http/json"},"surfaces":{"metrics/m":null}}`)
 	if got = merge(snap(parse(whole)), snap(odd), now).Telemetry; got["surfaces"].(map[string]any)["metrics/m"].(map[string]any)["type"] != "sum" {
 		t.Errorf("a null surface tonight: %v", got)
 	}
 
-	// A partial night (its profile's turn failed) took a truncated probe: the whole one's findings
-	// stay, and the census, which ran apart, still counts.
 	truncated := snap(parse(`{"export":{"protocol":"http/json"},"surfaces":{"logs/a":{"keys":{"k":{"class":"safe"},"k2":{"class":"safe"}}},"metrics/m":{"keys":{},"type":"gauge"}}}`))
 	truncated.Capture.Partial, truncated.Capture.Truncated = true, true
 	got = merge(snap(parse(whole)), truncated, now).Telemetry
@@ -1186,8 +1115,6 @@ func TestMergeKeepsTelemetryTonightDidNotMeasure(t *testing.T) {
 		t.Errorf("a partial night's census was not taken: %v", keys)
 	}
 
-	// A partial night of a harness the census never covers measured nothing it can be trusted
-	// with: the surfaces stay as they were.
 	truncatedProbe := snap(parse(`{"export":{"protocol":"http/json"},"surfaces":{"metrics/m":{"type":"gauge"}}}`))
 	truncatedProbe.Capture.Partial, truncatedProbe.Capture.Truncated = true, true
 	probesWhole := parse(`{"export":{"protocol":"http/protobuf"},"surfaces":{"metrics/m":{"type":"sum"},"metrics/n":{"type":"sum"}}}`)
@@ -1196,12 +1123,10 @@ func TestMergeKeepsTelemetryTonightDidNotMeasure(t *testing.T) {
 		t.Errorf("a partial probe-only night changed the surfaces: %v", surfaces)
 	}
 
-	// Nor does it give a build without telemetry a section of empty surfaces.
 	if got = merge(snap(nil), truncatedProbe, now).Telemetry; got != nil {
 		t.Errorf("a partial probe-only night over no telemetry: %v", got)
 	}
 
-	// Nor does a partial night over a partial page.
 	censusOnlyPage := snap(parse(`{"surfaces":{"logs/a":{"keys":{}},"metrics/m":{"keys":{}}}}`))
 	censusOnlyPage.Capture.Partial = true
 	if got = merge(censusOnlyPage, truncated, now).Telemetry; got["export"] != nil || got["surfaces"].(map[string]any)["metrics/m"].(map[string]any)["type"] != nil {
@@ -1213,7 +1138,6 @@ func TestMergeKeepsTelemetryTonightDidNotMeasure(t *testing.T) {
 		t.Errorf("a partial probe-only night over a partial page published telemetry: %v", got)
 	}
 
-	// Nor does a first capture whose turn failed publish its truncated probe: its census alone.
 	if got = merge(nil, truncated, now).Telemetry; got["export"] != nil || got["surfaces"].(map[string]any)["metrics/m"].(map[string]any)["type"] != nil {
 		t.Errorf("a first partial capture published its probe: %v", got)
 	}
@@ -1221,15 +1145,12 @@ func TestMergeKeepsTelemetryTonightDidNotMeasure(t *testing.T) {
 		t.Errorf("a first partial probe-only capture published telemetry: %v", got)
 	}
 
-	// A harness the census never covers lists its surfaces by its probe: one tonight's probe no
-	// longer saw is gone.
 	probes := parse(`{"export":{"protocol":"http/json"},"surfaces":{"metrics/m":{"type":"sum"},"metrics/gone":{"type":"sum"}}}`)
 	got = merge(snap(probes), snap(probeOnly), now).Telemetry
 	if g, ok := got["surfaces"].(map[string]any)["metrics/gone"]; ok {
 		t.Errorf("a surface no census lists and tonight's probe did not see stayed: %v", g)
 	}
 
-	// The census sees every surface: one it did not see tonight is gone, probe findings and all.
 	withoutLogs := parse(`{"surfaces":{"metrics/m":{"keys":{}}}}`)
 	got = merge(snap(parse(whole)), snap(withoutLogs), now).Telemetry
 	if a, ok := got["surfaces"].(map[string]any)["logs/a"]; ok {
@@ -1237,9 +1158,6 @@ func TestMergeKeepsTelemetryTonightDidNotMeasure(t *testing.T) {
 	}
 }
 
-// refdiff.ProbeFields name every field the telemetry probe records of a surface: one it left out
-// would read as added or removed between a census and a probe, and a census-only night would
-// drop it from the published page.
 func TestProbeFieldsAreSurfaceShapes(t *testing.T) {
 	var tags []string
 	st := reflect.TypeFor[e2e.SurfaceShape]()
@@ -1252,8 +1170,6 @@ func TestProbeFieldsAreSurfaceShapes(t *testing.T) {
 	}
 }
 
-// A release of a harness terma tests through others (T3 Code: no profile of its own) is announced
-// all the same, with what its run found: here, that terma could not test it.
 func TestReleaseWithoutProfileIsAnnounced(t *testing.T) {
 	dir := t.TempDir()
 	opt := options{site: "https://terma.ai"}
@@ -1270,8 +1186,6 @@ func TestReleaseWithoutProfileIsAnnounced(t *testing.T) {
 	}
 }
 
-// A build no profile scenario captures (T3, its terma checks alone) is made whole by an attempt
-// whose jobs all finished, as a profiled build is by its profile; every attempt is counted.
 func TestUnprofiledBuildBecomesWhole(t *testing.T) {
 	dir := t.TempDir()
 	id := buildID{"t3", "0.1.9"}
@@ -1297,7 +1211,6 @@ func TestUnprofiledBuildBecomesWhole(t *testing.T) {
 	}
 }
 
-// A release with nothing changed since the one before says no "0 changes since".
 func TestAnnouncementWithoutChanges(t *testing.T) {
 	a := Announcement{Name: "Codex CLI", Version: "0.167.1", Previous: "0.167.0", URL: "https://terma.ai/h/codex/0.167.1", Support: "supported"}
 	if got := string(marshalPlain(slackMessage(a))); strings.Contains(got, "since") {
@@ -1308,8 +1221,6 @@ func TestAnnouncementWithoutChanges(t *testing.T) {
 	}
 }
 
-// A scenario of the capture that failed (a platform's files profile, the field census) leaves
-// the build partial though its job finished and its first turn is whole.
 func TestFailedScenarioLeavesTheBuildPartial(t *testing.T) {
 	id := buildID{"claude", "1.0.0"}
 	whole := claudeProfile("1.0.0", "Be brief.", []string{"Bash"}, "", "")
@@ -1333,7 +1244,6 @@ func TestFailedScenarioLeavesTheBuildPartial(t *testing.T) {
 	}
 }
 
-// A page from before attempts were counted had one: its next attempt is its second.
 func TestAttemptsOfAnOlderPage(t *testing.T) {
 	dir := t.TempDir()
 	id := buildID{"codex", "0.200.0"}
@@ -1345,7 +1255,7 @@ func TestAttemptsOfAnOlderPage(t *testing.T) {
 	if err := readJSON(path, &s); err != nil {
 		t.Fatal(err)
 	}
-	s.Capture.Attempts = 0 // as published before
+	s.Capture.Attempts = 0
 	if err := writeJSON(path, &s); err != nil {
 		t.Fatal(err)
 	}
@@ -1360,8 +1270,6 @@ func TestAttemptsOfAnOlderPage(t *testing.T) {
 	}
 }
 
-// A page partial for another reason (a job that did not finish) took a whole first turn: a retry
-// whose turn fails replaces none of its sections, and the page says it is still partial.
 func TestRetryKeepsAWholeTurnOfAPartialPage(t *testing.T) {
 	dir := t.TempDir()
 	id := buildID{"claude", "1.0.0"}
@@ -1393,7 +1301,6 @@ func TestRetryKeepsAWholeTurnOfAPartialPage(t *testing.T) {
 	}
 }
 
-// When a capture is whole, partial or neither (a page already whole), and what its page then says.
 func TestCaptureWholeness(t *testing.T) {
 	claude := buildID{"claude", "1.0.0"}
 	t3 := buildID{"t3", "0.1.9"}
@@ -1401,7 +1308,6 @@ func TestCaptureWholeness(t *testing.T) {
 	cut := claudeProfile("1.0.0", "Truncated.", []string{"Bash"}, "", "")
 	cut.Failed = true
 	files := e2e.Profile{Harness: "claude", Version: "1.0.0", Platform: "linux/amd64", Scenario: "TestClaudeProfileFiles", Failed: true}
-	// A probe records its command and what it found, never a first turn.
 	probeOnly := e2e.Profile{Harness: "claude", Version: "1.0.0", Platform: "darwin/arm64", Scenario: "TestClaudeProbeHooks", Command: []string{"claude", "--probe"},
 		Probes: map[string]json.RawMessage{"signing": json.RawMessage(`{"format":"developer-id","status":"valid"}`)}}
 	rows := func(id buildID) []HistoryEntry {

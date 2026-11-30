@@ -9,15 +9,11 @@ import (
 	"unicode/utf8"
 )
 
-// The fixtures here are made-up text in the shapes agy and T3 Code write.
-
-// t3Wrapped is a prompt in T3 Code's wrapper, as a thread sends it.
 func t3Wrapped(request string) string {
 	return "<t3_code_instructions>\nmade-up instructions with <app> and <cmd> tags\n</t3_code_instructions>\n" +
 		"<user_request>\n" + request + "\n</user_request>\n<runtime_info>\nmade-up runtime notes\n</runtime_info>"
 }
 
-// agyWrapped is a client's text in agy's envelope, as the transcript holds it.
 func agyWrapped(text string) string {
 	return "<USER_REQUEST>\n" + text + "\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nmade-up metadata\n</ADDITIONAL_METADATA>"
 }
@@ -46,7 +42,6 @@ func TestAntigravityPromptTakesT3sWrapperOff(t *testing.T) {
 		name, content, want string
 		ok                  bool
 	}{
-		// The probe's shape: T3's bracket line stays, it is the platform's to read.
 		{"the probe's shape", agyWrapped(t3Wrapped(delegated)), delegated, true},
 		{"no runtime info", agyWrapped(strings.TrimSuffix(t3Wrapped("typed"), "\n<runtime_info>\nmade-up runtime notes\n</runtime_info>")), "typed", true},
 		{"quotes the closing tag", agyWrapped(t3Wrapped("explain </user_request> to me")), "explain </user_request> to me", true},
@@ -55,7 +50,6 @@ func TestAntigravityPromptTakesT3sWrapperOff(t *testing.T) {
 		{"renamed closing instructions", agyWrapped(strings.Replace(t3Wrapped("lost"), "</t3_code_instructions>", "</t3_instructions>", 1)), "", false},
 		{"trailing text after", agyWrapped(t3Wrapped("lost") + "\nmore"), "", false},
 		{"plain prompt naming the tags later", agyWrapped("why does <t3_code_instructions> wrap <user_request>?"), "why does <t3_code_instructions> wrap <user_request>?", true},
-		// A byte order mark and white space before the opening tag are skipped.
 		{"after a byte order mark", agyWrapped("\uFEFF" + t3Wrapped("typed")), "typed", true},
 		{"after white space", agyWrapped(" \n\t" + t3Wrapped("typed")), "typed", true},
 		{"after a mark and white space, broken", agyWrapped("\uFEFF\n" + strings.ReplaceAll(t3Wrapped("lost"), "user_request>", "user_req>")), "", false},
@@ -65,7 +59,6 @@ func TestAntigravityPromptTakesT3sWrapperOff(t *testing.T) {
 			t.Errorf("%s: %q, %v; want %q, %v", tc.name, got, ok, tc.want, tc.ok)
 		}
 	}
-	// A renamed opening tag is not T3's wrapper: the whole text goes, cut at the bound.
 	renamed := strings.Replace(t3Wrapped("typed")+strings.Repeat("x", antigravityContentLimit), "<t3_code_instructions>", "<t3_instructions>", 1)
 	got, ok := antigravityPrompt(agyWrapped(renamed))
 	if text, cut := cutText(got); !ok || !strings.HasPrefix(text, "<t3_instructions>") || !cut || len(text) != antigravityContentLimit {
@@ -82,7 +75,6 @@ func TestAntigravityCutsTextAtTheBound(t *testing.T) {
 	if got, cut := cutText(at + "b"); !cut || got != at {
 		t.Errorf("a text past the bound: %d bytes, cut %v", len(got), cut)
 	}
-	// A two-byte character across the edge is dropped whole.
 	edge := strings.Repeat("a", antigravityContentLimit-1) + "é"
 	if got, cut := cutText(edge); !cut || len(got) != antigravityContentLimit-1 || !utf8.ValidString(got) {
 		t.Errorf("multi-byte edge: %d bytes, cut %v, valid %v", len(got), cut, utf8.ValidString(got))
@@ -97,8 +89,8 @@ func TestAntigravityCutsAResultWithItsEnding(t *testing.T) {
 	}
 	for _, s := range []string{
 		at + strings.Repeat("r", 5000),
-		strings.Repeat("é", antigravityContentLimit),  // two bytes each
-		strings.Repeat("日本", antigravityContentLimit), // three bytes each
+		strings.Repeat("é", antigravityContentLimit),
+		strings.Repeat("日本", antigravityContentLimit),
 	} {
 		got := cutResult(s)
 		kept, marker, found := strings.Cut(got, "…[")
@@ -120,13 +112,11 @@ func TestAntigravityCutsArguments(t *testing.T) {
 	if m, isMap := got.(map[string]any); !ok || !isMap || m["Content"] != "made-up <code> & more" || m["Overwrite"] != true {
 		t.Fatalf("small arguments: %#v, %v", got, ok)
 	}
-	// Arguments whose JSON is exactly at the bound go whole.
 	atBound := strings.Repeat("b", antigravityContentLimit-len(`{"Content":""}`))
 	got, ok = cutArguments(json.RawMessage(`{"Content":"` + atBound + `"}`))
 	if m, isMap := got.(map[string]any); !ok || !isMap || m["Content"] != atBound {
 		t.Fatalf("arguments at the bound were cut")
 	}
-	// A 1 MiB write keeps its path and stays an object; its content is cut and marked.
 	content := strings.Repeat("w", 1<<20)
 	big, _ := json.Marshal(map[string]any{"Path": "/w/big.txt", "Content": content, "Overwrite": true})
 	got, ok = cutArguments(big)
@@ -141,7 +131,6 @@ func TestAntigravityCutsArguments(t *testing.T) {
 	if b, _ := marshalArguments(m); len(b) > antigravityContentLimit {
 		t.Errorf("the write's arguments are %d bytes", len(b))
 	}
-	// Too many values to fit even shortened: a string, cut at the bound with the ending.
 	many := map[string]any{}
 	for i := range 20 {
 		many["Value"+strconv.Itoa(i)] = strings.Repeat("v", 4<<10)
@@ -158,7 +147,6 @@ func TestAntigravityCutsArguments(t *testing.T) {
 	}
 }
 
-// A line's time is its created_at, but never later than the hook's real time.
 func TestAntigravityLineTimeIsNeverAfterTheHook(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 20, 16, 52, 0, 0, time.UTC)

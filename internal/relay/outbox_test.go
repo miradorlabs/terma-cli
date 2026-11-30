@@ -35,7 +35,6 @@ func countFiles(t *testing.T, dir string) int {
 	return n
 }
 
-// What a stopped relay could not deliver is delivered by the next relay on the same outbox.
 func TestRelayOutboxSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	var up atomic.Bool
@@ -90,12 +89,10 @@ func TestRelayOutboxSurvivesARestart(t *testing.T) {
 	waitFor(t, func() bool { return countFiles(t, dir) == 0 })
 }
 
-// Only claimed, keyed parts reach the disk; everything else waits in memory, except a
-// marked session's, which is dropped.
 func TestRelayWritesNothingUnclaimed(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
-	u.status = http.StatusServiceUnavailable // so claimed parts stay on disk to be seen
+	u.status = http.StatusServiceUnavailable
 	f := newFixture()
 	f.claim("C", marked(f.now))
 	r, srv := f.relay(t, u, allPolicies(u))
@@ -124,7 +121,6 @@ func TestRelayWritesNothingUnclaimed(t *testing.T) {
 	}
 }
 
-// A route whose key is gone waits, and keeps no relay awake: only a new key can move it.
 func TestRelayKeylessOutboxDoesNotKeepTheRelayBusy(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -143,7 +139,6 @@ func TestRelayKeylessOutboxDoesNotKeepTheRelayBusy(t *testing.T) {
 	}
 }
 
-// The janitor drops what is past its age, then the oldest past the size bound, counting each.
 func TestOutboxJanitorBounds(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -170,8 +165,6 @@ func TestOutboxJanitorBounds(t *testing.T) {
 	}
 }
 
-// A route with nothing left to send loses its directory and identity, and a later part
-// recreates both; a route still sending keeps them.
 func TestOutboxJanitorRemovesEmptyRoutes(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -186,7 +179,7 @@ func TestOutboxJanitorRemovesEmptyRoutes(t *testing.T) {
 	}
 	entries, _ := o.list(done)
 	o.remove(done, entries)
-	if err := os.WriteFile(filepath.Join(o.routeDir(done), config.TempPrefix+"1"), nil, 0o600); err != nil { // a crashed put's
+	if err := os.WriteFile(filepath.Join(o.routeDir(done), config.TempPrefix+"1"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r := newRelay(Options{Dir: dir, Token: token})
@@ -205,7 +198,6 @@ func TestOutboxJanitorRemovesEmptyRoutes(t *testing.T) {
 	}
 }
 
-// A route's directory names its repository, and the outbox finds both again.
 func TestOutboxRouteKeepsItsRepository(t *testing.T) {
 	t.Parallel()
 	o := outbox{t.TempDir()}
@@ -251,7 +243,6 @@ func TestOutboxEntryNames(t *testing.T) {
 	}
 }
 
-// partialSuccess reads the rejected count out of any Export*ServiceResponse.
 func TestPartialSuccess(t *testing.T) {
 	t.Parallel()
 	inner := protowire.AppendTag(nil, 2, protowire.BytesType)
@@ -295,7 +286,6 @@ func TestBackoffAndJitter(t *testing.T) {
 	}
 }
 
-// A part queued while prompts were allowed leaves under the policy at delivery, without them.
 func TestRelayQueuedPartsFollowTheCurrentContentPolicy(t *testing.T) {
 	t.Parallel()
 	var up atomic.Bool
@@ -347,14 +337,12 @@ func TestRelayQueuedPartsFollowTheCurrentContentPolicy(t *testing.T) {
 	}
 }
 
-// A part ages out of the outbox from when it arrived, not from when its file was written: one
-// that waited in the hold nearly the whole of its time, then queued, goes when its time is up.
 func TestAPartAgesOutFromWhenItArrived(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	o := outbox{dir}
 	rt := route{account: sendas.NoPersonLane, project: "p1", tool: noTool, repo: noRepo}
-	held := newEntry(time.Now().Add(-maxOutboxAge-time.Hour), Logs, 2) // arrived long ago, written now
+	held := newEntry(time.Now().Add(-maxOutboxAge-time.Hour), Logs, 2)
 	if err := o.put(rt, config.Repository{}, held, []byte("x")); err != nil {
 		t.Fatal(err)
 	}

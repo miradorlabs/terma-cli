@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// A sign-out that cannot remove the stored sign-in revokes nothing: the copy left could be
-// spent by a refresh after the lock, and revoking a spent token ends the whole family.
 func TestASignOutThatCannotDeleteRevokesNothing(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)

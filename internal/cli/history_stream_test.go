@@ -20,8 +20,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// streamLines parses --json-stream output, failing on any line that is not one JSON object
-// with a type.
 func streamLines(t *testing.T, out string) []map[string]any {
 	t.Helper()
 	var lines []map[string]any
@@ -57,7 +55,6 @@ func lineOf(t *testing.T, lines []map[string]any, typ string) map[string]any {
 	return nil
 }
 
-// summaryOf renders the summary line as -o json renders a summary.
 func summaryOf(t *testing.T, out string) string {
 	t.Helper()
 	raw := strings.TrimRight(out, "\n")
@@ -81,8 +78,6 @@ var (
 	timeFields = regexp.MustCompile(`"failed_at": "[^"]+"`)
 )
 
-// -o json without --json-stream prints what it printed before --json-stream existed. The
-// sizes and failure timestamps depend on the run, so only those values are normalized.
 func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
 	newHistoryFixture(t)
 	const wantDry = `{
@@ -152,12 +147,8 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
 		}
 	}
 
-	// Failure ordering compatibility: when team A gets a new permanent rejection while team B
-	// already holds a previously failed session, team A's failure precedes team B's in both
-	// -o json and text mode (matching main's route-order execution).
 	t.Run("failure order matches main", func(t *testing.T) {
 		fx := newHistoryFixture(t)
-		// Run 1: team-a holdings temporarily fails so only team-b uploads and permanently fails.
 		fx.answer(func(f *historyFixture) {
 			f.holdingsStatus = map[string]int{"team-a": http.StatusServiceUnavailable}
 			f.logsStatus = map[string]int{"team-b": http.StatusBadRequest}
@@ -167,7 +158,6 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
 			t.Fatalf("seed run exit = %v, want 1", err)
 		}
 
-		// Run 2: team-a now reaches upload and permanently fails; team-b is already failed_previously.
 		fx.answer(func(f *historyFixture) {
 			f.holdingsStatus = nil
 			f.logsStatus = map[string]int{"team-a": http.StatusBadRequest}
@@ -222,7 +212,6 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
 			t.Errorf("run 2 -o json:\n%s\nwant:\n%s", got, wantFailed)
 		}
 
-		// Text mode summary also lists team-a's failure before team-b's.
 		textOut, _, err := termaRun{}.exec(t, "history", "upload")
 		if err != nil {
 			t.Fatalf("text summary run: %v\n%s", err, textOut)
@@ -235,8 +224,6 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
 	})
 }
 
-// A dry run streams start, discover, the plan before any server is asked, and the summary
-// -o json prints, sending nothing and writing no state.
 func TestHistoryUploadJSONStreamDryRun(t *testing.T) {
 	fx := newHistoryFixture(t)
 	want, _, err := termaRun{}.exec(t, "history", "upload", "--dry-run", "-o", "json")
@@ -311,7 +298,6 @@ func TestHistoryUploadJSONStreamDryRun(t *testing.T) {
 		t.Errorf("the dry run wrote history state: %v", err)
 	}
 
-	// Pin start.since literally with nine fractional digits (RFC3339Nano, not truncated to seconds).
 	const wantSince = "2026-08-01T12:34:56.123456789Z"
 	nanoOut, _, err := termaRun{}.exec(t, "history", "upload", "--dry-run", "--since", wantSince, "--json-stream")
 	if err != nil {
@@ -322,9 +308,6 @@ func TestHistoryUploadJSONStreamDryRun(t *testing.T) {
 	}
 }
 
-// An upload streams each team's holdings check, then one plan of what is left in all, then
-// each session in plan order, numbered across teams, and the summary last; a second run
-// skips both sessions before its empty plan.
 func TestHistoryUploadJSONStreamUpload(t *testing.T) {
 	fx := newHistoryFixture(t)
 	out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
@@ -380,9 +363,6 @@ func TestHistoryUploadJSONStreamUpload(t *testing.T) {
 	}
 }
 
-// A session the server holds is counted on the plan; one it rejects ends in
-// session_failed; a team whose holdings check fails is blocked before the plan, and the run
-// ends on its summary with exit code 1.
 func TestHistoryUploadJSONStreamHeldFailedAndBlocked(t *testing.T) {
 	fx := newHistoryFixture(t)
 	fx.answer(func(f *historyFixture) {
@@ -408,7 +388,6 @@ func TestHistoryUploadJSONStreamHeldFailedAndBlocked(t *testing.T) {
 		t.Errorf("session_failed = %v, want team-a's session 1 of 1 with the server's reason", f)
 	}
 
-	// The server now holds team-b's session: both are counted on an empty plan, per team.
 	fx.answer(func(f *historyFixture) {
 		f.holdingsStatus = nil
 		f.held = map[string][]map[string]any{"team-b": {{"source_system": "codex", "session_id": "22222222-2222-2222-2222-222222222222"}}}
@@ -441,7 +420,6 @@ func TestHistoryUploadJSONStreamHeldFailedAndBlocked(t *testing.T) {
 	}
 }
 
-// lastError is the error line a --json-stream run ended with.
 func lastError(t *testing.T, out string) (code, message string) {
 	t.Helper()
 	lines := streamLines(t, out)
@@ -509,7 +487,6 @@ func TestHistoryUploadJSONStreamErrorCodes(t *testing.T) {
 	})
 }
 
-// Arguments the command does not take end a --json-stream run with an error line too.
 func TestHistoryUploadJSONStreamUsageErrors(t *testing.T) {
 	useDirs(t, t.TempDir(), t.TempDir())
 	for _, args := range [][]string{
@@ -565,8 +542,6 @@ func TestArgsAskForJSONStream(t *testing.T) {
 	}
 }
 
-// --active-window sets how recently a session may have changed for it to be left out as
-// still running: one hour by default, none at zero.
 func TestHistoryUploadActiveWindow(t *testing.T) {
 	fx := newHistoryFixture(t)
 	recent := time.Now().Add(-time.Minute)
@@ -652,8 +627,6 @@ func TestParseHistoryActiveWindow(t *testing.T) {
 	}
 }
 
-// Every path where sign-in is lost mid-run ends with summary followed by an error line
-// carrying code "signed_out" and exit code 6 in --json-stream, while text mode keeps main's behaviour.
 func TestHistoryUploadJSONStreamSignInLostMidRun(t *testing.T) {
 	t.Run("refresh refused during holdings", func(t *testing.T) {
 		fx := newHistoryFixture(t)
@@ -743,15 +716,12 @@ func TestHistoryUploadJSONStreamSignInLostMidRun(t *testing.T) {
 	})
 }
 
-// Teams already blocked in routing state at discovery emit team_blocked once per team
-// (phase "discovery", sorted by enrollment_id) before plan, even when plan is empty.
 func TestHistoryUploadJSONStreamDiscoveryBlocked(t *testing.T) {
 	fx := newHistoryFixture(t)
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
 		for i := range s.Teams {
 			s.Teams[i].Refusals = 1
 		}
-		// Reverse order in state so output order must come from sorting by enrollment_id.
 		s.Teams[0], s.Teams[1] = s.Teams[1], s.Teams[0]
 		return nil
 	}); err != nil {
@@ -781,9 +751,6 @@ func TestHistoryUploadJSONStreamDiscoveryBlocked(t *testing.T) {
 	}
 }
 
-// When team A passes holdings and team B in the same organization gets ORG_NOT_ACCESSIBLE,
-// both teams are blocked before plan is emitted (phase "plan"), so plan counts 0 sessions
-// and 0 source bytes. When organization access returns, a subsequent run uploads both.
 func TestHistoryUploadJSONStreamOrgBlockedPlan(t *testing.T) {
 	fx := newHistoryFixture(t)
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
@@ -822,7 +789,6 @@ func TestHistoryUploadJSONStreamOrgBlockedPlan(t *testing.T) {
 		t.Errorf("sent requests for blocked org: team-a=%d team-b=%d", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
 	}
 
-	// Once organization access is restored, the second run uploads both teams' sessions.
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
 		for i := range s.Teams {
 			s.Teams[i].Refusals = 0
@@ -846,8 +812,6 @@ func TestHistoryUploadJSONStreamOrgBlockedPlan(t *testing.T) {
 	}
 }
 
-// A transcript split across two teams counts as 2 session-team uploads in plan and events,
-// while plan.source_bytes counts the transcript file once and sent_bytes reconciles with summary.
 func TestHistoryUploadJSONStreamSplitTranscript(t *testing.T) {
 	fx := newHistoryFixture(t)
 	if err := os.Remove(fx.cxPath); err != nil {

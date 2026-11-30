@@ -17,7 +17,6 @@ func sampleCredential() *Credential {
 	return sessionCredential("s1")
 }
 
-// sessionCredential is a sign-in of session whose tokens name it.
 func sessionCredential(session string) *Credential {
 	return &Credential{
 		AccessToken:  "access-" + session,
@@ -91,7 +90,6 @@ func TestDeleteCredential_RemovesOnlyTheNamedProfile(t *testing.T) {
 	}
 }
 
-// TestDeleteCredential_MissingProfileIsNoError keeps logout idempotent.
 func TestDeleteCredential_MissingProfileIsNoError(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -100,8 +98,6 @@ func TestDeleteCredential_MissingProfileIsNoError(t *testing.T) {
 	}
 }
 
-// Signing in as a different session returns the one it replaced, for the caller to revoke.
-// Signing in again as the same session returns nothing, since there is nothing to revoke.
 func TestSaveCredential_ReturnsTheReplacedSession(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -126,8 +122,6 @@ func TestSaveCredential_ReturnsTheReplacedSession(t *testing.T) {
 	}
 }
 
-// A sign-in is not stored over one whose keychain item could not be read: that item may
-// hold the only copy of a live session's tokens. Once the keychain answers, the new one is.
 func TestSaveCredential_RefusesToReplaceAnUnreadSignIn(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := SaveCredential(dir, config.DefaultProfile, sessionCredential("s1")); err != nil {
@@ -147,8 +141,6 @@ func TestSaveCredential_RefusesToReplaceAnUnreadSignIn(t *testing.T) {
 	}
 }
 
-// DeleteCredentialIf forgets the sign-in only while it still holds the caller's refresh
-// token: one another process stored since stays.
 func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -169,8 +161,6 @@ func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	if _, err := LoadCredential(dir, config.DefaultProfile); err != ErrNotLoggedIn {
 		t.Fatalf("the matching sign-in survived: %v", err)
 	}
-	// The keychain item stays: a delete that timed out could land after the lock and take
-	// a new sign-in's tokens. The next sign-in overwrites it.
 	if _, err := secret.Get(dir, itemName(config.DefaultProfile)); err != nil {
 		t.Fatalf("an automatic removal touched the keychain: %v", err)
 	}
@@ -180,7 +170,6 @@ func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	if cred, err := LoadCredential(dir, config.DefaultProfile); err != nil || cred.RefreshToken != "refresh-s2" {
 		t.Fatalf("the next sign-in = %+v, %v; want s2's tokens", cred, err)
 	}
-	// Signing out removes the item.
 	if err := Locked(t.Context(), dir, func(tx *Tx) error { return tx.SignOutIf(config.DefaultProfile, "refresh-s2") }); err != nil {
 		t.Fatal(err)
 	}
@@ -193,8 +182,6 @@ func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	}
 }
 
-// A writer must not take a sign-in whose keychain item is missing for signed out: Tx.Load
-// reports an error, while a reader sees ErrNotLoggedIn.
 func TestTxLoad_AMissingKeychainItemIsAnError(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -220,8 +207,6 @@ func TestTxLoad_AMissingKeychainItemIsAnError(t *testing.T) {
 	}
 }
 
-// An entry without a session must not authenticate a profile, and an older terma's
-// credentials.json does not sign anyone in.
 func TestLoadCredential_IgnoresAnEntryWithoutASession(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -240,7 +225,6 @@ func TestLoadCredential_IgnoresAnEntryWithoutASession(t *testing.T) {
 	}
 }
 
-// A write waits for a holder that hangs only until lockWait, then fails naming the lock.
 func TestSaveCredential_GivesUpOnAHungHolder(t *testing.T) {
 	saved := lockWait
 	lockWait = 200 * time.Millisecond
@@ -272,8 +256,6 @@ func TestSaveCredential_GivesUpOnAHungHolder(t *testing.T) {
 	}
 }
 
-// A refresh mark counts only beside the refresh token it was recorded for: one the file
-// kept while the keychain took a newer pair is not the newer pair's.
 func TestARefreshMarkCountsOnlyForItsToken(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -299,8 +281,6 @@ func TestARefreshMarkCountsOnlyForItsToken(t *testing.T) {
 	}
 }
 
-// A sign-in that can't be read is no one's account but its own: never the "" of a signed-out
-// profile, which a server key may send for.
 func TestAnUnreadableSignInIsNoSignedOutOne(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -315,8 +295,6 @@ func TestAnUnreadableSignInIsNoSignedOutOne(t *testing.T) {
 	}
 }
 
-// A sign-in for another environment keeps its own account: what is collected under it is
-// that person's, never the "" of a signed-out profile, which a server key may send for.
 func TestASignInForAnotherEnvironmentKeepsItsAccount(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -329,7 +307,6 @@ func TestASignInForAnotherEnvironmentKeepsItsAccount(t *testing.T) {
 	}
 }
 
-// A sign-in records no start: nothing collected is bound to a sign-in by when it began.
 func TestASignInRecordsNoStart(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -343,8 +320,6 @@ func TestASignInRecordsNoStart(t *testing.T) {
 	}
 }
 
-// A sign-in with no user id to key it by is the unreadable account, in this environment as
-// in another: never the "" of a signed-out profile.
 func TestASignInWithNoUserIsUnreadable(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -359,10 +334,6 @@ func TestASignInWithNoUserIsUnreadable(t *testing.T) {
 	}
 }
 
-// The generation counts the changes of whose sign-in a profile holds, in the same write as
-// each: a switch to B and back to A reads as A at another generation, a rotation of the
-// same sign-in at the same one, and a sign-out keeps it, so the sign-in after carries on
-// from it. Another profile's is its own.
 func TestTheGenerationCountsChangesOfWhoseSignInItIs(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -413,8 +384,6 @@ func TestTheGenerationCountsChangesOfWhoseSignInItIs(t *testing.T) {
 	}
 }
 
-// A file written before generations, or by a terma that drops them, reads at generation 0,
-// and the next change counts on from there.
 func TestASignInWithNoGenerationReadsAtZero(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

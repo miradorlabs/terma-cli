@@ -16,8 +16,6 @@ import (
 
 const relayToken = "relay-token-0123456789abcdef"
 
-// ompIn sandboxes omp's agent directory and terma's own, with an OMP 19.1.0 on PATH, and
-// returns the agent and the .env.
 func ompIn(t *testing.T) (Agent, string) {
 	t.Helper()
 	ompOnPath(t, "19.1.0")
@@ -53,9 +51,6 @@ func read(t *testing.T, path string) string {
 	return string(data)
 }
 
-// The developer's .env keeps every line terma does not manage; terma's keys win over theirs,
-// once each; a per-signal endpoint, header or switch already there is pointed at the relay
-// too; the file is private; and a teardown puts back exactly what was there.
 func TestRelayEnvSpliceAndTeardown(t *testing.T) {
 	a, env := ompIn(t)
 	const before = `# my omp settings
@@ -99,13 +94,9 @@ OTEL_EXPORTER_OTLP_ENDPOINT=https://later.example
 			t.Errorf("%s = %q, want %q", key, values[key], want)
 		}
 	}
-	// Content capture in this file would reach an endpoint that outranks it: the extension asks
-	// for it in the running OMP instead.
 	if _, ok := values[ompCaptureContentEnv]; ok {
 		t.Errorf("setup wrote %s into the .env", ompCaptureContentEnv)
 	}
-	// A repository's .env that sets a signal's endpoint outranks this file, and omp would
-	// send it this file's headers: the token rides only in terma's own endpoints' path.
 	if strings.Contains(strings.ToLower(after), "authorization") || strings.Count(after, relayToken) != 4 {
 		t.Errorf("the token is somewhere other than the four endpoints:\n%s", after)
 	}
@@ -154,8 +145,6 @@ OTEL_EXPORTER_OTLP_ENDPOINT=https://later.example
 	}
 }
 
-// A .env setup created goes again at teardown, and a reconnect keeps the developer's
-// original values to restore, not terma's own.
 func TestRelayEnvReconnectAndRemoval(t *testing.T) {
 	a, env := ompIn(t)
 	write(t, env, "OTEL_EXPORTER_OTLP_PROTOCOL=grpc\n", 0o600)
@@ -185,9 +174,6 @@ func TestRelayEnvReconnectAndRemoval(t *testing.T) {
 	}
 }
 
-// A .env that was there before setup is there after teardown, as it was: an empty or
-// blank one is kept, not removed, and its mode comes back from the 0600 setup wrote it at,
-// after two setups too.
 func TestRelayEnvTeardownRestoresTheFile(t *testing.T) {
 	for name, before := range map[string]string{"empty": "", "blank": "\n  \n", "the developer's": "# mine\nANTHROPIC_BASE_URL=https://proxy.example\n"} {
 		t.Run(name, func(t *testing.T) {
@@ -218,8 +204,6 @@ func TestRelayEnvTeardownRestoresTheFile(t *testing.T) {
 	}
 }
 
-// A teardown that leaves a key terma wrote, which can still hold the relay's token, keeps
-// the developer's .env private.
 func TestRelayEnvPartialTeardownKeepsTheFilePrivate(t *testing.T) {
 	a, env := ompIn(t)
 	write(t, env, "A=1\n", 0o644)
@@ -238,8 +222,6 @@ func TestRelayEnvPartialTeardownKeepsTheFilePrivate(t *testing.T) {
 	}
 }
 
-// A key the developer changed after setup is theirs: teardown leaves it, says so, and
-// doctor no longer reads omp as sending to the relay.
 func TestRelayEnvEditedAfterSetup(t *testing.T) {
 	a, env := ompIn(t)
 	if _, err := a.ConfigureRelay(context.Background(), relayConfig()); err != nil {
@@ -262,8 +244,6 @@ func TestRelayEnvEditedAfterSetup(t *testing.T) {
 	}
 }
 
-// omp switches a signal off whose exporter list names no otlp, as it does one naming none:
-// such a signal is not read as exporting, setup turns it on, and teardown puts the list back.
 func TestRelayEnvExporterListWithoutOTLP(t *testing.T) {
 	a, env := ompIn(t)
 	write(t, env, "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:43180/"+relayToken+"\nOTEL_TRACES_EXPORTER=console\n", 0o600)
@@ -288,9 +268,6 @@ func TestRelayEnvExporterListWithoutOTLP(t *testing.T) {
 	}
 }
 
-// OMP fills a key its agent .env leaves unset from the dotenv files it reads after it, where a
-// switch can turn a signal or the whole SDK off: setup sets every such key in the agent .env
-// whether or not it was there, and teardown takes away the ones it added.
 func TestRelayEnvShadowsSwitchesItDidNotFind(t *testing.T) {
 	a, env := ompIn(t)
 	if _, err := a.ConfigureRelay(context.Background(), relayConfig()); err != nil {
@@ -319,7 +296,6 @@ func TestRelayEnvShadowsSwitchesItDidNotFind(t *testing.T) {
 	}
 }
 
-// An exporter list that already names otlp exports to the relay as it is: setup keeps it.
 func TestRelayEnvKeepsAnExporterListNamingOTLP(t *testing.T) {
 	a, env := ompIn(t)
 	write(t, env, "OTEL_TRACES_EXPORTER=console,otlp\n", 0o600)
@@ -334,8 +310,6 @@ func TestRelayEnvKeepsAnExporterListNamingOTLP(t *testing.T) {
 	}
 }
 
-// An earlier setup sent the token in an Authorization header and wrote content capture; the
-// next one takes each back to what the developer had, and teardown leaves that.
 func TestRelayEnvRetiresTheTokenHeader(t *testing.T) {
 	a, env := ompIn(t)
 	write(t, env, "OTEL_EXPORTER_OTLP_TRACES_HEADERS=x-team=blue\n", 0o600)
@@ -366,8 +340,6 @@ func TestRelayEnvRetiresTheTokenHeader(t *testing.T) {
 	}
 }
 
-// Traces alone name OMP's session, so a .env that switches them off after setup is not
-// pointed at the relay, though logs and metrics still export there.
 func TestRelayEnvTracesOffIsNotPointed(t *testing.T) {
 	for _, line := range []string{"OTEL_TRACES_EXPORTER=none", "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=grpc"} {
 		a, env := ompIn(t)
@@ -381,8 +353,6 @@ func TestRelayEnvTracesOffIsNotPointed(t *testing.T) {
 	}
 }
 
-// A reconnect whose .env write fails leaves the earlier journal as it was, header records
-// included, so teardown can still take back the token header the .env still holds.
 func TestRelayEnvFailedReconnectKeepsTheJournal(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root writes into a read-only directory")
@@ -411,8 +381,6 @@ func TestRelayEnvFailedReconnectKeepsTheJournal(t *testing.T) {
 	}
 }
 
-// A .env that links to a file kept elsewhere is written through, and teardown leaves the
-// link resolving to an emptied file, which a later setup can write again.
 func TestRelayEnvSymlinkedTeardown(t *testing.T) {
 	a, env := ompIn(t)
 	target := filepath.Join(t.TempDir(), "dotfiles", "omp.env")
@@ -442,7 +410,6 @@ func TestRelayEnvSymlinkedTeardown(t *testing.T) {
 	}
 }
 
-// omp's agent directory is PI_CODING_AGENT_DIR, else ~/$PI_CONFIG_DIR/agent, else ~/.omp/agent.
 func TestAgentDirFollowsOmp(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -459,9 +426,6 @@ func TestAgentDirFollowsOmp(t *testing.T) {
 	}
 }
 
-// Setup replaces the span-exporting extension and the exporter hook an earlier terma wrote,
-// leaves a developer's own file of either name, and writes an extension that holds no
-// token: it only hands sessions and edits to terma's hooks.
 func TestConfigureRelayReplacesLegacyFiles(t *testing.T) {
 	a, env := ompIn(t)
 	dir := filepath.Dir(env)
@@ -504,8 +468,6 @@ func TestConfigureRelayReplacesLegacyFiles(t *testing.T) {
 	}
 }
 
-// A setup that cannot write the extension leaves omp's exporter where it was: pointed at
-// the relay with nothing to claim its sessions, its spans would be held and dropped.
 func TestConfigureRelayWithoutTheExtensionLeavesTheEnv(t *testing.T) {
 	a, env := ompIn(t)
 	write(t, env, "OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example\n", 0o600)
@@ -518,9 +480,6 @@ func TestConfigureRelayWithoutTheExtensionLeavesTheEnv(t *testing.T) {
 	}
 }
 
-// A shell export outranks the .env key by key: a signal's endpoint elsewhere is a credential
-// conflict, the relay's own is none, and the common endpoint or protocol is none, since omp
-// reads each signal's own first and the .env sets every one.
 func TestShellExportsConflict(t *testing.T) {
 	_, _ = ompIn(t)
 	e := harness.Exporter{Endpoint: "http://127.0.0.1:43180"}
@@ -538,8 +497,6 @@ func TestShellExportsConflict(t *testing.T) {
 	}
 }
 
-// A shell export that switches omp's export off outranks the .env too: traces off is a
-// conflict, since only they name the session; logs or metrics off is advisory.
 func TestShellExportsSwitchingSignalsOff(t *testing.T) {
 	_, _ = ompIn(t)
 	e := harness.Exporter{Endpoint: "http://127.0.0.1:43180"}
@@ -567,9 +524,6 @@ func TestShellExportsSwitchingSignalsOff(t *testing.T) {
 	}
 }
 
-// OMP's spans are attributed only by the claims terma's extension makes, so an .env pointed
-// at the relay is not enough: the extension must be in place and be this terma's hooks-only
-// file for this relay, whatever hook command it names. Doctor says which is wrong.
 func TestRelayPointedNeedsTheCurrentExtension(t *testing.T) {
 	a, _ := ompIn(t)
 	if _, err := a.ConfigureRelay(context.Background(), relayConfig()); err != nil {
@@ -620,10 +574,6 @@ func TestRelayPointedNeedsTheCurrentExtension(t *testing.T) {
 	}
 }
 
-// Teardown puts back the developer's own entries as they wrote them, whatever quoting, prefix,
-// comment or line ending they had: an unquoted value holding every quote character reads back
-// whole, which no re-quoting of it would. A key written twice keeps both entries, the later
-// one moved up to the first, where the file holds the key while terma's.
 func TestRelayEnvTeardownRestoresTheEntryVerbatim(t *testing.T) {
 	cases := map[string]struct{ before, after string }{
 		"every quote, unquoted": {"OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example/a'b\"c`d\n", ""},
@@ -664,9 +614,6 @@ func TestRelayEnvTeardownRestoresTheEntryVerbatim(t *testing.T) {
 	}
 }
 
-// A line inside another entry's quoted value is part of that value as OMP reads it, an escaped
-// quote not closing it, so setup leaves it alone: rewritten, it would put the relay's token in
-// an ordinary variable that OMP hands to the tools it runs.
 func TestRelayEnvLeavesALineInsideAQuotedValue(t *testing.T) {
 	for _, q := range []string{`"`, `'`, "`"} {
 		a, env := ompIn(t)
@@ -692,8 +639,6 @@ func TestRelayEnvLeavesALineInsideAQuotedValue(t *testing.T) {
 	}
 }
 
-// A file whose lines terma cannot map to OMP's entries, here a bare carriage return that OMP
-// reads as a line break, is refused rather than edited.
 func TestRelayEnvRefusesAFileItCannotReadWithCertainty(t *testing.T) {
 	a, env := ompIn(t)
 	const before = "A=1\rOTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example\n"
@@ -707,9 +652,6 @@ func TestRelayEnvRefusesAFileItCannotReadWithCertainty(t *testing.T) {
 	}
 }
 
-// Every signal must reach the relay as OMP resolves it, its own endpoint ahead of the common
-// one, as the extension requires before it asks OMP for content: one sent elsewhere is not
-// pointed, whichever it is.
 func TestRelayEnvASignalSentElsewhereIsNotPointed(t *testing.T) {
 	const relay = "http://127.0.0.1:43180/" + relayToken
 	for name, extra := range map[string]string{

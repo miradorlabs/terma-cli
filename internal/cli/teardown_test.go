@@ -31,8 +31,6 @@ func TestTeardownRequiresConfirmationWithoutATerminal(t *testing.T) {
 	}
 }
 
-// Teardown undoes setup and nothing more: the relay's state and the hooks' go, so no hook
-// starts the relay again, while the sign-in and the repository's binding stay.
 func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 	_, configDir, stateDir, workspace := nateTestEnvironment(t)
 	relayDir := filepath.Join(stateDir, claim.DirName)
@@ -49,7 +47,6 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 	if err := os.WriteFile(credentials, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// What hooks kept, which only hooks would prune, and the policy they ran under.
 	hookState := []string{
 		filepath.Join(stateDir, termaproject.WorkspacesDir, "h", "store.lock"),
 		filepath.Join(stateDir, spool.Dir, spool.EventsFile),
@@ -66,7 +63,6 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The folder setup's records leave once each is restored.
 	setupDir := filepath.Join(configDir, config.SetupDir)
 	if err := os.MkdirAll(setupDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -79,7 +75,7 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for range 2 { // safe to run again
+	for range 2 {
 		out, err := runTerma(t, "teardown", "--yes")
 		if err != nil {
 			t.Fatalf("teardown: %v\n%s", err, out)
@@ -109,7 +105,6 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 	}
 }
 
-// A restoration that fails stops teardown before the relay's state goes.
 func TestTeardownStopsWhenAnAgentCannotBeRestored(t *testing.T) {
 	home, _, stateDir, _ := nateTestEnvironment(t)
 	relayDir := filepath.Join(stateDir, claim.DirName)
@@ -132,7 +127,6 @@ func TestTeardownStopsWhenAnAgentCannotBeRestored(t *testing.T) {
 	}
 }
 
-// --sign-out with an API key has no session to revoke, so teardown refuses before it changes anything.
 func TestTeardownSignOutWithAnAPIKeyChangesNothing(t *testing.T) {
 	_, _, stateDir, _ := nateTestEnvironment(t)
 	relayDir := filepath.Join(stateDir, claim.DirName)
@@ -149,8 +143,6 @@ func TestTeardownSignOutWithAnAPIKeyChangesNothing(t *testing.T) {
 	}
 }
 
-// A teardown and setup under the same sign-in keep the relay's token, so an agent still
-// running with it is not refused; a sign-out discards it, and the next setup mints anew.
 func TestTeardownThenSetupKeepsTheTokenForTheSameSignIn(t *testing.T) {
 	relaySandbox(t)
 	cfg, err := testApp.loadConfig()
@@ -181,7 +173,7 @@ func TestTeardownThenSetupKeepsTheTokenForTheSameSignIn(t *testing.T) {
 		t.Fatalf("setup after teardown minted a new token: agents still running present %q", before)
 	}
 
-	if err := testApp.undoSetup(t.Context(), io.Discard, false); err != nil { // teardown --sign-out
+	if err := testApp.undoSetup(t.Context(), io.Discard, false); err != nil {
 		t.Fatal(err)
 	}
 	if after := setUp(); after == before {
@@ -189,7 +181,6 @@ func TestTeardownThenSetupKeepsTheTokenForTheSameSignIn(t *testing.T) {
 	}
 }
 
-// Teardown removes the plugins terma wrote as an agent's relay exporter, which no connect journal covers.
 func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 	relaySandbox(t)
 	home := os.Getenv("HOME")
@@ -224,7 +215,6 @@ func TestTeardownRemovesTheRelayPlugins(t *testing.T) {
 	}
 }
 
-// Teardown restores no exporter setting changed since setup, and names each one.
 func TestTeardownNamesTheSettingsItLeft(t *testing.T) {
 	relaySandbox(t)
 	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", freeAddr(t), "--harness", "claude"); err != nil {
@@ -242,7 +232,6 @@ func TestTeardownNamesTheSettingsItLeft(t *testing.T) {
 	if err := json.Unmarshal(data, &settings); err != nil {
 		t.Fatal(err)
 	}
-	// One setting changed and one deleted: neither is restored, and each is named.
 	env := settings["env"].(map[string]any)
 	env["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://collector.example:4318"
 	delete(env, "OTEL_LOG_USER_PROMPTS")

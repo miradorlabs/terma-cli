@@ -63,7 +63,6 @@ func quotaAttrs(e hookrun.FundingEvidence) map[string]any {
 
 func admitAll(string) bool { return true }
 
-// turnContext is the record Codex writes as each turn starts, naming where it runs.
 func turnContext(turn, cwd string) string {
 	return fmt.Sprintf(`{"type":"turn_context","payload":{"turn_id":%q,"cwd":%q}}`, turn, cwd) + "\n"
 }

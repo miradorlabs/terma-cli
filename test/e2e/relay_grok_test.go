@@ -15,11 +15,6 @@ import (
 	"time"
 )
 
-// grokProvider is an OpenAI-compatible stub for grok's custom model: it lists the model, and
-// answers a streamed chat completion whose last message is the person's, when the request
-// offers grok's shell tool, with one call of it running cmd; any other request (grok's own
-// title and suggestion calls, or the turn after the tool's result) gets a reply. Every stream
-// ends with a usage chunk, which grok exports as the call's tokens.
 func grokProvider(calls *atomic.Int32, cmd string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/models") {
@@ -83,11 +78,6 @@ func grokProvider(calls *atomic.Int32, cmd string) http.Handler {
 	})
 }
 
-// grok through the relay, set up by `terma setup --harness grok` in a scratch GROK_HOME: one
-// headless turn with a shell call. The relay forwards grok's model call, tool decision, tool
-// result and reply with its stamps; the hooks spool the session's start and its prompt; the
-// export starts with the per-signal keys setup writes and no otel_endpoint; and a hook process
-// carries GROK_HOOK_EVENT while the shell tool's command does not.
 func TestRelayGrok(t *testing.T) {
 	forEachGrok(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -101,7 +91,6 @@ func TestRelayGrok(t *testing.T) {
 		provider := httptest.NewServer(grokProvider(&calls, "env > "+toolEnv+"; printf ran"))
 		t.Cleanup(provider.Close)
 		sb.UseGrok(provider.URL)
-		// A probe of the test's own beside terma's hooks file: what grok gives a hook process.
 		sb.writeAbs(filepath.Join(sb.grokHome(), "hooks", "probe.json"),
 			`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"env > `+hookEnv+`"}]}]}}`+"\n")
 		sb.SetupAgents = append(sb.SetupAgents, "grok")

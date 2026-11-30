@@ -20,7 +20,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 )
 
-// now fires at once, recording each wait it was asked for.
 func now(waits *[]time.Duration) func(time.Duration) <-chan time.Time {
 	return func(d time.Duration) <-chan time.Time {
 		*waits = append(*waits, d)
@@ -30,8 +29,6 @@ func now(waits *[]time.Duration) func(time.Duration) <-chan time.Time {
 	}
 }
 
-// once fires at once the first time it is asked to wait and never again: an updater's clock
-// whose second ask is still to come.
 func once() func(time.Duration) <-chan time.Time {
 	asked := false
 	return func(time.Duration) <-chan time.Time {
@@ -45,9 +42,6 @@ func once() func(time.Duration) <-chan time.Time {
 	}
 }
 
-// The updater asks after a jittered wait and again every Every plus jitter, whatever the
-// answer was: a failure, nothing new, or a release it installed, each of which it sends. A
-// release published while the relay waits to restart on the last is so installed too.
 func TestTheUpdaterGoesOnAskingAfterItInstallsARelease(t *testing.T) {
 	t.Parallel()
 	ctx, stop := context.WithCancel(t.Context())
@@ -63,7 +57,7 @@ func TestTheUpdaterGoesOnAskingAfterItInstallsARelease(t *testing.T) {
 		Every: time.Hour,
 		After: func(d time.Duration) <-chan time.Time {
 			if calls == len(answers) {
-				stop() // the relay stops before the next ask
+				stop()
 				return nil
 			}
 			return now(&waits)(d)
@@ -94,8 +88,6 @@ func TestTheUpdaterGoesOnAskingAfterItInstallsARelease(t *testing.T) {
 	}
 }
 
-// An updater whose relay stops while nothing takes the release it installed ends with the
-// relay, rather than keeping it from stopping.
 func TestTheUpdaterNeverOutlivesTheRelayToSayWhatItInstalled(t *testing.T) {
 	t.Parallel()
 	ctx, stop := context.WithCancel(t.Context())
@@ -114,7 +106,6 @@ func TestTheUpdaterNeverOutlivesTheRelayToSayWhatItInstalled(t *testing.T) {
 	}
 }
 
-// A pass the relay cut short by stopping is no failed update to report in its log.
 func TestAPassCutShortByTheRelayStoppingIsNoFailure(t *testing.T) {
 	t.Parallel()
 	ctx, stop := context.WithCancel(t.Context())
@@ -132,7 +123,6 @@ func TestAPassCutShortByTheRelayStoppingIsNoFailure(t *testing.T) {
 	}
 }
 
-// A relay stopping before the updater's first wait is over makes no attempt.
 func TestTheUpdaterStopsWithTheRelay(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
@@ -144,7 +134,6 @@ func TestTheUpdaterStopsWithTheRelay(t *testing.T) {
 	u.Run(ctx, make(chan Pass, 1))
 }
 
-// An updater without a period asks nothing, rather than asking without pause.
 func TestAnUpdaterWithoutAPeriodAsksNothing(t *testing.T) {
 	t.Parallel()
 	u := Updater{Update: func(context.Context) (Pass, error) {
@@ -154,15 +143,11 @@ func TestAnUpdaterWithoutAPeriodAsksNothing(t *testing.T) {
 	u.Run(t.Context(), make(chan Pass, 1))
 }
 
-// installsAtOnce is an updater that installs 1.3.0 on its first attempt; its next is an
-// hour away.
 func installsAtOnce() *Updater {
 	return &Updater{Every: time.Hour, After: once(), Jitter: func(time.Duration) time.Duration { return 0 },
 		Update: func(context.Context) (Pass, error) { return Pass{Installed: "1.3.0"}, nil }}
 }
 
-// An idle relay that installed a newer terma stops as soon as no agent has exported for
-// updateQuiet, and asks to be started again, as the new binary.
 func TestAnIdleRelayRestartsOnTheReleaseItInstalled(t *testing.T) {
 	stateDir, _, _ := setUpRelay(t)
 	c := runConfig(stateDir, 0, nil)
@@ -171,7 +156,7 @@ func TestAnIdleRelayRestartsOnTheReleaseItInstalled(t *testing.T) {
 	c.Engine.Now = func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) }
 	r := startRun(t, c)
 	r.await(t, "the relay")
-	ahead.Store(int64(updateQuiet)) // no agent has exported since it started
+	ahead.Store(int64(updateQuiet))
 	select {
 	case <-r.done:
 	case <-time.After(5 * time.Second):
@@ -182,8 +167,6 @@ func TestAnIdleRelayRestartsOnTheReleaseItInstalled(t *testing.T) {
 	}
 }
 
-// A relay whose terma another install replaced restarts on it as on one it installed, and
-// its log says which happened.
 func TestARelayReplacedByAnotherInstallSaysSoAsItStops(t *testing.T) {
 	stateDir, dir, _ := setUpRelay(t)
 	c := runConfig(stateDir, 0, nil)
@@ -210,8 +193,6 @@ func TestARelayReplacedByAnotherInstallSaysSoAsItStops(t *testing.T) {
 	}
 }
 
-// A release another install put in place restarts the relay as one it installed would, and
-// the log says whose it was.
 func TestAReleaseAnotherInstallPutInPlaceIsLoggedAsSuch(t *testing.T) {
 	t.Parallel()
 	var logged []string
@@ -227,9 +208,6 @@ func TestAReleaseAnotherInstallPutInPlaceIsLoggedAsSuch(t *testing.T) {
 	}
 }
 
-// A relay that installed a newer terma while it holds records waits for its hold to empty
-// and its agents to fall quiet, however long that takes — even when a hook of the new
-// release asks it to make way — so a restart drops nothing it held.
 func TestAnUpdatedRelayDropsNothingItHolds(t *testing.T) {
 	was := replacedMaxWait
 	replacedMaxWait = time.Second
@@ -248,7 +226,7 @@ func TestAnUpdatedRelayDropsNothingItHolds(t *testing.T) {
 		t.Fatalf("the relay restarted while it held: %+v", r.res)
 	case <-time.After(3 * time.Second):
 	}
-	ahead.Store(int64(relay.DefaultTraceHold + time.Minute)) // the held spans age out
+	ahead.Store(int64(relay.DefaultTraceHold + time.Minute))
 	select {
 	case <-r.done:
 	case <-time.After(5 * time.Second):
@@ -262,8 +240,6 @@ func TestAnUpdatedRelayDropsNothingItHolds(t *testing.T) {
 	}
 }
 
-// A relay that installed a newer terma restarts even while a route keeps failing, such as
-// a revoked key answered 401: its queue is on disk, and the next relay delivers it.
 func TestAnUpdatedRelayRestartsWhileARouteKeepsFailing(t *testing.T) {
 	var refused atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -293,7 +269,7 @@ func TestAnUpdatedRelayRestartsWhileARouteKeepsFailing(t *testing.T) {
 	r := startRun(t, c)
 	r.await(t, "the relay")
 	postSessionlessSpans(t, c.Addr, token, 5)
-	ahead.Store(int64(relay.DefaultTraceHold + time.Minute)) // the held spans go to the catch-all
+	ahead.Store(int64(relay.DefaultTraceHold + time.Minute))
 	for deadline := time.Now().Add(10 * time.Second); refused.Load() == 0; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the catch-all route never tried to deliver")
@@ -310,8 +286,6 @@ func TestAnUpdatedRelayRestartsWhileARouteKeepsFailing(t *testing.T) {
 	}
 }
 
-// A relay that installed a newer terma stops waiting for its agents to pause after
-// updatePauseWait, but never restarts while it holds anything: it goes once its hold empties.
 func TestAnUpdatedRelayNeverDropsWhatItHoldsAfterThePauseWait(t *testing.T) {
 	was := updatePauseWait
 	updatePauseWait = time.Second
@@ -329,7 +303,7 @@ func TestAnUpdatedRelayNeverDropsWhatItHoldsAfterThePauseWait(t *testing.T) {
 		t.Fatalf("the relay restarted while it held, past the pause wait: %+v", r.res)
 	case <-time.After(updatePauseWait + 2*time.Second):
 	}
-	ahead.Store(int64(relay.DefaultTraceHold + time.Minute)) // the held spans age out
+	ahead.Store(int64(relay.DefaultTraceHold + time.Minute))
 	select {
 	case <-r.done:
 	case <-time.After(5 * time.Second):
@@ -343,9 +317,6 @@ func TestAnUpdatedRelayNeverDropsWhatItHoldsAfterThePauseWait(t *testing.T) {
 	}
 }
 
-// Past updatePauseWait an update no longer waits for parts waiting for their team's policy
-// or key, which an agent's steady exports renew and only a restart may fix: it restarts,
-// counting them as lost.
 func TestSteadyPolicyWaitsDoNotKeepAnUpdateFromRestarting(t *testing.T) {
 	was := updatePauseWait
 	updatePauseWait = time.Second
@@ -385,8 +356,6 @@ func TestSteadyPolicyWaitsDoNotKeepAnUpdateFromRestarting(t *testing.T) {
 	}
 }
 
-// A relay that installs another release while it still waits for its agents to pause waits
-// no longer for it: updatePauseWait runs from the first release it installed.
 func TestALaterInstallDoesNotStartTheWaitForAPauseAgain(t *testing.T) {
 	was := updatePauseWait
 	updatePauseWait = 2 * time.Second
@@ -394,8 +363,6 @@ func TestALaterInstallDoesNotStartTheWaitForAPauseAgain(t *testing.T) {
 	stateDir, _, _ := setUpRelay(t)
 	c := runConfig(stateDir, 0, nil)
 	c.Version, c.Service = "1.2.0", true
-	// A release every 200ms, ten in the wait: were each to start it again, it would never
-	// end. The relay started moments ago, so nothing has paused for updateQuiet yet.
 	var installs atomic.Int64
 	c.Updater = &Updater{Every: 200 * time.Millisecond, Jitter: func(time.Duration) time.Duration { return 0 },
 		Update: func(context.Context) (Pass, error) {

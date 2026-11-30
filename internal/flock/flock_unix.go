@@ -10,9 +10,6 @@ import (
 	"time"
 )
 
-// A lock file can be removed between its open and its flock (state prunes remove
-// abandoned locks), and a flock on the removed file excludes no one who opens the path
-// afterwards; so a lock counts only while the path still names the file locked.
 func lock(ctx context.Context, path string) (func(), error) {
 	for {
 		l, err := lockOnce(ctx, path)
@@ -33,16 +30,12 @@ func (l *lockedFile) release() {
 	_ = l.f.Close()
 }
 
-// held reports whether path still names f.
 func held(f *os.File, path string) bool {
 	a, errA := f.Stat()
 	b, errB := os.Stat(path)
 	return errA == nil && errB == nil && os.SameFile(a, b)
 }
 
-// lockOnce gives up at once on a ctx already done, and otherwise always tries the lock
-// before it waits: a free lock is taken however long opening its file took, which a loaded
-// machine can make longer than a caller's whole wait.
 func lockOnce(ctx context.Context, path string) (*lockedFile, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -53,7 +46,6 @@ func lockOnce(ctx context.Context, path string) (*lockedFile, error) {
 	}
 	wait := pollMin
 	for {
-		// Polled rather than a blocking LOCK_EX, which cannot be cancelled.
 		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
 			break
@@ -87,7 +79,7 @@ func tryLock(path string) (func(), error) {
 	l := &lockedFile{f}
 	if !held(f, path) {
 		l.release()
-		return nil, syscall.EWOULDBLOCK // removed under us: someone else's turn
+		return nil, syscall.EWOULDBLOCK
 	}
 	return l.release, nil
 }

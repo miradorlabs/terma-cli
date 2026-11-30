@@ -24,13 +24,6 @@ import (
 	"time"
 )
 
-// OpenCode (sst/opencode) runs through terma's own plugin, which exports OTLP/JSON
-// itself: the one harness whose telemetry reaches the relay as JSON, and whose hooks
-// the plugin calls rather than the harness.
-
-// OpenCodeBinaries resolves the OpenCode builds to test (TERMA_E2E_OPENCODE_VERSIONS,
-// the same spec as Claude's and Codex's), of either major: OpenCode 1 is published as
-// opencode-ai, OpenCode 2 as @opencode/cli.
 func OpenCodeBinaries(t *testing.T) []Binary {
 	t.Helper()
 	return resolve(t, "opencode", os.Getenv("TERMA_E2E_OPENCODE_VERSIONS"), func() ([]string, error) {
@@ -48,11 +41,8 @@ func OpenCodeBinaries(t *testing.T) []Binary {
 	}, ensureOpenCode)
 }
 
-// openCode2 reports whether b is an OpenCode 2 build, which has its own package, command
-// line and tool names.
 func openCode2(b Binary) bool { return openCodeMajor(b.Version) >= 2 }
 
-// openCodeMajor is a version's major, 0 when it has none.
 func openCodeMajor(version string) int {
 	major, _, _ := strings.Cut(strings.TrimPrefix(version, "v"), ".")
 	n, _ := strconv.Atoi(major)
@@ -73,8 +63,6 @@ func forEachOpenCode(t *testing.T, run func(t *testing.T, b Binary, newest bool)
 	}
 }
 
-// opencodePlatform is the npm package holding this machine's native binary of version's
-// major, and the name its tarball is published under.
 func opencodePlatform(version string) (pkg, tarball string) {
 	arch := map[string]string{"amd64": "x64", "arm64": "arm64"}[runtime.GOARCH]
 	if openCodeMajor(version) >= 2 {
@@ -128,8 +116,6 @@ func ensureOpenCode(version string) (string, error) {
 	}
 }
 
-// openAIChatProvider is a deterministic OpenAI-compatible chat completions endpoint
-// (what OpenCode's @ai-sdk/openai-compatible provider speaks), streaming one reply.
 func openAIChatProvider(calls *atomic.Int32) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
@@ -150,8 +136,6 @@ func openAIChatProvider(calls *atomic.Int32) http.Handler {
 	})
 }
 
-// UseOpenCodeProvider points the sandbox's OpenCode at an OpenAI-compatible
-// endpoint, as its only model, and keeps every OpenCode process in the sandbox's folders.
 func (sb *Sandbox) UseOpenCodeProvider(url string) {
 	sb.isolateOpenCode()
 	cfg := map[string]any{
@@ -159,22 +143,15 @@ func (sb *Sandbox) UseOpenCodeProvider(url string) {
 		"provider": map[string]any{"fake": map[string]any{
 			"npm": "@ai-sdk/openai-compatible", "name": "Fake",
 			"options": map[string]any{"baseURL": url + "/v1", "apiKey": "synthetic"},
-			// gpt-5-m: a name OpenCode offers its patch tool to.
-			"models": map[string]any{"m": map[string]any{"name": "m"}, "gpt-5-m": map[string]any{"name": "gpt-5-m"}},
+			"models":  map[string]any{"m": map[string]any{"name": "m"}, "gpt-5-m": map[string]any{"name": "gpt-5-m"}},
 		}},
 		"model": "fake/m", "autoupdate": false, "share": "disabled",
-		// Headless runs must never stop to ask.
 		"permission": map[string]any{"bash": "allow", "edit": "allow", "webfetch": "allow"},
 	}
 	data, _ := json.MarshalIndent(cfg, "", "  ")
 	sb.writeAbs(filepath.Join(sb.Home, ".config", "opencode", "opencode.json"), string(data)+"\n")
 }
 
-// isolateOpenCode sets the four XDG folders, for every process the sandbox starts, to their
-// defaults under the sandbox's home: where terma looks for OpenCode's files, and the only
-// place OpenCode may write. OpenCode 2 shares OpenCode 1's config and data folders and
-// database file, and migrates that database, so neither major may fall back to a folder of
-// the machine's. terma's own folders are TERMA_CONFIG_DIR's, which these do not move.
 func (sb *Sandbox) isolateOpenCode() {
 	for _, kv := range sb.ExtraEnv {
 		if strings.HasPrefix(kv, "XDG_CONFIG_HOME=") {
@@ -186,8 +163,6 @@ func (sb *Sandbox) isolateOpenCode() {
 		"XDG_CACHE_HOME="+filepath.Join(sb.Home, ".cache"))
 }
 
-// requireOpenCodeSandbox refuses to run OpenCode 2 where its folders could be the
-// machine's: anywhere but an isolated sandbox whose OpenCode folders isolateOpenCode set.
 func (sb *Sandbox) requireOpenCodeSandbox(b Binary) {
 	sb.T.Helper()
 	if !openCode2(b) {
@@ -202,9 +177,6 @@ func (sb *Sandbox) requireOpenCodeSandbox(b Binary) {
 	}
 }
 
-// UseOpenCode makes b the `opencode` on the sandbox's PATH and sets the machine up again with
-// OpenCode chosen, as a developer would: `terma setup` writes the plugin and records OpenCode
-// in the profile, which nothing else does. It returns setup's output.
 func (sb *Sandbox) UseOpenCode(b Binary) string {
 	t := sb.T
 	t.Helper()
@@ -225,10 +197,6 @@ func (sb *Sandbox) UseOpenCode(b Binary) string {
 	return out
 }
 
-// directOpenCode installs terma's OpenCode plugin with the receiver as its endpoint,
-// unless the scenario uses the relay: the plugin a developer's machine held
-// before the relay was the only route. It runs the sandbox's terma by its absolute
-// path, as setup writes it.
 func (sb *Sandbox) directOpenCode() {
 	t := sb.T
 	t.Helper()
@@ -251,24 +219,16 @@ func (sb *Sandbox) directOpenCode() {
 	sb.writeAbs(filepath.Join(sb.Home, ".config", "opencode", "plugins", "terma.js"), strings.Replace(string(src), placeholder, "const CONFIG = "+string(cfg), 1))
 }
 
-// OpenCodeRun runs one headless `opencode run` in dir (continuing session when it is
-// set) and returns the session id OpenCode reports.
 func (sb *Sandbox) OpenCodeRun(b Binary, dir, session, prompt string) string {
 	sb.T.Helper()
 	return sb.OpenCodeRunWith(b, dir, session, prompt, nil)
 }
 
-// OpenCodeRunWith is OpenCodeRun with env laid over the sandbox's environment: a
-// variable it names replaces the sandbox's.
 func (sb *Sandbox) OpenCodeRunWith(b Binary, dir, session, prompt string, env []string) string {
 	sb.T.Helper()
 	return sb.openCodeRun(b, dir, session, prompt, env, false, nil)
 }
 
-// openCodeRunArgs is an `opencode run` of b in dir, before its prompt. OpenCode 1 takes the
-// directory as a flag. OpenCode 2 has none, a run works where it starts, and it runs on a
-// private server only with --standalone: without it, a run starts or joins the background
-// service, which outlives it.
 func openCodeRunArgs(b Binary, dir string, service bool) []string {
 	if !openCode2(b) {
 		return []string{"run", "--format", "json", "--dir", dir}
@@ -279,8 +239,6 @@ func openCodeRunArgs(b Binary, dir string, service bool) []string {
 	return []string{"run", "--standalone", "--format", "json"}
 }
 
-// openCodeRun is OpenCodeRunWith, on the background service when service is set, with flags
-// before the prompt.
 func (sb *Sandbox) openCodeRun(b Binary, dir, session, prompt string, env []string, service bool, flags []string) string {
 	t := sb.T
 	t.Helper()
@@ -295,7 +253,6 @@ func (sb *Sandbox) openCodeRun(b Binary, dir, session, prompt string, env []stri
 	cmd := exec.CommandContext(ctx, b.Path, args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = 5 * time.Second
-	// exec keeps the last of two values of a variable.
 	cmd.Env = append(sb.termaEnv(), env...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -318,40 +275,26 @@ func (sb *Sandbox) openCodeRun(b Binary, dir, session, prompt string, env []stri
 	return ""
 }
 
-// openCodeStep is one scripted reply of the model's: text, or the tool calls it asks for.
 type openCodeStep struct {
 	text  string
 	calls []openCodeCall
 }
 
-// openCodeCall is one tool call a scripted reply asks for, under an id the scenario picks.
 type openCodeCall struct {
 	id, name string
 	args     map[string]any
 }
 
-// openCodeIntent is a tool call a scenario means, stated once for every build:
-// openCodeCallFor renders it in the build's own tool names and arguments.
 type openCodeIntent struct {
-	// shell is a command for the shell tool, with description.
-	shell, description string
-	// writePath and content are a file the write tool writes.
-	writePath, content string
-	// subagent is the prompt of a general subagent, with description.
-	subagent string
-	// mcpServer and mcpTool name an MCP tool, called with mcpArgs.
-	mcpServer, mcpTool string
-	mcpArgs            map[string]any
-	// editPath, oldString and newString are a change the edit tool makes.
+	shell, description             string
+	writePath, content             string
+	subagent                       string
+	mcpServer, mcpTool             string
+	mcpArgs                        map[string]any
 	editPath, oldString, newString string
-	// patchText is a patch for the patch tool (apply_patch on OpenCode 1).
-	patchText string
+	patchText                      string
 }
 
-// openCodeCallFor renders intent as b's model would ask for it, under id. OpenCode 2 names
-// the shell tool `shell` and the subagent tool `subagent`, takes a file as `path`, and offers
-// an MCP tool only inside code mode, through `execute`; a model that names an MCP tool flat
-// is "repaired" into code mode by 2.4.1, which no scenario relies on.
 func openCodeCallFor(b Binary, id string, intent openCodeIntent) openCodeCall {
 	two := openCode2(b)
 	switch {
@@ -394,13 +337,8 @@ func openCodeCallFor(b Binary, id string, intent openCodeIntent) openCodeCall {
 	panic("an OpenCode intent with no tool")
 }
 
-// openCodeTitle is what the scripted provider answers OpenCode's title call with.
 const openCodeTitle = "Scripted session title"
 
-// openCodeScriptedProvider is an OpenAI-compatible chat completions endpoint that answers
-// each conversation request with the next of steps, then TERMA_TELEMETRY_REPLY, and every
-// request that offers no tools (OpenCode's title call) with openCodeTitle. calls counts the
-// conversation requests.
 func openCodeScriptedProvider(calls *atomic.Int32, steps ...openCodeStep) http.Handler {
 	var mu sync.Mutex
 	next := 0
@@ -428,7 +366,6 @@ func openCodeScriptedProvider(calls *atomic.Int32, steps ...openCodeStep) http.H
 	})
 }
 
-// writeOpenCodeStep streams step as one chat completion: its tool calls, or its text.
 func writeOpenCodeStep(w http.ResponseWriter, step openCodeStep) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	emit := func(v any) {
@@ -460,11 +397,6 @@ func writeOpenCodeStep(w http.ResponseWriter, step openCodeStep) {
 	fmt.Fprint(w, "data: [DONE]\n\n")
 }
 
-// openCodeConversationProvider answers like openCodeScriptedProvider, but picks each reply
-// by conversation: the steps of the first conversation whose key its request contains, by
-// how many tool results that conversation already holds, then TERMA_TELEMETRY_REPLY. A
-// subagent that runs beside its parent (OpenCode 2.4.1) gets its own steps whatever order
-// the two conversations' requests come in.
 func openCodeConversationProvider(byPrompt []openCodeConversation) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
@@ -501,24 +433,19 @@ func openCodeConversationProvider(byPrompt []openCodeConversation) http.Handler 
 	})
 }
 
-// openCodeConversation is the steps of the conversation whose request contains key.
 type openCodeConversation struct {
 	key   string
 	steps []openCodeStep
 }
 
-// echoMCPArg is the first argument that starts the test binary as the echo MCP server.
 const echoMCPArg = "terma-echo-mcp"
 
-// RunEchoMCP serves the echo MCP server and exits, when the test binary was started as it.
 func RunEchoMCP() {
 	if len(os.Args) >= 2 && os.Args[1] == echoMCPArg {
 		os.Exit(serveEchoMCP(os.Stdin, os.Stdout))
 	}
 }
 
-// serveEchoMCP is an MCP server on stdio (newline-delimited JSON-RPC) with one tool, echo,
-// whose result is its text argument after "echo: ". It returns when its input closes.
 func serveEchoMCP(in io.Reader, out io.Writer) int {
 	type message struct {
 		ID     json.RawMessage `json:"id,omitempty"`

@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// Concurrent installs under different config dirs each keep the status line they displaced.
 func TestConcurrentStatusLineRecordsKeepEveryConfig(t *testing.T) {
 	t.Parallel()
 	configDir := t.TempDir()

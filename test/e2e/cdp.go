@@ -16,21 +16,12 @@ import (
 	"time"
 )
 
-// A Chromium's DevTools protocol, for a desktop app whose window a scenario types into (the
-// Codex app, started with --remote-debugging-port): the page's script is run as the page's,
-// and keys and text are input as a person's would be. A WebSocket client of its own, as small
-// as the protocol needs: it sends no Origin, which a Chromium refuses from a client it was not
-// told to allow.
-
-// CDP is one page's DevTools session.
 type CDP struct {
 	conn net.Conn
 	r    *bufio.Reader
 	id   int
 }
 
-// DialCDP connects to the first page on the DevTools port whose URL match accepts, waiting
-// up to timeout for it.
 func DialCDP(port int, match func(url string) bool, timeout time.Duration) (*CDP, error) {
 	deadline := time.Now().Add(timeout)
 	var last error
@@ -92,11 +83,10 @@ func dialWebSocket(raw string) (*CDP, error) {
 	return &CDP{conn: conn, r: r}, nil
 }
 
-// Close ends the session.
 func (c *CDP) Close() { _ = c.conn.Close() }
 
 func (c *CDP) send(payload []byte) error {
-	frame := []byte{0x81} // a final text frame
+	frame := []byte{0x81}
 	mask := make([]byte, 4)
 	_, _ = rand.Read(mask)
 	switch n := len(payload); {
@@ -145,7 +135,7 @@ func (c *CDP) receive() ([]byte, error) {
 		switch h[0] & 0x0f {
 		case 0x8:
 			return nil, io.EOF
-		case 0x9, 0xa: // ping, pong
+		case 0x9, 0xa:
 			continue
 		}
 		msg = append(msg, data...)
@@ -155,7 +145,6 @@ func (c *CDP) receive() ([]byte, error) {
 	}
 }
 
-// Call runs one DevTools method and returns its result.
 func (c *CDP) Call(method string, params any) (json.RawMessage, error) {
 	c.id++
 	id := c.id
@@ -178,7 +167,7 @@ func (c *CDP) Call(method string, params any) (json.RawMessage, error) {
 			} `json:"error"`
 		}
 		if json.Unmarshal(msg, &reply) != nil || reply.ID != id {
-			continue // an event
+			continue
 		}
 		if reply.Error != nil {
 			return nil, fmt.Errorf("%s: %s", method, reply.Error.Message)
@@ -187,7 +176,6 @@ func (c *CDP) Call(method string, params any) (json.RawMessage, error) {
 	}
 }
 
-// Eval runs expression in the page and returns its value.
 func (c *CDP) Eval(expression string) (any, error) {
 	raw, err := c.Call("Runtime.evaluate", map[string]any{"expression": expression, "returnByValue": true, "awaitPromise": true})
 	if err != nil {
@@ -210,20 +198,17 @@ func (c *CDP) Eval(expression string) (any, error) {
 	return res.Result.Value, nil
 }
 
-// Text is the page's visible text.
 func (c *CDP) Text() string {
 	v, _ := c.Eval(`document.body ? document.body.innerText : ""`)
 	s, _ := v.(string)
 	return s
 }
 
-// Type inputs text where the page's focus is, as a keyboard would.
 func (c *CDP) Type(text string) error {
 	_, err := c.Call("Input.insertText", map[string]any{"text": text})
 	return err
 }
 
-// Enter presses the Return key.
 func (c *CDP) Enter() error {
 	for _, typ := range []string{"keyDown", "keyUp"} {
 		p := map[string]any{"type": typ, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13, "nativeVirtualKeyCode": 13}
@@ -237,7 +222,6 @@ func (c *CDP) Enter() error {
 	return nil
 }
 
-// WaitText waits up to timeout for the page's text to hold want.
 func (c *CDP) WaitText(want string, timeout time.Duration) bool {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {

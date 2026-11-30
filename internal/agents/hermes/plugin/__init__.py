@@ -1,26 +1,3 @@
-"""Terma plugin for Hermes (Nous Research).
-
-Written into $HERMES_HOME/plugins/terma/ by `terma relay setup --harness hermes`; do not
-edit — the next setup rewrites it. CONFIG_JSON below is the only part that differs per
-machine (the raw template ships None and is inert).
-
-Hermes has no OpenTelemetry export terma can use (its NeMo Relay exporter names no
-session, drops usage on streamed calls and carries the whole system prompt), so this
-plugin is its exporter, following the GenAI semantic conventions: one `chat {model}`
-span per provider call with its usage and Hermes's own cost estimate, one
-`execute_tool {tool}` span per tool call, and a `hermes.user_prompt` and a
-`hermes.assistant_response` log per turn. Every record names its session as
-`session.id`, Hermes's own id. Session lifecycle, prompts and file edits are handed to
-`terma hook hermes-*`, which claims the session for the local relay and records commit
-attribution. The relay decides what leaves the machine and withholds content per
-project; this plugin sends prompt and tool content only as CONFIG allows.
-
-Plugin hooks, unlike Hermes's shell hooks, run in every front end (the CLI, the TUI's
-backend). They run synchronously in the agent's thread, so nothing here blocks: records
-are batched and sent by a background thread, and `terma hook` is started, not waited
-for. Standard library only.
-"""
-
 from __future__ import annotations
 
 import atexit
@@ -41,8 +18,6 @@ CONFIG = json.loads(CONFIG_JSON) if CONFIG_JSON else None
 MAX_TEXT = 64 * 1024
 MAX_TOOL_TEXT = 16 * 1024
 FLUSH_SECONDS = 1.0
-
-# --- attributes -------------------------------------------------------------------------
 
 
 def _value(v):
@@ -69,14 +44,12 @@ def _text(v, limit):
 
 
 def _trace_id(session):
-    # Stable per session, so a session's spans form one trace.
     return hashlib.sha256(("hermes:" + session).encode()).hexdigest()[:32]
 
 
 RESOURCE = {"attributes": _attrs({"service.name": "hermes", "telemetry.sdk.name": "terma-hermes"})}
 SCOPE = {"name": "terma-hermes", "version": "1"}
 
-# --- export -----------------------------------------------------------------------------
 
 _lock = threading.Lock()
 _spans = []
@@ -94,7 +67,7 @@ def _post(path, body):
         )
         urllib.request.urlopen(req, timeout=10).close()
     except Exception:
-        pass  # A telemetry failure must never surface in the agent.
+        pass
 
 
 def _flush():
@@ -143,12 +116,7 @@ def _log(session, event, body, attrs):
         })
 
 
-# --- terma hook -------------------------------------------------------------------------
-
-
 def _cwd():
-    # The session's workspace: in the TUI the process's own cwd is where its backend
-    # started, not where the session works.
     try:
         from agent.runtime_cwd import resolve_agent_cwd
 
@@ -218,9 +186,6 @@ def _ensure_hook_worker():
 
 
 def _terma_hook(event, payload, wait=False):
-    """Hands an event to `terma hook` in FIFO order so session-start always finishes before
-    the session's prompts and file edits. When wait=True, blocks up to 2s and returns True
-    only if the hook exited 0."""
     try:
         _ensure_hook_worker()
         done = threading.Event()
@@ -232,8 +197,6 @@ def _terma_hook(event, payload, wait=False):
     except Exception:
         return False
 
-
-# --- hooks ------------------------------------------------------------------------------
 
 EDIT_TOOLS = {"write_file", "patch"}
 
@@ -250,8 +213,6 @@ def _usage_of(usage):
 
 
 def _cost(model, usage, provider, base_url):
-    """Hermes's own estimate (agent.usage_pricing), as its Langfuse plugin makes it.
-    None when the route is included in a subscription, or unpriced."""
     try:
         from agent.usage_pricing import CanonicalUsage, estimate_usage_cost
 
@@ -283,8 +244,6 @@ def _on_pre_llm_call(session_id="", user_message="", model="", turn_id="", **_):
     prompt = user_message if isinstance(user_message, str) else ""
     _log(session_id, "hermes.user_prompt", _text(prompt, MAX_TEXT) if CONFIG["includePrompts"] else "",
          {"prompt_length": len(prompt), "hermes.turn_id": turn_id})
-    # Every turn claims too: a session whose start the plugin missed, or a relay that
-    # stopped between turns, is covered before the turn exports.
     _terma_hook("hermes-prompt", {"session_id": session_id, "cwd": _cwd(), "model": model})
 
 
@@ -346,7 +305,6 @@ def _on_post_tool_call(session_id="", tool_name="", args=None, result=None, tool
 
 
 def _on_session_end(**_):
-    # Hermes calls this once per run or turn: the turn's records leave now.
     _wake.set()
 
 

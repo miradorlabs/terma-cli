@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// The repository comes from the payload's workspace roots, and the conversation id ties
-// afterFileEdit (which has no session_id) to the session.
 func TestCursorConversationIsStampedOnItsCommit(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
@@ -93,7 +91,6 @@ func testEnv(t *testing.T) hookrun.Env {
 	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root), Team: hookruntest.Team}
 }
 
-// The reader refuses a payload past the bound by name.
 func TestReaderRefusesOversizedInput(t *testing.T) {
 	t.Parallel()
 	const valid = `{"conversation_id":"valid"}`

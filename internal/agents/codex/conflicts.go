@@ -15,8 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// ConflictsWith reports what in the existing config would replace, defeat, or outrank
-// the export e describes.
 func (c exporter) ConflictsWith(e harness.Exporter) ([]harness.Conflict, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -29,9 +27,6 @@ func (c exporter) ConflictsWith(e harness.Exporter) ([]harness.Conflict, error) 
 	return codexConflicts(f, e), nil
 }
 
-// codexConflicts finds, per exported signal: an exporter pointing elsewhere (needs
-// consent), the analytics opt-out, and the same keys in layers above the user config.
-// Each exporter carries its own headers, so there is no credential-disclosure case.
 func codexConflicts(f *tomlFile, e harness.Exporter) []harness.Conflict {
 	var out []harness.Conflict
 
@@ -43,11 +38,10 @@ func codexConflicts(f *tomlFile, e harness.Exporter) []harness.Conflict {
 		key := otelTable + "." + sk.key
 		switch shape.Kind {
 		case "", codexExporterNone, codexExporterStatsig:
-			// Off, or Codex's own default route: nothing of the user's is replaced.
 			continue
 		case codexExporterOTLPHTTP:
 			if shape.Endpoint == e.SignalEndpoint(sk.signal) {
-				continue // a reconnect
+				continue
 			}
 			reason := "already exports " + string(sk.signal) + " here; connecting replaces it"
 			if strings.TrimRight(shape.Endpoint, "/") == strings.TrimRight(e.Endpoint, "/") {
@@ -74,7 +68,6 @@ func codexConflicts(f *tomlFile, e harness.Exporter) []harness.Conflict {
 		}
 	}
 
-	// The user's analytics opt-out is not Terma's to flip; refuse the metrics signal instead.
 	if e.HasSignal(harness.SignalMetrics) && codexAnalyticsDisabled(f.Doc) {
 		out = append(out, harness.Conflict{
 			Key:   codexAnalyticsTable + "." + codexAnalyticsEnabledKey,
@@ -92,18 +85,12 @@ func codexConflicts(f *tomlFile, e harness.Exporter) []harness.Conflict {
 }
 
 type codexLayer struct {
-	// source qualifies each conflict key so a report cannot mistake it for the user config.
-	source string
-	scope  string
-	// where opens every reason: what the layer is and when Codex applies it.
-	where string
-	// advisory is set for a layer that applies only when the user selects it.
+	source   string
+	scope    string
+	where    string
 	advisory bool
 }
 
-// codexManagedConflicts reports managed_config.toml and the macOS MDM preference. A
-// project's .codex/config.toml is not scanned: Codex refuses `otel` there. Windows's
-// $CODEX_HOME copy, ignored by newer Codex builds, is read anyway.
 func codexManagedConflicts(e harness.Exporter) []harness.Conflict {
 	var out []harness.Conflict
 	path := codexManagedConfigUnix
@@ -134,7 +121,6 @@ func codexManagedConflicts(e harness.Exporter) []harness.Conflict {
 	return out
 }
 
-// codexManagedPreference reads the managed-preferences domain Codex consults.
 func codexManagedPreference() ([]byte, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -149,8 +135,6 @@ func codexManagedPreference() ([]byte, bool) {
 	return decoded, true
 }
 
-// codexProfileConflicts scans every profile file, since which one a session selects is
-// unknowable here; each finding is advisory.
 func codexProfileConflicts(e harness.Exporter) []harness.Conflict {
 	home, err := codexHome()
 	if err != nil {
@@ -182,16 +166,12 @@ func codexProfileConflicts(e harness.Exporter) []harness.Conflict {
 	return out
 }
 
-// codexConflictsInLayer reports what a higher layer overrides of e: an exporter for a
-// selected signal (even "none"), a contradicting content switch, another attribution
-// attribute, the analytics opt-out. Codex merges layers table by table.
 func codexConflictsInLayer(data []byte, layer codexLayer, e harness.Exporter) []harness.Conflict {
 	var doc struct {
 		Otel      map[string]any `toml:"otel"`
 		Analytics map[string]any `toml:"analytics"`
 	}
 	if unmarshalTOMLLenient(data, &doc) != nil {
-		// A file this CLI cannot parse is Codex's to report.
 		return nil
 	}
 
@@ -217,7 +197,7 @@ func codexConflictsInLayer(data []byte, layer codexLayer, e harness.Exporter) []
 		}
 		shape := codexExporterOf(v)
 		if shape.Kind == codexExporterOTLPHTTP && shape.Endpoint == e.SignalEndpoint(sk.signal) {
-			continue // the same destination, whichever layer names it
+			continue
 		}
 		value := shape.Endpoint
 		if value == "" {
@@ -226,11 +206,9 @@ func codexConflictsInLayer(data []byte, layer codexLayer, e harness.Exporter) []
 		report(otelTable+"."+sk.key, value, "decides where "+string(sk.signal)+" go")
 	}
 
-	// Content is always asked for: the team's policy, at the relay, withholds it.
 	if v, ok := doc.Otel[codexLogUserPrompt].(bool); ok && !v {
 		report(otelTable+"."+codexLogUserPrompt, strconv.FormatBool(v), "turns prompt capture "+switchWord(v))
 	}
-	// Codex's own record is the only copy of a tool's output, so a lower cap loses bytes.
 	if table, ok := doc.Otel[codexToolResult].(map[string]any); ok {
 		if n, ok := tomlInt(table[codexToolResultMaxBytes]); ok && n < codexContentLimit {
 			reason := "turns tool output capture off"
@@ -264,7 +242,6 @@ func switchWord(on bool) string {
 	return "off"
 }
 
-// tomlInt reads an integer TOML value, tolerating the float a hand edit might produce.
 func tomlInt(v any) (int64, bool) {
 	switch n := v.(type) {
 	case int64:

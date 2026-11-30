@@ -91,11 +91,7 @@ signed_out 6, and failed 1.`,
 	return cmd
 }
 
-// runHistoryUpload runs the upload, reporting to stream when it is not nil and to the
-// terminal otherwise.
 func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool, stream *historyStream) error {
-	// git answers for the repository these name whatever folder is asked about, so every
-	// session's working directory would route as that one repository.
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"} {
 		if os.Getenv(name) != "" {
 			return fmt.Errorf("%s is set, so every folder would read as that repository; unset it and run `terma history upload` again", name)
@@ -291,11 +287,6 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	return nil
 }
 
-// reloadHistoryState rereads the routing state an upload rechecks against, failing when the
-// active profile or its sign-in changed since the upload began: resume state is written
-// under the first profile, so it must not be checked against another's routing. The
-// sign-in's generation is compared as well as its lane, since a switch to someone else and
-// back leaves the lane the same.
 func (app *App) reloadHistoryState(profile, lane string, laneGen uint64, failOnSignInLost bool) (routing.State, error) {
 	freshCfg, err := app.loadConfig()
 	if err != nil {

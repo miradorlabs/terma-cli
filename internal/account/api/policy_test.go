@@ -47,8 +47,6 @@ func TestCollectionPolicyWireContract(t *testing.T) {
 	}
 }
 
-// A team's server key reads that team's policy itself, as the bearer, naming no team: the
-// key is bound to its own.
 func TestCollectionPolicyWithAServerKey(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -67,8 +65,6 @@ func TestCollectionPolicyWithAServerKey(t *testing.T) {
 	}
 }
 
-// Opt-in smoke test: TERMA_POLICY_SMOKE_LOGIN=1 for the saved dev login, or a dev token
-// in TERMA_POLICY_SMOKE_TOKEN_FILE.
 func TestCollectionPolicyDev(t *testing.T) {
 	keyFile := os.Getenv("TERMA_POLICY_SMOKE_TOKEN_FILE")
 	useLogin := os.Getenv("TERMA_POLICY_SMOKE_LOGIN") == "1"
@@ -122,10 +118,6 @@ func TestCollectionPolicyDev(t *testing.T) {
 	t.Logf("dev policy parsed: mode=%s revision=%d include_prompts=%t include_tool_content=%t", p.Mode, p.Revision, p.IncludePrompts, p.IncludeToolContent)
 }
 
-// A 2.x policy is 1.x whose entries may end in `/*`: it is read, marked Wildcards, and a
-// wildcard then admits every repository under its owner. The same entry on a 1.x policy
-// is a literal repository no origin names. A major this build does not know is refused,
-// saying to update terma.
 func TestCollectionPolicyReadsMajorTwoWithWildcards(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	for _, tt := range []struct {
@@ -174,7 +166,6 @@ func TestCollectionPolicyReadsMajorTwoWithWildcards(t *testing.T) {
 	}
 }
 
-// A minor version only adds fields, so 1.1 is read like 1.0 and carries git_hooks.
 func TestCollectionPolicyMinorVersionAndGitHooks(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	for _, tt := range []struct {
@@ -203,7 +194,6 @@ func TestCollectionPolicyMinorVersionAndGitHooks(t *testing.T) {
 	}
 }
 
-// The offline stub unmarshals into config.Policy, so it carries git_hooks with no code.
 func TestCollectionPolicyStubGitHooks(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", `{"mode":"repo","repositories":["github.com/acme/app"],"git_hooks":true}`)
 	c := newTestClient(t, "http://127.0.0.1:1", liveCredential(), "team")

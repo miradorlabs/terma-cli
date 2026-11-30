@@ -7,7 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// OTEL_RESOURCE_ATTRIBUTES is the user's; Claude Code stamps user.id, user.email and service.name itself.
 func TestRenderNeverWritesResourceAttributes(t *testing.T) {
 	t.Parallel()
 	local, _ := exporter{}.Local(t.TempDir())
@@ -18,7 +17,6 @@ func TestRenderNeverWritesResourceAttributes(t *testing.T) {
 	}
 }
 
-// A user's own resource attributes survive a connect and the disconnect after it.
 func TestConnectLeavesUsersResourceAttributesAlone(t *testing.T) {
 	const theirs = "deployment.environment=staging,team=payments"
 	c, path := claudeIn(t, `{"env":{"OTEL_RESOURCE_ATTRIBUTES":"`+theirs+`"}}`)

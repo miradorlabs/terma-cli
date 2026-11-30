@@ -16,8 +16,6 @@ import (
 	"time"
 )
 
-// Codex resumed somewhere else: `codex exec resume <id>` from a personal directory.
-// Whatever Codex does with the id, nothing the resumed run does may reach upstream.
 func TestRelayCodexResumedElsewhere(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.resumed_elsewhere")
@@ -33,7 +31,7 @@ func TestRelayCodexResumedElsewhere(t *testing.T) {
 		if err := os.MkdirAll(personal, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		calls.Store(1) // the resumed turn gets a plain reply, no tool call
+		calls.Store(1)
 		sb.WorkDir = personal
 		resumed := sb.CodexExec(RouteAPIKey, "TERMA_PERSONAL_WORK please", append(fixtureCodexArgs(provider.URL), "resume", first.ThreadID)...)
 		time.Sleep(8 * time.Second)
@@ -55,8 +53,6 @@ func TestRelayCodexResumedElsewhere(t *testing.T) {
 	})
 }
 
-// A session in a linked worktree (git worktree add) of an admitted repository is admitted
-// through its main repository's origin, so its telemetry must reach the team's project.
 func TestRelayLinkedWorktree(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -85,8 +81,6 @@ func TestRelayLinkedWorktree(t *testing.T) {
 	})
 }
 
-// A Claude subagent (the Agent tool) runs inside the parent's session and process:
-// its requests and tools are the parent's session's, and are forwarded with it.
 func TestRelayClaudeSubagent(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.subagents")
@@ -126,10 +120,6 @@ func TestRelayClaudeSubagent(t *testing.T) {
 	})
 }
 
-// A developer whose Codex does not trust terma's machine-wide hooks (setup approves them,
-// so here the approvals are gone): Codex runs no hook, so nothing claims the session and
-// nothing is forwarded — fail closed, and the reason is what doctor's "agent hooks run"
-// check names.
 func TestRelayCodexUntrustedHooks(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -158,26 +148,18 @@ func TestRelayCodexUntrustedHooks(t *testing.T) {
 	})
 }
 
-// A Codex turn that outlasts the ordinary hold: the provider stalls mid-turn, so the
-// turn's first child spans are exported well before the turn span that names the
-// session. They wait under their trace — learnt from Codex's mid-turn logs, or from the
-// turn span at the end — and the full contract still arrives.
 func TestRelayCodexLongTurn(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
 		t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
 		sb := New(t, Isolated, WithCodex(b))
-		// The ordinary hold covers the claim racing Codex's first log (the hook claims
-		// the session a few seconds after conversation_starts on most builds); the stall
-		// outlasts it, so the turn's first child spans precede the turn span by more than
-		// the ordinary hold and only the trace hold keeps them.
 		const hold = 30 * time.Second
 		sb.UseRelay(RelayOptions{Start: true, Hold: hold, Content: true})
 		var calls atomic.Int32
 		inner := codexTelemetryProvider(t, &calls)
 		provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if calls.Load() >= 1 {
-				time.Sleep(hold + 5*time.Second) // the second request: past the hold
+				time.Sleep(hold + 5*time.Second)
 			}
 			inner.ServeHTTP(w, r)
 		}))
@@ -194,18 +176,12 @@ func TestRelayCodexLongTurn(t *testing.T) {
 	})
 }
 
-// An interactive Claude session (the way developers use it) whose relay dies between
-// turns. The next turn's UserPromptSubmit hook starts a new one before the turn
-// exports anything, so no turn is lost; before that hook was wired, the whole turn
-// after the crash was (its Stop hook came too late, and Claude's exporter does not
-// retry a refused connection).
 func TestRelayClaudeInteractiveRestart(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
 		const key = "synthetic-telemetry-key"
 		t.Setenv("ANTHROPIC_API_KEY", key)
 		sb := New(t, Isolated, WithClaude(b))
-		// The key is approved already, as it is for a developer who has used it.
 		state := map[string]any{}
 		raw, _ := os.ReadFile(filepath.Join(sb.ClaudeConfig, ".claude.json"))
 		_ = json.Unmarshal(raw, &state)
@@ -222,7 +198,7 @@ func TestRelayClaudeInteractiveRestart(t *testing.T) {
 		var restarted bool
 		run := sb.ClaudeInteractiveTurns(RouteAPIKey, prompts, []*regexp.Regexp{reply, reply, reply}, func(turn int, sid string) {
 			if turn == 0 {
-				sb.StopRelay() // the relay dies; the next turn's hooks must start another
+				sb.StopRelay()
 			}
 			if turn == 1 {
 				restarted = sb.waitRelay(10 * time.Second)
@@ -258,8 +234,6 @@ func TestRelayClaudeInteractiveRestart(t *testing.T) {
 		if !restarted {
 			t.Errorf("no hook restarted the relay after it died")
 		}
-		// The turn after the crash too: its UserPromptSubmit hook restarts the relay
-		// before the turn exports anything.
 		if counts[0] == 0 || counts[1] == 0 || counts[2] == 0 {
 			t.Errorf("prompt records per turn %v: every turn must arrive, the one after the crash included", counts)
 		}
@@ -271,9 +245,6 @@ func TestRelayClaudeInteractiveRestart(t *testing.T) {
 	})
 }
 
-// codexTUI runs Codex's interactive TUI in a pty for one prompt, against provider,
-// and returns once the reply is on screen and the session has had time to title
-// itself and export.
 func (sb *Sandbox) codexTUI(b Binary, providerURL, prompt string) {
 	t := sb.T
 	t.Helper()
@@ -287,12 +258,10 @@ func (sb *Sandbox) codexTUI(b Binary, providerURL, prompt string) {
 	if _, err := term.Expect(regexp.MustCompile(`TERMA_TELEMETRY_REPLY`), 90*time.Second); err != nil {
 		t.Fatalf("the TUI never replied:\n%s", tail(term.Text(), 3000))
 	}
-	time.Sleep(12 * time.Second) // the title conversation starts after the first reply
+	time.Sleep(12 * time.Second)
 	_ = term.Close("/quit", 8*time.Second)
 }
 
-// replyingCodexProvider answers every request with TERMA_TELEMETRY_REPLY — the
-// thread's turn and the TUI's title request alike.
 func replyingCodexProvider(calls *atomic.Int32) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/responses") {
@@ -305,12 +274,6 @@ func replyingCodexProvider(calls *atomic.Int32) http.Handler {
 	})
 }
 
-// The Codex TUI through the relay. After the first reply it starts a conversation of
-// its own to title the thread — its own conversation.id, its own model call and cost,
-// no hook, nothing linking it to the thread. Nothing proves it is not the developer's,
-// so it never leaves: only the claimed thread does. The process named two
-// conversations, so its metrics are dropped too (the thread's usage still arrives, in
-// its logs).
 func TestRelayCodexTUITitle(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -351,8 +314,6 @@ func TestRelayCodexTUITitle(t *testing.T) {
 				t.Errorf("a record reached upstream without the project: %v", r.Attrs)
 			}
 		}
-		// What was dropped is the title conversation's, and the process's work that names
-		// no session; the claimed thread lost nothing.
 		if n := c["dropped.uncovered_process.logs"] + c["dropped.no_key.logs"]; n > 0 {
 			t.Errorf("records of the claimed thread were dropped: %v", c)
 		}

@@ -23,7 +23,6 @@ const (
 	replyTrace   = "ae2a5e6f8e0168ae5ec2efa2c8772b02"
 )
 
-// replyRollout writes a one-turn rollout run in cwd, in Codex's shapes, and returns its path.
 func replyRollout(t *testing.T, cwd string) string {
 	t.Helper()
 	path := filepath.Join(os.Getenv("CODEX_HOME"), "sessions", "2026", "09", "19", "rollout-2026-09-19T12-18-12-"+replySession+".jsonl")
@@ -39,7 +38,6 @@ func replyRollout(t *testing.T, cwd string) string {
 	return path
 }
 
-// routeCodex makes Codex one of the developer's agents, which setup points at the relay.
 func routeCodex(t *testing.T, env *hookrun.Env) {
 	t.Helper()
 	if err := config.UpdateProfile(env.ConfigDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{name} }); err != nil {
@@ -64,8 +62,6 @@ func stopCodex(t *testing.T, env hookrun.Env, path string) []spool.Event {
 	return replies
 }
 
-// With prompts consented, a turn's end spools Codex's replies in the turn named by its
-// trace id, stamped with when they were said.
 func TestCodexStopSpoolsWhatCodexSaid(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -92,25 +88,20 @@ func TestCodexStopSpoolsWhatCodexSaid(t *testing.T) {
 	if replies[1].Attrs[semconv.TermaMessageIDKey] != "msg_a2" || replies[1].Attrs[semconv.TermaMessagePhaseKey] != "final_answer" {
 		t.Errorf("second reply: %v", replies[1].Attrs)
 	}
-	// Only what Codex said: the developer's words already travel in Codex's export.
 	for _, r := range replies {
 		if strings.Contains(r.Attrs[semconv.TermaMessageTextKey].(string), "SECRET PROMPT") {
 			t.Fatal("the developer's prompt was captured as a reply")
 		}
 	}
-	// A second hook for the same turn adds nothing.
 	if again := stopCodex(t, env, path); len(again) != 0 {
 		t.Fatalf("replies spooled twice: %+v", again)
 	}
 }
 
-// A reply travels where its prompt would: only for a developer who chose Codex, and only
-// while the team's policy collects prompts.
 func TestCodexRepliesNeedTheConsentPromptsTravelUnder(t *testing.T) {
 	for _, c := range []struct {
-		name  string
-		setup func(t *testing.T, env *hookrun.Env)
-		// withheld is a team policy that does not collect prompts.
+		name     string
+		setup    func(t *testing.T, env *hookrun.Env)
 		withheld bool
 		want     int
 	}{
@@ -126,11 +117,9 @@ func TestCodexRepliesNeedTheConsentPromptsTravelUnder(t *testing.T) {
 			env := fundingEnv(t)
 			env.Policy.IncludePrompts = !c.withheld
 			c.setup(t, &env)
-			// The hook knows no policy; delivery withholds replies the team's prompts-off does.
 			if got := len(delivered(env, stopCodex(t, env, replyRollout(t, env.Cwd)))); got != c.want {
 				t.Fatalf("delivered %d replies, want %d", got, c.want)
 			}
-			// Where nothing routes Codex the rollout is not opened for replies: no cursor.
 			dir, _ := os.ReadDir(filepath.Join(env.StateDir, codexReplyCursorDir))
 			if c.want == 0 && !c.withheld && len(dir) != 0 {
 				t.Fatalf("a reply cursor was written without consent: %v", dir)
@@ -139,7 +128,6 @@ func TestCodexRepliesNeedTheConsentPromptsTravelUnder(t *testing.T) {
 	}
 }
 
-// A cursor that does not parse is replaced and reported; the replay repeats Codex's own ids.
 func TestCodexRepliesReplayFromACorruptCursor(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -162,7 +150,6 @@ func TestCodexRepliesReplayFromACorruptCursor(t *testing.T) {
 	}
 }
 
-// notify shares Stop's locked cursor, so a turn's replies are spooled once.
 func TestCodexNotifyAndStopDoNotDoubleReplies(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -188,7 +175,6 @@ func TestCodexNotifyAndStopDoNotDoubleReplies(t *testing.T) {
 	}
 }
 
-// Replies need Codex among the developer's agents, or global mode.
 func TestRepliesConsented(t *testing.T) {
 	t.Parallel()
 	for c, want := range map[*hookrun.Consent]bool{

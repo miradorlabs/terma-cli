@@ -99,7 +99,6 @@ func TestChunkLogsSplitsAtCapAndRejectsOversizedSingleRecord(t *testing.T) {
 		}
 	}
 
-	// Single record exceeding cap must fail permanently.
 	oversized := &logspb.LogsData{
 		ResourceLogs: []*logspb.ResourceLogs{{
 			ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{makeRec(2000)}}},
@@ -139,7 +138,7 @@ func TestTransportPacingAt2MiBPerSecAndSerialFlight(t *testing.T) {
 		Version:     "test",
 		HTTP:        srv.Client(),
 		SignIn:      &fakeSignIn{account: "acc1", tokens: []string{"tok-1"}},
-		BytesPerSec: TargetBytesPerSec, // 2 MiB/s
+		BytesPerSec: TargetBytesPerSec,
 		Now:         func() time.Time { return clock },
 		Sleep: func(_ context.Context, d time.Duration) error {
 			sleeps = append(sleeps, d)
@@ -148,7 +147,7 @@ func TestTransportPacingAt2MiBPerSecAndSerialFlight(t *testing.T) {
 		},
 	}
 	pacer := tr.NewRoutePacer()
-	payload := make([]byte, 1<<20) // 1 MiB -> 500ms at 2 MiB/s
+	payload := make([]byte, 1<<20)
 	for range 3 {
 		if err := pacer.Send(context.Background(), SendRequest{
 			Endpoint: srv.URL, TeamID: "team-1", Account: "acc1", Body: payload,
@@ -204,7 +203,6 @@ func TestTransportBackoffOn429RetryAfterAnd5xx(t *testing.T) {
 	if attempts.Load() != 3 {
 		t.Fatalf("attempts = %d, want 3", attempts.Load())
 	}
-	// Attempt 1 (429 Retry-After: 7) -> 7s; Attempt 2 (503, backoff doubled to 2s) -> 2s.
 	if len(sleeps) < 2 || sleeps[0] != 7*time.Second || sleeps[1] != 2*time.Second {
 		t.Fatalf("backoff sleeps = %v, want [7s, 2s]", sleeps)
 	}
@@ -321,7 +319,6 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 			t.Fatalf("HTML 200 error = %T (%v), want *TransientError", err, err)
 		}
 
-		// Truncated HTTP 200 body (Content-Length mismatch -> io.ErrUnexpectedEOF) must fail, not succeed.
 		truncSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Length", "100")
 			w.WriteHeader(http.StatusOK)
@@ -348,7 +345,6 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 	})
 }
 
-// chunkLogs runs batches through a ChunkWriter and collects the chunks.
 func chunkLogs(batches []*logspb.LogsData, maxBytes int) ([]Chunk, error) {
 	var chunks []Chunk
 	w := NewChunkWriter(maxBytes, func(ch Chunk) error {

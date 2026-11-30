@@ -125,7 +125,6 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
 
-	// Refused with OrgAccessLost fails and explains org access was lost.
 	r := routedFixture(t)
 	r.State.Teams[0].Refusals = 2
 	r.State.Teams[0].LastError = routing.OrgAccessLost
@@ -135,7 +134,6 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 		t.Fatalf("OrgAccessLost check = %+v", c)
 	}
 
-	// Suspended with Terminal fails and explains team is gone.
 	r = routedFixture(t)
 	r.State.Teams[0].Refusals = 1
 	r.State.Teams[0].LastError = routing.Terminal
@@ -144,7 +142,6 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 		t.Fatalf("Terminal suspended check = %+v", c)
 	}
 
-	// SignInNeeded warns and remediates with a single `terma setup`, NEVER per-org `terma teams --org`.
 	r = routedFixture(t)
 	r.State.Teams[0].SignInNeeded = true
 	r.State.Teams[1].SignInNeeded = true
@@ -153,7 +150,6 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 		t.Fatalf("SignInNeeded check = %+v, want Warn with Fix 'terma setup' and no per-org instructions", c)
 	}
 
-	// Expired policy warns.
 	r = routedFixture(t)
 	r.State.Teams[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour)
 	c = TeamsCheck(r, now)
@@ -161,8 +157,6 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 		t.Fatalf("Expired check = %+v", c)
 	}
 
-	// SignInNeeded always wins the recommended fix regardless of enrollment order
-	// (even when an earlier enrollment is Expired or Refused).
 	for _, tc := range []struct {
 		name   string
 		mutate func(*Routing)
@@ -230,8 +224,6 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	}
 }
 
-// collectsFixture is routedFixture plus an older Beta Labs Core whose list overlaps Acme
-// Platform's, and a Gamma Ops that lost access to its organization.
 func collectsFixture(t *testing.T, now time.Time) Routing {
 	t.Helper()
 	r := routedFixture(t)
@@ -257,16 +249,12 @@ func collectsFixture(t *testing.T, now time.Time) Routing {
 	return r
 }
 
-// render draws sections as doctor does, plain, wrapped to cols.
 func render(ss []Section, cols int) string {
 	var b strings.Builder
 	(&Printer{W: &b, P: style.Plain(), Cols: cols}).Sections(ss)
 	return b.String()
 }
 
-// The teams read in routing order, each with its state and its own list beneath it: an
-// entry a newer policy also lists, or lists part of, is marked on the older team and names the newer one, a
-// refused team is skipped and collects nothing, and Personal comes last.
 func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 26, 9, 30, 0, 0, time.Local)
@@ -288,13 +276,11 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
 		t.Errorf("sections =\n%s\nwant\n%s", got, want)
 	}
 
-	// A winner that cannot send says so; what it lists waits rather than passing on.
 	r.State.Teams[0].SignInNeeded = true
 	if got := render(r.teamSections(now), 80); !strings.Contains(got, "  ! 1. Acme › Platform  sign in again to send\n       github.com/acme/one\n") {
 		t.Errorf("held winner:\n%s", got)
 	}
 
-	// Personal with its own list shows it; an entry an organization also lists stays there.
 	r.State.Teams[0].SignInNeeded = false
 	own := &r.State.Teams[len(r.State.Teams)-1]
 	own.Policy.Mode, own.Policy.Repositories = config.ModeRepo, []string{"github.com/me/dotfiles", "github.com/acme/one"}
@@ -310,14 +296,12 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
 		t.Errorf("sections collect everything else or a refused team's list:\n%s", got)
 	}
 
-	// A team that lists nothing says so.
 	r.State.Teams[0].Policy.Repositories = nil
 	if got := render(r.teamSections(now), 80); !strings.Contains(got, "  ✓ 1. Acme › Platform  no repositories yet\n  ✓ 2.") {
 		t.Errorf("empty list:\n%s", got)
 	}
 }
 
-// TeamName says each team once: Personal alone, no organization repeated, no generic name.
 func TestTeamName(t *testing.T) {
 	t.Parallel()
 	for _, tc := range [][3]string{
@@ -350,8 +334,6 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 		t.Fatalf("RoutedRepository = %+v, %v", c, team)
 	}
 
-	// Doctor shows the teams (KeyTeams + TeamRows) beside #152 outbox/spool losses (KeyOutbox)
-	// in both Run and Local without losing any #152 loss reason.
 	e := env(t, Probes{
 		Credential: signedIn,
 		Keys:       keyed,
@@ -407,8 +389,6 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 	}
 }
 
-// A long list shows its first five repositories and how many more, marked when a
-// hidden one goes to a newer team; with no colour the mark is a plain "!".
 func TestTeamSectionsCapLongLists(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 26, 9, 30, 0, 0, time.Local)

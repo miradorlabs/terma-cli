@@ -16,18 +16,12 @@ import (
 	"time"
 )
 
-// The real interactive harness consumes a controlled response in a fresh home.
-// This verifies renderer preservation without needing a subscription setup token;
-// authentic provider/API contracts remain separate credential-gated scenarios.
 func TestClaudeIsolatedRenderer(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, newest bool) {
 		track(t)
 		const key = "synthetic-renderer-key"
 		t.Setenv("ANTHROPIC_API_KEY", key)
 		sb := New(t, Isolated, WithClaude(b))
-		// Interactive Claude requires approval even for a loopback dummy key.
-		// Its scratch config stores the final 20 characters, as observed in the
-		// versioned binary. This fixture contains no real credential.
 		statePath := filepath.Join(sb.ClaudeConfig, ".claude.json")
 		data, err := os.ReadFile(statePath)
 		if err != nil {
@@ -92,7 +86,6 @@ func checkClaudeAccount(t *testing.T, sb *Sandbox, sid string, requireAccount bo
 			}
 		}
 	}
-	// The credential hints decide whether the login is the session's; they never leave.
 	for _, key := range []string{"accessToken", "refreshToken", "emailAddress", "apiKeyHelper", "error_details", "last_assistant_message",
 		"api_key_present", "auth_token_present", "api_key_helper_state", "project_id", "schema_version", "terma.version"} {
 		if _, ok := a[key]; ok {
@@ -106,8 +99,6 @@ func TestClaudeMultipleTurns(t *testing.T) {
 		track(t)
 		mode, route := claudeMode(t)
 		sb := New(t, mode, WithClaude(b))
-		// A quota snapshot is sent when what it says changes, not per prompt, so each turn
-		// shows as new calls in the session beside a delivered snapshot.
 		requests, turns := 0, 0
 		run := sb.ClaudeInteractiveTurns(route, []string{
 			"Reply with exactly TERMA_FIRST_OK and nothing else.",
@@ -135,8 +126,6 @@ func TestClaudeMultipleTurns(t *testing.T) {
 	})
 }
 
-// A real Claude process against a synthetic, loopback API error exercises the
-// provider's StopFailure wiring without exhausting a real account's allowance.
 func TestClaudeStopFailureDelivery(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, newest bool) {
 		track(t)
@@ -169,8 +158,6 @@ func TestClaudeStopFailureDelivery(t *testing.T) {
 			t.Fatalf("no limit event delivered: %s", tail(string(out), 1500))
 		}
 		a := limits[len(limits)-1].Attrs
-		// A category outside Claude Code's documented set leaves as _OTHER. Claude Code signals a
-		// headless StopFailure hook as it starts, so the session's end often reports it instead.
 		if source := a["terma.evidence.source"]; a["error.type"] != "_OTHER" || source != "claude_stop_failure" && source != "claude_transcript" {
 			t.Errorf("failure event: %v", a)
 		}

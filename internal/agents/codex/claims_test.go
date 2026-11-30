@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Codex Desktop's activity, spooled without Env.EmitFor, carries the developer's team.
 func TestCodexDesktopActivityCarriesTheProject(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -48,8 +47,6 @@ func TestCodexDesktopActivityCarriesTheProject(t *testing.T) {
 	}
 }
 
-// A subagent's own thread id (agent_id) is claimed too, from a spooled event or a bare
-// payload, with the working tree.
 func TestCodexSubagentThreadIsClaimed(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
@@ -62,7 +59,6 @@ func TestCodexSubagentThreadIsClaimed(t *testing.T) {
 	}
 	payload := `{"session_id":"root-thread","agent_id":"child-thread-2","cwd":` + strconv.Quote(root) + `}`
 	hookrun.ClaimFromPayload(context.Background(), hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Team: "project-a", Account: hookruntest.Account}, payloadSession(t, payload), "codex")
-	// Either way the claim names the working tree, which the relay stamps on Codex's own records.
 	tree, _ := filepath.EvalSymlinks(root)
 	for _, id := range []string{"root-thread", "child-thread", "child-thread-2"} {
 		if c, ok := claim.Read(stateDir, id, time.Now()); !ok || c.ProjectID != "project-a" || c.Root != tree || c.Cwd != tree {

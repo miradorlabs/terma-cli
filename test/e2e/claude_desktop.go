@@ -13,32 +13,11 @@ import (
 	"testing"
 )
 
-// Claude Desktop's Code tab runs Claude Code through the Agent SDK, never through the
-// `claude` on PATH (Desktop 1.19367.0, read from its app bundle, 2026-09-29):
-//
-//   - its own build, pinned by the app (2.1.202 in that release), under
-//     ~/Library/Application Support/Claude/claude-code/<version>/;
-//   - started through Contents/Helpers/disclaimer, which stays alive as the parent
-//     (Claude → disclaimer → claude);
-//   - `--input-format stream-json --output-format stream-json` on pipes, no terminal,
-//     `--setting-sources=user,project,local` — so the user's settings.json, where
-//     `terma setup` puts the exporter and terma's hooks, applies;
-//   - CLAUDE_CODE_ENTRYPOINT=claude-desktop, and OTEL_SERVICE_NAME /
-//     OTEL_RESOURCE_ATTRIBUTES naming the service claude-code-desktop.
-//
-// ClaudeDesktopRun reproduces that launch. What it cannot reproduce is Desktop's own
-// OAuth token: the fake provider stands in for Anthropic, as in every other scenario.
-
-// claudeDesktopDir is where Desktop keeps the Claude Code builds it runs.
 func claudeDesktopDir() string {
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, "Library", "Application Support", "Claude", "claude-code")
 }
 
-// ClaudeDesktopBinaries are the builds a Desktop session runs: those Desktop has
-// installed on this machine (else the one its current release pins), then the newest
-// Claude Code, so a Desktop release that moves its pin forward is already covered.
-// TERMA_E2E_CLAUDE_DESKTOP_VERSIONS overrides the pinned set.
 func ClaudeDesktopBinaries(t *testing.T) []Binary {
 	t.Helper()
 	spec := os.Getenv("TERMA_E2E_CLAUDE_DESKTOP_VERSIONS")
@@ -75,8 +54,6 @@ func forEachClaudeDesktop(t *testing.T, run func(t *testing.T, b Binary)) {
 	}
 }
 
-// desktopParent is what Desktop starts Claude Code under: its disclaimer helper when
-// the app is installed, else a shell that stays the parent the same way.
 func desktopParent() []string {
 	const disclaimer = "/Applications/Claude.app/Contents/Helpers/disclaimer"
 	if _, err := os.Stat(disclaimer); err == nil {
@@ -85,8 +62,6 @@ func desktopParent() []string {
 	return []string{"/bin/sh", "-c", `"$@"; exit $?`, "sh"}
 }
 
-// ClaudeDesktopRun runs one Desktop-shaped Code-tab turn with the sandbox's Claude in
-// dir and returns the session id Claude Code reported.
 func (sb *Sandbox) ClaudeDesktopRun(dir, prompt string, extra ...string) string {
 	t := sb.T
 	t.Helper()
@@ -135,7 +110,6 @@ func (sb *Sandbox) ClaudeDesktopRun(dir, prompt string, extra ...string) string 
 	if _, err := stdin.Write(append(msg, '\n')); err != nil {
 		t.Fatal(err)
 	}
-	// Desktop keeps stdin open for the next message; the turn ends at its result.
 	var session string
 	var transcript strings.Builder
 	sc := bufio.NewScanner(stdout)

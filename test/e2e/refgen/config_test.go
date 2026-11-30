@@ -15,9 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/sourcelink"
 )
 
-// A closed harness's config is its binary facts': the settings schema's options as
-// config.options, the variables it reads, and where each came from. A build's binary scenario's
-// facts are preferred to an earlier scenario's.
 func TestConfigFromBinaryFacts(t *testing.T) {
 	old, _ := json.Marshal(map[string]any{"form": "executable", "size_bytes": 1, "sha256": "x",
 		"env_vars": []string{"CLAUDE_FROM_STRINGS"}, "settings_keys": []string{"model"}})
@@ -46,8 +43,6 @@ func TestConfigFromBinaryFacts(t *testing.T) {
 	}
 }
 
-// A public harness's config is its source's at the build's tag: its schema's options, the
-// variables its code reads (in place of its strings'), each build read once.
 func TestConfigFromSource(t *testing.T) {
 	tarball := func(files map[string]string) []byte {
 		var buf bytes.Buffer
@@ -93,7 +88,6 @@ func TestConfigFromSource(t *testing.T) {
 	if opened != 1 {
 		t.Errorf("the build's source read %d times", opened)
 	}
-	// A build whose source cannot be read keeps what its binary said.
 	p.Version = "0.1.0"
 	n.profiles = []e2e.Profile{p}
 	if s := n.tonight(buildID{"codex", "0.1.0"}); s.Config["options"] != nil || s.Config["env_vars"] == nil {

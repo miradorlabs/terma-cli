@@ -6,8 +6,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// Every catalog entry has a token and display name, its level folds its capabilities, and
-// any less-than-full capability carries a note.
 func TestSupportCatalogInvariants(t *testing.T) {
 	t.Parallel()
 	cat := reg.SupportCatalog()
@@ -30,7 +28,6 @@ func TestSupportCatalogInvariants(t *testing.T) {
 	}
 }
 
-// Cursor has full attribution but partial telemetry, so it reads as partial.
 func TestSupportCatalogCursorIsPartial(t *testing.T) {
 	t.Parallel()
 	cursor, ok := reg.LookupSupport("cursor")

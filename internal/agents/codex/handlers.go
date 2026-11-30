@@ -17,7 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// State directories under the hook state directory.
 var (
 	codexFundingCursorDir = hookrun.AgentStateDir(name, "funding-cursors")
 	codexReplyCursorDir   = hookrun.AgentStateDir(name, "reply-cursors")
@@ -25,19 +24,14 @@ var (
 	codexTitleStateDir    = hookrun.AgentStateDir(name, "titles")
 )
 
-// Values of terma.evidence.source.
 const (
 	sourceCodexRollout      = "codex_rollout"
 	sourceCodexHook         = "codex_hook"
 	sourceCodexSessionIndex = "codex_session_index"
 )
 
-// codexCaptureTimeout bounds each rollout capture: both must fit inside Stop's
-// three-second hook timeout.
 const codexCaptureTimeout = time.Second
 
-// codexNotify is the JSON Codex passes to its `notify` program at the end of each turn;
-// it names no files, so it attributes only through the active-session fallback.
 type codexNotify struct {
 	Type     string `json:"type"`
 	ThreadID string `json:"thread-id"`
@@ -48,8 +42,6 @@ type codexNotify struct {
 
 const codexTool = "codex"
 
-// notifyHook marks the thread active and drains its rollout quota; being user-scope, it
-// is the funding capture setup can guarantee in every repository.
 func notifyHook(ctx context.Context, env hookrun.Env) error {
 	if len(env.Args) == 0 {
 		return nil
@@ -74,43 +66,33 @@ func notifyHook(ctx context.Context, env hookrun.Env) error {
 	if err != nil {
 		return nil
 	}
-	// notify carries no transcript_path; the confined reader finds the rollout by thread id.
 	turn := &codexHookInput{SessionID: id, Cwd: n.Cwd, Model: n.Model, TurnID: n.TurnID}
 	captureCodexFunding(ctx, env, r, turn)
 	captureCodexDesktopActivity(ctx, env, r, turn)
 	captureCodexTitle(ctx, env, r, turn, captureCodexReplies(ctx, env, r, turn))
-	// Not announce: notify fires every turn and does not age out manifests.
 	sess := env.NewSession(r, id, codexTool, n.Model)
 	env.SetActive(r, sess)
 	env.EmitStart(r, sess, nil)
 	return nil
 }
 
-// codexHookInput is the subset of Codex's hook stdin schema terma reads. Its session_id is
-// the same thread as notify's `thread-id`, so hooks and notify record one session.
 type codexHookInput struct {
-	SessionID      string `json:"session_id"`
-	TranscriptPath string `json:"transcript_path"`
-	Event          string `json:"hook_event_name"`
-	Cwd            string `json:"cwd"`
-	Model          string `json:"model"`
-	TurnID         string `json:"turn_id"`
-	AgentID        string `json:"agent_id"`
-	AgentType      string `json:"agent_type"`
-	ToolName       string `json:"tool_name"`
-	PermissionMode string `json:"permission_mode"`
-	Prompt         string `json:"prompt"`
-	// ToolUseID matches Codex's OTLP call_id, so a file touch can join its tool call.
-	ToolUseID string `json:"tool_use_id"`
-	// ToolInput's `command` carries the apply_patch envelope that describes an edit.
-	ToolInput    json.RawMessage `json:"tool_input"`
-	ToolResponse json.RawMessage `json:"tool_response"`
+	SessionID      string          `json:"session_id"`
+	TranscriptPath string          `json:"transcript_path"`
+	Event          string          `json:"hook_event_name"`
+	Cwd            string          `json:"cwd"`
+	Model          string          `json:"model"`
+	TurnID         string          `json:"turn_id"`
+	AgentID        string          `json:"agent_id"`
+	AgentType      string          `json:"agent_type"`
+	ToolName       string          `json:"tool_name"`
+	PermissionMode string          `json:"permission_mode"`
+	Prompt         string          `json:"prompt"`
+	ToolUseID      string          `json:"tool_use_id"`
+	ToolInput      json.RawMessage `json:"tool_input"`
+	ToolResponse   json.RawMessage `json:"tool_response"`
 }
 
-// codexDesktopRoute reports whether this session's Codex records that only terma reports
-// are sent, tagged terma.capture.surface=desktop on every surface: Codex is among the
-// developer's agents and the session has a project. What content they carry is the team
-// policy's call.
 func codexDesktopRoute(e hookrun.Env, r *hookrun.Repo) bool {
 	return r.Collected() && slices.Contains(e.Agents, name)
 }
@@ -126,7 +108,6 @@ func readCodexHookInput(r io.Reader) (*codexHookInput, error) {
 	return in, nil
 }
 
-// sessionStart records the Codex session as active.
 func sessionStart(ctx context.Context, env hookrun.Env) error {
 	in, err := readCodexHookInput(env.Stdin)
 	if err != nil {
@@ -144,8 +125,6 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	if codexDesktopRoute(env, r) {
 		attrs[semconv.TermaCaptureSurfaceKey] = semconv.TermaCaptureSurfaceDesktop
 	}
-	// Codex fires no SessionStart for a spawned thread (it arrives as SubagentStart); this
-	// covers a build that does.
 	if spawn, status := rolloutSpawn(ctx, in.SessionID, in.TranscriptPath); status == hookrun.StatusPresent {
 		codexSpawnAttrs(attrs, semconv.TermaSessionParentIDKey, spawn)
 	}
@@ -153,13 +132,8 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// userPromptSubmit sends nothing, since Codex reports the prompt itself; the hook stays for
-// the claim and relay start that follow it at the start of every turn.
 func userPromptSubmit(_ context.Context, env hookrun.Env) error { return consumePayload(env) }
 
-// consumePayload reads the hook's payload, bounded as every hook's is, and sends nothing:
-// dispatch claims the session from what a handler read, so one that reads nothing claims
-// nothing.
 func consumePayload(env hookrun.Env) error {
 	if env.Stdin != nil {
 		_, _ = io.CopyN(io.Discard, env.Stdin, hookrun.MaxInput+1)
@@ -167,8 +141,6 @@ func consumePayload(env hookrun.Env) error {
 	return nil
 }
 
-// stop withdraws the claims of calls that wrote nothing, then drains the thread's quota,
-// replies and name before starting delivery.
 func stop(ctx context.Context, env hookrun.Env) error {
 	in, err := readCodexHookInput(env.Stdin)
 	if err != nil {
@@ -187,8 +159,6 @@ func stop(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// sessionEnd clears the active session; manifests stay for the commit to come.
-// Codex fires it late (on close, or half an hour idle) or never, so it only clears state.
 func sessionEnd(ctx context.Context, env hookrun.Env) error {
 	in, err := readCodexHookInput(env.Stdin)
 	if err != nil {
@@ -199,7 +169,6 @@ func sessionEnd(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	// The end is spooled after the evidence.
 	captureCodexFunding(ctx, env, r, in)
 	captureCodexDesktopActivity(ctx, env, r, in)
 	captureCodexTitle(ctx, env, r, in, captureCodexReplies(ctx, env, r, in))
@@ -207,9 +176,6 @@ func sessionEnd(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// postToolUse adds the files a call's patch or shell command wrote to the manifest; Codex
-// has no file-edit event. It also drains replies and the thread's name: a Desktop voice turn
-// can run for hours before its Stop.
 func postToolUse(ctx context.Context, env hookrun.Env) error {
 	in, err := readCodexHookInput(env.Stdin)
 	if err != nil {
@@ -242,23 +208,16 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		case codexPatchTool:
 			env.Touch(r, sess, in.ToolName, candidates, attrs)
 		case codexShellTool:
-			// A shell command's targets are guesses, written or not: only the session's own manifest records them,
-			// where the turn's Stop withdraws the unchanged ones (expected.go).
 			env.ReportExpected(r, sess, candidates, in.ToolName, candidates, attrs)
 		default:
-			// Any other tool's path may only have been read (view_image, an MCP tool): it is
-			// recorded, mirrored to sibling checkouts, as an edit would be, but names no checkout.
 			env.TouchGuessed(r, sess, in.ToolName, candidates, attrs)
 		}
 		return nil
 	}
-	// The call's commits took in what it wrote before them: recording those files again
-	// would hand the next commit of them to this session.
 	env.ReportExpected(r, sess, candidates[commits[len(commits)-1]:], in.ToolName, candidates, attrs)
 	return nil
 }
 
-// preToolUse records the files a shell call writes before its first commit so that commit is stamped.
 func preToolUse(ctx context.Context, env hookrun.Env) error {
 	in, err := readCodexHookInput(env.Stdin)
 	if err != nil {
@@ -272,7 +231,7 @@ func preToolUse(ctx context.Context, env hookrun.Env) error {
 	sess := session.Session{ID: in.SessionID, Tool: codexTool, Model: in.Model}
 	paths, commits := codexEditedPaths(in, env.Cwd)
 	if len(commits) > 0 {
-		paths = paths[:commits[0]] // a write after a commit must not claim it
+		paths = paths[:commits[0]]
 	}
 	if len(paths) == 0 {
 		return nil
@@ -286,8 +245,6 @@ func preToolUse(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// codexEditedPaths returns the files a call writes, in order, and for each commit the call
-// makes, how many of them come before it.
 func codexEditedPaths(in *codexHookInput, cwd string) (paths []string, commits []int) {
 	var input struct {
 		Command  string `json:"command"`
@@ -307,11 +264,8 @@ func codexEditedPaths(in *codexHookInput, cwd string) (paths []string, commits [
 	return append(out, applypatch.Paths(input.Command)...), nil
 }
 
-// codexShellTool is the tool_name Codex gives every shell call (exec_command and the rest).
 const codexShellTool = "Bash"
 
-// codexPatchTool is the tool_name Codex gives apply_patch, its one edit tool: only its
-// paths are confirmed edits.
 const codexPatchTool = "apply_patch"
 
 const codexContentLimit = 16 << 10

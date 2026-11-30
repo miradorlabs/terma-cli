@@ -17,8 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// inLane reports whether e belongs to this pass's active lane: server-key events under a
-// server key, or the signed-in account's own events under a valid user-token sign-in.
 func (p *pass) inLane(e spool.Event) bool {
 	if p.serverKey {
 		return e.NoPerson && e.Account == ""
@@ -26,7 +24,6 @@ func (p *pass) inLane(e spool.Event) bool {
 	return !e.NoPerson && routing.ValidAccount(p.account) && p.account != sendas.NoPersonLane && e.Account == p.account
 }
 
-// lane is the routing.State.Account value paired with this pass's active lane.
 func (p *pass) lane() string {
 	if p.serverKey {
 		return sendas.NoPersonLane
@@ -42,8 +39,6 @@ const (
 	admitSend
 )
 
-// admit judges one in-lane routed event against pr and the active lane, updating p.res
-// counters for drops, holds, and policy-withheld events.
 func (p *pass) admit(e spool.Event, pr *profileRoute, lane string, now time.Time) (routing.Team, spool.Event, admitAction) {
 	res := p.res
 	if pr == nil || pr.state.Account != lane {
@@ -72,10 +67,6 @@ func (p *pass) admit(e spool.Event, pr *profileRoute, lane string, now time.Time
 	}
 }
 
-// revalidate re-checks pc against the profile's current routing state and current wall
-// clock immediately before POSTing. When the state generation has not moved and the team's
-// policy has not expired, it returns pc's already-filtered events directly without
-// recompiling or refiltering.
 func (p *pass) revalidate(pc *parcel, lane string) (routing.Team, []spool.Event, []spool.Event, []spool.Event) {
 	now := p.r.currentTime()
 	fresh := p.routes.load(p.r.StateDir, pc.profile, p.r.loadState)
@@ -98,18 +89,13 @@ func (p *pass) revalidate(pc *parcel, lane string) (routing.Team, []spool.Event,
 	return team, sendEvents, sendRaw, reheld
 }
 
-// routeCache keeps each profile's routing state and its Router across one pass's batches,
-// compiling a new Router only when the state's generation or identity moves.
 type routeCache map[string]*profileRoute
 
-// profileRoute is a profile's routing state, compiled.
 type profileRoute struct {
 	state  routing.State
 	router *routing.Router
 }
 
-// batchRoutes are the routing states one batch reads, each at most once, so every event
-// of a profile in the batch is judged against the same state.
 type batchRoutes struct {
 	stateDir string
 	cache    routeCache
@@ -117,7 +103,6 @@ type batchRoutes struct {
 	read     map[string]*profileRoute
 }
 
-// profile is name's routing state now, or nil while it cannot send (missing or unreadable).
 func (b *batchRoutes) profile(name string) *profileRoute {
 	if pr, ok := b.read[name]; ok {
 		return pr
@@ -144,8 +129,6 @@ func (c routeCache) load(stateDir, profile string, loader func(string, string) (
 	return pr
 }
 
-// locationOf is where e ran, as its hook named it: the checkout whose origin it carries,
-// else outside git.
 func locationOf(e spool.Event) routing.Location {
 	if e.Repository.Origin == "" {
 		return routing.Location{Kind: routing.OutsideGit}
@@ -153,9 +136,6 @@ func locationOf(e spool.Event) routing.Location {
 	return routing.Location{Kind: routing.Repository, Repository: e.Repository.Origin}
 }
 
-// outgoingTo is e as it may leave for team, whose recheck found it still covers e: under
-// the team's policy now, after delivery's own checks (mayLeave), without the content that
-// policy withholds.
 func (r Router) outgoingTo(team routing.Team, e spool.Event) (spool.Event, bool) {
 	if !r.mayLeave(team.Policy, e) {
 		return spool.Event{}, false
@@ -171,13 +151,6 @@ func isContextErr(err error) bool {
 
 const noDestImportPrefix = "nodest-"
 
-// recordNoDestination persists a batch's destination-less events' no_destination losses in
-// one ImportLosses file per batch (nodest-<queueFileID>-<firstEventHash>). Because hooks
-// append with O_APPEND (preserving both the queue file's OS identity and the first event)
-// while spool.ackBatch atomically renames a fresh file (changing it), a crash-before-ack
-// retry overwrites the same file with the same leading lines plus any newly appended events,
-// keeping both ReadLosses and byte-offset TakeNewLosses exact with O(batches) files instead
-// of O(events).
 func (p *pass) recordNoDestination(ctx context.Context, noDest []spool.Event) error {
 	now := p.r.currentTime().UTC()
 	queueID := ""

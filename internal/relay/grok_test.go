@@ -18,12 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// testdata/grok_logs.json is the log export grok 1.0.92 sent for one headless prompt (OTLP/JSON,
-// every content switch on, signed in, scrubbed), its six requests merged into one, with every
-// content value replaced by CONTENT<key>: a subagent in a linked worktree that read, edited
-// and ran git status, then the parent's shell call. The subagent's records carry its own
-// session.id, in the parent's process; three records (an MCP connection, the subagent's launch
-// and end) carry none.
 const (
 	grokParent   = "01a20a05-7443-7162-b2d7-43ca11701b1a"
 	grokChild    = "01a20a05-a8e1-7b13-8d64-c57716a14568"
@@ -40,8 +34,6 @@ func grokExport(t *testing.T) []byte {
 	return body
 }
 
-// grokRelay is a relay under pol with grok's session and its subagent's claimed, the
-// subagent's claim naming its parent as grok-subagent-start writes it, and the export posted.
 func grokRelay(t *testing.T, pol Policy) (*Relay, *upstream) {
 	t.Helper()
 	u := newUpstream(t)
@@ -61,7 +53,6 @@ func grokRelay(t *testing.T, pol Policy) (*Relay, *upstream) {
 	return r, u
 }
 
-// grokParts are the forwarded log parts: each one's resource and the sessions its records name.
 func (u *upstream) grokParts(t *testing.T) []*logspb.ResourceLogs {
 	t.Helper()
 	u.mu.Lock()
@@ -91,9 +82,6 @@ func partSession(rl *logspb.ResourceLogs) string {
 	return ""
 }
 
-// With content withheld, grok's prompts and replies are masked and its tool content stays
-// here; its sessions, models, tokens, cost and tool outcomes leave, and the only key no rule
-// names is user.email, which goes with them.
 func TestRelayWithholdsGrokContent(t *testing.T) {
 	t.Parallel()
 	r, u := grokRelay(t, Policy{})
@@ -117,8 +105,6 @@ func TestRelayWithholdsGrokContent(t *testing.T) {
 	}
 }
 
-// With prompts collected and tool content withheld, the prompt and the reply leave; a tool's
-// parameters, input, output, command, error and file path do not.
 func TestRelayWithholdsGrokToolContent(t *testing.T) {
 	t.Parallel()
 	_, u := grokRelay(t, Policy{IncludePrompts: true})
@@ -135,9 +121,6 @@ func TestRelayWithholdsGrokToolContent(t *testing.T) {
 	}
 }
 
-// A subagent's records carry the session that opened it, from its claim; its parent's carry
-// none. Every part of grok's names the relay's home directory with tool content, and none
-// without: grok declares that it writes paths from `~` (HomeRelativeScopes).
 func TestRelayStampsGrokParentAndHome(t *testing.T) {
 	t.Parallel()
 	for _, toolContent := range []bool{true, false} {
@@ -164,9 +147,6 @@ func TestRelayStampsGrokParentAndHome(t *testing.T) {
 	}
 }
 
-// In global mode a grok session's records wait for their hook's claim rather than going to
-// the default project: grok's hooks claim every session it runs, a subagent's too, and the
-// claim carries the parent the relay stamps. Unclaimed, they are dropped, never sent.
 func TestRelayHoldsAnUnclaimedGrokSessionInGlobalMode(t *testing.T) {
 	t.Parallel()
 	for _, claimed := range []bool{true, false} {
@@ -195,7 +175,7 @@ func TestRelayHoldsAnUnclaimedGrokSessionInGlobalMode(t *testing.T) {
 		for _, rl := range u.grokParts(t) {
 			session := partSession(rl)
 			if session == "" {
-				continue // a record naming no session goes by process; the catch-all may take it
+				continue
 			}
 			if !claimed {
 				t.Errorf("an unclaimed session's records left: %s", session)
@@ -211,12 +191,6 @@ func TestRelayHoldsAnUnclaimedGrokSessionInGlobalMode(t *testing.T) {
 	}
 }
 
-// dress is the one step a part goes through on its way out, and filterQueued the one that
-// applies a team's policy again as a queued body leaves, from one team's outbox or a routed
-// team's. Called directly here: dress stamps the home directory on a grok part with tool
-// content under the policy it is given and on no other agent's part, and filterQueued takes
-// it off again if the policy has tightened by the time the body is sent.
-// TestRoutedGrokPartCarriesItsStamps drives the routed path itself.
 func TestDressAndFilterQueuedCarryTheHomeStamp(t *testing.T) {
 	t.Parallel()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token, HomeDir: grokHome})
@@ -268,9 +242,6 @@ func TestDressAndFilterQueuedCarryTheHomeStamp(t *testing.T) {
 	}
 }
 
-// The routed path itself: a grok subagent's part, sent by a Router to a team's queue, leaves
-// with the home directory, its own checkout and its parent under a team policy that collects
-// tool content, and with its parent alone under one that withholds it.
 func TestRoutedGrokPartCarriesItsStamps(t *testing.T) {
 	t.Parallel()
 	for name, content := range map[string]bool{"tool content collected": true, "tool content withheld": false} {

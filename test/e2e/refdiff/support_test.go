@@ -2,7 +2,6 @@ package refdiff
 
 import "testing"
 
-// Why a check did not run is the run's message, not a change of the build.
 func TestSkipReasonIsNoChange(t *testing.T) {
 	cap := func(why string) *Snapshot {
 		return &Snapshot{Harness: "t3", Version: why, Support: &Support{Status: "untested",

@@ -24,8 +24,6 @@ func TestShortCutsTheDomain(t *testing.T) {
 	}
 }
 
-// The system's own name wins over a hostname the network handed out, whose first label is
-// not the machine's; only without one does the hostname name the machine.
 func TestPickPrefersTheSystemsOwnName(t *testing.T) {
 	t.Parallel()
 	host := func(name string) func() (string, error) {

@@ -20,8 +20,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// fake is an agent with one event, one render hook and one hooks-off handler, recording
-// what ran.
 type fake struct{ ran *[]string }
 
 func (fake) Name() string                   { return "fake" }
@@ -42,7 +40,6 @@ func (f fake) Renders() map[string]agents.RenderHandler {
 }
 func (f fake) WhenHooksOff() map[string]agents.Handler {
 	return map[string]agents.Handler{"fake-edit": func(ctx context.Context, env hookrun.Env) error {
-		// The reply an agent may expect even from a hook that records nothing.
 		_, _ = io.WriteString(env.Stdout, "{}\n")
 		return f.record("off")(ctx, env)
 	}}
@@ -78,8 +75,6 @@ func request(event string) Request {
 	return Request{Event: event, Stdin: strings.NewReader(""), Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}, Cwd: "/nowhere"}
 }
 
-// A render hook's status is the process's, and it still renders with hooks off, without
-// capture.
 func TestRunReturnsTheRenderStatus(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -94,7 +89,6 @@ func TestRunReturnsTheRenderStatus(t *testing.T) {
 	}
 }
 
-// With hooks off only the hooks-off handler runs, and nothing flushes.
 func TestRunWithHooksOffRunsOnlyTheOffHandler(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -111,8 +105,6 @@ func TestRunWithHooksOffRunsOnlyTheOffHandler(t *testing.T) {
 	}
 }
 
-// Once teardown has retired the relay's token, an agent still running keeps calling its
-// hooks: they act as if switched off, so nothing is spooled, claimed or flushed.
 func TestRunOnceTornDownActsAsHooksOff(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -127,7 +119,6 @@ func TestRunOnceTornDownActsAsHooksOff(t *testing.T) {
 	}
 }
 
-// An event runs its handler, and a flush follows only the events that ask for one.
 func TestRunFlushesAfterTheEventsThatAsk(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -141,7 +132,6 @@ func TestRunFlushesAfterTheEventsThatAsk(t *testing.T) {
 	}
 }
 
-// An event no agent declares is ignored with a word on stderr.
 func TestRunIgnoresAnUnknownEvent(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -151,7 +141,6 @@ func TestRunIgnoresAnUnknownEvent(t *testing.T) {
 	}
 }
 
-// A git hook never reaches the registry: it is the commit's critical path.
 func TestRunGitHooksNeedNoRegistry(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -163,8 +152,6 @@ func TestRunGitHooksNeedNoRegistry(t *testing.T) {
 	}
 }
 
-// A hook where no routed team collects marks its session but claims nothing, so it
-// starts no relay.
 func TestRunMarksWithoutClaiming(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -192,7 +179,6 @@ func TestRunMarksWithoutClaiming(t *testing.T) {
 	}
 }
 
-// Without routing.State, hooks fail closed and never fall back to legacy Profile.Team/Policy.
 func TestRunWithoutRoutingStateFailsClosed(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
@@ -213,7 +199,6 @@ func TestRunWithoutRoutingStateFailsClosed(t *testing.T) {
 	}
 }
 
-// reading is fake whose edit handler reads its payload, as every real handler does.
 type reading struct{ fake }
 
 func (reading) Events() map[string]agents.Handler {
@@ -224,8 +209,6 @@ func (reading) Events() map[string]agents.Handler {
 	return map[string]agents.Handler{"fake-edit": read, "fake-stop": read}
 }
 
-// A claim hands on the checkout its payload names, not the hook's own working directory,
-// which cmd moves to the Windows directory in a UNC checkout.
 func TestRunHandsOnTheClaimedCheckout(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
@@ -260,8 +243,6 @@ func TestRunHandsOnTheClaimedCheckout(t *testing.T) {
 	}
 }
 
-// appender is an agent whose one event appends straight to the spool, with no account of
-// its own, as several agents' hooks do.
 type appender struct{}
 
 func (appender) Name() string                   { return "appender" }
@@ -274,16 +255,13 @@ func (appender) Events() map[string]agents.Handler {
 	}}
 }
 
-// A hook's spool is bound to its profile's lane, so even an append that names no account
-// is a person's, or no person's under a server key; signed out, or with a sign-in that
-// can't be read, it is lost and counted.
 func TestAHooksSpoolIsBoundToItsProfilesLane(t *testing.T) {
 	t.Parallel()
 	const person = "aaaaaaaaaaaaaaaa"
 	for _, tc := range []struct {
 		name    string
 		profile Profile
-		want    string // the account queued, "no person", or the reason lost
+		want    string
 	}{
 		{"person", Profile{Account: person}, person},
 		{"server key", Profile{ServerKey: true}, "no person"},
@@ -327,13 +305,10 @@ func TestAHooksSpoolIsBoundToItsProfilesLane(t *testing.T) {
 	}
 }
 
-// otherHarness marks the hook processes it starts with OTHER_HOOK, as a harness that also
-// runs fake's hook entries does.
 type otherHarness struct{}
 
 func (otherHarness) StartedHook(getenv func(string) string) bool { return getenv("OTHER_HOOK") != "" }
 
-// marked reads OTHER_HOOK as set, and nothing else.
 func marked(k string) string {
 	if k == "OTHER_HOOK" {
 		return "1"
@@ -354,8 +329,6 @@ func routedProfileFor(root string) Profile {
 	return Profile{Account: hookruntest.Account, Routing: hookrun.NewRouting("default", &st)}
 }
 
-// A hook process another harness started stands down: no handler, claim, flush or reply,
-// with hooks on or off. A render hook still renders, and stderr says why only with Debug.
 func TestRunStandsDownInAnotherHarness(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -400,7 +373,6 @@ func TestRunStandsDownInAnotherHarness(t *testing.T) {
 	}
 }
 
-// Without the mark the same events run as before, and claim their session.
 func TestRunWithoutTheMarkRuns(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -429,8 +401,6 @@ func TestRunWithoutTheMarkRuns(t *testing.T) {
 	}
 }
 
-// A git hook runs in a process another harness started too, and still never reaches the
-// registry: a commit made from it is still stamped.
 func TestRunGitHooksIgnoreTheMark(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -442,7 +412,6 @@ func TestRunGitHooksIgnoreTheMark(t *testing.T) {
 			t.Fatalf("%s: status %d", event, got)
 		}
 	}
-	// post-commit's flush shows it ran.
 	if h.flushes != 1 {
 		t.Fatalf("%d flushes, want post-commit's 1", h.flushes)
 	}

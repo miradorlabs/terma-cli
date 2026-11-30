@@ -12,7 +12,6 @@ import (
 	"testing"
 )
 
-// tokenBodies serves the token endpoint and returns the JSON bodies it was sent.
 func tokenBodies(t *testing.T) (*Client, *[]map[string]any) {
 	t.Helper()
 	var bodies []map[string]any
@@ -39,11 +38,6 @@ func tokenBodies(t *testing.T) (*Client, *[]map[string]any) {
 
 const testInstallation = "c2d7a4b1-0e2f-4a6b-9c1d-2e3f4a5b6c7d"
 
-// A delegated code is redeemed at the same endpoint as a browser one, with redirect_port 0
-// sent, not left out: the auth host tells the two apart by its own record of the code, and
-// takes 0 only for a delegated one. The body is terma-desktop's shared/fixtures/auth.json
-// tokenRequests.delegated, copied beside the grant's lines, plus the installation's id,
-// which every exchange of a user session carries.
 func TestExchangeDelegatedCodeSendsRedirectPortZero(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("../auth/testdata/delegated_grant.json")
@@ -77,7 +71,6 @@ func TestExchangeDelegatedCodeSendsRedirectPortZero(t *testing.T) {
 	}
 }
 
-// Signing in needs the installation's id: a code exchanged without one is never sent.
 func TestExchangeNeedsTheInstallation(t *testing.T) {
 	t.Parallel()
 	if _, err := NewAnonymous("http://127.0.0.1:1", "test").ExchangeCode(context.Background(), "c", "v", 5555); err == nil {
@@ -85,7 +78,6 @@ func TestExchangeNeedsTheInstallation(t *testing.T) {
 	}
 }
 
-// The browser's exchange is unchanged: its listener's port, as tokenRequests.code pins it.
 func TestExchangeCodeSendsTheListenersPort(t *testing.T) {
 	t.Parallel()
 	client, bodies := tokenBodies(t)
@@ -99,7 +91,6 @@ func TestExchangeCodeSendsTheListenersPort(t *testing.T) {
 	}
 }
 
-// A refresh names no port at all (tokenRequests.refresh).
 func TestRefreshBodyHasNoRedirectPort(t *testing.T) {
 	t.Parallel()
 	raw, err := json.Marshal(tokenRequest{GrantType: "refresh_token", RefreshToken: "r1"})

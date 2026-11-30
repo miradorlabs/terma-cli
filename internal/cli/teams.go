@@ -123,7 +123,6 @@ func loadRoutingState(stateDir, profile string) (routing.State, error) {
 	}
 }
 
-// renderTeams prints the selected teams, what changed and any policy conflict, as setup does.
 func renderTeams(w io.Writer, v teamsView) {
 	names := teamNames{Teams: map[string]string{}, Orgs: map[string]string{}}
 	for _, o := range v.Organizations {
@@ -137,7 +136,7 @@ func renderTeams(w io.Writer, v teamsView) {
 	now := time.Now()
 	for _, t := range v.state.Teams {
 		if t.StateAt(now) == routing.Refused {
-			continue // nothing goes there; its Blocked row says what to do
+			continue
 		}
 		dests = append(dests, orgTeam{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Teams[t.TeamID], t.TeamID), t.Personal})
 	}
@@ -179,7 +178,6 @@ func renderTeams(w io.Writer, v teamsView) {
 	}
 }
 
-// teamAttention names what is wrong with a selected team and what the developer can do.
 func teamAttention(t teamRow) (label, action string) {
 	switch {
 	case t.Unreadable != "":

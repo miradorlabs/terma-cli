@@ -5,27 +5,14 @@ import (
 	"strings"
 )
 
-// Reading a schema written in code: zod (z.object({…}), and a minified bundle's own names for
-// its builders), Effect Schema (Schema.Struct, Schema.optional(…).annotate({…})), TypeBox
-// (Type.Object) and plain objects of options. A value's schema is its builder's call and the
-// methods chained on it; a builder is known by its name, whatever names its namespace, and a
-// minified one by what builders says of it. A name the schema refers to is looked up where it
-// is used (a module's imports, a bundle's nearest definition); one that cannot be is a value
-// of no known type, its description still read.
-
-// interp reads schemas written in code.
 type interp struct {
-	// builders are a minified bundle's names for zod's builders: "o" → "string".
 	builders map[string]string
-	// lookup is the expression a name holds where from uses it ("ConfigAgentV1.Info", "Xk"),
-	// nil for none; call says it is called, so it is a function.
-	lookup func(name string, from *tok, call bool) []*tok
+	lookup   func(name string, from *tok, call bool) []*tok
 
 	resolving map[string]bool
 	depth     int
 }
 
-// builderKinds are what each builder name makes: a kind, or how to read its arguments.
 var builderKinds = map[string]string{
 	"string": "string", "String": "string", "email": "string", "url": "string", "uuid": "string", "NonEmptyString": "string",
 	"Trimmed": "string", "NonEmptyTrimmedString": "string", "TemplateLiteral": "string", "templateLiteral": "string", "Char": "string",
@@ -52,14 +39,12 @@ var builderKinds = map[string]string{
 	"default": "default", "Default": "default", "Prefault": "default", "prefault": "default", "Catch": "wrap",
 }
 
-// schema is the node an expression's schema reads as, nil where it is no schema it can read.
 func (in *interp) schema(seq []*tok) *node {
 	if len(seq) == 0 || in.depth > 64 {
 		return nil
 	}
 	in.depth++
 	defer func() { in.depth-- }()
-	// () => schema, as a thunk or a lazy schema's body.
 	if len(seq) >= 2 && seq[0].kind == '(' && seq[1].is('p', "=>") {
 		seq = seq[2:]
 		if len(seq) == 1 && seq[0].kind == '{' {
@@ -69,7 +54,6 @@ func (in *interp) schema(seq []*tok) *node {
 	if len(seq) >= 2 && seq[0].kind == 'i' && seq[1].is('p', "=>") {
 		seq = seq[2:]
 	}
-	// a && {…}, a ? b : c: the last operand is what a spread or a choice yields.
 	for i := len(seq) - 1; i > 0; i-- {
 		if seq[i].is('p', "&&") || seq[i].is('p', "||") || seq[i].is('p', "??") || seq[i].is('p', ":") {
 			return in.schema(seq[i+1:])
@@ -83,7 +67,7 @@ func (in *interp) schema(seq []*tok) *node {
 		n = in.object(head)
 	case '(':
 		if len(head.items) == 1 {
-			n = in.schema(head.items[0]) // a parenthesized expression
+			n = in.schema(head.items[0])
 		}
 	case 's':
 		n = &node{}
@@ -105,7 +89,7 @@ func (in *interp) schema(seq []*tok) *node {
 		name := head.text
 		for i+1 < len(seq) && (seq[i].is('p', ".") || seq[i].is('p', "?.")) && seq[i+1].kind == 'i' {
 			if _, builder := builderKinds[name[strings.LastIndex(name, ".")+1:]]; builder && strings.Contains(name, ".") {
-				break // Schema.String.pipe(…): a method of the builder's value
+				break
 			}
 			name += "." + seq[i+1].text
 			i += 2
@@ -122,7 +106,6 @@ func (in *interp) schema(seq []*tok) *node {
 	if n == nil {
 		return nil
 	}
-	// Its methods: .optional(), .describe("…"), .default(v), .annotate({…})…
 	for i+1 < len(seq) && (seq[i].is('p', ".") || seq[i].is('p', "?.")) && seq[i+1].kind == 'i' {
 		method := seq[i+1].text
 		i += 2
@@ -136,7 +119,6 @@ func (in *interp) schema(seq []*tok) *node {
 	return n
 }
 
-// returned is the schema a function body returns.
 func (in *interp) returned(body *tok) *node {
 	for _, item := range body.items {
 		for j, t := range item {
@@ -168,7 +150,6 @@ func (g *tok) nargs() int {
 	return n
 }
 
-// call reads a builder's call (args nil: a name used as a schema, Schema.String).
 func (in *interp) call(name string, args, from *tok) *node {
 	last := name
 	if i := strings.LastIndex(name, "."); i >= 0 {
@@ -178,10 +159,9 @@ func (in *interp) call(name string, args, from *tok) *node {
 	if b, ok := in.builders[name]; ok && !strings.Contains(name, ".") {
 		kind, known = b, true
 	} else if !strings.Contains(name, ".") && in.builders != nil {
-		known = false // a bare minified name is a builder only where the bundle says it is
+		known = false
 	}
 	if !known {
-		// A memo or a lazy schema (p(() => schema)): what its arrow returns, whatever p is.
 		if args.nargs() == 1 && len(args.arg(0)) >= 2 && args.arg(0)[0].kind == '(' && args.arg(0)[1].is('p', "=>") {
 			if n := in.schema(args.arg(0)); n != nil && (len(n.types) > 0 || len(n.props) > 0) {
 				return n
@@ -192,7 +172,6 @@ func (in *interp) call(name string, args, from *tok) *node {
 				return n.clone()
 			}
 		}
-		// An unknown call around a schema (a helper, a memo, a lazy()) is that schema.
 		if args != nil {
 			for _, a := range args.items {
 				if n := in.schema(a); n != nil && (len(n.types) > 0 || len(n.props) > 0 || len(n.enum) > 0) {
@@ -208,7 +187,6 @@ func (in *interp) call(name string, args, from *tok) *node {
 		if obj := firstGroup(args, '{'); obj != nil {
 			n = in.object(obj)
 		} else if args != nil {
-			// Schema.Class<…>("Name")({…}): the fields are in the next call, which a method reads.
 			if s := in.schema(args.arg(0)); s != nil && len(s.props) > 0 {
 				n = s
 			}
@@ -248,7 +226,6 @@ func (in *interp) call(name string, args, from *tok) *node {
 			} else if v, ok := literal(a); ok {
 				n.addEnum(v)
 			} else if len(a) == 1 && a[0].kind == 'i' {
-				// z.enum(MODES): the values a constant holds.
 				if seq := in.lookupSeq(a[0].text, a[0]); len(seq) == 1 && (seq[0].kind == '[' || seq[0].kind == '{') {
 					n.addEnum(in.values(seq[0], seq[0])...)
 				}
@@ -280,7 +257,6 @@ func (in *interp) call(name string, args, from *tok) *node {
 		}
 		n.addType("null")
 	case "last":
-		// preprocess(fn, schema): the schema is the last argument.
 		if args != nil {
 			if s := in.schema(args.arg(len(args.items) - 1)); s != nil {
 				n = s
@@ -306,7 +282,6 @@ func (in *interp) call(name string, args, from *tok) *node {
 	return n
 }
 
-// unionWith joins a branch of a union into n.
 func (n *node) unionWith(b *node) {
 	if b == nil {
 		return
@@ -316,7 +291,6 @@ func (n *node) unionWith(b *node) {
 	n.merge(b)
 }
 
-// method reads a method chained on schema n.
 func (in *interp) method(n *node, name string, args *tok) *node {
 	switch name {
 	case "describe", "description":
@@ -378,13 +352,11 @@ func (in *interp) method(n *node, name string, args *tok) *node {
 			n.merge(in.schema(args.arg(0)))
 		}
 	case "pipe":
-		// zod's .pipe(z.transform…) keeps the schema; Effect's .pipe(Schema.optional) too.
 	case "pick", "omit", "partial", "required", "strict", "passthrough", "strip", "catchall", "optional", "readonly", "brand":
 	}
 	return n
 }
 
-// object reads an object literal: each key's schema, a spread's keys with them.
 func (in *interp) object(obj *tok) *node {
 	n := &node{types: []string{"object"}}
 	for _, it := range obj.items {
@@ -407,8 +379,6 @@ func (in *interp) object(obj *tok) *node {
 		if key == "" {
 			continue
 		}
-		// A feature's gated settings (Claude Code's `voice: {buildGate: …, shape: () => ({…})}`):
-		// the keys its shape declares are the object's own, there when the feature is.
 		if len(val) == 1 && val[0].kind == '{' {
 			if shape := gatedShape(val[0]); shape != nil {
 				if s := in.schema(shape); s != nil {
@@ -421,7 +391,7 @@ func (in *interp) object(obj *tok) *node {
 		}
 		var s *node
 		if val == nil {
-			s = in.schema(it[:1]) // shorthand: { name }
+			s = in.schema(it[:1])
 		} else {
 			s = in.schema(val)
 		}
@@ -437,8 +407,6 @@ func (in *interp) object(obj *tok) *node {
 	return n
 }
 
-// gatedShape is the shape a gated group of settings declares, nil for an object that is no
-// such group: one with a buildGate and a shape.
 func gatedShape(obj *tok) []*tok {
 	var shape []*tok
 	gate := false
@@ -453,14 +421,12 @@ func gatedShape(obj *tok) []*tok {
 	if !gate {
 		return nil
 	}
-	// () => ({…}): the parenthesized object.
 	if len(shape) == 3 && shape[0].kind == '(' && shape[1].is('p', "=>") && shape[2].kind == '(' && len(shape[2].items) == 1 {
 		return shape[2].items[0]
 	}
 	return shape
 }
 
-// keyValue are an object literal item's key and value: `key: v`, `"key": v`, `key?: T`.
 func keyValue(it []*tok) (string, []*tok) {
 	if len(it) == 0 {
 		return "", nil
@@ -480,7 +446,7 @@ func keyValue(it []*tok) (string, []*tok) {
 		return "", nil
 	}
 	if !rest[0].is('p', ":") {
-		return "", nil // a method, a getter
+		return "", nil
 	}
 	return k.text, rest[1:]
 }
@@ -502,8 +468,6 @@ func firstGroup(args *tok, kind byte) *tok {
 	return nil
 }
 
-// values are the literals an array (or an enum object's values) lists, a spread of a constant
-// array (...MODES) with them.
 func (in *interp) values(g *tok, from *tok) []any {
 	var out []any
 	for _, it := range g.items {
@@ -526,7 +490,6 @@ func (in *interp) values(g *tok, from *tok) []any {
 	return out
 }
 
-// lookupSeq is the expression a name holds, without reading it as a schema.
 func (in *interp) lookupSeq(name string, from *tok) []*tok {
 	if in.lookup == nil || in.resolving[name] {
 		return nil
@@ -534,8 +497,6 @@ func (in *interp) lookupSeq(name string, from *tok) []*tok {
 	return in.lookup(name, from, false)
 }
 
-// resolve reads the schema name holds where from uses it, once at a time: a schema that
-// refers to itself (a recursive one) reads as nothing the second time.
 func (in *interp) resolve(name string, from *tok, call bool) *node {
 	if in.lookup == nil || in.resolving[name] {
 		return nil
@@ -552,9 +513,6 @@ func (in *interp) resolve(name string, from *tok, call bool) *node {
 	return in.schema(seq)
 }
 
-// literal is the value an expression holds where it is one written out: a string, a number,
-// true and false (or a bundle's !0 and !1), null, and arrays and objects of them. `as const`
-// and the like after it are no part of it.
 func literal(seq []*tok) (any, bool) {
 	for i, t := range seq {
 		if t.is('i', "as") || t.is('i', "satisfies") {

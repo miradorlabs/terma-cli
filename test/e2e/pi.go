@@ -17,18 +17,8 @@ import (
 	"time"
 )
 
-// Pi (@earendil-works/pi-coding-agent) has no OpenTelemetry of its own: terma's
-// extension (internal/agents/pi/terma.ts), written into Pi's agent directory, is its
-// exporter and calls `terma hook pi-*`. `terma setup --harness pi` writes it pointed at the
-// relay (UsePi); a direct run splices the same template pointed at the receiver, so the two
-// differ only in where the extension sends. The builds are the installed one, or
-// TERMA_E2E_PI_VERSIONS's from npm: CI runs the floor (internal/agents/pi/minimum_version.go)
-// and the latest.
-
-// piPackage is Pi's npm package.
 const piPackage = "@earendil-works/pi-coding-agent"
 
-// piScope is the instrumentation scope of everything terma's extension exports.
 const piScope = "terma-pi"
 
 func forEachPi(t *testing.T, run func(t *testing.T, b Binary)) {
@@ -48,12 +38,8 @@ func forEachPi(t *testing.T, run func(t *testing.T, b Binary)) {
 	}
 }
 
-// piAgentDir is the sandbox's Pi configuration directory (PI_CODING_AGENT_DIR's
-// default under the sandbox home).
 func (sb *Sandbox) piAgentDir() string { return filepath.Join(sb.Home, ".pi", "agent") }
 
-// UsePiProvider points the sandbox's Pi at an OpenAI-compatible endpoint, as its only
-// model.
 func (sb *Sandbox) UsePiProvider(url string) {
 	cfg := map[string]any{"providers": map[string]any{"fake": map[string]any{
 		"baseUrl": url + "/v1", "api": "openai-completions", "apiKey": "synthetic",
@@ -63,9 +49,6 @@ func (sb *Sandbox) UsePiProvider(url string) {
 	sb.writeAbs(filepath.Join(sb.piAgentDir(), "models.json"), string(data)+"\n")
 }
 
-// UsePiScript answers Pi's requests from each conversation's steps, picked by a key its
-// prompt holds (openCodeConversationProvider: the same OpenAI-compatible script). A failFirst
-// answers the first that many requests 500, which Pi retries.
 func (sb *Sandbox) UsePiScript(failFirst int, convs ...openCodeConversation) {
 	scripted := openCodeConversationProvider(convs)
 	var failed atomic.Int32
@@ -80,14 +63,10 @@ func (sb *Sandbox) UsePiScript(failFirst int, convs ...openCodeConversation) {
 	sb.UsePiProvider(provider.URL)
 }
 
-// piCall is a scripted reply asking for one call of Pi's tool name with args.
 func piCall(id, name string, args map[string]any) openCodeStep {
 	return openCodeStep{calls: []openCodeCall{{id: id, name: name, args: args}}}
 }
 
-// UsePi makes b the `pi` on the sandbox's PATH and sets the machine up again with Pi chosen,
-// as a developer would: `terma setup` writes the extension and records Pi in the profile.
-// It returns setup's output.
 func (sb *Sandbox) UsePi(b Binary) string {
 	t := sb.T
 	t.Helper()
@@ -107,8 +86,6 @@ func (sb *Sandbox) UsePi(b Binary) string {
 	return out
 }
 
-// piRelayIn is sb with Pi set up through terma setup, answered by convs, and the relay
-// running under the policy o.
 func piRelayIn(sb *Sandbox, b Binary, o RelayOptions, convs ...openCodeConversation) *Sandbox {
 	sb.UsePiScript(0, convs...)
 	sb.UsePi(b)
@@ -117,14 +94,11 @@ func piRelayIn(sb *Sandbox, b Binary, o RelayOptions, convs ...openCodeConversat
 	return sb
 }
 
-// UsePiExtensionDirect writes terma's Pi extension pointed straight at the receiver,
-// as the direct half of a comparison.
 func (sb *Sandbox) UsePiExtensionDirect() {
 	sb.T.Helper()
 	sb.writePiExtension(filepath.Join(sb.piAgentDir(), "extensions", "terma.ts"))
 }
 
-// writePiExtension splices Pi's extension template pointed at the receiver into path.
 func (sb *Sandbox) writePiExtension(path string) {
 	t := sb.T
 	t.Helper()
@@ -143,8 +117,6 @@ func (sb *Sandbox) writePiExtension(path string) {
 	sb.writeAbs(path, strings.Replace(string(tmpl), marker, "const CONFIG: TermaConfig | null = "+string(cfg)+" /* terma:config */", 1))
 }
 
-// PiRun runs one `pi -p` in dir (the live tests run from test/e2e/, next to the template
-// UsePiExtensionDirect reads), extra flags before the prompt, and returns its output.
 func (sb *Sandbox) PiRun(b Binary, dir, prompt string, flags ...string) string {
 	t := sb.T
 	t.Helper()
@@ -163,10 +135,6 @@ func (sb *Sandbox) PiRun(b Binary, dir, prompt string, flags ...string) string {
 	return out.String()
 }
 
-// PiSession runs one `pi -p` as PiRun does and returns the session its start hook announced:
-// the first terma.session.start later than every one seen before the run. Time, not the
-// session, tells it apart, since a resumed run announces its session again; and not a count,
-// since an event being flushed is in the spool and on the receiver at once.
 func (sb *Sandbox) PiSession(b Binary, dir, prompt string, flags ...string) string {
 	t := sb.T
 	t.Helper()
@@ -189,7 +157,6 @@ func (sb *Sandbox) PiSession(b Binary, dir, prompt string, flags ...string) stri
 	}
 }
 
-// startAfter is the earliest of events later than after.
 func startAfter(events []Event, after time.Time) (Event, bool) {
 	var first Event
 	found := false

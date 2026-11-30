@@ -10,16 +10,11 @@ import (
 	"time"
 )
 
-// xAI. Its docs serve a page as Markdown with .md appended. The models page's text pricing
-// table names every text model; each has a page of its own under /developers/models.
-
 var xAI = &vendor{
 	id: "xai", name: "xAI",
 	docsURL:      "https://docs.x.ai/developers/models",
 	changelogURL: "https://docs.x.ai/docs/release-notes",
 	changelogMD:  "https://docs.x.ai/docs/release-notes.md",
-	// "## November" names a month and no year: the notes run newest first, so a month later in
-	// the year than the one before it is the year before.
 	changelogDate: func(h string, level int, st *dateState) string {
 		if level != 2 {
 			return ""
@@ -34,7 +29,6 @@ var xAI = &vendor{
 			return ""
 		}
 		if st.year == 0 {
-			// The newest month is this year's, unless it is later than this month.
 			st.year = st.now.Year()
 			if mo > st.now.Month() {
 				st.year--
@@ -79,14 +73,12 @@ func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, erro
 		o := observation{source: "xai-docs", vendor: "xai", id: id, url: url, listed: true, facts: f, docs: map[string]Page{}}
 		switch {
 		case errors.Is(err, errNotFound):
-			// Listed with a price and no page of its own: followed all the same.
 		case err != nil:
 			return nil, err
 		default:
 			o.docs["overview"] = pageRead("Model page", url, text)
 			xaiPage(text, f)
 		}
-		// A model's "Get Started" page (grok-4-7), where there is one, says what is new in it.
 		wurl := xaiDocsBase + "/" + strings.ReplaceAll(id, ".", "-")
 		if t, err := c.text(ctx, wurl+".md"); err == nil {
 			o.docs["whats_new"] = pageRead("Get started", wurl, t)
@@ -100,7 +92,6 @@ func xaiDocs(ctx context.Context, c *client, now time.Time) ([]observation, erro
 
 var reXAIModalities = regexp.MustCompile(`^(.*)→(.*)$`)
 
-// xaiPage reads a model's page: its "At a glance" and "Capabilities" lists, and its regions.
 func xaiPage(text string, f map[string]any) {
 	if m := reOpenAITitle.FindStringSubmatch(text); m != nil {
 		setFact(f, factName, strings.TrimSpace(m[1]))
@@ -155,8 +146,6 @@ func xaiPage(text string, f map[string]any) {
 	}
 }
 
-// xaiAPI reads GET /v1/language-models: each model's aliases, modalities, fingerprint and when
-// it was created.
 func xaiAPI(ctx context.Context, c *client, key string) ([]observation, error) {
 	var list struct {
 		Models []map[string]any `json:"models"`
@@ -185,7 +174,6 @@ func xaiAPI(ctx context.Context, c *client, key string) ([]observation, error) {
 		}
 		listing := map[string]any{}
 		for k, v := range m {
-			// Prices are not what the reference follows (yet), and move without the model doing so.
 			if !strings.Contains(k, "price") {
 				listing[k] = v
 			}

@@ -16,23 +16,18 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
-// isolatedHome is a home folder of the test's own, with T3CODE_HOME unset and no agy on
-// PATH unless the test put one there first.
 func isolatedHome(t *testing.T) string {
 	t.Helper()
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	// os.UserHomeDir reads USERPROFILE on Windows and HOME elsewhere.
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("T3CODE_HOME", "")
 	return home
 }
 
-// t3Home makes the Antigravity home T3 Code keeps for one instance and account below the
-// T3 home t3, as T3 Code does: <t3>/userdata/providers/<instance>/<id>/antigravity-acp.
 func t3Home(t *testing.T, t3, instance, id string) string {
 	t.Helper()
 	home := filepath.Join(t3, "userdata", "providers", instance, id)
@@ -42,14 +37,10 @@ func t3Home(t *testing.T, t3, instance, id string) string {
 	return home
 }
 
-// agy's own home comes first; T3 Code's are found below $T3CODE_HOME when it is absolute,
-// else below ~/.t3, by their antigravity-acp folder whatever the instance is named.
 func TestAntigravityHomes(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		// env is T3CODE_HOME: "<tmp>" for a folder of the test's own.
-		env string
-		// under is where T3 Code's folders are made: "~" for ~/.t3, "<tmp>" for env's.
+		name  string
+		env   string
 		under string
 		want  []string
 	}{
@@ -74,13 +65,10 @@ func TestAntigravityHomes(t *testing.T) {
 				t3 = env
 			}
 			if t3 != "" {
-				// Made out of order, to be found sorted.
 				for _, h := range []string{"work-neon/c3", "antigravity/b2", "antigravity/a1"} {
 					instance, id, _ := strings.Cut(h, "/")
 					t3Home(t, t3, instance, id)
 				}
-				// Another provider's folder, a file where an id would be and a home's
-				// app data folder that is a file hold no Antigravity home.
 				hookruntest.WriteFile(t, t3, "userdata/providers/codex/d4/sessions/x.json", "{}")
 				hookruntest.WriteFile(t, t3, "userdata/providers/antigravity/notes.txt", "x")
 				hookruntest.WriteFile(t, t3, "userdata/providers/antigravity/e5/"+t3AppDataDir, "x")
@@ -113,8 +101,6 @@ func TestAntigravityHomes(t *testing.T) {
 	}
 }
 
-// A machine with T3 Code's Antigravity and no agy on PATH has Antigravity to set up; one
-// with neither has none.
 func TestAntigravityInstalledWithAClientHome(t *testing.T) {
 	home := isolatedHome(t)
 	t.Setenv("PATH", t.TempDir())
@@ -131,7 +117,6 @@ func TestAntigravityInstalledWithAClientHome(t *testing.T) {
 	}
 }
 
-// guardHook is a named hook of the developer's beside terma's, as the fleet's secret guard is.
 const guardHook = `{
   "fleet-secret-guard": {
     "PreToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": "/opt/fleet/guard", "timeout": 5}]}]
@@ -139,7 +124,6 @@ const guardHook = `{
 }
 `
 
-// member is the named hook name in the hooks file at path, as JSON; nil when absent.
 func member(t *testing.T, path, name string) any {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -153,8 +137,6 @@ func member(t *testing.T, path, name string) any {
 	return top[name]
 }
 
-// refreshHome is a home with agy's own home and three of T3 Code's, no agy on PATH, and a
-// hooks file written into a home's config folder.
 type refreshHome struct {
 	gemini, t3a, t3b, t3c string
 }
@@ -177,7 +159,6 @@ func newRefreshHome(t *testing.T) refreshHome {
 
 func hooksAt(home string) string { return filepath.Join(home, "config", "hooks.json") }
 
-// installAt writes terma's hook into home's file as setup does, running terma.
 func installAt(t *testing.T, home, terma string) {
 	t.Helper()
 	if _, err := installHooks(hooksAt(home), terma); err != nil {
@@ -185,9 +166,6 @@ func installAt(t *testing.T, home, terma string) {
 	}
 }
 
-// A refresh points terma's hook at this terma in every home that has it, and puts it into a
-// home that names no terma hook at all, keeping the developer's other named hooks there; a
-// home whose terma hook is switched off stays as it is.
 func TestAntigravityRefreshCoversEveryHome(t *testing.T) {
 	h := newRefreshHome(t)
 	exe, err := procinfo.AbsExecutable()
@@ -225,8 +203,6 @@ func TestAntigravityRefreshCoversEveryHome(t *testing.T) {
 	}
 }
 
-// With no home carrying terma's hook, a refresh writes nothing anywhere: no file and no
-// config folder.
 func TestAntigravityRefreshWithoutTermasHookWritesNothing(t *testing.T) {
 	h := newRefreshHome(t)
 	hookruntest.WriteFile(t, filepath.Join(h.t3b, "config"), "hooks.json", guardHook)
@@ -243,8 +219,6 @@ func TestAntigravityRefreshWithoutTermasHookWritesNothing(t *testing.T) {
 	}
 }
 
-// A home whose terma hook is switched off, terma's handlers still in it, has them pointed at
-// this terma and stays off; it puts no hook into a home that names none.
 func TestAntigravityRefreshCopiesNoSwitchedOffHook(t *testing.T) {
 	h := newRefreshHome(t)
 	exe, err := procinfo.AbsExecutable()
@@ -281,7 +255,6 @@ func TestAntigravityRefreshCopiesNoSwitchedOffHook(t *testing.T) {
 	}
 }
 
-// terma's command in a comment is no hook: it puts none into a home that names none.
 func TestAntigravityRefreshCopiesNoCommentedHook(t *testing.T) {
 	h := newRefreshHome(t)
 	commented := "{\n  // \"terma\": {\"Stop\": [{\"type\": \"command\", \"command\": " +
@@ -313,8 +286,6 @@ func jsonEqual(t *testing.T, a, b any) bool {
 	return string(x) == string(y)
 }
 
-// A refresh makes no home: with T3 Code's hook switched on and no ~/.gemini, as on a machine
-// with no agy, it leaves ~/.gemini unmade.
 func TestAntigravityRefreshMakesNoHome(t *testing.T) {
 	h := newRefreshHome(t)
 	installAt(t, h.t3a, "/old/terma")

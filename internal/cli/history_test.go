@@ -62,25 +62,20 @@ func TestParseHistorySince(t *testing.T) {
 	}
 }
 
-// historyFixture is a signed-in machine with two teams in two organizations, a Claude Code
-// session in team A's repository and a Codex session in team B's, both four hours old, and
-// a fake API that holds nothing and records what it is sent.
 type historyFixture struct {
-	cfgDir    string
-	stateDir  string
-	claudeDir string
-	codexDir  string
-	repoA     string
-	repoB     string
-	srv       *httptest.Server
-	ccPath    string
-	cxPath    string
-	account   string
-	mu        sync.Mutex
-	holdings  int
-	received  map[string][]*logspb.LogsData
-	// held, holdingsStatus, holdingsBody, logsStatus, logsBody, refreshStatus, refreshBody,
-	// and onHoldings/onLogs change what the fake API answers.
+	cfgDir         string
+	stateDir       string
+	claudeDir      string
+	codexDir       string
+	repoA          string
+	repoB          string
+	srv            *httptest.Server
+	ccPath         string
+	cxPath         string
+	account        string
+	mu             sync.Mutex
+	holdings       int
+	received       map[string][]*logspb.LogsData
 	held           map[string][]map[string]any
 	holdingsStatus map[string]int
 	holdingsBody   map[string]string
@@ -94,7 +89,6 @@ type historyFixture struct {
 	onLogsCtx      func(ctx context.Context, proj string)
 }
 
-// answer sets what the fake API answers from now on.
 func (f *historyFixture) answer(set func(f *historyFixture)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -115,7 +109,6 @@ func (f *historyFixture) receivedBy(project string) int {
 
 func newHistoryFixture(t *testing.T) *historyFixture {
 	t.Helper()
-	// Sandboxed config/state/agent directories.
 	cfgDir := t.TempDir()
 	stateDir := t.TempDir()
 	useDirs(t, cfgDir, stateDir)
@@ -127,7 +120,6 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	t.Setenv("TERMA_ENV", "")
 	t.Setenv("TERMA_PROFILE", "")
 
-	// Two git repos routed to Team A (Org A) and Team B (Org B).
 	repoA := t.TempDir()
 	repoB := t.TempDir()
 	for _, pair := range [][2]string{
@@ -240,7 +232,6 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	t.Setenv("TERMA_APP_URL", srv.URL)
 	t.Setenv("TERMA_OTLP_URL", srv.URL)
 
-	// Sign in and write routing state for two org teams.
 	cred := storedSession(&fakeAuth{srv: srv})
 	if err := saveSignIn(cfgDir, cred); err != nil {
 		t.Fatal(err)
@@ -275,7 +266,6 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	}
 
 	oldTime := now.Add(-4 * time.Hour)
-	// Write a Claude Code transcript in repoA.
 	ccPath := filepath.Join(claudeDir, "projects", "-acme-repo-a", "11111111-1111-1111-1111-111111111111.jsonl")
 	if err := os.MkdirAll(filepath.Dir(ccPath), 0o755); err != nil {
 		t.Fatal(err)
@@ -289,7 +279,6 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	}
 	_ = os.Chtimes(ccPath, oldTime, oldTime)
 
-	// Write a Codex rollout in repoB.
 	cxPath := filepath.Join(codexDir, "sessions", "2026", "11", "25", "rollout-2026-11-25T08-00-00-22222222-2222-2222-2222-222222222222.jsonl")
 	if err := os.MkdirAll(filepath.Dir(cxPath), 0o755); err != nil {
 		t.Fatal(err)
@@ -312,7 +301,6 @@ func TestHistoryUploadCLIDryRunAndEndToEndBothHarnesses(t *testing.T) {
 	fx := newHistoryFixture(t)
 	stateDir := fx.stateDir
 
-	// 1. Dry-run JSON: lists both teams, zero network calls, zero state writes.
 	out, _, err := termaRun{}.exec(t, "history", "upload", "--dry-run", "-o", "json")
 	if err != nil {
 		t.Fatalf("dry-run failed: %v\n%s", err, out)
@@ -331,7 +319,6 @@ func TestHistoryUploadCLIDryRunAndEndToEndBothHarnesses(t *testing.T) {
 		t.Fatalf("dry-run wrote state dir: %v", err)
 	}
 
-	// 2. Real upload: sends Claude session to team-a and Codex session to team-b, both tagged historical=true.
 	out, _, err = termaRun{}.exec(t, "history", "upload", "--since", "90d")
 	if err != nil {
 		t.Fatalf("upload failed: %v\n%s", err, out)
@@ -345,7 +332,6 @@ func TestHistoryUploadCLIDryRunAndEndToEndBothHarnesses(t *testing.T) {
 	if fx.receivedBy("team-a") != 1 || fx.receivedBy("team-b") != 1 {
 		t.Fatalf("receivedByProject counts: team-a=%d team-b=%d, want 1/1", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
 	}
-	// Verify historical marker on every uploaded record.
 	for proj, batches := range fx.received {
 		for _, b := range batches {
 			for _, rl := range b.ResourceLogs {
@@ -366,7 +352,6 @@ func TestHistoryUploadCLIDryRunAndEndToEndBothHarnesses(t *testing.T) {
 		}
 	}
 
-	// 3. Repeat run: sends nothing (0 new OTLP requests, 0 new holdings requests).
 	prevHoldings := fx.holdingsCalls()
 	out, _, err = termaRun{}.exec(t, "history", "upload")
 	if err != nil {
@@ -388,8 +373,6 @@ func TestHistoryUploadFailsClosedWithoutRoutingState(t *testing.T) {
 	}
 }
 
-// git answers for GIT_DIR's repository whatever folder is asked about, so history upload
-// refuses to route sessions while it is set.
 func TestHistoryUploadRefusesGitRepositoryOverride(t *testing.T) {
 	useDirs(t, t.TempDir(), t.TempDir())
 	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), ".git"))
@@ -479,8 +462,6 @@ func TestRenderHistorySummaryNamesUnreadablePaths(t *testing.T) {
 	}
 }
 
-// A failed session, from this run or an earlier one, comes with how to try it again; a run
-// with none does not mention it.
 func TestRenderHistorySummaryNamesRetryFailed(t *testing.T) {
 	t.Parallel()
 	const hint = "Run `terma history upload --retry-failed` to try failed sessions again."
@@ -509,8 +490,6 @@ func TestHistoryUploadHasRetryFailedFlag(t *testing.T) {
 	}
 }
 
-// Rechecks during an upload read the routing state of the profile the upload began with:
-// a switch of the active profile stops them.
 func TestReloadHistoryStateFailsWhenProfileChanges(t *testing.T) {
 	useDirs(t, t.TempDir(), t.TempDir())
 	t.Setenv("TERMA_PROFILE", "")
@@ -529,9 +508,6 @@ func TestReloadHistoryStateFailsWhenProfileChanges(t *testing.T) {
 	}
 }
 
-// A switch to another person and back between two rechecks leaves the lane the same but
-// moves the sign-in's generation, so the upload stops, as the relay loses a retry that
-// spans one.
 func TestReloadHistoryStateFailsWhenTheSignInChangedAndCameBack(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)

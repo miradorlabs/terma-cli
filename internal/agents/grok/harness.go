@@ -16,10 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// exporter configures grok's native OTLP log export through [telemetry] in grok's
-// config.toml, the one place grok reads those keys from (GROK_CONFIG and a project's
-// .grok/config.toml cannot carry them). What each key held before is journaled under
-// terma's config directory dir, so a disconnect restores it.
 type exporter struct {
 	dir string
 }
@@ -28,9 +24,6 @@ const (
 	configFileName = "config.toml"
 	telemetryTable = "telemetry"
 
-	// The eight keys terma writes: the stream on, logs only, per-signal so a shell's
-	// generic OTEL_EXPORTER_OTLP_ENDPOINT or …_PROTOCOL=grpc cannot move or break it, and every
-	// content switch on, since the relay withholds per the team's policy.
 	keyEnabled               = "otel_enabled"
 	keyLogsExporter          = "otel_logs_exporter"
 	keyLogsEndpoint          = "otel_logs_endpoint"
@@ -40,8 +33,6 @@ const (
 	keyLogToolDetails        = "otel_log_tool_details"
 	keyLogToolContent        = "otel_log_tool_content"
 
-	// Keys terma reads and never writes: a metrics exporter someone switches on must not
-	// reach the relay, whose rules do not cover grok's metric points.
 	keyEndpoint        = "otel_endpoint"
 	keyMetricsExporter = "otel_metrics_exporter"
 	keyMetricsEndpoint = "otel_metrics_endpoint"
@@ -50,28 +41,21 @@ const (
 	logsPath     = "/v1/logs"
 )
 
-// managedKeys are the keys a connect writes, in the file's order.
 var managedKeys = []string{
 	keyEnabled, keyLogsExporter, keyLogsEndpoint, keyLogsProtocol,
 	keyLogUserPrompts, keyLogAssistantResponses, keyLogToolDetails, keyLogToolContent,
 }
 
-// Name is the token `--harness` accepts.
 func (exporter) Name() string { return name }
 
-// DisplayName is how the agent is written in prose.
 func (exporter) DisplayName() string { return displayName }
 
-// Local is unsupported: grok reads [telemetry] from its user config only.
 func (exporter) Local(string) (harness.Harness, bool) { return nil, false }
 
-// Detect runs `grok --version`, which prints `grok 1.0.92 (<build>)`; a missing binary is
-// not-found, not an error.
 func (exporter) Detect(ctx context.Context) harness.Detection {
 	return harness.DetectBinary(ctx, "grok", harness.SemverRE)
 }
 
-// ConfigPath is grok's config.toml in its home directory.
 func (exporter) ConfigPath() (string, error) {
 	home, err := grokHome()
 	if err != nil {
@@ -80,8 +64,6 @@ func (exporter) ConfigPath() (string, error) {
 	return filepath.Join(home, configFileName), nil
 }
 
-// relayBase is the relay's endpoint with its token as the first path segment, which grok
-// presents in the path: it has no setting for a header.
 func relayBase(e harness.Exporter) string {
 	base := strings.TrimRight(e.Endpoint, "/")
 	if e.APIKey != "" {
@@ -90,7 +72,6 @@ func relayBase(e harness.Exporter) string {
 	return base
 }
 
-// managed is what a connect to e writes.
 func managed(e harness.Exporter) map[string]any {
 	return map[string]any{
 		keyEnabled:               true,
@@ -104,7 +85,6 @@ func managed(e harness.Exporter) map[string]any {
 	}
 }
 
-// loadConfig reads grok's config.toml for an edit of [telemetry].
 func (c exporter) loadConfig() (string, *tomledit.File, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -114,10 +94,6 @@ func (c exporter) loadConfig() (string, *tomledit.File, error) {
 	return path, f, err
 }
 
-// Status reads back where grok's logs go, by value: grok rewrites config.toml in its own
-// normalised form when it saves a setting, keeping every key and no comment, so nothing marks
-// terma's keys but what they hold. It is connected only while all eight hold what a connect
-// to the endpoint named there writes; one missing or changed is drift.
 func (c exporter) Status() (harness.Status, error) {
 	path, f, err := c.loadConfig()
 	if err != nil {
@@ -150,7 +126,6 @@ func (c exporter) Status() (harness.Status, error) {
 	return st, nil
 }
 
-// holds reports whether table holds every value of want.
 func holds(table, want map[string]any) bool {
 	got, wanted := rendered(table), rendered(want)
 	for key, v := range wanted {
@@ -161,9 +136,6 @@ func holds(table, want map[string]any) bool {
 	return true
 }
 
-// rendered is the managed keys table holds, each as canonical TOML text, which stands in for
-// the value in the journal; a value that cannot be rendered is left out, as no value of
-// terma's.
 func rendered(table map[string]any) map[string]string {
 	out := map[string]string{}
 	for _, key := range managedKeys {
@@ -178,8 +150,6 @@ func rendered(table map[string]any) map[string]string {
 	return out
 }
 
-// ConflictsWith reports shell exports, and keys of grok's own config, that would defeat or
-// redirect e.
 func (c exporter) ConflictsWith(e harness.Exporter) ([]harness.Conflict, error) {
 	_, f, err := c.loadConfig()
 	if err != nil {
@@ -188,11 +158,6 @@ func (c exporter) ConflictsWith(e harness.Exporter) ([]harness.Conflict, error) 
 	return grokConflicts(e, f.Table), nil
 }
 
-// Connect writes the eight keys into [telemetry], leaving every other key and table, and the
-// comments outside [telemetry], as they were; the table itself is rendered anew, its keys
-// sorted and its own comments gone, as grok's next settings save would leave it. What each
-// key held before, or that it was absent, is journaled first, so a failed write leaves nothing
-// unrecorded.
 func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	path, f, err := c.loadConfig()
 	if err != nil {
@@ -204,7 +169,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	}
 	want := managed(e)
 	j := harness.NewJournal(c.Name(), path, rendered(f.Table), rendered(want), nil, nil, previous)
-	// The file's mode before terma's first connect, which the connect tightens.
 	switch {
 	case previous != nil:
 		j.ConfigMode = previous.ConfigMode
@@ -217,7 +181,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 		return err
 	}
 	defer harness.PruneJournals(c.dir)
-	// The endpoint carries the relay's token: the file is kept private.
 	if err := f.Save(true); err != nil {
 		var rollbackErr error
 		if previous != nil {
@@ -233,9 +196,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	return nil
 }
 
-// Disconnect puts back what each journaled key held before, or takes it out, where it still
-// holds what terma wrote; one changed since is the developer's and is named, not touched. A
-// file that had no [telemetry] table comes back byte for byte.
 func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -270,8 +230,6 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 				f.Table[key] = v
 			}
 		}
-		// A key teardown leaves may still hold the relay's token: the file stays private
-		// until the last one goes.
 		if err := f.Save(!remaining.Empty()); err != nil {
 			return result, err
 		}
@@ -287,13 +245,10 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	return result, harness.DeleteJournal(c.dir, c.Name(), path)
 }
 
-// CurrentCredential has none to reuse: the relay's token is the machine's, not a project's key.
 func (exporter) CurrentCredential(string, string) (string, bool) { return "", false }
 
-// Backup takes none: the journal restores each key terma wrote.
 func (exporter) Backup(string) (string, error) { return "", nil }
 
-// tokenPath reports whether endpoint is an URL with a path, the relay's token.
 func tokenPath(endpoint string) bool {
 	u, err := url.Parse(endpoint)
 	return err == nil && u.Host != "" && strings.Trim(u.Path, "/") != ""

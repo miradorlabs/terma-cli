@@ -18,8 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// collectedRepo is a git checkout the team policy collects, on a machine set up, and the
-// test's working directory.
 func collectedRepo(t *testing.T) string {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -45,7 +43,6 @@ func collectedRepo(t *testing.T) string {
 	return root
 }
 
-// runHook runs `terma hook event` as an agent does, with payload on stdin.
 func runHook(t *testing.T, event, payload string) {
 	t.Helper()
 	c := testApp.newHookCommand()
@@ -58,9 +55,6 @@ func runHook(t *testing.T, event, payload string) {
 	}
 }
 
-// UserPromptSubmit sends nothing, yet still claims its session through `terma hook`: the
-// claim reads the payload the handler consumed, and this is the claim at the start of every
-// turn.
 func TestCodexPromptHookStillClaims(t *testing.T) {
 	root := collectedRepo(t)
 	sid := "thread-prompt"
@@ -70,8 +64,6 @@ func TestCodexPromptHookStillClaims(t *testing.T) {
 	}
 }
 
-// A Codex session running across teardown keeps calling the hooks it loaded at startup.
-// Once torn down they keep and queue nothing, and a flush sends nothing.
 func TestHooksSendNothingOnceTornDown(t *testing.T) {
 	root := collectedRepo(t)
 	payload := `{"session_id":"thread-across","turn_id":"turn-1","prompt":"hi","cwd":"` + root + `"}`
@@ -85,7 +77,6 @@ func TestHooksSendNothingOnceTornDown(t *testing.T) {
 	for _, event := range []string{"codex-session-start", "codex-user-prompt-submit", "codex-post-tool-use", "codex-session-end"} {
 		runHook(t, event, payload)
 	}
-	// A status line still renders, but captures and claims nothing.
 	runHook(t, "statusline", `{"session_id":"thread-across","cwd":"`+root+`","rate_limits":{"five_hour":{"used_percentage":10}}}`)
 	if out, err := runTerma(t, "spool", "flush"); err == nil || !strings.Contains(err.Error(), "not set up") {
 		t.Errorf("a flush after teardown = %v:\n%s", err, out)
@@ -97,8 +88,6 @@ func TestHooksSendNothingOnceTornDown(t *testing.T) {
 	}
 }
 
-// An Antigravity hook under a person's sign-in queues what it collects in that person's
-// lane, which the spool sends with their sign-in: no team key is involved.
 func TestAntigravityHookQueuesInTheSignedInLane(t *testing.T) {
 	root := collectedRepo(t)
 	account := signInHereAs(t, "u-agy")
@@ -121,8 +110,6 @@ func TestAntigravityHookQueuesInTheSignedInLane(t *testing.T) {
 	}
 }
 
-// What Antigravity's transcript and status line give, a model call and the plan's quota
-// and account, queues in the signed-in person's lane too.
 func TestAntigravityUsageAndSeatQueueInTheSignedInLane(t *testing.T) {
 	root := collectedRepo(t)
 	account := signInHereAs(t, "u-agy-usage")
@@ -138,7 +125,6 @@ func TestAntigravityUsageAndSeatQueueInTheSignedInLane(t *testing.T) {
 	}
 	payload := `"conversationId":"` + id + `","cwd":"` + hookruntest.InJSON(root) + `","transcriptPath":"` + hookruntest.InJSON(transcript) + `","modelName":"gemini-3.8-flash-low"`
 	runHook(t, "antigravity-pre-invocation", `{`+payload+`,"initialNumSteps":1,"invocationNum":0}`)
-	// agy writes the turn's call once its first PreInvocation has returned.
 	if err := os.WriteFile(transcript, []byte(prompt+`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-20T16:50:01Z","model":"gemini-3.8-flash-low","input_tokens":100,"cache_read_tokens":20,"output_tokens":5}
 `), 0o600); err != nil {
 		t.Fatal(err)
@@ -167,8 +153,6 @@ func TestAntigravityUsageAndSeatQueueInTheSignedInLane(t *testing.T) {
 	}
 }
 
-// With hooks off, agy's hooks still reach terma: each ends the conversation's turn, so a
-// turn begun meanwhile sends nothing as the one before's once hooks are back.
 func TestAntigravityTurnEndsWhileHooksAreOff(t *testing.T) {
 	root := collectedRepo(t)
 	const id = "agy-hooks-off"

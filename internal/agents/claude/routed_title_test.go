@@ -71,8 +71,6 @@ func makeRoutedClaudeEnv(t *testing.T, stateDir, cwd string) (hookrun.Env, *hook
 	}, rt
 }
 
-// An earlier build registered a PreToolUse hook: refreshing settings.json takes it out, and
-// until then the hook it still runs is a silent no-op.
 func TestClaudeRefreshDropsTheLegacyPreToolUseHook(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "settings.json")
@@ -116,7 +114,6 @@ func TestClaudeRoutedTitleWithheldAcrossDestinations(t *testing.T) {
 	cwdA, _ := json.Marshal(repoA)
 	cwdB, _ := json.Marshal(repoB)
 
-	// Session begins in orgA, produces an ai-title before capture, then resumes cleanly in orgB.
 	sidCross := "018f3a2c-cl03-7000-8000-000000000001"
 	startB, _ := json.Marshal(map[string]any{"session_id": sidCross, "cwd": repoB, "source": "resume"})
 	env.Stdin = bytes.NewReader(startB)
@@ -141,7 +138,6 @@ func TestClaudeRoutedTitleWithheldAcrossDestinations(t *testing.T) {
 		t.Fatalf("cross-org transcript spooled title to orgB: %+v", got)
 	}
 
-	// Transcript without cwd provenance fails closed under routing.
 	sidNoCwd := "018f3a2c-cl03-7000-8000-000000000002"
 	noCwdPath := filepath.Join(t.TempDir(), "nocwd.jsonl")
 	if err := os.WriteFile(noCwdPath, []byte(`{"type":"ai-title","sessionId":"`+sidNoCwd+`","aiTitle":"Unknown origin"}`+"\n"), 0o600); err != nil {
@@ -156,7 +152,6 @@ func TestClaudeRoutedTitleWithheldAcrossDestinations(t *testing.T) {
 		t.Fatalf("provenance-less transcript spooled title: %+v", got)
 	}
 
-	// Single-destination orgB transcript spools its title exclusively to orgB.
 	sidPure := "018f3a2c-cl03-7000-8000-000000000003"
 	purePath := filepath.Join(t.TempDir(), "pure.jsonl")
 	pureLines := strings.Join([]string{

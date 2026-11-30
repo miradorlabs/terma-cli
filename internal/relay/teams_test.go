@@ -127,7 +127,6 @@ func mustMarshal(t *testing.T, m proto.Message) []byte {
 	return b
 }
 
-// Invariant 1: interval [start, end] across spans, logs, and all 5 metric types.
 func TestIntervalTimestamps(t *testing.T) {
 	t.Parallel()
 	t0 := time.Unix(1_700_000_000, 0).UTC()
@@ -136,7 +135,6 @@ func TestIntervalTimestamps(t *testing.T) {
 	t3 := t0.Add(30 * time.Second)
 	ns := func(tm time.Time) uint64 { return uint64(tm.UnixNano()) }
 
-	// Logs: [min, max] of TimeUnixNano and ObservedTimeUnixNano.
 	logs := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
 		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("session.id", "s1")}},
 		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{
@@ -149,7 +147,6 @@ func TestIntervalTimestamps(t *testing.T) {
 		t.Fatalf("logs interval = [%v, %v], want [%v, %v]", s, e, t0, t2)
 	}
 
-	// Spans: [StartTimeUnixNano, EndTimeUnixNano].
 	traces := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
 		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("session.id", "s1")}},
 		ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{
@@ -162,8 +159,6 @@ func TestIntervalTimestamps(t *testing.T) {
 		t.Fatalf("spans interval = [%v, %v], want [%v, %v]", s, e, t0, t3)
 	}
 
-	// Metrics: all 5 metric types (delta Sum/Histogram/ExponentialHistogram keep [start, time],
-	// while Gauge and Summary place by TimeUnixNano).
 	delta := metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA
 	metrics := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
 		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("session.id", "s1")}},
@@ -196,9 +191,6 @@ func TestIntervalTimestamps(t *testing.T) {
 	}
 }
 
-// Invariant 2: unknownHold vs destination-pinned pinnedHold; pinned entries NEVER re-route
-// through Router.Route (only Recheck -> Wait/SendNow/Discard), and policyHold 15m / policy_timeout
-// stays in memory and counts in losses.json.
 func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0).UTC()
@@ -208,7 +200,7 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 
 	u := newSignInUpstream(t)
 	si := &testSignIn{account: accountA}
-	var verdict atomic.Int32 // 0=Wait(Blocked), 1=SendNow, 2=Wait(Blocked, another blocker)
+	var verdict atomic.Int32
 	var recheckCalls atomic.Int32
 	router := &stubRouter{
 		active:      true,
@@ -257,7 +249,6 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 		},
 	})
 
-	// 1) Export for s_pin -> Router.Route assigns enr_team with Outcome=Hold -> lands in pinnedHold.
 	post(t, srv, "/v1/logs", mustMarshal(t, oneSessionLog("s_pin", "pinned")), "application/x-protobuf", token, false)
 	router.mu.Lock()
 	routesAfterFirst := router.routeCalls
@@ -266,7 +257,6 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 		t.Fatalf("routeCalls = %d, want 1", routesAfterFirst)
 	}
 
-	// Sweep while still Wait(Blocked): must call ONLY Recheck, NEVER Route again!
 	r.sweep()
 	router.mu.Lock()
 	routesAfterSweep := router.routeCalls
@@ -278,7 +268,6 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 		t.Fatal("expected sweepPinned to call Recheck")
 	}
 
-	// Now Recheck returns SendNow -> releases to pinned enr_team without calling Route!
 	verdict.Store(1)
 	r.sweep()
 	waitFor(t, func() bool { return len(u.requests()) == 1 })
@@ -292,8 +281,6 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 		t.Fatalf("sent to %q, want Bearer token-%s proj_team", got, accountA)
 	}
 
-	// 2) policyHold (15m): team blocked stays in memory past Hold (30s), QuiesceDroppingPolicyWaits
-	// ignores it, and advancing past policyHold (15m) drops it and records policy_timeout in losses.json.
 	verdict.Store(2)
 	post(t, srv, "/v1/logs", mustMarshal(t, oneSessionLog("s_pol", "blocked")), "application/x-protobuf", token, false)
 	advance(time.Minute)
@@ -315,15 +302,12 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 	}
 }
 
-// Invariant 3: .teams/@<account>/<enrollment>/<tool>/ isolation from pre-cutover layout,
-// and PurgeOldOutbox drops pre-cutover parts into losses.json (no_destination) leaving .teams/ intact.
 func TestTeamOutboxIsolationAndPurge(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	now := time.Unix(1_700_000_000, 0).UTC()
 	o := outbox{dir: dir}
 
-	// Seed pre-cutover outbox files (both legacy un-laned and @account laned).
 	oldA := route{account: accountA, project: "p_old", tool: "claude-code", repo: noRepo}
 	oldB := route{project: "p_legacy", tool: noTool, repo: noRepo}
 	if err := o.put(oldA, claim.Claim{}.Repository, newEntry(now, Logs, 3), []byte("old-a")); err != nil {
@@ -333,7 +317,6 @@ func TestTeamOutboxIsolationAndPurge(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Seed routed .teams/ outbox parts.
 	rt := teamRoute{account: accountA, enrollment: "enr_1", tool: "claude-code"}
 	q := Queued{Enrollment: "enr_1", Project: "proj_1", Account: accountA, Kind: "team", Session: "sess_keep"}
 	e := newEntry(now, Logs, 4)
@@ -345,7 +328,6 @@ func TestTeamOutboxIsolationAndPurge(t *testing.T) {
 		t.Fatalf("expected .teams/ path %s: %v", wantPath, err)
 	}
 
-	// PurgeOldOutbox drops old layout (5 records -> no_destination) and leaves .teams/ untouched.
 	dropped, err := PurgeOldOutbox(dir, now)
 	if err != nil || dropped != 5 {
 		t.Fatalf("PurgeOldOutbox = (%d, %v), want (5, nil)", dropped, err)
@@ -359,16 +341,12 @@ func TestTeamOutboxIsolationAndPurge(t *testing.T) {
 	}
 }
 
-// Invariant 4: fenced send admission — (a) laneActive first, (b) user token + X-Mirador-Project +
-// terma.user.id vs server-key no_person with NO X-Mirador-Project & NO terma.user.id,
-// (c) pre-POST versioned admission fence with NO lock across HTTP, (d) dropDeselected scoped to active lane.
 func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	now := time.Now().UTC()
 	o := outbox{dir: dir}
 
-	// 4a) Server-key no_person lane: uses pol.Key, NO X-Mirador-Project header, strips terma.user.id.
 	var gotAuth, gotProj string
 	var gotBody []byte
 	var gotMu sync.Mutex
@@ -381,7 +359,6 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 	}))
 	defer keySrv.Close()
 
-	// Seed a log with a bogus pre-existing terma.user.id to confirm filterQueued strips it on no_person.
 	rawLog := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
 		Resource:  &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv(semconv.TermaUserIDKey, "stale_user")}},
 		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "hi"}}}}}},
@@ -416,7 +393,6 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 		t.Fatalf("no_person batch kept terma.user.id=%q, want stripped", uid)
 	}
 
-	// 4b) User lane stamps terma.user.id strictly for rt.account and sends X-Mirador-Project.
 	userU := newSignInUpstream(t)
 	userDir := t.TempDir()
 	if err := (outbox{dir: userDir}).putTeam(
@@ -445,8 +421,6 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 		t.Fatalf("user batch terma.user.id = %q, want usr_alice", uid)
 	}
 
-	// 4c) Pre-POST versioned admission fence aborts on concurrent Mixed/generation change without calling HTTP,
-	// AND holds no lock across HTTP.Do.
 	var httpCalls atomic.Int32
 	inHTTP := make(chan struct{})
 	releaseHTTP := make(chan struct{})
@@ -466,8 +440,6 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 		gen:    1,
 		recheckFn: func(_, _ string) Rechecker {
 			n := recheckCount.Add(1)
-			// First call (nextBatch): SendNow at gen=1.
-			// Second call (pre-POST fence): Discard (Mixed) at gen=2 -> must abort BEFORE HTTP.Do!
 			if n == 2 {
 				return stubRechecker{gen: 2, entryFn: func(Queued) Rechecked {
 					return Rechecked{Verdict: Discard, Why: WhyMixed, Blocker: "mixed:s_fence"}
@@ -493,7 +465,6 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 		t.Fatalf("pre-POST fence failed: HTTP.Do called %d times, want 0", httpCalls.Load())
 	}
 
-	// Verify no lock is held across HTTP.Do: block one send in HTTP.Do and verify export + OnStateChange + Stats don't deadlock.
 	recheckCount.Store(10)
 	fenceRouter.mu.Lock()
 	fenceRouter.routeFn = func(rec Record) Routed {
@@ -510,7 +481,6 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 	close(releaseHTTP)
 	waitFor(t, func() bool { return httpCalls.Load() >= 2 })
 
-	// 4d) dropDeselected is scoped strictly to the active account's lane: Bob never discards Alice's .teams/@<alice>/ backlog.
 	aliceRT := teamRoute{accountA, "enr_shared", "claude-code"}
 	bobRT := teamRoute{accountB, "enr_shared", "claude-code"}
 	if err := o.putTeam(aliceRT, Queued{Enrollment: "enr_shared", Project: "p", Account: accountA, Kind: "team", Session: "sa"}, newEntry(now, Logs, 1), mustMarshal(t, rawLog)); err != nil {
@@ -521,7 +491,7 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 	}
 	deselRouter := &stubRouter{
 		active:     true,
-		selectedFn: func(_, _ string) bool { return false }, // deselected under active account Bob
+		selectedFn: func(_, _ string) bool { return false },
 		recheckFn: func(_, _ string) Rechecker {
 			return stubRechecker{waits: true, waitRes: Rechecked{Verdict: Wait, Why: WhyBlocked}}
 		},
@@ -543,9 +513,6 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 	}
 }
 
-// Invariant 5: Ingest 403 ORG_NOT_ACCESSIBLE NEVER calls SignIn.Refused/Retired, triggers
-// coalesced non-blocking NudgeRefresh, and OnStateChange immediately wakes the sender past
-// refusedBackoff (5m) and resets backoff to 0 on recovery.
 func TestIngest403OrgNotAccessibleNudgeAndImmediateWakeup(t *testing.T) {
 	t.Parallel()
 	var attempts atomic.Int32
@@ -587,7 +554,6 @@ func TestIngest403OrgNotAccessibleNudgeAndImmediateWakeup(t *testing.T) {
 		},
 	})
 
-	// Wait for the 403 nudge; verify SignIn.Refused/Retired were NEVER called.
 	select {
 	case enr := <-nudged:
 		if enr != "enr_403" {
@@ -603,7 +569,6 @@ func TestIngest403OrgNotAccessibleNudgeAndImmediateWakeup(t *testing.T) {
 	}
 	si.mu.Unlock()
 
-	// Sender is now sleeping in refusedBackoff (5m). OnStateChange must wake it IMMEDIATELY and deliver!
 	start := time.Now()
 	r.OnStateChange("enr_403")
 	waitFor(t, func() bool { return attempts.Load() == 2 })
@@ -672,7 +637,7 @@ func TestReviewEdgeCases(t *testing.T) {
 		t.Parallel()
 		up := newSignInUpstream(t)
 		si := &testSignIn{account: accountA}
-		var gen atomic.Int64 // starts at 0
+		var gen atomic.Int64
 		var includePrompts atomic.Bool
 		includePrompts.Store(true)
 		var resolveCalls atomic.Int32
@@ -685,7 +650,7 @@ func TestReviewEdgeCases(t *testing.T) {
 				return stubRechecker{gen: gen.Load(), entryFn: func(Queued) Rechecked { return Rechecked{Verdict: SendNow} }}
 			},
 			resolveFn: func(_, _, account string) (Policy, error) {
-				if resolveCalls.Add(1) == 2 { // first sender batch resolve: bump gen 0 -> 1 before fence
+				if resolveCalls.Add(1) == 2 {
 					includePrompts.Store(false)
 					gen.Store(1)
 				}
@@ -805,7 +770,7 @@ func TestReviewEdgeCases(t *testing.T) {
 	t.Run("server_key_lane_switch_blocked_by_pre_post_fence", func(t *testing.T) {
 		t.Parallel()
 		up := newSignInUpstream(t)
-		si := &testSignIn{account: sendas.NoPersonLane} // starts in no_person lane
+		si := &testSignIn{account: sendas.NoPersonLane}
 		dir := t.TempDir()
 		rt := teamRoute{sendas.NoPersonLane, "enr_sk", "claude-code"}
 		o := outbox{dir: dir}
@@ -820,7 +785,7 @@ func TestReviewEdgeCases(t *testing.T) {
 			},
 			resolveFn: func(_, _, account string) (Policy, error) {
 				if switched.CompareAndSwap(false, true) {
-					si.set(accountA) // user signs in after batch selection, before HTTP.Do
+					si.set(accountA)
 				}
 				return Policy{Endpoint: up.srv.URL, Key: "srv-key-fence", Account: account, IncludePrompts: true, IncludeToolContent: true}, nil
 			},
@@ -851,7 +816,7 @@ func TestReviewEdgeCases(t *testing.T) {
 		rt := teamRoute{accountA, "enr_scan", "claude-code"}
 		o := outbox{dir: dir}
 		t0 := time.Now().Add(-time.Minute)
-		const waitCount = 600 // > 2 scan windows (maxMergeFiles*4 = 256)
+		const waitCount = 600
 		for i := range waitCount {
 			if err := o.putTeam(rt, Queued{Enrollment: "enr_scan", Project: "proj_scan", Account: accountA, Session: "wait"}, newEntry(t0.Add(time.Duration(i)*time.Millisecond), Logs, 1), mustMarshal(t, oneSessionLog("wait", "w"))); err != nil {
 				t.Fatal(err)
@@ -894,7 +859,6 @@ func TestReviewEdgeCases(t *testing.T) {
 			r.mu.Unlock()
 			return s != nil && !s.busy()
 		})
-		// Entry-level Wait must leave s.blocked=false so a newly pushed SendNow part wakes the sender immediately.
 		r.enqueueTeam(Queued{Enrollment: "enr_scan", Project: "proj_scan", Account: accountA, Session: "go"}, "claude-code", &part{
 			signal: Logs, records: 1, account: accountA, arrived: time.Now(), msg: oneSessionLog("go", "pushed"),
 		})
@@ -946,7 +910,6 @@ func TestReviewEdgeCases(t *testing.T) {
 		r.mu.Lock()
 		r.procs[4242].exitedAt = now.Add(-exitGrace - time.Second)
 		r.mu.Unlock()
-		// Sessionless metrics batch with one point before the move (t1) and one after (t2+1s).
 		md := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
 			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
 				Name: "m",
@@ -1090,7 +1053,7 @@ func TestReviewEdgeCases(t *testing.T) {
 					Tool: "claude-code",
 					Placements: []claim.Placement{
 						{Since: t0, Kind: claim.KindRepository, PIDs: []int{6161}, Remote: "github.com/acme/repo"},
-						{Since: movedAt, PIDs: []int{6161}}, // explicit not-collected mark
+						{Since: movedAt, PIDs: []int{6161}},
 					},
 				}, true
 			},
@@ -1196,7 +1159,6 @@ func TestReviewEdgeCases(t *testing.T) {
 				}, true
 			},
 		})
-		// The senders route starts write to the outbox: stop them before its folder goes.
 		t.Cleanup(func() { r.cancelSend(); r.wg.Wait() })
 		spans := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
 			Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("session.id", "s_aba")}},
@@ -1362,10 +1324,6 @@ func (u *signInUpstream) bodies() [][]byte {
 	return out
 }
 
-// On the routed relay path, cumulative metrics (Sum, Histogram, ExponentialHistogram
-// with CUMULATIVE temporality, plus Summary and Gauge) whose StartTimeUnixNano is process
-// start and whose TimeUnixNano is after a placement move must be placed by TimeUnixNano
-// rather than dropped as mixed_run, while DELTA metrics spanning a move still drop.
 func TestRoutedRelayPlacesCumulativeMetricsByReadTimeNotProcessStart(t *testing.T) {
 	t.Parallel()
 	t0 := time.Unix(1_700_000_000, 0).UTC()
@@ -1404,7 +1362,7 @@ func TestRoutedRelayPlacesCumulativeMetricsByReadTimeNotProcessStart(t *testing.
 		}},
 		"s_to_nc": {Tool: "gemini-cli", Placements: []claim.Placement{
 			{Since: t0.Add(-time.Hour), Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/acme/a"}},
-			{Since: movedAt}, // moved to not-collected mark
+			{Since: movedAt},
 		}},
 	}
 	r, srv := startTeamRelay(t, Options{
@@ -1418,10 +1376,6 @@ func TestRoutedRelayPlacesCumulativeMetricsByReadTimeNotProcessStart(t *testing.
 	cum := metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_CUMULATIVE
 	delta := metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA
 
-	// Batch for s_move contains all 5 cumulative/read-time metric kinds (all with
-	// StartTimeUnixNano = t0 before movedAt, TimeUnixNano = after) plus 1 DELTA
-	// point straddling movedAt. The 5 read-time points must forward to github.com/acme/b;
-	// only the 1 DELTA straddler must drop as mixed_run.
 	moveBatch := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
 		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("session.id", "s_move")}},
 		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{
@@ -1453,7 +1407,6 @@ func TestRoutedRelayPlacesCumulativeMetricsByReadTimeNotProcessStart(t *testing.
 		t.Fatalf("post moveBatch = %d, want 200", code)
 	}
 
-	// Cumulative metric read after moving to a not-collected mark must drop as not_collected.
 	ncBatch := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
 		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("session.id", "s_to_nc")}},
 		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{
@@ -1478,8 +1431,6 @@ func TestRoutedRelayPlacesCumulativeMetricsByReadTimeNotProcessStart(t *testing.
 	}
 }
 
-// Pre-POST fence must abort and invalidate cached policy when StateID changes even if
-// Generation stays at 1 (as happens after routing.ReplaceCorrupt).
 func TestPrePOSTFenceAbortsOnStateIDChange(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t)
@@ -1507,7 +1458,6 @@ func TestPrePOSTFenceAbortsOnStateIDChange(t *testing.T) {
 		},
 		resolveFn: func(_, _, account string) (Policy, error) {
 			if resolveCalls.Add(1) == 2 {
-				// Simulate ReplaceCorrupt: fresh StateID, Generation still 1.
 				stateID.Store("state-2")
 			}
 			return Policy{Endpoint: u.srv.URL, Account: account, User: "usr_a", UserAccount: account, IncludePrompts: true, IncludeToolContent: true}, nil
@@ -1528,7 +1478,6 @@ func TestPrePOSTFenceAbortsOnStateIDChange(t *testing.T) {
 	}
 }
 
-// sendingRouter sends every record to one enrollment at endpoint.
 func sendingRouter(endpoint string) *stubRouter {
 	return &stubRouter{
 		active: true,
@@ -1551,8 +1500,6 @@ func bodyLog(session, body string, at time.Time) *logspb.LogsData {
 	}}}
 }
 
-// A process the cached claim does not name reads the claim again once, not for every part:
-// one that never claims the session costs one more read a cache period.
 func TestClaimReadAgainOncePerUnnamedProcess(t *testing.T) {
 	t.Parallel()
 	t0 := time.Now().Add(-time.Minute).Truncate(time.Second)

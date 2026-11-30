@@ -13,8 +13,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// The relay asks for the sender by the connection's client end, then its own: two ends of
-// one type, which a swap would still compile.
 func TestTheSenderIsAskedForByBothEnds(t *testing.T) {
 	t.Parallel()
 	var asked atomic.Value

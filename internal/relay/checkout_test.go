@@ -15,8 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// spoofedCheckout is a resource whose agent names a checkout of its own, which the relay's
-// claim replaces, and its working directory, which is tool content.
 func spoofedCheckout() []*commonpb.KeyValue {
 	out := []*commonpb.KeyValue{kv("service.name", "agent"), kv("cwd", "/Users/dev/work")}
 	for _, key := range slices.Concat(checkoutSafeKeys, checkoutContentKeys) {
@@ -25,11 +23,6 @@ func spoofedCheckout() []*commonpb.KeyValue {
 	return out
 }
 
-// A claimed session's records name its repository and branch, and whether its checkout is a
-// linked worktree, under any policy: Claude Code's (A) in the main checkout, Codex's (B) in a
-// linked worktree. The worktree's name, like the paths, leaves only with tool content. Whatever
-// the agent named itself on the resource is gone, and what it names on a record is its own,
-// withheld with content as any key not classified safe is.
 func TestRelayStampsTheCheckout(t *testing.T) {
 	t.Parallel()
 	for _, codexContent := range []bool{true, false} {
@@ -79,9 +72,6 @@ func TestRelayStampsTheCheckout(t *testing.T) {
 	}
 }
 
-// Outside git, and on a detached HEAD, a claim names no repository or branch, and the relay
-// stamps none, never the agent's; without tool content it stamps no path, worktree name or
-// home directory. The home directory is the relay's, never the agent's.
 func TestStampCheckoutNamesOnlyWhatTheClaimDoes(t *testing.T) {
 	t.Parallel()
 	linked := claim.Claim{ProjectID: "p", Root: "/work/web-x", Cwd: "/work/web-x/api", Worktree: "web-x", Remote: "https://github.com/acme/web", Branch: "x"}
@@ -122,7 +112,6 @@ func TestStampCheckoutNamesOnlyWhatTheClaimDoes(t *testing.T) {
 	}
 }
 
-// records are the log records key's requests carried.
 func (u *upstream) records(t *testing.T, key string) []*logspb.LogRecord {
 	t.Helper()
 	u.mu.Lock()

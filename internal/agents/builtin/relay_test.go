@@ -10,7 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// Targets keep the selection's order once each, and drop a name that exports nothing.
 func TestTargetsDropNonExportersAndPreserveOrder(t *testing.T) {
 	t.Parallel()
 	got := reg.RelayTargets([]string{"claude", "codex", "cursor", "pi", "pi", "unknown"})
@@ -26,15 +25,13 @@ func TestTargetsDropNonExportersAndPreserveOrder(t *testing.T) {
 	}
 }
 
-// Configuring one agent neither overwrites another's files nor puts the relay's
-// credentials in the environment tools inherit.
 func TestConfigureIsolatesAgentFilesAndEnvironment(t *testing.T) {
 	for _, a := range reg.With[agents.RelayExporter]() {
 		t.Run(a.Name(), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv("SHELL", "/bin/sh")
-			t.Setenv("PATH", "") // Hermes activation becomes a developer action.
+			t.Setenv("PATH", "")
 			e, _ := Agents(filepath.Join(home, "terma")).Find[agents.RelayExporter](a.Name())
 			for key, dir := range map[string]string{
 				"CLAUDE_CONFIG_DIR": "claude", "CODEX_HOME": "codex", "XDG_CONFIG_HOME": "xdg",
@@ -114,14 +111,10 @@ func TestConfigureIsolatesAgentFilesAndEnvironment(t *testing.T) {
 	}
 }
 
-// vscodeSettings is the user settings file, relative to home, of a VS Code Copilot has run
-// in, in the sandbox: an editor it never ran in gets no settings.
 func vscodeSettings(t *testing.T, home string) string {
 	t.Helper()
 	base := filepath.Join(home, "vscode")
 	t.Setenv("VSCODE_APPDATA", base)
-	// No exporter of the developer's own in the shell the tests run from: VS Code would
-	// read it ahead of its settings, and setup then writes none.
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
 	user := filepath.Join(base, "Code", "User")
@@ -135,14 +128,13 @@ func vscodeSettings(t *testing.T, home string) string {
 	return filepath.ToSlash(rel)
 }
 
-// Unconfiguring leaves none of the relay's token in an agent's files, and again has nothing to undo.
 func TestUnconfigureRelayUndoesConfigure(t *testing.T) {
 	for _, a := range reg.With[agents.RelayExporter]() {
 		t.Run(a.Name(), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv("SHELL", "/bin/sh")
-			t.Setenv("PATH", "") // no Hermes to enable or disable the plugin
+			t.Setenv("PATH", "")
 			for key, dir := range map[string]string{
 				"CLAUDE_CONFIG_DIR": "claude", "CODEX_HOME": "codex", "XDG_CONFIG_HOME": "xdg",
 				"PI_CODING_AGENT_DIR": "pi", "HERMES_HOME": "hermes",

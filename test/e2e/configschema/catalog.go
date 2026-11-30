@@ -5,19 +5,11 @@ import (
 	"strings"
 )
 
-// Reading options declared as TypeScript types: DeepSeek Harness's config catalog (its
-// generated docs/config-catalog.md) pastes, for each plugin a configuration may load, the
-// interface its config: block is, each field's JSDoc its description. A field's type is what
-// its TypeScript type says plainly (string, number, boolean, a list, an object, a union of
-// literals); a named type of the package's own says nothing here.
-
 var (
 	catalogBlockRE = regexp.MustCompile("(?s)<!-- BEGIN GENERATED config-catalog:([^ ]+) -->(.*?)<!-- END GENERATED")
 	catalogFenceRE = regexp.MustCompile("(?s)```ts config-catalog\n(.*?)```")
 )
 
-// FromConfigCatalog is the options a config catalog declares: each plugin's by its package's
-// name without its scope ("dsh-agent-loop.maxParallelToolCalls").
 func FromConfigCatalog(md []byte) Options {
 	root := &node{types: []string{"object"}}
 	for _, m := range catalogBlockRE.FindAllSubmatch(md, -1) {
@@ -34,7 +26,6 @@ func FromConfigCatalog(md []byte) Options {
 		for _, it := range g.items {
 			s = append(s, it...)
 		}
-		// The first interface is the config; the types after it are what it refers to.
 		for i := 0; i+2 < len(s); i++ {
 			if s[i].is('i', "interface") && s[i+1].kind == 'i' {
 				j := i + 2
@@ -59,7 +50,6 @@ func FromConfigCatalog(md []byte) Options {
 	return flatten(root)
 }
 
-// tsMembers reads a type literal's members: `/** doc */ name?: Type`, one a line.
 func tsMembers(g *tok) *node {
 	n := &node{types: []string{"object"}}
 	var s []*tok
@@ -88,7 +78,7 @@ func tsMembers(g *tok) *node {
 		if s[j].is('p', "?") {
 			j++
 		}
-		j++ // :
+		j++
 		k := j
 		for k < len(s) && !starts(k) {
 			k++
@@ -105,10 +95,8 @@ func tsMembers(g *tok) *node {
 	return n
 }
 
-// tsType is what a TypeScript type says of a value.
 func tsType(s []*tok) *node {
 	n := &node{}
-	// A union: each of its parts.
 	var part []*tok
 	parts := [][]*tok{}
 	depth := 0
@@ -156,7 +144,6 @@ func tsType(s []*tok) *node {
 			case "Record", "Map", "Partial", "Dict":
 				n.addType("object")
 			case "Volatile", "Readonly":
-				// A wrapper: what it wraps.
 				var inner []*tok
 				for k := 2; k < len(p)-1; k++ {
 					inner = append(inner, p[k])

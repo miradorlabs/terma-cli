@@ -27,7 +27,6 @@ func TestCodexRolloutSpawnReadsTheParentFromTheRolloutHead(t *testing.T) {
 	if status != "present" || spawn.ParentThreadID != "01a04490-7a2c-7b1e-8000-000000000001" || spawn.Depth != 1 || spawn.AgentNickname != "Boyle" || spawn.AgentPath != "/root/architect" {
 		t.Fatalf("spawn = %+v (%s)", spawn, status)
 	}
-	// The path is a hint: the same thread is found without it.
 	if spawn, status = rolloutSpawn(ctx, child, ""); status != "present" || spawn.Depth != 1 {
 		t.Fatalf("search: %+v (%s)", spawn, status)
 	}

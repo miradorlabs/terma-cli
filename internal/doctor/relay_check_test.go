@@ -7,16 +7,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// keyed is a keystore holding a key for every team.
 func keyed(string, string) string { return "ter_srv_…1234" }
 
-// healthy is a relay doctor passes: running as this terma's service, in this profile's environment.
 func healthy() Relay {
 	return Relay{Addr: "127.0.0.1:43180", Running: true, Environment: "dev",
 		ServiceInstalled: true, ServiceCurrent: true}
 }
 
-// The local relay is judged on what it delivers to and how it runs, not only on its port.
 func TestRelayCheckJudgesTheRelayItself(t *testing.T) {
 	t.Parallel()
 	reg := agents.New()

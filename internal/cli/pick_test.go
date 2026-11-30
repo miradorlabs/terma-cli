@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// A bare Enter takes the default row when there is one, and is no answer when there is not.
 func TestPickAnswer(t *testing.T) {
 	byName := func(name string) (int, error) {
 		if name == "Acme API" {

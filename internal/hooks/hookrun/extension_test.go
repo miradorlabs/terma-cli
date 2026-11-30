@@ -12,9 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// An extension's subagent session-start claims the child naming the session that opened it,
-// and a tool-reach from a plugin an earlier build installed claims nothing, writes nothing
-// and succeeds.
 func TestExtensionSubagentStartAndLegacyToolReach(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")

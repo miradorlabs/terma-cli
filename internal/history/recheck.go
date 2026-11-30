@@ -23,11 +23,6 @@ type fileSnapshot struct {
 	count   int
 }
 
-// statHistoryFile snapshots a transcript and its companion files, returning a skip reason
-// when the session cannot be uploaded as discovered: SkipMissingFile when a known file is
-// gone or not a regular file, SkipUnreadable when a file or watch directory cannot be
-// inspected, and SkipActive when a watch directory holds a transcript discovery did not
-// list (a companion that appeared since, which no pass would read).
 func statHistoryFile(f agents.HistoryFile) (fileSnapshot, string) {
 	if f.Path == "" {
 		return fileSnapshot{modTime: f.ModTime}, ""
@@ -91,8 +86,6 @@ func statHistoryFile(f agents.HistoryFile) (fileSnapshot, string) {
 	return snap, ""
 }
 
-// statSessionFiles snapshots f and its spawn family, returning the first skip reason any
-// of them reports (see statHistoryFile).
 func statSessionFiles(f agents.HistoryFile, descendants []agents.HistoryFile) (fileSnapshot, string) {
 	snap, reason := statHistoryFile(f)
 	if reason != "" {
@@ -112,9 +105,6 @@ func statSessionFiles(f agents.HistoryFile, descendants []agents.HistoryFile) (f
 	return snap, ""
 }
 
-// policyContentMatches reports whether two policies collect and send the same. UpdatedAt
-// counts too: among teams listing the same repository, the most recently updated policy
-// wins it, so a new UpdatedAt alone can move a repository to another team.
 func policyContentMatches(a, b config.Policy) bool {
 	ap, at := a.Content()
 	bp, bt := b.Content()
@@ -127,9 +117,6 @@ func policyContentMatches(a, b config.Policy) bool {
 		a.UpdatedAt.Equal(b.UpdatedAt)
 }
 
-// routingPoliciesMatch reports whether two routing snapshots have identical routing
-// semantics (selections, team availability, and policy rules/content switches),
-// ignoring FetchedAt-only Generation ticks from routine background policy refreshes.
 func routingPoliciesMatch(a, b routing.State, now time.Time) bool {
 	if a.StateID != b.StateID || a.Account != b.Account || a.ConsentGeneration != b.ConsentGeneration {
 		return false
@@ -235,8 +222,6 @@ type dryRunRouteEst struct {
 	bytes   int64
 }
 
-// measureDryRunSession streams a second bounded-memory pass over f during --dry-run to
-// count filtered records and estimate protobuf bytes per route without retaining segments.
 func measureDryRunSession(
 	ctx context.Context,
 	opts Options,
@@ -250,8 +235,6 @@ func measureDryRunSession(
 	sum *Summary,
 ) (map[string]dryRunRouteEst, error) {
 	byRoute := map[string]dryRunRouteEst{}
-	// Chunk each route's batches as the upload would, so the estimate counts request
-	// bodies and a record over the request limit leaves the session out of that route.
 	writers := map[string]*ChunkWriter{}
 	tooLarge := map[string]bool{}
 	writerFor := func(eid string) *ChunkWriter {

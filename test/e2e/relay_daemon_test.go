@@ -12,10 +12,6 @@ import (
 
 func (sb *Sandbox) relayPID() int { return recordedPID(filepath.Join(sb.TermaConfig, "relay")) }
 
-// The relay as a launchd service (terma relay daemon install), for real: the
-// service manager keeps it up — a killed relay is back without any hook — and it is
-// already listening when an agent starts, so Codex's first event, which precedes every
-// hook and is never retried, arrives too. Removing the service stops it.
 func TestRelayDaemon(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("the service test drives launchd")

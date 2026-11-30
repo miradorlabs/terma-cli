@@ -9,7 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// The shell variables grok reads ahead of its config.toml (grok 1.0.92, each one tried).
 const (
 	envLogsEndpoint    = "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"
 	envLogsExporter    = "OTEL_LOGS_EXPORTER"
@@ -20,16 +19,8 @@ const (
 	envMetricsEndpoint = "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"
 )
 
-// contentSwitches are grok's content switches, which terma's config turns on and a shell
-// export turns off.
 var contentSwitches = []string{"OTEL_LOG_USER_PROMPTS", "OTEL_LOG_ASSISTANT_RESPONSES", "OTEL_LOG_TOOL_DETAILS", "OTEL_LOG_TOOL_CONTENT"}
 
-// grokConflicts is what would defeat or redirect an export to the relay e, given table, the
-// config's [telemetry]. Blocking: a shell export that sends grok's logs elsewhere, switches
-// them off or breaks them, and a metrics exporter that would reach the relay (grok's metric
-// points carry the developer's email). Advisory: a content switch turned off in the shell.
-// The generic OTEL_EXPORTER_OTLP_ENDPOINT and …_PROTOCOL are none: the per-signal keys terma
-// writes beat them. No value shows the relay's token.
 func grokConflicts(e harness.Exporter, table map[string]any) []harness.Conflict {
 	var out []harness.Conflict
 	env := func(key, reason string, credential bool) {
@@ -42,7 +33,6 @@ func grokConflicts(e harness.Exporter, table map[string]any) []harness.Conflict 
 		relayLogs = relayBase(e) + logsPath
 	}
 	if v := os.Getenv(envLogsEndpoint); v != "" && v != relayLogs {
-		// Terma switched content on: prompts and tool content would go there.
 		env(envLogsEndpoint, "exported in your shell, where grok reads it ahead of its config.toml — its logs, prompts and tool content included, go there, not to Terma", true)
 	}
 	if v := os.Getenv(envLogsExporter); v != "" && !namesOTLP(v) {
@@ -69,10 +59,6 @@ func grokConflicts(e harness.Exporter, table map[string]any) []harness.Conflict 
 	return out
 }
 
-// metricsToRelay is a metrics exporter that would send grok's metrics to the relay: one
-// naming otlp, the shell's ahead of the config's, while the metrics endpoint in effect (the
-// shell's per-signal one, the config's, the shell's generic one, the config's) is on the
-// relay's address.
 func metricsToRelay(e harness.Exporter, table map[string]any) (harness.Conflict, bool) {
 	relay, err := url.Parse(e.Endpoint)
 	if e.Endpoint == "" || err != nil || relay.Host == "" {
@@ -110,7 +96,6 @@ func metricsToRelay(e harness.Exporter, table map[string]any) (harness.Conflict,
 	return harness.Conflict{}, false
 }
 
-// namesOTLP reports whether an exporter list names otlp.
 func namesOTLP(list string) bool {
 	for e := range strings.SplitSeq(list, ",") {
 		if strings.EqualFold(strings.TrimSpace(e), exporterOTLP) {
@@ -120,7 +105,6 @@ func namesOTLP(list string) bool {
 	return false
 }
 
-// off reports whether a switch's value turns it off.
 func off(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "0", "false", "off", "no":

@@ -55,7 +55,6 @@ func TestStagedFiles(t *testing.T) {
 	}
 }
 
-// A staged rename names the path it moved from, edited or not, whatever diff.renames says.
 func TestStagedFilesNamesARenamesOldPath(t *testing.T) {
 	t.Parallel()
 	dir := initRepo(t)
@@ -102,7 +101,7 @@ func TestConfigRoundTrip(t *testing.T) {
 
 func TestRelativize(t *testing.T) {
 	t.Parallel()
-	root := filepath.Join(t.TempDir(), "repo") // absolute on every OS, a drive included
+	root := filepath.Join(t.TempDir(), "repo")
 	if got := Relativize(root, filepath.Join(root, "src", "a.go")); got != "src/a.go" {
 		t.Fatalf("got %q", got)
 	}
@@ -114,7 +113,6 @@ func TestRelativize(t *testing.T) {
 	}
 }
 
-// A git killed at its deadline says it did not finish in time, not "signal: killed".
 func TestRunNamesTheDeadlineItMissed(t *testing.T) {
 	t.Parallel()
 	dir := initRepo(t)
@@ -122,7 +120,6 @@ func TestRunNamesTheDeadlineItMissed(t *testing.T) {
 	if err := os.MkdirAll(hooks, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// exec, and no inherited output: once git is killed nothing holds its pipes.
 	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte("#!/bin/sh\nexec sleep 5 >/dev/null 2>&1 </dev/null\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}

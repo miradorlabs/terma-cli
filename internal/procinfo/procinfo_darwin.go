@@ -11,7 +11,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Supported is true: sysctl and proc_info answer both questions.
 const Supported = true
 
 func parentOf(pid int) (int, bool) {
@@ -22,30 +21,28 @@ func parentOf(pid int) (int, bool) {
 	return int(kp.Eproc.Ppid), true
 }
 
-// The kernel's proc_info call (sys/proc_info.h), its SDK layout pinned against a real
-// socket by TestFindSenderNamesTheConnectingProcess.
 const (
-	sysProcInfo          = 336 // SYS_proc_info
-	procInfoCallListPIDs = 1   // PROC_INFO_CALL_LISTPIDS
-	procAllPIDs          = 1   // PROC_ALL_PIDS
-	procInfoCallPIDInfo  = 2   // PROC_INFO_CALL_PIDINFO
-	procInfoCallFDInfo   = 3   // PROC_INFO_CALL_PIDFDINFO
-	procPIDListFDs       = 1   // PROC_PIDLISTFDS
-	procPIDFDSocketInfo  = 3   // PROC_PIDFDSOCKETINFO
-	proxFDTypeSocket     = 2   // PROX_FDTYPE_SOCKET
-	procFDInfoSize       = 8   // sizeof(struct proc_fdinfo)
-	socketFDInfoSize     = 792 // sizeof(struct socket_fdinfo)
-	offSocketKind        = 256 // psi.soi_kind
-	offForeignPort       = 264 // psi.soi_proto.pri_tcp.tcpsi_ini.insi_fport
-	offLocalPort         = 268 // psi.soi_proto.pri_tcp.tcpsi_ini.insi_lport
-	offVFlag             = 288 // psi.soi_proto.pri_tcp.tcpsi_ini.insi_vflag
-	offForeignAddr       = 296 // psi.soi_proto.pri_tcp.tcpsi_ini.insi_faddr, 16 bytes
-	offLocalAddr         = 312 // psi.soi_proto.pri_tcp.tcpsi_ini.insi_laddr, 16 bytes
-	iniIPv4              = 0x1 // INI_IPV4: the addresses are in4in6_addr, IPv4 in the last 4 bytes
-	sockInfoTCP          = 2   // SOCKINFO_TCP
+	sysProcInfo          = 336
+	procInfoCallListPIDs = 1
+	procAllPIDs          = 1
+	procInfoCallPIDInfo  = 2
+	procInfoCallFDInfo   = 3
+	procPIDListFDs       = 1
+	procPIDFDSocketInfo  = 3
+	proxFDTypeSocket     = 2
+	procFDInfoSize       = 8
+	socketFDInfoSize     = 792
+	offSocketKind        = 256
+	offForeignPort       = 264
+	offLocalPort         = 268
+	offVFlag             = 288
+	offForeignAddr       = 296
+	offLocalAddr         = 312
+	iniIPv4              = 0x1
+	sockInfoTCP          = 2
 	maxFDsPerProcess     = 4096
-	procPIDPathInfo      = 11   // PROC_PIDPATHINFO
-	procPIDPathMaxSize   = 4096 // PROC_PIDPATHINFO_MAXSIZE
+	procPIDPathInfo      = 11
+	procPIDPathMaxSize   = 4096
 )
 
 func procInfo(callnum, pid, flavor int, arg uint64, buf []byte) (int, bool) {
@@ -56,7 +53,6 @@ func procInfo(callnum, pid, flavor int, arg uint64, buf []byte) (int, bool) {
 	return n, true
 }
 
-// procInfoCall is proc_info's answer and whether it succeeded, a zero answer included.
 func procInfoCall(callnum, pid, flavor int, arg uint64, buf []byte) (int, bool) {
 	if len(buf) == 0 {
 		return 0, false
@@ -68,8 +64,6 @@ func procInfoCall(callnum, pid, flavor int, arg uint64, buf []byte) (int, bool) 
 	return int(n), true
 }
 
-// executableOf asks for the process's path, as libproc's proc_pidpath does: the kernel
-// writes it NUL-terminated and may answer 0, so the path is read up to its NUL.
 func executableOf(pid int) (Executable, bool) {
 	buf := make([]byte, procPIDPathMaxSize)
 	if _, ok := procInfoCall(procInfoCallPIDInfo, pid, procPIDPathInfo, 0, buf); !ok {
@@ -82,7 +76,6 @@ func executableOf(pid int) (Executable, bool) {
 	return Executable{Path: path, Run: path}, true
 }
 
-// ownsConn reports whether pid holds c's client end.
 func ownsConn(pid int, c conn) bool {
 	fds := make([]byte, procFDInfoSize*maxFDsPerProcess)
 	n, ok := procInfo(procInfoCallPIDInfo, pid, procPIDListFDs, 0, fds)
@@ -101,7 +94,6 @@ func ownsConn(pid int, c conn) bool {
 		if binary.LittleEndian.Uint32(info[offSocketKind:]) != sockInfoTCP {
 			continue
 		}
-		// insi_lport and insi_fport hold a port in network byte order in their low 16 bits.
 		end := func(addrOff, portOff int) netip.AddrPort {
 			raw := binary.LittleEndian.Uint32(info[portOff:])
 			port := uint16(raw>>8) | uint16(raw<<8)
@@ -118,7 +110,6 @@ func ownsConn(pid int, c conn) bool {
 	return false
 }
 
-// allPIDs lists every process id the kernel reports.
 func allPIDs() []int {
 	buf := make([]byte, 4*16384)
 	n, ok := procInfo(procInfoCallListPIDs, procAllPIDs, 0, 0, buf)

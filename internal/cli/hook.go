@@ -22,7 +22,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// HooksDisabled reports the kill switch `TERMA_HOOKS=0`, which makes every hook exit 0 at once.
 func HooksDisabled() bool {
 	return os.Getenv("TERMA_HOOKS") == "0"
 }
@@ -33,7 +32,6 @@ func (app *App) newHookCommand() *cobra.Command {
 		Short:  "Internal: the runtime behind every installed hook shim",
 		Hidden: true,
 		Args:   cobra.MinimumNArgs(1),
-		// Hooks exit 0 whatever happens, on top of the shims' `|| true`.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cwd, _ := os.Getwd()
 			status := dispatch.Run(cmd.Context(), app.hookDeps(), dispatch.Request{
@@ -48,14 +46,11 @@ func (app *App) newHookCommand() *cobra.Command {
 			return nil
 		},
 	}
-	// --user is ignored here: it marks the entries setup writes, so terma recognizes its own
-	// in an agent's hooks file (hookmgr's userHookShape, ManagedDeployed).
 	cmd.Flags().Bool("user", false, "internal: a machine-wide hook entry")
 	cmd.Flags().SetInterspersed(false)
 	return cmd
 }
 
-// hookDeps are what `terma hook` reaches beyond the hook runtime.
 func (app *App) hookDeps() dispatch.Deps {
 	return dispatch.Deps{
 		ConfigDir: app.dir,
@@ -82,9 +77,6 @@ func (app *App) claimed(cwd string, wanted func(gitDir string) bool) {
 	}
 }
 
-// routedSnapshot reads config.json, sign-in, and routing/<profile>.json as one stable
-// snapshot; missing, mid-read changed, corrupt, or wrong-account routing state fails
-// closed with zero fallback to Profile.Team.
 func (app *App) routedSnapshot(loadCfg func() (*config.Config, error)) (*config.Config, string, *hookrun.Routing) {
 	var cfg *config.Config
 	rt := hookrun.NewRouting("", nil)
@@ -115,9 +107,6 @@ func (app *App) routedSnapshot(loadCfg func() (*config.Config, error)) (*config.
 	return cfg, lane, rt
 }
 
-// hookProfile reads config.json, sign-in, and routing/<profile>.json as one snapshot;
-// missing, mid-read changed, corrupt, or wrong-account routing state fails closed with
-// zero fallback to Profile.Team.
 func (app *App) hookProfile() dispatch.Profile {
 	cfg, lane, rt := app.routedSnapshot(func() (*config.Config, error) {
 		return config.Load(app.dir, app.stateDir, config.Overrides{})
@@ -140,9 +129,6 @@ func (app *App) hookProfile() dispatch.Profile {
 	return p
 }
 
-// profileLane is the lane of cfg's profile, which was just read from config.json: no
-// person's under a server key, else its sign-in's account as auth.Account names it, paired
-// with the profile (pairedLane).
 func (app *App) profileLane(cfg *config.Config) string {
 	if cfg.ServerKeySignIn {
 		return sendas.NoPersonLane
@@ -153,7 +139,6 @@ func (app *App) profileLane(cfg *config.Config) string {
 	return pairedLane(auth.Account(cfg.Dir, cfg.ProfileName, cfg.AuthURL), cfg.Account)
 }
 
-// hookPolicy is the collection policy while it is validated and fresh, else NoPolicy.
 func (app *App) hookPolicy() config.Policy {
 	cfg, err := config.Load(app.dir, app.stateDir, config.Overrides{})
 	if err != nil {
@@ -165,8 +150,6 @@ func (app *App) hookPolicy() config.Policy {
 	return cfg.Policy
 }
 
-// openSpool returns nil when the state directory cannot be used: a nil spool drops events,
-// never failing a hook.
 func (app *App) openSpool() *spool.Spool {
 	s, err := spool.Open(filepath.Join(app.stateDir, spool.Dir))
 	if err != nil {
@@ -175,11 +158,8 @@ func (app *App) openSpool() *spool.Spool {
 	return s
 }
 
-// spawnFlush is silent on failure: the next flush picks up whatever this one leaves.
 func spawnFlush() { spawnDetached("spool", "flush", "--quiet") }
 
-// spawnDetached starts terma with args, detached from the hook that asks; it is silent on
-// failure.
 func spawnDetached(args ...string) {
 	exe, err := os.Executable()
 	if err != nil {

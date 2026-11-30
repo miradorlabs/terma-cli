@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// doctor fails closed on missing, unreadable, and wrong-account routing.State.
 func TestDoctorFailsClosedOnMissingCorruptAndWrongAccountRoutingState(t *testing.T) {
 	f, _ := routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
 		_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
@@ -27,7 +26,6 @@ func TestDoctorFailsClosedOnMissingCorruptAndWrongAccountRoutingState(t *testing
 		t.Fatal(err)
 	}
 
-	// Wrong account.
 	bobAcct := auth.AccountKey(f.srv.URL, "bob")
 	if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, bobAcct, func(s *routing.State) error {
 		_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
@@ -40,7 +38,6 @@ func TestDoctorFailsClosedOnMissingCorruptAndWrongAccountRoutingState(t *testing
 		t.Fatalf("wrong-account doctor (%v):\n%s", err, out)
 	}
 
-	// Corrupt/unreadable.
 	if err := os.WriteFile(statePath, []byte("{corrupt"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +46,6 @@ func TestDoctorFailsClosedOnMissingCorruptAndWrongAccountRoutingState(t *testing
 		t.Fatalf("corrupt doctor (%v):\n%s", err, out)
 	}
 
-	// Missing.
 	_ = os.Remove(statePath)
 	out, err = runTerma(t, "doctor")
 	if err == nil || !strings.Contains(out, "has no routing state") {
@@ -57,8 +53,6 @@ func TestDoctorFailsClosedOnMissingCorruptAndWrongAccountRoutingState(t *testing
 	}
 }
 
-// doctor reports OrgAccessLost refusal, SignInNeeded with single
-// `terma setup` remediation, and #152 outbox/spool losses together.
 func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
 	f, acct := routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
 		if _, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web")); err != nil {
@@ -68,7 +62,6 @@ func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
 		return err
 	})
 	_ = f
-	// Mark Acme Web Refused with OrgAccessLost.
 	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, routing.Expect{Account: acct}, func(s *routing.State) error {
 		s.Teams[0].Refusals = 2
 		s.Teams[0].LastError = routing.OrgAccessLost
@@ -83,7 +76,6 @@ func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
 	}
 	names.save(testApp.stateDir, config.DefaultProfile)
 
-	// Relay stats with a stale blocked "mixed:" key from an earlier build, and #152 spool loss.
 	claimDir := claim.Dir(testApp.stateDir)
 	if err := os.MkdirAll(claimDir, 0o700); err != nil {
 		t.Fatal(err)
@@ -118,7 +110,6 @@ func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
 		}
 	}
 
-	// Switch both teams to SignInNeeded: doctor warns with single `terma setup` fix.
 	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, routing.Expect{Account: acct}, func(s *routing.State) error {
 		s.Teams[0].Refusals, s.Teams[0].LastError, s.Teams[0].SignInNeeded = 0, routing.SignIn, true
 		s.Teams[1].SignInNeeded, s.Teams[1].LastError = true, routing.SignIn

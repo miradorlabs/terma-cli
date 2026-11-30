@@ -12,10 +12,6 @@ import (
 	"time"
 )
 
-// Each test replays real Pi events (testdata/replay, recorded on Pi 1.6.1 and on the floor,
-// 1.5.0) through the rendered extension under Node and asserts on the parsed wire and the
-// `terma hook` calls: one decision of the design each.
-
 const canary = "THINKING-TEXT-NOT-FOR-EXPORT"
 
 func both(t *testing.T, f func(t *testing.T, version string)) {
@@ -70,7 +66,6 @@ func callByID(r *replayed, id string) (otlpSpan, bool) {
 	return otlpSpan{}, false
 }
 
-// nextCall is the messageEntryId of the first turn_end after line i.
 func nextCall(lines []line, i int) string {
 	for _, l := range lines[i:] {
 		if l["e"] == "turn_end" {
@@ -80,8 +75,6 @@ func nextCall(lines []line, i int) string {
 	return ""
 }
 
-// wireItems are every span and record sent, each serialised on its own: what a redelivery
-// or a second run must reproduce byte for byte, whichever batches carried them.
 func wireItems(t *testing.T, r *replayed) []string {
 	t.Helper()
 	var out []string
@@ -118,8 +111,6 @@ func toAnyList(v any) []any {
 	return l
 }
 
-// 01-print-baseline: one prompt, seven tools (a write, an edit, a failing command, a read,
-// a grep, a find, an ls), eight calls.
 func TestReplayPrintBaseline(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -155,7 +146,6 @@ func TestReplayPrintBaseline(t *testing.T) {
 			check("record", rec.Scope, rec.Resource, rec.Attrs)
 		}
 
-		// One user entry: the prompt, and the turn of every call.
 		var user map[string]any
 		for _, e := range entries(lines) {
 			if gstr(e.Entry, "type") == "message" && gstr(e.Entry, "message", "role") == "user" {
@@ -251,7 +241,6 @@ func TestReplayPrintBaseline(t *testing.T) {
 			}
 		}
 
-		// The same events give the same bytes: derived ids, recorded times.
 		again := replay(t, path, replayOptions{})
 		if a, b := wireItems(t, r), wireItems(t, again); !slices.Equal(a, b) {
 			t.Errorf("a second replay sent different items:\n%v\n%v", a, b)
@@ -259,8 +248,6 @@ func TestReplayPrintBaseline(t *testing.T) {
 	})
 }
 
-// 03-resume: a session resumed in a second process is one session; the second process
-// sends nothing of what the first did.
 func TestReplayResume(t *testing.T) {
 	t.Parallel()
 	path1, path2 := recording("1.6.1", "03-resume.1"), recording("1.6.1", "03-resume.2")
@@ -299,7 +286,6 @@ func TestReplayResume(t *testing.T) {
 	}
 }
 
-// 04-fork-flag: a fork is a new session naming its source; nothing it copied is sent.
 func TestReplayForkFlag(t *testing.T) {
 	t.Parallel()
 	path := recording("1.6.1", "04-fork-flag.1")
@@ -325,8 +311,6 @@ func TestReplayForkFlag(t *testing.T) {
 			}
 		}
 	}
-	// The name the fork copied is not sent.
-	// The recording's source has no name: give the source one, and the fork its copy.
 	sourceName := map[string]any{"type": "session_info", "id": "i0000001", "parentId": nil, "timestamp": "2026-11-27T15:34:30.000Z", "name": "Source's name"}
 	sess["parentEntries"] = []any{sourceName}
 	named := insertAt(lines, indexOf(lines, func(l line) bool { return l["e"] == "session_start" }), line{"e": "_entries", "sessionId": sid,
@@ -336,7 +320,6 @@ func TestReplayForkFlag(t *testing.T) {
 	}
 }
 
-// 04-new-fork-clone-tree: /clone, /fork (with /tree), /new and /resume in one process.
 func TestReplayNewForkCloneTree(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -396,8 +379,6 @@ func TestReplayNewForkCloneTree(t *testing.T) {
 			}
 			seen[id] = true
 		}
-		// The rename in the source is its title; the name a clone or fork starts with is its
-		// source's, and none of them names itself here.
 		titles := map[string]otlpRecord{}
 		for _, rec := range r.records("pi.session.title") {
 			k := rec.Attrs.str("session.id") + "/" + rec.Attrs.str("pi.entry.id")
@@ -426,8 +407,6 @@ func TestReplayNewForkCloneTree(t *testing.T) {
 	})
 }
 
-// checkCompactions: one compaction span per compaction entry, with the entry's id, usage
-// and cost, the reason kept at session_before_compact and the model at session_compact.
 func checkCompactions(t *testing.T, lines []line, r *replayed) []otlpSpan {
 	t.Helper()
 	var out []otlpSpan
@@ -523,8 +502,6 @@ func TestReplayTwoCompactions(t *testing.T) {
 	})
 }
 
-// Two compactions with the same summary, and an event that names the first entry both
-// times (Pi picks the event's entry by its summary text): still two calls, each its own.
 func TestReplayCompactionsWithOneSummary(t *testing.T) {
 	t.Parallel()
 	lines := loadLines(t, recording("1.6.1", "23-two-compactions.1"))
@@ -551,8 +528,6 @@ func TestReplayCompactionsWithOneSummary(t *testing.T) {
 	}
 }
 
-// draftCompaction is a compaction entry an extension returned as a draft: Pi stores it with
-// no session_before_compact and no session_compact.
 func draftCompaction(id, parent, timestamp string) line {
 	return line{"e": "_entries", "entries": []any{map[string]any{
 		"type": "compaction", "id": id, "parentId": parent, "timestamp": timestamp,
@@ -575,9 +550,6 @@ func lastIndex(lines []line, name string) int {
 	return -1
 }
 
-// A draft compaction is sent at the read that finds it, the next turn_end here, with no
-// reason and no model; and session_compact_failed clears a kept reason, so a later draft
-// does not inherit it.
 func TestReplayDraftCompaction(t *testing.T) {
 	t.Parallel()
 	t.Run("at turn_end", func(t *testing.T) {
@@ -628,7 +600,6 @@ func TestReplayDraftCompaction(t *testing.T) {
 	})
 }
 
-// A failed or aborted call: its own span, with its status, no zero counts, no zero cost.
 func TestReplayFailedCalls(t *testing.T) {
 	t.Parallel()
 	t.Run("07-error-400", func(t *testing.T) {
@@ -713,8 +684,6 @@ func TestReplayFailedCalls(t *testing.T) {
 	})
 }
 
-// A call that never ran (blocked, unknown, invalid) is not_run, starts when it was asked
-// for, and carries the reason; a failed edit is an error and hands terma no edit.
 func TestReplayToolOutcomes(t *testing.T) {
 	t.Parallel()
 	for _, c := range []string{"07-blocked-call", "07-unknown-tool", "07-invalid-args"} {
@@ -781,7 +750,6 @@ func TestReplayToolOutcomes(t *testing.T) {
 	})
 }
 
-// 07-paths: a file URL, ~ and @ reach the span and the file-edit hook as the file Pi opens.
 func TestReplayPaths(t *testing.T) {
 	t.Parallel()
 	path := recording("1.6.1", "07-paths.1")
@@ -831,9 +799,6 @@ func TestReplayPaths(t *testing.T) {
 	}
 }
 
-// A call reports the input it ran with: tool_result's, which a tool_call handler may have
-// rewritten, not the model's arguments tool_execution_start announced. A call that never ran
-// has no tool_result and keeps the arguments it was asked with.
 func TestReplayToolInputAsRun(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -908,8 +873,6 @@ func TestReplayToolInputAsRun(t *testing.T) {
 	})
 }
 
-// The resolver table: Pi's own resolveToCwd on each input, as a read span's files and a
-// write's file edit name it.
 func TestReplayPathTable(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("testdata", "resolve_paths.json"))
@@ -982,7 +945,6 @@ func TestReplayPathTable(t *testing.T) {
 	}
 }
 
-// 08-user-bash: a person's `!` and `!!` commands are not handed to terma and not exported.
 func TestReplayUserBash(t *testing.T) {
 	t.Parallel()
 	path := recording("1.6.1", "08-user-bash.1")
@@ -1013,8 +975,6 @@ func TestReplayUserBash(t *testing.T) {
 	}
 }
 
-// 09-codemode: nested calls are qualified by the outer call's entry; the nested write's edit
-// carries that id; the codemode span names no files.
 func TestReplayCodemode(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -1103,8 +1063,6 @@ func TestReplayMCPAndCustomTools(t *testing.T) {
 	})
 }
 
-// 10-subagent: a child pi inherits its parent's session through TERMA_PI_PARENT, accepted
-// only from an ancestor process.
 func TestReplaySubagent(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -1117,7 +1075,6 @@ func TestReplaySubagent(t *testing.T) {
 		}
 		for _, n := range []string{"2", "3"} {
 			path := recording(v, "10-subagent."+n)
-			// This test is the driver's parent, so the ancestor check passes for real.
 			r := replay(t, path, replayOptions{Parent: fmt.Sprintf("%d:%s", os.Getpid(), parent)})
 			if len(r.Spans) == 0 || len(r.Records) == 0 {
 				t.Fatalf("child %s: spans %d, records %d", n, len(r.Spans), len(r.Records))
@@ -1140,7 +1097,6 @@ func TestReplaySubagent(t *testing.T) {
 				t.Errorf("child %s: no session start", n)
 			}
 
-			// The pid of a live process that is not an ancestor links nothing.
 			other := exec.Command("sleep", "30")
 			if err := other.Start(); err != nil {
 				t.Fatal(err)
@@ -1162,8 +1118,6 @@ func TestReplaySubagent(t *testing.T) {
 	})
 }
 
-// 10-subagent-inprocess: a session nested inside the process fires no start; it is claimed
-// at its first event, before its prompt is stored, so its prompt is sent; it has no parent.
 func TestReplayNestedSession(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -1203,8 +1157,6 @@ func TestReplayNestedSession(t *testing.T) {
 	})
 }
 
-// A /resume back into a session another process wrote to meanwhile: none of the other's
-// entries is sent, the title is sent again as the same event, and what follows is sent.
 func TestReplayResumeIntoChangedSession(t *testing.T) {
 	t.Parallel()
 	lines := loadLines(t, recording("1.6.1", "11-named.1"))
@@ -1278,7 +1230,6 @@ func TestReplayResumeIntoChangedSession(t *testing.T) {
 	}
 }
 
-// 24-reload: /reload goes on with the session: one start, one end, nothing sent twice.
 func TestReplayReload(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -1293,7 +1244,6 @@ func TestReplayReload(t *testing.T) {
 	})
 }
 
-// 11-*: names, a missing price, cache and reasoning tokens.
 func TestReplayNamesAndUsage(t *testing.T) {
 	t.Parallel()
 	titleOf := func(t *testing.T, lines []line) map[string]any {
@@ -1383,7 +1333,6 @@ func TestReplayNamesAndUsage(t *testing.T) {
 	})
 }
 
-// Prompts and the messages an extension puts into the conversation, each in its turn.
 func TestReplayCustomMessages(t *testing.T) {
 	t.Parallel()
 	users := func(lines []line) []string {
@@ -1482,7 +1431,6 @@ func TestReplayCustomMessages(t *testing.T) {
 	})
 }
 
-// The host check: the extension records only in Pi 1.5.0 or later.
 func TestReplayHostCheck(t *testing.T) {
 	t.Parallel()
 	path := recording("1.6.1", "01-print-baseline.1")
@@ -1519,7 +1467,6 @@ func TestReplayHostCheck(t *testing.T) {
 	}
 }
 
-// A post the relay does not take is sent again, the same bytes.
 func TestReplayRetrySendsTheSameBytes(t *testing.T) {
 	t.Parallel()
 	r := replay(t, recording("1.6.1", "01-print-baseline.1"), replayOptions{FailPosts: 1})
@@ -1532,7 +1479,6 @@ func TestReplayRetrySendsTheSameBytes(t *testing.T) {
 	}
 }
 
-// The content switches in CONFIG.
 func TestReplayContentSwitches(t *testing.T) {
 	t.Parallel()
 	base := recording("1.6.1", "01-print-baseline.1")
@@ -1598,9 +1544,6 @@ func TestReplayContentSwitches(t *testing.T) {
 	}
 }
 
-// oneSession is a recording of one Pi 1.6.1 process in /home/user/work/repo: the lines
-// given (an event as {"e", "event"}, entries as {"e": "_entries", "entries"}), then a
-// shutdown. It starts with a session_start unless the first line is an event of its own.
 func oneSession(lines ...line) []line {
 	const sid = "01a21daf-0000-7000-8000-0000000000f1"
 	ctx := map[string]any{"sessionId": sid, "leafId": nil, "mode": "print", "modelProvider": "fake", "modelId": "m", "cwd": "/home/user/work/repo", "oauth": false}
@@ -1624,8 +1567,6 @@ func oneSession(lines ...line) []line {
 	return out
 }
 
-// A tool call and the turn that issued it: an assistant entry, the call's start and end with
-// result, and its turn_end.
 func toolTurn(name string, args, result map[string]any) []line {
 	return []line{
 		{"e": "_entries", "entries": []any{map[string]any{"type": "message", "id": "a0000001", "parentId": nil, "timestamp": "2026-11-27T15:40:00.000Z",
@@ -1638,7 +1579,6 @@ func toolTurn(name string, args, result map[string]any) []line {
 	}
 }
 
-// The fixes after the first review, each on a synthetic recording.
 func TestReplayReviewFixes(t *testing.T) {
 	t.Parallel()
 	text := func(s string) map[string]any {
@@ -1659,7 +1599,6 @@ func TestReplayReviewFixes(t *testing.T) {
 		if s := r.tool("custom"); len(s) != 1 || s[0].Attrs.has("pi.mcp.server") || s[0].Attrs.has("pi.mcp.tool") {
 			t.Errorf("spans %+v", s)
 		}
-		// Pi's own MCP resource tools are MCP tools without the mcp__ name.
 		r = replay(t, writeLines(t, oneSession(toolTurn("read_mcp_resource", map[string]any{}, result)...)), replayOptions{})
 		if s := r.tool("read_mcp_resource"); len(s) != 1 || s[0].Attrs.str("pi.mcp.server") != "s" || s[0].Attrs.str("pi.mcp.tool") != "t" {
 			t.Errorf("spans %+v", s)
@@ -1687,7 +1626,6 @@ func TestReplayReviewFixes(t *testing.T) {
 	})
 }
 
-// A fork or clone sends only a name it set itself, never the one it copied from its source.
 func TestReplayForkNames(t *testing.T) {
 	t.Parallel()
 	both(t, func(t *testing.T, v string) {
@@ -1707,14 +1645,8 @@ func TestReplayForkNames(t *testing.T) {
 	})
 }
 
-// A fork tells the name it copied from its own by the source's file, not by time: Pi stamps
-// a fork's header when it makes it, so a copied name can share that millisecond, or follow
-// it on a clock that stepped back. A name older than the header is copied whatever the file
-// at the source's path holds, and without that file no name is taken for the fork's own.
 func TestReplayForkNameTimes(t *testing.T) {
 	t.Parallel()
-	// fork is 25-fork-named.2 with its header stamped at, and its name entries cut to, what
-	// each case needs: the copied "Source name" alone, or with "Named at the fork" after it.
 	fork := func(t *testing.T, v string, own bool, stamp func(copied, named string) string, source string) string {
 		lines := loadLines(t, recording(v, "25-fork-named.2"))
 		sess := events(lines, "_session")[0]
@@ -1796,9 +1728,6 @@ func TestReplayForkNameTimes(t *testing.T) {
 	})
 }
 
-// A shell command waits for the hooks queued ahead of it, so a commit it makes sees the file
-// edit handed over before it; another tool does not wait, nor does a shell command with
-// nothing queued.
 func TestReplayShellWaitsForQueuedHooks(t *testing.T) {
 	t.Parallel()
 	call := func(id, tool string, input map[string]any) line {

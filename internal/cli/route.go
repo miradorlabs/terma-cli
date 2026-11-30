@@ -155,8 +155,6 @@ func routeSetupFix(serverKey bool) string {
 	return "terma setup"
 }
 
-// routeLocationOf is where a session started in dir runs, as a hook sees it: the checkout's
-// hosted origin (with an owner), else outside git. A broken .git marker fails closed.
 func routeLocationOf(ctx context.Context, dir string) (routing.Location, error) {
 	_, gitDir, err := termaproject.Locate(ctx, dir)
 	if err != nil {
@@ -177,7 +175,6 @@ func locationWords(loc routeLocationView) string {
 	return "outside any repository with a hosted origin"
 }
 
-// buildRouteExplain runs Router.Route on loc under st and builds the full explanation view.
 func buildRouteExplain(path string, st routing.State, names teamNames, loc routing.Location, now time.Time) routeExplainView {
 	d := routing.NewRouter(st).Route(loc, now)
 	serverKey := st.Account == sendas.NoPersonLane
@@ -272,8 +269,6 @@ func routeRefusalWords(c routing.ErrorClass) string {
 	return "its refreshes were refused"
 }
 
-// routeReasons names each other ticked team whose policy lists the location, and why
-// the team Route chose collects it instead: that team is refused, or its policy is older.
 func routeReasons(st routing.State, names teamNames, loc routing.Location, d routing.Decision, now time.Time) []string {
 	repo := routing.Normalize(loc.Repository)
 	if loc.Kind != routing.Repository || routing.Owner(repo) == "" {
@@ -292,7 +287,6 @@ func routeReasons(st routing.State, names teamNames, loc routing.Location, d rou
 			if e, ok := routing.ParseEntry(raw, t.Policy.Wildcards); ok && e.Matches(repo) {
 				why := ", but a more recently updated policy collects it"
 				if !winner.Policy.UpdatedAt.After(t.Policy.UpdatedAt) {
-					// Neither is newer: the team ticked first keeps it.
 					why = ", but its policy is no newer, so the team ticked first collects it"
 				}
 				if t.StateAt(now) == routing.Refused {

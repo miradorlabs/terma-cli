@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// pre-push's input is on stdin, which one reader consumes: the script copies it so the
-// displaced hook and terma read the same bytes, whatever they are.
 func TestPrePushScriptGivesBothReadersGitsInput(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake terma and displaced hooks are sh scripts")
@@ -23,16 +21,12 @@ func TestPrePushScriptGivesBothReadersGitsInput(t *testing.T) {
 	line := "refs/heads/main " + strings.Repeat("a", 40) + " refs/heads/main " + strings.Repeat("b", 40) + "\n"
 	for _, sh := range shells {
 		for _, tc := range []struct {
-			what  string
-			input string
-			// prev is the displaced hook's exit status, -1 for none.
-			prev int
-			// terma is the fake terma's exit status, -1 for none installed.
-			terma int
-			// tmp is TMPDIR, "" for the test's own; "missing" names one that does not exist.
-			tmp    string
-			status int
-			// prevGot and termaGot are the stdin each should have read; nil for not run.
+			what              string
+			input             string
+			prev              int
+			terma             int
+			tmp               string
+			status            int
 			prevGot, termaGot *string
 		}{
 			{what: "both read the input", input: line + line, prev: 0, terma: 0, status: 0, prevGot: ptr(line + line), termaGot: ptr(line + line)},
@@ -85,7 +79,6 @@ func TestPrePushScriptGivesBothReadersGitsInput(t *testing.T) {
 						t.Errorf("%s read %q, want %q", who, data, *want)
 					}
 				}
-				// The copy is removed whatever happened.
 				if left, _ := filepath.Glob(filepath.Join(tmp, "terma-pre-push.*")); len(left) > 0 {
 					t.Errorf("left %v behind", left)
 				}

@@ -11,8 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// Everything a hook kept past its retention goes in one sweep, whatever wrote it, while
-// what is still in use stays.
 func TestSweepAgesOutHookStateAndWorkspaces(t *testing.T) {
 	t.Parallel()
 	config := t.TempDir()
@@ -39,7 +37,6 @@ func TestSweepAgesOutHookStateAndWorkspaces(t *testing.T) {
 	write("cursors/live.json", now)
 	write("cursors/live.json.lock", old)
 
-	// Manifests age by the updated_at they record, not by their files' times.
 	store := func(name string, at time.Time) string {
 		t.Helper()
 		root := filepath.Join(config, project.WorkspacesDir, name)
@@ -54,9 +51,8 @@ func TestSweepAgesOutHookStateAndWorkspaces(t *testing.T) {
 		return root
 	}
 	stale := store("stale", old)
-	write(project.WorkspacesDir+"/stale/manifests/agent/"+".tmp-1", old) // a crashed write's
+	write(project.WorkspacesDir+"/stale/manifests/agent/"+".tmp-1", old)
 	fresh := store("fresh", now)
-	// A store a hook has just created holds only its lock, and stays.
 	write(project.WorkspacesDir+"/new/store.lock", now)
 
 	Sweep(config, now, []string{"cursors", "titles"})

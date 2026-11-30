@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// holdOpen opens path the way os.Open does, without FILE_SHARE_DELETE, and closes it after d.
 func holdOpen(t *testing.T, path string, d time.Duration) {
 	t.Helper()
 	f, err := os.Open(path)
@@ -22,7 +21,6 @@ func holdOpen(t *testing.T, path string, d time.Duration) {
 	}()
 }
 
-// A file someone else is reading is moved and deleted once they let go, not refused.
 func TestRenameAndRemoveWaitOutAnOpenHandle(t *testing.T) {
 	dir := t.TempDir()
 	from, to := filepath.Join(dir, "hook"), filepath.Join(dir, "hook.pre-terma")

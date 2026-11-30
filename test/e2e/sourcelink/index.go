@@ -12,42 +12,31 @@ import (
 	"strings"
 )
 
-// Needle is a name to find: as a quoted string, or, a field, as a name assigned to, the way a
-// tracing macro names a field ("codex.turn.phase = ...") or an object literal its key.
 type Needle struct {
 	Text  string
 	Field bool
 }
 
-// Hit is a line that names a needle, and the line of the function it is in, 0 at a file's top
-// level.
 type Hit struct {
 	Path string
 	Line int
 	Fn   int
 }
 
-// MaxHits bounds the lines a scan keeps of one name: far past any a caller ranks, so it only
-// bounds a pathological tree.
 const MaxHits = 10000
 
-// maxFile bounds the files read: one larger is generated, a bundle or a fixture.
 const maxFile = 4 << 20
 
-// index is every name a build's source quotes or assigns, read once for every needle a
-// process asks about.
 type index struct {
-	strs   map[string][]Hit // the lines that quote each string
-	fields map[string][]Hit // the lines that assign each name
-	consts []constant       // the constants that name a string, in the tree's order
-	uses   map[string][]use // the lines that use each constant's name
-	n      int              // uses so far, their order across names
+	strs   map[string][]Hit
+	fields map[string][]Hit
+	consts []constant
+	uses   map[string][]use
+	n      int
 }
 
-// constant is a name that holds a string.
 type constant struct{ name, lit string }
 
-// use is a line that names a constant, n its order in the tree.
 type use struct {
 	hit Hit
 	n   int
@@ -59,9 +48,6 @@ func (x *index) add(m map[string][]Hit, key string, h Hit) {
 	}
 }
 
-// find is where the needles are named: each the lines that quote or assign it, and a quoted
-// one's constants' uses after them, in the tree's order. A constant that more than one
-// line defines holds the last string asked for.
 func (x *index) find(needles map[Needle]bool) map[Needle][]Hit {
 	out := map[Needle][]Hit{}
 	for n := range needles {
@@ -93,9 +79,6 @@ func (x *index) find(needles map[Needle]bool) map[Needle][]Hit {
 	return out
 }
 
-// tarFiles calls each for every file of a tarball of s's tree, as GitHub serves one (every
-// path under one folder), that is in the part of the tree that ships and that want takes,
-// with its path from the top of the tree.
 func tarFiles(r io.Reader, s Source, want func(file string) bool, each func(file string, r io.Reader) error) error {
 	zr, err := gzip.NewReader(r)
 	if err != nil {
@@ -120,7 +103,6 @@ func tarFiles(r io.Reader, s Source, want func(file string) bool, each func(file
 	}
 }
 
-// lines calls each for every line of r, numbered from 1.
 func lines(file string, r io.Reader, each func(n int, line string)) error {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), maxFile)
@@ -133,7 +115,6 @@ func lines(file string, r io.Reader, each func(n int, line string)) error {
 	return nil
 }
 
-// indexNames reads every name a tree of s quotes or assigns, outside tests and comments.
 func indexNames(r io.Reader, s Source, lang *language) (*index, error) {
 	x := &index{strs: map[string][]Hit{}, fields: map[string][]Hit{}, uses: map[string][]use{}}
 	code := func(file string) bool { return lang.code(file) && !lang.testFile(file) }
@@ -141,11 +122,11 @@ func indexNames(r io.Reader, s Source, lang *language) (*index, error) {
 		var (
 			tests     testModule
 			lex       = newLexer(s.Lang, false)
-			pending   string // a constant whose string is on this line
+			pending   string
 			fn        int
 			importing bool
-			enum      string // the enum this line is in
-			depth     int    // its braces open
+			enum      string
+			depth     int
 		)
 		return lines(file, r, func(n int, raw string) {
 			line, _ := lex.line(raw)
@@ -157,7 +138,6 @@ func indexNames(r io.Reader, s Source, lang *language) (*index, error) {
 				fn = n
 			}
 			h := Hit{file, n, fn}
-			// An import names the constant, not the surface's use.
 			imported := lang.imported(t, &importing)
 			parts := strings.Split(line, `"`)
 			for i := 1; i < len(parts)-1; i += 2 {
@@ -226,8 +206,6 @@ func indexNames(r io.Reader, s Source, lang *language) (*index, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Only a constant's name is ever looked up: the rest were kept only until the tree said
-	// which names are constants.
 	defined := map[string]bool{}
 	for _, c := range x.consts {
 		defined[c.name] = true

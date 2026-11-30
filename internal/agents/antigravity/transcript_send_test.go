@@ -10,32 +10,18 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// What terma sends for each kind of transcript line, under each condition that decides it:
-// the place to look. A cell lists the line's events in the order they leave, each with the
-// content it carries: +text is terma.message.text, +result gen_ai.tool.call.result. An empty
-// cell sends nothing. Tool calls and their arguments come from PostToolUse, not from a line,
-// and are not here.
-//
-// The transcript is one turn: the prompt (step 0), a call line asking for a clean call (1)
-// and its result (2), a call line asking for a read of an excluded checkout's file (3) and
-// its result (4), a reply that asks for no tool (5), and a GENERIC line after it (6), outside
-// any batch.
 func TestAntigravityWhatEachLineSends(t *testing.T) {
 	type sends struct {
-		prompt     string // USER_INPUT
-		reply      string // PLANNER_RESPONSE with content
-		call       string // PLANNER_RESPONSE with tool calls
-		clean      string // GENERIC after a clean batch
-		refused    string // GENERIC after a refused batch
-		outsideAny string // GENERIC outside a batch
+		prompt     string
+		reply      string
+		call       string
+		clean      string
+		refused    string
+		outsideAny string
 	}
 	for _, tc := range []struct {
-		name string
-		// set changes the rig from everything on: the policy's switches, the agents chosen, the
-		// workspaces.
-		set func(g *transcriptRig, excluded string)
-		// elsewhere reads the transcript from a hook whose turn this is not: one in another
-		// collected checkout.
+		name      string
+		set       func(g *transcriptRig, excluded string)
 		elsewhere bool
 		want      sends
 	}{
@@ -68,7 +54,6 @@ func TestAntigravityWhatEachLineSends(t *testing.T) {
 			g.lines = []string{g.lines[0], callLine(1, `{"name":"run_command","args":{"CommandLine":"made-up"}}`), resultLine(2),
 				callLine(3, readCall(file)), resultLine(4), replyLine(5), resultLine(6)}
 			if tc.elsewhere {
-				// The turn begins here, before any line; its lines are read in another checkout.
 				g.hook(preInvocation, begin("1"))
 				other := hookruntest.InitRepo(t)
 				g.admitted = append(g.admitted, other)
@@ -98,8 +83,6 @@ func TestAntigravityWhatEachLineSends(t *testing.T) {
 	}
 }
 
-// lineSends is the events of one step, in the order they were stamped, each named with the
-// content it carries.
 func lineSends(events []spool.Event, step int64) string {
 	content := map[string]string{semconv.TermaMessageTextKey: "+text", semconv.GenAIToolCallResultKey: "+result"}
 	var out []string

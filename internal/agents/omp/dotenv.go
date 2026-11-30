@@ -15,23 +15,15 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// envFile is omp's agent .env, edited line by line: a write replaces only the entries of
-// the keys it changes, so the developer's other lines, comments and order survive byte for
-// byte. It is read with the dotenv grammar omp parses it with (envParser): `KEY=value`, an
-// optional `export `, quoted values that may span lines, and an unquoted value ending at `#`.
-// Of two entries for one key the last is the one omp reads.
 type envFile struct {
-	path string
-	// writePath is path with symlinks resolved, so a write goes through a symlinked file.
+	path      string
 	writePath string
 	symlinked bool
 	lines     []string
 	existed   bool
-	// mode is the existing file's permission bits.
-	mode fs.FileMode
+	mode      fs.FileMode
 }
 
-// envEntry is one KEY=value entry, on lines [start, end).
 type envEntry struct {
 	key, value string
 	start, end int
@@ -64,16 +56,12 @@ func loadEnvFile(path string) (*envFile, error) {
 	return f, nil
 }
 
-// values is what omp reads from the file: each key's last entry, where omp keeps the name and
-// the value.
 func (f *envFile) values() map[string]string {
 	out := readEnv(f.lines)
 	maps.DeleteFunc(out, func(k, v string) bool { return !envKeyRE.MatchString(k) || strings.Contains(v, "\x00") })
 	return out
 }
 
-// entries is the text of each key's entries, in order, as the developer wrote them: what a
-// teardown puts back, where apply leaves the key's first entry.
 func (f *envFile) entries() map[string]string {
 	out := map[string]string{}
 	for _, e := range parseEnvEntries(f.lines) {
@@ -86,11 +74,6 @@ func (f *envFile) entries() map[string]string {
 	return out
 }
 
-// apply sets each key in changes to its entry text, or removes it where the text is nil. A
-// key's first entry is replaced in place and any later one dropped, so the file holds it
-// once; a key not in the file is appended. It refuses a file whose lines it cannot map to
-// omp's entries, a lone \r being a line break to omp, and an edit that would change what omp
-// reads for any key but those in changes, leaving the file as it was.
 func (f *envFile) apply(changes map[string]*string) error {
 	if slices.ContainsFunc(f.lines, func(l string) bool { return strings.Contains(strings.TrimSuffix(l, "\r"), "\r") }) {
 		return fmt.Errorf("%s has a carriage return that is not part of a line ending, which OMP reads as a line break: terma will not edit it; remove it and run terma setup again", f.path)
@@ -140,10 +123,6 @@ func (f *envFile) apply(changes map[string]*string) error {
 	return nil
 }
 
-// save writes the file private to this user, since it holds the relay's token, or at mode,
-// the mode it had before terma, as a teardown puts it back. A file left with nothing in it
-// that terma created (mode nil) is removed; a symlinked one is emptied instead, so the link
-// still resolves.
 func (f *envFile) save(mode *fs.FileMode) error {
 	if strings.TrimSpace(strings.Join(f.lines, "")) == "" && !f.symlinked && mode == nil {
 		if err := os.Remove(f.writePath); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -165,7 +144,6 @@ func (f *envFile) save(mode *fs.FileMode) error {
 	return config.WriteFileAtomic(f.writePath, []byte(text), perm)
 }
 
-// envLine renders one entry so the dotenv grammar reads value back unchanged.
 func envLine(key, value string) string {
 	switch {
 	case !strings.ContainsAny(value, " \t#'\"`\\\n\r$"):
@@ -179,9 +157,6 @@ func envLine(key, value string) string {
 	}
 }
 
-// journaledEntry is the entry text and value of what a journal holds for key: the key's
-// entries as the developer wrote them, the last one read, or, from a journal that holds a bare
-// value, that value rendered.
 func journaledEntry(key, journaled string) (text, value string) {
 	lines := strings.Split(journaled, "\n")
 	es := parseEnvEntries(lines)
@@ -199,16 +174,8 @@ func journaledEntry(key, journaled string) (text, value string) {
 	return envLine(key, journaled), journaled
 }
 
-// envSpace is the whitespace Bun's dotenv parser skips and trims: ASCII only, line breaks included.
 const envSpace = "\t\v\f \n\r"
 
-// envParser is a transcription of the dotenv parser of the Bun 1.4.4 runtime OMP 19.1.0 ships
-// (src/dotenv/env_loader.rs, Parser), which OMP's node:util parseEnv runs: a byte scanner
-// whose whitespace skips cross line breaks around a key, its separator and a value's start,
-// where a backslash keeps any quote from closing a quoted value, and where a lone \r ends a
-// line.
-// Accepted risk: the grammar is pinned to that Bun; an OMP on another Bun can read a .env
-// differently, and the upgrade path is re-transcribing it from that Bun's env_loader.rs.
 type envParser struct {
 	src string
 	pos int
@@ -228,8 +195,6 @@ func (p *envParser) skipSpace() {
 	}
 }
 
-// key reads a key and its separator, `=` or `:` and a space, after an optional `export`, and
-// returns where the key began.
 func (p *envParser) key(checkExport bool) (key string, start int, ok bool) {
 	if checkExport {
 		p.skipSpace()
@@ -264,7 +229,6 @@ func (p *envParser) key(checkExport bool) (key string, start int, ok bool) {
 	return "", start, false
 }
 
-// value reads a quoted value, or else the rest of the line up to a `#`, trimmed.
 func (p *envParser) value() string {
 	start := p.pos
 	p.skipSpace()
@@ -284,9 +248,6 @@ func (p *envParser) value() string {
 	return strings.Trim(p.src[start:end], envSpace)
 }
 
-// quoted reads a value quoted with q up to the first quote no backslash escapes, discarding
-// the rest of its line. Within double quotes \n and \r decode and any other escape stays as
-// written; a line break inside reads as \n.
 func (p *envParser) quoted(q byte) (string, bool) {
 	start := p.pos
 	for end := start + 1; end < len(p.src); end++ {
@@ -325,7 +286,6 @@ func (p *envParser) quoted(q byte) (string, bool) {
 	return "", false
 }
 
-// readEnv is what Bun reads from lines: each key's last entry.
 func readEnv(lines []string) map[string]string {
 	out := map[string]string{}
 	for _, e := range parseEnvEntries(lines) {
@@ -334,11 +294,7 @@ func readEnv(lines []string) map[string]string {
 	return out
 }
 
-// parseEnvEntries reads the entries of lines as OMP's Bun does, each spanning the lines from
-// its key to the end of its value; text that is no entry is skipped, as Bun skips it. Keys
-// are any Bun reads, including names OMP then drops.
 func parseEnvEntries(lines []string) []envEntry {
-	// The file as save writes it, ending in a line break, which a separator `:` can need.
 	src := strings.Join(lines, "\n") + "\n"
 	lineOf := func(pos int) int { return strings.Count(src[:pos], "\n") }
 	p := envParser{src: src}

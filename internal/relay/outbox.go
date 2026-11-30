@@ -27,22 +27,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// The outbox is plain files, one part each, renamed into place so a crash leaves a whole file or none:
-//
-//	<dir>/@<account>/<project>/<tool>/<repo>/<received>-<seq>-<signal>-<records>.pb   accepted, not yet delivered
-//	<dir>/@<account>/<project>/<tool>/<repo>/identity.json                            the repository <repo> hashes
-//	<dir>/.dead/<account>-<project>-<tool>-<repo>-<name>                              refused by the host
-//
-// <account> is the parts' lane: the account key (auth.AccountKey) of the sign-in that
-// collected them, so they leave only under it; or no_person (sendas.NoPersonLane), for what
-// was collected under a server key, which only a server key sends. This version never
-// writes a route without a lane, <dir>/<project>/...: one found there is never sent, and
-// ages out (mayLeave).
-//
-// <received> is zero-padded Unix nanoseconds, so a name sort is arrival order. Only claimed
-// parts, already filtered, are written; unsynced, so a power cut can lose the last seconds.
-// <repo> keeps the claim's repository so the sender rechecks it against the policy then.
-
 const (
 	deadDir  = ".dead"
 	noTool   = "_"
@@ -52,15 +36,12 @@ const (
 	repoKeyN = 16
 )
 
-// A machine offline for weeks, or a key refused for good, would otherwise fill the disk.
 const (
 	maxOutboxBytes = 256 << 20
 	maxDeadBytes   = 32 << 20
 	maxOutboxAge   = 14 * 24 * time.Hour
 )
 
-// route is where a part goes: the account that collected it, a project, the tool that
-// claimed it and a hash of the repository its session ran in.
 type route struct {
 	account string
 	project string
@@ -116,7 +97,6 @@ func newEntry(now time.Time, sig Signal, records int) entry {
 	return entry{name: fmt.Sprintf("%020d-%06d-%s-%d%s", now.UnixNano(), n, sig, records, pbSuffix), signal: sig, records: records}
 }
 
-// received is when the entry's part arrived, from its name.
 func (e entry) received() time.Time {
 	ns, _, _ := strings.Cut(e.name, "-")
 	n, err := strconv.ParseInt(ns, 10, 64)
@@ -158,11 +138,8 @@ func (o outbox) routeDir(rt route) string {
 	return filepath.Join(o.dir, rt.project, rt.tool, rt.repo)
 }
 
-// accountPrefix starts an account's directory, which no project id does.
 const accountPrefix = "@"
 
-// validRoute admits a route's directory names: an account key or none, a project id, a
-// tool label and a repository key.
 func validRoute(rt route) bool {
 	return validAccount(rt.account) && project.ValidID(rt.project) && (rt.tool == noTool || project.ValidID(rt.tool)) && validRepoKey(rt.repo)
 }
@@ -178,7 +155,6 @@ func validRepoKey(k string) bool {
 	return len(k) == repoKeyN && strings.Trim(k, "0123456789abcdef") == ""
 }
 
-// put writes a part, and first, for a new route, the repository it was claimed in.
 func (o outbox) put(rt route, repo config.Repository, e entry, body []byte) error {
 	if o.dir == "" {
 		return errors.New("the relay has no outbox directory")
@@ -225,8 +201,6 @@ func (o outbox) list(rt route) ([]entry, error) {
 	return out, nil
 }
 
-// identity is the repository a route's parts were claimed in; the zero one for noRepo, or
-// when unreadable, which a repository list never admits.
 func (o outbox) identity(rt route) config.Repository {
 	var repo config.Repository
 	if rt.repo == noRepo {
@@ -239,8 +213,6 @@ func (o outbox) identity(rt route) config.Repository {
 	return repo
 }
 
-// remove deletes delivered parts. A part left behind is sent again, so on Windows the delete
-// waits out a handle someone else holds, such as a virus scanner reading the new file.
 func (o outbox) remove(rt route, batch []entry) {
 	for _, e := range batch {
 		_ = config.Remove(filepath.Join(o.routeDir(rt), e.name))
@@ -256,8 +228,6 @@ type queued struct {
 	mtime time.Time
 }
 
-// sweepOutbox enforces the bounds, oldest first, and returns the parts it removed per route
-// so their senders stop queueing them.
 func (r *Relay) sweepOutbox(now time.Time) map[route][]entry {
 	o := r.outbox
 	routes, _ := o.routes()
@@ -356,9 +326,6 @@ func (r *Relay) sweepOutbox(now time.Time) map[route][]entry {
 	return removed
 }
 
-// removeEmptyRoutes removes each route directory holding nothing but its identity, under deliverMu so no
-// put is between creating one and writing its part; the next part recreates it. Under it,
-// a temporary file is one a crashed put left.
 func (r *Relay) removeEmptyRoutes(routes []route, teams []teamRoute) {
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()
@@ -373,7 +340,6 @@ func (r *Relay) removeEmptyRoutes(routes []route, teams []teamRoute) {
 			continue
 		}
 		_ = os.Remove(filepath.Join(dir, identity))
-		// Each fails while anything is left in it.
 		_ = os.Remove(dir)
 		_ = os.Remove(filepath.Dir(dir))
 		_ = os.Remove(filepath.Dir(filepath.Dir(dir)))
@@ -421,7 +387,4 @@ func mergeBodies(sig Signal, bodies [][]byte) ([]byte, error) {
 	}
 }
 
-// OutboxDir is the outbox's directory name under the relay directory. It is new in this
-// version, so an older relay, which reads only its own, outbox, never sends what this one
-// queued with its own credential; this one never reads an older relay's.
 const OutboxDir = "outbox-v2"

@@ -11,8 +11,6 @@ import (
 
 var ompHashlineTagRe = regexp.MustCompile(`#[0-9A-Fa-f]{4}$`)
 
-// unwrapHashlinePath strips an optional [PATH] or [PATH#ABCD] hashline header wrapper,
-// matching adapter/omp/tool_trace.go's unwrapHashlinePath.
 func unwrapHashlinePath(p string) string {
 	inner, opened := strings.CutPrefix(strings.TrimRightFunc(p, unicode.IsSpace), "[")
 	inner, closed := strings.CutSuffix(inner, "]")
@@ -59,8 +57,6 @@ type ompToolDetails struct {
 	Meta json.RawMessage `json:"meta,omitempty"`
 }
 
-// ompEditedFiles returns the confirmed edited file paths of a successful write/edit/apply_patch
-// tool result, matching terma-omp.ts's editedFiles.
 func ompEditedFiles(toolName string, rawArgs json.RawMessage, d *ompToolDetails, isError bool) []string {
 	if isError {
 		return nil

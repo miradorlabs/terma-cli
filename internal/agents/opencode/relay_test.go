@@ -21,19 +21,14 @@ const (
 	relayToken = "relay-token-0123456789"
 )
 
-// The lines OpenCode wrote when it would not load a plugin file, as captured from each
-// build (the path scrubbed): 2.4.1's, 1.19.6's and 1.16.0's.
 const (
 	refused241  = `timestamp=2026-11-25T14:16:44.745Z level=WARN run=5a5cb7ef message="failed to load plugin" target=/home/user/.config/opencode/plugins/terma.js ref=err_c32582ac cause="Cause([Fail(PluginModule.LoadError: Plugin must export a default definition with an id and an effect or setup function. (cause: SchemaError(Expected string\n  at [\"default\"][\"id\"])))])" http.span=71 role=server`
 	refused1196 = `timestamp=2026-11-25T14:16:35.667Z level=ERROR run=55e4b42e message="failed to load plugin" path=file:///home/user/.config/opencode/plugins/terma.js error="Plugin file:///home/user/.config/opencode/plugins/terma.js must default export an object with server()"`
 	refused1160 = `ERROR 2026-11-25T14:16:42 +5ms service=plugin path=file:///home/user/.config/opencode/plugins/terma.js error=Plugin file:///home/user/.config/opencode/plugins/terma.js must default export an object with server() failed to load plugin`
 )
 
-// before is a moment earlier than every captured refusal line.
 var before = time.Date(2026, 11, 25, 14, 0, 0, 0, time.UTC)
 
-// relayRig is an OpenCode on a PATH of its own, a terma to run, and OpenCode's config and
-// data directories, all in temporary folders.
 type relayRig struct {
 	agent  Agent
 	bin    string
@@ -64,7 +59,6 @@ func newRelayRig(t *testing.T, version string) *relayRig {
 	return r
 }
 
-// opencode puts an OpenCode whose --version prints version on the rig's PATH.
 func (r *relayRig) opencode(t *testing.T, version string) {
 	t.Helper()
 	writeExec(t, filepath.Join(r.bin, "opencode"), "#!/bin/sh\necho "+version+"\n")
@@ -80,8 +74,6 @@ func writeExec(t *testing.T, path, body string) {
 	}
 }
 
-// setup writes the plugin as terma setup does, running hook, and dates it before the
-// captured refusals.
 func (r *relayRig) setup(t *testing.T, hook ...string) agents.RelayResult {
 	t.Helper()
 	if len(hook) == 0 {
@@ -102,7 +94,6 @@ func (r *relayRig) date(t *testing.T, at time.Time) {
 	}
 }
 
-// log writes OpenCode's log file name with lines, modified at.
 func (r *relayRig) log(t *testing.T, name string, at time.Time, lines ...string) {
 	t.Helper()
 	if err := os.MkdirAll(r.logs, 0o755); err != nil {
@@ -131,7 +122,6 @@ func (r *relayRig) config(t *testing.T) *opencodeConfig {
 	return cfg
 }
 
-// rewrite replaces the plugin's configuration line with cfg's, keeping this build's body.
 func (r *relayRig) rewrite(t *testing.T, cfg *opencodeConfig) {
 	t.Helper()
 	src, err := renderPlugin(*cfg)
@@ -144,7 +134,6 @@ func (r *relayRig) rewrite(t *testing.T, cfg *opencodeConfig) {
 	r.date(t, before)
 }
 
-// problem is doctor's verdict, and whether the agent reports itself pointed at the relay.
 func (r *relayRig) problem(t *testing.T) (detail, fix string, problem, pointed bool) {
 	t.Helper()
 	detail, fix, problem = r.agent.RelayProblem(relayAddr)
@@ -155,8 +144,6 @@ func (r *relayRig) problem(t *testing.T) (detail, fix string, problem, pointed b
 	return detail, fix, problem, pointed
 }
 
-// Setup writes the plugin pointed at the relay with its token inline and the terma it was
-// given by absolute path, says OpenCode must be restarted, and doctor finds nothing wrong.
 func TestConfigureRelayWritesTheAbsoluteHookCommand(t *testing.T) {
 	r := newRelayRig(t, "1.19.6")
 	result := r.setup(t)
@@ -178,8 +165,6 @@ func TestConfigureRelayWritesTheAbsoluteHookCommand(t *testing.T) {
 	}
 }
 
-// An OpenCode too old for the plugin is refused before anything is written, is not
-// installed for setup --yes, and doctor says why; each major has its own minimum.
 func TestConfigureRelayRefusesAnOpenCodeTooOld(t *testing.T) {
 	for _, c := range []struct {
 		version string
@@ -212,8 +197,6 @@ func TestConfigureRelayRefusesAnOpenCodeTooOld(t *testing.T) {
 	}
 }
 
-// Each of doctor's checks fires on its own fault alone, and none makes the plugin read as
-// pointed but the advisory one.
 func TestRelayProblemEachCheckAlone(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -269,7 +252,6 @@ func TestRelayProblemEachCheckAlone(t *testing.T) {
 	}
 }
 
-// With every fault at once, doctor names them in order as each is put right.
 func TestRelayProblemOrder(t *testing.T) {
 	r := newRelayRig(t, "1.19.6")
 	r.setup(t)
@@ -301,8 +283,6 @@ func TestRelayProblemOrder(t *testing.T) {
 	}
 }
 
-// The log check reads OpenCode's newest log alone, and in it only a refusal of terma's
-// plugin no older than the plugin file: setup since has rewritten what OpenCode refused.
 func TestRelayProblemReadsOnlyARefusalSinceThePlugin(t *testing.T) {
 	r := newRelayRig(t, "1.19.6")
 	r.setup(t)
@@ -319,14 +299,12 @@ func TestRelayProblemReadsOnlyARefusalSinceThePlugin(t *testing.T) {
 		t.Errorf("a refusal older than the plugin file was reported: %q", detail)
 	}
 
-	// 1.16.0 writes the time to the second: a line in the second the plugin was written counts.
 	r.log(t, "newest.log", time.Now(), refused1160)
 	r.date(t, time.Date(2026, 11, 25, 14, 16, 42, 300e6, time.UTC))
 	if _, _, problem := r.agent.RelayProblem(relayAddr); !problem {
 		t.Error("a refusal in the second the plugin was written was not reported")
 	}
 
-	// A line with no time terma can read counts.
 	r.log(t, "newest.log", time.Now(), `message="failed to load plugin" path=terma.js error="no time here"`)
 	r.date(t, time.Now())
 	if detail, _, problem := r.agent.RelayProblem(relayAddr); !problem || !strings.HasSuffix(detail, ": no time here") {
@@ -334,8 +312,6 @@ func TestRelayProblemReadsOnlyARefusalSinceThePlugin(t *testing.T) {
 	}
 }
 
-// Doctor quotes OpenCode's own reason, from whichever field each build writes it in, cut
-// short.
 func TestRefusalReason(t *testing.T) {
 	t.Parallel()
 	for line, want := range map[string]string{
@@ -353,8 +329,6 @@ func TestRefusalReason(t *testing.T) {
 	}
 }
 
-// The plugin's bearer is the relay's token or not; with no plugin, an inert one or a
-// headers helper there is nothing to compare.
 func TestRelayTokenCurrent(t *testing.T) {
 	r := newRelayRig(t, "1.19.6")
 	if _, known := r.agent.RelayTokenCurrent(relayToken); known {
@@ -381,8 +355,6 @@ func TestRelayTokenCurrent(t *testing.T) {
 	}
 }
 
-// Refresh brings the plugin's body up to this build's, keeps a terma that still runs at its
-// absolute path, and puts this terma in place of a bare name or a path that is gone.
 func TestRefreshPluginRepairsTheHookCommand(t *testing.T) {
 	self, err := procinfo.AbsExecutable()
 	if err != nil {

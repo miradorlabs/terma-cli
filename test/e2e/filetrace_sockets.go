@@ -8,10 +8,6 @@ import (
 	"strings"
 )
 
-// What a trace saw besides paths and programs: socket calls (where the build listened and
-// connected, by role), what only Endpoint Security sees, and the decoys the build touched.
-
-// socketEvent records a socket call.
 func (s TraceScope) socketEvent(out *FilesProbe, ev TraceEvent, phase, program string, dns map[string]bool) {
 	if ev.Kind == "dns" {
 		if ev.Name != "" {
@@ -66,7 +62,6 @@ func (s TraceScope) socketEvent(out *FilesProbe, ev TraceEvent, phase, program s
 			u.Missing = false
 		}
 	case "bind", "listen":
-		// A client's own end (a UDP socket bound to any port to send from) listens for nothing.
 		if ev.Kind == "bind" && (sock.Proto == "tcp" || sock.Ephemeral || sock.Port == 0) {
 			return
 		}
@@ -83,8 +78,6 @@ func (s TraceScope) socketEvent(out *FilesProbe, ev TraceEvent, phase, program s
 	}
 }
 
-// endpoint names a socket address: the run's own by their names, the resolver, a loopback
-// address as <local>, any other as <remote>, each with its port.
 func (s TraceScope) endpoint(host string, port int) (string, string) {
 	addr := net.JoinHostPort(host, strconv.Itoa(port))
 	if name, ok := s.Endpoints[addr]; ok {
@@ -100,8 +93,6 @@ func (s TraceScope) endpoint(host string, port int) (string, string) {
 	return "<remote>:" + strconv.Itoa(port), ""
 }
 
-// unixRole says what a Unix socket is, where its path says: the planted decoys, an SSH agent,
-// Docker, D-Bus, X11, Wayland, the resolver cache, the system log.
 func (s TraceScope) unixRole(path string) string {
 	base := filepath.Base(path)
 	switch {
@@ -129,7 +120,6 @@ func (s TraceScope) unixRole(path string) string {
 	return ""
 }
 
-// macEvent records what only Endpoint Security sees.
 func (s TraceScope) macEvent(out *FilesProbe, ev TraceEvent, phase, program string) {
 	if out.MacOS == nil {
 		out.MacOS = &MacOSUse{XPC: map[string]*SockUse{}, LaunchItems: map[string]*SockUse{}, TCC: map[string]*SockUse{}, TaskPorts: map[string]*SockUse{}}
@@ -138,11 +128,9 @@ func (s TraceScope) macEvent(out *FilesProbe, ev TraceEvent, phase, program stri
 	name := ev.Name
 	switch {
 	case ev.Kind == "task-port" && program != "":
-		// A helper that reads every process (ps) does so by its nature: one entry, and no list
-		// of what the machine runs.
 		name = "<processes>"
 	case ev.Kind == "task-port":
-		name = filepath.Base(name) // the process, not where this machine installed it
+		name = filepath.Base(name)
 	case strings.HasPrefix(name, "/"):
 		name = s.normalize(name)
 	}
@@ -161,7 +149,6 @@ func (s TraceScope) macEvent(out *FilesProbe, ev TraceEvent, phase, program stri
 	}
 }
 
-// decoyEvent raises a decoy's level with what ev did to it.
 func (s TraceScope) decoyEvent(out *FilesProbe, ev TraceEvent, op string) {
 	if !slices.Contains(s.Decoys, ev.Path) {
 		return

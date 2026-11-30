@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-// A download a server fails for a while (504 under load) is tried again; one the request
-// fails (404) is not.
 func TestFetchRetriesOffline(t *testing.T) {
 	fetchBackoff = time.Millisecond
 	var calls atomic.Int32
@@ -34,7 +32,6 @@ func TestFetchRetriesOffline(t *testing.T) {
 	if _, err := fetch(srv.URL + "/missing"); !errors.Is(err, errNotFound) || calls.Load() != 1 {
 		t.Fatalf("a 404 was fetched %d times (err %v); want once, errNotFound", calls.Load(), err)
 	}
-	// A server that keeps failing is a failure, never an asset the release lacks.
 	calls.Store(-100)
 	if _, err := fetch(srv.URL + "/build"); err == nil || errors.Is(err, errNotFound) {
 		t.Fatalf("a server failing every try: %v; want an error that is not errNotFound", err)

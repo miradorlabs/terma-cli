@@ -18,38 +18,25 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/machine"
 )
 
-// loginTimeout bounds the wait at the browser, so an abandoned attempt releases the port.
 const loginTimeout = 5 * time.Minute
 
-// maxCallbackBody bounds a posted callback, which carries only a code and a state.
 const maxCallbackBody = 8 << 10
 
-// userProtocol is the approval link's marker for a user session (protocol=user).
 const userProtocol = "user"
 
-// TokenExchanger performs the code exchange against the auth host.
 type TokenExchanger interface {
-	// ExchangeCode redeems a browser approval's code, sent to the listener on port.
 	ExchangeCode(ctx context.Context, code, verifier string, port int) (*Credential, error)
-	// ExchangeDelegatedCode redeems a code Terma Desktop obtained for this process's
-	// challenge, which no listener took (redirect_port 0).
 	ExchangeDelegatedCode(ctx context.Context, code, verifier string) (*Credential, error)
 }
 
-// LoginOptions is what a browser sign-in needs beyond the token exchange.
 type LoginOptions struct {
-	// AppURL is the web app that serves the approval page, <AppURL>/cli/auth.
-	AppURL string
-	Label  string
-	// NoBrowser prints the URL instead of opening it.
+	AppURL    string
+	Label     string
 	NoBrowser bool
 	Out       io.Writer
-	// Timeout overrides loginTimeout when nonzero.
-	Timeout time.Duration
+	Timeout   time.Duration
 }
 
-// Login runs the browser handoff, binding the loopback port before the browser opens so
-// no other process can race onto it.
 func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*Credential, error) {
 	out := opts.Out
 	if out == nil {
@@ -81,7 +68,6 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
-		// A DNS-rebinding page reaches this handler with its own Host; reject it.
 		if !isLoopbackRequest(r, port) {
 			http.Error(w, "invalid host", http.StatusBadRequest)
 			return
@@ -92,8 +78,6 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 			return
 		}
 
-		// Ignore a mismatched callback rather than abort: anything that guesses the port
-		// could otherwise deny the login.
 		if subtle.ConstantTimeCompare([]byte(gotState), []byte(state)) != 1 {
 			writeAuthFailed(w, "This request did not match the login your terminal started.")
 			return
@@ -150,12 +134,6 @@ func Login(ctx context.Context, exchanger TokenExchanger, opts LoginOptions) (*C
 	}
 }
 
-// callbackParams reads the state and the code the approval page sends back: from the form
-// body of a POST (application/x-www-form-urlencoded, as a plain HTML form sends it), which
-// keeps the code out of the address bar and the browser's history, or from the query of a
-// GET, as the page has sent them so far. Either way the caller checks the state, so a page
-// that posts here without it is ignored, as a GET is. ok is false once a response has been
-// written.
 func callbackParams(w http.ResponseWriter, r *http.Request) (state, code string, ok bool) {
 	switch r.Method {
 	case http.MethodPost:
@@ -175,7 +153,6 @@ func callbackParams(w http.ResponseWriter, r *http.Request) (state, code string,
 	}
 }
 
-// isLoopbackRequest reports whether the request is addressed to this listener on loopback.
 func isLoopbackRequest(r *http.Request, port int) bool {
 	host, hostPort, err := net.SplitHostPort(r.Host)
 	if err != nil {
@@ -191,12 +168,6 @@ func isLoopbackRequest(r *http.Request, port int) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// buildAuthorizeURL is the approval page's link. response_mode=form_post (the name OAuth gives
-// the same handoff) tells the page this listener takes the code as a form POST, so the page
-// can tell a CLI that reads only a GET to update rather than send it a code it would ignore.
-// protocol=user asks for a user session: one approval for every organization the person
-// belongs to, so the link names none. The page never infers the protocol from what else
-// the link carries.
 func buildAuthorizeURL(appURL, challenge, state string, port int, label string) string {
 	u := appURL + "/cli/auth"
 	q := url.Values{}
@@ -211,7 +182,6 @@ func buildAuthorizeURL(appURL, challenge, state string, port int, label string) 
 	return u + "?" + q.Encode()
 }
 
-// DefaultLabel names the machine in the approval prompt and the session list.
 func DefaultLabel() string {
 	if host := machine.Name(); host != "" {
 		return host

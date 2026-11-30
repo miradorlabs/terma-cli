@@ -56,9 +56,6 @@ func (p *codexHistoryParser) ensureSegment(ts time.Time) {
 	}
 }
 
-// uniqueNanos returns ts in Unix nanoseconds, moved just after the previous record of the
-// same kind when they collide. An untimed record stays at zero rather than taking a made-up
-// time that would place it under whatever claim was in force then.
 func (p *codexHistoryParser) uniqueNanos(kind string, ts time.Time) uint64 {
 	if ts.IsZero() || ts.UnixNano() <= 0 {
 		return 0
@@ -72,9 +69,6 @@ func (p *codexHistoryParser) uniqueNanos(kind string, ts time.Time) uint64 {
 }
 
 func (p *codexHistoryParser) makeConversationStartRecord(eventTS time.Time) *logspb.LogRecord {
-	// Stamp conversation_starts with the triggering event's timestamp (falling back to
-	// session_meta) so a resumed segment is placed by its own time rather than borrowing an
-	// earlier checkout's start time.
 	ts := eventTS
 	if ts.IsZero() {
 		ts = p.metaTime

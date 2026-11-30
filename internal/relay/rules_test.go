@@ -20,19 +20,15 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 )
 
-// What the agents declare between them, pinned: a change here changes what leaves a machine.
 var (
 	pinnedPromptFields     = []string{"prompt", "prompt_text", "response", "user_prompt"}
 	pinnedPromptDropFields = []string{"gen_ai.prompt", "gen_ai.completion", "gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions",
 		"gen_ai.tool.definitions",
 		"omp.gen_ai.request.messages", "omp.gen_ai.response.text",
 		"request_text", "response_text", "opencode.error.message",
-		// Pi's: an error can quote a prompt, and a compaction summary lists the files a session touched.
 		"pi.error.message", "pi.compaction.summary",
-		// Free text that may restate what was said, and keys too generic to vouch for.
 		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script",
 		"gen_ai.tool.description", "gen_ai.agent.description", "gen_ai.request.stop_sequences",
-		// Copilot's, content of both kinds: they leave only when prompts and tool content both do.
 		"exception.message", "github.copilot.shutdown_type"}
 	pinnedResourcePromptFields = []string{"process.command_args", "process.command_line"}
 	pinnedPromptBodyEvents     = []string{"opencode.user_prompt", "opencode.session.title", "opencode.session.created", "pi.user_prompt", "pi.session.title", "omp.user_prompt", "hermes.user_prompt", "hermes.assistant_response", "dsh.user_prompt", "dsh.assistant_response"}
@@ -91,7 +87,6 @@ func TestComposedRulesArePinned(t *testing.T) {
 	}
 }
 
-// A key one agent declares as content is never on the safe list, or another agent's record would carry it out.
 func TestNoDeclaredContentKeyIsSafe(t *testing.T) {
 	t.Parallel()
 	for _, c := range testCapturers {
@@ -104,7 +99,6 @@ func TestNoDeclaredContentKeyIsSafe(t *testing.T) {
 	}
 }
 
-// Every known agent's shape is composed, supported or not: its hooks still claim sessions.
 func TestEveryExportingAgentDeclaresItsShape(t *testing.T) {
 	t.Parallel()
 	reg := builtin.Agents("")
@@ -120,9 +114,6 @@ func TestEveryExportingAgentDeclaresItsShape(t *testing.T) {
 	}
 }
 
-// For every agent, mode and content policy, each declared content field leaves only when
-// the policy allows it, and one declared both prompt and tool content only when it allows
-// both; sentinel values show in the bytes upstream receives.
 func TestPolicyMatrixPerAgent(t *testing.T) {
 	t.Parallel()
 	for _, c := range testCapturers {
@@ -172,7 +163,6 @@ func TestPolicyMatrixPerAgent(t *testing.T) {
 
 func sentinel(key string) string { return "SENTINEL<" + key + ">" }
 
-// deliverThroughRelay posts every content field in rules through a running relay and returns what upstream received.
 func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.SessionKey, rules shape.CaptureRules) string {
 	t.Helper()
 	u := newUpstream(t)
@@ -184,7 +174,6 @@ func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.Sessio
 	if global {
 		opts.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "team"}, true }
 		if key.Claimed {
-			// Global mode's catch-all never takes such a session: its hook's claim places it.
 			f.claims[sid] = claim.Claim{ProjectID: "team"}
 		}
 	} else {
@@ -242,7 +231,6 @@ func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.Sessio
 	return all.String()
 }
 
-// With content withheld a log body passes only when it names its own event, whole or after a declared prefix.
 func TestWithheldBodyOnlyNamesItsEvent(t *testing.T) {
 	t.Parallel()
 	for body, kept := range map[string]bool{
@@ -260,9 +248,6 @@ func TestWithheldBodyOnlyNamesItsEvent(t *testing.T) {
 	}
 }
 
-// Each record names its session by the first key in precedence order; a numeric thread
-// id is an OS thread and names none. Codex's keys are Claimed: its hooks claim every session.
-// OMP's gen_ai.conversation.id is Claimed on its own spans alone: Copilot's and Gemini's are not.
 func TestSessionKeyPrecedence(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

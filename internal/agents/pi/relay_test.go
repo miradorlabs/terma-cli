@@ -15,8 +15,6 @@ import (
 
 const relayAddr = "127.0.0.1:43180"
 
-// relayIn is a Pi 1.6.1 on the PATH, an agent directory of its own, and a terma the
-// extension can run.
 func relayIn(t *testing.T) (dir, terma string) {
 	t.Helper()
 	dir = t.TempDir()
@@ -38,8 +36,6 @@ func setUp(t *testing.T, hook ...string) agents.RelayResult {
 	return res
 }
 
-// Pi's exporter is terma's extension, written into Pi's agent directory, private to this
-// user, pointed at the relay; a Pi already running loads it at its next start.
 func TestConfigureRelayWritesTheExtension(t *testing.T) {
 	dir, terma := relayIn(t)
 	res := setUp(t, terma, "hook")
@@ -61,13 +57,10 @@ func TestConfigureRelayWritesTheExtension(t *testing.T) {
 	}
 }
 
-// Doctor's checks, the first that applies: the extension missing, not this build's or
-// pointed elsewhere (naming the agent directory it looked in); a terma it cannot run.
-// Nothing where Pi is not on the PATH.
 func TestRelayProblem(t *testing.T) {
 	for _, c := range []struct {
 		name    string
-		prepare func(t *testing.T, dir, terma string) string // the address doctor asks about
+		prepare func(t *testing.T, dir, terma string) string
 		problem string
 	}{
 		{"set up", func(t *testing.T, _, terma string) string { setUp(t, terma, "hook"); return relayAddr }, ""},
@@ -123,16 +116,12 @@ func TestRelayTokenCurrent(t *testing.T) {
 	}
 }
 
-// v1Extension is a file as the extension of wire version 1 left it: the same config line in
-// another body.
 func v1Extension(hook string) string {
 	return "// Terma extension for Pi, wire version 1\n" +
 		`const CONFIG: TermaConfig | null = {"version":1,"endpoint":"http://127.0.0.1:43180","headers":{"Authorization":"Bearer tok"},"includePrompts":true,"includeToolContent":true,"hookCommand":["` + hook + `","hook"]} /* terma:config */` + "\n" +
 		"export default function (pi: any) {}\n"
 }
 
-// Refresh turns a version 1 extension into exactly this build's for the same relay, token
-// and terma; and puts this terma in place of a bare name or a path that is gone.
 func TestRefreshMachineRewritesTheExtension(t *testing.T) {
 	self, err := procinfo.AbsExecutable()
 	if err != nil {

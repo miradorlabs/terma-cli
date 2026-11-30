@@ -18,7 +18,6 @@ func codexHomeWith(t *testing.T, body string) {
 }
 
 func TestCodexHookTrustUnreviewed(t *testing.T) {
-	// A fresh machine: Codex has never been shown this repository's hooks.
 	codexHomeWith(t, "model = \"gpt-6\"\n")
 	trust, err := (exporter{}).hookTrustFor("/repo/.codex/hooks.json")
 	if err != nil {
@@ -52,7 +51,6 @@ trusted_hash = "sha256:ddd"
 	if !trust.Reviewed() {
 		t.Fatal("want the file reported as reviewed")
 	}
-	// The user's own hooks file must not be counted against the repository's.
 	if trust.Entries != 3 {
 		t.Fatalf("Entries = %d, want 3", trust.Entries)
 	}
@@ -65,7 +63,6 @@ trusted_hash = "sha256:ddd"
 }
 
 func TestCodexHookTrustSeenButNotTrusted(t *testing.T) {
-	// An entry recorded without a hash is still waiting for review and will not run.
 	codexHomeWith(t, `
 [hooks.state."/repo/.codex/hooks.json:session_start:0:0"]
 enabled = true
@@ -83,7 +80,6 @@ enabled = true
 }
 
 func TestCodexHookTrustWithoutAConfig(t *testing.T) {
-	// No config.toml at all reads as "not trusted", not as an error.
 	codexHomeWith(t, "")
 	trust, err := (exporter{}).hookTrustFor("/repo/.codex/hooks.json")
 	if err != nil {

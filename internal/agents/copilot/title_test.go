@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// titleEnv is a Copilot hook whose developer chose Copilot at setup, with COPILOT_HOME a
-// directory of the test's own.
 func titleEnv(t *testing.T) (hookrun.Env, string) {
 	t.Helper()
 	home := t.TempDir()
@@ -25,8 +23,6 @@ func titleEnv(t *testing.T) (hookrun.Env, string) {
 		Team: hookruntest.Team, Agents: []string{name}}, home
 }
 
-// workspaceYAML writes the session's workspace.yaml as the runtime does (CLI 1.0.96), its
-// name the given YAML scalar.
 func workspaceYAML(t *testing.T, home, session, nameScalar string, userNamed bool) {
 	t.Helper()
 	named := "false"
@@ -38,7 +34,6 @@ func workspaceYAML(t *testing.T, home, session, nameScalar string, userNamed boo
 			"\nsummary_count: 0\ncreated_at: 2026-10-14T16:44:28.736Z\nupdated_at: 2026-10-14T16:44:31.561Z\n")
 }
 
-// endTitles runs the hook of event (Stop or SessionEnd) and returns the titles it spooled.
 func endTitles(t *testing.T, env hookrun.Env, event string) []spool.Event {
 	t.Helper()
 	env.Stdin = strings.NewReader(payload(event, env.Cwd, ""))
@@ -58,8 +53,6 @@ func endTitles(t *testing.T, env hookrun.Env, event string) []spool.Event {
 	return titles
 }
 
-// The runtime names a session after its first prompt: the turn's end spools that name once,
-// and a rename is spooled again, at the session's end too.
 func TestCopilotSpoolsTheSessionsName(t *testing.T) {
 	env, home := titleEnv(t)
 	workspaceYAML(t, home, copilotSession, `'Create a file named note.txt, then reply with: done'`, false)
@@ -88,8 +81,6 @@ func TestCopilotSpoolsTheSessionsName(t *testing.T) {
 	}
 }
 
-// A first prompt of several lines is the name as the runtime writes it, a block scalar; a long
-// one is cut to the bound on a character's edge.
 func TestCopilotTitleReadsWhatTheRuntimeWrites(t *testing.T) {
 	env, home := titleEnv(t)
 	workspaceYAML(t, home, copilotSession, "|-\n  Fix the build\n  then run the tests", false)
@@ -108,8 +99,6 @@ func TestCopilotTitleReadsWhatTheRuntimeWrites(t *testing.T) {
 	}
 }
 
-// Nothing is spooled before the runtime writes a name, for another session's file, a blank or
-// a broken one, or for a developer who did not choose Copilot.
 func TestCopilotTitleNotYetWritten(t *testing.T) {
 	env, home := titleEnv(t)
 	if titles := endTitles(t, env, "Stop"); len(titles) != 0 {
@@ -136,8 +125,6 @@ func TestCopilotTitleNotYetWritten(t *testing.T) {
 	}
 }
 
-// Delivery asks the agent again: a title leaves only for a developer who chose Copilot, or in
-// global mode.
 func TestCopilotTitleConsent(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -154,7 +141,6 @@ func TestCopilotTitleConsent(t *testing.T) {
 	}
 }
 
-// A workspace.yaml past the read's bound is not read: no title, and the hook goes on.
 func TestCopilotTitleSkipsAnOversizedWorkspace(t *testing.T) {
 	env, home := titleEnv(t)
 	workspaceYAML(t, home, copilotSession, "'"+strings.Repeat("x", workspaceMaxBytes)+"'", false)
@@ -163,8 +149,6 @@ func TestCopilotTitleSkipsAnOversizedWorkspace(t *testing.T) {
 	}
 }
 
-// The state that keeps an unchanged name from being sent again holds a hash of it, never the
-// name, which restates the first prompt.
 func TestCopilotTitleStateKeepsNoName(t *testing.T) {
 	env, home := titleEnv(t)
 	workspaceYAML(t, home, copilotSession, "'a private first prompt'", false)

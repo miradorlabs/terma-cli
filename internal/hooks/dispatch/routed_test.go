@@ -76,8 +76,6 @@ func (extFake) Events() map[string]agents.Handler {
 	return ev
 }
 
-// A plugin installed by an earlier build still sends <tool>-tool-reach until setup refreshes
-// it: the hook takes it, writes nothing and exits 0, routed or not.
 func TestDispatchLegacyToolReachIsANoOp(t *testing.T) {
 	stateDir := t.TempDir()
 	hookruntest.RelayOn(t, stateDir)
@@ -158,7 +156,6 @@ func TestDispatchVerifyPromptFailsClosedWhenClaimLocked(t *testing.T) {
 	if !ok || c.Repository.Origin != "github.com/beta/core" {
 		t.Fatalf("claim after move = (%+v, %v); want beta/core", c, ok)
 	}
-	// Hold the claim's sidecar lock so moving back to repoA cannot persist the new placement.
 	lockPath := filepath.Join(claim.Dir(stateDir), "claims", sid+".json.lock")
 	unlock, err := flock.Lock(context.Background(), lockPath)
 	if err != nil {

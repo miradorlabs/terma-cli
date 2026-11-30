@@ -20,8 +20,6 @@ func (app *App) verifyActiveLane(account string) error {
 	return nil
 }
 
-// checkSetupBaseline verifies before mutating server-key storage that routing/<profile>.json
-// still matches baseline (and for singleTeamOnly, has not been concurrently replaced).
 func (app *App) checkSetupBaseline(profile, account string, b setupBaseline, singleTeamOnly bool) error {
 	existing, found, loadErr := routing.Load(app.stateDir, profile)
 	if loadErr != nil {
@@ -48,8 +46,6 @@ func (app *App) checkSetupBaseline(profile, account string, b setupBaseline, sin
 	return nil
 }
 
-// commitRoutingStateLocked writes targets into routing/<profile>.json via CAS while the
-// caller exclusively holds the relay lock, and unticks the teams named in untick.
 func (app *App) commitRoutingStateLocked(profile, account string, b setupBaseline, targets []routing.Team, untick map[string]bool, refreshes []setupRefresh, singleTeamOnly bool) (routing.State, bool, error) {
 	now := time.Now().UTC()
 	pre := make([]preFetchEntry, len(targets))

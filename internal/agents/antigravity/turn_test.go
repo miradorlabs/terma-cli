@@ -11,8 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// A Stop ends the turn it found when it started, and no other: a turn that began while the
-// hook ran keeps its record.
 func TestAntigravityStopEndsOnlyTheTurnItFound(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -35,13 +33,10 @@ func TestAntigravityStopEndsOnlyTheTurnItFound(t *testing.T) {
 	}
 }
 
-// A subagent's link a hook passes is not a model call: only the calls are counted lost, and
-// the link is never sent as another turn's.
 func TestAntigravityPassedSubagentLinkIsNotCountedAsACall(t *testing.T) {
 	g := newTranscriptRig(t, parentConversation, "transcript_subagent_parent.jsonl")
 	g.write(1)
 	g.hook(preInvocation, begin("1"))
-	// The turn is cancelled after its second call: no hook read steps 1 to 3.
 	g.write(4)
 	g.hook(preInvocation, begin("5"))
 	got := g.drain()
@@ -58,8 +53,6 @@ func TestAntigravityPassedSubagentLinkIsNotCountedAsACall(t *testing.T) {
 	}
 }
 
-// Every hook where the policy collects nothing ends the turn, a PreInvocation in the middle
-// of it included: the calls made after it never leave from a hook back where it began.
 func TestAntigravityMidTurnInvocationWhereExcludedEndsTheTurn(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -77,9 +70,6 @@ func TestAntigravityMidTurnInvocationWhereExcludedEndsTheTurn(t *testing.T) {
 	}
 }
 
-// A hook where the policy collects nothing reads nothing and writes no calls state: a
-// conversation only ever seen there leaves none, and one followed in a collected checkout
-// keeps its state as it was.
 func TestAntigravityHookWhereExcludedReadsAndWritesNothing(t *testing.T) {
 	hooks := func(g *transcriptRig, at string) {
 		t.Helper()
@@ -123,17 +113,11 @@ func TestAntigravityHookWhereExcludedReadsAndWritesNothing(t *testing.T) {
 	})
 }
 
-// A PostInvocation at invocation 0 carries its turn's first step: a record naming another
-// turn is stale, since this turn's first hook never ran. It ends that record, sends nothing
-// as the old turn's and counts what it passes. A PostInvocation at invocation 0 of the
-// record's own turn sends as usual (below, and TestAntigravityCallsGoOnceEachWithTheirTokens).
 func TestAntigravityPostInvocationZeroEndsAStaleRecord(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(18)
 	g.hook(preInvocation, begin("18"))
-	// Turn 18's call lands, and the turn is cancelled: no hook of it runs again.
 	g.write(21)
-	// Turn 22's first hook never ran.
 	g.add(userInput21, call22)
 	g.hook(postInvocation, begin("22"))
 	if s := g.calls(); s != "" {
@@ -146,7 +130,6 @@ func TestAntigravityPostInvocationZeroEndsAStaleRecord(t *testing.T) {
 	if s := g.calls(); s != "" || g.lost() != 2 {
 		t.Fatalf("the Stop after sent %q, lost %d", s, g.lost())
 	}
-	// A turn whose first hook ran: its PostInvocation at invocation 0 keeps the record.
 	g.add(userInput23)
 	g.hook(preInvocation, begin("24"))
 	g.add(call24)

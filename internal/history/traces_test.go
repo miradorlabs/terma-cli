@@ -66,7 +66,6 @@ func TestChunkWriterTracesTargetLargeAndHardLimit(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)
 
-	// Many small spans split at TargetChunkBytes with Path=/v1/traces.
 	var texts []string
 	for i := range 1600 {
 		texts = append(texts, fmt.Sprintf("%04d-%s", i, strings.Repeat("x", 1024)))
@@ -111,7 +110,6 @@ func TestChunkWriterTracesTargetLargeAndHardLimit(t *testing.T) {
 		t.Fatalf("trace spans lost or reordered: got %d, want %d", len(got), len(texts))
 	}
 
-	// Single span > TargetChunkBytes and <= MaxRequestBytes goes alone.
 	big := strings.Repeat("b", 1<<20)
 	chunks = nil
 	w = NewChunkWriter(0, func(ch Chunk) error { chunks = append(chunks, ch); return nil })
@@ -128,7 +126,6 @@ func TestChunkWriterTracesTargetLargeAndHardLimit(t *testing.T) {
 		t.Errorf("large trace chunk size = %d", len(chunks[1].Body))
 	}
 
-	// Single span over MaxRequestBytes fails with *PermanentError.
 	w = NewChunkWriter(0, func(Chunk) error { return nil })
 	err := w.AddTraces(makeTraceBatch("s-huge", t0, strings.Repeat("z", MaxRequestBytes+1)))
 	if _, ok := errors.AsType[*PermanentError](err); !ok {
@@ -204,7 +201,6 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 		return full
 	}
 
-	// 1. Clean session with confirmed edit + subagent.
 	cleanParent := writeSession("2026-11-23T10-00-00-000Z_omp-clean.jsonl", strings.Join([]string{
 		`{"type":"title","title":"SECRET-TITLE","updatedAt":"2026-11-23T10:00:01Z"}`,
 		`{"type":"session","version":3,"id":"omp-clean","timestamp":"2026-11-23T10:00:00Z","cwd":` + mustJSONTest(repoA) + `}`,
@@ -220,7 +216,6 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 		`{"type":"message","id":"sa1","timestamp":"2026-11-23T10:00:04.500Z","message":{"role":"assistant","provider":"anthropic","model":"claude-sonnet-4-6","stopReason":"stop","duration":200,"timestamp":1795428004500,"usage":{"input":5,"output":8},"content":[{"type":"text","text":"SECRET-SUB-REPLY"}]}}`,
 	}, "\n")+"\n")
 
-	// 2. Held session (already on server, must be skipped along with its subagent).
 	heldParent := writeSession("2026-11-23T09-00-00-000Z_omp-held.jsonl",
 		`{"type":"session","version":3,"id":"omp-held","timestamp":"2026-11-23T09:00:00Z","cwd":`+mustJSONTest(repoA)+`}`+"\n"+
 			`{"type":"message","id":"hu1","timestamp":"2026-11-23T09:00:01Z","message":{"role":"user","content":"already held","timestamp":1795424401000}}`+"\n"+
@@ -231,7 +226,6 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 			`{"type":"message","id":"hsa1","timestamp":"2026-11-23T09:00:04Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"stop","timestamp":1795424404000,"usage":{"input":1,"output":1},"content":[{"type":"text","text":"sub"}]}}`+"\n",
 	)
 
-	// Build two-org routing state: org-a collects repo-a (restrictive policy), org-b collects repo-b.
 	stA := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", false, false)
 	stB := singleTeamRoutingState(now, "acc1", "org-b", "team-b", "github.com/org-b/repo-b", false, false)
 	st := stA
@@ -296,8 +290,6 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 		return sum
 	}
 
-	// Dry run makes zero network calls (including holdings), so verify its planned byte count
-	// matches a full upload with empty holdings, then run with omp-held marked held.
 	dry := run(true, t.TempDir(), stubHoldings{})
 	run(false, t.TempDir(), stubHoldings{})
 	var allBytes int64
@@ -357,8 +349,6 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 		t.Errorf("SentSessions = %d, want 1 (omp-clean)", sum.SentSessions)
 	}
 
-	// Verify spans: omp-clean (chat + tool) + omp-clean-sub (chat) = 3 spans; omp-held and
-	// omp-held-sub must NOT appear.
 	var spanConvIDs []string
 	for _, sp := range traceSpans {
 		spanConvIDs = append(spanConvIDs, spanAttrString(sp, "gen_ai.conversation.id"))
@@ -389,8 +379,6 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 		t.Errorf("subagent trace resource missing %s=omp-clean", semconv.TermaSessionParentIDKey)
 	}
 
-	// Verify supplemental logs: terma.session.title withheld (prompts=false),
-	// terma.session.start (subagent) and terma.files.touched (normalized) delivered.
 	var gotStart, gotTouch bool
 	wantCheckoutID := hookrun.CheckoutID(resolvedTestPath(t, repoA))
 	for _, lr := range logRecords {
@@ -427,7 +415,6 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 		t.Errorf("supplemental logs missing expected records: gotStart=%v gotTouch=%v", gotStart, gotTouch)
 	}
 
-	// Outbox & spool isolation: history upload never touches relay/outbox-v2/ or spool/.
 	for _, rel := range []string{filepath.Join("relay", "outbox-v2"), "spool"} {
 		if _, err := os.Stat(filepath.Join(stateDir, rel)); !os.IsNotExist(err) {
 			t.Errorf("history upload created %s (must stay isolated from live queues)", rel)
@@ -450,13 +437,9 @@ func mustJSONTest(v any) string {
 	return string(b)
 }
 
-// An edit in a linked worktree is attributed to that worktree's checkout, an edit in a
-// nested checkout of another repository is dropped, and a copied stale subagent in a fork's
-// folder does not hold the session back as active.
 func TestOmpWorktreeAttributionAndCopiedSubagent(t *testing.T) {
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	repoB := initTestGitRepo(t, "https://github.com/org-b/repo-b.git")
-	// Commit a file in repoA and create a sibling linked worktree + a nested repoB checkout.
 	if err := os.WriteFile(filepath.Join(repoA, "main.go"), []byte("package main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -502,20 +485,16 @@ func TestOmpWorktreeAttributionAndCopiedSubagent(t *testing.T) {
 		return full
 	}
 
-	// Case 4: Astra should #2 (fork with copied stale subagent) + Astra should #4 (linked
-	// worktree edit attributed to worktree checkout ID, nested repoB edit dropped).
 	writeSess("2026-11-23T07-00-00-000Z_s-wt.jsonl", strings.Join([]string{
 		`{"type":"session","version":3,"id":"s-wt","timestamp":"2026-11-23T07:00:00Z","cwd":` + mustJSONTest(repoA) + `}`,
 		`{"type":"message","id":"wu1","timestamp":"2026-11-23T07:00:01Z","message":{"role":"user","content":"edit wt","timestamp":1795417201000}}`,
 		`{"type":"message","id":"wa1","timestamp":"2026-11-23T07:00:02Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"toolUse","timestamp":1795417202000,"usage":{"input":5,"output":5},"content":[{"type":"toolCall","id":"wt_edit","name":"write","arguments":{"path":` + mustJSONTest(filepath.Join(wtDir, "main.go")) + `,"content":"package main\n"}}]}}`,
 		`{"type":"message","id":"wtr1","timestamp":"2026-11-23T07:00:03Z","message":{"role":"toolResult","toolCallId":"wt_edit","toolName":"write","content":[{"type":"text","text":"ok"}],"isError":false,"timestamp":1795417203000}}`,
 	}, "\n")+"\n")
-	// Copied stale subagent pointing at an old parent path must NOT cause SkipActive!
 	writeSess(filepath.Join("2026-11-23T07-00-00-000Z_s-wt", "0-copied.jsonl"),
 		`{"type":"session","version":3,"id":"s-wt-oldsub","timestamp":"2026-11-22T07:00:00Z","cwd":`+mustJSONTest(repoA)+`,"parentSession":"/old/parent.jsonl"}`+"\n",
 	)
 
-	// Verify normalizeFilesTouched drops nested repoB checkout while keeping linked worktree.
 	stA := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
 	stB := singleTeamRoutingState(now, "acc1", "org-b", "team-b", "github.com/org-b/repo-b", true, true)
 	st := stA
@@ -567,7 +546,6 @@ func TestOmpWorktreeAttributionAndCopiedSubagent(t *testing.T) {
 	if sum.SkippedSessions[SkipActive] != 0 {
 		t.Errorf("copied stale subagent caused SkipActive=%d, want 0", sum.SkippedSessions[SkipActive])
 	}
-	// s-wt must upload with terma.files.touched stamped to wtDir's CheckoutID (not repoA's).
 	wantWTID := hookrun.CheckoutID(resolvedTestPath(t, wtDir))
 	foundWTTouch := false
 	for _, lr := range logRecords {
@@ -582,7 +560,6 @@ func TestOmpWorktreeAttributionAndCopiedSubagent(t *testing.T) {
 		t.Errorf("missing linked worktree terma.files.touched record")
 	}
 
-	// Direct check: normalizeFilesTouched drops nested checkout of another repo.
 	nestedLR := &logspb.LogRecord{
 		EventName: semconv.TermaFilesTouchedEvent,
 		Attributes: []*commonpb.KeyValue{
@@ -627,17 +604,14 @@ func TestUploadOmpWithChangesJournalSidecar(t *testing.T) {
 		}, "\n") + "\n"
 	}
 
-	// 1. Session with normal OMP changes.jsonl sidecar.
 	writeAged("2026-11-23T10-00-00-000Z_s-journal.jsonl", makeSess("s-journal", "UPLOADED-WITH-CHANGES-JOURNAL"))
 	writeAged(filepath.Join("2026-11-23T10-00-00-000Z_s-journal", "changes.jsonl"),
 		"{\"type\":\"change\",\"path\":\"main.go\"}\n{\"type\":\"commit\",\"sha\":\"deadbeef\"}\n")
 
-	// 2. Session with oversized (> 1 MiB first line) changes.jsonl sidecar.
 	writeAged("2026-11-23T09-00-00-000Z_s-big-journal.jsonl", makeSess("s-big-journal", "UPLOADED-WITH-BIG-CHANGES-JOURNAL"))
 	writeAged(filepath.Join("2026-11-23T09-00-00-000Z_s-big-journal", "changes.jsonl"),
 		`{"type":"change","diff":"`+strings.Repeat("D", (1<<20)+64)+`"}`+"\n")
 
-	// 3. Session with freshly-started incomplete subagent transcript (must still skip as active).
 	writeAged("2026-11-23T08-00-00-000Z_s-incomplete-sub.jsonl", makeSess("s-incomplete-sub", "MUST-SKIP-INCOMPLETE-SUBAGENT"))
 	writeAged(filepath.Join("2026-11-23T08-00-00-000Z_s-incomplete-sub", "0-worker.jsonl"), "")
 
@@ -651,7 +625,6 @@ func TestUploadOmpWithChangesJournalSidecar(t *testing.T) {
 		}
 	}
 
-	// Verify --dry-run reports 2 sessions ready and 1 skipped as active.
 	drySum, err := Upload(context.Background(), Options{
 		StateDir: t.TempDir(), Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "0.4.0-test",
 		State: st, Sources: []agents.HistorySource{ompSrc}, Filter: relay.NewContentFilter(reg.With[shape.Capturer]()),
@@ -668,7 +641,6 @@ func TestUploadOmpWithChangesJournalSidecar(t *testing.T) {
 		t.Fatalf("dry-run summary = {Planned:%d Skipped:%v}, want Planned=2 Skipped[active]=1", plannedSessions, drySum.SkippedSessions)
 	}
 
-	// Verify real upload sends both changes.jsonl sessions and skips the incomplete-subagent session.
 	var mu sync.Mutex
 	var payloads [][]byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

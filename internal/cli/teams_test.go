@@ -30,29 +30,24 @@ const (
 	teamsPersonalTeam = "pppppppp-0000-4000-8000-000000000001"
 )
 
-// policyBody is a 1.1 policy response listing repos, as /v1/policy answers it.
 func policyBody(repos ...string) string {
 	list, _ := json.Marshal(repos)
 	return `{"policy":{"version":"1.1","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"per_repository":{"repositories":` +
 		string(list) + `}}},"revision":3,"updated_at":"2026-11-01T00:00:00Z"}`
 }
 
-// wildcardPolicyBody is a 2.0 policy response listing wildcard/exact entries.
 func wildcardPolicyBody(repos ...string) string {
 	list, _ := json.Marshal(repos)
 	return `{"policy":{"version":"2.0","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"per_repository":{"repositories":` +
 		string(list) + `}}},"revision":4,"updated_at":"2026-11-01T00:00:00Z"}`
 }
 
-// globalBody is a policy response that collects every session.
 const globalBody = `{"policy":{"version":"1.1","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"global":{}}},"revision":2,"updated_at":"2026-11-01T00:00:00Z"}`
 
 func orgPersonal() organization {
 	return organization{ID: teamsPersonalOrg, Name: "Personal", Type: "personal"}
 }
 
-// routedMachine sets up a profile signed in as user (default "u-1") with a single user
-// token and an account-stamped routing.State seeded by seed.
 func routedMachine(t *testing.T, user string, seed func(*fakeAuth, *routing.State) error) (*fakeAuth, string) {
 	t.Helper()
 	f := newFakeAuth(t)
@@ -84,7 +79,6 @@ func routedMachine(t *testing.T, user string, seed func(*fakeAuth, *routing.Stat
 	return f, account
 }
 
-// stateTeam constructs a routing.Team for team in org with a validated policy.
 func stateTeam(f *fakeAuth, org, team string, personal bool, repos ...string) routing.Team {
 	pol := config.Policy{
 		Mode: config.ModeRepo, Repositories: repos, Revision: 1, FetchedAt: time.Now().UTC(),
@@ -128,7 +122,6 @@ func (v teamsView) row(org, team string) (orgRow, teamRow, bool) {
 	return orgRow{}, teamRow{}, false
 }
 
-// Invariant 4: no --authorize, no --org re-auth, no --no-browser flags exist on terma teams.
 func TestTeamsHasNoAuthorizeOrOrgReauthFlags(t *testing.T) {
 	cmd := commandNamed(testApp.NewRootCommand(), "teams")
 	if cmd == nil {
@@ -170,9 +163,6 @@ func TestTeamsHonorsPersistentOutputFlag(t *testing.T) {
 	}
 }
 
-// Invariant 1 & 5: single user token lists all organizations and teams immediately without
-// per-org authorization; 403 PROJECT_NOT_FOUND hides deleted teams cleanly while bare 403
-// stays listed as unreadable.
 func TestTeamsListsAllOrgsOnSingleUserTokenAndHidesProjectNotFound(t *testing.T) {
 	f, _ := routedMachine(t, "alice", nil)
 	f.orgs = []organization{orgPersonal(), orgA(), orgB()}
@@ -188,19 +178,15 @@ func TestTeamsListsAllOrgsOnSingleUserTokenAndHidesProjectNotFound(t *testing.T)
 	if err != nil {
 		t.Fatalf("teams: %v\n%s", err, out)
 	}
-	// Personal is always ordered last regardless of API order.
 	if len(v.Organizations) != 3 || v.Organizations[2].ID != teamsPersonalOrg {
 		t.Fatalf("organizations = %+v, want Personal last", v.Organizations)
 	}
-	// 403 PROJECT_NOT_FOUND hides deleted team.
 	if _, _, ok := v.row(orgA().ID, teamsAcmeWeb); ok {
 		t.Error("team returning 403 PROJECT_NOT_FOUND should be hidden")
 	}
-	// Bare 403 stays listed as unreadable.
 	if _, api, ok := v.row(orgA().ID, acmeAPI); !ok || api.Unreadable == "" {
 		t.Errorf("team returning bare 403 = %+v (listed=%v), want unreadable", api, ok)
 	}
-	// Beta Labs and Personal are listed immediately on the same single user token.
 	if _, beta, ok := v.row(orgB().ID, betaCore); !ok || beta.Collects != "github.com/beta/core" {
 		t.Errorf("Beta Core = %+v (listed=%v)", beta, ok)
 	}
@@ -208,7 +194,6 @@ func TestTeamsListsAllOrgsOnSingleUserTokenAndHidesProjectNotFound(t *testing.T)
 		t.Errorf("Personal = %+v (listed=%v)", pers, ok)
 	}
 
-	// Text output is a short summary, with no --authorize prompt.
 	f.forbiddenTeams = nil
 	text, err := runTerma(t, "teams")
 	if err != nil {
@@ -222,9 +207,6 @@ func TestTeamsListsAllOrgsOnSingleUserTokenAndHidesProjectNotFound(t *testing.T)
 	}
 }
 
-// Invariant 1 (concurrency & deterministic order): single user token lists orgs/teams
-// concurrently capped at listLimit and preserves listing order even when earlier requests
-// finish last.
 func TestTeamsListsConcurrentlyBoundedAndInOrder(t *testing.T) {
 	const nOrgs, nTeams = 6, 3
 	orgs := make([]organization, 0, nOrgs)
@@ -287,8 +269,6 @@ func TestTeamsListsConcurrentlyBoundedAndInOrder(t *testing.T) {
 	}
 }
 
-// Invariant 6: 403 ORG_NOT_ACCESSIBLE on /v1/projects or /v1/policy annotates the
-// inaccessible org without failing listing of other orgs or Personal.
 func TestTeamsAnnotatesOrgNotAccessibleWithoutFailingOthers(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
@@ -318,19 +298,16 @@ func TestTeamsAnnotatesOrgNotAccessibleWithoutFailingOthers(t *testing.T) {
 			if v.Unlisted != "" {
 				t.Fatalf("unexpected top-level Unlisted error: %q", v.Unlisted)
 			}
-			// Acme and Personal list normally.
 			if _, api, ok := v.row(orgA().ID, acmeAPI); !ok || api.Collects != "github.com/acme/api" {
 				t.Errorf("Acme API = %+v (ok=%v)", api, ok)
 			}
 			if _, pers, ok := v.row(teamsPersonalOrg, teamsPersonalTeam); !ok || pers.Collects != personalCollects {
 				t.Errorf("Personal = %+v (ok=%v)", pers, ok)
 			}
-			// Beta Labs is annotated as inaccessible.
 			bi := slices.IndexFunc(v.Organizations, func(o orgRow) bool { return o.ID == orgB().ID })
 			if bi < 0 || !v.Organizations[bi].Inaccessible || !strings.Contains(v.Organizations[bi].Note, "no longer have access") {
 				t.Fatalf("Beta Labs row = %+v, want Inaccessible with clear note", v.Organizations[bi])
 			}
-			// Text rendering is the short summary, with no organization listing.
 			text, err := runTerma(t, "teams")
 			if err != nil {
 				t.Fatalf("teams text: %v\n%s", err, text)
@@ -338,7 +315,6 @@ func TestTeamsAnnotatesOrgNotAccessibleWithoutFailingOthers(t *testing.T) {
 			if !strings.Contains(text, "Sending to") || strings.Contains(text, "Beta Labs") {
 				t.Errorf("unexpected text output:\n%s", text)
 			}
-			// Attempting to tick a team in the inaccessible org fails cleanly.
 			if _, _, err := teamsJSON(t, "--select", betaCore); err == nil {
 				t.Error("selecting a team in an ORG_NOT_ACCESSIBLE org should fail")
 			}
@@ -351,7 +327,6 @@ func TestTeamsPreservesFreshGlobalPolicyOverStaleState(t *testing.T) {
 		_, err := s.Select(stateTeam(f, orgA().ID, acmeAPI, false, "github.com/acme/api"))
 		return err
 	})
-	// Server policy switched from per-repository mode (git_hooks=true) to global mode (git_hooks=false).
 	f.policyBodies[acmeAPI] = `{"policy":{"version":"1.1","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":false,"global":{}}},"revision":4,"updated_at":"2026-11-02T00:00:00Z"}`
 
 	v, out, err := teamsJSON(t)
@@ -373,7 +348,6 @@ func TestTeamsSelectRefreshesViewWhenPolicyChangesBetweenListAndTick(t *testing.
 	t.Cleanup(func() { testApp.canAsk, testApp.runForm = prevAsk, prevForm })
 	testApp.canAsk = func() bool { return true }
 	testApp.runForm = func(form *prompt.Form) ([]prompt.Item, error) {
-		// While the checklist is open, an admin updates Acme API's policy from api -> payments.
 		f.policyBodies[acmeAPI] = policyBody("github.com/acme/payments")
 		items := slices.Clone(form.Items)
 		for i := range items {
@@ -394,11 +368,6 @@ func TestTeamsSelectRefreshesViewWhenPolicyChangesBetweenListAndTick(t *testing.
 	}
 }
 
-// Invariant 2 (Council 1): an open interactive `terma teams` session captures
-// (Account, StateID, ConsentGeneration) before prompting. A concurrent consent edit or a
-// cross-account switch (Alice -> Bob) rejects Alice's confirm without replaying stale
-// consent, whereas a background policy refresh (Generation only) does not cause a
-// spurious conflict.
 func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 	t.Run("stale consent generation rejects Alice's open session", func(t *testing.T) {
 		f, aliceAccount := routedMachine(t, "alice", nil)
@@ -406,8 +375,6 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 		t.Cleanup(func() { testApp.canAsk, testApp.runForm = prevAsk, prevForm })
 		testApp.canAsk = func() bool { return true }
 		testApp.runForm = func(form *prompt.Form) ([]prompt.Item, error) {
-			// While Alice's checklist is open, another `terma teams` command ticks a team
-			// (advancing ConsentGeneration).
 			cur := loadState(t)
 			if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, cur.ExpectConsent(), func(s *routing.State) error {
 				_, err := s.Select(stateTeam(f, orgB().ID, betaCore, false, "github.com/beta/core"))
@@ -446,15 +413,12 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 		t.Cleanup(func() { testApp.canAsk, testApp.runForm = prevAsk, prevForm })
 		testApp.canAsk = func() bool { return true }
 		testApp.runForm = func(form *prompt.Form) ([]prompt.Item, error) {
-			// While Alice has `terma teams` open, Bob runs `terma setup`, replacing the
-			// profile's routing state with Bob's account and Bob's own team.
 			if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, bobAccount, func(s *routing.State) error {
 				_, err := s.Select(stateTeam(f, orgB().ID, betaCore, false, "github.com/beta/core"))
 				return err
 			}); err != nil {
 				t.Fatalf("bob replace: %v", err)
 			}
-			// Alice unticks Acme API (no API fetch needed — exercises the CAS write gate directly).
 			items := slices.Clone(form.Items)
 			for i := range items {
 				if items[i].Label == "Acme API" {
@@ -486,7 +450,6 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 		t.Cleanup(func() { testApp.canAsk, testApp.runForm = prevAsk, prevForm })
 		testApp.canAsk = func() bool { return true }
 		testApp.runForm = func(form *prompt.Form) ([]prompt.Item, error) {
-			// Relay daemon runs a background policy refresh (advances Generation, NOT ConsentGeneration).
 			pol := config.Policy{
 				Mode: config.ModeRepo, Repositories: []string{"github.com/acme/web", "github.com/acme/web2"},
 				Revision: 5, FetchedAt: time.Now().UTC(), OrganizationID: orgA().ID, AuthURL: f.srv.URL, TeamID: teamsAcmeWeb,
@@ -514,7 +477,6 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 		if len(st.Teams) != 2 {
 			t.Fatalf("teams = %+v, want 2", st.Teams)
 		}
-		// Refreshed policy on teamsAcmeWeb was preserved!
 		tm, ok := st.Team(enrID)
 		if !ok || tm.Policy.Revision != 5 || len(tm.Policy.Repositories) != 2 {
 			t.Fatalf("background refreshed policy lost: %+v", tm)
@@ -523,7 +485,6 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 
 	t.Run("startup refuses when live sign-in belongs to another account", func(t *testing.T) {
 		f, _ := routedMachine(t, "alice", nil)
-		// Replace stored sign-in with Bob while routing state still belongs to Alice.
 		if err := saveSignIn(testApp.dir, storedSessionOf(f, "bob")); err != nil {
 			t.Fatal(err)
 		}
@@ -536,8 +497,6 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 	})
 }
 
-// Invariant 3: refuses server-key profiles via TERMA_API_KEY, ServerKeySignIn config, or
-// routing.State.Account == no_person.
 func TestTeamsRefusesServerKeyProfiles(t *testing.T) {
 	t.Run("TERMA_API_KEY env", func(t *testing.T) {
 		routedMachine(t, "alice", nil)
@@ -576,9 +535,6 @@ func TestTeamsRefusesServerKeyProfiles(t *testing.T) {
 	})
 }
 
-// Invariant 4 & 5: ticking a team on one user token mints no server keys, stores its
-// policy file, handles 2.x wildcard policies, reports overlapping policies, and downgrades
-// a shared org's global policy.
 func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 	t.Run("select wildcard mints no key", func(t *testing.T) {
 		f, _ := routedMachine(t, "alice", nil)
@@ -639,7 +595,6 @@ func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 	})
 }
 
-// Deselect unticks a team, and --release removes only Suspended or Refused teams.
 func TestTeamsDeselectAndReleaseRequiresBlockedState(t *testing.T) {
 	t.Run("deselect leaves personal", func(t *testing.T) {
 		f, _ := routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
@@ -693,8 +648,6 @@ func TestTeamsDeselectAndReleaseRequiresBlockedState(t *testing.T) {
 	})
 }
 
-// SignInNeeded points to `terma setup` (not removed --org), and missing or unreadable
-// routing state fails closed.
 func TestTeamsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 	t.Run("SignInNeeded recommends terma setup", func(t *testing.T) {
 		routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
@@ -815,7 +768,6 @@ func TestTeamsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 
 }
 
-// With --yes, setup ticks every team without asking.
 func TestSetupYesEnrollsEveryTeamWithoutAsking(t *testing.T) {
 	f, account := routedMachine(t, "alice", nil)
 	f.orgs = []organization{orgPersonal(), orgA(), orgB()}
@@ -863,7 +815,6 @@ func TestSetupYesEnrollsEveryTeamWithoutAsking(t *testing.T) {
 
 func TestTeamsSelectFailsWhenPolicyCannotBePersisted(t *testing.T) {
 	routedMachine(t, "u-1", nil)
-	// Replace the policies directory with a regular file so StoreTeamPolicy fails deterministically.
 	polDir := filepath.Join(testApp.stateDir, config.PoliciesDir)
 	if err := os.RemoveAll(polDir); err != nil {
 		t.Fatal(err)
@@ -883,7 +834,6 @@ func TestTeamsSelectFailsWhenPolicyCannotBePersisted(t *testing.T) {
 	}
 }
 
-// Route passes a refused team over, so its note says it is skipped; a suspended one blocks.
 func TestTeamStateNoteSaysARefusedTeamIsSkipped(t *testing.T) {
 	refused := teamStateNote(teamRow{Name: "Web", Selected: true, State: routing.Refused})
 	if !strings.Contains(refused, "skipped") || strings.Contains(refused, "blocking") {

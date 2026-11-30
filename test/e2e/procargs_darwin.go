@@ -8,8 +8,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// procArgs is the command line and environment process pid was started with (sysctl
-// KERN_PROCARGS2), as the kernel keeps them: a process of this user's alone.
 func procArgs(pid int) (argv, env []string, err error) {
 	data, err := unix.SysctlRaw("kern.procargs2", pid)
 	if err != nil {
@@ -20,7 +18,6 @@ func procArgs(pid int) (argv, env []string, err error) {
 	}
 	argc := int(binary.LittleEndian.Uint32(data[:4]))
 	rest := data[4:]
-	// The executable's path, then NULs to align, then argv and the environment.
 	i := bytes.IndexByte(rest, 0)
 	if i < 0 {
 		return nil, nil, errors.New("procargs2: no executable path")

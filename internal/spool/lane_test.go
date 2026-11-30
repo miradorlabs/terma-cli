@@ -11,16 +11,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// No append ever queues an event no one could send, whoever calls it: one that names
-// neither an account nor no person, in a spool bound to no lane, is lost and counted by
-// why; one replayed as collected with none is dropped, uncounted; and the rest of the
-// append is queued.
 func TestNoAppendQueuesAnUntaggedEvent(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name string
-		bind func(*Spool)
-		// collected replays the events as collected (AppendAsCollected).
+		name      string
+		bind      func(*Spool)
 		collected bool
 		ev        Event
 		why       string
@@ -28,7 +23,6 @@ func TestNoAppendQueuesAnUntaggedEvent(t *testing.T) {
 		{"never bound", func(*Spool) {}, false, Event{Name: "e"}, sendas.LostUnreadable},
 		{"signed out", func(s *Spool) { s.Bind("") }, false, Event{Name: "e"}, sendas.LostSignedOut},
 		{"unreadable", func(s *Spool) { s.Bind(sendas.AccountUnreadable) }, false, Event{Name: "e"}, sendas.LostUnreadable},
-		// A replay recorded with no lane is no one's, whatever the spool's own lane.
 		{"replayed untagged", func(s *Spool) { s.Bind("aaaaaaaaaaaaaaaa") }, true, Event{Name: "e"}, ""},
 		{"replayed into a signed-out spool", func(s *Spool) { s.Bind("") }, true, Event{Name: "e"}, ""},
 	} {
@@ -64,7 +58,6 @@ func TestNoAppendQueuesAnUntaggedEvent(t *testing.T) {
 	}
 }
 
-// Hooks counting at once lose no count: each is one append, never a read and a rewrite.
 func TestConcurrentLossCountsAreAllKept(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -72,7 +65,6 @@ func TestConcurrentLossCountsAreAllKept(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range hooks {
 		wg.Go(func() {
-			// Each hook opens its own spool, as each process does.
 			s, err := Open(dir)
 			if err != nil {
 				t.Error(err)
@@ -93,8 +85,6 @@ func TestConcurrentLossCountsAreAllKept(t *testing.T) {
 	}
 }
 
-// A loss is counted for LossWindow: an older one is history, and its day's file is deleted
-// by the next count.
 func TestALossAgesOut(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -125,8 +115,6 @@ func TestALossAgesOut(t *testing.T) {
 	}
 }
 
-// What an append loses is counted once it has queued the rest: a failed append, retried,
-// never counts the same events twice.
 func TestAFailedAppendCountsNothing(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -146,8 +134,6 @@ func TestAFailedAppendCountsNothing(t *testing.T) {
 	}
 }
 
-// TakeNewLosses hands out each loss once, the day's and an imported file's alike, and what
-// was counted since on the next call.
 func TestTakeNewLossesHandsOutEachLossOnce(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -180,7 +166,6 @@ func TestTakeNewLossesHandsOutEachLossOnce(t *testing.T) {
 	if got, _ := TakeNewLosses(dir); len(got) != 1 || got[sendas.LostSignedOut] != 1 {
 		t.Fatalf("after one more: %v", got)
 	}
-	// Doctor still counts every one.
 	if l, _ := ReadLosses(dir, time.Now()); l.Counts[sendas.LostSignedOut] != 3 || l.Counts[sendas.LostAmbiguousPush] != 3 {
 		t.Fatalf("doctor's losses = %v", l.Counts)
 	}

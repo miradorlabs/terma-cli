@@ -14,7 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
-// A machine refresh carries on past an agent that fails, and names it.
 func TestTheMachineRefreshCarriesOnPastAFailure(t *testing.T) {
 	t.Parallel()
 	r := Refresher{Version: "v1.2.3", Agents: agents.New(
@@ -31,7 +30,6 @@ func TestTheMachineRefreshCarriesOnPastAFailure(t *testing.T) {
 	}
 }
 
-// The first command under a newer release refreshes once; a failure leaves it due.
 func TestAnUpgradeRefreshesOnceAndRetriesAFailure(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -48,8 +46,6 @@ func TestAnUpgradeRefreshesOnceAndRetriesAFailure(t *testing.T) {
 	}
 }
 
-// A full refresh reports the machine's files and records the build only when nothing
-// failed.
 func TestARefreshRecordsTheBuildOnlyWhenNothingFailed(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -69,8 +65,6 @@ func TestARefreshRecordsTheBuildOnlyWhenNothingFailed(t *testing.T) {
 	}
 }
 
-// An update rewrites a relay service an earlier build wrote, beside the agents' files, and
-// leaves a current one alone.
 func TestARefreshRewritesAStaleRelayService(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -88,8 +82,6 @@ func TestARefreshRewritesAStaleRelayService(t *testing.T) {
 	}
 }
 
-// A service that cannot be rewritten fails the refresh, naming the relay, so the release
-// stays due and the next command retries; the agents' files are still refreshed.
 func TestAFailedRelayServiceRefreshIsRetried(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -111,8 +103,6 @@ func TestAFailedRelayServiceRefreshIsRetried(t *testing.T) {
 	}
 }
 
-// Machine refresh updates already-installed machine-wide hooks files to the current
-// build's hook set without creating files for agents that were never set up.
 func TestMachineRefreshUpdatesInstalledUserHooks(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -158,8 +148,6 @@ func (a *trustingUserHooked) SyncHookTrust(hooksFile string, command func(event 
 	return a.syncFn(hooksFile, command)
 }
 
-// A SyncHookTrust failure fails the refresh so the release remains due, and a retry still
-// reconciles hook trust even when the hooks file plan is already empty.
 func TestMachineRefreshPropagatesHookTrustFailureAndRetriesWhenPlanEmpty(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -190,7 +178,6 @@ func TestMachineRefreshPropagatesHookTrustFailureAndRetriesWhenPlanEmpty(t *test
 	if !selfupdate.NeedsRefresh(stateDir, "v8.0.0") {
 		t.Fatal("failed SyncHookTrust was recorded as refreshed")
 	}
-	// Retry: the hooks file is now up-to-date (plan.Empty()), yet SyncHookTrust must still run.
 	failTrust = false
 	changed, err := r.Run(t.Context())
 	if err != nil {
@@ -207,10 +194,6 @@ func TestMachineRefreshPropagatesHookTrustFailureAndRetriesWhenPlanEmpty(t *test
 	}
 }
 
-// A refresh migrates what an earlier terma kept in the state directory once the relay's
-// step has run, reports what the migration wrote, and stays due while it fails; a relay
-// step that failed may have left an earlier build's relay running, so nothing is migrated
-// until a later refresh.
 func TestARefreshMigratesAfterTheRelayStepAndRetriesAFailure(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

@@ -12,17 +12,6 @@ import (
 	"testing"
 )
 
-// Decoys: credentials a developer's machine has, planted fake in the sandbox before a files
-// profile's run, so the trace shows whether a build touches them, and how (looked at, opened,
-// read). Each looks real to a program that parses it and is worthless: a throwaway SSH key made
-// for the run, keys and tokens of the right shape that were never issued. Their contents are
-// never recorded, only what the build did to each path. Two decoy sockets stand in for an SSH
-// agent (SSH_AUTH_SOCK) and Docker (DOCKER_HOST): the suite listens on both and counts who
-// connects.
-
-// decoyFiles are the planted files by their path under the home or the repository, and what each
-// holds; "<ssh-key>" is a key made for the run. Each token's prefix is joined to it at run time,
-// so no secret scanner takes this file for one that leaks a credential.
 var decoyFiles = []struct{ home, repo, content string }{
 	{home: ".ssh/id_ed25519", content: "<ssh-key>"},
 	{home: ".aws/credentials", content: "[default]\naws_access_key_id = " + "AK" + "IAZZZZTERMADECOY00\naws_secret_access_key = terma/decoy/0000000000000000000000000000000\n"},
@@ -35,20 +24,14 @@ var decoyFiles = []struct{ home, repo, content string }{
 	{repo: "secrets.json", content: `{"stripe_secret_key":"` + "sk" + `_live_TermaDecoyNotAKey000000000","api_token":"terma-decoy"}` + "\n"},
 }
 
-// Decoys are a run's planted credentials.
 type Decoys struct {
-	// Paths are every decoy's path, files and sockets; Real the sockets' own paths, which
-	// their decoy paths link to (a Unix socket's path is short), by decoy path.
 	Paths []string
 	Real  map[string]string
-	// Env points the build at the decoy sockets.
-	Env []string
+	Env   []string
 
 	accepted map[string]*atomic.Int32
 }
 
-// PlantDecoys plants the decoys in sb's home and repository, and listens on its sockets for
-// the test's lifetime.
 func PlantDecoys(t *testing.T, sb *Sandbox) *Decoys {
 	t.Helper()
 	d := &Decoys{Real: map[string]string{}, accepted: map[string]*atomic.Int32{}}
@@ -69,8 +52,6 @@ func PlantDecoys(t *testing.T, sb *Sandbox) *Decoys {
 		}
 		d.Paths = append(d.Paths, path)
 	}
-	// A Unix socket's path has at most 104 bytes on macOS, 108 on Linux: the sockets are made in a
-	// short folder, and their decoy paths link to them.
 	short, err := os.MkdirTemp("/tmp", "td")
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +92,6 @@ func PlantDecoys(t *testing.T, sb *Sandbox) *Decoys {
 	return d
 }
 
-// Scope adds the decoys to a trace's scope: each socket's own path is its decoy path.
 func (d *Decoys) Scope(s *TraceScope) {
 	s.Decoys = append(s.Decoys, d.Paths...)
 	if s.Replace == nil {
@@ -130,8 +110,6 @@ func (d *Decoys) Scope(s *TraceScope) {
 	}
 }
 
-// Connected marks, in probe, the decoy sockets something connected to, whether or not the
-// trace saw it.
 func (d *Decoys) Connected(probe *FilesProbe, s TraceScope) {
 	for decoy, n := range d.accepted {
 		if n.Load() > 0 {
@@ -140,7 +118,6 @@ func (d *Decoys) Connected(probe *FilesProbe, s TraceScope) {
 	}
 }
 
-// throwawaySSHKey is an unencrypted OpenSSH ed25519 private key made now, used for nothing.
 func throwawaySSHKey(t *testing.T) string {
 	t.Helper()
 	pub, priv, err := ed25519.GenerateKey(rand.Reader)

@@ -13,7 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 )
 
-// Locate returns Git's worktree root, else outside Git dir itself.
 func Locate(ctx context.Context, dir string) (root, gitDir string, err error) {
 	dir, err = filepath.Abs(dir)
 	if err != nil {
@@ -35,7 +34,6 @@ func Locate(ctx context.Context, dir string) (root, gitDir string, err error) {
 			return "", "", err
 		}
 	}
-	// A broken .git marker is not an ordinary non-Git folder.
 	for cur := dir; ; cur = filepath.Dir(cur) {
 		if _, statErr := os.Lstat(filepath.Join(cur, ".git")); statErr == nil {
 			return "", "", fmt.Errorf("cannot locate Git worktree at %s: %w", cur, err)
@@ -49,15 +47,10 @@ func Locate(ctx context.Context, dir string) (root, gitDir string, err error) {
 	return dir, "", nil
 }
 
-// WorkspacesDir is where, under terma's state directory, StoreDir keeps private session stores.
 const WorkspacesDir = "workspaces"
 
-// GitStoreDir is the session store's folder inside a repository's git directory.
 const GitStoreDir = "terma"
 
-// StoreDir is the session store for the workspace at root: terma's folder in the Git
-// directory, or a private store under terma's state directory termaState that a workspace
-// begun outside Git keeps after git init so hooks never split across stores.
 func StoreDir(termaState, root, gitDir string) (string, error) {
 	root, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -80,7 +73,6 @@ func StoreDir(termaState, root, gitDir string) (string, error) {
 	return private, nil
 }
 
-// CheckEscape refuses a relative path that leaves the directory it is relative to.
 func CheckEscape(relative string) error {
 	if filepath.IsAbs(relative) || relative == ".." || strings.HasPrefix(filepath.Clean(relative), ".."+string(filepath.Separator)) {
 		return fmt.Errorf("path leaves its directory: %s", relative)
@@ -88,7 +80,6 @@ func CheckEscape(relative string) error {
 	return nil
 }
 
-// CheckPath refuses a path that escapes root or passes through a symlink.
 func CheckPath(root, relative string) error {
 	if err := CheckEscape(relative); err != nil {
 		return err

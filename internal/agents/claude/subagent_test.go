@@ -18,7 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-// Internal forks fire SubagentStop with a fresh id and no launch; a custom --agent can supply a type.
 func TestClaudeSubagentStopIgnoresInternalForks(t *testing.T) {
 	stateDir := t.TempDir()
 	root := newRepo(t)
@@ -60,7 +59,6 @@ func TestClaudeSubagentStopRequiresEvidenceForItsSessionAndAgent(t *testing.T) {
 			} else {
 				runPostToolUse(t, root, sp, agentToolPayload(root, launch, launchedAgentResponse, ""))
 			}
-			// Delivery removes the launch from the spool; later hooks must still recognize the agent.
 			if events := hookruntest.Spooled(t, sp); len(events) != 1 {
 				t.Fatalf("launch produced %d events, want one", len(events))
 			}
@@ -152,7 +150,6 @@ func TestClaudeSubagentUnavailableLaunchStateDoesNotFailHooks(t *testing.T) {
 	root := newRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	path := claudeSubagentPath(stateDir, "parent", "worker")
-	// A file in place of the state directory makes recording a launch fail.
 	if err := os.MkdirAll(filepath.Dir(filepath.Dir(path)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +167,6 @@ func TestClaudeSubagentUnavailableLaunchStateDoesNotFailHooks(t *testing.T) {
 	}
 }
 
-// A subagent is a facet of the parent session: same session_id, the agent named on its events.
 func TestClaudeSubagentIsAFacetOfTheParentSession(t *testing.T) {
 	stateDir := t.TempDir()
 	root := newRepo(t)
@@ -220,7 +216,6 @@ func TestClaudeSubagentIsAFacetOfTheParentSession(t *testing.T) {
 		t.Fatalf("touched attrs: %v", events[1].Attrs)
 	}
 
-	// The parent's commit of the subagent's file is stamped.
 	if _, err := gitx.Git(ctx, root, "add", "src/sub.go"); err != nil {
 		t.Fatal(err)
 	}

@@ -11,8 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// followed records the directories Supersede starts a follower for, in place of starting one,
-// and the binary it would run ("" for this one) as <dir>:<exe>, when it is not this one.
 func followed(t *testing.T) func() []string {
 	var mu sync.Mutex
 	var dirs []string
@@ -33,11 +31,6 @@ func followed(t *testing.T) func() []string {
 	}
 }
 
-// A relay asked to make way is followed by the relay that takes its place, since the earlier
-// release stepping aside starts none; not when the service manager starts the next, as it
-// does the service's relay, nor when a service of this terma waits for the lock already. A
-// service that is installed but not waiting (booted out, or past its start limit) is no
-// successor.
 func TestASupersededRelayIsFollowedUnlessTheServiceTakesOver(t *testing.T) {
 	for _, tc := range []struct {
 		name                       string
@@ -76,8 +69,6 @@ func TestASupersededRelayIsFollowedUnlessTheServiceTakesOver(t *testing.T) {
 	}
 }
 
-// A relay whose package manager upgraded it starts its follower from the link the manager
-// moved, as it does its successor (SpawnFrom), not from the versioned path it ran from.
 func TestAFollowerRunsTheBinaryItsSpawnerNames(t *testing.T) {
 	runsThis(t, false)
 	calls := followed(t)
@@ -90,15 +81,12 @@ func TestAFollowerRunsTheBinaryItsSpawnerNames(t *testing.T) {
 	if got, want := calls(), []string{claim.Dir(stateDir) + ":/opt/homebrew/bin/terma"}; !slices.Equal(got, want) {
 		t.Fatalf("followers started for %v, want %v", got, want)
 	}
-	// Named no version, it asks no relay to make way.
 	SpawnFrom("/opt/homebrew/bin/terma", stateDir, "")
 	if got := calls(); len(got) != 1 {
 		t.Fatalf("a spawn naming no version superseded the relay: %v", got)
 	}
 }
 
-// A follower waits while the relay it follows runs, alone: a second one gives way at once.
-// It listens as soon as the relay it follows has stepped aside.
 func TestAFollowerTakesOverOnceTheRelayIsGone(t *testing.T) {
 	stateDir, dir, _ := setUpRelay(t)
 	addr := freeAddr(t)
@@ -141,18 +129,14 @@ func TestAFollowerTakesOverOnceTheRelayIsGone(t *testing.T) {
 	}
 	gone := time.Now()
 	follower.await(t, "the follower")
-	// It polls every followPoll; the rest is starting to listen, which a loaded Windows
-	// runner has taken more than half a second to do.
 	if took := time.Since(gone); took > 2*time.Second {
 		t.Errorf("the follower listened %v after the relay it follows was gone", took)
 	}
 }
 
-// The service's relay holds ServiceWaitFile while it waits for another relay's lock, and lets
-// go once it runs: that is how Supersede knows it will take over.
 func TestAWaitingServiceRelayMarksItself(t *testing.T) {
 	stateDir, dir, _ := setUpRelay(t)
-	unlock, err := flock.TryLock(filepath.Join(dir, LockFile)) // another relay runs
+	unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,9 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// A desktop app's snapshot is its release's: its capture notes, how it launched its agent, the
-// agent it runs and its bundle; the capability checks of the agent build it runs join it, and
-// make no release of their own.
 func TestDesktopAppSnapshot(t *testing.T) {
 	dir := t.TempDir()
 	p := claudeProfile("4.16336.0", "Be brief.", []string{"Bash"}, "", "")

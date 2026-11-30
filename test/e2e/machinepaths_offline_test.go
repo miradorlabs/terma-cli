@@ -2,8 +2,6 @@ package e2e
 
 import "testing"
 
-// The machine's paths are named the same whichever runner image, checkout and user took the
-// capture; a build's own paths and a vendor's examples are not the machine's.
 func TestMachinePathsOffline(t *testing.T) {
 	for in, want := range map[string]string{
 		"/opt/homebrew/bin/git config user.name":                                            "git config user.name",
@@ -17,13 +15,12 @@ func TestMachinePathsOffline(t *testing.T) {
 		"/Applications/Xcode_16.4.app": "<xcode-app>",
 		"/Users/runner/work/terma-cli/terma-cli/test/e2e/versions/codex-desktop/26.1029.70936/ChatGPT.app/Contents/Resources/tectonic/tectonic": "<app>/Contents/Resources/tectonic/tectonic",
 		"/Users/<user>/work/terma-cli/terma-cli/test/e2e/versions/codex-desktop/<version>/ChatGPT.app/Contents/MacOS/codex":                     "<app>/Contents/MacOS/codex",
-		"/Users/runner/work/terma-cli/terma-cli/go.mod":              "<checkout>/go.mod",
-		"/home/runner/work/terma-cli/terma-cli":                      "<checkout>",
-		"/Users/<user>/Library/Logs/Claude-3p/cli-diagnostics.jsonl": "<home>/Library/Logs/Claude-3p/cli-diagnostics.jsonl",
-		"/Users/runner/work/_temp/x":                                 "<home>/work/_temp/x",
-		"/home/runner/.cache":                                        "<home>/.cache",
-		"--config=/Users/someone/.config/x":                          "--config=<home>/.config/x",
-		// A path wherever it starts: in a URL, after a word, as a firmlink spells it.
+		"/Users/runner/work/terma-cli/terma-cli/go.mod":                       "<checkout>/go.mod",
+		"/home/runner/work/terma-cli/terma-cli":                               "<checkout>",
+		"/Users/<user>/Library/Logs/Claude-3p/cli-diagnostics.jsonl":          "<home>/Library/Logs/Claude-3p/cli-diagnostics.jsonl",
+		"/Users/runner/work/_temp/x":                                          "<home>/work/_temp/x",
+		"/home/runner/.cache":                                                 "<home>/.cache",
+		"--config=/Users/someone/.config/x":                                   "--config=<home>/.config/x",
 		"file:///Users/runner/x":                                              "file://<home>/x",
 		"file:///opt/homebrew/bin/git":                                        "file://git",
 		"file:///opt/homebrew/share/doc/index.html":                           "file://<machine>/index.html",
@@ -35,12 +32,11 @@ func TestMachinePathsOffline(t *testing.T) {
 		"/var/folders/nc/1hy9ccx54nlbmblcm7_lnp3m0000gn/C/com.apple.x":        "<tmp>/../C/com.apple.x",
 		"/private/var/folders/.git/info/exclude":                              "/private/var/folders/.git/info/exclude",
 		"/private/var/folders/CLAUDE.md":                                      "/private/var/folders/CLAUDE.md",
-		// Neither the machine's nor anyone's home.
-		"/Users/Shared/Library":                    "/Users/Shared/Library",
-		"/home/claude/.claude/remote/.oauth_token": "/home/claude/.claude/remote/.oauth_token",
-		"/usr/local/bin/rg":                        "/usr/local/bin/rg",
-		"<repo>/opt/homebrew-ish":                  "<repo>/opt/homebrew-ish",
-		"git status":                               "git status",
+		"/Users/Shared/Library":                                               "/Users/Shared/Library",
+		"/home/claude/.claude/remote/.oauth_token":                            "/home/claude/.claude/remote/.oauth_token",
+		"/usr/local/bin/rg":                                                   "/usr/local/bin/rg",
+		"<repo>/opt/homebrew-ish":                                             "<repo>/opt/homebrew-ish",
+		"git status":                                                          "git status",
 	} {
 		if got := MachinePaths(in); got != want {
 			t.Errorf("MachinePaths(%q)\n got %q\nwant %q", in, got, want)
@@ -68,7 +64,6 @@ func TestMachineLeakOffline(t *testing.T) {
 	}
 }
 
-// MachinePathsMayApply is never false where MachinePaths changes a text.
 func TestMachinePathsMayApplyOffline(t *testing.T) {
 	texts := []string{
 		"/opt/homebrew/bin/git", "/home/runner/x", "/home/someone/work/a/b", "/System/Volumes/Data/usr/local/bin/x",

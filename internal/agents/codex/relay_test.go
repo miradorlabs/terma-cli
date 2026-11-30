@@ -12,8 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-// Re-running setup with the config already in place must not ask to restart a daemon
-// that started after the config last changed.
 func TestConfigureRelayRestartsOnlyAfterAChange(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -43,7 +41,6 @@ func TestConfigureRelayRestartsOnlyAfterAChange(t *testing.T) {
 		t.Fatalf("a daemon older than the new config was not flagged: %v", res.Notes)
 	}
 
-	// The config changed an hour ago and the daemon has been restarted since.
 	stamp := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339Nano) + "\n"
 	if err := os.WriteFile(a.configChangedPath(), []byte(stamp), 0o600); err != nil {
 		t.Fatal(err)
@@ -60,7 +57,6 @@ func TestConfigureRelayRestartsOnlyAfterAChange(t *testing.T) {
 		t.Fatal("doctor would flag the restarted daemon")
 	}
 
-	// A new token rewrites the config, so the restarted daemon is stale again.
 	cfg.Token = "tok2"
 	res, err = a.ConfigureRelay(context.Background(), cfg)
 	if err != nil {
@@ -70,8 +66,6 @@ func TestConfigureRelayRestartsOnlyAfterAChange(t *testing.T) {
 		t.Fatalf("a changed config did not ask for a restart: %v", res.Notes)
 	}
 
-	// The marker was lost but the config still points at the relay: the missing marker is
-	// stamped, once.
 	marker := a.configChangedPath()
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
@@ -100,7 +94,6 @@ func TestConfigureRelayRestartsOnlyAfterAChange(t *testing.T) {
 		t.Fatal("an unchanged config re-stamped the marker")
 	}
 
-	// Undoing it takes the marker along: Codex no longer points at the relay.
 	if _, err := a.UnconfigureRelay(context.Background(), cfg.Token); err != nil {
 		t.Fatal(err)
 	}

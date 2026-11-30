@@ -12,8 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/prompt"
 )
 
-// agentChoice is an onboarding surface: one repository adapter may be offered as several
-// launch surfaces a developer picks independently.
 type agentChoice struct {
 	name      string
 	display   string
@@ -26,8 +24,6 @@ func (a agentChoice) Installed(ctx context.Context) bool {
 	return a.installed(ctx)
 }
 
-// chooseHarnesses resolves the machine-level agent list: --harness, else a picker with the
-// agents detected on this machine ticked, else (with --yes or no terminal) those agents.
 func (app *App) chooseHarnesses(cmd *cobra.Command, f setupFlags) ([]string, error) {
 	if strings.TrimSpace(f.harnesses) != "" {
 		return app.parseAgentList(f.harnesses)
@@ -73,15 +69,13 @@ func (app *App) availableAgentNames() []string {
 	return names
 }
 
-// harnessSelectionAgents puts available agents first in registry order; the form and its
-// result mapping must share this order.
 func (app *App) harnessSelectionAgents() []agentChoice {
 	var choices []agentChoice
 	for _, available := range []bool{true, false} {
 		for _, a := range app.agents.All() {
 			if app.agents.IsSupported(a.Name()) == available {
 				surfaces := agents.Surfaces(a)
-				if !available { // Coming Soon: one row under its own name, no surface's beta mark
+				if !available {
 					surfaces = []agents.Surface{{Name: a.Name(), DisplayName: a.DisplayName(), Installed: a.Installed}}
 				}
 				for _, surface := range surfaces {
@@ -93,7 +87,6 @@ func (app *App) harnessSelectionAgents() []agentChoice {
 	return choices
 }
 
-// harnessSelectionForm ticks and marks "detected" exactly the agents in detected.
 func (app *App) harnessSelectionForm(detected map[string]bool) *prompt.Form {
 	form := &prompt.Form{Title: "Which coding agents do you use?"}
 	for _, a := range app.harnessSelectionAgents() {
@@ -139,7 +132,6 @@ func (app *App) selectedInRegistryOrder(chosen map[string]bool) []string {
 	return names
 }
 
-// detectedAgents is the supported agents installed on this machine, each probed once.
 func (app *App) detectedAgents(ctx context.Context) map[string]bool {
 	detected := map[string]bool{}
 	for _, a := range app.harnessSelectionAgents() {

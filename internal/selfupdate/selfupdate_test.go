@@ -130,13 +130,11 @@ func TestApplyVerifiesChecksumAndSwapsBinary(t *testing.T) {
 	})
 	mux.HandleFunc("/sums", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(sums) })
 	mux.HandleFunc("/sig", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(testSign("v9.0.0", sums)) })
-	// Signed by someone else: the checksums are right, and the release is still refused.
 	other, otherPriv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	mux.HandleFunc("/forged", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(Sign(otherPriv, "v9.0.0", sums)) })
-	// An earlier release's signed files, published again under this tag.
 	mux.HandleFunc("/republished", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(testSign("v8.0.0", sums)) })
 	mux.HandleFunc("/archive", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(archive) })
 	srv := httptest.NewServer(mux)
@@ -154,8 +152,6 @@ func TestApplyVerifiesChecksumAndSwapsBinary(t *testing.T) {
 	if !Newer("1.0.0", rel.TagName) {
 		t.Fatal("expected a newer release")
 	}
-	// Before anything else: a forged signature, a signature from a key this terma does not
-	// trust, and no signature asset at all are each refused, the binary untouched.
 	signed := rel.Assets[1].URL
 	rel.Assets[1].URL = srv.URL + "/forged"
 	if _, err := c.Apply(context.Background(), rel, exe, nil); !errors.Is(err, ErrUnsigned) {
@@ -191,7 +187,6 @@ func TestApplyVerifiesChecksumAndSwapsBinary(t *testing.T) {
 		t.Fatal("replacement lost the executable bit")
 	}
 
-	// A tampered archive is refused.
 	mux.HandleFunc("/archive2", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("tampered")) })
 	rel.Assets[2].URL = srv.URL + "/archive2"
 	if _, err := c.Apply(context.Background(), rel, exe, nil); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
@@ -202,7 +197,6 @@ func TestApplyVerifiesChecksumAndSwapsBinary(t *testing.T) {
 	}
 }
 
-// Windows's release archive is a zip holding terma.exe; a zip without it is refused.
 func TestExtractBinaryReadsWindowsZip(t *testing.T) {
 	t.Parallel()
 	got, err := extractBinaryFor("windows", zipWith(t, "terma_Windows_x86_64/terma.exe", []byte("exe")))
@@ -214,7 +208,6 @@ func TestExtractBinaryReadsWindowsZip(t *testing.T) {
 	}
 }
 
-// On Windows the old executable steps aside to .old (replacing a previous one) first.
 func TestSwapExecutableMovesTheRunningOneAsideOnWindows(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -256,7 +249,6 @@ func TestNoticeUsesCache(t *testing.T) {
 	}
 }
 
-// A local build never looks up the latest release: it can never be out of date.
 func TestNoticeAsksNothingForABuildThatIsNotARelease(t *testing.T) {
 	t.Parallel()
 	calls := 0

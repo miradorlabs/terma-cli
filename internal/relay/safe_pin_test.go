@@ -8,8 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 )
 
-// pinnedSafeKeys and pinnedSafePrefixes are every key that may leave a machine with content
-// withheld; written by hand, so widening them is a reviewed edit.
 var pinnedSafeKeys = []string{
 	"access_kind", "actual_store", "agent.name", "agent.source", "agent_id", "agent_name", "agent_type",
 	"api.path", "app.entrypoint", "app.version", "app_server.api_version", "app_server.client_name",
@@ -133,7 +131,6 @@ type capturer shape.CaptureRules
 
 func (c capturer) CaptureRules() shape.CaptureRules { return shape.CaptureRules(c) }
 
-// A key one agent declares safe and another content is content, whichever registers first.
 func TestContentOutranksSafeAcrossAgents(t *testing.T) {
 	t.Parallel()
 	safe := capturer{SafeKeys: []string{"x.detail"}, SafePrefixes: []string{"y."}}

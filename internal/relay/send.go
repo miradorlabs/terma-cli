@@ -17,11 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// send delivers one request and classifies the answer: 401, 403 and 404 are configuration fixed
-// on this machine and retried slowly; only a body the host judges bad is refused for good.
-// Without a server key it sends with the sign-in the route's parts were collected under,
-// naming the team; a sign-in it cannot have now (none, or its token can't be had) leaves the
-// route waiting for one (keyless), as a route no sign-in may send does.
 func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte, fence func() (outcome, time.Duration, string)) (outcome, time.Duration, string, int64) {
 	sig, account, project, enrollment := first.signal, s.route.account, s.route.project, ""
 	if s.team != nil {
@@ -33,8 +28,6 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 	}
 	bearer := pol.Key
 	if bearer == "" {
-		// The sign-in of the account that collected the parts (mayLeave), never whoever is
-		// signed in now: Token gives none for another.
 		token, err := s.r.opts.SignIn.Token(ctx, account)
 		if err != nil {
 			return keyless, keylessRetry, signInErrPrefix + err.Error(), 0
@@ -53,8 +46,6 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 			return out, wait, detail, 0
 		}
 	}
-	// sendTimeout bounds the request alone: the sign-in's Token and Refused take the parent
-	// ctx, since a refresh may wait out another's lock and RefreshBudget well past it.
 	doCtx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	resp, err := s.r.opts.HTTP.Do(req.WithContext(doCtx))
@@ -67,17 +58,12 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 	case code/100 == 2:
 		return sent, 0, "", partialSuccess(answer)
 	case pol.Key == "" && sendas.Reason(answer) == sendas.ReasonSignInRetired:
-		// Retired, whatever the status it comes with, as delivery and the heartbeat take it:
-		// never refreshed as a token expired. The route then waits for a sign-in (keyless),
-		// as one whose sign-in gives no token does, rather than keep the relay awake.
 		s.r.opts.SignIn.Retired(bearer)
 		return keyless, keylessRetry, fmt.Sprintf("%sretired (HTTP %d %s)", signInErrPrefix, code, sendas.ReasonSignInRetired), 0
 	case code == http.StatusUnauthorized && pol.Key == "":
-		// An expired or rotated token: the next attempt sends a fresh one.
 		s.r.opts.SignIn.Refused(ctx, bearer)
 		return retry, minBackoff, "HTTP 401: the sign-in's token was refused", 0
 	case code == http.StatusForbidden && pol.Key == "":
-		// Never call SignIn.Refused/Retired; nudge policy refresh on ORG_NOT_ACCESSIBLE.
 		reason := sendas.Reason(answer)
 		if reason == "ORG_NOT_ACCESSIBLE" && enrollment != "" {
 			s.r.nudgeRefresh(enrollment)
@@ -108,13 +94,8 @@ func (r *Relay) nudgeRefresh(enrollment string) {
 	}
 }
 
-// signInErrPrefix starts the detail of a send whose sign-in's token could not be had, or
-// was refused as retired, which is warned of: a refresh or keychain that keeps failing
-// must still show.
 const signInErrPrefix = "the sign-in: "
 
-// partialSuccess reads the rejected count (field 1 of field 1) by hand, since the collector
-// packages that define the response pull gRPC into every hook.
 func partialSuccess(body []byte) int64 {
 	for f := range sendas.WireFields(sendas.WireBytes(body, 1)) {
 		if f.Num == 1 && f.Type == protowire.VarintType {
@@ -141,7 +122,6 @@ func nextBackoff(prev, floor time.Duration) time.Duration {
 	return min(next, max(limit, floor))
 }
 
-// jitter spreads a wait over ±20% so relays that lost the gateway together do not return together.
 func jitter(d, floor time.Duration) time.Duration {
 	if d <= 0 {
 		return d
@@ -191,9 +171,6 @@ func (r *Relay) recoverTeamOutbox() {
 	r.mu.Unlock()
 }
 
-// recoverRoute queues what a previous relay left on rt. It holds deliverMu so an export
-// arriving meanwhile is never between writing its part and queueing it: the part would be
-// listed here, then pushed again, and sent twice.
 func (r *Relay) recoverRoute(rt route) {
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()

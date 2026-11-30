@@ -24,17 +24,11 @@ const (
 
 	restartNote = `Restart OpenCode to load terma's plugin. A long-running "opencode serve", the OpenCode 2 background service or T3 Code's OpenCode server needs a restart too.`
 
-	// refusedLine is how OpenCode 1 and 2 both log a plugin file they would not load.
 	refusedLine = "failed to load plugin"
-	// logTail is how much of OpenCode's newest log is read for that line.
-	logTail = 256 << 10
-	// maxReason is how much of OpenCode's reason doctor quotes.
-	maxReason = 200
+	logTail     = 256 << 10
+	maxReason   = 200
 )
 
-// ConfigureRelay refuses an OpenCode too old for terma's plugin before it writes anything.
-// Otherwise it writes the plugin, pointed at the local relay with the relay's token and
-// running this terma by its absolute path for its hooks.
 func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
 	if why, old := tooOld(ctx); old {
 		return agents.RelayResult{}, errors.New(why)
@@ -51,15 +45,10 @@ func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agen
 	return result, nil
 }
 
-// UnconfigureRelay restores OpenCode's own exporter settings to what they were before setup.
 func (a Agent) UnconfigureRelay(context.Context, string) (agents.RelayResult, error) {
 	return relayexport.Unnative(exporter{dir: a.ConfigDir})
 }
 
-// RelayPointed reports whether terma's plugin sends OpenCode's sessions to the relay at addr:
-// the plugin this build writes, pointed there, on an OpenCode new enough to run it, with a
-// terma it can run, and loaded. A shell export of OpenCode's own is a warning, not a reason
-// (RelayProblem). It is unknown where OpenCode is not on the PATH.
 func (a Agent) RelayPointed(addr string) (bool, bool) {
 	if !(exporter{}).Detect(context.Background()).Found {
 		return false, false
@@ -71,9 +60,6 @@ func (a Agent) RelayPointed(addr string) (bool, bool) {
 	return !problem, true
 }
 
-// RelayProblem reports why OpenCode's sessions miss the relay at addr, or, where nothing
-// does, the warning that a shell export sends OpenCode's own telemetry elsewhere as well.
-// An OpenCode not on the PATH has none.
 func (a Agent) RelayProblem(addr string) (detail, fix string, problem bool) {
 	if !(exporter{}).Detect(context.Background()).Found {
 		return "", "", false
@@ -92,9 +78,6 @@ func (a Agent) RelayProblem(addr string) (detail, fix string, problem bool) {
 	return "", "", false
 }
 
-// relayProblem is what keeps OpenCode's sessions from the relay at addr, the first that
-// applies: an OpenCode too old for the plugin, the plugin missing, not this build's or
-// pointed elsewhere, a terma it cannot run, or OpenCode refusing to load it.
 func (a Agent) relayProblem(addr string) (detail, fix string, problem bool) {
 	if why, old := tooOld(context.Background()); old {
 		return why, "upgrade OpenCode, then run terma setup", true
@@ -117,8 +100,6 @@ func (a Agent) relayProblem(addr string) (detail, fix string, problem bool) {
 	return "", "", false
 }
 
-// pluginCurrent reads the plugin at path and reports whether it is what this build writes
-// for the configuration it holds, which names the terma it runs.
 func pluginCurrent(path string) (*opencodeConfig, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -132,8 +113,6 @@ func pluginCurrent(path string) (*opencodeConfig, bool) {
 	return cfg, err == nil && bytes.Equal(want, data)
 }
 
-// runnable reports whether the plugin can start command: an executable regular file, by
-// its path or, for a bare name, on the PATH.
 func runnable(command string) bool {
 	if !strings.ContainsAny(command, `/\`) {
 		found, err := exec.LookPath(command)
@@ -145,8 +124,6 @@ func runnable(command string) bool {
 	return executable(command)
 }
 
-// RelayTokenCurrent reports whether the plugin presents token, the relay's, as its bearer;
-// known is false where there is no plugin, it is inert or it runs a headers helper.
 func (a Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 	path, err := exporter{dir: a.ConfigDir}.ConfigPath()
 	if err != nil {
@@ -167,8 +144,6 @@ func (a Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 	return bearer == "Bearer "+token, true
 }
 
-// opencodeLogDir is where OpenCode writes its logs: $XDG_DATA_HOME/opencode/log, else
-// ~/.local/share/opencode/log, on every platform.
 func opencodeLogDir() (string, error) {
 	if dir := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); dir != "" {
 		return filepath.Join(dir, "opencode", "log"), nil
@@ -180,16 +155,11 @@ func opencodeLogDir() (string, error) {
 	return filepath.Join(home, ".local", "share", "opencode", "log"), nil
 }
 
-// The time a log line was written, in each form OpenCode writes it, UTC: 1.19 and 2.x as
-// timestamp=<RFC 3339 with milliseconds>, 1.16 as the line's second field, to the second.
 var (
 	logStamp       = regexp.MustCompile(`\btimestamp=(\S+)`)
 	logStampSecond = regexp.MustCompile(`^\S+ (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}) `)
 )
 
-// pluginRefused reports why OpenCode last refused to load terma's plugin at path, from its
-// newest log: the last line that says so about this file since it was written. OpenCode
-// logs a refusal as a warning nobody sees, and starts without the plugin.
 func pluginRefused(path string) (string, bool) {
 	written, err := os.Stat(path)
 	if err != nil {
@@ -217,7 +187,6 @@ func pluginRefused(path string) (string, bool) {
 	return reason, refused
 }
 
-// newestLogTail is the end of the file in dir modified last.
 func newestLogTail(dir string) (string, bool) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -254,8 +223,6 @@ func newestLogTail(dir string) (string, bool) {
 	return string(data), true
 }
 
-// logLineTime is when line was written and the precision OpenCode wrote it to; ok is false
-// where it names no time terma can read.
 func logLineTime(line string) (time.Time, time.Duration, bool) {
 	if m := logStamp.FindStringSubmatch(line); m != nil {
 		if at, err := time.Parse(time.RFC3339Nano, m[1]); err == nil {
@@ -270,8 +237,6 @@ func logLineTime(line string) (time.Time, time.Duration, bool) {
 	return time.Time{}, 0, false
 }
 
-// refusalReason is OpenCode's own reason in a refusal line, cut to maxReason characters:
-// its cause= or error= field, else the line.
 func refusalReason(line string) string {
 	reason := line
 	for _, field := range []string{`cause="`, `error="`} {
@@ -291,7 +256,6 @@ func refusalReason(line string) string {
 	return reason
 }
 
-// quoted is s up to its first quote no backslash escapes.
 func quoted(s string) string {
 	for i := 0; i < len(s); i++ {
 		switch s[i] {

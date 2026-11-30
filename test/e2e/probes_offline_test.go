@@ -13,7 +13,6 @@ import (
 	"testing"
 )
 
-// TERMA_E2E_PROBES: all by default, none, or names, a name selecting the probes it prefixes.
 func TestProbesSelectedOffline(t *testing.T) {
 	for _, c := range []struct {
 		spec  string
@@ -39,8 +38,6 @@ func TestProbesSelectedOffline(t *testing.T) {
 	}
 }
 
-// The first n matching requests fail, with the status, the retry-after and the body; requests
-// that do not match, and every one after, reach the provider.
 func TestFailingFirstOffline(t *testing.T) {
 	var reached atomic.Int32
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached.Add(1) })
@@ -73,7 +70,6 @@ func TestFailingFirstOffline(t *testing.T) {
 	}
 }
 
-// Each request is recorded under the probe set when it arrived, with the fixture's status.
 func TestCaptureSwitchOffline(t *testing.T) {
 	b := Binary{Harness: "claude", Version: "9.9.8"}
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +101,6 @@ func TestCaptureSwitchOffline(t *testing.T) {
 	}
 }
 
-// claudeEvents is the SSE events of a Messages stream, by name, in order.
 func claudeEvents(t *testing.T, body string) []map[string]any {
 	t.Helper()
 	var events []map[string]any
@@ -121,8 +116,6 @@ func claudeEvents(t *testing.T, body string) []map[string]any {
 	return events
 }
 
-// The reply names the model asked for and reports the usage asked for, output tokens in the
-// final delta; only a call offering tools takes a tool step.
 func TestClaudeProbeProviderOffline(t *testing.T) {
 	var calls atomic.Int32
 	steps := []claudeStep{{bash("printf ok")}}
@@ -183,7 +176,6 @@ func TestClaudeProbeProviderOffline(t *testing.T) {
 	}
 }
 
-// Only response.completed's usage is replaced; the rest of the stream passes as it was.
 func TestCodexProbeProviderUsageOffline(t *testing.T) {
 	var calls atomic.Int32
 	srv := httptest.NewServer(codexProbeProvider(&calls, nil, func() map[string]any { return codexUsage(compactionTokens, 0, 4) }))
@@ -211,8 +203,6 @@ func TestCodexProbeProviderUsageOffline(t *testing.T) {
 	}
 }
 
-// The tool call goes to the first request offering tools, not to a title request before it, and
-// once only.
 func TestOpenAIProbeProviderOffline(t *testing.T) {
 	var calls atomic.Int32
 	srv := httptest.NewServer(openAIProbeProvider(&calls, "bash", map[string]any{"command": "printf ok"}))
@@ -240,7 +230,6 @@ func TestOpenAIProbeProviderOffline(t *testing.T) {
 	}
 }
 
-// The root thread spawns and waits; a sub-agent's request, by its turn metadata, is answered.
 func TestCodexSubagentProviderOffline(t *testing.T) {
 	var sub atomic.Int32
 	srv := httptest.NewServer(codexSubagentProvider(&sub, "TASK"))
@@ -273,7 +262,6 @@ func TestCodexSubagentProviderOffline(t *testing.T) {
 	}
 }
 
-// The settings block between `codex exec`'s first two rules, by key.
 func TestCodexHeaderOffline(t *testing.T) {
 	out := "OpenAI Codex v0.159.1 (research preview)\n--------\nworkdir: /tmp/repo\nmodel: gpt-6.1-sol\nprovider: telemetry_fixture\n" +
 		"approval: never\nsandbox: workspace-write [workdir, /tmp, $TMPDIR]\nreasoning effort: none\nreasoning summaries: none\n" +
@@ -295,8 +283,6 @@ func TestCodexHeaderOffline(t *testing.T) {
 	}
 }
 
-// Each kind's usage, as an api_request record reports it, is read back as that kind, and its
-// cost as a price per million tokens.
 func TestPriceKindOffline(t *testing.T) {
 	for _, k := range priceKinds {
 		u := k.usage
@@ -320,7 +306,6 @@ func TestPriceKindOffline(t *testing.T) {
 	}
 }
 
-// What a failed run said: the harness's own message where it printed one.
 func TestProbeErrorsOffline(t *testing.T) {
 	err := errors.New("claude -p: exit status 1\nmore")
 	if got := claudeError(map[string]any{"is_error": true, "result": "API Error: Repeated 529 Overloaded errors"}, err); got != "API Error: Repeated 529 Overloaded errors" {
@@ -339,7 +324,6 @@ func TestProbeErrorsOffline(t *testing.T) {
 	}
 }
 
-// Claude Code's projects/ name of a directory, as a 2.1.285 transcript path showed it.
 func TestClaudeProjectDirOffline(t *testing.T) {
 	got := claudeProjectDir("/private/var/folders/nc/1hy9_lnp3m/T/TestClaudeProbeToolOutputv2.1.2853311097484/001/repo")
 	if want := "-private-var-folders-nc-1hy9-lnp3m-T-TestClaudeProbeToolOutputv2-1-2853311097484-001-repo"; got != want {
@@ -347,7 +331,6 @@ func TestClaudeProjectDirOffline(t *testing.T) {
 	}
 }
 
-// What toolOutputProbe says the command prints is what it prints.
 func TestLargeOutputOffline(t *testing.T) {
 	out := largeOutput()
 	var want strings.Builder

@@ -1,8 +1,3 @@
-// Package refresh rewrites, with this build's templates, the home-directory files an
-// earlier terma wrote: from disk alone, never creating a file, signing in, or changing a
-// choice, which `terma setup` would; but an agent's home that a client made after setup gets
-// terma's hook when another home of that agent already has it switched on, and what an
-// earlier terma kept in the state directory is brought to what this build reads (Migrate).
 package refresh
 
 import (
@@ -16,23 +11,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
-// Refresher refreshes as one terma build.
 type Refresher struct {
-	// StateDir is terma's state directory, which records the release that last refreshed.
-	StateDir string
-	Agents   *agents.Registry
-	Version  string
-	// RelayService rewrites the relay's service when it is not what this build would
-	// install, returning its path and whether it did; nil leaves the service alone.
+	StateDir     string
+	Agents       *agents.Registry
+	Version      string
 	RelayService func(ctx context.Context) (path string, changed bool, err error)
-	// Migrate brings what an earlier terma kept in the state directory to what this build
-	// reads, from disk alone, returning the files it wrote; nil migrates nothing.
-	Migrate func(ctx context.Context) (wrote []string, err error)
+	Migrate      func(ctx context.Context) (wrote []string, err error)
 }
 
-// machine refreshes the agents' home-directory files, then the relay's service, which an
-// earlier build may have written to run a command this one lacks, then, once no relay of an
-// earlier build is in the way, the state an earlier build kept.
 func (r Refresher) machine(ctx context.Context) ([]string, error) {
 	changed, err := r.Machine()
 	var serviceErr error
@@ -45,8 +31,6 @@ func (r Refresher) machine(ctx context.Context) ([]string, error) {
 			changed = append(changed, path)
 		}
 	}
-	// A relay step that failed may have left an earlier build's relay running: the next
-	// refresh migrates, once it is gone.
 	if r.Migrate != nil && serviceErr == nil {
 		wrote, migrateErr := r.Migrate(ctx)
 		changed = append(changed, wrote...)
@@ -57,7 +41,6 @@ func (r Refresher) machine(ctx context.Context) ([]string, error) {
 	return changed, err
 }
 
-// Machine rewrites each agent's home-directory files, carrying on past a failure.
 func (r Refresher) Machine() ([]string, error) {
 	var changed []string
 	var errs []error
@@ -83,9 +66,6 @@ func (r Refresher) Machine() ([]string, error) {
 	return changed, errors.Join(errs...)
 }
 
-// refreshUserHooks updates an already-installed machine-wide hooks file for a to this
-// build's hook set without creating a file that does not exist or changing an agent terma
-// did not install into.
 func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 	path, err := a.UserHooksPath()
 	if err != nil || path == "" {
@@ -124,8 +104,6 @@ func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 	return path, changed, nil
 }
 
-// Run is `terma update --refresh`: it refreshes the machine's files and returns the paths
-// it changed. Only a refresh with no error records this build as refreshed.
 func (r Refresher) Run(ctx context.Context) ([]string, error) {
 	changed, err := r.machine(ctx)
 	if err == nil {
@@ -134,15 +112,11 @@ func (r Refresher) Run(ctx context.Context) ([]string, error) {
 	return changed, err
 }
 
-// Upgrade is what the first command under a newer release refreshed.
 type Upgrade struct {
-	// Due is false when this build has refreshed before, and nothing was done.
 	Due     bool
 	Changed []string
 }
 
-// AfterUpgrade runs once per newer release, however it was installed: it refreshes the
-// home-directory files.
 func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {
 	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
 		return Upgrade{}, nil

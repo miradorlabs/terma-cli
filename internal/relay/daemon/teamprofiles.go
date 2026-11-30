@@ -11,10 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// profileRoute caches one profile's loaded routing state and compiled router. exists is
-// true whenever routing/<profile>.json exists on disk (even if corrupt or belonging to
-// another account); ok is true only when it loaded cleanly and its State.Account matches
-// the profile's expected lane.
 type profileRoute struct {
 	cfg      *config.Config
 	st       routing.State
@@ -24,8 +20,6 @@ type profileRoute struct {
 	loadedAt time.Time
 }
 
-// expectedAccount returns the routing.State.Account lane expected for cfg:
-// sendas.NoPersonLane on a server-key profile, else cfg.Account.
 func expectedAccount(cfg *config.Config) string {
 	if cfg == nil {
 		return ""
@@ -36,11 +30,8 @@ func expectedAccount(cfg *config.Config) string {
 	return cfg.Account
 }
 
-// Active reports that routed multi-team mode is unconditionally active after cutover, so
-// missing, corrupt, or wrong-account routing state fails closed rather than falling back.
 func (t *Teams) Active() bool { return true }
 
-// Invalidate clears cached routing-state snapshots so the next lookup reloads from disk.
 func (t *Teams) Invalidate() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -119,10 +110,6 @@ func (t *Teams) profileConfig(name string) *config.Config {
 	return c
 }
 
-// owner finds the profile that selects enrollment for account. waits is true when
-// enrollment was not found and some profile's routing state could not be read, failed
-// account verification, or currently belongs to another account — preventing transient
-// errors or another user's state from falsely discarding queued telemetry.
 func (t *Teams) owner(enrollment, account string, fresh bool) (pr profileRoute, found, waits bool) {
 	t.mu.Lock()
 	last := t.owners[enrollment]

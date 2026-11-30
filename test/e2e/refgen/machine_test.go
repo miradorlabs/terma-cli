@@ -14,9 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// machineProfiles are a night of a build whose observed values name the machine everywhere they
-// can (a files profile's commands and paths, a desktop launch's variables, a hook's payload, the
-// binary's facts) and whose vendor text names paths as examples, as real builds do.
 func machineProfiles(version string) []e2e.Profile {
 	first := claudeProfile(version, "Work in /home/user/monorepo/CLAUDE.md like /Users/name/My Documents, never file:///Users/name/x.", []string{"Bash"}, "", "")
 	first.Probes = map[string]json.RawMessage{
@@ -28,8 +25,7 @@ func machineProfiles(version string) []e2e.Profile {
 	first.Binary = json.RawMessage(`{"form":"executable","size_bytes":1,"agent":{"path":"/Users/runner/.local/bin/claude"}}`)
 	files := filesRow(version, "darwin/arm64", map[string]any{
 		"/Applications/Xcode_26.6.app/Contents/Developer/usr/share/git-core/templates": map[string]any{"ops": []string{"read"}, "phases": []string{"startup"}},
-		// A build's own path that looks like a home: Claude Code's remote token.
-		"/home/claude/.claude/remote/.oauth_token": map[string]any{"ops": []string{"probe"}, "phases": []string{"startup"}},
+		"/home/claude/.claude/remote/.oauth_token":                                     map[string]any{"ops": []string{"probe"}, "phases": []string{"startup"}},
 	})
 	var probe map[string]any
 	_ = json.Unmarshal(files.Probes["filesystem"], &probe)
@@ -46,8 +42,6 @@ func machineProfiles(version string) []e2e.Profile {
 	return []e2e.Profile{first, files}
 }
 
-// The publish-time guard: a night whose observed values name the machine publishes none of it,
-// and a vendor's own text keeps the paths it names as examples.
 func TestPublishNamesNoMachinePaths(t *testing.T) {
 	dir := t.TempDir()
 	for i, v := range []string{"1.0.0", "1.0.1"} {
@@ -65,7 +59,6 @@ func TestPublishNamesNoMachinePaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec := s.Filesystem["darwin/arm64"].(map[string]any)["exec"].(map[string]any)
-	// Homebrew's git and git by its name are one command: their runs merged.
 	git, _ := exec["git config user.name"].(map[string]any)
 	if git["count"] != float64(3) || git["role"] != e2e.RoleBoth || !reflect.DeepEqual(git["phases"], []any{"startup", "turn"}) {
 		t.Errorf("git config user.name = %v (%v)", git, slices.Sorted(keysOf(exec)))
@@ -87,15 +80,12 @@ func TestPublishNamesNoMachinePaths(t *testing.T) {
 	if agent := s.Binary["agent"].(map[string]any); agent["path"] != "<home>/.local/bin/claude" {
 		t.Errorf("binary.agent.path = %v", agent["path"])
 	}
-	// The vendor's text is the build's: its example paths stay.
 	md, _ := os.ReadFile(filepath.Join(dir, "claude", "prompts", "1.0.1.md"))
 	if !strings.Contains(string(md), "/home/user/monorepo/CLAUDE.md like /Users/name/My Documents, never file:///Users/name/x.") {
 		t.Errorf("the prompt's own example paths were changed:\n%s", md)
 	}
 }
 
-// What was published before a rule named the machine's paths is named when refgen loads it
-// back, and the diffs on either side of it are made again.
 func TestLoadNamesPublishedMachinePaths(t *testing.T) {
 	dir := t.TempDir()
 	for i, v := range []string{"1.0.0", "1.0.1"} {
@@ -104,7 +94,6 @@ func TestLoadNamesPublishedMachinePaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// As published before the rule: Homebrew's git by its path, in the snapshot and its diff.
 	path := filepath.Join(dir, "claude", "versions", "1.0.1.json")
 	var s Snapshot
 	if err := readJSON(path, &s); err != nil {
@@ -143,7 +132,6 @@ func TestLoadNamesPublishedMachinePaths(t *testing.T) {
 	if changeByID(&d, "filesystem.darwin/arm64.exec.git log -1") == nil {
 		t.Errorf("the diff was not made again: %v", changeIDs(&d))
 	}
-	// Loading names the paths; it is no capture: when each section was captured stays.
 	var after Snapshot
 	if err := readJSON(path, &after); err != nil {
 		t.Fatal(err)
@@ -153,9 +141,6 @@ func TestLoadNamesPublishedMachinePaths(t *testing.T) {
 	}
 }
 
-// TestPublishedMachineLeaks scans a published tree with the guard's rules: REFGEN_SCAN_DIR names
-// it (docs/harnesses of a compat-matrix checkout, or a re-render of one). It counts what each
-// observed value still names of the machine, by field and rule, and fails where anything does.
 func TestPublishedMachineLeaks(t *testing.T) {
 	dir := os.Getenv("REFGEN_SCAN_DIR")
 	if dir == "" {
@@ -176,9 +161,8 @@ func TestPublishedMachineLeaks(t *testing.T) {
 	}
 }
 
-// machineScan is what a scan of a published tree found.
 type machineScan struct {
-	counts  map[string]int // "<file kind> <field> <rule>" → values
+	counts  map[string]int
 	samples []string
 }
 
@@ -190,8 +174,6 @@ func (m machineScan) total() int {
 	return n
 }
 
-// scanMachineLeaks looks through every snapshot and diff under dir for observed values that
-// still name the machine: a snapshot's machineFields, and a diff's changes to them.
 func scanMachineLeaks(t *testing.T, dir string) machineScan {
 	t.Helper()
 	m := machineScan{counts: map[string]int{}}
@@ -241,8 +223,6 @@ func changeIDs(d *Diff) []string {
 	return out
 }
 
-// A run's id normalization once missed in an observed value is a placeholder when it is loaded
-// back: Claude Desktop's local_<uuid> session id.
 func TestScrubMachineRunIDs(t *testing.T) {
 	s := &Snapshot{CLI: map[string]any{"launch": map[string]any{"env_values": map[string]any{
 		"CLAUDE_CODE_HOST_SESSION_ID": "local_88d385d8-fbba-4414-a316-90943ceface5"}}}}
@@ -254,19 +234,15 @@ func TestScrubMachineRunIDs(t *testing.T) {
 	}
 }
 
-// The guard is publish's own: a snapshot whose observed value still names the machine (a path
-// no rule names yet) makes publish refuse, naming the file, the field and the path, and write
-// nothing.
 func TestPublishRefusesMachinePaths(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := publish(dir, night{now: time.Date(2026, 11, 3, 5, 0, 0, 0, time.UTC), profiles: []e2e.Profile{filesRow("1.0.0", "darwin/arm64", nil)}}, options{}); err != nil {
 		t.Fatal(err)
 	}
 	before := treeBytes(t, dir)
-	// A leak scrubbing leaves: what a build ran, after a placeholder no rule reads past.
 	p := filesRow("1.0.1", "darwin/arm64", map[string]any{"<sandbox>/Users/runner/x": map[string]any{"ops": []string{"read"}, "phases": []string{"startup"}}})
 	saved := scrubMachine
-	scrubMachine = func(*Snapshot) bool { return false } // a rule missing for it
+	scrubMachine = func(*Snapshot) bool { return false }
 	defer func() { scrubMachine = saved }()
 	_, err := publish(dir, night{now: time.Date(2026, 11, 4, 5, 0, 0, 0, time.UTC), profiles: []e2e.Profile{p}}, options{})
 	if err == nil {
@@ -277,7 +253,6 @@ func TestPublishRefusesMachinePaths(t *testing.T) {
 			t.Errorf("the refusal lacks %q: %v", want, err)
 		}
 	}
-	// The value stays out of it: a publish job's log is public.
 	if strings.Contains(err.Error(), "runner/x") {
 		t.Errorf("the refusal repeats the value: %v", err)
 	}
@@ -286,7 +261,6 @@ func TestPublishRefusesMachinePaths(t *testing.T) {
 	}
 }
 
-// treeBytes is every file under dir, by path.
 func treeBytes(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}

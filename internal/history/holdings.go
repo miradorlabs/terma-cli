@@ -13,23 +13,18 @@ import (
 )
 
 const (
-	// HoldingsChunkSize bounds the number of session IDs queried per GET /v1/ai/sessions call.
-	HoldingsChunkSize = 50
-	// HoldingsMaxFilterBytes keeps each AIP-160 filter expression safely below the gateway's
-	// 4,096-byte filter limit.
+	HoldingsChunkSize      = 50
 	HoldingsMaxFilterBytes = 3800
 	holdingsPerPage        = 200
 	holdingsMaxPages       = 500
 	aiSessionsPath         = "/v1/ai/sessions"
 )
 
-// HeldSet records which sessions a destination team already holds on the server.
 type HeldSet struct {
 	bySourceID map[string]bool
 	byID       map[string]bool
 }
 
-// NewHeldSet constructs an empty HeldSet.
 func NewHeldSet() HeldSet {
 	return HeldSet{
 		bySourceID: map[string]bool{},
@@ -37,7 +32,6 @@ func NewHeldSet() HeldSet {
 	}
 }
 
-// Add marks (sourceSystem, sessionID) as already held by the destination team.
 func (h *HeldSet) Add(sourceSystem, sessionID string) {
 	if sessionID == "" {
 		return
@@ -55,7 +49,6 @@ func (h *HeldSet) Add(sourceSystem, sessionID string) {
 	}
 }
 
-// Contains reports whether the destination team already holds (sourceSystem, sessionID).
 func (h HeldSet) Contains(sourceSystem, sessionID string) bool {
 	if h.bySourceID[SessionKey(sourceSystem, sessionID)] {
 		return true
@@ -63,18 +56,13 @@ func (h HeldSet) Contains(sourceSystem, sessionID string) bool {
 	return h.byID[sessionID]
 }
 
-// HoldingsChecker queries the API gateway for sessions a destination team already holds.
 type HoldingsChecker interface {
 	Check(ctx context.Context, team routing.Team, sessionIDs []string) (HeldSet, error)
 }
 
-// APIHoldingsChecker checks server holdings through terma's typed REST API client.
 type APIHoldingsChecker struct {
-	// ClientFor returns an authenticated API client scoped to teamID.
-	ClientFor func(teamID string) (*api.Client, error)
-	// ChunkSize overrides HoldingsChunkSize when > 0.
-	ChunkSize int
-	// MaxFilterBytes overrides HoldingsMaxFilterBytes when > 0.
+	ClientFor      func(teamID string) (*api.Client, error)
+	ChunkSize      int
 	MaxFilterBytes int
 }
 
@@ -93,9 +81,6 @@ type listSessionsResponse struct {
 	ProjectID string `json:"project_id"`
 }
 
-// Check queries GET /v1/ai/sessions for team in chunks of up to 50 session IDs (capped
-// below the 4,096-byte filter limit). Any error fails closed so callers never upload
-// sessions without confirming holdings.
 func (c *APIHoldingsChecker) Check(ctx context.Context, team routing.Team, sessionIDs []string) (HeldSet, error) {
 	held := NewHeldSet()
 	if len(sessionIDs) == 0 {
@@ -149,8 +134,6 @@ func (c *APIHoldingsChecker) Check(ctx context.Context, team routing.Team, sessi
 			if resp.Pagination.TotalPages <= page {
 				break
 			}
-			// An empty page that is not the last would end the walk early and report
-			// sessions on later pages as not held, so fail closed instead.
 			if len(*resp.Sessions) == 0 {
 				return HeldSet{}, fmt.Errorf("holdings page %d is empty but total_pages=%d", page, resp.Pagination.TotalPages)
 			}
@@ -162,9 +145,6 @@ func (c *APIHoldingsChecker) Check(ctx context.Context, team routing.Team, sessi
 	return held, nil
 }
 
-// BuildSessionIDFilterChunks splits unique session IDs into AIP-160 filter expressions of
-// the form `session_id="a" OR session_id="b"`, keeping each chunk within both maxIDs and
-// maxBytes (safely under the API gateway's 4,096-byte filter cap).
 func BuildSessionIDFilterChunks(ids []string, maxIDs, maxBytes int) ([]string, error) {
 	if maxIDs <= 0 {
 		maxIDs = HoldingsChunkSize

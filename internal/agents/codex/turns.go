@@ -1,10 +1,5 @@
 package codex
 
-// A rollout turn is judged and routed by its own working directory (hookrun.Turns): a
-// thread resumed in a collected repository still holds earlier turns that must stay home
-// or route to their own destination rather than the session's current run.
-
-// turnFields are the payload fields that say where a thread runs.
 type turnFields struct {
 	Cwd            string `json:"cwd"`
 	ThreadSettings struct {
@@ -12,16 +7,11 @@ type turnFields struct {
 	} `json:"thread_settings"`
 }
 
-// turnState is where the thread runs and whether the team collects its current turn.
 type turnState struct {
 	Cwd      string `json:"cwd,omitempty"`
 	Admitted bool   `json:"admitted,omitempty"`
 }
 
-// track follows one record. Admission is judged whenever the thread moves (a resume
-// announces its directory in thread_settings_applied before its turn), as each turn starts,
-// and at its turn_context: review and compaction turns have none. It reports a turn the
-// team does not collect.
 func (s *turnState) track(admits func(string) bool, typ, payloadType string, f turnFields) (withheld bool) {
 	switch {
 	case typ == "session_meta":
@@ -40,8 +30,6 @@ func (s *turnState) track(admits func(string) bool, typ, payloadType string, f t
 	return false
 }
 
-// recheck judges a turn a previous read admitted again: the policy may have dropped its
-// repository since. It reports a turn the team no longer collects.
 func (s *turnState) recheck(admits func(string) bool) (withheld bool) {
 	if s.Admitted {
 		s.Admitted = admits(s.Cwd)

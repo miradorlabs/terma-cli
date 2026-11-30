@@ -42,10 +42,6 @@ func stripWindowsExtendedPrefix(p string) string {
 	return p
 }
 
-// normalizeOmpPath mirrors OMP's expandPath / normalizeAtPrefix / stripOuterDoubleQuotes
-// before URL decoding and tilde expansion: Unicode spaces, outer double quotes, stray leading
-// ':' before a path root, leading '@' shorthands (@/..., @~/..., @../..., @./..., @C:\...,
-// @\\..., @scheme://...), and Windows extended-length prefixes (\\?\).
 func normalizeOmpPath(raw string) string {
 	p := stripOuterDoubleQuotes(strings.TrimSpace(normalizeUnicodeSpaces(raw)))
 	if p == "" {
@@ -131,10 +127,6 @@ func translateWindowsDriveOnLinux(p string) (string, bool) {
 	return p, true
 }
 
-// resolveOmpPath normalizes OMP path shorthands, decodes local file:// URLs, filters
-// internal URLs, translates or fails closed on Windows drive/UNC paths under Linux/WSL, and
-// expands a leading ~ / ~/ / ~\ to the user's home directory so an edited file's path never
-// joins ~/... under the session cwd. The bool reports a path it cannot place on this machine.
 func resolveOmpPath(raw string) (string, bool) {
 	p, unknown := decodeOmpPath(raw)
 	if unknown || p == "" {

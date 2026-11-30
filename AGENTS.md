@@ -13,7 +13,7 @@ wrote them.
 make build              # → bin/terma
 make check              # gofmt, vet, lint, the semconv registry, every test; before committing
 make format             # go fix + gofmt -w
-make lint               # pinned golangci-lint; doc comments required on exported names
+make lint               # pinned golangci-lint
 make bench-hook         # prepare-commit-msg must stay under 50 ms
 make semconv            # render internal/semconv from semconv/registry (needs weaver)
 go test ./internal/hooks/hookrun/ -run TestName
@@ -218,6 +218,9 @@ outbox/spool losses.
 
 ## Rules
 
+- Comments: none. Name the code so it needs none, and put the why in the PR description.
+  Only `//go:` and `//nolint:` directives are allowed in Go, and `internal/boundary`
+  (`TestNoComments`) fails on any other comment.
 - Hook entries only call `terma hook <event>`, guarded so they do nothing once terma is
   gone. All logic lives in the binary.
 - `prepare-commit-msg` stays local: no network, at most one git subprocess.

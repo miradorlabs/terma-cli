@@ -7,8 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// Context is what `terma doctor` shows above its checks, which do not cover it: this
-// machine's setup, the teams and what each collects, and this repository.
 func Context(env Env) []Section {
 	if env.Config == nil {
 		return nil
@@ -31,10 +29,8 @@ func Context(env Env) []Section {
 	return append(out, repositorySection(env, now))
 }
 
-// keyLine is a context row as a key/value line.
 func keyLine(r Row) Line { return Line{Key: strings.ToLower(r.Label), Text: r.Value} }
 
-// repositorySection is where this working copy's sessions go, and its work in progress.
 func repositorySection(env Env, now time.Time) Section {
 	s := Section{Title: "This repository"}
 	if env.RepoErr == nil && env.GitDir == "" {
@@ -56,9 +52,6 @@ func repositorySection(env Env, now time.Time) Section {
 	return s
 }
 
-// RepositoryVerdict is the "repository collected" check, which doctor shows in its
-// repository section: where routing sends this working copy's sessions, or, without
-// routing state, whether the profile's policy collects it.
 func RepositoryVerdict(env Env, now time.Time) Check {
 	if env.Routing != nil {
 		c, _ := RoutedRepository(*env.Routing, env.GitDir, env.RepoErr, now)
@@ -71,6 +64,4 @@ func RepositoryVerdict(env Env, now time.Time) Check {
 	return unlessCaptureOff(pol, RepositoryCheck(pol, TeamLabel(env.Config), env.GitDir, env.RepoErr))
 }
 
-// InContext reports whether doctor's context already shows c, so its check line would
-// repeat it: the teams and where this repository goes.
 func InContext(c Check) bool { return c.Key == KeyTeams || c.Key == KeyProject }

@@ -27,10 +27,8 @@ func TestCodexSessionStartAnnouncesSession(t *testing.T) {
 	if err := sessionStart(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
-	// A trusted hook can announce a repository session without a global exporter.
 }
 
-// The project hooks find edited files inside the apply_patch envelope a tool call carries.
 func TestCodexSessionStampsItsCommitFromApplyPatch(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	stateDir := t.TempDir()
@@ -89,7 +87,6 @@ func TestCodexSessionStampsItsCommitFromApplyPatch(t *testing.T) {
 	}
 }
 
-// A commit of only files the agent wrote through the shell is the session's (#55).
 func TestCodexSessionStampsItsCommitFromShellWrite(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	stateDir := t.TempDir()
@@ -103,7 +100,6 @@ func TestCodexSessionStampsItsCommitFromShellWrite(t *testing.T) {
 	if err := postToolUse(ctx, env); err != nil {
 		t.Fatal(err)
 	}
-	// A shell command's targets are guesses: they name no checkout id.
 	touched := hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaFilesTouchedEvent)
 	if len(touched) != 1 || touched[0].Attrs[semconv.TermaCheckoutIDKey] != nil {
 		t.Fatalf("shell write touched = %+v", touched)
@@ -122,8 +118,6 @@ func TestCodexSessionStampsItsCommitFromShellWrite(t *testing.T) {
 	}
 }
 
-// A tool other than apply_patch confirms no edit: its path may be a read (view_image) or an
-// MCP tool's argument, so it names no checkout id. An MCP write still stamps its commit.
 func TestCodexNonPatchToolNamesNoCheckout(t *testing.T) {
 	for _, tc := range []struct {
 		name, tool, input, response string
@@ -173,9 +167,6 @@ func TestCodexNonPatchToolNamesNoCheckout(t *testing.T) {
 	}
 }
 
-// An MCP write from a session in the main checkout into a linked worktree of the same
-// repository is mirrored to the worktree's manifest, so a commit there carries the session's
-// trailer, though the touch names no checkout.
 func TestCodexMCPWriteIntoASiblingWorktreeStampsItsCommit(t *testing.T) {
 	main := hookruntest.InitRepo(t)
 	stateDir := t.TempDir()
@@ -219,7 +210,6 @@ func TestCodexMCPWriteIntoASiblingWorktreeStampsItsCommit(t *testing.T) {
 	}
 }
 
-// A patch is not a shell script: a redirect inside its body names no file.
 func TestCodexEditedPathsParsesShellOnlyForShellCalls(t *testing.T) {
 	t.Parallel()
 	in := &codexHookInput{ToolName: "apply_patch", ToolInput: []byte(`{"command":"*** Begin Patch\n*** Add File: x.sh\n+echo a > out.txt\n*** End Patch"}`)}
@@ -228,7 +218,6 @@ func TestCodexEditedPathsParsesShellOnlyForShellCalls(t *testing.T) {
 	}
 }
 
-// A shell call that changed nothing leaves no manifest behind.
 func TestCodexPostToolUseIgnoresCallsWithoutAPatch(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	stateDir := t.TempDir()
@@ -250,7 +239,6 @@ func TestCodexPostToolUseIgnoresCallsWithoutAPatch(t *testing.T) {
 	}
 }
 
-// Every handler survives input it cannot understand: a failing hook gets removed.
 func TestCodexHooksNeverFailOnBadInput(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -270,16 +258,13 @@ func TestCodexHooksNeverFailOnBadInput(t *testing.T) {
 	}
 }
 
-// Codex runs a call's PostToolUse after the call, so a commit in the call itself, or one
-// after a patch run from the shell (which has no PostToolUse), is stamped only through
-// PreToolUse. The commands are the ones Codex 0.160.1 ran in live sessions.
 func TestCodexPreToolUseStampsACommitInTheSameCall(t *testing.T) {
 	for _, tc := range []struct {
 		name, command string
-		before        []string    // committed first
-		mkdir         string      // the directory the command makes first
-		write         [][2]string // what the command writes: path, content
-		git           [][]string  // and the git commands it runs before committing
+		before        []string
+		mkdir         string
+		write         [][2]string
+		git           [][]string
 	}{
 		{
 			name:    "write and commit",
@@ -366,7 +351,6 @@ func TestCodexPreToolUseStampsACommitInTheSameCall(t *testing.T) {
 			if data, _ := os.ReadFile(msgPath); !strings.Contains(string(data), "Agent-Session-Id: "+id) {
 				t.Fatalf("commit made in the same call not stamped:\n%s", data)
 			}
-			// The call's PostToolUse reports the files; reporting them here too would count them twice.
 			for _, ev := range hookruntest.Spooled(t, sp) {
 				if ev.Name == semconv.TermaFilesTouchedEvent {
 					t.Fatalf("PreToolUse reported files: %+v", ev)
@@ -376,8 +360,6 @@ func TestCodexPreToolUseStampsACommitInTheSameCall(t *testing.T) {
 	}
 }
 
-// codexCall runs a shell call's hooks around git: PreToolUse, then run (the call's own
-// effect, its commits made through commit), then PostToolUse.
 type codexCall struct {
 	t        *testing.T
 	ctx      context.Context
@@ -410,7 +392,6 @@ func (c *codexCall) git(args ...string) {
 	}
 }
 
-// commit commits what is staged as the commit hooks see it, and returns its message.
 func (c *codexCall) commit(message string) string {
 	c.t.Helper()
 	msgPath := filepath.Join(c.t.TempDir(), "COMMIT_EDITMSG")
@@ -437,8 +418,6 @@ func (c *codexCall) run(command string, effect func()) {
 	}
 }
 
-// A file written after the call's commit is not that commit's: here a developer's staged
-// change goes out first.
 func TestCodexWriteAfterACommitDoesNotClaimIt(t *testing.T) {
 	c := newCodexCall(t)
 	hookruntest.WriteFile(t, c.root, "f.txt", "base\n")
@@ -460,8 +439,6 @@ func TestCodexWriteAfterACommitDoesNotClaimIt(t *testing.T) {
 	}
 }
 
-// A write between two commits in one call claims neither: the first commit is the
-// developer's staged change, made before the agent wrote anything.
 func TestCodexWriteBetweenTwoCommitsDoesNotClaimTheFirst(t *testing.T) {
 	c := newCodexCall(t)
 	hookruntest.WriteFile(t, c.root, "h", "base\n")
@@ -481,8 +458,6 @@ func TestCodexWriteBetweenTwoCommitsDoesNotClaimTheFirst(t *testing.T) {
 	}
 }
 
-// After a call commits what it wrote, its PostToolUse leaves those files retired: a
-// developer's later commit of them is not the session's.
 func TestCodexSameCallCommitLeavesItsFilesRetired(t *testing.T) {
 	for _, tc := range []struct {
 		name, command, file string
@@ -523,7 +498,6 @@ func TestCodexSameCallCommitLeavesItsFilesRetired(t *testing.T) {
 	}
 }
 
-// endTurn runs the turn's Stop, with an empty CODEX_HOME.
 func (c *codexCall) endTurn() {
 	c.t.Helper()
 	c.t.Setenv("CODEX_HOME", c.t.TempDir())
@@ -532,9 +506,6 @@ func (c *codexCall) endTurn() {
 	}
 }
 
-// A call the developer declines never runs and gets no PostToolUse: by the end of the turn
-// its PreToolUse has claimed nothing, so the developer's own commit of the file is theirs.
-// Reproduced live with Codex 0.160.1's app-server (TestCodexDeclinedWriteClaimsNothing).
 func TestCodexDeclinedCallClaimsNothing(t *testing.T) {
 	for _, command := range []string{
 		"printf codex > NOTES.md",
@@ -555,8 +526,6 @@ func TestCodexDeclinedCallClaimsNothing(t *testing.T) {
 	}
 }
 
-// The end of the turn withdraws only what a call claimed and left unchanged: a patch the
-// shell ran, which gets no PostToolUse, keeps its claim, as does an earlier edit's.
 func TestCodexEndOfTurnKeepsWhatCallsWrote(t *testing.T) {
 	c := newCodexCall(t)
 	hookruntest.WriteFile(t, c.root, "edited.txt", "base\n")
@@ -564,7 +533,7 @@ func TestCodexEndOfTurnKeepsWhatCallsWrote(t *testing.T) {
 	c.git("commit", "-qm", "base")
 	c.run("printf agent > edited.txt", func() { hookruntest.WriteFile(t, c.root, "edited.txt", "agent") })
 	if err := preToolUse(c.ctx, c.env(c.payload("PreToolUse", "printf again > edited.txt"))); err != nil {
-		t.Fatal(err) // declined
+		t.Fatal(err)
 	}
 	patch := "apply_patch <<'PATCH'\n*** Begin Patch\n*** Add File: patched.txt\n+patched\n*** End Patch\nPATCH"
 	if err := preToolUse(c.ctx, c.env(c.payload("PreToolUse", patch))); err != nil {
@@ -585,8 +554,6 @@ func TestCodexEndOfTurnKeepsWhatCallsWrote(t *testing.T) {
 	}
 }
 
-// Two parallel calls claim one file before either records it: one writes it, the other is
-// declined. The declined call's unchanged record must not withdraw the other's claim.
 func TestCodexParallelCallsKeepAWrittenClaim(t *testing.T) {
 	c := newCodexCall(t)
 	env := c.env("")
@@ -596,9 +563,9 @@ func TestCodexParallelCallsKeepAWrittenClaim(t *testing.T) {
 	}
 	sess := session.Session{ID: codexCallSession, Tool: codexTool}
 	files := env.Expect(r, sess, []string{filepath.Join(c.root, "f.txt")})
-	expect(env, r, sess, nil, files) // the call that writes, before it runs
+	expect(env, r, sess, nil, files)
 	hookruntest.WriteFile(t, c.root, "f.txt", "agent")
-	expect(env, r, sess, nil, files) // the declined call, recorded late
+	expect(env, r, sess, nil, files)
 	c.endTurn()
 	c.git("add", "f.txt")
 	if msg := c.commit("agent"); !strings.Contains(msg, "Agent-Session-Id: "+codexCallSession) {
@@ -606,8 +573,6 @@ func TestCodexParallelCallsKeepAWrittenClaim(t *testing.T) {
 	}
 }
 
-// A shell command's targets are guesses (written or not), withdrawn at Stop only in the session's own checkout: one in
-// a linked worktree is never mirrored there, so a developer's later commit of that file in the worktree is unstamped.
 func TestCodexShellTargetInAWorktreeIsNotMirrored(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	stateDir := t.TempDir()
@@ -642,9 +607,6 @@ func TestCodexShellTargetInAWorktreeIsNotMirrored(t *testing.T) {
 	}
 }
 
-// A's Codex session, once B has signed in: a shell call, writing alone or committing too,
-// records and spools nothing of it under B, at PreToolUse or PostToolUse, and the call's
-// one event is counted lost as account_conflict.
 func TestCodexShellCallsOfAnotherPersonsSessionSendNothing(t *testing.T) {
 	for _, command := range []string{"printf x > p.txt", "printf x > p.txt && git add p.txt && git commit -m p"} {
 		t.Run(command, func(t *testing.T) {

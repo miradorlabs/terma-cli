@@ -15,7 +15,6 @@ import (
 
 const traceTTL = time.Hour
 
-// maxHeld and maxHeldBytes bound the hold; when full the oldest parts are evicted, unnamed traces first.
 const (
 	maxHeld      = 50000
 	maxHeldBytes = 64 << 20
@@ -23,20 +22,14 @@ const (
 
 const maxTraces = 100000
 
-// policyHold is how long a claimed part waits in the hold for its team's policy or key
-// while the relay can't read them (whyNoKey: a policy not yet fetched, which the policy
-// refresher fetches meanwhile, a locked keychain, a changed organization, a removed profile,
-// an unreadable config.json): past it the part is dropped, and counted as lostPolicyTimeout.
 const policyHold = 15 * time.Minute
 
 type heldPart struct {
-	p    *part
-	at   time.Time
-	size int
-	// awaitingPolicy is when it began waiting for its team's policy or key (whyNoKey), zero
-	// while it waits for anything else: it waits for them policyHold at most.
+	p              *part
+	at             time.Time
+	size           int
 	awaitingPolicy time.Time
-	pin            *pinnedDest // non-nil only in r.pinnedHold; sweeps call Recheck, never Router.Route
+	pin            *pinnedDest
 }
 
 type pinnedDest struct {
@@ -48,7 +41,6 @@ type pinnedDest struct {
 
 type traceSession struct {
 	session string
-	// claimed is whether a Claimed session key named it, which its unnamed spans inherit.
 	claimed bool
 	at      time.Time
 }
@@ -67,14 +59,13 @@ func (r *Relay) holdInto(p *part, awaitingPolicy bool, pin *pinnedDest) {
 	refuse := func() {
 		r.stats.dropped(p.signal, "unclaimed_overflow", p.records)
 		if awaitingPolicy {
-			r.policyLost += p.records // a team's part, lost: counted where doctor reads losses
+			r.policyLost += p.records
 		}
 	}
 	if p.records > maxHeld || size > maxHeldBytes {
 		refuse()
 		return
 	}
-	// Evict the oldest rather than refuse the newcomer, the likeliest to be claimed soon.
 	for r.heldN+p.records > maxHeld || r.heldBytes+size > maxHeldBytes {
 		if !r.evictOldestLocked() {
 			refuse()
@@ -95,8 +86,6 @@ func (r *Relay) holdInto(p *part, awaitingPolicy bool, pin *pinnedDest) {
 	r.stats.add("held_parts", 1)
 }
 
-// evictOldestLocked drops the oldest held part, of an unnamed key first since those are
-// rarely ever named. r.mu is held.
 func (r *Relay) evictOldestLocked() bool {
 	var victim string
 	var at time.Time
@@ -126,7 +115,6 @@ func (r *Relay) evictOldestLocked() bool {
 	r.heldN -= h.p.records
 	r.heldBytes -= h.size
 	if !h.awaitingPolicy.IsZero() {
-		// A team's part, lost: doctor's outbox row counts it (the next sweep records it).
 		r.policyLost += h.p.records
 	}
 	r.stats.dropped(h.p.signal, "unclaimed_evicted", h.p.records)
@@ -153,8 +141,6 @@ func (r *Relay) sweep() {
 
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()
-	// A team's parts the hold dropped waiting for its policy, past policyHold or for room,
-	// are counted where doctor reads them.
 	r.mu.Lock()
 	lost := r.policyLost
 	r.policyLost = 0
@@ -170,7 +156,6 @@ func (r *Relay) sweep() {
 		r.mu.Unlock()
 		var keep, pin []heldPart
 		var out []verdictPart
-		// A part that must wait holds up nothing: order matters only among parts that leave.
 		for _, h := range r.expandHeldPieces(key, parts) {
 			v := r.judge(key, h.p)
 			why, ok := v.why, v.ok
@@ -182,7 +167,6 @@ func (r *Relay) sweep() {
 			}
 			limit := hold
 			if h.p.start && why == whyUnclaimed {
-				// A conversation start waits for the thread's first turn.
 				limit = max(hold, r.opts.TraceHold)
 			}
 			if !ok && !h.p.narrow && !h.p.claimed && why != whyNoKey && now.Sub(h.at) >= limit {
@@ -209,7 +193,6 @@ func (r *Relay) sweep() {
 				keep = append(keep, h)
 			case why == whyNoKey || why == whyWidened || why == whyNotCollected || v.final || now.Sub(h.at) >= limit:
 				if why == whyNoKey {
-					// Claimed for a team whose policy or key couldn't be read in time: lost, and counted.
 					why = lostPolicyTimeout
 					lost += h.p.records
 				}
@@ -222,7 +205,6 @@ func (r *Relay) sweep() {
 				keep = append(keep, h)
 			}
 		}
-		// hold runs only under deliverMu, which the sweep has.
 		r.mu.Lock()
 		for _, h := range parts {
 			r.heldN -= h.p.records
@@ -383,7 +365,6 @@ func (r *Relay) traceOf(traceID string) (session string, claimed bool) {
 	return t.session, t.claimed
 }
 
-// sessionFor resolves a held key to a session ("" for a trace not yet named).
 func (r *Relay) sessionFor(key string) string {
 	if id, ok := strings.CutPrefix(key, tracePrefix); ok {
 		session, _ := r.traceOf(id)

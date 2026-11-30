@@ -13,7 +13,6 @@ func TestShellWrites(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(cwd, "src"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// A Windows path goes into a POSIX command quoted, with forward slashes.
 	abs := "'" + filepath.ToSlash(cwd) + "'"
 	in := func(p ...string) []string {
 		out := make([]string, len(p))
@@ -68,14 +67,12 @@ func TestShellWrites(t *testing.T) {
 		{"cd absolute", "cd " + abs + "/src; echo x > d.txt", in("src/d.txt")},
 		{"cd the shell decides", `cd "$REPO" && echo x > e.txt`, nil},
 		{"absolute after an unknown cd", `cd "$REPO" && echo x > ` + abs + "/e.txt", in("e.txt")},
-		// POSIX shell: an unquoted \ escapes the next character, so unquoted C:\x\y names C:xy.
 		{"unquoted backslashes", `echo x > a\ b.txt`, nil},
 		{"cd in a pipeline", "cd src | cat; echo x > n.txt", in("n.txt")},
 		{"cd in a branch", "if test -d src; then cd src; echo x > k.txt; fi; echo y > l.txt", in("src/k.txt")},
 		{"expanded targets", "echo x > $OUT; sed -i 's/a/b/' *.go; echo y > ~/f", nil},
 		{"assignment prefix", "GOFLAGS=-mod=mod gofmt -w a.go", in("a.go")},
 		{"comment", "echo hi # > nope.txt", nil},
-		// A patch body is not shell: its redirect writes nothing.
 		{"patch heredoc", "apply_patch <<'PATCH'\n*** Begin Patch\n*** Add File: x.sh\n+echo a > out.txt\n*** End Patch\nPATCH", in("x.sh")},
 		{"patch in a command that does not parse", "apply_patch <<'PATCH'\n*** Begin Patch\n*** Add File: z.txt\n+z\n*** End Patch\nPATCH\nif then", in("z.txt")},
 		{"wrapped patch", "command apply_patch <<'PATCH'\n*** Begin Patch\n*** Add File: w.txt\n+w\n*** End Patch\nPATCH", in("w.txt")},
@@ -94,7 +91,6 @@ func TestShellWrites(t *testing.T) {
 	}
 }
 
-// committed counts the writes a commit in the command takes in; a write after it is not its.
 func TestShellWritesBeforeEachCommit(t *testing.T) {
 	t.Parallel()
 	cwd := t.TempDir()

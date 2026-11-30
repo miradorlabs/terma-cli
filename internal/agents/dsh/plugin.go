@@ -12,9 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// dsh's own OTLP goes to DeepSeek's collector without usage, so terma's Cordis plugin is
-// its exporter, inserted into cordis.patch.yml, the home layer every dsh profile loads.
-
 //go:embed plugin/terma.mjs
 var dshPluginTemplate string
 
@@ -33,7 +30,6 @@ type pluginConfig struct {
 	HookCommand        []string          `json:"hookCommand"`
 }
 
-// home is dsh's home: DSH_HOME, else ~/.dsh.
 func home() (string, error) {
 	if d := os.Getenv("DSH_HOME"); d != "" {
 		return d, nil
@@ -60,7 +56,6 @@ func renderPlugin(cfg pluginConfig) (string, error) {
 	return strings.Replace(dshPluginTemplate, dshConfigMarker, dshConfigPrefix+string(data)+dshConfigSuffix, 1), nil
 }
 
-// refreshPlugin re-splices an installed DSH plugin's configuration into this build's template.
 func refreshPlugin() (string, bool, error) {
 	dir, err := home()
 	if err != nil {
@@ -81,8 +76,6 @@ func refreshPlugin() (string, bool, error) {
 	})
 }
 
-// writePlugin writes terma's plugin and appends its insert to dsh's home patch, a YAML
-// list of operations, unless it is already there; every other byte stays.
 func writePlugin(cfg pluginConfig) (string, error) {
 	home, err := home()
 	if err != nil {
@@ -95,7 +88,6 @@ func writePlugin(cfg pluginConfig) (string, error) {
 	path := filepath.Join(home, "plugins", "terma-relay.mjs")
 	patch := filepath.Join(home, "cordis.patch.yml")
 	err = relayexport.WithTemplateLock(path, func() error {
-		// The plugin holds the relay's local token: private to this user.
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return err
 		}
@@ -118,7 +110,6 @@ func writePlugin(cfg pluginConfig) (string, error) {
 	return path, err
 }
 
-// removePlugin takes terma's insert out of dsh's home patch, then deletes the plugin.
 func removePlugin() ([]string, error) {
 	home, err := home()
 	if err != nil {
@@ -138,7 +129,6 @@ func removePlugin() ([]string, error) {
 			return err
 		}
 		if out := strings.Replace(string(existing), insertEntry(path), "", 1); out != string(existing) {
-			// Only terma's entry was there: an empty patch is not a YAML list.
 			if strings.TrimSpace(out) == "" {
 				err = os.Remove(patch)
 			} else {
@@ -168,7 +158,6 @@ func removePlugin() ([]string, error) {
 	return changed, err
 }
 
-// insertEntry is the patch operation that loads terma's plugin at path.
 func insertEntry(path string) string {
 	return "- insert:\n    - id: terma\n      name: '" + strings.ReplaceAll(path, "'", "''") + "'\n"
 }

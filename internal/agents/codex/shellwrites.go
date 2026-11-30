@@ -11,11 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/applypatch"
 )
 
-// shellWrites returns the files a shell command names as written (redirect targets, the
-// operands of the writers in writtenIndexes, and the files of a patch it runs), in the
-// order it writes them, resolved against cwd and any cd before them; commits holds, for
-// each git commit it makes, how many of them come before it. A command that does not parse
-// gives only the files of a patch in its text.
 func shellWrites(command, cwd string) (paths []string, commits []int) {
 	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
 	if err != nil {
@@ -39,19 +34,17 @@ func shellWrites(command, cwd string) (paths []string, commits []int) {
 		}
 		return p, true
 	}
-	// made holds the directories a mkdir earlier in the command creates: read before the
-	// command runs, they do not exist yet.
 	made := map[string]bool{}
 	add := func(w word) {
 		p, ok := resolve(w)
 		if !ok || made[p] {
-			return // a directory the command makes: mv's and cp's file lands under it
+			return
 		}
 		if info, err := os.Stat(p); err == nil && !info.Mode().IsRegular() {
-			return // a directory, or /dev/null
+			return
 		} else if err != nil && !made[filepath.Dir(p)] {
 			if parent, err := os.Stat(filepath.Dir(p)); err != nil || !parent.IsDir() {
-				return // nothing was written there: cp's into a file, a stale cd
+				return
 			}
 		}
 		out = append(out, p)
@@ -67,23 +60,22 @@ func shellWrites(command, cwd string) (paths []string, commits []int) {
 			stack = stack[:len(stack)-1]
 			switch t := top.node.(type) {
 			case *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst:
-				dir = top.dir // a cd inside ends with it
+				dir = top.dir
 			case *syntax.BinaryCmd:
 				if t.Op == syntax.Pipe || t.Op == syntax.PipeAll {
-					dir = top.dir // so does one in a pipeline, each part a subshell
+					dir = top.dir
 				}
 			case *syntax.IfClause, *syntax.CaseClause, *syntax.WhileClause, *syntax.ForClause:
 				if dir != top.dir {
-					dir = "" // a cd in a branch or loop may not have run
+					dir = ""
 				}
 			}
 			return true
 		}
 		switch n := n.(type) {
 		case *syntax.FuncDecl:
-			return false // defining a function runs nothing
+			return false
 		case *syntax.Stmt:
-			// apply_patch takes its patch as an argument or a heredoc; it makes any directory.
 			for _, patch := range patches(n) {
 				for _, p := range applypatch.Paths(patch) {
 					if p, ok := resolve(word{p, true}); ok {
@@ -104,7 +96,7 @@ func shellWrites(command, cwd string) (paths []string, commits []int) {
 				case len(words) == 2 && words[1].literal && dir != "":
 					dir = filepath.Join(dir, words[1].text)
 				default:
-					dir = "" // somewhere the shell decides; relative targets after it are unknown
+					dir = ""
 				}
 			}
 			if len(words) > 0 && filepath.Base(words[0].text) == "mkdir" {
@@ -131,7 +123,6 @@ func shellWrites(command, cwd string) (paths []string, commits []int) {
 	return out, commits
 }
 
-// patches returns the patch text an apply_patch statement is given.
 func patches(st *syntax.Stmt) []string {
 	call, ok := st.Cmd.(*syntax.CallExpr)
 	if !ok {
@@ -162,8 +153,6 @@ func patches(st *syntax.Stmt) []string {
 	return out
 }
 
-// wordsOf is a command's words, from the command it runs: past the wrappers that run the
-// next word as a command (command, env and exec, with their options and env's assignments).
 func wordsOf(call *syntax.CallExpr) []word {
 	words := make([]word, len(call.Args))
 	for i, a := range call.Args {
@@ -175,7 +164,7 @@ func wordsOf(call *syntax.CallExpr) []word {
 			words = words[1:]
 			for len(words) > 0 && strings.HasPrefix(words[0].text, "-") {
 				if strings.ContainsAny(words[0].text, "vV") {
-					return nil // command -v and -V look a command up; nothing runs
+					return nil
 				}
 				words = words[1:]
 			}
@@ -184,9 +173,9 @@ func wordsOf(call *syntax.CallExpr) []word {
 			for len(words) > 0 && (strings.HasPrefix(words[0].text, "-") || strings.Contains(words[0].text, "=")) {
 				switch a := words[0].text; {
 				case a == "-C" || a == "--chdir" || strings.HasPrefix(a, "--chdir="):
-					return nil // run somewhere else, so its relative paths are unknown
+					return nil
 				case a == "-u":
-					words = words[1:] // the name to unset
+					words = words[1:]
 				}
 				words = words[1:]
 			}
@@ -197,10 +186,8 @@ func wordsOf(call *syntax.CallExpr) []word {
 	return words
 }
 
-// committing are the git subcommands that make commits prepare-commit-msg stamps.
 var committing = []string{"commit", "cherry-pick", "revert", "rebase", "am"}
 
-// gitSubcommand is the subcommand of a git command line, after git's own options.
 func gitSubcommand(words []word) string {
 	if len(words) == 0 || filepath.Base(words[0].text) != "git" {
 		return ""
@@ -216,8 +203,6 @@ func gitSubcommand(words []word) string {
 	return ""
 }
 
-// written reports whether a redirect sends the command's output to its word: not stderr
-// alone, not a heredoc, and not a descriptor copy such as 2>&1 or >&-.
 func written(r *syntax.Redirect) bool {
 	if r.N != nil && r.N.Value != "1" {
 		return false
@@ -225,7 +210,7 @@ func written(r *syntax.Redirect) bool {
 	switch r.Op {
 	case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.RdrAll, syntax.AppAll:
 		return true
-	case syntax.DplOut: // >& file is &> file
+	case syntax.DplOut:
 		w := literal(r.Word)
 		return w.literal && w.text != "-" && strings.Trim(w.text, "0123456789") != ""
 	}
@@ -233,12 +218,10 @@ func written(r *syntax.Redirect) bool {
 }
 
 type word struct {
-	text string
-	// literal is false when the shell would expand the word, so its text is not the path.
+	text    string
 	literal bool
 }
 
-// literal is the word's text when the shell expands nothing in it: plain, quoted, or both.
 func literal(w *syntax.Word) word {
 	var b strings.Builder
 	for _, part := range w.Parts {
@@ -265,16 +248,15 @@ func literal(w *syntax.Word) word {
 	return word{b.String(), true}
 }
 
-// writtenOperands returns the arguments a command writes to.
 func writtenOperands(words []word) []word {
 	if len(words) > 2 && filepath.Base(words[0].text) == "git" && words[1].text == "mv" {
-		words = words[1:] // git mv moves as mv does
+		words = words[1:]
 	}
 	args := make([]string, len(words))
 	for i, w := range words {
 		args[i] = w.text
 		if !w.literal {
-			args[i] = "$" // an operand whose text is unknown, never sed's empty -i suffix
+			args[i] = "$"
 		}
 	}
 	var out []word
@@ -282,7 +264,6 @@ func writtenOperands(words []word) []word {
 		out = append(out, words[i])
 	}
 	if len(out) > 0 && (filepath.Base(args[0]) == "cp" || filepath.Base(args[0]) == "mv") {
-		// Into a directory, a file lands under its own name; add keeps whichever path is real.
 		dest := out[len(out)-1]
 		for _, i := range operands(args) {
 			if src := words[i]; src != dest {
@@ -293,7 +274,6 @@ func writtenOperands(words []word) []word {
 	return out
 }
 
-// writtenIndexes returns the indexes of the arguments a command writes to.
 func writtenIndexes(args []string) []int {
 	if len(args) == 0 {
 		return nil
@@ -322,7 +302,7 @@ func writtenIndexes(args []string) []int {
 		ops := operands(args, "--config-path", "--stdin-file-path", "--vcs-root", "--log-level",
 			"--max-diagnostics", "--diagnostic-level", "--reporter", "--log-kind")
 		if has("--write", "--fix", "--apply") && len(ops) > 0 {
-			return ops[1:] // after the subcommand
+			return ops[1:]
 		}
 	case "cp":
 		if len(ops) >= 2 {
@@ -336,8 +316,6 @@ func writtenIndexes(args []string) []int {
 	return nil
 }
 
-// operands are the indexes of the arguments after the command name that are neither flags
-// nor the value of one of valueFlags (--config .prettierrc is read, not written).
 func operands(args []string, valueFlags ...string) []int {
 	var out []int
 	for i := 1; i < len(args); i++ {
@@ -351,8 +329,6 @@ func operands(args []string, valueFlags ...string) []int {
 	return out
 }
 
-// inPlaceOperands returns the files sed -i or perl -i rewrites: every operand when a script
-// flag (scriptFlags, short) gave the script, else all but the first, which is the script.
 func inPlaceOperands(args []string, scriptFlags string) []int {
 	inPlace, script := false, false
 	var ops []int
@@ -369,18 +345,16 @@ func inPlaceOperands(args []string, scriptFlags string) []int {
 		case strings.HasPrefix(a, "--"):
 		case strings.HasPrefix(a, "-") && len(a) > 1:
 			flags := a[1:]
-			// Only switches that take no argument may come before i (-pi, -Ei): in -Mstrict the
-			// i belongs to -M's.
 			if before, _, ok := strings.Cut(flags, "i"); ok && strings.Trim(before, noArgSwitches) == "" {
-				inPlace, flags = true, before // what follows -i is its backup suffix
+				inPlace, flags = true, before
 				if a == "-i" && i+1 < len(args) && args[i+1] == "" {
-					i++ // BSD sed's empty suffix: sed -i '' ...
+					i++
 				}
 			}
 			if j := strings.IndexAny(flags, scriptFlags); j >= 0 && strings.Trim(flags[:j], noArgSwitches) == "" {
 				script = true
 				if j == len(flags)-1 {
-					i++ // the script is the next argument, not attached as in -e's/a/b/
+					i++
 				}
 			}
 		default:
@@ -396,6 +370,4 @@ func inPlaceOperands(args []string, scriptFlags string) []int {
 	return ops
 }
 
-// noArgSwitches are sed and perl switches that take no argument, so others may follow them in
-// one cluster.
 const noArgSwitches = "nprslaEz"

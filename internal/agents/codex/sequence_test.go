@@ -89,7 +89,6 @@ func TestCodexSequenceAppendFailureReplaysStableID(t *testing.T) {
 	if len(evs) != 1 || evs[0].Attrs[semconv.TermaObservationIDKey] != ids[1] {
 		t.Fatal(evs)
 	}
-	// Simulate append succeeding but the checkpoint being lost.
 	_, _, all := readSequence(t, path, quotaCursor{})
 	if all[0].Attrs[semconv.TermaObservationIDKey] != ids[0] || all[1].Attrs[semconv.TermaObservationIDKey] != ids[1] {
 		t.Fatal("unstable replay IDs")
@@ -130,12 +129,10 @@ func TestCodexSequenceReplacementAndArchive(t *testing.T) {
 		t.Fatal("archive replayed records")
 	}
 	content, _ := os.ReadFile(archived)
-	// Rewrite in place, with the same length and identity but changed checkpoint bytes.
 	content = []byte(strings.Replace(string(content), "team", "plus", 1))
 	if err := os.WriteFile(archived, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// Change a byte near the checkpoint to establish a detectable rewrite.
 	content = []byte(strings.Replace(string(content), "never-export", "other-export", 1))
 	if err := os.WriteFile(archived, content, 0o600); err != nil {
 		t.Fatal(err)
@@ -158,7 +155,6 @@ func TestCodexSequenceTruncationAndNoQuota(t *testing.T) {
 	if status != "not_ready" || len(evs) != 1 || evs[0].Status != "gap" || next.TurnID != "" {
 		t.Fatalf("%s %+v", status, evs)
 	}
-	// Appended explicit nulls are observations even without any quota values.
 	appendRollout(t, path, quotaRecord("null"))
 	_, status, evs = readSequence(t, path, next)
 	if status != "caught_up" || len(evs) != 1 || evs[0].Status != "unavailable" {

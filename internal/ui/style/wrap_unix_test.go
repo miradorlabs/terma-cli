@@ -8,7 +8,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// An agent or a dumb terminal reads the text whole, so even a real terminal is not wrapped.
 func TestColumnsIsZeroForAgentsAndDumbTerminals(t *testing.T) {
 	tty, master, err := openPTY()
 	if err != nil {

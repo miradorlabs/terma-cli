@@ -96,8 +96,6 @@ func samePath(a, b string) bool {
 	return errA == nil && errB == nil && filepath.Clean(a) == filepath.Clean(b)
 }
 
-// installedTermaBinaries finds only executables built from this module (plus the npm
-// launcher), sorting the running one last so a later failure can still be reported.
 func (app *App) installedTermaBinaries() []string {
 	name := "terma"
 	if runtime.GOOS == "windows" {
@@ -126,7 +124,6 @@ func (app *App) installedTermaBinaries() []string {
 		}
 		seen[candidate] = true
 		paths = append(paths, candidate)
-		// The npm command is a launcher beside a vendored binary; remove both.
 		if target := doctor.InstalledBinary(candidate); target != candidate {
 			if target, err = filepath.Abs(target); err == nil && !seen[target] && isTermaBinary(target) {
 				seen[target] = true
@@ -157,7 +154,6 @@ func removeNateBinary(cmd *cobra.Command, path string) error {
 	if !errors.Is(err, fs.ErrPermission) || !output.Interactive() || runtime.GOOS == "windows" {
 		return err
 	}
-	// The install script uses /usr/local/bin when sudo is available; mirror it.
 	sudo, lookErr := exec.LookPath("sudo")
 	if lookErr != nil {
 		return err

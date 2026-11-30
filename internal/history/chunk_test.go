@@ -30,7 +30,6 @@ func chunkTestBatch(texts ...string) *logspb.LogsData {
 	return out
 }
 
-// chunkPrompts unmarshals each chunk and returns the prompts in order, with each chunk's size.
 func chunkPrompts(t *testing.T, chunks []Chunk) (prompts []string, sizes []int) {
 	t.Helper()
 	for _, ch := range chunks {
@@ -55,7 +54,6 @@ func chunkPrompts(t *testing.T, chunks []Chunk) (prompts []string, sizes []int) 
 	return prompts, sizes
 }
 
-// Many small records come out in chunks at or under TargetChunkBytes, all of them, in order.
 func TestChunkWriterKeepsChunksNearTarget(t *testing.T) {
 	t.Parallel()
 	var texts []string
@@ -84,7 +82,6 @@ func TestChunkWriterKeepsChunksNearTarget(t *testing.T) {
 	}
 }
 
-// A record larger than the target but under the hard limit goes alone in its own chunk.
 func TestChunkWriterSendsLargeRecordAlone(t *testing.T) {
 	t.Parallel()
 	big := strings.Repeat("y", 1<<20)
@@ -105,7 +102,6 @@ func TestChunkWriterSendsLargeRecordAlone(t *testing.T) {
 	}
 }
 
-// A single record over MaxRequestBytes is still a permanent error.
 func TestChunkWriterRefusesRecordOverHardLimit(t *testing.T) {
 	t.Parallel()
 	w := NewChunkWriter(0, func(Chunk) error { return nil })
@@ -115,8 +111,6 @@ func TestChunkWriterRefusesRecordOverHardLimit(t *testing.T) {
 	}
 }
 
-// Dry run chunks a session the way upload does, so its estimate is the bytes upload sends,
-// over several target-sized requests.
 func TestDryRunEstimateMatchesUploadedBytes(t *testing.T) {
 	t.Parallel()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")

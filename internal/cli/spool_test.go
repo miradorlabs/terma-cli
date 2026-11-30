@@ -23,8 +23,6 @@ import (
 
 const spoolTestProject = "770e8400-e29b-41d4-a716-446655440000"
 
-// spoolForTest opens the queue the command will use, under testApp's state directory, on
-// a machine set up.
 func spoolForTest(t *testing.T) *spool.Spool {
 	t.Helper()
 	hookruntest.RelayOn(t, testApp.stateDir)
@@ -35,7 +33,6 @@ func spoolForTest(t *testing.T) *spool.Spool {
 	return s
 }
 
-// acceptingOTLP stands in for an ingest host that accepts every request.
 func acceptingOTLP(t *testing.T) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -47,8 +44,6 @@ func acceptingOTLP(t *testing.T) {
 
 func appendEvent(t *testing.T, s *spool.Spool, projectID string, at time.Time) {
 	t.Helper()
-	// Bound to the sign-in in place, or no person's under a server key, as a hook's append
-	// is; signed out, to a person since signed out.
 	e := spool.Event{Name: "terma.commit", Time: at, Repository: appRepo, Account: "aaaaaaaaaaaaaaaa"}
 	if cfg, err := testApp.loadConfig(); err == nil && cfg.ServerKeySignIn {
 		e.Account, e.NoPerson = "", true
@@ -100,7 +95,6 @@ func findEnrolledTeam(projectID string) (string, routing.Team, bool) {
 	return "", routing.Team{}, false
 }
 
-// An event with no destination enrollment is counted as unroutable, apart from one that aged out.
 func TestFlushSpoolSeparatesUnroutableFromExpired(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	acceptingOTLP(t)
@@ -127,7 +121,6 @@ func TestFlushSpoolSeparatesUnroutableFromExpired(t *testing.T) {
 	}
 }
 
-// An event for a project with no key is held, and the pass reports itself incomplete.
 func TestFlushSpoolHoldsEventsAndReportsIncomplete(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	acceptingOTLP(t)
@@ -147,7 +140,6 @@ func TestFlushSpoolHoldsEventsAndReportsIncomplete(t *testing.T) {
 	}
 }
 
-// A flush declined by its retry window has its own exit code, and --force overrides it.
 func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	hookruntest.RelayOn(t, testApp.stateDir)
@@ -176,7 +168,6 @@ func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	}
 }
 
-// The throttle is not a failure: a hook asks for a flush every turn.
 func TestSpoolFlushThrottleIsNotAnError(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	acceptingOTLP(t)
@@ -198,8 +189,6 @@ func TestSpoolFlushThrottleIsNotAnError(t *testing.T) {
 	}
 }
 
-// On a profile set up with a server key, every queued event reaches the backend under the
-// project's key, and the command exits 0.
 func TestSpoolFlushDeliversUnderTheProjectKey(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	auth := make(chan string, 4)
@@ -230,7 +219,6 @@ func TestSpoolFlushDeliversUnderTheProjectKey(t *testing.T) {
 	}
 }
 
-// describeFlush gives one clause per reason, in a fixed order, and none for a quiet pass.
 func TestDescribeFlushNamesEveryReasonOnce(t *testing.T) {
 	delivered, undelivered := describeFlush(delivery.Result{Sent: 1}, "terma setup")
 	if delivered != "1 event" || len(undelivered) != 0 {

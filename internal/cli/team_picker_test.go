@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/prompt"
 )
 
-// Setup's team picker shows a team's description, never its policy, and the personal
-// organization first, as one "Personal" item with no heading.
 func TestSetupTeamPickerDescriptionsAndPersonal(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.orgs = []organization{orgA(), orgPersonal()}
@@ -56,8 +54,6 @@ func TestSetupTeamPickerDescriptionsAndPersonal(t *testing.T) {
 	}
 }
 
-// `terma teams`' picker shows descriptions and state notes, not policies, and the personal
-// organization's one team first, as "Personal".
 func TestTeamsFormDescriptionsAndPersonal(t *testing.T) {
 	v := teamsView{Organizations: []orgRow{
 		{ID: "o1", Name: "Acme", Teams: []teamRow{
@@ -97,7 +93,6 @@ func TestTeamsFormDescriptionsAndPersonal(t *testing.T) {
 	}
 }
 
-// sendingTo puts one organization per line, its teams together, and Personal last.
 func TestSendingToGroupsTeamsByOrganization(t *testing.T) {
 	t.Parallel()
 	got := sendingTo([]orgTeam{
@@ -115,8 +110,6 @@ func TestSendingToGroupsTeamsByOrganization(t *testing.T) {
 	}
 }
 
-// A refused team sends nothing, so "Sending to" leaves it out; with nothing left, the
-// headline says nothing is sent.
 func TestRenderTeamsLeavesOutRefusedTeams(t *testing.T) {
 	t.Parallel()
 	v := teamsView{Organizations: []orgRow{{ID: "o1", Name: "Acme", Teams: []teamRow{{ID: "t1", Name: "Web"}}}}}

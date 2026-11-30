@@ -28,8 +28,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// mainGoldenEnv is a self-contained test fixture using only helpers present on main, so
-// TestHistoryUploadD1TextAndJSONMatchMain runs unmodified against both main and this branch.
 type mainGoldenEnv struct {
 	cfgDir   string
 	stateDir string
@@ -160,7 +158,6 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 	t.Setenv("TERMA_APP_URL", srv.URL)
 	t.Setenv("TERMA_OTLP_URL", srv.URL)
 
-	// Use file-backed credentials so both in-process runs and external binaries read the same store.
 	if err := config.UpdateFile(cfgDir, func(f *config.File) { f.InsecureStorage = true }); err != nil {
 		t.Fatal(err)
 	}
@@ -258,9 +255,6 @@ func (blockingDiscoverAgent) ReadHistory(context.Context, agents.HistoryFile, ag
 	return nil
 }
 
-// cancelOnFinalReadAgent wraps a real HistorySource and cancels uploadCtx right as the
-// upload pass (IncludeSupplemental=true, after holdings) yields its segment so the
-// session's final git lookup sees a cancelled context.
 type cancelOnFinalReadAgent struct {
 	agents.Agent
 	src     agents.HistorySource
@@ -310,7 +304,6 @@ func allMainGoldenCases() []mainGoldenCase {
 				if err := os.Remove(env.cxPath); err != nil {
 					t.Fatal(err)
 				}
-				// Add a second Claude session for team-a as the fresh candidate; mark the first in-progress.
 				oldTime := time.Now().UTC().Add(-3 * time.Hour)
 				p2 := filepath.Join(filepath.Dir(env.ccPath), "11111111-1111-1111-1111-111111111112.jsonl")
 				if err := os.WriteFile(p2, []byte(makeClaudeTranscript("11111111-1111-1111-1111-111111111112", env.repoA, oldTime)), 0o600); err != nil {
@@ -532,10 +525,6 @@ type mainGoldenExpect struct {
 	jsonStderr  string
 }
 
-// R1: Text mode and plain `-o json` match origin/main byte-for-byte (stdout, stderr, and
-// exit code) across all six R1 cases and four earlier fixtures. Expected values were
-// captured directly from a binary built from origin/main (1ebea973); this file uses only
-// test helpers present on origin/main so it runs unmodified there as well.
 func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 	goldens := map[string]mainGoldenExpect{
 		"sign-out during team B holdings": {

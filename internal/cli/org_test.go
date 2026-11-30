@@ -53,9 +53,6 @@ func TestMatchOrganization(t *testing.T) {
 	}
 }
 
-// /v1/organizations' type tells the person's own workspace from a shared organization,
-// whatever the names: the picker says "personal" beside it, and the role beside a shared
-// one.
 func TestOrganizationTypeNamesThePersonalWorkspace(t *testing.T) {
 	var list listOrganizationsResponse
 	body := `{"organizations":[{"id":"s","name":"Personal","role":"admin","type":"shared"},` +
@@ -72,8 +69,6 @@ func TestOrganizationTypeNamesThePersonalWorkspace(t *testing.T) {
 	}
 }
 
-// signInHere runs the sign-in `terma setup` starts with, under a deadline that cuts a
-// browser handoff short; it returns what it printed.
 func signInHere(t *testing.T, opts signInOptions, wait time.Duration) (*auth.Credential, string, error) {
 	t.Helper()
 	cfg, err := testApp.loadConfig()
@@ -92,7 +87,6 @@ func signInHere(t *testing.T, opts signInOptions, wait time.Duration) (*auth.Cre
 	return cred, out.String(), err
 }
 
-// discoverHere runs setup's organization/team discovery for the stored sign-in.
 func discoverHere(t *testing.T, want orgRef) (*setupDiscovery, error) {
 	t.Helper()
 	cfg, err := testApp.loadConfig()
@@ -110,7 +104,6 @@ func discoverHere(t *testing.T, want orgRef) (*setupDiscovery, error) {
 	return testApp.discoverSetup(context.Background(), cmd, cfg, cred, want, "")
 }
 
-// A working stored session is verified and reused; no browser opens.
 func TestSignInReusesAWorkingSession(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -130,8 +123,6 @@ func TestSignInReusesAWorkingSession(t *testing.T) {
 	}
 }
 
-// The one sign-in reads every organization: with no --org it discovers all organizations
-// and teams automatically; --org narrows discovery by name or id with no second sign-in.
 func TestDiscoverOrganizationsWithOneSignIn(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -163,8 +154,6 @@ func TestDiscoverOrganizationsWithOneSignIn(t *testing.T) {
 	}
 }
 
-// A retryable answer listing the organizations is an error that changes nothing: it never
-// reads as the person having none.
 func TestDiscoverOrganizationsKeepsTheChoiceWhenUnavailable(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -195,8 +184,6 @@ func mustProfile(t *testing.T) *config.Profile {
 	return file.Profiles[config.DefaultProfile]
 }
 
-// A session the server no longer honours is forgotten and the sign-in falls through to
-// the browser, whose link asks for a user session and names no organization.
 func TestSignInDropsADeadSession(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -217,8 +204,6 @@ func TestSignInDropsADeadSession(t *testing.T) {
 	}
 }
 
-// A new sign-in is stored before the session it replaces is ended: one session per
-// machine, and a crash in between leaves this machine signed in.
 func TestStoreLoginEndsTheReplacedSessionAfterStoring(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -243,9 +228,6 @@ func TestStoreLoginEndsTheReplacedSessionAfterStoring(t *testing.T) {
 	}
 }
 
-// Signing in retires what an older terma signed in with: each organization's session is
-// revoked with its own token and forgotten, and the team keys it minted go, but a server
-// key a profile was set up with stays.
 func TestStoreLoginRetiresAnOlderTermasSignIns(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -295,8 +277,6 @@ func TestStoreLoginRetiresAnOlderTermasSignIns(t *testing.T) {
 	}
 }
 
-// A session's refresh token is revoked only at the auth host this profile is configured
-// for: a credential naming another host, as a tampered file might, sends it nowhere.
 func TestRevokeSendsTheTokenOnlyToTheConfiguredHost(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -326,8 +306,6 @@ func TestRevokeSendsTheTokenOnlyToTheConfiguredHost(t *testing.T) {
 	}
 }
 
-// After an update, a person's command says why nothing is signed in: the sign-ins the
-// older terma kept are retired. Setup, which signs in, and a signed-in machine say nothing.
 func TestAnUpdatedMachineIsToldToSignIn(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -347,7 +325,6 @@ func TestAnUpdatedMachineIsToldToSignIn(t *testing.T) {
 	if got := notice("setup"); got != "" {
 		t.Fatalf("setup repeated the notice: %q", got)
 	}
-	// A command that fails for want of a sign-in, which skips the notice, says it instead.
 	if got := testApp.notSignedIn(); !strings.Contains(got, "terma was updated") {
 		t.Fatalf("not signed in = %q, want it to say the update needs a sign-in", got)
 	}
@@ -359,7 +336,6 @@ func TestAnUpdatedMachineIsToldToSignIn(t *testing.T) {
 	}
 }
 
-// `terma teardown --sign-out` revokes the session server-side and forgets it.
 func TestSignOutRevokesTheSession(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -385,9 +361,6 @@ func TestSignOutRevokesTheSession(t *testing.T) {
 	}
 }
 
-// A sign-in whose last refresh got no answer may hold a spent refresh token: signing out
-// sends it nowhere, since a spent token at revoke is reuse and ends the whole family, and
-// still forgets it.
 func TestSignOutNeverPresentsATokenInDoubt(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -412,8 +385,6 @@ func TestSignOutNeverPresentsATokenInDoubt(t *testing.T) {
 	}
 }
 
-// A retirement cut short is tried again when the stored sign-in is reused; an older
-// session filed for another auth host is forgotten unrevoked, its token sent nowhere.
 func TestReusingASignInRetiresWhatIsLeftOfAnOlderTerma(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -443,8 +414,6 @@ func TestReusingASignInRetiresWhatIsLeftOfAnOlderTerma(t *testing.T) {
 	}
 }
 
-// A retired sign-in is not reused: `terma login` forgets it and opens the browser, rather
-// than fail on it until its token expires.
 func TestReuseForgetsARetiredSignIn(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -465,8 +434,6 @@ func TestReuseForgetsARetiredSignIn(t *testing.T) {
 	}
 }
 
-// A sign-in another setup stored while this one verified the stored session ends the reuse:
-// the session it verified is over, and setting up with it would mix two people's.
 func TestReuseRefusesASessionReplacedMeanwhile(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)

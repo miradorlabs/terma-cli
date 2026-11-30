@@ -16,9 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// A relay quiesces only once no export has arrived for the pause asked for and none is being
-// read; from then on it answers each export 503, which its exporter sends again, to the
-// next relay, rather than 200 for a record it would then lose.
 func TestAQuiescedRelayAsksForExportsAgain(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -42,7 +39,6 @@ func TestAQuiescedRelayAsksForExportsAgain(t *testing.T) {
 		t.Fatal("quiesced a minute's pause after an export just now")
 	}
 
-	// An export being read keeps it, however long the pause.
 	ahead.Store(int64(2 * time.Minute))
 	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
 	if err != nil {

@@ -17,27 +17,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// The files profile scenarios (Test…ProfileFiles): the profile's first turn, behind the
-// recording proxy as the published turn is, with a tool turn after it (a shell command and a
-// file written), traced (filetrace.go): what the build reads, writes and looks for at startup,
-// during its turn and as it exits, the programs it starts and the sockets it uses, and whether
-// it touches the decoy credentials planted in its home and repository (decoys.go). Each writes
-// a profile row of its own, the probe "filesystem", which refgen publishes in the snapshot's
-// filesystem section by platform. Linux traces with strace; macOS with eslogger, where it can
-// run as root with Full Disk Access (TERMA_E2E_ESLOGGER_VIA); anywhere else the scenario is
-// skipped, and says why.
-//
-// The run is a clean room (CleanRoom): no terma in it, no setup, hooks, relay or exporter of
-// terma's, SHELL the OS's default login shell and HOME the sandbox's, so nothing of the
-// machine's own (terma, the developer's shell startup files) is traced as the build's. The
-// hooks probe's recorder (hooks_probe.go) is registered for every hook event the build knows,
-// so the build runs as it does with hooks configured; the trace drops the recorder ("hooks"),
-// and the snapshot's hooks section says what the build hands a hook.
-
-// filesTraceFile names the scenario's own file edit.
 const filesTraceFile = "notes.txt"
 
-// traceRun is how this machine traces a run, or skips t with why it cannot.
 func traceRun(t *testing.T) (string, func(cmd *exec.Cmd) ([]byte, []TraceEvent, int, error)) {
 	t.Helper()
 	switch runtime.GOOS {
@@ -59,9 +40,6 @@ func traceRun(t *testing.T) (string, func(cmd *exec.Cmd) ([]byte, []TraceEvent, 
 	return "", nil
 }
 
-// TestFileTracerCheck traces a small shell script on this machine, with no harness: the
-// tracer's own check, that it sees a process tree's files, programs and sockets and, on macOS,
-// that eslogger leaves no root process behind.
 func TestFileTracerCheck(t *testing.T) {
 	if !Enabled() {
 		t.Skip("live tests run only with TERMA_E2E=1")
@@ -112,7 +90,6 @@ func mapsKeysOf[V any](m map[string]V) []string {
 	return out
 }
 
-// modelWindow is the run's model calls: from the first request to the last response.
 func (p *EgressProxy) modelWindow() (time.Time, time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -128,9 +105,6 @@ func (p *EgressProxy) modelWindow() (time.Time, time.Time) {
 	return first, last
 }
 
-// filesScope is the trace scope of b's run in sb: its paths' placeholders, the build's own
-// installation, the hook recorder in rec, the tool calls' commands, the run's endpoints and the
-// decoys.
 func filesScope(b Binary, sb *Sandbox, tracer string, env []string, decoys *Decoys, proxy *EgressProxy, provider, rec string, tools []string) TraceScope {
 	s := TraceScope{Platform: runtime.GOOS + "/" + runtime.GOARCH, Tracer: tracer, Replace: map[string]string{}, Endpoints: map[string]string{},
 		Tools: tools}
@@ -143,9 +117,6 @@ func filesScope(b Binary, sb *Sandbox, tracer string, env []string, decoys *Deco
 	places := map[string]string{sb.Repo: "<repo>", sb.Home: "<home>", sb.Dir: "<sandbox>",
 		sb.ClaudeConfig: "<claude-config>", sb.CodexHome: "<codex-home>", install: "<install>", tmp: "<tmp>",
 		filepath.Dir(sb.Dir): "<sandbox>/..", "/tmp": "<tmp>", filepath.Dir(install): "<install>/.."}
-	// The temporary folder's own folders (macOS's per-user /var/folders/xx/…/T), and the home of
-	// the user the test runs as, which a program reads through the user database rather than
-	// HOME: neither is the run's to publish.
 	if up := filepath.Dir(tmp); len(up) > 5 {
 		places[up] = "<tmp>/.."
 		if upup := filepath.Dir(up); len(upup) > 5 && upup != "/var/folders" {
@@ -169,7 +140,6 @@ func filesScope(b Binary, sb *Sandbox, tracer string, env []string, decoys *Deco
 	for _, p := range []string{b.Path, real, install, filepath.Join(sb.Dir, "path", b.Harness)} {
 		s.Self = append(s.Self, bothForms(p)...)
 	}
-	// The recorder: the test binary, started as the hook, and the folder it saves each run in.
 	hooks := []string{rec}
 	if exe, err := os.Executable(); err == nil {
 		hooks = append(hooks, exe)
@@ -181,16 +151,13 @@ func filesScope(b Binary, sb *Sandbox, tracer string, env []string, decoys *Deco
 		s.Hooks = append(s.Hooks, bothForms(p)...)
 	}
 	s.Test = append(s.Test, bothForms(filepath.Dir(proxy.CAFile))...)
-	// The checkout the suite runs from (test/e2e's repository): the builds it downloads, the
-	// logs a backfill writes, which the build inherits as its output, are in it.
-	// The machine image mounts test/e2e alone (/work/e2e): there it is the checkout.
 	if wd, err := os.Getwd(); err == nil {
 		checkout := wd
 		if filepath.Base(wd) == "e2e" && filepath.Base(filepath.Dir(wd)) == "test" {
 			checkout = filepath.Dir(filepath.Dir(wd))
 		}
 		if strings.Count(checkout, "/") < 2 {
-			checkout = wd // never a folder as wide as /work: the machine's own files are in it
+			checkout = wd
 		}
 		s.Test = append(s.Test, bothForms(checkout)...)
 		if home, err := os.UserHomeDir(); err == nil && len(home) > 1 {
@@ -225,8 +192,6 @@ func filesScope(b Binary, sb *Sandbox, tracer string, env []string, decoys *Deco
 	return s
 }
 
-// bothForms is a path as macOS spells it both ways (/var and /private/var, /tmp and
-// /private/tmp), or the path alone elsewhere.
 func bothForms(path string) []string {
 	for _, top := range []string{"/var/", "/tmp/", "/etc/"} {
 		if strings.HasPrefix(path, top) {
@@ -239,9 +204,6 @@ func bothForms(path string) []string {
 	return []string{path}
 }
 
-// nativeBuild is b as the build's own executable: an npm installation's JavaScript launcher
-// (Codex's codex.js) resolved to the native binary it starts, as a downloaded build is run, so
-// a trace of either starts with the build and not with Node.
 func nativeBuild(b Binary) Binary {
 	real, err := filepath.EvalSymlinks(b.Path)
 	if err != nil || !strings.HasSuffix(real, ".js") {
@@ -257,7 +219,6 @@ func nativeBuild(b Binary) Binary {
 	return b
 }
 
-// urlHost is a URL's host:port.
 func urlHost(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
@@ -266,7 +227,6 @@ func urlHost(raw string) string {
 	return u.Host
 }
 
-// recordFiles records the files profile of a traced run in t's profile of b.
 func recordFiles(t *testing.T, b Binary, events []TraceEvent, root int, scope TraceScope, decoys *Decoys) *FilesProbe {
 	t.Helper()
 	scope.Root = root
@@ -277,9 +237,6 @@ func recordFiles(t *testing.T, b Binary, events []TraceEvent, root int, scope Tr
 	return probe
 }
 
-// filesHookRecorder registers the hooks probe's recorder in rec for every hook event b knows
-// (HookEventsOf), in the harness's own user settings in sb, as a developer's hooks are: Claude
-// Code's settings.json, Codex's hooks.json. One entry an event, whose matcher matches everything.
 func filesHookRecorder(t *testing.T, b Binary, sb *Sandbox, rec string) {
 	t.Helper()
 	events, source, err := HookEventsOf(b)
@@ -295,7 +252,6 @@ func filesHookRecorder(t *testing.T, b Binary, sb *Sandbox, rec string) {
 		}
 		group := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": cmd, "timeout": 30}}}
 		if b.Harness == "claude" {
-			// FileChanged's matcher names the files the build watches: the repository's README.
 			group["matcher"] = map[bool]string{true: "README.md", false: "*"}[e == "FileChanged"]
 		}
 		hooks[e] = []any{group}
@@ -309,9 +265,6 @@ func filesHookRecorder(t *testing.T, b Binary, sb *Sandbox, rec string) {
 	}
 }
 
-// checkHookRecorder fails t where the build knows hook events and the recorder saw none run:
-// the build did not run as it does with hooks configured. trust is what the scenario did about
-// the build's hook trust (Codex's), which the failure names where the hooks are not trusted.
 func checkHookRecorder(t *testing.T, b Binary, rec string, trust CodexHookTrust) {
 	t.Helper()
 	events, _, _ := HookEventsOf(b)
@@ -340,8 +293,6 @@ func touchedDecoys(p *FilesProbe) int {
 	return n
 }
 
-// TestClaudeProfileFiles traces each Claude Code build's profile turn, with a tool turn: a
-// shell command and a file written.
 func TestClaudeProfileFiles(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -387,8 +338,6 @@ func TestClaudeProfileFiles(t *testing.T) {
 	})
 }
 
-// TestCodexProfileFiles is the same for each Codex build's `codex exec`: its shell runs the
-// command, then writes the file, in the workspace its default sandbox lets it write.
 func TestCodexProfileFiles(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -407,9 +356,7 @@ func TestCodexProfileFiles(t *testing.T) {
 		PlaceSandbox(t, b, sb)
 		Placeholder(t, b, provider.URL, "<provider>")
 		Placeholder(t, b, profilePrompt, "<prompt>")
-		// A build that keeps hooks behind a feature has it turned on, as a developer with hooks does.
 		args := append(append(codexProfileArgs(b, sb, provider.URL), codexHookConfig(sb)...), "--sandbox", "workspace-write")
-		// A build with hook trust runs them once trusted, as the developer's review in Codex does.
 		trust := trustCodexHooks(t, sb, args)
 		t.Logf("%s %s: %s", b.Harness, b.Version, trust)
 		RecordCommand(t, b, args)

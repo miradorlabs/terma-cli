@@ -17,19 +17,14 @@ import (
 
 const envKey = "env"
 
-// settingsFile is a Claude Code settings document held as json.RawMessage, so settings terma
-// does not know survive byte-for-byte; only top-level key order is lost.
 type settingsFile struct {
-	path string
-	// writePath is path with symlinks resolved, so the atomic rename does not replace a dotfiles link.
+	path      string
 	writePath string
 	root      map[string]json.RawMessage
 	env       map[string]string
 	existed   bool
-	// symlinked files are emptied to `{}`, never deleted: deleting the target leaves the link dangling.
 	symlinked bool
-	// mode is kept, so a file tighter than 0600 is not loosened.
-	mode fs.FileMode
+	mode      fs.FileMode
 }
 
 func loadSettings(path string) (*settingsFile, error) {
@@ -65,7 +60,6 @@ func loadSettings(path string) (*settingsFile, error) {
 	}
 
 	if err := json.Unmarshal(data, &s.root); err != nil {
-		// A merge into a file terma cannot parse would overwrite settings it cannot see.
 		return nil, fmt.Errorf("parse %s: %w (fix or move the file, then retry)", path, err)
 	}
 
@@ -84,7 +78,6 @@ func (s *settingsFile) merge(env map[string]string) {
 	maps.Copy(s.env, env)
 }
 
-// remove deletes the named keys and reports how many were present.
 func (s *settingsFile) remove(keys []string) int {
 	removed := 0
 	for _, k := range keys {
@@ -96,8 +89,6 @@ func (s *settingsFile) remove(keys []string) int {
 	return removed
 }
 
-// save writes the document back atomically; tighten clamps a permissive mode to 0600 when the
-// file now carries a credential.
 func (s *settingsFile) save(tighten bool) error {
 	if len(s.env) == 0 {
 		delete(s.root, envKey)
@@ -109,7 +100,6 @@ func (s *settingsFile) save(tighten bool) error {
 		s.root[envKey] = encoded
 	}
 
-	// An empty document is removed, except through a symlink, where it is written as `{}`.
 	if len(s.root) == 0 && !s.symlinked {
 		if !s.existed {
 			return nil
@@ -137,8 +127,6 @@ func (s *settingsFile) save(tighten bool) error {
 	return config.WriteFileAtomic(s.writePath, data, mode)
 }
 
-// backup copies the current file alongside itself before the first modification, best effort.
-// replace, set when the current file is not terma's own work, lets it overwrite a stale backup.
 func (s *settingsFile) backup(replace bool) (string, error) {
 	return harness.BackupFile(s.writePath, s.existed, replace)
 }

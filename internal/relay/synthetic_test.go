@@ -15,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 )
 
-// synthetic is an agent the engine has never heard of, known only by its declarations.
 type synthetic struct{}
 
 func (synthetic) Correlation() shape.Correlation {
@@ -26,10 +25,6 @@ func (synthetic) CaptureRules() shape.CaptureRules {
 	return shape.CaptureRules{PromptFields: []string{"synthetic.prompt"}, ToolContentFields: []string{"synthetic.args"}, SafeKeys: []string{"synthetic.turn"}}
 }
 
-// The engine places, redacts and passes records by what an agent declares and nothing
-// else: a session key no agent declares names no session, declared content is withheld
-// under a policy that withholds it, a declared safe key passes, and an undeclared key is
-// dropped and counted.
 func TestRelayFollowsOnlyWhatAgentsDeclare(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -52,7 +47,6 @@ func TestRelayFollowsOnlyWhatAgentsDeclare(t *testing.T) {
 	logs := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{
 		{Attributes: []*commonpb.KeyValue{kv("event.name", "turn"), kv("synthetic.session", "S1"), kv("synthetic.prompt", "secret"),
 			kv("synthetic.args", `{"path":"x"}`), kv("synthetic.turn", "t1"), kv("synthetic.unknown", "who knows")}},
-		// Another agent's session key: unknown here, so the record names no session.
 		{Attributes: []*commonpb.KeyValue{kv("event.name", "turn"), kv("session.id", "S1")}},
 	}}}}}}
 	body, err := proto.Marshal(logs)

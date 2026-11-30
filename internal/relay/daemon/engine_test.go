@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// A relay started before any policy was fetched captures nothing until one is.
 func TestARelayCapturesNothingBeforeTheFirstFetch(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	configDir := t.TempDir()
@@ -37,7 +36,6 @@ func TestARelayCapturesNothingBeforeTheFirstFetch(t *testing.T) {
 	}
 }
 
-// The environment only ever shortens the relay's timings.
 func TestSettingsComeFromTheEnvironment(t *testing.T) {
 	t.Setenv("TERMA_RELAY_HOLD", "3s")
 	t.Setenv("TERMA_RELAY_HEARTBEAT", "-1s")
@@ -52,8 +50,6 @@ func TestSettingsComeFromTheEnvironment(t *testing.T) {
 	}
 }
 
-// Assembling the relay reaches nothing: no policy is fetched until the relay runs and a
-// claim asks.
 func TestTheEngineStartsNothing(t *testing.T) {
 	t.Parallel()
 	d := Deps{
@@ -70,9 +66,6 @@ func TestTheEngineStartsNothing(t *testing.T) {
 	}
 }
 
-// The relay names the home directory of the user it runs as, as it starts: the agents it
-// serves read $HOME too. The platform joins a path written from `~` to it, so it is absolute,
-// through any symlink, and ends in no slash; a $HOME that is no absolute path names none.
 func TestTheEngineNamesTheHomeDirectory(t *testing.T) {
 	target := t.TempDir()
 	link := filepath.Join(t.TempDir(), "home")
@@ -82,7 +75,7 @@ func TestTheEngineNamesTheHomeDirectory(t *testing.T) {
 	resolved, _ := filepath.EvalSymlinks(target)
 	for home, want := range map[string]string{link: resolved, link + "/": resolved, target + "//": resolved, "relative/home": "", "/": ""} {
 		t.Setenv("HOME", home)
-		t.Setenv("USERPROFILE", home) // where Windows keeps it
+		t.Setenv("USERPROFILE", home)
 		got := (Deps{HookPolicy: func() config.Policy { return config.Policy{} }}).Engine(t.Context(), t.TempDir(), &config.Config{}, Settings{}, nil).HomeDir
 		if got != want {
 			t.Errorf("HOME=%q: HomeDir = %q, want %q", home, got, want)
@@ -90,8 +83,6 @@ func TestTheEngineNamesTheHomeDirectory(t *testing.T) {
 	}
 }
 
-// The refresher keeps the profile's selected team fresh even with no key for it, and
-// refreshes each team under that team's own project.
 func TestTheRefresherKeepsTheSelectedTeamFresh(t *testing.T) {
 	t.Parallel()
 	configDir := t.TempDir()
@@ -117,8 +108,6 @@ func TestTheRefresherKeepsTheSelectedTeamFresh(t *testing.T) {
 	}
 }
 
-// A person's profile has no team key, so its selected team, with no policy stored yet (a
-// fresh or cleared state directory), is still refreshed: it is named by the profile alone.
 func TestTheRefresherFindsASelectedTeamWithNoPolicyStored(t *testing.T) {
 	t.Parallel()
 	configDir := t.TempDir()
@@ -130,8 +119,6 @@ func TestTheRefresherFindsASelectedTeamWithNoPolicyStored(t *testing.T) {
 	}
 }
 
-// A team with its key on file and no policy fetched is held, never granted; the relay's refresher finds it at once by its key, and once that fetch is
-// stored the team's records follow its policy.
 func TestAFreshBindingIsHeldUntilTheRelayFetchesItsPolicy(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -174,8 +161,6 @@ func TestAFreshBindingIsHeldUntilTheRelayFetchesItsPolicy(t *testing.T) {
 	}
 }
 
-// A running relay refreshes well inside config.PolicyStaleAfter, so hooks never take its
-// policy for one nothing refreshes.
 func TestARunningRelayKeepsThePolicyFresh(t *testing.T) {
 	t.Parallel()
 	r := Deps{}.Refresher()

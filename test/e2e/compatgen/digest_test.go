@@ -10,13 +10,11 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// A night that brought no census, or none of a harness the catalog censused within the week,
-// is no quiet night: a census that did not run must not read as one that found nothing.
 func TestDigestSaysWhatWasNotCensused(t *testing.T) {
 	now := time.Date(2026, 10, 10, 4, 0, 0, 0, time.UTC)
 	cat := Catalog{Censuses: []Census{
 		{Harness: "codex", Version: "0.162.0", At: now.Add(-24 * time.Hour)},
-		{Harness: "hermes", Version: "0.20.5", At: now.Add(-30 * 24 * time.Hour)}, // aged out
+		{Harness: "hermes", Version: "0.20.5", At: now.Add(-30 * 24 * time.Hour)},
 	}}
 	noCensus, missing, _ := fieldDrift(cat, nil, censusRuns{}, now)
 	if d := (Drift{NoCensus: noCensus, Missing: missing}); !noCensus || d.Quiet() {
@@ -34,17 +32,13 @@ func TestDigestSaysWhatWasNotCensused(t *testing.T) {
 	}
 }
 
-// A surface no build had is said once, with its keys counted, not key by key: a span renamed
-// carries keys the harness already sends. A key new to the harness on it is still a new
-// field. A re-run of the same build reports nothing gone: a key that only comes on an error
-// path would otherwise read as removed.
 func TestDigestSurfacesAndReruns(t *testing.T) {
 	day := time.Date(2026, 10, 9, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
 	mergeFields(&cat, []e2e.FieldRow{
 		field("0.162.0", "traces/old_fn", "code.file.path", "safe", day),
 		field("0.162.0", "traces/old_fn", "busy_ns", "safe", day, e2e.KindNumber),
-		field("0.162.0", "logs/codex.tool_result", "error", "prompt", day), // only on an error path
+		field("0.162.0", "logs/codex.tool_result", "error", "prompt", day),
 	}, nil)
 	tonight := []e2e.FieldRow{
 		field("0.162.0", "traces/new_fn", "code.file.path", "safe", day.Add(24*time.Hour)),
@@ -64,8 +58,6 @@ func TestDigestSurfacesAndReruns(t *testing.T) {
 	}
 }
 
-// A night that reached only a build older than the catalog's newest says so, and is no quiet
-// night: the newest failed to install, or its tests did not run.
 func TestDigestSaysTheNewestWasNotReached(t *testing.T) {
 	day := time.Date(2026, 10, 9, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -77,9 +69,6 @@ func TestDigestSaysTheNewestWasNotReached(t *testing.T) {
 	}
 }
 
-// A night whose census scenarios ran a newer build than any census reached says so, though
-// the build the census did reach is newer than the catalog's: the newest failed before its
-// census was taken.
 func TestDigestSaysTheNewestRunWasNotReached(t *testing.T) {
 	day := time.Date(2026, 10, 9, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -94,16 +83,12 @@ func TestDigestSaysTheNewestRunWasNotReached(t *testing.T) {
 	if hs[0].Unreached != "0.162.0" || d.Quiet() || !strings.Contains(hs[0].headline(), "0.161.0 (0.162.0, run tonight, was not reached; judged against 0.160.0's earlier nights, not censused tonight)") {
 		t.Errorf("unreached %q, quiet %v, headline %q", hs[0].Unreached, d.Quiet(), hs[0].headline())
 	}
-	// The census of the newest build it ran: nothing unreached, but a scenario of it failed,
-	// so its census is partial.
 	_, _, hs = fieldDrift(cat, []e2e.FieldRow{field("0.162.0", "logs/codex.api_request", "model", "safe", night)}, ran, night)
 	if hs[0].Unreached != "" || !hs[0].Partial {
 		t.Errorf("unreached %q, partial %v with the newest censused", hs[0].Unreached, hs[0].Partial)
 	}
 }
 
-// A census a scenario failed before taking whole judges nothing removed: what it did not see
-// it may not have reached. A census every scenario took whole does.
 func TestDigestJudgesNoRemovalFromAPartialCensus(t *testing.T) {
 	day := time.Date(2026, 10, 9, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -130,8 +115,6 @@ func TestDigestJudgesNoRemovalFromAPartialCensus(t *testing.T) {
 	}
 }
 
-// What a harness names is escaped where it is shown: "<" in Slack would start a link, and "|"
-// in a markdown table would end a cell.
 func TestDigestEscapesWhatHarnessesName(t *testing.T) {
 	d := Drift{GeneratedAt: time.Date(2026, 10, 10, 4, 0, 0, 0, time.UTC), Harnesses: []HarnessDrift{{Harness: "codex", Name: "Codex CLI", Version: "1", Previous: "1",
 		Added: []FieldChange{{Surface: "logs/<x|y>", Key: "a&b"}}}}}
@@ -144,8 +127,6 @@ func TestDigestEscapesWhatHarnessesName(t *testing.T) {
 	}
 }
 
-// A harness whose census scenarios ran and took no census is missing, though the catalog
-// never censused it: one that fails before its census every night is no quiet night.
 func TestDigestSaysAnUncensusedHarnessThatRanIsMissing(t *testing.T) {
 	now := time.Date(2026, 10, 10, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -160,8 +141,6 @@ func TestDigestSaysAnUncensusedHarnessThatRanIsMissing(t *testing.T) {
 	}
 }
 
-// A build judged against an older one than the build before says so, on every line that
-// names it.
 func TestTheBuildJudgedAgainstIsNamed(t *testing.T) {
 	h := HarnessDrift{Harness: "codex", Name: "Codex CLI", Version: "0.162.0", Previous: "0.162.0", Since: "0.161.0",
 		Removed: []FieldChange{{Surface: "logs/x", Key: "k"}}}
@@ -175,9 +154,6 @@ func TestTheBuildJudgedAgainstIsNamed(t *testing.T) {
 	}
 }
 
-// A night that censuses two new builds, the older whole and the newer partial, judges the
-// whole one, which would otherwise become the next build's baseline unjudged: a key it no
-// longer sends is reported that night, and not again when the newer build is censused whole.
 func TestTheNewestWholeBuildOfANightIsJudged(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	night := func(i int) time.Time { return day.Add(time.Duration(i) * 24 * time.Hour) }
@@ -203,9 +179,6 @@ func TestTheNewestWholeBuildOfANightIsJudged(t *testing.T) {
 	}
 }
 
-// What the build judged added is said the night it is judged, though the newer build's
-// partial census missed it: a key it adds, withheld, and a surface it renames to. The next
-// night, the newer build censused whole says none of it again.
 func TestWhatTheJudgedBuildAddedIsNew(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	night := func(i int) time.Time { return day.Add(time.Duration(i) * 24 * time.Hour) }
@@ -241,8 +214,6 @@ func TestWhatTheJudgedBuildAddedIsNew(t *testing.T) {
 	}
 }
 
-// What any build the catalog has no census of brings is new the night it comes, whole or
-// partial, judged or not: it all goes into the catalog that night.
 func TestWhatEveryNewBuildBringsIsNew(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var cat Catalog
@@ -266,9 +237,6 @@ func TestWhatEveryNewBuildBringsIsNew(t *testing.T) {
 	}
 }
 
-// Two new builds censused whole in one night are each judged, oldest first, against the one
-// before: a key the first drops is gone in it, and one the first adds and the second drops
-// is new and gone. The next night says none of it again.
 func TestEachNewWholeBuildOfANightIsJudgedInTurn(t *testing.T) {
 	day := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	night := func(i int) time.Time { return day.Add(time.Duration(i) * 24 * time.Hour) }
@@ -303,7 +271,6 @@ func TestEachNewWholeBuildOfANightIsJudgedInTurn(t *testing.T) {
 	}
 }
 
-// A first census a scenario failed for says it is partial: its counts are not the harness's.
 func TestAPartialFirstCensusSaysSo(t *testing.T) {
 	h := HarnessDrift{Name: "Pi", Version: "0.84.2", First: true, Partial: true, Surfaces: 2, Keys: 9}
 	if got := h.headline(); got != "Pi 0.84.2: first census, 2 surfaces, 9 keys, census partial (a scenario failed)" {

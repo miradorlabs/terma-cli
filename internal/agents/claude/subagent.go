@@ -11,11 +11,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// claudeSubagentDir holds launch evidence per (session, agent).
 var claudeSubagentDir = hookrun.AgentStateDir(name, "subagents")
 
-// Claude Code's internal forks mint agent ids and fire SubagentStop without a launch, so only a
-// recorded launch proves delegation (hookrun.Env.RememberSubagent).
 func claudeSubagentPath(dir, sessionID, agentID string) string {
 	return hookrun.SubagentEvidencePath(dir, claudeSubagentDir, sessionID, agentID)
 }
@@ -30,12 +27,10 @@ func knownClaudeSubagent(e hookrun.Env, sessionID, agentID string) bool {
 
 func pruneClaudeSubagents(e hookrun.Env) { e.PruneSubagents(claudeSubagentDir) }
 
-// subagentStart handles SubagentStart; the transcript path and last message are never read.
 func subagentStart(ctx context.Context, env hookrun.Env) error {
 	return claudeSubagent(ctx, env, semconv.TermaSubagentStartEvent)
 }
 
-// subagentStop handles SubagentStop for an agent whose launch terma observed.
 func subagentStop(ctx context.Context, env hookrun.Env) error {
 	return claudeSubagent(ctx, env, semconv.TermaSubagentEndEvent)
 }
@@ -57,7 +52,6 @@ func claudeSubagent(ctx context.Context, env hookrun.Env, name string) error {
 	if name == semconv.TermaSubagentStartEvent {
 		rememberClaudeSubagent(env, in.SessionID, in.AgentID)
 	} else if !knownClaudeSubagent(env, in.SessionID, in.AgentID) {
-		// Internal forks (background summaries, prompt suggestions, /btw) fire it too.
 		return nil
 	}
 	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: claudeTool}, in.AgentID, in.AgentType)
@@ -71,12 +65,8 @@ func claudeSubagent(ctx context.Context, env hookrun.Env, name string) error {
 	return nil
 }
 
-// isClaudeAgentTool reports whether a tool launches a subagent: "Agent", or "Task" in older builds.
 func isClaudeAgentTool(name string) bool { return name == "Agent" || name == "Task" }
 
-// claudeAgentResult is the Agent tool's response as far as terma reads it; the prompt,
-// description and reply have no field, so they are never decoded. The duration stays missing
-// rather than zero when absent.
 type claudeAgentResult struct {
 	Status          string          `json:"status"`
 	AgentID         string          `json:"agentId"`
@@ -85,8 +75,6 @@ type claudeAgentResult struct {
 	TotalDurationMs json.RawMessage `json:"totalDurationMs"`
 }
 
-// claudeSubagentCall records the Agent tool call that launched a subagent: the only hook naming its
-// model and, when the parent waited, how long the run took.
 func claudeSubagentCall(e hookrun.Env, r *hookrun.Repo, in *claudeHookInput) {
 	var res claudeAgentResult
 	if len(in.ToolResponse) == 0 || json.Unmarshal(in.ToolResponse, &res) != nil {
@@ -99,7 +87,6 @@ func claudeSubagentCall(e hookrun.Env, r *hookrun.Repo, in *claudeHookInput) {
 	}
 	rememberClaudeSubagent(e, in.SessionID, res.AgentID)
 	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: claudeTool}, res.AgentID, cmp.Or(res.AgentType, in.ToolInput.SubagentType))
-	// A subagent can launch one of its own; the hook then names the launching agent, the new one's parent.
 	if session.ValidID(in.AgentID) && in.AgentID != res.AgentID {
 		attrs[semconv.TermaAgentParentIDKey] = in.AgentID
 	}

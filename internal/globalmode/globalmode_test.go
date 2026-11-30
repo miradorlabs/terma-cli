@@ -27,7 +27,6 @@ func sandbox(t *testing.T) (Machine, string) {
 	return m, hooks
 }
 
-// A covered agent's machine-wide hooks are written, and removed again.
 func TestMachineWideHooksComeAndGo(t *testing.T) {
 	m, hooks := sandbox(t)
 	changed, err := m.ApplyUserHooks([]string{"fake"}, true)
@@ -46,9 +45,6 @@ func TestMachineWideHooksComeAndGo(t *testing.T) {
 	}
 }
 
-// An agent's hooks file kept in a dotfiles repository behind a symlink is written through:
-// the hooks land in the target and the link stays, and removing them keeps it too, even
-// when they were all the file held (#118).
 func TestMachineWideHooksWriteThroughASymlinkedFile(t *testing.T) {
 	for _, seed := range []string{`{"theme":"dark"}`, `{}`} {
 		t.Run(seed, func(t *testing.T) {
@@ -91,8 +87,6 @@ func TestMachineWideHooksWriteThroughASymlinkedFile(t *testing.T) {
 	}
 }
 
-// Apply and Remove touch git's configuration not at all: the commit hooks live in each
-// repository an agent works in (internal/repohooks), never in a hooks path.
 func TestSetupLeavesGitsConfigurationAlone(t *testing.T) {
 	m, _ := sandbox(t)
 	gitconfig := filepath.Join(t.TempDir(), "gitconfig")
@@ -123,8 +117,6 @@ func TestSetupLeavesGitsConfigurationAlone(t *testing.T) {
 	}
 }
 
-// An agent this build does not offer on this system keeps its hooks file as it is, even
-// when removing: a home directory shared with another system holds that system's hooks.
 func TestUnsupportedAgentsHooksAreLeftAlone(t *testing.T) {
 	m, hooks := sandbox(t)
 	if _, err := m.ApplyUserHooks([]string{"fake"}, true); err != nil {
@@ -141,8 +133,6 @@ func TestUnsupportedAgentsHooksAreLeftAlone(t *testing.T) {
 	}
 }
 
-// An agent with several hooks files has each written, and each named; removal takes
-// terma's hooks out of every one and keeps what else a file holds.
 func TestMachineWideHooksInEveryFile(t *testing.T) {
 	m, hooks := sandbox(t)
 	other := filepath.Join(t.TempDir(), "client", "config", "hooks.json")
@@ -175,8 +165,6 @@ func TestMachineWideHooksInEveryFile(t *testing.T) {
 	}
 }
 
-// A plan that changes nothing can still carry a note, saying why a file was left out: setup
-// reports it.
 func TestMachineWideHooksReportANoteWithNoChange(t *testing.T) {
 	m, hooks := sandbox(t)
 	fake := agentstest.UserHooked{ID: "fake", Label: "fake-cli", Path: hooks, LeftOut: "left the file out"}

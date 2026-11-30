@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// matchKind says how to resolve one kind of named thing and how to word a failed match.
 type matchKind[T any] struct {
 	noun  string
 	title string
@@ -30,7 +29,6 @@ var organizationKind = matchKind[organization]{
 	name:  func(o organization) string { return o.Name },
 }
 
-// labels omits redundant IDs while keeping identically named choices distinct.
 func (k matchKind[T]) labels(items []T) map[string]string {
 	counts := map[string]int{}
 	for _, item := range items {
@@ -48,11 +46,8 @@ func (k matchKind[T]) labels(items []T) map[string]string {
 	return labels
 }
 
-// maxListedChoices bounds the candidates a "no match" error names.
 const maxListedChoices = 10
 
-// index resolves query by id, then exact name, then unique case-insensitive prefix; an
-// ambiguous prefix is an error rather than a guess.
 func (k matchKind[T]) index(items []T, query string) (int, error) {
 	query = strings.TrimSpace(query)
 	for i := range items {
@@ -77,7 +72,6 @@ func (k matchKind[T]) index(items []T, query string) (int, error) {
 	case 1:
 		return matches[0], nil
 	case 0:
-		// The candidates themselves, so no listing command is needed to find the right one.
 		labels := k.labels(items)
 		names := make([]string, 0, len(items))
 		for _, item := range items {
@@ -99,7 +93,6 @@ func (k matchKind[T]) index(items []T, query string) (int, error) {
 	}
 }
 
-// noMatchError is a query that names none of the items, as opposed to several.
 type noMatchError string
 
 func (e noMatchError) Error() string { return string(e) }
@@ -112,7 +105,6 @@ func (k matchKind[T]) match(items []T, query string) (*T, error) {
 	return &items[i], nil
 }
 
-// pick prompts for one of items, resolving a typed name exactly as the argument would.
 func (k matchKind[T]) pick(cmd *cobra.Command, items []T, row func(T) pickRow) (*T, error) {
 	rows := make([]pickRow, 0, len(items))
 	for _, item := range items {

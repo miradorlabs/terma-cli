@@ -15,27 +15,18 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// Publishing: the run's snapshots merged into the published tree at out (docs/models), each
-// model's timeline grown by what changed since the run before, its notes made again, and the
-// index and feed written.
-
-// maxRecent is how many events recent.json keeps.
 const maxRecent = 200
 
-// probeParallel is how many models are probed at once.
 const probeParallel = 4
 
-// validID is what a model id must be to name a folder: a letter or digit, then letters, digits
-// and . _ -, never "..".
 var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// published is what the tree at out held before the run.
 type published struct {
 	snaps     map[string]*Snapshot
 	timelines map[string]*Timeline
 	notes     map[string]*Notes
 	recent    []RecentEvent
-	vendors   map[string]bool // vendors with a model published
+	vendors   map[string]bool
 }
 
 func readPublished(out string) (*published, error) {
@@ -80,8 +71,6 @@ func readPublished(out string) (*published, error) {
 	return p, nil
 }
 
-// normalizeFacts gives facts read back from JSON the types a run makes: counts int64, lists of
-// words []string, maps of ids map[string]string.
 func normalizeFacts(f map[string]any) {
 	for k, v := range f {
 		switch x := v.(type) {
@@ -103,14 +92,11 @@ func normalizeFacts(f map[string]any) {
 	}
 }
 
-// result is a run's published state, for announcements.
 type result struct {
 	snaps    map[string]*Snapshot
 	notes    map[string]*Notes
-	new      []string // models first listed this run
+	new      []string
 	vendored map[string]bool
-	// observed are the models this run's probes observed: the plain request answered, or refused
-	// as the model's.
 	observed []string
 }
 
@@ -138,8 +124,6 @@ func publish(out string, r *run, prev *published, uses map[string][]HarnessUse, 
 		snaps[id] = s
 	}
 	var observed []string
-	// Probes, where a key is configured and the run asks for them (probe says which), a few
-	// models at a time: each model's cases run one after another.
 	if probe != nil {
 		var todo []*Snapshot
 		for _, id := range sortedKeys(snaps) {
@@ -151,8 +135,6 @@ func publish(out string, r *run, prev *published, uses map[string][]HarnessUse, 
 		probed := make([]*Probes, len(todo))
 		var wg sync.WaitGroup
 		sem := make(chan struct{}, probeParallel)
-		// A vendor that refused its key once this run (revoked, out of credit) is not asked again
-		// for its other models: each would be refused the same.
 		var mu sync.Mutex
 		refused := map[string]string{}
 		for i, s := range todo {
@@ -177,12 +159,9 @@ func publish(out string, r *run, prev *published, uses map[string][]HarnessUse, 
 		wg.Wait()
 		keyWide(todo, probed)
 		for _, v := range sortedKeys(refused) {
-			// A GitHub workflow command, so the run shows it: the key needs someone.
 			fmt.Printf("::warning::%s refused the reference's key, its models not probed this run: %s\n", v, refused[v])
 		}
 		for i, p := range probed {
-			// Observed: the plain request answered, and the key not refused partway (the rest is
-			// due again next run).
 			if p != nil && !p.unanswered["baseline"] && !p.keyRefused {
 				observed = append(observed, todo[i].ID)
 			}
@@ -195,9 +174,6 @@ func publish(out string, r *run, prev *published, uses map[string][]HarnessUse, 
 			if s.API == nil {
 				s.API = &API{}
 			}
-			// What this run did not observe keeps what was observed before, and probes that saw what
-			// the ones before saw are kept whole, their time included: a run that only confirms them
-			// changes no file.
 			p.At = r.now
 			for _, e := range p.Errors {
 				fmt.Fprintf(os.Stderr, "modelref: %s: not observed: %s\n", s.ID, e)
@@ -233,16 +209,11 @@ func publish(out string, r *run, prev *published, uses map[string][]HarnessUse, 
 		}
 		if step != nil {
 			tl.Steps = append([]Step{*step}, tl.Steps...)
-			// A step that only follows from changes elsewhere (a site-wide edit of the vendor's
-			// pages, a new model that counts tokens the same) touches many models at once: it stays
-			// on each model's timeline, out of the feed.
 			if !incidental(step.Changes) {
 				recent = append([]RecentEvent{{At: r.now, Model: id, Vendor: s.Vendor, Name: s.Name, Event: step.Event,
 					Changes: len(step.Changes), Highlights: highlights(step.Changes, 3)}}, recent...)
 			}
 		}
-		// A vendor's changelog not read this run (an outage, or a run of other vendors) keeps the
-		// entries the notes had of it.
 		var named []ChangelogEntry
 		if log, ok := changelogs[s.Vendor]; ok {
 			named = mentions(log, s.ID, s.Name)
@@ -284,8 +255,6 @@ func publish(out string, r *run, prev *published, uses map[string][]HarnessUse, 
 	if len(recent) > maxRecent {
 		recent = recent[:maxRecent]
 	}
-	// As of the newest change on any timeline (the feed leaves some out): a run that changed
-	// nothing writes the same bytes.
 	asOf := time.Time{}
 	for _, e := range entries {
 		if e.LastChange != nil && e.LastChange.At.After(asOf) {
@@ -313,9 +282,6 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
-// keyWide drops the probes of a vendor whose every probed model, two or more, was refused as
-// unavailable in one run: that is the key's doing (its access changed, the vendor's error for a
-// key problem), not every model at once, and what the probes saw before stands.
 func keyWide(todo []*Snapshot, probed []*Probes) (dropped int) {
 	type count struct{ probed, unavailable int }
 	by := map[string]*count{}
@@ -343,8 +309,6 @@ func keyWide(todo []*Snapshot, probed []*Probes) (dropped int) {
 	return dropped
 }
 
-// incidental says every change is to the text of the vendor's pages, or to which other models
-// count tokens the same.
 func incidental(changes []refdiff.Change) bool {
 	for _, c := range changes {
 		if c.Category != "docs" && !(len(c.Path) >= 2 && c.Path[0] == "api" && c.Path[1] == "tokenizer_like") {
@@ -354,17 +318,13 @@ func incidental(changes []refdiff.Change) bool {
 	return len(changes) > 0
 }
 
-// timelineSteps is how many steps timeline.json holds, and each archive at most: the newest
-// steps, which a model's page reads, in one bounded file, and every older one in a file of its own.
 const timelineSteps = 25
 
-// readTimelineFiles is a model's whole timeline: timeline.json's steps, then its archives'.
 func readTimelineFiles(dir string) (*Timeline, error) {
 	var t Timeline
 	if err := readOptional(filepath.Join(dir, "timeline.json"), &t); err != nil {
 		return nil, err
 	}
-	// Archives count from the oldest: the newest archive's steps follow timeline.json's.
 	for i := len(t.Archives) - 1; i >= 0; i-- {
 		var a Timeline
 		if err := readOptional(filepath.Join(dir, t.Archives[i].File), &a); err != nil {
@@ -376,23 +336,20 @@ func readTimelineFiles(dir string) (*Timeline, error) {
 	return &t, nil
 }
 
-// writeTimelineFiles writes t's newest steps (at most per) to timeline.json, and the older ones
-// to timeline-1.json, timeline-2.json and on, per steps each counted from the oldest, so a full
-// archive's steps never move; an archive no longer needed is removed.
 func writeTimelineFiles(dir string, t Timeline, per int) error {
 	head, older := t, []Step(nil)
 	if len(t.Steps) > per {
 		head.Steps, older = t.Steps[:per], slices.Clone(t.Steps[per:])
 	}
 	head.Archives = nil
-	slices.Reverse(older) // oldest first
+	slices.Reverse(older)
 	n := 0
 	for len(older) > 0 {
 		n++
 		chunk := older[:min(per, len(older))]
 		older = older[len(chunk):]
 		steps := slices.Clone(chunk)
-		slices.Reverse(steps) // newest first, as every timeline lists them
+		slices.Reverse(steps)
 		name := fmt.Sprintf("timeline-%d.json", n)
 		head.Archives = append(head.Archives, TimelineArchive{File: name, First: chunk[0].At, Last: chunk[len(chunk)-1].At, Steps: len(chunk)})
 		if err := writeJSON(filepath.Join(dir, name), Timeline{SchemaVersion: t.SchemaVersion, ID: t.ID, Steps: steps}); err != nil {
@@ -411,8 +368,6 @@ func writeTimelineFiles(dir string, t Timeline, per int) error {
 	return writeJSON(filepath.Join(dir, "timeline.json"), head)
 }
 
-// notes are a model's release notes: what its vendor says is new, its changelog's entries that
-// name it (named), and what differs from the model before it.
 func notes(s, before *Snapshot, named []ChangelogEntry, names map[string]string) *Notes {
 	n := &Notes{SchemaVersion: schemaVersion, ID: s.ID, Changelog: named,
 		Changes: []refdiff.Change{}, Highlights: []string{}}
@@ -425,8 +380,6 @@ func notes(s, before *Snapshot, named []ChangelogEntry, names map[string]string)
 	}
 	n.Predecessor = &before.ID
 	for _, c := range compare(noteView(before), noteView(s), names) {
-		// A fact one of the two has no source for is unknown there, not new or gone; and a
-		// refusal's wording differing between two models is no news of either.
 		if c.Category == "facts" && len(c.Path) == 2 && c.Op != "changed" {
 			continue
 		}
@@ -445,8 +398,6 @@ func notes(s, before *Snapshot, named []ChangelogEntry, names map[string]string)
 	return n
 }
 
-// launch are the entries of a model's changelog mentions under the oldest date: the ones that
-// announced it.
 func launch(entries []ChangelogEntry) []ChangelogEntry {
 	oldest := ""
 	for _, e := range entries {
@@ -463,7 +414,6 @@ func launch(entries []ChangelogEntry) []ChangelogEntry {
 	return out
 }
 
-// noteTitle says a difference from the model before as news of this one.
 func noteTitle(c refdiff.Change, before *Snapshot) string {
 	p := c.Path
 	if c.Category == "api" && len(p) == 5 && p[2] == "params" && p[4] == "accepted" {
@@ -478,8 +428,6 @@ func noteTitle(c refdiff.Change, before *Snapshot) string {
 	return title(c, nil)
 }
 
-// highlights are the n changes most worth a headline: the ones that break a caller first, then
-// facts, then the API, then the rest; text changes of pages last.
 func highlights(changes []refdiff.Change, n int) []string {
 	rank := func(c refdiff.Change) int {
 		r := map[string]int{"breaking": 0, "notable": 10, "informational": 20}[c.Impact]
@@ -562,8 +510,6 @@ func deref(s *string) string {
 	return *s
 }
 
-// writeJSON writes v, indented, with a trailing newline, creating its folder; HTML is not
-// escaped, so the published text reads as the vendor wrote it.
 func writeJSON(path string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

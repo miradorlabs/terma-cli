@@ -6,22 +6,13 @@ import (
 	"time"
 )
 
-// Lifecycles: when a vendor says a model goes away, and what to use instead. OpenAI's
-// deprecations page lists each deprecation under the day it was announced, with a table of
-// shutdown dates, models and replacements; Google's lists every Gemini model in Markdoc tables,
-// current, preview and deprecated, each with its release date, its shutdown date and its
-// replacement. Neither decides which models the reference follows: they say more of the ones it
-// does.
-
 const factReplacement = "replacement"
 
-// openAIDeprecations reads OpenAI's deprecations page.
 func openAIDeprecations(text, url string, now time.Time) []observation {
 	var out []observation
 	announced := ""
 	for l := range strings.SplitSeq(text, "\n") {
 		if level, h := heading(l); level == 3 {
-			// "### 2026-11-10: GPT Image 2"
 			announced = isoDate(strings.SplitN(h, ":", 2)[0])
 		}
 		if !strings.HasPrefix(strings.TrimSpace(l), "|") {
@@ -34,7 +25,7 @@ func openAIDeprecations(text, url string, now time.Time) []observation {
 		row := rows[0]
 		shutdown := isoDate(row[0])
 		if shutdown == "" {
-			continue // the header row
+			continue
 		}
 		for _, id := range codeSpans(row[1]) {
 			f := map[string]any{factRetiresAt: shutdown, factStatus: lifecycle(shutdown, now)}
@@ -46,7 +37,6 @@ func openAIDeprecations(text, url string, now time.Time) []observation {
 	return out
 }
 
-// lifecycle is a deprecated model's status: retired once its shutdown date has passed.
 func lifecycle(shutdown string, now time.Time) string {
 	if shutdown <= now.Format(time.DateOnly) {
 		return "retired"
@@ -56,9 +46,6 @@ func lifecycle(shutdown string, now time.Time) string {
 
 var reMarkdocTable = regexp.MustCompile(`(?s)\{% table %\}(.*?)\{% /table %\}`)
 
-// googleDeprecations reads Google's deprecations page: under a "Preview models" heading a
-// model is in preview, under "Deprecated models" deprecated (retired past its shutdown date),
-// under a family's own heading current.
 func googleDeprecations(text, url string, now time.Time) []observation {
 	var out []observation
 	status := "active"
@@ -118,7 +105,6 @@ func googleDeprecations(text, url string, now time.Time) []observation {
 	return out
 }
 
-// markdocRows are a Markdoc table's rows ("---" between them), each its "* " cells.
 func markdocRows(body string) [][]string {
 	var rows [][]string
 	for _, part := range strings.Split(body, "\n  ---") {

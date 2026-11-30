@@ -7,7 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/agentstest"
 )
 
-// gatedAgent runs its machine-wide hooks only once trusted.
 type gatedAgent struct {
 	agentstest.Agent
 	present, trusted bool
@@ -18,8 +17,6 @@ func (g gatedAgent) UserHooksTrusted() (bool, bool, error) {
 	return g.present, g.trusted, nil
 }
 
-// Machine-wide hooks an agent skips warn, as a repository's untrusted ones do; an agent
-// with none, or one the developer does not use, adds no line at all.
 func TestUserHooksCheckWarnsWhenAnAgentSkipsThem(t *testing.T) {
 	t.Parallel()
 	reg := agents.New(gatedAgent{Agent: agentstest.Agent{ID: "gated"}, present: true})

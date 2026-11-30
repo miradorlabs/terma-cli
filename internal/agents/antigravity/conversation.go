@@ -14,60 +14,35 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// antigravityConversation is one hook's hold of a conversation's calls state, under its lock,
-// taken once per hook (the package comment says where it fits): how far the transcript was
-// read, the batch being read, and the clock every event of the conversation is stamped from.
-// A hook that cannot have the lock sends what it sends without it, at the real time, and no
-// content.
 type antigravityConversation struct {
-	// Fixed for the hook: its environment, the checkout it ran in, and its payload.
 	e  hookrun.Env
 	r  *hookrun.Repo
 	in *antigravityHookInput
 
-	// The conversation's saved state, read and written under its lock. held is that the lock
-	// is held and state is the conversation's; path is the state's file.
-	held   bool
-	unlock func()
-	path   string
-	state  antigravityCallState
-	// began is a state that begins (see turn.go); before is the state as loaded, to save it
-	// only when it changed; created is that there was no state file.
+	held    bool
+	unlock  func()
+	path    string
+	state   antigravityCallState
 	began   bool
 	before  []byte
 	created bool
 
-	// This hook's scratch, gone with it.
-	// content is the content the hook may attach, worked out once (contentFor).
 	content *antigravityContent
-	// paths judges the paths the hook meets.
-	paths *antigravityPaths
-	// call is the tool call a PostToolUse spools, and its time.
-	call antigravityOwnCall
+	paths   *antigravityPaths
+	call    antigravityOwnCall
 }
 
-// antigravityOwnCall is the tool call a PostToolUse spools, and its time. The hook reads the
-// transcript before it spools the call, and the read may meet the call's own result, the
-// GENERIC line at the call's step: the call's time is then stamped just before that result's,
-// so a result never sorts before its call. The model call that asked for the tool sorts
-// before both.
 type antigravityOwnCall struct {
-	// step is the call's step, -1 for no call.
 	step int64
-	// at is the call's time once stamped, zero before.
-	at time.Time
+	at   time.Time
 }
 
-// meet is the read reaching a GENERIC line at step: the call's own result, the first time,
-// stamps the call's time with stamp.
 func (o *antigravityOwnCall) meet(step int64, stamp func() time.Time) {
 	if step == o.step && o.at.IsZero() {
 		o.at = stamp()
 	}
 }
 
-// time is the call's time: the one stamped before its result when the read met that, else
-// next's.
 func (o *antigravityOwnCall) time(next func() time.Time) time.Time {
 	if !o.at.IsZero() {
 		return o.at
@@ -75,9 +50,6 @@ func (o *antigravityOwnCall) time(next func() time.Time) time.Time {
 	return next()
 }
 
-// openAntigravityConversation takes the conversation's lock, waiting up to
-// antigravityCallLockWait for another of its hooks, and loads its calls state. Without a
-// transcript of agy's shape, a spool or a safe id, it holds nothing.
 func openAntigravityConversation(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *antigravityHookInput) *antigravityConversation {
 	c := &antigravityConversation{e: e, r: r, in: in, call: antigravityOwnCall{step: -1}, paths: newAntigravityPaths(e, r)}
 	transcript := antigravityTranscript(in)
@@ -98,8 +70,6 @@ func openAntigravityConversation(ctx context.Context, e hookrun.Env, r *hookrun.
 		return c
 	}
 	c.held, c.unlock = true, unlock
-	// A state that begins passes what the transcript already holds (see turn.go), and keeps
-	// no taint or clock of an older one.
 	c.state = antigravityCallState{Step: -1}
 	b, readErr := os.ReadFile(c.path)
 	c.created = os.IsNotExist(readErr)
@@ -114,9 +84,6 @@ func openAntigravityConversation(ctx context.Context, e hookrun.Env, r *hookrun.
 	return c
 }
 
-// stamp is the time an event of the conversation leaves with: t, raised to 1 ms past the
-// last time stamped when it is not already later, so the conversation's events sort in the
-// order its hooks stamp them. Without the lock it is t.
 func (c *antigravityConversation) stamp(t time.Time) time.Time {
 	if !c.held {
 		return t
@@ -129,20 +96,15 @@ func (c *antigravityConversation) stamp(t time.Time) time.Time {
 	return time.UnixMilli(ms).UTC()
 }
 
-// now is stamp at the hook's real time.
 func (c *antigravityConversation) now() time.Time { return c.stamp(c.e.Time()) }
 
-// at is env with its clock set to the next stamped time, for the hookrun helpers that spool
-// at env.Time().
 func (c *antigravityConversation) at(env hookrun.Env) hookrun.Env {
 	env.Now = c.now()
 	return env
 }
 
-// callTime is the time of the call this PostToolUse spools (antigravityOwnCall).
 func (c *antigravityConversation) callTime() time.Time { return c.call.time(c.now) }
 
-// contentFor is the content this hook may attach, worked out once.
 func (c *antigravityConversation) contentFor() antigravityContent {
 	if c.content == nil {
 		content := antigravityContentFor(c.e, c.r, c.in, c.paths)
@@ -151,22 +113,15 @@ func (c *antigravityConversation) contentFor() antigravityContent {
 	return *c.content
 }
 
-// refuses reports whether the content of a call of tool name with these arguments is refused
-// (antigravityPaths.refuses), a relative path judged from the conversation's cwd: the hook
-// judges its own call by it, and the transcript's reader every call a call line asks for.
 func (c *antigravityConversation) refuses(name string, args json.RawMessage) bool {
 	return c.paths.refuses(c.e.Cwd, name, args)
 }
 
-// close saves the state, when it changed or began, and lets the lock go. A hook defers it
-// once, as it opens the conversation.
 func (c *antigravityConversation) close() {
 	if !c.held {
 		return
 	}
 	defer c.unlock()
-	// A state that began is saved even unchanged: a subagent's first hook runs before its
-	// transcript exists, and the next must not begin again past the subagent's first call.
 	if b, err := json.Marshal(c.state); err == nil && (c.began || !bytes.Equal(b, c.before)) {
 		if err := hookrun.WriteState(c.path, b); err != nil {
 			c.e.Logf("antigravity calls state: %v", err)

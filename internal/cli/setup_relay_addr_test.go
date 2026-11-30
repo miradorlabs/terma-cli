@@ -9,7 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 )
 
-// --relay-addr records a loopback host:port for the relay and refuses anything else.
 func TestMoveRelayTakesOnlyALoopbackAddress(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	for _, bad := range []string{"0.0.0.0:4319", "192.168.1.5:4319", "4319", "example.com:4319", "127.0.0.1:", "127.0.0.1:0", "127.0.0.1:abc", "127.0.0.1:70000"} {

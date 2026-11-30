@@ -12,10 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/prompt"
 )
 
-// chooseSetupTeams asks which teams this machine sends to, personal among them. A developer
-// whose only team is personal is asked nothing, and personal is ticked; --org and --team
-// have already named the teams. A first setup offers every team ticked, a re-run the teams
-// ticked now; with --yes or no terminal that offer is taken as it stands.
 func (app *App) chooseSetupTeams(cmd *cobra.Command, disc *setupDiscovery, assumeYes bool) error {
 	if disc.scoped || !slices.ContainsFunc(disc.teams, func(dt discoveredTeam) bool { return !dt.team.Personal }) {
 		return nil
@@ -31,7 +27,6 @@ func (app *App) chooseSetupTeams(cmd *cobra.Command, disc *setupDiscovery, assum
 	}
 	if !assumeYes && canAsk() {
 		form := &prompt.Form{Title: teamPickerTitle}
-		// Personal heads the list; the organizations follow under their headings.
 		solo := func(dt discoveredTeam) bool {
 			return dt.team.Personal && !slices.ContainsFunc(disc.teams, func(o discoveredTeam) bool {
 				return o.team.OrganizationID == dt.team.OrganizationID && o.team.TeamID != dt.team.TeamID

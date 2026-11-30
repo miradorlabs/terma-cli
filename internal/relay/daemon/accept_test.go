@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// An exporter the relay accepted just before it stopped is answered, even though its
-// request arrives after the stop began: it would never resend a dropped one.
 func TestAStoppingRelayAnswersWhatItAccepted(t *testing.T) {
 	stateDir, _, _ := setUpRelay(t)
 	addr := freeAddr(t)
@@ -36,8 +34,6 @@ func TestAStoppingRelayAnswersWhatItAccepted(t *testing.T) {
 	}
 	defer func() { _ = conn.Close() }()
 
-	// Wait until the relay's server has actually accepted conn (StateNew), not merely queued
-	// in the OS TCP backlog.
 	want := conn.LocalAddr().String()
 	deadline := time.After(5 * time.Second)
 	for {
@@ -52,8 +48,6 @@ func TestAStoppingRelayAnswersWhatItAccepted(t *testing.T) {
 	}
 isAccepted:
 	r.cancel()
-	// Wait until the listener is closed (new dials fail), proving shutdown is underway before
-	// we send the request, without burning a fixed sleep out of newRequestWait.
 	for stopDeadline := time.Now().Add(5 * time.Second); time.Now().Before(stopDeadline); time.Sleep(5 * time.Millisecond) {
 		probe, perr := net.DialTimeout("tcp", addr, 50*time.Millisecond)
 		if perr != nil {
@@ -78,8 +72,6 @@ isAccepted:
 	<-r.done
 }
 
-// StateActive fires in net/http before Server.shuttingDown is checked: fresh must keep
-// waiting across StateActive until the wrapped handler is entered (or the conn closes).
 func TestFreshHoldsAcrossStateActiveUntilHandlerEntry(t *testing.T) {
 	t.Parallel()
 	var f fresh
@@ -113,8 +105,6 @@ func TestFreshHoldsAcrossStateActiveUntilHandlerEntry(t *testing.T) {
 	}
 }
 
-// A service relay stopped after teardown removed its token is not restarted, however it
-// was stopped.
 func TestAServiceRelayStoppedWithoutItsTokenStaysStopped(t *testing.T) {
 	t.Parallel()
 	stateDir, _, token := setUpRelay(t)

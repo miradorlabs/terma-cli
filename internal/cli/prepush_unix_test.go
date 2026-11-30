@@ -16,8 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// The pre-push hook terma installs, run by a real git push, reports the push once git
-// has exited, from a detached terma, without holding the push up.
 func TestARealPushIsReportedByTheInstalledHook(t *testing.T) {
 	bin := termaBinary(t)
 	configDir, stateDir := t.TempDir(), t.TempDir()
@@ -71,7 +69,6 @@ func TestARealPushIsReportedByTheInstalledHook(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	// The record is gone once reported.
 	deadline = time.Now().Add(10 * time.Second)
 	for {
 		entries, _ := os.ReadDir(filepath.Join(stateDir, hookrun.PushesDir))

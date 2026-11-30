@@ -7,8 +7,6 @@ import (
 	"io"
 )
 
-// The core's tests drive sessions through Extension, the one handler set the core owns;
-// editFile translates a tool_input.file_path payload into the extension's shape.
 var testAgent = Extension{Tool: "claude-code"}
 
 func startSession(ctx context.Context, env Env) error { return testAgent.sessionStart(ctx, env) }

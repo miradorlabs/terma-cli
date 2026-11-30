@@ -36,9 +36,6 @@ func countTraces(msg *tracepb.TracesData) int {
 	return n
 }
 
-// filterSupplementalLogs keeps only supplemental terma-scoped log records allowed under the
-// destination team's content policy: prompts/replies/titles require prompts=true; structural
-// metadata (session starts, file touches) leave under any policy; unknown kinds fail closed.
 func filterSupplementalLogs(msg *logspb.LogsData, prompts, toolContent bool) {
 	allowed := func(lr *logspb.LogRecord) bool {
 		switch lr.GetEventName() {
@@ -73,8 +70,6 @@ func filterSupplementalLogs(msg *logspb.LogsData, prompts, toolContent bool) {
 	msg.ResourceLogs = keptRL
 }
 
-// TrimTracesAfter drops trace spans newer than maxRecordTime when resuming a modified
-// transcript and returns the number of spans kept.
 func TrimTracesAfter(msg *tracepb.TracesData, maxRecordTime time.Time) int {
 	if msg == nil {
 		return 0
@@ -125,9 +120,6 @@ func spanEndTime(sp *tracepb.Span) time.Time {
 	return time.Time{}
 }
 
-// AddTraces appends one prepared TracesData batch, flushing completed /v1/traces chunks
-// whenever adding a span would take a non-empty chunk past target, or past maxBytes.
-// Returns *PermanentError if a single span cannot fit in maxBytes.
 func (w *ChunkWriter) AddTraces(batch *tracepb.TracesData) error {
 	if batch == nil {
 		return nil
@@ -138,7 +130,6 @@ func (w *ChunkWriter) AddTraces(batch *tracepb.TracesData) error {
 	return w.traces.add(batch)
 }
 
-// AddPrepared appends both traces and logs from a PreparedSegment into w.
 func (w *ChunkWriter) AddPrepared(seg PreparedSegment) error {
 	if seg.Traces != nil {
 		if err := w.AddTraces(seg.Traces); err != nil {

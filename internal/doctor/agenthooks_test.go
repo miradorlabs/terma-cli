@@ -14,7 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// versioned is a hooks-only agent that reports its installed version.
 type versioned struct {
 	agentstest.UserHooked
 	version string
@@ -22,7 +21,6 @@ type versioned struct {
 
 func (v versioned) DetectedVersion(context.Context) string { return v.version }
 
-// binary writes an executable stand-in for terma at path.
 func binary(t *testing.T, path string) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -34,10 +32,6 @@ func binary(t *testing.T, path string) string {
 	return path
 }
 
-// An agent that reports through its hooks alone is recorded only while they are there:
-// doctor fails a chosen one whose hooks are gone or name a terma that is not there, accepts
-// another path to this same terma, warns of hooks that run another terma, and says nothing
-// of one the developer did not choose.
 func TestAgentHooksCheck(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -79,7 +73,6 @@ func TestAgentHooksCheck(t *testing.T) {
 	check(Pass, "fake 1.5.15")
 
 	if runtime.GOOS != "windows" {
-		// Another path to this terma, as a second symlink or an install directory makes.
 		link := filepath.Join(t.TempDir(), "terma")
 		if err := os.Symlink(exe, link); err != nil {
 			t.Fatal(err)
@@ -101,8 +94,6 @@ func TestAgentHooksCheck(t *testing.T) {
 	check(Fail, "hooks.json")
 }
 
-// An agent with several hooks files has its hooks in place only when every file has them:
-// one file without them fails, naming that file alone.
 func TestAgentHooksCheckEveryFile(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

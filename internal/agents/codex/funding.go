@@ -19,9 +19,6 @@ import (
 
 const codexTailLimit = 1 << 20
 
-// oauthAccountID returns the ChatGPT account id when auth.json's route is the
-// subscription (auth_mode "chatgpt", no OPENAI_API_KEY in the file). A shell
-// OPENAI_API_KEY alone does not authenticate Codex, so it does not suppress this.
 func oauthAccountID() (string, bool) {
 	home, err := codexHome()
 	if err != nil {
@@ -35,7 +32,6 @@ func oauthAccountID() (string, bool) {
 	if json.Unmarshal(doc["OPENAI_API_KEY"], &apiKey) == nil && apiKey != "" {
 		return "", false
 	}
-	// An absent or malformed mode is no proof of the subscription route.
 	var mode string
 	if json.Unmarshal(doc["auth_mode"], &mode) != nil || mode != "chatgpt" {
 		return "", false
@@ -43,16 +39,12 @@ func oauthAccountID() (string, bool) {
 	var tokens struct {
 		AccountID string `json:"account_id"`
 	}
-	// Shape-checked: an unvalidated id would ride verbatim into every quota spool entry.
 	if json.Unmarshal(doc["tokens"], &tokens) != nil || !hookrun.EvidenceLabel.MatchString(tokens.AccountID) {
 		return "", false
 	}
 	return tokens.AccountID, true
 }
 
-// oauthEmail returns the ChatGPT login's email under oauthAccountID's gate: Codex's export
-// carries only the shared workspace account_id, so the id_token is the one source of who
-// holds the seat.
 func oauthEmail() string {
 	home, err := codexHome()
 	if err != nil {
@@ -79,8 +71,6 @@ func oauthEmail() string {
 	return codexIDEmail(tokens.IDToken)
 }
 
-// codexIDEmail decodes the id_token without verifying it: identity evidence, not a security
-// boundary. The email is shape-checked before it reaches a spool entry.
 func codexIDEmail(idToken string) string {
 	parts := strings.Split(idToken, ".")
 	if len(parts) != 3 {
@@ -144,9 +134,6 @@ func findCodexRollout(ctx context.Context, root *os.Root, dir, id string, depth 
 	return ""
 }
 
-// openCodexRollout opens a thread's rollout through a confined root: the path must sit
-// under CODEX_HOME's session directories, not through a symlink, and its session_meta must
-// name this thread. A nil file comes with the reason as status.
 func openCodexRollout(ctx context.Context, sessionID, transcript string) (*os.File, string) {
 	status := "missing"
 	if !hookrun.EvidenceLabel.MatchString(sessionID) || strings.ContainsAny(sessionID, `/\`) {
@@ -183,7 +170,6 @@ func openCodexRollout(ctx context.Context, sessionID, transcript string) (*os.Fi
 			return nil, status
 		}
 	} else {
-		// Older hooks may omit transcript_path; discovery is bounded too.
 		budget := 4096
 		readFailed := false
 		for _, dir := range []string{"sessions", "archived_sessions"} {
@@ -201,7 +187,6 @@ func openCodexRollout(ctx context.Context, sessionID, transcript string) (*os.Fi
 			return nil, status
 		}
 	}
-	// Rejected before opening, so no FIFO can block a hook.
 	st, err := root.Lstat(rel)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
@@ -230,7 +215,6 @@ func openCodexRollout(ctx context.Context, sessionID, transcript string) (*os.Fi
 		f.Close()
 		return nil, status
 	}
-	// Read identity at the head; a matching filename alone is not a session join.
 	head := make([]byte, 64<<10)
 	n, _ := f.ReadAt(head, 0)
 	line, _, complete := bytes.Cut(head[:n], []byte{'\n'})
@@ -280,7 +264,7 @@ func codexQuota(raw json.RawMessage, at time.Time) hookrun.FundingEvidence {
 		hookrun.CopyEvidenceBool(e.Attrs, credits, "unlimited", semconv.TermaCreditsUnlimitedKey)
 		var balance string
 		if json.Unmarshal(credits["balance"], &balance) == nil && hookrun.ValidCreditBalance(balance) {
-			e.Attrs[semconv.TermaCreditsBalanceKey] = balance // Preserve units and precision; never call it USD.
+			e.Attrs[semconv.TermaCreditsBalanceKey] = balance
 		}
 	}
 	return e

@@ -10,8 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// Without --org, setup automatically discovers and enrolls teams across all organizations
-// the signed-in user belongs to, binding repositories without prompting.
 func TestSetupAutomaticallyEnrollsAllOrganizations(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.policyBodies = map[string]string{
@@ -46,7 +44,6 @@ func TestSetupAutomaticallyEnrollsAllOrganizations(t *testing.T) {
 	}
 }
 
-// --org narrows setup to the named organization without prompting.
 func TestSetupOrgFlagScopesDiscovery(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.policyBodies = map[string]string{
@@ -75,8 +72,6 @@ func TestSetupOrgFlagScopesDiscovery(t *testing.T) {
 	}
 }
 
-// signInTo stores u-1's sign-in with org chosen under it, as an earlier setup would have
-// left them.
 func signInTo(t *testing.T, f *fakeAuth, org organization) {
 	t.Helper()
 	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
@@ -87,8 +82,6 @@ func signInTo(t *testing.T, f *fakeAuth, org organization) {
 	}
 }
 
-// A setup that stops at the organization step leaves the credential where it was stored,
-// though the sign-in before it saved the credential under the storage being tried.
 func TestSetupStoppedAtTheOrganizationStepKeepsTheCredentialWhereItWas(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.orgsDown = true

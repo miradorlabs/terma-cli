@@ -16,7 +16,6 @@ import (
 	"time"
 )
 
-// grantFixture is testdata/grant_input.json, the CLI's own cases for what it reads.
 type grantFixture struct {
 	DelegatedGrant struct {
 		Identity         string `json:"identity"`
@@ -54,8 +53,6 @@ func loadGrantFixture(t *testing.T) grantFixture {
 	return f
 }
 
-// desktopGrantFixture is testdata/delegated_grant.json, the verbatim copy of terma-desktop's
-// shared/fixtures/auth.json delegatedGrant, the lines both sides keep to.
 type desktopGrantFixture struct {
 	In1 struct {
 		UserID string `json:"user_id"`
@@ -67,8 +64,7 @@ type desktopGrantFixture struct {
 		Line string `json:"line"`
 	} `json:"in2"`
 	ErrorCodes []string `json:"errorCodes"`
-	// Cases are first stdout lines and what the desktop makes of them; nil, it fails the run.
-	Cases []struct {
+	Cases      []struct {
 		Name    string          `json:"name"`
 		Out     string          `json:"out"`
 		Request json.RawMessage `json:"request"`
@@ -95,7 +91,6 @@ func loadDesktopGrantFixture(t *testing.T) desktopGrantFixture {
 	return f.DelegatedGrant
 }
 
-// The constants the CLI keeps are the fixtures'.
 func TestGrantConstantsAreTheFixtures(t *testing.T) {
 	g := loadGrantFixture(t).DelegatedGrant
 	if g.MaxLine != maxGrantLine || time.Duration(g.TimeoutSeconds)*time.Second != GrantTimeout {
@@ -110,9 +105,6 @@ func TestGrantConstantsAreTheFixtures(t *testing.T) {
 	}
 }
 
-// The desktop's contract, from the CLI's side: it reads the desktop's two lines as they are
-// written there, the code passed on byte for byte, and prints only lines the desktop's
-// reader takes, the reuse exactly as pinned.
 func TestGrantMeetsTheDesktopsContract(t *testing.T) {
 	desk := loadDesktopGrantFixture(t)
 	in := strings.NewReader(desk.In1.Line + "\n" + desk.In2.Line + "\n")
@@ -132,7 +124,6 @@ func TestGrantMeetsTheDesktopsContract(t *testing.T) {
 	for _, c := range desk.Cases {
 		accepted[c.Name] = c.Request
 	}
-	// The request has the shape of the desktop's "a grant": challenge and label, nothing else.
 	var want, got map[string]string
 	if err := json.Unmarshal(accepted["a grant"], &want); err != nil {
 		t.Fatalf("the desktop's \"a grant\" case: %v", err)
@@ -146,8 +137,6 @@ func TestGrantMeetsTheDesktopsContract(t *testing.T) {
 	if err := WriteGrantReused(&reused); err != nil {
 		t.Fatal(err)
 	}
-	// Each pinned case is looked up by name; one the fixture no longer has fails the test
-	// rather than passing with nothing checked.
 	reuseCase := false
 	for _, c := range desk.Cases {
 		if c.Name == "a stored sign-in for the same user and organization" {
@@ -160,7 +149,6 @@ func TestGrantMeetsTheDesktopsContract(t *testing.T) {
 	if !reuseCase {
 		t.Fatal("the desktop's fixture has no reuse case")
 	}
-	// The message the desktop's run shows for a missing code.
 	noCodeRun := false
 	for _, r := range desk.Runs {
 		var line struct {
@@ -181,8 +169,6 @@ func TestGrantMeetsTheDesktopsContract(t *testing.T) {
 	}
 }
 
-// Each case of the fixture, run through what `terma setup --desktop-grant` runs: the
-// identity line, then the reuse or the grant.
 func TestGrantProtocolFixture(t *testing.T) {
 	g := loadGrantFixture(t).DelegatedGrant
 	challenge := regexp.MustCompile(g.ChallengePattern)
@@ -239,8 +225,6 @@ func TestGrantProtocolFixture(t *testing.T) {
 	}
 }
 
-// What the desktop's reader fails on, the CLI never prints: its first line is one JSON
-// object, the request, and nothing follows it before the code.
 func TestGrantPrintsOneWellFormedLine(t *testing.T) {
 	in, w := io.Pipe()
 	t.Cleanup(func() { _ = w.Close() })
@@ -272,8 +256,6 @@ func TestGrantPrintsOneWellFormedLine(t *testing.T) {
 	}
 }
 
-// The identity line is read to its newline and no further, so the code line, written at
-// once behind it as a desktop may, is still there for the grant.
 func TestGrantIdentityLeavesTheCodeLine(t *testing.T) {
 	in := strings.NewReader(loadGrantFixture(t).DelegatedGrant.Identity + "\n" + `{"code":"c1"}` + "\n")
 	if _, err := ReadGrantIdentity(t.Context(), in, time.Second); err != nil {
@@ -288,8 +270,6 @@ func TestGrantIdentityLeavesTheCodeLine(t *testing.T) {
 	}
 }
 
-// Terma's ids are lowercase, so an identity spelled in uppercase is the same user and
-// organization: compared with a stored sign-in and with the exchanged one, it still matches.
 func TestGrantIdentityIsLowercase(t *testing.T) {
 	line := `{"user_id":"0F8FAD5B-D9CB-469F-A165-70867728950E","org_id":"7C9E6679-7425-40DE-944B-E07FC1F90AE7"}` + "\n"
 	id, err := ReadGrantIdentity(t.Context(), strings.NewReader(line), time.Second)
@@ -301,7 +281,6 @@ func TestGrantIdentityIsLowercase(t *testing.T) {
 	}
 }
 
-// echoingExchanger is an auth host whose refusal quotes what it was sent.
 type echoingExchanger struct{ verifier string }
 
 func (e *echoingExchanger) ExchangeCode(context.Context, string, string, int) (*Credential, error) {
@@ -313,8 +292,6 @@ func (e *echoingExchanger) ExchangeDelegatedCode(_ context.Context, code, verifi
 	return nil, fmt.Errorf("code %q with verifier %s: invalid or expired authorization code", code, verifier)
 }
 
-// A refusal that quotes the code or the verifier is printed with neither: the cause keeps
-// the rest, so a person still reads why.
 func TestGrantRejectionNeverQuotesTheSecrets(t *testing.T) {
 	const code = "dc-1/x+y="
 	exchanger := &echoingExchanger{}
@@ -329,9 +306,6 @@ func TestGrantRejectionNeverQuotesTheSecrets(t *testing.T) {
 	}
 }
 
-// runGrant is the CLI's side of one desktop run: the identity, then the reuse a stored
-// sign-in allows, or the grant. Whether a stored sign-in may be reused (the same user and
-// organization) is the CLI's check, tested in internal/cli; here stored only stands for it.
 func runGrant(t *testing.T, in io.Reader, out io.Writer, exchanger TokenExchanger, label string, stored bool) error {
 	t.Helper()
 	ctx := t.Context()
@@ -345,8 +319,6 @@ func runGrant(t *testing.T, in io.Reader, out io.Writer, exchanger TokenExchange
 	return err
 }
 
-// desktopPipe writes the case's stdin as the desktop would, through a pipe, and closes it
-// unless the case holds it open.
 func desktopPipe(t *testing.T, tc grantCase) io.Reader {
 	t.Helper()
 	r, w := io.Pipe()
@@ -394,7 +366,6 @@ func s256(verifier string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-// lineWriter hands each line written to it to a channel.
 type lineWriter struct{ lines chan string }
 
 func (w *lineWriter) Write(p []byte) (int, error) {
@@ -404,7 +375,6 @@ func (w *lineWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// A context that ends while the desktop is silent ends the wait, not as a missing code.
 func TestGrantStopsWithItsContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	r, w := io.Pipe()

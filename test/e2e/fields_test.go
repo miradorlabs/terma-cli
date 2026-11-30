@@ -11,11 +11,6 @@ import (
 	"time"
 )
 
-// An interactive Claude session's fields join the census: some events exist only there, the
-// status line's and permission_mode_changed among them, which says the permission modes a
-// session moved between (from_mode, to_mode) and why (trigger). Headless workloads never
-// emit it. A build that does not either is noted, not failed: it depends on the build and
-// the route; the catalog says when it stops.
 func TestClaudeInteractiveFields(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -23,7 +18,6 @@ func TestClaudeInteractiveFields(t *testing.T) {
 		const key = "synthetic-telemetry-key"
 		t.Setenv("ANTHROPIC_API_KEY", key)
 		sb := New(t, Isolated, WithClaude(b))
-		// The key is approved already, as it is for a developer who has used it.
 		state := map[string]any{}
 		raw, _ := os.ReadFile(filepath.Join(sb.ClaudeConfig, ".claude.json"))
 		_ = json.Unmarshal(raw, &state)
@@ -35,7 +29,7 @@ func TestClaudeInteractiveFields(t *testing.T) {
 		defer provider.Close()
 		sb.ClaudeBaseURL = provider.URL
 		run := sb.ClaudeInteractive(RouteAPIKey, "turn one", regexp.MustCompile(`TERMA_TELEMETRY_REPLY`), "--tools", "Bash", "--allowedTools", "Bash")
-		time.Sleep(6 * time.Second) // the exporter's last batch
+		time.Sleep(6 * time.Second)
 		ObserveFields(b, sb.Receiver.Requests())
 		changed := false
 		for _, r := range sb.Receiver.Logs() {

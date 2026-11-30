@@ -16,21 +16,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// ContentFilter applies the relay's content withholding rules to OTLP payloads directly
-// (for example, during `terma history upload`, which bypasses the live relay daemon).
 type ContentFilter struct {
 	rules *rules
 }
 
-// NewContentFilter builds a ContentFilter from every registered agent's capture rules.
 func NewContentFilter(capturers []shape.Capturer) *ContentFilter {
 	return &ContentFilter{rules: compose(nil, capturers)}
 }
 
-// FilterLogs applies prompts and toolContent withholding to msg in place using the same
-// rules as the live relay, preserving safe operational metadata such as
-// terma.session.historical. It returns the number of changed records/resources and any
-// unclassified keys dropped.
 func (f *ContentFilter) FilterLogs(msg *logspb.LogsData, prompts, toolContent bool) (int, map[string]int) {
 	if f == nil || f.rules == nil || msg == nil {
 		return 0, nil
@@ -43,10 +36,6 @@ func (f *ContentFilter) FilterLogs(msg *logspb.LogsData, prompts, toolContent bo
 	return changed, unclassified
 }
 
-// FilterTraces applies prompts and toolContent withholding to msg in place using the same
-// rules as the live relay, preserving safe operational metadata such as
-// terma.session.historical and terma.session.parent.id. It returns the number of changed
-// spans/resources and any unclassified keys dropped.
 func (f *ContentFilter) FilterTraces(msg *tracepb.TracesData, prompts, toolContent bool) (int, map[string]int) {
 	if f == nil || f.rules == nil || msg == nil {
 		return 0, nil
@@ -59,8 +48,6 @@ func (f *ContentFilter) FilterTraces(msg *tracepb.TracesData, prompts, toolConte
 	return changed, unclassified
 }
 
-// CheckoutInfo carries the repository and checkout metadata stamped onto historical logs
-// and traces, matching the fields live claims carry into stampCheckout.
 type CheckoutInfo struct {
 	Remote   string
 	Origin   string
@@ -70,7 +57,6 @@ type CheckoutInfo struct {
 	Worktree string
 }
 
-// StampOptions describes the terma resource stamps applied to an uploaded OTLP batch.
 type StampOptions struct {
 	ProjectID          string
 	Version            string
@@ -79,9 +65,6 @@ type StampOptions struct {
 	IncludeToolContent bool
 }
 
-// StampLogs stamps project, version, checkout, and optional user attributes onto every
-// resource in msg using the same rules as the live relay. Run after FilterLogs so stamped
-// keys reflect the destination policy and never rely on agent-supplied values.
 func StampLogs(msg *logspb.LogsData, opts StampOptions) {
 	if msg == nil {
 		return
@@ -94,9 +77,6 @@ func StampLogs(msg *logspb.LogsData, opts StampOptions) {
 	stampPart(&part{signal: Logs, msg: msg}, opts)
 }
 
-// StampTraces stamps project, version, checkout, and optional user attributes onto every
-// resource in msg using the same rules as the live relay. Run after FilterTraces so stamped
-// keys reflect the destination policy and never rely on agent-supplied values.
 func StampTraces(msg *tracepb.TracesData, opts StampOptions) {
 	if msg == nil {
 		return
@@ -131,11 +111,6 @@ func stampPart(p *part, opts StampOptions) {
 	}
 }
 
-// ParsePartialSuccess validates and reads an OTLP ExportLogsServiceResponse or
-// ExportTraceServiceResponse protobuf body (field 1 partial_success: field 1
-// rejected_log_records/rejected_spans varint, field 2 error_message string) without pulling
-// gRPC dependencies. An empty body is a valid zero-rejection response; malformed or
-// non-protobuf bytes (such as proxy HTML) return an error.
 func ParsePartialSuccess(body []byte) (rejected int64, errMsg string, err error) {
 	for b := body; len(b) > 0; {
 		num, typ, n := protowire.ConsumeTag(b)
@@ -189,9 +164,6 @@ func ParsePartialSuccess(body []byte) (rejected int64, errMsg string, err error)
 	return rejected, errMsg, nil
 }
 
-// stripHistorical removes terma.session.historical from live relay exports: only
-// `terma history upload` (which bypasses the live relay daemon) sets the historical flag,
-// so live agent telemetry can never spoof historical sessions.
 func stripHistorical(p *part) {
 	unstamp(p, semconv.TermaSessionHistoricalKey)
 	dropKey := func(attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
