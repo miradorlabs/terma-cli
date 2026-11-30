@@ -8,6 +8,21 @@
   ],
   "changelog": [
     {
+      "date": "2026-11-30",
+      "url": "https://platform.claude.com/docs/en/release-notes/api",
+      "text": "* We’ve removed [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for Claude Opus 4.8. Requests to `claude-opus-4-8` with `speed: \"fast\"` now return an error. Claude Opus 4.8 itself remains available. To stay on it, remove `speed` from your requests to that model. To continue using fast mode, migrate to Claude Opus 5.5 and keep `speed: \"fast\"`. See [Migrating to Claude Opus 5.5 from Claude Opus 4.8](https://platform.claude.com/docs/en/models/opus-5-5/migration-guide#migrating-from-claude-opus-4-8) and [Availability of fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode#feature-availability)."
+    },
+    {
+      "date": "2026-11-30",
+      "url": "https://platform.claude.com/docs/en/release-notes/api",
+      "text": "* In Claude Managed Agents, update each agent that sets `speed: \"fast\"` on Claude Opus 4.8 (see [Update semantics](https://platform.claude.com/docs/en/managed-agents/agent-setup#update-semantics)). To stay on that model, send a `model` object that leaves out `speed` and repeats the settings that you want to keep. The update creates a new agent version. To use that version, make the same changes as in [When a model is retired](https://platform.claude.com/docs/en/managed-agents/migration#when-a-model-is-retired)."
+    },
+    {
+      "date": "2026-11-30",
+      "url": "https://platform.claude.com/docs/en/release-notes/api",
+      "text": "* If your fast mode requests can fall back to Claude Opus 4.8, check that model’s fallback entry. [Fallback for fast mode requests](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback#falling-back-from-fast-mode) says what to set for `speed` with server-side fallback and with the SDK middleware."
+    },
+    {
       "date": "2026-10-30",
       "url": "https://platform.claude.com/docs/en/release-notes/api",
       "text": "* We’ve deprecated [fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) for Claude Opus 4.8, with removal on November 30, 2026. After removal, requests to `claude-opus-4-8` with `speed: \"fast\"` will return an error. To continue using fast mode, migrate to [Claude Opus 5.5](https://platform.claude.com/docs/en/models/opus-5-5/migration-guide#migrating-from-claude-opus-4-8). Read more in [Fast mode model availability](https://platform.claude.com/docs/en/build-with-claude/fast-mode#supported-models)."
