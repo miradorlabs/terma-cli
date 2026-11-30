@@ -138,14 +138,21 @@ var antigravityEditTools = map[string]bool{
 var antigravityPathKeys = []string{"TargetFile", "Path", "target_file", "file_path", "path", "notebook_path"}
 
 func antigravityEditedPaths(in *antigravityHookInput) []string {
-	if in.ToolCall == nil || !antigravityEditTools[in.ToolCall.Name] || len(in.ToolCall.Args) == 0 {
+	if in.ToolCall == nil {
+		return nil
+	}
+	return antigravityCallEditedPaths(in.ToolCall.Name, in.ToolCall.Args)
+}
+
+func antigravityCallEditedPaths(name string, raw json.RawMessage) []string {
+	if !antigravityEditTools[name] || len(raw) == 0 {
 		return nil
 	}
 	var args map[string]json.RawMessage
-	if json.Unmarshal(in.ToolCall.Args, &args) != nil {
+	if json.Unmarshal(raw, &args) != nil {
 		return nil
 	}
-	if in.ToolCall.Name == "str_replace_editor" {
+	if name == "str_replace_editor" {
 		var command string
 		if json.Unmarshal(args["command"], &command) == nil && command == "view" {
 			return nil

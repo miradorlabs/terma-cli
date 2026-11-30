@@ -180,22 +180,8 @@ func (r Router) refused(ctx context.Context, serverKey bool, token string, err e
 }
 
 func (r Router) Allowed(org config.Policy, projectID string, e spool.Event) bool {
-	org = routing.EffectivePolicy(r.StateDir, org, projectID)
-	return org.Admits(e.Repository) && r.mayLeave(org, e)
-}
-
-func (r Router) mayLeave(pol config.Policy, e spool.Event) bool {
-	if pol.CollectsNothing || e.Global && !pol.Global() {
-		return false
-	}
-	prompts, toolContent := pol.Content()
-	switch e.Name {
-	case semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent:
-		return prompts && r.consented(e, pol.Global())
-	case semconv.TermaToolResultEvent:
-		return toolContent && r.consented(e, pol.Global())
-	}
-	return true
+	_, ok := r.Outgoing(org, projectID, e)
+	return ok
 }
 
 func (r Router) consented(e spool.Event, global bool) bool {

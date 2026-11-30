@@ -38,6 +38,7 @@ func uploadOneSession(
 	report func(ProgressEvent),
 	sum *Summary,
 	orgBlocked map[string]string,
+	held HeldSet,
 ) (stopRoute bool, fatalErr error) {
 	if err := ctx.Err(); err != nil {
 		sum.Interrupted = true
@@ -69,6 +70,10 @@ func uploadOneSession(
 	}
 	sessionResolver := newCwdResolver(freshState, opts.AuthURL, opts.ServerKey, opts.ServerKeyTeam, opts.ServerKeyAuthURL, now)
 	preparedPolicy := freshTeam.Policy
+	if !sourceConsented(sp.source, opts, preparedPolicy.Global()) {
+		skipped(SkipNotSelected)
+		return false, nil
+	}
 
 	start := sessionEvent(ProgressSessionStart, b, sp, "")
 	start.Index, start.Total = idx, total
@@ -102,6 +107,9 @@ func uploadOneSession(
 		}
 		if !routingPoliciesMatch(freshState, checkState, curNow) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during upload; re-run to apply updated policy"}
+		}
+		if !sourceConsented(sp.source, opts, checkTeam.Policy.Global()) {
+			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "the agent was deselected at setup during upload; re-run to apply"}
 		}
 		lastCheckTeam = checkTeam
 		lastOrgEpochs = orgEpochSnapshot(checkState.Teams, checkTeam.OrganizationID, checkTeam.AuthURL)
@@ -141,7 +149,12 @@ func uploadOneSession(
 		return nil
 	})
 
-	streamErr := sp.source.ReadHistory(ctx, sp.file, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+	readOpts := agents.HistoryReadOptions{
+		IncludeSupplemental: true,
+		RoutesWith:          sessionResolver.routesWithFor(ctx, b.team.EnrollmentID),
+		ParentPresent:       parentPresentFor(st, held, sp.file.SourceSystem),
+	}
+	streamErr := sp.source.ReadHistory(ctx, sp.file, readOpts, func(seg agents.HistorySegment) error {
 		if opts.PlanFirst {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -334,46 +347,48 @@ func filterHeldCandidates(
 	opts Options,
 	freshState routing.State,
 	b *routeBucket,
-	candidateQueue []*routeSessionPlan,
-	resumed int,
+	st *RouteState,
+	candidateQueue, resumeQueue []*routeSessionPlan,
 	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
 	sum *Summary,
-) (upload []*routeSessionPlan, held int, orgBlockedRoute bool, err error) {
+) (upload []*routeSessionPlan, held int, heldSet HeldSet, orgBlockedRoute bool, err error) {
 	ids := make([]string, 0, len(candidateQueue))
 	for _, sp := range candidateQueue {
 		ids = append(ids, sp.file.SessionID)
 	}
 	report(ProgressEvent{Kind: ProgressHoldings, RouteLabel: b.label, EnrollmentID: b.team.EnrollmentID, TeamID: b.team.TeamID, Total: len(ids)})
+	ids = append(ids, referencedParentIDs(ids, candidateQueue, resumeQueue)...)
+	resumed := len(resumeQueue)
 	if opts.Holdings == nil {
 		stopRouteWithIssue(b, len(candidateQueue), SkipHoldingsFailed, "holdings check is unavailable", BlockPhasePlan, report, sum)
-		return nil, 0, false, nil
+		return nil, 0, HeldSet{}, false, nil
 	}
 	orgEpochs := orgEpochSnapshot(freshState.Teams, b.team.OrganizationID, b.team.AuthURL)
-	heldSet, err := opts.Holdings.Check(ctx, b.team, ids)
+	heldSet, err = opts.Holdings.Check(ctx, b.team, ids)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
-			return nil, 0, false, err
+			return nil, 0, HeldSet{}, false, err
 		}
 		apiErr, isAPI := errors.AsType[*api.Error](err)
 		if !opts.ServerKey || !opts.PlanFirst {
 			if errors.Is(err, auth.ErrSignInRetired) || (isAPI && apiErr.SignInRetired()) {
 				if opts.FailOnSignInLost && opts.CheckSignInLost != nil {
 					if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
-						return nil, 0, false, confirmed
+						return nil, 0, HeldSet{}, false, confirmed
 					}
 				} else {
-					return nil, 0, false, &SignInRetiredError{Detail: err.Error()}
+					return nil, 0, HeldSet{}, false, &SignInRetiredError{Detail: err.Error()}
 				}
 			} else if opts.FailOnSignInLost {
 				if fatal := signInGoneError(err); fatal != nil {
 					if opts.CheckSignInLost == nil {
-						return nil, 0, false, fatal
+						return nil, 0, HeldSet{}, false, fatal
 					}
 					if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
-						return nil, 0, false, confirmed
+						return nil, 0, HeldSet{}, false, confirmed
 					}
 				}
 			}
@@ -384,19 +399,20 @@ func filterHeldCandidates(
 				opts.OnOrgAccessLost(b.team.OrganizationID, b.team.AuthURL, orgEpochs, nowFn().UTC())
 			}
 			stopRouteWithIssue(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, report, sum)
-			return nil, 0, true, nil
+			return nil, 0, HeldSet{}, true, nil
 		}
 		stopRouteWithIssue(b, len(candidateQueue), SkipHoldingsFailed, fmt.Sprintf("holdings check failed: %v", err), BlockPhasePlan, report, sum)
-		return nil, 0, false, nil
+		return nil, 0, HeldSet{}, false, nil
 	}
 
+	uploadedHere := uploadedHereBy(st, resumeQueue)
 	for _, sp := range candidateQueue {
-		if heldSet.Contains(sp.file.SourceSystem, sp.file.SessionID) {
+		if heldSet.Contains(sp.file.SourceSystem, sp.file.SessionID) || heldThroughAncestor(sp, heldSet, uploadedHere) {
 			sum.addSkippedSession(SkipAlreadyHeld, 1)
 			held++
 			continue
 		}
 		upload = append(upload, sp)
 	}
-	return upload, held, false, nil
+	return upload, held, heldSet, false, nil
 }

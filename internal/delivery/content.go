@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -34,41 +35,65 @@ var promptContent = map[string][]string{
 }
 
 func (r Router) Outgoing(org config.Policy, projectID string, e spool.Event) (spool.Event, bool) {
-	if !r.Allowed(org, projectID, e) {
+	org = routing.EffectivePolicy(r.StateDir, org, projectID)
+	if !org.Admits(e.Repository) {
 		return spool.Event{}, false
 	}
-	return r.withhold(routing.EffectivePolicy(r.StateDir, org, projectID), e)
+	return r.admit(org, e)
 }
 
-func (r Router) withhold(pol config.Policy, e spool.Event) (spool.Event, bool) {
-	prompts, toolContent := pol.Content()
-	promptKeys, said := promptContent[e.Name]
-	if said && (!prompts || !r.consented(e, pol.Global())) {
-		e.Attrs = maps.Clone(e.Attrs)
-		for _, k := range promptKeys {
-			delete(e.Attrs, k)
+type EventContentRule struct {
+	Keep      bool
+	StripKeys []string
+}
+
+func ClassifyEventContent(eventName string, prompts, toolContent bool, consented func() bool) EventContentRule {
+	var rule EventContentRule
+	switch {
+	case promptContent[eventName] != nil:
+		rule.Keep = true
+		if !prompts || !consented() {
+			rule.StripKeys = append(rule.StripKeys, promptContent[eventName]...)
 		}
-	}
-	toolKeys, ok := hookContent[e.Name]
-	if ok && !r.consented(e, pol.Global()) {
-		e.Attrs = maps.Clone(e.Attrs)
-		for _, k := range toolKeys {
-			delete(e.Attrs, k)
+	case hookContent[eventName] != nil:
+		rule.Keep = true
+		if !toolContent || !consented() {
+			rule.StripKeys = append(rule.StripKeys, hookContent[eventName]...)
 		}
+	case eventName == semconv.TermaAssistantMessageEvent, eventName == semconv.TermaSessionTitleEvent:
+		rule.Keep = prompts && consented()
+	case eventName == semconv.TermaToolResultEvent:
+		rule.Keep = toolContent && consented()
+	case contentFree[eventName]:
+		rule.Keep = true
+	default:
+		rule.Keep = prompts && toolContent
 	}
-	if prompts && toolContent {
-		return e, true
+	if !rule.Keep || prompts && toolContent {
+		return rule
 	}
-	if !ok && !contentFree[e.Name] && !said {
+	rule.StripKeys = append(rule.StripKeys, semconv.UserEmailKey)
+	if !toolContent {
+		rule.StripKeys = append(rule.StripKeys, semconv.TermaRepositoryRootKey)
+	}
+	return rule
+}
+
+func (r Router) admit(pol config.Policy, e spool.Event) (spool.Event, bool) {
+	if pol.CollectsNothing || e.Global && !pol.Global() {
 		return spool.Event{}, false
 	}
-	e.Attrs = maps.Clone(e.Attrs)
-	delete(e.Attrs, semconv.UserEmailKey)
-	if !toolContent {
-		for _, k := range toolKeys {
+	prompts, toolContent := pol.Content()
+	consented := sync.OnceValue(func() bool { return r.consented(e, pol.Global()) })
+	rule := ClassifyEventContent(e.Name, prompts, toolContent, consented)
+	if !rule.Keep {
+		return spool.Event{}, false
+	}
+	if len(rule.StripKeys) > 0 {
+		e.Attrs = maps.Clone(e.Attrs)
+		for _, k := range rule.StripKeys {
 			delete(e.Attrs, k)
 		}
-		delete(e.Attrs, semconv.TermaRepositoryRootKey)
 	}
 	return e, true
 }

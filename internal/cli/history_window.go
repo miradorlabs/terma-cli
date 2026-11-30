@@ -13,7 +13,10 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/history"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
 const (
@@ -198,4 +201,24 @@ func confirmSignInLost(dir, profile, authURL string) func(context.Context, strin
 		}
 		return nil
 	}
+}
+
+func historyConsent(configDir, profile string) func(global bool) hookrun.Consent {
+	return func(global bool) hookrun.Consent {
+		c := hookrun.Consent{Global: global}
+		if loaded, err := config.Load(configDir, "", config.Overrides{Profile: profile}); err == nil {
+			c.Agents = loaded.Harnesses
+		}
+		return c
+	}
+}
+
+func historySources(reg *agents.Registry) []agents.HistorySource {
+	var out []agents.HistorySource
+	for _, a := range reg.Supported() {
+		if src, ok := a.(agents.HistorySource); ok {
+			out = append(out, src)
+		}
+	}
+	return out
 }

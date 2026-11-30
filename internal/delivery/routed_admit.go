@@ -137,10 +137,7 @@ func locationOf(e spool.Event) routing.Location {
 }
 
 func (r Router) outgoingTo(team routing.Team, e spool.Event) (spool.Event, bool) {
-	if !r.mayLeave(team.Policy, e) {
-		return spool.Event{}, false
-	}
-	return r.withhold(team.Policy, e)
+	return r.admit(team.Policy, e)
 }
 
 func sameHost(a, b string) bool { return strings.TrimRight(a, "/") == strings.TrimRight(b, "/") }

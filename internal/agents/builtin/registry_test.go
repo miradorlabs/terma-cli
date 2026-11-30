@@ -189,3 +189,12 @@ func TestAntigravityIsComingSoonOnWindows(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryHistorySourceAnswersForSetupSelection(t *testing.T) {
+	t.Parallel()
+	for _, src := range reg.With[agents.HistorySource]() {
+		if _, ok := src.(agents.ContentConsent); !ok {
+			t.Errorf("%s reads history but does not say whether setup selected it (agents.ContentConsent); history upload would send it to non-global teams unselected", src.Name())
+		}
+	}
+}

@@ -169,6 +169,9 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 	if err := saveSignIn(cfgDir, cred); err != nil {
 		t.Fatal(err)
 	}
+	if err := config.UpdateProfile(cfgDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{"claude", "codex"} }); err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now().UTC()
 	rtState := routing.State{
 		Account: cred.Account(),
@@ -457,7 +460,8 @@ func allMainGoldenCases() []mainGoldenCase {
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
 				app := New(func(string) *agents.Registry {
-					return agents.New(blockingDiscoverAgent{onDiscover: cancel})
+					a := blockingDiscoverAgent{onDiscover: cancel}
+					return agents.New(a).Support(a)
 				}, "dev")
 				app.configure(env.cfgDir, env.stateDir)
 				root := app.NewRootCommand()
@@ -492,7 +496,8 @@ func allMainGoldenCases() []mainGoldenCase {
 					t.Fatal("claude history source not registered")
 				}
 				app := New(func(string) *agents.Registry {
-					return agents.New(cancelOnFinalReadAgent{Agent: claudeAgent, src: claudeSrc, onFinal: cancel})
+					a := cancelOnFinalReadAgent{Agent: claudeAgent, src: claudeSrc, onFinal: cancel}
+					return agents.New(a).Support(a)
 				}, "dev")
 				app.configure(env.cfgDir, env.stateDir)
 				root := app.NewRootCommand()
