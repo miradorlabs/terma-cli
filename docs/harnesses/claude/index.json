@@ -7,26 +7,60 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.332",
+    "latest": "2.1.333",
     "support": "degraded",
-    "versions_tracked": 113,
+    "versions_tracked": 114,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.331",
-      "to": "2.1.332",
-      "at": "2026-11-24T22:27:23.849040294Z",
-      "released_at": "2026-11-24T22:06:38.097Z",
-      "changes": 27,
+      "from": "2.1.332",
+      "to": "2.1.333",
+      "at": "2026-11-30T19:25:51.221651756Z",
+      "released_at": "2026-11-30T19:04:51.467Z",
+      "changes": 40,
       "categories": {
-        "config": 19,
-        "filesystem": 1,
+        "cli": 3,
+        "config": 12,
+        "filesystem": 23,
         "hooks": 1,
-        "support": 5,
         "tools": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.333",
+      "released_at": "2026-11-30T19:04:51.467Z",
+      "captured_at": "2026-11-30T19:25:51.221651756Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.332",
+      "changes": 40,
+      "categories": {
+        "cli": 3,
+        "config": 12,
+        "filesystem": 23,
+        "hooks": 1,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 32,
+        "notable": 8
+      },
+      "undocumented": null,
+      "highlights": [
+        "Bash tool description changed (+295 −0 chars)",
+        "Setting no longer read: autoMode",
+        "Setting no longer read: axScreenReader"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-11-30T19:25:51.221651756Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.332",
       "released_at": "2026-11-24T22:06:38.097Z",

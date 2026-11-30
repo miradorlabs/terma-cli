@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.332",
-    "builds": 113
+    "newest": "2.1.333",
+    "builds": 114
   },
   "items": {
     "cli.commands.claude agents": {
@@ -3718,6 +3718,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.CLAUDE_BG_LAUNCH_MODEL_REQUEST": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_BG_MEMORY_TOGGLED_OFF": {
       "kind": "env_var",
       "ranges": [
@@ -5049,6 +5060,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.CLAUDE_CODE_AUTO_MODE_GIT_STATUS_TOOL_CALL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_AUTO_MODE_GIT_STATUS_UPLOADS": {
       "kind": "env_var",
       "ranges": [
@@ -5197,6 +5219,17 @@
       "ranges": [
         {
           "since": "2.1.286",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_AWAIT_FIRST_MESSAGE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
           "until": null,
           "removed": null
         }
@@ -6963,6 +6996,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_DISABLE_IN_PLACE_DELTAS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_DISABLE_LAUNCHER_SIGN_IN": {
       "kind": "env_var",
       "ranges": [
@@ -7337,6 +7381,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_DISABLE_POWERSHELL_PARSER_OVERLAP": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_DISABLE_PRECOMPACT_SKIP": {
       "kind": "env_var",
       "ranges": [
@@ -7518,6 +7573,17 @@
       "ranges": [
         {
           "since": "2.1.317",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_DISABLE_SUBAGENT_NAMES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
           "until": null,
           "removed": null
         }
@@ -8750,6 +8816,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_GC_TIMER_FOR_THIS_PROCESS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_GIT_BASH_PATH": {
       "kind": "env_var",
       "ranges": [
@@ -9146,6 +9223,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.CLAUDE_CODE_HOST_FIRST_TURN_PLUGIN_FETCH_TIMEOUT_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_HOST_GATEWAY_LINEAGE": {
       "kind": "env_var",
       "ranges": [
@@ -9173,6 +9261,28 @@
       "ranges": [
         {
           "since": "2.1.329",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_HOST_KEEPS_ROUTE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_HOST_KEPT_ENV": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
           "until": null,
           "removed": null
         }
@@ -9982,6 +10092,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_MCP_SERVE_CHILD": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_MCP_SERVE_ENABLED_PLUGINS": {
       "kind": "env_var",
       "ranges": [
@@ -10097,6 +10218,17 @@
       "ranges": [
         {
           "since": "2.1.274",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_MCP_TOOL_DISCOVERY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
           "until": null,
           "removed": null
         }
@@ -11241,6 +11373,17 @@
       "ranges": [
         {
           "since": "2.1.329",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_QUIET_GIRAFFE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
           "until": null,
           "removed": null
         }
@@ -12428,6 +12571,17 @@
       "ranges": [
         {
           "since": "2.1.326",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_SIDE_CHAT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
           "until": null,
           "removed": null
         }
@@ -14051,6 +14205,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_WEBFETCH_SILENCE_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_WEBFETCH_USE_CCR_PROXY": {
       "kind": "env_var",
       "ranges": [
@@ -14199,6 +14364,17 @@
       "ranges": [
         {
           "since": "2.1.307",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_WOBBLY_TOUCAN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
           "until": null,
           "removed": null
         }
@@ -14925,6 +15101,28 @@
       "ranges": [
         {
           "since": "2.1.295",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_RUNNER_HOST_DISABLES_AUTO_MODE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_RUNNER_NO_UPDATE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
           "until": null,
           "removed": null
         }
@@ -16366,8 +16564,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -16377,8 +16575,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -16388,8 +16586,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -16399,8 +16597,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -16410,8 +16608,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -16421,8 +16619,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -16432,8 +16630,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -16443,8 +16641,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -17219,6 +17417,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.NODE_ENVdefault": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.333",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.NODE_ENVdefaultInternal": {
       "kind": "env_var",
       "ranges": [
@@ -17235,8 +17444,8 @@
       "ranges": [
         {
           "since": "2.1.332",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": true
@@ -17642,8 +17851,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -17807,8 +18016,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -17818,8 +18027,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -19412,8 +19621,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -19445,8 +19654,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -21480,8 +21689,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -21810,8 +22019,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -22833,8 +23042,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -23196,8 +23405,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -31006,8 +31215,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -33558,8 +33767,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
@@ -33745,8 +33954,8 @@
       "ranges": [
         {
           "since": "2.1.206",
-          "until": null,
-          "removed": null
+          "until": "2.1.332",
+          "removed": "2.1.333"
         }
       ],
       "since_bounded": false
