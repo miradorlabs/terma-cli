@@ -21,12 +21,20 @@ const (
 	restartNote = "A Pi already running, a T3 Code Pi thread included, loads terma's extension at its next start."
 )
 
+// RelayRefusal refuses a Pi too old for terma's extension.
+func (Agent) RelayRefusal(ctx context.Context) error {
+	if why, old := tooOld(ctx); old {
+		return errors.New(why)
+	}
+	return nil
+}
+
 // ConfigureRelay refuses a Pi too old for terma's extension before it writes anything.
 // Otherwise it writes the extension, pointed at the local relay with the relay's token and
 // running this terma for its hooks.
-func (Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
-	if why, old := tooOld(ctx); old {
-		return agents.RelayResult{}, errors.New(why)
+func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
+	if err := a.RelayRefusal(ctx); err != nil {
+		return agents.RelayResult{}, err
 	}
 	path, err := extensionFile()
 	if err != nil {
@@ -170,6 +178,7 @@ func extensionFile() (string, error) {
 
 var (
 	_ agents.RelayExporter     = Agent{}
+	_ agents.RelayRefuser      = Agent{}
 	_ agents.RelayChecker      = Agent{}
 	_ agents.RelayTokenChecker = Agent{}
 )

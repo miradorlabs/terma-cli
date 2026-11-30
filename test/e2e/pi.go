@@ -163,15 +163,40 @@ func (sb *Sandbox) PiRun(b Binary, dir, prompt string, flags ...string) string {
 	return out.String()
 }
 
-// PiSession runs one `pi -p` as PiRun does and returns the session its start hook announced.
+// PiSession runs one `pi -p` as PiRun does and returns the session its start hook announced:
+// the first terma.session.start later than every one seen before the run. Time, not the
+// session, tells it apart, since a resumed run announces its session again; and not a count,
+// since an event being flushed is in the spool and on the receiver at once.
 func (sb *Sandbox) PiSession(b Binary, dir, prompt string, flags ...string) string {
 	t := sb.T
 	t.Helper()
-	before := len(sb.Events("terma.session.start", ""))
-	sb.PiRun(b, dir, prompt, flags...)
-	starts := sb.WaitEvents("terma.session.start", "", 10*time.Second)
-	if len(starts) <= before {
-		t.Fatalf("Pi announced no session for %q; spool: %+v", prompt, sb.Spool())
+	var after time.Time
+	for _, e := range sb.Events("terma.session.start", "") {
+		if e.Time.After(after) {
+			after = e.Time
+		}
 	}
-	return starts[len(starts)-1].SessionID
+	sb.PiRun(b, dir, prompt, flags...)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if e, ok := startAfter(sb.Events("terma.session.start", ""), after); ok {
+			return e.SessionID
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Pi announced no session for %q; spool: %+v", prompt, sb.Spool())
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// startAfter is the earliest of events later than after.
+func startAfter(events []Event, after time.Time) (Event, bool) {
+	var first Event
+	found := false
+	for _, e := range events {
+		if e.Time.After(after) && (!found || e.Time.Before(first.Time)) {
+			first, found = e, true
+		}
+	}
+	return first, found
 }

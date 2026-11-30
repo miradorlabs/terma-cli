@@ -36,6 +36,14 @@ type RelayExporter interface {
 	RelayPointed(addr string) (pointed, known bool)
 }
 
+// RelayRefuser is a RelayExporter that can tell, before it writes anything, that
+// ConfigureRelay would refuse this machine, an agent too old for terma say. Setup asks it
+// before it records the chosen agents or changes any exporter.
+type RelayRefuser interface {
+	RelayExporter
+	RelayRefusal(ctx context.Context) error
+}
+
 // RelayChecker is an agent with a condition that keeps its telemetry from the relay at
 // addr after setup.
 type RelayChecker interface {

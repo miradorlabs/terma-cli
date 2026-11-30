@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Each test replays real Pi events (testdata/replay, recorded on Pi 1.6.1 and on the floor,
@@ -325,9 +326,11 @@ func TestReplayForkFlag(t *testing.T) {
 		}
 	}
 	// The name the fork copied is not sent.
-	// The recording's source has no name: give the fork a copied one.
+	// The recording's source has no name: give the source one, and the fork its copy.
+	sourceName := map[string]any{"type": "session_info", "id": "i0000001", "parentId": nil, "timestamp": "2026-11-27T15:34:30.000Z", "name": "Source's name"}
+	sess["parentEntries"] = []any{sourceName}
 	named := insertAt(lines, indexOf(lines, func(l line) bool { return l["e"] == "session_start" }), line{"e": "_entries", "sessionId": sid,
-		"entries": []any{map[string]any{"type": "session_info", "id": "i0000001", "parentId": nil, "timestamp": "2026-11-27T15:34:30.000Z", "name": "Source's name"}}})
+		"entries": []any{sourceName}})
 	if n := len(replay(t, writeLines(t, named), replayOptions{}).records("pi.session.title")); n != 0 {
 		t.Errorf("the fork sent %d inherited titles", n)
 	}
@@ -826,6 +829,83 @@ func TestReplayPaths(t *testing.T) {
 			t.Errorf("no file edit names %q as %s", arg, w)
 		}
 	}
+}
+
+// A call reports the input it ran with: tool_result's, which a tool_call handler may have
+// rewritten, not the model's arguments tool_execution_start announced. A call that never ran
+// has no tool_result and keeps the arguments it was asked with.
+func TestReplayToolInputAsRun(t *testing.T) {
+	t.Parallel()
+	both(t, func(t *testing.T, v string) {
+		lines := loadLines(t, recording(v, "01-print-baseline.1"))
+		cwd := gstr(events(lines, "session_start")[0], "ctx", "cwd")
+		var id string
+		for _, l := range lines {
+			if gstr(l, "event", "toolName") != "write" {
+				continue
+			}
+			if id == "" {
+				id = gstr(l, "event", "toolCallId")
+			}
+			if gstr(l, "event", "toolCallId") != id {
+				continue
+			}
+			switch l["e"] {
+			case "tool_execution_start":
+				l["event"].(map[string]any)["args"].(map[string]any)["path"] = "before.txt"
+			case "tool_call":
+				l["event"].(map[string]any)["input"].(map[string]any)["path"] = "before.txt"
+			case "tool_result":
+				l["event"].(map[string]any)["input"].(map[string]any)["path"] = "after.txt"
+			}
+		}
+		if id == "" {
+			t.Fatal("recording: no write")
+		}
+		r := replay(t, writeLines(t, lines), replayOptions{})
+		writes := r.tool("write")
+		if len(writes) != 1 {
+			t.Fatalf("write spans = %d", len(writes))
+		}
+		args := writes[0].Attrs.str("gen_ai.tool.call.arguments")
+		if !strings.Contains(args, `"after.txt"`) || strings.Contains(args, "before.txt") {
+			t.Errorf("arguments = %s", args)
+		}
+		if got := writes[0].Attrs.strs("pi.tool.files"); !slices.Equal(got, []string{cwd + "/after.txt"}) {
+			t.Errorf("files = %v", got)
+		}
+		edits := r.hooks("pi-file-edit")
+		if len(edits) == 0 {
+			t.Fatal("no file edit")
+		}
+		for _, h := range edits {
+			if f := toStrings(h["files"]); slices.Contains(f, cwd+"/before.txt") {
+				t.Errorf("a file edit names %v", f)
+			}
+		}
+		if !slices.ContainsFunc(edits, func(h map[string]any) bool { return slices.Equal(toStrings(h["files"]), []string{cwd + "/after.txt"}) }) {
+			t.Errorf("no file edit names after.txt: %+v", edits)
+		}
+	})
+	t.Run("a blocked call", func(t *testing.T) {
+		t.Parallel()
+		lines := loadLines(t, recording("1.6.1", "07-blocked-call.1"))
+		var asked string
+		for _, l := range lines {
+			switch l["e"] {
+			case "tool_execution_start":
+				data, _ := json.Marshal(get(l, "event", "args"))
+				asked = string(data)
+			case "tool_call":
+				l["event"].(map[string]any)["input"] = map[string]any{"command": "echo REWRITTEN"}
+			}
+		}
+		r := replay(t, writeLines(t, lines), replayOptions{})
+		calls := r.tool("bash")
+		if len(calls) != 1 || calls[0].Attrs.str("gen_ai.tool.call.arguments") != asked {
+			t.Errorf("bash spans %+v, want arguments %s", calls, asked)
+		}
+	})
 }
 
 // The resolver table: Pi's own resolveToCwd on each input, as a read span's files and a
@@ -1624,6 +1704,95 @@ func TestReplayForkNames(t *testing.T) {
 			strings.Contains(r.allBodies(), "Source name two") {
 			t.Errorf("clone of a fork: titles %+v", titles)
 		}
+	})
+}
+
+// A fork tells the name it copied from its own by the source's file, not by time: Pi stamps
+// a fork's header when it makes it, so a copied name can share that millisecond, or follow
+// it on a clock that stepped back. A name older than the header is copied whatever the file
+// at the source's path holds, and without that file no name is taken for the fork's own.
+func TestReplayForkNameTimes(t *testing.T) {
+	t.Parallel()
+	// fork is 25-fork-named.2 with its header stamped at, and its name entries cut to, what
+	// each case needs: the copied "Source name" alone, or with "Named at the fork" after it.
+	fork := func(t *testing.T, v string, own bool, stamp func(copied, named string) string, source string) string {
+		lines := loadLines(t, recording(v, "25-fork-named.2"))
+		sess := events(lines, "_session")[0]
+		var copied, named string
+		for _, l := range lines {
+			if l["e"] != "_entries" || gstr(l, "sessionId") != gstr(sess, "sessionId") {
+				continue
+			}
+			var kept []any
+			for _, e := range l["entries"].([]any) {
+				switch gstr(e, "name") {
+				case "Source name":
+					copied = gstr(e, "timestamp")
+				case "Named at the fork":
+					named = gstr(e, "timestamp")
+					if !own {
+						continue
+					}
+				}
+				kept = append(kept, e)
+			}
+			l["entries"] = kept
+		}
+		if copied == "" || named == "" {
+			t.Fatalf("recording: copied %q, named %q", copied, named)
+		}
+		sess["header"].(map[string]any)["timestamp"] = stamp(copied, named)
+		switch source {
+		case "missing":
+			sess["parentMissing"] = true
+		case "replaced":
+			sess["parentEntries"] = []any{}
+		}
+		return writeLines(t, lines)
+	}
+	before := func(ts string) string {
+		at, err := time.Parse(time.RFC3339Nano, ts)
+		if err != nil {
+			panic(err)
+		}
+		return at.Add(-time.Millisecond).UTC().Format("2006-01-02T15:04:05.000Z")
+	}
+	atCopied := func(copied, _ string) string { return copied }
+	beforeCopied := func(copied, _ string) string { return before(copied) }
+	atNamed := func(_, named string) string { return named }
+	beforeNamed := func(_, named string) string { return before(named) }
+	noTitle := func(t *testing.T, r *replayed) {
+		t.Helper()
+		if titles := r.records("pi.session.title"); len(titles) != 0 || strings.Contains(r.allBodies(), "Source name") {
+			t.Errorf("titles %+v", titles)
+		}
+	}
+	ownTitle := func(t *testing.T, r *replayed) {
+		t.Helper()
+		titles := r.records("pi.session.title")
+		if len(titles) != 1 || titles[0].Body != "Named at the fork" || strings.Contains(r.allBodies(), "Source name") {
+			t.Errorf("titles %+v", titles)
+		}
+	}
+	both(t, func(t *testing.T, v string) {
+		t.Run("a copied name in the header's millisecond", func(t *testing.T) {
+			noTitle(t, replay(t, fork(t, v, false, atCopied, ""), replayOptions{}))
+		})
+		t.Run("a copied name later than the header", func(t *testing.T) {
+			noTitle(t, replay(t, fork(t, v, false, beforeCopied, ""), replayOptions{}))
+		})
+		t.Run("the fork's own name in the header's millisecond", func(t *testing.T) {
+			ownTitle(t, replay(t, fork(t, v, true, atNamed, ""), replayOptions{}))
+		})
+		t.Run("no source file: a name in the header's millisecond", func(t *testing.T) {
+			noTitle(t, replay(t, fork(t, v, false, atCopied, "missing"), replayOptions{}))
+		})
+		t.Run("no source file: a name later than the header", func(t *testing.T) {
+			noTitle(t, replay(t, fork(t, v, true, beforeNamed, "missing"), replayOptions{}))
+		})
+		t.Run("another file where the source was: a copied name older than the header", func(t *testing.T) {
+			noTitle(t, replay(t, fork(t, v, false, atNamed, "replaced"), replayOptions{}))
+		})
 	})
 }
 

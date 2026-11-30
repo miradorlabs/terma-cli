@@ -584,6 +584,18 @@ function where(p: string, cwd: string): string {
   return resolve(normalized(cwd, false), normalized(p, true))
 }
 
+// filesOf is the file a read, write or edit call names, where Pi opens it; null for any
+// other tool, and for a path Pi could not open.
+function filesOf(tool: string, args: any, cwd: string): string[] | null {
+  const path = args?.path
+  if (!FILE_TOOLS.has(tool) || typeof path !== "string" || !path) return null
+  try {
+    return [where(path, cwd)]
+  } catch {
+    return null
+  }
+}
+
 // --- sessions -----------------------------------------------------------------------
 
 function sessionIdOf(ctx: any): string {
@@ -756,23 +768,54 @@ function sight(ctx: any, viaStart = false): Session | null {
 // setPosition starts the read of a session's entries at their end, and sends the name the
 // session set itself before this process looked (--name, another process), the same entry
 // as the same event; never a cleared name's predecessor, nor one a fork or clone copied
-// from its source: Pi copies entries with their times, and a fork's header is when it was
-// made.
+// from its source (copiedName).
 function setPosition(s: Session, ctx: any) {
   const entries = entriesOf(ctx)
   s.read = entries.length
   if (s.parent) return
-  let made = 0
-  try {
-    made = Date.parse(ctx?.sessionManager?.getHeader?.()?.timestamp) || 0
-  } catch {}
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]
     if (e && e.type === "session_info") {
-      if (typeof e.name === "string" && e.name.trim() && timeOf(e) >= made) title(s, e)
+      if (typeof e.name === "string" && e.name.trim() && !copiedName(ctx, e)) title(s, e)
       return
     }
   }
+}
+
+// copiedName tells whether a session's name entry came from the session it was forked or
+// cloned from, and so is not this session's to send. Pi copies a source's entries with their
+// ids and times and stamps the new header now: an entry older than the header was copied,
+// and one at or after it can be too, in the header's millisecond or on a clock that stepped
+// back. A fork or clone's header names the source's file, and such an entry is the session's
+// own only when that file can be read and holds no name entry with its id, as Pi never gives
+// a new entry an id the session already holds. Where the file cannot be read (deleted, or
+// never written: Pi writes none before a first reply) the entry counts as copied: a name is
+// sent as it is set, so only its resend at a later start is lost. A session whose header
+// names no source, an in-memory clone among them, owns an entry from the header's time on.
+function copiedName(ctx: any, e: any): boolean {
+  let header: any
+  try {
+    header = ctx?.sessionManager?.getHeader?.()
+  } catch {}
+  if (timeOf(e) < (Date.parse(header?.timestamp) || 0)) return true
+  const parent = header?.parentSession
+  if (typeof parent !== "string" || !parent) return false
+  if (typeof e.id !== "string" || !e.id) return true
+  let text: string
+  try {
+    text = readFileSync(parent, "utf8")
+  } catch {
+    return true
+  }
+  if (!text.includes(e.id)) return false
+  for (const l of text.split("\n")) {
+    if (!l.includes('"session_info"') || !l.includes(e.id)) continue
+    try {
+      const o = JSON.parse(l)
+      if (o?.type === "session_info" && o.id === e.id) return true
+    } catch {}
+  }
+  return false
 }
 
 // --- the read of new entries --------------------------------------------------------
@@ -1142,6 +1185,8 @@ export default async function (pi: any) {
     return within(st.hooks.queue, HOOK_TIMEOUT_MS + HOOK_KILL_GRACE_MS + 500, undefined)
   })
 
+  // A call's arguments are the model's as Pi announces it; a call that runs replaces them at
+  // tool_result with what it ran with.
   on("tool_execution_start", (event, ctx) => {
     const s = sight(ctx)
     if (!s) return
@@ -1151,39 +1196,35 @@ export default async function (pi: any) {
     const parent = str(event?.parentToolCallId)
     // A nested call's entry holds only the outer call, so it is its parent's.
     const entry = parent ? (s.tools.get(parent)?.entry ?? "") : issuer(ctx, id)
-    let files: string[] | null = null
-    const path = event?.args?.path
-    if (FILE_TOOLS.has(name) && typeof path === "string" && path) {
-      try {
-        files = [where(path, cwdOf(ctx))]
-      } catch {}
-    }
+    const files = filesOf(name, event?.args, cwdOf(ctx))
     remember(s.tools, id, { name, args: event?.args, start: Date.now(), entry, files }, MAX_TOOLS)
   })
 
-  // The edit is handed over as the tool returns; a shell command after it waits for the
-  // hand-over (tool_call), so a commit sees it.
+  // tool_result comes only for a call that ran, with the input it ran with: Pi validates the
+  // model's arguments into a copy, and a tool_call handler may rewrite that copy. The call's
+  // span reports that input and the file it names. The edit is handed over as the tool
+  // returns; a shell command after it waits for the hand-over (tool_call), so a commit sees
+  // it.
   on("tool_result", (event, ctx) => {
     const s = sight(ctx)
     if (!s) return
+    const id = str(event?.toolCallId)
+    const t = id ? s.tools.get(id) : undefined
+    if (t && event?.input !== undefined) {
+      t.args = event.input
+      t.files = filesOf(t.name, event.input, cwdOf(ctx))
+    }
     const tool = str(event?.toolName)
     if (!EDIT_TOOLS.has(tool) || event?.isError !== false) return
-    const path = event?.input?.path
-    if (typeof path !== "string" || !path) return
     const cwd = cwdOf(ctx)
-    let file: string
-    try {
-      file = where(path, cwd)
-    } catch {
-      return
-    }
-    const id = str(event?.toolCallId)
-    const entry = id ? (s.tools.get(id)?.entry ?? "") : ""
+    const files = filesOf(tool, event?.input, cwd)
+    if (!files) return
+    const entry = t?.entry ?? ""
     void queuedHook("file-edit", {
       session_id: s.id,
       cwd,
       tool,
-      files: [file],
+      files,
       tool_call_id: entry ? qualify(s.id, entry, id) : undefined,
       parent_session_id: s.parent || undefined,
     })

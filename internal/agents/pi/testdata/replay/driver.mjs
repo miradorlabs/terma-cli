@@ -19,6 +19,13 @@
 // session, or its file opened again), _entries (what a session gained before the next
 // event), and Pi's events with the parts of ctx an extension reads. A test can add _idle,
 // which waits until no hook is queued.
+//
+// A _session line whose header names a parentSession and that has parentHeaderId gets a
+// stand-in for the source's file: its header, then the source's entries. Those are the
+// line's parentEntries when it has them (a source in another process: its session_info
+// entries are enough), else, when the header's parentSession is the file of a session this
+// replay holds (a fork or clone in the same process), that session's entries as they stand.
+// parentMissing: true writes no stand-in, a source file that cannot be read.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -165,7 +172,15 @@ for (const l of lines) {
     s.header = l.header ? { ...l.header } : null
     if (s.header && s.header.parentSession && l.parentHeaderId) {
       const p = join(opts.out, "parent-" + ++standIns + ".jsonl")
-      writeFileSync(p, JSON.stringify({ type: "session", version: 3, id: l.parentHeaderId, cwd: l.parentHeaderCwd }) + "\n")
+      if (!l.parentMissing) {
+        let source = l.parentEntries
+        if (!Array.isArray(source)) {
+          const held = [...sessions.values()].find((o) => o !== s && o.file && o.file === s.header.parentSession)
+          source = held ? held.entries : []
+        }
+        const header = { type: "session", version: 3, id: l.parentHeaderId, cwd: l.parentHeaderCwd }
+        writeFileSync(p, [header, ...source].map((e) => JSON.stringify(e) + "\n").join(""))
+      }
       s.header.parentSession = p
     }
     continue

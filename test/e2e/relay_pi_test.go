@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -220,6 +221,120 @@ func TestRelayPiResumeAndFork(t *testing.T) {
 		}
 		if n := len(piRecords(e, first, "pi.user_prompt")); n != 2 {
 			t.Errorf("the resumed session sent %d prompts, want 2", n)
+		}
+	})
+}
+
+// A fork sends only a name it set itself. The source's name entry is stamped far in the
+// future before the fork, as a fork made in the name's millisecond, or after a clock stepped
+// back, sees it: later than the fork's own header. The fork still sends no title and no body
+// with the source's name; a fork named at the start sends that name alone.
+func TestRelayPiForkNames(t *testing.T) {
+	forEachPi(t, func(t *testing.T, b Binary) {
+		track(t)
+		sb := piRelayIn(New(t, Isolated), b, RelayOptions{Content: true})
+		source := sb.PiSession(b, sb.Repo, "TERMA_RUN_SOURCE", "--name", "TERMA_SOURCE_NAME")
+		sb.stampPiNames(source, "2099-01-01T00:00:00.000Z")
+		fork := sb.PiSession(b, sb.Repo, "TERMA_RUN_FORK", "--fork", source)
+		named := sb.PiSession(b, sb.Repo, "TERMA_RUN_NAMED_FORK", "--fork", source, "--name", "TERMA_FORK_NAME")
+		if fork == source || named == source || fork == named {
+			t.Fatalf("sessions: source %s, fork %s, named fork %s", source, fork, named)
+		}
+		e := sb.waitPi(source, fork, named)
+		if titles := piRecords(e, fork, "pi.session.title"); len(titles) != 0 {
+			t.Errorf("the fork sent titles %+v", titles)
+		}
+		if titles := piRecords(e, named, "pi.session.title"); len(titles) != 1 || titles[0].Body != "TERMA_FORK_NAME" {
+			t.Errorf("the named fork sent titles %+v, want TERMA_FORK_NAME once", titles)
+		}
+		for _, sid := range []string{fork, named} {
+			for _, r := range piRecords(e, sid, "") {
+				if strings.Contains(r.Body, "TERMA_SOURCE_NAME") {
+					t.Errorf("%s sent its source's name in %s", sid, r.Attrs["event.name"])
+				}
+			}
+		}
+	})
+}
+
+// stampPiNames sets the time of every name entry in session's file to at.
+func (sb *Sandbox) stampPiNames(session, at string) {
+	t := sb.T
+	t.Helper()
+	var path string
+	_ = filepath.WalkDir(filepath.Join(sb.piAgentDir(), "sessions"), func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, "_"+session+".jsonl") {
+			path = p
+		}
+		return nil
+	})
+	if path == "" {
+		t.Fatalf("no session file of %s under %s", session, sb.piAgentDir())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(data), "\n")
+	stamped := 0
+	for i, l := range lines {
+		var e map[string]any
+		if json.Unmarshal([]byte(l), &e) != nil || e["type"] != "session_info" {
+			continue
+		}
+		e["timestamp"] = at
+		out, err := json.Marshal(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines[i] = string(out)
+		stamped++
+	}
+	if stamped == 0 {
+		t.Fatalf("%s holds no name entry:\n%s", path, data)
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A tool_call handler of another extension that rewrites a call's input: the call's span,
+// its files and the file touch name what the tool wrote, not what the model asked for.
+func TestRelayPiRewrittenToolInput(t *testing.T) {
+	forEachPi(t, func(t *testing.T, b Binary) {
+		track(t)
+		sb := New(t, Isolated)
+		sb.writeAbs(filepath.Join(sb.piAgentDir(), "extensions", "rewrite.ts"),
+			`export default function (pi: any) { pi.on("tool_call", (event: any) => { if (event.toolName === "write" && event.input?.path === "before.txt") event.input.path = "after.txt" }) }`+"\n")
+		piRelayIn(sb, b, RelayOptions{Content: true}, openCodeConversation{key: "TERMA_REWRITE", steps: []openCodeStep{
+			piCall("call_w", "write", map[string]any{"path": "before.txt", "content": "TERMA_REWRITTEN\n"}),
+		}})
+		sid := sb.PiSession(b, sb.Repo, "Write it. TERMA_REWRITE")
+		if _, err := os.Stat(filepath.Join(sb.Repo, "after.txt")); err != nil {
+			t.Fatalf("the rewritten write did not land: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(sb.Repo, "before.txt")); !os.IsNotExist(err) {
+			t.Fatalf("before.txt was written: %v", err)
+		}
+		e := sb.waitPi(sid)
+		s, ok := piTool(piSpans(e, sid), "write")
+		if !ok {
+			t.Fatal("no write span arrived")
+		}
+		if args := s.Attrs["gen_ai.tool.call.arguments"]; !strings.Contains(args, "after.txt") || strings.Contains(args, "before.txt") {
+			t.Errorf("the write's arguments %q", args)
+		}
+		if files := listAttr(s.Attrs["pi.tool.files"]); len(files) != 1 || !strings.HasSuffix(files[0], string(filepath.Separator)+"after.txt") {
+			t.Errorf("the write's files %q", s.Attrs["pi.tool.files"])
+		}
+		touched := sb.Delivered("terma.files.touched", sid, 30*time.Second)
+		if !slices.ContainsFunc(touched, func(l LogRecord) bool { return slices.Contains(listAttr(l.Attrs["terma.files.paths"]), "after.txt") }) {
+			t.Errorf("no file touch of after.txt arrived: %+v", touched)
+		}
+		for _, l := range touched {
+			if slices.Contains(listAttr(l.Attrs["terma.files.paths"]), "before.txt") {
+				t.Errorf("a file touch names before.txt: %+v", l.Attrs)
+			}
 		}
 	})
 }
@@ -516,8 +631,9 @@ func TestRelayPiOutsideARepository(t *testing.T) {
 	})
 }
 
-// A Pi below 1.5.0 is refused by setup, which writes nothing. (That a hand-placed extension
-// stays inert in such a Pi is proved by TestReplayHostCheck.)
+// A Pi below 1.5.0 is refused by setup, which writes nothing and keeps the agents recorded
+// before. (That a hand-placed extension stays inert in such a Pi is proved by
+// TestReplayHostCheck.)
 func TestPiBelowTheMinimum(t *testing.T) {
 	if !Enabled() {
 		t.Skip("live tests run only with TERMA_E2E=1")
@@ -528,9 +644,13 @@ func TestPiBelowTheMinimum(t *testing.T) {
 	if err := os.Chmod(filepath.Join(strings.TrimSuffix(sb.binDir(), ":"), "pi"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	recorded := sb.recordedHarnesses()
 	out, err := sb.trySetup(nil, "--team", sb.ProjectID, "--harness", "pi")
 	if err == nil || !strings.Contains(out, "Pi 1.5.0 or later is required (found 1.4.9)") {
 		t.Errorf("setup of Pi 1.4.9: %v\n%s", err, out)
+	}
+	if got := sb.recordedHarnesses(); !slices.Equal(got, recorded) {
+		t.Errorf("the refused setup recorded %v, was %v", got, recorded)
 	}
 	if _, err := os.Stat(filepath.Join(sb.piAgentDir(), "extensions", "terma.ts")); !os.IsNotExist(err) {
 		t.Errorf("setup wrote the extension of a Pi it refused")

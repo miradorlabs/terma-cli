@@ -75,6 +75,21 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 	return cmd
 }
 
+// relayRefusal is the first refusal, worded as pointAgentsAtRelay words it, of an agent among
+// selected that can tell before anything is written that it cannot be pointed at the relay.
+func (app *App) relayRefusal(ctx context.Context, selected []string) error {
+	for _, name := range app.agents.RelayTargets(selected) {
+		r, ok := app.agents.Find[agents.RelayRefuser](name)
+		if !ok {
+			continue
+		}
+		if err := r.RelayRefusal(ctx); err != nil {
+			return fmt.Errorf("%s: %w", r.DisplayName(), err)
+		}
+	}
+	return nil
+}
+
 func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr, token string, done func(agent, detail string), note func(string)) error {
 	cfg := agents.RelayConfig{Endpoint: "http://" + addr, Token: token, HookCommand: termaHookCommand()}
 	for _, name := range selected {

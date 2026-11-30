@@ -202,13 +202,18 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			}
 			return app.chooseSetupTeams(cmd, disc, f.assumeYes)
 		},
-		// A machine-level preference, not a connection.
-		ChooseAgents: func(context.Context, *config.Config) ([]string, error) {
+		// A machine-level preference, not a connection. An agent that would refuse the relay
+		// stops setup here, before the choice is recorded or any exporter changes.
+		ChooseAgents: func(ctx context.Context, _ *config.Config) ([]string, error) {
 			names, err := app.chooseHarnesses(cmd, f)
 			if err == nil {
-				phase("Applying team policies…")
+				err = app.relayRefusal(ctx, names)
 			}
-			return names, err
+			if err != nil {
+				return nil, err
+			}
+			phase("Applying team policies…")
+			return names, nil
 		},
 		Recorded: func(names []string) {
 			recorded = true

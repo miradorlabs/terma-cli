@@ -532,6 +532,69 @@ func TestSetupRefusingAnOldPiTicksNoAgents(t *testing.T) {
 	}
 }
 
+// Setup that refuses an agent too old for terma leaves an earlier setup as it was: the
+// agents it recorded, and the exporter of each of them.
+func TestSetupRefusingAnOldPiKeepsTheEarlierSetup(t *testing.T) {
+	if !testApp.agents.IsSupported("pi") || runtime.GOOS == "windows" {
+		t.Skip("Pi is Coming Soon on Windows")
+	}
+	gateway := newFakeAuth(t)
+	authSandbox(t, gateway)
+	sandboxMachine(t)
+	t.Setenv("CODEX_HOME", t.TempDir())
+	signInTo(t, gateway, orgA())
+	if out, err := runTerma(t, "setup", "--harness", "claude,codex", "--yes"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	exporters := []string{
+		filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"),
+		filepath.Join(os.Getenv("CODEX_HOME"), "config.toml"),
+	}
+	before := map[string]string{}
+	for _, path := range exporters {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[path] = string(data)
+	}
+	recorded := func() []string {
+		t.Helper()
+		file, err := config.LoadFile(testApp.dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return file.Profiles[config.DefaultProfile].Harnesses
+	}
+	was := recorded()
+	if !slices.Equal(was, []string{"claude", "codex"}) {
+		t.Fatalf("recorded agents = %v", was)
+	}
+
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "pi"), []byte("#!/bin/sh\necho 1.4.0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	piDir := filepath.Join(t.TempDir(), "pi-agent")
+	t.Setenv("PI_CODING_AGENT_DIR", piDir)
+	out, err := runTerma(t, "setup", "--harness", "pi", "--yes")
+	if err == nil || !strings.Contains(out+err.Error(), "Pi: Pi 1.5.0 or later is required (found 1.4.0)") {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	if got := recorded(); !slices.Equal(got, was) {
+		t.Errorf("recorded agents = %v, want %v", got, was)
+	}
+	for _, path := range exporters {
+		if data, _ := os.ReadFile(path); string(data) != before[path] {
+			t.Errorf("%s changed:\n%s", path, data)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(piDir, "extensions", "terma.ts")); !os.IsNotExist(err) {
+		t.Errorf("setup wrote Pi's extension: %v", err)
+	}
+}
+
 func TestSetupWithAnOldAgyWritesT3CodesHomes(t *testing.T) {
 	if !testApp.agents.IsSupported("antigravity") || runtime.GOOS == "windows" {
 		t.Skip("Antigravity is Coming Soon on Windows")
