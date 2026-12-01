@@ -132,7 +132,10 @@ func (h *grokHistory) child(id string, hints []string) grokChildVerdict {
 		return grokChildVerdict{}
 	}
 	for _, hint := range hints {
-		if resolved, err := filepath.EvalSymlinks(hint); err == nil && hint != "" {
+		if hint != "" && !filepath.IsAbs(hint) && filepath.IsAbs(s.Info.Cwd) {
+			hint = filepath.Join(s.Info.Cwd, hint)
+		}
+		if resolved, err := filepath.EvalSymlinks(hint); err == nil && filepath.IsAbs(hint) {
 			hint = resolved
 		}
 		if hint != "" && !p.workspaceCollected(hint, "", repo) {

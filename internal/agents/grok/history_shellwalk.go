@@ -1,6 +1,7 @@
 package grok
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,117 +11,177 @@ import (
 )
 
 type shellUnit struct {
-	dirs   []string
-	words  []string
-	forced []bool
+	dir    string
+	word   string
+	forced bool
+}
+
+type shellState struct {
+	cur, prev string
+	stack     []string
+}
+
+func (s shellState) scoped() shellState {
+	s.stack = slices.Clone(s.stack)
+	return s
 }
 
 type shellWalk struct {
 	paths *grokPaths
 	units []shellUnit
-	stack []string
 }
 
 func (w *shellWalk) parse(command, start string) []shellUnit {
 	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
 	if err != nil {
-		words := strings.FieldsFunc(command, func(c rune) bool { return strings.ContainsRune(" \t\n;&|<>()`'\"", c) })
-		return []shellUnit{{dirs: []string{start}, words: words, forced: make([]bool, len(words))}}
+		for _, word := range strings.FieldsFunc(command, func(c rune) bool { return strings.ContainsRune(" \t\n;&|<>()`'\"", c) }) {
+			w.add(start, word, false)
+		}
+		return w.units
 	}
-	w.stmts(file.Stmts, start)
+	w.stmts(file.Stmts, shellState{cur: start})
 	return w.units
 }
 
-func (w *shellWalk) stmts(list []*syntax.Stmt, cur string) string {
-	for _, s := range list {
-		cur = w.stmt(s, cur)
-	}
-	return cur
+func (w *shellWalk) add(dir, word string, forced bool) {
+	w.units = append(w.units, shellUnit{dir: dir, word: word, forced: forced})
 }
 
-func (w *shellWalk) stmt(s *syntax.Stmt, cur string) string {
+func (w *shellWalk) stmts(list []*syntax.Stmt, st shellState) shellState {
+	for _, s := range list {
+		st = w.stmt(s, st)
+	}
+	return st
+}
+
+func (w *shellWalk) stmt(s *syntax.Stmt, st shellState) shellState {
 	if s == nil {
-		return cur
+		return st
 	}
 	for _, rd := range s.Redirs {
 		if rd.Word != nil {
-			w.word(rd.Word, cur)
+			w.word(rd.Word, st)
+		}
+		if rd.Hdoc != nil {
+			w.substs(rd.Hdoc, st)
 		}
 	}
 	switch c := s.Cmd.(type) {
 	case nil:
-		return cur
+		return st
 	case *syntax.CallExpr:
-		return w.call(c, cur)
+		return w.call(c, st)
 	case *syntax.BinaryCmd:
-		next := w.stmt(c.X, cur)
 		if c.Op == syntax.Pipe || c.Op == syntax.PipeAll {
-			w.stmt(c.Y, cur)
-			return cur
+			w.stmt(c.X, st.scoped())
+			w.stmt(c.Y, st.scoped())
+			return st
 		}
-		return w.stmt(c.Y, next)
+		return w.stmt(c.Y, w.stmt(c.X, st))
 	case *syntax.Subshell:
-		w.stmts(c.Stmts, cur)
-		return cur
+		w.stmts(c.Stmts, st.scoped())
+		return st
 	case *syntax.Block:
-		return w.stmts(c.Stmts, cur)
+		return w.stmts(c.Stmts, st)
+	case *syntax.IfClause:
+		for clause := c; clause != nil; clause = clause.Else {
+			w.stmts(clause.Then, w.stmts(clause.Cond, st.scoped()))
+		}
+		return st
+	case *syntax.WhileClause:
+		w.stmts(c.Do, w.stmts(c.Cond, st.scoped()))
+		return st
+	case *syntax.ForClause:
+		w.nested(c.Loop, st)
+		w.stmts(c.Do, st.scoped())
+		return st
+	case *syntax.CaseClause:
+		w.word(c.Word, st)
+		for _, item := range c.Items {
+			w.stmts(item.Stmts, st.scoped())
+		}
+		return st
+	case *syntax.DeclClause:
+		w.assigns(c.Args, st)
+		return st
 	}
-	syntax.Walk(s.Cmd, func(n syntax.Node) bool {
-		switch n := n.(type) {
+	w.nested(s.Cmd, st)
+	return st
+}
+
+func (w *shellWalk) nested(n syntax.Node, st shellState) {
+	syntax.Walk(n, func(node syntax.Node) bool {
+		switch node := node.(type) {
 		case *syntax.Stmt:
-			w.stmt(n, cur)
+			w.stmt(node, st.scoped())
 			return false
 		case *syntax.Word:
-			w.word(n, cur)
+			w.word(node, st)
 			return false
 		}
 		return true
 	})
-	return cur
 }
 
-func (w *shellWalk) word(word *syntax.Word, cur string) {
-	texts := braceWords(word)
-	w.units = append(w.units, shellUnit{dirs: []string{cur}, words: texts, forced: make([]bool, len(texts))})
-	w.substs(word, cur)
+func (w *shellWalk) word(word *syntax.Word, st shellState) {
+	for _, text := range braceWords(word) {
+		w.add(st.cur, text, false)
+	}
+	w.substs(word, st)
 }
 
-func (w *shellWalk) substs(word *syntax.Word, cur string) {
-	syntax.Walk(word, func(n syntax.Node) bool {
-		switch n := n.(type) {
+func (w *shellWalk) substs(n syntax.Node, st shellState) {
+	syntax.Walk(n, func(node syntax.Node) bool {
+		switch node := node.(type) {
+		case *syntax.Word:
+			if node != n {
+				w.word(node, st)
+				return false
+			}
 		case *syntax.CmdSubst:
-			w.stmts(n.Stmts, cur)
+			w.stmts(node.Stmts, st.scoped())
 			return false
 		case *syntax.ProcSubst:
-			w.stmts(n.Stmts, cur)
+			w.stmts(node.Stmts, st.scoped())
 			return false
 		}
 		return true
 	})
 }
 
-func (w *shellWalk) call(c *syntax.CallExpr, cur string) string {
-	for _, a := range c.Assigns {
+func (w *shellWalk) assigns(list []*syntax.Assign, st shellState) {
+	for _, a := range list {
 		if a.Value != nil {
-			w.word(a.Value, cur)
+			w.word(a.Value, st)
+		}
+		if a.Array != nil {
+			for _, e := range a.Array.Elems {
+				if e.Value != nil {
+					w.word(e.Value, st)
+				}
+			}
 		}
 	}
+}
+
+func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
+	w.assigns(c.Assigns, st)
 	if len(c.Args) == 0 {
-		return cur
+		return st
 	}
-	u := shellUnit{dirs: []string{cur}}
+	dir := st.cur
 	var operands []string
 	name, prev, ended, back := "", "", false, false
 	for j, arg := range c.Args {
-		w.substs(arg, cur)
+		w.substs(arg, st)
 		texts := braceWords(arg)
 		switch {
 		case j == 0:
 			name = filepath.Base(texts[0])
 		case ended:
-			for k, t := range texts {
-				if strings.HasPrefix(t, "-") {
-					texts[k] = "./" + t
+			for _, t := range texts {
+				if _, err := os.Lstat(filepath.Join(dir, t)); err == nil && strings.HasPrefix(t, "-") {
+					w.add(dir, "./"+t, false)
 				}
 			}
 		case slices.ContainsFunc(texts, func(t string) bool { return patternOperand(name, prev, t) }):
@@ -130,13 +191,12 @@ func (w *shellWalk) call(c *syntax.CallExpr, cur string) string {
 		for _, t := range texts {
 			isFlag := !ended && strings.HasPrefix(t, "-")
 			back = back || j > 0 && t == "-"
-			u.words = append(u.words, t)
-			u.forced = append(u.forced, dirArg || j > 0 && !isFlag && (name == "cd" || name == "pushd"))
+			w.add(dir, t, dirArg || j > 0 && !isFlag && (name == "cd" || name == "pushd"))
 			if dirArg {
-				u.dirs = w.addDir(u.dirs, cur, t)
+				dir = w.move(dir, t)
 			}
 			if d, ok := attachedDir(t); ok && j > 0 && !ended {
-				u.dirs = w.addDir(u.dirs, cur, d)
+				dir = w.move(dir, d)
 			}
 			if j > 0 && !isFlag {
 				operands = append(operands, t)
@@ -145,30 +205,31 @@ func (w *shellWalk) call(c *syntax.CallExpr, cur string) string {
 		ended = ended || j > 0 && len(texts) == 1 && texts[0] == "--"
 		prev = texts[len(texts)-1]
 	}
-	w.units = append(w.units, u)
+	return w.chdir(name, operands, back, st)
+}
+
+func (w *shellWalk) chdir(name string, operands []string, back bool, st shellState) shellState {
 	switch name {
 	case "cd", "pushd":
-		if back {
-			return cur
-		}
-		target := w.paths.home
-		if len(operands) > 0 {
-			target = operands[0]
+		next := st.cur
+		switch {
+		case back:
+			next = cmp.Or(st.prev, st.cur)
+		case len(operands) > 0:
+			next = w.move(st.cur, operands[0])
+		case name == "cd" && w.paths.home != "":
+			next = w.move(st.cur, w.paths.home)
 		}
 		if name == "pushd" {
-			w.stack = append(w.stack, cur)
+			st.stack = append(slices.Clone(st.stack), st.cur)
 		}
-		if d, ok := w.dir(cur, target); ok {
-			return d
-		}
+		st.prev, st.cur = st.cur, next
 	case "popd":
-		if n := len(w.stack); n > 0 {
-			d := w.stack[n-1]
-			w.stack = w.stack[:n-1]
-			return d
+		if n := len(st.stack); n > 0 {
+			st.prev, st.cur, st.stack = st.cur, st.stack[n-1], slices.Clone(st.stack[:n-1])
 		}
 	}
-	return cur
+	return st
 }
 
 func attachedDir(t string) (string, bool) {
@@ -183,22 +244,17 @@ func attachedDir(t string) (string, bool) {
 	return "", false
 }
 
-func (w *shellWalk) dir(cur, target string) (string, bool) {
+func (w *shellWalk) move(cur, target string) string {
 	abs, _, ok := w.paths.resolve(cur, target)
 	if !ok {
-		return "", false
+		return cur
 	}
 	resolved, err := filepath.EvalSymlinks(abs)
 	if err != nil {
-		return "", false
+		return cur
 	}
-	info, err := os.Stat(resolved)
-	return resolved, err == nil && info.IsDir()
-}
-
-func (w *shellWalk) addDir(dirs []string, cur, target string) []string {
-	if d, ok := w.dir(cur, target); ok && !slices.Contains(dirs, d) {
-		return append(dirs, d)
+	if info, err := os.Stat(resolved); err != nil || !info.IsDir() {
+		return cur
 	}
-	return dirs
+	return resolved
 }

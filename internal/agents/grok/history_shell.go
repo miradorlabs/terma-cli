@@ -51,15 +51,12 @@ func (r *grokReplay) shellVerdict(t *grokTool, cwd string) grokVerdict {
 	}
 	walk := &shellWalk{paths: r.paths}
 	for _, u := range walk.parse(*in.Command, cmp.Or(r.shellDir, cwd)) {
-		extra := append(slices.Clone(u.dirs[1:]), cwd, out.CurrentDir)
-		for i, word := range u.words {
-			for _, tok := range shellOperands(word) {
-				v = max(v, r.tokenVerdict(u.dirs[0], tok, u.forced[i]))
-				for _, d := range extra {
-					if d != u.dirs[0] && relativeUnder(d, tok) {
-						v = max(v, r.tokenVerdict(d, tok, u.forced[i]))
-					}
-				}
+		for _, op := range shellOperands(u.word) {
+			if !op.soft || r.softPresent(u.dir, op.text) {
+				v = max(v, r.tokenVerdict(u.dir, op.text, u.forced))
+			}
+			if v == grokTaint {
+				break
 			}
 		}
 	}
@@ -74,44 +71,52 @@ func (r *grokReplay) shellVerdict(t *grokTool, cwd string) grokVerdict {
 	return v
 }
 
-func relativeUnder(base, tok string) bool {
-	if tok == "" || base == "" || pathLike(tok) {
+func (r *grokReplay) softPresent(dir, tok string) bool {
+	if !pathLike(tok) || strings.ContainsAny(tok, "*?[") {
+		return true
+	}
+	abs, _, ok := r.paths.resolve(dir, tok)
+	if !ok {
 		return false
 	}
-	probe := tok
-	if first, _, _ := strings.Cut(tok, "/"); first != "." && first != ".." {
-		probe = first
+	if home := r.paths.home; home != "" && strings.HasPrefix(abs, strings.TrimSuffix(home, "/")+"/") {
+		return true
 	}
-	if strings.ContainsAny(probe, "*?[") {
-		probe = filepath.Dir(probe[:strings.IndexAny(probe, "*?[")] + "x")
+	if _, err := os.Lstat(abs); err == nil {
+		return true
 	}
-	_, err := os.Lstat(filepath.Join(base, probe))
+	_, err := os.Lstat(filepath.Dir(abs))
 	return err == nil
 }
 
-func shellOperands(word string) []string {
+type shellOperand struct {
+	text string
+	soft bool
+}
+
+func shellOperands(word string) []shellOperand {
 	switch {
 	case word == "":
 		return nil
 	case strings.HasPrefix(word, "--"):
 		if _, v, ok := strings.Cut(word, "="); ok {
-			return []string{v}
+			return []shellOperand{{text: v}}
 		}
 		return nil
 	case strings.HasPrefix(word, "-"):
 		if k, v, ok := strings.Cut(word[1:], "="); ok && grokFlagName.MatchString(k) {
-			return []string{v}
+			return []shellOperand{{text: v}}
 		}
-		var out []string
-		for i := 2; i <= 4 && i < len(word) && isASCIILetter(word[i-1]); i++ {
-			out = append(out, word[i:])
+		var out []shellOperand
+		for i := 2; i < len(word) && isASCIILetter(word[i-1]); i++ {
+			out = append(out, shellOperand{text: word[i:], soft: true})
 		}
 		return out
 	}
 	if k, v, ok := strings.Cut(word, "="); ok && grokEnvName.MatchString(k) {
-		return []string{v}
+		return []shellOperand{{text: v}}
 	}
-	return []string{word}
+	return []shellOperand{{text: word}}
 }
 
 func isASCIILetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
@@ -145,7 +150,7 @@ func braceWords(w *syntax.Word) []string {
 	var out []string
 	for alt, err := range expand.BracesSeq(nil, copied) {
 		if err != nil {
-			return []string{"/\x00"}
+			return []string{shellWord(w)}
 		}
 		out = append(out, shellWord(alt))
 	}
