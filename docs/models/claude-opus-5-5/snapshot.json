@@ -518,8 +518,8 @@
       "name": "Claude Desktop (Code)",
       "role": "default",
       "first": "4.16336.0",
-      "last": "18.19841.0",
-      "builds": 12,
+      "last": "18.19841.1",
+      "builds": 13,
       "current": true,
       "params": {
         "output_config": {
@@ -590,13 +590,34 @@
               },
               "classify_all_shell": false,
               "git_state": {
-                "branch": null,
+                "branch": "main",
                 "cwd": "<repo>",
                 "default_branch": null,
-                "error": "pending",
-                "root": null,
+                "root": "<repo>",
                 "status": null,
-                "visibility": null
+                "visibility": {
+                  "origin": {
+                    "host": "github.com",
+                    "remote": "acme/repo",
+                    "visibility": "unknown"
+                  },
+                  "push_remote": "origin",
+                  "remotes": [
+                    {
+                      "host": "github.com",
+                      "name": "origin",
+                      "remote": "acme/repo",
+                      "visibility": "unknown"
+                    }
+                  ],
+                  "visibility_cache": [
+                    {
+                      "host": "github.com",
+                      "remote": "acme/repo",
+                      "visibility": "unknown"
+                    }
+                  ]
+                }
               },
               "home_dir": "<home>",
               "is_remote_mode": false,
@@ -888,8 +909,8 @@
       "name": "Claude Desktop (Code)",
       "role": "side_request",
       "first": "4.16336.0",
-      "last": "18.19841.0",
-      "builds": 12,
+      "last": "18.19841.1",
+      "builds": 13,
       "current": true
     }
   ]
