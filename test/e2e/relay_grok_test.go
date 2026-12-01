@@ -95,7 +95,7 @@ func TestRelayGrok(t *testing.T) {
 			`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"env > `+hookEnv+`"}]}]}}`+"\n")
 		sb.SetupAgents = append(sb.SetupAgents, "grok")
 		sb.RelayAgents = []string{"grok"}
-		out := sb.Setup(nil, "--team", sb.ProjectID, "--harness", sb.setupList())
+		out := sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())
 		if !strings.Contains(out, "Do you trust the contents of this directory?") {
 			t.Errorf("setup did not say grok asks to trust a folder:\n%s", out)
 		}

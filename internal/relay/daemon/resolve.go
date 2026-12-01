@@ -90,7 +90,7 @@ func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Polic
 		globalPrimary := org.Global() && (org.TeamID == "" || org.TeamID == c.ProjectID)
 		org = routing.EffectivePolicy(cfg.StateDir, org, c.ProjectID)
 		if cfg.ProfileName != "" && org.FetchedAt.IsZero() && config.PolicyStub() == "" {
-			return relay.Policy{}, errors.New("no validated collection policy for this team")
+			return relay.Policy{}, errors.New("no validated collection policy for this project")
 		}
 		in := Capture{Org: org, Primary: globalPrimary, Agents: r.RelayTargets(chosen), Repository: c.Repository}
 		if c.Tool != "" {

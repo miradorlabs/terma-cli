@@ -229,7 +229,7 @@ func Get(dir, projectID string) (string, error) {
 
 func Set(dir, projectID, key string, hosts Hosts) error {
 	if projectID == "" || !serverkey.Is(key) {
-		return errors.New("keystore: a team id and a server key are required")
+		return errors.New("keystore: a project id and a server key are required")
 	}
 	return update(dir, func(f *file, inFile bool) {
 		f.recordHosts(dir, projectID, key, hosts)
@@ -286,7 +286,7 @@ func GetFor(dir, harness, projectID string) (string, error) {
 
 func SetFor(dir, harness, projectID, key string, hosts Hosts) error {
 	if harness == "" || projectID == "" || !serverkey.Is(key) {
-		return errors.New("keystore: a harness, a team id and a server key are required")
+		return errors.New("keystore: a harness, a project id and a server key are required")
 	}
 	return update(dir, func(f *file, inFile bool) {
 		if f.HarnessKeys[harness] == nil {

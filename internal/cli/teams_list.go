@@ -38,7 +38,7 @@ type orgRow struct {
 	Type         string    `json:"type,omitempty"`
 	Inaccessible bool      `json:"inaccessible,omitempty"`
 	Note         string    `json:"note,omitempty"`
-	Teams        []teamRow `json:"teams"`
+	Teams        []teamRow `json:"projects"`
 }
 
 type teamRow struct {
@@ -57,7 +57,7 @@ type teamRow struct {
 
 type overlapRow struct {
 	Entry string `json:"entry"`
-	Team  string `json:"team"`
+	Team  string `json:"project"`
 	Other string `json:"other"`
 }
 
@@ -100,7 +100,7 @@ func (app *App) listTeamsWithClient(ctx context.Context, cfg *config.Config, st 
 		case orgNotAccessibleErr(listed.err):
 			row.Inaccessible, row.Note = true, orgInaccessibleNote
 		case listed.err != nil:
-			row.Note = "its teams could not be listed: " + listed.err.Error()
+			row.Note = "its projects could not be listed: " + listed.err.Error()
 		}
 		for _, p := range listed.teams {
 			names.team(p.ID, p.Name)

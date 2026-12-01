@@ -123,7 +123,7 @@ func (c *APIHoldingsChecker) Check(ctx context.Context, team routing.Team, sessi
 				return HeldSet{}, fmt.Errorf("unexpected holdings response envelope from %s", aiSessionsPath)
 			}
 			if resp.ProjectID == "" || resp.ProjectID != team.TeamID {
-				return HeldSet{}, fmt.Errorf("holdings response project_id %q does not match requested team %q", resp.ProjectID, team.TeamID)
+				return HeldSet{}, fmt.Errorf("holdings response project_id %q does not match requested project %q", resp.ProjectID, team.TeamID)
 			}
 			if resp.Pagination.Page != page {
 				return HeldSet{}, fmt.Errorf("holdings response page %d does not match requested page %d", resp.Pagination.Page, page)

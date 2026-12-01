@@ -47,9 +47,9 @@ func GlobalDestination(cfg *config.Config) string {
 	case id != "" && id == cfg.ProjectID && cfg.ProjectName != "":
 		return "its sessions report to " + cfg.ProjectName
 	case id != "":
-		return "its sessions report to the team chosen at setup (" + id + ")"
+		return "its sessions report to the project chosen at setup (" + id + ")"
 	}
-	return "its sessions report to the team chosen at setup"
+	return "its sessions report to the project chosen at setup"
 }
 
 func CommitHooksCheck(v CommitHooks) Check {
@@ -79,7 +79,7 @@ func CommitHooksCheck(v CommitHooks) Check {
 	case CommitHooksNotYet:
 		return Check{Status: Skip, Detail: "installed the first time an agent session is claimed here"}
 	}
-	return Check{Status: Skip, Detail: "your team's policy does not stamp commits"}
+	return Check{Status: Skip, Detail: "your project's policy does not stamp commits"}
 }
 
 func StatusLineCheck(v StatusLineVerdict) Check {
@@ -131,7 +131,7 @@ func HarnessCheck(reg *agents.Registry, verdicts []HarnessVerdict, otlpURL, proj
 		installed = append(installed, v.DisplayName)
 		switch v.Route {
 		case RouteOtherProject:
-			return Check{Status: Fail, Detail: v.DisplayName + " reports to team " + v.OtherProject + ", not " + projectID, Fix: "terma setup"}
+			return Check{Status: Fail, Detail: v.DisplayName + " reports to project " + v.OtherProject + ", not " + projectID, Fix: "terma setup"}
 		case RouteGlobal:
 			connected = append(connected, v.DisplayName)
 		case RouteRepoDecides:
@@ -165,7 +165,7 @@ func HarnessCheck(reg *agents.Registry, verdicts []HarnessVerdict, otlpURL, proj
 	}
 	return Check{
 		Status: Fail,
-		Detail: detail + "; this repository does not route " + strings.Join(silent, ", ") + " to its team, so its sessions send nothing",
+		Detail: detail + "; this repository does not route " + strings.Join(silent, ", ") + " to its project, so its sessions send nothing",
 		Fix:    "terma setup",
 	}
 }
@@ -241,25 +241,25 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 	}
 	switch {
 	case projectID == "":
-		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no team is chosen, so no session is forwarded", Fix: "terma setup"}
+		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no project is chosen, so no session is forwarded", Fix: "terma setup"}
 	case !keys.has("", projectID) && !slices.ContainsFunc(reg.With[agents.RelayExporter](), func(e agents.RelayExporter) bool { return keys.has(e.Name(), projectID) }):
-		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no sign-in or key for this team on this machine, so its sessions wait", Fix: signInFix}
+		return Check{Status: Warn, Detail: "local relay on " + addr + " (" + state + "); no sign-in or key for this project on this machine, so its sessions wait", Fix: signInFix}
 	}
 	return Check{Status: Pass, Detail: "local relay on " + addr + ", " + state}
 }
 
-const NoRepositoriesStep = "Ask a team admin to list repositories, or to collect every session, in the Terma web app; until then, nothing is collected."
+const NoRepositoriesStep = "List repositories, or collect every session, for the project in the Terma web app; until then, nothing is collected."
 
-const NoPolicyStep = "Ask a team admin to set up your team's collection policy in the Terma web app, or, if it was set up on another team, run `terma setup` for that team; until then, nothing is collected."
+const NoPolicyStep = "Set up your project's collection policy in the Terma web app, or, if it was set up on another project, run `terma setup` for that project; until then, nothing is collected."
 
 func TeamLabel(cfg *config.Config) string {
 	id := cfg.Policy.Team()
 	if id == "" {
-		return "your team"
+		return "your project"
 	}
-	label := "team " + id
+	label := "project " + id
 	if cfg.TeamName != "" && cfg.Team == id {
-		label = "team " + strconv.Quote(cfg.TeamName) + " (" + id[:min(len(id), 8)] + ")"
+		label = "project " + strconv.Quote(cfg.TeamName) + " (" + id[:min(len(id), 8)] + ")"
 	}
 	if org := cmp.Or(cfg.OrganizationName, cfg.OrganizationID); org != "" {
 		label += " in " + org
@@ -282,20 +282,20 @@ func RepositoryCheck(policy config.Policy, team, gitDir string, repoErr error) C
 	case repoErr != nil:
 		return Check{Status: Fail, Detail: repoErr.Error()}
 	case !policy.Validated():
-		return Check{Status: Warn, Detail: "no team collection policy on this machine, so nothing is collected", Fix: "terma setup"}
+		return Check{Status: Warn, Detail: "no project collection policy on this machine, so nothing is collected", Fix: "terma setup"}
 	case policy.Unset:
-		return Check{Status: Warn, Detail: cmp.Or(team, "your team") + " has no collection policy", Fix: NoPolicyStep}
+		return Check{Status: Warn, Detail: cmp.Or(team, "your project") + " has no collection policy", Fix: NoPolicyStep}
 	case policy.AdmitsNone():
-		return Check{Status: Warn, Detail: "your team lists no repositories", Fix: NoRepositoriesStep}
+		return Check{Status: Warn, Detail: "your project lists no repositories", Fix: NoRepositoriesStep}
 	case gitDir == "":
 		return Check{Status: Warn, Detail: "not a git repository, so nothing here is collected"}
 	}
 	id := config.Repository{Origin: gitx.RepositoryFS(gitDir)}
 	switch {
 	case id.Origin == "":
-		return Check{Status: Warn, Detail: "no origin a team could list (none, or a local path), so nothing here is collected"}
+		return Check{Status: Warn, Detail: "no origin a project could list (none, or a local path), so nothing here is collected"}
 	case policy.Admits(id):
-		return Check{Status: Pass, Detail: id.Origin + " is in the team's repositories"}
+		return Check{Status: Pass, Detail: id.Origin + " is in the project's repositories"}
 	}
 	if host, path, _ := strings.Cut(id.Origin, "/"); !strings.Contains(host, ".") && !strings.EqualFold(host, "localhost") {
 		return Check{Status: Warn,
@@ -304,6 +304,6 @@ func RepositoryCheck(policy config.Policy, team, gitDir string, repoErr error) C
 				"git remote set-url origin 'git@<real host>:" + strings.ReplaceAll(path, "'", `'\''`) + ".git' && " +
 				`git config core.sshCommand "ssh -i ~/.ssh/<your key> -o IdentitiesOnly=yes"`}
 	}
-	return Check{Status: Warn, Detail: id.Origin + " is not in the team's repositories, so nothing here is collected",
-		Fix: "ask a team admin to add " + id.Origin + " in the Terma web app"}
+	return Check{Status: Warn, Detail: id.Origin + " is not in the project's repositories, so nothing here is collected",
+		Fix: "add " + id.Origin + " to the project in the Terma web app"}
 }

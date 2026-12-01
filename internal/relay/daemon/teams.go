@@ -23,9 +23,9 @@ const (
 )
 
 var (
-	errNoTeam           = errors.New("team is no longer selected")
-	errOtherEnvironment = errors.New("team was selected in another environment")
-	errWrongAccount     = errors.New("team belongs to another account")
+	errNoTeam           = errors.New("project is no longer selected")
+	errOtherEnvironment = errors.New("project was selected in another environment")
+	errWrongAccount     = errors.New("project belongs to another account")
 )
 
 type TeamsDeps struct {

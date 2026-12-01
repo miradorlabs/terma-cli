@@ -121,7 +121,7 @@ func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
 	if !strings.Contains(out, "sign in again to send") || !strings.Contains(out, "\n    terma setup\n") {
 		t.Errorf("SignInNeeded doctor output lacks single terma setup remediation:\n%s", out)
 	}
-	if strings.Contains(out, "terma teams --org") {
+	if strings.Contains(out, "terma projects --org") {
 		t.Errorf("SignInNeeded doctor output still has stale per-org sign-in instruction:\n%s", out)
 	}
 }

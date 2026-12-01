@@ -39,7 +39,7 @@ func (app *App) newTeardownCommand() *cobra.Command {
      (its address and any telemetry not yet delivered). Its token is set aside, so
      the hooks of agents still running start nothing and send nothing.
   3. Deletes what the hooks kept on this machine: session records, cursors and any
-     events not yet delivered, and the teams' collection policies, which the next
+     events not yet delivered, and the projects' collection policies, which the next
      setup fetches again.
 
 Your sign-in is kept, so ` + "`terma setup`" + ` sets this machine up again in seconds,
@@ -255,7 +255,7 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		if err := config.UpdateProfile(app.dir, cfg.ProfileName, func(p *config.Profile) { p.SetServerKeySignIn(false, "") }); err != nil {
 			return err
 		}
-		fmt.Fprintln(out, "Signed out of the team's server key; it keeps working until you revoke it in the Terma web app.")
+		fmt.Fprintln(out, "Signed out of the project's server key; it keeps working until you revoke it in the Terma web app.")
 	}
 	var cred *auth.Credential
 	err = auth.Locked(cmd.Context(), app.dir, func(tx *auth.Tx) error {

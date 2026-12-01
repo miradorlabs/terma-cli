@@ -176,7 +176,7 @@ func New(t *testing.T, mode Mode, opts ...Option) *Sandbox {
 	sb.relayAddr = ln.Addr().String()
 	_ = ln.Close()
 	t.Cleanup(sb.StopRelay)
-	sb.Setup(nil, "--team", sb.ProjectID, "--harness", setupHarnesses)
+	sb.Setup(nil, "--project", sb.ProjectID, "--harness", setupHarnesses)
 	sb.Receiver.Reset()
 	return sb
 }

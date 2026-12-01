@@ -36,10 +36,10 @@ func TestDescribeFlushRoutedClauses(t *testing.T) {
 	}
 	want := []string{
 		"holding 3 for a sign-in that may send them (run `terma setup`)",
-		"holding 2 until their team can send again (run `terma doctor`)",
+		"holding 2 until their project can send again (run `terma doctor`)",
 		"holding 1 until this machine's routing state can be read (run `terma doctor`)",
 		"dropped 3 with no destination",
-		"dropped 4 their team no longer collects",
+		"dropped 4 their project no longer collects",
 	}
 	if strings.Join(undelivered, "|") != strings.Join(want, "|") {
 		t.Fatalf("undelivered =\n  %q\nwant\n  %q", undelivered, want)
@@ -279,7 +279,7 @@ func TestCLISpoolFlushRoutedPolicyDropsSucceed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("policy drops must not fail flush: %v\n%s", err, out)
 	}
-	for _, want := range []string{"1 event", "dropped 1 their team no longer collects"} {
+	for _, want := range []string{"1 event", "dropped 1 their project no longer collects"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("output missing %q:\n%s", want, out)
 		}

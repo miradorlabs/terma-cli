@@ -38,7 +38,7 @@ func (sb *Sandbox) UseRelay(o RelayOptions) {
 	}
 	promptsWas, toolsWas := acct.withholdPrompts.Swap(prompts), acct.withholdTools.Swap(tools)
 	if promptsWas != prompts || toolsWas != tools {
-		sb.Setup(nil, "--team", sb.ProjectID, "--harness", sb.setupList())
+		sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())
 		sb.Receiver.Reset()
 	}
 	sb.relayed = true

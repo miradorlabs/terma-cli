@@ -287,7 +287,7 @@ func (app *App) settleSecrets(ui *setupUI, cfg *config.Config, insecure bool) {
 		fmt.Fprintf(ui.Detail(), "  could not move the other profiles' credentials: %v\n", err)
 	}
 	if err := keystore.Relocate(cfg.Dir); err != nil {
-		fmt.Fprintf(ui.Detail(), "  could not move the team keys: %v\n", err)
+		fmt.Fprintf(ui.Detail(), "  could not move the project keys: %v\n", err)
 	}
 }
 

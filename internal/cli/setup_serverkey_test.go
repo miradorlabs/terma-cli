@@ -98,8 +98,8 @@ func TestSetupWithAServerKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "Signed in     server key "+keystore.Mask(testServerKey)) || !strings.Contains(out, "Team          "+team) || strings.Contains(out, "can also") {
-		t.Errorf("setup did not say it signed in with the Ingest-only key, for its team, uncautioned:\n%s", out)
+	if !strings.Contains(out, "Signed in     server key "+keystore.Mask(testServerKey)) || !strings.Contains(out, "Project       "+team) || strings.Contains(out, "can also") {
+		t.Errorf("setup did not say it signed in with the Ingest-only key, for its project, uncautioned:\n%s", out)
 	}
 	file, err := config.LoadFile(testApp.dir)
 	if err != nil {
@@ -109,7 +109,7 @@ func TestSetupWithAServerKey(t *testing.T) {
 		t.Fatalf("profile = %+v", p)
 	}
 	if key, err := keystore.Get(testApp.dir, team); err != nil || key != testServerKey {
-		t.Fatalf("team key = %q, %v", key, err)
+		t.Fatalf("project key = %q, %v", key, err)
 	}
 	if _, err := os.Stat(config.CredentialsPath(testApp.dir)); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("setup with a server key wrote user-credentials.json: %v", err)
@@ -126,7 +126,7 @@ func TestSetupWithAServerKey(t *testing.T) {
 	fetched := gateway.keyPolicies.Load()
 	refreshAsTheRelay(t, team)
 	if gateway.keyPolicies.Load() != fetched+1 {
-		t.Fatal("the relay did not refresh the policy with the team's key")
+		t.Fatal("the relay did not refresh the policy with the project's key")
 	}
 	masked := regexp.QuoteMeta(keystore.Mask(testServerKey))
 	doctorOut, _ := runTerma(t, "doctor")
@@ -192,15 +192,15 @@ func TestSetupWithAServerKeyRefuses(t *testing.T) {
 		want      string
 	}{
 		{"an unknown or revoked key", unknown, nil, "check the server key in TERMA_API_KEY"},
-		{"a Mirador key", mirador, nil, "not to a team server key"},
-		{"a CLI token", "ter_cli_" + orgA().ID, nil, "not to a team server key"},
-		{"a key for no team", teamless, nil, "belongs to no team"},
+		{"a Mirador key", mirador, nil, "not to a project server key"},
+		{"a CLI token", "ter_cli_" + orgA().ID, nil, "not to a project server key"},
+		{"a key for no project", teamless, nil, "belongs to no project"},
 		{"a key that cannot ingest", noIngest, nil, "with the Ingest permission"},
 		{"a key with no permissions", bare, nil, "with the Ingest permission"},
 		{"another organization's id", testServerKey, []string{"--org", orgB().ID}, "unset it to sign in to " + orgB().ID + " as a person"},
 		{"an organization by name", testServerKey, []string{"--org", "acme"}, "--org acme: under a server key, setup cannot look up an organization by name — pass its id, or leave --org out"},
-		{"another team's id", testServerKey, []string{"--team", other}, "--team " + other + ": the server key in TERMA_API_KEY is team " + team + "'s"},
-		{"a team by name", testServerKey, []string{"--team", "Acme API"}, "--team Acme API: under a server key, setup cannot look up a team by name — pass its id, or leave --team out"},
+		{"another project's id", testServerKey, []string{"--project", other}, "--project " + other + ": the server key in TERMA_API_KEY is project " + team + "'s"},
+		{"a project by name", testServerKey, []string{"--project", "Acme API"}, "--project Acme API: under a server key, setup cannot look up a project by name — pass its id, or leave --project out"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gateway, _ := keySandbox(t)
@@ -218,7 +218,7 @@ func TestSetupWithAServerKeyRefuses(t *testing.T) {
 				t.Fatal("a refused setup stored the key")
 			}
 			if !strings.HasPrefix(tc.key, "ter_srv_") && gateway.whoamis.Load() != 0 {
-				t.Fatal("a credential that is no team server key was sent to the auth host")
+				t.Fatal("a credential that is no project server key was sent to the auth host")
 			}
 		})
 	}
@@ -227,15 +227,15 @@ func TestSetupWithAServerKeyRefuses(t *testing.T) {
 func TestSetupWithAReadServerKeyCautions(t *testing.T) {
 	gateway, team := keySandbox(t)
 	gateway.keyPermissions = map[string]map[string]bool{testServerKey: {"read": true, "write": false, "ingest": true}}
-	out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--team", team)
+	out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--project", team)
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	if !strings.Contains(flat(out), "it can also read the team's data, and anything on this machine can use it: an Ingest-only key is enough") {
+	if !strings.Contains(flat(out), "it can also read the project's data, and anything on this machine can use it: an Ingest-only key is enough") {
 		t.Errorf("setup did not caution about the key:\n%s", out)
 	}
 	if key, err := keystore.Get(testApp.dir, team); err != nil || key != testServerKey {
-		t.Fatalf("team key = %q, %v", key, err)
+		t.Fatalf("project key = %q, %v", key, err)
 	}
 }
 
@@ -432,7 +432,7 @@ func TestServerKeySetupAndSignInTakeTurns(t *testing.T) {
 		t.Fatal("a profile set up with a server key refreshed its policy with the login")
 	}
 
-	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--team", team); err != nil {
+	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--project", team); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
 	if cfg, err := testApp.loadConfig(); err != nil || cfg.ServerKeySignIn || cfg.Team != team {

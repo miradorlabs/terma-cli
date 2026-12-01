@@ -94,7 +94,7 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	}
 	overlapSt.Teams[0].Policy.UpdatedAt, overlapSt.Teams[1].Policy.UpdatedAt = time.Time{}, time.Time{}
 	out, _ = explainText(overlapSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "Goes to:   Acme › Platform", "Beta Labs › Contractors lists github.com/acme/api, but its policy is no newer, so the team ticked first collects it")
+	wantRouteLines(t, out, "Goes to:   Acme › Platform", "Beta Labs › Contractors lists github.com/acme/api, but its policy is no newer, so the project ticked first collects it")
 
 	signInSt, _ := routePlanState(t)
 	signInSt.Teams[0].SignInNeeded = true
@@ -117,7 +117,7 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	suspSt.Teams[0].Refusals = 1
 	suspSt.Teams[0].LastError = routing.Terminal
 	out, v = explainText(suspSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "is suspended (its organization says the team is gone)")
+	wantRouteLines(t, out, "is suspended (its organization says the project is gone)")
 	if v.Blocked != routing.Suspended {
 		t.Fatalf("suspended view = %+v", v)
 	}
@@ -134,7 +134,7 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 func TestRouteExplainUnknownRule(t *testing.T) {
 	st, names := routePlanState(t)
 	out, _ := explainText(st, names, "")
-	wantRouteLines(t, out, "Unknown:   a record whose location is unknown is held, then dropped: personal is not the only ticked team")
+	wantRouteLines(t, out, "Unknown:   a record whose location is unknown is held, then dropped: personal is not the only ticked project")
 	st.Deselect(st.Teams[0].EnrollmentID)
 	st.Deselect(st.Teams[0].EnrollmentID)
 	out, v := explainText(st, names, "")
@@ -237,7 +237,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server-key route explain: %v\n%s", err, out)
 	}
-	wantRouteLines(t, out, "Goes to:   Acme Web", "Profile:   server key (one team)")
+	wantRouteLines(t, out, "Goes to:   Acme Web", "Profile:   server key (one project)")
 	stdout, _, err = termaRun{}.exec(t, "route", "explain", "--json")
 	if err != nil {
 		t.Fatalf("server-key route explain --json: %v", err)

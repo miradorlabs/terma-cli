@@ -151,7 +151,7 @@ func EnsureRoutingRelay(stateDir, version string) error {
 	if preRoutingGone(dir) {
 		return nil
 	}
-	return errors.New("a pre-routing relay is still running and must stop before activating team routing")
+	return errors.New("a pre-routing relay is still running and must stop before activating project routing")
 }
 
 func WithRoutingRelayGate(stateDir, version string, fn func() error) error {
@@ -180,7 +180,7 @@ func WithRoutingRelayGate(stateDir, version string, fn func() error) error {
 		}
 	}
 	if !preRoutingGone(dir) {
-		return errors.New("a pre-routing relay is still running and must stop before activating team routing")
+		return errors.New("a pre-routing relay is still running and must stop before activating project routing")
 	}
 	return errors.New("the running relay did not release its lock in time; retry once it stops")
 }

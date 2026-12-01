@@ -54,7 +54,7 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(out, "Hooks in the repositories your team collects claim their sessions; nothing else is forwarded.")
+			fmt.Fprintln(out, "Hooks in the repositories your project collects claim their sessions; nothing else is forwarded.")
 			daemon.Stop(dir)
 			if noStart {
 				return nil

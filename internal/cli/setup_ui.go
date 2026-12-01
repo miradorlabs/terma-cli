@@ -83,7 +83,7 @@ func (u *setupUI) Then(step string) {
 
 func (u *setupUI) policyFetched(team string, pol config.Policy) {
 	if team != "" {
-		u.Summary("Team", team)
+		u.Summary("Project", team)
 	}
 	u.policyNextSteps(pol, !pol.AdmitsNone(), doctor.GitHooksOff(pol, time.Now()))
 }
@@ -122,9 +122,9 @@ func (u *setupUI) reportConflicts(st routing.State, names teamNames) {
 	}
 }
 
-const doctorStep = "Run `terma doctor` to check everything and see which team collects each repository."
+const doctorStep = "Run `terma doctor` to check everything and see which project collects each repository."
 
-const conflictStep = "Run `terma doctor` to see which team collects each repository."
+const conflictStep = "Run `terma doctor` to see which project collects each repository."
 
 func conflictLine(st routing.State, names teamNames) string {
 	var ids, labels []string
@@ -143,9 +143,9 @@ func conflictLine(st routing.State, names teamNames) string {
 	case len(ids) == 0:
 		return ""
 	case len(labels) == 1 && len(ids) == 2:
-		return "Two teams named " + labels[0] + " list the same repository."
+		return "Two projects named " + labels[0] + " list the same repository."
 	case len(labels) == 1:
-		return fmt.Sprintf("%d teams named %s list the same repositories.", len(ids), labels[0])
+		return fmt.Sprintf("%d projects named %s list the same repositories.", len(ids), labels[0])
 	case len(labels) == 2:
 		return labels[0] + " and " + labels[1] + " list the same repository."
 	}

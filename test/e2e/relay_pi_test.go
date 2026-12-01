@@ -456,10 +456,10 @@ func TestRelayPiAcrossOrganizations(t *testing.T) {
 		}
 		track(t)
 		piRelayIn(sb, b, RelayOptions{Content: true}, convs...)
-		teams := exec.Command(sb.Terma, "teams", "--select", otherOrgProject)
+		teams := exec.Command(sb.Terma, "projects", "--select", otherOrgProject)
 		teams.Dir, teams.Env = sb.Repo, sb.termaEnv()
 		if out, err := teams.CombinedOutput(); err != nil {
-			t.Fatalf("terma teams: %v\n%s", err, out)
+			t.Fatalf("terma projects: %v\n%s", err, out)
 		}
 		sessions := map[string]string{}
 		var ids []string
@@ -595,7 +595,7 @@ func TestPiBelowTheMinimum(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorded := sb.recordedHarnesses()
-	out, err := sb.trySetup(nil, "--team", sb.ProjectID, "--harness", "pi")
+	out, err := sb.trySetup(nil, "--project", sb.ProjectID, "--harness", "pi")
 	if err == nil || !strings.Contains(out, "Pi 1.5.0 or later is required (found 1.4.9)") {
 		t.Errorf("setup of Pi 1.4.9: %v\n%s", err, out)
 	}

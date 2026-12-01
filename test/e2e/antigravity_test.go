@@ -65,7 +65,7 @@ func TestAntigravityRealLogin(t *testing.T) {
 
 	sb := New(t, Isolated)
 	sb.SetupAgents = append(sb.SetupAgents, "antigravity")
-	sb.Setup(nil, "--team", sb.ProjectID, "--harness", sb.setupList())
+	sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())
 	sb.Receiver.Reset()
 	written, err := os.ReadFile(filepath.Join(sb.Home, ".gemini", "config", "hooks.json"))
 	if err != nil {

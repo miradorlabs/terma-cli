@@ -36,7 +36,7 @@ func identityLine(user, org string) string {
 func desktopSetup(t *testing.T, stdin, org, team string) (stdout, stderr string, err error) {
 	t.Helper()
 	return termaRun{within: 30 * time.Second, stdin: strings.NewReader(stdin)}.exec(t,
-		"setup", "-y", "--desktop-grant", "--org", org, "--team", team, "--harness", "codex")
+		"setup", "-y", "--desktop-grant", "--org", org, "--project", team, "--harness", "codex")
 }
 
 func firstLine(t *testing.T, stdout string) map[string]any {
@@ -78,12 +78,12 @@ func TestDesktopGrantTakesOnlyIdsAndNeverAsks(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--org", org, "--team", team}, "needs -y"},
-		{[]string{"-y", "--team", team}, "needs --org"},
-		{[]string{"-y", "--org", "Beta Labs", "--team", team}, "needs --org"},
-		{[]string{"-y", "--org", org}, "needs --team"},
-		{[]string{"-y", "--org", org, "--team", "Beta Core"}, "needs --team"},
-		{[]string{"-y", "--org", org, "--team", team, "--no-browser"}, "drop --no-browser"},
+		{[]string{"--org", org, "--project", team}, "needs -y"},
+		{[]string{"-y", "--project", team}, "needs --org"},
+		{[]string{"-y", "--org", "Beta Labs", "--project", team}, "needs --org"},
+		{[]string{"-y", "--org", org}, "needs --project"},
+		{[]string{"-y", "--org", org, "--project", "Beta Core"}, "needs --project"},
+		{[]string{"-y", "--org", org, "--project", team, "--no-browser"}, "drop --no-browser"},
 	} {
 		args := append([]string{"setup", "--desktop-grant", "--harness", "codex"}, tc.args...)
 		stdout, _, err := termaRun{stdin: strings.NewReader(identityLine(deskUser, org))}.exec(t, args...)

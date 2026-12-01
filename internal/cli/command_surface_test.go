@@ -14,7 +14,7 @@ import (
 )
 
 var primaryCommands = []string{
-	"doctor", "history", "setup", "teams", "teardown", "update",
+	"doctor", "history", "projects", "setup", "teardown", "update",
 }
 
 var advancedCommands = []string{

@@ -223,13 +223,13 @@ func (d *run) signedIn() Check {
 			Fix: "unlock it: log in to your desktop session, or over SSH on macOS run `security unlock-keychain`"}
 	}
 	if err != nil && cfg.ServerKeySignIn {
-		return Check{Status: Fail, Detail: "set up with a server key, but this machine holds none for the team", Fix: "TERMA_API_KEY=<the team's server key> terma setup"}
+		return Check{Status: Fail, Detail: "set up with a server key, but this machine holds none for the project", Fix: "TERMA_API_KEY=<the project's server key> terma setup"}
 	}
 	if err != nil {
 		return Check{Status: Fail, Detail: "no credential for this environment", Fix: "terma setup"}
 	}
 	if cred.OtherEnvironment && cfg.ServerKeySignIn {
-		return Check{Status: Fail, Detail: "the server key was set up against a different auth host", Fix: "TERMA_API_KEY=<the team's server key> terma setup"}
+		return Check{Status: Fail, Detail: "the server key was set up against a different auth host", Fix: "TERMA_API_KEY=<the project's server key> terma setup"}
 	}
 	if cred.OtherEnvironment {
 		return Check{Status: Fail, Detail: "signed in against a different environment", Fix: "terma setup"}
@@ -289,14 +289,14 @@ func (d *run) eventSpool() Check {
 		return Check{Status: Fail, Detail: "events cannot be written to the spool: " + s.WriteErr.Error(), Fix: "check permissions and free space on " + output.TildePath(d.env.StateDir)}
 	}
 	if d.projectID != "" && !d.env.Probes.Keys.has("", d.projectID) {
-		return Check{Status: Fail, Detail: fmt.Sprintf("%d queued; nothing on this machine may send them to %s: no sign-in, nor a team key", n, cmp.Or(d.cfg.ProjectName, d.projectID)), Fix: d.env.Probes.signInFix()}
+		return Check{Status: Fail, Detail: fmt.Sprintf("%d queued; nothing on this machine may send them to %s: no sign-in, nor a project key", n, cmp.Or(d.cfg.ProjectName, d.projectID)), Fix: d.env.Probes.signInFix()}
 	}
 	return Check{Status: Pass, Detail: fmt.Sprintf("%d queued, spool writable", n)}
 }
 
 func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 	if projectID != "" && !p.Keys.has("", projectID) {
-		return Check{Status: Skip, Detail: "no sign-in or team key on this machine; nothing can be delivered", Fix: p.signInFix()}
+		return Check{Status: Skip, Detail: "no sign-in or project key on this machine; nothing can be delivered", Fix: p.signInFix()}
 	}
 	res, err := p.Deliver(ctx)
 	if err != nil {
@@ -307,13 +307,13 @@ func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 	if res.Err != nil {
 		if i := slices.IndexFunc(res.Failures, func(f Failure) bool { return f.ProjectID == projectID }); i >= 0 {
 			f := res.Failures[i]
-			return Check{Status: Fail, Detail: "this team's events were not delivered: " + describeFailure(f), Fix: failureFix(f)}
+			return Check{Status: Fail, Detail: "this project's events were not delivered: " + describeFailure(f), Fix: failureFix(f)}
 		}
 		if len(res.Failures) == 0 {
 			return Check{Status: Fail, Detail: "flush failed: " + res.Err.Error(), Fix: "check the network, then run `terma doctor` again (it retries delivery)"}
 		}
 		for _, f := range res.Failures {
-			others = append(others, "another team's events were not delivered: "+f.ProjectID+" "+describeFailure(f))
+			others = append(others, "another project's events were not delivered: "+f.ProjectID+" "+describeFailure(f))
 		}
 		othersFix = failureFix(res.Failures[0])
 	}
@@ -348,10 +348,10 @@ func failureFix(f Failure) string {
 		return RetiredFix
 	}
 	if f.KeyRefused {
-		return "the key this machine holds for team " + f.ProjectID + " was refused by " + f.Endpoint + " — it may have been revoked, or belong to another environment"
+		return "the key this machine holds for project " + f.ProjectID + " was refused by " + f.Endpoint + " — it may have been revoked, or belong to another environment"
 	}
 	if f.SignInRefused {
-		return "your sign-in was refused for team " + f.ProjectID + " by " + f.Endpoint + " — check you still belong to its organization, or run `terma setup` to choose another"
+		return "your sign-in was refused for project " + f.ProjectID + " by " + f.Endpoint + " — check you still belong to its organization, or run `terma setup` to choose another"
 	}
 	if f.TokenRefused {
 		return "your sign-in's token was refused by " + f.Endpoint + " — run `terma doctor` again, or `terma login` to sign in again"

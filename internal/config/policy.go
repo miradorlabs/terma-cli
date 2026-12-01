@@ -15,7 +15,7 @@ const PoliciesDir = "policies"
 
 func PolicyPath(stateDir, team string) (string, error) {
 	if team == "" || team != filepath.Base(team) || strings.HasPrefix(team, ".") {
-		return "", errors.New("invalid policy team ID")
+		return "", errors.New("invalid policy project ID")
 	}
 	return filepath.Join(stateDir, PoliciesDir, team+".json"), nil
 }

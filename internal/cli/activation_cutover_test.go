@@ -513,7 +513,7 @@ func runDesktopSetupApp(app *App, stdin, orgID, teamID string) (string, string, 
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{
 		"setup", "--desktop-grant", "-y", "--relay-service", "off",
-		"--org", orgID, "--team", teamID,
+		"--org", orgID, "--project", teamID,
 	})
 	err := cmd.Execute()
 	return stdout.String(), stderr.String(), err

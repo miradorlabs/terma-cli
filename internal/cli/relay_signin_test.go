@@ -248,7 +248,7 @@ func TestDoctorAddsTheHooksLossesToTheRelays(t *testing.T) {
 	}
 	c := doctor.OutboxCheck(got)
 	if !strings.Contains(c.Detail, "5 collected while signed out") || !strings.Contains(c.Detail, "1 collected while the sign-in could not be read") ||
-		!strings.Contains(c.Detail, "4 claimed for a team whose policy or key the relay couldn't read within 15 minutes") {
+		!strings.Contains(c.Detail, "4 claimed for a project whose policy or key the relay couldn't read within 15 minutes") {
 		t.Fatalf("check = %+v", c)
 	}
 }

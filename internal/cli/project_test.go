@@ -73,9 +73,9 @@ func TestMatchProject(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected an error")
 		}
-		for _, want := range []string{"no team matches", "payments"} {
+		for _, want := range []string{"no project matches", "payments"} {
 			if !strings.Contains(err.Error(), want) {
-				t.Errorf("error should name the teams there are, got %v", err)
+				t.Errorf("error should name the projects there are, got %v", err)
 			}
 		}
 	})

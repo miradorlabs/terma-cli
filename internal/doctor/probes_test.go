@@ -145,7 +145,7 @@ func TestDoctorAndStatusOnAServerKey(t *testing.T) {
 	if !slices.Contains(signedIn.Rows, Row{"Account", "server key ter_srv_0123… in org_a"}) || len(signedIn.Checks) != len(signedOut.Checks)-1 {
 		t.Fatalf("status rows %v, checks %+v", signedIn.Rows, signedIn.Checks)
 	}
-	if !slices.Contains(signedOut.Rows, Row{"Account", "not signed in — run `TERMA_API_KEY=<the team's server key> terma setup`"}) {
+	if !slices.Contains(signedOut.Rows, Row{"Account", "not signed in — run `TERMA_API_KEY=<the project's server key> terma setup`"}) {
 		t.Fatalf("status rows without the key %v", signedOut.Rows)
 	}
 }
@@ -179,7 +179,7 @@ func TestDoctorJudgesTheSpoolFromItsProbes(t *testing.T) {
 		detail string
 	}{
 		"unwritable": {SpoolState{Open: true, WriteErr: errors.New("read-only file system")}, keyed, Fail, "cannot be written"},
-		"keyless":    {SpoolState{Open: true, Queued: 3}, nil, Fail, "no sign-in, nor a team key"},
+		"keyless":    {SpoolState{Open: true, Queued: 3}, nil, Fail, "no sign-in, nor a project key"},
 		"closed":     {SpoolState{}, keyed, Fail, "cannot open"},
 		"healthy":    {SpoolState{Open: true, Queued: 3}, keyed, Pass, "3 queued"},
 	} {
@@ -222,8 +222,8 @@ func TestStatusSaysWhatDoctorWould(t *testing.T) {
 	for _, r := range rep.Rows {
 		rows[r.Label] = r.Value
 	}
-	if !strings.Contains(rows["Account"], "not signed in") || !strings.Contains(rows["Repository"], "github.com/acme/one is in the team's repositories") ||
-		!strings.Contains(rows["Spool"], "2 event(s) queued, no sign-in or team key") {
+	if !strings.Contains(rows["Account"], "not signed in") || !strings.Contains(rows["Repository"], "github.com/acme/one is in the project's repositories") ||
+		!strings.Contains(rows["Spool"], "2 event(s) queued, no sign-in or project key") {
 		t.Fatalf("rows = %v", rows)
 	}
 	fixes := map[string]bool{}
@@ -242,9 +242,9 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 		want Status
 		text string
 	}{
-		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in the team's repositories"},
-		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "ask a team admin to add github.com/acme/one"},
-		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the team chosen at setup (p9)"},
+		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in the project's repositories"},
+		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "add github.com/acme/one to the project in the Terma web app"},
+		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the project chosen at setup (p9)"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{Open: true} }})
@@ -266,12 +266,12 @@ func TestTeamLabel(t *testing.T) {
 		cfg  config.Config
 		want string
 	}{
-		{"named", config.Config{Team: id, TeamName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `team "Acme Web" (aaaaaaaa) in Acme`},
-		{"off production", config.Config{Team: id, TeamName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `team "Acme Web" (aaaaaaaa) in org-1 (dev)`},
-		{"the name is another team's", config.Config{Team: other, TeamName: "Acme API", OrganizationName: "Acme"}, "team " + id + " in Acme"},
-		{"no team", config.Config{}, "your team"},
+		{"named", config.Config{Team: id, TeamName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `project "Acme Web" (aaaaaaaa) in Acme`},
+		{"off production", config.Config{Team: id, TeamName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `project "Acme Web" (aaaaaaaa) in org-1 (dev)`},
+		{"the name is another project's", config.Config{Team: other, TeamName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
+		{"no project", config.Config{}, "your project"},
 	} {
-		if c.name != "no team" {
+		if c.name != "no project" {
 			c.cfg.Policy = config.Policy{TeamID: id}
 		}
 		if got := TeamLabel(&c.cfg); got != c.want {
@@ -330,7 +330,7 @@ func TestLocalReportChecksTheRepositoryList(t *testing.T) {
 			}
 			asks := false
 			for _, c := range rep.Checks {
-				asks = asks || strings.Contains(c.Fix, "ask a team admin")
+				asks = asks || strings.Contains(c.Fix, "to the project in the Terma web app")
 			}
 			if asks != wantAsk {
 				t.Fatalf("%s mode: asks for the list = %v, rows %v", mode, asks, rep.Rows)
@@ -347,7 +347,7 @@ func TestGlobalDestinationNamesOnlyTheResolvedProject(t *testing.T) {
 	}{
 		{config.Config{ProjectID: "p9", ProjectName: "Engineering", Policy: config.Policy{DefaultProjectID: "p9"}}, "report to Engineering"},
 		{config.Config{ProjectID: "p1", ProjectName: "Other", Policy: config.Policy{DefaultProjectID: "p9"}}, "setup (p9)"},
-		{config.Config{}, "the team chosen at setup"},
+		{config.Config{}, "the project chosen at setup"},
 	} {
 		if got := GlobalDestination(&tc.cfg); !strings.HasSuffix(got, tc.want) {
 			t.Errorf("GlobalDestination(%+v) = %q, want suffix %q", tc.cfg, got, tc.want)

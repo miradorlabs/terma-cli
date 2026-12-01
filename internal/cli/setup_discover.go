@@ -90,7 +90,7 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		}, nil
 	}
 
-	sp.Start("Fetching teams…")
+	sp.Start("Fetching projects…")
 	listed := app.fetchTeams(ctx, client, cfg.AuthURL, targetOrgs)
 
 	disc := &setupDiscovery{
@@ -117,7 +117,7 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 			markInaccessible(o)
 			continue
 		case lo.err != nil:
-			disc.warnings = append(disc.warnings, fmt.Sprintf("%s: teams could not be listed (%v)", orgLabel, lo.err))
+			disc.warnings = append(disc.warnings, fmt.Sprintf("%s: projects could not be listed (%v)", orgLabel, lo.err))
 			continue
 		}
 		personal := strings.EqualFold(o.Type, "personal")
@@ -159,12 +159,12 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 			app.commitInaccessibleOrgs(ctx, cfg, cfg.Account, baseline, disc.inaccessibleOrgs)
 		}
 		if len(disc.warnings) > 0 {
-			return nil, fmt.Errorf("could not load teams: %s", strings.Join(disc.warnings, "; "))
+			return nil, fmt.Errorf("could not load projects: %s", strings.Join(disc.warnings, "; "))
 		}
 		if len(targetOrgs) == 1 {
 			return nil, errNoProjects
 		}
-		return nil, errors.New("no teams in your organizations yet — create one in the Terma app")
+		return nil, errors.New("no projects in your organizations yet — create one in the Terma app")
 	}
 
 	if wantTeam != "" {

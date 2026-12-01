@@ -17,7 +17,7 @@ func HelpersDir(dir string) string { return filepath.Join(dir, "helpers") }
 
 func HelperFilePath(dir string, h Harness, projectID string) (string, error) {
 	if !project.ValidID(projectID) {
-		return "", fmt.Errorf("invalid team id %q: expected letters, digits, dot, dash or underscore", projectID)
+		return "", fmt.Errorf("invalid project id %q: expected letters, digits, dot, dash or underscore", projectID)
 	}
 	return filepath.Join(HelpersDir(dir), h.Name()+"-otel-"+projectID), nil
 }

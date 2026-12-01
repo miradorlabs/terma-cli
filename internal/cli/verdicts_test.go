@@ -121,8 +121,8 @@ func TestHarnessVerdictInBothCommands(t *testing.T) {
 			name:  "reports to another project",
 			facts: doctor.HarnessFacts{Status: other}, bound: true,
 			route:        doctor.RouteOtherProject,
-			doctorStatus: doctor.Fail, doctorDetail: "Claude Code reports to team " + elsewhere + ", not " + project,
-			status: "→ reporting to team " + elsewhere + ", not this one — run `terma setup`", statusOK: false,
+			doctorStatus: doctor.Fail, doctorDetail: "Claude Code reports to project " + elsewhere + ", not " + project,
+			status: "→ reporting to project " + elsewhere + ", not this one — run `terma setup`", statusOK: false,
 		},
 		{
 			name:  "routing not live, but the repository's policy makes it send",
@@ -135,7 +135,7 @@ func TestHarnessVerdictInBothCommands(t *testing.T) {
 			name:  "silent machine-wide config, and this repository neither routes nor asks",
 			facts: doctor.HarnessFacts{Status: silent, LocalScope: true}, bound: true,
 			route:        doctor.RouteRepoDecides,
-			doctorStatus: doctor.Fail, doctorDetail: "Claude Code → " + otlp + " (only where a repository asks); this repository does not route Claude Code to its team, so its sessions send nothing",
+			doctorStatus: doctor.Fail, doctorDetail: "Claude Code → " + otlp + " (only where a repository asks); this repository does not route Claude Code to its project, so its sessions send nothing",
 			status: "→ no telemetry: sessions here send nothing (run `terma setup`)", statusOK: false,
 		},
 		{
@@ -149,7 +149,7 @@ func TestHarnessVerdictInBothCommands(t *testing.T) {
 			name:  "silent config for an agent with no repository scope",
 			facts: doctor.HarnessFacts{Status: silent}, bound: true,
 			route:        doctor.RouteRepoDecides,
-			doctorStatus: doctor.Fail, doctorDetail: "Claude Code → " + otlp + " (only where a repository asks); this repository does not route Claude Code to its team, so its sessions send nothing",
+			doctorStatus: doctor.Fail, doctorDetail: "Claude Code → " + otlp + " (only where a repository asks); this repository does not route Claude Code to its project, so its sessions send nothing",
 			status: "→ no telemetry: sessions here send nothing (run `terma setup`)", statusOK: false,
 		},
 		{

@@ -117,7 +117,7 @@ func (app *App) serverKeyCredential(cfg *config.Config) (doctor.Credential, erro
 	case err != nil:
 		return doctor.Credential{}, err
 	case key == "":
-		return doctor.Credential{}, errors.New("no server key for the team on this machine")
+		return doctor.Credential{}, errors.New("no server key for the project on this machine")
 	}
 	return doctor.Credential{ServerKey: keystore.Mask(key), OrganizationID: cfg.OrganizationID, OtherEnvironment: cfg.AuthURL != cfg.ServerKeyAuthURL}, nil
 }

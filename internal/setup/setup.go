@@ -26,7 +26,7 @@ type Result struct {
 
 func Run(ctx context.Context, cfg *config.Config, s Steps) (Result, error) {
 	if s.SignIn == nil || s.ChooseAgents == nil || s.SetupTeams == nil {
-		return Result{}, errors.New("setup: sign-in, the agent choice and team setup are required")
+		return Result{}, errors.New("setup: sign-in, the agent choice and project setup are required")
 	}
 	cfg, err := s.SignIn(ctx, cfg)
 	if err != nil {

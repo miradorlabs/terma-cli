@@ -34,7 +34,7 @@ func (app *App) newConfigCommand() *cobra.Command {
 		Short:  "Inspect and switch configuration profiles",
 		Hidden: true,
 		Long: `Profiles keep separate selections side by side — two organizations you move
-between, or two teams you compare.
+between, or two projects you compare.
 
 Credentials are stored per profile too, so switching profiles switches identity.`,
 	}
@@ -90,7 +90,7 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"otlp url", cfg.OTLPURL},
 				{"mcp url", cfg.MCPURL},
 				{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
-				{"team", cmp.Or(cfg.ProjectName, cfg.ProjectID)},
+				{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)},
 				{"auth", authMode},
 			}, view)
 		},

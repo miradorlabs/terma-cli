@@ -46,7 +46,7 @@ var genericTeams = map[string]bool{"default": true, "general": true, "main": tru
 
 func (r Routing) setupFix() string {
 	if r.ServerKey {
-		return "TERMA_API_KEY=<the team's server key> terma setup"
+		return "TERMA_API_KEY=<the project's server key> terma setup"
 	}
 	return "terma setup"
 }
@@ -55,7 +55,7 @@ func (r Routing) teamsFix() string {
 	if r.ServerKey {
 		return r.setupFix()
 	}
-	return "terma teams"
+	return "terma projects"
 }
 
 func (r Routing) unusable() bool {
@@ -75,7 +75,7 @@ func TeamsCheck(r Routing, now time.Time) Check {
 	case r.State.Account != r.ActiveAccount:
 		return Check{Status: Fail, Detail: "this profile's routing state belongs to another account, so nothing is sent", Fix: r.setupFix()}
 	case len(r.State.Teams) == 0:
-		return Check{Status: Warn, Detail: "no team is ticked, so nothing is collected", Fix: r.teamsFix()}
+		return Check{Status: Warn, Detail: "no project is ticked, so nothing is collected", Fix: r.teamsFix()}
 	}
 	var parts, failing, warning []string
 	var signInFix, failFix, warnFix string
@@ -88,7 +88,7 @@ func TeamsCheck(r Routing, now time.Time) Check {
 			if r.ServerKey {
 				failFix = cmp.Or(failFix, r.setupFix())
 			} else {
-				failFix = cmp.Or(failFix, "terma teams --release "+quoteWord(cmp.Or(r.Teams[t.TeamID], t.TeamID))+" (or wait for its policy to come back)")
+				failFix = cmp.Or(failFix, "terma projects --release "+quoteWord(cmp.Or(r.Teams[t.TeamID], t.TeamID))+" (or wait for its policy to come back)")
 			}
 		case routing.SignInNeeded:
 			warning = append(warning, r.label(t)+" needs you to sign in again, and blocks what it lists")
@@ -124,7 +124,7 @@ func refusalWords(c routing.ErrorClass) string {
 	case routing.OrgAccessLost:
 		return "you no longer have access to its organization"
 	case routing.Terminal:
-		return "its organization says the team is gone"
+		return "its organization says the project is gone"
 	}
 	return "its refreshes were refused"
 }
@@ -158,7 +158,7 @@ func RoutedRepository(r Routing, gitDir string, repoErr error, now time.Time) (C
 	case len(r.State.Teams) == 1 && r.State.Teams[0].Policy.Unset:
 		return Check{Status: Warn, Detail: cmp.Or(r.SingleTeamLabel, r.label(r.State.Teams[0])) + " has no collection policy", Fix: NoPolicyStep}, nil
 	}
-	return Check{Status: Warn, Detail: where + ": no ticked team collects it, so nothing here is collected"}, nil
+	return Check{Status: Warn, Detail: where + ": no ticked project collects it, so nothing here is collected"}, nil
 }
 
 func routedProjectID(r Routing, team *routing.Team, now time.Time) string {
@@ -180,7 +180,7 @@ func (d *run) collectionChecks(timed func(key, name string, fn func() Check)) {
 	if d.env.Routing != nil {
 		r := *d.env.Routing
 		now := time.Now()
-		timed(KeyTeams, "teams", func() Check { return TeamsCheck(r, now) })
+		timed(KeyTeams, "projects", func() Check { return TeamsCheck(r, now) })
 		timed(KeyProject, "repository collected", func() Check {
 			c, team := RoutedRepository(r, d.env.GitDir, d.env.RepoErr, now)
 			d.team, d.admitted = team, c.Status == Pass

@@ -132,8 +132,8 @@ func TestRelayDoctorCheck(t *testing.T) {
 	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	if c := doctor.RelayCheck(testApp.agents, testApp.relayFacts(), testApp.storedKeys, "", "", nil, "terma setup"); c.Status != doctor.Warn || !strings.Contains(c.Detail, "no team is chosen") {
-		t.Fatalf("no team: %+v", c)
+	if c := doctor.RelayCheck(testApp.agents, testApp.relayFacts(), testApp.storedKeys, "", "", nil, "terma setup"); c.Status != doctor.Warn || !strings.Contains(c.Detail, "no project is chosen") {
+		t.Fatalf("no project: %+v", c)
 	}
 	if c := doctor.RelayCheck(testApp.agents, testApp.relayFacts(), testApp.storedKeys, "proj_x", "", nil, "terma setup"); c.Status != doctor.Warn || !strings.Contains(c.Detail, "no sign-in or key") {
 		t.Fatalf("no key: %+v", c)
@@ -200,7 +200,7 @@ func TestRelayStatusAgreesWithDoctor(t *testing.T) {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
 	out, _ := runTerma(t, "status")
-	if !strings.Contains(out, "Agents:      local relay on "+addr) || !strings.Contains(out, "no team is chosen") {
+	if !strings.Contains(out, "Agents:      local relay on "+addr) || !strings.Contains(out, "no project is chosen") {
 		t.Fatalf("status does not report the relay:\n%s", out)
 	}
 	if strings.Contains(out, "none connected") {

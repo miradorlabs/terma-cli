@@ -47,13 +47,13 @@ func (app *App) NewRootCommand() *cobra.Command {
 		Long: `terma connects your coding agents to Terma and stamps the commits they produce.
 
   terma setup      once per developer: signs you in, loads your organizations and
-                   teams, chooses your coding agents, and writes machine-wide hooks.
-                   Your teams' policies list the repositories they collect; nothing
+                   projects, chooses your coding agents, and writes machine-wide hooks.
+                   Your projects' policies list the repositories they collect; nothing
                    is written into a repository's files.
                    Run it again to repair the machine.
-  terma teams      chooses the teams this machine sends telemetry to, across all
+  terma projects   chooses the projects this machine sends telemetry to, across all
                    your organizations.
-  terma history    uploads past coding agent sessions to your selected teams.
+  terma history    uploads past coding agent sessions to your selected projects.
   terma doctor     verifies the whole chain end to end; every failure names its fix.
   terma update     installs the latest release and refreshes what terma installed.
   terma teardown   undoes setup on this machine (--sign-out also signs out).
@@ -80,12 +80,12 @@ Every command is safe to run again.`,
 	for _, name := range []string{"env", "api-url", "auth-url", "app-url", "otlp-url"} {
 		_ = pf.MarkHidden(name)
 	}
-	pf.StringVarP(&app.flags.projectID, "team", "t", "", "team override for this command (default: the team chosen at setup)")
+	pf.StringVarP(&app.flags.projectID, "project", "p", "", "project override for this command (default: the project chosen at setup)")
 	pf.StringVarP(&app.flags.output, "output", "o", "", "output format: table, json, yaml, csv")
 
 	root.AddCommand(
 		app.newSetupCommand(),
-		app.newTeamsCommand(),
+		app.newProjectsCommand(),
 		app.newHistoryCommand(),
 		app.newDoctorCommand(),
 		app.newUpdateCommand(),

@@ -92,7 +92,7 @@ func stateTeam(f *fakeAuth, org, team string, personal bool, repos ...string) ro
 
 func teamsJSON(t *testing.T, args ...string) (teamsView, string, error) {
 	t.Helper()
-	stdout, stderr, err := termaRun{}.exec(t, append([]string{"teams", "--json"}, args...)...)
+	stdout, stderr, err := termaRun{}.exec(t, append([]string{"projects", "--json"}, args...)...)
 	var v teamsView
 	if err == nil {
 		if jerr := json.Unmarshal([]byte(stdout), &v); jerr != nil {
@@ -123,13 +123,13 @@ func (v teamsView) row(org, team string) (orgRow, teamRow, bool) {
 }
 
 func TestTeamsHasNoAuthorizeOrOrgReauthFlags(t *testing.T) {
-	cmd := commandNamed(testApp.NewRootCommand(), "teams")
+	cmd := commandNamed(testApp.NewRootCommand(), "projects")
 	if cmd == nil {
 		t.Fatal("teams command not registered")
 	}
 	for _, forbidden := range []string{"authorize", "org", "no-browser"} {
 		if fl := cmd.Flags().Lookup(forbidden); fl != nil {
-			t.Errorf("terma teams exposes removed flag --%s", forbidden)
+			t.Errorf("terma projects exposes removed flag --%s", forbidden)
 		}
 	}
 }
@@ -144,7 +144,7 @@ func TestTeamsHonorsPersistentOutputFlag(t *testing.T) {
 		return nil, nil
 	}
 
-	stdout, stderr, err := termaRun{}.exec(t, "teams", "--output", "json")
+	stdout, stderr, err := termaRun{}.exec(t, "projects", "--output", "json")
 	if err != nil {
 		t.Fatalf("teams --output json: %v\n%s\n%s", err, stdout, stderr)
 	}
@@ -156,7 +156,7 @@ func TestTeamsHonorsPersistentOutputFlag(t *testing.T) {
 		t.Fatalf("teams --output json missing Acme API: %+v", v.Organizations)
 	}
 	for _, bad := range []string{"yaml", "csv", "bogus"} {
-		_, _, err := termaRun{}.exec(t, "teams", "--output", bad)
+		_, _, err := termaRun{}.exec(t, "projects", "--output", bad)
 		if err == nil {
 			t.Errorf("teams --output %s succeeded, want error", bad)
 		}
@@ -195,7 +195,7 @@ func TestTeamsListsAllOrgsOnSingleUserTokenAndHidesProjectNotFound(t *testing.T)
 	}
 
 	f.forbiddenTeams = nil
-	text, err := runTerma(t, "teams")
+	text, err := runTerma(t, "projects")
 	if err != nil {
 		t.Fatalf("teams text: %v\n%s", err, text)
 	}
@@ -308,7 +308,7 @@ func TestTeamsAnnotatesOrgNotAccessibleWithoutFailingOthers(t *testing.T) {
 			if bi < 0 || !v.Organizations[bi].Inaccessible || !strings.Contains(v.Organizations[bi].Note, "no longer have access") {
 				t.Fatalf("Beta Labs row = %+v, want Inaccessible with clear note", v.Organizations[bi])
 			}
-			text, err := runTerma(t, "teams")
+			text, err := runTerma(t, "projects")
 			if err != nil {
 				t.Fatalf("teams text: %v\n%s", err, text)
 			}
@@ -358,7 +358,7 @@ func TestTeamsSelectRefreshesViewWhenPolicyChangesBetweenListAndTick(t *testing.
 		return items, nil
 	}
 
-	stdout, stderr, err := termaRun{}.exec(t, "teams")
+	stdout, stderr, err := termaRun{}.exec(t, "projects")
 	if err != nil {
 		t.Fatalf("teams --yes: %v\n%s\n%s", err, stdout, stderr)
 	}
@@ -391,7 +391,7 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 			return items, nil
 		}
 
-		_, _, err := termaRun{}.exec(t, "teams")
+		_, _, err := termaRun{}.exec(t, "projects")
 		if !errors.Is(err, routing.ErrStaleGeneration) {
 			t.Fatalf("got err = %v, want routing.ErrStaleGeneration", err)
 		}
@@ -428,7 +428,7 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 			return items, nil
 		}
 
-		_, _, err := termaRun{}.exec(t, "teams")
+		_, _, err := termaRun{}.exec(t, "projects")
 		if !errors.Is(err, routing.ErrAccountMismatch) {
 			t.Fatalf("got err = %v, want routing.ErrAccountMismatch", err)
 		}
@@ -469,7 +469,7 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 			return items, nil
 		}
 
-		stdout, stderr, err := termaRun{}.exec(t, "teams")
+		stdout, stderr, err := termaRun{}.exec(t, "projects")
 		if err != nil {
 			t.Fatalf("teams across background refresh failed: %v\n%s\n%s", err, stdout, stderr)
 		}
@@ -573,7 +573,7 @@ func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 		if len(v.Order) != 2 || !strings.Contains(v.Order[0], "Beta") || !strings.Contains(v.Order[1], "Acme API") {
 			t.Fatalf("order = %v, want Beta Core then Acme API", v.Order)
 		}
-		text, err := runTerma(t, "teams")
+		text, err := runTerma(t, "projects")
 		if err != nil || !strings.Contains(flat(text), "! Conflict 'Beta Core' and 'Acme API' list the same repository.") || !strings.Contains(text, conflictStep) || strings.Contains(text, "Routing order") {
 			t.Fatalf("teams text lacks the one conflict line (%v):\n%s", err, text)
 		}
@@ -658,7 +658,7 @@ func TestTeamsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 			_, err = s.ApplyRefresh(routing.Refresh{EnrollmentID: id, Epoch: 0, Failure: routing.SignIn})
 			return err
 		})
-		text, err := runTerma(t, "teams")
+		text, err := runTerma(t, "projects")
 		if err != nil {
 			t.Fatalf("teams: %v\n%s", err, text)
 		}
@@ -699,7 +699,7 @@ func TestTeamsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 		testApp.runForm = func(*prompt.Form) ([]prompt.Item, error) {
 			return nil, prompt.ErrCancelled
 		}
-		out, err := runTerma(t, "teams")
+		out, err := runTerma(t, "projects")
 		if err != nil || !strings.Contains(out, "Cancelled. Nothing was changed.") {
 			t.Fatalf("cancel = (%q, %v)", out, err)
 		}
@@ -822,7 +822,7 @@ func TestTeamsSelectFailsWhenPolicyCannotBePersisted(t *testing.T) {
 	if err := os.WriteFile(polDir, []byte("not-a-dir"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out, err := runTerma(t, "teams", "--select", betaCore)
+	out, err := runTerma(t, "projects", "--select", betaCore)
 	if err == nil {
 		t.Fatalf("expected error when policy persistence fails, got output:\n%s", out)
 	}

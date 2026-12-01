@@ -116,11 +116,11 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 	}
 	want := []string{
 		"spinner:start:Fetching organizations…",
-		"spinner:update:Fetching teams…",
+		"spinner:update:Fetching projects…",
 		"spinner:stop",
 		"form:" + teamPickerTitle,
 		"form:Which coding agents do you use?",
-		"spinner:start:Applying team policies…",
+		"spinner:start:Applying project policies…",
 		"spinner:update:Starting the relay…",
 		"spinner:update:Writing agent hooks…",
 		"spinner:update:Checking in…",
@@ -140,7 +140,7 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 	if out, err := runTerma(t, "setup", "--verbose", "--harness", "codex"); err != nil {
 		t.Fatalf("setup --verbose: %v\n%s", err, out)
 	}
-	if slices.ContainsFunc(events, func(e string) bool { return strings.Contains(e, "Applying team policies") }) {
+	if slices.ContainsFunc(events, func(e string) bool { return strings.Contains(e, "Applying project policies") }) {
 		t.Fatalf("--verbose ran the progress spinner: %v", events)
 	}
 }
@@ -288,11 +288,11 @@ func TestSetupRerunKeepsTeamChoices(t *testing.T) {
 	if got := enrolledTeams(t); !slices.Equal(got, []string{teamsPersonalTeam}) {
 		t.Fatalf("--yes enrolled %v, want personal alone still", got)
 	}
-	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--team", betaTeam); err != nil {
-		t.Fatalf("setup --team: %v\n%s", err, out)
+	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--project", betaTeam); err != nil {
+		t.Fatalf("setup --project: %v\n%s", err, out)
 	}
 	if got := enrolledTeams(t); !slices.Contains(got, betaTeam) || slices.Contains(got, acmeWeb) {
-		t.Fatalf("--team enrolled %v, want Beta Core added and Acme Web still unticked", got)
+		t.Fatalf("--project enrolled %v, want Beta Core added and Acme Web still unticked", got)
 	}
 }
 
