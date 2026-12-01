@@ -67,7 +67,11 @@ judge:
 					v = grokTaint
 					break judge
 				}
-				if !op.soft || r.softPresent(dir, op.text) {
+				if u.literal {
+					if r.tokenVerdict(dir, op.text, false) == grokTaint {
+						v = grokTaint
+					}
+				} else if !op.soft || r.softPresent(dir, op.text) {
 					v = max(v, r.tokenVerdict(dir, op.text, u.forced))
 				}
 				if v == grokTaint {

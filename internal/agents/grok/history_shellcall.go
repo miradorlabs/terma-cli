@@ -60,7 +60,7 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 		archive := name == "tar" && after && !ended && (prev == "--file" || prev == "-f" || strings.HasPrefix(prev, "-") && !strings.HasPrefix(prev, "--") && tarBundle(prev) || j == nameAt+2 && tarBundle(prev))
 		for _, t := range texts {
 			isFlag := !ended && strings.HasPrefix(t, "-")
-			external = external || name == "command" && after && (t == "-v" || t == "-V")
+			external = external || name == "command" && after && isFlag && strings.ContainsAny(t[1:], "vV")
 			back = back || after && t == "-"
 			at := dirs
 			if archive || name == "tar" && isFlag && (strings.HasPrefix(t, "--file=") || !strings.HasPrefix(t, "--") && strings.Contains(t, "f")) {
@@ -74,10 +74,13 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 				}
 				makeWords = append(makeWords, t)
 				if strings.ContainsAny(t, "*?[") {
-					w.add(cst, dirs, t, false)
+					w.units = append(w.units, shellUnit{dirs: st.dirs, word: t, literal: true})
 				}
 			} else {
 				w.add(cst, at, t, dirArg || after && !isFlag && (name == "cd" || name == "pushd"))
+				if strings.ContainsAny(t, "*?[") && !slices.Equal(at, st.dirs) {
+					w.units = append(w.units, shellUnit{dirs: st.dirs, word: t, literal: true})
+				}
 			}
 			if dirArg {
 				dirs = w.shift(&cst, dirs, t, exact)
