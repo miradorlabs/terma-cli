@@ -68,7 +68,7 @@ judge:
 					break judge
 				}
 				if u.literal {
-					if r.tokenVerdict(dir, op.text, false) == grokTaint {
+					if r.literalTaints(dir, op.text) {
 						v = grokTaint
 					}
 				} else if !op.soft || r.softPresent(dir, op.text) {
@@ -95,6 +95,21 @@ judge:
 		r.tasks[id] = max(r.tasks[id], v)
 	}
 	return v
+}
+
+func (r *grokReplay) literalTaints(dir, tok string) bool {
+	if strings.ContainsAny(tok, "*?[") {
+		return r.tokenVerdict(dir, tok, false) == grokTaint
+	}
+	abs, _, ok := r.paths.resolve(dir, tok)
+	if !ok {
+		return false
+	}
+	owner := r.paths.owner(deepestExisting(abs))
+	if _, err := os.Lstat(abs); err == nil {
+		owner = r.paths.owner(abs)
+	}
+	return owner == grokOwnerExcluded || owner == grokOwnerUnresolved
 }
 
 func (r *grokReplay) softPresent(dir, tok string) bool {

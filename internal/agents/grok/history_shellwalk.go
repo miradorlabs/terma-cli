@@ -28,7 +28,7 @@ var grokDirFlags = map[string][]string{
 	"ninja": {"-C"},
 }
 
-var grokLiteralPath = regexp.MustCompile(`(?:^|[\s'"=(])((?:/[^/\s'"` + "`" + `;|&<>(){}$*?\[]|~/)[^\s'"` + "`" + `;|&<>(){}$*?\[]*)`)
+var grokLiteralPath = regexp.MustCompile(`(?:^|[\s'"=(:*,\[|` + "`" + `])(?:file://(?:localhost)?)?((?:/[^/\s'"` + "`" + `;|&<>(){}$*?\[]|~/)[^\s'"` + "`" + `;|&<>(){}$*?\[]*)`)
 
 var grokValueOps = []syntax.ParExpOperator{
 	syntax.AlternateUnset, syntax.AlternateUnsetOrNull, syntax.DefaultUnset, syntax.DefaultUnsetOrNull,
@@ -86,8 +86,8 @@ type shellWalk struct {
 func (w *shellWalk) parse(command, start, prev string) ([]shellUnit, shellState) {
 	st := shellState{dirs: []string{start}, prev: prev}
 	w.start = start
-	for _, m := range grokLiteralPath.FindAllStringSubmatch(command, grokShellUnitsMax) {
-		w.units = append(w.units, shellUnit{dirs: st.dirs, word: m[1], literal: true})
+	for _, m := range grokLiteralPath.FindAllStringSubmatch(command, grokShellUnitsMax+1) {
+		w.addLiteral(st.dirs, m[1])
 	}
 	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
 	if err != nil {
@@ -107,6 +107,14 @@ func (w *shellWalk) add(st shellState, dirs []string, word string, forced bool) 
 	w.units = append(w.units, shellUnit{dirs: dirs, word: word, forced: forced, over: st.over})
 }
 
+func (w *shellWalk) addLiteral(dirs []string, word string) {
+	if len(w.units) >= grokShellUnitsMax {
+		w.truncated = true
+		return
+	}
+	w.units = append(w.units, shellUnit{dirs: dirs, word: word, literal: true})
+}
+
 func (w *shellWalk) stmts(list []*syntax.Stmt, st shellState) shellState {
 	for _, s := range list {
 		st = w.stmt(s, st)
@@ -123,7 +131,13 @@ func (w *shellWalk) stmt(s *syntax.Stmt, st shellState) shellState {
 		if len(ghost) == 0 {
 			ghost = []string{w.start}
 		}
-		return shellState{ghost: w.stmt(s, shellState{dirs: ghost}).dirs}
+		res := w.stmt(s, shellState{dirs: ghost})
+		if len(res.dirs) > 0 {
+			ghost = res.dirs
+		} else if len(res.ghost) > 0 {
+			ghost = res.ghost
+		}
+		return shellState{ghost: ghost}
 	}
 	for _, rd := range s.Redirs {
 		if rd.Word != nil {
@@ -227,7 +241,7 @@ func (w *shellWalk) side(s *syntax.Stmt, st shellState) (ok, fail shellState) {
 		ok, fail = end, end
 		switch {
 		case exits(s):
-			ok, fail = shellState{}, shellState{}
+			ok, fail = end, end
 		case movesDir(s):
 			fail = mergeStates(st)
 		}
@@ -248,41 +262,6 @@ func (w *shellWalk) sides(list []*syntax.Stmt, st shellState) (ok, fail shellSta
 		ok, fail = w.side(s, st)
 	}
 	return ok, fail
-}
-
-func exits(s *syntax.Stmt) bool {
-	switch commandName(s) {
-	case "exit":
-		return true
-	case "exec":
-		call, _ := s.Cmd.(*syntax.CallExpr)
-		return call != nil && slices.ContainsFunc(call.Args[1:], func(a *syntax.Word) bool { return !strings.HasPrefix(a.Lit(), "-") })
-	}
-	return false
-}
-
-func movesDir(s *syntax.Stmt) bool {
-	name := commandName(s)
-	return name == "cd" || name == "pushd" || name == "popd"
-}
-
-func commandName(s *syntax.Stmt) string {
-	call, isCall := s.Cmd.(*syntax.CallExpr)
-	if !isCall || s.Background {
-		return ""
-	}
-	inCommand := false
-	for _, arg := range call.Args {
-		name := arg.Lit()
-		if inCommand && strings.HasPrefix(name, "-") && strings.ContainsAny(name[1:], "vV") {
-			return ""
-		}
-		if name != "builtin" && name != "command" && !strings.HasPrefix(name, "-") {
-			return name
-		}
-		inCommand = inCommand || name == "command"
-	}
-	return ""
 }
 
 func (w *shellWalk) loop(cond, do []*syntax.Stmt, until bool, st shellState) shellState {

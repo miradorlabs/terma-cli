@@ -350,6 +350,7 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 		{"a forwarded URL flag", "npm run fetch -- --url=https://example.com/api", true},
 		{"a plain URL", "curl -s https://example.com/a/b/c", true},
 		{"a heredoc and comment naming API routes", "cat <<'EOF'\n/api/v1/users\nEOF\nls # see /api/v2", true},
+		{"a commit message naming a missing home path", "git commit -m 'docs: read settings from ~/.myapp/config.yaml'", true},
 		{"git -C with a quoted pathspec glob", "git -C a add './sub/*.go'", true},
 		{"a forwarded test pattern", "npm test -- --testPathPattern=pkg/foo", true},
 		{"git -C a folder then a relative parent path", "git -C a/sub diff ../pkg/y.go", true},
@@ -484,6 +485,11 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		{"a glob after env -C", "env -C build echo ext/*.txt"},
 		{"a path in a quoted heredoc", "cat > list.txt <<'EOF'\n" + g.excluded + "/file.txt\nEOF"},
 		{"a path in a comment", "ls # see " + g.excluded + "/file.txt"},
+		{"a backticked path in a quoted heredoc", "cat > notes.md <<'EOF'\nsee `" + g.excluded + "/file.txt`\nEOF"},
+		{"a sibling path after cd then exit in a chain", "cd ..; exit 1 && cat " + sibling + "/file.txt"},
+		{"a sibling path after two exits", "cd ..; exit 0; exit 1; cat " + sibling + "/file.txt"},
+		{"a PATH entry into the clone", "export PATH=\"$PATH:" + g.excluded + "/bin\""},
+		{"a file URL in a comment", "ls # see file://" + g.excluded + "/file.txt"},
 		{"a read after command -pv exit", "command -pv exit; cat ext/file.txt"},
 		{"a sibling path after cd then exit", "cd ..; exit 0; cat " + sibling + "/file.txt"},
 		{"a sibling path after exec", "cd ..; exec true; cat " + sibling + "/file.txt"},
@@ -658,5 +664,20 @@ func TestGrokHistoryDeepLoopsKeepContent(t *testing.T) {
 		if !strings.Contains(sentText(g.mustUpload(sessA)), "LATER") {
 			t.Errorf("a loop in a deep folder switched the session to metadata only: %s", command)
 		}
+	}
+}
+
+func TestGrokHistoryQuotedPathspecIsNotExpanded(t *testing.T) {
+	g := newGrokRig(t)
+	hookruntest.WriteFile(t, g.collected, "app/main.go", "x")
+	if err := os.Symlink(g.excluded, filepath.Join(g.collected, "ext")); err != nil {
+		t.Fatal(err)
+	}
+	l := g.lines(sessA).user("FIRST", 0).
+		tool("call-1", "run_terminal_command", map[string]any{"command": "git -C app ls-files -- '*'"}, map[string]any{"type": "Text", "text": "TOOL-OUTPUT"}, "").
+		done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessA, nil, l.out...)
+	if text := sentText(g.mustUpload(sessA)); !strings.Contains(text, "LATER") || !strings.Contains(text, "TOOL-OUTPUT") {
+		t.Error("a quoted git pathspec was expanded in the shell's folder")
 	}
 }

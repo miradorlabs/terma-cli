@@ -73,13 +73,13 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 					break
 				}
 				makeWords = append(makeWords, t)
-				if strings.ContainsAny(t, "*?[") {
-					w.units = append(w.units, shellUnit{dirs: st.dirs, word: t, literal: true})
+				if unquotedGlob(arg) {
+					w.addLiteral(st.dirs, t)
 				}
 			} else {
 				w.add(cst, at, t, dirArg || after && !isFlag && (name == "cd" || name == "pushd"))
-				if strings.ContainsAny(t, "*?[") && !slices.Equal(at, st.dirs) {
-					w.units = append(w.units, shellUnit{dirs: st.dirs, word: t, literal: true})
+				if unquotedGlob(arg) && !slices.Equal(at, st.dirs) {
+					w.addLiteral(st.dirs, t)
 				}
 			}
 			if dirArg {
@@ -199,4 +199,57 @@ func attachedDir(flags []string, t string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func unquotedGlob(w *syntax.Word) bool {
+	for _, part := range w.Parts {
+		lit, ok := part.(*syntax.Lit)
+		if !ok {
+			continue
+		}
+		for i := 0; i < len(lit.Value); i++ {
+			switch lit.Value[i] {
+			case '\\':
+				i++
+			case '*', '?', '[':
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func exits(s *syntax.Stmt) bool {
+	switch commandName(s) {
+	case "exit":
+		return true
+	case "exec":
+		call, _ := s.Cmd.(*syntax.CallExpr)
+		return call != nil && slices.ContainsFunc(call.Args[1:], func(a *syntax.Word) bool { return !strings.HasPrefix(a.Lit(), "-") })
+	}
+	return false
+}
+
+func movesDir(s *syntax.Stmt) bool {
+	name := commandName(s)
+	return name == "cd" || name == "pushd" || name == "popd"
+}
+
+func commandName(s *syntax.Stmt) string {
+	call, isCall := s.Cmd.(*syntax.CallExpr)
+	if !isCall || s.Background {
+		return ""
+	}
+	inCommand := false
+	for _, arg := range call.Args {
+		name := arg.Lit()
+		if inCommand && strings.HasPrefix(name, "-") && strings.ContainsAny(name[1:], "vV") {
+			return ""
+		}
+		if name != "builtin" && name != "command" && !strings.HasPrefix(name, "-") {
+			return name
+		}
+		inCommand = inCommand || name == "command"
+	}
+	return ""
 }
