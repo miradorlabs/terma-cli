@@ -12,14 +12,13 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-func termaHookCommand() []string {
-	if exe, err := procinfo.AbsExecutable(); err == nil {
+func (app *App) termaHookCommand() []string {
+	if exe, err := app.hookExecutable(); err == nil {
 		return []string{exe, "hook"}
 	}
 	return []string{"terma", "hook"}
@@ -85,7 +84,7 @@ func (app *App) relayRefusal(ctx context.Context, selected []string) error {
 }
 
 func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr, token string, done func(agent, detail string), note func(string)) error {
-	cfg := agents.RelayConfig{Endpoint: "http://" + addr, Token: token, HookCommand: termaHookCommand()}
+	cfg := agents.RelayConfig{Endpoint: "http://" + addr, Token: token, HookCommand: app.termaHookCommand()}
 	for _, name := range selected {
 		integration, ok := app.agents.Find[agents.RelayExporter](name)
 		if !ok {

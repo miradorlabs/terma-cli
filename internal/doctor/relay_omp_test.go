@@ -76,6 +76,9 @@ func TestRelayCheckWithoutASelectionJudgesOmpOnlyWhereInstalled(t *testing.T) {
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(dir, ".omp", "agent"))
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
+	if err := os.WriteFile(filepath.Join(bin, "terma"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	reg := builtin.Agents(filepath.Join(dir, "terma"))
 	for _, name := range []string{"claude", "codex"} {
 		a, _ := reg.Find[agents.RelayExporter](name)

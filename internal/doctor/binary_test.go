@@ -33,14 +33,14 @@ func TestDoctorComparesPATHBinaryWithRunningBuild(t *testing.T) {
 	current := writeTerma(t, t.TempDir(), "new build")
 	installed := writeTerma(t, t.TempDir(), "old build")
 	t.Setenv("PATH", filepath.Dir(installed))
-	check := BinaryCheck(current, nil)
+	check := BinaryCheck(current, "", nil)
 	if check.Status != Warn || !strings.Contains(check.Detail, "PATH finds another build") || !strings.Contains(check.Fix, filepath.Dir(current)) {
 		t.Fatalf("stale hook binary must be reported: %+v", check)
 	}
 	if err := os.WriteFile(installed, []byte("new build"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if check := BinaryCheck(current, nil); check.Status != Pass {
+	if check := BinaryCheck(current, "", nil); check.Status != Pass {
 		t.Fatalf("identical copy should pass: %+v", check)
 	}
 }
@@ -71,7 +71,7 @@ func TestDoctorRecognizesOfficialNpmLauncher(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
-	if check := BinaryCheck(current, nil); check.Status != Pass {
+	if check := BinaryCheck(current, "", nil); check.Status != Pass {
 		t.Fatalf("official npm launcher should delegate to this build: %+v", check)
 	}
 	if others := otherTermas(filepath.Join(bin, "terma"), nil); len(others) != 0 {
@@ -80,7 +80,7 @@ func TestDoctorRecognizesOfficialNpmLauncher(t *testing.T) {
 	if err := os.WriteFile(vendor, []byte("old Go build"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if check := BinaryCheck(current, nil); check.Status != Warn {
+	if check := BinaryCheck(current, "", nil); check.Status != Warn {
 		t.Fatalf("stale vendor binary must still be reported: %+v", check)
 	}
 	if err := os.WriteFile(vendor, []byte("same Go build"), 0o755); err != nil {
@@ -89,7 +89,7 @@ func TestDoctorRecognizesOfficialNpmLauncher(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(pkg, "bin", "terma.js"), append(launcher, []byte("\n// changed\n")...), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if check := BinaryCheck(current, nil); check.Status != Warn {
+	if check := BinaryCheck(current, "", nil); check.Status != Warn {
 		t.Fatalf("edited npm launcher must not be trusted: %+v", check)
 	}
 }
@@ -164,7 +164,7 @@ func TestDoctorGivesTheCommandThatPutsTermaOnPath(t *testing.T) {
 	current := writeTerma(t, filepath.Join(t.TempDir(), "it's a build"), "this build")
 	dir := filepath.Dir(current)
 
-	if check := BinaryCheck(current, nil); check.Status != Pass || !strings.Contains(check.Detail, "full path setup wrote") {
+	if check := BinaryCheck(current, "", nil); check.Status != Pass || !strings.Contains(check.Detail, "full path setup wrote") {
 		t.Fatalf("the hooks must not need PATH: %+v", check)
 	}
 	command := AddToPathCommand(dir)
@@ -193,5 +193,33 @@ func TestDoctorGivesTheCommandThatPutsTermaOnPath(t *testing.T) {
 	t.Setenv("SHELL", "/bin/dash")
 	if got, want := AddToPathCommand("/opt/terma"), `export PATH="/opt/terma:$PATH"`; got != want {
 		t.Errorf("an unknown shell: %q, want %q", got, want)
+	}
+}
+
+func TestBinaryCheckWarnsOfAHookExecutableInTheNixStore(t *testing.T) {
+	const store = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-terma-1.2.0/bin/terma"
+	t.Setenv("PATH", "")
+	c := binaryCheckFor("linux", store, store, nil)
+	if c.Status != Warn || !strings.Contains(c.Detail, "Nix store path") || strings.Contains(c.Fix, "PATH") || !strings.Contains(c.Fix, "Home Manager") {
+		t.Fatalf("store hook executable = %+v", c)
+	}
+	if c := binaryCheckFor("linux", store, "/etc/profiles/per-user/dev/bin/terma", nil); strings.Contains(c.Detail, "Nix store") {
+		t.Fatalf("a profile install run through /proc/self/exe = %+v", c)
+	}
+	if c := binaryCheckFor("windows", store, store, nil); strings.Contains(c.Detail, "Nix store") {
+		t.Fatalf("on Windows = %+v", c)
+	}
+}
+
+func TestThePathFixNamesTheProfileNotTheStore(t *testing.T) {
+	const store = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-terma-1.2.0/bin/terma"
+	if got := pathTarget("linux", store, "/home/dev/.nix-profile/bin/terma"); got != "/home/dev/.nix-profile/bin/terma" {
+		t.Errorf("Nix profile: %q", got)
+	}
+	if got := pathTarget("linux", "/usr/local/bin/terma", "/home/dev/bin/terma"); got != "/usr/local/bin/terma" {
+		t.Errorf("not Nix: %q", got)
+	}
+	if got := pathTarget("linux", store, ""); got != store {
+		t.Errorf("no hook executable: %q", got)
 	}
 }

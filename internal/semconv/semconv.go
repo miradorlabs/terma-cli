@@ -415,6 +415,8 @@ const (
 	TermaInstallMethodNpmProject = "npm_project"
 	// TermaInstallMethodSource is terma.install.method source: A build that is not a numbered release, wherever it is installed: go build or go install, or make on a commit that is not a release tag (make on a release tag builds that release).
 	TermaInstallMethodSource = "source"
+	// TermaInstallMethodNix is terma.install.method nix: Installed via Nix (NixOS, Home Manager, or nix profile).
+	TermaInstallMethodNix = "nix"
 	// TermaOperationDurationStatusInvalid is terma.operation.duration_status invalid: The agent reported a duration that is not a non-negative integer.
 	TermaOperationDurationStatusInvalid = "invalid"
 	// TermaPushRangeUpdate is terma.push.range update: The commits in the new revision and not the old one, exactly.

@@ -13,6 +13,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/globalmode"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
@@ -274,6 +275,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	if failure, ok := errors.AsType[*auth.GrantError](err); ok && f.desktopGrant {
 		return writeGrantFailure(out, cmd.ErrOrStderr(), failure)
 	}
+	if hookExe, herr := app.hookExecutable(); herr == nil {
+		reportNixStorePath(ui, hookExe)
+	}
 	if err != nil {
 		ui.printLines()
 		return err
@@ -285,6 +289,13 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	ui.Then(doctorStep)
 	ui.finish()
 	return nil
+}
+
+func reportNixStorePath(ui *setupUI, hookExe string) {
+	if !procinfo.IsNixStorePath(hookExe) {
+		return
+	}
+	ui.Warn("Binary", "Running terma from a Nix store path ("+output.TildePath(hookExe)+"); nix-collect-garbage can remove it and break hooks, agent telemetry configuration, and the relay service. Install terma into your Nix profile or Home Manager configuration, then re-run terma setup.")
 }
 
 func (app *App) reportUpdates(ui *setupUI) {

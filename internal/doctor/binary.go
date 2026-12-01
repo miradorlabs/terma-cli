@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/shellrc"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -127,7 +128,16 @@ func shellPath(path string) string {
 	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
 
-func BinaryCheck(exe string, binDirs []string) Check {
+func BinaryCheck(exe, hookExe string, binDirs []string) Check {
+	return binaryCheckFor(runtime.GOOS, exe, hookExe, binDirs)
+}
+
+func binaryCheckFor(goos, exe, hookExe string, binDirs []string) Check {
+	if procinfo.IsNixStorePathFor(goos, hookExe) {
+		return Check{Status: Warn,
+			Detail: "terma runs from a Nix store path (" + output.TildePath(hookExe) + ") that garbage collection can remove, breaking the machine-wide hooks, the repositories' git hooks, the agents' telemetry configuration and the relay service",
+			Fix:    "install terma into your Nix profile or Home Manager configuration, then run terma setup"}
+	}
 	path, err := exec.LookPath("terma")
 	if err != nil {
 		return Check{Status: Pass, Detail: "not on PATH; the machine-wide hooks run terma by the full path setup wrote into them"}
@@ -136,7 +146,7 @@ func BinaryCheck(exe string, binDirs []string) Check {
 		if installed, err := installedBinaryDigest(path); err == nil && current != installed {
 			return Check{Status: Warn,
 				Detail: "PATH finds another build at " + output.TildePath(path) + binaryBuildLabel(path) + ".",
-				Fix:    "Put this build first on PATH.\n`" + AddToPathCommand(filepath.Dir(exe)) + "`"}
+				Fix:    "Put this build first on PATH.\n`" + AddToPathCommand(filepath.Dir(pathTarget(goos, exe, hookExe))) + "`"}
 		}
 	}
 	if others := otherTermas(path, binDirs); len(others) > 0 {
@@ -145,6 +155,13 @@ func BinaryCheck(exe string, binDirs []string) Check {
 			Fix:    "replace or remove the other copy — an agent started outside this shell (from the Dock, an IDE) can resolve `terma` to it"}
 	}
 	return Check{Status: Pass, Detail: path + binaryBuildLabel(path)}
+}
+
+func pathTarget(goos, exe, hookExe string) string {
+	if hookExe != "" && procinfo.IsNixStorePathFor(goos, exe) {
+		return hookExe
+	}
+	return exe
 }
 
 func binaryBuildLabel(path string) string {

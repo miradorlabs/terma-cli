@@ -631,7 +631,7 @@ func TestSetupLeavesAnUnconfiguredAgentsConfigAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json")); !strings.Contains(string(data), token) {
+	if data, _ := os.ReadFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json")); !strings.Contains(string(data), claudeRelayCredential(token)) {
 		t.Fatalf("Claude Code is not on the relay:\n%s", data)
 	}
 	if data, _ := os.ReadFile(codexConfig); string(data) != mine {
@@ -674,7 +674,7 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(read(codexConfig), token) || !strings.Contains(read(claudeSettings), token) {
+	if !strings.Contains(read(codexConfig), token) || !strings.Contains(read(claudeSettings), claudeRelayCredential(token)) {
 		t.Fatalf("setup did not point both agents at the relay:\ncodex:\n%s\nclaude:\n%s", read(codexConfig), read(claudeSettings))
 	}
 
@@ -688,14 +688,14 @@ func TestSetupReleasesTheRelayFromADeselectedAgent(t *testing.T) {
 	if !strings.Contains(out, "Codex") || !strings.Contains(out, "no longer sends to the local relay") {
 		t.Errorf("setup did not say Codex stopped sending:\n%s", out)
 	}
-	if !strings.Contains(read(claudeSettings), token) {
+	if !strings.Contains(read(claudeSettings), claudeRelayCredential(token)) {
 		t.Fatalf("Claude Code, still chosen, left the relay:\n%s", read(claudeSettings))
 	}
 
 	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
 		t.Fatalf("setup without Claude Code: %v\n%s", err, out)
 	}
-	if got := read(claudeSettings); strings.Contains(got, token) {
+	if got := read(claudeSettings); strings.Contains(got, claudeRelayCredential(token)) {
 		t.Fatalf("Claude Code still sends to the relay:\n%s", got)
 	}
 	if !strings.Contains(read(codexConfig), token) {

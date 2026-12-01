@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
@@ -26,11 +27,27 @@ func (c exporter) layer() claudeLayer {
 			},
 		}
 	}
+	outranking := projectFilesAbove()
+	if user, err := c.ConfigPath(); err == nil {
+		outranking = slices.DeleteFunc(outranking, func(p string) bool { return sameFile(p, user) })
+	}
 	return claudeLayer{
 		scope:      harness.ScopeUserSettings,
 		over:       "your user settings",
-		outranking: projectFilesAbove(),
+		outranking: outranking,
 	}
+}
+
+func sameFile(a, b string) bool {
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && os.SameFile(ai, bi)
 }
 
 func projectFilesAbove() []string {

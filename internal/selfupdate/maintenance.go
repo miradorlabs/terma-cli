@@ -14,6 +14,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 type Preferences struct {
@@ -215,9 +216,12 @@ func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
 	return release, nil
 }
 
-func notice(cache Cache, current string) string {
+func notice(cache Cache, current, method string) string {
 	if cache.Unbuilt || !Newer(current, cache.Latest) {
 		return ""
+	}
+	if method == semconv.TermaInstallMethodNix {
+		return fmt.Sprintf("A newer terma is available (%s → %s). Update it through your Nix configuration.", current, cache.Latest)
 	}
 	return fmt.Sprintf("A newer terma is available (%s → %s). Run `terma update`.", current, cache.Latest)
 }
