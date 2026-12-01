@@ -254,7 +254,7 @@
       "type": "model"
     },
     "probes": {
-      "at": "2026-11-11T14:15:45.0307666Z",
+      "at": "2026-12-01T17:17:11.428169726Z",
       "endpoint": "POST /v1/messages (anthropic-version 2026-10-21)",
       "params": {
         "baseline": {
@@ -313,7 +313,7 @@
         "speed.fast": {
           "accepted": false,
           "status": 400,
-          "error": "To use the `speed` parameter with 'claude-opus-4-8', send the `anthropic-beta: fast-mode-2026-02-01` header."
+          "error": "'claude-opus-4-8' does not support the `speed` parameter. This feature is only available on supported models."
         },
         "stop_sequences": {
           "accepted": true,

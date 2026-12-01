@@ -1,7 +1,18 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T10:34:06.490802415Z",
+  "generated_at": "2026-12-01T17:17:11.428169726Z",
   "events": [
+    {
+      "at": "2026-12-01T17:17:11.428169726Z",
+      "model": "claude-opus-4-8",
+      "vendor": "anthropic",
+      "name": "Claude Opus 4.8",
+      "event": "changed",
+      "changes": 1,
+      "highlights": [
+        "API's error for speed.fast changed"
+      ]
+    },
     {
       "at": "2026-12-01T01:14:23.390782345Z",
       "model": "claude-sonnet-4-5-20250929",

@@ -3,6 +3,54 @@
   "id": "gemini-4-carbon",
   "steps": [
     {
+      "at": "2026-12-01T17:17:11.428169726Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+124 −894 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -261,22 +261,19 @@\n \n   * Input price\n   * Not available\n-  * $2.00 through November 30, 2026.   \n-  $4.00 starting December 1, 2026.\n+  * $4.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $10.00 through November 30, 2026.   \n-  $20.00 starting December 1, 2026.\n+  * $20.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.10 through November 30, 2026.   \n-  $0.20 starting December 1, 2026.   \n+  * $0.20   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -317,22 +314,19 @@\n \n   * Input price\n   * Not available\n-  * $1.00 through November 30, 2026.   \n-  $2.00 starting December 1, 2026.\n+  * $2.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $5.00 through November 30, 2026.   \n-  $10.00 starting December 1, 2026.\n+  * $10.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.05 through November 30, 2026.   \n-  $0.10 starting December 1, 2026.   \n+  * $0.10   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -354,22 +348,19 @@\n \n   * Input price\n   * Not available\n-  * $1.00 through November 30, 2026.   \n-  $2.00 starting December 1, 2026.\n+  * $2.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $5.00 through November 30, 2026.   \n-  $10.00 starting December 1, 2026.\n+  * $10.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.05 through November 30, 2026.   \n-  $0.10 starting December 1, 2026.   \n+  * $0.10   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -391,22 +382,19 @@\n \n   * Input price\n   * Not available\n-  * $3.60 through November 30, 2026.   \n-  $7.20 starting December 1, 2026.\n+  * $7.20\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $18.00 through November 30, 2026.   \n-  $36.00 starting December 1, 2026.\n+  * $36.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.18 through November 30, 2026.   \n-  $0.36 starting December 1, 2026.   \n+  * $0.36   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n",
+          "stats": {
+            "added_chars": 124,
+            "removed_chars": 894
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+124 −894 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -437,22 +437,19 @@\n \n   * Input price\n   * Not available\n-  * $2.00 through November 30, 2026.   \n-  $4.00 starting December 1, 2026.\n+  * $4.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $10.00 through November 30, 2026.   \n-  $20.00 starting December 1, 2026.\n+  * $20.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.10 through November 30, 2026.   \n-  $0.20 starting December 1, 2026.   \n+  * $0.20   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -493,22 +490,19 @@\n \n   * Input price\n   * Not available\n-  * $1.00 through November 30, 2026.   \n-  $2.00 starting December 1, 2026.\n+  * $2.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $5.00 through November 30, 2026.   \n-  $10.00 starting December 1, 2026.\n+  * $10.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.05 through November 30, 2026.   \n-  $0.10 starting December 1, 2026.   \n+  * $0.10   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -530,22 +524,19 @@\n \n   * Input price\n   * Not available\n-  * $1.00 through November 30, 2026.   \n-  $2.00 starting December 1, 2026.\n+  * $2.00\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $5.00 through November 30, 2026.   \n-  $10.00 starting December 1, 2026.\n+  * $10.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.05 through November 30, 2026.   \n-  $0.10 starting December 1, 2026.   \n+  * $0.10   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n@@ -567,22 +558,19 @@\n \n   * Input price\n   * Not available\n-  * $3.60 through November 30, 2026.   \n-  $7.20 starting December 1, 2026.\n+  * $7.20\n \n   ---\n \n   * Output price (including thinking tokens)\n   * Not available\n-  * $18.00 through November 30, 2026.   \n-  $36.00 starting December 1, 2026.\n+  * $36.00\n \n   ---\n \n   * Context caching price\n   * Not available\n-  * $0.18 through November 30, 2026.   \n-  $0.36 starting December 1, 2026.   \n+  * $0.36   \n   Implicit caching only (explicit caching is not supported).\n \n   ---\n",
+          "stats": {
+            "added_chars": 124,
+            "removed_chars": 894
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-25T10:52:30.735737521Z",
       "event": "changed",
       "changes": [
