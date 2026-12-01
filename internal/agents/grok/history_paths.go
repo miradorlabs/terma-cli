@@ -301,12 +301,16 @@ func pathLike(s string) bool {
 	return strings.HasPrefix(s, "/") || strings.HasPrefix(s, "~/") || s == "~" || strings.HasPrefix(s, "file://")
 }
 
-func scanPathStrings(raw json.RawMessage) []string {
+func scanPathStrings(raw json.RawMessage) ([]string, bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, true
+	}
 	var v any
 	if json.Unmarshal(raw, &v) != nil {
-		return nil
+		return nil, false
 	}
 	var out []string
+	complete := true
 	add := func(p string) {
 		if p != "" && !slices.Contains(out, p) {
 			out = append(out, p)
@@ -315,6 +319,7 @@ func scanPathStrings(raw json.RawMessage) []string {
 	var walk func(x any, keyed bool, depth int)
 	walk = func(x any, keyed bool, depth int) {
 		if depth > 64 {
+			complete = false
 			return
 		}
 		switch t := x.(type) {
@@ -333,7 +338,7 @@ func scanPathStrings(raw json.RawMessage) []string {
 		}
 	}
 	walk(v, false, 0)
-	return out
+	return out, complete
 }
 
 func targetKey(abs string) string {

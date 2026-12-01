@@ -37,6 +37,7 @@ func TestGrokHistoryCrossOrgMatrix(t *testing.T) {
 		t.Fatal(err)
 	}
 	hookruntest.WriteFile(t, nested, "release notes.md", "x")
+	hookruntest.WriteFile(t, g.collected, "t/secret.go", "x")
 	for _, dir := range []string{filepath.Join(g.none, "many"), filepath.Join(g.collected, "many")} {
 		for i := range 300 {
 			hookruntest.WriteFile(t, dir, "f"+strconv.Itoa(i), "x")
@@ -274,12 +275,13 @@ func TestGrokHistoryReviewRegressions(t *testing.T) {
 		t.Error("a damaged line did not switch the rest of the session to metadata only")
 	}
 
-	numeric := g.lines(sessD).user("FIRST", 0)
-	numeric.out = append(numeric.out, `{"timestamp":1,"params":{"_meta":{"eventId":"`+sessD+`-90"},"update":{"sessionUpdate":"tool_call_update","toolCallId":7,"status":"completed"}}}`)
+	numeric := g.lines(sessE).user("FIRST", 0).done(prompt1, usage("m", 1, 1, 1))
+	numeric.out = append(numeric.out, `{"timestamp":1,"params":{"_meta":{"eventId":"`+sessE+`-90"},"update":{"sessionUpdate":"tool_call_update","toolCallId":7,"status":"completed"}}}`)
 	numeric.user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
-	g.session(g.collected, sessD, nil, numeric.out...)
-	if text := sentText(g.mustUpload(sessD)); strings.Contains(text, "LATER") {
-		t.Error("a mistyped update did not switch the session to metadata only")
+	g.session(g.collected, sessE, nil, numeric.out...)
+	numRecs := g.mustUpload(sessE)
+	if text := sentText(numRecs); strings.Contains(text, "LATER") || !strings.Contains(text, "FIRST") || len(named(numRecs, "grok_code.api_request")) != 2 {
+		t.Error("a mistyped update did not switch the rest of the session to metadata only")
 	}
 
 	late := g.lines(sessC).user("FIRST", 0)
@@ -307,5 +309,37 @@ func TestGrokHistoryReviewRegressions(t *testing.T) {
 		if err := (Agent{}).ReadHistory(context.Background(), f, agents.HistoryReadOptions{}, func(agents.HistorySegment) error { return nil }); err != nil {
 			t.Errorf("an unreadable sibling folder blocked a session: %v", err)
 		}
+	}
+}
+
+func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
+	g := newGrokRig(t)
+	for i := range 300 {
+		if err := os.MkdirAll(filepath.Join(g.collected, "web", "node_modules", "p"+strconv.Itoa(i)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hookruntest.WriteFile(t, g.collected, "a/sub/x.go", "x")
+	for _, tc := range []struct {
+		name, command string
+		content       bool
+	}{
+		{"a quoted node_modules glob", "find . -path '*/node_modules/*' -prune -o -name '*.go' -print", false},
+		{"a glob through folders that lack the middle part", "cat */sub/*.go", true},
+		{"a regex operand that names nothing", "grep -rE '^[a-z]+/v1' .", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := g.lines(sessA).user("FIRST", 0).
+				tool("call-1", "run_terminal_command", map[string]any{"command": tc.command}, map[string]any{"type": "Text", "text": "TOOL-OUTPUT"}, "").
+				done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+			g.session(g.collected, sessA, nil, l.out...)
+			text := sentText(g.mustUpload(sessA))
+			if !strings.Contains(text, "LATER") || !strings.Contains(text, "TITLE-") {
+				t.Error("an ordinary glob switched the session to metadata only")
+			}
+			if strings.Contains(text, "TOOL-OUTPUT") != tc.content {
+				t.Errorf("tool content sent = %v, want %v", !tc.content, tc.content)
+			}
+		})
 	}
 }

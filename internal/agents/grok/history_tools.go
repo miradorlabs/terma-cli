@@ -98,7 +98,11 @@ func (r *grokReplay) toolVerdict(t *grokTool) grokVerdict {
 	}
 	paths := t.locations
 	for _, raw := range raws {
-		paths = append(paths, scanPathStrings(raw)...)
+		found, complete := scanPathStrings(raw)
+		if !complete {
+			return grokTaint
+		}
+		paths = append(paths, found...)
 	}
 	return r.scannedVerdict(cwd, paths)
 }

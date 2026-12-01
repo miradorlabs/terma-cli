@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -111,6 +112,10 @@ func (r *grokReplay) globVerdict(base, tok string) grokVerdict {
 		return v
 	}
 	v, owner, _ := r.paths.judge("", pattern[:strings.LastIndex(pattern[:meta], "/")+1], true, true)
+	if _, err := os.Lstat(pattern); err == nil {
+		lv, _, _ := r.paths.judge("", pattern, false, true)
+		v = max(v, lv)
+	}
 	if v == grokTaint {
 		return v
 	}
@@ -118,6 +123,11 @@ func (r *grokReplay) globVerdict(base, tok string) grokVerdict {
 	for _, d := range g.dirs {
 		dv, _, _ := r.paths.judge("", d, true, true)
 		v = max(v, dv)
+	}
+	for _, m := range g.missing {
+		if r.paths.owner(m) == grokOwnerExcluded {
+			return grokTaint
+		}
 	}
 	switch {
 	case v == grokTaint:
@@ -127,9 +137,6 @@ func (r *grokReplay) globVerdict(base, tok string) grokVerdict {
 			return max(v, grokStrip)
 		}
 		return grokTaint
-	case len(g.matches) == 0:
-		lv, _, _ := r.paths.judge(base, tok, false, true)
-		return max(v, lv)
 	}
 	for _, m := range g.matches {
 		mv, _, _ := r.paths.judge("", m, false, true)
@@ -139,8 +146,8 @@ func (r *grokReplay) globVerdict(base, tok string) grokVerdict {
 }
 
 type grokGlob struct {
-	matches, dirs []string
-	over, deep    bool
+	matches, dirs, missing []string
+	over, deep             bool
 }
 
 func globBounded(pattern string) grokGlob {
@@ -153,16 +160,33 @@ func globBounded(pattern string) grokGlob {
 			continue
 		}
 		last := i == len(parts)-1
+		var next []string
 		if !strings.ContainsAny(part, "*?[") {
-			for j, p := range paths {
-				paths[j] = p + "/" + part
+			for _, p := range paths {
+				cand := p + "/" + part
+				if !wild {
+					next = append(next, cand)
+					continue
+				}
+				info, err := os.Stat(cand)
+				switch {
+				case errors.Is(err, fs.ErrNotExist):
+					g.missing = append(g.missing, cand)
+				case err != nil:
+					return grokGlob{over: true, deep: true}
+				case last:
+					next = append(next, cand)
+				case info.IsDir():
+					next = append(next, cand)
+					g.dirs = append(g.dirs, cand)
+				}
 			}
+			paths = next
 			continue
 		}
 		if _, err := filepath.Match(part, ""); err != nil {
 			return grokGlob{}
 		}
-		var next []string
 		for _, p := range paths {
 			if wild {
 				g.dirs = append(g.dirs, cmp.Or(p, "/"))
@@ -180,7 +204,7 @@ func globBounded(pattern string) grokGlob {
 				return len(next) <= grokGlobMax
 			})
 			if err != nil || len(next) > grokGlobMax {
-				g.over, g.deep = true, err != nil || wild || !last
+				g.over, g.deep = true, err != nil || !last
 				return g
 			}
 		}
