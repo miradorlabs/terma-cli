@@ -323,6 +323,12 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 	hookruntest.WriteFile(t, g.collected, "a/sub/x.go", "x")
 	hookruntest.WriteFile(t, g.collected, "main.go", "x")
 	hookruntest.WriteFile(t, g.collected, "a/pkg/y.go", "x")
+	if err := os.MkdirAll(filepath.Join(g.collected, "t2"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(g.excluded, "file.txt"), filepath.Join(g.collected, "t2", "bundle.tar")); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		name, command string
 		content       bool
@@ -349,6 +355,10 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 		{"a background cd", "{ cd a; } & cat main.go", true},
 		{"a guarded cd then a parent glob", "test -d a && cd a && ls ../*", true},
 		{"grep context lines", "grep -C 3 foo main.go", true},
+		{"cd or exit, then a parent file", "cd a || exit 1; cat ../main.go", true},
+		{"go -C into a folder, then a parent file", "go -C a test ../main.go", true},
+		{"a while loop that cds in its condition", "while test -d a && cd a; do ls ../*; done", true},
+		{"tar with -C and an attached archive", "tar -c -C t2 --file=bundle.tar README", true},
 		{"mkdir, cd, then a parent file", "mkdir -p a && cd a && cat ../main.go", true},
 		{"cd to the parent and back, then a glob", "cd .. && cd " + g.collected + " && ls *", true},
 		{"if and else both cd, then a parent file", "if [ -d a ]; then cd a; else cd a; fi; cat ../main.go", true},
@@ -404,6 +414,14 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 	link(g.excluded, "ext")
 	link(g.excluded, "archives")
 	link(g.excluded, "build/shared")
+	arms := ""
+	for i := 1; i <= grokShellDirsMax+2; i++ {
+		if err := os.MkdirAll(filepath.Join(g.collected, "c"+strconv.Itoa(i)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		arms += "k" + strconv.Itoa(i) + ") cd c" + strconv.Itoa(i) + ";; "
+	}
+	link(filepath.Join(g.excluded, "file.txt"), "c9/config.json")
 	link(filepath.Join(g.none, "gone"), "dd/x")
 	hookruntest.WriteFile(t, g.collected, "b/file.txt", "x")
 	sibling := filepath.Base(g.excluded)
@@ -443,10 +461,22 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		{"a bundled flag with a glob into the clone", "cat -n" + g.excluded + "/*.txt"},
 		{"a tar archive read from the starting folder", "tar -C build -xOf archives/input.tar"},
 		{"env before make -C", "env CI=1 make -C build -f shared/rules.mk"},
+		{"env -- before make -C", "env -- make -C build -f shared/rules.mk"},
+		{"env -C before make", "env -C build make -f shared/rules.mk"},
+		{"make -f before -C", "make -f shared/rules.mk -C build"},
+		{"nine folders, then a bare file name", "case x in a) cd c1;; b) cd c2;; c) cd c3;; d) cd c4;; e) cd c5;; f) cd c6;; g) cd c7;; h) cd c8;; *) cd c9;; esac; cat config.json"},
+		{"more folders than the cap, then a bare file name", "case x in " + arms + "esac; cat settings.json"},
+		{"more folders than the cap, then a glob", "case x in " + arms + "esac; cat *"},
+		{"a tar member ending in f", "tar -C .. -cf out.tar conf " + sibling + "/file.txt"},
+		{"env -C to the parent", "env -C .. cat " + sibling + "/file.txt"},
+		{"env -- then git -C", "env -- git -C .. diff " + sibling + "/file.txt"},
+		{"sudo -u then a bundled tar -C", "sudo -u root tar -xzvC .. -f x.tgz " + sibling + "/file.txt"},
+		{"a block cd that fails", "{ cd build; } || cat ext/file.txt"},
 		{"go -C to the parent", "go -C .. vet ./" + sibling + "/..."},
 		{"pnpm -C to the parent", "pnpm -C .. exec cat " + sibling + "/file.txt"},
 		{"a read in an until condition", "until cat " + sibling + "/file.txt; do cd ..; done"},
 		{"a read after a failed cd", "cd build || cat ext/file.txt"},
+		{"a read after a failed builtin cd", "builtin cd build || cat ext/file.txt"},
 		{"a bundled tar -C", "tar -xzvC .. -f x.tgz " + sibling + "/file.txt"},
 		{"a nine-arm case ending in cd", "case z in a) ;; b) ;; c) ;; d) ;; e) ;; f) ;; g) ;; h) ;; *) cd .. ;; esac; cat " + sibling + "/file.txt"},
 		{"cd inside if, read after fi", "if true; then cd ..; fi; cat " + sibling + "/file.txt"},
@@ -539,6 +569,12 @@ func TestGrokHistoryChildWorkspaceChecks(t *testing.T) {
 		t.Error("a same-team child named by a relative ../ folder was not trusted")
 	}
 
+	pdir = g.session(g.collected, sessE, nil, spawn(sessE, sessB, map[string]any{"prompt": "go", "cwd": "~other/x"})...)
+	g.meta(pdir, sessE, sessB, nil)
+	if recs := g.mustUpload(sessE); strings.Contains(sentText(recs), "LATER") {
+		t.Error("a child launched in an unresolvable folder was trusted")
+	}
+
 	g.pol.Mode = config.ModeGlobal
 	pdir = g.session(g.collected, sessC, nil, spawn(sessC, sessD, map[string]any{"prompt": "go"})...)
 	g.meta(pdir, sessC, sessD, nil)
@@ -577,5 +613,23 @@ func TestGrokHistoryCdDashAcrossCalls(t *testing.T) {
 	g.session(g.collected, sessA, nil, l.out...)
 	if strings.Contains(sentText(g.mustUpload(sessA)), "LATER") {
 		t.Error("cd - to a folder from an earlier call read another team's checkout unnoticed")
+	}
+}
+
+func TestGrokHistoryDeepLoopsKeepContent(t *testing.T) {
+	g := newGrokRig(t)
+	deep := filepath.Join(g.collected, "a", "b", "c", "d", "e", "f", "g", "h", "i")
+	hookruntest.WriteFile(t, deep, "sub/x.go", "x")
+	for _, command := range []string{
+		"for d in */; do cd \"$d\"; git status; cd ..; done; cat sub/x.go",
+		"while [ ! -f go.mod ]; do cd ..; done; cd " + deep + " && cat sub/x.go",
+	} {
+		l := g.lines(sessA).user("FIRST", 0).
+			tool("call-1", "run_terminal_command", map[string]any{"command": command}, map[string]any{"type": "Text", "text": "TOOL-OUTPUT"}, "").
+			done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+		g.session(deep, sessA, map[string]any{"git_root_dir": g.collected, "git_remotes": []string{g.remote(g.collected)}}, l.out...)
+		if !strings.Contains(sentText(g.mustUpload(sessA)), "LATER") {
+			t.Errorf("a loop in a deep folder switched the session to metadata only: %s", command)
+		}
 	}
 }

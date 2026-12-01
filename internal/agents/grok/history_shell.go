@@ -61,12 +61,12 @@ judge:
 		if v == grokTaint {
 			break
 		}
-		if u.over && relativeWord(u.word) {
-			v = grokTaint
-			break
-		}
 		for _, dir := range u.dirs {
 			for _, op := range shellOperands(u.word) {
+				if u.over && (u.forced && !pathLike(op.text) || relativeWord(op.text)) {
+					v = grokTaint
+					break judge
+				}
 				if !op.soft || r.softPresent(dir, op.text) {
 					v = max(v, r.tokenVerdict(dir, op.text, u.forced))
 				}
@@ -94,7 +94,7 @@ judge:
 }
 
 func relativeWord(word string) bool {
-	return word != "" && !pathLike(word) && !strings.HasPrefix(word, "-") && (strings.Contains(word, "/") || word == "." || word == "..")
+	return word != "" && !pathLike(word) && !grokSchemeURL.MatchString(word) && strings.ContainsAny(word, "/.*?[")
 }
 
 func (r *grokReplay) softPresent(dir, tok string) bool {
