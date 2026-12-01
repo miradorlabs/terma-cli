@@ -346,6 +346,8 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 		{"cd into a folder then a parent glob", "cd a/sub && ls ../*", true},
 		{"a glob before cd to the parent", "ls * && cd ..", true},
 		{"a huge brace expansion", "echo {1..20000}", true},
+		{"a background cd", "{ cd a; } & cat main.go", true},
+		{"a very long flag word", "curl -d" + strings.Repeat("a", 60000) + " https://example.com", true},
 		{"an attached commit message", "git commit -m'move api/v1 to pkg'", true},
 		{"a long cd chain", strings.Repeat("cd a && cd .. && ", 20) + "ls", true},
 		{"a glob through folders that lack the middle part", "cat */sub/*.go", true},
@@ -430,6 +432,16 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		{"a parameter default naming the clone", `cat "${X:-` + g.excluded + `/file.txt}"`},
 		{"a forwarded flag value after --", "cargo run -- --config=" + g.excluded + "/file.txt"},
 		{"a bundled flag with a glob into the clone", "cat -n" + g.excluded + "/*.txt"},
+		{"cd inside if, read after fi", "if true; then cd ..; fi; cat " + sibling + "/file.txt"},
+		{"cd inside for, read after done", "for d in x; do cd ..; done; cat " + sibling + "/file.txt"},
+		{"cd inside while, read after done", "while true; do cd ..; break; done; cat " + sibling + "/file.txt"},
+		{"cd inside case, read after esac", "case x in x) cd .. ;; esac; cat " + sibling + "/file.txt"},
+		{"a bare pushd swap", "pushd .. && pushd " + g.collected + " && pushd && cat " + sibling + "/file.txt"},
+		{"builtin cd", "builtin cd .. && cat " + sibling + "/file.txt"},
+		{"a substitution in a case pattern", "case x in $(cat " + g.excluded + "/file.txt)) ;; esac"},
+		{"a substitution in an array index", "a[$(cat " + g.excluded + "/file.txt)]=1"},
+		{"git --git-dir keeps the folder", "git --git-dir=.git diff --no-index main.go ext/file.txt"},
+		{"a bundled archive under a deleted folder in the clone", "tar -tzvf" + g.excluded + "/build/gone/a.tar"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l := g.lines(sessA).user("FIRST", 0).
@@ -518,5 +530,36 @@ func TestGrokHistoryChildWorkspaceChecks(t *testing.T) {
 	recs = g.mustUpload(sessC)
 	if strings.Contains(sentText(recs), "LATER") || len(named(recs, semconv.TermaSubagentCallEvent)) != 0 {
 		t.Error("a child whose recorded checkout lost its origin was trusted on a global team")
+	}
+}
+
+func TestGrokHistoryStringPatternsAreNotGlobs(t *testing.T) {
+	g := newGrokRig(t)
+	if err := os.Symlink(g.excluded, filepath.Join(g.collected, "zz")); err != nil {
+		t.Fatal(err)
+	}
+	l := g.lines(sessA).user("FIRST", 0).
+		tool("call-1", "run_terminal_command", map[string]any{"command": `f=a/b; echo "${f##*/}" "${f%/*}" "${f//*\/x/y}" "${f#/api/v1}"; if [[ "$f" == /* || "$f" == */* ]]; then echo abs; fi`}, map[string]any{"type": "Text", "text": "TOOL-OUTPUT"}, "").
+		done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessA, nil, l.out...)
+	if text := sentText(g.mustUpload(sessA)); !strings.Contains(text, "LATER") || !strings.Contains(text, "TOOL-OUTPUT") {
+		t.Error("a string pattern in a parameter expansion was globbed")
+	}
+}
+
+func TestGrokHistoryCdDashAcrossCalls(t *testing.T) {
+	g := newGrokRig(t)
+	parent, sibling := filepath.Dir(g.collected), filepath.Base(g.excluded)
+	bash := func(dir string) map[string]any {
+		return map[string]any{"type": "Bash", "current_dir": dir, "exit_code": 0, "output": "x"}
+	}
+	l := g.lines(sessA).user("FIRST", 0).
+		tool("call-1", "run_terminal_command", map[string]any{"command": "cd .."}, bash(parent), "").
+		tool("call-2", "run_terminal_command", map[string]any{"command": "cd " + g.collected}, bash(g.collected), "").
+		tool("call-3", "run_terminal_command", map[string]any{"command": "cd - && cat " + sibling + "/file.txt && cd " + g.collected}, bash(g.collected), "").
+		done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessA, nil, l.out...)
+	if strings.Contains(sentText(g.mustUpload(sessA)), "LATER") {
+		t.Error("cd - to a folder from an earlier call read another team's checkout unnoticed")
 	}
 }

@@ -24,8 +24,6 @@ var grokPatternFlags = map[string][]string{
 	"sed":   {"-e", "--expression"},
 }
 
-var grokDirFlags = []string{"-C", "--directory", "--work-tree", "--git-dir"}
-
 var (
 	grokSchemeURL = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
 	grokEnvName   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -50,17 +48,26 @@ func (r *grokReplay) shellVerdict(t *grokTool, cwd string) grokVerdict {
 		v, _, _ = r.paths.judge(cwd, out.CurrentDir, true, false)
 	}
 	walk := &shellWalk{paths: r.paths}
-	for _, u := range walk.parse(*in.Command, cmp.Or(r.shellDir, cwd)) {
-		for _, op := range shellOperands(u.word) {
-			if !op.soft || r.softPresent(u.dir, op.text) {
-				v = max(v, r.tokenVerdict(u.dir, op.text, u.forced))
-			}
-			if v == grokTaint {
-				break
+	var units []shellUnit
+	if v != grokTaint {
+		units = walk.parse(*in.Command, cmp.Or(r.shellDir, cwd), r.shellPrev)
+	}
+judge:
+	for _, u := range units {
+		for _, dir := range u.dirs {
+			for _, op := range shellOperands(u.word) {
+				if !op.soft || r.softPresent(dir, op.text) {
+					v = max(v, r.tokenVerdict(dir, op.text, u.forced))
+				}
+				if v == grokTaint {
+					break judge
+				}
 			}
 		}
 	}
-	r.shellDir = cmp.Or(out.CurrentDir, r.shellDir)
+	if out.CurrentDir != "" && out.CurrentDir != r.shellDir {
+		r.shellPrev, r.shellDir = cmp.Or(r.shellDir, cwd), out.CurrentDir
+	}
 	tasks := r.taskOf[t.id]
 	if out.Type == "BackgroundTaskStarted" && out.TaskID != "" {
 		tasks = append(tasks, out.TaskID)
@@ -85,8 +92,11 @@ func (r *grokReplay) softPresent(dir, tok string) bool {
 	if _, err := os.Lstat(abs); err == nil {
 		return true
 	}
-	_, err := os.Lstat(filepath.Dir(abs))
-	return err == nil
+	if _, err := os.Lstat(filepath.Dir(abs)); err == nil {
+		return true
+	}
+	owner := r.paths.owner(deepestExisting(abs))
+	return owner == grokOwnerExcluded || owner == grokOwnerUnresolved
 }
 
 type shellOperand struct {
@@ -108,7 +118,7 @@ func shellOperands(word string) []shellOperand {
 			return []shellOperand{{text: v}}
 		}
 		var out []shellOperand
-		for i := 2; i < len(word) && isASCIILetter(word[i-1]); i++ {
+		for i := 2; i < len(word) && i < 66 && isASCIILetter(word[i-1]); i++ {
 			out = append(out, shellOperand{text: word[i:], soft: true})
 		}
 		return out

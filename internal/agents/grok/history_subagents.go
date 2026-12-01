@@ -133,7 +133,7 @@ func (h *grokHistory) child(id string, hints []string) grokChildVerdict {
 	}
 	for _, hint := range hints {
 		if hint != "" && !filepath.IsAbs(hint) && filepath.IsAbs(s.Info.Cwd) {
-			hint = filepath.Join(s.Info.Cwd, hint)
+			hint = s.Info.Cwd + string(filepath.Separator) + hint
 		}
 		if resolved, err := filepath.EvalSymlinks(hint); err == nil && filepath.IsAbs(hint) {
 			hint = resolved

@@ -1,7 +1,6 @@
 package grok
 
 import (
-	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,20 +9,46 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
+const grokShellDirsMax = 8
+
+var grokDirFlags = map[string][]string{
+	"git":  {"-C"},
+	"tar":  {"-C", "--directory"},
+	"make": {"-C", "--directory"},
+}
+
+var grokValueOps = []syntax.ParExpOperator{
+	syntax.AlternateUnset, syntax.AlternateUnsetOrNull, syntax.DefaultUnset, syntax.DefaultUnsetOrNull,
+	syntax.ErrorUnset, syntax.ErrorUnsetOrNull, syntax.AssignUnset, syntax.AssignUnsetOrNull,
+}
+
 type shellUnit struct {
-	dir    string
+	dirs   []string
 	word   string
 	forced bool
 }
 
 type shellState struct {
-	cur, prev string
-	stack     []string
+	dirs  []string
+	prev  string
+	stack []string
 }
 
 func (s shellState) scoped() shellState {
-	s.stack = slices.Clone(s.stack)
+	s.dirs, s.stack = slices.Clone(s.dirs), slices.Clone(s.stack)
 	return s
+}
+
+func mergeStates(base shellState, others ...shellState) shellState {
+	out := base.scoped()
+	for _, o := range others {
+		for _, d := range o.dirs {
+			if !slices.Contains(out.dirs, d) && len(out.dirs) < grokShellDirsMax {
+				out.dirs = append(out.dirs, d)
+			}
+		}
+	}
+	return out
 }
 
 type shellWalk struct {
@@ -31,20 +56,20 @@ type shellWalk struct {
 	units []shellUnit
 }
 
-func (w *shellWalk) parse(command, start string) []shellUnit {
+func (w *shellWalk) parse(command, start, prev string) []shellUnit {
 	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
 	if err != nil {
 		for _, word := range strings.FieldsFunc(command, func(c rune) bool { return strings.ContainsRune(" \t\n;&|<>()`'\"", c) }) {
-			w.add(start, word, false)
+			w.add([]string{start}, word, false)
 		}
 		return w.units
 	}
-	w.stmts(file.Stmts, shellState{cur: start})
+	w.stmts(file.Stmts, shellState{dirs: []string{start}, prev: prev})
 	return w.units
 }
 
-func (w *shellWalk) add(dir, word string, forced bool) {
-	w.units = append(w.units, shellUnit{dir: dir, word: word, forced: forced})
+func (w *shellWalk) add(dirs []string, word string, forced bool) {
+	w.units = append(w.units, shellUnit{dirs: dirs, word: word, forced: forced})
 }
 
 func (w *shellWalk) stmts(list []*syntax.Stmt, st shellState) shellState {
@@ -66,7 +91,15 @@ func (w *shellWalk) stmt(s *syntax.Stmt, st shellState) shellState {
 			w.substs(rd.Hdoc, st)
 		}
 	}
-	switch c := s.Cmd.(type) {
+	if s.Background || s.Coprocess {
+		w.cmd(s.Cmd, st.scoped())
+		return st
+	}
+	return w.cmd(s.Cmd, st)
+}
+
+func (w *shellWalk) cmd(cmd syntax.Command, st shellState) shellState {
+	switch c := cmd.(type) {
 	case nil:
 		return st
 	case *syntax.CallExpr:
@@ -77,36 +110,68 @@ func (w *shellWalk) stmt(s *syntax.Stmt, st shellState) shellState {
 			w.stmt(c.Y, st.scoped())
 			return st
 		}
-		return w.stmt(c.Y, w.stmt(c.X, st))
+		left := w.stmt(c.X, st)
+		return mergeStates(w.stmt(c.Y, left.scoped()), left)
 	case *syntax.Subshell:
 		w.stmts(c.Stmts, st.scoped())
 		return st
 	case *syntax.Block:
 		return w.stmts(c.Stmts, st)
+	case *syntax.TimeClause:
+		return w.stmt(c.Stmt, st)
 	case *syntax.IfClause:
+		exits := []shellState{}
+		cur := st
 		for clause := c; clause != nil; clause = clause.Else {
-			w.stmts(clause.Then, w.stmts(clause.Cond, st.scoped()))
+			cur = w.stmts(clause.Cond, cur.scoped())
+			exits = append(exits, w.stmts(clause.Then, cur.scoped()), cur)
 		}
-		return st
+		return mergeStates(st, exits...)
 	case *syntax.WhileClause:
-		w.stmts(c.Do, w.stmts(c.Cond, st.scoped()))
-		return st
+		cond := w.stmts(c.Cond, st.scoped())
+		body := w.stmts(c.Do, cond.scoped())
+		return mergeStates(st, cond, body, w.stmts(c.Do, mergeStates(cond, body)))
 	case *syntax.ForClause:
 		w.nested(c.Loop, st)
-		w.stmts(c.Do, st.scoped())
-		return st
+		body := w.stmts(c.Do, st.scoped())
+		return mergeStates(st, body, w.stmts(c.Do, mergeStates(st, body)))
 	case *syntax.CaseClause:
 		w.word(c.Word, st)
+		exits := []shellState{}
 		for _, item := range c.Items {
-			w.stmts(item.Stmts, st.scoped())
+			for _, p := range item.Patterns {
+				w.substs(p, st)
+			}
+			exits = append(exits, w.stmts(item.Stmts, st.scoped()))
 		}
-		return st
+		return mergeStates(st, exits...)
 	case *syntax.DeclClause:
 		w.assigns(c.Args, st)
 		return st
+	case *syntax.TestClause:
+		w.test(c.X, st)
+		return st
 	}
-	w.nested(s.Cmd, st)
+	w.nested(cmd, st)
 	return st
+}
+
+func (w *shellWalk) test(x syntax.TestExpr, st shellState) {
+	switch t := x.(type) {
+	case *syntax.BinaryTest:
+		w.test(t.X, st)
+		if y, ok := t.Y.(*syntax.Word); ok && slices.Contains([]syntax.BinTestOperator{syntax.TsMatch, syntax.TsMatchShort, syntax.TsNoMatch, syntax.TsReMatch}, t.Op) {
+			w.substs(y, st)
+			return
+		}
+		w.test(t.Y, st)
+	case *syntax.UnaryTest:
+		w.test(t.X, st)
+	case *syntax.ParenTest:
+		w.test(t.X, st)
+	case *syntax.Word:
+		w.word(t, st)
+	}
 }
 
 func (w *shellWalk) nested(n syntax.Node, st shellState) {
@@ -125,7 +190,7 @@ func (w *shellWalk) nested(n syntax.Node, st shellState) {
 
 func (w *shellWalk) word(word *syntax.Word, st shellState) {
 	for _, text := range braceWords(word) {
-		w.add(st.cur, text, false)
+		w.add(st.dirs, text, false)
 	}
 	w.substs(word, st)
 }
@@ -133,29 +198,65 @@ func (w *shellWalk) word(word *syntax.Word, st shellState) {
 func (w *shellWalk) substs(n syntax.Node, st shellState) {
 	syntax.Walk(n, func(node syntax.Node) bool {
 		switch node := node.(type) {
-		case *syntax.Word:
-			if node != n {
-				w.word(node, st)
-				return false
-			}
 		case *syntax.CmdSubst:
 			w.stmts(node.Stmts, st.scoped())
 			return false
 		case *syntax.ProcSubst:
 			w.stmts(node.Stmts, st.scoped())
 			return false
+		case *syntax.ParamExp:
+			w.paramExp(node, st)
+			return false
+		case *syntax.Word:
+			if node != n {
+				w.word(node, st)
+				return false
+			}
 		}
 		return true
 	})
 }
 
+func (w *shellWalk) paramExp(p *syntax.ParamExp, st shellState) {
+	if p.Exp != nil && p.Exp.Word != nil {
+		if slices.Contains(grokValueOps, p.Exp.Op) {
+			w.word(p.Exp.Word, st)
+		} else {
+			w.substs(p.Exp.Word, st)
+		}
+	}
+	if p.Index != nil {
+		w.substs(p.Index, st)
+	}
+	if p.Slice != nil {
+		for _, e := range []syntax.ArithmExpr{p.Slice.Offset, p.Slice.Length} {
+			if e != nil {
+				w.substs(e, st)
+			}
+		}
+	}
+	if p.Repl != nil {
+		for _, e := range []*syntax.Word{p.Repl.Orig, p.Repl.With} {
+			if e != nil {
+				w.substs(e, st)
+			}
+		}
+	}
+}
+
 func (w *shellWalk) assigns(list []*syntax.Assign, st shellState) {
 	for _, a := range list {
+		if a.Index != nil {
+			w.substs(a.Index, st)
+		}
 		if a.Value != nil {
 			w.word(a.Value, st)
 		}
 		if a.Array != nil {
 			for _, e := range a.Array.Elems {
+				if e.Index != nil {
+					w.substs(e.Index, st)
+				}
 				if e.Value != nil {
 					w.word(e.Value, st)
 				}
@@ -164,87 +265,17 @@ func (w *shellWalk) assigns(list []*syntax.Assign, st shellState) {
 	}
 }
 
-func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
-	w.assigns(c.Assigns, st)
-	if len(c.Args) == 0 {
-		return st
-	}
-	dir := st.cur
-	var operands []string
-	name, prev, ended, back := "", "", false, false
-	for j, arg := range c.Args {
-		w.substs(arg, st)
-		texts := braceWords(arg)
-		switch {
-		case j == 0:
-			name = filepath.Base(texts[0])
-		case ended:
-			for _, t := range texts {
-				if _, err := os.Lstat(filepath.Join(dir, t)); err == nil && strings.HasPrefix(t, "-") {
-					w.add(dir, "./"+t, false)
-				}
-			}
-		case slices.ContainsFunc(texts, func(t string) bool { return patternOperand(name, prev, t) }):
-			texts = []string{""}
+func (w *shellWalk) move(dirs []string, target string) []string {
+	out := make([]string, 0, len(dirs))
+	for _, d := range dirs {
+		if next := w.moveOne(d, target); !slices.Contains(out, next) {
+			out = append(out, next)
 		}
-		dirArg := j > 0 && !ended && slices.Contains(grokDirFlags, prev)
-		for _, t := range texts {
-			isFlag := !ended && strings.HasPrefix(t, "-")
-			back = back || j > 0 && t == "-"
-			w.add(dir, t, dirArg || j > 0 && !isFlag && (name == "cd" || name == "pushd"))
-			if dirArg {
-				dir = w.move(dir, t)
-			}
-			if d, ok := attachedDir(t); ok && j > 0 && !ended {
-				dir = w.move(dir, d)
-			}
-			if j > 0 && !isFlag {
-				operands = append(operands, t)
-			}
-		}
-		ended = ended || j > 0 && len(texts) == 1 && texts[0] == "--"
-		prev = texts[len(texts)-1]
 	}
-	return w.chdir(name, operands, back, st)
+	return out
 }
 
-func (w *shellWalk) chdir(name string, operands []string, back bool, st shellState) shellState {
-	switch name {
-	case "cd", "pushd":
-		next := st.cur
-		switch {
-		case back:
-			next = cmp.Or(st.prev, st.cur)
-		case len(operands) > 0:
-			next = w.move(st.cur, operands[0])
-		case name == "cd" && w.paths.home != "":
-			next = w.move(st.cur, w.paths.home)
-		}
-		if name == "pushd" {
-			st.stack = append(slices.Clone(st.stack), st.cur)
-		}
-		st.prev, st.cur = st.cur, next
-	case "popd":
-		if n := len(st.stack); n > 0 {
-			st.prev, st.cur, st.stack = st.cur, st.stack[n-1], slices.Clone(st.stack[:n-1])
-		}
-	}
-	return st
-}
-
-func attachedDir(t string) (string, bool) {
-	for _, flag := range []string{"--directory=", "--work-tree=", "--git-dir="} {
-		if v, ok := strings.CutPrefix(t, flag); ok {
-			return v, v != ""
-		}
-	}
-	if v, ok := strings.CutPrefix(t, "-C"); ok && v != "" {
-		return v, true
-	}
-	return "", false
-}
-
-func (w *shellWalk) move(cur, target string) string {
+func (w *shellWalk) moveOne(cur, target string) string {
 	abs, _, ok := w.paths.resolve(cur, target)
 	if !ok {
 		return cur

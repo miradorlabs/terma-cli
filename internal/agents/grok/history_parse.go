@@ -136,6 +136,7 @@ type grokReplay struct {
 	ended      map[string]bool
 	checkpoint int64
 	shellDir   string
+	shellPrev  string
 	firstAt    int64
 
 	sink *grokSink
