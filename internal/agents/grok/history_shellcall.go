@@ -1,6 +1,7 @@
 package grok
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -50,6 +51,13 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 			}
 		case slices.ContainsFunc(texts, func(t string) bool { return patternOperand(name, prev, t) }):
 			texts = []string{""}
+		case name == "docker" || name == "podman":
+			for k, t := range texts {
+				if v, ok := strings.CutPrefix(t, "--volume="); ok || prev == "-v" || prev == "--volume" {
+					host, _, _ := strings.Cut(cmp.Or(v, t), ":")
+					texts[k] = host
+				}
+			}
 		}
 		flags, exact := grokDirFlags[name]
 		if !exact {

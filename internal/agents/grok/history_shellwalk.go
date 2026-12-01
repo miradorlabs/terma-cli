@@ -28,7 +28,10 @@ var grokDirFlags = map[string][]string{
 	"ninja": {"-C"},
 }
 
-var grokLiteralPath = regexp.MustCompile(`(?:^|[\s'"=(:*,\[|` + "`" + `])(?:file://(?:localhost)?)?((?:/[^/\s'"` + "`" + `;|&<>(){}$*?\[]|~/)[^\s'"` + "`" + `;|&<>(){}$*?\[]*)`)
+var (
+	grokLiteralPath = regexp.MustCompile(`(?:^|[\s'"=(:*,\[|<` + "`" + `])((?:file://(?:localhost)?)?(?:/[^/\s'"` + "`" + `;:,|&<>(){}$*?\[\]]|~/)[^\s'"` + "`" + `;:,|&<>(){}$*?\[\]]*)`)
+	grokCodeSpan    = regexp.MustCompile("`((?:/|~/)[^`\n]+)`")
+)
 
 var grokValueOps = []syntax.ParExpOperator{
 	syntax.AlternateUnset, syntax.AlternateUnsetOrNull, syntax.DefaultUnset, syntax.DefaultUnsetOrNull,
@@ -86,8 +89,10 @@ type shellWalk struct {
 func (w *shellWalk) parse(command, start, prev string) ([]shellUnit, shellState) {
 	st := shellState{dirs: []string{start}, prev: prev}
 	w.start = start
-	for _, m := range grokLiteralPath.FindAllStringSubmatch(command, grokShellUnitsMax+1) {
-		w.addLiteral(st.dirs, m[1])
+	for _, re := range []*regexp.Regexp{grokLiteralPath, grokCodeSpan} {
+		for _, m := range re.FindAllStringSubmatch(command, grokShellUnitsMax+1) {
+			w.addLiteral(st.dirs, m[1])
+		}
 	}
 	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
 	if err != nil {
@@ -240,8 +245,6 @@ func (w *shellWalk) side(s *syntax.Stmt, st shellState) (ok, fail shellState) {
 		end := w.stmt(s, st)
 		ok, fail = end, end
 		switch {
-		case exits(s):
-			ok, fail = end, end
 		case movesDir(s):
 			fail = mergeStates(st)
 		}

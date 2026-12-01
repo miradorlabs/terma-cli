@@ -105,11 +105,11 @@ func (r *grokReplay) literalTaints(dir, tok string) bool {
 	if !ok {
 		return false
 	}
-	owner := r.paths.owner(deepestExisting(abs))
 	if _, err := os.Lstat(abs); err == nil {
-		owner = r.paths.owner(abs)
+		owner := r.paths.owner(abs)
+		return owner == grokOwnerExcluded || owner == grokOwnerUnresolved
 	}
-	return owner == grokOwnerExcluded || owner == grokOwnerUnresolved
+	return r.paths.owner(deepestExisting(abs)) == grokOwnerExcluded
 }
 
 func (r *grokReplay) softPresent(dir, tok string) bool {
