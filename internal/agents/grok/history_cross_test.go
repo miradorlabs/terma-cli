@@ -1,12 +1,15 @@
 package grok
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -23,6 +26,17 @@ func TestGrokHistoryCrossOrgMatrix(t *testing.T) {
 	excludedFile := filepath.Join(nested, "secret.go")
 	if err := os.WriteFile(excludedFile, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(nested, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(nested, "sub"), filepath.Join(g.collected, "lnk")); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{filepath.Join(g.none, "many"), filepath.Join(g.collected, "many")} {
+		for i := range 300 {
+			hookruntest.WriteFile(t, dir, "f"+strconv.Itoa(i), "x")
+		}
 	}
 	for _, tc := range []struct {
 		name    string
@@ -56,6 +70,16 @@ func TestGrokHistoryCrossOrgMatrix(t *testing.T) {
 		{"unreadable shell input", "run_terminal_command", map[string]any{"cmd": 1}, nil, true, false},
 		{"an MCP tool naming the excluded clone", "use_tool", map[string]any{"tool_name": "x", "tool_input": map[string]any{"q": excludedFile}}, nil, true, false},
 		{"an unknown tool naming home", "mystery", map[string]any{"where": "~/orgB/notes"}, nil, true, false},
+		{"glob across folders into the clone", "run_terminal_command", map[string]any{"command": "cat " + g.collected + "/*/*/secret.go"}, nil, true, false},
+		{"relative glob into the clone", "run_terminal_command", map[string]any{"command": "cat vendor/*/secret.go"}, nil, true, false},
+		{"a glob in the first folder", "run_terminal_command", map[string]any{"command": "cat */nested/secret.go"}, nil, true, false},
+		{"a for loop over the clone", "run_terminal_command", map[string]any{"command": "for f in " + g.excluded + "/*.go; do head \"$f\"; done"}, nil, true, false},
+		{"a partial word into the clone", "run_terminal_command", map[string]any{"command": `cat vendor/nested/"$F"`}, nil, true, false},
+		{"a big glob in a loose folder", "run_terminal_command", map[string]any{"command": "cat " + filepath.Join(g.none, "many") + "/*"}, nil, true, false},
+		{"a big glob in the repo", "run_terminal_command", map[string]any{"command": "rm many/*"}, nil, false, false},
+		{"through a link and back up", "read_file", map[string]any{"target_file": "lnk/../secret.go"}, nil, true, false},
+		{"an MCP tool with a relative path into the clone", "use_tool", map[string]any{"tool_name": "x", "tool_input": map[string]any{"path": "vendor/nested/secret.go"}}, nil, true, false},
+		{"glob output listing the clone", "glob", map[string]any{"pattern": "**/*.go"}, map[string]any{"type": "Glob", "content": "vendor/nested/secret.go"}, true, false},
 		{"output of an unknown task", toolTaskOutput, map[string]any{"task_ids": []string{"t-unknown"}}, map[string]any{"type": "TaskOutput", "Result": map[string]any{"task_id": "t-unknown"}}, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -194,5 +218,60 @@ func TestGrokHistoryTaintsAParentThroughItsChild(t *testing.T) {
 	}
 	if strings.Contains(sentText(g.mustUpload(sessA)), "PARENT-REPLY") {
 		t.Error("a parent whose child transcript is missing sent content")
+	}
+}
+
+func TestGrokHistoryReviewRegressions(t *testing.T) {
+	g := newGrokRig(t)
+	file := filepath.Join(g.collected, "file.txt")
+	edit := g.lines(sessA).user("p", 0)
+	edit.add(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-e", "rawInput": map[string]any{"file_path": "file.txt", "old_string": "a", "new_string": "b"},
+		"_meta": map[string]any{"x.ai/tool": map[string]any{"name": "search_replace"}}})
+	edit.add(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "call-e", "locations": []any{map[string]any{"path": file}}})
+	edit.add(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "call-e", "status": "completed",
+		"rawOutput": map[string]any{"type": "SearchReplace", "EditsApplied": map[string]any{"tool_output_for_prompt": "ok"}}})
+	edit.done(prompt1, usage("m", 1, 1, 1))
+	g.session(g.collected, sessA, nil, edit.out...)
+	recs := g.mustUpload(sessA)
+	if touched := named(recs, semconv.TermaFilesTouchedEvent); len(touched) != 1 || named(recs, "grok_code.tool_result")[0].str("file_path") != file {
+		t.Errorf("a relative edit with an absolute location lost its file: %d touched", len(touched))
+	}
+	if n, _ := g.count(sessA); n < len(recs) {
+		t.Errorf("planning counted %d, upload sent %d", n, len(recs))
+	}
+
+	damaged := g.lines(sessB).user("FIRST", 0).done(prompt1, usage("m", 1, 1, 1))
+	damaged.out = append(damaged.out, `{"params":{"update":{"sessionUpdate":"tool_call_update","rawOutput":`)
+	damaged.user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessB, nil, damaged.out...)
+	if text := sentText(g.mustUpload(sessB)); strings.Contains(text, "LATER") || !strings.Contains(text, "FIRST") {
+		t.Error("a damaged line did not switch the rest of the session to metadata only")
+	}
+
+	late := g.lines(sessC).user("FIRST", 0)
+	late.add(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-g", "rawInput": map[string]any{"pattern": "x"}, "_meta": map[string]any{"x.ai/tool": map[string]any{"name": "grep"}}})
+	late.done(prompt1, usage("m", 1, 1, 1))
+	late.add(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "call-g", "status": "completed",
+		"rawOutput": map[string]any{"type": "GrepSearch", "file_matches": []any{map[string]any{"path": filepath.Join(g.excluded, "file.txt")}}}})
+	late.user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessC, nil, late.out...)
+	if text := sentText(g.mustUpload(sessC)); strings.Contains(text, "LATER") {
+		t.Error("a tool that finished after its turn was not checked")
+	}
+
+	if os.Getuid() != 0 {
+		blocked := filepath.Join(g.sessions, "blocked")
+		if err := os.MkdirAll(blocked, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		files := g.discover()
+		if err := os.Chmod(blocked, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(blocked, 0o755) })
+		f := files[sessA]
+		if err := (Agent{}).ReadHistory(context.Background(), f, agents.HistoryReadOptions{}, func(agents.HistorySegment) error { return nil }); err != nil {
+			t.Errorf("an unreadable sibling folder blocked a session: %v", err)
+		}
 	}
 }

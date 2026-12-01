@@ -14,7 +14,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-const grokListedMax = 4096
+const grokListedMax = 1 << 16
 
 type grokTool struct {
 	id, name          string
@@ -65,11 +65,13 @@ func (r *grokReplay) toolVerdict(t *grokTool) grokVerdict {
 		if !ok || len(paths) == 0 {
 			return grokTaint
 		}
-		v := grokAllow
+		v, targets, collected := grokAllow, map[string]bool{}, true
 		for _, path := range paths {
 			pv, owner, abs := r.paths.judge(cwd, path, false, false)
-			v = max(v, pv)
-			if len(paths) == 1 && owner == grokOwnerCollected {
+			v, targets[abs], collected = max(v, pv), true, collected && owner == grokOwnerCollected
+		}
+		if len(targets) == 1 && collected {
+			for abs := range targets {
 				t.filePath = abs
 			}
 		}
@@ -82,16 +84,22 @@ func (r *grokReplay) toolVerdict(t *grokTool) grokVerdict {
 		return r.spawnVerdict(t)
 	case t.name == toolTaskOutput || t.name == toolKillTask:
 		return r.taskVerdict(t)
-	case t.name == "use_tool":
+	}
+	raws := []json.RawMessage{t.input, t.xaiInput}
+	if t.name == "use_tool" {
 		var in struct {
 			ToolInput json.RawMessage `json:"tool_input"`
 		}
 		if len(t.input) > 0 && json.Unmarshal(t.input, &in) != nil {
 			return grokTaint
 		}
-		return r.scannedVerdict(cwd, scanPathStrings(in.ToolInput))
+		raws = append(raws, in.ToolInput)
 	}
-	return r.scannedVerdict(cwd, append(scanPathStrings(t.input), scanPathStrings(t.xaiInput)...))
+	paths := t.locations
+	for _, raw := range raws {
+		paths = append(append(paths, keyedPaths(raw)...), scanPathStrings(raw)...)
+	}
+	return r.scannedVerdict(cwd, paths)
 }
 
 func (r *grokReplay) scannedVerdict(cwd string, paths []string) grokVerdict {
@@ -124,13 +132,10 @@ func (r *grokReplay) searchVerdict(t *grokTool, cwd string) grokVerdict {
 		Type        string          `json:"type"`
 		FileMatches []grokLocation  `json:"file_matches"`
 		Stdout      json.RawMessage `json:"stdout"`
-		Content     struct {
-			Root    string `json:"absolute_root_path"`
-			Content string `json:"content"`
-		} `json:"Content"`
+		Content     json.RawMessage `json:"Content"`
 	}
 	if json.Unmarshal(t.output, &out) != nil {
-		return v
+		out.Type = ""
 	}
 	var listed []string
 	switch out.Type {
@@ -142,16 +147,23 @@ func (r *grokReplay) searchVerdict(t *grokTool, cwd string) grokVerdict {
 			listed = append(listed, m.Path)
 		}
 	case "ListDir":
-		if out.Content.Root != "" {
-			base = out.Content.Root
-			listed = append(listed, out.Content.Root)
+		var dir struct {
+			Root    string `json:"absolute_root_path"`
+			Content string `json:"content"`
 		}
-		listed = append(listed, listedEntries(out.Content.Content)...)
+		if json.Unmarshal(out.Content, &dir) != nil {
+			return grokTaint
+		}
+		if dir.Root != "" {
+			base = dir.Root
+			listed = append(listed, dir.Root)
+		}
+		listed = append(listed, listedEntries(dir.Content)...)
 	default:
 		listed = outputPaths(t.output, base)
 	}
 	if len(listed) > grokListedMax {
-		return max(v, grokStrip)
+		return grokTaint
 	}
 	for _, p := range listed {
 		pv, _, _ := r.paths.judge(base, p, false, false)

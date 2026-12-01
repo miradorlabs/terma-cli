@@ -110,11 +110,10 @@ func (r *grokReplay) ensureStart(at int64) error {
 		return nil
 	}
 	r.sink.started = true
-	startAt := at
-	for _, s := range []string{r.meta.StartedAt, r.summary.CreatedAt} {
+	startAt := cmp.Or(r.firstAt, at)
+	for _, s := range []string{r.summary.CreatedAt, r.meta.StartedAt} {
 		if t, ok := parseGrokTime(s); ok {
 			startAt = t.UnixNano()
-			break
 		}
 	}
 	return r.sink.add(grokRec{event: semconv.TermaSessionStartEvent, at: startAt, attrs: r.suppAttrs(r.start)})

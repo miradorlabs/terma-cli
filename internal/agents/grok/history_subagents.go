@@ -10,7 +10,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-type grokChildVerdict struct{ found, sameTeam, tainted bool }
+type grokChildVerdict struct{ sameTeam, tainted bool }
 
 func (c grokChildVerdict) verdict() grokVerdict {
 	if !c.sameTeam || c.tainted {
@@ -20,7 +20,7 @@ func (c grokChildVerdict) verdict() grokVerdict {
 }
 
 func worstChild(a, b grokChildVerdict) grokChildVerdict {
-	return grokChildVerdict{found: a.found && b.found, sameTeam: a.sameTeam && b.sameTeam, tainted: a.tainted || b.tainted}
+	return grokChildVerdict{sameTeam: a.sameTeam && b.sameTeam, tainted: a.tainted || b.tainted}
 }
 
 type grokHistory struct {
@@ -64,7 +64,7 @@ func (r *grokReplay) spawnVerdict(t *grokTool) grokVerdict {
 
 func (r *grokReplay) childOf(id string, hints []string) grokChildVerdict {
 	if r.h == nil {
-		return grokChildVerdict{found: true, sameTeam: true}
+		return grokChildVerdict{sameTeam: true}
 	}
 	if r.dir != nil {
 		if meta, ok := childMeta(r.dir, r.id, id); ok {
@@ -110,14 +110,14 @@ func (h *grokHistory) child(id string, hints []string) grokChildVerdict {
 	p := h.paths.forSession(s)
 	repo := grokRepoURL(s.GitRemotes)
 	if !p.workspaceCollected(s.Info.Cwd, s.GitRootDir, repo) {
-		return grokChildVerdict{found: true}
+		return grokChildVerdict{}
 	}
 	for _, hint := range hints {
 		if hint != "" && !p.workspaceCollected(hint, "", repo) {
-			return grokChildVerdict{found: true}
+			return grokChildVerdict{}
 		}
 	}
-	return grokChildVerdict{found: true, sameTeam: true, tainted: h.scanTaint(loc, id)}
+	return grokChildVerdict{sameTeam: true, tainted: h.scanTaint(loc, id)}
 }
 
 func (h *grokHistory) scanTaint(loc *grokLocated, id string) bool {
@@ -184,7 +184,8 @@ func (h *grokHistory) launchTaint(ploc *grokLocated, parentID, childID string) b
 		if err != nil {
 			return true
 		}
-		tainted := h.launchTaint(gploc, gp, parentID)
+		g := gploc.summary
+		tainted := !h.paths.forSession(g).workspaceCollected(g.Info.Cwd, g.GitRootDir, grokRepoURL(g.GitRemotes)) || h.launchTaint(gploc, gp, parentID)
 		gploc.close()
 		if tainted {
 			return true

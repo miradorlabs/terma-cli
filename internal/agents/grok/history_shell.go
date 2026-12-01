@@ -82,75 +82,105 @@ func (r *grokReplay) tokenVerdict(base, tok string, forced bool) grokVerdict {
 	judged := forced || pathLike(tok) || strings.HasPrefix(tok, "./") || strings.HasPrefix(tok, "../") || tok == "." || tok == ".."
 	if !judged {
 		first, _, _ := strings.Cut(tok, "/")
-		if first == "" || base == "" || strings.ContainsAny(first, "*?[") {
+		if first == "" || base == "" {
 			return grokAllow
 		}
-		if _, err := os.Lstat(filepath.Join(base, first)); err != nil {
-			return grokAllow
+		if !strings.ContainsAny(first, "*?[") {
+			if _, err := os.Lstat(filepath.Join(base, first)); err != nil {
+				return grokAllow
+			}
 		}
 	}
-	if i := strings.IndexAny(tok, "*?["); i >= 0 {
-		return r.globVerdict(base, tok, i)
+	if strings.ContainsAny(tok, "*?[") {
+		return r.globVerdict(base, tok)
 	}
 	v, _, _ := r.paths.judge(base, tok, false, true)
 	return v
 }
 
-func (r *grokReplay) globVerdict(base, tok string, meta int) grokVerdict {
-	prefix := tok[:meta]
-	dir := "."
-	if i := strings.LastIndex(prefix, "/"); i >= 0 {
-		dir = prefix[:i+1]
-	}
-	if dir == "." || dir == "" {
-		dir = base
-	}
-	v, _, _ := r.paths.judge(base, dir, true, true)
-	if v == grokTaint {
-		return v
-	}
+func (r *grokReplay) globVerdict(base, tok string) grokVerdict {
 	pattern, _, ok := r.paths.resolve(base, tok)
 	if !ok {
 		return grokTaint
 	}
-	parent, last := filepath.Split(pattern)
-	if strings.ContainsAny(parent, "*?[") {
-		return max(v, grokStrip)
+	dir := pattern[:strings.LastIndex(pattern[:strings.IndexAny(pattern, "*?[")], "/")+1]
+	v, owner, _ := r.paths.judge("", dir, true, true)
+	if v == grokTaint {
+		return v
 	}
-	matches, over := globOne(parent, last)
+	matches, over, deep := globBounded(pattern)
 	if over {
-		return max(v, grokStrip)
+		if !deep && (owner == grokOwnerCollected || owner == grokOwnerNone && r.paths.global()) {
+			return max(v, grokStrip)
+		}
+		return grokTaint
 	}
 	for _, m := range matches {
-		mv, _, _ := r.paths.judge(base, m, false, true)
+		mv, _, _ := r.paths.judge("", m, false, true)
 		v = max(v, mv)
 	}
 	return v
 }
 
-func globOne(dir, pattern string) ([]string, bool) {
-	if _, err := filepath.Match(pattern, ""); err != nil {
-		return nil, false
-	}
-	f, err := os.Open(dir)
-	if err != nil {
-		return nil, false
-	}
-	defer func() { _ = f.Close() }()
-	var out []string
-	for {
-		names, err := f.Readdirnames(512)
-		for _, n := range names {
-			if ok, _ := filepath.Match(pattern, n); ok {
-				if out = append(out, filepath.Join(dir, n)); len(out) > grokGlobMax {
-					return nil, true
+func globBounded(pattern string) (matches []string, over, deep bool) {
+	paths := []string{""}
+	parts := strings.Split(strings.TrimPrefix(pattern, "/"), "/")
+	for i, part := range parts {
+		if part == "" {
+			continue
+		}
+		last := i == len(parts)-1
+		var next []string
+		if !strings.ContainsAny(part, "*?[") {
+			for _, p := range paths {
+				next = append(next, p+"/"+part)
+			}
+		} else {
+			if _, err := filepath.Match(part, ""); err != nil {
+				return nil, false, false
+			}
+			for _, p := range paths {
+				names, err := listNames(cmp.Or(p, "/"))
+				if err != nil {
+					return nil, true, !last
+				}
+				for _, n := range names {
+					if ok, _ := filepath.Match(part, n); !ok {
+						continue
+					}
+					if info, err := os.Stat(p + "/" + n); last || err == nil && info.IsDir() {
+						next = append(next, p+"/"+n)
+					}
+				}
+				if len(next) > grokGlobMax {
+					return nil, true, !last
 				}
 			}
 		}
-		if err != nil {
-			return out, false
+		paths = next
+	}
+	for _, p := range paths {
+		if _, err := os.Lstat(p); err == nil {
+			matches = append(matches, p)
 		}
 	}
+	return matches, false, false
+}
+
+func listNames(dir string) ([]string, error) {
+	f, err := os.Open(dir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.IsDir() {
+		return nil, err
+	}
+	return f.Readdirnames(-1)
 }
 
 func shellCommands(command string) [][]string {
@@ -163,27 +193,12 @@ func shellCommands(command string) [][]string {
 		switch n := n.(type) {
 		case *syntax.CallExpr:
 			var words []string
-			for _, a := range n.Assigns {
-				if a.Value != nil {
-					words = append(words, shellWord(a.Value))
-				}
-			}
 			for _, w := range n.Args {
 				words = append(words, shellWord(w))
 			}
 			out = append(out, words)
-		case *syntax.Redirect:
-			if n.Word != nil {
-				out = append(out, []string{shellWord(n.Word)})
-			}
-		case *syntax.DeclClause:
-			var words []string
-			for _, a := range n.Args {
-				if a.Value != nil {
-					words = append(words, shellWord(a.Value))
-				}
-			}
-			out = append(out, words)
+		case *syntax.Word:
+			out = append(out, []string{shellWord(n)})
 		}
 		return true
 	})
@@ -214,13 +229,13 @@ func shellWord(w *syntax.Word) string {
 }
 
 func literalDir(prefix string) string {
-	if !pathLike(prefix) {
-		return ""
-	}
 	if i := strings.LastIndex(prefix, "/"); i >= 0 {
 		return prefix[:i+1]
 	}
-	return prefix
+	if pathLike(prefix) {
+		return prefix
+	}
+	return ""
 }
 
 func unescapeShell(s string) string {

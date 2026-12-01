@@ -245,7 +245,6 @@ func eachGrokLine(ctx context.Context, f io.Reader, fn func(lineNo int64, line [
 type grokLocated struct {
 	dir     *os.Root
 	path    string
-	group   string
 	summary grokSummary
 	modTime time.Time
 }
@@ -271,6 +270,7 @@ func locateGrokSession(root *os.Root, rootPath, id string) (*grokLocated, error)
 		}
 		group, err := openGrokDir(root, g.Name())
 		if err != nil {
+			best.close()
 			return nil, err
 		}
 		found, err := locateInGroup(group, g.Name(), filepath.Join(rootPath, g.Name()), id)
@@ -322,5 +322,23 @@ func locateInGroup(group *os.Root, groupName, groupPath, id string) (*grokLocate
 	if u, err := dir.Lstat(grokUpdatesName); err == nil && u.ModTime().After(mod) {
 		mod = u.ModTime()
 	}
-	return &grokLocated{dir: dir, path: filepath.Join(groupPath, id), group: groupName, summary: s, modTime: mod}, nil
+	return &grokLocated{dir: dir, path: filepath.Join(groupPath, id), summary: s, modTime: mod}, nil
+}
+
+func openGrokSessionAt(root *os.Root, rootPath, updatesPath, id string) (*grokLocated, error) {
+	rel, err := filepath.Rel(rootPath, filepath.Clean(updatesPath))
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	if err != nil || len(parts) != 3 || parts[1] != id || parts[2] != grokUpdatesName {
+		return nil, fs.ErrNotExist
+	}
+	group, err := openGrokDir(root, parts[0])
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = group.Close() }()
+	found, err := locateInGroup(group, parts[0], filepath.Join(rootPath, parts[0]), id)
+	if err == nil && found == nil {
+		err = fs.ErrNotExist
+	}
+	return found, err
 }

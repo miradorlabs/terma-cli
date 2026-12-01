@@ -132,8 +132,10 @@ func (p *grokPaths) resolve(base, raw string) (abs string, dotdot, ok bool) {
 		}
 		s = base + string(filepath.Separator) + s
 	}
-	dotdot = slices.Contains(strings.Split(filepath.ToSlash(s), "/"), "..")
-	return filepath.Clean(s), dotdot, true
+	if slices.Contains(strings.Split(filepath.ToSlash(s), "/"), "..") {
+		return s, true, true
+	}
+	return filepath.Clean(s), false, true
 }
 
 func grokFileURL(s string) (string, bool) {
@@ -260,6 +262,25 @@ func (p *grokPaths) workspaceCollected(cwd, gitRoot, repoURL string) bool {
 }
 
 var grokPathKeys = []string{"target_file", "file_path", "path", "target_directory", "directory", "cwd", "worktree_path", "files", "paths"}
+
+func keyedPaths(raw json.RawMessage) []string {
+	var args map[string]json.RawMessage
+	if json.Unmarshal(raw, &args) != nil {
+		return nil
+	}
+	var out []string
+	for _, key := range grokPathKeys {
+		var one string
+		var many []string
+		switch v := args[key]; {
+		case json.Unmarshal(v, &one) == nil && one != "":
+			out = append(out, one)
+		case json.Unmarshal(v, &many) == nil:
+			out = append(out, many...)
+		}
+	}
+	return out
+}
 
 func explicitPaths(t *grokTool) ([]string, bool) {
 	out := slices.Clone(t.locations)

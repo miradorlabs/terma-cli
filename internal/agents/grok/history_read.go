@@ -2,10 +2,7 @@ package grok
 
 import (
 	"context"
-	"fmt"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"runtime"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -31,14 +28,11 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	loc, err := locateGrokSession(root, rootPath, file.SessionID)
+	loc, err := openGrokSessionAt(root, rootPath, file.Path, file.SessionID)
 	if err != nil {
 		return err
 	}
 	defer loc.close()
-	if filepath.Join(loc.path, grokUpdatesName) != filepath.Clean(file.Path) {
-		return fmt.Errorf("grok history: the session moved: %w", fs.ErrNotExist)
-	}
 	f, _, err := openGrokFile(loc.dir, grokUpdatesName)
 	if err != nil {
 		return err
@@ -51,7 +45,7 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 	}
 	child := !file.OneWayParent && (file.ParentSessionID != "" || s.subagent())
 	r := newGrokReplay(file.SessionID, s, grokCount)
-	r.dir = loc.dir
+	r.dir, r.paths = loc.dir, &grokPaths{home: home}
 	if !opts.IncludeSupplemental {
 		r.sink = &grokSink{mode: grokCount}
 		if child && file.ParentSessionID != "" {

@@ -132,6 +132,7 @@ type grokReplay struct {
 	tasks      map[string]grokVerdict
 	taskOf     map[string][]string
 	children   map[string]grokChildVerdict
+	open       map[string]*grokTool
 	ended      map[string]bool
 	checkpoint int64
 	firstAt    int64
@@ -141,7 +142,7 @@ type grokReplay struct {
 
 func newGrokReplay(id string, summary grokSummary, mode grokMode) *grokReplay {
 	r := &grokReplay{id: id, summary: summary, mode: mode, fork: summary.forked(),
-		tasks: map[string]grokVerdict{}, taskOf: map[string][]string{}, children: map[string]grokChildVerdict{}, ended: map[string]bool{}}
+		tasks: map[string]grokVerdict{}, taskOf: map[string][]string{}, children: map[string]grokChildVerdict{}, open: map[string]*grokTool{}, ended: map[string]bool{}}
 	if t, ok := parseGrokTime(summary.ForkedAt); ok {
 		r.forkedAtMs = t.UnixMilli()
 	}
@@ -175,6 +176,7 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 		if r.fork {
 			return errUnverifiedFork
 		}
+		r.tainted = r.tainted || r.mode != grokCount
 		return nil
 	}
 	ev := l.Params.Meta.EventID
@@ -186,7 +188,14 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 		inherited = true
 	}
 	var u grokUpdate
-	if len(l.Params.Update) == 0 || decodeGrokJSON(l.Params.Update, &u) != nil || u.Kind == "" {
+	if len(l.Params.Update) == 0 {
+		return nil
+	}
+	if decodeGrokJSON(l.Params.Update, &u) != nil {
+		r.tainted = r.tainted || r.mode != grokCount
+		return nil
+	}
+	if u.Kind == "" {
 		return nil
 	}
 	at := l.TimestampUs * 1000
@@ -285,6 +294,12 @@ func (r *grokReplay) toolUpdate(t *grokTurn, u *grokUpdate, lineNo, at int64, in
 		return
 	}
 	tool := t.byID[u.ToolCallID]
+	if prev := r.open[u.ToolCallID]; tool == nil && prev != nil {
+		delete(r.open, u.ToolCallID)
+		tool, prev.judged = prev, false
+		t.byID[u.ToolCallID] = tool
+		t.tools = append(t.tools, tool)
+	}
 	if tool == nil {
 		tool = &grokTool{id: u.ToolCallID, callLine: lineNo, callAt: at, inherited: inherited}
 		t.byID[u.ToolCallID] = tool
@@ -326,6 +341,9 @@ func (r *grokReplay) flush(done *grokUpdate, lineNo, at int64, inherited bool) e
 	}
 	for _, tool := range t.tools {
 		r.judge(tool)
+		if tool.status == "" {
+			r.open[tool.id] = tool
+		}
 	}
 	if r.mode != grokCount {
 		for _, e := range t.ends {

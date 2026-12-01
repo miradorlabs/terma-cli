@@ -134,13 +134,21 @@ func (r *grokReplay) finishedRecord(e grokEnd) (grokRec, bool) {
 func (r *grokReplay) prepCount(t *grokTool) {
 	if t.name == toolSpawnSubagent {
 		if attrs, child, err := parseSubagentCall(t.output, r.id, t.id); err == nil {
-			t.child, t.childCallAttrs, t.childVerdict = child, attrs, grokChildVerdict{found: true, sameTeam: true}
+			t.child, t.childCallAttrs, t.childVerdict = child, attrs, grokChildVerdict{sameTeam: true}
 			r.children[child] = t.childVerdict
 		}
 	}
-	if grokFileTools[t.name] {
-		if paths, ok := explicitPaths(t); ok && len(paths) == 1 {
-			t.filePath = paths[0]
+	if paths, ok := explicitPaths(t); ok && grokFileTools[t.name] {
+		targets := map[string]bool{}
+		for _, path := range paths {
+			if abs, _, ok := r.paths.resolve(r.summary.Info.Cwd, path); ok {
+				targets[abs] = true
+			}
+		}
+		for abs := range targets {
+			if len(targets) == 1 {
+				t.filePath = abs
+			}
 		}
 	}
 }
