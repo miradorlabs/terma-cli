@@ -3,6 +3,8 @@ package grok
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -103,84 +105,121 @@ func (r *grokReplay) globVerdict(base, tok string) grokVerdict {
 	if !ok {
 		return grokTaint
 	}
-	dir := pattern[:strings.LastIndex(pattern[:strings.IndexAny(pattern, "*?[")], "/")+1]
-	v, owner, _ := r.paths.judge("", dir, true, true)
+	meta := strings.IndexAny(pattern, "*?[")
+	if meta < 0 {
+		v, _, _ := r.paths.judge("", pattern, false, true)
+		return v
+	}
+	v, owner, _ := r.paths.judge("", pattern[:strings.LastIndex(pattern[:meta], "/")+1], true, true)
 	if v == grokTaint {
 		return v
 	}
-	matches, over, deep := globBounded(pattern)
-	if over {
-		if !deep && (owner == grokOwnerCollected || owner == grokOwnerNone && r.paths.global()) {
+	g := globBounded(pattern)
+	for _, d := range g.dirs {
+		dv, _, _ := r.paths.judge("", d, true, true)
+		v = max(v, dv)
+	}
+	switch {
+	case v == grokTaint:
+		return v
+	case g.over:
+		if !g.deep && (owner == grokOwnerCollected || owner == grokOwnerNone && r.paths.global()) {
 			return max(v, grokStrip)
 		}
 		return grokTaint
+	case len(g.matches) == 0:
+		lv, _, _ := r.paths.judge(base, tok, false, true)
+		return max(v, lv)
 	}
-	for _, m := range matches {
+	for _, m := range g.matches {
 		mv, _, _ := r.paths.judge("", m, false, true)
 		v = max(v, mv)
 	}
 	return v
 }
 
-func globBounded(pattern string) (matches []string, over, deep bool) {
+type grokGlob struct {
+	matches, dirs []string
+	over, deep    bool
+}
+
+func globBounded(pattern string) grokGlob {
+	var g grokGlob
 	paths := []string{""}
 	parts := strings.Split(strings.TrimPrefix(pattern, "/"), "/")
+	wild := false
 	for i, part := range parts {
 		if part == "" {
 			continue
 		}
 		last := i == len(parts)-1
-		var next []string
 		if !strings.ContainsAny(part, "*?[") {
-			for _, p := range paths {
-				next = append(next, p+"/"+part)
+			for j, p := range paths {
+				paths[j] = p + "/" + part
 			}
-		} else {
-			if _, err := filepath.Match(part, ""); err != nil {
-				return nil, false, false
+			continue
+		}
+		if _, err := filepath.Match(part, ""); err != nil {
+			return grokGlob{}
+		}
+		var next []string
+		for _, p := range paths {
+			if wild {
+				g.dirs = append(g.dirs, cmp.Or(p, "/"))
 			}
-			for _, p := range paths {
-				names, err := listNames(cmp.Or(p, "/"))
-				if err != nil {
-					return nil, true, !last
+			err := eachName(cmp.Or(p, "/"), func(n string) bool {
+				if ok, _ := filepath.Match(part, n); !ok {
+					return true
 				}
-				for _, n := range names {
-					if ok, _ := filepath.Match(part, n); !ok {
-						continue
-					}
-					if info, err := os.Stat(p + "/" + n); last || err == nil && info.IsDir() {
-						next = append(next, p+"/"+n)
-					}
+				if last {
+					next = append(next, p+"/"+n)
+				} else if info, err := os.Stat(p + "/" + n); err == nil && info.IsDir() {
+					next = append(next, p+"/"+n)
+					g.dirs = append(g.dirs, p+"/"+n)
 				}
-				if len(next) > grokGlobMax {
-					return nil, true, !last
-				}
+				return len(next) <= grokGlobMax
+			})
+			if err != nil || len(next) > grokGlobMax {
+				g.over, g.deep = true, err != nil || wild || !last
+				return g
 			}
 		}
-		paths = next
+		paths, wild = next, true
 	}
 	for _, p := range paths {
 		if _, err := os.Lstat(p); err == nil {
-			matches = append(matches, p)
+			g.matches = append(g.matches, p)
 		}
 	}
-	return matches, false, false
+	return g
 }
 
-func listNames(dir string) ([]string, error) {
+func eachName(dir string, fn func(string) bool) error {
 	f, err := os.Open(dir)
 	if os.IsNotExist(err) {
-		return nil, nil
+		return nil
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil || !info.IsDir() {
-		return nil, err
+	if info, err := f.Stat(); err != nil || !info.IsDir() {
+		return err
 	}
-	return f.Readdirnames(-1)
+	for {
+		names, err := f.Readdirnames(512)
+		for _, n := range names {
+			if !fn(n) {
+				return nil
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
 }
 
 func shellCommands(command string) [][]string {

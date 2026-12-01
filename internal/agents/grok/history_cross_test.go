@@ -33,6 +33,10 @@ func TestGrokHistoryCrossOrgMatrix(t *testing.T) {
 	if err := os.Symlink(filepath.Join(nested, "sub"), filepath.Join(g.collected, "lnk")); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Symlink(nested, filepath.Join(g.collected, "[team]")); err != nil {
+		t.Fatal(err)
+	}
+	hookruntest.WriteFile(t, nested, "release notes.md", "x")
 	for _, dir := range []string{filepath.Join(g.none, "many"), filepath.Join(g.collected, "many")} {
 		for i := range 300 {
 			hookruntest.WriteFile(t, dir, "f"+strconv.Itoa(i), "x")
@@ -80,6 +84,12 @@ func TestGrokHistoryCrossOrgMatrix(t *testing.T) {
 		{"through a link and back up", "read_file", map[string]any{"target_file": "lnk/../secret.go"}, nil, true, false},
 		{"an MCP tool with a relative path into the clone", "use_tool", map[string]any{"tool_name": "x", "tool_input": map[string]any{"path": "vendor/nested/secret.go"}}, nil, true, false},
 		{"glob output listing the clone", "glob", map[string]any{"pattern": "**/*.go"}, map[string]any{"type": "Glob", "content": "vendor/nested/secret.go"}, true, false},
+		{"a file URL with a query", "run_terminal_command", map[string]any{"command": `open "file://` + filepath.Join(g.collected, "file.txt") + `?tab=1#s[0]"`}, nil, false, true},
+		{"a two-level glob that overflows", "run_terminal_command", map[string]any{"command": "cat */*"}, nil, true, false},
+		{"a glob through the clone to a deleted file", "run_terminal_command", map[string]any{"command": "cat vendor/*/deleted.txt"}, nil, true, false},
+		{"a quoted bracket folder into the clone", "run_terminal_command", map[string]any{"command": "cat '[team]/secret.go'"}, nil, true, false},
+		{"an MCP batch with a nested relative path", "use_tool", map[string]any{"tool_name": "x", "tool_input": map[string]any{"items": []any{map[string]any{"path": "vendor/nested/secret.go"}}}}, nil, true, false},
+		{"glob output with a spaced name in the clone", "glob", map[string]any{"pattern": "**/*.md"}, map[string]any{"type": "Glob", "content": "vendor/nested/release notes.md"}, true, false},
 		{"output of an unknown task", toolTaskOutput, map[string]any{"task_ids": []string{"t-unknown"}}, map[string]any{"type": "TaskOutput", "Result": map[string]any{"task_id": "t-unknown"}}, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -239,6 +249,22 @@ func TestGrokHistoryReviewRegressions(t *testing.T) {
 	if n, _ := g.count(sessA); n < len(recs) {
 		t.Errorf("planning counted %d, upload sent %d", n, len(recs))
 	}
+	up := g.lines(sessD).user("p", 0)
+	up.add(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-u", "rawInput": map[string]any{"file_path": "../file.txt", "old_string": "a", "new_string": "b"},
+		"_meta": map[string]any{"x.ai/tool": map[string]any{"name": "search_replace"}}})
+	up.add(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "call-u", "locations": []any{map[string]any{"path": file}}})
+	up.add(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "call-u", "status": "completed",
+		"rawOutput": map[string]any{"type": "SearchReplace", "EditsApplied": map[string]any{"tool_output_for_prompt": "ok"}}})
+	up.done(prompt1, usage("m", 1, 1, 1))
+	sub := filepath.Join(g.collected, "pkg")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	g.session(sub, sessD, nil, up.out...)
+	upRecs := g.mustUpload(sessD)
+	if touched := named(upRecs, semconv.TermaFilesTouchedEvent); len(touched) != 1 || named(upRecs, "grok_code.tool_result")[0].str("file_path") != file {
+		t.Errorf("a ../ edit with an absolute location lost its file: %d touched", len(touched))
+	}
 
 	damaged := g.lines(sessB).user("FIRST", 0).done(prompt1, usage("m", 1, 1, 1))
 	damaged.out = append(damaged.out, `{"params":{"update":{"sessionUpdate":"tool_call_update","rawOutput":`)
@@ -246,6 +272,14 @@ func TestGrokHistoryReviewRegressions(t *testing.T) {
 	g.session(g.collected, sessB, nil, damaged.out...)
 	if text := sentText(g.mustUpload(sessB)); strings.Contains(text, "LATER") || !strings.Contains(text, "FIRST") {
 		t.Error("a damaged line did not switch the rest of the session to metadata only")
+	}
+
+	numeric := g.lines(sessD).user("FIRST", 0)
+	numeric.out = append(numeric.out, `{"timestamp":1,"params":{"_meta":{"eventId":"`+sessD+`-90"},"update":{"sessionUpdate":"tool_call_update","toolCallId":7,"status":"completed"}}}`)
+	numeric.user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessD, nil, numeric.out...)
+	if text := sentText(g.mustUpload(sessD)); strings.Contains(text, "LATER") {
+		t.Error("a mistyped update did not switch the session to metadata only")
 	}
 
 	late := g.lines(sessC).user("FIRST", 0)

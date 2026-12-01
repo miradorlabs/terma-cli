@@ -29,6 +29,8 @@ func FuzzGrokHistoryParse(f *testing.F) {
 	f.Add(strings.Join(seed.out, "\n"), true)
 	f.Add(`{"params":{"_meta":{"eventId":"x-1"},"update":{"sessionUpdate":"turn_completed","usage":{"modelUsage":{"a":null}}}}}`, true)
 	f.Add("{\n[\n{\"params\":1}", false)
+	f.Add(`{"params":{"_meta":{"eventId":"`+sessA+`-1"},"update":{"sessionUpdate":"tool_call","toolCallId":"c","rawInput":{"command":"open file:///tmp/x.html?debug=1 file:///tmp/a#[b */*"},"_meta":{"x.ai/tool":{"name":"run_terminal_command"}}}}}`+"\n"+
+		`{"params":{"_meta":{"eventId":"`+sessA+`-2"},"update":{"sessionUpdate":"tool_call_update","toolCallId":"c","status":"completed"}}}`, false)
 	f.Fuzz(func(t *testing.T, updates string, forked bool) {
 		tmp, _ := filepath.EvalSymlinks(t.TempDir())
 		sessions, cwd := filepath.Join(tmp, "sessions"), filepath.Join(tmp, "work")

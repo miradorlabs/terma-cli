@@ -263,25 +263,6 @@ func (p *grokPaths) workspaceCollected(cwd, gitRoot, repoURL string) bool {
 
 var grokPathKeys = []string{"target_file", "file_path", "path", "target_directory", "directory", "cwd", "worktree_path", "files", "paths"}
 
-func keyedPaths(raw json.RawMessage) []string {
-	var args map[string]json.RawMessage
-	if json.Unmarshal(raw, &args) != nil {
-		return nil
-	}
-	var out []string
-	for _, key := range grokPathKeys {
-		var one string
-		var many []string
-		switch v := args[key]; {
-		case json.Unmarshal(v, &one) == nil && one != "":
-			out = append(out, one)
-		case json.Unmarshal(v, &many) == nil:
-			out = append(out, many...)
-		}
-	}
-	return out
-}
-
 func explicitPaths(t *grokTool) ([]string, bool) {
 	out := slices.Clone(t.locations)
 	for _, raw := range []json.RawMessage{t.input, t.xaiInput} {
@@ -326,26 +307,38 @@ func scanPathStrings(raw json.RawMessage) []string {
 		return nil
 	}
 	var out []string
-	var walk func(any, int)
-	walk = func(x any, depth int) {
+	add := func(p string) {
+		if p != "" && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	var walk func(x any, keyed bool, depth int)
+	walk = func(x any, keyed bool, depth int) {
 		if depth > 64 {
 			return
 		}
 		switch t := x.(type) {
 		case string:
-			if pathLike(t) && !slices.Contains(out, t) {
-				out = append(out, t)
+			if keyed || pathLike(t) {
+				add(t)
 			}
 		case []any:
 			for _, e := range t {
-				walk(e, depth+1)
+				walk(e, keyed, depth+1)
 			}
 		case map[string]any:
-			for _, e := range t {
-				walk(e, depth+1)
+			for k, e := range t {
+				walk(e, slices.Contains(grokPathKeys, k), depth+1)
 			}
 		}
 	}
-	walk(v, 0)
+	walk(v, false, 0)
 	return out
+}
+
+func targetKey(abs string) string {
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		return resolved
+	}
+	return filepath.Clean(abs)
 }

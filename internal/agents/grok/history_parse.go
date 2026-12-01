@@ -191,7 +191,7 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 	if len(l.Params.Update) == 0 {
 		return nil
 	}
-	if decodeGrokJSON(l.Params.Update, &u) != nil {
+	if json.Unmarshal(l.Params.Update, &u) != nil {
 		r.tainted = r.tainted || r.mode != grokCount
 		return nil
 	}

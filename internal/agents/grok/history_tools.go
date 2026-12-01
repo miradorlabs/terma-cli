@@ -68,11 +68,12 @@ func (r *grokReplay) toolVerdict(t *grokTool) grokVerdict {
 		v, targets, collected := grokAllow, map[string]bool{}, true
 		for _, path := range paths {
 			pv, owner, abs := r.paths.judge(cwd, path, false, false)
-			v, targets[abs], collected = max(v, pv), true, collected && owner == grokOwnerCollected
+			v, collected = max(v, pv), collected && owner == grokOwnerCollected
+			targets[targetKey(abs)] = true
 		}
 		if len(targets) == 1 && collected {
-			for abs := range targets {
-				t.filePath = abs
+			for key := range targets {
+				t.filePath = key
 			}
 		}
 		return v
@@ -97,7 +98,7 @@ func (r *grokReplay) toolVerdict(t *grokTool) grokVerdict {
 	}
 	paths := t.locations
 	for _, raw := range raws {
-		paths = append(append(paths, keyedPaths(raw)...), scanPathStrings(raw)...)
+		paths = append(paths, scanPathStrings(raw)...)
 	}
 	return r.scannedVerdict(cwd, paths)
 }
@@ -221,7 +222,7 @@ func outputPaths(raw json.RawMessage, base string) []string {
 				switch {
 				case pathLike(line):
 					out = append(out, line)
-				case line != "" && base != "" && !strings.ContainsAny(line, " \t"):
+				case line != "" && base != "":
 					if _, err := os.Lstat(filepath.Join(base, strings.Split(line, "/")[0])); err == nil {
 						out = append(out, line)
 					}

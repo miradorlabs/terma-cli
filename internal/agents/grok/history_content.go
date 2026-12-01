@@ -142,7 +142,7 @@ func (r *grokReplay) prepCount(t *grokTool) {
 		targets := map[string]bool{}
 		for _, path := range paths {
 			if abs, _, ok := r.paths.resolve(r.summary.Info.Cwd, path); ok {
-				targets[abs] = true
+				targets[targetKey(abs)] = true
 			}
 		}
 		for abs := range targets {
