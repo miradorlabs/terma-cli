@@ -8,6 +8,11 @@
   ],
   "changelog": [
     {
+      "date": "2026-12-01",
+      "url": "https://ai.google.dev/gemini-api/docs/changelog",
+      "text": "*   **Gemini 2.5 Flash deprecation and automatic routing**:\n    [`gemini-2.5-flash`](/docs/models/gemini-2.5-flash) is\n    [deprecated](/docs/deprecations#gemini-2.5-flash-models). Effective December\n    1, 2026, API requests to `gemini-2.5-flash` automatically route to\n    [`gemini-3.5-flash-lite`](/docs/models/gemini-3.5-flash-lite) at\n    [Gemini 3.5 Flash-Lite rates](/docs/pricing#gemini-3.5-flash-lite). Update\n    your model string to `gemini-3.5-flash-lite` and review the\n    [Gemini 3.5 Flash-Lite migration guide](/docs/whats-new-gemini-3.6#migrate-to-gemini-3-5-flash-lite)\n    for breaking API changes.\n    [`gemini-2.5-flash-lite`](/docs/models/gemini-2.5-flash-lite) is not\n    deprecated and remains available through the API."
+    },
+    {
       "date": "2026-11-02",
       "url": "https://ai.google.dev/gemini-api/docs/changelog",
       "text": "*   **Gemini 2.5 Flash deprecation**:\n    [`gemini-2.5-flash`](/docs/models/gemini-2.5-flash) is\n    [deprecated](/docs/deprecations#gemini-2.5-flash-models) and is no longer\n    available to select in Google AI Studio. Effective December 1, 2026, all API\n    requests to `gemini-2.5-flash` will automatically route to\n    [`gemini-3.5-flash-lite`](/docs/models/gemini-3.5-flash-lite) and be billed\n    at [Gemini 3.5 Flash-Lite rates](/docs/pricing#gemini-3.5-flash-lite).\n    Before December 1, 2026, update your model string to `gemini-3.5-flash-lite`\n    and review the\n    [Gemini 3.5 Flash-Lite migration guide](/docs/whats-new-gemini-3.6#migrate-to-gemini-3-5-flash-lite).\n    Breaking API changes include function calling and `thought_signature`\n    validation, `thinking_level` replacing `thinking_budget`, and removed\n    sampling parameters and prefilled model turns."
@@ -60,54 +65,54 @@
   ],
   "changes": [
     {
-      "id": "facts/features/file search",
+      "id": "facts/input_modalities/image",
       "category": "facts",
       "op": "added",
       "path": [
         "facts",
-        "features",
-        "file search"
+        "input_modalities",
+        "image"
       ],
-      "title": "Feature added: file search",
+      "title": "Input added: image",
       "impact": "notable",
       "before": null,
-      "after": "file search",
+      "after": "image",
       "text_diff": null,
       "terma": null,
       "source": null,
       "documented": null
     },
     {
-      "id": "facts/features/thinking",
+      "id": "facts/input_modalities/pdf",
       "category": "facts",
       "op": "added",
       "path": [
         "facts",
-        "features",
-        "thinking"
+        "input_modalities",
+        "pdf"
       ],
-      "title": "Feature added: thinking",
+      "title": "Input added: pdf",
       "impact": "notable",
       "before": null,
-      "after": "thinking",
+      "after": "pdf",
       "text_diff": null,
       "terma": null,
       "source": null,
       "documented": null
     },
     {
-      "id": "facts/features/url context",
+      "id": "facts/input_modalities/images",
       "category": "facts",
-      "op": "added",
+      "op": "removed",
       "path": [
         "facts",
-        "features",
-        "url context"
+        "input_modalities",
+        "images"
       ],
-      "title": "Feature added: url context",
+      "title": "Input removed: images",
       "impact": "notable",
-      "before": null,
-      "after": "url context",
+      "before": "images",
+      "after": null,
       "text_diff": null,
       "terma": null,
       "source": null,
@@ -163,48 +168,12 @@
       "terma": null,
       "source": null,
       "documented": null
-    },
-    {
-      "id": "facts/unsupported_features/file search",
-      "category": "facts",
-      "op": "removed",
-      "path": [
-        "facts",
-        "unsupported_features",
-        "file search"
-      ],
-      "title": "Unsupported feature removed: file search",
-      "impact": "notable",
-      "before": "file search",
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "facts/unsupported_features/url context",
-      "category": "facts",
-      "op": "removed",
-      "path": [
-        "facts",
-        "unsupported_features",
-        "url context"
-      ],
-      "title": "Unsupported feature removed: url context",
-      "impact": "notable",
-      "before": "url context",
-      "after": null,
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
     }
   ],
   "highlights": [
-    "Feature added: file search",
-    "Feature added: thinking",
-    "Feature added: url context",
+    "Input added: image",
+    "Input added: pdf",
+    "Input removed: images",
     "Knowledge cutoff: 2024-08 → 2025-01",
     "Max output: 8,192 → 65,536"
   ]

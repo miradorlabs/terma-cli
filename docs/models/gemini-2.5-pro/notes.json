@@ -8,6 +8,11 @@
   ],
   "changelog": [
     {
+      "date": "2026-12-01",
+      "url": "https://ai.google.dev/gemini-api/docs/changelog",
+      "text": "*   **Gemini 2.5 Pro deprecation and automatic routing**:\n    [`gemini-2.5-pro`](/docs/models/gemini-2.5-pro) is\n    [deprecated](/docs/deprecations#gemini-2.5-pro-models). Effective December 1,\n    2026, API requests to `gemini-2.5-pro` automatically route to\n    [`gemini-3.8-flash`](/docs/models/gemini-3.8-flash) at\n    [Gemini 3.8 Flash rates](/docs/pricing#gemini-3.8-flash). Update your model\n    string to `gemini-3.8-flash` and review the\n    [Gemini 3.8 Flash migration guide](/docs/whats-new-gemini-3.8#migrate-to-gemini-3-8-flash)\n    for breaking API changes."
+    },
+    {
       "date": "2026-11-02",
       "url": "https://ai.google.dev/gemini-api/docs/changelog",
       "text": "*   **Gemini 2.5 Pro deprecation**:\n    [`gemini-2.5-pro`](/docs/models/gemini-2.5-pro) is\n    [deprecated](/docs/deprecations#gemini-2.5-pro-models) and is no longer\n    available to select in Google AI Studio. Effective December 1, 2026, all API\n    requests to `gemini-2.5-pro` will automatically route to\n    [`gemini-3.8-flash`](/docs/models/gemini-3.8-flash) and be billed at\n    [Gemini 3.8 Flash rates](/docs/pricing#gemini-3.8-flash). Before December 1,\n    2026, update your model string to `gemini-3.8-flash` and review the\n    [Gemini 3.8 Flash migration guide](/docs/whats-new-gemini-3.8#migrate-to-gemini-3-8-flash).\n    Breaking API changes include function calling and `thought_signature`\n    validation, `thinking_level` replacing `thinking_budget`, and removed\n    sampling parameters and prefilled model turns."

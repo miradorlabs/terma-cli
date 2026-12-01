@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T17:17:11.428169726Z",
+  "generated_at": "2026-12-01T18:22:06.998354204Z",
   "events": [
+    {
+      "at": "2026-12-01T18:22:06.998354204Z",
+      "model": "gemini-2.5-pro",
+      "vendor": "google",
+      "name": "Gemini 2.5 Pro",
+      "event": "unlisted",
+      "changes": 11,
+      "highlights": [
+        "No longer listed by its vendor",
+        "Description: no longer stated (was Our state-of-the-art thinking model, capable of reasoning over complex problems in code, math, and STEM, as well as analyzing large datasets, codebases, and documents using long context.)",
+        "Feature: no longer stated (was code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context)"
+      ]
+    },
+    {
+      "at": "2026-12-01T18:22:06.998354204Z",
+      "model": "gemini-2.5-flash",
+      "vendor": "google",
+      "name": "Gemini 2.5 Flash",
+      "event": "unlisted",
+      "changes": 12,
+      "highlights": [
+        "No longer listed by its vendor",
+        "Description: no longer stated (was Our best model in terms of price-performance, offering well-rounded capabilities. 2.5 Flash is best for large scale processing, low-latency, high volume tasks that require thinking, and agentic use cases.)",
+        "Feature: no longer stated (was code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context)"
+      ]
+    },
     {
       "at": "2026-12-01T17:17:11.428169726Z",
       "model": "claude-opus-4-8",

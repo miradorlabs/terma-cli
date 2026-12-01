@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T17:17:11.428169726Z",
+  "generated_at": "2026-12-01T18:22:06.998354204Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -1184,7 +1184,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-23T19:52:37.422535379Z",
+        "at": "2026-12-01T18:22:06.998354204Z",
         "changes": 1
       },
       "probed": false
@@ -1194,7 +1194,7 @@
       "vendor": "google",
       "name": "Gemini 2.5 Flash",
       "family": "gemini-flash",
-      "status": "active",
+      "status": "unlisted",
       "released_at": "2025-06-17",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": "gemini-2.0-flash",
@@ -1205,8 +1205,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-23T19:52:37.422535379Z",
-        "changes": 1
+        "at": "2026-12-01T18:22:06.998354204Z",
+        "changes": 12
       },
       "probed": false
     },
@@ -1215,7 +1215,7 @@
       "vendor": "google",
       "name": "Gemini 2.5 Pro",
       "family": "gemini-pro",
-      "status": "active",
+      "status": "unlisted",
       "released_at": "2025-06-17",
       "first_seen": "2026-11-11T14:15:45.0307666Z",
       "predecessor": null,
@@ -1226,8 +1226,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-23T19:52:37.422535379Z",
-        "changes": 1
+        "at": "2026-12-01T18:22:06.998354204Z",
+        "changes": 11
       },
       "probed": false
     },

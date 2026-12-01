@@ -3,6 +3,221 @@
   "id": "gemini-2.5-pro",
   "steps": [
     {
+      "at": "2026-12-01T18:22:06.998354204Z",
+      "event": "unlisted",
+      "changes": [
+        {
+          "id": "listed",
+          "category": "listed",
+          "op": "changed",
+          "path": [
+            "listed"
+          ],
+          "title": "No longer listed by its vendor",
+          "impact": "notable",
+          "before": true,
+          "after": false,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/description",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "description"
+          ],
+          "title": "Description: no longer stated (was Our state-of-the-art thinking model, capable of reasoning over complex problems in code, math, and STEM, as well as analyzing large datasets, codebases, and documents using long context.)",
+          "impact": "notable",
+          "before": "Our state-of-the-art thinking model, capable of reasoning over complex problems in code, math, and STEM, as well as analyzing large datasets, codebases, and documents using long context.",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/features",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "features"
+          ],
+          "title": "Feature: no longer stated (was code execution, context caching, file search, function calling, grounding with google maps, grounding with google search, structured outputs, thinking, url context)",
+          "impact": "notable",
+          "before": [
+            "code execution",
+            "context caching",
+            "file search",
+            "function calling",
+            "grounding with google maps",
+            "grounding with google search",
+            "structured outputs",
+            "thinking",
+            "url context"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/input_modalities/image",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "input_modalities",
+            "image"
+          ],
+          "title": "Input added: image",
+          "impact": "notable",
+          "before": null,
+          "after": "image",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/input_modalities/images",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "input_modalities",
+            "images"
+          ],
+          "title": "Input removed: images",
+          "impact": "notable",
+          "before": "images",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/max_input",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "max_input"
+          ],
+          "title": "Max input: no longer stated (was 1,048,576)",
+          "impact": "notable",
+          "before": 1048576,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: none → none",
+          "impact": "notable",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -1,1 +1,1 @@\n-gemini-3.8-flash (gemini-2.5-pro is no longer available in Google AI Studio; effective December 1, 2026, API requests to gemini-2.5-pro will automatically route to gemini-3.8-flash)\n+gemini-3.8-flash (gemini-2.5-pro is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to gemini-3.8-flash.)\n",
+          "stats": {
+            "added_chars": 191,
+            "removed_chars": 181
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/snapshots",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "snapshots"
+          ],
+          "title": "Snapshot: no longer stated (was gemini-2.5-pro, gemini-3.8-flash)",
+          "impact": "notable",
+          "before": [
+            "gemini-2.5-pro",
+            "gemini-3.8-flash"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/status",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "status"
+          ],
+          "title": "Status: active → retired",
+          "impact": "notable",
+          "before": "active",
+          "after": "retired",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/unsupported_features",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "unsupported_features"
+          ],
+          "title": "Unsupported feature: no longer stated (was audio generation, image generation, live api)",
+          "impact": "notable",
+          "before": [
+            "audio generation",
+            "image generation",
+            "live api"
+          ],
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "removed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page taken down",
+          "impact": "informational",
+          "before": "> ## AI Agent Context\n> - Full documentation index: https://aistudio.google.com/llms.txt\n> - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n> - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n\n# Gemini 2.5 Pro\n\n{% callout type=\"caution\" %}\n  Gemini 2.5 Pro (`gemini-2.5-pro`) is\n  [deprecated](/docs/deprecations#gemini-2.5-pro-models) and is no longer\n  available to select in Google AI Studio (API access is limited to existing users\n  until December 1, 2026). Effective December 1, 2026, all API requests to\n  `gemini-2.5-pro` will automatically route to\n  [Gemini 3.8 Flash (`gemini-3.8-flash`)](/docs/models/gemini-3.8-flash) and be\n  billed at [Gemini 3.8 Flash rates](/docs/pricing#gemini-3.8-flash). Before\n  December 1, 2026, update your model string to `gemini-3.8-flash` and review the\n  [Gemini 3.8 Flash migration guide](/docs/whats-new-gemini-3.8#migrate-to-gemini-3-8-flash).\n  Breaking API changes include function calling and `thought_signature`\n  validation, `thinking_level` replacing `thinking_budget`, and removed sampling\n  parameters and prefilled model turns.\n\n{% /callout %}\n\nOur state-of-the-art thinking model, capable of reasoning over complex problems\nin code, math, and STEM, as well as analyzing large datasets, codebases, and\ndocuments using long context.\n\n## gemini-2.5-pro  {% id=\"gemini-25-pro\" %}\n\n{% table variant=\"model\" %}\n  * Property\n  * Description\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"id_card\" /%}Model code\n\n    {% /section %}\n\n  * `gemini-2.5-pro`\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"save\" /%}Supported data types\n\n    {% /section %}\n\n  *     **Inputs** Audio, images, video, text, and PDF\n\n    **Output** Text\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"token_auto\" /%}Token limits{% sup %}[[*]](/docs/tokens){% /sup %}\n\n    {% /section %}\n\n  *     **Input token limit** 1,048,576\n\n    **Output token limit** 65,536\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"handyman\" /%}Capabilities\n\n    {% /section %}\n\n  *     {% section class=\"three-column-grid\" %}\n  {% section %}\n  [**Audio generation**](/docs/speech-generation)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Code execution**](/docs/code-execution)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Context caching**](/docs/caching)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**File search**](/docs/file-search)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Function calling**](/docs/function-calling)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Grounding with Google Maps**](/docs/maps-grounding)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Grounding with Google Search**](/docs/google-search)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Image generation**](/docs/image-generation)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Live API**](/docs/live-api)\n\n  {% badge type=\"not-supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Structured outputs**](/docs/structured-output)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Thinking**](/docs/thinking)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**URL context**](/docs/url-context)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n    {% /section %}\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"speed\" /%}Consumption options\n\n    {% /section %}\n\n  *     {% section class=\"three-column-grid\" %}\n  {% section %}\n  [**Batch API**](/docs/batch-api)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Flex inference**](/docs/flex-inference)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n  {% section %}\n  [**Priority inference**](/docs/priority-inference)\n\n  {% badge type=\"supported\" /%}\n\n  {% /section %}\n\n    {% /section %}\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"123\" /%}Versions\n\n    {% /section %}\n\n  *     Read the [model version patterns](/docs/models#model-versions) for more details.\n\n    *   Deprecated: `gemini-2.5-pro` (effective December 1, 2026, automatically routed to `gemini-3.8-flash`)\n\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"calendar_month\" /%}Latest update\n\n    {% /section %}\n\n  * June 2025\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"cognition_2\" /%}Knowledge cutoff\n\n    {% /section %}\n\n  * January 2025\n\n  ---\n\n  *     {% section class=\"model-property\" %}\n  {% icon name=\"paid\" /%}Pricing\n\n    {% /section %}\n\n  * See [Pricing](/docs/models/gemini-2.5-pro#pricing) below.\n{% /table %}\n\n## Pricing  {% id=\"pricing\" %}\n\n{% tabs %}\n  {% tab title=\"Standard\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Free of charge\n  * $1.25, prompts <= 200k tokens    \n  $2.50, prompts > 200k tokens\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Free of charge\n  * $10.00, prompts <= 200k tokens    \n  $15.00, prompts > 200k\n\n  ---\n\n  * Context caching price\n  * Not available\n  * $0.125, prompts <= 200k tokens    \n  $0.25, prompts > 200k    \n  $4.50 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search\n  * Not available\n  * 1,500 RPD (free), then $35 / 1,000 grounded prompts\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available\n  * 10,000 RPD (free), then $25 / 1,000 grounded prompts\n\n  ---\n\n  * Used to improve our products\n  * [Yes](/docs/terms)\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% /tab %}\n\n  {% tab title=\"Batch\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Not available\n  * $0.625, prompts <= 200k tokens    \n  $1.25, prompts > 200k tokens\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Not available\n  * $5.00, prompts <= 200k tokens    \n  $7.50, prompts > 200k\n\n  ---\n\n  * Context caching price\n  * Not available\n  * $0.125, prompts <= 200k tokens    \n  $0.25, prompts > 200k    \n  $4.50 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search\n  * Not available\n  * 1,500 RPD (free), then $35 / 1,000 grounded prompts\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available\n  * Not available\n\n  ---\n\n  * Used to improve our products\n  * [Yes](/docs/terms)\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% /tab %}\n\n  {% tab title=\"Flex\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Not available\n  * $0.625, prompts <= 200k tokens    \n  $1.25, prompts > 200k tokens\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Not available\n  * $5.00, prompts <= 200k tokens    \n  $7.50, prompts > 200k\n\n  ---\n\n  * Context caching price\n  * Not available\n  * $0.125, prompts <= 200k tokens    \n  $0.25, prompts > 200k    \n  $4.50 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search\n  * Not available\n  * 1,500 RPD (free), then $35 / 1,000 grounded prompts\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available\n  * Not available\n\n  ---\n\n  * Used to improve our products\n  * [Yes](/docs/terms)\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% /tab %}\n\n  {% tab title=\"Priority\" %}\n  {% table %}\n  * Feature\n  * Free Tier\n  * Paid Tier, per 1M tokens in USD\n\n  ---\n\n  * Input price\n  * Free of charge\n  * $2.25, prompts <= 200k tokens    \n  $4.50, prompts > 200k tokens\n\n  ---\n\n  * Output price (including thinking tokens)\n  * Free of charge\n  * $18.00, prompts <= 200k tokens    \n  $27.00, prompts > 200k\n\n  ---\n\n  * Context caching price\n  * Not available\n  * $0.225, prompts <= 200k tokens    \n  $0.45, prompts > 200k    \n  $8.10 / 1,000,000 tokens per hour (storage price)\n\n  ---\n\n  * Grounding with Google Search\n  * Not available\n  * 1,500 RPD (free), then $35 / 1,000 grounded prompts\n\n  ---\n\n  * Grounding with Google Maps\n  * Not available\n  * 10,000 RPD (free), then $25 / 1,000 grounded prompts\n\n  ---\n\n  * Used to improve our products\n  * [Yes](/docs/terms)\n  * [No](/docs/terms)\n  {% /table %}\n\n  {% /tab %}\n\n{% /tabs %}\n",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-23T19:52:37.422535379Z",
       "event": "changed",
       "changes": [
