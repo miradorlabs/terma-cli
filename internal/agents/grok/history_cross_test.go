@@ -39,7 +39,7 @@ func TestGrokHistoryCrossOrgMatrix(t *testing.T) {
 	hookruntest.WriteFile(t, nested, "release notes.md", "x")
 	hookruntest.WriteFile(t, g.collected, "t/secret.go", "x")
 	for _, dir := range []string{filepath.Join(g.none, "many"), filepath.Join(g.collected, "many")} {
-		for i := range 300 {
+		for i := range grokGlobMax + 5 {
 			hookruntest.WriteFile(t, dir, "f"+strconv.Itoa(i), "x")
 		}
 	}
@@ -80,8 +80,8 @@ func TestGrokHistoryCrossOrgMatrix(t *testing.T) {
 		{"a glob in the first folder", "run_terminal_command", map[string]any{"command": "cat */nested/secret.go"}, nil, true, false},
 		{"a for loop over the clone", "run_terminal_command", map[string]any{"command": "for f in " + g.excluded + "/*.go; do head \"$f\"; done"}, nil, true, false},
 		{"a partial word into the clone", "run_terminal_command", map[string]any{"command": `cat vendor/nested/"$F"`}, nil, true, false},
-		{"a big glob in a loose folder", "run_terminal_command", map[string]any{"command": "cat " + filepath.Join(g.none, "many") + "/*"}, nil, true, false},
-		{"a big glob in the repo", "run_terminal_command", map[string]any{"command": "rm many/*"}, nil, false, false},
+		{"a glob too big to check in a loose folder", "run_terminal_command", map[string]any{"command": "cat " + filepath.Join(g.none, "many") + "/*"}, nil, true, false},
+		{"a glob too big to check in the repo", "run_terminal_command", map[string]any{"command": "rm many/*"}, nil, true, false},
 		{"through a link and back up", "read_file", map[string]any{"target_file": "lnk/../secret.go"}, nil, true, false},
 		{"an MCP tool with a relative path into the clone", "use_tool", map[string]any{"tool_name": "x", "tool_input": map[string]any{"path": "vendor/nested/secret.go"}}, nil, true, false},
 		{"glob output listing the clone", "glob", map[string]any{"pattern": "**/*.go"}, map[string]any{"type": "Glob", "content": "vendor/nested/secret.go"}, true, false},
@@ -320,11 +320,15 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 		}
 	}
 	hookruntest.WriteFile(t, g.collected, "a/sub/x.go", "x")
+	hookruntest.WriteFile(t, g.collected, "main.go", "x")
 	for _, tc := range []struct {
 		name, command string
 		content       bool
 	}{
-		{"a quoted node_modules glob", "find . -path '*/node_modules/*' -prune -o -name '*.go' -print", false},
+		{"a quoted node_modules glob", "find . -path '*/node_modules/*' -prune -o -name '*.go' -print", true},
+		{"rg with a glob flag", "rg -g '!**/dist/*' --glob=*.go foo", true},
+		{"grep with an include flag", "grep -r --include='*.go' -e 'a[b' .", true},
+		{"a glob in the working folder", "cat *.go", true},
 		{"a glob through folders that lack the middle part", "cat */sub/*.go", true},
 		{"a regex operand that names nothing", "grep -rE '^[a-z]+/v1' .", true},
 	} {
@@ -339,6 +343,54 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 			}
 			if strings.Contains(text, "TOOL-OUTPUT") != tc.content {
 				t.Errorf("tool content sent = %v, want %v", !tc.content, tc.content)
+			}
+		})
+	}
+}
+
+func TestGrokHistoryE2EGlobProbes(t *testing.T) {
+	g := newGrokRig(t)
+	link := func(target, name string) {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(g.collected, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(g.collected, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hookruntest.WriteFile(t, g.excluded, "ORG2_SECRET.go", "x")
+	link(g.excluded, "[team]")
+	link(g.excluded, "[unclosed")
+	link(g.excluded, "gp/x/[team]")
+	for i := range grokGlobMax + 5 {
+		hookruntest.WriteFile(t, filepath.Join(g.collected, "d1"), "f"+strconv.Itoa(i), "x")
+		hookruntest.WriteFile(t, filepath.Join(g.collected, "od", "d1"), "f"+strconv.Itoa(i), "x")
+	}
+	link(filepath.Join(g.excluded, "file.txt"), "od/d2/secret.txt")
+	for i := range 300 {
+		hookruntest.WriteFile(t, filepath.Join(g.collected, "d3"), "f"+strconv.Itoa(i), "x")
+	}
+	link(filepath.Join(g.excluded, "file.txt"), "d2/secret.txt")
+	link(filepath.Join(g.excluded, "file.txt"), "d3/zz_secret.txt")
+	for _, tc := range []struct{ name, command string }{
+		{"probe A: a deleted leaf in a bracket folder", "cat '[team]/missing.txt'"},
+		{"probe B: a quoted bracket folder then a glob", "cat '[team]'/*.go"},
+		{"probe C: an unclosed bracket folder", "cat '[unclosed/*.go'"},
+		{"a bracket folder inside a wildcard", "cat gp/*/[team]/*.go"},
+		{"probe D: an overflowing two-level glob", "cat od/*/*"},
+		{"an overflowing one-folder glob", "cat d1/*"},
+		{"a link past the 256th entry", "cat d3/*"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l := g.lines(sessA).user("FIRST", 0).
+				tool("call-1", "run_terminal_command", map[string]any{"command": tc.command}, map[string]any{"type": "Text", "text": "TOOL-OUTPUT"}, "").
+				reply("REPLY").done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+			g.session(g.collected, sessA, nil, l.out...)
+			text := sentText(g.mustUpload(sessA))
+			for _, leak := range []string{"FIRST", "REPLY", "LATER", "TOOL-OUTPUT", "TITLE-"} {
+				if strings.Contains(text, leak) {
+					t.Errorf("%s left", leak)
+				}
 			}
 		})
 	}
