@@ -1,7 +1,46 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T19:11:46.62214894Z",
+  "generated_at": "2026-12-01T21:52:44.936468617Z",
   "versions": [
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "18.19841.1",
+      "released_at": "2026-12-01T20:48:35.035Z",
+      "captured_at": "2026-12-01T21:52:44.936468617Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.19841.0",
+      "changes": 37,
+      "categories": {
+        "binary": 3,
+        "cli": 6,
+        "config": 12,
+        "model": 4,
+        "network": 3,
+        "prompt": 2,
+        "request": 1,
+        "side_requests": 5,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 13,
+        "notable": 24
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.git_state.branch: none → main",
+        "Model parameter safeguards.0.classifier_context.git_state.error: pending → none",
+        "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-01T21:52:44.936468617Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6199,38 +6238,6 @@
         "SessionEnd hook environment variable CLAUDE_CODE_MESSAGING_SOCKET added",
         "SessionEnd hook environment variable CLAUDE_CODE_MESSAGING_TOKEN added",
         "Description of `claude mcp get` changed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.237",
-      "released_at": "2026-08-19T23:57:54.833Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.236",
-      "changes": 7,
-      "categories": {
-        "caching": 4,
-        "config": 1,
-        "prompt": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 1,
-        "notable": 6
-      },
-      "undocumented": 7,
-      "highlights": [
-        "Injected context removed",
-        "Interactive session's injected context removed",
-        "Caching across_turns.breakpoints: [[\"messages[1].content[0]\",\"system[1]\",\"system[2]\"],[\"mes… → [[\"messages[0].content[1]\",\"system[1]\",\"system[2]\"],[\"mes…"
       ],
       "signing": "valid"
     }

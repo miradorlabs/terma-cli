@@ -3,6 +3,308 @@
   "harness": "claude-desktop",
   "steps": [
     {
+      "version": "18.19841.1",
+      "previous": "18.19841.0",
+      "changes": [
+        {
+          "id": "model.params.safeguards.0.classifier_context.git_state.branch",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.git_state.branch: none → main",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.git_state.error",
+          "category": "model",
+          "op": "removed",
+          "title": "Model parameter safeguards.0.classifier_context.git_state.error: pending → none",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.git_state.root",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "model.params.safeguards.0.classifier_context.git_state.visibility",
+          "category": "model",
+          "op": "changed",
+          "title": "Model parameter safeguards.0.classifier_context.git_state.visibility: none → {\"origin\":{\"host\":\"github.com\",\"remote\":\"acme/repo\",\"visi…",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.context.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+53 −53 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "prompt.system.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "tools.Bash.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "Bash tool description changed (+295 −0 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "request.headers.user-agent",
+          "category": "request",
+          "op": "changed",
+          "title": "Header user-agent: claude-cli/2.1.332 (external, claude-desktop-3p, agent-sd… → claude-cli/2.1.334 (external, claude-desktop-3p, agent-sd…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+          "category": "side_requests",
+          "op": "changed",
+          "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude doctor.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `claude doctor` changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude gateway.options.--check",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `claude gateway --check`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+47 −157 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.doctor --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `doctor --help` changed (+41 −111 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.gateway --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `gateway --help` changed (+230 −89 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.launch.env_values.CLAUDE_AGENT_SDK_VERSION",
+          "category": "cli",
+          "op": "changed",
+          "title": "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.332 → 0.3.334",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.autoMode",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: autoMode",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.axScreenReader",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: axScreenReader",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.defaultView",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: defaultView",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.disableDeepLinkRegistration",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: disableDeepLinkRegistration",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.fileSuggestion.type.enum.command",
+          "category": "config",
+          "op": "added",
+          "title": "Setting fileSuggestion.type gained value command",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.precomputeArmTokens.description",
+          "category": "config",
+          "op": "changed",
+          "title": "precomputeArmTokens description changed (+114 −0 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.skipAutoPermissionPrompt",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: skipAutoPermissionPrompt",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.statusLine.type.enum.command",
+          "category": "config",
+          "op": "added",
+          "title": "Setting statusLine.type gained value command",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.subagentStatusLine.type.enum.command",
+          "category": "config",
+          "op": "added",
+          "title": "Setting subagentStatusLine.type gained value command",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.useAutoModeDuringPlan",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: useAutoModeDuringPlan",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.voiceEnabled",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: voiceEnabled",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars",
+          "category": "config",
+          "op": "changed",
+          "title": "Environment variables: +30 −15",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude.app.tar.zst",
+          "category": "network",
+          "op": "removed",
+          "title": "Network request no longer made: GET downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude.app.tar.zst",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.334/darwin-arm64/claude.app.tar.zst",
+          "category": "network",
+          "op": "added",
+          "title": "New network request: GET downloads.claude.ai/claude-code-releases/2.1.334/darwin-arm64/claude.app.tar.zst",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_list_loaded.fields.auth.account_uuid",
+          "category": "network",
+          "op": "removed",
+          "title": "desktop_ccd_session_list_loaded telemetry event field auth.account_uuid removed",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.download",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.download: https://downloads.claude.ai/claude-code-releases/2.1.332/… → https://downloads.claude.ai/claude-code-releases/2.1.334/…",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.sdk",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary agent.sdk: @anthropic-ai/claude-agent-sdk 0.3.332 → @anthropic-ai/claude-agent-sdk 0.3.334",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "binary.agent.version",
+          "category": "binary",
+          "op": "changed",
+          "title": "Runs its agent's build 2.1.334 (was 2.1.332)",
+          "impact": "notable",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "18.19841.0",
       "previous": "7.37095.0",
       "changes": [

@@ -1,0 +1,858 @@
+{
+  "schema_version": 1,
+  "harness": "claude-desktop",
+  "from": "18.19841.0",
+  "to": "18.19841.1",
+  "generated_at": "2026-12-01T21:52:44.936468617Z",
+  "source": null,
+  "changelog": null,
+  "summary": {
+    "changes": 37,
+    "categories": {
+      "binary": 3,
+      "cli": 6,
+      "config": 12,
+      "model": 4,
+      "network": 3,
+      "prompt": 2,
+      "request": 1,
+      "side_requests": 5,
+      "tools": 1
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 13,
+      "notable": 24
+    },
+    "undocumented": null
+  },
+  "changes": [
+    {
+      "id": "model.params.safeguards.0.classifier_context.git_state.branch",
+      "category": "model",
+      "op": "changed",
+      "path": [
+        "model",
+        "params",
+        "safeguards",
+        "0",
+        "classifier_context",
+        "git_state",
+        "branch"
+      ],
+      "title": "Model parameter safeguards.0.classifier_context.git_state.branch: none → main",
+      "impact": "notable",
+      "before": null,
+      "after": "main",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "model.params.safeguards.0.classifier_context.git_state.error",
+      "category": "model",
+      "op": "removed",
+      "path": [
+        "model",
+        "params",
+        "safeguards",
+        "0",
+        "classifier_context",
+        "git_state",
+        "error"
+      ],
+      "title": "Model parameter safeguards.0.classifier_context.git_state.error: pending → none",
+      "impact": "notable",
+      "before": "pending",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "model.params.safeguards.0.classifier_context.git_state.root",
+      "category": "model",
+      "op": "changed",
+      "path": [
+        "model",
+        "params",
+        "safeguards",
+        "0",
+        "classifier_context",
+        "git_state",
+        "root"
+      ],
+      "title": "Model parameter safeguards.0.classifier_context.git_state.root: none → <repo>",
+      "impact": "notable",
+      "before": null,
+      "after": "<repo>",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "model.params.safeguards.0.classifier_context.git_state.visibility",
+      "category": "model",
+      "op": "changed",
+      "path": [
+        "model",
+        "params",
+        "safeguards",
+        "0",
+        "classifier_context",
+        "git_state",
+        "visibility"
+      ],
+      "title": "Model parameter safeguards.0.classifier_context.git_state.visibility: none → {\"origin\":{\"host\":\"github.com\",\"remote\":\"acme/repo\",\"visi…",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "origin": {
+          "host": "github.com",
+          "remote": "acme/repo",
+          "visibility": "unknown"
+        },
+        "push_remote": "origin",
+        "remotes": [
+          {
+            "host": "github.com",
+            "name": "origin",
+            "remote": "acme/repo",
+            "visibility": "unknown"
+          }
+        ],
+        "visibility_cache": [
+          {
+            "host": "github.com",
+            "remote": "acme/repo",
+            "visibility": "unknown"
+          }
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.context.2.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "context",
+        "2",
+        "text"
+      ],
+      "title": "Injected context changed (+53 −53 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,6 +1,6 @@\n \n \n-<pasted_content id=\"83e2\">\n+<pasted_content id=\"7da7\">\n <prompt>\n-</pasted_content id=\"83e2\">\n+</pasted_content id=\"7da7\">\n \n",
+      "stats": {
+        "added_chars": 53,
+        "removed_chars": 53
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "prompt.system.0.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "0",
+        "text"
+      ],
+      "title": "System prompt changed",
+      "impact": "notable",
+      "before": "x-anthropic-billing-header: cc_version=2.1.332.dd0; cc_entrypoint=claude-desktop-3p;",
+      "after": "x-anthropic-billing-header: cc_version=2.1.334.28c; cc_entrypoint=claude-desktop-3p;",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "tools.Bash.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "Bash",
+        "description"
+      ],
+      "title": "Bash tool description changed (+295 −0 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -4,6 +4,7 @@\n Outside them the shell returns to the start folder; otherwise it stays where it was.\n Prefer absolute paths — `cd` in a compound command can trigger a permission prompt.\n Shell state (env vars, functions) does not persist; the shell is initialized from the user's profile.\n+- `find` and `grep` each skip `~/Library/Containers` and `~/Library/Group Containers` (other apps' data) unless its own arguments name one, so a plain search from above says nothing about them. This is no safeguard: `find -exec`, `-delete`, `-print0`, `grep -Z`, `--null` and others still go in.\n - Command output is displayed to you, not reliably to the user.\n - `timeout` is in milliseconds: default 120000, max 600000 for a foreground command.\n - `run_in_background` runs the command detached: it keeps running across turns and re-invokes you when it exits. No `&` needed. You will be notified when it exits — do not poll its output file while waiting. Foreground `sleep` is blocked; use Monitor with an until-loop to wait on a condition.\n",
+      "stats": {
+        "added_chars": 295,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "request.headers.user-agent",
+      "category": "request",
+      "op": "changed",
+      "path": [
+        "request",
+        "headers",
+        "user-agent"
+      ],
+      "title": "Header user-agent: claude-cli/2.1.332 (external, claude-desktop-3p, agent-sd… → claude-cli/2.1.334 (external, claude-desktop-3p, agent-sd…",
+      "impact": "informational",
+      "before": "claude-cli/2.1.332 (external, claude-desktop-3p, agent-sdk/0.3.332)",
+      "after": "claude-cli/2.1.334 (external, claude-desktop-3p, agent-sdk/0.3.334)",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+      "category": "side_requests",
+      "op": "changed",
+      "path": [
+        "side_requests",
+        "POST /v1/messages/count_tokens claude-opus-5-5",
+        "tools"
+      ],
+      "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+      "impact": "notable",
+      "before": 84,
+      "after": 14,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+      "category": "side_requests",
+      "op": "changed",
+      "path": [
+        "side_requests",
+        "POST /v1/messages/count_tokens claude-opus-5-5",
+        "tools"
+      ],
+      "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+      "impact": "notable",
+      "before": 84,
+      "after": 14,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+      "category": "side_requests",
+      "op": "changed",
+      "path": [
+        "side_requests",
+        "POST /v1/messages/count_tokens claude-opus-5-5",
+        "tools"
+      ],
+      "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+      "impact": "notable",
+      "before": 84,
+      "after": 14,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+      "category": "side_requests",
+      "op": "changed",
+      "path": [
+        "side_requests",
+        "POST /v1/messages/count_tokens claude-opus-5-5",
+        "tools"
+      ],
+      "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+      "impact": "notable",
+      "before": 84,
+      "after": 14,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "side_requests.POST /v1/messages/count_tokens claude-opus-5-5.tools",
+      "category": "side_requests",
+      "op": "changed",
+      "path": [
+        "side_requests",
+        "POST /v1/messages/count_tokens claude-opus-5-5",
+        "tools"
+      ],
+      "title": "Side request POST /v1/messages/count_tokens claude-opus-5-5 tools changed",
+      "impact": "notable",
+      "before": 84,
+      "after": 14,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.commands.claude doctor.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "claude doctor",
+        "description"
+      ],
+      "title": "Description of `claude doctor` changed",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,1 @@\n-Check the health of your Claude Code installation. Reads settings files in the current directory without a trust prompt. For a full checkup that can also fix issues, run /doctor in a session.\n+Check the health of your Claude Code installation. Reads settings files in the current directory without a trust prompt.\n",
+      "stats": {
+        "added_chars": 120,
+        "removed_chars": 191
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.commands.claude gateway.options.--check",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "commands",
+        "claude gateway",
+        "options",
+        "--check"
+      ],
+      "title": "New flag `claude gateway --check`",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Run these checks (comma or space-separated) and exit without starting. Available: config",
+        "names": [
+          "--check"
+        ],
+        "value": "<checks...>"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.--help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "--help"
+      ],
+      "title": "Full help text of `--help` changed (+47 −157 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -273,8 +273,7 @@\n   doctor                                Check the health of your Claude Code\n                                         installation. Reads settings files in\n                                         the current directory without a trust\n-                                        prompt. For a full checkup that can also\n-                                        fix issues, run /doctor in a session.\n+                                        prompt.\n   gateway [options]                     Run the enterprise auth/telemetry\n                                         gateway\n   import [options] [source]             Import config from another AI coding\n",
+      "stats": {
+        "added_chars": 47,
+        "removed_chars": 157
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.doctor --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "doctor --help"
+      ],
+      "title": "Full help text of `doctor --help` changed (+41 −111 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,8 +1,7 @@\n Usage: claude doctor [options]\n \n Check the health of your Claude Code installation. Reads settings files in the\n-current directory without a trust prompt. For a full checkup that can also fix\n-issues, run /doctor in a session.\n+current directory without a trust prompt.\n \n Options:\n   -h, --help  Display help for command\n",
+      "stats": {
+        "added_chars": 41,
+        "removed_chars": 111
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.help.gateway --help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "gateway --help"
+      ],
+      "title": "Full help text of `gateway --help` changed (+230 −89 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -3,6 +3,8 @@\n Run the enterprise auth/telemetry gateway\n \n Options:\n-  --config <path>  Path to gateway YAML config\n-  -h, --help       Display help for command\n+  --check <checks...>  Run these checks (comma or space-separated) and exit\n+                       without starting. Available: config\n+  --config <path>      Path to gateway YAML config\n+  -h, --help           Display help for command\n \n",
+      "stats": {
+        "added_chars": 230,
+        "removed_chars": 89
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "cli.launch.env_values.CLAUDE_AGENT_SDK_VERSION",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "launch",
+        "env_values",
+        "CLAUDE_AGENT_SDK_VERSION"
+      ],
+      "title": "The app's agent's CLAUDE_AGENT_SDK_VERSION: 0.3.332 → 0.3.334",
+      "impact": "notable",
+      "before": "0.3.332",
+      "after": "0.3.334",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.autoMode",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "autoMode"
+      ],
+      "title": "Setting no longer read: autoMode",
+      "impact": "notable",
+      "before": {
+        "description": "Auto mode classifier prompt customization",
+        "type": "object"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.axScreenReader",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "axScreenReader"
+      ],
+      "title": "Setting no longer read: axScreenReader",
+      "impact": "notable",
+      "before": {
+        "description": "Render screen-reader friendly output (flat text, no decorative borders or animations). Overridden by the CLAUDE_AX_SCREEN_READER env var and the --ax-screen-reader CLI flag. Ignored in project and local settings."
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.defaultView",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "defaultView"
+      ],
+      "title": "Setting no longer read: defaultView",
+      "impact": "notable",
+      "before": {
+        "description": "Default transcript view: chat (SendUserMessage checkpoints only) or transcript (full)"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.disableDeepLinkRegistration",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "disableDeepLinkRegistration"
+      ],
+      "title": "Setting no longer read: disableDeepLinkRegistration",
+      "impact": "notable",
+      "before": {
+        "description": "Prevent claude-cli:// protocol handler registration with the OS"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.fileSuggestion.type.enum.command",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "fileSuggestion.type",
+        "enum",
+        "command"
+      ],
+      "title": "Setting fileSuggestion.type gained value command",
+      "impact": "informational",
+      "before": null,
+      "after": "command",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.precomputeArmTokens.description",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "options",
+        "precomputeArmTokens",
+        "description"
+      ],
+      "title": "precomputeArmTokens description changed (+114 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,2 +1,3 @@\n @internal Read from the flag settings only, for a host that sends /compact below the automatic threshold: the main conversation starts its background compaction summary at this many tokens, when that is sooner than it would by itself, so that /compact finds it ready.\n+Once the prompt cache has expired, that summary can also compact the conversation, unless idleCompaction is false.\n A window set below the billing boundary compacts without a background summary, and this does not change that.\n",
+      "stats": {
+        "added_chars": 114,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.skipAutoPermissionPrompt",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "skipAutoPermissionPrompt"
+      ],
+      "title": "Setting no longer read: skipAutoPermissionPrompt",
+      "impact": "notable",
+      "before": {
+        "description": "Whether the user has accepted the auto mode opt-in dialog"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.statusLine.type.enum.command",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "statusLine.type",
+        "enum",
+        "command"
+      ],
+      "title": "Setting statusLine.type gained value command",
+      "impact": "informational",
+      "before": null,
+      "after": "command",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.subagentStatusLine.type.enum.command",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "subagentStatusLine.type",
+        "enum",
+        "command"
+      ],
+      "title": "Setting subagentStatusLine.type gained value command",
+      "impact": "informational",
+      "before": null,
+      "after": "command",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.useAutoModeDuringPlan",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "useAutoModeDuringPlan"
+      ],
+      "title": "Setting no longer read: useAutoModeDuringPlan",
+      "impact": "notable",
+      "before": {
+        "description": "Whether plan mode uses auto mode semantics when auto mode is available (default: true)"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.options.voiceEnabled",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "voiceEnabled"
+      ],
+      "title": "Setting no longer read: voiceEnabled",
+      "impact": "notable",
+      "before": {
+        "description": "Enable voice mode (hold-to-talk dictation)"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "config.env_vars",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "env_vars"
+      ],
+      "title": "Environment variables: +30 −15",
+      "impact": "informational",
+      "before": [
+        "CLAUDE_CODE_CCR_WORKER_SOCKET",
+        "GRPC_DEFAULT_SSL_ROOTS_FILE_PATH",
+        "GRPC_EXPERIMENTAL_ENABLE_OUTLIER_DETECTION",
+        "GRPC_NODE_TRACE",
+        "GRPC_NODE_USE_ALTERNATIVE_RESOLVER",
+        "GRPC_NODE_VERBOSITY",
+        "GRPC_SSL_CIPHER_SUITES",
+        "GRPC_TRACE",
+        "GRPC_VERBOSITY",
+        "NODE_ENVdefaultdevelopmentnode",
+        "OTEL_EXPORTER_PROMETHEUS_PORT",
+        "OTEL_STATUS_CODE_VALUE_ERROR",
+        "OTEL_STATUS_CODE_VALUE_OK",
+        "grpc_proxy",
+        "no_grpc_proxy"
+      ],
+      "after": [
+        "CLAUDE_AX_SCREEN_READER_FROM_EDITOR",
+        "CLAUDE_BG_LAUNCH_MODEL_REQUEST",
+        "CLAUDE_CODE_AUTO_MODE_CLASSIFIER_TOOL_CALLS",
+        "CLAUDE_CODE_AUTO_MODE_GIT_STATUS_TOOL_CALL",
+        "CLAUDE_CODE_AWAIT_FIRST_MESSAGE",
+        "CLAUDE_CODE_DISABLE_IN_PLACE_DELTAS",
+        "CLAUDE_CODE_DISABLE_POWERSHELL_PARSER_OVERLAP",
+        "CLAUDE_CODE_DISABLE_REPLAYED_THINKING_PROBE",
+        "CLAUDE_CODE_DISABLE_SUBAGENT_NAMES",
+        "CLAUDE_CODE_EMIT_STOP_HOOK_EVENTS",
+        "CLAUDE_CODE_GC_TIMER_FOR_THIS_PROCESS",
+        "CLAUDE_CODE_HOST_FIRST_TURN_PLUGIN_FETCH_TIMEOUT_MS",
+        "CLAUDE_CODE_HOST_KEEPS_ROUTE",
+        "CLAUDE_CODE_HOST_KEPT_ENV",
+        "CLAUDE_CODE_HOST_NARROWS_SERVED_SETTINGS",
+        "CLAUDE_CODE_KEEP_LAUNCH_SIGN_IN",
+        "CLAUDE_CODE_MCP_SERVE_CHILD",
+        "CLAUDE_CODE_MCP_TOOL_DISCOVERY",
+        "CLAUDE_CODE_PLUGIN_RULES",
+        "CLAUDE_CODE_QUIET_GIRAFFE",
+        "CLAUDE_CODE_RETRY_WATCHDOG_END_AT_ADMIN_LIMIT",
+        "CLAUDE_CODE_SIDE_CHAT",
+        "CLAUDE_CODE_WEBFETCH_SILENCE_MS",
+        "CLAUDE_CODE_WOBBLY_TOUCAN",
+        "CLAUDE_RUNNER_HOST_DISABLES_AUTO_MODE",
+        "CLAUDE_RUNNER_NO_UPDATE",
+        "GIT_CEILING_DIRECTORIES",
+        "GIT_DIR",
+        "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+        "NODE_ENVdefault"
+      ],
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude.app.tar.zst",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "egress",
+        "GET downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude.app.tar.zst"
+      ],
+      "title": "Network request no longer made: GET downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude.app.tar.zst",
+      "impact": "notable",
+      "before": {
+        "host": "downloads.claude.ai",
+        "method": "GET",
+        "path": "/claude-code-releases/2.1.332/darwin-arm64/claude.app.tar.zst",
+        "when": "before"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.egress.GET downloads.claude.ai/claude-code-releases/2.1.334/darwin-arm64/claude.app.tar.zst",
+      "category": "network",
+      "op": "added",
+      "path": [
+        "network",
+        "egress",
+        "GET downloads.claude.ai/claude-code-releases/2.1.334/darwin-arm64/claude.app.tar.zst"
+      ],
+      "title": "New network request: GET downloads.claude.ai/claude-code-releases/2.1.334/darwin-arm64/claude.app.tar.zst",
+      "impact": "notable",
+      "before": null,
+      "after": {
+        "host": "downloads.claude.ai",
+        "method": "GET",
+        "path": "/claude-code-releases/2.1.334/darwin-arm64/claude.app.tar.zst",
+        "when": "before"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_ccd_session_list_loaded.fields.auth.account_uuid",
+      "category": "network",
+      "op": "removed",
+      "path": [
+        "network",
+        "telemetry",
+        "POST claude.ai/api/event_logging/v2/batch",
+        "events",
+        "desktop_ccd_session_list_loaded",
+        "fields",
+        "auth.account_uuid"
+      ],
+      "title": "desktop_ccd_session_list_loaded telemetry event field auth.account_uuid removed",
+      "impact": "notable",
+      "before": "auth.account_uuid",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.download",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "download"
+      ],
+      "title": "Binary agent.download: https://downloads.claude.ai/claude-code-releases/2.1.332/… → https://downloads.claude.ai/claude-code-releases/2.1.334/…",
+      "impact": "informational",
+      "before": "https://downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude.app.tar.zst",
+      "after": "https://downloads.claude.ai/claude-code-releases/2.1.334/darwin-arm64/claude.app.tar.zst",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.sdk",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "sdk"
+      ],
+      "title": "Binary agent.sdk: @anthropic-ai/claude-agent-sdk 0.3.332 → @anthropic-ai/claude-agent-sdk 0.3.334",
+      "impact": "informational",
+      "before": "@anthropic-ai/claude-agent-sdk 0.3.332",
+      "after": "@anthropic-ai/claude-agent-sdk 0.3.334",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "binary.agent.version",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "agent",
+        "version"
+      ],
+      "title": "Runs its agent's build 2.1.334 (was 2.1.332)",
+      "impact": "notable",
+      "before": "2.1.332",
+      "after": "2.1.334",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    }
+  ]
+}
