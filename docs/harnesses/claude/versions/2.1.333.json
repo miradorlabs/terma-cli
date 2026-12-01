@@ -22329,7 +22329,7 @@
         "read": true
       },
       "CLAUDE_CLIENT_PRESENCE_FILE": {
-        "description": "Path to a file that an external tool, such as a screen-lock listener, creates when you unlock your screen and deletes when you lock it. While the file exists, Claude Code skips Remote Control mobile push notifications, so you stop getting pushes while you are actively using the computer. When the file is absent or unreadable, notifications are sent as normal. Claude Code checks the file once per push-triggering event rather than polling it. Requires Claude Code v2.1.181 or later",
+        "description": "Path to a file that an external tool, such as a screen-lock listener, creates when you unlock your screen and deletes when you lock it. Outside server mode, use it to skip Remote Control mobile push notifications for permission prompts and questions while the file exists. Requires Claude Code v2.1.181 or later",
         "read": true
       },
       "CLAUDE_CODE_ACCESSIBILITY": {
@@ -22609,7 +22609,7 @@
         "read": true
       },
       "CLAUDE_CODE_DISABLE_NOTIFICATION_PRESENCE_CHECK": {
-        "description": "Set to `1` to send the `PushNotification` tool's desktop notification even while you are typing in or focused on the terminal. By default the tool skips both the desktop notification and the mobile push when it detects recent keyboard activity or terminal focus. This variable disables only that local check, so the server can still suppress the mobile push when it detects that you are active. Requires Claude Code v2.1.193 or later",
+        "description": "Set to `1` to keep receiving the `PushNotification` tool's desktop notification while you are typing in or focused on the terminal. The server can still suppress the mobile push when it detects that you are active. Requires Claude Code v2.1.193 or later",
         "read": true
       },
       "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL": {
@@ -22977,7 +22977,7 @@
         "read": true
       },
       "CLAUDE_CODE_OTEL_SHUTDOWN_TIMEOUT_MS": {
-        "description": "Timeout in milliseconds for the OpenTelemetry exporter to finish on shutdown (default: 2000). Increase if metrics are dropped at exit. See Monitoring",
+        "description": "Timeout in milliseconds for the OpenTelemetry exporter to finish on shutdown (default: 2000). See Monitoring",
         "read": true
       },
       "CLAUDE_CODE_OVERLOADED_RETRY_BASE_DELAY_MS": {
@@ -23005,7 +23005,7 @@
         "read": true
       },
       "CLAUDE_CODE_PLUGIN_DIR_WATCH": {
-        "description": "Controls whether a mod reloads when its files change. By default, mods in skills directories reload in any session that takes more than one prompt, non-interactive included. Mods in `--plugin-dir` directories reload only in interactive terminal sessions. Set to `1` to reload them as skills-directory mods do, or `0` to turn reloading off everywhere. Requires Claude Code v2.1.287 or later",
+        "description": "Controls whether a mod reloads when its code changes. By default, mods in skills directories reload in any session that takes more than one prompt, non-interactive included. Mods in `--plugin-dir` directories reload only in interactive terminal sessions. Set to `1` to reload them as skills-directory mods do, or `0` to turn reloading off everywhere. Requires Claude Code v2.1.287 or later",
         "read": true
       },
       "CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS": {
@@ -23749,7 +23749,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-11-30T19:25:51.221651756Z",
+    "fetched_at": "2026-12-01T12:58:56.055677697Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",

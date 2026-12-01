@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.117",
-    "builds": 13
+    "newest": "1.0.118",
+    "builds": 14
   },
   "items": {
     "cli.commands.copilot app": {
@@ -2482,6 +2482,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.COPILOT_MANAGED_SETTINGS_CACHE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.118",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.COPILOT_MASCOT_BLINK": {
       "kind": "env_var",
       "ranges": [
@@ -2547,6 +2558,28 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.COPILOT_MODEL_FAMILY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.118",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_MULTIPLEXER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.118",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.COPILOT_OFFLINE": {
       "kind": "env_var",
@@ -2921,6 +2954,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FOOTER_MODE_READ_FAILURE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.118",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.COPILOT_TEST_FORCE_QUEUELESS_REMOTE_SESSION": {
       "kind": "env_var",
@@ -4214,6 +4258,17 @@
       "ranges": [
         {
           "since": "1.0.106",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.allowedExtensionSources": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.118",
           "until": null,
           "removed": null
         }

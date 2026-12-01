@@ -3,6 +3,76 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.118",
+      "previous": "1.0.117",
+      "changes": [
+        {
+          "id": "cli.help.help environment",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `help environment` changed (+373 −0 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.allowedExtensionSources",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: allowedExtensionSources",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.timelineExpansion.description",
+          "category": "config",
+          "op": "changed",
+          "title": "timelineExpansion description changed (+200 −208 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_MANAGED_SETTINGS_CACHE",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: COPILOT_MANAGED_SETTINGS_CACHE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_MODEL_FAMILY",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: COPILOT_MODEL_FAMILY",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_MULTIPLEXER",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: COPILOT_MULTIPLEXER",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_TEST_FOOTER_MODE_READ_FAILURE_FILE",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: COPILOT_TEST_FOOTER_MODE_READ_FAILURE_FILE",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.0.117",
       "previous": "1.0.116",
       "changes": [

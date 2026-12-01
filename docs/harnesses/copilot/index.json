@@ -7,24 +7,56 @@
     "homepage": "https://github.com/github/copilot-cli",
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
-    "latest": "1.0.117",
+    "latest": "1.0.118",
     "support": "supported",
-    "versions_tracked": 13,
+    "versions_tracked": 14,
     "first_tracked": "2026-10-28",
     "last_change": {
-      "from": "1.0.116",
-      "to": "1.0.117",
-      "at": "2026-11-28T08:00:27.089424446Z",
-      "released_at": "2026-11-27T13:04:16.464Z",
-      "changes": 16,
+      "from": "1.0.117",
+      "to": "1.0.118",
+      "at": "2026-12-01T12:58:56.055677697Z",
+      "released_at": "2026-12-01T12:35:16.709Z",
+      "changes": 8,
       "categories": {
-        "cli": 2,
-        "config": 13,
+        "cli": 1,
+        "config": 6,
         "storage": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "1.0.118",
+      "released_at": "2026-12-01T12:35:16.709Z",
+      "captured_at": "2026-12-01T12:58:56.055677697Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.117",
+      "changes": 8,
+      "categories": {
+        "cli": 1,
+        "config": 6,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 7,
+        "notable": 1
+      },
+      "undocumented": 7,
+      "highlights": [
+        "New setting: allowedExtensionSources",
+        "Full help text of `help environment` changed (+373 −0 chars)",
+        "timelineExpansion description changed (+200 −208 chars)"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-01T12:58:56.055677697Z",
+      "attempts": 1
+    },
     {
       "version": "1.0.117",
       "released_at": "2026-11-27T13:04:16.464Z",

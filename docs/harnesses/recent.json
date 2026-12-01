@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-30T19:25:51.221651756Z",
+  "generated_at": "2026-12-01T12:58:56.055677697Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.118",
+      "released_at": "2026-12-01T12:35:16.709Z",
+      "captured_at": "2026-12-01T12:58:56.055677697Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.117",
+      "changes": 8,
+      "categories": {
+        "cli": 1,
+        "config": 6,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 7,
+        "notable": 1
+      },
+      "undocumented": 7,
+      "highlights": [
+        "New setting: allowedExtensionSources",
+        "Full help text of `help environment` changed (+373 −0 chars)",
+        "timelineExpansion description changed (+200 −208 chars)"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-01T12:58:56.055677697Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6192,37 +6226,6 @@
         "System prompt changed (+429 −553 chars)",
         "exec tool description changed (+98 −98 chars)",
         "Caching across_turns.stable_prefix_chars: 1191 → 909"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.235",
-      "released_at": "2026-08-18T18:24:10.21Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.234",
-      "changes": 6,
-      "categories": {
-        "cli": 2,
-        "config": 4
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 6,
-        "notable": 0
-      },
-      "undocumented": 4,
-      "highlights": [
-        "Description of `claude plugin eval` changed",
-        "Full help text of `plugin --help` changed (+675 −530 chars)",
-        "New setting: spellcheck"
       ],
       "signing": "valid"
     }
