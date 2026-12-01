@@ -20,7 +20,7 @@ var grokWrapperArgs = map[string][]string{
 	"timeout": {"-k", "--kill-after", "-s", "--signal"},
 }
 
-var grokDuration = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?[smhd]?$`)
+var grokDuration = regexp.MustCompile(`^([0-9]+(\.[0-9]*)?|\.[0-9]+)[smhd]?$`)
 
 func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 	w.assigns(c.Assigns, st)
@@ -29,7 +29,7 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 	}
 	cst, dirs, start := st, st.dirs, st.dirs
 	var operands, makeWords []string
-	name, prev, nameAt, ended, back := "", "", 0, false, false
+	name, prev, nameAt, ended, back, external := "", "", 0, false, false, false
 	for j, arg := range c.Args {
 		if w.truncated {
 			break
@@ -40,6 +40,7 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 		wrapArg := wrapper && (slices.Contains(grokWrapperArgs[name], prev) || name == "timeout" && grokDuration.MatchString(texts[0]))
 		switch {
 		case j == 0, wrapper && !wrapArg && (ended || !strings.HasPrefix(texts[0], "-")) && !strings.Contains(texts[0], "="):
+			external = external || j > 0 && name != "builtin" && name != "command"
 			name, nameAt, operands, ended, start = filepath.Base(texts[0]), j, nil, false, dirs
 		case ended:
 			for _, t := range texts {
@@ -59,6 +60,7 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 		archive := name == "tar" && after && !ended && (prev == "--file" || prev == "-f" || strings.HasPrefix(prev, "-") && !strings.HasPrefix(prev, "--") && tarBundle(prev) || j == nameAt+2 && tarBundle(prev))
 		for _, t := range texts {
 			isFlag := !ended && strings.HasPrefix(t, "-")
+			external = external || name == "command" && after && (t == "-v" || t == "-V")
 			back = back || after && t == "-"
 			at := dirs
 			if archive || name == "tar" && isFlag && (strings.HasPrefix(t, "--file=") || !strings.HasPrefix(t, "--") && strings.Contains(t, "f")) {
@@ -66,7 +68,14 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 			}
 			_, attached := attachedDir(flags, t)
 			if name == "make" && after && !dirArg && !attached {
+				if len(w.units)+len(makeWords) >= grokShellUnitsMax {
+					w.truncated = true
+					break
+				}
 				makeWords = append(makeWords, t)
+				if strings.ContainsAny(t, "*?[") {
+					w.add(cst, dirs, t, false)
+				}
 			} else {
 				w.add(cst, at, t, dirArg || after && !isFlag && (name == "cd" || name == "pushd"))
 			}
@@ -85,6 +94,9 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 	}
 	for _, t := range makeWords {
 		w.add(cst, dirs, t, false)
+	}
+	if external {
+		return st
 	}
 	return w.chdir(name, operands, back, st)
 }
@@ -125,7 +137,8 @@ func (w *shellWalk) chdir(name string, operands []string, back bool, st shellSta
 		next, moved := st.dirs, true
 		switch {
 		case back:
-			if st.prev != "" {
+			moved = st.prev != ""
+			if moved {
 				next = []string{st.prev}
 			}
 		case len(operands) > 0:

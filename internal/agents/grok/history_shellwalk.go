@@ -75,10 +75,12 @@ type shellWalk struct {
 	paths     *grokPaths
 	units     []shellUnit
 	truncated bool
+	start     string
 }
 
 func (w *shellWalk) parse(command, start, prev string) ([]shellUnit, shellState) {
 	st := shellState{dirs: []string{start}, prev: prev}
+	w.start = start
 	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
 	if err != nil {
 		for _, word := range strings.FieldsFunc(command, func(c rune) bool { return strings.ContainsRune(" \t\n;&|<>()`'\"", c) }) {
@@ -105,7 +107,11 @@ func (w *shellWalk) stmts(list []*syntax.Stmt, st shellState) shellState {
 }
 
 func (w *shellWalk) stmt(s *syntax.Stmt, st shellState) shellState {
-	if s == nil || w.truncated || len(st.dirs) == 0 {
+	if s == nil || w.truncated {
+		return st
+	}
+	if len(st.dirs) == 0 {
+		w.stmt(s, shellState{dirs: []string{w.start}})
 		return st
 	}
 	for _, rd := range s.Redirs {
@@ -247,11 +253,16 @@ func commandName(s *syntax.Stmt) string {
 	if !isCall || s.Background {
 		return ""
 	}
+	prev := ""
 	for _, arg := range call.Args {
 		name := arg.Lit()
-		if !slices.Contains(grokCommandWrappers, name) && !strings.HasPrefix(name, "-") {
+		if prev == "command" && (name == "-v" || name == "-V") {
+			return ""
+		}
+		if name != "builtin" && name != "command" && !strings.HasPrefix(name, "-") {
 			return name
 		}
+		prev = name
 	}
 	return ""
 }
