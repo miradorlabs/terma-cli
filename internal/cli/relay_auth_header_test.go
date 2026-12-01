@@ -20,24 +20,20 @@ func claudeRelayCredential(token string) string {
 	return "relay auth-header --json"
 }
 
-func authHeader(t *testing.T, args ...string) string {
+func authHeader(t *testing.T) string {
 	t.Helper()
+	var outs []string
 	for _, argv := range [][]string{{"relay", "auth-header", "--json"}, {"relay", "auth-header"}} {
-		stdout, stderr, err := termaRun{}.exec(t, append(argv, args...)...)
+		stdout, stderr, err := termaRun{}.exec(t, argv...)
 		if err != nil || stderr != "" {
 			t.Fatalf("%v: err %v, stderr %q", argv, err, stderr)
 		}
-		if argv[len(argv)-1] == "--json" {
-			defer func(want string) {
-				if stdout != want {
-					t.Errorf("auth-header with and without --json differ: %q, %q", want, stdout)
-				}
-			}(stdout)
-			continue
-		}
-		return stdout
+		outs = append(outs, stdout)
 	}
-	return ""
+	if outs[0] != outs[1] {
+		t.Errorf("auth-header with and without --json differ: %q, %q", outs[0], outs[1])
+	}
+	return outs[0]
 }
 
 func writeRelayToken(t *testing.T, stateDir, token string) {

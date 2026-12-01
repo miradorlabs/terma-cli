@@ -66,7 +66,7 @@ release.`,
 						return err
 					}
 					if automatic == "on" {
-						fmt.Fprintln(out, "Automatic updates enabled: terma installs each new release in the background, through Homebrew when Homebrew installed it, and in place otherwise, a global npm package's binary included. A project's npm dependency and Windows receive notices only; unversioned development builds are skipped.")
+						fmt.Fprintln(out, "Automatic updates enabled: terma installs each new release in the background, through Homebrew when Homebrew installed it, and in place otherwise, a global npm package's binary included. A project's npm dependency, a Nix installation, and Windows receive notices only; unversioned development builds are skipped.")
 					} else {
 						fmt.Fprintln(out, "Automatic updates disabled; update notices remain enabled.")
 					}
