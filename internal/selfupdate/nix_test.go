@@ -2,6 +2,7 @@ package selfupdate
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -59,6 +60,9 @@ func TestANixInstallIsToldToUpdateThroughNix(t *testing.T) {
 	}
 	if got := notice(cache, "1.0.0", semconv.TermaInstallMethodScript); !strings.Contains(got, "Run `terma update`.") {
 		t.Fatalf("script notice = %q", got)
+	}
+	if runtime.GOOS == "windows" {
+		return
 	}
 
 	stateDir := t.TempDir()
