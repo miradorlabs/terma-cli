@@ -451,8 +451,8 @@
       "role": "alias",
       "label": "haiku",
       "first": "2.1.293",
-      "last": "2.1.333",
-      "builds": 37,
+      "last": "2.1.334",
+      "builds": 38,
       "current": true
     },
     {
@@ -460,8 +460,8 @@
       "name": "Claude Desktop (Code)",
       "role": "side_request",
       "first": "4.16336.0",
-      "last": "7.37095.0",
-      "builds": 11,
+      "last": "18.19841.0",
+      "builds": 12,
       "current": true
     }
   ]
