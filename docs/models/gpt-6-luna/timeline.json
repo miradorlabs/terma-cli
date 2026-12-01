@@ -3,6 +3,33 @@
   "id": "gpt-6-luna",
   "steps": [
     {
+      "at": "2026-12-01T10:34:06.490802415Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+29 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -4,6 +4,8 @@\n \n > Our most efficient model for focused, high-volume tasks.\n \n+**Latest** · Cost efficiency\n+\n Model ID: `gpt-6-luna`\n \n GPT-6 Luna is our most efficient model for focused, high-volume tasks.\n",
+          "stats": {
+            "added_chars": 29,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-17T17:52:19.903341675Z",
       "event": "changed",
       "changes": [

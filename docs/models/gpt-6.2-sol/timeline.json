@@ -3,6 +3,33 @@
   "id": "gpt-6.2-sol",
   "steps": [
     {
+      "at": "2026-12-01T10:34:06.490802415Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+39 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -4,6 +4,8 @@\n \n > Our go-to model for everyday work, from coding to powering agents at scale.\n \n+**Latest** · Price-performance balance\n+\n Model ID: `gpt-6.2-sol`\n \n GPT-6.2 Sol accepts text and image inputs and produces text. Use it with the\n",
+          "stats": {
+            "added_chars": 39,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-21T00:33:01.87527665Z",
       "event": "changed",
       "changes": [

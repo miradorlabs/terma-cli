@@ -3,6 +3,33 @@
   "id": "gpt-6.1-terra",
   "steps": [
     {
+      "at": "2026-12-01T10:34:06.490802415Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+28 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -4,6 +4,8 @@\n \n > A fast, efficient model for visual reasoning, precise computer use, and clear, natural writing.\n \n+**Latest** · Fast responses\n+\n Model ID: `gpt-6.1-terra`\n \n Use GPT-6.1 Terra to match product photos to catalog entries, interpret\n",
+          "stats": {
+            "added_chars": 28,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-17T17:52:19.903341675Z",
       "event": "changed",
       "changes": [

@@ -3,6 +3,33 @@
   "id": "gpt-5.6-sol",
   "steps": [
     {
+      "at": "2026-12-01T10:34:06.490802415Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+435 −545 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -30,13 +30,13 @@\n \n | Metric | Price | Unit |\n | --- | ---: | --- |\n-| Input | $4 | 1M tokens |\n-| Cached input | $0.4 | 1M tokens |\n-| Output | $20 | 1M tokens |\n+| Input | $5 | 1M tokens |\n+| Cached input | $0.5 | 1M tokens |\n+| Cache writes | $6.25 | 1M tokens |\n+| Output | $30 | 1M tokens |\n \n-- GPT-5.6 Sol costs $4 per million input tokens and $20 per million output tokens, a 20% reduction in input pricing and a 33% reduction in output pricing. GPT-5.6 Sol’s promotional pricing is available until November 30, 2026.\n - Prompts with >272K input tokens are priced at 2x input and 1.5x output for the full request.\n-- Cache writes are billed at 1.25x the uncached input token rate.\n+- Cache writes cost 1.25× the uncached input rate for a 30-minute lifetime and 2.5× for a 12-hour lifetime.\n \n ## Endpoints\n \n@@ -88,11 +88,11 @@\n \n ## Quick comparison\n \n-| Model | Input | Cached input | Output |\n-| --- | ---: | ---: | ---: |\n-| GPT-5.6 Sol | $4 | $0.4 | $20 |\n-| GPT-5.5 | $5 | $0.5 | $30 |\n-| GPT-5.4 | $2.5 | $0.25 | $15 |\n+| Model | Input | Cached input | Cache writes | Output |\n+| --- | ---: | ---: | ---: | ---: |\n+| GPT-5.6 Sol | $5 | $0.5 | $6.25 | $30 |\n+| GPT-5.5 | $5 | $0.5 | - | $30 |\n+| GPT-5.4 | $2.5 | $0.25 | - | $15 |\n \n ## Snapshots\n \n",
+          "stats": {
+            "added_chars": 435,
+            "removed_chars": 545
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-13T07:14:48.993418816Z",
       "event": "changed",
       "changes": [

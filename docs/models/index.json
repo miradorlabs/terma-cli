@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T10:19:24.596982201Z",
+  "generated_at": "2026-12-01T10:34:06.490802415Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -69,8 +69,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-21T00:33:01.87527665Z",
-        "changes": 2
+        "at": "2026-12-01T10:34:06.490802415Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -92,8 +92,8 @@
         "codex"
       ],
       "last_change": {
-        "at": "2026-11-21T00:33:01.87527665Z",
-        "changes": 2
+        "at": "2026-12-01T10:34:06.490802415Z",
+        "changes": 1
       },
       "probed": false
     },
@@ -197,7 +197,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-17T17:52:19.903341675Z",
+        "at": "2026-12-01T10:34:06.490802415Z",
         "changes": 1
       },
       "probed": false
@@ -311,7 +311,7 @@
         "codex-desktop"
       ],
       "last_change": {
-        "at": "2026-11-17T17:52:19.903341675Z",
+        "at": "2026-12-01T10:34:06.490802415Z",
         "changes": 1
       },
       "probed": false
@@ -587,7 +587,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-13T07:14:48.993418816Z",
+        "at": "2026-12-01T10:34:06.490802415Z",
         "changes": 1
       },
       "probed": false
@@ -608,7 +608,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-11-13T07:14:48.993418816Z",
+        "at": "2026-12-01T10:34:06.490802415Z",
         "changes": 1
       },
       "probed": false

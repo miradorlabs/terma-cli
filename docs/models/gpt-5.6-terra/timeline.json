@@ -3,6 +3,33 @@
   "id": "gpt-5.6-terra",
   "steps": [
     {
+      "at": "2026-12-01T10:34:06.490802415Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+215 −177 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -86,11 +86,11 @@\n \n ## Quick comparison\n \n-| Model | Input | Cached input | Output |\n-| --- | ---: | ---: | ---: |\n-| GPT-5.6 Terra | $2 | $0.2 | $12 |\n-| GPT-5.6 Sol | $4 | $0.4 | $20 |\n-| GPT-5.4 mini | $0.75 | $0.075 | $4.5 |\n+| Model | Input | Cached input | Cache writes | Output |\n+| --- | ---: | ---: | ---: | ---: |\n+| GPT-5.6 Terra | $2 | $0.2 | - | $12 |\n+| GPT-5.6 Sol | $5 | $0.5 | $6.25 | $30 |\n+| GPT-5.4 mini | $0.75 | $0.075 | - | $4.5 |\n \n ## Snapshots\n \n",
+          "stats": {
+            "added_chars": 215,
+            "removed_chars": 177
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-13T07:14:48.993418816Z",
       "event": "changed",
       "changes": [
