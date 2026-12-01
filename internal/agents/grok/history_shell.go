@@ -13,10 +13,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-const (
-	grokGlobMax   = 4096
-	grokShellDirs = 32
-)
+const grokGlobMax = 4096
 
 var grokPatternFlags = map[string][]string{
 	"find":  {"-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex", "-lname", "-ilname"},
@@ -24,13 +21,15 @@ var grokPatternFlags = map[string][]string{
 	"grep":  {"-e", "--regexp", "--include", "--exclude", "--exclude-dir"},
 	"egrep": {"-e", "--regexp", "--include", "--exclude", "--exclude-dir"},
 	"fgrep": {"-e", "--regexp", "--include", "--exclude", "--exclude-dir"},
+	"sed":   {"-e", "--expression"},
 }
 
-var grokDirFlags = []string{"cd", "pushd", "-C", "--git-dir", "--work-tree", "--directory"}
+var grokDirFlags = []string{"-C", "--directory", "--work-tree", "--git-dir"}
 
 var (
 	grokSchemeURL = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
 	grokEnvName   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	grokFlagName  = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 )
 
 func (r *grokReplay) shellVerdict(t *grokTool, cwd string) grokVerdict {
@@ -50,39 +49,21 @@ func (r *grokReplay) shellVerdict(t *grokTool, cwd string) grokVerdict {
 	if out.CurrentDir != "" {
 		v, _, _ = r.paths.judge(cwd, out.CurrentDir, true, false)
 	}
-	base := cmp.Or(out.CurrentDir, cwd)
-	cmds := shellCommands(*in.Command)
-	bases := append([]string{base, cwd}, r.shellDirs...)
-	for _, cmd := range cmds {
-		for i, word := range cmd {
-			if i == 0 || !slices.Contains(grokDirFlags, cmd[i-1]) {
-				continue
-			}
-			for _, b := range slices.Clone(bases) {
-				if abs, _, ok := r.paths.resolve(b, word); ok && !slices.Contains(bases, abs) {
-					bases = append(bases, abs)
-				}
-			}
-		}
-	}
-	for _, cmd := range cmds {
-		for i, word := range cmd {
-			forced := i > 0 && slices.Contains(grokDirFlags, cmd[i-1])
+	walk := &shellWalk{paths: r.paths}
+	for _, u := range walk.parse(*in.Command, cmp.Or(r.shellDir, cwd)) {
+		extra := append(slices.Clone(u.dirs[1:]), cwd, out.CurrentDir)
+		for i, word := range u.words {
 			for _, tok := range shellOperands(word) {
-				v = max(v, r.tokenVerdict(base, tok, forced))
-				for _, b := range bases[1:] {
-					if b != base && relativeUnder(b, tok) {
-						v = max(v, r.tokenVerdict(b, tok, forced))
+				v = max(v, r.tokenVerdict(u.dirs[0], tok, u.forced[i]))
+				for _, d := range extra {
+					if d != u.dirs[0] && relativeUnder(d, tok) {
+						v = max(v, r.tokenVerdict(d, tok, u.forced[i]))
 					}
 				}
 			}
 		}
 	}
-	for _, b := range bases {
-		if b != "" && !slices.Contains(r.shellDirs, b) && len(r.shellDirs) < grokShellDirs {
-			r.shellDirs = append(r.shellDirs, b)
-		}
-	}
+	r.shellDir = cmp.Or(out.CurrentDir, r.shellDir)
 	tasks := r.taskOf[t.id]
 	if out.Type == "BackgroundTaskStarted" && out.TaskID != "" {
 		tasks = append(tasks, out.TaskID)
@@ -118,13 +99,12 @@ func shellOperands(word string) []string {
 		}
 		return nil
 	case strings.HasPrefix(word, "-"):
-		if len(word) <= 2 {
-			return nil
+		if k, v, ok := strings.Cut(word[1:], "="); ok && grokFlagName.MatchString(k) {
+			return []string{v}
 		}
-		rest := word[2:]
-		out := []string{rest}
-		if i := strings.IndexAny(rest, "/~"); i > 0 {
-			out = append(out, rest[i:])
+		var out []string
+		for i := 2; i <= 4 && i < len(word) && isASCIILetter(word[i-1]); i++ {
+			out = append(out, word[i:])
 		}
 		return out
 	}
@@ -133,6 +113,8 @@ func shellOperands(word string) []string {
 	}
 	return []string{word}
 }
+
+func isASCIILetter(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
 func (r *grokReplay) tokenVerdict(base, tok string, forced bool) grokVerdict {
 	if tok == "" || grokSchemeURL.MatchString(tok) && !strings.HasPrefix(tok, "file://") {
@@ -155,42 +137,6 @@ func (r *grokReplay) tokenVerdict(base, tok string, forced bool) grokVerdict {
 	}
 	v, _, _ := r.paths.judge(base, tok, false, true)
 	return v
-}
-
-func shellCommands(command string) [][]string {
-	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
-	if err != nil {
-		return [][]string{strings.FieldsFunc(command, func(c rune) bool { return strings.ContainsRune(" \t\n;&|<>()`'\"", c) })}
-	}
-	var out [][]string
-	patterns := map[*syntax.Word]bool{}
-	syntax.Walk(file, func(n syntax.Node) bool {
-		switch n := n.(type) {
-		case *syntax.CallExpr:
-			var words []string
-			name, prev, ended := "", "", false
-			for j, w := range n.Args {
-				texts := braceWords(w)
-				if j == 0 && len(texts) > 0 {
-					name = filepath.Base(texts[0])
-				}
-				pattern := j > 0 && !ended && slices.ContainsFunc(texts, func(t string) bool { return patternOperand(name, prev, t) })
-				if pattern {
-					patterns[w], texts = true, []string{""}
-				}
-				ended = ended || len(texts) == 1 && texts[0] == "--"
-				words = append(words, texts...)
-				prev = texts[len(texts)-1]
-			}
-			out = append(out, words)
-		case *syntax.Word:
-			if !patterns[n] {
-				out = append(out, braceWords(n))
-			}
-		}
-		return true
-	})
-	return out
 }
 
 func braceWords(w *syntax.Word) []string {

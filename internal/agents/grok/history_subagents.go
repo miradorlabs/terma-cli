@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
@@ -57,7 +58,9 @@ func (r *grokReplay) spawnVerdict(t *grokTool) grokVerdict {
 	var out struct {
 		WorktreePath string `json:"worktree_path"`
 	}
-	_ = json.Unmarshal(t.input, &in)
+	if len(t.input) > 0 && string(t.input) != "null" && json.Unmarshal(t.input, &in) != nil {
+		return grokTaint
+	}
 	_ = json.Unmarshal(t.output, &out)
 	attrs, child, err := parseSubagentCall(t.output, r.id, t.id)
 	if err != nil {
@@ -129,6 +132,9 @@ func (h *grokHistory) child(id string, hints []string) grokChildVerdict {
 		return grokChildVerdict{}
 	}
 	for _, hint := range hints {
+		if resolved, err := filepath.EvalSymlinks(hint); err == nil && hint != "" {
+			hint = resolved
+		}
 		if hint != "" && !p.workspaceCollected(hint, "", repo) {
 			return grokChildVerdict{}
 		}

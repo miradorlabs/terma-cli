@@ -135,7 +135,7 @@ type grokReplay struct {
 	open       map[string]*grokTool
 	ended      map[string]bool
 	checkpoint int64
-	shellDirs  []string
+	shellDir   string
 	firstAt    int64
 
 	sink *grokSink

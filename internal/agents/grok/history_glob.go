@@ -140,7 +140,7 @@ func globBounded(pattern string) grokGlob {
 
 func eachName(dir string, fn func(string) bool) error {
 	f, err := os.Open(dir)
-	if os.IsNotExist(err) {
+	if absent(err) {
 		return nil
 	}
 	if err != nil {

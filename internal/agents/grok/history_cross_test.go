@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
@@ -321,6 +322,7 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 	}
 	hookruntest.WriteFile(t, g.collected, "a/sub/x.go", "x")
 	hookruntest.WriteFile(t, g.collected, "main.go", "x")
+	hookruntest.WriteFile(t, g.collected, "a/pkg/y.go", "x")
 	for _, tc := range []struct {
 		name, command string
 		content       bool
@@ -332,6 +334,13 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 		{"a glob whose middle part is a file somewhere", "ls */src/*.ts", true},
 		{"cd into the repo", "cd a/sub && cat x.go", true},
 		{"rg with an attached glob", "rg -g'*.go' foo", true},
+		{"a subshell cd then a relative read", "(cd a/sub && cat ../pkg/y.go)", true},
+		{"a test name with slashes", "go test -run=TestA/b/c ./...", true},
+		{"ldflags with a package path", `go build -ldflags="-X github.com/org/repo/pkg.V=1" ./...`, true},
+		{"a sed expression", "sed -e's~/a~/b~g' main.go", true},
+		{"an include path", "cc -Ivendor/include/project main.go", true},
+		{"an attached commit message", "git commit -m'move api/v1 to pkg'", true},
+		{"a long cd chain", strings.Repeat("cd a && cd .. && ", 20) + "ls", true},
 		{"a glob through folders that lack the middle part", "cat */sub/*.go", true},
 		{"a regex operand that names nothing", "grep -rE '^[a-z]+/v1' .", true},
 	} {
@@ -400,6 +409,11 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		{"a path after --", "grep -- -e " + g.excluded + "/file.txt"},
 		{"a dangling link after a wildcard", "cat dd/*/secret.go"},
 		{"an unparseable command", `cat "` + g.excluded + `/file.txt`},
+		{"an attached -C to the parent", "tar -C.. -cf - " + sibling + "/file.txt"},
+		{"--directory= to the parent", "tar --directory=.. -cf - " + sibling + "/file.txt"},
+		{"cd -- to the parent", "(cd -- .. && cat " + sibling + "/file.txt)"},
+		{"cd -P to the parent", "(cd -P .. && cat " + sibling + "/file.txt)"},
+		{"a single-dash flag value into the clone", "go test -coverprofile=ext/cov.out ./..."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l := g.lines(sessA).user("FIRST", 0).
@@ -448,5 +462,45 @@ func TestGrokHistoryRound4Regressions(t *testing.T) {
 	precs := g.mustUpload(sessD)
 	if strings.Contains(sentText(precs), "LATER") || len(named(precs, semconv.TermaSubagentCallEvent)) != 0 {
 		t.Error("a child whose recorded repository is another org's was trusted")
+	}
+}
+
+func TestGrokHistoryShellDirsDoNotLeakAcrossCalls(t *testing.T) {
+	g := newGrokRig(t)
+	l := g.lines(sessA).user("FIRST", 0).
+		tool("call-1", "run_terminal_command", map[string]any{"command": "(cd .. && pwd)"}, map[string]any{"type": "Bash", "current_dir": g.collected, "exit_code": 0, "output": "x"}, "").
+		tool("call-2", "run_terminal_command", map[string]any{"command": "ls * " + filepath.Base(g.excluded)}, map[string]any{"type": "Bash", "current_dir": g.collected, "exit_code": 0, "output": "x"}, "").
+		done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessA, nil, l.out...)
+	if !strings.Contains(sentText(g.mustUpload(sessA)), "LATER") {
+		t.Error("a subshell cd in one call changed how a later call was judged")
+	}
+}
+
+func TestGrokHistoryChildWorkspaceChecks(t *testing.T) {
+	g := newGrokRig(t)
+	other := hookruntest.InitRepo(t)
+	g.pol.Repositories = append(g.pol.Repositories, hookruntest.Admitting(other).Repositories...)
+	spawn := func(parent, child string, input map[string]any) []string {
+		return g.lines(parent).user("FIRST", 0).
+			tool("call-s", toolSpawnSubagent, input, map[string]any{"type": "SubagentCompleted", "subagent_id": child, "output": "CHILD-SAW"}, "").
+			done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1)).out
+	}
+	pdir := g.session(g.collected, sessA, nil, spawn(sessA, sessB, map[string]any{"prompt": "go", "cwd": "../" + filepath.Base(other)})...)
+	g.meta(pdir, sessA, sessB, nil)
+	g.session(other, sessB, map[string]any{"session_kind": "subagent", "git_remotes": []string{g.remote(other)}}, g.lines(sessB).user("go", 0).done(prompt3, usage("m", 1, 1, 1)).out...)
+	recs := g.mustUpload(sessA)
+	if !strings.Contains(sentText(recs), "LATER") || len(named(recs, semconv.TermaSubagentCallEvent)) != 1 {
+		t.Error("a same-team child named by a relative ../ folder was not trusted")
+	}
+
+	g.pol.Mode = config.ModeGlobal
+	pdir = g.session(g.collected, sessC, nil, spawn(sessC, sessD, map[string]any{"prompt": "go"})...)
+	g.meta(pdir, sessC, sessD, nil)
+	g.session(g.none, sessD, map[string]any{"session_kind": "subagent", "git_remotes": []string{"https://github.com/other-org/b.git"}},
+		g.lines(sessD).user("go", 0).done(prompt3, usage("m", 1, 1, 1)).out...)
+	recs = g.mustUpload(sessC)
+	if strings.Contains(sentText(recs), "LATER") || len(named(recs, semconv.TermaSubagentCallEvent)) != 0 {
+		t.Error("a child whose recorded checkout lost its origin was trusted on a global team")
 	}
 }
