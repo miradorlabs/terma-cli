@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,6 +25,8 @@ const (
 	ompNativeSecret = "OMP_PROMPT_SECRET"
 	claudeNative    = "claude prompt repo a"
 	codexNative     = "codex prompt repo b"
+	grokSecretA     = "GROK_PROMPT_SECRET_A"
+	grokSecretB     = "GROK_PROMPT_SECRET_B"
 )
 
 func agentContentSessions(t *testing.T, fx *historyFixture) {
@@ -32,6 +35,7 @@ func agentContentSessions(t *testing.T, fx *historyFixture) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("T3CODE_HOME", filepath.Join(home, ".t3"))
+	t.Setenv("GROK_HOME", filepath.Join(home, ".grok"))
 	old := time.Now().UTC().Add(-4 * time.Hour)
 	stamp := old.Format(time.RFC3339)
 
@@ -80,6 +84,22 @@ func agentContentSessions(t *testing.T, fx *historyFixture) {
 	if err := os.WriteFile(filepath.Join(appData, "jetbox_summaries_proto.pb"), all, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	grokSession(t, home, fx.repoA, "https://github.com/acme/repo-a.git", "01a20a89-0000-7000-8000-00000000000a", grokSecretA, old)
+	grokSession(t, home, fx.repoB, "https://github.com/beta/repo-b.git", "01a20a89-0000-7000-8000-00000000000b", grokSecretB, old)
+}
+
+func grokSession(t *testing.T, home, cwd, remote, id, secret string, old time.Time) {
+	t.Helper()
+	dir := filepath.Join(home, ".grok", "sessions", strings.ReplaceAll(url.QueryEscape(cwd), "+", "%20"), id)
+	at := old.Add(time.Second)
+	line := func(seq int, update string) string {
+		return `{"timestamp":` + strconv.FormatInt(at.Unix(), 10) + `,"timestamp_us":` + strconv.FormatInt(at.UnixMicro()+int64(seq), 10) +
+			`,"method":"session/update","params":{"sessionId":"` + id + `","update":` + update + `,"_meta":{"eventId":"` + id + `-` + strconv.Itoa(seq) + `"}}}`
+	}
+	writeAged(t, filepath.Join(dir, "summary.json"), old, `{"info":{"id":"`+id+`","cwd":`+jsonQuote(cwd)+`},"git_root_dir":`+jsonQuote(cwd)+`,"git_remotes":["`+remote+`"],"session_kind":"headless"}`)
+	writeAged(t, filepath.Join(dir, "updates.jsonl"), old,
+		line(1, `{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"`+secret+`"},"_meta":{"modelId":"grok-4.7","promptIndex":0}}`),
+		line(2, `{"sessionUpdate":"turn_completed","prompt_id":"f2840af0-0251-4173-83ad-3d500b99e591","stop_reason":"end_turn","usage":{"inputTokens":3,"outputTokens":1,"totalTokens":4,"modelCalls":1,"modelUsage":{"grok-4.7-build":{"inputTokens":3,"outputTokens":1,"totalTokens":4,"modelCalls":1,"costUsdTicks":10000}}}}`))
 }
 
 func writeAged(t *testing.T, path string, at time.Time, lines ...string) {
@@ -110,8 +130,8 @@ func (f *historyFixture) sentText() string {
 }
 
 func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T) {
-	everyone := []string{"antigravity", "claude", "codex", "omp"}
-	all := []string{agySecret, codexSecret, ompSecret, ompNativeSecret, claudeNative, codexNative}
+	everyone := []string{"antigravity", "claude", "codex", "grok", "omp"}
+	all := []string{agySecret, codexSecret, ompSecret, ompNativeSecret, claudeNative, codexNative, grokSecretA, grokSecretB}
 	for _, tc := range []struct {
 		name     string
 		selected []string
@@ -121,9 +141,9 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 		want     []string
 	}{
 		{"nothing selected", []string{}, nil, false, 0, nil},
-		{"selected at setup", everyone, nil, false, 4, all},
+		{"selected at setup", everyone, nil, false, 6, all},
 		{"selected only in the active profile, not the one uploading", []string{}, everyone, false, 0, nil},
-		{"nothing selected, global team", []string{}, nil, true, 1, []string{codexSecret, codexNative}},
+		{"nothing selected, global team", []string{}, nil, true, 2, []string{codexSecret, codexNative, grokSecretB}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := newHistoryFixture(t)
@@ -159,7 +179,7 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 			if !strings.Contains(out, `"sent_sessions": `+strconv.Itoa(tc.sent)+`,`) {
 				t.Fatalf("want %d sessions sent, summary:\n%s", tc.sent, out)
 			}
-			if tc.sent < 4 && !strings.Contains(out, `"not_selected"`) {
+			if tc.sent < 6 && !strings.Contains(out, `"not_selected"`) {
 				t.Errorf("no not_selected skip in:\n%s", out)
 			}
 			sent := fx.sentText()
@@ -180,10 +200,12 @@ func TestHistoryReadsOnlyAgentsSupportedHere(t *testing.T) {
 		}
 		return out
 	}
-	if slices.Contains(names("windows"), "antigravity") {
-		t.Errorf("windows reads %v", names("windows"))
-	}
-	if !slices.Contains(names("linux"), "antigravity") {
-		t.Errorf("linux reads %v", names("linux"))
+	for _, agent := range []string{"antigravity", "grok"} {
+		if slices.Contains(names("windows"), agent) {
+			t.Errorf("windows reads %v", names("windows"))
+		}
+		if !slices.Contains(names("linux"), agent) {
+			t.Errorf("linux reads %v", names("linux"))
+		}
 	}
 }

@@ -52,6 +52,7 @@ func runIsolated(m *testing.M) int {
 		"XDG_CONFIG_HOME":             home + "/.config",
 		"CLAUDE_CONFIG_DIR":           home + "/.claude",
 		"CODEX_HOME":                  home + "/.codex",
+		"GROK_HOME":                   home + "/.grok",
 		"TERMA_CONFIG_DIR":            home + "/.config/terma",
 		"TERMA_STATE_DIR":             home + "/.local/state/terma",
 		"GEMINI_CLI_HOME":             home,

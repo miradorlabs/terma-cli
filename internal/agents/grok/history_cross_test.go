@@ -1,0 +1,198 @@
+package grok
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+)
+
+func TestGrokHistoryCrossOrgMatrix(t *testing.T) {
+	g := newGrokRig(t)
+	nested := filepath.Join(g.collected, "vendor", "nested")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(g.excluded, ".git"), filepath.Join(nested, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	g.excluded = nested
+	excludedFile := filepath.Join(nested, "secret.go")
+	if err := os.WriteFile(excludedFile, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name    string
+		tool    string
+		input   map[string]any
+		output  any
+		taint   bool
+		content bool
+	}{
+		{"read in the collected repo", "read_file", map[string]any{"target_file": filepath.Join(g.collected, "file.txt")}, nil, false, true},
+		{"read in a nested excluded clone", "read_file", map[string]any{"target_file": excludedFile}, nil, true, false},
+		{"read a loose file", "read_file", map[string]any{"target_file": filepath.Join(g.none, "file.txt")}, nil, false, false},
+		{"read a deleted /tmp-style file", "read_file", map[string]any{"target_file": filepath.Join(g.none, "gone.md")}, nil, false, false},
+		{"read a deleted folder under home", "read_file", map[string]any{"target_file": filepath.Join(g.home, "orgB", "x", ".env")}, nil, true, false},
+		{"read a deleted feature folder in the repo", "read_file", map[string]any{"target_file": filepath.Join(g.collected, "pkg", "new", "x.go")}, nil, false, false},
+		{"read with no path", "read_file", map[string]any{"limit": 3}, nil, true, false},
+		{"read another user's home", "read_file", map[string]any{"target_file": "~bob/x"}, nil, true, false},
+		{"grep a match in the excluded clone", "grep", map[string]any{"pattern": "x", "path": g.collected}, map[string]any{"type": "GrepSearch", "file_matches": []any{map[string]any{"path": excludedFile}}}, true, false},
+		{"grep with output but no file list", "grep", map[string]any{"pattern": "x"}, map[string]any{"type": "GrepSearch", "stdout": []int{60, 61}}, true, false},
+		{"grep in the repo", "grep", map[string]any{"pattern": "x"}, map[string]any{"type": "GrepSearch", "file_matches": []any{map[string]any{"path": filepath.Join(g.collected, "file.txt")}}}, false, true},
+		{"list a repo holding the excluded clone", "list_dir", map[string]any{"target_directory": g.collected},
+			map[string]any{"type": "ListDir", "Content": map[string]any{"absolute_root_path": g.collected, "content": "- " + g.collected + "/\n  - vendor/\n    - nested/\n      - secret.go\n"}}, true, false},
+		{"git diff a ref", "run_terminal_command", map[string]any{"command": "git diff origin/main && go test -run TestA/sub ./..."}, nil, false, true},
+		{"curl a URL", "run_terminal_command", map[string]any{"command": "curl -s https://example.com/a/b 2>/dev/null"}, nil, false, true},
+		{"cat the excluded clone", "run_terminal_command", map[string]any{"command": `cat "` + excludedFile + `"`}, nil, true, false},
+		{"cd into the excluded clone", "run_terminal_command", map[string]any{"command": "cd vendor/nested && ls"}, nil, true, false},
+		{"git -C the excluded clone", "run_terminal_command", map[string]any{"command": "git -C" + g.excluded + " log"}, nil, true, false},
+		{"glob the excluded clone", "run_terminal_command", map[string]any{"command": "ls " + g.excluded + "/*.go"}, nil, true, false},
+		{"glob a missing folder under home", "run_terminal_command", map[string]any{"command": "cat ~/orgB/*.go"}, nil, true, false},
+		{"shell in a loose folder", "run_terminal_command", map[string]any{"command": "ls"}, map[string]any{"type": "Bash", "current_dir": g.none, "exit_code": 0, "output": "x"}, false, false},
+		{"unreadable shell input", "run_terminal_command", map[string]any{"cmd": 1}, nil, true, false},
+		{"an MCP tool naming the excluded clone", "use_tool", map[string]any{"tool_name": "x", "tool_input": map[string]any{"q": excludedFile}}, nil, true, false},
+		{"an unknown tool naming home", "mystery", map[string]any{"where": "~/orgB/notes"}, nil, true, false},
+		{"output of an unknown task", toolTaskOutput, map[string]any{"task_ids": []string{"t-unknown"}}, map[string]any{"type": "TaskOutput", "Result": map[string]any{"task_id": "t-unknown"}}, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := tc.output
+			if out == nil {
+				out = map[string]any{"type": "Text", "text": "TOOL-OUTPUT"}
+			}
+			l := g.lines(sessA).user("FIRST-PROMPT", 0).
+				tool("call-0", "read_file", map[string]any{"target_file": filepath.Join(g.collected, "file.txt")}, map[string]any{"type": "ReadFile", "FileContent": map[string]any{"content": "EARLIER-OUTPUT"}}, "").
+				tool("call-1", tc.tool, tc.input, out, "").reply("FIRST-REPLY").done(prompt1, usage("grok-4.7-build", 3, 1, 1)).
+				user("LATER-PROMPT", 0).reply("LATER-REPLY").done(prompt2, usage("grok-4.7-build", 3, 1, 1))
+			g.session(g.collected, sessA, nil, l.out...)
+			recs := g.mustUpload(sessA)
+			text := sentText(recs)
+			for _, s := range []string{"FIRST-PROMPT", "LATER-PROMPT", "FIRST-REPLY", "LATER-REPLY", "EARLIER-OUTPUT", "TITLE-"} {
+				if strings.Contains(text, s) == tc.taint {
+					t.Errorf("%s sent = %v with taint %v", s, strings.Contains(text, s), tc.taint)
+				}
+			}
+			if got := strings.Contains(text, "TOOL-OUTPUT"); tc.output == nil && got != tc.content {
+				t.Errorf("tool content sent = %v, want %v", got, tc.content)
+			}
+			if strings.Contains(text, "secret.go") && tc.taint {
+				t.Error("the excluded file's name left")
+			}
+			if len(named(recs, "grok_code.api_request")) != 2 || len(named(recs, "grok_code.tool_result")) != 2 {
+				t.Error("metadata records were dropped")
+			}
+		})
+	}
+}
+
+func TestGrokHistorySkipsAWorkspaceThatIsNotCollected(t *testing.T) {
+	g := newGrokRig(t)
+	l := g.lines(sessA).user("p", 0).done(prompt1, usage("m", 1, 1, 1))
+	gone := filepath.Join(g.excluded, "worktrees", "gone")
+	g.session(gone, sessA, map[string]any{"git_remotes": []string{g.remote(g.collected)}}, l.out...)
+	g.session(g.excluded, sessB, nil, g.lines(sessB).user("p", 0).done(prompt1, usage("m", 1, 1, 1)).out...)
+	for _, id := range []string{sessA, sessB} {
+		if recs := g.mustUpload(id); len(recs) != 0 {
+			t.Errorf("%s sent %d records", id, len(recs))
+		}
+		if n, _ := g.count(id); n == 0 {
+			t.Errorf("planning counted nothing for %s", id)
+		}
+	}
+	if recs, _ := g.readWith(sessA, agents.HistoryReadOptions{IncludeSupplemental: true}); len(recs) != 0 {
+		t.Error("no routing sent records")
+	}
+}
+
+func TestGrokHistorySubagents(t *testing.T) {
+	g := newGrokRig(t)
+	spawn := func(child string) map[string]any {
+		return map[string]any{"type": "Text", "text": "Subagent started in background.\nsubagent_id: " + child + "\nmore"}
+	}
+	parent := g.lines(sessA).user("PARENT-PROMPT", 0).
+		tool("call-x", "read_file", map[string]any{"target_file": filepath.Join(g.excluded, "file.txt")}, nil, "").
+		tool("call-s", toolSpawnSubagent, map[string]any{"prompt": "EXCERPT"}, spawn(sessB), "").
+		add(map[string]any{"sessionUpdate": "subagent_spawned", "child_session_id": sessB, "subagent_type": "general-purpose"}).
+		tool("call-t", toolSpawnSubagent, map[string]any{"prompt": "go"}, spawn(sessC), "").
+		add(map[string]any{"sessionUpdate": "subagent_spawned", "child_session_id": sessC}).
+		done(prompt1, usage("grok-4.7-build", 3, 1, 1)).
+		add(map[string]any{"sessionUpdate": "subagent_finished", "child_session_id": sessB, "status": "cancelled", "duration_ms": 30})
+	pdir := g.session(g.collected, sessA, nil, parent.out...)
+	g.meta(pdir, sessA, sessB, nil)
+	g.meta(pdir, sessA, sessC, map[string]any{"child_cwd": g.excluded})
+	g.session(g.collected, sessB, map[string]any{"session_kind": "subagent", "agent_name": "general-purpose"},
+		g.lines(sessB).user("EXCERPT", 0).reply("CHILD-REPLY").done(prompt2, usage("grok-4.7-build", 2, 1, 1)).out...)
+	g.session(g.excluded, sessC, map[string]any{"session_kind": "subagent"}, g.lines(sessC).user("OTHER", 0).done(prompt3, usage("m", 1, 1, 1)).out...)
+	g.session(g.collected, sessD, map[string]any{"session_kind": "subagent"}, g.lines(sessD).user("ORPHAN", 0).out...)
+	files := g.discover()
+	if _, ok := files[sessD]; ok {
+		t.Error("a subagent whose parent is gone was discovered")
+	}
+	if f := files[sessB]; f.ParentSessionID != sessA || f.OneWayParent {
+		t.Fatalf("child = %+v", f)
+	}
+	child := g.mustUpload(sessB)
+	text := sentText(child)
+	if strings.Contains(text, "EXCERPT") || strings.Contains(text, "CHILD-REPLY") {
+		t.Error("a child launched after its parent read another team's file sent content")
+	}
+	start := named(child, semconv.TermaSessionStartEvent)
+	if len(start) != 1 || start[0].str(semconv.TermaSessionParentIDKey) != sessA || start[0].str(semconv.GenAIAgentNameKey) != "general-purpose" {
+		t.Errorf("start = %+v", start)
+	}
+	if u := named(child, semconv.TermaUserMessageEvent); len(u) != 1 || u[0].str(semconv.GenAIAgentNameKey) != "general-purpose" {
+		t.Errorf("child prompt = %+v", u)
+	}
+	for _, r := range child {
+		if r.native && r.str(semconv.TermaSessionParentIDKey) != sessA {
+			t.Errorf("%s lacks the parent link", r.name)
+		}
+	}
+	if recs, _ := g.readWith(sessB, agents.HistoryReadOptions{IncludeSupplemental: true, RoutesWith: policyRoutes(g.pol), ParentPresent: func(string) bool { return false }}); len(recs) != 0 {
+		t.Error("a child was sent before its parent")
+	}
+	if recs := g.mustUpload(sessC); len(recs) != 0 {
+		t.Error("a child in another team's checkout was sent")
+	}
+	recs := g.mustUpload(sessA)
+	calls := named(recs, semconv.TermaSubagentCallEvent)
+	if len(calls) != 1 || calls[0].str(semconv.TermaAgentIDKey) != sessB || calls[0].str(semconv.TermaOperationStatusKey) != "async_launched" {
+		t.Errorf("subagent calls = %+v", calls)
+	}
+	ends := named(recs, semconv.TermaSubagentEndEvent)
+	if len(ends) != 1 || ends[0].str(semconv.TermaOperationStatusKey) != "aborted" {
+		t.Errorf("subagent ends = %+v", ends)
+	}
+	if strings.Contains(sentText(recs), "PARENT-PROMPT") {
+		t.Error("the parent's prompt left after it read another team's file")
+	}
+}
+
+func TestGrokHistoryTaintsAParentThroughItsChild(t *testing.T) {
+	g := newGrokRig(t)
+	parent := g.lines(sessA).user("PARENT-PROMPT", 0).
+		tool("call-s", toolSpawnSubagent, map[string]any{"prompt": "go"}, map[string]any{"type": "SubagentCompleted", "subagent_id": sessB, "subagent_type": "explore", "duration_ms": 5, "output": "CHILD-SAW"}, "").
+		reply("PARENT-REPLY").done(prompt1, usage("m", 1, 1, 1))
+	pdir := g.session(g.collected, sessA, nil, parent.out...)
+	g.meta(pdir, sessA, sessB, nil)
+	grand := g.lines(sessB).user("go", 0).
+		tool("call-g", "read_file", map[string]any{"target_file": filepath.Join(g.excluded, "file.txt")}, nil, "").done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessB, map[string]any{"session_kind": "subagent"}, grand.out...)
+	recs := g.mustUpload(sessA)
+	text := sentText(recs)
+	if strings.Contains(text, "CHILD-SAW") || strings.Contains(text, "PARENT-REPLY") {
+		t.Error("a parent whose child read another team's file sent content")
+	}
+	if calls := named(recs, semconv.TermaSubagentCallEvent); len(calls) != 1 || calls[0].str(semconv.GenAIAgentNameKey) != "explore" {
+		t.Errorf("a same-team child's call was dropped: %+v", calls)
+	}
+	if err := os.Remove(filepath.Join(g.sessions, groupName(g.collected), sessB, grokUpdatesName)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(sentText(g.mustUpload(sessA)), "PARENT-REPLY") {
+		t.Error("a parent whose child transcript is missing sent content")
+	}
+}
