@@ -63,7 +63,7 @@ judge:
 		}
 		for _, dir := range u.dirs {
 			for _, op := range shellOperands(u.word) {
-				if u.over && (u.forced && !pathLike(op.text) || relativeWord(op.text)) {
+				if u.over && op.text != "" && !pathLike(op.text) && !grokSchemeURL.MatchString(op.text) {
 					v = grokTaint
 					break judge
 				}
@@ -91,10 +91,6 @@ judge:
 		r.tasks[id] = max(r.tasks[id], v)
 	}
 	return v
-}
-
-func relativeWord(word string) bool {
-	return word != "" && !pathLike(word) && !grokSchemeURL.MatchString(word) && strings.ContainsAny(word, "/.*?[")
 }
 
 func (r *grokReplay) softPresent(dir, tok string) bool {

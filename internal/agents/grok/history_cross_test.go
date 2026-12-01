@@ -323,6 +323,7 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 	hookruntest.WriteFile(t, g.collected, "a/sub/x.go", "x")
 	hookruntest.WriteFile(t, g.collected, "main.go", "x")
 	hookruntest.WriteFile(t, g.collected, "a/pkg/y.go", "x")
+	hookruntest.WriteFile(t, g.collected, "Makefile", "x")
 	if err := os.MkdirAll(filepath.Join(g.collected, "t2"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -355,6 +356,9 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 		{"a background cd", "{ cd a; } & cat main.go", true},
 		{"a guarded cd then a parent glob", "test -d a && cd a && ls ../*", true},
 		{"grep context lines", "grep -C 3 foo main.go", true},
+		{"make -f a parent Makefile then -C", "make -f ../Makefile -C a", true},
+		{"pushd after an exit", "exit 1 && pushd .. && cat x", true},
+		{"an else branch that exits, then a parent file", "if [ -d a ]; then cd a; else exit 1; fi; cat ../main.go", true},
 		{"cd or exit, then a parent file", "cd a || exit 1; cat ../main.go", true},
 		{"go -C into a folder, then a parent file", "go -C a test ../main.go", true},
 		{"a while loop that cds in its condition", "while test -d a && cd a; do ls ../*; done", true},
@@ -422,6 +426,7 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		arms += "k" + strconv.Itoa(i) + ") cd c" + strconv.Itoa(i) + ";; "
 	}
 	link(filepath.Join(g.excluded, "file.txt"), "c9/config.json")
+	link(filepath.Join(g.excluded, "file.txt"), "build/bundle.tar")
 	link(filepath.Join(g.none, "gone"), "dd/x")
 	hookruntest.WriteFile(t, g.collected, "b/file.txt", "x")
 	sibling := filepath.Base(g.excluded)
@@ -464,6 +469,11 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		{"env -- before make -C", "env -- make -C build -f shared/rules.mk"},
 		{"env -C before make", "env -C build make -f shared/rules.mk"},
 		{"make -f before -C", "make -f shared/rules.mk -C build"},
+		{"make --file= before -C", "make --file=shared/rules.mk -C build"},
+		{"env -C then a tar archive", "env -C build tar -tf bundle.tar"},
+		{"timeout before a bundled tar -C", "timeout 60 tar -xzvC .. -f x.tgz " + sibling + "/file.txt"},
+		{"go -C= into a folder", "go -C=build test ./shared/x_test.go"},
+		{"more folders than the cap, then an extensionless name", "case x in " + arms + "esac; cat README"},
 		{"nine folders, then a bare file name", "case x in a) cd c1;; b) cd c2;; c) cd c3;; d) cd c4;; e) cd c5;; f) cd c6;; g) cd c7;; h) cd c8;; *) cd c9;; esac; cat config.json"},
 		{"more folders than the cap, then a bare file name", "case x in " + arms + "esac; cat settings.json"},
 		{"more folders than the cap, then a glob", "case x in " + arms + "esac; cat *"},
@@ -477,6 +487,8 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		{"a read in an until condition", "until cat " + sibling + "/file.txt; do cd ..; done"},
 		{"a read after a failed cd", "cd build || cat ext/file.txt"},
 		{"a read after a failed builtin cd", "builtin cd build || cat ext/file.txt"},
+		{"a read after a failed command -- cd", "command -- cd build || cat ext/file.txt"},
+		{"a read after a top-level return", "return 1; cat ext/file.txt"},
 		{"a bundled tar -C", "tar -xzvC .. -f x.tgz " + sibling + "/file.txt"},
 		{"a nine-arm case ending in cd", "case z in a) ;; b) ;; c) ;; d) ;; e) ;; f) ;; g) ;; h) ;; *) cd .. ;; esac; cat " + sibling + "/file.txt"},
 		{"cd inside if, read after fi", "if true; then cd ..; fi; cat " + sibling + "/file.txt"},

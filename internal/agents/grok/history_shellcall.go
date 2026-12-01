@@ -3,37 +3,44 @@ package grok
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
 )
 
-var grokCommandWrappers = []string{"builtin", "command", "env", "sudo", "nohup", "exec", "nice"}
+var grokCommandWrappers = []string{"builtin", "command", "env", "sudo", "nohup", "exec", "nice", "timeout"}
 
 var grokWrapperArgs = map[string][]string{
-	"env":  {"-C", "--chdir", "-u", "--unset", "-S", "--split-string"},
-	"exec": {"-a"},
-	"sudo": {"-u", "--user", "-g", "--group", "-D", "--chdir", "-h", "--host", "-p", "--prompt", "-C", "--close-from", "-r", "--role", "-t", "--type", "-U", "--other-user", "-T", "--command-timeout"},
-	"nice": {"-n", "--adjustment"},
+	"env":     {"-C", "--chdir", "-u", "--unset", "-S", "--split-string"},
+	"exec":    {"-a"},
+	"sudo":    {"-u", "--user", "-g", "--group", "-D", "--chdir", "-h", "--host", "-p", "--prompt", "-C", "--close-from", "-r", "--role", "-t", "--type", "-U", "--other-user", "-T", "--command-timeout"},
+	"nice":    {"-n", "--adjustment"},
+	"timeout": {"-k", "--kill-after", "-s", "--signal"},
 }
+
+var grokDuration = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?[smhd]?$`)
 
 func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 	w.assigns(c.Assigns, st)
 	if len(c.Args) == 0 {
 		return st
 	}
-	cst, dirs := st, st.dirs
+	cst, dirs, start := st, st.dirs, st.dirs
 	var operands, makeWords []string
 	name, prev, nameAt, ended, back := "", "", 0, false, false
 	for j, arg := range c.Args {
+		if w.truncated {
+			break
+		}
 		w.substs(arg, st)
 		texts := braceWords(arg)
 		wrapper := j > nameAt && slices.Contains(grokCommandWrappers, name)
-		wrapArg := wrapper && slices.Contains(grokWrapperArgs[name], prev)
+		wrapArg := wrapper && (slices.Contains(grokWrapperArgs[name], prev) || name == "timeout" && grokDuration.MatchString(texts[0]))
 		switch {
 		case j == 0, wrapper && !wrapArg && (ended || !strings.HasPrefix(texts[0], "-")) && !strings.Contains(texts[0], "="):
-			name, nameAt, operands, ended = filepath.Base(texts[0]), j, nil, false
+			name, nameAt, operands, ended, start = filepath.Base(texts[0]), j, nil, false, dirs
 		case ended:
 			for _, t := range texts {
 				if strings.HasPrefix(t, "-") && slices.ContainsFunc(dirs, func(d string) bool { _, err := os.Lstat(filepath.Join(d, t)); return err == nil }) {
@@ -55,11 +62,13 @@ func (w *shellWalk) call(c *syntax.CallExpr, st shellState) shellState {
 			back = back || after && t == "-"
 			at := dirs
 			if archive || name == "tar" && isFlag && (strings.HasPrefix(t, "--file=") || !strings.HasPrefix(t, "--") && strings.Contains(t, "f")) {
-				at = st.dirs
+				at = start
 			}
-			w.add(cst, at, t, dirArg || after && !isFlag && (name == "cd" || name == "pushd"))
-			if name == "make" && after && !isFlag && !dirArg {
+			_, attached := attachedDir(flags, t)
+			if name == "make" && after && !dirArg && !attached {
 				makeWords = append(makeWords, t)
+			} else {
+				w.add(cst, at, t, dirArg || after && !isFlag && (name == "cd" || name == "pushd"))
 			}
 			if dirArg {
 				dirs = w.shift(&cst, dirs, t, exact)
@@ -108,30 +117,36 @@ func tarBundle(t string) bool {
 }
 
 func (w *shellWalk) chdir(name string, operands []string, back bool, st shellState) shellState {
+	if len(st.dirs) == 0 {
+		return st
+	}
 	switch name {
 	case "cd", "pushd":
-		next := st.dirs
+		next, moved := st.dirs, true
 		switch {
 		case back:
 			if st.prev != "" {
 				next = []string{st.prev}
 			}
 		case len(operands) > 0:
-			next = w.move(st.dirs, operands[0])
+			next, moved = w.moveChecked(st.dirs, operands[0])
 		case name == "pushd" && len(st.stack) > 0:
 			st.stack = slices.Clone(st.stack)
 			top := st.stack[len(st.stack)-1]
 			st.stack[len(st.stack)-1] = st.dirs[0]
 			next = []string{top}
 		case name == "cd" && w.paths.home != "":
-			next = w.move(st.dirs, w.paths.home)
+			next, moved = w.moveChecked(st.dirs, w.paths.home)
+		default:
+			moved = false
+		}
+		if !moved {
+			return st
 		}
 		if name == "pushd" && len(operands) > 0 {
 			st.stack = append(slices.Clone(st.stack), st.dirs[0])
 		}
-		if !slices.Equal(next, st.dirs) {
-			st.prev, st.dirs = st.dirs[0], next
-		}
+		st.prev, st.dirs = st.dirs[0], next
 	case "popd":
 		if n := len(st.stack); n > 0 {
 			st.prev, st.dirs, st.stack = st.dirs[0], []string{st.stack[n-1]}, slices.Clone(st.stack[:n-1])
@@ -140,14 +155,31 @@ func (w *shellWalk) chdir(name string, operands []string, back bool, st shellSta
 	return st
 }
 
+func (w *shellWalk) moveChecked(dirs []string, target string) ([]string, bool) {
+	next := w.move(dirs, target)
+	for i, d := range dirs {
+		if i < len(next) && next[i] != d {
+			return next, true
+		}
+	}
+	for _, d := range dirs {
+		if abs, _, ok := w.paths.resolve(d, target); ok {
+			if info, err := os.Stat(abs); err == nil && info.IsDir() {
+				return next, true
+			}
+		}
+	}
+	return next, false
+}
+
 func attachedDir(flags []string, t string) (string, bool) {
 	for _, flag := range flags {
 		if strings.HasPrefix(flag, "--") {
 			if v, ok := strings.CutPrefix(t, flag+"="); ok && v != "" {
 				return v, true
 			}
-		} else if v, ok := strings.CutPrefix(t, flag); ok && v != "" {
-			return v, true
+		} else if v, ok := strings.CutPrefix(t, flag); ok && strings.TrimPrefix(v, "=") != "" {
+			return strings.TrimPrefix(v, "="), true
 		}
 	}
 	return "", false

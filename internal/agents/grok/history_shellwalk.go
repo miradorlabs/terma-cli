@@ -105,7 +105,7 @@ func (w *shellWalk) stmts(list []*syntax.Stmt, st shellState) shellState {
 }
 
 func (w *shellWalk) stmt(s *syntax.Stmt, st shellState) shellState {
-	if s == nil || w.truncated {
+	if s == nil || w.truncated || len(st.dirs) == 0 {
 		return st
 	}
 	for _, rd := range s.Redirs {
@@ -120,7 +120,11 @@ func (w *shellWalk) stmt(s *syntax.Stmt, st shellState) shellState {
 		w.cmd(s.Cmd, st.scoped())
 		return st
 	}
-	return w.cmd(s.Cmd, st)
+	end := w.cmd(s.Cmd, st)
+	if exits(s) {
+		return shellState{}
+	}
+	return end
 }
 
 func (w *shellWalk) cmd(cmd syntax.Command, st shellState) shellState {
@@ -230,26 +234,26 @@ func (w *shellWalk) sides(list []*syntax.Stmt, st shellState) (ok, fail shellSta
 }
 
 func exits(s *syntax.Stmt) bool {
-	call, isCall := s.Cmd.(*syntax.CallExpr)
-	if !isCall || len(call.Args) == 0 || s.Background {
-		return false
-	}
-	name := call.Args[0].Lit()
-	return name == "exit" || name == "return"
+	return commandName(s) == "exit"
 }
 
 func movesDir(s *syntax.Stmt) bool {
+	name := commandName(s)
+	return name == "cd" || name == "pushd" || name == "popd"
+}
+
+func commandName(s *syntax.Stmt) string {
 	call, isCall := s.Cmd.(*syntax.CallExpr)
-	if !isCall || len(call.Args) == 0 || s.Background {
-		return false
+	if !isCall || s.Background {
+		return ""
 	}
 	for _, arg := range call.Args {
 		name := arg.Lit()
-		if !slices.Contains(grokCommandWrappers, name) {
-			return name == "cd" || name == "pushd" || name == "popd"
+		if !slices.Contains(grokCommandWrappers, name) && !strings.HasPrefix(name, "-") {
+			return name
 		}
 	}
-	return false
+	return ""
 }
 
 func (w *shellWalk) loop(cond, do []*syntax.Stmt, until bool, st shellState) shellState {
