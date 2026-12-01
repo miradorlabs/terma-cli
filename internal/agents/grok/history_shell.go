@@ -49,11 +49,22 @@ func (r *grokReplay) shellVerdict(t *grokTool, cwd string) grokVerdict {
 	}
 	walk := &shellWalk{paths: r.paths}
 	var units []shellUnit
+	final := shellState{}
 	if v != grokTaint {
-		units = walk.parse(*in.Command, cmp.Or(r.shellDir, cwd), r.shellPrev)
+		units, final = walk.parse(*in.Command, cmp.Or(r.shellDir, cwd), r.shellPrev)
+	}
+	if walk.truncated {
+		v = grokTaint
 	}
 judge:
 	for _, u := range units {
+		if v == grokTaint {
+			break
+		}
+		if u.over && relativeWord(u.word) {
+			v = grokTaint
+			break
+		}
 		for _, dir := range u.dirs {
 			for _, op := range shellOperands(u.word) {
 				if !op.soft || r.softPresent(dir, op.text) {
@@ -65,9 +76,13 @@ judge:
 			}
 		}
 	}
-	if out.CurrentDir != "" && out.CurrentDir != r.shellDir {
-		r.shellPrev, r.shellDir = cmp.Or(r.shellDir, cwd), out.CurrentDir
+	switch {
+	case final.prev != "":
+		r.shellPrev = final.prev
+	case out.CurrentDir != "" && out.CurrentDir != r.shellDir:
+		r.shellPrev = cmp.Or(r.shellDir, cwd)
 	}
+	r.shellDir = cmp.Or(out.CurrentDir, r.shellDir)
 	tasks := r.taskOf[t.id]
 	if out.Type == "BackgroundTaskStarted" && out.TaskID != "" {
 		tasks = append(tasks, out.TaskID)
@@ -76,6 +91,10 @@ judge:
 		r.tasks[id] = max(r.tasks[id], v)
 	}
 	return v
+}
+
+func relativeWord(word string) bool {
+	return word != "" && !pathLike(word) && !strings.HasPrefix(word, "-") && (strings.Contains(word, "/") || word == "." || word == "..")
 }
 
 func (r *grokReplay) softPresent(dir, tok string) bool {

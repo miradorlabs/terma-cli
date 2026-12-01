@@ -347,6 +347,13 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 		{"a glob before cd to the parent", "ls * && cd ..", true},
 		{"a huge brace expansion", "echo {1..20000}", true},
 		{"a background cd", "{ cd a; } & cat main.go", true},
+		{"a guarded cd then a parent glob", "test -d a && cd a && ls ../*", true},
+		{"grep context lines", "grep -C 3 foo main.go", true},
+		{"mkdir, cd, then a parent file", "mkdir -p a && cd a && cat ../main.go", true},
+		{"cd to the parent and back, then a glob", "cd .. && cd " + g.collected + " && ls *", true},
+		{"if and else both cd, then a parent file", "if [ -d a ]; then cd a; else cd a; fi; cat ../main.go", true},
+		{"a guarded cd into build then cmake", "if [ -d a ]; then cd a; fi; cmake .. && make", true},
+		{"a loop over folders", "for d in */; do cd \"$d\"; git status; cd ..; done", true},
 		{"a very long flag word", "curl -d" + strings.Repeat("a", 60000) + " https://example.com", true},
 		{"an attached commit message", "git commit -m'move api/v1 to pkg'", true},
 		{"a long cd chain", strings.Repeat("cd a && cd .. && ", 20) + "ls", true},
@@ -395,6 +402,8 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 	link(filepath.Join(g.excluded, "file.txt"), "d3/zz_secret.txt")
 	link(g.excluded, "z")
 	link(g.excluded, "ext")
+	link(g.excluded, "archives")
+	link(g.excluded, "build/shared")
 	link(filepath.Join(g.none, "gone"), "dd/x")
 	hookruntest.WriteFile(t, g.collected, "b/file.txt", "x")
 	sibling := filepath.Base(g.excluded)
@@ -432,6 +441,14 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		{"a parameter default naming the clone", `cat "${X:-` + g.excluded + `/file.txt}"`},
 		{"a forwarded flag value after --", "cargo run -- --config=" + g.excluded + "/file.txt"},
 		{"a bundled flag with a glob into the clone", "cat -n" + g.excluded + "/*.txt"},
+		{"a tar archive read from the starting folder", "tar -C build -xOf archives/input.tar"},
+		{"env before make -C", "env CI=1 make -C build -f shared/rules.mk"},
+		{"go -C to the parent", "go -C .. vet ./" + sibling + "/..."},
+		{"pnpm -C to the parent", "pnpm -C .. exec cat " + sibling + "/file.txt"},
+		{"a read in an until condition", "until cat " + sibling + "/file.txt; do cd ..; done"},
+		{"a read after a failed cd", "cd build || cat ext/file.txt"},
+		{"a bundled tar -C", "tar -xzvC .. -f x.tgz " + sibling + "/file.txt"},
+		{"a nine-arm case ending in cd", "case z in a) ;; b) ;; c) ;; d) ;; e) ;; f) ;; g) ;; h) ;; *) cd .. ;; esac; cat " + sibling + "/file.txt"},
 		{"cd inside if, read after fi", "if true; then cd ..; fi; cat " + sibling + "/file.txt"},
 		{"cd inside for, read after done", "for d in x; do cd ..; done; cat " + sibling + "/file.txt"},
 		{"cd inside while, read after done", "while true; do cd ..; break; done; cat " + sibling + "/file.txt"},
@@ -549,13 +566,12 @@ func TestGrokHistoryStringPatternsAreNotGlobs(t *testing.T) {
 
 func TestGrokHistoryCdDashAcrossCalls(t *testing.T) {
 	g := newGrokRig(t)
-	parent, sibling := filepath.Dir(g.collected), filepath.Base(g.excluded)
+	sibling := filepath.Base(g.excluded)
 	bash := func(dir string) map[string]any {
 		return map[string]any{"type": "Bash", "current_dir": dir, "exit_code": 0, "output": "x"}
 	}
 	l := g.lines(sessA).user("FIRST", 0).
-		tool("call-1", "run_terminal_command", map[string]any{"command": "cd .."}, bash(parent), "").
-		tool("call-2", "run_terminal_command", map[string]any{"command": "cd " + g.collected}, bash(g.collected), "").
+		tool("call-1", "run_terminal_command", map[string]any{"command": "cd .. && cd " + g.collected}, bash(g.collected), "").
 		tool("call-3", "run_terminal_command", map[string]any{"command": "cd - && cat " + sibling + "/file.txt && cd " + g.collected}, bash(g.collected), "").
 		done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
 	g.session(g.collected, sessA, nil, l.out...)

@@ -71,7 +71,11 @@ func (r *grokReplay) spawnVerdict(t *grokTool) grokVerdict {
 		return v
 	}
 	hintCwd := in.Cwd
-	if abs, _, ok := r.paths.resolve(r.summary.Info.Cwd, in.Cwd); ok && in.Cwd != "" {
+	if in.Cwd != "" {
+		abs, _, ok := r.paths.resolve(r.summary.Info.Cwd, in.Cwd)
+		if !ok {
+			return grokTaint
+		}
 		hintCwd = abs
 	}
 	r.tasks[child] = grokAllow
