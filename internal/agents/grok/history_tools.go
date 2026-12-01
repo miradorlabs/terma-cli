@@ -130,6 +130,9 @@ func (r *grokReplay) searchVerdict(t *grokTool, cwd string) grokVerdict {
 		pv, _, abs := r.paths.judge(cwd, path, true, false)
 		v, base = max(v, pv), cmp.Or(base, abs)
 	}
+	if info, err := os.Stat(base); err == nil && !info.IsDir() {
+		base = filepath.Dir(base)
+	}
 	if v == grokTaint || len(t.output) == 0 || string(t.output) == "null" {
 		return v
 	}
@@ -283,8 +286,10 @@ func (r *grokReplay) taskVerdict(t *grokTool) grokVerdict {
 	for _, id := range ids {
 		tv, known := r.tasks[id]
 		if !known {
-			cv := r.childOf(id, nil)
-			tv = cv.verdict()
+			tv = grokTaint
+			if r.linkedChild(id) {
+				tv = r.childOf(id, nil).verdict()
+			}
 		}
 		v = max(v, tv)
 	}

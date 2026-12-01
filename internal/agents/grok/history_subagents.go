@@ -36,7 +36,18 @@ func (r *grokReplay) sameTeamChild(id string) bool {
 	if r.mode == grokCount {
 		return true
 	}
-	return r.childOf(id, nil).sameTeam
+	return r.linkedChild(id) && r.childOf(id, nil).sameTeam
+}
+
+func (r *grokReplay) linkedChild(id string) bool {
+	if _, launched := r.tasks[id]; launched {
+		return true
+	}
+	if r.dir == nil {
+		return false
+	}
+	_, ok := childMeta(r.dir, r.id, id)
+	return ok
 }
 
 func (r *grokReplay) spawnVerdict(t *grokTool) grokVerdict {
@@ -56,7 +67,12 @@ func (r *grokReplay) spawnVerdict(t *grokTool) grokVerdict {
 		v, _, _ := r.paths.judge(r.summary.Info.Cwd, in.Cwd, true, false)
 		return v
 	}
-	cv := r.childOf(child, []string{in.Cwd, out.WorktreePath})
+	hintCwd := in.Cwd
+	if abs, _, ok := r.paths.resolve(r.summary.Info.Cwd, in.Cwd); ok && in.Cwd != "" {
+		hintCwd = abs
+	}
+	r.tasks[child] = grokAllow
+	cv := r.childOf(child, []string{hintCwd, out.WorktreePath})
 	t.child, t.childVerdict, t.childCallAttrs = child, cv, attrs
 	r.tasks[child] = cv.verdict()
 	return cv.verdict()

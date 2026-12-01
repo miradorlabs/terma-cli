@@ -329,6 +329,9 @@ func TestGrokHistoryOrdinaryGlobsKeepContent(t *testing.T) {
 		{"rg with a glob flag", "rg -g '!**/dist/*' --glob=*.go foo", true},
 		{"grep with an include flag", "grep -r --include='*.go' -e 'a[b' .", true},
 		{"a glob in the working folder", "cat *.go", true},
+		{"a glob whose middle part is a file somewhere", "ls */src/*.ts", true},
+		{"cd into the repo", "cd a/sub && cat x.go", true},
+		{"rg with an attached glob", "rg -g'*.go' foo", true},
 		{"a glob through folders that lack the middle part", "cat */sub/*.go", true},
 		{"a regex operand that names nothing", "grep -rE '^[a-z]+/v1' .", true},
 	} {
@@ -372,6 +375,11 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 	}
 	link(filepath.Join(g.excluded, "file.txt"), "d2/secret.txt")
 	link(filepath.Join(g.excluded, "file.txt"), "d3/zz_secret.txt")
+	link(g.excluded, "z")
+	link(g.excluded, "ext")
+	link(filepath.Join(g.none, "gone"), "dd/x")
+	hookruntest.WriteFile(t, g.collected, "b/file.txt", "x")
+	sibling := filepath.Base(g.excluded)
 	for _, tc := range []struct{ name, command string }{
 		{"probe A: a deleted leaf in a bracket folder", "cat '[team]/missing.txt'"},
 		{"probe B: a quoted bracket folder then a glob", "cat '[team]'/*.go"},
@@ -380,6 +388,18 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 		{"probe D: an overflowing two-level glob", "cat od/*/*"},
 		{"an overflowing one-folder glob", "cat d1/*"},
 		{"a link past the 256th entry", "cat d3/*"},
+		{"a negated bracket glob", "cat [!b]/file.txt"},
+		{"cd to the parent, then a sibling checkout", "cd .. && cat " + sibling + "/file.txt"},
+		{"a subshell cd", "(cd .. && head " + sibling + "/file.txt)"},
+		{"pushd to the parent", "pushd .. && cat " + sibling + "/file.txt && popd"},
+		{"tar -C the parent", "tar -C .. -cf - " + sibling + "/file.txt"},
+		{"a brace word naming the other checkout", "cat {" + g.excluded + "/file.txt,README}"},
+		{"a relative brace word", "cat {../" + sibling + "/file.txt,README}"},
+		{"an attached relative -C", "make -Cext"},
+		{"an attached path in combined flags", "tar -xf" + g.excluded + "/file.txt"},
+		{"a path after --", "grep -- -e " + g.excluded + "/file.txt"},
+		{"a dangling link after a wildcard", "cat dd/*/secret.go"},
+		{"an unparseable command", `cat "` + g.excluded + `/file.txt`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l := g.lines(sessA).user("FIRST", 0).
@@ -393,5 +413,40 @@ func TestGrokHistoryE2EGlobProbes(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestGrokHistoryRound4Regressions(t *testing.T) {
+	g := newGrokRig(t)
+	hookruntest.WriteFile(t, g.collected, "main.go", "x")
+	grep := g.lines(sessA).user("FIRST", 0).
+		tool("call-g", "grep", map[string]any{"pattern": "x", "path": "main.go"}, map[string]any{"type": "GrepSearch", "file_matches": []any{map[string]any{"path": "main.go"}}}, "").
+		done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessA, nil, grep.out...)
+	if text := sentText(g.mustUpload(sessA)); !strings.Contains(text, "LATER") {
+		t.Error("grep on one file in the repo switched the session to metadata only")
+	}
+
+	g.session(g.collected, sessC, map[string]any{"session_kind": "subagent"}, g.lines(sessC).user("CLEAN", 0).done(prompt1, usage("m", 1, 1, 1)).out...)
+	task := g.lines(sessB).user("FIRST", 0).
+		tool("call-t", toolTaskOutput, map[string]any{"task_ids": []string{sessC}},
+			map[string]any{"type": "TaskOutput", "Result": map[string]any{"task_id": sessC, "status": "completed", "exit_code": 0}}, "").
+		done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	g.session(g.collected, sessB, nil, task.out...)
+	recs := g.mustUpload(sessB)
+	if strings.Contains(sentText(recs), "LATER") || len(named(recs, semconv.TermaSubagentEndEvent)) != 0 {
+		t.Error("output of an unrelated session was taken as this session's subagent")
+	}
+
+	parent := g.lines(sessD).user("FIRST", 0).
+		tool("call-s", toolSpawnSubagent, map[string]any{"prompt": "go"}, map[string]any{"type": "SubagentCompleted", "subagent_id": sessE, "output": "CHILD-SAW"}, "").
+		done(prompt1, usage("m", 1, 1, 1)).user("LATER", 0).done(prompt2, usage("m", 1, 1, 1))
+	pdir := g.session(g.collected, sessD, nil, parent.out...)
+	g.meta(pdir, sessD, sessE, nil)
+	g.session(g.collected, sessE, map[string]any{"session_kind": "subagent", "git_remotes": []string{"https://github.com/other-org/b.git"}},
+		g.lines(sessE).user("go", 0).done(prompt3, usage("m", 1, 1, 1)).out...)
+	precs := g.mustUpload(sessD)
+	if strings.Contains(sentText(precs), "LATER") || len(named(precs, semconv.TermaSubagentCallEvent)) != 0 {
+		t.Error("a child whose recorded repository is another org's was trusted")
 	}
 }

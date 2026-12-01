@@ -243,6 +243,9 @@ func (p *grokPaths) workspaceCollected(cwd, gitRoot, repoURL string) bool {
 		case err == nil && info.IsDir():
 			switch p.owner(dir) {
 			case grokOwnerCollected:
+				if !originMatches(dir, repoURL) {
+					return false
+				}
 			case grokOwnerNone:
 				if !p.global() {
 					return false
@@ -346,4 +349,21 @@ func targetKey(abs string) string {
 		return resolved
 	}
 	return filepath.Clean(abs)
+}
+
+func originMatches(dir, repoURL string) bool {
+	want := gitx.RepositoryID(repoURL)
+	if config.Owner(want) == "" {
+		return true
+	}
+	resolved, ok := gitx.ResolveFolderFS(dir)
+	if !ok {
+		return false
+	}
+	_, gitDir, place := gitx.PlaceFolderFS(resolved)
+	if place != gitx.InCheckout {
+		return true
+	}
+	got, _ := gitx.OriginFS(gitDir)
+	return got == "" || strings.EqualFold(got, want)
 }

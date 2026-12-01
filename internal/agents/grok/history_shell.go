@@ -3,18 +3,20 @@ package grok
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
-	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
+	"mvdan.cc/sh/v3/expand"
 	"mvdan.cc/sh/v3/syntax"
 )
 
-const grokGlobMax = 4096
+const (
+	grokGlobMax   = 4096
+	grokShellDirs = 32
+)
 
 var grokPatternFlags = map[string][]string{
 	"find":  {"-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex", "-lname", "-ilname"},
@@ -23,6 +25,8 @@ var grokPatternFlags = map[string][]string{
 	"egrep": {"-e", "--regexp", "--include", "--exclude", "--exclude-dir"},
 	"fgrep": {"-e", "--regexp", "--include", "--exclude", "--exclude-dir"},
 }
+
+var grokDirFlags = []string{"cd", "pushd", "-C", "--git-dir", "--work-tree", "--directory"}
 
 var (
 	grokSchemeURL = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
@@ -47,12 +51,36 @@ func (r *grokReplay) shellVerdict(t *grokTool, cwd string) grokVerdict {
 		v, _, _ = r.paths.judge(cwd, out.CurrentDir, true, false)
 	}
 	base := cmp.Or(out.CurrentDir, cwd)
-	for _, cmd := range shellCommands(*in.Command) {
+	cmds := shellCommands(*in.Command)
+	bases := append([]string{base, cwd}, r.shellDirs...)
+	for _, cmd := range cmds {
 		for i, word := range cmd {
-			forced := i > 0 && (cmd[i-1] == "cd" || cmd[i-1] == "pushd" || cmd[i-1] == "-C" || cmd[i-1] == "--git-dir")
+			if i == 0 || !slices.Contains(grokDirFlags, cmd[i-1]) {
+				continue
+			}
+			for _, b := range slices.Clone(bases) {
+				if abs, _, ok := r.paths.resolve(b, word); ok && !slices.Contains(bases, abs) {
+					bases = append(bases, abs)
+				}
+			}
+		}
+	}
+	for _, cmd := range cmds {
+		for i, word := range cmd {
+			forced := i > 0 && slices.Contains(grokDirFlags, cmd[i-1])
 			for _, tok := range shellOperands(word) {
 				v = max(v, r.tokenVerdict(base, tok, forced))
+				for _, b := range bases[1:] {
+					if b != base && relativeUnder(b, tok) {
+						v = max(v, r.tokenVerdict(b, tok, forced))
+					}
+				}
 			}
+		}
+	}
+	for _, b := range bases {
+		if b != "" && !slices.Contains(r.shellDirs, b) && len(r.shellDirs) < grokShellDirs {
+			r.shellDirs = append(r.shellDirs, b)
 		}
 	}
 	tasks := r.taskOf[t.id]
@@ -65,6 +93,21 @@ func (r *grokReplay) shellVerdict(t *grokTool, cwd string) grokVerdict {
 	return v
 }
 
+func relativeUnder(base, tok string) bool {
+	if tok == "" || base == "" || pathLike(tok) {
+		return false
+	}
+	probe := tok
+	if first, _, _ := strings.Cut(tok, "/"); first != "." && first != ".." {
+		probe = first
+	}
+	if strings.ContainsAny(probe, "*?[") {
+		probe = filepath.Dir(probe[:strings.IndexAny(probe, "*?[")] + "x")
+	}
+	_, err := os.Lstat(filepath.Join(base, probe))
+	return err == nil
+}
+
 func shellOperands(word string) []string {
 	switch {
 	case word == "":
@@ -75,10 +118,15 @@ func shellOperands(word string) []string {
 		}
 		return nil
 	case strings.HasPrefix(word, "-"):
-		if len(word) > 2 && strings.ContainsAny(word[2:3], "/~.") {
-			return []string{word[2:]}
+		if len(word) <= 2 {
+			return nil
 		}
-		return nil
+		rest := word[2:]
+		out := []string{rest}
+		if i := strings.IndexAny(rest, "/~"); i > 0 {
+			out = append(out, rest[i:])
+		}
+		return out
 	}
 	if k, v, ok := strings.Cut(word, "="); ok && grokEnvName.MatchString(k) {
 		return []string{v}
@@ -109,162 +157,10 @@ func (r *grokReplay) tokenVerdict(base, tok string, forced bool) grokVerdict {
 	return v
 }
 
-func (r *grokReplay) globVerdict(base, tok string) grokVerdict {
-	pattern, _, ok := r.paths.resolve(base, tok)
-	if !ok {
-		return grokTaint
-	}
-	meta := strings.IndexAny(pattern, "*?[")
-	if meta < 0 {
-		v, _, _ := r.paths.judge("", pattern, false, true)
-		return v
-	}
-	if owner := r.paths.owner(deepestExisting(pattern)); owner == grokOwnerExcluded || owner == grokOwnerUnresolved {
-		return grokTaint
-	}
-	v, _, _ := r.paths.judge("", pattern[:strings.LastIndex(pattern[:meta], "/")+1], true, true)
-	if _, err := os.Lstat(pattern); err == nil {
-		lv, _, _ := r.paths.judge("", pattern, false, true)
-		v = max(v, lv)
-	}
-	g := globBounded(pattern)
-	if v == grokTaint || g.over {
-		return grokTaint
-	}
-	for _, m := range g.missing {
-		if owner := r.paths.owner(m); owner == grokOwnerExcluded || owner == grokOwnerUnresolved {
-			return grokTaint
-		}
-	}
-	for _, d := range g.dirs {
-		dv, _, _ := r.paths.judge("", d, true, true)
-		v = max(v, dv)
-	}
-	for _, m := range g.matches {
-		mv, _, _ := r.paths.judge("", m, false, true)
-		v = max(v, mv)
-	}
-	return v
-}
-
-func deepestExisting(path string) string {
-	deepest, cur := "/", ""
-	for _, part := range strings.Split(strings.TrimPrefix(path, "/"), "/") {
-		if part == "" {
-			continue
-		}
-		cur += "/" + part
-		if _, err := os.Lstat(cur); err != nil {
-			break
-		}
-		deepest = cur
-	}
-	return deepest
-}
-
-type grokGlob struct {
-	matches, dirs, missing []string
-	over                   bool
-}
-
-func globBounded(pattern string) grokGlob {
-	var g grokGlob
-	paths := []string{""}
-	parts := strings.Split(strings.TrimPrefix(pattern, "/"), "/")
-	wild := false
-	for i, part := range parts {
-		if part == "" {
-			continue
-		}
-		last := i == len(parts)-1
-		meta := strings.ContainsAny(part, "*?[")
-		_, badPattern := filepath.Match(part, "")
-		var next []string
-		for _, p := range paths {
-			cand := p + "/" + part
-			if !wild && !meta {
-				next = append(next, cand)
-				continue
-			}
-			if meta && wild {
-				g.dirs = append(g.dirs, cmp.Or(p, "/"))
-			}
-			info, err := os.Stat(cand)
-			switch {
-			case err == nil && last:
-				next = append(next, cand)
-			case err == nil && info.IsDir():
-				next = append(next, cand)
-				g.dirs = append(g.dirs, cand)
-			case err != nil && !errors.Is(err, fs.ErrNotExist):
-				return grokGlob{over: true}
-			case err != nil && !meta:
-				g.missing = append(g.missing, cand)
-			}
-			if !meta || badPattern != nil {
-				continue
-			}
-			err = eachName(cmp.Or(p, "/"), func(n string) bool {
-				if n == part {
-					return true
-				}
-				if ok, _ := filepath.Match(part, n); !ok {
-					return true
-				}
-				if last {
-					next = append(next, p+"/"+n)
-				} else if info, err := os.Stat(p + "/" + n); err == nil && info.IsDir() {
-					next = append(next, p+"/"+n)
-					g.dirs = append(g.dirs, p+"/"+n)
-				}
-				return len(next) <= grokGlobMax
-			})
-			if err != nil || len(next) > grokGlobMax {
-				return grokGlob{over: true}
-			}
-		}
-		paths, wild = next, wild || meta
-	}
-	for _, p := range paths {
-		if _, err := os.Lstat(p); err == nil {
-			g.matches = append(g.matches, p)
-		}
-	}
-	return g
-}
-
-func eachName(dir string, fn func(string) bool) error {
-	f, err := os.Open(dir)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	if info, err := f.Stat(); err != nil || !info.IsDir() {
-		return err
-	}
-	for {
-		names, err := f.Readdirnames(512)
-		for _, n := range names {
-			if !fn(n) {
-				return nil
-			}
-		}
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-	}
-}
-
 func shellCommands(command string) [][]string {
 	file, err := syntax.NewParser().Parse(strings.NewReader(command), "")
 	if err != nil {
-		return [][]string{strings.Fields(command)}
+		return [][]string{strings.FieldsFunc(command, func(c rune) bool { return strings.ContainsRune(" \t\n;&|<>()`'\"", c) })}
 	}
 	var out [][]string
 	patterns := map[*syntax.Word]bool{}
@@ -272,20 +168,24 @@ func shellCommands(command string) [][]string {
 		switch n := n.(type) {
 		case *syntax.CallExpr:
 			var words []string
-			name := ""
+			name, prev, ended := "", "", false
 			for j, w := range n.Args {
-				text := shellWord(w)
-				if j == 0 {
-					name = filepath.Base(text)
-				} else if patternOperand(name, words[j-1], text) {
-					patterns[w], text = true, ""
+				texts := braceWords(w)
+				if j == 0 && len(texts) > 0 {
+					name = filepath.Base(texts[0])
 				}
-				words = append(words, text)
+				pattern := j > 0 && !ended && slices.ContainsFunc(texts, func(t string) bool { return patternOperand(name, prev, t) })
+				if pattern {
+					patterns[w], texts = true, []string{""}
+				}
+				ended = ended || len(texts) == 1 && texts[0] == "--"
+				words = append(words, texts...)
+				prev = texts[len(texts)-1]
 			}
 			out = append(out, words)
 		case *syntax.Word:
 			if !patterns[n] {
-				out = append(out, []string{shellWord(n)})
+				out = append(out, braceWords(n))
 			}
 		}
 		return true
@@ -293,9 +193,30 @@ func shellCommands(command string) [][]string {
 	return out
 }
 
+func braceWords(w *syntax.Word) []string {
+	copied := &syntax.Word{Parts: slices.Clone(w.Parts)}
+	syntax.SplitBraces(copied)
+	var out []string
+	for alt, err := range expand.BracesSeq(nil, copied) {
+		if err != nil {
+			return []string{"/\x00"}
+		}
+		out = append(out, shellWord(alt))
+	}
+	if len(out) == 0 {
+		out = []string{shellWord(w)}
+	}
+	return out
+}
+
 func patternOperand(name, prev, word string) bool {
 	for _, flag := range grokPatternFlags[name] {
-		if prev == flag || strings.HasPrefix(flag, "--") && strings.HasPrefix(word, flag+"=") {
+		switch {
+		case prev == flag:
+			return true
+		case strings.HasPrefix(flag, "--") && strings.HasPrefix(word, flag+"="):
+			return true
+		case len(flag) == 2 && len(word) > 2 && strings.HasPrefix(word, flag):
 			return true
 		}
 	}
