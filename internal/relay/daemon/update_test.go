@@ -286,6 +286,63 @@ func TestAnUpdatedRelayRestartsWhileARouteKeepsFailing(t *testing.T) {
 	}
 }
 
+func TestAnUpdatedRelayRestartsWhenASendFailsAsItStops(t *testing.T) {
+	var refused atomic.Int64
+	release := make(chan struct{})
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		refused.Add(1)
+		<-release
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(upstream.Close)
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+	stateDir, _, token := setUpRelay(t)
+	c := runConfig(stateDir, 0, nil)
+	c.Addr, c.Version, c.Service = freeAddr(t), "1.2.0", true
+	var ahead atomic.Int64
+	c.Engine.Now = func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) }
+	c.Engine.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "team"}, true }
+	c.Engine.Resolve = func(claim.Claim) (relay.Policy, error) {
+		return relay.Policy{Endpoint: upstream.URL, Key: "revoked"}, nil
+	}
+	install := make(chan struct{})
+	c.Updater = &Updater{Every: time.Hour, After: once(), Jitter: func(time.Duration) time.Duration { return 0 },
+		Update: func(ctx context.Context) (Pass, error) {
+			select {
+			case <-install:
+				return Pass{Installed: "1.3.0"}, nil
+			case <-ctx.Done():
+				return Pass{}, ctx.Err()
+			}
+		}}
+	r := startRun(t, c)
+	r.await(t, "the relay")
+	postSessionlessSpans(t, c.Addr, token, 5)
+	ahead.Store(int64(relay.DefaultTraceHold + time.Minute))
+	for deadline := time.Now().Add(10 * time.Second); refused.Load() == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the catch-all route never tried to deliver")
+		}
+	}
+	close(install)
+	time.Sleep(2500 * time.Millisecond)
+	close(release)
+	select {
+	case <-r.done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a send refused as the relay stopped kept it running until its grace ran out")
+	}
+	if !r.res.Updated || !r.res.Restart() || r.res.Installed != "1.3.0" {
+		t.Fatalf("Run = %+v, want Updated to 1.3.0 and a restart", r.res)
+	}
+}
+
 func TestAnUpdatedRelayNeverDropsWhatItHoldsAfterThePauseWait(t *testing.T) {
 	was := updatePauseWait
 	updatePauseWait = time.Second
