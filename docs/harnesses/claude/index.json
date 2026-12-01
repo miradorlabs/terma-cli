@@ -7,26 +7,58 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.333",
+    "latest": "2.1.334",
     "support": "degraded",
-    "versions_tracked": 114,
+    "versions_tracked": 115,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.332",
-      "to": "2.1.333",
-      "at": "2026-11-30T19:25:51.221651756Z",
-      "released_at": "2026-11-30T19:04:51.467Z",
-      "changes": 40,
+      "from": "2.1.333",
+      "to": "2.1.334",
+      "at": "2026-12-01T19:11:46.62214894Z",
+      "released_at": "2026-12-01T18:55:49.579Z",
+      "changes": 18,
       "categories": {
-        "cli": 3,
+        "cli": 2,
         "config": 12,
-        "filesystem": 23,
-        "hooks": 1,
-        "tools": 1
+        "filesystem": 3,
+        "hooks": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.334",
+      "released_at": "2026-12-01T18:55:49.579Z",
+      "captured_at": "2026-12-01T19:11:46.62214894Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.333",
+      "changes": 18,
+      "categories": {
+        "cli": 2,
+        "config": 12,
+        "filesystem": 3,
+        "hooks": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 17,
+        "notable": 1
+      },
+      "undocumented": null,
+      "highlights": [
+        "New command at startup: `/bin/ps -o lstart= -p <n>` (darwin/arm64)",
+        "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<session>/filechanged-hook-0.sh → <claude-config>/session-env/<uuid>/filechanged-hook-0.sh",
+        "New flag `claude gateway --check`"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-01T19:11:46.62214894Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.333",
       "released_at": "2026-11-30T19:04:51.467Z",

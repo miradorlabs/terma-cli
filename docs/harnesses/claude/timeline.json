@@ -3,6 +3,156 @@
   "harness": "claude",
   "steps": [
     {
+      "version": "2.1.334",
+      "previous": "2.1.333",
+      "changes": [
+        {
+          "id": "hooks.events.FileChanged.env_paths.CLAUDE_ENV_FILE",
+          "category": "hooks",
+          "op": "changed",
+          "title": "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<session>/filechanged-hook-0.sh → <claude-config>/session-env/<uuid>/filechanged-hook-0.sh",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude gateway.options.--check",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `claude gateway --check`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.gateway --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `gateway --help` changed (+230 −89 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_AX_SCREEN_READER_FROM_EDITOR",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_AX_SCREEN_READER_FROM_EDITOR",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_AUTO_MODE_CLASSIFIER_TOOL_CALLS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_AUTO_MODE_CLASSIFIER_TOOL_CALLS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_DISABLE_REPLAYED_THINKING_PROBE",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_DISABLE_REPLAYED_THINKING_PROBE",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_EMIT_STOP_HOOK_EVENTS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_EMIT_STOP_HOOK_EVENTS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_HOST_NARROWS_SERVED_SETTINGS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_HOST_NARROWS_SERVED_SETTINGS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_KEEP_LAUNCH_SIGN_IN",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_KEEP_LAUNCH_SIGN_IN",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_PLUGIN_RULES",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_PLUGIN_RULES",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_RETRY_WATCHDOG_END_AT_ADMIN_LIMIT",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_RETRY_WATCHDOG_END_AT_ADMIN_LIMIT",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.GIT_CEILING_DIRECTORIES",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: GIT_CEILING_DIRECTORIES",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.GIT_DIR",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: GIT_DIR",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.GIT_DISCOVERY_ACROSS_FILESYSTEM",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: GIT_DISCOVERY_ACROSS_FILESYSTEM",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_CCR_WORKER_SOCKET",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CLAUDE_CODE_CCR_WORKER_SOCKET",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec./bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh\n      \n      # No user config file to source\n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n\n      \n\n      \n      cat >> \"$SNAPSHOT_FILE\" << 'CLAUDE_CODE_END_<id>'\n# Check for rg availability\nif ! 'hash' rg 2>/dev/null && ! 'typeset' -f rg >/dev/null 2>&1; then\n  function rg {\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=rg <install>/claude ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <install>/claude ${1+\"$@\"}\n  else\n    (exec -a rg <install>/claude ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n  else\n    (exec -a rg <home>/.local/bin/claude ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command rg ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command rg ${1+\"$@\"}; fi; fi\n}\nfi\n# Shadow find/grep with embedded bfs/ugrep\nunalias find 2>/dev/null || true\nunalias grep 2>/dev/null || true\nfunction find {\n  if [[ -x <install>/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*|-exec|-execdir|-ok|-okdir|-delete|-rm|-fprint|-fprint0|-fprintf|-fls|-print0) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; esac; done\n    _cc_word=\n    case \"${1--print}\" in -[a-z][a-z]*|'('|'!') _cc_here=1 ;; esac\n    if [[ -z $_cc_named ]]; then\n      if [[ -e <home>/Library/Containers ]]; then _cc_tell=1; set -- -exclude '(' -type d -name Containers -iname Containers -samefile <home>/Library/Containers ')' ${1+\"$@\"}; fi\n      if [[ -e '<home>/Library/Group Containers' ]]; then _cc_tell=1; set -- -exclude '(' -type d -name 'Group Containers' -iname 'Group Containers' -samefile '<home>/Library/Group Containers' ')' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'find: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*|-exec|-execdir|-ok|-okdir|-delete|-rm|-fprint|-fprint0|-fprintf|-fls|-print0) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; esac; done\n    _cc_word=\n    case \"${1--print}\" in -[a-z][a-z]*|'('|'!') _cc_here=1 ;; esac\n    if [[ -z $_cc_named ]]; then\n      if [[ -e <home>/Library/Containers ]]; then _cc_tell=1; set -- -exclude '(' -type d -name Containers -iname Containers -samefile <home>/Library/Containers ')' ${1+\"$@\"}; fi\n      if [[ -e '<home>/Library/Group Containers' ]]; then _cc_tell=1; set -- -exclude '(' -type d -name 'Group Containers' -iname 'Group Containers' -samefile '<home>/Library/Group Containers' ')' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'find: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command find ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command find ${1+\"$@\"}; fi; fi\n}\nfunction grep {\n  local _cc_a\n  for _cc_a in ${1+\"$@\"}; do\n    case \"$_cc_a\" in -*-filter*|-*-pager*|-*-view*|-*-format-open*|-*-config*|---*|-@*|-*-save-config*|-[Zz]*|-[!-]*[Zz]*|--null|--null-data) if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command grep ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command grep ${1+\"$@\"}; fi; return ;; esac\n  done\n  if [[ -x <install>/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; -[rR]*|-[!-]*[rR]*|--recursive|--dereference-recursive) _cc_tell=1 ;; -*) ;; *) _cc_bare=x${_cc_bare:+x} ;; esac; done\n    _cc_word=\n    if [[ -n $_cc_root && ( -n $_cc_here || -z $_cc_bare ) ]]; then _cc_named=1; fi\n    if [[ $_cc_bare == x ]]; then _cc_here=1; fi\n    if [[ -z $_cc_named ]]; then\n      if [[ . -ef <home>/Library ]]; then set -- --exclude-dir=/Containers '--exclude-dir=/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <home> ]]; then set -- --exclude-dir=/Library/Containers '--exclude-dir=/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox> ]]; then set -- --exclude-dir=/home/Library/Containers '--exclude-dir=/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox>/.. ]]; then set -- --exclude-dir=/<n>/home/Library/Containers '--exclude-dir=/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp> ]]; then set -- --exclude-dir=/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/.. ]]; then set -- --exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/../.. ]]; then set -- --exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var/folders ]]; then set -- --exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var ]]; then set -- --exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_root || . -ef / ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'grep: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; exec -a ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; -[rR]*|-[!-]*[rR]*|--recursive|--dereference-recursive) _cc_tell=1 ;; -*) ;; *) _cc_bare=x${_cc_bare:+x} ;; esac; done\n    _cc_word=\n    if [[ -n $_cc_root && ( -n $_cc_here || -z $_cc_bare ) ]]; then _cc_named=1; fi\n    if [[ $_cc_bare == x ]]; then _cc_here=1; fi\n    if [[ -z $_cc_named ]]; then\n      if [[ . -ef <home>/Library ]]; then set -- --exclude-dir=/Containers '--exclude-dir=/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <home> ]]; then set -- --exclude-dir=/Library/Containers '--exclude-dir=/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox> ]]; then set -- --exclude-dir=/home/Library/Containers '--exclude-dir=/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox>/.. ]]; then set -- --exclude-dir=/<n>/home/Library/Containers '--exclude-dir=/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp> ]]; then set -- --exclude-dir=/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/.. ]]; then set -- --exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/../.. ]]; then set -- --exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var/folders ]]; then set -- --exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var ]]; then set -- --exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_root || . -ef / ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'grep: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; exec -a ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command grep ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command grep ${1+\"$@\"}; fi; fi\n}\n# Shadow pkill to refuse patterns matching the CLI process\nunalias pkill 2>/dev/null || true\nfunction pkill {\n  if [ -n \"${CLAUDE_PID:-}\" ] && [ -r \"/proc/${CLAUDE_PID}/comm\" ]; then\n    local _cc_skip=\"\" _cc_a\n    local -a _cc_probe=()\n    for _cc_a in ${1+\"$@\"}; do\n      if [ -n \"$_cc_skip\" ]; then _cc_skip=\"\"; continue; fi\n      case \"$_cc_a\" in\n        --signal) _cc_skip=1 ;;\n        --signal=*|-e|--echo) ;;\n        -[0-9]*) ;;\n        -[PUGOF]?*) _cc_probe+=(\"$_cc_a\") ;;\n        -[ABCDEFGHIJKLMNOPQRSTUVWXYZ][ABCDEFGHIJKLMNOPQRSTUVWXYZ0-9]*) ;;\n        *) _cc_probe+=(\"$_cc_a\") ;;\n      esac\n    done\n    if command pgrep ${_cc_probe[@]+\"${_cc_probe[@]}\"} 2>/dev/null | command grep -qx \"${CLAUDE_PID}\"; then\n      printf 'pkill: refusing to run — this pattern matches the Claude CLI process (PID %s). Narrow the pattern, or target your own children with `pkill -P $$ ...`.\\n' \"${CLAUDE_PID}\" >&2\n      return 1\n    fi\n  fi\n  command pkill ${1+\"$@\"}\n}\nexport PATH=<path>\nCLAUDE_CODE_END_<id>\n  \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (+41 −37 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec./bin/ps -o lstart= -p <n>",
+          "category": "filesystem",
+          "op": "added",
+          "title": "New command at startup: `/bin/ps -o lstart= -p <n>` (darwin/arm64)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.ps -o lstart= -p <n>",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "Command no longer run: `ps -o lstart= -p <n>` (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "2.1.333",
       "previous": "2.1.332",
       "changes": [

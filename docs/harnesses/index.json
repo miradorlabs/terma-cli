@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T12:58:56.055677697Z",
+  "generated_at": "2026-12-01T19:11:46.62214894Z",
   "harnesses": [
     {
       "id": "claude",
@@ -9,22 +9,21 @@
       "homepage": "https://claude.com/claude-code",
       "source": null,
       "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-      "latest": "2.1.333",
+      "latest": "2.1.334",
       "support": "degraded",
-      "versions_tracked": 114,
+      "versions_tracked": 115,
       "first_tracked": "2026-07-09",
       "last_change": {
-        "from": "2.1.332",
-        "to": "2.1.333",
-        "at": "2026-11-30T19:25:51.221651756Z",
-        "released_at": "2026-11-30T19:04:51.467Z",
-        "changes": 40,
+        "from": "2.1.333",
+        "to": "2.1.334",
+        "at": "2026-12-01T19:11:46.62214894Z",
+        "released_at": "2026-12-01T18:55:49.579Z",
+        "changes": 18,
         "categories": {
-          "cli": 3,
+          "cli": 2,
           "config": 12,
-          "filesystem": 23,
-          "hooks": 1,
-          "tools": 1
+          "filesystem": 3,
+          "hooks": 1
         }
       }
     },
@@ -34,25 +33,26 @@
       "vendor": "Anthropic",
       "homepage": "https://claude.ai/download",
       "source": null,
-      "latest": "7.37095.0",
+      "latest": "18.19841.0",
       "support": "supported",
-      "versions_tracked": 11,
+      "versions_tracked": 12,
       "first_tracked": "2026-11-03",
       "last_change": {
-        "from": "6.28899.6",
-        "to": "7.37095.0",
-        "at": "2026-11-24T19:02:34.375476835Z",
-        "released_at": "2026-11-24T07:16:44.904Z",
-        "changes": 99,
+        "from": "7.37095.0",
+        "to": "18.19841.0",
+        "at": "2026-12-01T19:11:46.62214894Z",
+        "released_at": "2026-12-01T07:16:23.913Z",
+        "changes": 160,
         "categories": {
-          "binary": 4,
-          "cli": 18,
-          "config": 5,
-          "model": 18,
-          "network": 22,
-          "prompt": 6,
+          "binary": 3,
+          "cli": 15,
+          "config": 19,
+          "hooks": 1,
+          "model": 31,
+          "network": 8,
+          "prompt": 4,
           "request": 1,
-          "tools": 25
+          "tools": 78
         }
       }
     },
@@ -118,7 +118,7 @@
       "last_change": {
         "from": "1.0.117",
         "to": "1.0.118",
-        "at": "2026-12-01T12:58:56.055677697Z",
+        "at": "2026-12-01T19:11:46.62214894Z",
         "released_at": "2026-12-01T12:35:16.709Z",
         "changes": 8,
         "categories": {

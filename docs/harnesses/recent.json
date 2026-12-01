@@ -1,13 +1,48 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T12:58:56.055677697Z",
+  "generated_at": "2026-12-01T19:11:46.62214894Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.334",
+      "released_at": "2026-12-01T18:55:49.579Z",
+      "captured_at": "2026-12-01T19:11:46.62214894Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.333",
+      "changes": 18,
+      "categories": {
+        "cli": 2,
+        "config": 12,
+        "filesystem": 3,
+        "hooks": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 17,
+        "notable": 1
+      },
+      "undocumented": null,
+      "highlights": [
+        "New command at startup: `/bin/ps -o lstart= -p <n>` (darwin/arm64)",
+        "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<session>/filechanged-hook-0.sh → <claude-config>/session-env/<uuid>/filechanged-hook-0.sh",
+        "New flag `claude gateway --check`"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-01T19:11:46.62214894Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
       "version": "1.0.118",
       "released_at": "2026-12-01T12:35:16.709Z",
-      "captured_at": "2026-12-01T12:58:56.055677697Z",
+      "captured_at": "2026-12-01T19:11:46.62214894Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -32,8 +67,46 @@
         "timelineExpansion description changed (+200 −208 chars)"
       ],
       "signing": "valid",
-      "partial": true,
-      "attempted_at": "2026-12-01T12:58:56.055677697Z",
+      "attempted_at": "2026-12-01T19:11:46.62214894Z",
+      "attempts": 2
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "18.19841.0",
+      "released_at": "2026-12-01T07:16:23.913Z",
+      "captured_at": "2026-12-01T19:11:46.62214894Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "7.37095.0",
+      "changes": 160,
+      "categories": {
+        "binary": 3,
+        "cli": 15,
+        "config": 19,
+        "hooks": 1,
+        "model": 31,
+        "network": 8,
+        "prompt": 4,
+        "request": 1,
+        "tools": 78
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 19,
+        "notable": 141
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.git_state.branch: main → none",
+        "Model parameter safeguards.0.classifier_context.git_state.error: none → pending",
+        "Model parameter safeguards.0.classifier_context.git_state.root: <repo> → none"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-01T19:11:46.62214894Z",
       "attempts": 1
     },
     {
@@ -366,13 +439,13 @@
       ],
       "support": "supported",
       "previous": "6.28899.6",
-      "changes": 99,
+      "changes": 98,
       "categories": {
         "binary": 4,
         "cli": 18,
         "config": 5,
         "model": 18,
-        "network": 22,
+        "network": 21,
         "prompt": 6,
         "request": 1,
         "tools": 25
@@ -381,7 +454,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 10,
-        "notable": 89
+        "notable": 88
       },
       "undocumented": null,
       "highlights": [
@@ -6158,74 +6231,6 @@
         "Injected context removed",
         "Interactive session's injected context removed",
         "Caching across_turns.breakpoints: [[\"messages[1].content[0]\",\"system[1]\",\"system[2]\"],[\"mes… → [[\"messages[0].content[1]\",\"system[1]\",\"system[2]\"],[\"mes…"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.236",
-      "released_at": "2026-08-19T18:45:14.539Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.235",
-      "changes": 9,
-      "categories": {
-        "config": 8,
-        "network": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 8,
-        "notable": 1
-      },
-      "undocumented": 7,
-      "highlights": [
-        "New vendor telemetry event: tengu_shutdown_pending_state",
-        "New environment variable: ANTHROPIC_DEFAULT_MODEL",
-        "New environment variable: CLAUDE_CODE_ARTIFACT_TYPES"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.148.0",
-      "released_at": "2026-08-18T22:30:14.842Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.147.0",
-      "changes": 129,
-      "categories": {
-        "behavior": 3,
-        "caching": 1,
-        "cli": 37,
-        "config": 71,
-        "filesystem": 11,
-        "hooks": 4,
-        "prompt": 1,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 111,
-        "notable": 18
-      },
-      "undocumented": 70,
-      "highlights": [
-        "System prompt changed (+429 −553 chars)",
-        "exec tool description changed (+98 −98 chars)",
-        "Caching across_turns.stable_prefix_chars: 1191 → 909"
       ],
       "signing": "valid"
     }

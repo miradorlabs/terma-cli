@@ -3,17 +3,17 @@
   "harness": "claude-desktop",
   "from": "6.28899.6",
   "to": "7.37095.0",
-  "generated_at": "2026-11-24T19:02:34.375476835Z",
+  "generated_at": "2026-12-01T19:11:46.62214894Z",
   "source": null,
   "changelog": null,
   "summary": {
-    "changes": 99,
+    "changes": 98,
     "categories": {
       "binary": 4,
       "cli": 18,
       "config": 5,
       "model": 18,
-      "network": 22,
+      "network": 21,
       "prompt": 6,
       "request": 1,
       "tools": 25
@@ -22,7 +22,7 @@
       "breaking": 0,
       "degrading": 0,
       "informational": 10,
-      "notable": 89
+      "notable": 88
     },
     "undocumented": null
   },
@@ -2089,37 +2089,6 @@
       "impact": "notable",
       "before": null,
       "after": "auth.account_uuid",
-      "text_diff": null,
-      "terma": null,
-      "source": null,
-      "documented": null
-    },
-    {
-      "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.desktop_main_event_loop_stall",
-      "category": "network",
-      "op": "removed",
-      "path": [
-        "network",
-        "telemetry",
-        "POST claude.ai/api/event_logging/v2/batch",
-        "events",
-        "desktop_main_event_loop_stall"
-      ],
-      "title": "Vendor telemetry event no longer sent: desktop_main_event_loop_stall",
-      "impact": "notable",
-      "before": {
-        "count": 2,
-        "fields": [
-          "auth",
-          "auth.organization_uuid",
-          "event_name",
-          "metadata",
-          "timestamp",
-          "user_properties",
-          "user_properties.user_id"
-        ]
-      },
-      "after": null,
       "text_diff": null,
       "terma": null,
       "source": null,

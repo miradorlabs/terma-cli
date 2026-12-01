@@ -14,7 +14,7 @@
     "last_change": {
       "from": "1.0.117",
       "to": "1.0.118",
-      "at": "2026-12-01T12:58:56.055677697Z",
+      "at": "2026-12-01T19:11:46.62214894Z",
       "released_at": "2026-12-01T12:35:16.709Z",
       "changes": 8,
       "categories": {
@@ -28,7 +28,7 @@
     {
       "version": "1.0.118",
       "released_at": "2026-12-01T12:35:16.709Z",
-      "captured_at": "2026-12-01T12:58:56.055677697Z",
+      "captured_at": "2026-12-01T19:11:46.62214894Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -53,9 +53,8 @@
         "timelineExpansion description changed (+200 −208 chars)"
       ],
       "signing": "valid",
-      "partial": true,
-      "attempted_at": "2026-12-01T12:58:56.055677697Z",
-      "attempts": 1
+      "attempted_at": "2026-12-01T19:11:46.62214894Z",
+      "attempts": 2
     },
     {
       "version": "1.0.117",
