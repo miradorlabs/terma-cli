@@ -7,42 +7,32 @@
   "first_seen": "2026-11-11T14:15:45.0307666Z",
   "listed": true,
   "facts": {
-    "context_window": 200000,
+    "context_window": 1000000,
     "deprecated_at": "2026-09-30",
     "input_modalities": [
       "text",
       "image",
-      "pdf"
+      "file"
     ],
     "knowledge_cutoff": "2025-01-31",
     "max_output": 64000,
     "name": "Model deprecations",
-    "open_weights": false,
     "output_modalities": [
       "text"
     ],
     "reasoning": true,
-    "released_at": "2025-09-29",
     "retires_at": "2026-11-30",
-    "sampling_parameters": true,
     "status": "retired",
-    "structured_outputs": true,
     "tool_calling": true
   },
   "provenance": {
     "context_window": {
-      "models.dev": 200000,
       "openrouter": 1000000
     },
     "deprecated_at": {
       "anthropic-docs": "2026-09-30"
     },
     "input_modalities": {
-      "models.dev": [
-        "text",
-        "image",
-        "pdf"
-      ],
       "openrouter": [
         "text",
         "image",
@@ -50,60 +40,38 @@
       ]
     },
     "knowledge_cutoff": {
-      "models.dev": "2025-01-31",
       "openrouter": "2025-01-31"
     },
     "max_output": {
-      "models.dev": 64000,
       "openrouter": 64000
     },
     "name": {
       "anthropic-docs": "Model deprecations",
-      "models.dev": "Claude Sonnet 4.5",
       "openrouter": "Claude Sonnet 4.5"
     },
-    "open_weights": {
-      "models.dev": false
-    },
     "output_modalities": {
-      "models.dev": [
-        "text"
-      ],
       "openrouter": [
         "text"
       ]
     },
     "reasoning": {
-      "models.dev": true,
       "openrouter": true
-    },
-    "released_at": {
-      "models.dev": "2025-09-29"
     },
     "retires_at": {
       "anthropic-docs": "2026-11-30"
     },
-    "sampling_parameters": {
-      "models.dev": true
-    },
     "status": {
       "anthropic-docs": "retired"
     },
-    "structured_outputs": {
-      "models.dev": true
-    },
     "tool_calling": {
-      "models.dev": true,
       "openrouter": true
     }
   },
   "disagreements": [
-    "name",
-    "context_window"
+    "name"
   ],
   "sources": {
     "anthropic-docs": "https://platform.claude.com/docs/en/models/sonnet-4-5/overview",
-    "models.dev": "https://models.dev",
     "openrouter": "https://openrouter.ai/anthropic/claude-sonnet-4.5"
   },
   "docs": {

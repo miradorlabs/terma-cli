@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T00:48:29.200479398Z",
+  "generated_at": "2026-12-01T01:14:23.390782345Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -1169,29 +1169,6 @@
       "probed": true
     },
     {
-      "id": "claude-sonnet-4-5-20250929",
-      "vendor": "anthropic",
-      "name": "Model deprecations",
-      "family": "claude-sonnet",
-      "status": "retired",
-      "released_at": "2025-09-29",
-      "first_seen": "2026-11-11T14:15:45.0307666Z",
-      "predecessor": "claude-sonnet-4-20250514",
-      "successor": "claude-sonnet-4-6",
-      "context_window": 200000,
-      "max_output": 64000,
-      "knowledge_cutoff": "2025-01-31",
-      "reasoning": true,
-      "harnesses": [
-        "copilot"
-      ],
-      "last_change": {
-        "at": "2026-11-30T20:14:24.149340034Z",
-        "changes": 1
-      },
-      "probed": true
-    },
-    {
       "id": "gemini-2.5-flash-lite",
       "vendor": "google",
       "name": "Gemini 2.5 Flash-Lite",
@@ -1442,6 +1419,29 @@
       "harnesses": [],
       "last_change": null,
       "probed": false
+    },
+    {
+      "id": "claude-sonnet-4-5-20250929",
+      "vendor": "anthropic",
+      "name": "Model deprecations",
+      "family": "claude-sonnet",
+      "status": "retired",
+      "released_at": null,
+      "first_seen": "2026-11-11T14:15:45.0307666Z",
+      "predecessor": "claude-sonnet-4-20250514",
+      "successor": "claude-sonnet-4-6",
+      "context_window": 1000000,
+      "max_output": 64000,
+      "knowledge_cutoff": "2025-01-31",
+      "reasoning": true,
+      "harnesses": [
+        "copilot"
+      ],
+      "last_change": {
+        "at": "2026-12-01T01:14:23.390782345Z",
+        "changes": 7
+      },
+      "probed": true
     },
     {
       "id": "gpt-5.6-cyber",

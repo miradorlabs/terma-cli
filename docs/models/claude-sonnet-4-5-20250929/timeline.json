@@ -3,6 +3,133 @@
   "id": "claude-sonnet-4-5-20250929",
   "steps": [
     {
+      "at": "2026-12-01T01:14:23.390782345Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/context_window",
+          "category": "facts",
+          "op": "changed",
+          "path": [
+            "facts",
+            "context_window"
+          ],
+          "title": "Context window: 200K → 1M",
+          "impact": "notable",
+          "before": 200000,
+          "after": 1000000,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/input_modalities/file",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "input_modalities",
+            "file"
+          ],
+          "title": "Input added: file",
+          "impact": "notable",
+          "before": null,
+          "after": "file",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/input_modalities/pdf",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "input_modalities",
+            "pdf"
+          ],
+          "title": "Input removed: pdf",
+          "impact": "notable",
+          "before": "pdf",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/open_weights",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "open_weights"
+          ],
+          "title": "Open weights: no longer stated (was no)",
+          "impact": "notable",
+          "before": false,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/released_at",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "released_at"
+          ],
+          "title": "Release date: no longer stated (was 2025-09-29)",
+          "impact": "notable",
+          "before": "2025-09-29",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/sampling_parameters",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "sampling_parameters"
+          ],
+          "title": "Sampling parameters: no longer stated (was yes)",
+          "impact": "notable",
+          "before": true,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/structured_outputs",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "structured_outputs"
+          ],
+          "title": "Structured outputs: no longer stated (was yes)",
+          "impact": "notable",
+          "before": true,
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-30T20:14:24.149340034Z",
       "event": "changed",
       "changes": [

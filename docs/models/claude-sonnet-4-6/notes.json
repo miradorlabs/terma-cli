@@ -50,17 +50,36 @@
   ],
   "changes": [
     {
-      "id": "facts/context_window",
+      "id": "facts/input_modalities/pdf",
       "category": "facts",
-      "op": "changed",
+      "op": "added",
       "path": [
         "facts",
-        "context_window"
+        "input_modalities",
+        "pdf"
       ],
-      "title": "Context window: 200K → 1M",
+      "title": "Input added: pdf",
       "impact": "notable",
-      "before": 200000,
-      "after": 1000000,
+      "before": null,
+      "after": "pdf",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": null
+    },
+    {
+      "id": "facts/input_modalities/file",
+      "category": "facts",
+      "op": "removed",
+      "path": [
+        "facts",
+        "input_modalities",
+        "file"
+      ],
+      "title": "Input removed: file",
+      "impact": "notable",
+      "before": "file",
+      "after": null,
       "text_diff": null,
       "terma": null,
       "source": null,
@@ -263,9 +282,9 @@
   ],
   "highlights": [
     "Rejects prefill (Model deprecations accepts it)",
-    "Context window: 200K → 1M",
+    "Input added: pdf",
+    "Input removed: file",
     "Knowledge cutoff: 2025-01-31 → 2025-08",
-    "Max output: 64K → 128K",
-    "Accepts effort.high (Model deprecations rejects it)"
+    "Max output: 64K → 128K"
   ]
 }
