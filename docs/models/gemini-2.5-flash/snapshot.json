@@ -54,8 +54,7 @@
   },
   "provenance": {
     "context_window": {
-      "models.dev": 1048576,
-      "openrouter": 1048576
+      "models.dev": 1048576
     },
     "description": {
       "google-docs": "Our best model in terms of price-performance, offering well-rounded capabilities. 2.5 Flash is best for large scale processing, low-latency, high volume tasks that require thinking, and agentic use cases."
@@ -86,32 +85,22 @@
         "audio",
         "video",
         "pdf"
-      ],
-      "openrouter": [
-        "file",
-        "image",
-        "text",
-        "audio",
-        "video"
       ]
     },
     "knowledge_cutoff": {
       "google-docs": "2025-01",
-      "models.dev": "2025-01",
-      "openrouter": "2025-01-31"
+      "models.dev": "2025-01"
     },
     "max_input": {
       "google-docs": 1048576
     },
     "max_output": {
       "google-docs": 65536,
-      "models.dev": 65536,
-      "openrouter": 65535
+      "models.dev": 65536
     },
     "name": {
       "google-docs": "Gemini 2.5 Flash",
-      "models.dev": "Gemini 2.5 Flash",
-      "openrouter": "Gemini 2.5 Flash"
+      "models.dev": "Gemini 2.5 Flash"
     },
     "open_weights": {
       "models.dev": false
@@ -122,15 +111,11 @@
       ],
       "models.dev": [
         "text"
-      ],
-      "openrouter": [
-        "text"
       ]
     },
     "reasoning": {
       "google-docs": true,
-      "models.dev": true,
-      "openrouter": true
+      "models.dev": true
     },
     "released_at": {
       "google-docs": "2025-06-17",
@@ -140,8 +125,7 @@
       "google-docs": "gemini-3.5-flash-lite (gemini-2.5-flash is no longer available in Google AI Studio; effective December 1, 2026, API requests to gemini-2.5-flash will automatically route to gemini-3.5-flash-lite)"
     },
     "retires_at": {
-      "google-docs": "2026-12-01",
-      "openrouter": "2026-12-01"
+      "google-docs": "2026-12-01"
     },
     "sampling_parameters": {
       "models.dev": true
@@ -161,8 +145,7 @@
     },
     "tool_calling": {
       "google-docs": true,
-      "models.dev": true,
-      "openrouter": true
+      "models.dev": true
     },
     "unsupported_features": {
       "google-docs": [
@@ -172,13 +155,10 @@
       ]
     }
   },
-  "disagreements": [
-    "max_output"
-  ],
+  "disagreements": [],
   "sources": {
     "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-2.5-flash",
-    "models.dev": "https://models.dev",
-    "openrouter": "https://openrouter.ai/google/gemini-2.5-flash"
+    "models.dev": "https://models.dev"
   },
   "docs": {
     "overview": {

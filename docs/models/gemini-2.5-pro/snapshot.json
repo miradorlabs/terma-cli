@@ -55,8 +55,7 @@
   },
   "provenance": {
     "context_window": {
-      "models.dev": 1048576,
-      "openrouter": 1048576
+      "models.dev": 1048576
     },
     "description": {
       "google-docs": "Our state-of-the-art thinking model, capable of reasoning over complex problems in code, math, and STEM, as well as analyzing large datasets, codebases, and documents using long context."
@@ -88,32 +87,22 @@
         "audio",
         "video",
         "pdf"
-      ],
-      "openrouter": [
-        "text",
-        "image",
-        "file",
-        "audio",
-        "video"
       ]
     },
     "knowledge_cutoff": {
       "google-docs": "2025-01",
-      "models.dev": "2025-01",
-      "openrouter": "2025-01-31"
+      "models.dev": "2025-01"
     },
     "max_input": {
       "google-docs": 1048576
     },
     "max_output": {
       "google-docs": 65536,
-      "models.dev": 65536,
-      "openrouter": 65536
+      "models.dev": 65536
     },
     "name": {
       "google-docs": "Gemini 2.5 Pro",
-      "models.dev": "Gemini 2.5 Pro",
-      "openrouter": "Gemini 2.5 Pro"
+      "models.dev": "Gemini 2.5 Pro"
     },
     "open_weights": {
       "models.dev": false
@@ -124,15 +113,11 @@
       ],
       "models.dev": [
         "text"
-      ],
-      "openrouter": [
-        "text"
       ]
     },
     "reasoning": {
       "google-docs": true,
-      "models.dev": true,
-      "openrouter": true
+      "models.dev": true
     },
     "released_at": {
       "google-docs": "2025-06-17",
@@ -142,8 +127,7 @@
       "google-docs": "gemini-3.8-flash (gemini-2.5-pro is no longer available in Google AI Studio; effective December 1, 2026, API requests to gemini-2.5-pro will automatically route to gemini-3.8-flash)"
     },
     "retires_at": {
-      "google-docs": "2026-12-01",
-      "openrouter": "2026-12-01"
+      "google-docs": "2026-12-01"
     },
     "sampling_parameters": {
       "models.dev": true
@@ -163,8 +147,7 @@
     },
     "tool_calling": {
       "google-docs": true,
-      "models.dev": true,
-      "openrouter": true
+      "models.dev": true
     },
     "unsupported_features": {
       "google-docs": [
@@ -177,8 +160,7 @@
   "disagreements": [],
   "sources": {
     "google-docs": "https://ai.google.dev/gemini-api/docs/models/gemini-2.5-pro",
-    "models.dev": "https://models.dev",
-    "openrouter": "https://openrouter.ai/google/gemini-2.5-pro"
+    "models.dev": "https://models.dev"
   },
   "docs": {
     "overview": {
