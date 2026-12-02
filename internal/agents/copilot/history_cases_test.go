@@ -114,6 +114,22 @@ func TestCopilotHistoryInterruptedRequestKeepsItsOwnTurn(t *testing.T) {
 	j.tool("call_0", "bash", map[string]any{"command": "B-CMD"}, map[string]any{"success": true, "interactionId": "i2", "result": map[string]any{"content": "B-OUT"}})
 	j.ev("tool.execution_complete", map[string]any{"toolCallId": "call_0", "success": true, "interactionId": "i1", "result": map[string]any{"content": "LATE-A-OUT"}})
 	fxWrite(t, home, fxSession, j, map[string]any{"id": fxSession, "cwd": cwd})
+	untagged := &fxJournal{n: j.n}
+	for _, l := range j.lines[:len(j.lines)-3] {
+		untagged.lines = append(untagged.lines, strings.ReplaceAll(l, fxSession, fxOther))
+	}
+	untagged.ev("tool.execution_start", map[string]any{"toolCallId": "call_0", "toolName": "bash", "arguments": map[string]any{"command": "B-CMD"}})
+	untagged.ev("tool.execution_complete", map[string]any{"toolCallId": "call_0", "success": true, "result": map[string]any{"content": "B-OUT"}})
+	fxWrite(t, home, fxOther, untagged, map[string]any{"id": fxOther, "cwd": cwd})
+	other2, err := fxRead(t, fxOther)
+	if err != nil || len(other2) != 2 {
+		t.Fatalf("untagged: segments %d (%v)", len(other2), err)
+	}
+	for _, sp := range fxNamed(fxSpans(other2[0]), "execute_tool") {
+		if fxStr(sp.GetAttributes(), "gen_ai.tool.call.result") == "B-OUT" {
+			t.Error("an untagged completion that could belong to two turns landed on turn one")
+		}
+	}
 	segs, err := fxRead(t, fxSession)
 	if err != nil || len(segs) != 2 {
 		t.Fatalf("segments %d (%v)", len(segs), err)
@@ -295,10 +311,6 @@ func TestCopilotHistoryTitleNeedsOneFolderAndTheWorkspaceName(t *testing.T) {
 		{"a scratch folder that became a repository", map[string]any{"name": "My session"}, func(j *fxJournal) {
 			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": cwd}})
 		}, false},
-		{"a scratch folder that became a GitLab checkout", map[string]any{"name": "My session"}, func(j *fxJournal) {
-			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": other}})
-			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": other, "gitRoot": other, "branch": "main"}})
-		}, false},
 		{"another repository at the same folder", map[string]any{"name": "My session"}, func(j *fxJournal) {
 			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": cwd, "gitRoot": cwd, "repository": "beta/other", "repositoryHost": "github.com"}})
 		}, false},
@@ -335,6 +347,23 @@ func TestCopilotHistoryTitleNeedsOneFolderAndTheWorkspaceName(t *testing.T) {
 				t.Errorf("title at %d (last span end %d): %v", at, last, titles[0].GetAttributes())
 			}
 		})
+	}
+}
+
+func TestCopilotHistoryNoTitleWhenAScratchFolderBecameARepository(t *testing.T) {
+	home := fxHome(t)
+	scratch := t.TempDir()
+	j := (&fxJournal{}).start(fxSession, scratch).ev("session.context_changed", map[string]any{"cwd": scratch})
+	j.user("i1", "p1", "SCRATCH").turn("i1").usage(fxSession, 1, "c1", "user", 1, 1).reply("i1", "p1", "c1", "", nil)
+	j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": scratch, "gitRoot": scratch, "branch": "main"}})
+	j.user("i2", "p2", "GITLAB").turn("i2").usage(fxSession, 2, "c2", "user", 1, 1).reply("i2", "p2", "c2", "", nil)
+	fxWrite(t, home, fxSession, j, map[string]any{"id": fxSession, "cwd": scratch, "name": "Private scratch name"})
+	segs, err := fxRead(t, fxSession)
+	if err != nil || len(segs) != 2 || !segs[0].ExpectedOutsideGit || segs[1].ExpectedOutsideGit {
+		t.Fatalf("segments %+v (%v)", segs, err)
+	}
+	if _, logs := fxAll(segs); len(fxEvents(logs, "terma.session.title")) != 0 {
+		t.Error("a title named in a scratch folder went out with the repository turn")
 	}
 }
 

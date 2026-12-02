@@ -117,12 +117,16 @@ func (r *cpReplay) toolFor(id string, ev cpEnvelope, scope string, in *cpInterac
 			return t
 		}
 	case ev.Type == "tool.execution_complete":
-		if i := slices.IndexFunc(r.toolOrder, func(o *cpTool) bool {
-			return o.id == id && !o.complete && o.scope == scope && (in == nil || o.inter == in)
-		}); i >= 0 {
-			return r.toolOrder[i]
+		var pending []*cpTool
+		for _, o := range r.toolOrder {
+			if o.id == id && !o.complete && o.scope == scope && (in == nil || o.inter == in) {
+				pending = append(pending, o)
+			}
 		}
-		if in == nil && t.scope == scope {
+		if len(pending) > 0 && !slices.ContainsFunc(pending, func(o *cpTool) bool { return o.inter != pending[0].inter }) {
+			return pending[0]
+		}
+		if len(pending) == 0 && in == nil && t.scope == scope {
 			return t
 		}
 	case t.scope == scope:
