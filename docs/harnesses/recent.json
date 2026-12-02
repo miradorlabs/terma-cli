@@ -1,7 +1,42 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T02:42:53.78310152Z",
+  "generated_at": "2026-12-02T06:04:14.043985218Z",
   "versions": [
+    {
+      "harness": "gemini",
+      "name": "Gemini CLI",
+      "version": "0.72.0",
+      "released_at": "2026-12-02T05:47:23.314Z",
+      "captured_at": "2026-12-02T06:04:14.043985218Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.71.1",
+      "changes": 10,
+      "categories": {
+        "binary": 1,
+        "hooks": 1,
+        "network": 7,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 3,
+        "notable": 7
+      },
+      "undocumented": 9,
+      "highlights": [
+        "Vendor telemetry event no longer sent: api_request",
+        "Vendor telemetry event no longer sent: api_response",
+        "Vendor telemetry event no longer sent: hook_call"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-02T06:04:14.043985218Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -6204,37 +6239,6 @@
       "highlights": [
         "New environment variable: CLAUDE_CODE_SABLE_THRUSH",
         "New environment variable: CLAUDE_CODE_THINKING_DISPLAY_UPDATES"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.239",
-      "released_at": "2026-08-21T17:18:54.506Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.238",
-      "changes": 9,
-      "categories": {
-        "config": 4,
-        "model": 5
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 4,
-        "notable": 5
-      },
-      "undocumented": 8,
-      "highlights": [
-        "Built-in price for claude-sonnet-5 changed",
-        "Built-in price for claude-sonnet-5 changed",
-        "Built-in price for claude-sonnet-5 changed"
       ],
       "signing": "valid"
     }
