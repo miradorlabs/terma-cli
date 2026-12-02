@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T22:33:28.996097354Z",
+  "generated_at": "2026-12-02T23:01:40.075030788Z",
   "versions": [
     {
       "harness": "claude",
@@ -96,8 +96,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-02T16:52:05.41222052Z",
-      "attempts": 2
+      "attempted_at": "2026-12-02T23:01:40.075030788Z",
+      "attempts": 3
     },
     {
       "harness": "gemini",
