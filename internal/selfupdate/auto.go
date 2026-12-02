@@ -58,7 +58,7 @@ type Outcome struct {
 }
 
 // Auto is the relay's pass: it looks for a newer release of this terma's line (Line) on
-// every call, a cheap probe of the release pages (latestTag) unless a later patch is there,
+// every call, a cheap probe of the release pages (laterTags) unless a later patch is there,
 // as the relay spaces its calls itself, and so a patch release, which installs without a
 // soak, reaches a machine within one of the relay's waits; a failed look still backs off (retryAfter). It installs the release for the terma
 // at exe, unless the developer turned automatic updates off in configDir: in place of a

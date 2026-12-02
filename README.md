@@ -232,8 +232,9 @@ them is the build provenance GitHub attaches to every release asset (`gh attesta
 verify <file> --owner miradorlabs`).
 
 **A bad release.** terma never installs an older version over a newer one, so a release
-is rolled back by rolling forward: delete the bad release, so machines that have not taken
-it never will (each look checks that the release it means to install is still published),
+is rolled back by rolling forward: delete the bad release and keep its tag, so machines that
+have not taken it never will (each look checks that a release it means to install still has
+its files, and a tag without them hides no release before it),
 then publish a fixed patch release, which every machine whose relay runs installs within
 10 minutes.
 

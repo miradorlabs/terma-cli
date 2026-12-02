@@ -167,7 +167,7 @@ func Lock(dir string) (func(), error) {
 	return flock.TryLock(statePath(dir, lockFile))
 }
 
-// web is GitHub's web base for latestTag: BaseURL when set, so one test server answers both.
+// web is GitHub's web base for laterTags: BaseURL when set, so one test server answers both.
 func (c *Client) web() string {
 	if c.BaseURL != "" {
 		return c.base()
@@ -175,33 +175,34 @@ func (c *Client) web() string {
 	return "https://github.com"
 }
 
-// latestTag is the newest release of from's line that github.com's release pages show:
-// from, or a patch after it. It asks the page of each patch tag in turn (0.3.3, 0.3.4, …),
-// going past one number nobody released, rather than the latest-release page, which may name
-// a release of a later line, never installed (Line). The API answers unauthenticated callers
-// 60 times an hour per address, an unchanged answer (304) included, which machines sharing an
-// address and checking every few minutes would spend; the pages are not held to that
-// published limit, so the frequent check asks them first. An error when a page could not be
-// asked or refused.
-func (c *Client) latestTag(ctx context.Context, from string) (string, error) {
-	latest := from
+// laterTags are the patches after from in its line that github.com's release pages show,
+// oldest first. It asks the page of each patch tag in turn (0.3.3, 0.3.4, …), going past one
+// number nobody released, rather than the latest-release page, which may name a release of a
+// later line, never installed (Line). A tag whose release was deleted keeps its page, so a tag
+// found is not yet a release to install (look asks after its files). The API answers
+// unauthenticated callers 60 times an hour per address, an unchanged answer (304) included,
+// which machines sharing an address and checking every few minutes would spend; the pages are
+// not held to that published limit, so the frequent check asks them first. An error when a
+// page could not be asked or refused.
+func (c *Client) laterTags(ctx context.Context, from string) ([]string, error) {
+	var tags []string
 	for tag, misses, asked := nextPatch(from), 0, 0; tag != "" && misses < 2 && asked < maxPatchProbes; tag, asked = nextPatch(tag), asked+1 {
 		resp, err := c.head(ctx, "/releases/tag/v"+tag)
 		switch {
 		case err != nil:
-			return "", err
+			return nil, err
 		case resp.StatusCode == http.StatusNotFound:
 			misses++
 		case resp.StatusCode >= http.StatusBadRequest:
-			return "", fmt.Errorf("github release page: HTTP %d", resp.StatusCode)
+			return nil, fmt.Errorf("github release page: HTTP %d", resp.StatusCode)
 		default:
-			latest, misses = tag, 0
+			tags, misses = append(tags, tag), 0
 		}
 	}
-	return latest, nil
+	return tags, nil
 }
 
-// maxPatchProbes bounds the release pages one look asks (latestTag); a look that reaches it
+// maxPatchProbes bounds the release pages one look asks (laterTags); a look that reaches it
 // goes on from the last patch found at the next.
 const maxPatchProbes = 10
 
@@ -238,36 +239,50 @@ func (c *Client) cachedCheck(ctx context.Context, dir, current string, every tim
 
 // look asks what the latest release of this terma's line is and records the answer in cache,
 // returning the release when it had to be fetched from the API. A look whose last answer is
-// complete, and of this line, asks the release pages for the latest tag first, and of a tag
-// that moved, or whose release had no files yet, whether its files are there (built): it
-// fetches that release alone only once they are, so a release costs a machine one lookup however
-// long its build waits. A page that refuses is a failed look, which backs off rather than
-// sending every machine behind a throttled address on to the rate-limited API.
+// complete, and of this line, asks the release pages for later tags first (laterTags), and of
+// those, newest first, and of a release that had no files yet, whether its files are there
+// (built): it fetches the newest built one alone, so a release costs a machine one lookup
+// however long its build waits, and a tag whose release was deleted hides none before it. A
+// page or download that refuses is a failed look, which backs off rather than sending every
+// machine behind a throttled address on to the rate-limited API.
 func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
-	if c.lookFromCache(ctx, cache) {
-		tag, err := c.latestTag(ctx, cache.Latest)
-		if err != nil || tag == cache.Latest && !cache.Unbuilt {
-			return nil, err
-		}
-		ready, err := c.built(ctx, tag)
+	fromCache, err := c.lookFromCache(ctx, cache)
+	if err != nil {
+		return nil, err
+	}
+	if fromCache {
+		tags, err := c.laterTags(ctx, cache.Latest)
 		if err != nil {
 			return nil, err
 		}
-		if !ready {
-			if tag != cache.Latest {
-				cache.Latest, cache.Published = tag, time.Time{}
+		if cache.Unbuilt {
+			tags = append([]string{cache.Latest}, tags...)
+		}
+		for i := len(tags) - 1; i >= 0; i-- {
+			ready, err := c.built(ctx, tags[i])
+			if err != nil {
+				return nil, err
+			}
+			if ready {
+				ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+				defer cancel()
+				release, err := c.releaseOf(ctx, tags[i])
+				if err != nil {
+					return nil, err
+				}
+				cache.Found(release)
+				return release, nil
+			}
+		}
+		// Only tags without files: the newest is said to be still building, unless a built
+		// release is still to install, which a tag without files never displaces.
+		if len(tags) > 0 && (cache.Unbuilt || !Newer(c.current(), cache.Latest)) {
+			if newest := tags[len(tags)-1]; newest != cache.Latest {
+				cache.Latest, cache.Published = newest, time.Time{}
 			}
 			cache.Unbuilt = true
-			return nil, nil
 		}
-		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		defer cancel()
-		release, err := c.releaseOf(ctx, tag)
-		if err != nil {
-			return nil, err
-		}
-		cache.Found(release)
-		return release, nil
+		return nil, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -280,20 +295,29 @@ func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
 }
 
 // lookFromCache reports whether a look may go on from cache's latest release by the release
-// pages alone (latestTag): a complete answer of this terma's line, and, while it names a
+// pages alone (laterTags): a complete answer of this terma's line, and, while it names a
 // built release still to install, one whose signature is still there to download. A release
-// deleted since, whose tag and so its page may stay, takes its files with it: it is looked up
-// again, so it is neither installed nor announced. A download that could not be asked is left
-// to latestTag, which asks again and fails the look.
-func (c *Client) lookFromCache(ctx context.Context, cache *Cache) bool {
+// deleted since, whose tag and so its page may stay, takes its files with it: it is dropped
+// from cache at once, so that even a lookup that then fails never announces it, and looked up
+// again. A download that refuses is an error, a failed look, as in built.
+func (c *Client) lookFromCache(ctx context.Context, cache *Cache) (bool, error) {
 	if cache.Failed || !InLine(Line(c.current()), cache.Latest) || cache.Published.IsZero() && !cache.Unbuilt {
-		return false
+		return false, nil
 	}
 	if cache.Unbuilt || !Newer(c.current(), cache.Latest) {
-		return true
+		return true, nil
 	}
 	resp, err := c.head(ctx, "/releases/download/v"+cache.Latest+"/"+SignatureName)
-	return err != nil || resp.StatusCode != http.StatusNotFound
+	switch {
+	case err != nil:
+		return false, err
+	case resp.StatusCode == http.StatusNotFound:
+		cache.Latest, cache.Published, cache.Unbuilt = c.current(), time.Time{}, false
+		return false, nil
+	case resp.StatusCode >= http.StatusBadRequest:
+		return false, fmt.Errorf("github release download: HTTP %d", resp.StatusCode)
+	}
+	return true, nil
 }
 
 // notice names a newer release of current's line for the developer to install with `terma
