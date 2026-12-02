@@ -1,7 +1,20 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T05:55:26.034822613Z",
+  "generated_at": "2026-12-02T19:16:22.315742783Z",
   "events": [
+    {
+      "at": "2026-12-02T19:16:22.315742783Z",
+      "model": "gemini-4-argon",
+      "vendor": "google",
+      "name": "Gemini 4 Argon",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Description: none → none",
+        "Snapshot added: gemini-4-carbon",
+        "Model page changed (+1641 −778 chars)"
+      ]
+    },
     {
       "at": "2026-12-02T05:55:26.034822613Z",
       "model": "claude-sonnet-5-5",

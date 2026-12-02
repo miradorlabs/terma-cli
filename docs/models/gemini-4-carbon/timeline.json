@@ -3,6 +3,33 @@
   "id": "gemini-4-carbon",
   "steps": [
     {
+      "at": "2026-12-02T19:16:22.315742783Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+1274 −1085 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -8,8 +8,7 @@\n Gemini 4 Carbon (`gemini-4-carbon`) is our strongest reasoning model, built for sustained agentic workflows across complex software engineering, multimodal knowledge work, scientific reasoning, and cybersecurity defense.\n On hard problems, Carbon spends more thinking tokens to explore hypotheses, verify its work, and check edge cases before responding.\n \n-Gemini 4 Carbon is available on the paid tier of the Gemini API and in Google AI Studio.\n-Like [Gemini 4 Argon](/docs/whats-new-gemini-4-argon), it supports a unified 1M-token context window, long decode up to 1M tokens, and tunable thinking levels (`low`, `medium`, `high`) at the same per-token price.\n+Gemini 4 Carbon is available on the paid tier of the Gemini API and in Google AI Studio. It supports a unified 1M-token context window, long decode up to 1M tokens, and tunable thinking levels (`low`, `medium`, `high`).\n \n {% card-grid %}\n   {% card description=\"Build and verify full-stack web and 3D apps with Gemini 4 Carbon.\" href=\"https://aistudio.google.com/apps?model=gemini-4-carbon\" icon=\"experiment\" title=\"Build in AI Studio\" /%}\n@@ -399,11 +398,12 @@\n \n ### Migrate from Gemini 4 Argon  {% id=\"migrate-from-gemini-4-argon\" %}\n \n-If you already run `gemini-4-argon`, upgrading to `gemini-4-carbon` requires no request schema changes:\n+Gemini 4 Argon (`gemini-4-argon`) is [deprecated](/docs/deprecations#gemini-4-models). Effective December 15, 2026, all API requests to `gemini-4-argon` will automatically route to `gemini-4-carbon`. Standard, Batch, Flex, and Priority rates match. Upgrading requires no request schema changes:\n \n-* **Update model ID:** Change your model string from `gemini-4-argon` to `gemini-4-carbon`.\n-* **Account for longer thinking:** Carbon spends more thinking tokens per turn than Argon on complex tasks. Keep `thinking_level` at `medium` (default) unless a workload needs `high`, and make sure your `max_output_tokens` and HTTP timeouts allow for longer reasoning passes.\n-* **Use Neon or Hydrogen where speed matters:** Use [`gemini-4-neon`](/docs/whats-new-gemini-4-neon) for complex software engineering, knowledge work, and science workflows with faster end-to-end task completion, or [`gemini-4-hydrogen`](/docs/whats-new-gemini-4-hydrogen) for everyday coding and interactive loops.\n+* **Update model ID:** Change your model string from `gemini-4-argon` to `gemini-4-carbon` (including any `agent_config` model overrides in Managed Agents).\n+* **Account for longer thinking:** Carbon spends more thinking tokens per turn than Argon on complex tasks. Keep `thinking_level` at `medium` (default), or set it to `low` for lower latency. Raise `max_output_tokens` to at least 32,768 and increase HTTP timeouts (or set `background=True`).\n+* **Use Neon or Hydrogen where speed matters:** Use [`gemini-4-neon`](/docs/whats-new-gemini-4-neon) ($3.00 / $15.00 per 1M tokens) for faster end-to-end completion on complex coding, knowledge work, and science.\n+Use [`gemini-4-hydrogen`](/docs/whats-new-gemini-4-hydrogen) for everyday coding and interactive loops.\n \n ### Migrate from Gemini 3 and earlier  {% id=\"migrate-to-gemini-4-carbon\" %}\n \n",
+          "stats": {
+            "added_chars": 1274,
+            "removed_chars": 1085
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-01T17:17:11.428169726Z",
       "event": "changed",
       "changes": [

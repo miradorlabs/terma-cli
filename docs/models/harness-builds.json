@@ -13733,8 +13733,22 @@
           ]
         },
         "1.0.119": {
-          "captured_at": "2026-12-02T12:55:17.825852619Z",
-          "captured": false
+          "captured_at": "2026-12-02T19:08:17.204355855Z",
+          "captured": true,
+          "uses": [
+            {
+              "model": "claude-sonnet-4.5",
+              "role": "default",
+              "params": {
+                "temperature": 1,
+                "thinking": {
+                  "budget_tokens": 1024,
+                  "display": "summarized",
+                  "type": "enabled"
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -17544,7 +17558,7 @@
           "captured": true
         },
         "0.72.0": {
-          "captured_at": "2026-12-02T12:34:12.33409152Z",
+          "captured_at": "2026-12-02T18:57:35.369259043Z",
           "captured": true
         }
       }
