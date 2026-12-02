@@ -1,7 +1,9 @@
 package selfupdate
 
 import (
+	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -61,6 +63,36 @@ func Newer(current, candidate string) bool {
 		return aa[i] > bb[i]
 	}
 	return len(aa) > len(bb)
+}
+
+// Line is version's release line, its major.minor ("0.3"), or "" when version names none.
+// terma updates itself only within the line it runs: a later minor or major version is not
+// compatible with this one, so neither an automatic update nor `terma update` installs it.
+func Line(version string) string {
+	parts := releaseVersion.FindStringSubmatch(version)
+	if parts == nil {
+		return ""
+	}
+	return parts[1] + "." + parts[2]
+}
+
+// InLine reports whether candidate is a stable release, with no prerelease part, of line.
+func InLine(line, candidate string) bool {
+	parts := releaseVersion.FindStringSubmatch(candidate)
+	return line != "" && IsRelease(candidate) && parts[4] == "" && parts[1]+"."+parts[2] == line
+}
+
+// nextPatch is the release after version in its line (0.3.2 → 0.3.3), "" for none.
+func nextPatch(version string) string {
+	parts := releaseVersion.FindStringSubmatch(version)
+	if parts == nil {
+		return ""
+	}
+	patch, err := strconv.Atoi(parts[3])
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%s.%s.%d", parts[1], parts[2], patch+1)
 }
 
 // SoakTime is how long a minor or major release has been published before terma installs

@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -176,25 +175,35 @@ func (c *Client) web() string {
 	return "https://github.com"
 }
 
-// latestTag is the version of the release github.com's latest-release page redirects to, ""
-// when the answer names none; an error when the page could not be asked or refused. The API
-// answers unauthenticated callers 60 times an hour per address, an unchanged answer (304)
-// included, which machines sharing an address and checking every few minutes would spend;
-// the page is not held to that published limit, so the frequent check asks it first.
-func (c *Client) latestTag(ctx context.Context) (string, error) {
-	resp, err := c.head(ctx, "/releases/latest")
-	if err != nil {
-		return "", err
+// latestTag is the newest release of from's line that github.com's release pages show:
+// from, or a patch after it. It asks the page of each patch tag in turn (0.3.3, 0.3.4, …),
+// going past one number nobody released, rather than the latest-release page, which may name
+// a release of a later line, never installed (Line). The API answers unauthenticated callers
+// 60 times an hour per address, an unchanged answer (304) included, which machines sharing an
+// address and checking every few minutes would spend; the pages are not held to that
+// published limit, so the frequent check asks them first. An error when a page could not be
+// asked or refused.
+func (c *Client) latestTag(ctx context.Context, from string) (string, error) {
+	latest := from
+	for tag, misses, asked := nextPatch(from), 0, 0; tag != "" && misses < 2 && asked < maxPatchProbes; tag, asked = nextPatch(tag), asked+1 {
+		resp, err := c.head(ctx, "/releases/tag/v"+tag)
+		switch {
+		case err != nil:
+			return "", err
+		case resp.StatusCode == http.StatusNotFound:
+			misses++
+		case resp.StatusCode >= http.StatusBadRequest:
+			return "", fmt.Errorf("github release page: HTTP %d", resp.StatusCode)
+		default:
+			latest, misses = tag, 0
+		}
 	}
-	if resp.StatusCode >= http.StatusBadRequest {
-		return "", fmt.Errorf("github latest release page: HTTP %d", resp.StatusCode)
-	}
-	_, tag, found := strings.Cut(resp.Header.Get("Location"), "/releases/tag/")
-	if !found || !IsRelease(tag) {
-		return "", nil
-	}
-	return strings.TrimPrefix(tag, "v"), nil
+	return latest, nil
 }
+
+// maxPatchProbes bounds the release pages one look asks (latestTag); a look that reaches it
+// goes on from the last patch found at the next.
+const maxPatchProbes = 10
 
 // cachedCheck looks for the latest release once every has passed since the last look (after
 // failed looks, retryAfter), returning the record and the release when this call fetched it.
@@ -227,32 +236,38 @@ func (c *Client) cachedCheck(ctx context.Context, dir, current string, every tim
 	return cache, release
 }
 
-// look asks what the latest release is and records the answer in cache, returning the
-// release when it had to be fetched from the API. A look whose last answer is complete asks
-// the release page for the latest tag first, and of a tag that moved, or whose release had no
-// files yet, whether its files are there (built): it fetches the release only once they are,
-// so a release costs a machine one lookup however long its build waits. A page that refuses
-// is a failed look, which backs off rather than sending every machine behind a throttled
-// address on to the rate-limited API.
+// look asks what the latest release of this terma's line is and records the answer in cache,
+// returning the release when it had to be fetched from the API. A look whose last answer is
+// complete, and of this line, asks the release pages for the latest tag first, and of a tag
+// that moved, or whose release had no files yet, whether its files are there (built): it
+// fetches that release alone only once they are, so a release costs a machine one lookup however
+// long its build waits. A page that refuses is a failed look, which backs off rather than
+// sending every machine behind a throttled address on to the rate-limited API.
 func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
-	if !cache.Failed && cache.Latest != "" && (!cache.Published.IsZero() || cache.Unbuilt) {
-		tag, err := c.latestTag(ctx)
+	if !cache.Failed && InLine(Line(c.current()), cache.Latest) && (!cache.Published.IsZero() || cache.Unbuilt) {
+		tag, err := c.latestTag(ctx, cache.Latest)
 		if err != nil || tag == cache.Latest && !cache.Unbuilt {
 			return nil, err
 		}
-		if tag != "" {
-			ready, err := c.built(ctx, tag)
-			if err != nil {
-				return nil, err
-			}
-			if !ready {
-				if tag != cache.Latest {
-					cache.Latest, cache.Published = tag, time.Time{}
-				}
-				cache.Unbuilt = true
-				return nil, nil
-			}
+		ready, err := c.built(ctx, tag)
+		if err != nil {
+			return nil, err
 		}
+		if !ready {
+			if tag != cache.Latest {
+				cache.Latest, cache.Published = tag, time.Time{}
+			}
+			cache.Unbuilt = true
+			return nil, nil
+		}
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		release, err := c.releaseOf(ctx, tag)
+		if err != nil {
+			return nil, err
+		}
+		cache.Found(release)
+		return release, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -264,10 +279,11 @@ func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
 	return release, nil
 }
 
-// notice names a newer release for the developer to install with `terma update`: not one
-// without its files yet, which that could not install either.
+// notice names a newer release of current's line for the developer to install with `terma
+// update`: not one without its files yet, which that could not install either, nor one of a
+// later line, which a check by an earlier terma may have recorded.
 func notice(cache Cache, current string) string {
-	if cache.Unbuilt || !Newer(current, cache.Latest) {
+	if cache.Unbuilt || !InLine(Line(current), cache.Latest) || !Newer(current, cache.Latest) {
 		return ""
 	}
 	return fmt.Sprintf("A newer terma is available (%s → %s). Run `terma update`.", current, cache.Latest)

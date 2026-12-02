@@ -40,6 +40,10 @@ type publishing struct {
 	agents map[string]bool
 }
 
+// laterLine is a release of a later major version, published and built long since, which
+// every fake GitHub lists first, as the newest: no update ever installs or announces it.
+const laterLine = "v9.0.0"
+
 // binaryOf is the terma a release tagged tag installs.
 func binaryOf(tag string) []byte { return []byte("terma " + tag) }
 
@@ -57,9 +61,13 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 		sum := sha256.Sum256(archive)
 		sums := fmt.Appendf(nil, "%x  %s\n", sum, archiveName)
 		switch name, download := strings.CutPrefix(r.URL.Path, "/"+Repo+"/releases/download/"+p.tag+"/"); {
-		case r.URL.Path == "/"+Repo+"/releases/latest":
-			w.Header().Set("Location", "https://github.com/"+Repo+"/releases/tag/"+p.tag)
-			w.WriteHeader(http.StatusFound)
+		case strings.HasPrefix(r.URL.Path, "/"+Repo+"/releases/tag/"):
+			tag := strings.TrimPrefix(r.URL.Path, "/"+Repo+"/releases/tag/")
+			if tag == laterLine || InLine(Line(p.tag), tag) && !Newer(p.tag, tag) {
+				w.WriteHeader(http.StatusOK)
+			} else {
+				w.WriteHeader(http.StatusNotFound)
+			}
 		case download:
 			p.probes++
 			switch {
@@ -71,7 +79,7 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 				w.Header().Set("Location", "https://release-assets.githubusercontent.com/"+name)
 				w.WriteHeader(http.StatusFound)
 			}
-		case r.URL.Path == "/repos/"+Repo+"/releases/latest":
+		case r.URL.Path == "/repos/"+Repo+"/releases", r.URL.Path == "/repos/"+Repo+"/releases/tags/"+p.tag:
 			p.lookups++
 			rel := Release{TagName: p.tag, PublishedAt: time.Now()}
 			for name, path := range map[string]string{archiveName: "/archive", checksumsName: "/sums", SignatureName: "/sig"} {
@@ -84,7 +92,12 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 				}
 				rel.Assets = append(rel.Assets, Asset{Name: name, URL: base + path, State: state})
 			}
-			_ = json.NewEncoder(w).Encode(rel)
+			later := Release{TagName: laterLine, PublishedAt: time.Now().Add(-2 * SoakTime), Assets: builtAssets()}
+			if strings.HasSuffix(r.URL.Path, "/releases") {
+				_ = json.NewEncoder(w).Encode([]Release{later, rel})
+			} else {
+				_ = json.NewEncoder(w).Encode(rel)
+			}
 		case r.URL.Path == "/sums":
 			_, _ = w.Write(sums)
 		case r.URL.Path == "/sig":

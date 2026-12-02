@@ -25,14 +25,14 @@ type Manager struct {
 	writes []string
 }
 
-// ManagedBy reports the package manager that owns the binary at exe, from its path, and for
-// npm also the link its global install keeps (globalNpm).
-func ManagedBy(exe string) (Manager, bool) {
-	return managedBy(exe, runtime.GOOS)
+// ManagedBy reports the package manager that owns the binary at exe, a terma at version, from
+// its path, and for npm also the link its global install keeps (globalNpm).
+func ManagedBy(exe, version string) (Manager, bool) {
+	return managedBy(exe, version, runtime.GOOS)
 }
 
 // managedBy is ManagedBy on goos.
-func managedBy(exe, goos string) (Manager, bool) {
+func managedBy(exe, version, goos string) (Manager, bool) {
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
 	}
@@ -55,7 +55,8 @@ func managedBy(exe, goos string) (Manager, bool) {
 		return m, true
 	}
 	if before, _, ok := strings.Cut(path, "/node_modules/@miradorlabs/terma/"); ok {
-		m := Manager{Name: "npm", Command: "npm install -g " + npmPackage + "@latest", Terma: exe}
+		spec := npmSpec(version)
+		m := Manager{Name: "npm", Command: "npm install -g " + spec, Terma: exe}
 		// On Windows terma neither runs npm nor tells the layouts apart.
 		if goos == "windows" {
 			return m, true
@@ -64,7 +65,7 @@ func managedBy(exe, goos string) (Manager, bool) {
 		// the project's; so it is too in a project folder named lib (globalNpm).
 		prefix, global := strings.CutSuffix(before, "/lib")
 		if !global || !globalNpm(prefix, before) {
-			m.Command, m.Project = "npm install "+npmPackage+"@latest", filepath.FromSlash(before)
+			m.Command, m.Project = "npm install "+spec, filepath.FromSlash(before)
 			return m, true
 		}
 		// `terma update` runs npm, in the developer's shell; the relay never does, and updates
@@ -75,7 +76,7 @@ func managedBy(exe, goos string) (Manager, bool) {
 			npm, _ = exec.LookPath("npm")
 		}
 		if npm != "" {
-			m.Argv = []string{npm, "install", "--global", "--prefix", filepath.FromSlash(prefix), npmPackage + "@latest"}
+			m.Argv = []string{npm, "install", "--global", "--prefix", filepath.FromSlash(prefix), spec}
 		}
 		return m, true
 	}
@@ -96,6 +97,15 @@ func globalNpm(prefix, lib string) bool {
 
 // npmPackage is terma's npm package.
 const npmPackage = "@miradorlabs/terma"
+
+// npmSpec is the package at the newest release of version's line (@~0.3), never npm's latest,
+// which may be of a later line (Line); latest only for a version that names no line.
+func npmSpec(version string) string {
+	if line := Line(version); line != "" {
+		return npmPackage + "@~" + line
+	}
+	return npmPackage + "@latest"
+}
 
 func isExecutable(path string) bool {
 	info, err := os.Stat(path)
