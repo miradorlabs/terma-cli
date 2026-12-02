@@ -73,7 +73,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-02T18:57:33Z",
+  "generated_at": "2026-12-02T19:08:16Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -12515,8 +12515,9 @@
       "version": "1.0.119",
       "platform": "darwin/arm64",
       "capability": "relay.content_allowed",
-      "result": "fail",
-      "last_run": "2026-12-02T12:54:42.247508Z",
+      "result": "pass",
+      "last_run": "2026-12-02T19:05:52.844363Z",
+      "first_passed": "2026-12-02T19:05:52.844363Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilot/v1.0.119/content"
     },
@@ -12525,8 +12526,9 @@
       "version": "1.0.119",
       "platform": "darwin/arm64",
       "capability": "relay.content_withheld",
-      "result": "fail",
-      "last_run": "2026-12-02T12:54:43.320012Z",
+      "result": "pass",
+      "last_run": "2026-12-02T19:06:25.298581Z",
+      "first_passed": "2026-12-02T19:06:25.298581Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilot/v1.0.119/withheld"
     },
@@ -12535,8 +12537,9 @@
       "version": "1.0.119",
       "platform": "darwin/arm64",
       "capability": "relay.only_opted_in",
-      "result": "fail",
-      "last_run": "2026-12-02T12:54:44.444479Z",
+      "result": "pass",
+      "last_run": "2026-12-02T19:06:41.40662Z",
+      "first_passed": "2026-12-02T19:06:41.40662Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilotOutsideARepository/v1.0.119"
     },
@@ -12545,8 +12548,9 @@
       "version": "1.0.119",
       "platform": "darwin/arm64",
       "capability": "relay.telemetry",
-      "result": "fail",
-      "last_run": "2026-12-02T12:54:43.320043Z",
+      "result": "pass",
+      "last_run": "2026-12-02T19:06:25.298778Z",
+      "first_passed": "2026-12-02T19:06:25.298778Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilot/v1.0.119"
     },
@@ -12555,8 +12559,9 @@
       "version": "1.0.119",
       "platform": "darwin/arm64",
       "capability": "relay.tools_no_token",
-      "result": "fail",
-      "last_run": "2026-12-02T12:54:45.560512Z",
+      "result": "pass",
+      "last_run": "2026-12-02T19:06:54.406396Z",
+      "first_passed": "2026-12-02T19:06:54.406396Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilotToolsGetNoExporter/v1.0.119"
     },

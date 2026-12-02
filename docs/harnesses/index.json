@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T18:57:35.369259043Z",
+  "generated_at": "2026-12-02T19:08:17.204355855Z",
   "harnesses": [
     {
       "id": "claude",
@@ -115,22 +115,19 @@
       "source": null,
       "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
       "latest": "1.0.119",
-      "support": "unsupported",
+      "support": "supported",
       "versions_tracked": 15,
       "first_tracked": "2026-10-28",
       "last_change": {
         "from": "1.0.118",
         "to": "1.0.119",
-        "at": "2026-12-02T12:55:17.825852619Z",
+        "at": "2026-12-02T19:08:17.204355855Z",
         "released_at": "2026-12-02T12:49:54.867Z",
-        "changes": 98,
+        "changes": 5,
         "categories": {
-          "behavior": 1,
-          "binary": 6,
-          "cli": 76,
-          "config": 1,
-          "hooks": 8,
-          "support": 6
+          "cli": 1,
+          "config": 3,
+          "storage": 1
         }
       }
     },

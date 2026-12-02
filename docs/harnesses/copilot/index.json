@@ -8,22 +8,19 @@
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
     "latest": "1.0.119",
-    "support": "unsupported",
+    "support": "supported",
     "versions_tracked": 15,
     "first_tracked": "2026-10-28",
     "last_change": {
       "from": "1.0.118",
       "to": "1.0.119",
-      "at": "2026-12-02T12:55:17.825852619Z",
+      "at": "2026-12-02T19:08:17.204355855Z",
       "released_at": "2026-12-02T12:49:54.867Z",
-      "changes": 98,
+      "changes": 5,
       "categories": {
-        "behavior": 1,
-        "binary": 6,
-        "cli": 76,
-        "config": 1,
-        "hooks": 8,
-        "support": 6
+        "cli": 1,
+        "config": 3,
+        "storage": 1
       }
     }
   },
@@ -31,37 +28,34 @@
     {
       "version": "1.0.119",
       "released_at": "2026-12-02T12:49:54.867Z",
-      "captured_at": "2026-12-02T12:55:17.825852619Z",
+      "captured_at": "2026-12-02T19:08:17.204355855Z",
       "platforms": [
         "darwin/arm64"
       ],
-      "support": "unsupported",
+      "support": "supported",
       "previous": "1.0.118",
-      "changes": 98,
+      "changes": 5,
       "categories": {
-        "behavior": 1,
-        "binary": 6,
-        "cli": 76,
-        "config": 1,
-        "hooks": 8,
-        "support": 6
+        "cli": 1,
+        "config": 3,
+        "storage": 1
       },
       "impact": {
-        "breaking": 6,
-        "degrading": 7,
-        "informational": 44,
-        "notable": 41
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 5,
+        "notable": 0
       },
-      "undocumented": 46,
+      "undocumented": 4,
       "highlights": [
-        "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
-        "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
-        "Terma: Nothing leaves for sessions no repository opted in to now fails on darwin/arm64"
+        "Full help text of `help environment` changed (+735 −0 chars)",
+        "New setting: sessionDirectoryTool",
+        "New environment variable: COPILOT_TEST_SUBMISSION_PREPARATION_GATE_FILE"
       ],
-      "signing": null,
+      "signing": "valid",
       "partial": true,
-      "attempted_at": "2026-12-02T12:55:17.825852619Z",
-      "attempts": 1
+      "attempted_at": "2026-12-02T19:08:17.204355855Z",
+      "attempts": 2
     },
     {
       "version": "1.0.118",

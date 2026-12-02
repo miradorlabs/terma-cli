@@ -12,8 +12,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -23,8 +23,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -34,8 +34,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -45,8 +45,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -56,8 +56,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -67,8 +67,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -78,8 +78,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -89,8 +89,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -100,8 +100,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -111,8 +111,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -122,8 +122,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -133,8 +133,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -144,8 +144,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -155,8 +155,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -166,8 +166,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -177,8 +177,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -188,8 +188,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -199,8 +199,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -210,8 +210,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -221,8 +221,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -232,8 +232,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -243,8 +243,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -254,8 +254,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -265,8 +265,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -276,8 +276,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -287,8 +287,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -298,8 +298,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -309,8 +309,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -320,8 +320,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -331,8 +331,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -342,8 +342,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -353,8 +353,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -364,8 +364,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -375,8 +375,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -386,8 +386,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -397,8 +397,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -408,8 +408,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -419,8 +419,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -430,8 +430,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -441,8 +441,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -452,8 +452,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -463,8 +463,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -474,8 +474,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -485,8 +485,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -496,8 +496,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -507,8 +507,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -518,8 +518,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -529,8 +529,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -540,8 +540,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -551,8 +551,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -562,8 +562,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -573,8 +573,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -584,8 +584,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -595,8 +595,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -606,8 +606,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -617,8 +617,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -628,8 +628,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -639,8 +639,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -650,8 +650,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -661,8 +661,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -672,8 +672,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -683,8 +683,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -694,8 +694,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -705,8 +705,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -716,8 +716,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -727,8 +727,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -738,8 +738,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -749,8 +749,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -760,8 +760,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -771,8 +771,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -782,8 +782,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -793,8 +793,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -804,8 +804,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -815,8 +815,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -826,8 +826,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -837,8 +837,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -848,8 +848,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -859,8 +859,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -870,8 +870,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -881,8 +881,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -892,8 +892,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -903,8 +903,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -914,8 +914,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -925,8 +925,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -936,8 +936,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -947,8 +947,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -958,8 +958,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -969,8 +969,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -980,8 +980,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -991,8 +991,8 @@
       "ranges": [
         {
           "since": "1.0.116",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -1002,8 +1002,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1013,8 +1013,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1024,8 +1024,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1035,8 +1035,8 @@
       "ranges": [
         {
           "since": "1.0.116",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -1046,8 +1046,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1057,8 +1057,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1068,8 +1068,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1079,8 +1079,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1090,8 +1090,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1101,8 +1101,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1112,8 +1112,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1123,8 +1123,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1134,8 +1134,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1145,8 +1145,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1156,8 +1156,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1167,8 +1167,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1178,8 +1178,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1189,8 +1189,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1200,8 +1200,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1233,8 +1233,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1244,8 +1244,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1255,8 +1255,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1266,8 +1266,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1277,8 +1277,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1288,8 +1288,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1299,8 +1299,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1310,8 +1310,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1321,8 +1321,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1332,8 +1332,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1343,8 +1343,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1354,8 +1354,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1365,8 +1365,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1376,8 +1376,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1387,8 +1387,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1398,8 +1398,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1409,8 +1409,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1420,8 +1420,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1431,8 +1431,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1453,8 +1453,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1464,8 +1464,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1475,8 +1475,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1486,8 +1486,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1497,8 +1497,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1508,8 +1508,8 @@
       "ranges": [
         {
           "since": "1.0.115",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -1519,8 +1519,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1530,8 +1530,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1541,8 +1541,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1552,8 +1552,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1563,8 +1563,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1574,8 +1574,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1585,8 +1585,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1596,8 +1596,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1607,8 +1607,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1618,8 +1618,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1629,8 +1629,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1640,8 +1640,8 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
@@ -1651,17 +1651,2547 @@
       "ranges": [
         {
           "since": "1.0.105",
-          "until": "1.0.118",
-          "removed": "1.0.119"
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": false
     },
-    "config.env_vars.COPILOT_OSC7577_OWNER_PID": {
+    "config.env_vars.ADC_SANDBOX_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.APPDATA": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.BROWSER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.BUILD_NUMBER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.CELL_RENDERER_DEBUG": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.CHROME_CONFIG_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.CI": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.CODESPACES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COLORTERM": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COMSPEC": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.110",
+          "removed": "1.0.111"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_AGENT_MODEL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_AGENT_SESSION_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_AHP_HOST_BIN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_ALLOW_ALL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_API_URL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_ASSISTED_APPROVAL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.108",
+          "removed": "1.0.109"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_AUTOIMPROVE_ACTIVATED": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_AUTOIMPROVE_DEVELOPER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_AUTOIMPROVE_EXECUTION_TOKEN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_AUTO_TIER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_AUTO_UPDATE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_BROWSER_SESSION_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_BROWSER_TELEMETRY_SMOKE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_BROWSER_TURN_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_CACHE_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CAFE_METRICS_URL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CANVAS_WEBVIEW_DATA_ROOT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CLI_BINARY_VERSION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CLI_DIST_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CLI_ENABLED_FEATURE_FLAGS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.106",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_CLI_PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CLI_RESOLVED_DIST_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CLI_RUN_AS_NODE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CLI_SANDBOX_MANAGED_EMPTY_ALLOWLIST": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": "1.0.115",
+          "removed": "1.0.116"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_CLI_VERSION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_CONNECTION_TOKEN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DEBUG_BROWSER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DEBUG_DEVICE_CODE_OFFER_TIMEOUT_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.107",
+          "removed": "1.0.108"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DEBUG_ENTRA_BROKER_URL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DEBUG_GITHUB_API_URL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DETACHED_PARENT_ENGAGEMENT_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DETACHED_PARENT_SESSION_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DETACHED_SESSION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DISABLE_DESKTOP_NOTIFICATIONS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DISABLE_KEYTAR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DISABLE_RESUME_AUTO_CD": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_DISABLE_TERMINAL_TITLE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_E2E_AZUREML_CATALOG": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.108",
+          "removed": "1.0.109"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_E2E_GPU_MEMORY_BYTES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.108",
+          "removed": "1.0.109"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_E2E_TEST_HOOKS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_EDITOR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.110",
+          "removed": "1.0.111"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_ENABLE_ALT_PROVIDERS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_ENABLE_INTERRUPTED_SESSION_RESTORE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.108",
+          "removed": "1.0.109"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_ENTRA_DISABLE_ONEAUTH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.108",
+          "removed": "1.0.109"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_ENTRA_ONEAUTH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_ENV_LOADING_DEBUG": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_ENV_LOADING_WATCHDOG_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_EVENTS_LOG_DIRECTORY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_EVENTS_LOG_INCLUDE_SUBAGENTS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_EXTENSION_INITIALIZATION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.109",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_EXTENSION_PARENT_PID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_EXTENSION_SANDBOXED": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.106",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_FORCE_WINDOWS_HIDE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_GH_HOST": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_GITHUB_TABS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_GITHUB_THEME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_HOOK_ALLOW_HTTP_AUTH_HOOKS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_HOOK_ALLOW_LOCALHOST": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_IMAGE_PERF": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_INLINE_IMAGES_HERDR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_INLINE_IMAGES_TMUX": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_INLINE_IMAGE_LIMIT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_KITTY_KEYBOARD_PROBE_TIMEOUT_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_LOADER_DEBUG": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_MANAGED_SETTINGS_CACHE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.118",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_MASCOT_BLINK": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_MCP_APPS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_MC_BASE_URL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_MC_FRONTEND_URL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_MC_REPO": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_MODEL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_MODEL_FAMILY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.118",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_MULTIPLEXER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.118",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_OFFLINE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_OTEL_ENABLED": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_OTEL_EXPORTER_TYPE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_OTEL_FILE_EXPORTER_PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_OTEL_SOURCE_NAME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_PKG_CACHE_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_PROMPT_FRAME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_PROMPT_TURN_DELIMITER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_PROVIDER_BASE_URL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_PROVIDER_GHES_HOST": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_RUNTIME_PROCESS_FILE_LOGGING": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_SDK_AUTH_TOKEN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_SDK_DEFAULT_CONNECTION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.113",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_SDK_PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_SETUP_TERMINAL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_SHUTDOWN_FLUSH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_SKILLS_DIRS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.117",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TASK_WAIT_TIMEOUT_SECONDS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TELEMETRY_DISABLED": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.106",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_ABANDONED_SESSION_CLOSE_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_ABANDONED_SESSION_CLOSING_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_ASK_USER_VARIANT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_AUTOPILOT_CONFIRMATION_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.106",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_BACKGROUND_TASK_REFRESH_GATE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_DISABLE_INTERRUPTED_SESSION_RESTORE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_DROP_CONTEXT_CHANGED_EVENTS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_EXIT_PHASE_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_EXTENSION_RELOAD_COMPLETE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FAIL_FRESH_SESSION_AT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FAIL_FRESH_SESSION_STAGE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FAIL_SPLIT_SWAP_AT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FAIL_SPLIT_SWAP_STAGE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FOLDER_TRUST_DELAY_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FOLDER_TRUST_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FOOTER_MODE_READ_FAILURE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.118",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_FORCE_QUEUELESS_REMOTE_SESSION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FOREGROUND_IDLE_SIGNAL_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_FRESH_SESSION_INITIALIZE_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_INITIAL_EXTENSION_CONFIGURE_RETURN_RELEASE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_INITIAL_EXTENSION_START_RELEASE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_LIFECYCLE_DIAGNOSTICS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.106",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_MANAGED_MCP_SETTLEMENT_AWAITING_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_MANAGED_MCP_SETTLEMENT_RELEASE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_MANAGED_MCP_SETTLEMENT_SETTLED_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_MANAGED_MCP_SETTLEMENT_WAIT_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_ONLINE_SOURCE_SETTLE_TIMEOUT_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.106",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_PRE_PARK_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_PRE_SEND_DELAY_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_PRE_SEND_STALE_IDLE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_PROCFS_ROOT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_REASONING_CLEANUP_DELAY_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_REFUSE_LAUNCH_ELEVATION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.106",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_REMOVE_SELECTED_ACCOUNT_BEFORE_SWITCH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_RESTART_CAPABILITY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_RESTART_CAPABILITY_GATE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_RESTART_FAIL_INDICES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_RESTART_HANDOFF_FAILURE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_RESTART_TARGET_VERSION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_RESTART_UNEXPECTED_RESTORE_FAILURE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_SESSION_CREDENTIAL_SEED_FAILURE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_SESSION_OPTIONS_FAILURE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_SESSION_RESUME_HANDOFF_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_SESSION_SWITCH_FAILURE_ONCE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_SUBMISSION_ACKNOWLEDGEMENT_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.115",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_SUBMISSION_ADMISSION_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_SUBMISSION_PREPARATION_GATE_FILE": {
       "kind": "env_var",
       "ranges": [
         {
           "since": "1.0.119",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.COPILOT_TEST_SWITCH_SETTLE_DELAY_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_SWITCH_SETTLE_GATE_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_TASK_DIALOG_REFRESH_GATE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_TELEMETRY_FLUSH_INTERVAL_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_TURN_START_STALE_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.COPILOT_VOICE_SERVER_MODE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.CURSOR_TRACE_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.ComSpec": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.ConEmuANSI": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.DISPLAY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.EXTENSION_PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.FORCE_COLOR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.FOUNDRY_LOCAL_SKIP_INSTALL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GHOSTTY_RESOURCES_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GH_HOST": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GH_TOKEN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GITHUB_ACTIONS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.105",
+          "removed": "1.0.106"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GITHUB_COPILOT_INTEGRATION_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GITHUB_COPILOT_PROMPT_MODE_EXTENSIONS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GITHUB_COPILOT_PROMPT_MODE_WORKSPACE_MCP": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GITHUB_IQ_ENABLED": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.GITHUB_TOKEN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.LOCALAPPDATA": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NAPI_RS_ENFORCE_VERSION_CHECK": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NAPI_RS_FORCE_WASI": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NAPI_RS_NATIVE_LIBRARY_PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NODE_DEBUG": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NODE_ENV": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NODE_OPTIONS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NO_COLOR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.NoDefaultCurrentDirectoryInExePath": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.ORT_LIB_PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.OSC7577_TOKEN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.119",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.OTEL_EXPORTER_OTLP_ENDPOINT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.OTEL_EXPORTER_OTLP_PROTOCOL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.106",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.PATH": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.PATHEXT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.110",
+          "removed": "1.0.111"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.PLAIN_DIFF": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.109",
+          "removed": "1.0.110"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.PROGRAMFILES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.ProgramData": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.ProgramFiles": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.114",
+          "removed": "1.0.115"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.REMOTE_CONTAINERS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.RUN_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.SESSION_ID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.SHELL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.SSH_CLIENT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.SSH_CONNECTION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.SSH_TTY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.STY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.SYSTEMROOT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.SYSTEM_COLLECTIONURI": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.SystemRoot": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.TERM": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.TERMINAL_INPUT_DEBUG": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.TERM_PROGRAM": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.TERM_PROGRAM_VERSION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.TESTING_TAR_FAKE_PLATFORM": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.TMUX": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.TMUX_PANE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.USER": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.USERPROFILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.VSCODE_EXECUTABLE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.108",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.VSCODE_GIT_ASKPASS_MAIN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.VSCODE_GIT_IPC_HANDLE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.VSCODE_IPC_HOOK_CLI": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.110",
+          "removed": "1.0.111"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.WAYLAND_DISPLAY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": "1.0.116",
+          "removed": "1.0.117"
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.WEZTERM_PANE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.WSL_DISTRO_NAME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.WT_SESSION": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.XDG_CACHE_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.XDG_CONFIG_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.XDG_DATA_HOME": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.XDG_RUNTIME_DIR": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.ZELLIJ": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.__FAKE_FS_O_FILENAME__": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.__FAKE_PLATFORM__": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.env_vars.windir": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.105",
           "until": null,
           "removed": null
         }
@@ -3372,6 +5902,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.sessionDirectoryTool": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.119",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.sessionManagementTools.close": {
       "kind": "setting",
