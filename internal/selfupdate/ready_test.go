@@ -30,6 +30,9 @@ type publishing struct {
 	absent string
 	// open names a file whose download answers already while the API lists it as being sent.
 	open string
+	// pulled names a release deleted since it was published: its tag, and so its page, stays,
+	// and its files are gone.
+	pulled string
 	// refuse, set, is the status every download answers with, as a throttled address gets.
 	refuse int
 	// duringArchive, set, runs as the archive is asked for, before any of it is sent.
@@ -63,11 +66,13 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 		switch name, download := strings.CutPrefix(r.URL.Path, "/"+Repo+"/releases/download/"+p.tag+"/"); {
 		case strings.HasPrefix(r.URL.Path, "/"+Repo+"/releases/tag/"):
 			tag := strings.TrimPrefix(r.URL.Path, "/"+Repo+"/releases/tag/")
-			if tag == laterLine || InLine(Line(p.tag), tag) && !Newer(p.tag, tag) {
+			if tag == laterLine || tag == "v"+p.pulled || InLine(Line(p.tag), tag) && !Newer(p.tag, tag) {
 				w.WriteHeader(http.StatusOK)
 			} else {
 				w.WriteHeader(http.StatusNotFound)
 			}
+		case p.pulled != "" && strings.HasPrefix(r.URL.Path, "/"+Repo+"/releases/download/v"+p.pulled+"/"):
+			w.WriteHeader(http.StatusNotFound)
 		case download:
 			p.probes++
 			switch {

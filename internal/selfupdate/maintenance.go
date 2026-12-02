@@ -186,31 +186,19 @@ func (c *Client) web() string {
 func (c *Client) latestTag(ctx context.Context, from string) (string, error) {
 	latest := from
 	for tag, misses, asked := nextPatch(from), 0, 0; tag != "" && misses < 2 && asked < maxPatchProbes; tag, asked = nextPatch(tag), asked+1 {
-		published, err := c.published(ctx, tag)
+		resp, err := c.head(ctx, "/releases/tag/v"+tag)
 		switch {
 		case err != nil:
 			return "", err
-		case published:
-			latest, misses = tag, 0
-		default:
+		case resp.StatusCode == http.StatusNotFound:
 			misses++
+		case resp.StatusCode >= http.StatusBadRequest:
+			return "", fmt.Errorf("github release page: HTTP %d", resp.StatusCode)
+		default:
+			latest, misses = tag, 0
 		}
 	}
 	return latest, nil
-}
-
-// published reports whether github.com has a release page for version.
-func (c *Client) published(ctx context.Context, version string) (bool, error) {
-	resp, err := c.head(ctx, "/releases/tag/v"+version)
-	switch {
-	case err != nil:
-		return false, err
-	case resp.StatusCode == http.StatusNotFound:
-		return false, nil
-	case resp.StatusCode >= http.StatusBadRequest:
-		return false, fmt.Errorf("github release page: HTTP %d", resp.StatusCode)
-	}
-	return true, nil
 }
 
 // maxPatchProbes bounds the release pages one look asks (latestTag); a look that reaches it
@@ -293,18 +281,19 @@ func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
 
 // lookFromCache reports whether a look may go on from cache's latest release by the release
 // pages alone (latestTag): a complete answer of this terma's line, and, while it names a
-// release still to install, one whose page is still there. A release pulled since is looked
-// up again, so it is neither installed nor announced. A page that could not be asked is left
+// built release still to install, one whose signature is still there to download. A release
+// deleted since, whose tag and so its page may stay, takes its files with it: it is looked up
+// again, so it is neither installed nor announced. A download that could not be asked is left
 // to latestTag, which asks again and fails the look.
 func (c *Client) lookFromCache(ctx context.Context, cache *Cache) bool {
 	if cache.Failed || !InLine(Line(c.current()), cache.Latest) || cache.Published.IsZero() && !cache.Unbuilt {
 		return false
 	}
-	if !Newer(c.current(), cache.Latest) {
+	if cache.Unbuilt || !Newer(c.current(), cache.Latest) {
 		return true
 	}
-	published, err := c.published(ctx, cache.Latest)
-	return err != nil || published
+	resp, err := c.head(ctx, "/releases/download/v"+cache.Latest+"/"+SignatureName)
+	return err != nil || resp.StatusCode != http.StatusNotFound
 }
 
 // notice names a newer release of current's line for the developer to install with `terma

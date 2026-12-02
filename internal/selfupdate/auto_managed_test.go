@@ -436,11 +436,12 @@ func TestAGlobalNpmInstallUpdatesInPlaceWithoutNpm(t *testing.T) {
 }
 
 // A release a check recorded but that has since been deleted is neither installed through
-// Homebrew nor announced: the look finds its page gone and looks the line's latest up again.
+// Homebrew nor announced, though its tag, and so its page, stays: the look finds its files
+// gone and looks the line's latest up again.
 func TestAPulledReleaseIsNeitherUpgradedToNorAnnounced(t *testing.T) {
 	b := newBrewed(t)
 	b.brew(t, "exit 0")
-	var github publishing
+	github := publishing{pulled: "1.0.2"}
 	srv := github.serve(t, "v1.0.1", true)
 	configDir, stateDir := t.TempDir(), t.TempDir()
 	pulled := Cache{CheckedAt: time.Now().Add(-time.Minute), Current: "1.0.1", Latest: "1.0.2", Published: time.Now().Add(-time.Hour)}
