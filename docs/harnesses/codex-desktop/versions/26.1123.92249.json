@@ -9,8 +9,8 @@
     "notes": [
       "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
     ],
-    "attempted_at": "2026-12-02T10:40:41.635186074Z",
-    "attempts": 1,
+    "attempted_at": "2026-12-02T16:52:05.41222052Z",
+    "attempts": 2,
     "announced_at": "2026-12-02T10:40:41.635186074Z"
   },
   "side_requests": null
