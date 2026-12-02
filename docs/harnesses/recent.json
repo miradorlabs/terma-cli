@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T16:52:05.41222052Z",
+  "generated_at": "2026-12-02T18:57:35.369259043Z",
   "versions": [
     {
       "harness": "copilot",
@@ -70,34 +70,32 @@
       "name": "Gemini CLI",
       "version": "0.72.0",
       "released_at": "2026-12-02T05:47:23.314Z",
-      "captured_at": "2026-12-02T12:34:12.33409152Z",
+      "captured_at": "2026-12-02T18:57:35.369259043Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "0.71.1",
-      "changes": 9,
+      "changes": 2,
       "categories": {
         "binary": 1,
-        "network": 7,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 2,
-        "notable": 7
+        "notable": 0
       },
-      "undocumented": 8,
+      "undocumented": 1,
       "highlights": [
-        "Vendor telemetry event no longer sent: api_request",
-        "Vendor telemetry event no longer sent: api_response",
-        "Vendor telemetry event no longer sent: hook_call"
+        "On-disk transcript path changed",
+        "Binary size: 121,875,875 → 98,887,897 bytes (121.9 MB → 98.9 MB)"
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-02T12:34:12.33409152Z",
-      "attempts": 2
+      "attempted_at": "2026-12-02T18:57:35.369259043Z",
+      "attempts": 3
     },
     {
       "harness": "codex",

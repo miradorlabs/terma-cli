@@ -13503,7 +13503,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.content_allowed",
     "result": "pass",
-    "last_run": "2026-12-02T12:33:11.662461Z",
+    "last_run": "2026-12-02T18:56:28.093091Z",
     "first_passed": "2026-12-02T06:03:13.381519Z",
     "terma": "terma version dev",
     "test": "TestRelayGemini/v0.72.0/content"
@@ -13514,7 +13514,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.content_withheld",
     "result": "pass",
-    "last_run": "2026-12-02T12:33:16.86958Z",
+    "last_run": "2026-12-02T18:56:34.846858Z",
     "first_passed": "2026-12-02T06:03:19.418377Z",
     "terma": "terma version dev",
     "test": "TestRelayGemini/v0.72.0/withheld"
@@ -13525,7 +13525,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.equivalent",
     "result": "pass",
-    "last_run": "2026-12-02T12:33:06.578437Z",
+    "last_run": "2026-12-02T18:56:20.880011Z",
     "first_passed": "2026-12-02T06:03:07.445363Z",
     "terma": "terma version dev",
     "test": "TestRelayWorkloadsGemini/v0.72.0"
@@ -13536,7 +13536,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.only_opted_in",
     "result": "pass",
-    "last_run": "2026-12-02T12:33:27.019825Z",
+    "last_run": "2026-12-02T18:56:46.116797Z",
     "first_passed": "2026-12-02T06:03:29.872339Z",
     "terma": "terma version dev",
     "test": "TestRelayGeminiOutsideARepository/v0.72.0"
@@ -13547,7 +13547,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.telemetry",
     "result": "pass",
-    "last_run": "2026-12-02T12:33:16.869606Z",
+    "last_run": "2026-12-02T18:56:34.846975Z",
     "first_passed": "2026-12-02T06:03:19.418445Z",
     "terma": "terma version dev",
     "test": "TestRelayGemini/v0.72.0"
@@ -13558,7 +13558,7 @@
     "platform": "darwin/arm64",
     "capability": "relay.tools_no_token",
     "result": "pass",
-    "last_run": "2026-12-02T12:33:29.218825Z",
+    "last_run": "2026-12-02T18:56:49.769748Z",
     "first_passed": "2026-12-02T06:03:33.748738Z",
     "terma": "terma version dev",
     "test": "TestRelayGeminiToolsGetNoExporter/v0.72.0"
