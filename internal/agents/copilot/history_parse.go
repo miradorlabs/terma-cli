@@ -80,13 +80,13 @@ type cpReplay struct {
 	byInter       map[string]*cpInteraction
 	promptOwner   map[string]*cpInteraction
 	open          *cpInteraction
+	openSeq       int
 	forkMsg       string
 	byokProvider  string
 	agentToSub    map[string]string
 	subs          map[string]*cpSub
 	tools         map[string]*cpTool
 	toolOrder     []*cpTool
-	toolInter     map[string]*cpInteraction
 	usages        []*cpUsageRec
 	usageSeen     map[string]bool
 	groups        []*cpGroup
@@ -107,7 +107,7 @@ func newCpReplay(sessionID string, ws copilotWorkspace) *cpReplay {
 
 func (r *cpReplay) resetTurns() {
 	r.inters, r.open, r.pendingInters, r.toolOrder, r.usages, r.groups, r.errCalls = nil, nil, nil, nil, nil, nil, nil
-	r.byInter, r.promptOwner, r.toolInter = map[string]*cpInteraction{}, map[string]*cpInteraction{}, map[string]*cpInteraction{}
+	r.byInter, r.promptOwner, r.openSeq = map[string]*cpInteraction{}, map[string]*cpInteraction{}, 0
 	r.agentToSub, r.subs, r.tools = map[string]string{}, map[string]*cpSub{}, map[string]*cpTool{}
 	r.usageSeen, r.lastGroup = map[string]bool{}, map[string]*cpGroup{}
 }
@@ -236,7 +236,7 @@ func (r *cpReplay) line(b []byte) {
 		delete(r.lastGroup, "")
 		if d.InteractionID != "" {
 			if in := r.byInter[d.InteractionID]; in != nil {
-				r.open = in
+				r.setOpen(in)
 			} else {
 				r.newInteraction(d.InteractionID)
 			}
@@ -310,8 +310,14 @@ func (r *cpReplay) newInteraction(id string) *cpInteraction {
 	}
 	r.inters = append(r.inters, in)
 	r.byInter[id] = in
-	r.open = in
+	r.setOpen(in)
 	return in
+}
+
+func (r *cpReplay) setOpen(in *cpInteraction) {
+	if r.open != in {
+		r.open, r.openSeq = in, r.seq
+	}
 }
 
 func (r *cpReplay) openInteraction() *cpInteraction {
@@ -335,7 +341,7 @@ func (r *cpReplay) userMessage(ev cpEnvelope, d cpUserMessage) {
 		in = r.openInteraction()
 	case d.InteractionID != "" && r.byInter[d.InteractionID] != nil:
 		in = r.byInter[d.InteractionID]
-		r.open = in
+		r.setOpen(in)
 	default:
 		in = r.newInteraction(cmp.Or(d.InteractionID, ev.ID))
 	}

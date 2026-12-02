@@ -101,47 +101,61 @@ func (t *cpTool) setArgs(toolName string, raw json.RawMessage) {
 	}
 }
 
+func (r *cpReplay) fresh(t *cpTool, scope string) bool {
+	return scope != "" || r.open == nil || t.inter == r.open || t.seq > r.openSeq
+}
+
 func (r *cpReplay) toolFor(id string, ev cpEnvelope, scope string, in *cpInteraction) *cpTool {
 	t := r.tools[id]
-	switch {
-	case t == nil:
-	case ev.Type == "tool.execution_start":
-		if open := cmp.Or(in, r.open); !t.started && !t.complete && t.scope == scope && (scope != "" || open == nil || t.inter == open || t.seq > open.seq) {
+	usable := t != nil && !t.complete && t.scope == scope
+	switch ev.Type {
+	case "assistant.message":
+		if usable && !t.started && t.inter == in {
 			return t
 		}
-		if in == nil && scope == "" {
+	case "tool.execution_start":
+		if usable && !t.started && (in != nil && t.inter == in || in == nil && r.fresh(t, scope)) {
+			return t
+		}
+		if in == nil {
 			in = r.openInteraction()
 		}
-	case ev.Type == "assistant.message":
-		if !t.started && !t.complete && t.scope == scope && t.inter == in {
+	case "tool.execution_complete":
+		return r.pendingTool(id, scope, in)
+	default:
+		if usable && (in != nil && t.inter == in || in == nil && r.fresh(t, scope)) {
 			return t
 		}
-	case ev.Type == "tool.execution_complete":
-		var pending []*cpTool
-		for _, o := range r.toolOrder {
-			if o.id == id && !o.complete && o.scope == scope && (in == nil && o.started || in != nil && o.inter == in) {
-				pending = append(pending, o)
-			}
-		}
-		if len(pending) > 0 && !slices.ContainsFunc(pending, func(o *cpTool) bool { return o.inter != pending[0].inter }) {
-			return pending[0]
-		}
-		if len(pending) == 0 && in == nil && t.scope == scope {
-			return t
-		}
-	case t.scope == scope:
-		return t
+		return nil
 	}
 	t = &cpTool{id: id, scope: scope, inter: in, seq: r.seq, start: r.now, end: r.now}
-	if scope == "" && in == nil {
-		t.inter = cmp.Or(r.toolInter[id], r.openInteraction())
-	}
-	if scope == "" && in != nil {
-		r.toolInter[id] = in
-	}
 	r.tools[id] = t
 	r.toolOrder = append(r.toolOrder, t)
 	return t
+}
+
+func (r *cpReplay) pendingTool(id, scope string, in *cpInteraction) *cpTool {
+	var started, unstarted []*cpTool
+	for _, o := range r.toolOrder {
+		if o.id != id || o.complete || o.scope != scope || in != nil && o.inter != in {
+			continue
+		}
+		if o.started {
+			started = append(started, o)
+		} else {
+			unstarted = append(unstarted, o)
+		}
+	}
+	for _, set := range [][]*cpTool{started, unstarted} {
+		if len(set) == 0 {
+			continue
+		}
+		if slices.ContainsFunc(set, func(o *cpTool) bool { return o.inter != set[0].inter }) || in == nil && !set[0].started && !r.fresh(set[0], scope) {
+			return nil
+		}
+		return set[0]
+	}
+	return nil
 }
 
 func (r *cpReplay) tool(ev cpEnvelope) {
@@ -186,9 +200,14 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 	case scope != "":
 		in = r.rootOfScope(scope)
 	case d.InteractionID != "":
-		in = r.byInter[d.InteractionID]
+		if in = r.byInter[d.InteractionID]; in == nil {
+			return
+		}
 	}
 	t := r.toolFor(d.ToolCallID, ev, scope, in)
+	if t == nil {
+		return
+	}
 	switch ev.Type {
 	case "tool.execution_start":
 		t.started, t.start, t.end, t.seq = true, r.now, r.now, r.seq
