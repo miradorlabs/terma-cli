@@ -10,31 +10,46 @@ import (
 
 // Latest fetches the newest stable release in the line this terma runs (Line): never one of a
 // later minor or major version, however new, which is not compatible with this one. GitHub's
-// own latest release may be of another line, so the latest releases are listed, newest first.
+// own latest release may be of another line, so the releases are listed, newest first, a page
+// at a time until one holds a release of the line.
 func (c *Client) Latest(ctx context.Context) (*Release, error) {
 	line := Line(c.current())
 	if line == "" {
 		return nil, fmt.Errorf("%w: terma %s names no release line to update within", ErrNoRelease, c.current())
 	}
-	var releases []Release
-	if err := c.api(ctx, "/releases?per_page=30", &releases); err != nil {
-		return nil, err
-	}
-	var newest *Release
-	for i := range releases {
-		r := &releases[i]
-		if r.Draft || r.Prerelease || !InLine(line, r.TagName) {
-			continue
+	// Newest first: the first page holding a release of the line holds its newest, however
+	// many releases of later lines came since.
+	for page := 1; page <= maxReleasePages; page++ {
+		var releases []Release
+		if err := c.api(ctx, fmt.Sprintf("/releases?per_page=%d&page=%d", releasesPerPage, page), &releases); err != nil {
+			return nil, err
 		}
-		if newest == nil || Newer(newest.TagName, r.TagName) {
-			newest = r
+		var newest *Release
+		for i := range releases {
+			r := &releases[i]
+			if r.Draft || r.Prerelease || !InLine(line, r.TagName) {
+				continue
+			}
+			if newest == nil || Newer(newest.TagName, r.TagName) {
+				newest = r
+			}
+		}
+		if newest != nil {
+			return newest, nil
+		}
+		if len(releases) < releasesPerPage {
+			break
 		}
 	}
-	if newest == nil {
-		return nil, fmt.Errorf("%w in terma %s.x", ErrNoRelease, line)
-	}
-	return newest, nil
+	return nil, fmt.Errorf("%w in terma %s.x", ErrNoRelease, line)
 }
+
+// releasesPerPage and maxReleasePages bound Latest's listing: a page is about 22 KB a
+// release, and a line whose newest release is more than 300 releases back has none to find.
+const (
+	releasesPerPage = 30
+	maxReleasePages = 10
+)
 
 // releaseOf fetches the release of version, which must be a stable release of this terma's
 // line: what a look whose release pages showed it asks the API for, rather than the list.

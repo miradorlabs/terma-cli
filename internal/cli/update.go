@@ -122,7 +122,7 @@ func updatesSummary(install selfupdate.Install, auto bool) string {
 		// It may not write where it is installed, as when installed with sudo.
 		return "when you run `terma update` as a user who may write in " + filepath.Dir(install.Exe)
 	case unsupported:
-		return "by hand: download each new release from https://github.com/" + selfupdate.Repo + "/releases"
+		return "by hand: download each new patch release of this version from https://github.com/" + selfupdate.Repo + "/releases"
 	case !auto:
 		return "when you run `terma update` (automatic updates are off: `terma update --auto on`)"
 	case install.Method == semconv.TermaInstallMethodNpm:
@@ -218,7 +218,7 @@ func (app *App) runUpdate(ctx context.Context, client *selfupdate.Client, dir, e
 		return true, app.upgradeManaged(ctx, m, current, rel.Version(), out)
 	}
 	if runtime.GOOS == "windows" {
-		return false, errors.New("download the latest release from https://github.com/" + selfupdate.Repo + "/releases; in-place updates on Windows are not supported yet")
+		return false, errors.New("download terma " + rel.Version() + " from https://github.com/" + selfupdate.Repo + "/releases/tag/" + rel.TagName + "; in-place updates on Windows are not supported yet")
 	}
 	installed, err := client.Apply(download, rel, exe, out)
 	if err != nil {

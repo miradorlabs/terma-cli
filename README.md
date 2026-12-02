@@ -232,10 +232,10 @@ them is the build provenance GitHub attaches to every release asset (`gh attesta
 verify <file> --owner miradorlabs`).
 
 **A bad release.** terma never installs an older version over a newer one, so a release
-is rolled back by rolling forward: delete the bad release, or mark it a pre-release, so
-GitHub's latest release is the previous one again and machines that have not taken it
-never will, then publish a fixed patch release, which every machine whose relay runs installs
-within 10 minutes.
+is rolled back by rolling forward: delete the bad release, so machines that have not taken
+it never will (each look checks that the release it means to install is still published),
+then publish a fixed patch release, which every machine whose relay runs installs within
+10 minutes.
 
 After an update, the new version also refreshes what earlier versions wrote in your home
 directory — the wrapped Claude Code status line, the OpenCode plugin, the relay's service —

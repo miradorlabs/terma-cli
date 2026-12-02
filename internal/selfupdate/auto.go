@@ -58,9 +58,9 @@ type Outcome struct {
 }
 
 // Auto is the relay's pass: it looks for a newer release of this terma's line (Line) on
-// every call, a cheap probe of the release pages (latestTag) unless a later patch is there, as the relay spaces its calls itself, and so a
-// patch release, which installs without a soak, reaches a machine within one of the relay's
-// waits; a failed look still backs off (retryAfter). It installs the release for the terma
+// every call, a cheap probe of the release pages (latestTag) unless a later patch is there,
+// as the relay spaces its calls itself, and so a patch release, which installs without a
+// soak, reaches a machine within one of the relay's waits; a failed look still backs off (retryAfter). It installs the release for the terma
 // at exe, unless the developer turned automatic updates off in configDir: in place of a
 // release binary, the install script's or a global npm package's, and through Homebrew for
 // a Homebrew install, when this client runs Homebrew (RunsHomebrew); the check's records go
@@ -134,9 +134,10 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 			// A check that failed waits out its backoff before any lookup, this one included.
 			return Outcome{Notice: notice(cache, current)}
 		case managed:
-			// This pass's look found the tag unmoved (latestTag), and a package manager needs
-			// none of the release's files: the API, which limits how often it is asked, is not
-			// asked again, on a retry least of all.
+			// This pass's look found the tag unmoved and, while it names a release to install,
+			// still published (lookFromCache), and a package manager needs none of the
+			// release's files: the API, which limits how often it is asked, is not asked again,
+			// on a retry least of all.
 			rel = &Release{TagName: "v" + cache.Latest, PublishedAt: cache.Published}
 		default:
 			if rel, err = c.Latest(updateCtx); err != nil {

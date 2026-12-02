@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -314,6 +315,33 @@ func TestLatestStaysInTheRunningLine(t *testing.T) {
 				t.Fatalf("Latest = %+v, %v; want %s", rel, err, tc.want)
 			}
 		})
+	}
+}
+
+// The line's newest release is found however many releases of later lines came since: the
+// list is read a page at a time until one holds a release of the line.
+func TestLatestPagesPastLaterLines(t *testing.T) {
+	t.Parallel()
+	pages := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		var releases []Release
+		switch r.URL.Query().Get("page") {
+		case "1":
+			for i := range releasesPerPage {
+				releases = append(releases, Release{TagName: fmt.Sprintf("v0.4.%d", releasesPerPage-i)})
+			}
+		case "2":
+			releases = []Release{{TagName: "v0.4.0"}, {TagName: "v0.3.4"}, {TagName: "v0.3.3"}}
+		default:
+			t.Errorf("read page %s", r.URL.Query().Get("page"))
+		}
+		_ = json.NewEncoder(w).Encode(releases)
+	}))
+	t.Cleanup(srv.Close)
+	c := &Client{HTTP: srv.Client(), BaseURL: srv.URL, Version: "0.3.3"}
+	if rel, err := c.Latest(context.Background()); err != nil || rel.Version() != "0.3.4" || pages != 2 {
+		t.Fatalf("Latest = %+v, %v after %d pages; want 0.3.4 from the second", rel, err, pages)
 	}
 }
 

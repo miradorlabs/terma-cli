@@ -299,7 +299,7 @@ func TestUpdatesSummary(t *testing.T) {
 		{"npm, turned off", npmGlobal, "1.2.0", "linux", false, "`terma update --auto on`"},
 		{"npm project", filepath.Join(home, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"), "1.2.0", "linux", true, "through npm: `npm install @miradorlabs/terma@~1.2`"},
 		{"source build", filepath.Join(home, "go", "bin", "terma"), "v1.2.0-3-g401af35", "darwin", true, "never for a development build"},
-		{"windows", filepath.Join(home, "terma.exe"), "1.2.0", "windows", true, "download each new release"},
+		{"windows", filepath.Join(home, "terma.exe"), "1.2.0", "windows", true, "download each new patch release"},
 		{"installed where it may not write", filepath.Join(home, "locked", "terma"), "1.2.0", "linux", true, "`terma update` as a user who may write in " + filepath.Join(home, "locked")},
 		{"another user's homebrew", filepath.Join(home, "lockedbrew", "Caskroom", "terma", "1.2.0", "terma"), "1.2.0", "darwin", true, "through Homebrew, run by a user who may write where it installed terma: `brew upgrade terma`"},
 	} {

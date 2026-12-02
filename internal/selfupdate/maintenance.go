@@ -186,19 +186,31 @@ func (c *Client) web() string {
 func (c *Client) latestTag(ctx context.Context, from string) (string, error) {
 	latest := from
 	for tag, misses, asked := nextPatch(from), 0, 0; tag != "" && misses < 2 && asked < maxPatchProbes; tag, asked = nextPatch(tag), asked+1 {
-		resp, err := c.head(ctx, "/releases/tag/v"+tag)
+		published, err := c.published(ctx, tag)
 		switch {
 		case err != nil:
 			return "", err
-		case resp.StatusCode == http.StatusNotFound:
-			misses++
-		case resp.StatusCode >= http.StatusBadRequest:
-			return "", fmt.Errorf("github release page: HTTP %d", resp.StatusCode)
-		default:
+		case published:
 			latest, misses = tag, 0
+		default:
+			misses++
 		}
 	}
 	return latest, nil
+}
+
+// published reports whether github.com has a release page for version.
+func (c *Client) published(ctx context.Context, version string) (bool, error) {
+	resp, err := c.head(ctx, "/releases/tag/v"+version)
+	switch {
+	case err != nil:
+		return false, err
+	case resp.StatusCode == http.StatusNotFound:
+		return false, nil
+	case resp.StatusCode >= http.StatusBadRequest:
+		return false, fmt.Errorf("github release page: HTTP %d", resp.StatusCode)
+	}
+	return true, nil
 }
 
 // maxPatchProbes bounds the release pages one look asks (latestTag); a look that reaches it
@@ -244,7 +256,7 @@ func (c *Client) cachedCheck(ctx context.Context, dir, current string, every tim
 // long its build waits. A page that refuses is a failed look, which backs off rather than
 // sending every machine behind a throttled address on to the rate-limited API.
 func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
-	if !cache.Failed && InLine(Line(c.current()), cache.Latest) && (!cache.Published.IsZero() || cache.Unbuilt) {
+	if c.lookFromCache(ctx, cache) {
 		tag, err := c.latestTag(ctx, cache.Latest)
 		if err != nil || tag == cache.Latest && !cache.Unbuilt {
 			return nil, err
@@ -277,6 +289,22 @@ func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
 	}
 	cache.Found(release)
 	return release, nil
+}
+
+// lookFromCache reports whether a look may go on from cache's latest release by the release
+// pages alone (latestTag): a complete answer of this terma's line, and, while it names a
+// release still to install, one whose page is still there. A release pulled since is looked
+// up again, so it is neither installed nor announced. A page that could not be asked is left
+// to latestTag, which asks again and fails the look.
+func (c *Client) lookFromCache(ctx context.Context, cache *Cache) bool {
+	if cache.Failed || !InLine(Line(c.current()), cache.Latest) || cache.Published.IsZero() && !cache.Unbuilt {
+		return false
+	}
+	if !Newer(c.current(), cache.Latest) {
+		return true
+	}
+	published, err := c.published(ctx, cache.Latest)
+	return err != nil || published
 }
 
 // notice names a newer release of current's line for the developer to install with `terma
