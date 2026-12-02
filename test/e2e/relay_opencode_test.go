@@ -164,7 +164,7 @@ func finishOpenCode(t *testing.T, sb *Sandbox) {
 	t.Helper()
 	sb.StopRelay()
 	c := sb.RelayStats()
-	noteRelayStats(t.Name(), c)
+	noteRelayStats(t, c)
 	failUnclassified(t, c)
 	checkOpenCodePromptOrder(t, sb.Receiver.evidence())
 	if !waitUntil(10*time.Second, func() bool { return len(sb.termaHookProcesses()) == 0 }) {

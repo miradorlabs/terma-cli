@@ -62,8 +62,7 @@ type Relay struct {
 	heldN      int
 	policyLost int
 	heldBytes  int
-	traces     map[string]traceSession
-	procs      map[int]*procState
+	index      *laneIndex
 	outbox     outbox
 	senders    map[route]*sender
 	lastSeen   time.Time
@@ -78,6 +77,7 @@ type Relay struct {
 	unreadableRetry time.Duration
 	unreadableAt    time.Time
 	lanes           laneState
+	testAfterJudge  func()
 }
 
 func New(opts Options) *Relay {
@@ -108,8 +108,7 @@ func New(opts Options) *Relay {
 		stats:           newStats(),
 		cache:           lookupCache{claims: map[string]cachedClaim{}, policies: map[string]cachedPolicy{}},
 		held:            map[string][]heldPart{},
-		traces:          map[string]traceSession{},
-		procs:           map[int]*procState{},
+		index:           newLaneIndex(),
 		senders:         map[route]*sender{},
 		outbox:          outbox{dir: opts.Dir},
 		lastSeen:        opts.Now(),
@@ -237,21 +236,51 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 		return
 	}
 	isJSON := strings.Contains(req.Header.Get("Content-Type"), "json")
-	parts, err := r.decode(s, body, isJSON)
+	stale := false
+	if r.fenced() && lost == "" {
+		r.observeLane()
+		stale = r.staleLane(lane.account, lane.gen)
+	}
+	cutoff, idx := lane.since, lane.idx
+	if lost != "" {
+		cutoff = time.Time{}
+	}
+	if stale {
+		idx = nil
+	}
+	parts, droppedBefore, err := r.decode(s, body, isJSON, cutoff, idx)
 	if err != nil {
 		r.stats.add("refused_undecodable", 1)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if stale {
+		for _, p := range parts {
+			droppedBefore += p.records
+		}
+		parts = nil
+	}
+	if droppedBefore > 0 {
+		r.stats.received(s, droppedBefore)
+		r.stats.dropped(s, "before_lane", droppedBefore)
+		if r.opts.Logf != nil {
+			r.opts.Logf("drop before_lane: %d %s made before this sign-in's telemetry began at %s", droppedBefore, s, lane.since.Format(time.RFC3339Nano))
+		}
+	}
+	if len(parts) == 0 {
+		answer(w, isJSON)
+		return
+	}
 	pid := r.senderPID(req)
 	narrow := (r.teams() || r.opts.CatchAll != nil) && !r.takesUnplaced()
 	for _, p := range parts {
-		p.pid, p.narrow, p.account, p.lost, p.arrived = pid, narrow, lane, lost, arrived
+		p.pid, p.narrow, p.account, p.lost, p.arrived = pid, narrow, lane.account, lost, arrived
+		p.gen, p.idx = lane.gen, idx
 		p.at = earliest(p.msg)
 		p.startAt, p.endAt = intervalOf(p.msg)
 		r.stats.received(s, p.records)
 		if p.session != "" && !strings.HasPrefix(p.session, tracePrefix) {
-			r.learnProcess(pid, p.session)
+			r.learnProcessIn(p.idx, pid, p.session)
 			p.start = r.rules.conversationStart(p)
 		}
 	}
@@ -265,6 +294,10 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 		}
 		r.route(p)
 	}
+	answer(w, isJSON)
+}
+
+func answer(w http.ResponseWriter, isJSON bool) {
 	if isJSON {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("{}"))

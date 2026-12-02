@@ -68,6 +68,12 @@ func (d Deps) Engine(ctx context.Context, stateDir string, cfg *config.Config, s
 		HeartbeatEvery: s.Heartbeat,
 		PeerPID:        procinfo.FindSender, ProcessAlive: procinfo.Alive, ClaimCacheTTL: time.Second, PolicyCacheTTL: time.Second,
 		HomeDir: homeDir()}
+	if cfg != nil {
+		opts.Profile = cfg.ProfileName
+	}
+	if stateDir != "" {
+		opts.LaneFile, opts.TokenFile = filepath.Join(stateDir, relay.LaneFileName), claim.TokenPath(stateDir)
+	}
 	if d.Bind != nil {
 		d.Bind(&opts, cfg)
 	}

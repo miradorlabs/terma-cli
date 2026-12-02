@@ -101,7 +101,7 @@ func TestRelayHermes(t *testing.T) {
 				}
 				sb.StopRelay()
 				c := sb.RelayStats()
-				noteRelayStats(t.Name(), c)
+				noteRelayStats(t, c)
 				failUnclassified(t, c)
 				if n := sum(c, "dropped."); n > 0 {
 					t.Errorf("the relay dropped %d records of an opted-in session: %v", n, c)
@@ -125,7 +125,7 @@ func TestRelayHermesOutsideARepository(t *testing.T) {
 		time.Sleep(8 * time.Second)
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if n := agentRecords(sb.Receiver.evidence()); n != 0 {
 			t.Errorf("Hermes outside a repository reached upstream: %d records, relay %v", n, c)

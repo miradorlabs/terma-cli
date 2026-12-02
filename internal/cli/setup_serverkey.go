@@ -175,6 +175,9 @@ func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 }
 
 func applyServerKey(p *config.Profile, cfg *config.Config) {
+	if p.ServerKeySignIn && (p.Team != cfg.Team || p.OrganizationID != cfg.OrganizationID || p.ServerKeyAuthURL != cfg.AuthURL) {
+		p.ServerKeyGeneration++
+	}
 	p.Account = ""
 	p.SelectOrganization(cfg.OrganizationID, "")
 	p.PinEnvironment(cfg.Environment)

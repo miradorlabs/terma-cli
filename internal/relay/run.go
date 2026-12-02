@@ -99,7 +99,7 @@ func (r *Relay) dropHeldAtExit() {
 			}
 			r.dropStats(h.p.signal, why+"_at_exit", v.blocker, h.p.records)
 			if r.opts.Logf != nil {
-				c, _ := r.lookup(r.sessionFor(key))
+				c, _ := r.lookup(r.sessionForIn(h.p.idx, key))
 				r.opts.Logf("drop %s_at_exit %s: %d %s from pid %d; claim %q pids %v", why, key, h.p.records, h.p.signal, h.p.pid, c.ProjectID, c.PIDs)
 			}
 		}

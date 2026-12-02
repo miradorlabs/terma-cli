@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
@@ -31,34 +32,39 @@ func readBody(req *http.Request) ([]byte, error) {
 	return body, err
 }
 
-func (r *Relay) decode(s Signal, body []byte, isJSON bool) (map[string]*part, error) {
+func (r *Relay) decode(s Signal, body []byte, isJSON bool, cutoff time.Time, idx *laneIndex) (map[string]*part, int, error) {
 	unmarshal := proto.Unmarshal
 	if isJSON {
 		fixed, err := hexIDsToBase64(body)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		body = fixed
 		unmarshal = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal
 	}
+	learn := func(traceID, session string, claimed bool) { r.learnTraceIn(idx, traceID, session, claimed) }
+	known := func(traceID string) (string, bool) { return r.traceOfIn(idx, traceID) }
 	switch s {
 	case Logs:
 		var m logspb.LogsData
 		if err := unmarshal(body, &m); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
-		return r.rules.splitLogs(&m, r.learnTrace), nil
+		n := dropBeforeLane(&m, cutoff)
+		return r.rules.splitLogs(&m, learn), n, nil
 	case Traces:
 		var m tracepb.TracesData
 		if err := unmarshal(body, &m); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
-		return r.rules.splitTraces(&m, r.learnTrace, r.traceOf), nil
+		n := dropBeforeLane(&m, cutoff)
+		return r.rules.splitTraces(&m, learn, known), n, nil
 	default:
 		var m metricspb.MetricsData
 		if err := unmarshal(body, &m); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
-		return r.rules.splitMetrics(&m), nil
+		n := dropBeforeLane(&m, cutoff)
+		return r.rules.splitMetrics(&m), n, nil
 	}
 }

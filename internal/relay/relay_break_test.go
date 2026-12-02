@@ -177,8 +177,8 @@ func TestRelayBoundsTheTraceIndex(t *testing.T) {
 	for i := range maxTraces + 10 {
 		r.learnTrace(fmt.Sprintf("%032x", i), "s", false)
 	}
-	if len(r.traces) > maxTraces || r.Stats().Snapshot().Counters["trace_index_full"] != 10 {
-		t.Fatalf("trace index %d entries, stats %v", len(r.traces), r.Stats().Snapshot().Counters)
+	if len(r.index.traces) > maxTraces || r.Stats().Snapshot().Counters["trace_index_full"] != 10 {
+		t.Fatalf("trace index %d entries, stats %v", len(r.index.traces), r.Stats().Snapshot().Counters)
 	}
 }
 
@@ -340,15 +340,20 @@ func FuzzDecode(f *testing.F) {
 	r := newRelay(Options{Dir: f.TempDir(), Token: token})
 	f.Fuzz(func(t *testing.T, body []byte, isJSON bool) {
 		for _, s := range []Signal{Logs, Metrics, Traces} {
-			parts, err := r.decode(s, body, isJSON)
-			if err != nil {
-				continue
-			}
-			for _, p := range parts {
-				if p.records < 0 {
-					t.Fatal("negative record count")
+			for _, cutoff := range []time.Time{{}, time.Unix(0, 1<<60)} {
+				parts, dropped, err := r.decode(s, body, isJSON, cutoff, r.index)
+				if err != nil {
+					continue
 				}
-				_, _ = proto.Marshal(p.msg)
+				if dropped < 0 {
+					t.Fatal("negative dropped count")
+				}
+				for _, p := range parts {
+					if p.records < 0 {
+						t.Fatal("negative record count")
+					}
+					_, _ = proto.Marshal(p.msg)
+				}
 			}
 		}
 	})

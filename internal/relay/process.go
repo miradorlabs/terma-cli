@@ -27,8 +27,8 @@ type procState struct {
 	exitedAt time.Time
 }
 
-func (r *Relay) decideExited(pid int, at time.Time, narrow bool, lane string) (claim.Claim, Policy, string, bool, attribution) {
-	session, why := r.exitedSession(pid)
+func (r *Relay) decideExited(idx *laneIndex, pid int, at time.Time, narrow bool, lane string) (claim.Claim, Policy, string, bool, attribution) {
+	session, why := r.exitedSessionIn(idx, pid)
 	if session == "" {
 		return claim.Claim{}, Policy{}, why, false, attribution{}
 	}
@@ -39,9 +39,12 @@ func (r *Relay) decideExited(pid int, at time.Time, narrow bool, lane string) (c
 	return c, pol, "", true, attribution{how: semconv.TermaRelayAttributionProcess, session: session}
 }
 
-func (r *Relay) exitedSession(pid int) (string, string) {
+func (r *Relay) exitedSessionIn(idx *laneIndex, pid int) (string, string) {
+	if idx == nil {
+		return "", whyProcessIdle
+	}
 	r.mu.Lock()
-	st := r.procs[pid]
+	st := idx.procs[pid]
 	var sessions []string
 	var exited time.Time
 	overflow := false
@@ -73,8 +76,15 @@ func procOf(key string) (int, bool) {
 }
 
 func (r *Relay) collectsNone(pid int, at time.Time) bool {
+	return r.collectsNoneIn(r.currentIndex(), pid, at)
+}
+
+func (r *Relay) collectsNoneIn(idx *laneIndex, pid int, at time.Time) bool {
+	if idx == nil {
+		return false
+	}
 	r.mu.Lock()
-	st := r.procs[pid]
+	st := idx.procs[pid]
 	var sessions []string
 	if st != nil && !st.overflow {
 		for s := range st.sessions {
@@ -95,19 +105,23 @@ func (r *Relay) collectsNone(pid int, at time.Time) bool {
 }
 
 func (r *Relay) learnProcess(pid int, session string) {
-	if pid == 0 || session == "" {
+	r.learnProcessIn(r.currentIndex(), pid, session)
+}
+
+func (r *Relay) learnProcessIn(idx *laneIndex, pid int, session string) {
+	if idx == nil || pid == 0 || session == "" {
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	st := r.procs[pid]
+	st := idx.procs[pid]
 	if st == nil {
-		if len(r.procs) >= maxProcs {
+		if len(idx.procs) >= maxProcs {
 			r.stats.add("process_index_full", 1)
 			return
 		}
 		st = &procState{sessions: map[string]bool{}}
-		r.procs[pid] = st
+		idx.procs[pid] = st
 	}
 	st.lastSeen = r.opts.Now()
 	if !st.sessions[session] {
@@ -123,16 +137,16 @@ func (r *Relay) watchProcesses(now time.Time) {
 	alive := r.opts.ProcessAlive
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for pid, st := range r.procs {
+	for pid, st := range r.index.procs {
 		switch {
 		case !st.exitedAt.IsZero():
 			if now.Sub(st.exitedAt) > 2*r.opts.TraceHold {
-				delete(r.procs, pid)
+				delete(r.index.procs, pid)
 			}
 		case alive != nil && !alive(pid):
 			st.exitedAt = now
 		case now.Sub(st.lastSeen) > 2*r.opts.TraceHold:
-			delete(r.procs, pid)
+			delete(r.index.procs, pid)
 		}
 	}
 }

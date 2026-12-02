@@ -908,7 +908,7 @@ func TestReviewEdgeCases(t *testing.T) {
 		runRelay(t, r)
 		r.learnProcess(4242, "s_proc")
 		r.mu.Lock()
-		r.procs[4242].exitedAt = now.Add(-exitGrace - time.Second)
+		r.index.procs[4242].exitedAt = now.Add(-exitGrace - time.Second)
 		r.mu.Unlock()
 		md := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
 			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{

@@ -11,7 +11,7 @@ import (
 
 var pinnedCounterNames = []string{
 	"attributed_by_", "caught_by_default.", "dropped.ambiguous_process.",
-	"dropped.ambiguous_process_at_exit.", "dropped.claimed_at_exit.", "dropped.encode_failed.",
+	"dropped.ambiguous_process_at_exit.", "dropped.before_lane.", "dropped.claimed_at_exit.", "dropped.encode_failed.",
 	"dropped.mixed_run.", "dropped.mixed_run_at_exit.", "dropped.no_destination.",
 	"dropped.no_key.", "dropped.no_key_at_exit.", "dropped.no_routing_state.",
 	"dropped.no_routing_state_at_exit.", "dropped.no_session_id.",

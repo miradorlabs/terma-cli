@@ -112,15 +112,15 @@ func (r *Relay) takesUnplaced() bool {
 	_, global := r.catchAll()
 	return global
 }
-func (r *Relay) sessionOf(key string, pid int) (session, held string) {
+func (r *Relay) sessionOfIn(idx *laneIndex, key string, pid int) (session, held string) {
 	if ppid, ok := procOf(key); ok {
-		return r.exitedSession(ppid)
+		return r.exitedSessionIn(idx, ppid)
 	}
-	if session = r.sessionFor(key); session != "" {
+	if session = r.sessionForIn(idx, key); session != "" {
 		return session, ""
 	}
 	if pid != 0 {
-		session, held = r.exitedSession(pid)
+		session, held = r.exitedSessionIn(idx, pid)
 	}
 	return session, cmp.Or(held, whyNoTrace)
 }
@@ -149,10 +149,10 @@ func crossedPlacement(raw claim.Claim, pid int, c claim.Claim, start, end time.T
 	return ""
 }
 func (r *Relay) decideTeams(key string, p *part) verdict {
-	if ppid, ok := procOf(key); ok && r.collectsNone(ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNone(ppid, p.endAt)) {
+	if ppid, ok := procOf(key); ok && r.collectsNoneIn(p.idx, ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNoneIn(p.idx, ppid, p.endAt)) {
 		return verdict{why: whyNotCollected, final: true}
 	}
-	session, held := r.sessionOf(key, p.pid)
+	session, held := r.sessionOfIn(p.idx, key, p.pid)
 	rec := Record{
 		Session: session,
 		Account: p.account,
@@ -163,7 +163,7 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 	}
 	var how attribution
 	if rec.Session != "" {
-		if strings.HasPrefix(key, procPrefix) || r.sessionFor(key) == "" {
+		if strings.HasPrefix(key, procPrefix) || r.sessionForIn(p.idx, key) == "" {
 			how = attribution{how: semconv.TermaRelayAttributionProcess, session: rec.Session}
 		}
 		held = whyUnclaimed
