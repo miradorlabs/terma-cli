@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
 func TestCodexNotifyWritesThroughSymlinkAndKeepsTheMode(t *testing.T) {
@@ -26,6 +28,18 @@ func TestCodexNotifyWritesThroughSymlinkAndKeepsTheMode(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := (exporter{dir: configDir}).removeNotify(); !config.IsReadOnly(err) {
+		t.Fatalf("removing notify from a 0400 file = %v, want read-only", err)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("remove replaced the symlink with a regular file")
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != termaNotifyLine+"\nmodel = \"gpt-5.4\"\n" {
+		t.Fatalf("the read-only target changed to %q (%v)", data, err)
+	}
+	if err := os.Chmod(target, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := (exporter{dir: configDir}).removeNotify(); err != nil {
 		t.Fatal(err)
 	}
@@ -35,8 +49,8 @@ func TestCodexNotifyWritesThroughSymlinkAndKeepsTheMode(t *testing.T) {
 	if data, err := os.ReadFile(target); err != nil || string(data) != "model = \"gpt-5.4\"\n" {
 		t.Fatalf("the link's target is %q (%v), want terma's notify gone", data, err)
 	}
-	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0o400 {
-		t.Fatalf("remove loosened a 0400 file to %v", info.Mode().Perm())
+	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("remove changed a 0600 file to %v", info.Mode().Perm())
 	}
 }
 

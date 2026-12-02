@@ -16,6 +16,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/statusline"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/tailscale/hujson"
 )
@@ -158,11 +159,15 @@ func (a Agent) InstallStatusLine() (bool, error) {
 	}
 	after := s.pack()
 	rec := antigravityStatusLineRecordEntry{Previous: previous, Renderer: renderer, Before: s.data, Existed: s.existed, After: hashBytes(after)}
+	before, err := a.statusLineRecord(path)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+	}
 	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { recs[path] = &rec }); err != nil {
-		return false, err
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	if err := s.write(after); err != nil {
-		return false, err
+		return false, a.restoreStatusLineRecord(path, before, err)
 	}
 	return true, nil
 }
@@ -174,7 +179,8 @@ func (a Agent) RefreshMachine() (string, bool, error) {
 		path, ok, err := refresh()
 		if err != nil {
 			errs = append(errs, err)
-		} else if ok {
+		}
+		if ok && path != "" {
 			changed = append(changed, path)
 		}
 	}
@@ -221,17 +227,26 @@ func (a Agent) rewriteStatusLine(path string, s *antigravitySettings, entry anti
 	if err != nil {
 		return false, err
 	}
-	if rec != nil {
-		if hashBytes(s.data) == rec.After {
-			rec.After = hashBytes(after)
-		} else {
-			rec.After, rec.Before = "", nil
-		}
-		if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { recs[path] = rec }); err != nil {
+	if rec == nil {
+		if err := s.write(after); err != nil {
 			return false, err
 		}
+		return true, nil
 	}
-	return true, s.write(after)
+	before := *rec
+	next := *rec
+	if hashBytes(s.data) == next.After {
+		next.After = hashBytes(after)
+	} else {
+		next.After, next.Before = "", nil
+	}
+	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { recs[path] = &next }); err != nil {
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+	}
+	if err := s.write(after); err != nil {
+		return false, a.restoreStatusLineRecord(path, &before, err)
+	}
+	return true, nil
 }
 
 func (a Agent) RemoveStatusLine() (bool, error) {
@@ -266,7 +281,7 @@ func (a Agent) RemoveStatusLine() (bool, error) {
 	}
 	switch {
 	case rec != nil && s.existed && hashBytes(s.data) == rec.After && !rec.Existed:
-		if err := os.Remove(s.writePath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := config.RemoveExternalFile(path); err != nil {
 			return false, err
 		}
 	case rec != nil && s.existed && hashBytes(s.data) == rec.After:

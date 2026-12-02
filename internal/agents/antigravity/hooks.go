@@ -14,6 +14,7 @@ import (
 
 	"github.com/tailscale/hujson"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
@@ -102,7 +103,7 @@ func installHooks(path, terma string) (bool, error) {
 		return false, err
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return false, err
+		return false, config.WrapReadOnly(path, err)
 	}
 	return true, hookmgr.ApplyThroughLinks(dir, plan)
 }

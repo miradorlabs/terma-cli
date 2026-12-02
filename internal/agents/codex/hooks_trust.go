@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 
 	toml "github.com/pelletier/go-toml/v2"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/harness"
@@ -94,35 +96,39 @@ type codexTrustRecord struct {
 
 type trustSync struct{ Approved, Withdrawn int }
 
-func syncHookTrust(dir, configPath, hooksFile string, command func(event string) string) (trustSync, error) {
+func syncHookTrust(dir, configPath, hooksFile string, command func(event string) string, mode agents.HookTrustMode) (trustSync, error) {
 	var done trustSync
 	statePath := codexTrustStatePath(dir)
 	err := flock.Locked(statePath, harness.RecordLockWait, func() error {
-		entries, err := ownEntries(hooksFile, command)
-		if err != nil {
-			return err
-		}
 		paths, err := pathSpellings(hooksFile)
 		if err != nil {
 			return err
 		}
-		want := map[string]string{}
-		for _, path := range paths {
-			for _, e := range entries {
-				want[path+":"+e.Key()] = e.Hash
-			}
-		}
 		ours := func(key string) bool {
 			return slices.ContainsFunc(paths, func(p string) bool { return strings.HasPrefix(key, p+":") })
 		}
-
 		rec, err := loadCodexTrustRecord(statePath)
 		if err != nil {
-			return err
+			return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 		}
 		wrote := rec.Configs[configPath]
+		if mode == agents.TrustRefresh && !slices.ContainsFunc(slices.Collect(maps.Keys(wrote)), ours) {
+			return nil
+		}
 		if wrote == nil {
 			wrote = map[string]string{}
+		}
+		want := map[string]string{}
+		if mode != agents.TrustWithdraw {
+			entries, err := ownEntries(hooksFile, command)
+			if err != nil {
+				return err
+			}
+			for _, path := range paths {
+				for _, e := range entries {
+					want[path+":"+e.Key()] = e.Hash
+				}
+			}
 		}
 
 		raw, err := os.ReadFile(configPath)
@@ -191,7 +197,10 @@ func syncHookTrust(dir, configPath, hooksFile string, command func(event string)
 			}
 			rec.Configs[configPath] = wrote
 		}
-		return rec.save(statePath)
+		if err := rec.save(statePath); err != nil {
+			return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+		}
+		return nil
 	})
 	if paths, perr := pathSpellings(hooksFile); perr == nil {
 		done.Approved /= len(paths)

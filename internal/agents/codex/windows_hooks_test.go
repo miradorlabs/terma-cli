@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
@@ -93,7 +94,7 @@ func TestWindowsEntriesAreApprovedAndTrusted(t *testing.T) {
 	command := hookmgr.UserHookCommand(`C:\Program Files\terma\terma.exe`)
 	configDir := t.TempDir()
 	_, hooksFile := userHookedWith(t, command)
-	done, err := Agent{ConfigDir: configDir}.SyncHookTrust(hooksFile, command)
+	done, err := Agent{ConfigDir: configDir}.SyncHookTrust(hooksFile, command, agents.TrustInstall)
 	if err != nil || done.Approved != len(codexHooks) {
 		t.Fatalf("approved %+v, %v", done, err)
 	}

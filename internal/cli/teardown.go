@@ -91,30 +91,57 @@ key itself is revoked in the Terma web app.`,
 }
 
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
+	left := 0
+	warn := func(label, what string) {
+		left++
+		fmt.Fprintf(out, "! %s: %s\n", label, what)
+	}
+	readOnly := func(label string, err error) bool {
+		ros, ok := config.ReadOnlyErrors(err)
+		for _, ro := range ros {
+			warn(label, readOnlyRemoveHint(ro.Path, true))
+		}
+		return ok
+	}
 	if err := app.releaseDeselected(ctx, nil, relayReport{
-		ok:   func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
-		then: func(step string) { fmt.Fprintln(out, step) },
+		ok:       func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
+		warn:     warn,
+		then:     func(step string) { fmt.Fprintln(out, step) },
+		teardown: true,
 	}); err != nil {
 		return err
 	}
 	for _, s := range app.agents.With[agents.StatusLiner]() {
-		if restored, err := s.RemoveStatusLine(); err != nil {
+		restored, err := s.RemoveStatusLine()
+		switch {
+		case readOnly(s.DisplayName()+" status line", err):
+		case err != nil:
 			return fmt.Errorf("restore %s status line: %w", s.DisplayName(), err)
-		} else if restored {
+		case restored:
 			fmt.Fprintf(out, "Restored the %s status line.\n", s.DisplayName())
 		}
 	}
 	for _, n := range app.agents.With[agents.Notifier]() {
-		if restored, err := n.RemoveNotifier(); err != nil {
+		restored, err := n.RemoveNotifier()
+		switch {
+		case readOnly(n.DisplayName()+" notifier", err):
+		case err != nil:
 			return fmt.Errorf("restore %s notifier: %w", n.DisplayName(), err)
-		} else if restored {
+		case restored:
 			fmt.Fprintf(out, "Restored the %s notifier.\n", n.DisplayName())
 		}
 	}
 
 	say := func(what string) { fmt.Fprintln(out, strings.TrimSpace(what)) }
-	if err := app.globalMode().Remove(say); err != nil {
+	ro, err := app.globalMode().Remove(say)
+	for _, h := range ro {
+		warn(h.Display, readOnlyRemoveHint(h.Path, true))
+	}
+	if err != nil {
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
+	}
+	if left > 0 {
+		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", left)
 	}
 	_ = os.Remove(filepath.Join(app.dir, config.SetupDir))
 	if err := app.retireRelayToken(keepToken); err != nil {

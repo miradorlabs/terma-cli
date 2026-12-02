@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -150,14 +151,45 @@ func TestALockedKeychainStopsSetupBeforeTheBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil); ok || !errors.Is(err, errKeychainLocked) ||
+	if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); ok || !errors.Is(err, errKeychainLocked) ||
 		!strings.Contains(err.Error(), "--insecure-storage") || !strings.Contains(err.Error(), "unlock") {
 		t.Fatalf("reuse = %v, %v; want setup stopped with how to recover", ok, err)
 	}
 	if err := config.UpdateFile(testApp.dir, func(file *config.File) { file.InsecureStorage = true }); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil); ok || err != nil {
+	if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); ok || err != nil {
 		t.Fatalf("with --insecure-storage, reuse = %v, %v; want the browser opened", ok, err)
+	}
+}
+
+func TestASlowKeychainSaysWhatItIsWaitingFor(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the wait hint is for Linux keychains")
+	}
+	app := &App{dir: t.TempDir(), keychainHintDelay: 20 * time.Millisecond}
+	var out strings.Builder
+	calls := 0
+	err := app.withKeychainHint(&out, func() error { calls++; time.Sleep(200 * time.Millisecond); return errKeychainLocked })
+	if !errors.Is(err, errKeychainLocked) || calls != 1 {
+		t.Fatalf("withKeychainHint = %v after %d calls", err, calls)
+	}
+	if strings.Count(out.String(), "Waiting for the system keychain") != 1 || !strings.Contains(out.String(), "`terma setup --insecure-storage`") {
+		t.Fatalf("slow keychain said %q", out.String())
+	}
+
+	out.Reset()
+	if err := app.withKeychainHint(&out, func() error { return nil }); err != nil || out.Len() != 0 {
+		t.Fatalf("a fast keychain said %q (%v)", out.String(), err)
+	}
+	slow := func() error { time.Sleep(100 * time.Millisecond); return nil }
+	if err := app.withKeychainHint(nil, slow); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.UpdateFile(app.dir, func(f *config.File) { f.InsecureStorage = true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.withKeychainHint(&out, slow); err != nil || out.Len() != 0 {
+		t.Fatalf("--insecure-storage said %q (%v)", out.String(), err)
 	}
 }

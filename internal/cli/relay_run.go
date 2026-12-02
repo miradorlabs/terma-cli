@@ -55,7 +55,11 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 				StateDir: app.stateDir, Addr: addr, Idle: idle, Service: asService, Follow: follow, Launch: launch, Environment: cfg.Environment, Version: app.version, Log: log,
 				Engine: engine,
 				OnRelay: func(r *relay.Relay) {
-					wrote, err := app.writeServerKeyRouting(app.serverKeyProfilesToMigrate())
+					names, err := app.serverKeyProfilesToMigrate()
+					var wrote []string
+					if err == nil {
+						wrote, err = app.writeServerKeyRouting(names)
+					}
 					for _, path := range wrote {
 						log.Printf("wrote %s: the routing state of a server-key profile set up before project routing", path)
 					}

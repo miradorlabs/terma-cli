@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
@@ -19,8 +20,8 @@ type Refresher struct {
 	Migrate      func(ctx context.Context) (wrote []string, err error)
 }
 
-func (r Refresher) machine(ctx context.Context) ([]string, error) {
-	changed, err := r.Machine()
+func (r Refresher) machine(ctx context.Context) ([]string, []error, error) {
+	changed, readOnly, err := r.Machine()
 	var serviceErr error
 	if r.RelayService != nil {
 		var path string
@@ -38,32 +39,40 @@ func (r Refresher) machine(ctx context.Context) ([]string, error) {
 			err = errors.Join(err, fmt.Errorf("state of an earlier version: %w", migrateErr))
 		}
 	}
-	return changed, err
+	return changed, readOnly, err
 }
 
-func (r Refresher) Machine() ([]string, error) {
-	var changed []string
+func (r Refresher) Machine() (changed []string, readOnly []error, _ error) {
 	var errs []error
+	note := func(name, path string, ok bool, err error) {
+		if ok && path != "" {
+			changed = append(changed, path)
+		}
+		if err == nil {
+			return
+		}
+		if ros, isRO := config.ReadOnlyErrors(err); isRO {
+			for _, ro := range ros {
+				readOnly = append(readOnly, ro)
+			}
+			return
+		}
+		errs = append(errs, fmt.Errorf("%s: %w", name, err))
+	}
 	refreshed := map[string]bool{}
 	for _, a := range r.Agents.With[agents.MachineRefresher]() {
 		refreshed[a.Name()] = true
-		if path, ok, err := a.RefreshMachine(); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", a.Name(), err))
-		} else if ok {
-			changed = append(changed, path)
-		}
+		path, ok, err := a.RefreshMachine()
+		note(a.Name(), path, ok, err)
 	}
 	for _, a := range r.Agents.With[agents.UserHooks]() {
 		if refreshed[a.Name()] || !r.Agents.IsSupported(a.Name()) {
 			continue
 		}
-		if path, ok, err := refreshUserHooks(a); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", a.Name(), err))
-		} else if ok {
-			changed = append(changed, path)
-		}
+		path, ok, err := refreshUserHooks(a)
+		note(a.Name(), path, ok, err)
 	}
-	return changed, errors.Join(errs...)
+	return changed, readOnly, errors.Join(errs...)
 }
 
 func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
@@ -93,7 +102,7 @@ func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 		changed = true
 	}
 	if t, ok := a.(agents.HookTrusting); ok {
-		done, err := t.SyncHookTrust(path, cmd)
+		done, err := t.SyncHookTrust(path, cmd, agents.TrustRefresh)
 		if err != nil {
 			return path, changed, err
 		}
@@ -104,28 +113,34 @@ func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 	return path, changed, nil
 }
 
-func (r Refresher) Run(ctx context.Context) ([]string, error) {
-	changed, err := r.machine(ctx)
-	if err == nil {
-		err = selfupdate.SaveRefreshed(r.StateDir, r.Version)
+type Result struct {
+	Changed  []string
+	ReadOnly []error
+}
+
+func (r Refresher) Run(ctx context.Context) (Result, error) {
+	changed, readOnly, err := r.machine(ctx)
+	res := Result{Changed: changed, ReadOnly: readOnly}
+	if err != nil {
+		return res, err
 	}
-	return changed, err
+	return res, selfupdate.SaveRefreshed(r.StateDir, r.Version)
 }
 
 type Upgrade struct {
-	Due     bool
-	Changed []string
+	Due      bool
+	Changed  []string
+	ReadOnly []error
 }
 
 func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {
 	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
 		return Upgrade{}, nil
 	}
-	up := Upgrade{Due: true}
-	changed, err := r.machine(ctx)
-	up.Changed = changed
-	if err == nil {
-		_ = selfupdate.SaveRefreshed(r.StateDir, r.Version)
+	changed, readOnly, err := r.machine(ctx)
+	up := Upgrade{Due: true, Changed: changed, ReadOnly: readOnly}
+	if err != nil {
+		return up, err
 	}
-	return up, err
+	return up, selfupdate.SaveRefreshed(r.StateDir, r.Version)
 }
