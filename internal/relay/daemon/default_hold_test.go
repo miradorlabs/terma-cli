@@ -30,16 +30,13 @@ func (p *projectIngest) seen() []string {
 func TestUnplacedAndOutsideGitRecordsWaitForTheDefaultProjectAndAreSent(t *testing.T) {
 	t.Parallel()
 	expired := func(tm *routing.Team) { tm.Policy.FetchedAt = time.Now().UTC().Add(-config.MaxPolicyAge - time.Hour) }
-	refused := func(tm *routing.Team) { tm.Refusals, tm.LastError = 2, routing.Terminal }
 	for _, tc := range []struct {
 		name  string
 		block func(*routing.Team)
 		hold  time.Duration
 	}{
 		{"expired", expired, 2 * time.Second},
-		{"refused", refused, 2 * time.Second},
 		{"expired, pinned once its hold ends", expired, 500 * time.Millisecond},
-		{"refused, pinned once its hold ends", refused, 500 * time.Millisecond},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

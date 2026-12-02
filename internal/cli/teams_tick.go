@@ -26,7 +26,10 @@ func prepareTick(ctx context.Context, client *api.Client, authURL, orgID string,
 	case err != nil:
 		return nil, fmt.Errorf("fetch %s's policy: %w", cmp.Or(t.Name, t.ID), err)
 	}
-	personal := t.Default || pol.Default
+	if t.Default != pol.Default {
+		return nil, routing.ErrDefaultContradiction
+	}
+	personal := pol.Default
 	tk := &tick{teamName: cmp.Or(t.Name, t.ID)}
 	if pol.Global() && !personal {
 		pol.Mode, pol.Repositories = config.ModeRepo, nil

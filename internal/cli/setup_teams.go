@@ -79,7 +79,11 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 		if err != nil {
 			return config.Policy{}, "", err
 		}
-		targets = append(targets, def)
+		if def.TeamID == target.TeamID {
+			targets = []routing.Team{def}
+		} else {
+			targets = append(targets, def)
+		}
 	}
 
 	var refreshes []setupRefresh
@@ -232,7 +236,7 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 		}
 		if personal {
 			teamID = cmp.Or(pol.DefaultProjectID, stubDefaultTeam)
-			pol.Default = true
+			pol.Default, pol.DefaultKnown = true, true
 		}
 		pol.TeamID, pol.OrganizationID, pol.AuthURL = teamID, orgID, authURL
 		return routing.Team{
@@ -272,7 +276,7 @@ var errNoDefaultProject = errors.New("your Terma workspace has no default projec
 func (app *App) setupDefaultTeam(ctx context.Context, cfg *config.Config, account string, target routing.Team) (routing.Team, error) {
 	if config.PolicyStub() != "" {
 		pol := target.Policy
-		pol.Mode, pol.Repositories, pol.Default = config.ModeGlobal, nil, true
+		pol.Mode, pol.Repositories, pol.Default, pol.DefaultKnown = config.ModeGlobal, nil, true, true
 		pol.TeamID, pol.DefaultProjectID = stubDefaultTeam, stubDefaultTeam
 		return routing.Team{OrganizationID: target.OrganizationID, AuthURL: target.AuthURL, TeamID: stubDefaultTeam, Personal: true, Policy: pol}, nil
 	}
@@ -299,7 +303,9 @@ func (app *App) setupDefaultTeam(ctx context.Context, cfg *config.Config, accoun
 	if def.Policy, err = app.policies().FetchTeam(ctx, cfg, account, def); err != nil {
 		return routing.Team{}, err
 	}
-	def.Policy.Default = true
+	if !def.Policy.Default {
+		return routing.Team{}, routing.ErrDefaultContradiction
+	}
 	return def, nil
 }
 
@@ -334,7 +340,7 @@ func (app *App) refreshExistingTeams(ctx context.Context, cfg *config.Config, ac
 func applySetupRefreshes(s *routing.State, refreshes []setupRefresh) error {
 	for _, r := range refreshes {
 		if r.refresh.Failure == routing.OrgAccessLost {
-			s.ApplyOrgAccessLost(r.orgID, r.authURL, r.refresh.EnrollmentID, r.orgEpochs, r.refresh.At)
+			s.ApplyOrgAccessLost(r.orgID, r.authURL, r.orgEpochs, r.refresh.At)
 			continue
 		}
 		if _, err := s.ApplyRefresh(r.refresh); err != nil {

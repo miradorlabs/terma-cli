@@ -64,6 +64,9 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 	}
 
 	listed := app.fetchTeams(ctx, client, cfg.AuthURL, org.ID)
+	if slices.ContainsFunc(listed.teams, func(p listedTeam) bool { return p.err == nil && p.IsDefault != p.policy.Default }) {
+		return nil, routing.ErrDefaultContradiction
+	}
 	disc.teams, disc.warnings = discoveredTeams(listed, &disc.names, cfg.AuthURL, org.ID)
 	if orgNotAccessibleErr(listed.err) || slices.ContainsFunc(listed.teams, func(p listedTeam) bool { return orgNotAccessibleErr(p.err) }) {
 		disc.inaccessibleOrgs = []string{org.ID}
@@ -131,9 +134,8 @@ func discoveredTeams(listed listedOrg, names *teamNames, authURL, orgID string) 
 			warnings = append(warnings, fmt.Sprintf("%s: policy could not be read (%v)", cmp.Or(p.Name, p.ID), p.err))
 			continue
 		}
-		personal := p.IsDefault || p.policy.Default
+		personal := p.policy.Default
 		pol := p.policy
-		pol.Default = personal
 		if !personal && pol.Global() {
 			pol.Mode, pol.Repositories = config.ModeRepo, nil
 		}

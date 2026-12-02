@@ -105,83 +105,116 @@ func TestSelectionWritersRequireTheDefault(t *testing.T) {
 
 func namedDefault(id string) Team {
 	t := defaultIn("personal-p")
-	t.TeamID, t.Policy.TeamID, t.Policy.Default = id, id, true
+	t.TeamID, t.Policy.TeamID, t.Policy.Default, t.Policy.DefaultKnown = id, id, true, true
 	return t
 }
 
-func TestEnsureDefaultCorrectsAStaleDefaultAndKeepsItsEnrollment(t *testing.T) {
+func releasedCLIDefault(id string) Team {
+	t := namedDefault(id)
+	t.Policy.Default, t.Policy.DefaultKnown = false, false
+	return t
+}
+
+func TestDefaultIsTheOnePersonalTeamTheServerConfirmed(t *testing.T) {
 	t.Parallel()
-	stale := namedDefault("proj-x")
-	stale.Policy.Default = false
-	s := fixture(t, team("shared-s", "legacy-a", "github.com/acme/*"), stale)
-	staleID := s.Teams[1].EnrollmentID
-	if s.DefaultSettled() {
-		t.Fatal("a default the server no longer marks as default counts as settled")
+	confirmed := fixture(t, team("personal-p", "proj-a", "github.com/acme/a"), namedDefault("proj-x"))
+	if d, ok := confirmed.Default(); !ok || d.TeamID != "proj-x" {
+		t.Fatalf("Default() = %+v, %v; want proj-x", d, ok)
 	}
-	id, changed, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-y"))
-	if err != nil || !changed || id == "" || id == staleID {
-		t.Fatalf("EnsureDefault over a stale default = %q, %v, %v; want the server's default added", id, changed, err)
+	refreshedY := fixture(t, team("personal-p", "proj-y", "github.com/acme/y"), namedDefault("proj-x"))
+	refreshedY.Teams[0].Policy.Default, refreshedY.Teams[0].Policy.DefaultKnown = true, true
+	refused := fixture(t, namedDefault("proj-x"))
+	refused.Teams[0].Refusals, refused.Teams[0].LastError = 2, Terminal
+	for name, s := range map[string]*State{
+		"a released-CLI Personal bit":                fixture(t, releasedCLIDefault("proj-x")),
+		"another team's policy also says is_default": refreshedY,
+		"a terminally refused default":               refused,
+	} {
+		if d, ok := s.Default(); ok {
+			t.Errorf("%s: Default() = %+v, want none", name, d)
+		}
+		if d := NewRouter(*s).Route(Location{Kind: OutsideGit}, now); d.Outcome != Hold || d.EnrollmentID != "" {
+			t.Errorf("%s: an outside-git record = %+v, want it held for no project", name, d)
+		}
 	}
-	if len(s.Teams) != 3 || s.Teams[1].EnrollmentID != staleID || s.Teams[1].Personal || s.Teams[1].Policy.Global() {
-		t.Fatalf("teams = %+v, want proj-x kept under its enrollment, no longer the default and no longer collecting everything", s.Teams)
+}
+
+func TestEnsureDefaultIsWriteOnce(t *testing.T) {
+	t.Parallel()
+	s := fixture(t, namedDefault("proj-x"))
+	before := s.Teams[0]
+	if _, _, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-y")); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("EnsureDefault naming another project over a confirmed default = %v, want a contradiction", err)
 	}
-	if last := s.Teams[2]; !last.Personal || last.TeamID != "proj-y" || last.EnrollmentID != id {
-		t.Fatalf("teams = %+v, want proj-y last as the default", s.Teams)
+	if len(s.Teams) != 1 || s.Teams[0].EnrollmentID != before.EnrollmentID || s.Teams[0].Epoch != before.Epoch {
+		t.Fatalf("teams = %+v, want the confirmed default untouched", s.Teams)
 	}
-	if err := s.CheckSelection(); err != nil || !s.DefaultSettled() {
-		t.Fatalf("after the correction CheckSelection = %v, settled = %v", err, s.DefaultSettled())
+	if id, changed, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-x")); err != nil || changed || id != before.EnrollmentID {
+		t.Fatalf("EnsureDefault of the confirmed default = %q, %v, %v; want a no-op", id, changed, err)
+	}
+	notDefault := namedDefault("proj-y")
+	notDefault.Policy.Default = false
+	empty := fixture(t, team("personal-p", "proj-a", "github.com/acme/a"))
+	if _, _, err := empty.EnsureDefault("personal-p", authURL, notDefault); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("EnsureDefault with a policy that is not the default = %v, want a contradiction", err)
+	}
+}
+
+func TestEnsureDefaultNeverWritesIsDefaultOverAStoredFalse(t *testing.T) {
+	t.Parallel()
+	stored := team("personal-p", "proj-x", "github.com/acme/x")
+	stored.Policy.DefaultKnown = true
+	s := fixture(t, stored, releasedCLIDefault("proj-r"))
+	before := s.Teams[0]
+	if _, _, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-x")); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("EnsureDefault promoting a project whose stored policy says it is not the default = %v, want a contradiction", err)
+	}
+	if s.Teams[0].Personal || s.Teams[0].Policy.Default || s.Teams[0].Epoch != before.Epoch {
+		t.Fatalf("teams = %+v, want nothing written", s.Teams)
+	}
+}
+
+func TestEnsureDefaultConfirmsOrPromotesAReleasedCLIStateInPlace(t *testing.T) {
+	t.Parallel()
+	same := fixture(t, team("personal-p", "proj-a", "github.com/acme/a"), releasedCLIDefault("proj-x"))
+	xID := same.Teams[1].EnrollmentID
+	if id, changed, err := same.EnsureDefault("personal-p", authURL, namedDefault("proj-x")); err != nil || !changed || id != xID {
+		t.Fatalf("EnsureDefault confirming the released-CLI default = %q, %v, %v; want %s confirmed", id, changed, err, xID)
+	}
+	if d, ok := same.Default(); !ok || d.EnrollmentID != xID {
+		t.Fatalf("Default() = %+v, %v; want proj-x under its enrollment", d, ok)
 	}
 
-	promote := fixture(t, team("personal-p", "proj-y", "github.com/acme/y"), stale)
-	yID := promote.Teams[0].EnrollmentID
-	id, changed, err = promote.EnsureDefault("personal-p", authURL, namedDefault("proj-y"))
-	if err != nil || !changed || id != yID {
-		t.Fatalf("EnsureDefault when the server's default is already selected = %q, %v, %v; want %s promoted", id, changed, err, yID)
+	other := fixture(t, team("personal-p", "proj-d", "github.com/acme/d"), releasedCLIDefault("proj-x"))
+	dID, staleID := other.Teams[0].EnrollmentID, other.Teams[1].EnrollmentID
+	if id, _, err := other.EnsureDefault("personal-p", authURL, namedDefault("proj-d")); err != nil || id != dID {
+		t.Fatalf("EnsureDefault promoting proj-d = %q, %v; want %s promoted in place", id, err, dID)
 	}
-	if len(promote.Teams) != 2 || promote.Teams[0].TeamID != "proj-x" || promote.Teams[0].Personal ||
-		!promote.Teams[1].Personal || promote.Teams[1].EnrollmentID != yID || !promote.Teams[1].Policy.Global() {
-		t.Fatalf("teams = %+v, want proj-x demoted and proj-y the default, last, with its fetched policy", promote.Teams)
+	if other.Teams[0].EnrollmentID != staleID || other.Teams[0].Personal || other.Teams[0].Policy.Global() {
+		t.Fatalf("teams = %+v, want proj-x kept under its enrollment as an ordinary project", other.Teams)
 	}
-	if err := promote.CheckSelection(); err != nil {
+	if d, ok := other.Default(); !ok || d.EnrollmentID != dID || !d.Policy.Global() {
+		t.Fatalf("Default() = %+v, %v; want proj-d, global, under its own enrollment", d, ok)
+	}
+	if err := other.CheckSelection(); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestEnsureDefaultSettlesAfterTheServerMovesTheDefault(t *testing.T) {
+func TestATerminallyRefusedDefaultIsDemotedInPlaceWhenTheServersDefaultIsAdded(t *testing.T) {
 	t.Parallel()
 	s := fixture(t, namedDefault("proj-x"))
-	if !s.DefaultSettled() {
-		t.Fatal("a default the server marks as default is not settled")
+	s.Teams[0].Refusals, s.Teams[0].LastError = 2, Terminal
+	xID := s.Teams[0].EnrollmentID
+	id, changed, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-y"))
+	if err != nil || !changed || id == xID {
+		t.Fatalf("EnsureDefault over a refused default = %q, %v, %v", id, changed, err)
 	}
-	if _, changed, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-y")); err != nil || !changed {
-		t.Fatalf("EnsureDefault after the server moved the default = %v, %v", changed, err)
+	if s.Teams[0].EnrollmentID != xID || s.Teams[0].Personal || s.Teams[0].Policy.Default {
+		t.Fatalf("teams = %+v, want the refused proj-x demoted under its enrollment", s.Teams)
 	}
-	if s.Teams[0].Policy.Default || !s.DefaultSettled() {
-		t.Fatalf("teams = %+v, want proj-x no longer marked as the default and the state settled", s.Teams)
-	}
-}
-
-func TestEnsureDefaultConfirmsALegacyDefaultOnlyWithACurrentPolicy(t *testing.T) {
-	t.Parallel()
-	legacy := namedDefault("proj-y")
-	legacy.Policy.Default, legacy.Policy.Revision = false, 3
-	for name, tc := range map[string]struct {
-		stored, fetched Team
-		changed         bool
-	}{
-		"an older fetched revision": {legacy, namedDefault("proj-y"), false},
-		"a newer fetched revision":  {legacy, func() Team { f := namedDefault("proj-y"); f.Policy.Revision = 4; return f }(), true},
-		"already confirmed":         {namedDefault("proj-y"), namedDefault("proj-y"), false},
-	} {
-		s := fixture(t, tc.stored)
-		epoch := s.Teams[0].Epoch
-		id, changed, err := s.EnsureDefault("personal-p", authURL, tc.fetched)
-		if err != nil || changed != tc.changed || id != s.Teams[0].EnrollmentID {
-			t.Errorf("%s: EnsureDefault = %q, %v, %v; want changed=%v under the same enrollment", name, id, changed, err, tc.changed)
-		}
-		if tc.changed && (!s.DefaultSettled() || s.Teams[0].Epoch != epoch+1) {
-			t.Errorf("%s: teams = %+v, want the fetched policy taken under a new epoch", name, s.Teams)
-		}
+	if d, ok := s.Default(); !ok || d.TeamID != "proj-y" {
+		t.Fatalf("Default() = %+v, %v; want proj-y", d, ok)
 	}
 }
 
@@ -189,7 +222,7 @@ func TestPromotionNeverTakesAnOlderPolicyRevision(t *testing.T) {
 	t.Parallel()
 	selected := team("personal-p", "proj-y", "github.com/acme/y")
 	selected.Policy.Revision, selected.Policy.IncludePrompts = 5, false
-	s := fixture(t, selected, namedDefault("proj-x"))
+	s := fixture(t, selected, releasedCLIDefault("proj-x"))
 	older := namedDefault("proj-y")
 	older.Policy.Revision, older.Policy.IncludePrompts = 4, true
 	if _, _, err := s.EnsureDefault("personal-p", authURL, older); err != nil {
@@ -199,7 +232,47 @@ func TestPromotionNeverTakesAnOlderPolicyRevision(t *testing.T) {
 	if !y.Personal || y.TeamID != "proj-y" || y.Policy.Revision != 5 || y.Policy.IncludePrompts {
 		t.Fatalf("promoted proj-y = %+v, want its stored revision 5 with prompts still excluded", y)
 	}
-	if _, ok := ConfirmedDefault(*s); ok || s.DefaultSettled() {
-		t.Fatal("a default promoted without the server's current policy counts as confirmed; it must wait for a newer revision")
+}
+
+func TestAPendingDefaultKeepsItsBacklogWaiting(t *testing.T) {
+	t.Parallel()
+	s := fixture(t, releasedCLIDefault("proj-x"))
+	x := s.Teams[0]
+	for _, loc := range []Location{{Kind: OutsideGit}, {Kind: Unknown}, repo("github.com/acme/unlisted")} {
+		if v, d := NewRouter(*s).Recheck(Destination{EnrollmentID: x.EnrollmentID, Location: loc}, now); v != Wait {
+			t.Errorf("%v queued for the released-CLI default before the repair = %s (%+v), want wait", loc, v, d)
+		}
+	}
+	if _, _, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-x")); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := NewRouter(*s).Recheck(Destination{EnrollmentID: x.EnrollmentID, Location: Location{Kind: OutsideGit}}, now); v != SendNow {
+		t.Fatalf("after the repair the backlog = %s, want send", v)
+	}
+}
+
+func TestARefreshNeverFlipsAStoredDefaultAndKeepsItWhenUnreported(t *testing.T) {
+	t.Parallel()
+	s := fixture(t, team("personal-p", "proj-y", "github.com/acme/y"), namedDefault("proj-x"))
+	y, x := s.Teams[0], s.Teams[1]
+	s.Teams[0].Policy.DefaultKnown = true
+	y.Policy.DefaultKnown = true
+	saysDefault := y.Policy
+	saysDefault.Default = true
+	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: y.EnrollmentID, Epoch: y.Epoch, Policy: &saysDefault, At: now}); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("a refresh writing is_default=true over a stored false = %v, want a contradiction", err)
+	}
+	saysNot := x.Policy
+	saysNot.Default = false
+	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: x.EnrollmentID, Epoch: x.Epoch, Policy: &saysNot, At: now}); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("a refresh clearing a confirmed default = %v, want a contradiction", err)
+	}
+	unreported := x.Policy
+	unreported.Default, unreported.DefaultKnown, unreported.Revision = false, false, x.Policy.Revision+1
+	if changed, err := s.ApplyRefresh(Refresh{EnrollmentID: x.EnrollmentID, Epoch: x.Epoch, Policy: &unreported, At: now}); err != nil || !changed {
+		t.Fatalf("a refresh that does not report is_default = %v, %v", changed, err)
+	}
+	if d, ok := s.Default(); !ok || d.EnrollmentID != x.EnrollmentID {
+		t.Fatalf("Default() = %+v, %v; want proj-x still confirmed", d, ok)
 	}
 }

@@ -50,7 +50,9 @@ func (app *App) relayDefaultTeam(ctx context.Context, cfg *config.Config, accoun
 	if err != nil {
 		return routing.Team{}, err
 	}
-	pol.Default = true
+	if !pol.Default {
+		return routing.Team{}, routing.ErrDefaultContradiction
+	}
 	return routing.Team{OrganizationID: org.ID, AuthURL: scoped.AuthURL, TeamID: projects[i].ID, Personal: true, Policy: pol}, nil
 }
 

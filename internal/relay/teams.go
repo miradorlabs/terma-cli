@@ -149,7 +149,11 @@ func crossedPlacement(raw claim.Claim, pid int, c claim.Claim, start, end time.T
 	return ""
 }
 func (r *Relay) decideTeams(key string, p *part) verdict {
-	if ppid, ok := procOf(key); ok && r.collectsNoneIn(p.idx, ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNoneIn(p.idx, ppid, p.endAt)) {
+	ppid, ok := procOf(key)
+	if !ok && strings.HasPrefix(key, tracePrefix) && p.pid != 0 && r.sessionForIn(p.idx, key) == "" {
+		ppid, ok = p.pid, true
+	}
+	if ok && r.collectsNoneIn(p.idx, ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNoneIn(p.idx, ppid, p.endAt)) {
 		return verdict{why: whyNotCollected, final: true}
 	}
 	session, held := r.sessionOfIn(p.idx, key, p.pid)

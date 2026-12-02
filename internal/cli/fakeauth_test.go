@@ -200,15 +200,18 @@ func (f *fakeAuth) serve(w http.ResponseWriter, r *http.Request) {
 		isDefault := slices.ContainsFunc(orgs, func(o organization) bool {
 			return slices.ContainsFunc(projectsOf(o.ID), func(p project) bool { return p.ID == team && p.IsDefault })
 		})
-		if body, ok := f.policyBodies[team]; ok {
-			if isDefault && !strings.Contains(body, `"is_default"`) {
-				body = `{"is_default":true,` + strings.TrimPrefix(body, "{")
+		withDefault := func(body string) string {
+			if strings.Contains(body, `"is_default"`) || !strings.HasPrefix(body, "{") {
+				return body
 			}
-			fmt.Fprint(w, body)
+			return fmt.Sprintf(`{"is_default":%t,`, isDefault) + strings.TrimPrefix(body, "{")
+		}
+		if body, ok := f.policyBodies[team]; ok {
+			fmt.Fprint(w, withDefault(body))
 		} else if isDefault {
 			fmt.Fprint(w, defaultGlobalBody)
 		} else if f.policyBody != "" {
-			fmt.Fprint(w, f.policyBody)
+			fmt.Fprint(w, withDefault(f.policyBody))
 		} else {
 			fmt.Fprint(w, `{"policy":null}`)
 		}

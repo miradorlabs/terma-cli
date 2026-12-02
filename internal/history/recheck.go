@@ -117,6 +117,16 @@ func policyContentMatches(a, b config.Policy) bool {
 		a.UpdatedAt.Equal(b.UpdatedAt)
 }
 
+func routesTo(st routing.State, locs []routing.Location, enrollmentID string, now time.Time) bool {
+	r := routing.NewRouter(st)
+	for _, loc := range locs {
+		if d := r.Route(loc, now); d.Outcome != routing.Send || d.EnrollmentID != enrollmentID {
+			return false
+		}
+	}
+	return true
+}
+
 func routingPoliciesMatch(a, b routing.State, now time.Time) bool {
 	if a.StateID != b.StateID || a.Account != b.Account || a.ConsentGeneration != b.ConsentGeneration {
 		return false

@@ -299,7 +299,7 @@ func routeReasons(st routing.State, names teamNames, loc routing.Location, d rou
 }
 
 func unknownRule(st routing.State, names teamNames, now time.Time) string {
-	p, ok := routing.DefaultTeam(st)
+	p, ok := st.Default()
 	if routing.UnknownToPersonal(st, now) {
 		return "a record whose location is unknown goes to " + teamLabel(names, p) + ", your default project"
 	}

@@ -20,6 +20,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 func TestPersonalOrganizationIsTheOnlyOneUsed(t *testing.T) {
@@ -89,12 +90,8 @@ func TestDefaultProjectIsPersonal(t *testing.T) {
 
 	web.IsDefault = false
 	f.projects = map[string][]project{orgA().ID: {web, api}}
-	disc, err = discoverHere(t)
-	if err != nil {
-		t.Fatalf("discover: %v", err)
-	}
-	if i := slices.IndexFunc(disc.teams, func(dt discoveredTeam) bool { return dt.team.TeamID == web.ID }); i < 0 || !disc.teams[i].team.Personal {
-		t.Fatalf("the policy response's is_default did not mark the default project: %+v", disc.teams)
+	if _, err := discoverHere(t); !errors.Is(err, routing.ErrDefaultContradiction) {
+		t.Fatalf("discover with the list and the policy disagreeing = %v, want a contradiction", err)
 	}
 }
 

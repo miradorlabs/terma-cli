@@ -131,6 +131,12 @@ func (s *State) ApplyRefresh(r Refresh) (bool, error) {
 			return false, errors.New("the refreshed policy is another project's, organization's or environment's, or an older revision")
 		}
 		pol := sanitizeTeamPolicy(*r.Policy, t.Personal)
+		switch {
+		case !pol.DefaultKnown:
+			pol.Default, pol.DefaultKnown = t.Policy.Default, t.Policy.DefaultKnown
+		case t.Policy.DefaultKnown && pol.Default != t.Policy.Default:
+			return false, ErrDefaultContradiction
+		}
 		t.Policy, t.Refusals, t.RefusedAt, t.SignInNeeded, t.LastError = pol, 0, time.Time{}, false, ""
 		t.Epoch++
 	case r.Failure == Terminal:
@@ -153,14 +159,9 @@ func (s *State) ApplyRefresh(r Refresh) (bool, error) {
 	return true, nil
 }
 
-func (s *State) ApplyOrgAccessLost(organizationID, authURL, reporter string, known map[string]int64, at time.Time) bool {
-	if organizationID == "" || authURL == "" || len(known) == 0 {
+func (s *State) ApplyOrgAccessLost(organizationID, authURL string, epochs map[string]int64, at time.Time) bool {
+	if organizationID == "" || authURL == "" || len(epochs) == 0 {
 		return false
-	}
-	if seen, ok := known[reporter]; ok {
-		if cur := s.team(reporter); cur != nil && cur.Epoch != seen {
-			return false
-		}
 	}
 	var changed bool
 	ts := refusedTimestamp(at)
@@ -169,7 +170,8 @@ func (s *State) ApplyOrgAccessLost(organizationID, authURL, reporter string, kno
 		if t.OrganizationID != organizationID || t.AuthURL != authURL {
 			continue
 		}
-		if _, ok := known[t.EnrollmentID]; !ok {
+		wantEpoch, ok := epochs[t.EnrollmentID]
+		if !ok || t.Epoch != wantEpoch {
 			continue
 		}
 		t.markOrgAccessLost(ts)
@@ -264,6 +266,8 @@ func (s State) CheckSelection() error {
 	return nil
 }
 
+var ErrDefaultContradiction = errors.New("the server and this machine disagree about your default project, so nothing was changed and sessions for it are held: contact Terma support")
+
 func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool, error) {
 	switch {
 	case !s.PersonLane():
@@ -272,26 +276,33 @@ func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool
 		return "", false, errors.New("the default project must be the signed-in account's own, in its personal workspace and environment")
 	case t.Policy.FetchedAt.IsZero() || !t.owns(t.Policy):
 		return "", false, errors.New("the default project is selected only with its own validated policy")
+	case !t.Policy.Default:
+		return "", false, ErrDefaultContradiction
+	}
+	if cur, ok := s.Default(); ok {
+		if cur.TeamID != t.TeamID || cur.OrganizationID != personalOrg {
+			return "", false, ErrDefaultContradiction
+		}
+		return cur.EnrollmentID, false, nil
 	}
 	at := -1
 	for i, have := range s.Teams {
 		switch {
 		case have.AuthURL != authURL:
 			return "", false, fmt.Errorf("project %s is in another environment than the default project", have.TeamID)
-		case have.TeamID != t.TeamID:
-		case have.OrganizationID != personalOrg:
-			return "", false, fmt.Errorf("project %s is selected in another workspace", have.TeamID)
-		default:
+		case have.TeamID == t.TeamID && (have.OrganizationID != personalOrg || have.Policy.DefaultKnown && !have.Policy.Default):
+			return "", false, ErrDefaultContradiction
+		case have.TeamID == t.TeamID:
 			at = i
+		case have.Policy.Default && !have.refused():
+			return "", false, ErrDefaultContradiction
 		}
 	}
-	changed := false
 	for i := range s.Teams {
-		if i != at && s.Teams[i].Personal {
+		if i != at && (s.Teams[i].Personal || s.Teams[i].Policy.Default) {
 			s.Teams[i].Personal = false
 			s.Teams[i].Policy = sanitizeTeamPolicy(s.Teams[i].Policy, false)
 			s.Teams[i].Policy.Default = false
-			changed = true
 		}
 	}
 	if at < 0 {
@@ -299,51 +310,16 @@ func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool
 		return id, err == nil, err
 	}
 	have := s.Teams[at]
-	switch {
-	case !have.Personal:
-		have.Personal, have.Policy = true, adoptPolicy(have.Policy, t.Policy)
-		have.Epoch++
-		changed = true
-	case !have.Policy.Default && t.Policy.Default && t.Policy.Revision >= have.Policy.Revision:
-		have.Policy = adoptPolicy(have.Policy, t.Policy)
-		have.Epoch++
-		changed = true
+	have.Personal = true
+	if t.Policy.Revision > have.Policy.Revision {
+		have.Policy = t.Policy
+	} else if t.Policy.Revision == have.Policy.Revision {
+		have.Policy.Mode, have.Policy.Repositories = t.Policy.Mode, t.Policy.Repositories
 	}
-	if at != len(s.Teams)-1 {
-		s.Teams = append(slices.Delete(slices.Clone(s.Teams), at, at+1), have)
-		return have.EnrollmentID, true, nil
-	}
-	s.Teams[at] = have
-	return have.EnrollmentID, changed, nil
-}
-
-func adoptPolicy(stored, fetched config.Policy) config.Policy {
-	switch {
-	case fetched.Revision > stored.Revision:
-		return fetched
-	case fetched.Revision < stored.Revision:
-		return stored
-	}
-	stored.Mode, stored.Repositories, stored.Default = fetched.Mode, fetched.Repositories, fetched.Default
-	return stored
-}
-
-func (s State) DefaultSettled() bool {
-	if !s.PersonLane() {
-		return true
-	}
-	n := 0
-	for _, t := range s.Teams {
-		switch {
-		case t.Personal && !t.Policy.Default:
-			return false
-		case t.Personal:
-			n++
-		case t.Policy.Default:
-			return false
-		}
-	}
-	return n == 1 && s.Teams[len(s.Teams)-1].Personal
+	have.Policy.Default, have.Policy.DefaultKnown = true, true
+	have.Epoch++
+	s.Teams = append(slices.Delete(slices.Clone(s.Teams), at, at+1), have)
+	return have.EnrollmentID, true, nil
 }
 
 func (s *State) Deselect(enrollmentID string) bool {

@@ -70,3 +70,30 @@ func TestAnEventAwaitingTheDefaultOfAReplacedStateIsDropped(t *testing.T) {
 		t.Fatalf("no_destination losses = %v, %v; want 1", losses.Counts, err)
 	}
 }
+
+func TestAReleasedCLIBacklogSurvivesAFlushBeforeTheRepairConfirmsItsDefault(t *testing.T) {
+	t.Parallel()
+	m := newRoutedMachine(t)
+	released := personalTeam()
+	released.Policy.Default, released.Policy.DefaultKnown = false, false
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{released}, nil)
+	srv, sent := recordingIngest(t, http.StatusOK)
+	cfg := &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile}
+	signIn := &fakeSignIn{account: aliceLane, token: "tok-alice"}
+	m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["team-personal"], "", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["team-personal"], "github.com/someone/else", semconv.TermaToolCallEvent))
+
+	res := m.router(signIn).Flush(t.Context(), m.spool, cfg, true, 0)
+	if res.Sent != 0 || res.Discarded != 0 || res.Lost() || len(sent()) != 0 || m.pending() != 2 {
+		t.Fatalf("before the repair: res=%+v sent=%d pending=%d, want the backlog kept", res, len(sent()), m.pending())
+	}
+
+	m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
+		_, _, err := s.EnsureDefault(released.OrganizationID, released.AuthURL, personalTeam())
+		return err
+	})
+	res = m.router(signIn).Flush(t.Context(), m.spool, cfg, true, 0)
+	if got := sent(); res.Sent != 2 || len(got) == 0 || m.pending() != 0 || got[0].project != "team-personal" {
+		t.Fatalf("after the repair: res=%+v sent=%v pending=%d, want the backlog delivered to the default", res, got, m.pending())
+	}
+}

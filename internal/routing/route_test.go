@@ -248,7 +248,6 @@ func TestUnknownIsHeldWhenTheDefaultProjectIsUnavailable(t *testing.T) {
 		"expired":        func(t *Team) { t.Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour) },
 		"sign_in_needed": func(t *Team) { t.SignInNeeded = true },
 		"suspended":      func(t *Team) { t.Refusals = 1 },
-		"refused":        func(t *Team) { t.Refusals = 2 },
 	} {
 		s := fixture(t)
 		block(&s.Teams[len(s.Teams)-1])

@@ -155,7 +155,7 @@ func (r *Router) personal(repo string, now time.Time) Decision {
 	if r.s.PersonLane() {
 		none = Decision{Outcome: Hold, Reason: ReasonNoDefault}
 	}
-	p, ok := r.s.confirmedDefault()
+	p, ok := r.s.Default()
 	if !ok {
 		return none
 	}
@@ -174,36 +174,40 @@ func (r *Router) personal(repo string, now time.Time) Decision {
 	return d
 }
 
-func UnknownToPersonal(s State, now time.Time) bool { return s.unknownToPersonal(now) }
-
 func TakesUnplaced(s State) bool {
 	_, ok := s.unknownTarget()
 	return ok || s.PersonLane()
 }
 
-func (s State) defaultTeam() (Team, bool) {
+func (s State) Default() (Team, bool) {
 	last := len(s.Teams) - 1
-	if last < 0 || !s.Teams[last].Personal {
+	if !s.PersonLane() {
+		if last < 0 || !s.Teams[last].Personal {
+			return Team{}, false
+		}
+		return s.Teams[last], true
+	}
+	at := -1
+	for i, t := range s.Teams {
+		if t.Policy.Default {
+			if at >= 0 {
+				return Team{}, false
+			}
+			at = i
+		}
+	}
+	if at < 0 || at != last || !s.Teams[at].Personal || s.Teams[at].refused() {
 		return Team{}, false
 	}
-	return s.Teams[last], true
-}
-
-func DefaultTeam(s State) (Team, bool) { return s.defaultTeam() }
-
-func ConfirmedDefault(s State) (Team, bool) { return s.confirmedDefault() }
-
-func (s State) confirmedDefault() (Team, bool) {
-	p, ok := s.defaultTeam()
-	return p, ok && (p.Policy.Default || !s.PersonLane())
+	return s.Teams[at], true
 }
 
 func (s State) unknownTarget() (Team, bool) {
-	p, ok := s.confirmedDefault()
+	p, ok := s.Default()
 	return p, ok && p.collectsEverything()
 }
 
-func (s State) unknownToPersonal(now time.Time) bool {
+func UnknownToPersonal(s State, now time.Time) bool {
 	p, ok := s.unknownTarget()
 	return ok && p.StateAt(now) == Active
 }

@@ -51,7 +51,7 @@ func (rt *Routing) route(loc routing.Location, now time.Time) *dest {
 	}
 	d := &dest{loc: loc, d: rt.router.Route(loc, now)}
 	if d.d.Outcome == routing.Hold && d.d.EnrollmentID == "" && d.d.Reason == routing.ReasonNoDefault {
-		if _, ok := routing.ConfirmedDefault(*rt.state); !ok {
+		if _, ok := rt.state.Default(); !ok {
 			d.awaitState = rt.state.StateID
 		}
 	}

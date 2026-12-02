@@ -80,6 +80,7 @@ type Policy struct {
 	AuthURL            string    `json:"auth_url,omitempty"`
 	DefaultProjectID   string    `json:"default_project_id,omitempty"`
 	Default            bool      `json:"is_default,omitempty"`
+	DefaultKnown       bool      `json:"is_default_known,omitempty"`
 	FetchedAt          time.Time `json:"fetched_at"`
 	Wildcards          bool      `json:"wildcards,omitempty"`
 }

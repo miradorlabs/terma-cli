@@ -32,6 +32,9 @@ func (r *Router) Recheck(d Destination, now time.Time) (Verdict, Decision) {
 		p.EnrollmentID == d.EnrollmentID {
 		got = Decision{Outcome: Hold, EnrollmentID: d.EnrollmentID, Reason: ReasonBlocked, Blocked: st}
 	}
+	if _, ok := r.s.Default(); !ok && r.s.PersonLane() && got.Outcome == Hold && got.EnrollmentID == "" {
+		return Wait, got
+	}
 	switch {
 	case got.EnrollmentID != d.EnrollmentID:
 		return Discard, got

@@ -661,7 +661,7 @@ func TestDesktopGrantRequiresThePersonalOrganization(t *testing.T) {
 	}
 }
 
-func TestSetupRecoveryAppliesOrgAccessLostToAllSiblings(t *testing.T) {
+func TestSetupRecoveryAppliesOrgAccessLostOnlyAtTheEpochsItObserved(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	teamA1, teamA2 := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID
@@ -701,8 +701,11 @@ func TestSetupRecoveryAppliesOrgAccessLostToAllSiblings(t *testing.T) {
 	}
 	now := time.Now()
 	for _, tm := range after.Teams {
-		if tm.StateAt(now) != routing.Refused || tm.LastError != routing.OrgAccessLost {
-			t.Fatalf("project %s state=%s lastError=%q, want Refused/OrgAccessLost: one project's ORG_NOT_ACCESSIBLE loses the whole workspace", tm.TeamID, tm.StateAt(now), tm.LastError)
+		switch {
+		case tm.TeamID == teamsPersonalTeam && tm.StateAt(now) != routing.Active:
+			t.Fatalf("the default, refreshed by this setup after the snapshot, = %s/%q; want it left active", tm.StateAt(now), tm.LastError)
+		case tm.TeamID != teamsPersonalTeam && (tm.StateAt(now) != routing.Refused || tm.LastError != routing.OrgAccessLost):
+			t.Fatalf("project %s state=%s lastError=%q, want Refused/OrgAccessLost at the epoch setup observed", tm.TeamID, tm.StateAt(now), tm.LastError)
 		}
 	}
 }

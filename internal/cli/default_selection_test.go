@@ -67,7 +67,7 @@ func TestDeselectByExactIDOnAStateWithNoDefaultAddsTheDefault(t *testing.T) {
 	if got := teamIDs(st); !slices.Equal(got, []string{acmeAPI, teamsPersonalTeam}) {
 		t.Fatalf("after deselecting by id: %v, want Acme API and the default", got)
 	}
-	def, _ := routing.DefaultTeam(st)
+	def, _ := st.Default()
 	if _, _, err := teamsJSON(t, "--deselect", def.EnrollmentID); err == nil || !strings.Contains(err.Error(), defaultAlwaysOn) {
 		t.Fatalf("deselecting the default = %v, want a refusal", err)
 	}
@@ -158,7 +158,9 @@ func TestSetupOverAStateTheReleasedCLIWroteCorrectsTheDefault(t *testing.T) {
 			var marked string
 			signedInRoutedMachine(t, func(f *fakeAuth, s *routing.State) error {
 				var err error
-				marked, err = s.Select(stateTeam(f, orgA().ID, acmeAPI, true))
+				released := stateTeam(f, orgA().ID, acmeAPI, true)
+				released.Policy.Default, released.Policy.DefaultKnown = false, false
+				marked, err = s.Select(released)
 				return err
 			})
 			if out, err := runTerma(t, append([]string{"setup", "--harness", "codex", "--yes"}, args...)...); err != nil {
@@ -170,9 +172,80 @@ func TestSetupOverAStateTheReleasedCLIWroteCorrectsTheDefault(t *testing.T) {
 			if api < 0 || st.Teams[api].EnrollmentID != marked || st.Teams[api].Personal || st.Teams[api].Policy.Global() {
 				t.Fatalf("state = %+v, want %s kept under its enrollment as an ordinary project", st.Teams, acmeAPI)
 			}
-			if !st.Teams[n-1].Personal || st.Teams[n-1].TeamID != teamsPersonalTeam || !st.DefaultSettled() {
+			if !st.Teams[n-1].Personal || st.Teams[n-1].TeamID != teamsPersonalTeam {
+				t.Fatalf("state = %v, want the server's default last", teamIDs(st))
+			}
+			if _, ok := st.Default(); !ok {
 				t.Fatalf("state = %v, want the server's default last", teamIDs(st))
 			}
 		})
+	}
+}
+
+func TestADesktopGrantNamingTheDefaultSelectsItOnce(t *testing.T) {
+	gateway := grantSandbox(t)
+	t.Setenv("TERMA_POLICY_STUB", "")
+	gateway.projects = workspace(defaultProject())
+	gateway.policyBodies = map[string]string{teamsPersonalTeam: defaultGlobalBody}
+	gateway.grant("default-only", deskUser)
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"default-only"}`+"\n", teamsPersonalTeam); err != nil {
+		t.Fatalf("desktop setup of the default project: %v\n%s%s", err, out, stderr)
+	}
+	st := loadState(t)
+	if got := teamIDs(st); !slices.Equal(got, []string{teamsPersonalTeam}) {
+		t.Fatalf("enrolled %v, want the default project once", got)
+	}
+	if def, ok := st.Default(); !ok || def.TeamID != teamsPersonalTeam {
+		t.Fatalf("Default() = %+v, %v; want the default confirmed by its policy", def, ok)
+	}
+}
+
+func TestSelectingTheDefaultConfirmsItOnlyFromItsPolicy(t *testing.T) {
+	f, _ := signedInRoutedMachine(t, func(f *fakeAuth, s *routing.State) error {
+		_, err := s.Select(stateTeam(f, orgA().ID, acmeAPI, false, "github.com/acme/api"))
+		return err
+	})
+	f.policyBodies[teamsPersonalTeam] = `{"is_default":false,` + strings.TrimPrefix(defaultGlobalBody, `{"is_default":true,`)
+	before := loadState(t)
+	if _, _, err := teamsJSON(t, "--select", teamsPersonalTeam); !errors.Is(err, routing.ErrDefaultContradiction) {
+		t.Fatalf("selecting the listed default whose policy says otherwise = %v, want a contradiction", err)
+	}
+	if after := loadState(t); after.Generation != before.Generation {
+		t.Fatalf("a refused select wrote the state: %v", teamIDs(after))
+	}
+	f.policyBodies[teamsPersonalTeam] = defaultGlobalBody
+	if _, out, err := teamsJSON(t, "--select", teamsPersonalTeam); err != nil {
+		t.Fatalf("selecting the default: %v\n%s", err, out)
+	}
+	if def, ok := loadState(t).Default(); !ok || def.TeamID != teamsPersonalTeam || !def.Policy.Default {
+		t.Fatalf("Default() = %+v, %v; want the selected default confirmed", def, ok)
+	}
+}
+
+func TestDeselectingTheServersDefaultIsRefusedWhileNoDefaultIsConfirmed(t *testing.T) {
+	signedInRoutedMachine(t, func(f *fakeAuth, s *routing.State) error {
+		if _, err := s.Select(stateTeam(f, orgA().ID, teamsPersonalTeam, false, "github.com/acme/default")); err != nil {
+			return err
+		}
+		released := stateTeam(f, orgA().ID, acmeAPI, true)
+		released.Policy.Default, released.Policy.DefaultKnown = false, false
+		_, err := s.Select(released)
+		return err
+	})
+	before := loadState(t)
+	var enr string
+	for _, tm := range before.Teams {
+		if tm.TeamID == teamsPersonalTeam {
+			enr = tm.EnrollmentID
+		}
+	}
+	for _, ref := range []string{enr, teamsPersonalTeam} {
+		if _, _, err := teamsJSON(t, "--deselect", ref); err == nil || !strings.Contains(err.Error(), defaultAlwaysOn) {
+			t.Fatalf("deselecting the server's default (%s) = %v, want a refusal", ref, err)
+		}
+	}
+	after := loadState(t)
+	if after.Generation != before.Generation {
+		t.Fatalf("a refused deselect wrote the state: %v", teamIDs(after))
 	}
 }

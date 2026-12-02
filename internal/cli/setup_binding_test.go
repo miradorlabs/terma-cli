@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -45,7 +46,7 @@ func TestSetupNeverCommitsOneAccountsDiscoveryIntoAnotherAccountsState(t *testin
 	}
 }
 
-func TestAPausedSetupNeverUndoesANewerDefault(t *testing.T) {
+func TestAPausedSetupNeverUndoesANewerSelection(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	sandboxMachine(t)
@@ -60,22 +61,24 @@ func TestAPausedSetupNeverUndoesANewerDefault(t *testing.T) {
 	gateway.onPolicy = func(http.ResponseWriter, *http.Request) bool {
 		once.Do(func() {
 			st := loadState(t)
-			y := stateTeam(gateway, orgA().ID, acmeAPI, true)
-			if _, err := routing.UpdateSelection(testApp.stateDir, st.Profile, st.ExpectConsent(), func(s *routing.State) error {
-				_, _, err := s.EnsureDefault(orgA().ID, y.AuthURL, y)
-				return err
-			}); err != nil {
-				t.Errorf("install Y as the default mid-setup: %v", err)
+			for _, tm := range st.Teams {
+				if tm.TeamID == acmeAPI {
+					if _, err := routing.UpdateSelection(testApp.stateDir, st.Profile, st.ExpectConsent(), func(s *routing.State) error {
+						s.Deselect(tm.EnrollmentID)
+						return nil
+					}); err != nil {
+						t.Errorf("deselect Y mid-setup: %v", err)
+					}
+				}
 			}
 		})
 		return false
 	}
 	out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
 	if err == nil || !errors.Is(err, routing.ErrStaleGeneration) || !strings.Contains(err.Error(), "your projects changed while setup ran") {
-		t.Fatalf("setup resumed after another writer installed Y = %v, want it to stop\n%s", err, out)
+		t.Fatalf("setup resumed after another writer deselected Y = %v, want it to stop\n%s", err, out)
 	}
-	def, ok := routing.DefaultTeam(loadState(t))
-	if !ok || def.TeamID != acmeAPI {
-		t.Fatalf("default after the paused setup = %+v, want Y (%s) intact", def, acmeAPI)
+	if slices.Contains(teamIDs(loadState(t)), acmeAPI) {
+		t.Fatalf("the paused setup re-added Y (%s) that another writer deselected", acmeAPI)
 	}
 }

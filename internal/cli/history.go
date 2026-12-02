@@ -216,12 +216,12 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		ReloadState: func() (routing.State, error) {
 			return app.reloadHistoryState(cfg.ProfileName, lane, laneGen, stream != nil && !serverKey)
 		},
-		OnOrgAccessLost: func(orgID, authURL, reporter string, epochs map[string]int64, at time.Time) {
+		OnOrgAccessLost: func(orgID, authURL string, epochs map[string]int64, at time.Time) {
 			if serverKey || len(epochs) == 0 {
 				return
 			}
 			committed, uerr := routing.Update(app.stateDir, cfg.ProfileName, routing.Expect{Account: lane}, func(s *routing.State) error {
-				s.ApplyOrgAccessLost(orgID, authURL, reporter, epochs, at)
+				s.ApplyOrgAccessLost(orgID, authURL, epochs, at)
 				return nil
 			})
 			if uerr == nil {

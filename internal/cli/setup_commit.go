@@ -180,7 +180,7 @@ func sameSingleTeam(st routing.State, target routing.Team) bool {
 func upsertTeam(s *routing.State, target routing.Team, preEnrID string, preEpoch int64, hadPre bool, now time.Time) error {
 	for _, cur := range s.Teams {
 		if cur.TeamID == target.TeamID && cur.Personal != target.Personal {
-			return fmt.Errorf("project %s changed whether it is your default project: run `terma teardown` and then `terma setup`", target.TeamID)
+			return routing.ErrDefaultContradiction
 		}
 		if cur.TeamID == target.TeamID {
 			if cur.OrganizationID == target.OrganizationID && cur.AuthURL == target.AuthURL && cur.Personal == target.Personal {
@@ -208,7 +208,7 @@ func placeTarget(s *routing.State, personalOrg string, target routing.Team, pre 
 	if !target.Personal {
 		return upsertTeam(s, target, pre.enrID, pre.epoch, pre.hadPre, now)
 	}
-	if cur, ok := routing.DefaultTeam(*s); ok && cur.TeamID == target.TeamID && cur.OrganizationID == target.OrganizationID && cur.AuthURL == target.AuthURL {
+	if cur, ok := s.Default(); ok && cur.TeamID == target.TeamID && cur.OrganizationID == target.OrganizationID && cur.AuthURL == target.AuthURL {
 		return upsertTeam(s, target, pre.enrID, pre.epoch, pre.hadPre, now)
 	}
 	_, _, err := s.EnsureDefault(personalOrg, target.AuthURL, target)

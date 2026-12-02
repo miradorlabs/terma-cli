@@ -139,7 +139,7 @@ func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 	}
 }
 
-func TestApplyOrgAccessLostRefusesEveryKnownTeamOfTheWorkspaceWhateverItsEpoch(t *testing.T) {
+func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 	t.Parallel()
 	s := fixture(t,
 		team("acme", "acme-platform", "github.com/acme/*"),
@@ -173,34 +173,34 @@ func TestApplyOrgAccessLostRefusesEveryKnownTeamOfTheWorkspaceWhateverItsEpoch(t
 	if changed, err := s.ApplyRefresh(Refresh{EnrollmentID: eFresh, Epoch: snapshot[eFresh], Policy: &freshPol}); err != nil || !changed {
 		t.Fatalf("fresh refresh: changed=%v err=%v", changed, err)
 	}
-	eLater, err := s.Select(team("acme", "acme-later", "github.com/acme/later"))
-	must(t, err)
 
 	at := now.Add(5 * time.Minute)
-	if s.ApplyOrgAccessLost("", authURL, ePlat, snapshot, at) || s.ApplyOrgAccessLost("acme", "", ePlat, snapshot, at) || s.ApplyOrgAccessLost("acme", authURL, ePlat, nil, at) {
+	if s.ApplyOrgAccessLost("", authURL, snapshot, at) || s.ApplyOrgAccessLost("acme", "", snapshot, at) || s.ApplyOrgAccessLost("acme", authURL, nil, at) {
 		t.Fatal("ApplyOrgAccessLost accepted empty org, authURL, or snapshot")
 	}
-	if s.ApplyOrgAccessLost("acme", authURL, eFresh, snapshot, at) {
-		t.Fatal("a refusal reported by a project refreshed since the snapshot is stale, and must change nothing")
-	}
-	if !s.ApplyOrgAccessLost("acme", authURL, ePlat, snapshot, at) {
+	if !s.ApplyOrgAccessLost("acme", authURL, snapshot, at) {
 		t.Fatal("ApplyOrgAccessLost reported no change")
 	}
-	for _, refusedID := range []string{ePlat, eMob, eFresh} {
+	for _, refusedID := range []string{ePlat, eMob} {
 		tm := s.team(refusedID)
-		if tm.StateAt(now) != Refused || tm.LastError != OrgAccessLost || !tm.RefusedAt.Equal(at) {
-			t.Errorf("enrollment %s = %+v, want Refused/OrgAccessLost at %v whatever its epoch", refusedID, tm, at)
+		if tm.StateAt(now) != Refused || tm.LastError != OrgAccessLost || !tm.RefusedAt.Equal(at) || tm.Epoch != snapshot[refusedID]+1 {
+			t.Errorf("enrollment %s = %+v, want Refused/OrgAccessLost at %v", refusedID, tm, at)
 		}
 	}
-	for _, activeID := range []string{eOtherEnv, eClient, ePers, eLater} {
+	for _, activeID := range []string{eFresh, eOtherEnv, eClient, ePers} {
 		if st := s.team(activeID).StateAt(now); st != Active {
 			t.Errorf("enrollment %s became %s, want Active", activeID, st)
 		}
 	}
-	s.ApplyOrgAccessLost("acme", authURL, "", snapshot, at.Add(time.Hour))
-	if !s.team(ePlat).RefusedAt.Equal(at) {
-		t.Fatal("RefusedAt changed on re-apply")
+	if s.ApplyOrgAccessLost("acme", authURL, snapshot, at.Add(time.Hour)) {
+		t.Fatal("stale snapshot modified already-advanced enrollments")
 	}
+	if !s.team(ePlat).RefusedAt.Equal(at) {
+		t.Fatal("RefusedAt changed on stale re-apply")
+	}
+	expect(t, s, repo("github.com/acme/api"), Send, "personal")
+	expect(t, s, repo("github.com/clientco/app"), Send, "clientco-contractors")
+	expect(t, s, repo("github.com/dawson/side"), Send, "personal")
 }
 
 func TestSelect(t *testing.T) {
@@ -597,7 +597,7 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 	}
 
 	orgLost, err := Update(dir, "default", Expect{Account: testAccount}, func(s *State) error {
-		s.ApplyOrgAccessLost("acme", authURL, enrID, map[string]int64{enrID: 1}, now)
+		s.ApplyOrgAccessLost("acme", authURL, map[string]int64{enrID: 1}, now)
 		return nil
 	})
 	must(t, err)

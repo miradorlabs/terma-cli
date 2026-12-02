@@ -83,7 +83,7 @@ func stateTeam(f *fakeAuth, org, team string, personal bool, repos ...string) ro
 	if personal && len(repos) == 0 {
 		pol.Mode = config.ModeGlobal
 	}
-	pol.Default = personal
+	pol.Default, pol.DefaultKnown = personal, true
 	return routing.Team{OrganizationID: org, AuthURL: f.srv.URL, TeamID: team, Personal: personal, Policy: pol}
 }
 

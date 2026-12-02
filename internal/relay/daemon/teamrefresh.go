@@ -220,12 +220,12 @@ func (d Deps) refreshTeam(ctx context.Context, cp committedProfile, t routing.Te
 		if r.Failure == routing.OrgAccessLost && t.OrganizationID != "" && t.AuthURL != "" {
 			for _, tm := range s.Teams {
 				if tm.OrganizationID == t.OrganizationID && tm.AuthURL == t.AuthURL {
-					if _, ok := epochs[tm.EnrollmentID]; ok {
+					if want, ok := epochs[tm.EnrollmentID]; ok && tm.Epoch == want {
 						changed = append(changed, tm.EnrollmentID)
 					}
 				}
 			}
-			applied = s.ApplyOrgAccessLost(t.OrganizationID, t.AuthURL, enrollment, epochs, r.At)
+			applied = s.ApplyOrgAccessLost(t.OrganizationID, t.AuthURL, epochs, r.At)
 			if !applied {
 				changed = nil
 			}

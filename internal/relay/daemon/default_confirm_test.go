@@ -19,7 +19,7 @@ import (
 
 func releasedCLIDefault(now time.Time) routing.Team {
 	x := activeTeam("e-x", "team-x", personalOrgID, true, now)
-	x.Policy.Default = false
+	x.Policy.Default, x.Policy.DefaultKnown = false, false
 	return x
 }
 

@@ -41,6 +41,7 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 		return v
 	}
 
+	def, hasDefault := st.Default()
 	for _, g := range []struct {
 		refs []string
 		rel  bool
@@ -50,7 +51,7 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 			if err != nil {
 				return teamsView{}, err
 			}
-			if t.Personal {
+			if t.Personal || hasDefault && t.EnrollmentID == def.EnrollmentID || !hasDefault && st.PersonLane() && slices.ContainsFunc(list().Projects, func(r teamRow) bool { return r.Default && r.ID == t.TeamID }) {
 				return teamsView{}, fmt.Errorf("%s cannot be unticked or released: %s", teamLabel(names, t), defaultAlwaysOn)
 			}
 			if state := t.StateAt(time.Now()); g.rel && state != routing.Suspended && state != routing.Refused {
@@ -83,7 +84,7 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 		}
 	}
 
-	if _, ok := routing.DefaultTeam(st); !ok && st.PersonLane() && !slices.ContainsFunc(ch.ticks, func(tk *tick) bool { return tk.team.Personal }) {
+	if !hasDefault && st.PersonLane() && !slices.ContainsFunc(ch.ticks, func(tk *tick) bool { return tk.team.Personal }) {
 		c, err := getClient()
 		if err != nil {
 			return teamsView{}, fmt.Errorf("your default project is not selected and could not be looked up, so nothing was changed: %w", err)
@@ -149,6 +150,9 @@ func (ch *teamsChange) write(s *routing.State, now time.Time) error {
 		s.Deselect(t.EnrollmentID)
 	}
 	for _, tk := range ch.ticks {
+		if slices.ContainsFunc(ch.untick, func(t routing.Team) bool { return t.TeamID == tk.team.TeamID }) {
+			return fmt.Errorf("project %s cannot be unticked and ticked again in one change", tk.team.TeamID)
+		}
 		var err error
 		if tk.team.Personal {
 			tk.enrollment, _, err = s.EnsureDefault(ch.personalOrg, tk.team.AuthURL, tk.team)

@@ -115,17 +115,17 @@ func TestRepairDefaultIsBoundToTheLiveSignIn(t *testing.T) {
 	})
 }
 
-func TestRepairDefaultConvergesUnderConcurrentRefreshes(t *testing.T) {
+func TestRepairDefaultGivesUpOnAConflictAndLooksUpAgainNextTime(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
 	legacy := activeTeam("e-legacy", "team-legacy", "org-shared", false, now, "github.com/acme/*")
 	cfg, _, alice := repairRig(t, legacy)
-	var bumps atomic.Int32
+	var bumps, lookups atomic.Int32
 	d := Deps{
 		LiveAccount: func(*config.Config) string {
-			if bumps.Add(1) <= 2 {
+			if bumps.Add(1) == 1 {
 				if _, err := routing.Update(cfg.StateDir, "default", routing.Expect{Account: alice}, func(s *routing.State) error {
-					s.Teams[0].LastError = routing.ErrorClass("transient-" + string(rune('a'+bumps.Load())))
+					s.Teams[0].LastError = routing.Transient
 					return nil
 				}); err != nil {
 					t.Errorf("concurrent refresh: %v", err)
@@ -133,14 +133,39 @@ func TestRepairDefaultConvergesUnderConcurrentRefreshes(t *testing.T) {
 			}
 			return alice
 		},
-		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) { return fetchedDefault(now), nil },
+		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) {
+			lookups.Add(1)
+			return fetchedDefault(now), nil
+		},
+	}
+	if id, err := d.RepairDefault(t.Context(), cfg); !errors.Is(err, routing.ErrStaleGeneration) || id != "" {
+		t.Fatalf("RepairDefault losing its compare-and-set = %q, %v; want it to give up", id, err)
+	}
+	if st, _, _ := routing.Load(cfg.StateDir, "default"); len(st.Teams) != 1 {
+		t.Fatalf("state = %+v, want only the concurrent refresh", st)
 	}
 	id, err := d.RepairDefault(t.Context(), cfg)
-	if err != nil || id == "" {
-		t.Fatalf("RepairDefault under concurrent refreshes = %q, %v", id, err)
+	if err != nil || id == "" || lookups.Load() != 2 {
+		t.Fatalf("the next RepairDefault = %q, %v after %d lookups; want it to look the default up again and add it", id, err, lookups.Load())
 	}
-	if st, _, _ := routing.Load(cfg.StateDir, "default"); len(st.Teams) != 2 || !st.Teams[1].Personal || st.Teams[0].LastError == "" {
-		t.Fatalf("state = %+v, want the refreshes kept and the default added", st)
+}
+
+func TestRepairDefaultWritesNothingWhenTheServerContradictsAConfirmedDefault(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	cfg, before, alice := repairRig(t, activeTeam("e-def", "team-default", personalOrgID, true, now))
+	other := fetchedDefault(now)
+	other.TeamID, other.Policy.TeamID = "team-other", "team-other"
+	d := Deps{
+		LiveAccount: func(*config.Config) string { return alice },
+		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) { return other, nil },
+	}
+	if id, err := d.RepairDefault(t.Context(), cfg); id != "" || err != nil {
+		t.Fatalf("RepairDefault with a confirmed default = %q, %v; want nothing to do", id, err)
+	}
+	st, _, _ := routing.Load(cfg.StateDir, "default")
+	if st.Generation != before.Generation {
+		t.Fatalf("state = %+v, want nothing written", st)
 	}
 }
 
@@ -169,7 +194,7 @@ func TestRepairDefaultsRepairsAnEmptyStateWithoutAnyEnrollment(t *testing.T) {
 	now := time.Now().UTC()
 	cfg, _, alice := repairRig(t)
 	t.Parallel()
-	changed := make(chan string, 4)
+	changed := make(chan []string, 4)
 	d := Deps{
 		RepairEvery: 50 * time.Millisecond, RepairDiscover: 20 * time.Millisecond,
 		LoadConfig:  func() (*config.Config, error) { return cfg, nil },
@@ -178,12 +203,12 @@ func TestRepairDefaultsRepairsAnEmptyStateWithoutAnyEnrollment(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	go d.RepairDefaults(ctx, func(ids ...string) { changed <- ids[0] })
+	go d.RepairDefaults(ctx, func(ids ...string) { changed <- ids })
 	select {
-	case id := <-changed:
+	case ids := <-changed:
 		st, _, _ := routing.Load(cfg.StateDir, "default")
-		if len(st.Teams) != 1 || st.Teams[0].EnrollmentID != id || !st.Teams[0].Personal {
-			t.Fatalf("state = %+v", st)
+		if _, ok := st.Default(); len(st.Teams) != 1 || !ok || len(ids) != 0 {
+			t.Fatalf("state = %+v after a change of %v; want the default added and every project rechecked", st, ids)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("an empty person-lane state was never repaired")
@@ -193,7 +218,7 @@ func TestRepairDefaultsRepairsAnEmptyStateWithoutAnyEnrollment(t *testing.T) {
 func TestRepairDefaultsCorrectsADefaultTheReleasedCLIDerivedFromTheWorkspaceType(t *testing.T) {
 	now := time.Now().UTC()
 	marked := activeTeam("e-x", "team-x", personalOrgID, true, now)
-	marked.Policy.Default = false
+	marked.Policy.Default, marked.Policy.DefaultKnown = false, false
 	cfg, before, alice := repairRig(t, marked)
 	t.Parallel()
 	changed := make(chan []string, 4)
@@ -213,32 +238,66 @@ func TestRepairDefaultsCorrectsADefaultTheReleasedCLIDerivedFromTheWorkspaceType
 			!st.Teams[1].Personal || st.Teams[1].TeamID != "team-default" || st.StateID != before.StateID {
 			t.Fatalf("state = %+v, want team-x kept under e-x as an ordinary project and team-default appended as the default", st)
 		}
-		if len(ids) != 2 {
-			t.Fatalf("changed enrollments = %v, want both", ids)
+		if len(ids) != 0 {
+			t.Fatalf("changed enrollments = %v, want every project rechecked", ids)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("a default the server does not mark as default was never corrected")
 	}
 }
 
-func TestRepairDefaultRecordsADefaultTheServerConfirms(t *testing.T) {
+func TestRepairDefaultConfirmsAReleasedCLIDefaultOnlyFromItsPolicy(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
 	unverified := activeTeam("e-def", "team-default", personalOrgID, true, now)
-	unverified.Policy.Default = false
+	unverified.Policy.Default, unverified.Policy.DefaultKnown = false, false
 	cfg, before, alice := repairRig(t, unverified)
+	listOnly := fetchedDefault(now)
+	listOnly.Policy.Default = false
+	lookup := listOnly
 	d := Deps{
 		LiveAccount: func(*config.Config) string { return alice },
-		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) { return fetchedDefault(now), nil },
+		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) { return lookup, nil },
 	}
+	if _, err := d.RepairDefault(t.Context(), cfg); !errors.Is(err, routing.ErrDefaultContradiction) {
+		t.Fatalf("RepairDefault with a policy that does not say is_default = %v, want a contradiction", err)
+	}
+	if st, _, _ := routing.Load(cfg.StateDir, "default"); st.Generation != before.Generation {
+		t.Fatalf("state = %+v, want nothing written", st)
+	}
+	lookup = fetchedDefault(now)
 	if id, err := d.RepairDefault(t.Context(), cfg); id != "e-def" || err != nil {
-		t.Fatalf("RepairDefault of a default the server confirms = %q, %v; want it recorded as confirmed", id, err)
+		t.Fatalf("RepairDefault with the server's policy = %q, %v; want e-def confirmed in place", id, err)
 	}
 	st, _, _ := routing.Load(cfg.StateDir, "default")
-	if len(st.Teams) != 1 || st.Teams[0].EnrollmentID != "e-def" || !st.DefaultSettled() || st.ConsentGeneration != before.ConsentGeneration {
-		t.Fatalf("state = %+v, want the same enrollment, now settled, with no consent change", st)
+	if def, ok := st.Default(); !ok || def.EnrollmentID != "e-def" || st.ConsentGeneration != before.ConsentGeneration {
+		t.Fatalf("state = %+v, want e-def confirmed with no consent change", st)
 	}
 	if id, err := d.RepairDefault(t.Context(), cfg); id != "" || err != nil {
 		t.Fatalf("a second RepairDefault = %q, %v; want nothing to do", id, err)
+	}
+}
+
+func TestARemovedFormerDefaultLetsTheRepairRunAgain(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	gone := activeTeam("e-gone", "team-gone", personalOrgID, true, now)
+	gone.Refusals, gone.LastError = 2, routing.Terminal
+	cfg, _, alice := repairRig(t, gone)
+	var lookups atomic.Int32
+	d := Deps{
+		LiveAccount: func(*config.Config) string { return alice },
+		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) {
+			lookups.Add(1)
+			return fetchedDefault(now), nil
+		},
+	}
+	id, err := d.RepairDefault(t.Context(), cfg)
+	if err != nil || id == "" || lookups.Load() != 1 {
+		t.Fatalf("RepairDefault with a refused former default = %q, %v after %d lookups; want one lookup and the server's default added", id, err, lookups.Load())
+	}
+	st, _, _ := routing.Load(cfg.StateDir, "default")
+	if def, ok := st.Default(); !ok || def.EnrollmentID != id || st.Teams[0].EnrollmentID != "e-gone" || st.Teams[0].Personal {
+		t.Fatalf("state = %+v, want team-gone demoted under e-gone and team-default the default", st.Teams)
 	}
 }

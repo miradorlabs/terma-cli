@@ -120,7 +120,7 @@ func TestAHookEventWithNoDefaultWaitsInTheSpoolAndReachesTheDefaultAfterTheRepai
 	}
 	if before, _, err := routing.Load(stateDir, config.DefaultProfile); err != nil || before.Account != cfg.Account {
 		t.Fatalf("before the repair: state %+v, %v; profile account %q", before, err, cfg.Account)
-	} else if _, ok := routing.DefaultTeam(before); ok {
+	} else if _, ok := before.Default(); ok {
 		t.Fatalf("something added the default before this test's repair: %v", teamIDs(before))
 	}
 	id, err := testApp.relayDeps().RepairDefault(t.Context(), cfg)
