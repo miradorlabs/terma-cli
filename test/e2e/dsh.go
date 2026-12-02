@@ -12,17 +12,19 @@ import (
 	"testing"
 )
 
+const dshPackage = "@deepseek-ai/dsh"
+
 func DshBinaries(t *testing.T) []Binary {
 	t.Helper()
 	spec := os.Getenv("TERMA_E2E_DSH_VERSIONS")
 	if spec == "" {
 		spec = "installed,last1"
 	}
-	return resolve(t, "dsh", spec, dshLatest, ensureDsh)
+	return resolve(t, "dsh", spec, dshLatest, ensureNpmBuild("dsh", dshPackage, "dsh"))
 }
 
 func dshLatest() ([]string, error) {
-	data, err := fetch("https://registry.npmjs.org/@deepseek-ai/dsh")
+	data, err := fetch("https://registry.npmjs.org/" + dshPackage)
 	if err != nil {
 		return nil, err
 	}
@@ -36,22 +38,6 @@ func dshLatest() ([]string, error) {
 		return nil, fmt.Errorf("no latest dsh on npm")
 	}
 	return []string{doc.Tags["latest"]}, nil
-}
-
-func ensureDsh(version string) (string, error) {
-	dir := filepath.Join(versionsDir(), "dsh", version)
-	bin := filepath.Join(dir, "node_modules", ".bin", "dsh")
-	if _, err := os.Stat(bin); err == nil {
-		return abs(bin), nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "npm", "install", "--silent", "--no-audit", "--no-fund", "--prefix", dir, "@deepseek-ai/dsh@"+version)
-	cmd.Env = installEnv()
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("npm install @deepseek-ai/dsh@%s: %v\n%s", version, err, out)
-	}
-	return abs(bin), nil
 }
 
 func forEachDsh(t *testing.T, run func(t *testing.T, b Binary)) {

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -39,10 +40,10 @@ func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 	sb.relayed = true
 	sb.ExtraEnv = append(sb.ExtraEnv, "TERMA_POLICY_STUB="+globalPolicy())
 	out := sb.Setup(nil, "--harness", agents)
-	if !strings.Contains(out, "every session on this machine") {
+	if !setupSaysGlobal(out) {
 		t.Fatalf("setup did not enter global mode:\n%s", out)
 	}
-	if !strings.Contains(out, "this machine reported to your organization") {
+	if !strings.Contains(oneLine(out), "this machine reported to your organization") {
 		t.Errorf("setup did not report its check-in:\n%s", out)
 	}
 	checkedIn := len(sb.Receiver.WaitLogs(time.Second, func(l LogRecord) bool {
@@ -56,6 +57,12 @@ func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 	t.Cleanup(sb.StopRelay)
 	return acct
 }
+
+var globalSummary = regexp.MustCompile(`(?i)\bcollects every session\b[^.]*\bon this machine\b`)
+
+func setupSaysGlobal(out string) bool { return globalSummary.MatchString(oneLine(out)) }
+
+func oneLine(out string) string { return strings.Join(strings.Fields(out), " ") }
 
 func (sb *Sandbox) newRepo(name, remote string) string {
 	dir := filepath.Join(sb.Dir, name)
@@ -113,7 +120,7 @@ func TestGlobalModeClaude(t *testing.T) {
 		ProvesAll(t, b, "global.placement", "global.commits")
 		track(t)
 		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithClaude(b))
+		sb := New(t, Isolated, WithClaude(b), WithProject(globalDefault))
 		sb.UseGlobalSetup("claude")
 
 		known := sb.newRepo("known", "git@github.com:org/known.git")
@@ -171,7 +178,7 @@ func TestGlobalModeCodex(t *testing.T) {
 		ProvesAll(t, b, "global.placement")
 		track(t)
 		t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithCodex(b))
+		sb := New(t, Isolated, WithCodex(b), WithProject(globalDefault))
 		sb.UseGlobalSetup("codex")
 		unknown := sb.newRepo("unknown", "https://gitlab.example/me/side.git")
 		scratch := filepath.Join(sb.Dir, "scratch")
@@ -244,7 +251,7 @@ func TestGlobalModeManagedConfig(t *testing.T) {
 		ProvesAll(t, b, "global.managed")
 		track(t)
 		t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithCodex(b))
+		sb := New(t, Isolated, WithCodex(b), WithProject(globalDefault))
 		sb.deployManaged()
 		sb.UseGlobalSetup("claude,codex")
 		for _, f := range []string{filepath.Join(sb.CodexHome, "hooks.json"), filepath.Join(sb.ClaudeConfig, "settings.json")} {
