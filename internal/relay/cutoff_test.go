@@ -671,3 +671,42 @@ func TestASweepDropsPinnedHoldsOfAnEarlierLane(t *testing.T) {
 		t.Fatal("a pinned hold from A's first lane survived into A's next one")
 	}
 }
+
+func TestAPinnedHoldReleasedAcrossASwitchIsDropped(t *testing.T) {
+	t.Parallel()
+	signIn := &laneSignIn{}
+	signIn.to(accountA, 1)
+	var mu sync.Mutex
+	ready := false
+	router := &stubRouter{active: true,
+		routeFn: func(rec Record) Routed {
+			return Routed{Outcome: Hold, Why: WhyBlocked, Queued: Queued{Enrollment: "e1", Project: "p1", Account: rec.Account, Kind: "team", Session: rec.Session}}
+		},
+		recheckFn: func(string, string) Rechecker {
+			return stubRechecker{gen: 1, entryFn: func(Queued) Rechecked {
+				mu.Lock()
+				defer mu.Unlock()
+				if ready {
+					return Rechecked{Verdict: SendNow}
+				}
+				return Rechecked{Verdict: Wait, Why: WhyBlocked}
+			}}
+		},
+		resolveFn: func(_, _, account string) (Policy, error) {
+			return Policy{Endpoint: "http://127.0.0.1:1", Account: account}, nil
+		},
+	}
+	f := fencedRelay(t, signIn, t.TempDir(), func(o *Options) { o.Router = router })
+	post(t, f.srv, "/v1/logs", timedLog("s", "PINNED-THEN-READY", time.Now()), "application/x-protobuf", token, false)
+	waitFor(t, func() bool { return f.r.Holding() })
+	var once sync.Once
+	f.r.testAfterJudge = func() { once.Do(func() { signIn.to(accountA, 3) }) }
+	mu.Lock()
+	ready = true
+	mu.Unlock()
+	f.r.sweep()
+	waitForCounters(t, f.r, func(c map[string]int) bool { return c["dropped.before_lane.logs"] == 1 })
+	if c := f.r.Stats().Snapshot().Counters; c["released_after_hold"] != 0 {
+		t.Fatalf("a pinned part released into the account's next lane: %v", c)
+	}
+}

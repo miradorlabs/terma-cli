@@ -330,7 +330,14 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 					ready[tk] = tr
 				}
 				if tr.ok {
-					out = append(out, verdictPart{verdict{ok: true, pol: tr.pol, c: pn.c, q: &pn.q, how: pn.how}, h.p})
+					switch r.bindable(h.p) {
+					case laneStale:
+						r.stats.dropped(h.p.signal, "before_lane", h.p.records)
+					case laneUncertain:
+						retain(h)
+					default:
+						out = append(out, verdictPart{verdict{ok: true, pol: tr.pol, c: pn.c, q: &pn.q, how: pn.how}, h.p})
+					}
 					continue
 				}
 				pn.why = whyNoKey
