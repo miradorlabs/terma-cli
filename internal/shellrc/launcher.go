@@ -79,7 +79,7 @@ func LauncherInstalled(name string) bool {
 	return true
 }
 
-var bashrcSource = regexp.MustCompile(`(?m)^(?:[ \t]*if[ \t]+\[\[?[^]\n]*\]\]?[ \t]*;[ \t]*then[ \t]+|[ \t]*\[\[?[^]\n]*\]\]?[ \t]*&&[ \t]*)?(?:\.|source)[ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]*(?:;.*)?$`)
+var bashrcSource = regexp.MustCompile(`(?m)^(?:[ \t]*if[ \t]+\[\[?[ \t]+-[efrs][ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]+\]\]?[ \t]*;[ \t]*then[ \t]+|[ \t]*\[\[?[ \t]+-[efrs][ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]+\]\]?[ \t]*&&[ \t]*)?(?:\.|source)[ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]*(?:;.*)?$`)
 
 func sourcesBashrc(data []byte) bool {
 	return bashrcSource.Match(data)
