@@ -106,7 +106,7 @@ func (r *cpReplay) toolFor(id string, ev cpEnvelope, scope string, in *cpInterac
 	switch {
 	case t == nil:
 	case ev.Type == "tool.execution_start":
-		if !t.started && t.scope == scope {
+		if !t.started && !t.complete && t.scope == scope {
 			return t
 		}
 		if in == nil && scope == "" {
