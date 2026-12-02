@@ -1,11 +1,3 @@
-// Command refgen publishes the Harness Reference: what each coding-agent harness build does,
-// observed by running it, and what changed from one build to the next (reference/SCHEMA.md).
-// It reads a night's evidence (the profiles each build's profile scenarios took, its field
-// census, the capability history) and merges it into the published tree:
-//
-//	go run ./refgen -profiles report/profiles.json -fields report/fields.json \
-//	    -census report/census.json -history ../../docs/compat/history.json \
-//	    -compat ../../docs/compat/compat.json -out ../../docs/harnesses -fetch
 package main
 
 import (
@@ -133,7 +125,6 @@ func main() {
 	}
 }
 
-// buildList is the builds a repeatable harness=version,… flag names.
 func buildList(flags listFlag) []buildID {
 	var out []buildID
 	for _, a := range flags {
@@ -150,10 +141,6 @@ func buildList(flags listFlag) []buildID {
 	return out
 }
 
-// latestProfiles keeps, of the profiles one scenario took of one build on one platform, the
-// last given that is whole, or the last where none is: a later pass (a backfill's supplement, a
-// retried scenario) replaces what an earlier one took, where combining them would count its
-// requests twice, but a pass that failed does not replace one that did not.
 func latestProfiles(ps []e2e.Profile) []e2e.Profile {
 	type key struct{ harness, version, scenario, platform string }
 	keep := map[key]int{}
@@ -172,7 +159,6 @@ func latestProfiles(ps []e2e.Profile) []e2e.Profile {
 	return out
 }
 
-// readOptional reads a JSON file into v; a file that is not there is an empty night of it.
 func readOptional(path string, v any) error {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -187,8 +173,6 @@ func readOptional(path string, v any) error {
 	return nil
 }
 
-// catalogRows are the census rows the field catalog holds evidence of: each key, for each
-// build a whole census saw it in. A build no whole census saw yields none.
 func catalogRows(path string) ([]e2e.FieldRow, error) {
 	var cat struct {
 		Fields []struct {

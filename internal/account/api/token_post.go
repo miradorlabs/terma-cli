@@ -12,37 +12,19 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 )
 
-// errPastBudget is a refresh token held back because the wall clock had passed the
-// refresh's budget when the transport first read the request body: the body was never
-// read, so the transport never had the token to send.
 var errPastBudget = errors.New("refresh not sent: the wall clock moved past its budget")
 
-// notConnectedError is a request that failed before any connection was made: a DNS, dial,
-// TLS or proxy failure (a captive portal's certificate). Nothing of it reached the server.
 type notConnectedError struct{ error }
 
 func (e notConnectedError) Unwrap() error { return e.error }
 
-// bare401Error is a refresh answered 401 without the auth gateway's envelope, maybe by a
-// proxy: it says nothing of the session, so it signs no one out. It does not unwrap to the
-// *Error, which callers would read as the session refused.
 type bare401Error struct{ apiErr *Error }
 
 func (e bare401Error) Error() string {
 	return "the token endpoint answered 401 without the auth gateway's refusal: " + e.apiErr.Error()
 }
 
-// postToken sends body to the token endpoint, with no bearer. mayBeSent, when not nil, is
-// asked once more when the transport first reads the body, which alone carries a refresh
-// token: a dial, a TLS handshake or a wait for a connection can outlast the budget after
-// the refresh last checked it, as when a Mac sleeps through it. When it says no, the body
-// is not read and the request fails with errPastBudget. That is all it guarantees: a body
-// read in budget can still reach the server late, sent from the kernel's buffers once a
-// sleeping Mac wakes.
 func (c *Client) postToken(ctx context.Context, mayBeSent func() bool, body tokenRequest) (*tokenResponse, error) {
-	// Whether a connection was ever made is whether anything can have been written. It
-	// stays true once set: a transport that retries a written POST must not read as
-	// "nothing sent".
 	var connected atomic.Bool
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
 		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
@@ -87,12 +69,8 @@ func (c *Client) postToken(ctx context.Context, mayBeSent func() bool, body toke
 	return &out, nil
 }
 
-// sendGuard is what the guarded bodies of one request found: heldBack, that one was held
-// back; passed, that one was let through, so its bytes may have been written.
 type sendGuard struct{ heldBack, passed atomic.Bool }
 
-// guardBody makes req's body, and every copy the transport takes to send it again
-// (GetBody), ask mayBeSent before the first byte is read.
 func (g *sendGuard) guardBody(req *http.Request, mayBeSent func() bool) {
 	getBody := req.GetBody
 	req.GetBody = func() (io.ReadCloser, error) {
@@ -105,8 +83,6 @@ func (g *sendGuard) guardBody(req *http.Request, mayBeSent func() bool) {
 	req.Body, _ = req.GetBody()
 }
 
-// guardedBody is a request body that asks mayBeSent on its first Read, and is never read
-// when it says no. The answer stands for every later Read.
 type guardedBody struct {
 	io.ReadCloser
 	mayBeSent func() bool

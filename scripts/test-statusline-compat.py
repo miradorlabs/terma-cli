@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""Compare real third-party renderers directly and through terma, without installing them.
-
-Download dependencies separately; this runner performs no package installation.
-Pinned: ccstatusline npm 2.2.29 (tarball SHA-1 803cabb20d0e3974a5b2dcb0d8154d5f54136ce3,
-source 1c2f718849c7d7bea6be8997fba8e26751468d5c) and hell0github/claude-statusline at
-8bb8b43df58db2ba7ee8fe7b3d1363f9735e1743. Last run: 23 cases, each with capture on and off.
-
-    make build
-    npm pack ccstatusline@2.2.29 --ignore-scripts --pack-destination /tmp/deps
-    tar -xzf /tmp/deps/ccstatusline-2.2.29.tgz -C /tmp/deps
-    git clone https://github.com/hell0github/claude-statusline.git /tmp/shell-statusline
-    git -C /tmp/shell-statusline checkout 8bb8b43df58db2ba7ee8fe7b3d1363f9735e1743
-    python3 scripts/test-statusline-compat.py --terma bin/terma \
-      --ccstatusline-js /tmp/deps/package/dist/ccstatusline.js \
-      --claude-statusline-root /tmp/shell-statusline --report /tmp/statusline-compat.json
-
-Byte preservation is what is tested, not visual equivalence: a renderer that moves the
-cursor, prints carriage returns or fills the line can lay out differently after the
-two-column marker.
-"""
 import argparse
 import copy
 import hashlib
@@ -57,8 +37,6 @@ def main():
         terma.mkdir()
         work = root / '工作 tree with spaces'
         work.mkdir()
-        # Prevent background flushes from attempting delivery: the scratch repo
-        # has no project/key. Renderer configs and transcripts are synthetic.
         subprocess.run(['git', 'init', '-q', str(work)], check=True)
         transcript = root / 'synthetic transcript.jsonl'
         transcript.write_text(json.dumps({'type': 'assistant', 'message': {
@@ -88,7 +66,6 @@ def main():
                 case_env.pop('NO_COLOR', None)
             previous = {'type': 'command', 'command': command, 'padding': 2,
                         'refreshInterval': 5, 'hideVimModeIndicator': True}
-            # Exercise renderer lookup using the production record format.
             write_json(terma / 'setup' / 'claude-statusline.json', {str(claude / 'settings.json'):
                        {'installed': {'type': 'command', 'command': 'terma hook statusline'},
                         'previous': previous if command else None}})
@@ -102,7 +79,6 @@ def main():
             assert wrapped.returncode == direct.returncode, (name, 'exit status', wrapped.stderr)
             assert wrapped.stderr == direct.stderr, (name, 'stderr', direct.stderr, wrapped.stderr)
             assert wrapped.stdout == expected, (name, 'stdout differs', direct.stdout, wrapped.stdout)
-            # Disabled capture must reproduce the unwrapped renderer exactly.
             disabled = subprocess.run([str(binary), 'hook', 'statusline'], input=body,
                 cwd=work, env=dict(case_env, TERMA_HOOKS='0'), capture_output=True, timeout=30)
             assert (disabled.stdout, disabled.stderr, disabled.returncode) == (direct.stdout, direct.stderr, direct.returncode), (name, 'disabled capture changed output')
@@ -138,8 +114,6 @@ def main():
                 for width in (40, 120):
                     compare(f'ccstatusline {label} color={colored} width={width}', command, colored, width)
 
-        # Run the actual shell project from a scratch copy. Disable provider usage
-        # widgets so this is a renderer compatibility test, not a billing/network test.
         shell_root = root / 'shell statusline with spaces'
         shutil.copytree(upstream / 'src', shell_root / 'src')
         (shell_root / 'data').mkdir()
@@ -155,8 +129,6 @@ def main():
             write_json(shell_root / 'config/config.json', variant)
             for colored in (False, True):
                 compare('claude-statusline ' + label + f' color={colored}', command, colored)
-        # Exercise the shell renderer's actual multi-layer progress bars with
-        # deterministic ccusage responses. No npm invocation or account reads.
         fake_bin = root / 'fixture tools'
         fake_bin.mkdir()
         usage = root / 'usage.json'

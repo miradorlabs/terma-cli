@@ -17,8 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// listed is a git repository in a folder called one, origin github.com/acme/one, which the
-// team's policy lists.
 func listed(t *testing.T) (root, gitDir string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -45,7 +43,6 @@ func env(t *testing.T, p Probes) Env {
 	return Env{ConfigDir: t.TempDir(), StateDir: t.TempDir(), Agents: agents.New(agentstest.Agent{ID: "fake"}), Config: cfg, Root: root, GitDir: gitDir, Probes: p}
 }
 
-// fetched is p as setup stores it: validated for a team.
 func fetched(p config.Policy) config.Policy {
 	p.TeamID, p.FetchedAt = "p1", time.Now()
 	return p
@@ -64,8 +61,6 @@ func check(r Report, key string) Check {
 	return Check{Key: "missing"}
 }
 
-// The credential is judged from the probe alone: none, or one from another environment,
-// sends the developer to `terma setup`.
 func TestDoctorJudgesTheSignInFromItsProbe(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -86,8 +81,6 @@ func TestDoctorJudgesTheSignInFromItsProbe(t *testing.T) {
 	}
 }
 
-// A machine an older terma signed in, updated and not signed in since, is told why it is
-// signed out: the update retired its sign-ins.
 func TestDoctorSaysAnUpdateNeedsASignIn(t *testing.T) {
 	t.Parallel()
 	updated := func() (Credential, error) { return Credential{SignInAfterUpdate: true}, nil }
@@ -97,7 +90,6 @@ func TestDoctorSaysAnUpdateNeedsASignIn(t *testing.T) {
 	}
 }
 
-// Where nothing may send, the fix is the one the probes name: a retired sign-in's, not setup.
 func TestNothingToSendNamesTheSignInsFix(t *testing.T) {
 	t.Parallel()
 	p := Probes{Keys: func(string, string) string { return "" }, SignInFix: RetiredFix}
@@ -106,8 +98,6 @@ func TestNothingToSendNamesTheSignInsFix(t *testing.T) {
 	}
 }
 
-// A locked keychain is not a missing sign-in: doctor says which, and says where a working
-// credential is kept.
 func TestDoctorTellsALockedKeychainFromNoSignIn(t *testing.T) {
 	t.Parallel()
 	locked := func() (Credential, error) { return Credential{Locked: true}, nil }
@@ -116,9 +106,8 @@ func TestDoctorTellsALockedKeychainFromNoSignIn(t *testing.T) {
 		t.Fatalf("locked keychain = %+v", c)
 	}
 	for cred, want := range map[Credential]string{
-		{Email: "dev@example.com", OrganizationID: "org_a"}:               "credentials in the system keychain",
-		{Email: "dev@example.com", OrganizationID: "org_a", InFile: true}: "credentials in plain text",
-		// Terma Desktop's sign-in says so, so a person can tell the two apart.
+		{Email: "dev@example.com", OrganizationID: "org_a"}:                   "credentials in the system keychain",
+		{Email: "dev@example.com", OrganizationID: "org_a", InFile: true}:     "credentials in plain text",
 		{Email: "dev@example.com", OrganizationID: "org_a", ViaDesktop: true}: "dev@example.com in org_a, signed in through Terma Desktop, credentials in the system keychain",
 	} {
 		probe := func() (Credential, error) { return cred, nil }
@@ -128,8 +117,6 @@ func TestDoctorTellsALockedKeychainFromNoSignIn(t *testing.T) {
 	}
 }
 
-// A profile set up with a server key is signed in while its team's key is here: doctor and
-// status name the key, and without it both say how to store it again.
 func TestDoctorAndStatusOnAServerKey(t *testing.T) {
 	t.Parallel()
 	keyed := func() (Credential, error) {
@@ -158,13 +145,11 @@ func TestDoctorAndStatusOnAServerKey(t *testing.T) {
 	if !slices.Contains(signedIn.Rows, Row{"Account", "server key ter_srv_0123… in org_a"}) || len(signedIn.Checks) != len(signedOut.Checks)-1 {
 		t.Fatalf("status rows %v, checks %+v", signedIn.Rows, signedIn.Checks)
 	}
-	if !slices.Contains(signedOut.Rows, Row{"Account", "not signed in — run `TERMA_API_KEY=<the team's server key> terma setup`"}) {
+	if !slices.Contains(signedOut.Rows, Row{"Account", "not signed in — run `TERMA_API_KEY=<the project's server key> terma setup`"}) {
 		t.Fatalf("status rows without the key %v", signedOut.Rows)
 	}
 }
 
-// A run under TERMA_ENV that the profile does not record warns: the hooks resolve to the
-// profile's environment, so their events wait for a key that never comes.
 func TestDoctorWarnsWhenTheProfileRecordsAnotherEnvironment(t *testing.T) {
 	t.Parallel()
 	e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{} }})
@@ -179,8 +164,6 @@ func TestDoctorWarnsWhenTheProfileRecordsAnotherEnvironment(t *testing.T) {
 	}
 }
 
-// The spool check fails on a queue that cannot be written, and on a project with no key
-// here; only then is it a pass.
 func TestDoctorJudgesTheSpoolFromItsProbes(t *testing.T) {
 	t.Parallel()
 	keyed := Keys(func(agent, project string) string {
@@ -196,7 +179,7 @@ func TestDoctorJudgesTheSpoolFromItsProbes(t *testing.T) {
 		detail string
 	}{
 		"unwritable": {SpoolState{Open: true, WriteErr: errors.New("read-only file system")}, keyed, Fail, "cannot be written"},
-		"keyless":    {SpoolState{Open: true, Queued: 3}, nil, Fail, "no sign-in, nor a team key"},
+		"keyless":    {SpoolState{Open: true, Queued: 3}, nil, Fail, "no sign-in, nor a project key"},
 		"closed":     {SpoolState{}, keyed, Fail, "cannot open"},
 		"healthy":    {SpoolState{Open: true, Queued: 3}, keyed, Pass, "3 queued"},
 	} {
@@ -210,7 +193,6 @@ func TestDoctorJudgesTheSpoolFromItsProbes(t *testing.T) {
 	}
 }
 
-// Another project's refused delivery only warns; this project's fails.
 func TestTheBackendCheckTellsThisProjectFromAnother(t *testing.T) {
 	t.Parallel()
 	keys := Keys(func(string, string) string { return "ter_srv_…" })
@@ -228,7 +210,6 @@ func TestTheBackendCheckTellsThisProjectFromAnother(t *testing.T) {
 	}
 }
 
-// status says what doctor would, from local state alone.
 func TestStatusSaysWhatDoctorWould(t *testing.T) {
 	t.Parallel()
 	e := env(t, Probes{Credential: func() (Credential, error) { return Credential{}, errors.New("none") },
@@ -241,8 +222,8 @@ func TestStatusSaysWhatDoctorWould(t *testing.T) {
 	for _, r := range rep.Rows {
 		rows[r.Label] = r.Value
 	}
-	if !strings.Contains(rows["Account"], "not signed in") || !strings.Contains(rows["Repository"], "github.com/acme/one is in the team's repositories") ||
-		!strings.Contains(rows["Spool"], "2 event(s) queued, no sign-in or team key") {
+	if !strings.Contains(rows["Account"], "not signed in") || !strings.Contains(rows["Repository"], "github.com/acme/one is in the project's repositories") ||
+		!strings.Contains(rows["Spool"], "2 event(s) queued, no sign-in or project key") {
 		t.Fatalf("rows = %v", rows)
 	}
 	fixes := map[string]bool{}
@@ -254,8 +235,6 @@ func TestStatusSaysWhatDoctorWould(t *testing.T) {
 	}
 }
 
-// A repository the team lists, or any folder in global mode, passes; another warns, naming
-// the origin to add to the list.
 func TestDoctorChecksTheRepositoryList(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -263,9 +242,9 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 		want Status
 		text string
 	}{
-		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in the team's repositories"},
-		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "ask a team admin to add github.com/acme/one"},
-		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the team chosen at setup (p9)"},
+		"listed":   {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"GitHub.com/Acme/One"}}), Pass, "github.com/acme/one is in the project's repositories"},
+		"unlisted": {fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/two"}}), Warn, "add github.com/acme/one to the project in the Terma web app"},
+		"global":   {fetched(config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p9"}), Pass, "the project chosen at setup (p9)"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{Open: true} }})
@@ -279,8 +258,6 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 	}
 }
 
-// TeamLabel names the policy's team by the name setup saw for it, else by its ID, with
-// the organization and any environment but production.
 func TestTeamLabel(t *testing.T) {
 	t.Parallel()
 	const id, other = "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
@@ -289,12 +266,12 @@ func TestTeamLabel(t *testing.T) {
 		cfg  config.Config
 		want string
 	}{
-		{"named", config.Config{Team: id, TeamName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `team "Acme Web" (aaaaaaaa) in Acme`},
-		{"off production", config.Config{Team: id, TeamName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `team "Acme Web" (aaaaaaaa) in org-1 (dev)`},
-		{"the name is another team's", config.Config{Team: other, TeamName: "Acme API", OrganizationName: "Acme"}, "team " + id + " in Acme"},
-		{"no team", config.Config{}, "your team"},
+		{"named", config.Config{Team: id, TeamName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `project "Acme Web" (aaaaaaaa) in Acme`},
+		{"off production", config.Config{Team: id, TeamName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `project "Acme Web" (aaaaaaaa) in org-1 (dev)`},
+		{"the name is another project's", config.Config{Team: other, TeamName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
+		{"no project", config.Config{}, "your project"},
 	} {
-		if c.name != "no team" {
+		if c.name != "no project" {
 			c.cfg.Policy = config.Policy{TeamID: id}
 		}
 		if got := TeamLabel(&c.cfg); got != c.want {
@@ -303,7 +280,6 @@ func TestTeamLabel(t *testing.T) {
 	}
 }
 
-// A folder outside git, or a repository with no hosted origin, warns and says which.
 func TestRepositoryCheckSaysWhyNothingIsListed(t *testing.T) {
 	t.Parallel()
 	pol := fetched(config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/one"}})
@@ -321,8 +297,6 @@ func TestRepositoryCheckSaysWhyNothingIsListed(t *testing.T) {
 	}
 }
 
-// An SSH host alias is never offered to the team, whose list saves only a domain or
-// localhost; doctor says how to point origin at the real host instead.
 func TestRepositoryCheckAdvisesOnAnSSHAlias(t *testing.T) {
 	t.Parallel()
 	_, gitDir := listed(t)
@@ -344,7 +318,6 @@ func TestRepositoryCheckAdvisesOnAnSSHAlias(t *testing.T) {
 	}
 }
 
-// The local report agrees: an unlisted repository asks a team admin for the list.
 func TestLocalReportChecksTheRepositoryList(t *testing.T) {
 	t.Parallel()
 	for mode, wantAsk := range map[string]bool{config.ModeGlobal: false, config.ModeRepo: true} {
@@ -357,7 +330,7 @@ func TestLocalReportChecksTheRepositoryList(t *testing.T) {
 			}
 			asks := false
 			for _, c := range rep.Checks {
-				asks = asks || strings.Contains(c.Fix, "ask a team admin")
+				asks = asks || strings.Contains(c.Fix, "to the project in the Terma web app")
 			}
 			if asks != wantAsk {
 				t.Fatalf("%s mode: asks for the list = %v, rows %v", mode, asks, rep.Rows)
@@ -366,7 +339,6 @@ func TestLocalReportChecksTheRepositoryList(t *testing.T) {
 	}
 }
 
-// A name is shown only for the project the command resolved, never put on another id.
 func TestGlobalDestinationNamesOnlyTheResolvedProject(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -375,7 +347,7 @@ func TestGlobalDestinationNamesOnlyTheResolvedProject(t *testing.T) {
 	}{
 		{config.Config{ProjectID: "p9", ProjectName: "Engineering", Policy: config.Policy{DefaultProjectID: "p9"}}, "report to Engineering"},
 		{config.Config{ProjectID: "p1", ProjectName: "Other", Policy: config.Policy{DefaultProjectID: "p9"}}, "setup (p9)"},
-		{config.Config{}, "the team chosen at setup"},
+		{config.Config{}, "the project chosen at setup"},
 	} {
 		if got := GlobalDestination(&tc.cfg); !strings.HasSuffix(got, tc.want) {
 			t.Errorf("GlobalDestination(%+v) = %q, want suffix %q", tc.cfg, got, tc.want)
@@ -383,7 +355,6 @@ func TestGlobalDestinationNamesOnlyTheResolvedProject(t *testing.T) {
 	}
 }
 
-// An accepted flush is the proof of delivery; an empty queue proves nothing.
 func TestTheBackendCheckPassesOnAnAcceptedFlush(t *testing.T) {
 	t.Parallel()
 	keys := Keys(func(string, string) string { return "ter_srv_…" })
@@ -399,8 +370,6 @@ func TestTheBackendCheckPassesOnAnAcceptedFlush(t *testing.T) {
 	}
 }
 
-// Doctor admits a repository only under the policy hooks apply: a list not validated for a
-// team admits nothing, and a validated empty list says who can change that.
 func TestDoctorRepositoryCheckUsesThePolicyHooksApply(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	for _, tc := range []struct {
@@ -426,8 +395,6 @@ func TestDoctorRepositoryCheckUsesThePolicyHooksApply(t *testing.T) {
 	}
 }
 
-// Once the policy has expired, capture is off: doctor and status no longer report the
-// repository collected or the agent exporting as working, and point at the cause.
 func TestCaptureOffWarnsTheCollectionChecks(t *testing.T) {
 	t.Parallel()
 	for name, age := range map[string]time.Duration{"fresh": 0, "expired": config.MaxPolicyAge + time.Hour} {
@@ -464,8 +431,6 @@ func TestCaptureOffWarnsTheCollectionChecks(t *testing.T) {
 	}
 }
 
-// A sign-in a server refused as retired fails, naming what fixes it: a newer terma, signed
-// in again.
 func TestDoctorFailsARetiredSignIn(t *testing.T) {
 	retired := func() (Credential, error) { return Credential{Email: "dev@example.com", Retired: true}, nil }
 	c := check(Run(t.Context(), env(t, Probes{Credential: retired, Spool: func() SpoolState { return SpoolState{} }}), Progress{}), KeyAuth)
@@ -474,7 +439,6 @@ func TestDoctorFailsARetiredSignIn(t *testing.T) {
 	}
 }
 
-// What the relay lost is reported by reason; nothing else adds the row.
 func TestDoctorReportsOutboxLosses(t *testing.T) {
 	quiet := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{} }})
 	if c := check(Run(t.Context(), quiet, Progress{}), KeyOutbox); c.Key != "missing" {
@@ -497,7 +461,6 @@ func TestDoctorReportsOutboxLosses(t *testing.T) {
 		!strings.Contains(c.Detail, "1 collected while the sign-in could not be read") {
 		t.Fatalf("check = %+v", c)
 	}
-	// A reason doctor has no words for is still listed, by name.
 	unknown := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{} },
 		Relay: func() Relay {
 			return Relay{OutboxLosses: map[string]int{"account_conflict": 3}, OutboxLossAt: time.Now()}
@@ -506,7 +469,6 @@ func TestDoctorReportsOutboxLosses(t *testing.T) {
 	if c.Status != Warn || !strings.Contains(c.Detail, "3 lost as account_conflict") {
 		t.Fatalf("check = %+v", c)
 	}
-	// A loss older than the outbox keeps parts is history.
 	old := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{} },
 		Relay: func() Relay {
 			return Relay{OutboxLosses: map[string]int{"outbox_expired": 2}, OutboxLossAt: time.Now().Add(-OutboxLossWindow - time.Hour)}
@@ -516,8 +478,6 @@ func TestDoctorReportsOutboxLosses(t *testing.T) {
 	}
 }
 
-// terma status says, as doctor does, that an updated machine is signed out until its person
-// signs in once, never that it is signed in.
 func TestStatusSaysAnUpdateNeedsASignIn(t *testing.T) {
 	t.Parallel()
 	e := env(t, Probes{Credential: func() (Credential, error) { return Credential{SignInAfterUpdate: true}, nil },
@@ -537,7 +497,6 @@ func TestStatusSaysAnUpdateNeedsASignIn(t *testing.T) {
 	t.Fatal("no Account row")
 }
 
-// terma status says a retired sign-in is retired, with its fix, never that it is signed in.
 func TestStatusSaysASignInIsRetired(t *testing.T) {
 	t.Parallel()
 	e := env(t, Probes{Credential: func() (Credential, error) { return Credential{Email: "dev@example.com", Retired: true}, nil },
@@ -560,7 +519,6 @@ func TestStatusSaysASignInIsRetired(t *testing.T) {
 	}
 }
 
-// A delivery refused as SIGN_IN_RETIRED names the sign-in's fix, not a refused team key.
 func TestARetiredDeliveryIsNoRefusedKey(t *testing.T) {
 	t.Parallel()
 	if got := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otel", Refused: true, Retired: true}); got != RetiredFix {
@@ -568,8 +526,6 @@ func TestARetiredDeliveryIsNoRefusedKey(t *testing.T) {
 	}
 }
 
-// A refusal of a person's sign-in names the sign-in and the organization, never a team key
-// this profile does not use; a server key's refusal names the key.
 func TestARefusedSignInIsNotCalledARefusedKey(t *testing.T) {
 	t.Parallel()
 	signIn := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Refused: true, SignInRefused: true})

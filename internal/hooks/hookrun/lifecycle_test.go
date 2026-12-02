@@ -16,9 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// A session edits files in its own repository, another the team collects, one it does not
-// and a folder outside git: each collected repository gets its own event, naming it, and
-// only the session's own repository records a manifest and claims the session.
 func TestTouchReportsEachFileUnderItsOwnRepository(t *testing.T) {
 	t.Parallel()
 	own, other, denied := hookruntest.InitRepo(t), hookruntest.InitRepo(t), hookruntest.InitRepo(t)
@@ -42,7 +39,7 @@ func TestTouchReportsEachFileUnderItsOwnRepository(t *testing.T) {
 		filepath.Join(denied, "secret.go"),
 		filepath.Join(outside, "notes.md"),
 		filepath.Join(own, "src", "a.go"),
-		filepath.Join(other, "gone", "deleted.go"), // a deleted file's directory no longer exists
+		filepath.Join(other, "gone", "deleted.go"),
 	}, nil)
 
 	events := hookruntest.Spooled(t, sp)
@@ -71,7 +68,6 @@ func TestTouchReportsEachFileUnderItsOwnRepository(t *testing.T) {
 	if c, ok := claim.Read(stateDir, sid, time.Now()); !ok || c.Repo != filepath.Base(own) || c.Repository.Origin != "github.com/acme/"+filepath.Base(own) {
 		t.Errorf("claim = %+v, %v: the session's own repository claims it", c, ok)
 	}
-	// The claim is made under the lane the hook's events are in.
 	lane := events[0].Account
 	if events[0].NoPerson {
 		lane = sendas.NoPersonLane
@@ -94,10 +90,9 @@ func TestTouchReportsEachFileUnderItsOwnRepository(t *testing.T) {
 	}
 }
 
-// In global mode a session in a folder outside git still reports its files, naming no repository.
 func TestTouchInAGlobalFolderOutsideGitNamesNoRepository(t *testing.T) {
 	t.Parallel()
-	dir, _ := filepath.EvalSymlinks(t.TempDir()) // a folder outside git is located with symlinks resolved
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	stateDir := t.TempDir()
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: dir, Spool: sp, Policy: config.Policy{Mode: config.ModeGlobal, DefaultProjectID: "p-default"}}
@@ -117,7 +112,6 @@ func TestTouchInAGlobalFolderOutsideGitNamesNoRepository(t *testing.T) {
 	}
 }
 
-// Files only in a repository the team does not collect, or outside git, spool nothing.
 func TestTouchOutsideCollectedRepositoriesSpoolsNothing(t *testing.T) {
 	t.Parallel()
 	root, stateDir, sp := hookruntest.Project(t)
@@ -135,7 +129,6 @@ func TestTouchOutsideCollectedRepositoriesSpoolsNothing(t *testing.T) {
 	}
 }
 
-// The platform recomputes the id from the roots it observes: these vectors are pinned there too.
 func TestCheckoutIDPinsTheSharedVectors(t *testing.T) {
 	t.Parallel()
 	for root, want := range map[string]string{
@@ -143,14 +136,12 @@ func TestCheckoutIDPinsTheSharedVectors(t *testing.T) {
 		"/work/repo/.claude/worktrees/x": "181e983f33192a1a71e6bd8ce72e9776",
 		`C:\work\repo`:                   "1f2a010850eb4d2af56ef8a8ec4bd8e8",
 	} {
-		if got, helper := checkoutID(root), hookruntest.CheckoutID(root); got != want || helper != want {
-			t.Errorf("checkoutID(%q) = %s, hookruntest.CheckoutID = %s, want %s", root, got, helper, want)
+		if got, helper := CheckoutID(root), hookruntest.CheckoutID(root); got != want || helper != want {
+			t.Errorf("CheckoutID(%q) = %s, hookruntest.CheckoutID = %s, want %s", root, got, helper, want)
 		}
 	}
 }
 
-// A confirmed edit names each checkout it landed in by id; a report of files a hook only
-// guessed names none.
 func TestTouchNamesEachCheckoutByIDAndReportNone(t *testing.T) {
 	t.Parallel()
 	own, other := hookruntest.InitRepo(t), hookruntest.InitRepo(t)

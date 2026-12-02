@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// Each team's sessions follow that team's stored policy: never another team's, another
-// login's, or an expired one.
 func TestEffectivePolicyIsolatesTeamsAndExpires(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -43,8 +41,6 @@ func TestEffectivePolicyIsolatesTeamsAndExpires(t *testing.T) {
 	}
 }
 
-// Every fetcher stores through StorePolicy, which refuses another login's organization or
-// environment, or an older revision: no caller has to remember to check.
 func TestStorePolicyRefusesAnotherLoginsOrAnOlderPolicy(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -72,9 +68,6 @@ func TestStorePolicyRefusesAnotherLoginsOrAnOlderPolicy(t *testing.T) {
 	}
 }
 
-// Two profiles on one machine select two teams: each team's policy is kept, a profile
-// keeps the team it selected while another team's policy is refreshed, and a refresh
-// never rewrites config.json.
 func TestEachTeamKeepsItsPolicyAndEachProfileItsTeam(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -85,7 +78,6 @@ func TestEachTeamKeepsItsPolicyAndEachProfileItsTeam(t *testing.T) {
 	policy := func(team string) *config.Policy {
 		return &config.Policy{Mode: config.ModeRepo, TeamID: team, OrganizationID: "org_a", AuthURL: "https://auth.example", Revision: 1, FetchedAt: time.Now()}
 	}
-	// Setup under each profile selects its team.
 	if err := StorePolicy(scoped("default", "live"), policy("live")); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +88,6 @@ func TestEachTeamKeepsItsPolicyAndEachProfileItsTeam(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The relay, under the default profile, refreshes both teams.
 	for _, team := range []string{"live", "other"} {
 		if err := StorePolicy(scoped("default", "live"), policy(team)); err != nil {
 			t.Fatal(err)
@@ -113,8 +104,6 @@ func TestEachTeamKeepsItsPolicyAndEachProfileItsTeam(t *testing.T) {
 	}
 }
 
-// Selecting another team drops the name setup saw for the last one, so doctor never puts
-// one team's name on another; refreshing the same team keeps it.
 func TestStorePolicyClearsTheNameOfATeamItReplaces(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

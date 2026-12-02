@@ -17,26 +17,17 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// send delivers one request and classifies the answer: 401, 403 and 404 are configuration fixed
-// on this machine and retried slowly; only a body the host judges bad is refused for good.
-// Without a server key it sends with the sign-in the route's parts were collected under,
-// naming the team; a sign-in it cannot have now (none, or its token can't be had) leaves the
-// route waiting for one (keyless), as a route no sign-in may send does.
 func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte, fence func() (outcome, time.Duration, string)) (outcome, time.Duration, string, int64) {
 	sig, account, project, enrollment := first.signal, s.route.account, s.route.project, ""
 	if s.team != nil {
 		account, project, enrollment = s.team.account, first.q.Project, s.team.enrollment
 	}
-	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
-	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(pol.Endpoint, "/")+"/v1/"+string(sig), bytes.NewReader(body))
 	if err != nil {
 		return refused, 0, "bad_endpoint", 0
 	}
 	bearer := pol.Key
 	if bearer == "" {
-		// The sign-in of the account that collected the parts (mayLeave), never whoever is
-		// signed in now: Token gives none for another.
 		token, err := s.r.opts.SignIn.Token(ctx, account)
 		if err != nil {
 			return keyless, keylessRetry, signInErrPrefix + err.Error(), 0
@@ -55,7 +46,9 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 			return out, wait, detail, 0
 		}
 	}
-	resp, err := s.r.opts.HTTP.Do(req)
+	doCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	resp, err := s.r.opts.HTTP.Do(req.WithContext(doCtx))
 	if err != nil {
 		return retry, 0, err.Error(), 0
 	}
@@ -65,23 +58,19 @@ func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte,
 	case code/100 == 2:
 		return sent, 0, "", partialSuccess(answer)
 	case pol.Key == "" && sendas.Reason(answer) == sendas.ReasonSignInRetired:
-		// Retired, whatever the status it comes with, as delivery and the heartbeat take it:
-		// never refreshed as a token expired.
 		s.r.opts.SignIn.Retired(bearer)
-		return retry, refusedBackoff, fmt.Sprintf("HTTP %d %s: the sign-in is retired", code, sendas.ReasonSignInRetired), 0
+		return keyless, keylessRetry, fmt.Sprintf("%sretired (HTTP %d %s)", signInErrPrefix, code, sendas.ReasonSignInRetired), 0
 	case code == http.StatusUnauthorized && pol.Key == "":
-		// An expired or rotated token: the next attempt sends a fresh one.
 		s.r.opts.SignIn.Refused(ctx, bearer)
 		return retry, minBackoff, "HTTP 401: the sign-in's token was refused", 0
 	case code == http.StatusForbidden && pol.Key == "":
-		// Never call SignIn.Refused/Retired; nudge policy refresh on ORG_NOT_ACCESSIBLE.
 		reason := sendas.Reason(answer)
 		if reason == "ORG_NOT_ACCESSIBLE" && enrollment != "" {
 			s.r.nudgeRefresh(enrollment)
 		}
-		return retry, refusedBackoff, fmt.Sprintf("HTTP 403 %s: the sign-in may not send to this team", reason), 0
+		return retry, refusedBackoff, fmt.Sprintf("HTTP 403 %s: the sign-in may not send to this project", reason), 0
 	case code == http.StatusUnauthorized || code == http.StatusForbidden:
-		return retry, refusedBackoff, fmt.Sprintf("HTTP %d: the team's key was refused", code), 0
+		return retry, refusedBackoff, fmt.Sprintf("HTTP %d: the project's key was refused", code), 0
 	case code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code == http.StatusNotFound || code >= 500:
 		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d", code), 0
 	default:
@@ -105,60 +94,15 @@ func (r *Relay) nudgeRefresh(enrollment string) {
 	}
 }
 
-// signInErrPrefix starts the detail of a send whose sign-in's token could not be had, which
-// is warned of: a refresh or keychain that keeps failing must still show.
 const signInErrPrefix = "the sign-in: "
 
-// partialSuccess reads the rejected count (field 1 of field 1) by hand, since the collector
-// packages that define the response pull gRPC into every hook.
 func partialSuccess(body []byte) int64 {
-	ps := protoField(body, 1, protowire.BytesType)
-	if ps == nil {
-		return 0
-	}
-	for b := ps; len(b) > 0; {
-		num, typ, n := protowire.ConsumeTag(b)
-		if n < 0 {
-			return 0
+	for f := range sendas.WireFields(sendas.WireBytes(body, 1)) {
+		if f.Num == 1 && f.Type == protowire.VarintType {
+			return max(0, int64(f.Varint))
 		}
-		b = b[n:]
-		if num == 1 && typ == protowire.VarintType {
-			v, m := protowire.ConsumeVarint(b)
-			if m < 0 {
-				return 0
-			}
-			return max(0, int64(v))
-		}
-		m := protowire.ConsumeFieldValue(num, typ, b)
-		if m < 0 {
-			return 0
-		}
-		b = b[m:]
 	}
 	return 0
-}
-
-func protoField(b []byte, num protowire.Number, typ protowire.Type) []byte {
-	for len(b) > 0 {
-		n, t, l := protowire.ConsumeTag(b)
-		if l < 0 {
-			return nil
-		}
-		b = b[l:]
-		if n == num && t == typ {
-			v, m := protowire.ConsumeBytes(b)
-			if m < 0 {
-				return nil
-			}
-			return v
-		}
-		m := protowire.ConsumeFieldValue(n, t, b)
-		if m < 0 {
-			return nil
-		}
-		b = b[m:]
-	}
-	return nil
 }
 
 func retryAfter(v string) time.Duration {
@@ -178,7 +122,6 @@ func nextBackoff(prev, floor time.Duration) time.Duration {
 	return min(next, max(limit, floor))
 }
 
-// jitter spreads a wait over ±20% so relays that lost the gateway together do not return together.
 func jitter(d, floor time.Duration) time.Duration {
 	if d <= 0 {
 		return d
@@ -228,9 +171,6 @@ func (r *Relay) recoverTeamOutbox() {
 	r.mu.Unlock()
 }
 
-// recoverRoute queues what a previous relay left on rt. It holds deliverMu so an export
-// arriving meanwhile is never between writing its part and queueing it: the part would be
-// listed here, then pushed again, and sent twice.
 func (r *Relay) recoverRoute(rt route) {
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()

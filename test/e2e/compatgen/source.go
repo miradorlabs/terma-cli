@@ -11,26 +11,13 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/sourcelink"
 )
 
-// Source links. With -source, a finding about a harness whose source is public links the
-// lines of it that name the finding, at the build it was found in. A field or surface gone
-// says which it is: still named in the new build's source (not sent tonight: a condition, a
-// schedule, a scenario), or no longer (removed), with where the build before named it. A new
-// build's headline links the comparison of the two. A build whose source cannot be read
-// leaves its findings unlinked, and the digest says so: links never fail the night. Which
-// harnesses' sources are public, and how each is read, is sourcelink's: its Sources.
-
-// SourceRef is a line of a harness's source that names a finding.
 type SourceRef = sourcelink.Ref
 
-// needle and hit are what a build's source is scanned for, and where it names one.
 type (
 	needle = sourcelink.Needle
 	hit    = sourcelink.Hit
 )
 
-// SourceSays is where a harness's source names a finding: Refs in Version, the build it was
-// found in (for one Gone, the new build), and Before in Previous, for one gone, where the
-// build before could be read. More and BeforeMore count the lines past those listed.
 type SourceSays struct {
 	Version    string      `json:"version"`
 	Gone       bool        `json:"gone,omitempty"`
@@ -41,18 +28,13 @@ type SourceSays struct {
 	BeforeMore int         `json:"before_more,omitempty"`
 }
 
-// maxRefs bounds the lines a finding links; maxUnplaced the lines a key may be named in to
-// be linked by its name alone (rank).
 const (
 	maxRefs     = 2
 	maxUnplaced = 3
 )
 
-// openSource reads a tarball of repo at tag; tests replace it.
 var openSource = sourcelink.Download
 
-// surfaceName is the name a harness's source gives a surface: a log event's, a metric's, a
-// span's or a span event's; none for the resource, the scope, or a name terma made up.
 func surfaceName(surface string) (string, bool) {
 	signal, rest, _ := strings.Cut(surface, "/")
 	switch signal {
@@ -72,16 +54,13 @@ func surfaceName(surface string) (string, bool) {
 	return rest, true
 }
 
-// finding is one thing a harness's drift names, and where its source note goes. A key's
-// within is its surface's name, where the source names it: a key is linked where it sits
-// beside its surface, so a generic one ("state") leads to its metric, not to every "state".
 type finding struct {
 	name    string
-	surface bool // a surface's name, not a key's
+	surface bool
 	within  string
-	gone    bool   // looked for in the build before too
-	in      string // the build it went in, where not the last judged
-	from    string // the build that sent it, of an addition, where not Version
+	gone    bool
+	in      string
+	from    string
 	says    **SourceSays
 }
 
@@ -99,7 +78,6 @@ func (f finding) needles() []needle {
 	return f.names()
 }
 
-// findings are what h names, each with where its note goes.
 func (h *HarnessDrift) findings() []finding {
 	var out []finding
 	for i := range h.NewSurfaces {
@@ -124,20 +102,13 @@ func (h *HarnessDrift) findings() []finding {
 	return out
 }
 
-// linkSources links d's findings to the source of each harness whose source is public.
-//
-// known names, per harness, every surface it is known to send (knownSurfaces): a line that
-// names a key belongs to the surface named nearest it, so in a file that names many (Codex
-// keeps its log events in one) a key is placed by the surface that owns its line.
 func linkSources(d *Drift, known map[string][]string) {
-	// A release's comparison is of the build known before it, censused tonight or not.
 	for i := range d.Releases {
 		r := &d.Releases[i]
 		if s, ok := sourcelink.Sources[r.Harness]; ok && r.Previous != "" {
 			r.Compare = s.Compare(r.Previous, r.Version)
 		}
 	}
-	// Each build is read once, and nothing is kept past the night.
 	lib := sourcelink.New("")
 	lib.Open = func(repo, tag string) (io.ReadCloser, error) { return openSource(repo, tag) }
 	defer lib.Close()
@@ -147,7 +118,6 @@ func linkSources(d *Drift, known map[string][]string) {
 		if !ok {
 			continue
 		}
-		// What is gone was judged against Since, where the builds between were partial.
 		base := h.Previous
 		if h.Since != "" {
 			base = h.Since
@@ -159,8 +129,6 @@ func linkSources(d *Drift, known map[string][]string) {
 		if len(fs) == 0 {
 			continue
 		}
-		// A finding is looked for in a build: what is new in Version; what is gone in the build
-		// it went in, and in the build judged before that one, the chain's or base.
 		builds := func(f finding) (at, before string) {
 			if !f.gone {
 				if f.from != "" {
@@ -225,8 +193,6 @@ func linkSources(d *Drift, known map[string][]string) {
 			says := &SourceSays{Version: atVersion, Gone: f.gone && beforeVersion != ""}
 			if says.Gone && hitsBefore != nil {
 				before, beforeBeside, beforePlaced := rank(f, hitsBefore, owners(hitsBefore, names))
-				// A key gone is still in the source only where it is still beside its surface:
-				// a generic key ("state") is named elsewhere whether or not its metric keeps it.
 				if beforeBeside && !atBeside {
 					at, placed = nil, true
 				}
@@ -235,8 +201,6 @@ func linkSources(d *Drift, known map[string][]string) {
 					says.Before, says.BeforeMore = refs(s, beforeVersion, before)
 				}
 			}
-			// Unplaced, or with the build before unread named only away from its surface (it
-			// may be gone), a finding is left unlinked rather than linked to what it is not.
 			if !placed || (says.Gone && says.Previous == "" && f.within != "" && !atBeside) {
 				continue
 			}
@@ -246,12 +210,6 @@ func linkSources(d *Drift, known map[string][]string) {
 	}
 }
 
-// rank orders the lines that name f, and says whether they sit beside its surface: a key
-// whose surface the build's source names is ranked by the files that name both, nearest that
-// name first; any other finding, a quoted name before an assigned one. A key named nowhere
-// beside its surface is placed only if the source names it in at most maxUnplaced lines:
-// a name as common as "model" placed by its name alone would link lines that have nothing to
-// do with the finding.
 func rank(f finding, hits map[needle][]hit, owned map[string][]owner) (all []hit, beside, placed bool) {
 	for _, n := range f.names() {
 		for _, h := range hits[n] {
@@ -270,10 +228,6 @@ func rank(f finding, hits map[needle][]hit, owned map[string][]owner) (all []hit
 	if f.within == "" || len(within) == 0 {
 		return unplaced()
 	}
-	// A key's line is beside its surface where the surface named nearest it in the same
-	// function, of all the harness is known to send, is its own: at what distance. A key at the
-	// end of a function is not the next one's, and one in a function that names no surface the
-	// harness is known to send (an event not yet censused) is no known surface's.
 	distance := func(h hit) int {
 		best, d := "", -1
 		for _, o := range owned[h.Path] {
@@ -303,13 +257,11 @@ func rank(f finding, hits map[needle][]hit, owned map[string][]owner) (all []hit
 	return near, true, true
 }
 
-// owner is a line that names a surface.
 type owner struct {
 	line, fn int
 	name     string
 }
 
-// owners are, per file, the lines that name each of names.
 func owners(hits map[needle][]hit, names []string) map[string][]owner {
 	out := map[string][]owner{}
 	for _, name := range names {
@@ -320,8 +272,6 @@ func owners(hits map[needle][]hit, names []string) map[string][]owner {
 	return out
 }
 
-// knownSurfaces names, per harness, the surfaces the catalog and the night's census know it
-// to send, by the names its source gives them.
 func knownSurfaces(cat Catalog, rows []e2e.FieldRow) map[string][]string {
 	set := map[string]map[string]bool{}
 	add := func(harness, surface string) {
@@ -345,7 +295,6 @@ func knownSurfaces(cat Catalog, rows []e2e.FieldRow) map[string][]string {
 	return out
 }
 
-// refs links at most maxRefs of hits in version, and counts the rest.
 func refs(s sourcelink.Source, version string, hits []hit) ([]SourceRef, int) {
 	var out []SourceRef
 	for _, h := range hits[:min(len(hits), maxRefs)] {

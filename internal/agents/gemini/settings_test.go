@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// Pointing Gemini at the relay changes only the telemetry block of its settings, keeps
-// the file private, and writes an extension whose hooks run terma's own command; a
-// settings file that does not parse is left alone.
 func TestConnectRelayChangesOnlyTelemetry(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("GEMINI_CLI_HOME", home)

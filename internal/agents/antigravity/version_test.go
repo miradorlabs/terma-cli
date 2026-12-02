@@ -14,20 +14,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// These tests replace the package's version seams, so none of them runs in parallel.
-
-// versionSeams is a made-up process tree: the hook's ancestors, each running a file, and a
-// binary that answers --version, with what was asked counted.
 type versionSeams struct {
-	t *testing.T
-	// answer is what every binary prints; asked is every file it was asked of.
-	answer string
-	asked  []string
-	// lookups counts the walks of the ancestors.
+	t       *testing.T
+	answer  string
+	asked   []string
 	lookups int
 }
 
-// fakeVersions makes the hook's ancestors pids 100, 101 and on, running exes in order.
 func fakeVersions(t *testing.T, answer string, exes ...procinfo.Executable) *versionSeams {
 	t.Helper()
 	s := &versionSeams{t: t, answer: answer}
@@ -48,7 +41,6 @@ func fakeVersions(t *testing.T, answer string, exes ...procinfo.Executable) *ver
 	return s
 }
 
-// binary is a made-up file named name, of size bytes, run from its own path.
 func binary(t *testing.T, name string, size int) procinfo.Executable {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), name)
@@ -61,7 +53,6 @@ func binary(t *testing.T, name string, size int) procinfo.Executable {
 func TestAntigravityVersionIsTheNearestAntigravityBinary(t *testing.T) {
 	sh, other := binary(t, "sh", 1), binary(t, "node", 1)
 	t3, cli := binary(t, "antigravity", 2), binary(t, "agy", 3)
-	// A binary replaced since it started: its old path, reached through another file.
 	replaced := procinfo.Executable{Path: "/made-up/old/agy", Run: binary(t, "running", 4).Run}
 	for _, tc := range []struct {
 		name  string
@@ -101,29 +92,27 @@ func TestAntigravityVersionIsKeptPerBinary(t *testing.T) {
 		if got := antigravityVersion(ctx, stateDir); got != want || len(s.asked) != asks {
 			t.Fatalf("version %q after %d asks, want %q after %d", got, len(s.asked), want, asks)
 		}
-		// One entry per file asked: an update is another file, and leaves the old one's entry.
 		if entries, _ := os.ReadDir(dir); len(entries) != asks {
 			t.Fatalf("the folder holds %d entries, want %d", len(entries), asks)
 		}
 	}
-	ask("1.5.14", 1) // a miss asks and keeps the answer
-	ask("1.5.14", 1) // a hit asks nothing
+	ask("1.5.14", 1)
+	ask("1.5.14", 1)
 	if err := os.WriteFile(cli.Run, make([]byte, 5), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	s.answer = "1.5.15"
-	ask("1.5.15", 2) // a new size asks again, into an entry of its own
+	ask("1.5.15", 2)
 	ask("1.5.15", 2)
 	later := time.Now().Add(time.Hour)
 	if err := os.Chtimes(cli.Run, later, later); err != nil {
 		t.Fatal(err)
 	}
 	s.answer = "made-up: no version here"
-	ask("", 3) // a new modification time asks again, and an answer with no version is kept
+	ask("", 3)
 	ask("", 3)
 }
 
-// "Would not say" is kept for antigravityVersionRetry, then the binary is asked again.
 func TestAntigravityVersionAsksAgainAfterNoAnswer(t *testing.T) {
 	ctx, stateDir := context.Background(), t.TempDir()
 	s := fakeVersions(t, "", binary(t, "agy", 3))
@@ -145,8 +134,6 @@ func TestAntigravityVersionAsksAgainAfterNoAnswer(t *testing.T) {
 	}
 }
 
-// A binary the hook's own deadline cut short was not asked: nothing is kept against it, and
-// the next hook asks. One that outlasts its own limit is answered for.
 func TestAskBinaryVersionDoesNotAnswerForTheHooksDeadline(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell script stands in for the binary")
@@ -168,7 +155,6 @@ func TestAskBinaryVersionDoesNotAnswerForTheHooksDeadline(t *testing.T) {
 
 func TestAntigravityVersionSurvivesAnUnwritableState(t *testing.T) {
 	stateDir := t.TempDir()
-	// The state directory's agents folder is a file: nothing can be kept under it.
 	if err := os.WriteFile(filepath.Join(stateDir, "agents"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -183,8 +169,6 @@ func TestAntigravityVersionSurvivesAnUnwritableState(t *testing.T) {
 	}
 }
 
-// The session's start, every observation and every tool call carry the version; no other
-// event does, nor the start that links a subagent.
 func TestAntigravityEventsCarryTheRunningVersion(t *testing.T) {
 	for _, known := range []bool{true, false} {
 		t.Run(map[bool]string{true: "known", false: "unknown"}[known], func(t *testing.T) {
@@ -197,7 +181,7 @@ func TestAntigravityEventsCarryTheRunningVersion(t *testing.T) {
 			g.turnOne()
 			events := g.drain()
 			p := newTranscriptRig(t, parentConversation, "transcript_subagent_parent.jsonl")
-			p.stateDir = g.stateDir // one machine: the answer kept by the first hook serves both
+			p.stateDir = g.stateDir
 			p.write(1)
 			p.hook(preInvocation, begin("1"))
 			p.write(3)
@@ -223,7 +207,6 @@ func TestAntigravityEventsCarryTheRunningVersion(t *testing.T) {
 			if !hasSession(events[semconv.TermaSessionStartEvent], childConversation) {
 				t.Error("the subagent's link did not go")
 			}
-			// One lookup per hook that sends: turnOne's five and the parent's two.
 			if s.lookups != 7 {
 				t.Errorf("%d lookups, want one per hook", s.lookups)
 			}
@@ -234,7 +217,6 @@ func TestAntigravityEventsCarryTheRunningVersion(t *testing.T) {
 	}
 }
 
-// A hook where nothing is collected looks up nothing.
 func TestAntigravityUncollectedHookAsksNoVersion(t *testing.T) {
 	s := fakeVersions(t, "1.5.14", binary(t, "sh", 1), binary(t, "agy", 1))
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
@@ -270,8 +252,6 @@ func readOne(t *testing.T, dir string) string {
 	return entries[0].Name()
 }
 
-// BenchmarkAntigravityVersionKept is a hook's cost once its binary's answer is kept: the
-// real walk of this process's ancestors and their files, the nearest taken as agy.
 func BenchmarkAntigravityVersionKept(b *testing.B) {
 	ancestors, executable, ask := versionAncestors, versionExecutable, askVersion
 	b.Cleanup(func() { versionAncestors, versionExecutable, askVersion = ancestors, executable, ask })

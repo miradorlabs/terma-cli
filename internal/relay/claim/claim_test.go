@@ -77,7 +77,6 @@ func TestReadRejectsStaleAndUnsafe(t *testing.T) {
 	}
 }
 
-// Prune leaves an old lock while a writer holds it, and removes it once free.
 func TestPruneKeepsAHeldLock(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -105,7 +104,33 @@ func TestPruneKeepsAHeldLock(t *testing.T) {
 	}
 }
 
-// Each hook adds its processes; one whose processes are already named, inside Refresh, writes nothing.
+func TestPruneRemovesLegacyMixedFolders(t *testing.T) {
+	t.Parallel()
+	dir := enable(t)
+	now := time.Now()
+	claims := filepath.Join(dir, DirName, claimsDir)
+	old, fresh := filepath.Join(claims, "old.json.mixed"), filepath.Join(claims, "fresh.json.mixed")
+	for _, d := range []string{old, fresh} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "a.json"), []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stale := now.Add(-TTL - time.Minute)
+	if err := os.Chtimes(filepath.Join(old, "a.json"), stale, stale); err != nil {
+		t.Fatal(err)
+	}
+	Prune(dir, now)
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("prune kept a stale legacy .mixed folder: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(fresh, "a.json")); err != nil {
+		t.Fatalf("prune removed a fresh file in a legacy .mixed folder: %v", err)
+	}
+}
+
 func TestClaimMergesProcesses(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -129,11 +154,10 @@ func TestClaimMergesProcesses(t *testing.T) {
 	}
 }
 
-// Concurrent hooks of one session each add their processes: none is lost.
 func TestConcurrentWritersKeepEveryProcess(t *testing.T) {
 	dir := enable(t)
 	saved := lockWait
-	lockWait = time.Minute // exclusion under test, not the machine's speed
+	lockWait = time.Minute
 	t.Cleanup(func() { lockWait = saved })
 	now := time.Now()
 	var wg sync.WaitGroup
@@ -156,7 +180,6 @@ func TestConcurrentWritersKeepEveryProcess(t *testing.T) {
 	}
 }
 
-// A session resumed in another repository gets a second placement; process, else time, picks the project.
 func TestClaimKeepsEachPlacementOfAResumedSession(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -175,8 +198,8 @@ func TestClaimKeepsEachPlacementOfAResumedSession(t *testing.T) {
 		at   time.Time
 		want string
 	}{
-		{10, t1.Add(time.Minute), "p1"}, // the first run's process, however late
-		{20, t0, "p2"},                  // the second run's, however early its clock
+		{10, t1.Add(time.Minute), "p1"},
+		{20, t0, "p2"},
 	} {
 		got, ok := c.At(tc.pid, tc.at)
 		if !ok || got.ProjectID != tc.want {
@@ -186,7 +209,6 @@ func TestClaimKeepsEachPlacementOfAResumedSession(t *testing.T) {
 	if _, ok := c.At(0, t1); ok {
 		t.Fatal("a sender the relay could not identify was covered by placements that name processes")
 	}
-	// Where processes cannot be read, the placements name none: a record's time decides.
 	blind := Claim{ProjectID: "p2", Placements: []Placement{{ProjectID: "p1", Since: t0}, {ProjectID: "p2", Since: t1}}}
 	for _, tc := range []struct {
 		at   time.Time
@@ -199,7 +221,6 @@ func TestClaimKeepsEachPlacementOfAResumedSession(t *testing.T) {
 	if _, ok := c.At(99, t1); ok {
 		t.Fatal("a process neither run named is covered")
 	}
-	// Back in the first repository: a third placement, not a merge into the first.
 	Write(dir, "s", Claim{ProjectID: "p1", Account: testAccount, PIDs: []int{30}}, t1.Add(time.Minute))
 	c, _ = Read(dir, "s", t1.Add(time.Minute))
 	if len(c.Placements) != 3 {
@@ -210,7 +231,6 @@ func TestClaimKeepsEachPlacementOfAResumedSession(t *testing.T) {
 	}
 }
 
-// A claim without placements has its top-level fields as its one placement.
 func TestClaimWithoutPlacements(t *testing.T) {
 	t.Parallel()
 	c := Claim{ProjectID: "p", PIDs: []int{10}}
@@ -222,8 +242,6 @@ func TestClaimWithoutPlacements(t *testing.T) {
 	}
 }
 
-// A hook reading the claim while another writes it costs that write nothing: Windows
-// refuses to replace a file someone holds open, and the writer's process was lost.
 func TestWriteSurvivesAReaderHoldingTheClaim(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -245,7 +263,6 @@ func TestWriteSurvivesAReaderHoldingTheClaim(t *testing.T) {
 	}
 }
 
-// A mark names the agent and its processes, and nothing that says whose or where.
 func TestMarkNamesNoTeamNoRepository(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -272,7 +289,6 @@ func TestMarkNamesNoTeamNoRepository(t *testing.T) {
 	}
 }
 
-// A session's hooks mark it once; only a new process or the TTL's half writes again.
 func TestMarkWritesOncePerSession(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -292,8 +308,6 @@ func TestMarkWritesOncePerSession(t *testing.T) {
 	}
 }
 
-// At carries the selected placement's project, never the top level's: a mark then a
-// claim, and a claim then a mark, each place a record by its process and time.
 func TestAtAcrossMarkAndClaim(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -310,9 +324,9 @@ func TestAtAcrossMarkAndClaim(t *testing.T) {
 		top     string
 		want    string
 	}{
-		{"unlisted-first", 10, t0.Add(time.Minute), "p1", ""}, // top level listed, the mark selected
+		{"unlisted-first", 10, t0.Add(time.Minute), "p1", ""},
 		{"unlisted-first", 10, t1.Add(time.Minute), "p1", "p1"},
-		{"listed-first", 10, t0.Add(time.Minute), "", "p1"}, // top level a mark, the claim selected
+		{"listed-first", 10, t0.Add(time.Minute), "", "p1"},
 		{"listed-first", 10, t1.Add(time.Minute), "", ""},
 	} {
 		c, ok := Read(dir, tc.session, t1)
@@ -323,7 +337,6 @@ func TestAtAcrossMarkAndClaim(t *testing.T) {
 			t.Errorf("%s At(%d, %v) = %q, %v; want %q", tc.session, tc.pid, tc.at, got.ProjectID, ok, tc.want)
 		}
 	}
-	// A listed run in another process: its first records, before its placement, are its own.
 	Mark(dir, "resumed", "codex", []int{10}, t0)
 	Write(dir, "resumed", Claim{ProjectID: "p1", Account: testAccount, PIDs: []int{20}}, t1)
 	c, _ := Read(dir, "resumed", t1)
@@ -332,9 +345,6 @@ func TestAtAcrossMarkAndClaim(t *testing.T) {
 	}
 }
 
-// A session that moves to another working tree of the same repository rewrites its latest
-// placement's root at once, however fresh the claim, and adds no placement: switching back
-// and forth must never push out an earlier placement, a Mark above all.
 func TestClaimFollowsTheWorkingTreeInPlace(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -373,8 +383,6 @@ func TestClaimFollowsTheWorkingTreeInPlace(t *testing.T) {
 	}
 }
 
-// A session that changes directory within its working tree rewrites its latest placement's
-// directory at once, however fresh the claim, and adds no placement.
 func TestClaimFollowsTheDirectoryInPlace(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -403,8 +411,6 @@ func TestClaimFollowsTheDirectoryInPlace(t *testing.T) {
 	}
 }
 
-// A claim naming no directory (a git hook's, which runs at the checkout's root) keeps the one an
-// agent hook named: a fresh claim is not rewritten, and a stale one keeps it as it refreshes.
 func TestClaimWithoutADirectoryKeepsTheSessions(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -418,7 +424,7 @@ func TestClaimWithoutADirectoryKeepsTheSessions(t *testing.T) {
 	if Write(dir, "s", git, at.Add(time.Second)) {
 		t.Fatal("a git hook's claim within Refresh rewrote the claim")
 	}
-	at = time.Now().Add(2 * Refresh) // freshness is the file mtime, which the first write set to now
+	at = time.Now().Add(2 * Refresh)
 	if !Write(dir, "s", git, at) {
 		t.Fatal("a stale claim was not refreshed")
 	}
@@ -427,9 +433,6 @@ func TestClaimWithoutADirectoryKeepsTheSessions(t *testing.T) {
 	}
 }
 
-// A fresh claim is rewritten at once for another branch, remote or worktree of the same
-// working tree, and its placement carries them: a checkout of another branch is told at the
-// next hook, not the next refresh.
 func TestClaimFollowsTheBranch(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -456,8 +459,6 @@ func TestClaimFollowsTheBranch(t *testing.T) {
 	}
 }
 
-// A claim of the same project under another sign-in is another run: each placement keeps
-// the account it was made under, and a record is placed under the one in force when sent.
 func TestAClaimUnderAnotherSignInIsAnotherPlacement(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -479,7 +480,6 @@ func TestAClaimUnderAnotherSignInIsAnotherPlacement(t *testing.T) {
 	}
 }
 
-// Write refuses a claim with no account, leaving an existing claim and its placements intact.
 func TestWriteRefusesEmptyAccount(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -496,9 +496,6 @@ func TestWriteRefusesEmptyAccount(t *testing.T) {
 	}
 }
 
-// A subagent's parent, named by its start hook, stays the session's: a later hook that names
-// none keeps it, the placement a record is judged by carries it, and naming it for the first
-// time rewrites a fresh claim.
 func TestClaimKeepsItsParent(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
@@ -515,35 +512,5 @@ func TestClaimKeepsItsParent(t *testing.T) {
 	}
 	if at, ok := c.At(8, now.Add(2*time.Second)); !ok || at.Parent != "parent" {
 		t.Fatalf("the placement lost the parent: %+v, %v", at, ok)
-	}
-}
-
-// When a parent-bearing sessionStart claim loses the race to KindMixed for the same run,
-// staysMixed refuses the downgrade while still preserving the session-global Parent for
-// subsequent runs.
-func TestMixedRejectionRetainsParent(t *testing.T) {
-	t.Parallel()
-	dir := enable(t)
-	now := time.Now()
-	if !Write(dir, "child-race", Claim{Kind: KindMixed, Run: "r1", Account: testAccount, Tool: "omp", PIDs: []int{7}}, now) {
-		t.Fatal("initial Mixed claim not written")
-	}
-	if Write(dir, "child-race", Claim{ProjectID: "p1", Run: "r1", Account: testAccount, Tool: "omp", PIDs: []int{7}, Parent: "parent-sess"}, now.Add(time.Second)) {
-		t.Fatal("staysMixed allowed non-Mixed downgrade")
-	}
-	c, ok := Read(dir, "child-race", now.Add(time.Second))
-	if !ok || c.Kind != KindMixed || c.Parent != "parent-sess" {
-		t.Fatalf("after rejected downgrade: claim = %+v, %v; want KindMixed with Parent=parent-sess", c, ok)
-	}
-	// A later clean run without Parent inherits the preserved session-global Parent.
-	if !Write(dir, "child-race", Claim{ProjectID: "p1", Run: "r2", Account: testAccount, Tool: "omp", PIDs: []int{8}}, now.Add(2*time.Second)) {
-		t.Fatal("next clean run not written")
-	}
-	c, ok = Read(dir, "child-race", now.Add(2*time.Second))
-	if !ok || c.Kind != "" || c.ProjectID != "p1" || c.Parent != "parent-sess" {
-		t.Fatalf("after next clean run: claim = %+v, %v; want Parent=parent-sess", c, ok)
-	}
-	if at, ok := c.At(8, now.Add(3*time.Second)); !ok || at.Parent != "parent-sess" {
-		t.Fatalf("next run placement lost Parent: %+v, %v", at, ok)
 	}
 }

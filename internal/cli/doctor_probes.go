@@ -22,6 +22,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/relay/service"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -40,7 +41,6 @@ func (app *App) doctorEnv(ctx context.Context) doctor.Env {
 	return env
 }
 
-// doctorProbes reach the event spool and the platform's APIs for doctor.
 func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 	return doctor.Probes{
 		Spool: func() doctor.SpoolState {
@@ -88,29 +88,20 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 	}
 }
 
-// deliveryCredential says, for doctor and status, what a team's telemetry is sent with: on
-// a person's profile, their sign-in, for every team; on one set up with a server key, the
-// keys in this machine's keystore.
 func (app *App) deliveryCredential(cfg *config.Config) doctor.Keys {
 	if cfg.ServerKeySignIn {
 		return app.storedKeys
 	}
 	return func(string, string) string {
-		// A retired sign-in sends nothing: only a newer terma, signed in again, does.
-		// Only a sign-in for this environment sends; one for another is no credential here.
-		// Nor one with no account to send as (no user id), which only the unreadable account
-		// names.
 		ident, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName)
-		if err != nil || ident.CheckEnvironment(cfg.AuthURL) != nil || auth.Retired(cfg.Dir, cfg.ProfileName) ||
-			auth.AccountKey(ident.AuthURL, ident.UserID) == "" {
+		if err != nil || ident.CheckEnvironment(cfg.AuthURL) != nil || !ident.RetiredAt.IsZero() ||
+			ident.Account() == "" || ident.Account() != cfg.Account {
 			return ""
 		}
 		return "your sign-in"
 	}
 }
 
-// signInFix is what makes cfg's profile send where nothing may: a retired sign-in's fix,
-// else `terma setup`.
 func (app *App) signInFix(cfg *config.Config) string {
 	if !cfg.ServerKeySignIn && auth.Retired(cfg.Dir, cfg.ProfileName) {
 		return doctor.RetiredFix
@@ -118,8 +109,6 @@ func (app *App) signInFix(cfg *config.Config) string {
 	return "terma setup"
 }
 
-// serverKeyCredential is what a profile set up with a server key signs in with: its team's
-// key in the keystore.
 func (app *App) serverKeyCredential(cfg *config.Config) (doctor.Credential, error) {
 	key, err := keystore.Get(app.dir, cfg.Team)
 	switch {
@@ -128,13 +117,11 @@ func (app *App) serverKeyCredential(cfg *config.Config) (doctor.Credential, erro
 	case err != nil:
 		return doctor.Credential{}, err
 	case key == "":
-		return doctor.Credential{}, errors.New("no server key for the team on this machine")
+		return doctor.Credential{}, errors.New("no server key for the project on this machine")
 	}
-	// The key goes only to the auth host it was set up against (policy.Source.Fetch).
 	return doctor.Credential{ServerKey: keystore.Mask(key), OrganizationID: cfg.OrganizationID, OtherEnvironment: cfg.AuthURL != cfg.ServerKeyAuthURL}, nil
 }
 
-// relayFacts are the local relay's state for doctor and status.
 func (app *App) relayFacts() doctor.Relay {
 	dir := claim.Dir(app.stateDir)
 	r := doctor.Relay{Addr: daemon.Addr(dir), Running: daemon.Running(dir)}
@@ -146,8 +133,6 @@ func (app *App) relayFacts() doctor.Relay {
 		r.Environment, r.HookStarted = info.Environment, info.Launch != daemon.LaunchService
 		r.Version, r.Earlier = info.Version, selfupdate.Newer(info.Version, app.version)
 	}
-	// What the relay lost and what hooks lost are one count, by reason, each within its
-	// window: the relay's counts start again after a quiet window, a hook's each age out.
 	r.OutboxLosses = map[string]int{}
 	if losses, err := relay.ReadOutboxLosses(filepath.Join(dir, relay.OutboxDir)); err == nil && time.Since(losses.Last) < doctor.OutboxLossWindow {
 		maps.Copy(r.OutboxLosses, losses.Counts)
@@ -169,7 +154,6 @@ func (app *App) relayFacts() doctor.Relay {
 	return r
 }
 
-// storedKeys are the delivery keys in this machine's keystore, masked.
 func (app *App) storedKeys(agent, projectID string) string {
 	key, err := keystore.Get(app.dir, projectID)
 	if agent != "" {
@@ -184,16 +168,16 @@ func (app *App) storedKeys(agent, projectID string) string {
 	return keystore.Mask(key)
 }
 
-// updateRows are doctor's rows on updates: how this terma gets new releases, the last it
-// installed by itself, which the relay only logs, and why the last automatic install of a
-// newer release failed, until it is tried again.
 func (app *App) updateRows(exe string) []doctor.Row {
 	p, err := selfupdate.LoadPreferences(app.dir)
 	if err != nil {
 		return nil
 	}
 	const when = "2006-01-02 15:04"
-	rows := []doctor.Row{{Label: "Updates", Value: updatesSummary(selfupdate.InstallOf(exe, app.version), p.Auto)}}
+	var rows []doctor.Row
+	if install := selfupdate.InstallOf(exe, app.version); install.Method != semconv.TermaInstallMethodSource {
+		rows = append(rows, doctor.Row{Label: "Updates", Value: updatesSummary(install, p.Auto)})
+	}
 	if u, ok := selfupdate.LoadUpdated(app.stateDir); ok {
 		rows = append(rows, doctor.Row{Label: "Last update", Value: fmt.Sprintf("%s → %s automatically (%s), %s", u.From, u.To, u.How(), u.At.Local().Format(when))})
 	}
@@ -204,9 +188,6 @@ func (app *App) updateRows(exe string) []doctor.Row {
 	return rows
 }
 
-// doctorFailure is a failed delivery as doctor reads it. The credential a refusal names is
-// the server key only on a profile set up with one (serverKey); otherwise it is the
-// person's sign-in.
 func doctorFailure(f delivery.Failure, serverKey bool) doctor.Failure {
 	ingest, refused := errors.AsType[*delivery.IngestError](f.Err)
 	retired := refused && ingest.Retired()

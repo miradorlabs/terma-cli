@@ -15,7 +15,6 @@ const ompSession = "01a1fe3e-5eb1-7520-a3b3-a7f2a87931bf"
 
 var sessionTitle = Agent{}.Events()["omp-title"]
 
-// titleEnv is an OMP hook whose developer chose OMP at setup.
 func titleEnv(t *testing.T) hookrun.Env {
 	t.Helper()
 	root, stateDir, sp := hookruntest.Project(t)
@@ -23,7 +22,6 @@ func titleEnv(t *testing.T) hookrun.Env {
 		Team: hookruntest.Team, Agents: []string{name}}
 }
 
-// sendTitle runs omp-title for the name and returns the titles it spooled.
 func sendTitle(t *testing.T, env hookrun.Env, title string) []string {
 	t.Helper()
 	env.Stdin = strings.NewReader(`{"session_id":"` + ompSession + `","cwd":"` + env.Cwd + `","title":"` + title + `"}`)
@@ -47,8 +45,6 @@ func sendTitle(t *testing.T, env hookrun.Env, title string) []string {
 	return titles
 }
 
-// The name OMP gives a session is spooled once, again when renamed, and not for a developer
-// who did not choose OMP.
 func TestOmpSpoolsTheSessionsName(t *testing.T) {
 	env := titleEnv(t)
 	if got := sendTitle(t, env, "Fix the flaky build"); len(got) != 1 || got[0] != "Fix the flaky build" {
@@ -67,7 +63,6 @@ func TestOmpSpoolsTheSessionsName(t *testing.T) {
 	}
 }
 
-// Anything the title hook cannot use is ignored, never an error.
 func TestOmpTitleIgnoresBadInput(t *testing.T) {
 	env := titleEnv(t)
 	for _, stdin := range []string{"", "not json", `{"title":"x"}`, `{"session_id":"../../etc","title":"x"}`, `{"session_id":"` + ompSession + `","title":"  "}`} {
@@ -81,8 +76,6 @@ func TestOmpTitleIgnoresBadInput(t *testing.T) {
 	}
 }
 
-// Delivery asks the agent again: a title leaves only for a developer who chose OMP, or in
-// global mode.
 func TestOmpTitleConsent(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

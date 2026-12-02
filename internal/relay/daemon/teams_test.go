@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -28,9 +30,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 	"github.com/miradorlabs/terma-cli/internal/routing"
-	"github.com/miradorlabs/terma-cli/internal/runs"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
-	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 const (
@@ -71,7 +71,6 @@ func writeRoutingState(t *testing.T, stateDir string, st routing.State) routing.
 	t.Helper()
 	saved, err := routing.Replace(stateDir, st.Profile, nil, st.Account, func(s *routing.State) error {
 		s.Teams = st.Teams
-		s.Bindings = st.Bindings
 		return nil
 	})
 	if err != nil {
@@ -89,7 +88,6 @@ func setupProfileDir(t *testing.T, dir, profile string, harnesses []string) {
 	}
 }
 
-// Run writes RunInfo.Routing = true in relay/run.json and RunningRelay reads it back.
 func TestRunInfoRecordsRouting(t *testing.T) {
 	t.Parallel()
 	stateDir, dir, _ := setUpRelay(t)
@@ -129,11 +127,6 @@ func TestRunInfoRecordsRouting(t *testing.T) {
 	}
 }
 
-// TeamRefresher skips and fails closed on account mismatch, uses PolicyRefreshInterval (1m)
-// for Active enrollments and RefusedRecheck (24h) for Refused enrollments, classifies
-// ErrOtherEnvironment as Transient, commits strictly through CAS routing.Update, writes
-// StoreTeamPolicy only after commit, and applies OrgAccessLost across matching-epoch
-// siblings while sparing newer-epoch siblings and other orgs.
 func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -175,7 +168,6 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		changeMu.Unlock()
 	})
 
-	// 1. Account mismatch: fails closed, lists nothing, refreshes nothing.
 	if got := ref.Teams(); len(got) != 0 {
 		t.Fatalf("Teams on account mismatch = %v, want empty", got)
 	}
@@ -183,7 +175,6 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		t.Fatalf("Refresh on account mismatch called fetch (%d, %v)", fetched.Load(), err)
 	}
 
-	// 2. Matching account: intervals 1m (Active) vs 24h (Refused) and Fetched timestamps.
 	cfg.Account = alice
 	if got := ref.Teams(); !slices.Equal(got, []string{"e1", "e2", "e3", "e-ref"}) {
 		t.Fatalf("Teams = %v", got)
@@ -198,7 +189,6 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		t.Fatalf("Fetched(refused) = %v, want %v", ref.Fetched("e-ref"), tRef.RefusedAt)
 	}
 
-	// 3. ErrOtherEnvironment -> Transient: preserves policy and does not advance epoch or fire onChange.
 	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
 		return routing.Refresh{
 			EnrollmentID: tm.EnrollmentID, Epoch: tm.Epoch,
@@ -217,13 +207,10 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		t.Fatalf("transient error unexpectedly fired onChange: %v", changed)
 	}
 
-	// 4. Stale-epoch CAS conflict: concurrent update bumps e1's epoch before refresh commits;
-	// StoreTeamPolicy MUST NOT overwrite policies/<team>.json and onChange MUST NOT fire.
 	stalePol := got1.Policy
 	stalePol.Revision = 99
 	stalePol.FetchedAt = now.Add(time.Minute)
 	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
-		// Simulate a concurrent CAS writer advancing e1's epoch while fetch is in flight.
 		_, uerr := routing.Update(stateDir, "default", routing.Expect{Account: alice}, func(s *routing.State) error {
 			p := tm.Policy
 			p.Revision = 2
@@ -246,7 +233,6 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		t.Fatalf("stale-epoch refresh fired onChange: %v", changed)
 	}
 
-	// 5. Clean commit writes StoreTeamPolicy strictly after commit and fires onChange.
 	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
 		p := tm.Policy
 		p.Revision = 3
@@ -265,9 +251,6 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	}
 	changed = nil
 
-	// 6. OrgAccessLost with pre-request per-enrollment epoch snapshot:
-	// e2 advances its epoch during e1's in-flight request -> e1 is refused, e2 is spared,
-	// e3 (other org) is untouched.
 	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
 		_, uerr := routing.Update(stateDir, "default", routing.Expect{Account: alice}, func(s *routing.State) error {
 			e2, _ := s.Team("e2")
@@ -303,8 +286,6 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	}
 }
 
-// Coalesced Nudge refreshes immediately through the same fence even when a refresh is
-// already in flight, and BindTeams invalidates cached routing state on commit.
 func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -342,7 +323,6 @@ func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
 	if opts.Router == nil || opts.NudgeRefresh == nil {
 		t.Fatal("BindTeams did not wire Router and NudgeRefresh")
 	}
-	// Populate Teams cache before refresh so we verify Invalidate clears it.
 	if got := opts.Router.Recheck("e1", alice).Generation(); got != 1 {
 		t.Fatalf("initial generation = %d, want 1", got)
 	}
@@ -354,14 +334,12 @@ func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
 		worker(ctx)
 	}()
 
-	// Trigger immediate refresh via Nudge even though FetchedAt == now (< 1m).
 	opts.NudgeRefresh("e1")
 	select {
 	case <-firstStarted:
 	case <-time.After(3 * time.Second):
 		t.Fatal("first nudged refresh did not start")
 	}
-	// Multiple nudges while in flight must coalesce into exactly one follow-up refresh.
 	opts.NudgeRefresh("e1")
 	opts.NudgeRefresh("e1")
 	opts.NudgeRefresh("e1")
@@ -372,7 +350,6 @@ func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("coalesced follow-up refresh did not run")
 	}
-	// Give commit + onChange a moment, then stop worker.
 	deadline := time.Now().Add(2 * time.Second)
 	for opts.Router.Recheck("e1", alice).Generation() < 3 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
@@ -388,70 +365,7 @@ func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
 	}
 }
 
-// PruneRuns keeps expired run ledgers referenced by the .teams/ outbox or events-v2.jsonl,
-// prunes unqueued expired ledgers, and skips pruning on any queue scan error.
-func TestPruneRunsPreservesOutboxAndSpoolSessions(t *testing.T) {
-	t.Parallel()
-	stateDir := t.TempDir()
-	old := time.Now().UTC().Add(-60 * 24 * time.Hour)
-	now := time.Now().UTC()
-
-	for _, sid := range []string{"s-outbox", "s-spool", "s-expired"} {
-		if _, err := runs.Start(stateDir, sid, old); err != nil {
-			t.Fatalf("runs.Start(%s): %v", sid, err)
-		}
-		p := filepath.Join(stateDir, runs.Dir, sid+".json")
-		if err := os.Chtimes(p, old, old); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	// Put s-spool into events-v2.jsonl.
-	sp, err := spool.Open(filepath.Join(stateDir, spool.Dir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sp.Bind(testAccount("alice"))
-	if err := sp.Append(spool.Event{Time: now, Name: "session_start", SessionID: "s-spool"}); err != nil {
-		t.Fatal(err)
-	}
-
-	// Error from queuedOutbox must skip pruning completely.
-	PruneRuns(t.Context(), stateDir, func() (map[string]bool, error) {
-		return nil, errors.New("permission denied")
-	}, now)
-	if _, err := os.Stat(filepath.Join(stateDir, runs.Dir, "s-expired.json")); err != nil {
-		t.Fatalf("s-expired pruned despite outbox scan error: %v", err)
-	}
-
-	// Cancelled ctx makes spool.Sessions fail -> must skip pruning completely.
-	cancelled, cancel := context.WithCancel(t.Context())
-	cancel()
-	PruneRuns(cancelled, stateDir, func() (map[string]bool, error) {
-		return map[string]bool{"s-outbox": true}, nil
-	}, now)
-	if _, err := os.Stat(filepath.Join(stateDir, runs.Dir, "s-expired.json")); err != nil {
-		t.Fatalf("s-expired pruned despite spool scan error: %v", err)
-	}
-
-	// Clean scan keeps s-outbox and s-spool, prunes s-expired.
-	PruneRuns(t.Context(), stateDir, func() (map[string]bool, error) {
-		return map[string]bool{"s-outbox": true}, nil
-	}, now)
-	for _, keep := range []string{"s-outbox", "s-spool"} {
-		if _, err := os.Stat(filepath.Join(stateDir, runs.Dir, keep+".json")); err != nil {
-			t.Fatalf("queued session %s was pruned: %v", keep, err)
-		}
-	}
-	if _, err := os.Stat(filepath.Join(stateDir, runs.Dir, "s-expired.json")); !os.IsNotExist(err) {
-		t.Fatalf("unqueued expired session was not pruned: err=%v", err)
-	}
-}
-
-// Teams fails closed when routing/<profile>.json is corrupt or belongs to another account,
-// handles interval Mixed on Route and Recheck, and resolves user-token vs server-key
-// policies strictly against account, team, and environment.
-func TestTeamsActiveMixedAndResolve(t *testing.T) {
+func TestTeamsActiveRouteAndResolve(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	cfgDir := t.TempDir()
@@ -471,7 +385,6 @@ func TestTeamsActiveMixedAndResolve(t *testing.T) {
 		},
 	})
 
-	// Missing routing file -> Active() is true (cutover fails closed, zero fallback).
 	if !teams.Active() {
 		t.Fatal("Active() = false without routing file; must fail closed")
 	}
@@ -479,7 +392,6 @@ func TestTeamsActiveMixedAndResolve(t *testing.T) {
 		t.Fatalf("Route on missing file = %+v, want Hold(WhyNoState)", got)
 	}
 
-	// Corrupt routing file -> Active() is true (fails closed, no fallback), Route holds with WhyNoState.
 	path, err := routing.StatePath(stateDir, "default")
 	if err != nil {
 		t.Fatal(err)
@@ -498,58 +410,42 @@ func TestTeamsActiveMixedAndResolve(t *testing.T) {
 		t.Fatalf("Route on corrupt file = %+v, want Hold(WhyNoState)", got)
 	}
 
-	// Valid user-token routing state + interval Mixed check.
 	tm := activeTeam("e1", "team-1", testOrgA, false, now, "github.com/a/r1")
-	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Teams: []routing.Team{tm}})
+	saved := writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Teams: []routing.Team{tm}})
 	teams.Invalidate()
-
-	if _, err := runs.Start(stateDir, "sess-mixed", now.Add(-10*time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	mixedAt := now.Add(-2 * time.Minute)
-	if err := runs.MarkMixed(stateDir, "sess-mixed", mixedAt, runs.Why{Reason: runs.Crossed}); err != nil {
-		t.Fatal(err)
-	}
-	// Straddling interval [mixedAt-1m, mixedAt+1m] MUST drop as Mixed!
-	straddle := relay.Record{
-		Session: "sess-mixed", Account: alice, Placed: true,
+	rec := relay.Record{
+		Session: "sess-1", Account: alice, Placed: true,
 		Placement: claim.Claim{Profile: "default", Account: alice, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
-		At:        mixedAt.Add(-time.Minute), EndAt: mixedAt.Add(time.Minute),
+		At:        now.Add(-3 * time.Minute), EndAt: now.Add(-time.Minute),
 	}
-	if got := teams.Route(straddle); got.Outcome != relay.Drop || got.Why != relay.WhyMixed || !got.MixedAt.Equal(mixedAt) {
-		t.Fatalf("straddling interval Route = %+v, want Drop(WhyMixed, %v)", got, mixedAt)
-	}
-	// Before binding: pre-mixed record holds with destination pinned to e1.
-	before := straddle
-	before.At, before.EndAt = mixedAt.Add(-3*time.Minute), mixedAt.Add(-time.Minute)
-	pinned := teams.Route(before)
-	if pinned.Outcome != relay.Hold || pinned.Why != relay.WhyPending || pinned.Queued.Enrollment != "e1" {
-		t.Fatalf("unbound pre-mixed Route = %+v, want Hold(WhyPending) pinned to e1", pinned)
-	}
-	// After binding repo to org-a: pre-mixed record routes to Send!
-	saved := writeRoutingState(t, stateDir, routing.State{
-		Profile:  "default",
-		Account:  alice,
-		Teams:    []routing.Team{tm},
-		Bindings: map[string]routing.Binding{"github.com/a/r1": {Organization: testOrgA}},
-	})
-	teams.Invalidate()
-	routed := teams.Route(before)
+	routed := teams.Route(rec)
 	if routed.Outcome != relay.Send || routed.Queued.Enrollment != "e1" || routed.Queued.Account != alice {
-		t.Fatalf("pre-mixed Route = %+v, want Send(e1, alice)", routed)
+		t.Fatalf("Route = %+v, want Send(e1, alice)", routed)
 	}
-	// Recheck on straddling queued record -> Discard(WhyMixed, MixedAt).
 	rc := teams.Recheck("e1", alice)
 	if rc.Generation() != saved.Generation {
 		t.Fatalf("Recheck.Generation = %d, want %d", rc.Generation(), saved.Generation)
 	}
-	qStraddle := routed.Queued
-	qStraddle.EndAt = mixedAt.Add(time.Second)
-	if ver := rc.Entry(qStraddle); ver.Verdict != relay.Discard || ver.Why != relay.WhyMixed || !ver.MixedAt.Equal(mixedAt) {
-		t.Fatalf("Recheck straddling = %+v, want Discard(WhyMixed)", ver)
+	if ver := rc.Entry(routed.Queued); ver.Verdict != relay.SendNow {
+		t.Fatalf("Recheck = %+v, want SendNow", ver)
+	}
+	stale := rec
+	stale.Placement.Kind, stale.Placement.Repository = "mixed", config.Repository{}
+	if got := teams.Route(stale); got.Outcome != relay.Hold {
+		t.Fatalf("Route of a stale mixed claim = %+v, want Hold", got)
+	}
+	poisoned := rec
+	poisoned.Placement.Kind = "mixed"
+	poisoned.Placement.Remote = "https://github.com/a/r1"
+	if got := teams.Route(poisoned); got.Outcome != relay.Hold {
+		t.Fatalf("Route of a poisoned legacy mixed claim = %+v, want Hold", got)
+	}
+	legacy := rec
+	legacy.Placement.Kind = ""
+	if got := teams.Route(legacy); got.Outcome != relay.Send || got.Queued.Enrollment != "e1" {
+		t.Fatalf("Route of a legacy kindless claim = %+v, want Send(e1)", got)
 	}
 
-	// Resolve for user-token profile: pol.Key == "", pol.User == "alice", pol.UserAccount == alice.
 	pol, err := teams.Resolve("e1", "claude", alice)
 	if err != nil {
 		t.Fatalf("user Resolve: %v", err)
@@ -557,12 +453,10 @@ func TestTeamsActiveMixedAndResolve(t *testing.T) {
 	if pol.Key != "" || pol.User != "alice" || pol.UserAccount != alice || pol.Account != alice {
 		t.Fatalf("user Resolve policy = %+v", pol)
 	}
-	// Account mismatch fails closed.
 	if _, err := teams.Resolve("e1", "claude", testAccount("bob")); err == nil {
 		t.Fatal("Resolve succeeded for wrong account")
 	}
 
-	// Server-key profile Resolve: validates cfg.Team & cfg.ServerKeyAuthURL, loads keys.json.
 	srvDir := t.TempDir()
 	srvState := t.TempDir()
 	setupProfileDir(t, srvDir, "default", []string{"claude"})
@@ -585,14 +479,12 @@ func TestTeamsActiveMixedAndResolve(t *testing.T) {
 	if srvPol.Key != mintedKey || srvPol.User != "" || srvPol.Account != sendas.NoPersonLane {
 		t.Fatalf("server-key Resolve policy = %+v", srvPol)
 	}
-	// Mismatched ServerKeyAuthURL fails closed.
 	badAuthCfg := *srvCfg
 	badAuthCfg.ServerKeyAuthURL = "https://other.example"
 	badAuthTeams := NewTeams(&badAuthCfg, TeamsDeps{Now: func() time.Time { return now }})
 	if _, err := badAuthTeams.Resolve("e-srv", "claude", sendas.NoPersonLane); err == nil {
 		t.Fatal("server-key Resolve succeeded with mismatched ServerKeyAuthURL")
 	}
-	// Mismatched cfg.Team fails closed.
 	badTeamCfg := *srvCfg
 	badTeamCfg.Team = "team-other"
 	badTeamTeams := NewTeams(&badTeamCfg, TeamsDeps{Now: func() time.Time { return now }})
@@ -608,7 +500,8 @@ type fakeSignIn struct {
 	retired atomic.Int32
 }
 
-func (f *fakeSignIn) Account() string { return f.account }
+func (f *fakeSignIn) Account() string        { return f.account }
+func (f *fakeSignIn) Lane() (string, uint64) { return f.account, 1 }
 func (f *fakeSignIn) Token(ctx context.Context, account string) (string, error) {
 	if f.tokenFn != nil {
 		return f.tokenFn(ctx, account)
@@ -645,7 +538,6 @@ func sessionLogBytes(t *testing.T, session, body string, at time.Time) []byte {
 	return b
 }
 
-// Surviving foreign-account (or empty-account) placements fail closed after Alice->Bob replacement.
 func TestTeamsRouteRejectsForeignPlacementAccount(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir := t.TempDir(), t.TempDir()
@@ -655,10 +547,9 @@ func TestTeamsRouteRejectsForeignPlacementAccount(t *testing.T) {
 
 	tm := activeTeam("e-bob", "team-bob", testOrgA, false, now, "github.com/a/r1")
 	writeRoutingState(t, stateDir, routing.State{
-		Profile:  "default",
-		Account:  bob,
-		Teams:    []routing.Team{tm},
-		Bindings: map[string]routing.Binding{"github.com/a/r1": {Organization: testOrgA}},
+		Profile: "default",
+		Account: bob,
+		Teams:   []routing.Team{tm},
 	})
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: bob}
 	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }})
@@ -672,7 +563,6 @@ func TestTeamsRouteRejectsForeignPlacementAccount(t *testing.T) {
 			t.Fatalf("%s: Route = %+v, want Hold(WhyNoState)", name, got)
 		}
 	}
-	// Matching Bob placement routes cleanly.
 	ok := teams.Route(relay.Record{
 		Session: "s1", Account: bob, Placed: true, At: now, EndAt: now,
 		Placement: claim.Claim{Profile: "default", Account: bob, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
@@ -682,72 +572,6 @@ func TestTeamsRouteRejectsForeignPlacementAccount(t *testing.T) {
 	}
 }
 
-// Intervals spanning a Mixed run followed by a clean resumed run are caught by Route and Recheck.
-func TestTeamsMixedIntervalSpanningCleanResume(t *testing.T) {
-	t.Parallel()
-	stateDir, cfgDir := t.TempDir(), t.TempDir()
-	t0 := time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)
-	now := t0.Add(time.Minute)
-	alice := testAccount("alice")
-	setupProfileDir(t, cfgDir, "default", []string{"claude"})
-
-	tm := activeTeam("e1", "team-1", testOrgA, false, now, "github.com/a/r1")
-	writeRoutingState(t, stateDir, routing.State{
-		Profile:  "default",
-		Account:  alice,
-		Teams:    []routing.Team{tm},
-		Bindings: map[string]routing.Binding{"github.com/a/r1": {Organization: testOrgA}},
-	})
-	// Run 1 starts at t0, turns Mixed at t0+10s; Run 2 resumes cleanly at t0+20s.
-	if _, err := runs.Start(stateDir, "sess-resume", t0); err != nil {
-		t.Fatal(err)
-	}
-	mixedAt := t0.Add(10 * time.Second)
-	if err := runs.MarkMixed(stateDir, "sess-resume", mixedAt, runs.Why{Reason: runs.Crossed}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := runs.Start(stateDir, "sess-resume", t0.Add(20*time.Second)); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: alice}
-	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }})
-	base := relay.Record{
-		Session: "sess-resume", Account: alice, Placed: true,
-		Placement: claim.Claim{Profile: "default", Account: alice, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
-	}
-
-	// Span/metric [t0+5s, t0+25s] starts before MixedAt and ends inside clean Run 2 -> MUST Drop!
-	spanning := base
-	spanning.At, spanning.EndAt = t0.Add(5*time.Second), t0.Add(25*time.Second)
-	if got := teams.Route(spanning); got.Outcome != relay.Drop || got.Why != relay.WhyMixed || !got.MixedAt.Equal(mixedAt) {
-		t.Fatalf("spanning resume Route = %+v, want Drop(WhyMixed, %v)", got, mixedAt)
-	}
-	// Clean pre-Mixed [t0+5s, t0+9s] and clean post-resume [t0+21s, t0+25s] MUST Send!
-	for name, iv := range map[string][2]time.Time{
-		"before_mixed": {t0.Add(5 * time.Second), t0.Add(9 * time.Second)},
-		"after_resume": {t0.Add(21 * time.Second), t0.Add(25 * time.Second)},
-	} {
-		rec := base
-		rec.At, rec.EndAt = iv[0], iv[1]
-		if got := teams.Route(rec); got.Outcome != relay.Send {
-			t.Fatalf("%s Route = %+v, want Send", name, got)
-		}
-	}
-	// Recheck catches spanning queued entry too.
-	rc := teams.Recheck("e1", alice)
-	q := relay.Queued{
-		Profile: "default", Enrollment: "e1", Project: "team-1", Account: alice,
-		Kind: string(routing.Repository), Repository: "github.com/a/r1",
-		Session: "sess-resume", At: t0.Add(5 * time.Second), EndAt: t0.Add(25 * time.Second),
-	}
-	if ver := rc.Entry(q); ver.Verdict != relay.Discard || ver.Why != relay.WhyMixed || !ver.MixedAt.Equal(mixedAt) {
-		t.Fatalf("spanning resume Recheck = %+v, want Discard(WhyMixed, %v)", ver, mixedAt)
-	}
-}
-
-// Pre-POST send fence reads fresh routing state even without Invalidate when CAS deselects
-// an enrollment while Token acquisition is blocked (within the 1s route cache TTL).
 func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir, outboxDir := t.TempDir(), t.TempDir(), t.TempDir()
@@ -764,13 +588,11 @@ func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 
 	tm := activeTeam("e1", "team-1", testOrgA, false, now, "github.com/a/r1")
 	writeRoutingState(t, stateDir, routing.State{
-		Profile:  "default",
-		Account:  alice,
-		Teams:    []routing.Team{tm},
-		Bindings: map[string]routing.Binding{"github.com/a/r1": {Organization: testOrgA}},
+		Profile: "default",
+		Account: alice,
+		Teams:   []routing.Team{tm},
 	})
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: up.URL, Account: alice}
-	// Fixed clock keeps Route's 1s cache perpetually fresh if Recheck doesn't bypass it.
 	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }, AgentName: func(s string) string { return s }})
 
 	tokEntered := make(chan struct{})
@@ -815,7 +637,6 @@ func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("timed out waiting for teamSender to enter Token()")
 	}
-	// Deselect e1 via CAS WITHOUT calling teams.Invalidate() and with frozen clock!
 	if _, err := routing.Update(stateDir, "default", routing.Expect{Account: alice}, func(s *routing.State) error {
 		s.Deselect("e1")
 		return nil
@@ -836,8 +657,6 @@ func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 	}
 }
 
-// PolicyRefresher recalculates cached deadlines when Every changes (sibling refusal 1m->24h
-// and external Refused->Active recovery 24h->1m) while preserving failure throttling.
 func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -876,7 +695,6 @@ func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 	go func() { defer close(done); ref.Run(ctx) }()
 	defer func() { cancel(); <-done }()
 
-	// Initial due() caches 1m deadline (now + 1m). Now sibling is refused org-wide (24h).
 	tickCh <- getNow()
 	time.Sleep(25 * time.Millisecond)
 	mu.Lock()
@@ -884,7 +702,6 @@ func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 	fetchedMap["e-sib"] = now
 	mu.Unlock()
 
-	// Advancing 2m must NOT trigger a refresh because the sibling adopted RefusedRecheck (24h).
 	advance(2 * time.Minute)
 	tickCh <- getNow()
 	select {
@@ -893,7 +710,6 @@ func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 	case <-time.After(80 * time.Millisecond):
 	}
 
-	// External recovery back to Active (1m) with an older FetchedAt triggers refresh on next tick!
 	mu.Lock()
 	everyMap["e-sib"] = PolicyRefreshInterval
 	fetchedMap["e-sib"] = now.Add(-2 * time.Minute)
@@ -905,7 +721,6 @@ func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 		t.Fatal("externally recovered Active team did not recalculate past 24h deadline")
 	}
 
-	// Transient failure with unchanged 1m interval preserves failure throttling (no immediate spin).
 	time.Sleep(30 * time.Millisecond)
 	tickCh <- getNow()
 	select {
@@ -915,7 +730,6 @@ func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 	}
 }
 
-// User identity cache is scoped by account so Alice->Bob switch in the same org stamps Bob.
 func TestTeamsUserCacheScopedByAccount(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir := t.TempDir(), t.TempDir()
@@ -949,7 +763,6 @@ func TestTeamsUserCacheScopedByAccount(t *testing.T) {
 		t.Fatalf("alice Resolve = %+v, %v", polA, err)
 	}
 
-	// Switch to Bob in the SAME org, profile, authURL, and endpoint within userTTL!
 	mu.Lock()
 	curAcct, curUser = bob, "bob"
 	mu.Unlock()
@@ -961,8 +774,6 @@ func TestTeamsUserCacheScopedByAccount(t *testing.T) {
 	}
 }
 
-// End-to-end 403 ORG_NOT_ACCESSIBLE -> coalesced Nudge -> CAS ApplyOrgAccessLost ->
-// OnStateChange wakes teamSender immediately past refusedBackoff and purges the dead queue.
 func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir, outboxDir := t.TempDir(), t.TempDir(), t.TempDir()
@@ -979,10 +790,9 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 
 	tm := activeTeam("e-403", "team-403", testOrgA, false, now, "github.com/a/r1")
 	writeRoutingState(t, stateDir, routing.State{
-		Profile:  "default",
-		Account:  alice,
-		Teams:    []routing.Team{tm},
-		Bindings: map[string]routing.Binding{"github.com/a/r1": {Organization: testOrgA}},
+		Profile: "default",
+		Account: alice,
+		Teams:   []routing.Team{tm},
 	})
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: up.URL, Account: alice}
 
@@ -1029,7 +839,6 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 		t.Fatalf("ingest = %d", rec.Code)
 	}
 
-	// Must refresh, commit Refused, wake past 5m refusedBackoff, and purge within 5s.
 	deadline := time.Now().Add(5 * time.Second)
 	for r.Stats().Snapshot().Counters["dropped.team_blocked.logs"] < 1 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
@@ -1048,15 +857,18 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 	if gotTeam.StateAt(time.Now().UTC()) != routing.Refused || gotTeam.LastError != routing.OrgAccessLost {
 		t.Fatalf("team state = %+v, want Refused(OrgAccessLost)", gotTeam)
 	}
-	queued, err := r.QueuedSessions()
-	if err != nil || len(queued) != 0 {
-		t.Fatalf("outbox not purged: queued=%v err=%v", queued, err)
+	var queued []string
+	_ = filepath.WalkDir(filepath.Join(outboxDir, ".teams"), func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && !strings.HasSuffix(p, ".lock") {
+			queued = append(queued, p)
+		}
+		return nil
+	})
+	if len(queued) != 0 {
+		t.Fatalf("outbox not purged: queued=%v", queued)
 	}
 }
 
-// TeamRefresher enumerates and refreshes enrollments from every account-verified profile
-// (not just the active profile), so queued outbox entries from a previous profile continue
-// refreshing after switching active profiles while mismatched profiles still fail closed.
 func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir := t.TempDir(), t.TempDir()
@@ -1087,7 +899,6 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 	tHome := activeTeam("e-home", "team-home", testOrgB, false, now.Add(-2*time.Minute), "github.com/b/r1")
 	writeRoutingState(t, stateDir, routing.State{Profile: "home", Account: alice, Teams: []routing.Team{tHome}})
 
-	// Mismatched profile: routing/mismatched.json belongs to alice, config says bob -> must fail closed.
 	tBad := activeTeam("e-mismatch", "team-bad", testOrgB, false, now.Add(-2*time.Minute), "github.com/b/bad")
 	writeRoutingState(t, stateDir, routing.State{Profile: "mismatched", Account: alice, Teams: []routing.Team{tBad}})
 
@@ -1121,7 +932,6 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 		mu.Unlock()
 	})
 
-	// Active profile is "home"; "work" enrollments must still be discovered and "mismatched" excluded.
 	if got := ref.Teams(); !slices.Equal(got, []string{"e-home", "e-work", "e-work-ref"}) {
 		t.Fatalf("Teams() = %v, want [e-home e-work e-work-ref]", got)
 	}
@@ -1132,7 +942,6 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 		t.Fatalf("Fetched(e-work-ref) = %v, want %v", ref.Fetched("e-work-ref"), tWorkRef.RefusedAt)
 	}
 
-	// Refreshing non-active profile "work" uses work's config, commits CAS update, stores policy, and notifies onChange.
 	if err := ref.Refresh(t.Context(), "e-work"); err != nil {
 		t.Fatalf("Refresh(e-work): %v", err)
 	}
@@ -1161,11 +970,35 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 		t.Fatalf("stored policy for team-work: ok=%v err=%v rev=%d", ok, err, pol.Revision)
 	}
 
-	// Switching active profile to "fresh" (which has no routing state) still discovers "home" and "work".
 	mu.Lock()
 	activeName = "fresh"
 	mu.Unlock()
 	if got := ref.Teams(); !slices.Equal(got, []string{"e-home", "e-work", "e-work-ref"}) {
 		t.Fatalf("Teams() with fresh active profile = %v, want [e-home e-work e-work-ref]", got)
+	}
+}
+
+func TestTeamsRouteForwardsTheSameAccountsSessionFromAnotherProfile(t *testing.T) {
+	t.Parallel()
+	stateDir, cfgDir := t.TempDir(), t.TempDir()
+	now := time.Now().UTC().Truncate(time.Second)
+	bob := testAccount("bob")
+	setupProfileDir(t, cfgDir, "default", []string{"claude"})
+	setupProfileDir(t, cfgDir, "other", []string{"claude"})
+	for _, profile := range []string{"default", "other"} {
+		writeRoutingState(t, stateDir, routing.State{
+			Profile: profile,
+			Account: bob,
+			Teams:   []routing.Team{activeTeam("e-"+profile, "team-"+profile, testOrgA, false, now, "github.com/a/r1")},
+		})
+	}
+	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: bob}
+	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }})
+	got := teams.Route(relay.Record{
+		Session: "s1", Account: bob, Placed: true, At: now, EndAt: now,
+		Placement: claim.Claim{Profile: "other", Account: bob, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
+	})
+	if got.Outcome != relay.Send || got.Queued.Enrollment != "e-other" || got.Queued.Profile != "other" {
+		t.Fatalf("a session placed on profile other by the same account routed %+v, want Send(e-other)", got)
 	}
 }

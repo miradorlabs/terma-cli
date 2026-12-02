@@ -27,21 +27,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// testdata/<fixture>.jsonl are the hooks grok 1.0.92 ran for terma's hooks file in each
-// capture, in order, each the event and the payload on its stdin, unchanged but for the
-// scrub (the space's fixtures-scrubbed): the events terma hooks, and PostToolUse for the
-// tools its matcher names. The capture's repository is /tmp/grokcap/cases/<case>/repo, and a
-// worktree subagent's checkout ~/.grok/worktrees/<repo>/subagent-<child>.
 var (
 	captureRepo     = regexp.MustCompile(`/tmp/grokcap/cases/[^/"]+/repo`)
 	captureWorktree = regexp.MustCompile(`/home/dev/\.grok/worktrees/[^/"]+/subagent-[0-9a-f-]+`)
 )
 
 const (
-	// The sessions of headless_subagent_worktree: grok ran its subagent in a linked worktree.
-	worktreeParent = "01a20a05-7443-7162-b2d7-43ca11701b1a"
-	worktreeChild  = "01a20a05-a8e1-7b13-8d64-c57716a14568"
-	// The sessions of headless_edit_background_subagent: grok ran its subagent in the background.
+	worktreeParent   = "01a20a05-7443-7162-b2d7-43ca11701b1a"
+	worktreeChild    = "01a20a05-a8e1-7b13-8d64-c57716a14568"
 	backgroundParent = "01a20a07-3e68-74e1-91d1-18ba6bd8f10a"
 )
 
@@ -50,7 +43,6 @@ type capturedHook struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-// hookInfo is what a test reads of a captured payload, in the keys grok sends.
 type hookInfo struct {
 	SessionID    string          `json:"session_id"`
 	PromptID     string          `json:"promptId"`
@@ -93,27 +85,20 @@ func readCaptured(t *testing.T, fixture string) []capturedHook {
 	return out
 }
 
-// replayRun is what replaying a capture through dispatch left.
 type replayRun struct {
 	root, worktree, stateDir string
 	sp                       *spool.Spool
 	hooks                    []capturedHook
 	stdout                   []string
-	// active is the session each store held as active after each hook, by hook.
-	active [][]string
+	active                   [][]string
 }
 
-// replayOpts change a replay: the agents the developer chose, the policy, and a payload's
-// edit before it runs.
 type replayOpts struct {
 	agents []string
 	policy func(config.Policy) config.Policy
 	edit   func(event string, payload []byte) []byte
 }
 
-// replay runs every captured hook of fixture through dispatch.Run as grok runs terma's
-// hooks file, in a repository the team collects, with a linked worktree for a worktree
-// subagent.
 func replay(t *testing.T, fixture string, o replayOpts) *replayRun {
 	t.Helper()
 	root, stateDir, sp := hookruntest.Project(t)
@@ -145,7 +130,6 @@ func replay(t *testing.T, fixture string, o replayOpts) *replayRun {
 		}
 		stores = append(stores, session.Open(dir))
 	}
-	origin := "github.com/acme/" + filepath.Base(root)
 	deps := dispatch.Deps{
 		ConfigDir: t.TempDir(),
 		StateDir:  stateDir,
@@ -163,7 +147,6 @@ func replay(t *testing.T, fixture string, o replayOpts) *replayRun {
 					EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: hookruntest.Team, Epoch: 1,
 					Policy: p,
 				}},
-				Bindings: map[string]routing.Binding{origin: {Organization: "org-a"}},
 			}
 			return dispatch.Profile{Agents: o.agents, Account: hookruntest.Account, Routing: hookrun.NewRouting("default", &st)}
 		},
@@ -200,7 +183,6 @@ func replay(t *testing.T, fixture string, o replayOpts) *replayRun {
 	return run
 }
 
-// sessions are the sessions the captured hooks ran in, and the children SubagentStart named.
 func (r *replayRun) sessions(t *testing.T) (all, children []string) {
 	t.Helper()
 	for _, h := range r.hooks {
@@ -219,9 +201,6 @@ func (r *replayRun) sessions(t *testing.T) (all, children []string) {
 
 var fixtures = []string{"headless_subagent_worktree", "tui_multi_turn_compact_new_clear", "headless_edit_background_subagent", "headless_fork_2_fork_session", subagentsFixture}
 
-// Every session grok ran is claimed for the team, once, as grok's; a subagent's claim names
-// the session that opened it, which SubagentStart named, and no other claim names a parent.
-// No subagent is ever the active session, and no hook says a word to grok.
 func TestCapturedHooksClaimEverySession(t *testing.T) {
 	for _, fixture := range fixtures {
 		t.Run(fixture, func(t *testing.T) {
@@ -259,8 +238,6 @@ func TestCapturedHooksClaimEverySession(t *testing.T) {
 	}
 }
 
-// A subagent's start is spooled under its own session, naming its parent and its kind; a
-// top-level session's names neither.
 func TestCapturedSubagentStartNamesItsParent(t *testing.T) {
 	run := replay(t, "headless_subagent_worktree", replayOpts{})
 	starts := map[string]spool.Event{}
@@ -276,8 +253,6 @@ func TestCapturedSubagentStartNamesItsParent(t *testing.T) {
 	}
 }
 
-// Each UserPromptSubmit is one terma.user.message, under its session, with the hook's
-// promptId and, consented and collected, its text; a subagent's names its kind.
 func TestCapturedPromptsAreOneMessageEach(t *testing.T) {
 	for _, fixture := range fixtures {
 		t.Run(fixture, func(t *testing.T) {
@@ -311,9 +286,6 @@ func TestCapturedPromptsAreOneMessageEach(t *testing.T) {
 	}
 }
 
-// A prompt's text travels only while grok is among the developer's agents and the policy
-// collects prompts: otherwise the message still counts, without it. Text past the bound is
-// cut on a character's edge, and says so.
 func TestPromptTextFollowsConsentAndPolicy(t *testing.T) {
 	for name, o := range map[string]replayOpts{
 		"grok not chosen": {agents: []string{"claude"}},
@@ -336,7 +308,7 @@ func TestPromptTextFollowsConsentAndPolicy(t *testing.T) {
 		})
 	}
 	t.Run("cut", func(t *testing.T) {
-		long := strings.Repeat("é", 10_000) // 20,000 bytes
+		long := strings.Repeat("é", 10_000)
 		run := replay(t, "headless_fork_2_fork_session", replayOpts{edit: func(event string, payload []byte) []byte {
 			if event != "user_prompt_submit" {
 				return payload
@@ -355,11 +327,6 @@ func TestPromptTextFollowsConsentAndPolicy(t *testing.T) {
 	})
 }
 
-// grok fires UserPromptSubmit for a turn it starts itself too: a background subagent that
-// finishes while its parent is idle hands the parent a system reminder for a prompt, under an
-// id of grok's own making (seen live on 1.0.92; the payload is otherwise a prompt hook's).
-// Nobody wrote it, and grok's export sends no user_prompt for it: no message, and the session
-// is still claimed.
 func TestAPromptGrokWroteItselfIsNoMessage(t *testing.T) {
 	run := replay(t, "headless_fork_2_fork_session", replayOpts{edit: func(event string, payload []byte) []byte {
 		if event != "user_prompt_submit" {
@@ -381,7 +348,6 @@ func TestAPromptGrokWroteItselfIsNoMessage(t *testing.T) {
 	}
 }
 
-// A subagent's SessionEnd ends the subagent alone: its parent stays the active session.
 func TestCapturedSubagentEndLeavesItsParentActive(t *testing.T) {
 	for _, fixture := range []string{"headless_subagent_worktree", "headless_edit_background_subagent"} {
 		t.Run(fixture, func(t *testing.T) {
@@ -403,8 +369,6 @@ func TestCapturedSubagentEndLeavesItsParentActive(t *testing.T) {
 	}
 }
 
-// An applied search_replace is one touch of its file, with the call id the export's
-// tool_use_id joins; a subagent's names the subagent, and stays in its own manifest.
 func TestCapturedEditsAreTouchedWithTheirCallID(t *testing.T) {
 	for _, fixture := range []string{"headless_subagent_worktree", "headless_edit_background_subagent"} {
 		t.Run(fixture, func(t *testing.T) {
@@ -431,8 +395,6 @@ func TestCapturedEditsAreTouchedWithTheirCallID(t *testing.T) {
 	}
 }
 
-// A result that does not prove the edit sends no touch: another type, the write tool's (not
-// yet known), or an edit that applied nothing.
 func TestOnlyAnAppliedEditIsTouched(t *testing.T) {
 	for name, result := range map[string]string{
 		"read":     `{"type":"ReadFile","FileContent":{"content":"x"}}`,

@@ -255,7 +255,7 @@ func (s *sender) postBatch(ctx context.Context, pol Policy, batch []entry, body 
 		if discarded, waited := s.checkTeamWaits(rc); discarded {
 			return aborted, 0, ""
 		} else if waited {
-			return keyless, keylessRetry, "team waiting before send"
+			return keyless, keylessRetry, "project waiting before send"
 		}
 		var discarded, waited bool
 		for _, e := range batch {
@@ -275,24 +275,7 @@ func (s *sender) postBatch(ctx context.Context, pol Policy, batch []entry, body 
 		return sent, 0, ""
 	})
 }
-func (r *Relay) dropMixed(session, run string, from time.Time) {
-	key := session + "\x00" + run
-	r.mu.Lock()
-	if seen, ok := r.mixedSeen[key]; ok && !from.Before(seen) {
-		r.mu.Unlock()
-		return
-	}
-	if len(r.mixedSeen) >= maxTraces {
-		clear(r.mixedSeen)
-	}
-	r.mixedSeen[key] = from
-	r.mu.Unlock()
-	for _, s := range r.allTeamSenders() {
-		s.dropMatching(func(e entry) bool {
-			return e.q.Session == session && (run == "" || e.q.Run == "" || e.q.Run == run) && (e.q.EffectiveEnd().IsZero() || !e.q.EffectiveEnd().Before(from))
-		}, string(WhyMixed), "mixed:"+session)
-	}
-}
+
 func (r *Relay) dropDeselected() {
 	if active := r.account(); r.teams() && active != "" && active != sendas.AccountUnreadable {
 		for _, s := range r.allTeamSenders() {

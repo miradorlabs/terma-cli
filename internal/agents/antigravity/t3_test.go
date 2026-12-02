@@ -17,31 +17,18 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// testdata/t3_acp_hooks.jsonl is every hook payload of a two-turn T3 Code thread run by its
-// bundled antigravity 1.5.14 in ACP mode (gemini-4-neon-low, 2026-11-23), the prompts cut
-// and the home folder's path replaced by /home/dev; the thread worked in t3Worktree.
-// testdata/t3_acp_transcript.jsonl is that conversation's transcript, each step's index,
-// source, type, status, time, model, tokens and tool names. Line i is step i.
-// testdata/t3_acp_transcript_content.jsonl is a copy with made-up content in the real
-// shapes: each prompt in agy's envelope around T3 Code's wrapper, each tool's result, and
-// each turn's reply.
 const (
 	t3Conversation = "4f56f53a-9318-4a8a-8136-5c8bd563b2ee"
 	t3Worktree     = "/home/dev/.t3/worktrees/terma-cli/t3-2c0e1164-91bdb0d41c8fe828"
 	t3Provider     = "/home/dev/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32"
 )
 
-// t3Payload is the part of a T3 payload the replay reads to grow the transcript.
 type t3Payload struct {
 	Event           string `json:"hookEventName"`
 	InitialNumSteps int    `json:"initialNumSteps"`
 	StepIdx         int    `json:"stepIdx"`
 }
 
-// T3 Code's Antigravity runs terma's hooks from its own home, in the thread's worktree: the
-// turn's tool steps and each model call, with its tokens, are sent as from agy's own home.
-// With Antigravity chosen and content in the transcript, each prompt goes with T3's wrapper
-// off, each call with its arguments, each result and each reply.
 func TestAntigravityT3CodeThreadSendsItsTurns(t *testing.T) {
 	t.Run("as captured", func(t *testing.T) { replayT3(t, "t3_acp_transcript.jsonl", nil) })
 	t.Run("with made-up content", func(t *testing.T) {
@@ -89,8 +76,6 @@ func TestAntigravityT3CodeThreadSendsItsTurns(t *testing.T) {
 	})
 }
 
-// replayT3 runs the capture's hooks against the transcript fixture as it grew, with agents
-// chosen, checks what is sent today, and returns every event spooled.
 func replayT3(t *testing.T, fixture string, agents []string) []spool.Event {
 	t.Helper()
 	root := hookruntest.InitRepo(t)
@@ -125,10 +110,6 @@ func replayT3(t *testing.T, fixture string, agents []string) []spool.Event {
 		t.Fatalf("the capture has %d payloads, want 27", len(payloads))
 	}
 
-	// upTo is how many steps are on disk when payload i runs: a turn's model call waits for
-	// PreInvocation, and a step's tool result is written only once its PostToolUse hooks have
-	// returned (seen on T3 Code's 1.5.14 and agy 1.5.15 with a hook that slept 3 s, for read,
-	// write, edit, command and MCP tools).
 	upTo := func(i int) int {
 		switch p := parsed[i]; p.Event {
 		case "PreInvocation":
@@ -136,8 +117,6 @@ func replayT3(t *testing.T, fixture string, agents []string) []spool.Event {
 		case "PostToolUse":
 			return p.StepIdx
 		}
-		// PostInvocation and Stop: what the next invocation finds, less the next turn's
-		// prompt after a Stop.
 		stopped := false
 		for _, next := range parsed[i+1:] {
 			if next.Event == "Stop" {
@@ -217,7 +196,6 @@ func replayT3(t *testing.T, fixture string, agents []string) []spool.Event {
 	if strings.Join(calls, " ") != strings.Join(wantCalls, " ") {
 		t.Errorf("model calls\n got %v\nwant %v", calls, wantCalls)
 	}
-	// Each call's input counts what it read from the cache; the transcript's sums.
 	var wantIn, wantOut int64
 	for _, l := range lines {
 		var s struct{ InputTokens, CacheReadTokens, OutputTokens int64 }

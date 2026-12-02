@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// keygen writes a private key only its owner can read and prints the public key; sign
-// with that key makes a signature verify accepts with that public key, and refuses with
-// another. The release workflow runs exactly this, with the key in TERMA_SIGNING_KEY.
 func TestKeygenSignAndVerify(t *testing.T) {
 	dir := t.TempDir()
 	keyFile := filepath.Join(dir, "release.key")
@@ -53,7 +50,6 @@ func TestKeygenSignAndVerify(t *testing.T) {
 	if err := run([]string{"verify", "v1.0.0", data, sig, strings.Repeat("00", 32)}); err == nil {
 		t.Fatal("verified with another key")
 	}
-	// Two keys, while one is rotated in: a signature from each, either enough.
 	second := filepath.Join(dir, "second.key")
 	out = capture(t, func() error { return run([]string{"keygen", second}) })
 	_, pub2, _ := strings.Cut(strings.TrimSpace(out), "public key: ")
@@ -78,7 +74,6 @@ func TestKeygenSignAndVerify(t *testing.T) {
 	}
 }
 
-// capture runs fn with stdout captured, failing the test on an error.
 func capture(t *testing.T, fn func() error) string {
 	t.Helper()
 	r, w, err := os.Pipe()

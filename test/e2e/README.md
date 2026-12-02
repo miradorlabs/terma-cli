@@ -25,7 +25,7 @@ scratch git global config and a scratch git repository, with the machine-wide ho
 claimed session installs in the scratch repository's own `.git/hooks`, and the export
 pointed at an OTLP receiver inside the test:
 through the local relay, or straight there by an exporter the sandbox writes into the
-agent's own config. The team policy's repository list (`WithRepositories`, default the
+agent's own config. The project policy's repository list (`WithRepositories`, default the
 scratch repository's origin, `github.com/acme/repo`) decides where the hooks record
 anything. Contracts then read
 three planes together:
@@ -422,7 +422,11 @@ hour: `reference/new-builds.sh` asks each registry for the builds the reference 
 capture whole (a few requests, no build; nothing else runs when there are none): a new release
 among each harness's newest five, or one of its newest five published builds whose capture was
 partial and whose last attempt (`attempted_at`) is six hours old, until it has made four
-attempts. It reads the published index through
+attempts. A release counts as out only once npm has its builds for every platform
+`TERMA_REFERENCE_PLATFORMS` names (`darwin-arm64 linux-x64`): npm skips a missing optional
+platform package without an error, so a capture started earlier would install a build that
+cannot run. Until then the check prints a `::notice::` and leaves the release for the next one. An
+install that fails anyway is published as not tested, never as broken with terma. It reads the published index through
 GitHub's API, so a check queued behind a capture sees what that capture published. Only then does it capture them, everything the suite does with a build: on
 macOS, one job a harness, every scenario of the harness's against these builds alone
 (`TERMA_E2E_ONLY` and the versions: its profile and probes, its files profile, terma's contracts
@@ -499,6 +503,14 @@ are golden files too. The complete Codex installation matters: the companion hos
 work on 0.153.3 and 0.153.4 too. Missing edit events fail the attribution contract;
 they must not count as a pass for an assumed unsupported version.
 
+OpenCode's list holds both majors: OpenCode 1 is published as `opencode-ai`, OpenCode 2 as
+`@opencode/cli`, and a build is fetched from its major's package. OpenCode 2 shares OpenCode 1's
+config and data folders and database, so every OpenCode process runs with the four XDG folders
+set inside the sandbox, and OpenCode 2 runs nowhere else. Its `opencode run` gets
+`--standalone`, a private server; only `TestOpenCodeBackgroundService` starts the background
+service, and it stops it. CI runs OpenCode's scenarios in two shards, `opencode-1` and
+`opencode-2`, each with its major's oldest supported build and its latest.
+
 ## Adding a harness
 
 One driver file (start it, get past its dialogs, send a prompt, exit), one
@@ -567,7 +579,7 @@ separate regression check.
 
 ## Sandbox setup
 
-Each sandbox runs `terma setup --team … --harness claude,codex --yes --no-browser
+Each sandbox runs `terma setup --project … --harness claude,codex --yes --no-browser
 --relay-service off` with a local account fixture that supplies the developer login,
 project list, and collection policy. Setup runs from the recording shim's path, since
 the hooks it writes call terma by absolute path; the relay it starts and its check-in

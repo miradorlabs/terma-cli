@@ -3,7 +3,6 @@ package e2e
 import (
 	"archive/tar"
 	"compress/gzip"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -26,32 +24,13 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// Versions under test. A harness changes weekly, and a collection surface that
-// works on this week's build is a claim about that build only. The suite runs
-// the same scenarios against the last few releases, fetched as the official
-// installers fetch them: Claude Code from its download service, checksum from
-// its per-version manifest; Codex from its GitHub release tarballs. Homebrew
-// ships only the current build, so the brew-installed binary is the
-// "installed" entry and the rest come from the distributions directly.
-//
-// TERMA_E2E_CLAUDE_VERSIONS / TERMA_E2E_CODEX_VERSIONS (and each harness's own):
-// "installed", "lastN", "checked", or a comma list of versions; default
-// "installed,last3". TERMA_E2E_ONLY limits a run to the harnesses it names
-// (skipUnlessSelected). "checked" is the newest build the history at TERMA_E2E_CHECKED
-// has a result of on this platform and every release since, as the nightly runs them
-// (sinceChecked); it applies to harnesses that ship releases, not prereleases alone.
-// Downloads are cached under test/e2e/versions/ (ignored by git).
-
-// Binary is one harness build to test.
 type Binary struct {
-	Harness string
-	Version string
-	Path    string
-	// Installed marks the binary found on the PATH rather than a download.
+	Harness   string
+	Version   string
+	Path      string
 	Installed bool
 }
 
-// Label names the build in a subtest.
 func (b Binary) Label() string {
 	if b.Installed {
 		return "installed-" + b.Version
@@ -66,28 +45,21 @@ func versionsDir() string {
 	return "versions"
 }
 
-// ClaudeBinaries resolves the Claude Code builds to test.
 func ClaudeBinaries(t *testing.T) []Binary {
 	t.Helper()
 	return resolve(t, "claude", os.Getenv("TERMA_E2E_CLAUDE_VERSIONS"), claudeVersionList, ensureClaude)
 }
 
-// CodexBinaries resolves the Codex builds to test.
 func CodexBinaries(t *testing.T) []Binary {
 	t.Helper()
 	return resolve(t, "codex", os.Getenv("TERMA_E2E_CODEX_VERSIONS"), codexVersionList, ensureCodex)
 }
 
-// selected reports whether this run takes harness's scenarios: every harness, unless
-// TERMA_E2E_ONLY, a comma list of harness ids, leaves it out. The frequent check runs each
-// harness's scenarios on a job of its own (reference.yml). A desktop app's checks run its
-// agent's builds (TestRelayClaudeDesktop runs Claude Code), so they run with its agent's.
 func selected(harness string) bool {
 	only := os.Getenv("TERMA_E2E_ONLY")
 	return only == "" || listed(only, harness) || listed(only, agentOf(harness))
 }
 
-// skipUnlessSelected skips a scenario of harness this run does not take (selected).
 func skipUnlessSelected(t *testing.T, harness string) {
 	t.Helper()
 	if !selected(harness) {
@@ -95,15 +67,10 @@ func skipUnlessSelected(t *testing.T, harness string) {
 	}
 }
 
-// unrestricted clears TERMA_E2E_ONLY for t: an offline test of a harness's scenario runs
-// whatever harness its run is limited to.
 func unrestricted(t *testing.T) {
 	t.Setenv("TERMA_E2E_ONLY", "")
 }
 
-// installEnv is the environment a vendor's package is installed with: the test's own without
-// any credential (an API key, a token, a secret, an auth file), since its install scripts run as
-// soon as the release is out. Only a scenario that needs a credential hands it to the build.
 func installEnv() []string {
 	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
@@ -113,7 +80,6 @@ func installEnv() []string {
 	})
 }
 
-// listed reports whether the comma list names harness.
 func listed(list, harness string) bool {
 	for h := range strings.SplitSeq(list, ",") {
 		if strings.TrimSpace(h) == harness {
@@ -125,9 +91,6 @@ func listed(list, harness string) bool {
 
 func resolve(t *testing.T, harness, spec string, list func() ([]string, error), ensure func(string) (string, error)) []Binary {
 	t.Helper()
-	// Before fetching a build: a run that does not take harness's scenarios fetches none. A
-	// scenario of another harness that drives this one (T3 runs Codex and Claude Code) is the
-	// other's, and its selection is already made.
 	if h := harnessOf(t); h == "" || h == harness {
 		skipUnlessSelected(t, harness)
 	}
@@ -173,7 +136,7 @@ func resolve(t *testing.T, harness, spec string, list func() ([]string, error), 
 			}
 			for _, v := range versions {
 				if seen[v] {
-					continue // the installed build already covers this version
+					continue
 				}
 				path, err := ensure(v)
 				if err != nil {
@@ -189,15 +152,12 @@ func resolve(t *testing.T, harness, spec string, list func() ([]string, error), 
 			add(Binary{Harness: harness, Version: part, Path: path})
 		}
 	}
-	// Oldest first, so a regression reads as "broke between X and Y".
 	sort.Slice(out, func(i, j int) bool { return versionLess(out[i].Version, out[j].Version) })
 	return out
 }
 
-// numberOf pulls the x.y.z out of a --version line.
 func numberOf(line string) string {
 	for f := range strings.FieldsSeq(line) {
-		// "omp/18.3.0" names itself before the version.
 		if _, after, ok := strings.Cut(f, "/"); ok {
 			f = after
 		}
@@ -209,7 +169,6 @@ func numberOf(line string) string {
 	return ""
 }
 
-// isRelease accepts x.y.z with no prerelease suffix.
 func isRelease(v string) bool {
 	parts := strings.Split(v, ".")
 	if len(parts) != 3 {
@@ -223,22 +182,15 @@ func isRelease(v string) bool {
 	return true
 }
 
-// versionLess orders versions as the reference ranks them (refdiff.VersionCompare, the one
-// ordering of versions in this module): a prerelease before its release, every tie broken.
 func versionLess(a, b string) bool { return refdiff.VersionLess(a, b) }
 
 var httpClient = &http.Client{Timeout: 5 * time.Minute}
 
-// fetchAttempts and fetchBackoff are how a download a server or the network failed for a
-// while is tried again: release hosts answer 5xx and drop connections under load (many CI jobs
-// downloading at once), and one such answer would otherwise end a whole run.
 var (
 	fetchAttempts = 5
 	fetchBackoff  = 3 * time.Second
 )
 
-// errNotFound is a download the server says is not there (HTTP 404): an asset a release does
-// not ship, not a failure to retry or to stop for.
 var errNotFound = errors.New("HTTP 404")
 
 func fetch(url string) ([]byte, error) {
@@ -257,8 +209,6 @@ func fetch(url string) ([]byte, error) {
 	return nil, err
 }
 
-// fetchOnce downloads url once; retry says whether a failure was the server's or the
-// network's for the moment (5xx, 429, a dropped connection), not the request's (404).
 func fetchOnce(url string) (body []byte, retry bool, err error) {
 	resp, err := httpClient.Get(url)
 	if err != nil {
@@ -275,12 +225,8 @@ func fetchOnce(url string) (body []byte, retry bool, err error) {
 	return body, err != nil, err
 }
 
-// --- Claude Code -------------------------------------------------------------
-
 const claudeDownloadBase = "https://downloads.claude.ai/claude-code-releases"
 
-// claudeVersionList is every release, oldest first, from the npm registry,
-// which carries the same version numbers as the native distribution.
 func claudeVersionList() ([]string, error) { return npmReleases("@anthropic-ai/claude-code") }
 
 func claudePlatform() string {
@@ -291,8 +237,6 @@ func claudePlatform() string {
 	return runtime.GOOS + "-" + arch
 }
 
-// ensureClaude downloads and verifies one Claude Code build the way install.sh
-// does: the manifest's checksum for this platform, then the binary.
 func ensureClaude(version string) (string, error) {
 	dir := filepath.Join(versionsDir(), "claude", version)
 	path := filepath.Join(dir, "claude")
@@ -330,17 +274,10 @@ func ensureClaude(version string) (string, error) {
 	return abs(path), nil
 }
 
-// --- Codex -------------------------------------------------------------------
-
-// codexVersionList is every stable release, oldest first. The list comes from
-// the npm registry, which carries the same version numbers as the GitHub
-// releases the binaries are fetched from and does not rate-limit anonymous
-// reads the way the GitHub API does.
 func codexVersionList() ([]string, error) {
 	return npmReleases("@openai/codex")
 }
 
-// npmReleases lists a package's x.y.z versions, oldest first.
 func npmReleases(pkg string) ([]string, error) {
 	data, err := fetch("https://registry.npmjs.org/" + pkg)
 	if err != nil {
@@ -372,8 +309,6 @@ func codexTriple() string {
 	}
 }
 
-// ensureCodex installs the CLI and its companion host. A main binary alone can
-// answer prompts but silently lacks the tool execution needed by edit scenarios.
 func ensureCodex(version string) (string, error) {
 	path, err := ensureCodexExecutable(version, "codex")
 	if err != nil {
@@ -384,10 +319,6 @@ func ensureCodex(version string) (string, error) {
 			return "", err
 		}
 	}
-	// On Linux, the bubblewrap its sandbox runs tool commands in where the system has none,
-	// beside it, as npm installs it (linux-sandbox/src/bundled_bwrap.rs). A release that ships
-	// none (404) uses the system's; any other failure stops the install, or its sandbox's
-	// failures would be recorded as the harness's behaviour.
 	if runtime.GOOS == "linux" {
 		if _, err := ensureCodexExecutable(version, "bwrap"); err != nil && !errors.Is(err, errNotFound) {
 			return "", fmt.Errorf("codex %s bwrap: %w", version, err)
@@ -444,18 +375,10 @@ func abs(p string) string {
 	return a
 }
 
-// fallbackLast is how many releases "checked" tests where no history says what was checked.
 const fallbackLast = 3
 
-// maxSinceChecked bounds the releases "checked" tests after the newest checked build: a burst
-// of releases is tested whole up to it; beyond it, its newest are, and the older ones of the
-// burst are never tested, the next night starting from the newest.
 const maxSinceChecked = 5
 
-// checkedBuilds is the "checked" spec for harness among its releases, oldest first: the
-// builds sinceChecked picks by the history at TERMA_E2E_CHECKED, of this platform alone,
-// since another (the Linux machine job, which tests the newest release every night) says
-// nothing of what this one checked. why says why there are none, "" where there are.
 func checkedBuilds(harness string, releases []string) (builds []string, why string) {
 	return checkedBuildsOn(runtime.GOOS+"/"+runtime.GOARCH, harness, releases)
 }
@@ -475,7 +398,6 @@ func checkedBuildsOn(platform, harness string, releases []string) (builds []stri
 	}
 	var checked []string
 	for _, e := range history {
-		// A build whose every check was skipped was not checked.
 		if e.Harness == harness && e.Platform == platform && (e.Result == "pass" || e.Result == "fail") {
 			checked = append(checked, e.Version)
 		}
@@ -487,10 +409,6 @@ func checkedBuildsOn(platform, harness string, releases []string) (builds []stri
 	return builds, ""
 }
 
-// sinceChecked picks from releases, oldest first: the newest checked build, which is the
-// baseline what is new tonight is judged against and keeps terma tested on the build people
-// run, and every release after it, the newest max of them. A checked build no longer
-// released is no baseline; the releases after it still are. None where nothing was checked.
 func sinceChecked(releases, checked []string, max int) []string {
 	newest := ""
 	for _, v := range checked {
@@ -521,41 +439,11 @@ func sinceChecked(releases, checked []string, max int) []string {
 	return append(out, after...)
 }
 
-// pathNameRE is what a harness id or a version may be where it names a file or a folder: a
-// letter or digit, then letters, digits, dots, plus signs, underscores and dashes.
 var pathNameRE = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+_-]*$`)
 
-// CheckPathName says why name, a harness id or a version (what kind says), cannot name a file
-// or folder of the suite's or the published reference's, nil where it can: it is
-// [0-9A-Za-z][0-9A-Za-z.+_-]* and holds no "..". A version comes from a registry or a vendor's
-// update feed, and is never trusted to stay inside the folder it names a file in.
 func CheckPathName(kind, name string) error {
 	if !pathNameRE.MatchString(name) || strings.Contains(name, "..") {
 		return fmt.Errorf("refusing %s %q to name a file: want a letter or digit, then letters, digits and . + _ -, and no \"..\"", kind, name)
 	}
 	return nil
-}
-
-// ensureNpmBuild installs version of an npm package under the versions directory and returns its
-// command bin, as `npm install` puts it in node_modules/.bin. env is added to the install's
-// environment.
-func ensureNpmBuild(harness, pkg, bin string, env ...string) func(version string) (string, error) {
-	return func(version string) (string, error) {
-		if err := CheckPathName(harness+" version", version); err != nil {
-			return "", err
-		}
-		dir := filepath.Join(versionsDir(), harness, version)
-		path := filepath.Join(dir, "node_modules", ".bin", bin)
-		if _, err := os.Stat(path); err == nil {
-			return abs(path), nil
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "npm", "install", "--silent", "--no-audit", "--no-fund", "--prefix", dir, pkg+"@"+version)
-		cmd.Env = append(installEnv(), env...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return "", fmt.Errorf("npm install %s@%s: %v\n%s", pkg, version, err, out)
-		}
-		return abs(path), nil
-	}
 }

@@ -17,76 +17,48 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// The fake's credentials are joined at run time, so no literal in this file is shaped
-// like one: the organization's secrets gate scans tests too.
 var (
 	userTokenPrefix    = "ter" + "_usr_"
 	refreshTokenPrefix = "mir" + "_urf_"
 	legacyTokenPrefix  = "ter" + "_cli_"
 )
 
-// fakeUserToken is the access token the fake auth host takes for user: one user token
-// reads every organization the person belongs to.
 func fakeUserToken(user string) string { return userTokenPrefix + cmp.Or(user, "u-1") }
 
-// fakeAuth is an auth host with two organizations and one person, u-1, by default; a user
-// token names its user (fakeUserToken), and it counts what the CLI does.
 type fakeAuth struct {
-	srv        *httptest.Server
-	revokes    atomic.Int32
-	whoamis    atomic.Int32
-	deadToken  string
-	policyBody string
-	policies   atomic.Int32
-	orgLists   atomic.Int32
-	// orgs is what /v1/organizations lists, fakeOrgs when nil.
-	orgs []organization
-	// orgsDown fails /v1/organizations.
-	orgsDown bool
-	// projectsUnavailable answers /v1/projects with the retryable 503 a projection miss gives.
+	srv                 *httptest.Server
+	revokes             atomic.Int32
+	whoamis             atomic.Int32
+	deadToken           string
+	policyBody          string
+	policies            atomic.Int32
+	orgLists            atomic.Int32
+	orgs                []organization
+	orgsDown            bool
 	projectsUnavailable bool
-	// orgGone answers /v1/projects and /v1/policy for this organization with the 403 that
-	// says the person lost access.
-	orgGone string
-	// orgGonePolicyOnly answers /v1/projects normally but returns 403 ORG_NOT_ACCESSIBLE on
-	// /v1/policy for teams in this organization.
-	orgGonePolicyOnly string
-	// projects overrides projectsIn(org) per organization when set.
-	projects map[string][]project
-	// goneTeams answers /v1/policy with 403 PROJECT_NOT_FOUND for these team IDs.
-	goneTeams map[string]bool
-	// forbiddenTeams answers /v1/policy with a bare 403 PERMISSION_DENIED (no reason).
-	forbiddenTeams map[string]bool
-	// slow, when set, runs at the start of /v1/projects and /v1/policy handling.
-	slow func(*http.Request)
-	// serverKeys are live team server keys, each to its team (serveServerKey).
-	serverKeys map[string]string
-	// keyPolicies counts the policies read with a server key.
-	keyPolicies atomic.Int32
-	// keyPermissions are what whoami says a server key may do: Ingest alone for a key not
-	// listed, nothing at all for one listed as nil.
-	keyPermissions map[string]map[string]bool
-	// grants are the codes /v1/auth/user/token redeems, each once, for the user each signs
-	// in; delegated ones redeem only with redirect_port 0.
-	grants    map[string]fakeGrant
-	exchanges atomic.Int32
-	// scopedPolicies refuses a team's policy unless it is a team of the person's, as the auth
-	// gateway does (503); policyBodies are each team's, over policyBody.
-	scopedPolicies bool
-	policyBodies   map[string]string
-	mu             sync.Mutex
-	verifiers      []string
-	installations  []string
-	revoked        []string
-	legacyRevoked  []string
-	// revoking, when set, is told of each revoke, which then waits for holdRevokes to close.
-	revoking    chan struct{}
-	holdRevokes chan struct{}
-	// onPolicy, when set, intercepts /v1/policy requests; returning true finishes the response.
-	onPolicy func(w http.ResponseWriter, r *http.Request) bool
+	orgGone             string
+	orgGonePolicyOnly   string
+	projects            map[string][]project
+	goneTeams           map[string]bool
+	forbiddenTeams      map[string]bool
+	slow                func(*http.Request)
+	serverKeys          map[string]string
+	keyPolicies         atomic.Int32
+	keyPermissions      map[string]map[string]bool
+	grants              map[string]fakeGrant
+	exchanges           atomic.Int32
+	scopedPolicies      bool
+	policyBodies        map[string]string
+	mu                  sync.Mutex
+	verifiers           []string
+	installations       []string
+	revoked             []string
+	legacyRevoked       []string
+	revoking            chan struct{}
+	holdRevokes         chan struct{}
+	onPolicy            func(w http.ResponseWriter, r *http.Request) bool
 }
 
-// fakeGrant is who a code signs in, and whether a desktop delegated it.
 type fakeGrant struct {
 	user      string
 	delegated bool
@@ -237,24 +209,17 @@ func (f *fakeAuth) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// unavailable is the auth gateway's retryable answer: a team or organization not known to
-// be the person's yet, or an unreadable authorization store.
 func unavailable(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "5")
 	w.WriteHeader(http.StatusServiceUnavailable)
 	fmt.Fprint(w, `{"error":{"code":"UNAVAILABLE","reason":"AUTHORIZATION_UNAVAILABLE","message":"authorization is temporarily unavailable"}}`)
 }
 
-// orgNotAccessible is the auth gateway's answer when the person's membership says no.
 func orgNotAccessible(w http.ResponseWriter) {
 	w.WriteHeader(http.StatusForbidden)
 	fmt.Fprint(w, `{"error":{"code":"PERMISSION_DENIED","reason":"ORG_NOT_ACCESSIBLE","message":"organization not accessible"}}`)
 }
 
-// serveToken redeems a code, once, as /v1/auth/user/token does: a browser code with its
-// listener's port, a delegated one only with redirect_port 0, either only with the
-// installation's id. Every refusal is the auth gateway's one 401 UNAUTHENTICATED; refreshes
-// are refused, as every token here is for good or dead.
 func (f *fakeAuth) serveToken(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		GrantType      string `json:"grant_type"`
@@ -291,7 +256,6 @@ func (f *fakeAuth) serveToken(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// grant makes code a code Terma Desktop delegated for user.
 func (f *fakeAuth) grant(code, user string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -301,35 +265,30 @@ func (f *fakeAuth) grant(code, user string) {
 	f.grants[code] = fakeGrant{user: user, delegated: true}
 }
 
-// verifiersSent are the code verifiers the token endpoint was sent.
 func (f *fakeAuth) verifiersSent() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.verifiers...)
 }
 
-// installationsSent are the installation ids the token endpoint was sent.
 func (f *fakeAuth) installationsSent() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.installations...)
 }
 
-// revokedTokens are the refresh tokens of the sessions ended so far.
 func (f *fakeAuth) revokedTokens() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.revoked...)
 }
 
-// legacyRevokedTokens are the access tokens of an older terma's sessions ended so far.
 func (f *fakeAuth) legacyRevokedTokens() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.legacyRevoked...)
 }
 
-// Acme has two projects, so a picker would be needed; Beta Labs one.
 func projectsIn(org string) []project {
 	switch org {
 	case orgA().ID:
@@ -356,12 +315,10 @@ func authSandbox(t *testing.T, f *fakeAuth) {
 	t.Chdir(t.TempDir())
 }
 
-// storedSession is u-1's sign-in at f, as an earlier `terma setup` stored it.
 func storedSession(f *fakeAuth) *auth.Credential {
 	return storedSessionOf(f, "u-1")
 }
 
-// storedSessionOf is user's sign-in at f.
 func storedSessionOf(f *fakeAuth, user string) *auth.Credential {
 	return &auth.Credential{
 		AccessToken:  fakeUserToken(user),
@@ -375,8 +332,6 @@ func storedSessionOf(f *fakeAuth, user string) *auth.Credential {
 	}
 }
 
-// saveSignIn stores cred as dir's default profile's sign-in, paired with the profile as
-// storeLogin pairs a new login (config.Profile.Account), keeping what the profile chose.
 func saveSignIn(dir string, cred *auth.Credential) error {
 	if _, err := auth.SaveCredential(dir, config.DefaultProfile, cred); err != nil {
 		return err

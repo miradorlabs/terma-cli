@@ -50,8 +50,6 @@ func TestCapturePolicy(t *testing.T) {
 	}
 }
 
-// A claim whose repository the current policy no longer lists is marked, so its records
-// drop; global mode lists none and drops none.
 func TestCapturePolicyRechecksTheRepository(t *testing.T) {
 	t.Parallel()
 	work := config.Repository{Origin: "github.com/acme/work"}

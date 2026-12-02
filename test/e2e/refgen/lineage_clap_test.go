@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// A command line spread over two crates, as Codex's is: a root that flattens a struct from
-// another crate (by an alias) and a newtype around one, global options, hidden ones, a
-// subcommand enum with renamed, hidden and nested commands, and a platform's type alias.
 func TestClapIndex(t *testing.T) {
 	files := map[string][]byte{
 		"codex-rs/cli/Cargo.toml":    []byte("[package]\nname = \"codex-cli\"\n"),

@@ -26,7 +26,7 @@ func TestLocateFSMatchesGit(t *testing.T) {
 		t.Skip("git not installed")
 	}
 	for _, k := range []string{"GIT_DIR", "GIT_WORK_TREE"} {
-		t.Setenv(k, "") // registers the restore
+		t.Setenv(k, "")
 		if err := os.Unsetenv(k); err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +46,6 @@ func TestLocateFSMatchesGit(t *testing.T) {
 		t.Fatal("LocateFS found a repo outside one")
 	}
 
-	// A linked worktree has a `.git` file pointing into the main repo.
 	mustGit(t, root, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "root")
 	wt := filepath.Join(t.TempDir(), "wt")
 	mustGit(t, root, "worktree", "add", "-q", "--detach", wt)
@@ -71,7 +70,6 @@ func TestCommentCharFS(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	// Set, GIT_CONFIG_GLOBAL replaces the files under HOME, as it does for git.
 	t.Setenv("GIT_CONFIG_GLOBAL", "")
 	root := t.TempDir()
 	mustGit(t, root, "init", "-q")
@@ -131,7 +129,6 @@ func TestLastCommit(t *testing.T) {
 	}
 }
 
-// TestParseNumstat covers the `--numstat -z` record framing directly.
 func TestParseNumstat(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -140,8 +137,7 @@ func TestParseNumstat(t *testing.T) {
 		want  []FileStat
 	}{
 		{
-			name: "empty commit",
-			// The format record's own NUL, and nothing after it.
+			name:  "empty commit",
 			block: "\x00",
 		},
 		{
@@ -161,8 +157,7 @@ func TestParseNumstat(t *testing.T) {
 			},
 		},
 		{
-			name: "rename keeps the following records aligned",
-			// A rename spends three records.
+			name:  "rename keeps the following records aligned",
 			block: "\x004\t2\t\x00old.txt\x00new.txt\x009\t9\tafter.txt\x00",
 			want: []FileStat{
 				{Path: "new.txt", OldPath: "old.txt", Added: 4, Deleted: 2},
@@ -198,7 +193,6 @@ func TestParseNumstat(t *testing.T) {
 	}
 }
 
-// TestLastCommitFileStats holds the parser to what this machine's git prints.
 func TestLastCommitFileStats(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -301,7 +295,6 @@ func TestLastCommitFileStats(t *testing.T) {
 	}
 }
 
-// Merges and squashes are read off the commit: its parent count and git's squash subject.
 func TestLastCommitTellsMergesAndSquashes(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -338,7 +331,6 @@ func TestLastCommitTellsMergesAndSquashes(t *testing.T) {
 		t.Fatalf("ordinary commit: parents=%v merge=%v squash=%v", c.Parents, c.IsMerge(), c.IsSquash())
 	}
 
-	// A merge commit has two parents.
 	mustGit(t, root, "checkout", "-q", "-b", "feature")
 	commit("feature", "feature work")
 	mustGit(t, root, "checkout", "-q", "main")
@@ -348,7 +340,6 @@ func TestLastCommitTellsMergesAndSquashes(t *testing.T) {
 		t.Fatalf("merge commit: parents=%v merge=%v squash=%v", c.Parents, c.IsMerge(), c.IsSquash())
 	}
 
-	// A squash is a single-parent commit; only git's default subject gives it away.
 	mustGit(t, root, "checkout", "-q", "-b", "feature2")
 	commit("feature2", "more feature work")
 	mustGit(t, root, "checkout", "-q", "main")
@@ -357,14 +348,12 @@ func TestLastCommitTellsMergesAndSquashes(t *testing.T) {
 	if c := head(); len(c.Parents) != 1 || c.IsMerge() || !c.IsSquash() {
 		t.Fatalf("squash commit: parents=%v merge=%v squash=%v\n%s", c.Parents, c.IsMerge(), c.IsSquash(), c.Message)
 	}
-	// A rewritten squash message reads as the ordinary commit it is, by design.
 	mustGit(t, root, "commit", "-q", "--amend", "-m", "feat: squashed feature2")
 	if c := head(); c.IsSquash() {
 		t.Fatalf("a rewritten squash message must read as an ordinary commit: %q", c.Message)
 	}
 }
 
-// Outside git there is no remote: a config file in the working directory is not one.
 func TestOriginFSOutsideGit(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "config"), []byte("[remote \"origin\"]\n\turl = https://github.com/acme/app\n"), 0o644); err != nil {
@@ -376,13 +365,12 @@ func TestOriginFSOutsideGit(t *testing.T) {
 	}
 }
 
-// OriginFS's URL agrees with git's normalised remote.origin.url, including from a linked worktree.
 func TestOriginFSMatchesGit(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
 	for _, k := range []string{"GIT_DIR", "GIT_WORK_TREE"} {
-		t.Setenv(k, "") // registers the restore
+		t.Setenv(k, "")
 		if err := os.Unsetenv(k); err != nil {
 			t.Fatal(err)
 		}
@@ -401,7 +389,6 @@ func TestOriginFSMatchesGit(t *testing.T) {
 	if got := remoteURL(gitDir); got != want {
 		t.Fatalf("OriginFS = %q, want %q", got, want)
 	}
-	// The file is read on every call, so a changed remote is seen at once.
 	mustGit(t, root, "remote", "set-url", "origin", "git@github.com:miradorlabs/other.git")
 	if got, want := remoteURL(gitDir), "https://github.com/miradorlabs/other"; got != want {
 		t.Fatalf("after set-url: %q, want %q", got, want)
@@ -426,7 +413,6 @@ func TestOriginFSMatchesGit(t *testing.T) {
 	}
 }
 
-// A linked worktree reports its name and main checkout; a bare repository's has no main checkout.
 func TestLinkedWorktreeFS(t *testing.T) {
 	t.Parallel()
 	base, err := filepath.EvalSymlinks(t.TempDir())
@@ -466,8 +452,6 @@ func TestLinkedWorktreeFS(t *testing.T) {
 	}
 }
 
-// BranchFS reads the branch git names, in a main checkout and in a linked worktree on
-// another branch, and none on a detached HEAD.
 func TestBranchFSMatchesGit(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
@@ -498,8 +482,6 @@ func TestBranchFSMatchesGit(t *testing.T) {
 	}
 }
 
-// A reftable repository keeps HEAD in its tables; its HEAD file is a stub naming
-// refs/heads/.invalid, which names no branch. Git before 2.45 cannot make one.
 func TestBranchFSNamesNoBranchInAReftableRepository(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")

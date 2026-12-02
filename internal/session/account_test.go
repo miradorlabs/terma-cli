@@ -13,16 +13,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// bound is s bound to account.
 func bound(s *Store, account string) *Store {
 	b := *s
 	b.Bind(account)
 	return &b
 }
 
-// A session's manifest names the account its first write was made under, and no write
-// changes it: one under another account is refused, locked or not, and its files are not
-// recorded; one that names no one claims nothing.
 func TestASessionsAccountIsItsFirstWrites(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -33,7 +29,6 @@ func TestASessionsAccountIsItsFirstWrites(t *testing.T) {
 	if err := bound(store, "bbbbbbbbbbbbbbbb").Touch(sess, []string{"b.go"}, time.Now()); !errors.Is(err, ErrAccountConflict) {
 		t.Fatalf("B's touch of A's session: %v; want ErrAccountConflict", err)
 	}
-	// Unlocked, as while another writer holds the store.
 	hasty := bound(store, "bbbbbbbbbbbbbbbb")
 	hasty.lockWait = time.Millisecond
 	release, err := flock.Lock(context.Background(), filepath.Join(store.dir, lockFile))
@@ -54,9 +49,6 @@ func TestASessionsAccountIsItsFirstWrites(t *testing.T) {
 	}
 }
 
-// Deltas written unlocked as the session first changed hands never pick an owner: one
-// naming another account than the stored manifest's is left out, and two with no manifest
-// stored yet that disagree leave the session no one's.
 func TestNoFoldPicksAnOwner(t *testing.T) {
 	t.Parallel()
 	for _, stored := range []bool{true, false} {
@@ -86,7 +78,6 @@ func TestNoFoldPicksAnOwner(t *testing.T) {
 	}
 }
 
-// Two sessions of different accounts, or one of none, are never merged: the files stay.
 func TestMergeNeverJoinsTwoOwners(t *testing.T) {
 	t.Parallel()
 	for _, childs := range []string{"bbbbbbbbbbbbbbbb", ""} {
@@ -105,7 +96,6 @@ func TestMergeNeverJoinsTwoOwners(t *testing.T) {
 			t.Errorf("the child's manifest went: %v", err)
 		}
 	}
-	// Merging A's child into a new parent under B is refused without claiming the parent for B.
 	store := Open(t.TempDir())
 	child := Session{ID: "conv-child", Tool: "cursor"}
 	parent := Session{ID: "conv-parent", Tool: "cursor"}
@@ -120,8 +110,6 @@ func TestMergeNeverJoinsTwoOwners(t *testing.T) {
 	}
 }
 
-// Deltas with no manifest or owner file stored yet give a session the same owner in either
-// order: one that names no one neither sets it nor clears it.
 func TestDeltaOrderNeverDecidesAnOwner(t *testing.T) {
 	t.Parallel()
 	for _, order := range [][2]string{{"", "aaaaaaaaaaaaaaaa"}, {"aaaaaaaaaaaaaaaa", ""}} {
@@ -142,9 +130,6 @@ func TestDeltaOrderNeverDecidesAnOwner(t *testing.T) {
 	}
 }
 
-// A session with no manifest is new, and owned by whoever writes it first; one whose
-// manifest can't be read is no one's to write, since its owner can't be checked — whether
-// or not an intact owner file names the caller.
 func TestAnUnreadableManifestIsNotOwned(t *testing.T) {
 	t.Parallel()
 	store := bound(Open(t.TempDir()), "bbbbbbbbbbbbbbbb")
@@ -169,9 +154,6 @@ func TestAnUnreadableManifestIsNotOwned(t *testing.T) {
 	}
 }
 
-// A session whose manifest can't be read is no one's to write or to name: a write under
-// the lock or waiting on it is refused, Accounts names it unreadable, and Manifests leaves
-// it out with its deltas, which would name their own account in its place.
 func TestAnUnreadableManifestNamesNoOne(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -180,7 +162,6 @@ func TestAnUnreadableManifestNamesNoOne(t *testing.T) {
 	if err := a.Touch(sess, []string{"a.go"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	// A delta B wrote while the manifest was still A's, and whole.
 	if err := b.writeDelta(newManifest(sess, "bbbbbbbbbbbbbbbb", time.Now())); err != nil {
 		t.Fatal(err)
 	}
@@ -209,8 +190,6 @@ func TestAnUnreadableManifestNamesNoOne(t *testing.T) {
 	}
 }
 
-// A torn manifest, left out of Manifests, still ages out with its deltas, by its file's
-// time: one past retention is pruned and its store can be retired; a fresh one is kept.
 func TestATornManifestIsPrunedAtRetention(t *testing.T) {
 	t.Parallel()
 	torn := func(store *Store, id string, at time.Time) Key {

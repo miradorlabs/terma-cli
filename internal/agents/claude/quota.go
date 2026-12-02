@@ -17,15 +17,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// quotaWindows are the status line's rate-limit windows and the keys each one leaves under.
 var quotaWindows = []struct{ name, used, resets string }{
 	{"five_hour", semconv.TermaRateLimitFiveHourUsedPercentKey, semconv.TermaRateLimitFiveHourResetsAtKey},
 	{"seven_day", semconv.TermaRateLimitSevenDayUsedPercentKey, semconv.TermaRateLimitSevenDayResetsAtKey},
 	{"spend_limit", semconv.TermaRateLimitSpendLimitUsedPercentKey, semconv.TermaRateLimitSpendLimitResetsAtKey},
 }
 
-// quotaState is the last emitted snapshot, per session, so a 300 ms redraw cadence becomes one
-// event per change.
 type quotaState struct {
 	Stream    string             `json:"stream,omitempty"`
 	Sequence  uint64             `json:"sequence,omitempty"`
@@ -38,8 +35,6 @@ type quotaState struct {
 	OrgID     string             `json:"organization_id,omitempty"`
 }
 
-// captureQuota spools terma.session.quota when the snapshot changed or the heartbeat is due;
-// empty startup redraws before any evidence are suppressed.
 func captureQuota(e hookrun.Env, p *statusLinePayload) bool {
 	if e.Spool == nil {
 		return false
@@ -91,7 +86,6 @@ func captureQuota(e hookrun.Env, p *statusLinePayload) bool {
 	if next.Stream == "" {
 		next.Stream = rand.Text()
 	}
-	// The snapshot is in the ID, so a later observation never collides after a failed checkpoint save.
 	identity, _ := json.Marshal(next)
 	attrs := map[string]any{
 		semconv.GenAIMainAgentNameKey: claudeTool, semconv.TermaEvidenceSourceKey: sourceClaudeStatusline,
@@ -145,7 +139,6 @@ func quotaChanged(a, b quotaState) bool {
 	return false
 }
 
-// quotaStatePath, under dir, hashes the session id: it is an identifier an agent chose, not a path.
 func quotaStatePath(dir, sessionID string) string {
 	sum := sha256.Sum256([]byte(sessionID))
 	return filepath.Join(dir, statusLineStateDir, hex.EncodeToString(sum[:])[:16]+".json")
@@ -163,7 +156,6 @@ func readQuotaState(path string) *quotaState {
 	return &s
 }
 
-// writeQuotaState persists the snapshot and, for a new session, prunes stale state files.
 func writeQuotaState(path string, s quotaState) {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {

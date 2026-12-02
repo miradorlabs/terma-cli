@@ -8,11 +8,8 @@ import (
 	"testing"
 )
 
-// olderEventsFile is where a terma before user tokens (v0.3.x) queues its events.
 const olderEventsFile = "events.jsonl"
 
-// An older terma's queue is fenced off both ways: a flush never reads or sends what it
-// holds, even a line that names an account, and an append never writes there.
 func TestAnOlderTermasQueueIsNeitherReadNorWritten(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

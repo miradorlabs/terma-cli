@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +27,6 @@ type orgRef struct {
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-// parseOrgRef takes a UUID as an id and anything else as a name.
 func parseOrgRef(arg string) orgRef {
 	arg = strings.TrimSpace(arg)
 	if arg == "" {
@@ -45,48 +43,11 @@ func (r orgRef) empty() bool { return r.ID == "" && r.Name == "" }
 func (r orgRef) String() string { return cmp.Or(r.Name, r.ID) }
 
 type signInOptions struct {
-	// org is --org: the organization to set up; empty keeps the one chosen before, or asks.
 	org                orgRef
 	noBrowser          bool
 	pauseBeforeBrowser bool
 }
 
-// orgAsker picks one of orgs, current marked; nil keeps the current one without asking.
-type orgAsker func(orgs []organization, current string) (*organization, error)
-
-// setupSignIn signs this machine in, reusing its stored sign-in when it still works, then
-// chooses the organization setup works in: --org, else the one chosen before, asking
-// first when the person belongs to several. The count is how many organizations the
-// current one was kept among without asking.
-func (app *App) setupSignIn(cmd *cobra.Command, cfg *config.Config, opts signInOptions, ask orgAsker) (*config.Config, *organization, int, error) {
-	cred, err := app.signIn(cmd, cfg, opts)
-	if err != nil {
-		return nil, nil, 0, err
-	}
-	cfg, err = app.loadConfig()
-	if err != nil {
-		return nil, nil, 0, err
-	}
-	org, kept, err := app.chooseOrganization(cmd.Context(), cfg, cred, opts.org, ask)
-	if err != nil {
-		return nil, nil, 0, err
-	}
-	cfg, err = app.loadConfig()
-	return cfg, org, kept, err
-}
-
-// askOrganization is setup's orgAsker: a picker on a terminal a person watches, else nil.
-func askOrganization(cmd *cobra.Command, assumeYes bool) orgAsker {
-	if assumeYes || !canPrompt() {
-		return nil
-	}
-	return func(orgs []organization, current string) (*organization, error) {
-		return pickOrganization(cmd, orgs, current)
-	}
-}
-
-// signIn is the one way a command obtains a credential: the stored sign-in verified
-// against the auth host, else the browser.
 func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOptions) (*auth.Credential, error) {
 	if cfg.APIKey != "" {
 		return nil, errors.New("TERMA_API_KEY is set — unset it to sign in as a user, or keep using the server key")
@@ -123,13 +84,6 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 	return cred, nil
 }
 
-// storeLogin keeps a new sign-in as the profile's, then ends the session it replaced: a
-// machine keeps one, and storing first means a crash in between leaves the old one live
-// but unused, never the machine signed out. A sign-in that cannot be stored is ended too,
-// so it does not linger on the web. An older terma's sign-ins and the team keys it minted
-// go with it. Another person's sign-in leaves no organization or team chosen behind: the
-// profile is paired with it (applyLogin) before the old session's revoke is waited on, and
-// until then the profile is still the other account's, which every reader refuses.
 func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential) error {
 	replaced, err := auth.SaveCredential(app.dir, cfg.ProfileName, cred)
 	if err != nil {
@@ -137,33 +91,21 @@ func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.C
 		return err
 	}
 	err = app.pairProfile(cfg, cred.Account())
-	// Best-effort: the superseded session may already be dead, often why the user is here.
-	// No process presents its token any more (a refresh rotates only the stored session).
 	if replaced != nil {
 		_ = app.revokeSession(ctx, cfg, replaced)
 	}
 	if err != nil {
 		return err
 	}
-	// After applyLogin: a profile that leaves its server key for a sign-in keeps it no more.
 	app.retireOlderSignIns(ctx, cfg.AuthURL)
 	return nil
 }
 
-// retireOlderSignIns ends and deletes what an older terma signed this machine in with:
-// its per-organization sessions, revoked best-effort with their own tokens, and the team
-// keys it minted with them. A server key a profile was set up with (TERMA_API_KEY) stays.
 func (app *App) retireOlderSignIns(ctx context.Context, authURL string) {
 	app.retireLegacySessions(ctx, authURL)
 	_ = keystore.RetainOnly(app.dir, serverKeyTeams(app.dir))
 }
 
-// retireLegacySessions revokes, best-effort, and deletes the per-organization sessions an
-// older terma signed in: all at once, within one deadline, so an unreachable auth host
-// delays a sign-in by seconds, not seconds per organization. A token goes only to authURL,
-// the auth host this profile is configured for: credentials.json names hosts, and a
-// tampered one must not lead a keychain-held token elsewhere; another environment's
-// sessions are forgotten unrevoked, to expire.
 func (app *App) retireLegacySessions(ctx context.Context, authURL string) {
 	if signIns, err := auth.LegacySignIns(app.dir, true); err == nil {
 		revokeCtx, cancel := context.WithTimeout(ctx, legacyRevokeWait)
@@ -179,10 +121,8 @@ func (app *App) retireLegacySessions(ctx context.Context, authURL string) {
 	_ = auth.ForgetLegacy(app.dir)
 }
 
-// legacyRevokeWait bounds the best-effort revokes of an older terma's sessions.
 const legacyRevokeWait = 5 * time.Second
 
-// serverKeyTeams are the teams whose server key a profile signed in with.
 func serverKeyTeams(dir string) []string {
 	file, err := config.LoadFile(dir)
 	if err != nil {
@@ -197,23 +137,13 @@ func serverKeyTeams(dir string) []string {
 	return teams
 }
 
-// sessionCheck decides, once the auth host has verified a stored credential, whether it
-// may be reused, before anything is recorded; whoami is the host's answer about it. An
-// error refuses the sign-in and stops setup.
 type sessionCheck func(verified *auth.Credential, whoami identityResponse) (bool, error)
 
-// errKeychainLocked is a stored sign-in the system keychain will not give up now: a new one
-// could not replace it, so setup stops before a browser sign-in or a grant is spent.
 var errKeychainLocked = errors.New("the system keychain holding your sign-in is locked or unavailable: unlock it (on macOS over SSH, `security unlock-keychain`) and run `terma setup` again, or pass --insecure-storage to keep credentials in a file")
 
-// reuseStoredSession returns the profile's stored sign-in once the auth host has verified
-// it, and accept, when not nil, takes it; ok false means open the browser. A sign-in the
-// host refuses is forgotten, so it is not tried again; one accept refuses stays stored.
 func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, accept sessionCheck) (*auth.Credential, bool, error) {
 	cred, err := auth.LoadCredential(app.dir, cfg.ProfileName)
 	if secret.IsUnavailable(err) && !config.InsecureStorage(app.dir) {
-		// Its tokens can't be read, so a new sign-in kept in the keychain could not replace
-		// them (saveReplacing): stop before the browser, or a grant, is spent on one.
 		return nil, false, errKeychainLocked
 	}
 	if err != nil || cred.CheckEnvironment(cfg.AuthURL) != nil || cred.RefreshToken == "" {
@@ -232,12 +162,9 @@ func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, acce
 			return nil, false, err
 		}
 	}
-	// Kept where a sign-in would keep it now, so running setup again moves the tokens.
 	if err := auth.Relocate(app.dir); err != nil {
 		return nil, false, err
 	}
-	// Another process may have rotated the pair since it was read: take the stored one. One
-	// that signed in again since replaced this session, which is over: never set up with it.
 	switch stored, err := auth.LoadCredential(app.dir, cfg.ProfileName); {
 	case err != nil:
 		return nil, false, err
@@ -250,15 +177,12 @@ func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, acce
 	if err := app.pairProfile(cfg, verified.Account()); err != nil {
 		return nil, false, err
 	}
-	// A first retirement the keychain or the network cut short is tried again.
 	if auth.HasLegacySignIns(app.dir) {
 		app.retireOlderSignIns(ctx, cfg.AuthURL)
 	}
 	return verified, true, nil
 }
 
-// verifyCredential returns the credential as it now stands: possibly a rotated pair,
-// already stored.
 func (app *App) verifyCredential(ctx context.Context, cfg *config.Config, cred *auth.Credential) (*auth.Credential, identityResponse, error) {
 	client, err := api.New(cfg, api.Options{Version: app.version, Credential: cred})
 	if err != nil {
@@ -271,50 +195,8 @@ func (app *App) verifyCredential(ctx context.Context, cfg *config.Config, cred *
 	return client.Credential(), identity, nil
 }
 
-// errNoOrganization is a sign-in of someone who belongs to no organization yet.
 var errNoOrganization = errors.New("you belong to no Terma organization yet: create or join one in the Terma app, then run `terma setup` again")
 
-// chooseOrganization records the organization setup works in, among the person's: want
-// (--org), else the profile's current one when ask is nil or it is their only one, else
-// their only one, else ask's pick. kept is how many the current one was kept among without
-// asking. Only an organization the person's sign-in lists is ever recorded.
-func (app *App) chooseOrganization(ctx context.Context, cfg *config.Config, cred *auth.Credential, want orgRef, ask orgAsker) (*organization, int, error) {
-	client, err := api.New(cfg, api.Options{Version: app.version, Credential: cred})
-	if err != nil {
-		return nil, 0, err
-	}
-	orgs, err := fetchOrganizations(ctx, client)
-	if err != nil {
-		return nil, 0, fmt.Errorf("list your organizations: %w", err)
-	}
-	if len(orgs) == 0 {
-		return nil, 0, errNoOrganization
-	}
-	current := slices.IndexFunc(orgs, func(o organization) bool { return o.ID == cfg.OrganizationID })
-	var org *organization
-	kept := 0
-	switch {
-	case !want.empty():
-		if org, err = matchOrganization(orgs, want.String()); errors.As(err, new(noMatchError)) {
-			err = fmt.Errorf("%w: %w", errNotYourOrganization, err)
-		}
-	case len(orgs) == 1:
-		org = &orgs[0]
-	case ask != nil:
-		org, err = ask(orgs, cfg.OrganizationID)
-	case current >= 0:
-		org, kept = &orgs[current], len(orgs)
-	default:
-		return nil, 0, fmt.Errorf("you belong to %d organizations: pass --org to choose one", len(orgs))
-	}
-	if err != nil {
-		return nil, 0, err
-	}
-	return org, kept, recordOrganization(app.dir, cfg.ProfileName, cred, org)
-}
-
-// errNotYourOrganization is an --org the person's organizations, as the account service
-// lists them, do not include.
 var errNotYourOrganization = errors.New("not one of your organizations")
 
 func fetchOrganizations(ctx context.Context, client *api.Client) ([]organization, error) {
@@ -329,15 +211,8 @@ func matchOrganization(orgs []organization, query string) (*organization, error)
 	return organizationKind.match(orgs, query)
 }
 
-// errRefreshInDoubt is a session left unrevoked because its refresh token may be spent.
 var errRefreshInDoubt = errors.New("a refresh of this session got no answer, so its refresh token may be spent; it is left to expire")
 
-// revokeSession ends cred's session at the auth host this profile is configured for, the
-// one that issued it: best-effort, and the caller forgets cred whatever the answer. A token
-// a refresh may have spent is never sent: presenting a spent token is reuse, which revokes
-// the whole family. Nor is one to any other host: user-credentials.json names its host,
-// and a tampered one must not lead a keychain-held token elsewhere, so another
-// environment's session is left to expire.
 func (app *App) revokeSession(ctx context.Context, cfg *config.Config, cred *auth.Credential) error {
 	if cred.RefreshToken == "" {
 		return nil
@@ -352,23 +227,17 @@ func (app *App) revokeSession(ctx context.Context, cfg *config.Config, cred *aut
 	return err
 }
 
-// applyLogin records the environment the credential belongs to: hooks and the flushes they
-// start run without TERMA_ENV, and would otherwise resolve to production and hold every
-// event. The login is the profile's credential from then on, not a server key setup stored.
-// It pairs the profile with account, the login's: an organization and team chosen under any
-// other account, or under none, are cleared in the same write.
 func applyLogin(p *config.Profile, cfg *config.Config, account string) {
-	if p.Account != account {
+	if p.Account != account || p.ServerKeySignIn {
 		p.OrganizationID, p.OrganizationName, p.Team, p.TeamName = "", "", "", ""
 	}
 	p.Account = account
 	p.PinEnvironment(cfg.Environment)
-	p.ServerKeySignIn, p.ServerKeyAuthURL = false, ""
+	p.SetServerKeySignIn(false, "")
 }
 
 func waitForBrowserEnter(cmd *cobra.Command) error {
 	fmt.Fprint(cmd.ErrOrStderr(), "Press Enter to open your browser and sign in to Terma (Ctrl-C to cancel): ")
-	// Do not buffer input: queued answers belong to the prompts that follow.
 	var key [1]byte
 	for {
 		n, err := cmd.InOrStdin().Read(key[:])
@@ -382,23 +251,20 @@ func waitForBrowserEnter(cmd *cobra.Command) error {
 }
 
 type identityResponse struct {
-	OrganizationID string `json:"organization_id"`
-	ProjectID      string `json:"project_id"`
-	AuthType       string `json:"auth_type"`
-	UserID         string `json:"user_id"`
-	Email          string `json:"email"`
-	// Permissions are a server key's; nil for a user token.
-	Permissions *keyPermissions `json:"permissions,omitempty"`
+	OrganizationID string          `json:"organization_id"`
+	ProjectID      string          `json:"project_id"`
+	AuthType       string          `json:"auth_type"`
+	UserID         string          `json:"user_id"`
+	Email          string          `json:"email"`
+	Permissions    *keyPermissions `json:"permissions,omitempty"`
 }
 
-// keyPermissions are what a server key may do with its team's data.
 type keyPermissions struct {
 	Read   bool `json:"read"`
 	Write  bool `json:"write"`
 	Ingest bool `json:"ingest"`
 }
 
-// reportCredentialStore says where signing in kept the credentials, as gh does.
 func reportCredentialStore(ui *setupUI, cfg *config.Config, insecure bool) {
 	file := output.TildePath(config.CredentialsPath(cfg.Dir))
 	switch {
@@ -411,10 +277,6 @@ func reportCredentialStore(ui *setupUI, cfg *config.Config, insecure bool) {
 	}
 }
 
-// settleSecrets keeps every secret with the sign-in: a sign-in that fell back to the file
-// records that, so the relay's background writes go straight there rather than wait on a
-// keychain setup could not use, and every other credential and key moves to where
-// secrets now live.
 func (app *App) settleSecrets(ui *setupUI, cfg *config.Config, insecure bool) {
 	if !insecure && auth.StoredInFile(cfg.Dir, cfg.ProfileName) {
 		if err := config.UpdateFile(cfg.Dir, func(f *config.File) { f.InsecureStorage = true }); err != nil {
@@ -425,11 +287,10 @@ func (app *App) settleSecrets(ui *setupUI, cfg *config.Config, insecure bool) {
 		fmt.Fprintf(ui.Detail(), "  could not move the other profiles' credentials: %v\n", err)
 	}
 	if err := keystore.Relocate(cfg.Dir); err != nil {
-		fmt.Fprintf(ui.Detail(), "  could not move the team keys: %v\n", err)
+		fmt.Fprintf(ui.Detail(), "  could not move the project keys: %v\n", err)
 	}
 }
 
-// signedInAs is who the sign-in left this profile as: the email and organization.
 func signedInAs(cfg *config.Config) string {
 	who := "signed in"
 	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
@@ -437,6 +298,22 @@ func signedInAs(cfg *config.Config) string {
 	}
 	if org := cmp.Or(cfg.OrganizationName, cfg.OrganizationID); org != "" {
 		who += " (" + org + ")"
+	}
+	return who
+}
+
+func signedInSummary(cfg *config.Config, disc *setupDiscovery) string {
+	if disc == nil {
+		return signedInAs(cfg)
+	}
+	who := "signed in"
+	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
+		who = cred.UserEmail
+	}
+	if len(disc.orgs) == 1 {
+		if org := cmp.Or(disc.orgs[0].Name, disc.orgs[0].ID); org != "" {
+			who += " (" + org + ")"
+		}
 	}
 	return who
 }

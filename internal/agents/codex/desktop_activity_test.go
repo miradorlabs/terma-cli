@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// Codex's own telemetry reports model calls and turns, so the rollout's usage and
-// task_complete records are skipped and only hosted actions and compactions are read (#95).
 func TestCodexDesktopActivityReadsOnlyWhatCodexDoesNotReport(t *testing.T) {
 	path := sequenceFixture(t, strings.Join([]string{
 		`{"type":"session_meta","payload":{"id":"` + testCodexID + `"}}`,
@@ -47,7 +45,6 @@ func TestCodexDesktopActivityReadsOnlyWhatCodexDoesNotReport(t *testing.T) {
 	}
 }
 
-// A hosted call's JSON input leaves structured; other text, or JSON cut at the bound, as text.
 func TestCodexToolArguments(t *testing.T) {
 	t.Parallel()
 	if got := codexToolArguments(`{"query":"q","limit":3}`); !reflect.DeepEqual(got, map[string]any{"query": "q", "limit": float64(3)}) {

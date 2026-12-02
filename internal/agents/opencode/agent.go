@@ -1,4 +1,3 @@
-// Package opencode integrates OpenCode.
 package opencode
 
 import (
@@ -14,44 +13,57 @@ const (
 	displayName = "OpenCode"
 )
 
-// Agent is OpenCode, whose events come from terma's user-scope plugin; it has no
-// repository-scope hooks.
+const (
+	eventPrompt     = "opencode-prompt"
+	eventIdle       = "opencode-idle"
+	eventSessionEnd = "opencode-session-end"
+)
+
 type Agent struct {
-	// ConfigDir is terma's config directory, which holds the helper scripts.
 	ConfigDir string
 }
 
-// Name is the agent's token.
 func (Agent) Name() string { return name }
 
-// DisplayName is how prose names the agent.
 func (Agent) DisplayName() string { return displayName }
 
-func (Agent) Installed(ctx context.Context) bool { return exporter{}.Detect(ctx).Found }
+func (Agent) Installed(ctx context.Context) bool {
+	if _, old := tooOld(ctx); old {
+		return false
+	}
+	return exporter{}.Detect(ctx).Found
+}
+
+func (Agent) DetectedVersion(ctx context.Context) string { return exporter{}.Detect(ctx).Version }
+
+func (a Agent) Surfaces() []agents.Surface {
+	return []agents.Surface{{Name: name, DisplayName: displayName + " (beta)", Installed: a.Installed}}
+}
 
 func (Agent) Events() map[string]agents.Handler {
-	events := hookrun.Extension{Tool: "opencode"}.Events("opencode")
-	delete(events, "opencode-prompt") // the plugin calls no prompt hook
+	ext := hookrun.Extension{Tool: name}
+	events := ext.Events(name)
+	events[eventPrompt] = ext.VerifyPrompt
+	events[eventIdle] = hookrun.TurnStart
 	return events
 }
 
-func (Agent) FlushAfter() []string { return []string{"opencode-session-end"} }
+func (Agent) FlushAfter() []string { return []string{eventIdle, eventSessionEnd} }
 
-// Harness is how terma configures the agent's exporter.
 func (a Agent) Harness() harness.Harness { return exporter{dir: a.ConfigDir} }
 
-// RefreshMachine rewrites the plugin.
 func (Agent) RefreshMachine() (string, bool, error) { return exporter{}.RefreshPlugin() }
 
-// Coverage is how completely terma supports the agent.
 func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
-	return agents.CapabilitySupport{Level: agents.SupportFull},
-		agents.CapabilitySupport{Level: agents.SupportFull}
+	return agents.CapabilitySupport{Level: agents.SupportFull, Note: "files its write, edit and patch tools change; a file a shell command writes is not recorded"},
+		agents.CapabilitySupport{Level: agents.SupportFull, Note: "model calls with tokens and OpenCode's own cost, replies, tool calls, MCP calls, subagents, prompts and titles ride terma's plugin to the local relay; its hooks claim sessions and report edits. On OpenCode 1 the call that writes a session's title has no tokens or cost"}
 }
 
 var (
+	_ agents.Agent            = Agent{}
 	_ agents.Covered          = Agent{}
 	_ agents.MachineRefresher = Agent{}
 	_ agents.Exporting        = Agent{}
-	_ agents.Agent            = Agent{}
+	_ agents.Surfaced         = Agent{}
+	_ agents.VersionReporter  = Agent{}
 )

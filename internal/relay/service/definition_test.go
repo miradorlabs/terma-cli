@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// The service definitions are valid, run the relay with no idle exit, and are named per config directory.
 func TestDefinitions(t *testing.T) {
 	t.Parallel()
 	env := map[string]string{"TERMA_CONFIG_DIR": "/tmp/a & b", "TERMA_ENV": "dev"}
@@ -32,7 +31,6 @@ func TestDefinitions(t *testing.T) {
 			t.Errorf("unit lacks %q:\n%s", want, unit)
 		}
 	}
-	// The default stops whatever the relay started along with it.
 	if strings.Contains(unit, "KillMode") {
 		t.Errorf("unit sets a KillMode:\n%s", unit)
 	}

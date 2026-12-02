@@ -19,16 +19,6 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// TestAntigravityRealLogin drives the real Antigravity CLI (`agy`) through the hooks `terma
-// setup` writes for it: a conversation of several turns that writes, edits and fails to
-// read a file and runs a shell command, a commit of what it wrote, and a turn cancelled
-// mid-command. agy has no API-key route the suite can supply, so it runs on the
-// developer's own sign-in (TERMA_E2E_AGY_REAL_LOGIN=1) and its own home; setup's hooks,
-// written into the sandbox home, are loaded from the scratch repository's
-// .agents/hooks.json, which agy reads beside the global one. So the global file's
-// location is not exercised here, nor a hook run outside the repository (the unit tests
-// cover that). TERMA_E2E_AGY_CAPTURE names a private folder for the delivered OTLP logs
-// and the hook payloads.
 func TestAntigravityRealLogin(t *testing.T) {
 	track(t)
 	if !Enabled() {
@@ -46,9 +36,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Every hook in the developer's global file runs in these sessions too: terma's own would
-	// record every event twice, against the sandbox's config, and any other would run with
-	// tools approved. Only TERMA_E2E_AGY_GLOBAL_HOOKS=1 runs beside hooks that are not terma's.
 	if b, err := os.ReadFile(filepath.Join(home, ".gemini", "config", "hooks.json")); err == nil {
 		if strings.Contains(string(b), "hook --user antigravity-") {
 			t.Skip("this machine's agy already runs terma's hooks; every event would be recorded twice")
@@ -58,9 +45,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 		}
 	}
 	model := cmp.Or(os.Getenv("TERMA_E2E_AGY_MODEL"), "gemini-3.8-flash-low")
-	// agy keeps its sign-in, and the folders it trusts, in the developer's own settings; the
-	// trust prompt below adds the scratch repository there. The file is put back byte for
-	// byte, after agy has exited (cleanups run last-registered first), and checked.
 	agySettings := filepath.Join(home, ".gemini", "antigravity-cli", "settings.json")
 	original, originalErr := os.ReadFile(agySettings)
 	t.Cleanup(func() {
@@ -81,7 +65,7 @@ func TestAntigravityRealLogin(t *testing.T) {
 
 	sb := New(t, Isolated)
 	sb.SetupAgents = append(sb.SetupAgents, "antigravity")
-	sb.Setup(nil, "--team", sb.ProjectID, "--harness", sb.setupList())
+	sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())
 	sb.Receiver.Reset()
 	written, err := os.ReadFile(filepath.Join(sb.Home, ".gemini", "config", "hooks.json"))
 	if err != nil {
@@ -92,8 +76,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 	}
 	sb.write(".agents/hooks.json", string(written))
 	sb.write(".git/info/exclude", ".agents/\n")
-	// Setup wrapped agy's status line in the sandbox home's settings; the interactive run
-	// below loads that file with --settings, which agy never saves.
 	statusSettings := filepath.Join(sb.Home, ".gemini", "antigravity-cli", "settings.json")
 	if b, err := os.ReadFile(statusSettings); err != nil || !strings.Contains(string(b), "terma hook antigravity-statusline") {
 		t.Fatalf("terma setup wrote no agy status line: %v\n%s", err, b)
@@ -121,7 +103,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
-		// The payloads without the prompt, which agy repeats in every hook as lastUserInput.
 		files, _ := filepath.Glob(filepath.Join(sb.payloadDir(), "*.json"))
 		for _, f := range files {
 			var payload map[string]any
@@ -133,8 +114,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 		}
 	})
 
-	// agy keeps its sign-in under the developer's home; terma, git and the hooks keep to
-	// the sandbox's config, which TERMA_CONFIG_DIR and GIT_CONFIG_GLOBAL name.
 	env := append(sb.termaEnv(), "HOME="+home)
 	for _, key := range []string{"USER", "LOGNAME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"} {
 		if v, ok := os.LookupEnv(key); ok {
@@ -183,9 +162,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 		t.Errorf("commit not stamped with the conversation:\n%s", message)
 	}
 
-	// A cancelled turn: agy 1.5.13 runs no hook after it, neither `agy -p` interrupted
-	// nor Esc in the interactive CLI, though its hooks guide lists Stop's USER_CANCELED.
-	// The turn's hook events wait in the spool for the next turn's flush.
 	completed := len(sb.HookPayloads("antigravity-stop"))
 	if completed < 3 {
 		t.Errorf("want a Stop per completed turn, got %d", completed)
@@ -195,8 +171,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = terminal.Close("/quit", 5*time.Second) })
-	// A new folder asks for trust first; a first start then shows a notice that takes the
-	// keyboard until Esc dismisses it.
 	ready, trust := regexp.MustCompile(`for shortcuts`), regexp.MustCompile(`trust this folder`)
 	for {
 		i, err := terminal.ExpectAny(30*time.Second, ready, trust)
@@ -214,10 +188,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 		_ = terminal.Send("\x1b")
 		time.Sleep(time.Second)
 	}
-	// Cancelled while a command runs: the call that asked for it is in the transcript, and
-	// no hook of its turn reads it, so it is never sent: the next turn's hooks pass it and
-	// count it lost. agy moves a command to the background after five seconds, so the
-	// command takes four.
 	transcript := filepath.Join(home, ".gemini", "antigravity-cli", "brain", conversation, ".system_generated", "logs", "transcript_full.jsonl")
 	prompts, _ := antigravityToolCallPending(transcript, -1)
 	if err := terminal.Type("Run the shell command `sleep 4`, then reply with the word done."); err != nil {
@@ -229,7 +199,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 		if _, pending := antigravityToolCallPending(transcript, prompts); asked.IsZero() && pending {
 			asked = time.Now()
 		}
-		// While the command runs.
 		if !escaped && !asked.IsZero() && time.Since(asked) > time.Second {
 			escaped = terminal.Send("\x1b") == nil
 		}
@@ -252,7 +221,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 		t.Errorf("a cancelled turn's Stop says %q", cancelled)
 	}
 
-	// One more turn: its hooks pass the cancelled turn's call, unsent, and count it lost.
 	_ = terminal.Close("/quit", 10*time.Second)
 	run("Reply with just the word OK. Use no tools.", conversation)
 	checkAntigravityCalls(t, sb, filepath.Join(home, ".gemini", "antigravity-cli", "brain", conversation, ".system_generated", "logs", "transcript_full.jsonl"), conversation)
@@ -288,10 +256,6 @@ func TestAntigravityRealLogin(t *testing.T) {
 	}
 }
 
-// checkAntigravityCalls holds every model call agy's transcript recorded to one
-// terma.model_call, sent once, with the transcript's counts (input with the cache reads),
-// except the cancelled turn's first call: no hook of its turn read it, so it is never sent,
-// and the sandbox's spool counts it lost as turn_ended.
 func checkAntigravityCalls(t *testing.T, sb *Sandbox, transcript, conversation string) {
 	t.Helper()
 	data, err := os.ReadFile(transcript)
@@ -321,7 +285,6 @@ func checkAntigravityCalls(t *testing.T, sb *Sandbox, transcript, conversation s
 			want["step-"+strconv.Itoa(s.Step)] = call{s.Model, strconv.Itoa(s.In + s.Cache), strconv.Itoa(s.Cache), strconv.Itoa(s.Out)}
 		}
 	}
-	// The cancelled turn is the one before the last prompt: its first call follows its prompt.
 	cancelledStep := ""
 	if len(prompts) >= 2 {
 		for _, step := range calls {
@@ -331,7 +294,6 @@ func checkAntigravityCalls(t *testing.T, sb *Sandbox, transcript, conversation s
 			}
 		}
 	}
-	// Every call but the cancelled turn's is expected.
 	expected := len(want)
 	if cancelledStep != "" {
 		expected--
@@ -369,8 +331,6 @@ func checkAntigravityCalls(t *testing.T, sb *Sandbox, transcript, conversation s
 			t.Errorf("%s delivered %d times", id, n)
 		}
 	}
-	// A call's turn is the one begun last at or before its step: each turn begins at the
-	// initialNumSteps of its PreInvocation at invocation 0.
 	starts := antigravityTurnStarts(sb, conversation)
 	for _, l := range sb.Receiver.Logs() {
 		if l.EventName != "terma.model_call" || l.Attrs["session.id"] != conversation {
@@ -413,9 +373,6 @@ func checkAntigravityCalls(t *testing.T, sb *Sandbox, transcript, conversation s
 	}
 }
 
-// antigravityTurnStarts is the first step of each turn of the conversation agy's
-// PreInvocation hooks began: the initialNumSteps of each payload at invocation 0, a payload
-// with no invocationNum included. A payload naming another conversation is not counted.
 func antigravityTurnStarts(sb *Sandbox, conversation string) []int {
 	var starts []int
 	for _, p := range sb.HookPayloads("antigravity-pre-invocation") {
@@ -436,8 +393,6 @@ func antigravityTurnStarts(sb *Sandbox, conversation string) []int {
 	return starts
 }
 
-// antigravityLosses is how many events the sandbox's hooks counted lost for reason, from the
-// spool's losses: one JSON line per loss, {"reason":…,"count":…}.
 func antigravityLosses(sb *Sandbox, reason string) int {
 	files, _ := filepath.Glob(filepath.Join(sb.TermaConfig, "spool", "losses", "*.jsonl"))
 	n := 0
@@ -459,8 +414,6 @@ func antigravityLosses(sb *Sandbox, reason string) int {
 	return n
 }
 
-// checkAntigravitySeat holds the status line to have reported the plan, its quota
-// buckets and the account.
 func checkAntigravitySeat(t *testing.T, sb *Sandbox, conversation string) {
 	t.Helper()
 	quota := sb.Delivered("terma.session.quota", conversation, 30*time.Second)
@@ -478,8 +431,6 @@ func checkAntigravitySeat(t *testing.T, sb *Sandbox, conversation string) {
 	}
 }
 
-// antigravityToolCallPending counts the transcript's prompts and reports whether a prompt
-// after the first `after` of them has a model call that asked for a tool.
 func antigravityToolCallPending(transcript string, after int) (prompts int, pending bool) {
 	data, err := os.ReadFile(transcript)
 	if err != nil {

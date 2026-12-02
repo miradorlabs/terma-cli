@@ -17,10 +17,6 @@ func fmtAny(v any) string {
 	return string(b)
 }
 
-// What the matrix promises for Codex: the route stated per event, the call
-// joined to the hook session by conversation id, and the plan state in the
-// rollout that the Stop hook reads. Missing edit hooks must never count as a
-// passing attribution test: incomplete installations can suppress tool use.
 var (
 	requiredCodexCompleted = []string{"conversation.id", "auth_mode", "model", "app.version",
 		"input_token_count", "output_token_count", "cached_token_count"}
@@ -40,7 +36,6 @@ func forEachCodex(t *testing.T, run func(t *testing.T, b Binary, newest bool)) {
 	}
 }
 
-// summarize renders hook payloads with long strings cut, for a failure message.
 func summarize(payloads []map[string]any) string {
 	var b strings.Builder
 	for i, p := range payloads {
@@ -69,7 +64,6 @@ func codexSubscription(t *testing.T) Route {
 	return RouteSubscription
 }
 
-// TestCodexSubscriptionSession is the matrix's Codex row for a ChatGPT login.
 func TestCodexSubscriptionSession(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, newest bool) {
 		track(t)
@@ -81,7 +75,6 @@ func TestCodexSubscriptionSession(t *testing.T) {
 			t.Errorf("no TERMA_OK in codex output:\n%s", tail(run.Stdout, 2000))
 		}
 
-		// Hooks from the committed .codex/hooks.json, run under the bypass flag.
 		if evs := sb.WaitEvents("terma.session.start", tid, 10*time.Second); len(evs) == 0 {
 			t.Errorf("no terma.session.start for thread %s; spool: %+v\ncodex stderr:\n%s", tid, sb.Spool(), tail(run.Stderr, 2000))
 		} else if evs[0].Attrs["gen_ai.main_agent.name"] != "codex" {
@@ -91,8 +84,6 @@ func TestCodexSubscriptionSession(t *testing.T) {
 			t.Errorf("no terma.session.end for thread %s", tid)
 		}
 
-		// The exporter: conversation start and the completed response, both
-		// naming the credential class.
 		starts, completed := sb.CodexLogs(tid, 30*time.Second)
 		if len(completed) == 0 {
 			t.Fatalf("no response.completed reached the receiver for %s; %d logs total", tid, len(sb.Receiver.Logs()))
@@ -110,21 +101,17 @@ func TestCodexSubscriptionSession(t *testing.T) {
 				t.Errorf("response.completed lacks %s: %v", k, first.Attrs)
 			}
 		}
-		// The docs say "swic"; 0.154.0 emits "Chatgpt". Both mean the ChatGPT login,
-		// and the estimator has to accept both spellings.
 		if am := strings.ToLower(first.Attrs["auth_mode"]); am != "swic" && am != "chatgpt" {
 			t.Errorf("auth_mode = %q on a ChatGPT login", first.Attrs["auth_mode"])
 		}
 		Note("codex/auth_mode", "ChatGPT login reports auth_mode="+first.Attrs["auth_mode"])
 		CheckKeys(t, "codex/response_completed", first.Attrs, newest)
 		CheckKeys(t, "codex/resource", first.Resource, newest)
-		// The agent's exports carry the live key; the spool's delivery, the person's sign-in.
 		if exports := sb.Receiver.Requests(); !slices.ContainsFunc(exports, func(r ExportRequest) bool { return r.Authorization == "Bearer "+liveKey }) ||
 			slices.ContainsFunc(exports, func(r ExportRequest) bool { return !exportAuthorized(r) }) {
 			t.Errorf("exports not authorised with the live key or the person's sign-in: %v", sb.Receiver.Authorizations())
 		}
 
-		// Production collection: the hook must deliver plan evidence itself.
 		quota := sb.Delivered("terma.session.quota", tid, 45*time.Second)
 		if len(quota) == 0 {
 			t.Errorf("Codex Stop delivered no quota evidence for %s; %d Stop payloads; stderr: %s", tid, len(sb.HookPayloads("codex-stop")), tail(run.Stderr, 2000))
@@ -134,7 +121,6 @@ func TestCodexSubscriptionSession(t *testing.T) {
 			CheckKeys(t, "codex/delivered-session-quota", last.Attrs, newest)
 			Note("codex/plan_type", last.Attrs["terma.account.plan_type"])
 		}
-		// Delivery by the background flushes the Stop and SessionEnd hooks start.
 		if d := sb.Delivered("terma.session.start", tid, 45*time.Second); len(d) == 0 {
 			t.Errorf("terma.session.start never delivered for %s", tid)
 		} else if d[0].Resource["mirador.project.id"] != sb.ProjectID || d[0].Attrs["gen_ai.main_agent.name"] != "codex" {
@@ -147,8 +133,6 @@ func TestCodexSubscriptionSession(t *testing.T) {
 	})
 }
 
-// TestCodexEditStampsCommit: a file the agent writes, with apply_patch or through the
-// shell (#55), is attributed on the next commit.
 func TestCodexEditStampsCommit(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, newest bool) {
 		for _, tc := range []struct{ name, how string }{
@@ -168,8 +152,6 @@ func codexEditStampsCommit(t *testing.T, b Binary, newest bool, how string) {
 		"Create a file named hello.txt in the current directory whose entire content is the word hello. "+how+" Then reply with exactly TERMA_OK.",
 		"-s", "workspace-write")
 	tid := run.ThreadID
-	// What this build handed the PostToolUse hook is evidence whether or not
-	// terma understood it.
 	post := sb.HookPayloads("codex-post-tool-use")
 	if len(post) > 0 {
 		CheckKeys(t, "codex/hook-PostToolUse", keysOf(post[0]), newest)
@@ -192,8 +174,6 @@ func codexEditStampsCommit(t *testing.T, b Binary, newest bool, how string) {
 	}
 }
 
-// TestCodexSameCallCommitIsStamped commits in the shell call that writes the file, as
-// Codex often does: the call's PostToolUse comes after the commit, so PreToolUse stamps it.
 func TestCodexSameCallCommitIsStamped(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, newest bool) {
 		for _, tc := range []struct{ name, command string }{
@@ -219,9 +199,6 @@ func TestCodexSameCallCommitIsStamped(t *testing.T) {
 	})
 }
 
-// TestCodexDeclinedWriteClaimsNothing: Codex runs PreToolUse before it asks to run a call,
-// and the developer declines. The call never runs, so the developer's own commit of the file
-// it named is not stamped. Offline: a fixture model, and an app-server client that declines.
 func TestCodexDeclinedWriteClaimsNothing(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -232,7 +209,7 @@ func TestCodexDeclinedWriteClaimsNothing(t *testing.T) {
 		t.Cleanup(provider.Close)
 		app := sb.StartAppServer(b, "terma-e2e", provider.URL)
 		params := threadParams(sb.Repo, true)
-		params["approvalPolicy"] = "untrusted" // a write asks first
+		params["approvalPolicy"] = "untrusted"
 		th, _ := app.call("thread/start", params)["thread"].(map[string]any)
 		thread, _ := th["id"].(string)
 		app.Turn(thread, "Do the task.")
@@ -254,7 +231,6 @@ func TestCodexDeclinedWriteClaimsNothing(t *testing.T) {
 	})
 }
 
-// TestCodexAPIKey is the API route: auth_mode says so. Needs OPENAI_API_KEY.
 func TestCodexAPIKey(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, newest bool) {
 		track(t)
@@ -284,7 +260,6 @@ func TestCodexAPIKey(t *testing.T) {
 			if a["terma.evidence.source"] != "codex_rollout" || quota[len(quota)-1].Resource["mirador.project.id"] != sb.ProjectID {
 				t.Errorf("API quota source/project: %v", a)
 			}
-			// API routes may omit quota or explicitly report null. Neither is zero.
 			switch a["terma.evidence.status"] {
 			case "present", "unavailable", "not_ready":
 			default:

@@ -16,8 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-// retireStore is a store with one manifest touched at touched and a lock file created at
-// locked, its root returned too.
 func retireStore(t *testing.T, touched, locked time.Time) (*Store, string) {
 	t.Helper()
 	root := t.TempDir()
@@ -41,7 +39,6 @@ func storeGone(t *testing.T, s *Store) bool {
 	return errors.Is(err, fs.ErrNotExist)
 }
 
-// A store whose every record is past the cutoff, created before it and held by no one goes.
 func TestRetireRemovesAnEmptyOldUnheldStore(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -57,7 +54,6 @@ func TestRetireRemovesAnEmptyOldUnheldStore(t *testing.T) {
 	}
 }
 
-// A record touched after the cutoff keeps the store and itself.
 func TestRetireKeepsAStoreTouchedAfterTheCutoff(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -79,7 +75,6 @@ func TestRetireKeepsAStoreTouchedAfterTheCutoff(t *testing.T) {
 	}
 }
 
-// A store created after the cutoff stays even once empty: a hook may have just made it.
 func TestRetireKeepsANewEmptyStore(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -94,7 +89,6 @@ func TestRetireKeepsANewEmptyStore(t *testing.T) {
 	}
 }
 
-// With another holder on the lock, Retire changes nothing, not even an old record.
 func TestRetireGivesUpWhileTheStoreIsHeld(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -115,7 +109,6 @@ func TestRetireGivesUpWhileTheStoreIsHeld(t *testing.T) {
 	}
 }
 
-// A store nothing created is left uncreated.
 func TestRetireCreatesNothing(t *testing.T) {
 	t.Parallel()
 	s := Open(filepath.Join(t.TempDir(), "store"))
@@ -134,11 +127,6 @@ func sessionIDs(ms []Manifest) []string {
 	return ids
 }
 
-// Writers recording sessions and a loop retiring the store whenever it empties never lose
-// a record the cutoff did not reach, and never hold the store lock twice at once. Each
-// writer takes the lock through its own open file, which is how separate processes
-// contend: flock and LockFileEx exclude per open file. TERMA_RETIRE_STRESS sets the
-// duration (default 300ms).
 func TestRetireRacingWritersLosesNothing(t *testing.T) {
 	t.Parallel()
 	run := 300 * time.Millisecond
@@ -149,10 +137,6 @@ func TestRetireRacingWritersLosesNothing(t *testing.T) {
 		}
 		run = d
 	}
-	// A record is old to Retire once lag has passed; a writer reads its record back well
-	// within that, so a read that misses it is a loss, not an aging. Writers work in
-	// bursts with quiet gaps longer than lag, so the store empties and goes between them,
-	// and each burst races a removal.
 	const lag = 20 * time.Millisecond
 	const burst, quiet = 40 * time.Millisecond, 30 * time.Millisecond
 	const writers = 8
@@ -173,12 +157,11 @@ func TestRetireRacingWritersLosesNothing(t *testing.T) {
 		removed   atomic.Int32
 		cutoffMax atomic.Int64
 	)
-	// hold takes the store lock as a writer would and proves no one else has it.
 	hold := func(s *Store) error {
 		unlock, held := s.acquire()
 		defer unlock()
 		if !held {
-			return nil // the store was being removed; the next writer recreates it
+			return nil
 		}
 		f, err := os.OpenFile(marker, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {

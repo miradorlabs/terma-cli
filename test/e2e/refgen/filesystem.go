@@ -9,21 +9,8 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// The filesystem section: each platform's files profile of a build (the probe "filesystem",
-// test/e2e/filetrace.go), from the profile rows of its Test…ProfileFiles scenarios, by
-// platform. A files profile is a scenario of its own, traced on its own machine (Linux under
-// strace, macOS under eslogger), so its row is never merged into the build's first turn; each
-// platform's is kept whichever platform the rest of the snapshot was read on. Its paths are
-// normalized when the scenario records them; here only the run's literals the profile names
-// are replaced again, not the volatile patterns, which would take a listener's fixed port for
-// the run's. Each command's parents, role and purpose are published as the trace has them, its
-// parents' literals replaced as the exec list's keys are, so each still names one of them.
-
-// isFilesScenario reports a files profile's row.
 func isFilesScenario(p e2e.Profile) bool { return strings.HasSuffix(p.Scenario, "ProfileFiles") }
 
-// deriveFilesystem fills s's filesystem section from the night's files profiles of the build:
-// each platform's whole one over a failed one.
 func (n night) deriveFilesystem(s *Snapshot, id buildID) {
 	failed := map[string]bool{}
 	for _, p := range n.profiles {
@@ -38,8 +25,6 @@ func (n night) deriveFilesystem(s *Snapshot, id buildID) {
 		if json.Unmarshal(raw, &probe) != nil {
 			continue
 		}
-		// A trace its tracer lost events of (Endpoint Security drops what a slow client has not
-		// read) is no evidence of what the build did not do: the section keeps the last one.
 		if dropped, _ := probe["dropped"].(map[string]any); dropped["lost"] != nil {
 			continue
 		}
@@ -58,7 +43,6 @@ func (n night) deriveFilesystem(s *Snapshot, id buildID) {
 	}
 }
 
-// literalsReplaced is v with the run's literals that p names in their placeholders.
 func literalsReplaced(v any, p e2e.Profile) any {
 	lits := make([]string, 0, len(p.Placeholders))
 	for lit := range p.Placeholders {
@@ -82,8 +66,6 @@ func literalsReplaced(v any, p e2e.Profile) any {
 	})
 }
 
-// mergeFilesystem is the filesystem section with tonight's platforms over old's: a night that
-// traced on one platform keeps another's from before.
 func mergeFilesystem(old, tonight any) any {
 	o, _ := old.(map[string]any)
 	t, _ := tonight.(map[string]any)
@@ -100,17 +82,12 @@ func mergeFilesystem(old, tonight any) any {
 	return out
 }
 
-// fsParts are the parts of a files profile whose keys a run can miss.
 var fsParts = []struct{ name, under string }{
 	{"paths", ""}, {"exec", ""}, {"listening", "sockets"}, {"connections", "sockets"}, {"unix", "sockets"},
 }
 
-// markUnobservedFilesystem says, of each build's files profile on each platform, the paths,
-// commands and sockets builds before and after it have there and its run did not: what a run
-// does only sometimes (a cache it found fresh, a cleanup it skipped), not what the build stopped
-// doing. A diff takes them for not observed.
 func markUnobservedFilesystem(versions []string, byVersion map[string]*Snapshot) {
-	type keys = map[string]map[string]bool // part → keys
+	type keys = map[string]map[string]bool
 	partOf := func(probe map[string]any, name, under string) map[string]any {
 		m := probe
 		if under != "" {

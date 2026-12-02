@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// routing.ValidAccount duplicates auth.ValidAccountKey's length/hex check to keep
-// keychain dependencies out of routing; pin exact parity across edge cases.
 func TestValidAccountMatchesAuthAccountKey(t *testing.T) {
 	t.Parallel()
 	cases := []string{

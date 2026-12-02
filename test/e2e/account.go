@@ -16,77 +16,51 @@ import (
 	"time"
 )
 
-// Account stands in for Terma's account service and API gateway where `terma setup`
-// and the relay need them: a developer signed in with a user session (/v1/whoami, which
-// names no organization) and the organizations, teams and policies it reads. The relay
-// and the spool send with that session's access token (accountToken).
 type Account struct {
-	srv   *httptest.Server
-	token string
-	// withholdContent is the team's collection policy: no prompts, no tool content.
-	withholdContent atomic.Bool
-	mu              sync.Mutex
-	// desktopRefresh is Terma Desktop's refresh token, which /v1/auth/user/delegate rotates;
-	// delegated are its unredeemed codes, each bound to the CLI's challenge, and delegations
-	// counts its calls.
-	desktopRefresh string
-	delegated      map[string]delegatedCode
-	delegations    atomic.Int32
-	// issued are the refresh tokens of the CLI sessions delegated codes signed in, and
-	// revoked those ended at /v1/auth/user/revoke.
-	issued  map[string]bool
-	revoked []string
-	// refuseDelegation, when set, is the error.reason delegate refuses the desktop's
-	// session with: NOT_DELEGABLE.
-	refuseDelegation string
+	srv                            *httptest.Server
+	token                          string
+	withholdPrompts, withholdTools atomic.Bool
+	mu                             sync.Mutex
+	desktopRefresh                 string
+	delegated                      map[string]delegatedCode
+	delegations                    atomic.Int32
+	issued                         map[string]bool
+	revoked                        []string
+	refuseDelegation               string
 }
 
-// delegatedCode is a code the delegate endpoint made for a CLI's challenge and label, the
-// n-th delegation.
 type delegatedCode struct {
 	challenge, label string
 	n                int32
 }
 
-// accountOrg is the organization the fake account signs the developer in to, and
-// accountUser the developer it signs in.
 const (
-	accountOrg  = "11111111-1111-4111-8111-111111111111"
-	accountUser = "22222222-2222-4222-8222-222222222222"
-	// desktopSession is the Terma Desktop session that delegates, the family of every
-	// session it delegates.
-	desktopSession = "33333333-3333-4333-8333-333333333333"
+	accountOrg      = "11111111-1111-4111-8111-111111111111"
+	accountUser     = "22222222-2222-4222-8222-222222222222"
+	otherOrg        = "33333333-3333-4333-8333-333333333333"
+	otherOrgProject = "proj_other_org"
+	desktopSession  = "33333333-3333-4333-8333-333333333333"
 )
 
-// The shapes of the auth host's user-session secrets: an access token, a refresh token and
-// a delegated code. Joined at run time: the org's secrets scanner reads test files.
 var (
 	userAccessPrefix  = "ter" + "_usr_"
 	userRefreshPrefix = "mir" + "_urf_"
 	userCodePrefix    = "mir" + "_ucd_"
 )
 
-// secretLike is a fake secret of a shape: prefix and n as 32 hex digits.
 func secretLike(prefix string, n int32) string { return fmt.Sprintf("%s%032x", prefix, n) }
 
-// accountToken is the signed-in person's access token, which SignIn seeds and a delegated
-// code signs in with: the bearer the relay, the spool's delivery and the heartbeat send
-// with on a person's profile. accountInstallation is the installation id a sign-in made.
 var accountToken = secretLike(userAccessPrefix, 1)
 
 const accountInstallation = "44444444-4444-4444-8444-444444444444"
 
-// personBearer is the Authorization a person's profile sends to the ingest with.
 func personBearer() string { return "Bearer " + accountToken }
 
-// accountKey is the account a person's queued parts are bound to: sha256 of the auth
-// host and the user, as auth.AccountKey makes it.
 func (a *Account) accountKey() string {
 	sum := sha256.Sum256([]byte(a.srv.URL + "\n" + accountUser))
 	return hex.EncodeToString(sum[:])[:16]
 }
 
-// StartAccount serves the fake account service until the test ends.
 func (sb *Sandbox) StartAccount() *Account {
 	if sb.account != nil {
 		return sb.account
@@ -94,7 +68,6 @@ func (sb *Sandbox) StartAccount() *Account {
 	a := &Account{token: accountToken, desktopRefresh: secretLike(userRefreshPrefix, 0xde5c0),
 		delegated: map[string]delegatedCode{}, issued: map[string]bool{}}
 	a.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The sign-in endpoints take no bearer: the body is the credential.
 		switch r.URL.Path {
 		case "/v1/auth/user/delegate":
 			a.serveDelegate(w, r)
@@ -113,12 +86,18 @@ func (sb *Sandbox) StartAccount() *Account {
 		}
 		switch r.URL.Path {
 		case "/v1/whoami":
-			// A user session belongs to no organization.
 			_ = json.NewEncoder(w).Encode(map[string]any{"organization_id": "", "auth_type": "user_token", "user_id": accountUser, "email": "live@terma.test"})
 		case "/v1/organizations":
-			_ = json.NewEncoder(w).Encode(map[string]any{"organizations": []map[string]any{{"id": accountOrg, "name": "Live", "role": "admin", "type": "shared"}}})
+			orgs := []map[string]any{{"id": accountOrg, "name": "Live", "role": "admin", "type": "shared"}}
+			if len(sb.OtherOrganization) > 0 {
+				orgs = append(orgs, map[string]any{"id": otherOrg, "name": "Elsewhere", "role": "member", "type": "shared"})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"organizations": orgs})
 		case "/v1/projects":
-			// A user token reads every organization's teams, so it must name one.
+			if org := r.URL.Query().Get("organization_id"); org == otherOrg && len(sb.OtherOrganization) > 0 {
+				_ = json.NewEncoder(w).Encode(map[string]any{"projects": []map[string]any{{"id": otherOrgProject, "name": "Elsewhere", "organization_id": otherOrg}}})
+				return
+			}
 			if r.URL.Query().Get("organization_id") != accountOrg {
 				writeAuthError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "", "organization_id is required with a user token")
 				return
@@ -132,11 +111,12 @@ func (sb *Sandbox) StartAccount() *Account {
 				http.Error(w, "missing policy project_id", http.StatusBadRequest)
 				return
 			}
-			withhold := a.withholdContent.Load()
-			repos, _ := json.Marshal(append([]string{}, sb.Repositories...))
-			// git_hooks on: the scenarios commit by hand and expect the trailer, which only
-			// the hooks terma installs in the repository can add.
-			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, withhold, withhold)
+			list := sb.Repositories
+			if r.URL.Query().Get("project_id") == otherOrgProject {
+				list = sb.OtherOrganization
+			}
+			repos, _ := json.Marshal(append([]string{}, list...))
+			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, a.withholdPrompts.Load(), a.withholdTools.Load())
 		default:
 			http.NotFound(w, r)
 		}
@@ -148,11 +128,6 @@ func (sb *Sandbox) StartAccount() *Account {
 	return a
 }
 
-// SignIn signs the developer in to the fake account under profile: the user session
-// `terma setup` would have stored in user-credentials.json (tokens in the file, as
-// --insecure-storage keeps them), the installation id signing in made, and the
-// organization setup chose, in config.json, with the account's hosts, so launchd/systemd
-// relays (which do not inherit ExtraEnv) load the same scoped policy and login.
 func (sb *Sandbox) SignIn(profile string) {
 	a := sb.account
 	if installation := filepath.Join(sb.TermaConfig, "installation-id"); !fileExists(installation) {
@@ -191,7 +166,6 @@ func (sb *Sandbox) SignIn(profile string) {
 	sb.writeAbs(path, string(data))
 }
 
-// editProfile changes profile's entry in config.json.
 func (sb *Sandbox) editProfile(profile string, edit func(map[string]any)) {
 	sb.T.Helper()
 	path := filepath.Join(sb.TermaConfig, "config.json")
@@ -212,9 +186,6 @@ func (sb *Sandbox) editProfile(profile string, edit func(map[string]any)) {
 	sb.writeAbs(path, string(data))
 }
 
-// profileLane is the lane a hook running under profile claims a session in
-// (claim.Claim.Account): no person's under a server key, else the account the profile
-// was chosen under.
 func (sb *Sandbox) profileLane(profile string) string {
 	sb.T.Helper()
 	data, err := os.ReadFile(filepath.Join(sb.TermaConfig, "config.json"))
@@ -240,7 +211,6 @@ func (sb *Sandbox) profileLane(profile string) string {
 	return p.Account
 }
 
-// profileOrganization is the organization config.json records for profile.
 func (sb *Sandbox) profileOrganization(profile string) string {
 	sb.T.Helper()
 	data, err := os.ReadFile(filepath.Join(sb.TermaConfig, "config.json"))
@@ -258,9 +228,6 @@ func (sb *Sandbox) profileOrganization(profile string) string {
 	return file.Profiles[profile].OrganizationID
 }
 
-// The auth gateway's answers, as mirador-platform's gateways/auth/spec/openapi.yaml has
-// them: the user a sign-in is for (a user session has no organization), and an error,
-// {"error":{"code","reason","message"}}, its reason only where the spec gives one.
 var accountUserInfo = map[string]string{"id": accountUser, "email": "live@terma.test"}
 
 func writeAuthError(w http.ResponseWriter, status int, code, reason, message string) {
@@ -273,18 +240,12 @@ func writeAuthError(w http.ResponseWriter, status int, code, reason, message str
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": body})
 }
 
-// RefuseDelegation makes delegate refuse the desktop's session with reason (403
-// PERMISSION_DENIED), "" to delegate again.
 func (a *Account) RefuseDelegation(reason string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.refuseDelegation = reason
 }
 
-// serveDelegate is the platform's POST /v1/auth/user/delegate, as Terma Desktop calls it:
-// its user session's refresh token rotates and a 60-second single-use code is bound to the
-// CLI's challenge. A challenge that is not 43 characters is 400, a refresh token that is
-// not the desktop's live one 401, and a session that may not delegate 403 NOT_DELEGABLE.
 func (a *Account) serveDelegate(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		RefreshToken  string `json:"refresh_token"`
@@ -316,11 +277,6 @@ func (a *Account) serveDelegate(w http.ResponseWriter, r *http.Request) {
 		"code": code, "code_expires_in": 60})
 }
 
-// serveDelegatedExchange is POST /v1/auth/user/token for a delegated code: redeemed once,
-// with redirect_port 0, the installation's id and the verifier of the challenge it was made
-// for, it signs in a session of its own in the desktop session's family. It answers only a
-// code's exchange: for a refresh it answers nothing and returns false, so a refresh is
-// refused as before.
 func (a *Account) serveDelegatedExchange(w http.ResponseWriter, r *http.Request) bool {
 	var body struct {
 		GrantType      string `json:"grant_type"`
@@ -338,8 +294,6 @@ func (a *Account) serveDelegatedExchange(w http.ResponseWriter, r *http.Request)
 	delete(a.delegated, body.Code)
 	a.mu.Unlock()
 	sum := sha256.Sum256([]byte(body.CodeVerifier))
-	// Every failed redemption is the auth gateway's one 401, whatever the account service
-	// refused it for.
 	if body.InstallationID == "" {
 		writeAuthError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "", "installation_id is required")
 		return true
@@ -360,8 +314,6 @@ func (a *Account) serveDelegatedExchange(w http.ResponseWriter, r *http.Request)
 	return true
 }
 
-// serveRevoke is POST /v1/auth/user/revoke: the refresh token in the body names the
-// session it ends, and every answer is 200.
 func (a *Account) serveRevoke(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		RefreshToken string `json:"refresh_token"`
@@ -373,8 +325,6 @@ func (a *Account) serveRevoke(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"enforcement": "ENFORCED"})
 }
 
-// RevokedDelegated is how many sessions delegated codes signed in were revoked, and how
-// many revokes named anything else.
 func (a *Account) RevokedDelegated() (delegated, other int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -388,8 +338,6 @@ func (a *Account) RevokedDelegated() (delegated, other int) {
 	return delegated, other
 }
 
-// Delegate is what Terma Desktop does with the CLI's challenge: it trades its own refresh
-// token for a rotated pair and a code, and returns the code.
 func (a *Account) Delegate(challenge, label string) (string, error) {
 	a.mu.Lock()
 	refresh := a.desktopRefresh

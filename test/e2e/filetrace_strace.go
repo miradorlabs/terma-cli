@@ -19,21 +19,8 @@ import (
 	"time"
 )
 
-// Tracing on Linux: the harness runs under strace, which follows every process and thread it
-// starts (-f) and writes one line a system call to a file: the time (-ttt), the path of each
-// descriptor and socket's addresses (-yy), strings up to 512 bytes (-s 512; file names are
-// never cut). ParseStrace reads that file into TraceEvents. strace needs no root: it traces its
-// own children. In a container, ptrace must be allowed (Docker's default seccomp profile allows
-// it on current kernels; the machine job runs unconfined and with SYS_PTRACE).
-
-// straceSyscalls are the calls traced: every call that names a file, every process and network
-// call, and reads (to tell a decoy read from one only opened).
 const straceSyscalls = "%file,%process,%network,read,pread64,readv,fchdir"
 
-// straceArgs are strace's options for a trace written to out. -q, not -qq: -qq also drops the
-// `+++ exited with N +++` lines, and exitWatch reads the traced command's status from them when
-// strace is stopped while something it started still runs. -I2: strace running a command into a
-// file ignores SIGTERM by default (-I3), and runStrace stops it with one.
 func straceArgs(out string) []string {
 	return []string{"-f", "-q", "-I2", "-ttt", "-yy", "-s", "512", "--pidns-translation", "-e", "signal=none", "-e", "trace=" + straceSyscalls, "-o", out}
 }
@@ -43,8 +30,6 @@ var (
 	straceWhy  string
 )
 
-// straceAvailable is why this machine cannot trace with strace, "" where it can: Linux, strace
-// installed, and ptrace allowed.
 func straceAvailable() string {
 	straceOnce.Do(func() {
 		path, err := exec.LookPath("strace")
@@ -62,11 +47,6 @@ func straceAvailable() string {
 	return straceWhy
 }
 
-// runStrace runs cmd under strace and returns what it printed and the events of its trace;
-// root is the traced command's process. strace -f waits for every process it follows, and a
-// hook leaves terma's relay running: settle after the command's own process exits, strace is
-// stopped (it detaches what still runs, and writes out what it holds), and the command's exit
-// status is read from the trace. TERMA_E2E_TRACE_DIR keeps each raw trace there.
 func runStrace(t *testing.T, cmd *exec.Cmd, settle time.Duration) (out []byte, events []TraceEvent, root int, err error) {
 	t.Helper()
 	strace, lerr := exec.LookPath("strace")
@@ -75,7 +55,7 @@ func runStrace(t *testing.T, cmd *exec.Cmd, settle time.Duration) (out []byte, e
 	}
 	dir := t.TempDir()
 	if keep := os.Getenv("TERMA_E2E_TRACE_DIR"); keep != "" {
-		dir, _ = filepath.Abs(keep) // the traced command runs in its repository
+		dir, _ = filepath.Abs(keep)
 		_ = os.MkdirAll(dir, 0o755)
 	}
 	file := filepath.Join(dir, strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())+".strace")
@@ -95,7 +75,6 @@ wait:
 	for {
 		select {
 		case werr = <-waited:
-			// strace ended by itself: everything it followed exited.
 			ended = true
 			break wait
 		case <-time.After(200 * time.Millisecond):
@@ -134,7 +113,6 @@ wait:
 	return buf.Bytes(), events, root, err
 }
 
-// firstChild is the first process pid started, 0 while it has none.
 func firstChild(pid int) int {
 	tasks, _ := filepath.Glob(fmt.Sprintf("/proc/%d/task/*/children", pid))
 	for _, task := range tasks {
@@ -147,21 +125,17 @@ func firstChild(pid int) int {
 	return 0
 }
 
-// running reports a process that has not exited: there, and no zombie.
 func running(pid int) bool {
 	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
 		return false
 	}
-	// pid (comm) state …: the state follows the command's closing parenthesis.
 	i := strings.LastIndexByte(string(data), ')')
 	return i < 0 || i+2 >= len(data) || data[i+2] != 'Z' && data[i+2] != 'X'
 }
 
-// rootExit matches the first process's end in a trace.
 var rootExit = regexp.MustCompile(`(?m)^(\d+)\s+\d+\.\d+\s+\+\+\+ (?:exited with (\d+)|killed by (\w+))`)
 
-// exitWatch reads a growing trace for its first process's end.
 type exitWatch struct {
 	file  string
 	off   int64
@@ -169,7 +143,6 @@ type exitWatch struct {
 	tail  string
 }
 
-// status is how the trace's first process ended, -1 while it runs; an error where it failed.
 func (w *exitWatch) status() (int, error) {
 	f, err := os.Open(w.file)
 	if err != nil {
@@ -207,12 +180,8 @@ func (w *exitWatch) status() (int, error) {
 	return -1, nil
 }
 
-// straceLine is a line of strace -f -ttt: the process, the time, and the call.
 var straceLine = regexp.MustCompile(`^(\d+)\s+(\d+\.\d+)\s+(.*)$`)
 
-// ParseStrace reads a trace strace -f -ttt -yy wrote into events, and the first process's id
-// (the traced command's). A call another process interrupted (<unfinished ...>) is read whole
-// where it resumes, at the time it started.
 func ParseStrace(r io.Reader) ([]TraceEvent, int) {
 	type pending struct {
 		at   time.Time
@@ -257,7 +226,6 @@ func ParseStrace(r io.Reader) ([]TraceEvent, int) {
 	return events, root
 }
 
-// epochTime is strace's -ttt seconds.micros as a time.
 func epochTime(s string) time.Time {
 	sec, frac, _ := strings.Cut(s, ".")
 	secs, _ := strconv.ParseInt(sec, 10, 64)
@@ -266,19 +234,13 @@ func epochTime(s string) time.Time {
 	return time.Unix(secs, nanos).UTC()
 }
 
-// straceParser keeps what a trace says across lines: each process's working directory, and
-// which sockets were bound to any port.
 type straceParser struct {
 	cwd       map[int]string
-	ephemeral map[string]bool // pid/fd
-	// fds are the paths of the descriptors each process's calls named, by its thread group (a
-	// thread's process): a path through /proc/self/fd/N names N's. A forked process starts
-	// with its parent's.
-	fds  map[int]map[int]string
-	tgid map[int]int
+	ephemeral map[string]bool
+	fds       map[int]map[int]string
+	tgid      map[int]int
 }
 
-// group is the process a thread belongs to.
 func (p *straceParser) group(pid int) int {
 	if g, ok := p.tgid[pid]; ok {
 		return g
@@ -286,10 +248,8 @@ func (p *straceParser) group(pid int) int {
 	return pid
 }
 
-// fdArg is a descriptor -yy names a file's path: "15</repo>".
 var fdArg = regexp.MustCompile(`(?:^|[(, ])(\d+)</([^<>"]*)>`)
 
-// noteFDs keeps the paths of the descriptors a call names.
 func (p *straceParser) noteFDs(pid int, text string) {
 	for _, m := range fdArg.FindAllStringSubmatch(text, -1) {
 		n, _ := strconv.Atoi(m[1])
@@ -301,14 +261,10 @@ func (p *straceParser) noteFDs(pid int, text string) {
 	}
 }
 
-// procFD is a path through a descriptor: /proc/self/fd/15/notes.txt.
 var procFD = regexp.MustCompile(`^/(?:proc/(?:self|\d+)|dev)/fd/(\d+)(/.*)?$`)
 
-// pidnsRE is the process id --pidns-translation adds of a child in another PID namespace.
 var pidnsRE = regexp.MustCompile(`/\* (\d+) in strace's PID NS \*/`)
 
-// throughFD is path with a descriptor's folder in place of /proc/self/fd/N, where the trace
-// named N's path.
 func (p *straceParser) throughFD(pid int, path string) string {
 	m := procFD.FindStringSubmatch(path)
 	if m == nil || m[2] == "" {
@@ -322,7 +278,6 @@ func (p *straceParser) throughFD(pid int, path string) string {
 	return filepath.Join(dir, m[2])
 }
 
-// straceCall is one system call: its name, arguments as printed, and what it returned.
 type straceCall struct {
 	name string
 	args []string
@@ -353,9 +308,6 @@ func parseStraceCall(text string) (straceCall, bool) {
 	return c, true
 }
 
-// splitArgs splits a call's arguments at its top-level commas, to its closing parenthesis,
-// and returns where that is (-1 where there is none). Strings, structures, lists and the
-// paths -yy prints in angle brackets are each one argument.
 func splitArgs(s string) ([]string, int) {
 	var args []string
 	depth, start := 0, 0
@@ -380,7 +332,7 @@ func splitArgs(s string) ([]string, int) {
 			depth++
 		case '>':
 			if i > 0 && (s[i-1] == '=' || s[i-1] == '-') {
-				continue // "[28 => 16]", "a->b"
+				continue
 			}
 			depth--
 		case ']', '}':
@@ -403,8 +355,6 @@ func splitArgs(s string) ([]string, int) {
 	return args, -1
 }
 
-// truncated is a string strace cut at its -s length, ended at its last whole line (or word)
-// and marked: where the cut falls moves with the run's own values (a path's length) before it.
 func truncated(v string) string {
 	if i := strings.LastIndexByte(v, '\n'); i > 0 {
 		return v[:i] + "\n…"
@@ -415,7 +365,6 @@ func truncated(v string) string {
 	return v + "…"
 }
 
-// unquote is a string argument's value: "" where it is no string.
 func unquote(arg string) (string, bool) {
 	arg, cut := strings.CutSuffix(arg, "...")
 	if !strings.HasPrefix(arg, `"`) && !strings.HasPrefix(arg, `@"`) {
@@ -436,7 +385,6 @@ func unquote(arg string) (string, bool) {
 	return v, true
 }
 
-// cUnescape decodes strace's escapes: \n \t \" \\, \xNN and octal \NNN.
 func cUnescape(s string) []byte {
 	out := make([]byte, 0, len(s))
 	for i := 0; i < len(s); i++ {
@@ -482,8 +430,6 @@ func cUnescape(s string) []byte {
 	return out
 }
 
-// annotation is what -yy printed of a descriptor in angle brackets ("3</etc/hosts>",
-// "AT_FDCWD</repo>", "5<TCP:[127.0.0.1:80]>"), without a device's own annotation.
 func annotation(arg string) string {
 	i := strings.IndexByte(arg, '<')
 	if i < 0 || !strings.HasSuffix(arg, ">") {
@@ -499,7 +445,6 @@ func annotation(arg string) string {
 	return v
 }
 
-// fdNumber is a descriptor argument's number, -1 for AT_FDCWD or none.
 func fdNumber(arg string) int {
 	n, err := strconv.Atoi(strings.SplitN(arg, "<", 2)[0])
 	if err != nil {
@@ -508,8 +453,6 @@ func fdNumber(arg string) int {
 	return n
 }
 
-// resolve is a path argument made absolute against its directory descriptor (or the
-// process's working directory), "" where the call names a descriptor alone.
 func (p *straceParser) resolve(pid int, dirArg, pathArg string) string {
 	path, ok := unquote(pathArg)
 	if !ok || path == "" {
@@ -536,8 +479,6 @@ func (p *straceParser) resolve(pid int, dirArg, pathArg string) string {
 	return filepath.Join(base, path)
 }
 
-// pathCalls are the file calls by where their directory descriptor and path are: -1 for no
-// directory, and the kind of event each is.
 var pathCalls = map[string]struct {
 	dir, path int
 	kind      string
@@ -553,7 +494,6 @@ var pathCalls = map[string]struct {
 	"mknod": {-1, 0, "mkdir"}, "mknodat": {0, 1, "mkdir"}, "inotify_add_watch": {-1, 1, "watch"},
 }
 
-// call is the events one call makes.
 func (p *straceParser) call(pid int, at time.Time, text string) []TraceEvent {
 	c, ok := parseStraceCall(text)
 	if !ok {
@@ -636,7 +576,6 @@ func (p *straceParser) call(pid int, at time.Time, text string) []TraceEvent {
 		}
 		ev.Kind, ev.Path = "read", path
 	case "clone", "clone3", "fork", "vfork":
-		// A child in a new PID namespace (a sandbox's) has its own number there: strace says ours.
 		ret := c.ret
 		if m := pidnsRE.FindStringSubmatch(ret); m != nil {
 			ret = m[1]
@@ -675,7 +614,6 @@ func (p *straceParser) call(pid int, at time.Time, text string) []TraceEvent {
 		ev.Sock = &TraceSocket{Proto: proto, Host: host, Port: port,
 			Ephemeral: p.ephemeral[strconv.Itoa(pid)+"/"+strconv.Itoa(fdNumber(arg(0)))] || port >= 32768}
 	case "sendto", "sendmsg", "sendmmsg":
-		// A query to a resolver: the name it asks for.
 		_, _, peer := socketAnnotation(annotation(arg(0)))
 		_, port := splitHostPort(peer)
 		if sock := p.sockaddr(arg(0), arg(4)); sock != nil && c.name == "sendto" {
@@ -710,7 +648,6 @@ func (p *straceParser) call(pid int, at time.Time, text string) []TraceEvent {
 	return []TraceEvent{ev}
 }
 
-// parseList is a list of strings as strace prints one: ["git", "status"].
 func parseList(arg string) []string {
 	arg = strings.TrimSpace(arg)
 	if !strings.HasPrefix(arg, "[") || !strings.HasSuffix(arg, "]") {
@@ -736,7 +673,6 @@ var (
 	sendData = regexp.MustCompile(`^sendto\([^,]+, "((?:[^"\\]|\\.)*)"`)
 )
 
-// sockaddr is the socket a call's descriptor and address argument name.
 func (p *straceParser) sockaddr(fdArg, addrArg string) *TraceSocket {
 	fam := saFamily.FindStringSubmatch(addrArg)
 	if fam == nil {
@@ -769,8 +705,6 @@ func (p *straceParser) sockaddr(fdArg, addrArg string) *TraceSocket {
 	return nil
 }
 
-// socketAnnotation reads -yy's socket annotation: "TCP:[127.0.0.1:5->127.0.0.1:80]" is tcp,
-// its local and its peer address.
 func socketAnnotation(a string) (proto, local, peer string) {
 	kind, rest, ok := strings.Cut(a, ":[")
 	if !ok {
@@ -791,7 +725,6 @@ func socketAnnotation(a string) (proto, local, peer string) {
 	return proto, local, peer
 }
 
-// splitHostPort is an address's host and port: 0 where it has none (an inode alone).
 func splitHostPort(addr string) (string, int) {
 	i := strings.LastIndexByte(addr, ':')
 	if i < 0 {
@@ -804,7 +737,6 @@ func splitHostPort(addr string) (string, int) {
 	return strings.Trim(addr[:i], "[]"), port
 }
 
-// dnsQueries are the names the DNS queries a send call carries ask for.
 func dnsQueries(text string) []string {
 	var datas []string
 	if m := sendData.FindStringSubmatch(text); m != nil {
@@ -822,9 +754,8 @@ func dnsQueries(text string) []string {
 	return out
 }
 
-// dnsName is the name a DNS query message asks for, "" where it is none.
 func dnsName(msg []byte) string {
-	if len(msg) < 13 || msg[2]&0x80 != 0 { // a response, not a query
+	if len(msg) < 13 || msg[2]&0x80 != 0 {
 		return ""
 	}
 	var labels []string

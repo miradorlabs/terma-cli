@@ -75,7 +75,6 @@ func TestQueuedExportsRespectSignalAndCoverageChanges(t *testing.T) {
 			done := make(chan struct{})
 			go func() { r.Run(ctx); close(done) }()
 			defer func() { cancel(); <-done }()
-			// The drop is counted before its file goes: wait for both.
 			waitFor(t, func() bool {
 				entries, err := r.outbox.list(rt)
 				return err == nil && len(entries) == 0 && r.Stats().Snapshot().Counters["dropped.policy_signal_or_content.logs"] == 1
@@ -84,7 +83,6 @@ func TestQueuedExportsRespectSignalAndCoverageChanges(t *testing.T) {
 	}
 }
 
-// A part queued in a repository the team policy has since dropped is dropped; one still listed is sent.
 func TestQueuedExportsRecheckTheRepository(t *testing.T) {
 	t.Parallel()
 	removed := config.Repository{Origin: "github.com/acme/removed"}
@@ -135,7 +133,6 @@ func TestQueuedCapturePolicyDropsCorruptBodies(t *testing.T) {
 	}
 }
 
-// A queued batch the upstream asks to retry is counted once, when it finally leaves.
 func TestQueuedWithholdingCountsOnceAcrossRetries(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32

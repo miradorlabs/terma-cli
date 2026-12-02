@@ -21,7 +21,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Hook payloads are grouped by the event they name, else the terma hook that ran.
 func TestHookShapesOffline(t *testing.T) {
 	dir := t.TempDir()
 	for name, payload := range map[string]string{
@@ -62,8 +61,6 @@ func kv(k, v string) *commonpb.KeyValue {
 
 func nanos(t time.Time) uint64 { return uint64(t.UnixNano()) }
 
-// The telemetry probe reads metric kinds and span parents, names surfaces as the census does,
-// and measures each signal's period from what arrived before the turn's last answer.
 func TestTelemetryShapeOffline(t *testing.T) {
 	start := time.Date(2026, 11, 4, 4, 0, 0, 0, time.UTC)
 	res := &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("service.name", "claude-code")}}
@@ -99,7 +96,6 @@ func TestTelemetryShapeOffline(t *testing.T) {
 		logs(start.Add(5100*time.Millisecond), start.Add(100*time.Millisecond)),
 		logs(start.Add(12*time.Second), start.Add(7*time.Second), start.Add(9*time.Second)),
 		metrics,
-		// The exit's flush, after the last answer: no period.
 		logs(start.Add(71*time.Second), start.Add(70*time.Second)),
 		traces,
 	}
@@ -141,7 +137,6 @@ func TestRoundIntervalOffline(t *testing.T) {
 	}
 }
 
-// The timing receiver hands every export to the sandbox's receiver unchanged, and notes it.
 func TestTimedReceiverOffline(t *testing.T) {
 	r := StartReceiver(t)
 	tr := TimeReceiver(t, r)
@@ -160,7 +155,6 @@ func TestTimedReceiverOffline(t *testing.T) {
 	}
 }
 
-// HoldFirst holds the first model call alone, and notes when the last was answered.
 func TestHoldFirstOffline(t *testing.T) {
 	var h HoldFirst
 	srv := httptest.NewServer(h.Wrap(200*time.Millisecond, func(r *http.Request) bool { return r.Method == http.MethodPost },

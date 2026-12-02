@@ -8,35 +8,22 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// Releases are the harness builds a night ran that no night before it did: whether each
-// passed its checks, the capabilities the live suite proved of it, and what its census found
-// new or gone, so a release is said once, the night it is first tested.
-
-// Release is one harness build the night ran for the first time.
 type Release struct {
-	Harness string `json:"harness"`
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	// Previous is the newest build of the harness known before tonight, older than Version;
-	// Compare links the source's changes between them, where it is public (linkSources).
-	Previous string `json:"previous,omitempty"`
-	Compare  string `json:"compare,omitempty"`
-	// Checks counts the capability checks the build ran tonight, each capability on each
-	// platform once; Failed are those that failed. A check skipped is not counted.
-	Checks int           `json:"checks"`
-	Failed []FailedCheck `json:"failed,omitempty"`
-	// Fields is what its census found, nil where the night took no census of it.
-	Fields *ReleaseFields `json:"fields,omitempty"`
+	Harness  string         `json:"harness"`
+	Name     string         `json:"name"`
+	Version  string         `json:"version"`
+	Previous string         `json:"previous,omitempty"`
+	Compare  string         `json:"compare,omitempty"`
+	Checks   int            `json:"checks"`
+	Failed   []FailedCheck  `json:"failed,omitempty"`
+	Fields   *ReleaseFields `json:"fields,omitempty"`
 }
 
-// FailedCheck is a capability a release failed on one platform.
 type FailedCheck struct {
 	Capability string `json:"capability"`
 	Platform   string `json:"platform"`
 }
 
-// ReleaseFields counts what a release's census found, as the harness's drift says it of
-// that build.
 type ReleaseFields struct {
 	First       bool `json:"first,omitempty"`
 	Partial     bool `json:"partial,omitempty"`
@@ -49,18 +36,10 @@ type ReleaseFields struct {
 	Withheld    int  `json:"withheld,omitempty"`
 }
 
-// Passed reports a release that ran checks and failed none.
 func (r Release) Passed() bool { return r.Checks > 0 && len(r.Failed) == 0 }
 
-// releases are the builds tonight ran for the first time that are newer than any run before,
-// by harness then version. A build ran on a night that has a result of it, passed or failed,
-// or a census of it; one whose every check was skipped did not, so it is said neither then nor
-// known after, and its first night that runs is its release. A build older than the newest
-// known is no release: the catalog forgets old censuses, and a build it forgot, run again, is
-// no news (nor is a backport). hs is the night's field drift, and ran what its census
-// scenarios ran.
 func releases(hist map[string]Entry, cat Catalog, rows []e2e.CompatRow, fields []e2e.FieldRow, hs []HarnessDrift, ran censusRuns) []Release {
-	known := map[string][]string{} // harness → builds before tonight
+	known := map[string][]string{}
 	for _, e := range hist {
 		if e.Result != "not run" {
 			known[e.Harness] = append(known[e.Harness], e.Version)
@@ -70,7 +49,7 @@ func releases(hist map[string]Entry, cat Catalog, rows []e2e.CompatRow, fields [
 		known[c.Harness] = append(known[c.Harness], c.Version)
 	}
 	type build struct{ harness, version string }
-	checks := map[build]map[FailedCheck]bool{} // the checks each build ran, passed or failed
+	checks := map[build]map[FailedCheck]bool{}
 	failed := map[build][]FailedCheck{}
 	var builds []build
 	newest := map[string]string{}
@@ -124,7 +103,6 @@ func releases(hist map[string]Entry, cat Catalog, rows []e2e.CompatRow, fields [
 	return out
 }
 
-// compareVersions orders two builds as versionLess does, 0 for the same.
 func compareVersions(a, b string) int {
 	switch {
 	case versionLess(a, b):
@@ -135,11 +113,8 @@ func compareVersions(a, b string) int {
 	return 0
 }
 
-// fieldsOf counts what h says of build v, nil where the night took no census of it. What came
-// is the build's that first sent it tonight, the oldest: h's From names the newest, and a key
-// two of tonight's builds send is the first one's news. What went is the build's In names.
 func (h HarnessDrift) fieldsOf(v string, rows []e2e.FieldRow, ran censusRuns) *ReleaseFields {
-	first := map[string]string{} // surface, or surface and key → the oldest build tonight that sent it
+	first := map[string]string{}
 	surfaces, keys := map[string]bool{}, map[string]bool{}
 	for _, r := range rows {
 		if r.Harness != h.Harness {
@@ -188,10 +163,6 @@ func (h HarnessDrift) fieldsOf(v string, rows []e2e.FieldRow, ran censusRuns) *R
 	return f
 }
 
-// otherCompat are the compatibility changes no verdict says: a harness's newest build tonight
-// has its own line (Status), which names each check it fails, newly or not, and says it fixed
-// only where every earlier failure passed; a fix beside a failure it still has is said here.
-// A release's first failures are said on its line or among the older builds failing.
 func (d Drift) otherCompat() []CompatChange {
 	return slices.DeleteFunc(slices.Clone(d.Compat), func(c CompatChange) bool {
 		if i := slices.IndexFunc(d.Status, func(s Status) bool { return s.Harness == c.Harness && s.Version == c.Version }); i >= 0 {

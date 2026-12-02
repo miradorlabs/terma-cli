@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 )
 
-// OTLP/JSON sends trace and span ids as hex, which protojson silently reads as base64,
-// breaking every trace join; hexIDsToBase64 rewrites them first.
 var otlpIDFields = map[string]bool{"traceId": true, "spanId": true, "parentSpanId": true}
 
 func hexIDsToBase64(body []byte) ([]byte, error) {

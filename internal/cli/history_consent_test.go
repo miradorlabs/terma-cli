@@ -1,0 +1,211 @@
+package cli
+
+import (
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
+	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/routing"
+)
+
+const (
+	agySecret       = "AGY_REPLY_SECRET"
+	codexSecret     = "CODEX_REPLY_SECRET"
+	ompSecret       = "OMP_TITLE_SECRET"
+	ompNativeSecret = "OMP_PROMPT_SECRET"
+	claudeNative    = "claude prompt repo a"
+	codexNative     = "codex prompt repo b"
+	grokSecretA     = "GROK_PROMPT_SECRET_A"
+	grokSecretB     = "GROK_PROMPT_SECRET_B"
+)
+
+func agentContentSessions(t *testing.T, fx *historyFixture) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("T3CODE_HOME", filepath.Join(home, ".t3"))
+	t.Setenv("GROK_HOME", filepath.Join(home, ".grok"))
+	old := time.Now().UTC().Add(-4 * time.Hour)
+	stamp := old.Format(time.RFC3339)
+
+	f, err := os.OpenFile(fx.cxPath, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString(`{"timestamp":"` + old.Add(4*time.Second).Format(time.RFC3339Nano) + `","type":"response_item","payload":{"type":"message","role":"assistant","id":"msg_cx_1","content":[{"type":"output_text","text":"` + codexSecret + `"}]}}` + "\n")
+	_ = f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Chtimes(fx.cxPath, old, old)
+
+	ompDir := t.TempDir()
+	t.Setenv("PI_CODING_AGENT_DIR", ompDir)
+	ompPath := filepath.Join(ompDir, "sessions", "--repo-a--", "2026-11-20T10-00-00-000Z_omp-sess.jsonl")
+	writeAged(t, ompPath, old,
+		`{"type":"title","title":"`+ompSecret+`","updatedAt":"`+stamp+`"}`,
+		`{"type":"session","version":3,"id":"omp-sess","timestamp":"`+stamp+`","cwd":`+jsonQuote(fx.repoA)+`}`,
+		`{"type":"message","id":"u1","timestamp":"`+stamp+`","message":{"role":"user","content":"`+ompNativeSecret+`","timestamp":`+strconv.FormatInt(old.UnixMilli(), 10)+`}}`,
+		`{"type":"message","id":"a1","timestamp":"`+stamp+`","message":{"role":"assistant","provider":"anthropic","model":"claude-sonnet-4-6","stopReason":"stop","duration":500,"timestamp":`+strconv.FormatInt(old.UnixMilli(), 10)+`,"usage":{"input":10,"output":20},"content":[{"type":"text","text":"made-up reply"}]}}`)
+
+	id := "a1a1a1a1-0000-4000-8000-0000000000aa"
+	appData := filepath.Join(home, ".gemini", "antigravity-cli")
+	writeAged(t, filepath.Join(appData, "brain", id, ".system_generated", "logs", "transcript_full.jsonl"), old,
+		`{"step_index":0,"type":"USER_INPUT","status":"DONE","created_at":"`+stamp+`","content":"made-up prompt"}`,
+		`{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","created_at":"`+stamp+`","model":"gemini-3.8-flash-low","content":"`+agySecret+`"}`)
+	var ws, repo, summary, meta, entry, all []byte
+	repo = protowire.AppendTag(repo, 2, protowire.BytesType)
+	repo = protowire.AppendString(repo, "https://github.com/acme/repo-a.git")
+	ws = protowire.AppendTag(ws, 1, protowire.BytesType)
+	ws = protowire.AppendString(ws, "file://"+filepath.ToSlash(fx.repoA))
+	ws = protowire.AppendTag(ws, 3, protowire.BytesType)
+	ws = protowire.AppendBytes(ws, repo)
+	summary = protowire.AppendTag(summary, 9, protowire.BytesType)
+	summary = protowire.AppendBytes(summary, ws)
+	summary = protowire.AppendTag(summary, 17, protowire.BytesType)
+	summary = protowire.AppendBytes(summary, meta)
+	entry = protowire.AppendTag(entry, 1, protowire.BytesType)
+	entry = protowire.AppendString(entry, id)
+	entry = protowire.AppendTag(entry, 2, protowire.BytesType)
+	entry = protowire.AppendBytes(entry, summary)
+	all = protowire.AppendTag(all, 1, protowire.BytesType)
+	all = protowire.AppendBytes(all, entry)
+	if err := os.WriteFile(filepath.Join(appData, "jetbox_summaries_proto.pb"), all, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	grokSession(t, home, fx.repoA, "https://github.com/acme/repo-a.git", "01a20a89-0000-7000-8000-00000000000a", grokSecretA, old)
+	grokSession(t, home, fx.repoB, "https://github.com/beta/repo-b.git", "01a20a89-0000-7000-8000-00000000000b", grokSecretB, old)
+}
+
+func grokSession(t *testing.T, home, cwd, remote, id, secret string, old time.Time) {
+	t.Helper()
+	dir := filepath.Join(home, ".grok", "sessions", strings.ReplaceAll(url.QueryEscape(cwd), "+", "%20"), id)
+	at := old.Add(time.Second)
+	line := func(seq int, update string) string {
+		return `{"timestamp":` + strconv.FormatInt(at.Unix(), 10) + `,"timestamp_us":` + strconv.FormatInt(at.UnixMicro()+int64(seq), 10) +
+			`,"method":"session/update","params":{"sessionId":"` + id + `","update":` + update + `,"_meta":{"eventId":"` + id + `-` + strconv.Itoa(seq) + `"}}}`
+	}
+	writeAged(t, filepath.Join(dir, "summary.json"), old, `{"info":{"id":"`+id+`","cwd":`+jsonQuote(cwd)+`},"git_root_dir":`+jsonQuote(cwd)+`,"git_remotes":["`+remote+`"],"session_kind":"headless"}`)
+	writeAged(t, filepath.Join(dir, "updates.jsonl"), old,
+		line(1, `{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"`+secret+`"},"_meta":{"modelId":"grok-4.7","promptIndex":0}}`),
+		line(2, `{"sessionUpdate":"turn_completed","prompt_id":"f2840af0-0251-4173-83ad-3d500b99e591","stop_reason":"end_turn","usage":{"inputTokens":3,"outputTokens":1,"totalTokens":4,"modelCalls":1,"modelUsage":{"grok-4.7-build":{"inputTokens":3,"outputTokens":1,"totalTokens":4,"modelCalls":1,"costUsdTicks":10000}}}}`))
+}
+
+func writeAged(t *testing.T, path string, at time.Time, lines ...string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Chtimes(path, at, at)
+}
+
+func (f *historyFixture) sentText() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var b strings.Builder
+	for _, body := range f.traceBodies {
+		b.Write(body)
+	}
+	for _, batches := range f.received {
+		for _, logs := range batches {
+			wire, _ := proto.Marshal(logs)
+			b.Write(wire)
+		}
+	}
+	return b.String()
+}
+
+func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T) {
+	everyone := []string{"antigravity", "claude", "codex", "grok", "omp"}
+	all := []string{agySecret, codexSecret, ompSecret, ompNativeSecret, claudeNative, codexNative, grokSecretA, grokSecretB}
+	for _, tc := range []struct {
+		name     string
+		selected []string
+		other    []string
+		global   bool
+		sent     int
+		want     []string
+	}{
+		{"nothing selected", []string{}, nil, false, 0, nil},
+		{"selected at setup", everyone, nil, false, 6, all},
+		{"selected only in the active profile, not the one uploading", []string{}, everyone, false, 0, nil},
+		{"nothing selected, global team", []string{}, nil, true, 2, []string{codexSecret, codexNative, grokSecretB}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newHistoryFixture(t)
+			agentContentSessions(t, fx)
+			if err := config.UpdateProfile(fx.cfgDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = tc.selected }); err != nil {
+				t.Fatal(err)
+			}
+			if tc.other != nil {
+				if err := config.UpdateProfile(fx.cfgDir, "other", func(p *config.Profile) { p.Harnesses = tc.other }); err != nil {
+					t.Fatal(err)
+				}
+				file, err := config.LoadFile(fx.cfgDir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				file.ActiveProfile = "other"
+				if err := config.SaveFile(fx.cfgDir, file); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.global {
+				if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
+					s.Teams[1].Personal, s.Teams[1].Policy.Mode = true, config.ModeGlobal
+					return nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, _, err := termaRun{}.exec(t, "history", "upload", "--profile", config.DefaultProfile, "-o", "json")
+			if err != nil {
+				t.Fatalf("upload failed: %v\n%s", err, out)
+			}
+			if !strings.Contains(out, `"sent_sessions": `+strconv.Itoa(tc.sent)+`,`) {
+				t.Fatalf("want %d sessions sent, summary:\n%s", tc.sent, out)
+			}
+			if tc.sent < 6 && !strings.Contains(out, `"not_selected"`) {
+				t.Errorf("no not_selected skip in:\n%s", out)
+			}
+			sent := fx.sentText()
+			for _, secret := range all {
+				if got, want := strings.Contains(sent, secret), slices.Contains(tc.want, secret); got != want {
+					t.Errorf("%q sent = %v, want %v", secret, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestHistoryReadsOnlyAgentsSupportedHere(t *testing.T) {
+	names := func(goos string) []string {
+		var out []string
+		for _, s := range historySources(builtin.AgentsOn(t.TempDir(), goos)) {
+			out = append(out, s.SourceSystem())
+		}
+		return out
+	}
+	for _, agent := range []string{"antigravity", "grok"} {
+		if slices.Contains(names("windows"), agent) {
+			t.Errorf("windows reads %v", names("windows"))
+		}
+		if !slices.Contains(names("linux"), agent) {
+			t.Errorf("linux reads %v", names("linux"))
+		}
+	}
+}

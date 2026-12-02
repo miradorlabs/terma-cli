@@ -8,10 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// ompConflicts reports shell-exported OTEL_* variables, which omp reads key by key ahead of
-// its .env: a signal's endpoint there, unless it is the relay's own URL for that signal, which
-// omp sends to as given, takes that export somewhere else. The common endpoint and protocol do
-// not, since omp reads each signal's own first and the .env sets every one.
 func ompConflicts(e harness.Exporter) []harness.Conflict {
 	var out []harness.Conflict
 
@@ -40,7 +36,6 @@ func ompConflicts(e harness.Exporter) []harness.Conflict {
 			Clearable: false,
 		})
 	}
-	// A signal switched off: only traces name omp's session, so logs or metrics off is advisory.
 	for _, s := range harness.AllSignals {
 		var off []harness.Conflict
 		if value := strings.ToLower(strings.TrimSpace(os.Getenv(signalKey(s, "PROTOCOL")))); value != "" && value != harness.ProtocolHTTPProtobuf {
@@ -61,7 +56,7 @@ func ompConflicts(e harness.Exporter) []harness.Conflict {
 		out = append(out, harness.Conflict{
 			Key:       ompCaptureContentEnv,
 			Value:     value,
-			Reason:    "exported in your shell, where it turns content capture off; the team's policy decides what leaves, so terma asks for all of it",
+			Reason:    "exported in your shell, where it turns content capture off; the project's policy decides what leaves, so terma asks for all of it",
 			Scope:     harness.ScopeEnvironment,
 			Clearable: false,
 			Advisory:  true,
@@ -70,7 +65,6 @@ func ompConflicts(e harness.Exporter) []harness.Conflict {
 	return out
 }
 
-// capturesContent reports whether a capture value keeps full content on, as omp reads it.
 func capturesContent(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "true", "1", "yes", ompCaptureContentFull:

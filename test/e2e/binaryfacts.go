@@ -19,46 +19,23 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/configschema"
 )
 
-// What a harness build's executable says of itself, read from its bytes, never by running it:
-// its size and digest, the runtime it was built on, the SDKs bundled in it, the environment
-// variables it names and, for Claude Code and the Copilot CLI, the options of its settings
-// schema and the variables its JavaScript reads (settingsfacts.go). Size and digest are facts;
-// everything read out of strings or minified code is a best effort, and Heuristic names those
-// fields: a variable named in an error message is listed though nothing reads it, and one
-// built from parts at run time is not.
-
-// BinaryFacts are what RecordBinaryFacts records of a build.
 type BinaryFacts struct {
-	// Form is "executable" (one native or compiled file) or "package" (a script and its
-	// package directory: size is the directory's, digest the script's).
-	Form string `json:"form"`
-	// Runtime is what the build runs on: "bun 1.4.3", "node" (a package; Engines is what its
-	// package.json asks), "python 3.12.4", or "rust" (RustcCommit the toolchain's commit).
-	Runtime     string `json:"runtime,omitempty"`
-	NodeCompat  string `json:"node_compat,omitempty"` // the Node version a Bun build reports
-	Engines     string `json:"engines,omitempty"`
-	RustcCommit string `json:"rustc_commit,omitempty"`
-	// SDK are bundled SDKs and libraries by name: npm packages, Python distributions, Rust crates.
-	SDK       map[string]string `json:"sdk,omitempty"`
-	SizeBytes int64             `json:"size_bytes"`
-	SHA256    string            `json:"sha256"`
-	EnvVars   []string          `json:"env_vars,omitempty"`
-	// EnvVarsUncertain are names seen only running into the text after them, whose last
-	// character may be the next string's (EnvVarsIn).
-	EnvVarsUncertain []string `json:"env_vars_uncertain,omitempty"`
-	// EnvSource is how EnvVars were read: "reads" (the names the bundle's code reads, a
-	// JavaScript bundle's process.env), or empty for names found in its strings.
-	EnvSource    string   `json:"env_source,omitempty"`
-	SettingsKeys []string `json:"settings_keys,omitempty"`
-	// Settings are the options of the settings schema the bundle declares, by dotted path
-	// (Claude Code's zod schema, the Copilot CLI's settings registry).
-	Settings configschema.Options `json:"settings,omitempty"`
-	// Heuristic names the fields read out of strings rather than stated by the build.
-	Heuristic []string `json:"heuristic,omitempty"`
+	Form             string               `json:"form"`
+	Runtime          string               `json:"runtime,omitempty"`
+	NodeCompat       string               `json:"node_compat,omitempty"`
+	Engines          string               `json:"engines,omitempty"`
+	RustcCommit      string               `json:"rustc_commit,omitempty"`
+	SDK              map[string]string    `json:"sdk,omitempty"`
+	SizeBytes        int64                `json:"size_bytes"`
+	SHA256           string               `json:"sha256"`
+	EnvVars          []string             `json:"env_vars,omitempty"`
+	EnvVarsUncertain []string             `json:"env_vars_uncertain,omitempty"`
+	EnvSource        string               `json:"env_source,omitempty"`
+	SettingsKeys     []string             `json:"settings_keys,omitempty"`
+	Settings         configschema.Options `json:"settings,omitempty"`
+	Heuristic        []string             `json:"heuristic,omitempty"`
 }
 
-// agentOf is the harness whose agent harness runs: a desktop app's (claude-desktop runs Claude
-// Code, codex-desktop Codex), else harness itself.
 func agentOf(harness string) string {
 	if agent, ok := strings.CutSuffix(harness, "-desktop"); ok {
 		return agent
@@ -66,7 +43,6 @@ func agentOf(harness string) string {
 	return harness
 }
 
-// envPrefixes are the environment variable prefixes each harness's own variables carry.
 var envPrefixes = map[string][]string{
 	"claude":   {"ANTHROPIC_", "CLAUDE_", "DISABLE_", "ENABLE_", "MCP_", "OTEL_", "BASH_"},
 	"codex":    {"CODEX_", "OPENAI_", "OTEL_", "AZURE_"},
@@ -80,17 +56,13 @@ var envPrefixes = map[string][]string{
 	"copilot":  {"COPILOT_", "GH_", "GITHUB_", "OTEL_"},
 }
 
-// sdkPackages are the npm packages and Python distributions worth naming where installed.
 var sdkPackages = []string{"@anthropic-ai/sdk", "@anthropic-ai/claude-agent-sdk", "openai", "@openai/agents", "@google/genai",
 	"@modelcontextprotocol/sdk", "ai", "@ai-sdk/provider", "@opentelemetry/api", "@opentelemetry/sdk-node",
 	"@github/copilot-sdk", "anthropic", "httpx", "litellm", "mcp", "opentelemetry-api", "pydantic"}
 
-// rustCrates are the crates whose versions a Rust build's paths say.
 var rustCrates = []string{"tokio", "reqwest", "rustls", "hyper", "h2", "tonic", "rmcp", "opentelemetry", "opentelemetry_sdk",
 	"opentelemetry-otlp", "sqlx-core", "tokio-tungstenite", "eventsource-stream"}
 
-// RecordBinaryFacts records what b's executable says of itself in t's profile of b. A build
-// whose facts cannot be read is logged, not failed: facts are evidence, not a contract.
 func RecordBinaryFacts(t *testing.T, b Binary) {
 	t.Helper()
 	facts, err := BinaryFactsOf(b)
@@ -101,14 +73,13 @@ func RecordBinaryFacts(t *testing.T, b Binary) {
 	RecordBinary(t, b, facts)
 }
 
-// BinaryFactsOf reads b's facts.
 func BinaryFactsOf(b Binary) (BinaryFacts, error) {
 	path, err := filepath.EvalSymlinks(b.Path)
 	if err != nil {
 		return BinaryFacts{}, err
 	}
 	if native := npmPlatformBinary(path); native != "" {
-		path = native // the loader only starts it
+		path = native
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -141,9 +112,6 @@ func BinaryFactsOf(b Binary) (BinaryFacts, error) {
 	return facts, nil
 }
 
-// readSettings reads what a closed harness's JavaScript declares of its configuration: the
-// options of its settings schema, and the environment variables its code reads, in place of
-// those its strings name. The Copilot CLI's script is packed in its executable.
 func (f *BinaryFacts) readSettings(harness, path string, corpus []byte) {
 	var js []byte
 	switch harness {
@@ -166,22 +134,17 @@ func (f *BinaryFacts) readSettings(harness, path string, corpus []byte) {
 }
 
 var (
-	bunUARE = regexp.MustCompile(`bun/(\d+\.\d+\.\d+) npm/\S* node/(v\d+\.\d+\.\d+)`)
-	bunRE   = regexp.MustCompile(`Bun v(\d+\.\d+\.\d+)`)
-	rustcRE = regexp.MustCompile(`/rustc/([0-9a-f]{40})/`)
-	// nodeReleaseRE is the URL of a Node build's headers, its version in it.
+	bunUARE       = regexp.MustCompile(`bun/(\d+\.\d+\.\d+) npm/\S* node/(v\d+\.\d+\.\d+)`)
+	bunRE         = regexp.MustCompile(`Bun v(\d+\.\d+\.\d+)`)
+	rustcRE       = regexp.MustCompile(`/rustc/([0-9a-f]{40})/`)
 	nodeReleaseRE = regexp.MustCompile(`nodejs\.org/download/release/(v\d+\.\d+\.\d+)/node-`)
 	crateRE       = regexp.MustCompile(`/([a-z0-9_-]+)-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)/src/`)
 	jsSDKRE       = regexp.MustCompile("getUserAgent\\(\\)\\{return`([A-Za-z]+)/JS \\$\\{([\\w$]+)\\}`")
 	semverLit     = `="(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)"`
 )
 
-// jsSDKNames are the npm packages behind the user agents bundled SDK clients send. A bundle's
-// platform clients (AnthropicBedrock/JS, …) name the version of the SDK they are bundled with,
-// not their own package's, so only the SDKs themselves are named.
 var jsSDKNames = map[string]string{"Anthropic": "@anthropic-ai/sdk", "OpenAI": "openai"}
 
-// readExecutable reads a compiled build's runtime and bundled SDKs.
 func (f *BinaryFacts) readExecutable(data []byte) {
 	if m := bunUARE.FindSubmatch(data); m != nil {
 		f.Runtime, f.NodeCompat = "bun "+string(m[1]), string(m[2])
@@ -190,8 +153,6 @@ func (f *BinaryFacts) readExecutable(data []byte) {
 	} else if commit := mostCommon(rustcRE, data, 1); commit != "" {
 		f.Runtime, f.RustcCommit = "rust", commit
 	} else if m := nodeReleaseRE.FindSubmatch(data); m != nil {
-		// Node itself, its headers' download URL naming its version: a single executable
-		// application (Copilot CLI's) carries its JavaScript packed, so strings see little of it.
 		f.Runtime = "node " + string(m[1])
 		if bytes.Contains(data, []byte("NODE_SEA_FUSE_")) {
 			f.Runtime += " (single executable application)"
@@ -210,8 +171,6 @@ func (f *BinaryFacts) readExecutable(data []byte) {
 	}
 }
 
-// JSSDKsIn are the Stainless-generated SDK clients bundled in data, by package, each at the
-// version its user agent names.
 func JSSDKsIn(data []byte) map[string]string {
 	out := map[string]string{}
 	for _, m := range jsSDKRE.FindAllSubmatch(data, -1) {
@@ -227,8 +186,6 @@ func JSSDKsIn(data []byte) map[string]string {
 	return out
 }
 
-// RustCratesIn are the versions of rustCrates in the source paths a Rust build keeps for its
-// panics, the most named where several are linked.
 func RustCratesIn(data []byte) map[string]string {
 	counts := map[[2]string]int{}
 	for _, m := range crateRE.FindAllSubmatch(data, -1) {
@@ -244,7 +201,6 @@ func RustCratesIn(data []byte) map[string]string {
 	return out
 }
 
-// mostCommon is the group of re matched most often in data.
 func mostCommon(re *regexp.Regexp, data []byte, group int) string {
 	counts := map[string]int{}
 	for _, m := range re.FindAllSubmatch(data, -1) {
@@ -259,11 +215,7 @@ func mostCommon(re *regexp.Regexp, data []byte, group int) string {
 	return best
 }
 
-// readPackage reads a script build's package: Node's from its package.json and installed
-// dependencies, Python's from its virtualenv. It returns the package's source, for strings.
 func (f *BinaryFacts) readPackage(script string, head []byte) []byte {
-	// A shell launcher that only hands on to another script (`exec <script> "$@"`) is read as
-	// that script: Hermes's ~/.local/bin/hermes starts the launcher in its checkout.
 	for range 3 {
 		shebang, _, _ := bytes.Cut(head, []byte("\n"))
 		next := shellForwardRE.FindSubmatch(head)
@@ -280,12 +232,9 @@ func (f *BinaryFacts) readPackage(script string, head []byte) []byte {
 	if bytes.Contains(shebang, []byte("python")) {
 		return f.readPythonPackage(string(bytes.Fields(shebang[2:])[0]), filepath.Dir(script))
 	}
-	// A shell launcher that runs a virtualenv's Python on the app's source (Hermes's).
 	if m := pythonLauncherRE.FindSubmatch(head); m != nil {
 		return f.readPythonPackage(string(m[1]), filepath.Dir(string(m[2])))
 	}
-	// One that runs a Python with a bootstrap of its own that puts the app on sys.path (Hermes's
-	// since 0.22: `exec <python> -I -c '…sys.path.insert(0, <root>)…'`).
 	if m := pythonBootstrapRE.FindSubmatch(head); m != nil {
 		if root := pythonBootstrapRootRE.FindSubmatch(head); root != nil {
 			return f.readPythonPackage(string(m[1]), string(root[1]))
@@ -320,22 +269,14 @@ func (f *BinaryFacts) readPackage(script string, head []byte) []byte {
 	return sourceOf(root, []string{".js", ".mjs", ".cjs"}, false)
 }
 
-// pythonLauncherRE finds a launcher's `exec "<venv>/bin/python" "<app>/<script>"`.
 var pythonLauncherRE = regexp.MustCompile(`exec\s+"([^"]*/bin/python[0-9.]*)"\s+"([^"]+)"`)
 
 var (
-	// pythonBootstrapRE finds a launcher's `exec <python> -I -c`, the interpreter's path as
-	// shlex.join writes it (quoted only where it must be).
-	pythonBootstrapRE = regexp.MustCompile(`(?m)^exec\s+'?(/[^'\s]*/python[0-9.]*)'?\s+-I\s+-c\s`)
-	// pythonBootstrapRootRE finds the folder its bootstrap puts first on sys.path, its repr's
-	// quotes inside the shell's ('"'"'…'"'"').
+	pythonBootstrapRE     = regexp.MustCompile(`(?m)^exec\s+'?(/[^'\s]*/python[0-9.]*)'?\s+-I\s+-c\s`)
 	pythonBootstrapRootRE = regexp.MustCompile(`sys\.path\.insert\(0,\s*(?:'"'"'|'|")(/[^'"]+)`)
-	// shellForwardRE finds a shell launcher's `exec <script> "$@"`.
-	shellForwardRE = regexp.MustCompile(`(?m)^exec\s+'?(/[^'\s]+)'?\s+"\$@"\s*$`)
+	shellForwardRE        = regexp.MustCompile(`(?m)^exec\s+'?(/[^'\s]+)'?\s+"\$@"\s*$`)
 )
 
-// readPythonPackage reads a Python build: its virtualenv's version and distributions, and the
-// source of the app (in app) and of what it installed.
 func (f *BinaryFacts) readPythonPackage(python, app string) []byte {
 	venv := filepath.Dir(filepath.Dir(python))
 	if cfg, err := os.ReadFile(filepath.Join(venv, "pyvenv.cfg")); err == nil {
@@ -353,7 +294,6 @@ func (f *BinaryFacts) readPythonPackage(python, app string) []byte {
 	}
 	site := sites[0]
 	if f.Runtime == "" {
-		// An interpreter of its own, no virtualenv (Hermes's store Python): its library's version.
 		f.Runtime = "python " + strings.TrimPrefix(filepath.Base(filepath.Dir(site)), "python")
 	}
 	f.SDK = map[string]string{}
@@ -376,7 +316,6 @@ func (f *BinaryFacts) readPythonPackage(python, app string) []byte {
 	return src
 }
 
-// sourceOfExcept is sourceOf root, the folder skip left out.
 func sourceOfExcept(root string, exts []string, skip string) []byte {
 	var buf bytes.Buffer
 	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -394,9 +333,6 @@ func sourceOfExcept(root string, exts []string, skip string) []byte {
 	return buf.Bytes()
 }
 
-// npmPlatformBinary is the native executable an npm package's loader script starts, where the
-// package ships one per platform beside it (@github/copilot's @github/copilot-darwin-arm64);
-// "" where it does not.
 func npmPlatformBinary(script string) string {
 	dir := filepath.Dir(script)
 	for ; dir != filepath.Dir(dir) && !fileExists(filepath.Join(dir, "package.json")); dir = filepath.Dir(dir) {
@@ -415,7 +351,6 @@ func npmPlatformBinary(script string) string {
 	return ""
 }
 
-// installedVersion is the version of npm package name as root resolves it.
 func installedVersion(root, name string) string {
 	for dir := root; dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
 		data, err := os.ReadFile(filepath.Join(dir, "node_modules", name, "package.json"))
@@ -432,11 +367,8 @@ func installedVersion(root, name string) string {
 	return ""
 }
 
-// maxSource bounds the source read of a package.
 const maxSource = 512 << 20
 
-// sourceOf is the files under root with one of exts, one after another; withDeps reads its
-// node_modules too.
 func sourceOf(root string, exts []string, withDeps bool) []byte {
 	var buf bytes.Buffer
 	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -470,16 +402,6 @@ func dirSize(root string) int64 {
 	return n
 }
 
-// EnvVarsIn are the environment variable names in data that start with one of prefixes,
-// sorted, and those it cannot be sure of. A name is a run of capitals, digits and underscores; a
-// compiled Rust build packs its string literals end to end ("CODEX_API_KEYCODEX_HOME"), so a
-// run is also split where a prefix of five or more characters, or a well-known variable
-// (envSplitMarkers), starts after anything but an underscore. A name ending in an underscore is
-// a prefix code builds names from, not a name, and is dropped; so is one that is another name
-// and more not set off by an underscore ("…_CAPABILITIES3", the byte after it in a bundle's
-// string table). A name seen only running into lowercase text may have the first capital of
-// the next literal on its end ("CODEX_SESSION_IDLoad"): it is uncertain, unless the name
-// without its last character is seen.
 func EnvVarsIn(data []byte, prefixes []string) (names, uncertain []string) {
 	if len(prefixes) == 0 {
 		return nil, nil
@@ -487,8 +409,6 @@ func EnvVarsIn(data []byte, prefixes []string) (names, uncertain []string) {
 	isName := func(c byte) bool { return c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' }
 	markers := append(slices.Clone(envSplitMarkers), prefixes...)
 	sure, unsure := map[string]bool{}, map[string]bool{}
-	// A name a bundle assigns (`var GEMINI_3_SET = {`, a TypeScript enum's
-	// `Key["GEMINI_CLI_AGENT_ID"] = 112`) is a constant, unless it is also read from an env.
 	declared, accessed := map[string]bool{}, map[string]bool{}
 	for _, prefix := range prefixes {
 		p := []byte(prefix)
@@ -500,7 +420,7 @@ func EnvVarsIn(data []byte, prefixes []string) (names, uncertain []string) {
 			start := i + j
 			i = start + len(p)
 			if start > 0 && isName(data[start-1]) && (len(prefix) < 5 || data[start-1] == '_') {
-				continue // inside another name
+				continue
 			}
 			end := i
 			for end < len(data) && isName(data[end]) {
@@ -532,7 +452,6 @@ func EnvVarsIn(data []byte, prefixes []string) (names, uncertain []string) {
 				case envAccessed(data, start):
 					accessed[name] = true
 				case assigned(data, end) && (start == 0 || data[start-1] != '.'):
-					// `obj.NAME = …` sets a property, an env's as often as not.
 					declared[name] = true
 				}
 			}
@@ -543,7 +462,6 @@ func EnvVarsIn(data []byte, prefixes []string) (names, uncertain []string) {
 			}
 		}
 	}
-	// extends reports whether name is a name in set and more not set off by an underscore.
 	extends := func(name string, set ...map[string]bool) bool {
 		for cut := len(name) - 1; cut >= 4; cut-- {
 			for _, s := range set {
@@ -574,8 +492,6 @@ func EnvVarsIn(data []byte, prefixes []string) (names, uncertain []string) {
 	return slices.Sorted(maps.Keys(sure)), uncertain
 }
 
-// envAccessed reports whether the name at start is read as an environment's: `env.NAME`,
-// `env["NAME"]`, `environ.get("NAME"`, `getenv("NAME"`.
 func envAccessed(data []byte, start int) bool {
 	before := bytes.TrimRight(data[max(0, start-16):start], `"'`)
 	for _, s := range []string{"env.", "env[", "environ[", "environ.get(", "getenv(", "getEnv(", "env.get("} {
@@ -586,8 +502,6 @@ func envAccessed(data []byte, start int) bool {
 	return false
 }
 
-// assigned reports whether the name ending at end is assigned: followed, past a closing quote
-// and bracket, by `=` that is not `==` or `=>`.
 func assigned(data []byte, end int) bool {
 	i := end
 	for i < len(data) && i < end+3 && (data[i] == '"' || data[i] == '\'' || data[i] == ']') {
@@ -599,13 +513,9 @@ func assigned(data []byte, end int) bool {
 	return i+1 < len(data) && data[i] == '=' && data[i+1] != '=' && data[i+1] != '>'
 }
 
-// envSplitMarkers are the starts of well-known variables a Rust build packs after its own
-// ("CODEX_CA_CERTIFICATESSL_CERT_FILE"): a name is cut where one begins after anything but an
-// underscore.
 var envSplitMarkers = []string{"SSL_CERT_", "OLDPWD", "PWD", "GOOGLE_", "NODE_", "EXEC_", "HTTPS_", "HTTP_", "XDG_",
 	"RUST_", "GIT_", "TMPDIR", "AWS_"}
 
-// bashVariables are Bash's own, which a harness that runs Bash names for it.
 var bashVariables = map[string]bool{"BASH_ALIASES": true, "BASH_ARGC": true, "BASH_ARGV": true, "BASH_ARGV0": true,
 	"BASH_CMDS": true, "BASH_COMMAND": true, "BASH_COMPAT": true, "BASH_ENV": true, "BASH_EXECUTION_STRING": true,
 	"BASH_LINENO": true, "BASH_LOADABLES_PATH": true, "BASH_MONOSECONDS": true, "BASH_REMATCH": true, "BASH_SOURCE": true,
@@ -618,10 +528,6 @@ func plausibleEnvVar(name, prefix string) bool {
 		strings.ContainsAny(rest, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 }
 
-// SettingsKeysIn are the top-level keys of a zod object schema bundled in data that has anchor
-// among them: Claude Code declares its settings as `key:()=>schema.describe(…)` thunks, one
-// after another, so the keys are the run of such thunks around the anchor, no two further
-// apart than a description's length.
 func SettingsKeysIn(data []byte, anchor string) []string {
 	at := bytes.Index(data, []byte(anchor+":()=>"))
 	if at < 0 {

@@ -11,17 +11,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// What a conversation said leaves with the turn it was said in: the prompt, each reply, each
-// tool call's arguments and each tool's result, under the content policy and the developer's
-// consent. The rig's fixture holds made-up text in agy's shapes (fill).
-
-// toolUse is a PostToolUse payload's part for a call at step with args, a JSON object.
 func toolUse(step int, name, args string) string {
 	return `"stepIdx":` + strconv.Itoa(step) + `,"toolCall":{"name":"` + name + `","args":` + args + `}`
 }
 
-// turnOne runs the fixture's first turn as agy runs its hooks: a write at step 2 and a
-// command at step 4, each result written after its PostToolUse, and the reply at step 6.
 func (g *transcriptRig) turnOne() {
 	g.t.Helper()
 	g.write(1)
@@ -35,7 +28,6 @@ func (g *transcriptRig) turnOne() {
 	g.hook(stop, stopped)
 }
 
-// byID is the events of a kind by their id (message id, or tool call id).
 func byID(events []spool.Event) map[string]spool.Event {
 	out := map[string]spool.Event{}
 	for _, e := range events {
@@ -48,7 +40,6 @@ func byID(events []spool.Event) map[string]spool.Event {
 	return out
 }
 
-// sentOnce fails when a prompt, reply or result went twice under one id.
 func (g *transcriptRig) sentOnce() {
 	g.t.Helper()
 	seen := map[string]bool{}
@@ -116,7 +107,6 @@ func TestAntigravityTurnSendsWhatWasSaid(t *testing.T) {
 		t.Errorf("results: %v", got[semconv.TermaToolResultEvent])
 	}
 
-	// The next turn's prompt goes with it, the envelope off.
 	g.write(8)
 	g.hook(preInvocation, begin("8"))
 	next := g.drain()[semconv.TermaUserMessageEvent]
@@ -127,9 +117,6 @@ func TestAntigravityTurnSendsWhatWasSaid(t *testing.T) {
 	g.sentOnce()
 }
 
-// A tool call's arguments go only with tool content on and Antigravity chosen; the call goes
-// either way. What each transcript line sends under the same switches is
-// TestAntigravityWhatEachLineSends.
 func TestAntigravityArgumentsFollowTheSwitches(t *testing.T) {
 	for _, tc := range []struct {
 		name                               string
@@ -162,8 +149,6 @@ func TestAntigravityArgumentsFollowTheSwitches(t *testing.T) {
 	}
 }
 
-// Content travels when the developer chose Antigravity, or global mode collects every
-// session, whatever was chosen.
 func TestAntigravityContentConsentIsChosenOrGlobal(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.agents = nil
@@ -177,14 +162,10 @@ func TestAntigravityContentConsentIsChosenOrGlobal(t *testing.T) {
 	}
 }
 
-// The prompt is the turn's own: a wake (a new invocation 0 with no new prompt) sends none, a
-// prompt joined mid-turn goes with its own step, and a subagent, which has no prompt, sends
-// none.
 func TestAntigravityPromptsOnlyAsWritten(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.turnOne()
 	g.drain()
-	// A wake: invocation 0 at step 7, after the reply; no USER_INPUT before it.
 	g.hook(preInvocation, begin("7"))
 	g.hook(stop, stopped)
 	if got := g.drain()[semconv.TermaUserMessageEvent]; len(got) != 0 {
@@ -223,8 +204,6 @@ func TestAntigravityPromptsOnlyAsWritten(t *testing.T) {
 	}
 }
 
-// A state that begins passes what the transcript holds, but the turn's own prompt, which
-// agy wrote just before the turn's first hook.
 func TestAntigravityFirstHookSendsItsTurnsPrompt(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -245,7 +224,6 @@ func TestAntigravityFirstHookSendsItsTurnsPrompt(t *testing.T) {
 	}
 }
 
-// What was sent before a rewrite (compaction) or a lost state is not sent again.
 func TestAntigravityRewriteSendsNoContentTwice(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.turnOne()

@@ -17,7 +17,6 @@ var (
 	termaErr  error
 )
 
-// termaBinary builds terma once per test run, for tests that run it as hooks do.
 func termaBinary(t *testing.T) string {
 	t.Helper()
 	termaOnce.Do(func() {

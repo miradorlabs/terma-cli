@@ -21,9 +21,6 @@ func writeRun(t *testing.T, dir, name string, rows []e2e.CompatRow) string {
 	return p
 }
 
-// Runs accumulate: a newer result replaces an older one, the first pass is kept, a run
-// that did not get to a capability does not erase what was known, and the matrix
-// shows the newest builds first with each platform named.
 func TestCompatHistory(t *testing.T) {
 	dir := t.TempDir()
 	day1 := time.Date(2026, 9, 29, 4, 0, 0, 0, time.UTC)

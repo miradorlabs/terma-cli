@@ -9,12 +9,6 @@ import (
 	"time"
 )
 
-// Reading vendors' Markdown: token counts as they write them ("1M", "128K", "1,050,000"),
-// dates ("November 9, 2026", "Nov 9, 2026", "Jun 2026"), tables, lists, and the model a
-// changelog entry names.
-
-// tokenCount is n in "1M", "128K", "500k", "1,050,000", "65,536 tokens": a whole number of
-// tokens; ok false where s has none.
 func tokenCount(s string) (int64, bool) {
 	m := reTokens.FindStringSubmatch(s)
 	if m == nil {
@@ -47,8 +41,6 @@ func init() {
 	months["sept"] = time.September
 }
 
-// isoDate is s, a date as a vendor writes it, as YYYY-MM-DD, or YYYY-MM where s names no day;
-// "" where s is no date.
 func isoDate(s string) string {
 	s = strings.TrimSpace(s)
 	if m := reISODate.FindStringSubmatch(s); m != nil {
@@ -71,14 +63,11 @@ func isoDate(s string) string {
 }
 
 var (
-	// A day may run into a time (2026-11-09T18:30:00Z): T is no word boundary.
 	reISODate      = regexp.MustCompile(`\b(\d{4}-\d{2}(?:-\d{2})?)(?:T|\b)`)
 	reMonthDayYear = regexp.MustCompile(`\b([A-Za-z]{3,9}\.?)\s+(\d{1,2}),?\s+(\d{4})\b`)
 	reMonthYear    = regexp.MustCompile(`\b([A-Za-z]{3,9}\.?)\s+(\d{4})\b`)
 )
 
-// table is a Markdown table's rows, each its cells trimmed, the header row first and the
-// separator row left out.
 func table(lines []string) [][]string {
 	var rows [][]string
 	for _, l := range lines {
@@ -86,7 +75,6 @@ func table(lines []string) [][]string {
 		if !strings.HasPrefix(l, "|") {
 			continue
 		}
-		// A cell's own pipe is escaped (`a` \| `b`): it splits no cells.
 		cells := strings.Split(strings.Trim(strings.ReplaceAll(l, `\|`, "\x00"), "|"), "|")
 		for i := range cells {
 			cells[i] = strings.TrimSpace(strings.ReplaceAll(cells[i], "\x00", "|"))
@@ -101,7 +89,6 @@ func table(lines []string) [][]string {
 
 var reSeparator = regexp.MustCompile(`^\|[\s:|-]+\|$`)
 
-// tables are every table in text, in order.
 func tables(text string) [][][]string {
 	var out [][][]string
 	var cur []string
@@ -124,8 +111,6 @@ func tables(text string) [][][]string {
 	return out
 }
 
-// section is the text under the heading named title (any level) up to the next heading of the
-// same level or above; "" where there is none.
 func section(text, title string) string {
 	lines := strings.Split(text, "\n")
 	for i, l := range lines {
@@ -145,8 +130,6 @@ func section(text, title string) string {
 	return ""
 }
 
-// heading is a Markdown heading's level and its text without any {% … %} tag; 0 for a line that
-// is none.
 func heading(l string) (int, string) {
 	n := 0
 	for n < len(l) && l[n] == '#' {
@@ -162,8 +145,6 @@ func heading(l string) (int, string) {
 	return n, name
 }
 
-// bullets are the items of the lists in text, each without its marker, with Markdown links and
-// code marks taken off.
 func bullets(text string) []string {
 	var out []string
 	for l := range strings.SplitSeq(text, "\n") {
@@ -181,8 +162,6 @@ var (
 	reHTML = regexp.MustCompile(`<[^>]+>`)
 )
 
-// plain is s without Markdown's links (their text kept), code and emphasis marks, Markdoc tags
-// and HTML.
 func plain(s string) string {
 	s = reLink.ReplaceAllString(s, "$1")
 	s = reTag.ReplaceAllString(s, "")
@@ -191,7 +170,6 @@ func plain(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// codeSpans are the `code` spans in s, in order.
 func codeSpans(s string) []string {
 	var out []string
 	for _, m := range reCode.FindAllStringSubmatch(s, -1) {
@@ -202,8 +180,6 @@ func codeSpans(s string) []string {
 
 var reCode = regexp.MustCompile("`([^`]+)`")
 
-// words are the lowercase words of a list a vendor writes ("text, image", "Text, Image, Video,
-// and PDF", "`low`, `medium`"), deduplicated in order.
 func words(s string) []string {
 	s = strings.NewReplacer("`", "", " and ", ",", " or ", ",", "/", ",").Replace(plain(s))
 	var out []string
@@ -217,8 +193,6 @@ func words(s string) []string {
 	return out
 }
 
-// names says whether text names model by its id or by its name (a display name), as a whole
-// name: "Claude Fable 5" is not named by "Claude Fable 5.1".
 func names(text, id, name string) bool {
 	for _, n := range []string{id, name} {
 		if n != "" && wholeIn(text, n) {
@@ -250,8 +224,6 @@ func nameChar(c byte) bool {
 
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
-// norm is a model id as sources compare it: OpenRouter writes claude-fable-5.2 for Anthropic's
-// claude-fable-5-2, Gemini's API models/gemini-4-argon.
 func norm(id string) string {
 	id = strings.ToLower(strings.TrimSpace(id))
 	id = strings.TrimPrefix(id, "models/")

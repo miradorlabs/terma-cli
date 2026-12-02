@@ -19,16 +19,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// The profile's out-of-band captures that change how a build behaves, each a scenario of its
-// own so the plain turn (TestClaudeProfile, TestCodexProfile) stays as a user's: egress through
-// the recording proxy (Test…ProfileEgress), and the build's own telemetry export, timed, with
-// its first model call held so each exporter's period passes (Test…ProfileTelemetry). Each
-// writes its own profile row, beside the plain turn's, for the same build. What changes nothing
-// the build sends (the files it writes, its hooks' payloads, its executable, its help) is taken
-// on the plain turn itself.
-
-// telemetryHold is how long a telemetry profile holds the first model call: past the
-// one-minute metric export Claude Code and the OpenTelemetry SDKs default to.
 const telemetryHold = 65 * time.Second
 
 func isClaudeModelCall(r *http.Request) bool {
@@ -39,10 +29,6 @@ func isCodexModelCall(r *http.Request) bool {
 	return r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/responses")
 }
 
-// storageReplace are the sandbox's literals a stored path or key may hold: its paths, and the
-// folder name each harness makes of the working directory, whole (Claude Code's, every
-// character not a letter or digit a dash; Pi's and DeepSeek's, each slash) or from the test's
-// own temporary folder on (omp's).
 func (sb *Sandbox) storageReplace(session string) map[string]string {
 	work := sb.workDir()
 	tail := filepath.Join(filepath.Base(filepath.Dir(sb.Dir)), filepath.Base(sb.Dir), strings.TrimPrefix(work, sb.Dir))
@@ -57,7 +43,6 @@ func (sb *Sandbox) storageReplace(session string) map[string]string {
 	return r
 }
 
-// claudeStorage is where Claude Code writes, and what of it is the sandbox's or terma's.
 func (sb *Sandbox) claudeStorage(session string) StorageOptions {
 	return StorageOptions{
 		Roots:   []StorageRoot{{sb.ClaudeConfig, "<claude-config>"}, {sb.Home, "<home>"}, {sb.Repo, "<repo>"}},
@@ -70,7 +55,6 @@ func (sb *Sandbox) claudeStorage(session string) StorageOptions {
 	}
 }
 
-// codexStorage is where Codex writes, and what of it is the sandbox's or terma's.
 func (sb *Sandbox) codexStorage(thread string) StorageOptions {
 	return StorageOptions{
 		Roots:   []StorageRoot{{sb.CodexHome, "<codex-home>"}, {sb.Home, "<home>"}, {sb.Repo, "<repo>"}},
@@ -82,7 +66,6 @@ func (sb *Sandbox) codexStorage(thread string) StorageOptions {
 	}
 }
 
-// codexThread is the thread `codex exec --json` printed it started.
 func codexThread(out []byte) string {
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
@@ -96,11 +79,8 @@ func codexThread(out []byte) string {
 	return ""
 }
 
-// proxyEnvNames are the variables StartEgressProxy's Env sets that route traffic.
 var proxyEnvNames = []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy", "NODE_USE_ENV_PROXY"}
 
-// unproxyHooks has the recording shim run terma without the proxy, so what terma's hooks
-// deliver is never taken for the build's egress.
 func (sb *Sandbox) unproxyHooks() {
 	t := sb.T
 	t.Helper()
@@ -116,15 +96,8 @@ func (sb *Sandbox) unproxyHooks() {
 	}
 }
 
-// egressSettle is how long a run's egress is awaited after the build exits: what it started
-// in the background, or left to its exit.
 const egressSettle = 3 * time.Second
 
-// TestClaudeProfileEgress records everything each Claude Code build contacts besides its
-// provider on the profile's turn, through the recording proxy: its defaults, nothing turned off.
-// Its first turn, behind the proxy that answers every request but the model's empty, runs on
-// the feature flags the build ships with: the reference publishes it as the build's first
-// turn, and the plain turn's, with live flags, beside it (refgen).
 func TestClaudeProfileEgress(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -158,7 +131,6 @@ func TestClaudeProfileEgress(t *testing.T) {
 	})
 }
 
-// TestCodexProfileEgress is the same for each Codex build's `codex exec`.
 func TestCodexProfileEgress(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -192,7 +164,6 @@ func TestCodexProfileEgress(t *testing.T) {
 	})
 }
 
-// codexProfileArgs are TestCodexProfile's: the fixture provider and plugins off, nothing else.
 func codexProfileArgs(b Binary, sb *Sandbox, provider string) []string {
 	args := append([]string{"exec", "--json"}, codexOptionalFlags(sb)...)
 	return append(args, "-C", sb.workDir(), "-c", `cli_auth_credentials_store="file"`,
@@ -203,7 +174,6 @@ func codexProfileArgs(b Binary, sb *Sandbox, provider string) []string {
 		"-c", `model_providers.telemetry_fixture.requires_openai_auth=false`)
 }
 
-// repointExporter has the exporter config at path send to url in place of from.
 func repointExporter(t *testing.T, path, from, url string) {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -218,10 +188,6 @@ func repointExporter(t *testing.T, path, from, url string) {
 	}
 }
 
-// TestClaudeProfileTelemetry records how each Claude Code build exports its own telemetry, with
-// the exporter the field census's direct runs use (directClaude): every metric's type, unit and
-// temporality, every span's parent, each signal's protocol and period. The period is the
-// build's default: nothing sets it.
 func TestClaudeProfileTelemetry(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -253,7 +219,6 @@ func TestClaudeProfileTelemetry(t *testing.T) {
 	})
 }
 
-// TestCodexProfileTelemetry is the same for each Codex build, with directCodex's exporter.
 func TestCodexProfileTelemetry(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)

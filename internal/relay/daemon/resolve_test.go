@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// A policy from another organization or environment, or none validated yet, grants nothing.
-// mintedKey is a team key an older terma minted, joined at run time for the secrets gate.
 var mintedKey = "ter_srv_" + "minted0123456789abcdefghijklmnopqrstuv"
 
 func TestResolverGrantsOnlyAValidatedPolicyOfThisLogin(t *testing.T) {
@@ -54,7 +52,6 @@ func TestResolverGrantsOnlyAValidatedPolicyOfThisLogin(t *testing.T) {
 			resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "" }, Endpoint: func(string, bool) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
 			pol, err := resolve(claim.Claim{ProjectID: "p1"})
 			if tc.ok {
-				// A person's profile names no key: the relay sends with the sign-in.
 				if err != nil || !pol.IncludePrompts || pol.Key != "" {
 					t.Fatalf("a validated policy was not applied: %+v, %v", pol, err)
 				}
@@ -67,8 +64,6 @@ func TestResolverGrantsOnlyAValidatedPolicyOfThisLogin(t *testing.T) {
 	}
 }
 
-// A profile removed while the relay runs grants nothing: the policy it started with is
-// not evidence of the one in force.
 func TestResolverGrantsNothingOnceTheProfileIsGone(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -83,8 +78,6 @@ func TestResolverGrantsNothingOnceTheProfileIsGone(t *testing.T) {
 	}
 }
 
-// A key the keychain will not give up now holds its parts back without minting another.
-// A profile set up with a server key tells a locked keychain from a missing key.
 func TestResolverTellsALockedKeychainFromAMissingKey(t *testing.T) {
 	configDir := t.TempDir()
 	cfg := &config.Config{Dir: configDir, ProfileName: "default", ServerKeySignIn: true}
@@ -102,8 +95,6 @@ func TestResolverTellsALockedKeychainFromAMissingKey(t *testing.T) {
 	}
 }
 
-// A locked keychain is not asked again at every resolve: on Linux each ask can raise an
-// unlock prompt. Unlocked meanwhile, it is still answered from the last refusal.
 func TestResolverWaitsBeforeAskingALockedKeychainAgain(t *testing.T) {
 	configDir := t.TempDir()
 	cfg := &config.Config{Dir: configDir, ProfileName: "default", ServerKeySignIn: true}
@@ -124,8 +115,6 @@ func TestResolverWaitsBeforeAskingALockedKeychainAgain(t *testing.T) {
 	}
 }
 
-// Every claim's policy names the user its parts go to, whichever agent claimed it, asked for the
-// ingest the policy sends them to.
 func TestResolverNamesTheUserForEveryClaim(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv("TERMA_POLICY_STUB", "")

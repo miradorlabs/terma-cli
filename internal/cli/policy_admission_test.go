@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	"google.golang.org/protobuf/proto"
@@ -21,11 +22,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// listingApp is a repository-mode policy, content on, listing appRepo.
 var listingApp = config.Policy{Mode: config.ModeRepo, Repositories: []string{appRepo.Origin}, IncludePrompts: true, IncludeToolContent: true}
 
-// A queued reply or title leaves under the consent setup gives now: Codex among the
-// developer's agents, through the relay.
 func TestSpoolRepliesUseCurrentCodexConsent(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	reply := spool.Event{Repository: appRepo, Name: semconv.TermaAssistantMessageEvent, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "codex"}}
@@ -44,7 +42,6 @@ func TestSpoolRepliesUseCurrentCodexConsent(t *testing.T) {
 	if testApp.delivery().Allowed(listingApp, "team", spool.Event{Repository: appRepo, Name: semconv.TermaAssistantMessageEvent}) {
 		t.Fatal("a reply no agent's label vouches for was delivered")
 	}
-	// The team's policy, not the agent's config, decides whether prompts may leave.
 	withheld := listingApp
 	withheld.IncludePrompts = false
 	for _, name := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent} {
@@ -54,8 +51,6 @@ func TestSpoolRepliesUseCurrentCodexConsent(t *testing.T) {
 	}
 }
 
-// A queued Claude title is labelled claude-code, not the agent's name: delivery still finds
-// the consent Claude gives.
 func TestSpoolTitlesUseCurrentClaudeConsent(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	title := spool.Event{Repository: appRepo, Name: semconv.TermaSessionTitleEvent, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "claude-code"}}
@@ -71,8 +66,6 @@ func TestSpoolTitlesUseCurrentClaudeConsent(t *testing.T) {
 	}
 }
 
-// CatchAll and the resolver each cache the policy for a second; once the team leaves global
-// mode, neither may admit an unclaimed record: it is refused at ingress, or withheld.
 func TestRelayAdmissionStopsGlobalCoverageWithStaleCatchAll(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	arrived := make(chan struct{}, 2)
@@ -149,8 +142,6 @@ func TestRelayAdmissionStopsGlobalCoverageWithStaleCatchAll(t *testing.T) {
 	}
 }
 
-// A relay started under a server key and switched to a person's sign-in sends the person's
-// token to the profile's own ingest host, never to the host keys.json filed for the key.
 func TestAPersonsTokenGoesToTheProfilesHostAfterASwitch(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	cfg, err := testApp.loadConfig()
@@ -165,7 +156,6 @@ func TestAPersonsTokenGoesToTheProfilesHostAfterASwitch(t *testing.T) {
 	if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{OTLP: "https://otlp.filed-for-the-key"}); err != nil {
 		t.Fatal(err)
 	}
-	// The profile switches to a person's sign-in while the relay runs.
 	if err := config.UpdateProfile(testApp.dir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.ServerKeySignIn = cfg.OrganizationID, false }); err != nil {
 		t.Fatal(err)
 	}

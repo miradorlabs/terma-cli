@@ -15,10 +15,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 )
 
-// campaignStub is an active campaign that wants terma 0.43.0 or later.
 const campaignStub = `{"campaign":{"id":"c1","title":"Terma needs a newer CLI","message":"m","steps":["terma update","terma setup"],"minimum_client_version":"0.43.0","require_user_session":false,"updated_at":"2026-11-20T10:00:00Z"}}`
 
-// asRelease runs the test as terma at version, a release, rather than the dev build.
+func doctorContext(env doctor.Env) string {
+	var b strings.Builder
+	doctor.NewPrinter(&b).Sections(doctor.Context(env))
+	return b.String()
+}
+
 func asRelease(t *testing.T, version string) {
 	t.Helper()
 	prev := testApp.version
@@ -28,23 +32,19 @@ func asRelease(t *testing.T, version string) {
 
 const required = "terma 0.41.2 is older than 0.43.0. Run `terma update`, then `terma setup`."
 
-// doctor leads with an active campaign's notice, its title and its numbered steps, and the
-// notice is never a failed check.
 func TestDoctorShowsTheRemediationNotice(t *testing.T) {
 	userSandbox(t)
 	asRelease(t, "0.41.2")
 	t.Setenv("TERMA_REMEDIATION_STUB", campaignStub)
 	env := testApp.doctorEnv(t.Context())
 	env.Remediation = testApp.doctorRemediation(t.Context(), env.Config)
-	var b strings.Builder
-	printContext(&b, doctor.Context(env))
-	out := b.String()
-	for _, want := range []string{"Required:    " + required, "Terma needs a newer CLI", "\n             m\n", "1. terma update", "2. terma setup"} {
+	out := doctorContext(env)
+	for _, want := range []string{"Required\n  ! " + required, "Terma needs a newer CLI", "\n    m\n", "1. terma update", "2. terma setup"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("doctor's context lacks %q:\n%s", want, out)
 		}
 	}
-	if strings.Index(out, "Required:") > strings.Index(out, "Config:") {
+	if strings.Index(out, "Required") > strings.Index(out, "This machine") {
 		t.Errorf("the notice does not lead:\n%s", out)
 	}
 	for _, c := range doctor.Run(t.Context(), env, doctor.Progress{}).Checks {
@@ -54,7 +54,6 @@ func TestDoctorShowsTheRemediationNotice(t *testing.T) {
 	}
 }
 
-// A dev build is never behind, and a release at or above the minimum is not warned.
 func TestDoctorIsQuietWhenCurrent(t *testing.T) {
 	userSandbox(t)
 	t.Setenv("TERMA_REMEDIATION_STUB", campaignStub)
@@ -66,8 +65,6 @@ func TestDoctorIsQuietWhenCurrent(t *testing.T) {
 	}
 }
 
-// A configuration that does not load still gets the notice: it is read from the flags'
-// and the environment's auth host, before doctor's early return.
 func TestDoctorShowsTheNoticeWithoutAConfiguration(t *testing.T) {
 	userSandbox(t)
 	asRelease(t, "0.41.2")
@@ -79,15 +76,13 @@ func TestDoctorShowsTheNoticeWithoutAConfiguration(t *testing.T) {
 	if err == nil {
 		t.Fatalf("doctor passed with a broken configuration:\n%s", out)
 	}
-	for _, want := range []string{"Required:    " + required, "1. terma update", "FAIL  configuration"} {
+	for _, want := range []string{"Required\n  ! " + required, "1. terma update", "✗ configuration"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("doctor lacks %q:\n%s", want, out)
 		}
 	}
 }
 
-// A campaign that wants a person's sign-in warns a machine without one, which a dev build
-// is too.
 func TestDoctorAsksForAUserSession(t *testing.T) {
 	userSandbox(t)
 	t.Setenv("TERMA_REMEDIATION_STUB", strings.Replace(campaignStub, `"require_user_session":false`, `"require_user_session":true`, 1))
@@ -95,7 +90,6 @@ func TestDoctorAsksForAUserSession(t *testing.T) {
 	if !n.NeedsUserSession || n.Behind || !strings.HasSuffix(n.Summary(), "Run `terma setup`.") {
 		t.Fatalf("signed out: %+v %q", n, n.Summary())
 	}
-	// Under TERMA_API_KEY setup signs in with the key: the advice unsets it first.
 	t.Setenv("TERMA_API_KEY", "set-for-the-test")
 	n = testApp.doctorRemediation(t.Context(), testApp.doctorEnv(t.Context()).Config)
 	if !n.NeedsUserSession || !strings.HasSuffix(n.Summary(), "Run `terma setup` with TERMA_API_KEY unset.") {
@@ -103,7 +97,6 @@ func TestDoctorAsksForAUserSession(t *testing.T) {
 	}
 }
 
-// Only a person's sign-in for this environment that still sends is a user session.
 func TestHasUserSession(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -118,7 +111,6 @@ func TestHasUserSession(t *testing.T) {
 	if cfg, err = testApp.loadConfig(); err != nil || !hasUserSession(cfg) {
 		t.Fatalf("a person's sign-in is not a user session: %v", err)
 	}
-	// Tokens gone from the keychain are no session, though the index still names one.
 	if err := secret.Delete(testApp.dir, "user-credential/"+config.DefaultProfile); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +118,6 @@ func TestHasUserSession(t *testing.T) {
 		t.Error("a sign-in without its tokens is a user session")
 	}
 	signInTo(t, gateway, orgA())
-	// A keychain locked now still holds the session.
 	unlock := secret.FailForTest(t, testApp.dir)
 	if !hasUserSession(cfg) {
 		t.Error("a locked keychain lost the user session")
@@ -145,7 +136,6 @@ func TestHasUserSession(t *testing.T) {
 	}
 }
 
-// Setup cautions near its start and carries on.
 func TestSetupShowsTheRemediationNotice(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
@@ -170,7 +160,6 @@ func TestSetupShowsTheRemediationNotice(t *testing.T) {
 	}
 }
 
-// An older platform without the route, a failing one or a malformed answer prints nothing.
 func TestRemediationFailuresAreSilent(t *testing.T) {
 	userSandbox(t)
 	asRelease(t, "0.41.2")
@@ -185,10 +174,8 @@ func TestRemediationFailuresAreSilent(t *testing.T) {
 		env := testApp.doctorEnv(t.Context())
 		env.Remediation = testApp.doctorRemediation(t.Context(), env.Config)
 		srv.Close()
-		var b strings.Builder
-		printContext(&b, doctor.Context(env))
-		if env.Remediation.Warn() || strings.Contains(b.String(), "Required") {
-			t.Errorf("%s: printed a notice:\n%s", name, b.String())
+		if out := doctorContext(env); env.Remediation.Warn() || strings.Contains(out, "Required") {
+			t.Errorf("%s: printed a notice:\n%s", name, out)
 		}
 	}
 	t.Setenv("TERMA_REMEDIATION_STUB", "not json")
@@ -197,7 +184,6 @@ func TestRemediationFailuresAreSilent(t *testing.T) {
 	}
 }
 
-// `terma status` reads local state alone: it never asks for the campaign.
 func TestStatusNeverAsksForTheCampaign(t *testing.T) {
 	userSandbox(t)
 	var asked atomic.Bool
@@ -220,8 +206,6 @@ func TestStatusNeverAsksForTheCampaign(t *testing.T) {
 	}
 }
 
-// Setup under a server key, for a campaign that wants a person's sign-in, says to unset
-// the key, and carries on.
 func TestSetupUnderAServerKeyAsksForAUserSession(t *testing.T) {
 	userSandbox(t)
 	t.Setenv("TERMA_REMEDIATION_STUB", strings.Replace(campaignStub, `"require_user_session":false`, `"require_user_session":true`, 1))
@@ -239,8 +223,6 @@ func TestSetupUnderAServerKeyAsksForAUserSession(t *testing.T) {
 	}
 }
 
-// A configuration that does not load is the problem doctor names: the notice never blames
-// the session then, and says only what the version requires, if anything.
 func TestTheNoticeLeavesTheSessionOutWithoutAConfiguration(t *testing.T) {
 	userSandbox(t)
 	t.Setenv("TERMA_REMEDIATION_STUB", strings.Replace(campaignStub, `"require_user_session":false`, `"require_user_session":true`, 1))
@@ -254,7 +236,6 @@ func TestTheNoticeLeavesTheSessionOutWithoutAConfiguration(t *testing.T) {
 	}
 }
 
-// The keychain is read only for a campaign that requires a user session.
 func TestDoctorReadsTheKeychainOnlyWhenTheCampaignAsks(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)

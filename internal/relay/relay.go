@@ -1,9 +1,3 @@
-// Package relay is the local OTLP relay: agents' exporters send to it on loopback, and it
-// forwards a record only when a hook in a collected repository claimed its session and the
-// record came from a process that claim names, to that project with its key and content
-// policy. A session a hook marked not collected is dropped as it arrives. Everything else
-// waits briefly in memory, since a first export can race the claiming hook, and is then
-// dropped without touching disk; a stopping relay drops it too.
 package relay
 
 import (
@@ -22,98 +16,70 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// DefaultHold is how long a part that cannot leave yet waits, covering a first export that races its hook.
 const DefaultHold = 2 * time.Minute
 
-// DefaultTraceHold is how long a span waits for its trace to be named: as long as a turn can last.
 const DefaultTraceHold = 30 * time.Minute
 
-// maxBody bounds one export request, decompressed.
 const maxBody = 16 << 20
 
-// Policy is how a claimed session's telemetry leaves the machine: where, with which
-// credential, and what content.
 type Policy struct {
-	Endpoint string
-	// Key is the team's server key a profile was set up with; "" sends with the person's
-	// sign-in (Options.SignIn), naming the team in the request's X-Mirador-Project.
+	Endpoint           string
 	Key                string
 	IncludePrompts     bool
 	IncludeToolContent bool
-	// Signals nil allows every signal; empty allows none.
-	Signals      []string
-	RequireClaim bool
-	// Unadmitted is a claim whose repository the team policy no longer lists: its records drop.
-	Unadmitted bool
-	// User is the Mirador user every part sent under this policy names, by id; "" names no one.
-	User string
-	// UserAccount is User's account key (auth.AccountKey): a part bound to another account
-	// names no one, so the user it names is never another than the sign-in it leaves with.
-	UserAccount string
-	// Account is the account key of the sign-in the profile's team was chosen under when
-	// this was resolved (config.Profile.Account); "" when unknown. A person's part in
-	// another lane is never sent under it.
-	Account string
+	Signals            []string
+	RequireClaim       bool
+	Unadmitted         bool
+	User               string
+	UserAccount        string
+	Account            string
 }
 
-// resolvedFor reports whether a part in lane may leave under pol: a server key's policy
-// names its own credential; a person's leaves only under the account it was resolved for.
 func (pol Policy) resolvedFor(lane string) bool {
 	return pol.Key != "" || pol.Account == "" || !auth.ValidAccountKey(lane) || pol.Account == lane
 }
 
-// ErrNoKey is Resolve's answer for a project this machine holds no key for; its parts wait, then drop.
 var ErrNoKey = errors.New("no key for this team on this machine")
 
-// SignIn is the person's sign-in the relay sends with (sendas.SignIn).
-type SignIn = sendas.SignIn
+type SignIn interface {
+	sendas.SignIn
+	Lane() (account string, generation uint64)
+}
 
-// ProjectHeader names the team a part sent with a user token goes to.
 const ProjectHeader = sendas.ProjectHeader
 
-// Relay is the local OTLP relay: Handler accepts exports and Run delivers or ages them out.
 type Relay struct {
-	opts Options
-	// hookLossesMu serializes Options.HookLosses.
+	opts         Options
 	hookLossesMu sync.Mutex
 	rules        *rules
 	stats        *Stats
 	cache        lookupCache
 
-	// deliverMu keeps a session's parts in arrival order; taken before mu, never after.
 	deliverMu sync.Mutex
 
-	mu    sync.Mutex
-	held  map[string][]heldPart
-	heldN int
-	// policyLost counts the parts waiting for their team's policy that a full hold refused
-	// or evicted since the last sweep.
+	mu         sync.Mutex
+	held       map[string][]heldPart
+	heldN      int
 	policyLost int
 	heldBytes  int
-	traces     map[string]traceSession
-	procs      map[int]*procState // sender pid → the sessions it named, and whether it exited
+	index      *laneIndex
 	outbox     outbox
 	senders    map[route]*sender
 	lastSeen   time.Time
 	teamState
-	// inflight counts the exports being read and routed; refusing, set by Quiesce, answers
-	// each new one 503 so its exporter sends it again, to the next relay.
-	inflight   int
-	refusing   bool
-	wg         sync.WaitGroup
-	sendCtx    context.Context
-	cancelSend context.CancelFunc
-	stopping   chan struct{}
-	// lossMu orders the writes of what the relay lost (recordLosses).
-	lossMu sync.Mutex
-	// unreadableRetry is how long an export waits for a sign-in that can't be read, and
-	// unreadableAt, under mu, when the last such wait failed; lanes the lane read last.
+	inflight        int
+	refusing        bool
+	wg              sync.WaitGroup
+	sendCtx         context.Context
+	cancelSend      context.CancelFunc
+	stopping        chan struct{}
+	lossMu          sync.Mutex
 	unreadableRetry time.Duration
 	unreadableAt    time.Time
 	lanes           laneState
+	testAfterJudge  func()
 }
 
-// New returns a relay. Run must be started for anything to leave.
 func New(opts Options) *Relay {
 	opts.Hold = cmp.Or(opts.Hold, DefaultHold)
 	opts.TraceHold = cmp.Or(opts.TraceHold, max(DefaultTraceHold, opts.Hold))
@@ -128,8 +94,6 @@ func New(opts Options) *Relay {
 	}
 	if opts.HTTP == nil {
 		opts.HTTP = &http.Client{
-			// A transport of its own: closing http.DefaultTransport's idle connections, as
-			// httptest.Server.Close does, would otherwise break a delivery in flight.
 			Transport:     http.DefaultTransport.(*http.Transport).Clone(),
 			Timeout:       15 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -144,8 +108,7 @@ func New(opts Options) *Relay {
 		stats:           newStats(),
 		cache:           lookupCache{claims: map[string]cachedClaim{}, policies: map[string]cachedPolicy{}},
 		held:            map[string][]heldPart{},
-		traces:          map[string]traceSession{},
-		procs:           map[int]*procState{},
+		index:           newLaneIndex(),
 		senders:         map[route]*sender{},
 		outbox:          outbox{dir: opts.Dir},
 		lastSeen:        opts.Now(),
@@ -159,7 +122,6 @@ func New(opts Options) *Relay {
 	return r
 }
 
-// Stats is the relay's running account.
 func (r *Relay) Stats() *Stats { return r.stats }
 
 func (r *Relay) warnf(format string, args ...any) {
@@ -171,10 +133,6 @@ func (r *Relay) warnf(format string, args ...any) {
 	}
 }
 
-// Handler serves OTLP over HTTP on /v1/{logs,metrics,traces} and the stats on GET /stats.
-//
-// The token may also lead the path (/<token>/v1/logs) for an exporter whose config file has
-// no headers setting: an environment header would hand the token to every tool the agent runs.
 func (r *Relay) Handler() http.Handler {
 	mux := r.routes()
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -212,7 +170,6 @@ func (r *Relay) routes() *http.ServeMux {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(r.stats.Snapshot())
 	})
-	// `terma setup` asks for a beat as it finishes, proving the relay, credential and endpoint work.
 	mux.HandleFunc("/heartbeat", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodPost {
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
@@ -270,8 +227,6 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 		r.inflight--
 		r.mu.Unlock()
 	}()
-	// The sign-in the export arrived under, before its body is read: a switch while it
-	// is read or decoded does not hand what was collected under one account to another.
 	lane, lost := r.arrivalLane(req.Context())
 	arrived := r.opts.Now()
 	body, err := readBody(req)
@@ -281,27 +236,56 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 		return
 	}
 	isJSON := strings.Contains(req.Header.Get("Content-Type"), "json")
-	parts, err := r.decode(s, body, isJSON)
+	stale := false
+	if r.fenced() && lost == "" {
+		r.observeLane()
+		stale = r.staleLane(lane.account, lane.gen)
+	}
+	cutoff, idx := lane.since, lane.idx
+	if lost != "" {
+		cutoff = time.Time{}
+	}
+	if stale {
+		idx = nil
+	}
+	parts, droppedBefore, err := r.decode(s, body, isJSON, cutoff, idx)
 	if err != nil {
 		r.stats.add("refused_undecodable", 1)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if stale {
+		for _, p := range parts {
+			droppedBefore += p.records
+		}
+		parts = nil
+	}
+	if droppedBefore > 0 {
+		r.stats.received(s, droppedBefore)
+		r.stats.dropped(s, "before_lane", droppedBefore)
+		if r.opts.Logf != nil {
+			r.opts.Logf("drop before_lane: %d %s made before this sign-in's telemetry began at %s", droppedBefore, s, lane.since.Format(time.RFC3339Nano))
+		}
+	}
+	if len(parts) == 0 {
+		answer(w, isJSON)
+		return
+	}
 	pid := r.senderPID(req)
 	narrow := (r.teams() || r.opts.CatchAll != nil) && !r.takesUnplaced()
 	for _, p := range parts {
-		p.pid, p.narrow, p.account, p.lost, p.arrived = pid, narrow, lane, lost, arrived
+		p.pid, p.narrow, p.account, p.lost, p.arrived = pid, narrow, lane.account, lost, arrived
+		p.gen, p.idx = lane.gen, idx
 		p.at = earliest(p.msg)
 		p.startAt, p.endAt = intervalOf(p.msg)
 		r.stats.received(s, p.records)
 		if p.session != "" && !strings.HasPrefix(p.session, tracePrefix) {
-			r.learnProcess(pid, p.session)
+			r.learnProcessIn(p.idx, pid, p.session)
 			p.start = r.rules.conversationStart(p)
 		}
 	}
 	for _, p := range parts {
 		if p.session == "" {
-			// A part naming no session may still go by its process once it exits (decideExited).
 			if pid == 0 && !r.takesUnplaced() {
 				r.stats.dropped(s, "no_session_id", p.records)
 				continue
@@ -310,7 +294,10 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 		}
 		r.route(p)
 	}
-	// An empty success response is valid OTLP in either encoding.
+	answer(w, isJSON)
+}
+
+func answer(w http.ResponseWriter, isJSON bool) {
 	if isJSON {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("{}"))

@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// want checks that opts has each option as given, and no option missing describes one wanted.
 func want(t *testing.T, opts Options, wanted map[string]Option) {
 	t.Helper()
 	for path, w := range wanted {
@@ -30,8 +29,6 @@ func want(t *testing.T, opts Options, wanted map[string]Option) {
 	}
 }
 
-// A JSON schema's $refs, allOf and oneOf are resolved; a table of named keys is <name>; a
-// list of tables' keys are under []; a null default is none.
 func TestFromJSONSchema(t *testing.T) {
 	schema := `{
 	  "type": "object",
@@ -74,8 +71,6 @@ func TestFromJSONSchema(t *testing.T) {
 	}
 }
 
-// A bundle's zod settings: builders by the bundle's names, a thunk per key, a memo's arrow,
-// a nested object's keys dotted, a feature's gated settings among the object's own.
 func TestFromBundle(t *testing.T) {
 	bundle := `var S0=Xn("ZodString",(e,t)=>{});function o(e){return sn(S0,e)}` +
 		`var B0=Xn("ZodBoolean",(e,t)=>{});function O(e){return sn(B0,e)}` +
@@ -113,8 +108,6 @@ func TestFromBundle(t *testing.T) {
 	}
 }
 
-// Effect Schema across modules: a namespace import's member, an imported constant, a struct
-// with a rest, a union of a boolean and a literal, a @deprecated description.
 func TestFromTSModules(t *testing.T) {
 	files := map[string][]byte{
 		"packages/core/src/v1/config/config.ts": []byte(`export * as ConfigV1 from "./config"
@@ -152,8 +145,6 @@ export const Info = Schema.Struct({
 	})
 }
 
-// A dict of defaults: types from the defaults, descriptions from the comments before a key
-// and after it on its line, a computed value with no default.
 func TestFromPythonDict(t *testing.T) {
 	src := `import os
 
@@ -186,7 +177,6 @@ DEFAULT_CONFIG = {
 	})
 }
 
-// A config catalog's interfaces: each plugin's fields under its package's name.
 func TestFromConfigCatalog(t *testing.T) {
 	md := "<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-acp -->\n## x\n\n```ts config-catalog\n" +
 		"/** Plugin config. */\nexport interface AcpConfig {\n  /** Provider route. */\n  provider?: string\n" +
@@ -205,7 +195,6 @@ func TestFromConfigCatalog(t *testing.T) {
 	}
 }
 
-// Registered settings: each call's id, type, values (a constant's), default and description.
 func TestFromRegistry(t *testing.T) {
 	files := map[string][]byte{
 		"src/edit/settings.ts": []byte(`import { register } from "../config/registry"
@@ -239,7 +228,6 @@ for (const k of KEYWORDS) register({ id: ` + "`magic.${k}`" + `, type: "boolean"
 	}
 }
 
-// A Rust struct's serde fields, an old ConfigToml's.
 func TestFromRustStruct(t *testing.T) {
 	src := `#[derive(Deserialize)]
 pub struct ConfigToml {

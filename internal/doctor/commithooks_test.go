@@ -12,7 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/repohooks"
 )
 
-// unboundRepo is a git repository with git's global config its own.
 func unboundRepo(t *testing.T) string {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -46,15 +45,11 @@ func hookDir(t *testing.T, dir string, hooks ...string) string {
 	return dir
 }
 
-// stamping is a validated policy listing the repository the tests build.
 func stamping() config.Policy {
 	return config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/repo"},
 		GitHooks: true, TeamID: "team_1", FetchedAt: time.Now()}
 }
 
-// Doctor says, for this repository alone, what terma's commit hooks are doing: installed,
-// installed over a hook that keeps running, skipped for a repository with its own hooks
-// path, waiting for the first agent session, not collected, or off by policy.
 func TestDoctorJudgesThisRepositorysCommitHooks(t *testing.T) {
 	for name, tc := range map[string]struct {
 		policy config.Policy
@@ -82,7 +77,6 @@ func TestDoctorJudgesThisRepositorysCommitHooks(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, CommitHooksTaken, Warn, ".pre-terma"},
-		// A hooks path set after terma's hooks went in keeps git from running them (#123).
 		"installed, then a hooks path set here": {stamping(), func(t *testing.T, root, configDir string) {
 			install(t, configDir, root)
 			git(t, root, "config", "core.hooksPath", ".husky/_")
@@ -95,15 +89,12 @@ func TestDoctorJudgesThisRepositorysCommitHooks(t *testing.T) {
 			install(t, configDir, root)
 			git(t, root, "config", "core.hooksPath", ".git/hooks")
 		}, CommitHooksInstalled, Pass, ""},
-		// pre-commit, then terma, then pre-commit again: each runs the other (#124).
 		"pre-commit's migration loop": {stamping(), func(t *testing.T, root, configDir string) {
 			hooks := filepath.Join(root, ".git", "hooks")
 			preCommit(t, hooks)
 			install(t, configDir, root)
 			preCommit(t, hooks)
 		}, CommitHooksLooping, Warn, "pre-commit install -f"},
-		// The developer's own hook, then terma, then pre-commit: pre-commit runs terma's from
-		// .legacy, which runs the developer's (#125).
 		"pre-commit chained over the developer's own hook": {stamping(), func(t *testing.T, root, configDir string) {
 			hooks := filepath.Join(root, ".git", "hooks")
 			hookDir(t, hooks, "prepare-commit-msg")
@@ -139,8 +130,6 @@ func TestDoctorJudgesThisRepositorysCommitHooks(t *testing.T) {
 	}
 }
 
-// preCommit is `pre-commit install -t prepare-commit-msg`: a hook it did not write moves to
-// .legacy, which its own script then runs.
 func preCommit(t *testing.T, hooks string) {
 	t.Helper()
 	path := filepath.Join(hooks, "prepare-commit-msg")
@@ -162,8 +151,6 @@ func install(t *testing.T, configDir, root string) {
 	}
 }
 
-// A policy that has not been refreshed for over a week stamps nothing, as it records
-// nothing, however many hooks were installed under it before.
 func TestDoctorReportsCommitHooksOffUnderAnExpiredPolicy(t *testing.T) {
 	root := unboundRepo(t)
 	policy := stamping()
@@ -173,7 +160,6 @@ func TestDoctorReportsCommitHooksOffUnderAnExpiredPolicy(t *testing.T) {
 	}
 }
 
-// The checks doctor runs agree with what `terma status` prints, from the same judgement.
 func TestDoctorsCommitHooksCheckUsesThePolicyInForce(t *testing.T) {
 	root, configDir := unboundRepo(t), t.TempDir()
 	install(t, configDir, root)

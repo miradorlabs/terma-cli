@@ -56,7 +56,6 @@ func TestEnsureRoutingRelayGatesPreRoutingRelays(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer unlock()
-		// PID == os.Getpid() so SIGTERM is not sent to the test process itself while the lock stays held.
 		writeRunInfo(t, dir, RunInfo{PID: os.Getpid(), Version: "0.9.0", Routing: false})
 		if err := EnsureRoutingRelay(stateDir, "2.0.0"); err == nil {
 			t.Fatal("EnsureRoutingRelay(pre-routing stuck) = nil, want error")
@@ -140,7 +139,6 @@ func TestWithRoutingRelayGateHoldsRelayLockExclusively(t *testing.T) {
 		if restarted != 0 {
 			t.Fatalf("restartRelay called %d times when no relay was running; want 0", restarted)
 		}
-		// Lock must be released after WithRoutingRelayGate returns.
 		unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
 		if err != nil {
 			t.Fatalf("relay lock stayed held after return: %v", err)

@@ -1,4 +1,3 @@
-// Package hermes integrates Hermes.
 package hermes
 
 import (
@@ -10,7 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
-// Agent is Hermes, whose events come from terma's user-level plugin.
 type Agent struct{ relayexport.Own }
 
 func (Agent) Name() string        { return "hermes" }
@@ -26,13 +24,11 @@ func (Agent) Events() map[string]agents.Handler {
 
 func (Agent) FlushAfter() []string { return []string{"hermes-session-end"} }
 
-// Coverage is how completely terma supports the agent.
 func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 	return agents.CapabilitySupport{Level: agents.SupportFull},
 		agents.CapabilitySupport{Level: agents.SupportPartial, Note: "Hermes has no usable OTLP export; terma's plugin exports tokens, cost and tool calls through the local relay only; auxiliary calls (titles, compression) fire no hook"}
 }
 
-// RefreshMachine rewrites an installed Hermes plugin with this build's template.
 func (Agent) RefreshMachine() (string, bool, error) { return refreshPlugin() }
 
 var (

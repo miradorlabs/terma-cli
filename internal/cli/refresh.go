@@ -15,10 +15,6 @@ func (app *App) refresher() refresh.Refresher {
 	return refresh.Refresher{StateDir: app.stateDir, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting}
 }
 
-// refreshRelayService rewrites a relay service an earlier terma (or another binary) wrote,
-// in the environment install recorded, never the caller's: an update can run from any shell.
-// A relay of an earlier release is then asked to make way, so the upgrade takes it over now
-// rather than at the next agent hook.
 func (app *App) refreshRelayService(ctx context.Context) (path string, changed bool, err error) {
 	if realTerma() && service.Supported() {
 		path, changed, err = daemon.RefreshService(ctx, app.stateDir)
@@ -30,7 +26,6 @@ func (app *App) refreshRelayService(ctx context.Context) (path string, changed b
 	return path, changed, err
 }
 
-// runRefresh is `terma update --refresh`.
 func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	out = style.Highlight(out)
 	changed, err := app.refresher().Run(ctx)
@@ -45,7 +40,6 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	return err
 }
 
-// refreshAfterUpgrade says what the first command under a newer release refreshed.
 func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	out = style.Highlight(out)
 	up, err := app.refresher().AfterUpgrade(ctx)

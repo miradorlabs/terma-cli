@@ -11,21 +11,10 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/sourcelink"
 )
 
-// A build's configuration: every option it reads and every environment variable, as its
-// config section has them (reference/SCHEMA.md). A harness whose source is public has them
-// from the source at its release's tag, read at refgen time with -source (no capture needed):
-// its configuration schema where it keeps one, and the variables its code reads. A closed one
-// has them from its binary facts: the settings schema its bundle declares, the variables its
-// JavaScript reads. config.source says where the options came from, without the build's tag,
-// so that two builds read the same way compare option by option.
-
-// configSources are where each public harness keeps the definition of its options, tried in
-// order: the first that reads as any option is the build's.
 var configSources = map[string][]configSource{
 	"codex": {
 		{file: "codex-rs/core/config.schema.json", read: jsonSchema},
 		{
-			// Before the schema was generated: the fields of the struct config.toml deserializes into.
 			what: "the ConfigToml struct",
 			want: func(p string) bool {
 				return strings.HasPrefix(p, "codex-rs/") && (strings.HasSuffix(p, "config_toml.rs") || strings.HasSuffix(p, "config/mod.rs") ||
@@ -50,7 +39,6 @@ var configSources = map[string][]configSource{
 				(strings.HasPrefix(p, "packages/core/src/") || strings.HasPrefix(p, "packages/opencode/src/config/"))
 		},
 		read: func(files map[string][]byte) (configschema.Options, string) {
-			// Where the CLI's config schema has been: core's v1 config, and before it the CLI's own.
 			for _, root := range []string{"packages/core/src/v1/config/config.ts", "packages/opencode/src/config/config.ts"} {
 				if opts := configschema.FromTSModules(files, root, "Info"); len(opts) > 0 {
 					return opts, "the schema Info in " + root
@@ -85,8 +73,6 @@ var configSources = map[string][]configSource{
 	}},
 }
 
-// configSource is one place a harness may keep its options: a file, or the files want takes,
-// and how they read.
 type configSource struct {
 	file string
 	what string
@@ -113,7 +99,6 @@ func keys[V any](m map[string]V) func(func(string) bool) {
 	}
 }
 
-// sourceConfigs reads builds' configuration from their source, each build once a run.
 type sourceConfigs struct {
 	lib   *sourcelink.Library
 	cache map[buildID]map[string]any
@@ -126,7 +111,6 @@ func newSourceConfigs(l *sourceLinker) *sourceConfigs {
 	return &sourceConfigs{lib: l.lib, cache: map[buildID]map[string]any{}}
 }
 
-// of is the config section a build's source says, nil where its source cannot be read.
 func (c *sourceConfigs) of(harness, version string) map[string]any {
 	id := buildID{harness, version}
 	if cfg, ok := c.cache[id]; ok {
@@ -140,7 +124,7 @@ func (c *sourceConfigs) of(harness, version string) map[string]any {
 func readSourceConfig(lib *sourcelink.Library, harness, version string) map[string]any {
 	env, err := lib.EnvReads(harness, version)
 	if err != nil {
-		return nil // the source could not be read: nothing is known of it
+		return nil
 	}
 	cfg := map[string]any{"env_vars": stringsAny(env), "env_source": "the variables its source reads"}
 	tried := []string{}
@@ -176,13 +160,9 @@ func cmp(a, b string) string {
 	return b
 }
 
-// deriveSourceConfig puts what a build's source says of its configuration in its config
-// section, over what its binary's strings said: the variables its code reads in place of the
-// names its strings hold.
 func (n night) deriveSourceConfig(s *Snapshot) {
 	harness, version := s.Harness, s.Version
 	if agent := agentOf(harness); agent != harness {
-		// A desktop app's configuration is its agent's, at the build it runs.
 		harness, version = agent, agentVersion(s)
 	}
 	if n.sources == nil || !sourcelink.Has(harness) || version == "" {
@@ -201,8 +181,6 @@ func (n night) deriveSourceConfig(s *Snapshot) {
 	}
 }
 
-// agentOf is the harness whose agent a desktop app runs (claude-desktop runs Claude Code), else
-// harness itself.
 func agentOf(harness string) string {
 	if agent, ok := strings.CutSuffix(harness, "-desktop"); ok {
 		return agent
@@ -210,16 +188,12 @@ func agentOf(harness string) string {
 	return harness
 }
 
-// agentVersion is the build of its agent a desktop app's snapshot says it ran
-// (binary.agent.version), "" where it says none.
 func agentVersion(s *Snapshot) string {
 	agent, _ := s.Binary["agent"].(map[string]any)
 	v, _ := agent["version"].(string)
 	return v
 }
 
-// configFromBinary shapes the config a build's binary facts hold: its settings schema's
-// options as config.options, and how its variables were read.
 func configFromBinary(harness string, cfg map[string]any) {
 	if opts, ok := cfg["settings"]; ok {
 		cfg["options"] = opts
@@ -241,9 +215,6 @@ func configFromBinary(harness string, cfg map[string]any) {
 	}
 }
 
-// preferBinaryScenario takes a build's binary facts from its binary scenario (…ProfileBinary)
-// where it has one: that scenario re-reads a build's facts that an earlier capture read with
-// less.
 func preferBinaryScenario(merged *e2e.Profile, ps []e2e.Profile) {
 	for _, p := range ps {
 		if p.Platform == merged.Platform && strings.HasSuffix(p.Scenario, "ProfileBinary") && len(p.Binary) > 0 {
@@ -252,8 +223,6 @@ func preferBinaryScenario(merged *e2e.Profile, ps []e2e.Profile) {
 	}
 }
 
-// configNeedle is the name a config change is about, as the source would spell it: an
-// option's last key, a variable's name.
 func configNeedle(c *Change) string {
 	if len(c.Path) < 3 {
 		return ""
@@ -279,7 +248,6 @@ func stringsAny(ss []string) []any {
 	return out
 }
 
-// optionsAny is options as a snapshot's generic JSON holds them.
 func optionsAny(opts configschema.Options) map[string]any {
 	data, _ := json.Marshal(opts)
 	var out map[string]any

@@ -12,13 +12,11 @@ import (
 	"time"
 )
 
-// termaScript is a terma that only reports version, as `terma version` does.
 func termaScript(t *testing.T, path, version string) {
 	t.Helper()
 	script(t, path, "echo 'terma "+version+"'")
 }
 
-// script writes an executable shell script at path running body.
 func script(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -29,7 +27,6 @@ func script(t *testing.T, path, body string) {
 	}
 }
 
-// brewed is a Homebrew prefix with terma at 1.0.0 installed as a cask, bin/terma linked to it.
 type brewed struct{ prefix, exe, link string }
 
 func newBrewed(t *testing.T) brewed {
@@ -51,8 +48,6 @@ func newBrewed(t *testing.T) brewed {
 	return b
 }
 
-// brew is the prefix's brew, which runs then once it has recorded how it was run, as
-// <prefix>/ran.*.
 func (b brewed) brew(t *testing.T, then string) {
 	t.Helper()
 	ran := filepath.Join(b.prefix, "ran")
@@ -62,7 +57,6 @@ if [ -t 0 ]; then echo terminal > %[1]s.stdin; else cat > %[1]s.stdin; fi
 %[2]s`, ran, then))
 }
 
-// upgradeTo is a brew's upgrade of the cask to version, moving bin/terma to it.
 func (b brewed) upgradeTo(version string) string {
 	next := filepath.Join(b.prefix, "Caskroom", "terma", version, "terma")
 	return fmt.Sprintf("mkdir -p %s && printf '#!/bin/sh\\necho \"terma %s\"\\n' > %s && chmod +x %s && rm -rf %s && ln -sf %s %s",
@@ -84,15 +78,11 @@ func (b brewed) manager(t *testing.T) Manager {
 	return m
 }
 
-// upgradeLog is a fresh log for one upgrade.
 func upgradeLog(t *testing.T) string {
 	t.Helper()
 	return filepath.Join(t.TempDir(), "update", upgradeLogFile)
 }
 
-// Homebrew upgrades terma in the background with no terminal and no prompt, its taps updated
-// first when asked, the developer's other packages left alone, its output in the upgrade's
-// log; success is the version the link it moved now runs, never its exit status.
 func TestHomebrewUpgradesTermaInTheBackground(t *testing.T) {
 	notUpgrading := "echo 'Warning: Not upgrading terma, the latest version is already installed'"
 	for _, tc := range []struct {
@@ -104,9 +94,7 @@ func TestHomebrewUpgradesTermaInTheBackground(t *testing.T) {
 	}{
 		{"upgraded", "1.0.1", true, func(b brewed) string { return b.upgradeTo("1.0.1") }, "1.0.1", nil},
 		{"upgraded, then failed", "1.0.1", true, func(b brewed) string { return b.upgradeTo("1.0.1") + "; echo 'Error: completions' >&2; exit 1" }, "1.0.1", nil},
-		// A tap a release behind still names one newer than what is installed.
 		{"a tap a release behind", "1.0.2", true, func(b brewed) string { return b.upgradeTo("1.0.1") }, "1.0.1", nil},
-		// Its tap was not updated: it says terma is up to date.
 		{"tap without it yet", "1.0.1", false, func(brewed) string { return notUpgrading }, "", ErrNotOffered},
 		{"busy", "1.0.1", true, func(brewed) string {
 			return "echo 'Error: A `brew upgrade terma` process has already locked /opt/homebrew/var/homebrew/locks/terma.lock.' >&2; exit 1"
@@ -149,10 +137,6 @@ func TestHomebrewUpgradesTermaInTheBackground(t *testing.T) {
 	}
 }
 
-// A relay stopping while its package manager runs leaves it to finish by itself, since
-// stopping it halfway can leave terma uninstalled, and says what it installed should the
-// release be in place already; one that runs past its time is stopped, with every process
-// it started.
 func TestAnUpgradeOutlivesTheRelayButNotItsTime(t *testing.T) {
 	t.Parallel()
 	b := newBrewed(t)
@@ -171,7 +155,6 @@ func TestAnUpgradeOutlivesTheRelayButNotItsTime(t *testing.T) {
 		t.Fatal("the upgrade was stopped with the relay")
 	}
 
-	// Stopped once the release is in place, as a hook of the new release asks the relay to.
 	b.brew(t, b.upgradeTo("1.0.1")+"; sleep 2")
 	ctx, cancel = context.WithCancel(t.Context())
 	go func() {
@@ -186,7 +169,6 @@ func TestAnUpgradeOutlivesTheRelayButNotItsTime(t *testing.T) {
 	left := filepath.Join(b.prefix, "left")
 	b.brew(t, "(sleep 2; touch "+left+") & sleep 10")
 	m = b.manager(t)
-	// Long enough for macOS to let a script just written run.
 	ctx, cancel = context.WithTimeout(t.Context(), 1500*time.Millisecond)
 	defer cancel()
 	if _, err := m.Upgrade(ctx, r); !errors.Is(err, context.DeadlineExceeded) {
@@ -201,8 +183,6 @@ func TestAnUpgradeOutlivesTheRelayButNotItsTime(t *testing.T) {
 	}
 }
 
-// A relay told to stop starts no package manager, nor anything else RunDetached would run:
-// it would outlive the relay, or be stopped with it halfway.
 func TestAStoppingRelayStartsNoPackageManager(t *testing.T) {
 	t.Parallel()
 	b := newBrewed(t)
@@ -221,8 +201,6 @@ func TestAStoppingRelayStartsNoPackageManager(t *testing.T) {
 	}
 }
 
-// The probe of systemd-run runs to its end though the relay is told to stop meanwhile: cut
-// short, it would read as no scope, and the package manager would run in the relay's unit.
 func TestTheScopeProbeOutlivesAStoppingRelay(t *testing.T) {
 	t.Parallel()
 	unixLayouts(t)
@@ -240,11 +218,8 @@ func TestTheScopeProbeOutlivesAStoppingRelay(t *testing.T) {
 	}
 }
 
-// Busy is read from this upgrade's own output: an earlier upgrade left to finish goes on
-// writing to its own file, now the previous log, never into this one's.
 func TestAnUpgradesLogIsItsOwn(t *testing.T) {
 	t.Parallel()
-	// Windows renames no open file; terma runs no package manager there (Install.CanUpdate).
 	unixLayouts(t)
 	path := upgradeLog(t)
 	earlier := openLog(path)
@@ -268,9 +243,6 @@ func TestAnUpgradesLogIsItsOwn(t *testing.T) {
 	}
 }
 
-// Under systemd the package manager runs in a scope of its own, which the relay's unit
-// stopping does not stop; anywhere else, or where the user's systemd makes none, in a
-// session of its own alone.
 func TestScopedLeavesTheRelaysSystemdUnit(t *testing.T) {
 	t.Parallel()
 	argv := []string{"/opt/homebrew/bin/brew", "upgrade", "--cask", "terma"}

@@ -15,27 +15,15 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-// statusLineStateDir holds the last quota snapshot each session spooled.
 var statusLineStateDir = hookrun.AgentStateDir(name, "statusline")
 
-// The status line hook both captures the payload (the plan's `rate_limits`, fast mode, the running
-// estimate) as terma.session.quota and runs the renderer it wrapped with the same bytes, shell,
-// environment and directory. Capture never delays rendering: the renderer starts first.
-
-// statusLineOptions configures `terma hook statusline`.
 type statusLineOptions struct {
-	// RendererTimeout overrides TERMA_STATUSLINE_TIMEOUT and the 30s default; nonpositive keeps them.
 	RendererTimeout time.Duration
-	// Renderer is the command configured before terma's, run with `sh -c`; empty means none.
-	Renderer string
-	// Shell overrides the renderer's shell, for tests.
-	Shell       string
-	CaptureOnly bool
-	// Indicator prefixes the first rendered line with terma's mark; off when capture is off, since
-	// the mark means "watching", not "installed".
-	Indicator bool
-	// OnCapture starts delivery after a new snapshot is queued: rendering can happen after Stop flushed.
-	OnCapture func()
+	Renderer        string
+	Shell           string
+	CaptureOnly     bool
+	Indicator       bool
+	OnCapture       func()
 }
 
 func indicatorMark() string {
@@ -45,7 +33,6 @@ func indicatorMark() string {
 	return "t "
 }
 
-// statusLineMaxInput bounds what is parsed; a larger payload still reaches the renderer whole.
 const statusLineMaxInput = 1 << 20
 
 const defaultRendererTimeout = 30 * time.Second
@@ -60,7 +47,6 @@ func statusLineRendererTimeout(override time.Duration) time.Duration {
 	return defaultRendererTimeout
 }
 
-// statusLinePayload is the allowlisted, content-free subset of the payload.
 type statusLinePayload struct {
 	SessionID      string `json:"session_id"`
 	TranscriptPath string `json:"transcript_path"`
@@ -78,7 +64,6 @@ type statusLinePayload struct {
 	} `json:"rate_limits"`
 }
 
-// statusLine runs the hook and returns the renderer's exit status, or 0.
 func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) int {
 	stdout := env.Stdout
 	if stdout == nil {
@@ -90,7 +75,6 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 	}
 	head, rest := statusline.ReadHead(env.Stdin, statusLineMaxInput)
 
-	// Wrapping terma's own command again would loop.
 	renderer := opts.Renderer
 	if strings.TrimSpace(renderer) == "" {
 		renderer = ""
@@ -100,7 +84,6 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 		renderer = ""
 	}
 
-	// With the indicator on, the renderer draws into a buffer so the mark can lead its first line.
 	var render *exec.Cmd
 	var renderDone chan error
 	var renderCtx context.Context
@@ -145,13 +128,11 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 		return code
 	}
 	if renderer != "" && !opts.CaptureOnly {
-		return 1 // The renderer could not be started; capture still ran.
+		return 1
 	}
 	return 0
 }
 
-// withIndicator puts the mark in front of a rendering; an empty one stays empty so a renderer can
-// hide the status line.
 func withIndicator(out []byte) []byte {
 	mark := indicatorMark()
 	if len(out) == 0 {

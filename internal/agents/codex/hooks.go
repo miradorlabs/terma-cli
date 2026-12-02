@@ -10,9 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-// codexHooks forward each event's JSON to the binary. PostToolUse is async because it
-// fires on every tool call and nothing terma returns changes what Codex does; SessionEnd
-// asks for Codex's 3-second maximum (default 1).
 var codexHooks = []struct {
 	Event   string
 	Hook    string
@@ -22,16 +19,11 @@ var codexHooks = []struct {
 }{
 	{"SessionStart", "codex-session-start", false, 10, ""},
 	{"UserPromptSubmit", "codex-user-prompt-submit", true, 10, ""},
-	// Codex sends repository hooks no approval decision, only the request.
 	{"PermissionRequest", "codex-permission-request", false, 10, ""},
-	// Synchronous so a commit in the same shell call finds the files it writes; Codex waits
-	// on it, so it runs for shell calls alone, the only ones it reads.
 	{"PreToolUse", "codex-pre-tool-use", false, 10, codexShellTool},
 	{"PostToolUse", "codex-post-tool-use", true, 10, ""},
-	// Synchronous so the local snapshot finishes before codex exec exits.
 	{"Stop", "codex-stop", false, 3, ""},
 	{"SessionEnd", "codex-session-end", false, 3, ""},
-	// SubagentStop stays synchronous so its event is spooled before the parent's Stop.
 	{"SubagentStart", "codex-subagent-start", true, 10, ""},
 	{"SubagentStop", "codex-subagent-stop", false, 3, ""},
 }
@@ -44,23 +36,15 @@ type codexHookHandler struct {
 	Async          bool   `json:"async,omitempty"`
 }
 
-// onWindows is whether Codex here runs commandWindows; written only there, so entries
-// elsewhere, and the trust Codex recorded for them, stay as they were.
 var onWindows = runtime.GOOS == "windows"
 
-// planUserHooks merges terma's machine-wide hooks into $CODEX_HOME/hooks.json; Codex
-// denies unknown fields, so only `description` and `hooks` are written at the top level.
 func planUserHooks(codexHome string, command func(event string) string, install bool) (hookmgr.Plan, error) {
-	// Without commandWindows Codex would run the POSIX line, which neither Windows shell
-	// parses. Removal finds terma's entries by their POSIX command, so it needs none.
 	if install && onWindows {
 		c := command(codexHooks[0].Hook)
 		if _, ok := hookmgr.WindowsHookCommand(hookmgr.SystemCmd(), c); !ok {
 			return hookmgr.Plan{}, fmt.Errorf("no Windows hook command for %q: terma's path, or %s, holds a character cmd or PowerShell would not pass on as written", c, hookmgr.SystemCmd())
 		}
 	}
-	// A group is terma's when a handler calls the binary. Codex trusts by entry hash, so an
-	// updated group must be trusted again; doctor reports it until then.
 	own, err := ownGroups(command)
 	if err != nil {
 		return hookmgr.Plan{}, err
@@ -68,7 +52,6 @@ func planUserHooks(codexHome string, command func(event string) string, install 
 	return hookmgr.MergeEventHooks(codexHome, hookmgr.HooksFile{Path: "hooks.json"}, own, install)
 }
 
-// ownGroups are the groups terma writes, one per hook, running command.
 func ownGroups(command func(event string) string) ([]hookmgr.EventHook, error) {
 	own := make([]hookmgr.EventHook, 0, len(codexHooks))
 	for _, h := range codexHooks {
@@ -85,8 +68,6 @@ func ownGroups(command func(event string) string) ([]hookmgr.EventHook, error) {
 	return own, nil
 }
 
-// Entry is one of terma's hook entries in a hooks file, located by event, group and
-// handler position.
 type Entry struct {
 	Event   string
 	Group   int
@@ -94,8 +75,6 @@ type Entry struct {
 	Hash    string
 }
 
-// Key is the entry's name in Codex's trust records: "<event>:<group>:<handler>", the
-// event in snake_case.
 func (e Entry) Key() string {
 	var b strings.Builder
 	for i, r := range e.Event {
@@ -110,7 +89,6 @@ func (e Entry) Key() string {
 	return fmt.Sprintf("%s:%d:%d", b.String(), e.Group, e.Handler)
 }
 
-// termaEntriesIn lists terma's entries in the hooks file at path.
 func termaEntriesIn(path string) ([]Entry, error) {
 	before, err := hookmgr.ReadFile(path)
 	if err != nil || before == nil {
@@ -143,9 +121,6 @@ func termaEntriesIn(path string) ([]Entry, error) {
 	return out, nil
 }
 
-// ownEntries finds, in the hooks file at path, the groups that are exactly ones terma
-// writes with command: a group someone else wrote or edited is not terma's to approve,
-// even when it calls terma. A missing file has none.
 func ownEntries(path string, command func(event string) string) ([]Entry, error) {
 	data, err := hookmgr.ReadFile(path)
 	if err != nil || data == nil {
@@ -184,10 +159,6 @@ func ownEntries(path string, command func(event string) string) ([]Entry, error)
 	return out, nil
 }
 
-// codexEntryHash matches Codex's command-hook identity: event, group and handler as
-// canonical JSON, SHA-256, as Codex records it once the entry is approved. The command is
-// the one Codex runs here: on Windows, commandWindows when there is one, which is never
-// hashed itself.
 func codexEntryHash(entry Entry, matcher *string, raw json.RawMessage) (string, error) {
 	var handler map[string]any
 	if err := json.Unmarshal(raw, &handler); err != nil {
@@ -218,8 +189,6 @@ func codexEntryHash(entry Entry, matcher *string, raw json.RawMessage) (string, 
 	return fmt.Sprintf("sha256:%x", sum), nil
 }
 
-// managedRequirements is the [hooks] table of a requirements.toml; Codex runs managed
-// hooks with no trust step.
 func managedRequirements(command func(event string) string) string {
 	var b strings.Builder
 	b.WriteString("# terma: hooks for every Codex session on this machine.\n[hooks]\n")

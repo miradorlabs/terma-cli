@@ -28,52 +28,29 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-// A push is reported once git push has exited, so the event can say whether the remote
-// took it. pre-push runs before anything is sent and cannot wait, so it writes what it
-// was given to a record under PushesDir and hands it to a detached AwaitPush; a record
-// no AwaitPush finished is resolved by SweepPushes. pre-push itself starts no git.
-
-// PushesDir holds, under the state directory, the pushes waiting to be reported. Its name is
-// new to this version, so an older terma's sweep never reports, and strips, a tagged record.
 const PushesDir = "pushes-v2"
 
 const (
-	// MaxPushCommits bounds terma.push.commits; terma.push.commit.count stays the count.
-	MaxPushCommits = 500
-	// maxPushWalk bounds the history walk, and so terma.push.commit.count.
-	maxPushWalk = 10000
-	// maxPushSessions bounds terma.push.sessions and terma.push.session.ids.
+	MaxPushCommits  = 500
+	maxPushWalk     = 10000
 	maxPushSessions = 100
-	// maxPushInput bounds what pre-push reads: a line is about 150 bytes, one per ref.
-	maxPushInput = 4 << 20
-	// pushWait bounds how long a push is waited for, from when pre-push ran.
-	pushWait = 10 * time.Minute
-	// pushPoll is how often AwaitPush looks for git push to have exited.
-	pushPoll = 250 * time.Millisecond
-	// pushRetention is how long a record whose report failed is kept to retry.
-	pushRetention = 24 * time.Hour
-	// pushAbandoned is when SweepPushes takes over a record from its AwaitPush. A report
-	// that itself outlasts it can be sent twice, which terma.push.id lets the platform count once.
-	pushAbandoned = pushWait + 5*time.Minute
+	maxPushInput    = 4 << 20
+	pushWait        = 10 * time.Minute
+	pushPoll        = 250 * time.Millisecond
+	pushRetention   = 24 * time.Hour
+	pushAbandoned   = pushWait + 5*time.Minute
 )
 
-// PushRef is one line of pre-push's input: a ref git is about to update on the remote.
 type PushRef struct {
-	LocalRef  string `json:"local_ref"`
-	LocalSHA  string `json:"local_sha"`
-	RemoteRef string `json:"remote_ref"`
-	RemoteSHA string `json:"remote_sha"`
-	// Tracking is the remote-tracking ref that shows the push landed, "" when none can, and
-	// TrackingBefore its commit id when pre-push ran, "" when it did not exist.
+	LocalRef       string `json:"local_ref"`
+	LocalSHA       string `json:"local_sha"`
+	RemoteRef      string `json:"remote_ref"`
+	RemoteSHA      string `json:"remote_sha"`
 	Tracking       string `json:"tracking,omitempty"`
 	TrackingBefore string `json:"tracking_before,omitempty"`
-	// Reported marks a ref already spooled, when the record is kept to retry the others.
-	Reported bool `json:"reported,omitempty"`
+	Reported       bool   `json:"reported,omitempty"`
 }
 
-// ParsePushInput reads pre-push's input, keeping the branch updates terma reports: a
-// deleted ref sends no commits, and a ref outside refs/heads is no branch. A line it
-// cannot read is skipped.
 func ParsePushInput(input string) []PushRef {
 	var refs []PushRef
 	for line := range strings.Lines(input) {
@@ -89,7 +66,6 @@ func ParsePushInput(input string) []PushRef {
 	return refs
 }
 
-// gitPushPID is git push's process: terma runs under the hook's shell, which git started.
 var gitPushPID = func() int {
 	if pids := claimPIDs(); len(pids) > 1 {
 		return pids[1]
@@ -97,28 +73,18 @@ var gitPushPID = func() int {
 	return 0
 }
 
-// pushRecord is a push waiting to be reported.
 type pushRecord struct {
-	ID   string    `json:"id"`
-	Time time.Time `json:"time"`
-	// GitPID is git push's process, whose exit AwaitPush waits for; 0 when unknown.
-	GitPID int    `json:"git_pid,omitempty"`
-	Root   string `json:"root"`
-	GitDir string `json:"git_dir"`
-	// Remote is the configured remote pushed to, "" for a URL.
-	Remote string    `json:"remote,omitempty"`
-	Refs   []PushRef `json:"refs"`
-	// Excluded are the remote's branches as its remote-tracking refs showed them before the
-	// push: a new branch's commits are those none of them has.
-	Excluded []string `json:"excluded,omitempty"`
-	// Event is the stamped event every ref's report starts from. Its lane is the pre-push
-	// hook's; with none, the hook was in an agent's sandbox, and each ref's report takes its
-	// sessions' (recordLane).
-	Event spool.Event `json:"event"`
+	ID       string      `json:"id"`
+	Time     time.Time   `json:"time"`
+	GitPID   int         `json:"git_pid,omitempty"`
+	Root     string      `json:"root"`
+	GitDir   string      `json:"git_dir"`
+	Remote   string      `json:"remote,omitempty"`
+	Refs     []PushRef   `json:"refs"`
+	Excluded []string    `json:"excluded,omitempty"`
+	Event    spool.Event `json:"event"`
 }
 
-// PrePush records a push for AwaitPush, which reports it once git push exits. It reads
-// files only: the history walk waits for AwaitPush, after the push.
 func PrePush(ctx context.Context, env Env) error {
 	if len(env.Args) < 2 || env.AwaitPush == nil || env.Stdin == nil {
 		return nil
@@ -138,15 +104,12 @@ func PrePush(ctx context.Context, env Env) error {
 	if len(refs) == 0 || env.lostOutside(r, len(refs)) {
 		return nil
 	}
-	// git names a push to a URL by the URL twice; a URL never goes out as a remote's name.
-	// A remote can be named for its own location, so only one configured is a remote.
 	remote, url := env.Args[0], env.Args[1]
 	if remote == url && !gitx.RemoteFS(r.GitDir, remote) {
 		remote = ""
 	}
 	rec := pushRecord{ID: rand.Text(), Time: env.Time(), Root: r.Root, GitDir: r.GitDir, Remote: remote, Refs: refs}
 	rec.GitPID = gitPushPID()
-	// A push to a URL has no remote's branches to go by: every remote's stand in.
 	tracked := "refs/remotes/"
 	if remote != "" {
 		tracked += remote + "/"
@@ -176,8 +139,7 @@ func PrePush(ctx context.Context, env Env) error {
 		attrs[semconv.TermaRepositoryRootKey] = root
 	}
 	vcsAttrs(attrs, r)
-	// No relay claim: the sessions stamped into pushed commits did not make the push.
-	rec.Event = env.stampFor(r, spool.Event{Name: semconv.TermaPushEvent, Time: rec.Time, Attrs: attrs}, true, false)
+	rec.Event = env.stampFor(r, spool.Event{Name: semconv.TermaPushEvent, Time: rec.Time, Attrs: attrs})
 	path := filepath.Join(env.StateDir, PushesDir, rec.ID+".json")
 	if env.Routing != nil && r.dest == nil {
 		env.park(r, parkedPushes, rec)
@@ -192,8 +154,6 @@ func PrePush(ctx context.Context, env Env) error {
 	return nil
 }
 
-// unparkPushes records the pushes a sandboxed pre-push parked in r's git directory and starts their
-// AwaitPush, which reports each at once, its git push long gone.
 func (e Env) unparkPushes(r *Repo) {
 	if e.AwaitPush == nil {
 		return
@@ -207,7 +167,7 @@ func (e Env) unparkPushes(r *Repo) {
 			if json.Unmarshal(line, &rec) != nil || rec.ID == "" {
 				continue
 			}
-			if e.Routing != nil && rec.Event.Enrollment == "" && rec.Event.HoldKey == "" {
+			if e.Routing != nil && rec.Event.Enrollment == "" {
 				noDest += max(len(rec.Refs), 1)
 			} else {
 				kept = append(kept, rec)
@@ -223,7 +183,6 @@ func (e Env) unparkPushes(r *Repo) {
 		return e.countUnparkNoDest(r, len(kept) > 0, noDest)
 	})
 	if err != nil {
-		// Still parked: the next hook records them all again and awaits each once.
 		e.Logf("unpark pushes: %v", err)
 		return
 	}
@@ -232,8 +191,6 @@ func (e Env) unparkPushes(r *Repo) {
 	}
 }
 
-// AwaitPush waits for git push to exit, then reports the push recorded at path and
-// starts a flush. Another process that has taken the record first reports it instead.
 func AwaitPush(ctx context.Context, env Env, path string) {
 	rec, err := readPush(path)
 	if err != nil {
@@ -249,8 +206,6 @@ func AwaitPush(ctx context.Context, env Env, path string) {
 	reportPush(ctx, env, path, rec)
 }
 
-// SweepPushes reports the pushes whose AwaitPush never finished: one the machine slept
-// through, or that was killed.
 func SweepPushes(ctx context.Context, env Env) {
 	dir := filepath.Join(env.StateDir, PushesDir)
 	entries, err := os.ReadDir(dir)
@@ -265,7 +220,6 @@ func SweepPushes(ctx context.Context, env Env) {
 		}
 		switch {
 		case strings.HasSuffix(path, takenSuffix):
-			// Taken and never finished: report it again, which terma.push.id makes harmless.
 			if err := config.Rename(path, strings.TrimSuffix(path, takenSuffix)); err != nil {
 				continue
 			}
@@ -282,7 +236,6 @@ func SweepPushes(ctx context.Context, env Env) {
 	}
 }
 
-// takenSuffix marks a record a process is reporting: the rename is what makes it its own.
 const takenSuffix = ".taken"
 
 func readPush(path string) (pushRecord, error) {
@@ -300,16 +253,13 @@ func readPush(path string) (pushRecord, error) {
 	return rec, nil
 }
 
-// reportPush spools one event per ref of the record at path, then removes it.
 func reportPush(ctx context.Context, env Env, path string, rec pushRecord) {
 	taken := path + takenSuffix
 	if err := config.Rename(path, taken); err != nil {
-		return // another process took it
+		return
 	}
-	// The sweep's clock starts at the take: a report still under way is not abandoned.
 	now := time.Now()
 	_ = os.Chtimes(taken, now, now)
-	// git push has exited once its process has, or the wait ran out: only the first shows anything.
 	exited := rec.GitPID > 0 && !procinfo.Alive(rec.GitPID)
 	emitted, failed := false, false
 	for i, ref := range rec.Refs {
@@ -321,11 +271,10 @@ func reportPush(ctx context.Context, env Env, path string, rec pushRecord) {
 		case !ok:
 			failed = true
 		case !walked:
-			// The walk stopped at its bound: a session past it may be anyone's.
 			env.CountLost(nil, sendas.LostAmbiguousPush, 1)
 			rec.Refs[i].Reported = true
 		default:
-			if env.Routing != nil && ev.Enrollment == "" && ev.HoldKey == "" {
+			if env.Routing != nil && ev.Enrollment == "" {
 				env.CountLost(nil, LostNoDestination, 1)
 				rec.Refs[i].Reported = true
 				continue
@@ -344,8 +293,6 @@ func reportPush(ctx context.Context, env Env, path string, rec pushRecord) {
 			}
 		}
 	}
-	// A ref that could not be reported is retried by a later sweep, for a while; the record
-	// written anew starts the sweep's clock again.
 	if failed && time.Since(rec.Time) < pushRetention {
 		if err := config.WriteJSON(path, rec, 0o600); err != nil {
 			env.Logf("keep push record: %v", err)
@@ -359,7 +306,6 @@ func reportPush(ctx context.Context, env Env, path string, rec pushRecord) {
 	}
 }
 
-// pushStore is the session store of the checkout rec pushed from.
 func pushStore(env Env, rec pushRecord) *session.Store {
 	dir, err := project.StoreDir(env.StateDir, rec.Root, rec.GitDir)
 	if err != nil {
@@ -368,10 +314,6 @@ func pushStore(env Env, rec pushRecord) *session.Store {
 	return session.Open(dir)
 }
 
-// pushEvent is the report of one ref of a push, and every session stamped into the commits
-// it pushed, past the caps on what the report lists; walked is false when the walk stopped
-// at its bound (maxPushWalk), so some commits went unread; ok is false when its commits
-// cannot be read.
 func pushEvent(ctx context.Context, env Env, rec pushRecord, i int, ref PushRef, exited bool) (_ spool.Event, all []trailer.Trailer, walked, ok bool) {
 	attrs := maps.Clone(rec.Event.Attrs)
 	if attrs == nil {

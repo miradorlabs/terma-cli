@@ -7,9 +7,6 @@ import (
 	"time"
 )
 
-// A systemctl command that stops the relay waits as long as the unit lets it take to stop
-// (TimeoutStopSec, StopWindow): cut short, a healthy restart would read as failed. One that
-// returns at once keeps the short bound.
 func TestSystemctlWaitsOutTheStopWindow(t *testing.T) {
 	deadlines := map[string]time.Duration{}
 	orig := command
@@ -43,9 +40,6 @@ func TestSystemctlWaitsOutTheStopWindow(t *testing.T) {
 	}
 }
 
-// launchd's bootout and the bootstrap retries after it wait no shorter than the relay may
-// take to stop, and no longer than RestartWait. (The Windows supervisor's wait,
-// supervisorWait, is RestartWait too, in a Windows-only file.)
 func TestEveryStopWaitCoversTheStopWindow(t *testing.T) {
 	for name, wait := range map[string]time.Duration{"stopTimeout": stopTimeout, "bootoutWait": bootoutWait} {
 		if wait < StopWindow {

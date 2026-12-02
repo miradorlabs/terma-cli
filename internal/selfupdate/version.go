@@ -9,7 +9,6 @@ import (
 var releaseVersion = regexp.MustCompile(`^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
 var describeVersion = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+.*-[0-9]+-g[0-9a-f]{7,40}(?:-dirty)?$`)
 
-// IsRelease reports whether version is a numbered release, not a source, dirty or snapshot build.
 func IsRelease(version string) bool {
 	parts := releaseVersion.FindStringSubmatch(version)
 	if parts == nil || describeVersion.MatchString(version) || strings.Contains(version, "-next") || strings.HasSuffix(version, "-dirty") {
@@ -23,7 +22,6 @@ func IsRelease(version string) bool {
 	return true
 }
 
-// Newer reports whether candidate is a later release than current, prereleases included.
 func Newer(current, candidate string) bool {
 	if !IsRelease(current) || !IsRelease(candidate) {
 		return false
@@ -63,14 +61,8 @@ func Newer(current, candidate string) bool {
 	return len(aa) > len(bb)
 }
 
-// SoakTime is how long a minor or major release has been published before terma installs
-// it by itself, so one that breaks can be pulled before it reaches every machine. A patch
-// release installs at once, and `terma update` never waits.
 const SoakTime = 24 * time.Hour
 
-// Soaking reports whether candidate, published at published, still waits before replacing
-// current automatically: a new minor or major version published less than SoakTime ago, or
-// at a time unknown.
 func Soaking(current, candidate string, published, now time.Time) bool {
 	a, b := releaseVersion.FindStringSubmatch(current), releaseVersion.FindStringSubmatch(candidate)
 	if a == nil || b == nil || a[1] == b[1] && a[2] == b[2] {

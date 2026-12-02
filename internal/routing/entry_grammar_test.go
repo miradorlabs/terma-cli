@@ -10,19 +10,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// grammarCase is one row of testdata/entry_grammar.json, which the platform's account
-// service tests too: how the server stores the entry, and how ParseEntry reads it, each
-// exact, wildcard or refused.
 type grammarCase struct {
 	Entry  string `json:"entry"`
 	Server string `json:"server"`
 	CLI    string `json:"cli"`
 }
 
-// TestEntryGrammarSharedWithServer reads every entry of the table the account service
-// shares. ParseEntry's reading is the table's, with wildcards on and, for an entry with no
-// `*`, off too, as a 1.x policy is read. The contract holds between the two columns:
-// nothing the server stores is refused here, and it is a wildcard to both or to neither.
 func TestEntryGrammarSharedWithServer(t *testing.T) {
 	raw, err := os.ReadFile("testdata/entry_grammar.json")
 	if err != nil {
@@ -43,8 +36,6 @@ func TestEntryGrammarSharedWithServer(t *testing.T) {
 		if !kinds[c.Server] || !kinds[c.CLI] {
 			t.Errorf("%q: server %q and cli %q must each be exact, wildcard or refused", c.Entry, c.Server, c.CLI)
 		}
-		// The server compares the entries it stores ignoring case, and the platform's integration
-		// test saves them in one policy: two stored rows that differ only in case are one.
 		dup := c.Entry
 		if c.Server != "refused" {
 			dup = "stored:" + strings.ToLower(c.Entry)
@@ -71,7 +62,6 @@ func TestEntryGrammarSharedWithServer(t *testing.T) {
 	}
 }
 
-// reading is how ParseEntry reads an entry: exact, wildcard or refused.
 func reading(entry string, wildcards bool) string {
 	e, ok := ParseEntry(entry, wildcards)
 	switch {
@@ -84,12 +74,6 @@ func reading(entry string, wildcards bool) string {
 	}
 }
 
-// admits checks c's row through config.Policy.Admits, which decides collection on every
-// path today, with one validated policy listing the entry alone. As 2.x reads it, the
-// table's reading: an exact entry admits the repository it names, a wildcard every
-// repository under its prefix and not the prefix itself, and a refused entry leaves a
-// list that admits nothing. As 1.x reads it, an entry with a `*` is a literal repository
-// no origin names, and any other reads as under 2.x.
 func admits(t *testing.T, c grammarCase) {
 	t.Helper()
 	for _, wildcards := range []bool{true, false} {

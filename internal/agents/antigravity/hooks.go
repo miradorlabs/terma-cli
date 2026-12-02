@@ -18,17 +18,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
-// antigravityHookName is the member terma owns in agy's hooks.json. agy names each hook
-// at the top level, {"<name>": {"<Event>": [...]}}, and runs every named hook's handlers;
-// a top-level "hooks" would load as one hook called "hooks".
 const antigravityHookName = "terma"
 
-// antigravityHooks are terma's agy hooks. PreToolUse is not written: terma never decides
-// for an agent, and agy reads a reply without a decision as a denial.
 var antigravityHooks = []struct {
 	Event   string
 	Hook    string
-	Grouped bool // PostToolUse takes matcher groups; the others a flat list of handlers
+	Grouped bool
 }{
 	{"PreInvocation", "antigravity-pre-invocation", false},
 	{"PostToolUse", "antigravity-post-tool-use", true},
@@ -36,18 +31,11 @@ var antigravityHooks = []struct {
 	{"Stop", "antigravity-stop", false},
 }
 
-// UserHooksPath is agy's global customization root's hooks.json, which every agy session
-// on the machine loads beside the workspace's .agents/hooks.json.
 func (Agent) UserHooksPath() (string, error) {
 	home, err := os.UserHomeDir()
 	return filepath.Join(home, ".gemini", "config", "hooks.json"), err
 }
 
-// PlanUserHooks writes terma's named hook into <dir>/hooks.json, or takes it out. While
-// the agy on PATH is too old to run the hooks it writes none into ~/.gemini, the home that
-// agy uses: with no client's home here it refuses, saying why; beside one it plans nothing
-// there, with a note saying why, so setup goes on to the clients' homes, which run their own
-// agy.
 func (Agent) PlanUserHooks(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
 	if install {
 		if why, old := tooOldFor(dir); old {
@@ -60,13 +48,6 @@ func (Agent) PlanUserHooks(dir string, command func(string) string, install bool
 	return planUserHooks(dir, command, install)
 }
 
-// refreshHooksFile points terma's hooks in each Antigravity home's file at this terma, as
-// `terma update --refresh` does after the binary moved, and names the files it changed.
-// When one home's file has the hook switched on, a home that is there and names no terma
-// hook gets it too, so a home a client made after setup is covered; not ~/.gemini while the
-// agy on PATH is too old (see PlanUserHooks). A hook named terma that is switched off or
-// edited is the developer's: it stays, and is never copied. Not on Windows, where terma
-// does not offer Antigravity.
 func (a Agent) refreshHooksFile() (string, bool, error) {
 	if runtime.GOOS == "windows" {
 		return "", false, nil
@@ -105,8 +86,6 @@ func (a Agent) refreshHooksFile() (string, bool, error) {
 	return strings.Join(changed, ", "), len(changed) > 0, errors.Join(errs...)
 }
 
-// namesNoTermaHook reports whether a hooks file, data as read (nil when absent), has no
-// top-level terma member; one refresh cannot parse is not judged to have none.
 func namesNoTermaHook(data []byte) bool {
 	_, top, err := parseHooks(data)
 	if err != nil {
@@ -116,8 +95,6 @@ func namesNoTermaHook(data []byte) bool {
 	return !named
 }
 
-// installHooks writes terma's hook into the hooks file at path as setup does, creating its
-// folder, and reports whether it changed the file.
 func installHooks(path, terma string) (bool, error) {
 	dir := filepath.Dir(path)
 	plan, err := planHooks(dir, hookmgr.UserHookCommand(terma), modeInstall)
@@ -130,8 +107,6 @@ func installHooks(path, terma string) (bool, error) {
 	return true, hookmgr.ApplyThroughLinks(dir, plan)
 }
 
-// refreshHooks rewrites the entries of terma's already in the hooks file at path to run
-// terma there, and nothing else: it adds no event and leaves the hook on or off as it is.
 func refreshHooks(path, terma string) (string, bool, error) {
 	dir := filepath.Dir(path)
 	plan, err := planHooks(dir, hookmgr.UserHookCommand(terma), modeRefresh)
@@ -147,13 +122,11 @@ type antigravityHandler struct {
 	Timeout int    `json:"timeout"`
 }
 
-// ownEntries are terma's entries in its named hook, by event, each running command.
 func ownEntries(command func(event string) string) (map[string]json.RawMessage, error) {
 	own := map[string]json.RawMessage{}
 	for _, h := range antigravityHooks {
 		var entry any = antigravityHandler{Type: "command", Command: command(h.Hook), Timeout: 10}
 		if h.Grouped {
-			// An empty matcher matches every tool.
 			entry = struct {
 				Matcher string `json:"matcher"`
 				Hooks   []any  `json:"hooks"`
@@ -168,8 +141,6 @@ func ownEntries(command func(event string) string) (map[string]json.RawMessage, 
 	return own, nil
 }
 
-// planMode is what a plan does to terma's entries: put them in, take them out, or point
-// the ones already there at another terma.
 type planMode int
 
 const (
@@ -178,8 +149,6 @@ const (
 	modeRefresh
 )
 
-// planUserHooks puts terma's entries into the one named hook terma owns, or takes them
-// out; see planHooks.
 func planUserHooks(dir string, command func(event string) string, install bool) (hookmgr.Plan, error) {
 	if install {
 		return planHooks(dir, command, modeInstall)
@@ -187,13 +156,6 @@ func planUserHooks(dir string, command func(event string) string, install bool) 
 	return planHooks(dir, command, modeRemove)
 }
 
-// planHooks changes terma's entries in its named hook and nothing else of the developer's:
-// other named hooks, their handlers inside terma's, and its other fields stay as read.
-// agy reads its file as JSONC: one with comments or trailing commas is patched in place,
-// event by event, its comments kept. Installing also switches terma's hook back on, as a
-// note says: agy runs none of a hook set "enabled": false. Removal never fails on what it
-// did not write: a file it cannot parse that holds nothing of terma's, or a part of
-// terma's hook that is not the shape terma writes, is left as it is.
 func planHooks(dir string, command func(event string) string, mode planMode) (hookmgr.Plan, error) {
 	const path = "hooks.json"
 	full := filepath.Join(dir, path)
@@ -306,10 +268,6 @@ func planHooks(dir string, command func(event string) string, mode planMode) (ho
 	return p, nil
 }
 
-// listsOtherHandlers reports whether terma's hook lists handlers under an event terma does
-// not write, agy's PreToolUse or SessionStart say: those are the developer's, and come back
-// on with the hook. A field that is no list, or an empty list, holds none; a list's entries
-// are counted as they stand, an empty group too, which errs toward the warning.
 func listsOtherHandlers(member map[string]json.RawMessage) bool {
 	for key, raw := range member {
 		own := key == "enabled"
@@ -324,8 +282,6 @@ func listsOtherHandlers(member map[string]json.RawMessage) bool {
 	return false
 }
 
-// withoutTerma is hookmgr.WithoutTerma, keeping rather than refusing a handler of a group
-// that is not an object: terma's own still go. An entry that is no object is an error.
 func withoutTerma(entry json.RawMessage) (json.RawMessage, bool, error) {
 	remaining, removed, err := hookmgr.WithoutTerma(entry)
 	if err == nil {
@@ -362,9 +318,6 @@ func withoutTerma(entry json.RawMessage) (json.RawMessage, bool, error) {
 	return out, true, err
 }
 
-// parseHooks reads agy's hooks file, its named hooks by name. doc is the file as JSONC
-// when it holds comments or trailing commas, for patchHooks to keep them; nil for plain
-// JSON, which is rewritten whole.
 func parseHooks(data []byte) (*hujson.Value, map[string]json.RawMessage, error) {
 	top := map[string]json.RawMessage{}
 	if data == nil {
@@ -385,10 +338,6 @@ func parseHooks(data []byte) (*hujson.Value, map[string]json.RawMessage, error) 
 	return &v, top, nil
 }
 
-// patchHooks writes terma's named hook into a JSONC file as member, the hook read
-// before (when present) as read: the whole hook when it is new or goes, else only the
-// fields of it that changed, so the developer's comments elsewhere, in terma's hook too,
-// stay.
 func patchHooks(doc *hujson.Value, present bool, read, member map[string]json.RawMessage) ([]byte, error) {
 	hook := "/" + antigravityHookName
 	var ops []map[string]any

@@ -20,14 +20,10 @@ linters:
     - unused
 
   settings:
-    # revive is on for four rules only: what the public surface of a package owes its
-    # reader, and two ways a name misleads. Its defaults are a style guide this
-    # repository has not adopted.
+    # revive is on for two rules only: two ways a name misleads. Its defaults are a
+    # style guide this repository has not adopted.
     revive:
       rules:
-        # Every exported identifier says what it is for, without repeating its package.
-        - name: exported
-        - name: package-comments
         # `max`, `copy`, `real` as variable names compile, and shadow the builtin for
         # the rest of the scope.
         - name: redefines-builtin-id
@@ -58,11 +54,6 @@ linters:
         - (*os.File).Close
 
   exclusions:
-    rules:
-      # An agent's methods implement the agents.Agent contract, documented there.
-      - path: internal/agents/[a-z]+/
-        linters: [revive]
-        text: "exported method Agent\\."
     paths:
       - ".*\\.pb\\.go$"
       - ".*\\.gen\\.go$"

@@ -1,6 +1,3 @@
-// Package tomledit edits one table of an agent's TOML settings file in place: it splices
-// only that table's text, so hand-written comments, order and other tables survive byte for
-// byte, and refuses a splice that changes how anything outside the table reads.
 package tomledit
 
 import (
@@ -25,27 +22,19 @@ import (
 	toml "github.com/pelletier/go-toml/v2"
 )
 
-// File is a TOML settings file, edited by splicing only one table's text.
 type File struct {
-	path string
-	// name is the table's name, which only its own text is spliced.
-	name string
-	// writePath is path with symlinks resolved, so a write goes through a symlinked file.
+	path      string
+	name      string
 	writePath string
 	raw       []byte
-	// Doc is the whole file as parsed.
-	Doc map[string]any
-	// Table is the parsed table, never nil; Save splices it back.
-	Table map[string]any
-	// Existed is whether the file was there when it was loaded.
-	Existed bool
+	Doc       map[string]any
+	Table     map[string]any
+	Existed   bool
 
 	symlinked bool
 	mode      fs.FileMode
 }
 
-// Load reads the TOML file at path for an edit of its table name; a missing file is an
-// empty one. A file that does not parse, or whose name is not a table, is an error.
 func Load(path, name string) (*File, error) {
 	f := &File{
 		path:      path,
@@ -81,7 +70,6 @@ func Load(path, name string) (*File, error) {
 	}
 
 	if err := toml.Unmarshal(data, &f.Doc); err != nil {
-		// A splice into a file that cannot be parsed would rewrite settings nobody can see.
 		return nil, fmt.Errorf("parse %s: %w (fix or move the file, then retry)", path, err)
 	}
 	if f.Doc == nil {
@@ -90,7 +78,6 @@ func Load(path, name string) (*File, error) {
 	if raw, ok := f.Doc[name]; ok {
 		table, ok := raw.(map[string]any)
 		if !ok {
-			// The agent would reject this file itself.
 			return nil, fmt.Errorf("parse %s: %q is %s, want a table (fix the file, then retry)",
 				path, name, TypeName(raw))
 		}
@@ -99,24 +86,18 @@ func Load(path, name string) (*File, error) {
 	return f, nil
 }
 
-// Mode is the file's permissions, or the settings mode for a file not yet written.
 func (f *File) Mode() fs.FileMode { return f.mode }
 
-// Save splices f.Table in place of the table's current text, dropping an empty table.
-// tighten clamps the mode to 0600 once the file carries a credential.
 func (f *File) Save(tighten bool) error {
 	out, err := Splice(f.raw, f.name, f.Table)
 	if err != nil {
 		return fmt.Errorf("rewrite %s: %w", f.path, err)
 	}
 
-	// Prove the splice before writing it; a scanner that misjudged a table's bounds fails
-	// here and leaves the file untouched.
 	if err := Verify(f.Doc, f.name, f.Table, out); err != nil {
 		return fmt.Errorf("rewrite %s: %w", f.path, err)
 	}
 
-	// An emptied document is removed, unless reached through a symlink, which would dangle.
 	if len(bytes.TrimSpace(out)) == 0 && !f.symlinked {
 		if !f.Existed {
 			return nil
@@ -137,16 +118,10 @@ func (f *File) Save(tighten bool) error {
 	return config.WriteFileAtomic(f.writePath, out, mode)
 }
 
-// Backup copies the file alongside itself before the first modification; replace lets
-// it overwrite a stale backup when the file is not Terma's own work.
 func (f *File) Backup(replace bool) (string, error) {
 	return harness.BackupFile(f.writePath, f.Existed, replace)
 }
 
-// Verify reports whether out, the splice of table name into original, reads as original
-// with that table replaced by want and nothing else changed. It compares canonical
-// renderings, not reflect.DeepEqual: a datetime parsed twice carries two distinct
-// time.Location pointers.
 func Verify(original map[string]any, name string, otel map[string]any, out []byte) error {
 	reparsed := map[string]any{}
 	if len(bytes.TrimSpace(out)) > 0 {
@@ -199,16 +174,12 @@ var (
 	commentOrBlankRE = regexp.MustCompile(`^\s*(?:#.*)?$`)
 )
 
-// tableREs match the header of table name or one of its sub-tables, and a root-level dotted
-// key of it. Quoted `["otel"]` matches too; `[otel_extra]` and `[mcp_servers.otel]` must not.
 func tableREs(name string) (header, rootDotted *regexp.Regexp) {
 	q := regexp.QuoteMeta(name)
 	names := `(?:` + q + `|"` + q + `"|'` + q + `')`
 	return regexp.MustCompile(`^\s*\[\s*` + names + `\s*(?:\]|\.)`), regexp.MustCompile(`^\s*` + names + `\s*\.`)
 }
 
-// Splice replaces every piece of text defining table name (header, sub-tables, root-level
-// `name.x` keys) in raw with one rendering of otel, preserving the file's line endings.
 func Splice(raw []byte, name string, otel map[string]any) ([]byte, error) {
 	block, err := renderTable(name, otel)
 	if err != nil {
@@ -221,7 +192,6 @@ func Splice(raw []byte, name string, otel map[string]any) ([]byte, error) {
 	if strings.Contains(text, "\r\n") {
 		eol = "\r\n"
 	}
-	// Split keeps each trailing "\r" so the join reproduces the file's own endings.
 	var lines []string
 	if text != "" {
 		lines = strings.Split(text, "\n")
@@ -233,8 +203,6 @@ func Splice(raw []byte, name string, otel map[string]any) ([]byte, error) {
 	clean := func(line string) string { return strings.TrimRight(line, "\r") }
 	isBlank := func(line string) bool { return strings.TrimSpace(clean(line)) == "" }
 
-	// A root-level dotted key is only removed: a `[otel]` header in its place would swallow
-	// every root key after it.
 	type span struct {
 		start, end int
 		header     bool
@@ -250,7 +218,6 @@ func Splice(raw []byte, name string, otel map[string]any) ([]byte, error) {
 				for j < len(lines) && !anyHeaderRE.MatchString(clean(lines[j])) {
 					j++
 				}
-				// Blank and comment lines directly before the next header belong to that header.
 				end := j
 				for end > i+1 && commentOrBlankRE.MatchString(clean(lines[end-1])) {
 					end--
@@ -285,7 +252,6 @@ func Splice(raw []byte, name string, otel map[string]any) ([]byte, error) {
 			inserted = true
 			continue
 		}
-		// A table removed from between two others would leave both separators; keep one.
 		if len(out) > 0 && isBlank(out[len(out)-1]) && sp.end < len(lines) && isBlank(lines[sp.end]) {
 			out = out[:len(out)-1]
 		}
@@ -303,7 +269,6 @@ func Splice(raw []byte, name string, otel map[string]any) ([]byte, error) {
 		trailingNewline = true
 	}
 	if len(spans) > 0 {
-		// A table removed from the very top or bottom leaves a leading or trailing blank line.
 		if spans[0].start == 0 {
 			for len(out) > 0 && isBlank(out[0]) {
 				out = out[1:]
@@ -323,7 +288,6 @@ func Splice(raw []byte, name string, otel map[string]any) ([]byte, error) {
 	return []byte(joined), nil
 }
 
-// renderTable sorts keys so the text is byte-stable across connects.
 func renderTable(name string, otel map[string]any) (string, error) {
 	if len(otel) == 0 {
 		return "", nil
@@ -346,8 +310,6 @@ func renderTable(name string, otel map[string]any) (string, error) {
 	return b.String(), nil
 }
 
-// Render renders a TOML value deterministically, so two values that parse the same render
-// the same and rendered text can stand in for the value in an ownership journal.
 func Render(v any) (string, error) {
 	switch x := v.(type) {
 	case nil:
@@ -372,7 +334,6 @@ func Render(v any) (string, error) {
 			return "-inf", nil
 		}
 		s := strconv.FormatFloat(x, 'g', -1, 64)
-		// 2.0 rendered as 2 would read back as an integer.
 		if !strings.ContainsAny(s, ".eE") {
 			s += ".0"
 		}
@@ -418,7 +379,6 @@ func Render(v any) (string, error) {
 	}
 }
 
-// Parse reads one TOML value from its text, as Render writes it.
 func Parse(text string) (any, error) {
 	var doc map[string]any
 	if err := toml.Unmarshal([]byte("v = "+text), &doc); err != nil {
@@ -433,7 +393,6 @@ func Parse(text string) (any, error) {
 
 var bareKeyRE = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
-// QuoteKey is k as a TOML key: bare when it can be, quoted otherwise.
 func QuoteKey(k string) string {
 	if bareKeyRE.MatchString(k) {
 		return k
@@ -441,7 +400,6 @@ func QuoteKey(k string) string {
 	return QuoteString(k)
 }
 
-// QuoteString is s as a TOML basic string.
 func QuoteString(s string) string {
 	var b strings.Builder
 	b.Grow(len(s) + 2)
@@ -476,7 +434,6 @@ func QuoteString(s string) string {
 	return b.String()
 }
 
-// TypeName names a parsed TOML value's type for an error message.
 func TypeName(v any) string {
 	switch v.(type) {
 	case map[string]any:
@@ -494,8 +451,6 @@ func TypeName(v any) string {
 	}
 }
 
-// Unmarshal decodes data into v, relying on go-toml ignoring keys the struct does not name:
-// the files hold far more than the one table.
 func Unmarshal(data []byte, v any) error {
 	return toml.Unmarshal(data, v)
 }

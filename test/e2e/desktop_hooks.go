@@ -9,14 +9,6 @@ import (
 	"testing"
 )
 
-// A desktop app's agent's hooks, on the desktop profile's one turn: the hooks probe's recorder
-// is registered for every event the agent knows, where a person's own hooks are, and what the
-// agent hands each that fires is recorded as the hooks probe records it. The probe's own runs
-// (tool calls, subagents, compaction, an interactive session) are the agent's own snapshot's.
-
-// desktopHooks registers the hooks probe's recorder, saving into rec, for every hook event the
-// agent knows (events), in the agent's user-level hooks configuration at path, as a person's
-// own hooks are: Claude Code's settings.json, Codex's hooks.json.
 func desktopHooks(t *testing.T, agent string, events []string, path, rec string) {
 	t.Helper()
 	hooks := map[string]any{}
@@ -43,11 +35,6 @@ func desktopHooks(t *testing.T, agent string, events []string, path, rec string)
 	writeFiles(t, map[string]string{path: string(data) + "\n"})
 }
 
-// recordDesktopHooks records what the recorder in rec saw the app's agent hand its hooks on
-// the one turn: the hooks section, its examples scrubbed as the hooks probe's are. started is
-// the environment the agent was started with, root the folder a path is kept under, trust how
-// the hooks were trusted where the agent gates them on trust ("trusted"; "" where it does not).
-// An event the turn did not fire says so; whether an event takes a matcher is not measured.
 func recordDesktopHooks(t *testing.T, b Binary, events []string, source, rec string, started []string, root, trust string) {
 	t.Helper()
 	calls := HookCallsIn(rec)
@@ -66,10 +53,6 @@ func recordDesktopHooks(t *testing.T, b Binary, events []string, source, rec str
 	RecordProbe(t, b, "hooks", probe)
 }
 
-// trustCodexDesktopHooks trusts every hook the Codex at codex lists for cwd, in the Codex home
-// at home, as the app's Settings → Hooks does: each hook's key and hash, from the bundled
-// app-server's hooks/list, into config.toml's [hooks.state."<key>"] trusted_hash. It returns
-// "trusted" where the build gates hooks on trust, "" where it does not.
 func trustCodexDesktopHooks(t *testing.T, codex, home, cwd string) string {
 	t.Helper()
 	env := append(os.Environ(), "CODEX_HOME="+home)
@@ -102,7 +85,6 @@ func trustCodexDesktopHooks(t *testing.T, codex, home, cwd string) string {
 	return ""
 }
 
-// writeFiles writes each file, its folder made.
 func writeFiles(t *testing.T, files map[string]string) {
 	t.Helper()
 	for path, content := range files {

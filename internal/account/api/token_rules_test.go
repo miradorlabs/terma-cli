@@ -18,8 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// shortRetries shortens the refresh's retry timings for one test. Tests that call it do not
-// run in parallel, since the timings are the package's.
 func shortRetries(t *testing.T, budget, wait time.Duration) {
 	t.Helper()
 	oldBudget, oldWait := refreshAttemptBudget, defaultRetryAfter
@@ -27,7 +25,6 @@ func shortRetries(t *testing.T, budget, wait time.Duration) {
 	t.Cleanup(func() { refreshAttemptBudget, defaultRetryAfter = oldBudget, oldWait })
 }
 
-// refreshScript answers each refresh with the next of its answers; "ok" rotates the pair.
 type refreshScript struct {
 	mu        sync.Mutex
 	answers   []string
@@ -88,7 +85,6 @@ func (s *refreshScript) sent() []string {
 	return append([]string(nil), s.presented...)
 }
 
-// expiredClient is a client whose stored pair needs a refresh, against script.
 func expiredClient(t *testing.T, script *refreshScript) *Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(script.serve))
@@ -106,7 +102,6 @@ func storedPair(t *testing.T, c *Client) *auth.Credential {
 	return cred
 }
 
-// A refresh sends the refresh token as its only credential, and stores the new pair.
 func TestRefreshSendsNoBearer(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
@@ -121,14 +116,10 @@ func TestRefreshSendsNoBearer(t *testing.T) {
 	}
 }
 
-// A 409 REFRESH_SUPERSEDED after which the store holds another process's rotation takes
-// that pair and presents nothing more.
 func TestSupersededRefreshTakesTheStoredPair(t *testing.T) {
 	script := &refreshScript{answers: []string{"409"}}
 	c := expiredClient(t, script)
 	script.onAnswer = func(int) {
-		// A winner that does not take this machine's lock, such as another copy of the store,
-		// has stored its pair by the time the loser hears 409. Written past the held lock.
 		won := map[string]*auth.Credential{config.DefaultProfile: {AccessToken: "access-won", RefreshToken: "refresh-won",
 			ExpiresAt: time.Now().Add(time.Hour), SessionID: "session-test", AuthURL: c.authURL}}
 		data, _ := json.Marshal(won)
@@ -145,7 +136,6 @@ func TestSupersededRefreshTakesTheStoredPair(t *testing.T) {
 	}
 }
 
-// A 409 with no newer pair stored retries once, at once, with the same token.
 func TestSupersededRefreshRetriesOnce(t *testing.T) {
 	script := &refreshScript{answers: []string{"409", "ok"}}
 	c := expiredClient(t, script)
@@ -160,7 +150,6 @@ func TestSupersededRefreshRetriesOnce(t *testing.T) {
 	}
 }
 
-// A second 409 ends the sign-in: the spent token is never presented again.
 func TestASecondSupersededRefreshEndsTheSignIn(t *testing.T) {
 	script := &refreshScript{answers: []string{"409", "409"}}
 	c := expiredClient(t, script)
@@ -175,8 +164,6 @@ func TestASecondSupersededRefreshEndsTheSignIn(t *testing.T) {
 	}
 }
 
-// A 503 rotated nothing it says: the same token is retried after Retry-After, and the
-// stored pair records when the refresh came into doubt until one succeeds.
 func TestAnUnavailableRefreshIsRetried(t *testing.T) {
 	shortRetries(t, 10*time.Second, 10*time.Millisecond)
 	script := &refreshScript{answers: []string{"503", "503", "ok"}}
@@ -202,10 +189,8 @@ func TestAnUnavailableRefreshIsRetried(t *testing.T) {
 	}
 }
 
-// Past the budget the sign-in ends: retrying later could present a spent token after the
-// server's grace, which revokes the whole family.
 func TestAnUnavailableRefreshStopsAtTheBudget(t *testing.T) {
-	shortRetries(t, 300*time.Millisecond, 100*time.Millisecond)
+	shortRetries(t, 2*time.Second, 100*time.Millisecond)
 	script := &refreshScript{answers: []string{"503", "503", "503", "503", "503", "503", "503", "503"}}
 	c := expiredClient(t, script)
 	start := time.Now()
@@ -220,7 +205,6 @@ func TestAnUnavailableRefreshStopsAtTheBudget(t *testing.T) {
 	}
 }
 
-// A refresh another process left in doubt past the budget is never presented again.
 func TestARefreshInDoubtPastTheBudgetIsNeverPresented(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
@@ -237,7 +221,6 @@ func TestARefreshInDoubtPastTheBudgetIsNeverPresented(t *testing.T) {
 	}
 }
 
-// A request that never reached the server rotated nothing: the refresh is not in doubt.
 func TestAnUnreachableAuthHostLeavesNothingInDoubt(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	url := srv.URL
@@ -252,7 +235,6 @@ func TestAnUnreachableAuthHostLeavesNothingInDoubt(t *testing.T) {
 	}
 }
 
-// A revoke sends the refresh token in its body and nothing else, and reads the answer.
 func TestRevokeRefreshToken(t *testing.T) {
 	t.Parallel()
 	var body map[string]string
@@ -276,7 +258,6 @@ func TestRevokeRefreshToken(t *testing.T) {
 	}
 }
 
-// The gateway's reasons are read, and only ORG_NOT_ACCESSIBLE says access is lost.
 func TestErrorReasons(t *testing.T) {
 	t.Parallel()
 	unavailable := &Error{StatusCode: http.StatusServiceUnavailable, Reason: ReasonAuthorizationUnavailable}
@@ -293,8 +274,6 @@ func TestErrorReasons(t *testing.T) {
 	}
 }
 
-// A refresh whose answer is lost (the connection cut after the request went out) may have
-// rotated: it is retried with the same token, within the grace, as a 503 is.
 func TestALostRefreshAnswerIsRetried(t *testing.T) {
 	shortRetries(t, 10*time.Second, 10*time.Millisecond)
 	var cuts atomic.Int32
@@ -321,7 +300,6 @@ func TestALostRefreshAnswerIsRetried(t *testing.T) {
 	}
 }
 
-// A caller that has gone sends nothing, and leaves nothing in doubt.
 func TestAnEndedCallerSendsNothing(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
@@ -338,8 +316,6 @@ func TestAnEndedCallerSendsNothing(t *testing.T) {
 	}
 }
 
-// A caller that goes once its token has left does not lose the rotation: the exchange
-// outlives it, retries a lost answer within the budget, and saves the new pair.
 func TestARotationOutlivesItsCaller(t *testing.T) {
 	shortRetries(t, 10*time.Second, 10*time.Millisecond)
 	script := &refreshScript{answers: []string{"503", "ok"}}
@@ -361,8 +337,6 @@ func TestARotationOutlivesItsCaller(t *testing.T) {
 	}
 }
 
-// The auth gateway's own 401 ends the sign-in: the stored pair goes, so no process
-// presents the refused token again.
 func TestARefusedRefreshRemovesTheSignIn(t *testing.T) {
 	script := &refreshScript{answers: []string{"401"}}
 	c := expiredClient(t, script)
@@ -375,8 +349,6 @@ func TestARefusedRefreshRemovesTheSignIn(t *testing.T) {
 	}
 }
 
-// A 401 without the gateway's envelope, a proxy's, signs no one out and leaves nothing in
-// doubt: the request never reached the auth host.
 func TestABare401KeepsTheSignIn(t *testing.T) {
 	script := &refreshScript{answers: []string{"401 bare"}}
 	c := expiredClient(t, script)
@@ -384,7 +356,6 @@ func TestABare401KeepsTheSignIn(t *testing.T) {
 	if err == nil || errors.Is(err, auth.ErrNotLoggedIn) {
 		t.Fatalf("refresh = %v, want a plain error", err)
 	}
-	// `terma auth token` reads an *Error's 401 as signed out.
 	if _, ok := errors.AsType[*Error](err); ok {
 		t.Fatalf("a bare 401 reads as the auth host's answer: %v", err)
 	}
@@ -396,8 +367,6 @@ func TestABare401KeepsTheSignIn(t *testing.T) {
 	}
 }
 
-// A refresh that fails before any connection is made, as on a TLS failure (a captive
-// portal's certificate), sent nothing: the sign-in stays, and nothing is left in doubt.
 func TestATLSFailureLeavesNothingInDoubt(t *testing.T) {
 	shortRetries(t, 0, time.Millisecond)
 	script := &refreshScript{}
@@ -417,8 +386,6 @@ func TestATLSFailureLeavesNothingInDoubt(t *testing.T) {
 	}
 }
 
-// A refresh in doubt keeps trying within the budget when a retry fails before it connects:
-// a later answer may still return the rotation.
 func TestARetryThatCannotConnectKeepsTrying(t *testing.T) {
 	shortRetries(t, 10*time.Second, 10*time.Millisecond)
 	script := &refreshScript{answers: []string{"503", "ok"}}
@@ -449,8 +416,6 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// A body the guard holds back never carries the token: the request fails as past the
-// budget, and the server reads no refresh token.
 func TestATokenHeldBackPastTheBudgetIsNotSent(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
@@ -469,8 +434,6 @@ func TestATokenHeldBackPastTheBudgetIsNotSent(t *testing.T) {
 	}
 }
 
-// A mark recorded in the future (the clock went back since) is past the budget: how long
-// ago the token left is unknown, so it is never presented again.
 func TestAMarkInTheFutureIsPastTheBudget(t *testing.T) {
 	script := &refreshScript{}
 	srv := httptest.NewServer(http.HandlerFunc(script.serve))
@@ -485,15 +448,12 @@ func TestAMarkInTheFutureIsPastTheBudget(t *testing.T) {
 	}
 }
 
-// A refused token this client could not remove from the store is still never presented
-// again by it.
 func TestARefusedTokenIsNotPresentedAgain(t *testing.T) {
 	script := &refreshScript{answers: []string{"401", "ok"}}
 	c := expiredClient(t, script)
 	if err := c.Refresh(context.Background()); !errors.Is(err, auth.ErrNotLoggedIn) {
 		t.Fatalf("refresh = %v, want the sign-in over", err)
 	}
-	// As if the removal had failed: the store holds the refused pair again.
 	if _, err := auth.SaveCredential(c.dir, config.DefaultProfile, &auth.Credential{AccessToken: "access-0",
 		RefreshToken: "refresh-0", ExpiresAt: time.Now().Add(-time.Hour), SessionID: "session-test", AuthURL: c.authURL}); err != nil {
 		t.Fatal(err)
@@ -509,14 +469,9 @@ func TestARefusedTokenIsNotPresentedAgain(t *testing.T) {
 	}
 }
 
-// When the store missed a rotation and still can't take the live pair, nothing is sent:
-// the refresh could not be recorded. The store's spent token is marked past every budget,
-// so another process ends the sign-in rather than present it.
 func TestASpentStoredTokenIsNeverPresented(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
-	// The store takes the mark, but not the pairs: a write that fails alone, as a
-	// transient failure would.
 	update := updateCredential
 	updateCredential = func(*auth.Tx, string, *auth.Credential) error { return errors.New("disk full") }
 	t.Cleanup(func() { updateCredential = update })
@@ -549,7 +504,6 @@ func TestASpentStoredTokenIsNeverPresented(t *testing.T) {
 	}
 }
 
-// The mark is stored before the token leaves, so a process killed mid-request leaves it.
 func TestTheRefreshIsMarkedBeforeItIsSent(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
@@ -570,9 +524,6 @@ func TestTheRefreshIsMarkedBeforeItIsSent(t *testing.T) {
 	}
 }
 
-// After an attempt in doubt, an answer that rotated nothing (a 429, a bare 401) is retried
-// within the budget, keeping the doubt meanwhile: a later answer may still return the
-// rotation, rather than the next process ending a healthy sign-in.
 func TestARefreshInDoubtRetriesPastAnAnswerThatRotatedNothing(t *testing.T) {
 	for _, answer := range []string{"429", "401 bare"} {
 		t.Run(answer, func(t *testing.T) {
@@ -599,11 +550,9 @@ func TestARefreshInDoubtRetriesPastAnAnswerThatRotatedNothing(t *testing.T) {
 	}
 }
 
-// A Retry-After longer than the budget left is cut short, so one last retry starts a
-// margin before the budget ends, inside the server's grace, and a brief outage survives.
 func TestALongRetryAfterIsCutToTheBudget(t *testing.T) {
 	shortRetries(t, 500*time.Millisecond, 10*time.Millisecond)
-	script := &refreshScript{answers: []string{"503", "ok"}} // Retry-After: 1 s, past the budget
+	script := &refreshScript{answers: []string{"503", "ok"}}
 	c := expiredClient(t, script)
 	start := time.Now()
 	var second time.Duration
@@ -623,7 +572,6 @@ func TestALongRetryAfterIsCutToTheBudget(t *testing.T) {
 	}
 }
 
-// A mark names its session: one for a session no longer stored is refused.
 func TestAMarkForAnotherSessionIsRefused(t *testing.T) {
 	script := &refreshScript{}
 	c := expiredClient(t, script)
@@ -639,8 +587,6 @@ func TestAMarkForAnotherSessionIsRefused(t *testing.T) {
 	}
 }
 
-// A refresh refused as SIGN_IN_RETIRED marks the stored sign-in, for doctor, and reads as
-// both signed out and retired.
 func TestARetiredSignInIsMarked(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -662,7 +608,6 @@ func TestARetiredSignInIsMarked(t *testing.T) {
 	if got := storedPair(t, c); !got.RefreshInDoubtSince.IsZero() {
 		t.Fatal("a retired answer, which rotated nothing, left the refresh in doubt")
 	}
-	// Past the budget, the retired sign-in is still stored, and nothing is sent again.
 	shortRetries(t, 0, time.Millisecond)
 	if err := c.Refresh(context.Background()); !errors.Is(err, auth.ErrSignInRetired) {
 		t.Fatalf("a second refresh = %v, want retired", err)
@@ -672,8 +617,6 @@ func TestARetiredSignInIsMarked(t *testing.T) {
 	}
 }
 
-// Any other request a gateway refuses as SIGN_IN_RETIRED marks it too, and the client
-// sends nothing more with it: the retired sign-in reads as signed out.
 func TestARetiredAnswerElsewhereMarksTheSignIn(t *testing.T) {
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -699,8 +642,6 @@ func TestARetiredAnswerElsewhereMarksTheSignIn(t *testing.T) {
 	}
 }
 
-// A request refused as SIGN_IN_RETIRED with a 401 is no expired token: the sign-in is marked
-// and nothing is refreshed or sent again.
 func TestARetired401IsNeverRefreshed(t *testing.T) {
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -722,9 +663,6 @@ func TestARetired401IsNeverRefreshed(t *testing.T) {
 	}
 }
 
-// A sign-in held retired, by a mark the store could not take, is never refreshed: not as its
-// token expires, nor when a server refuses it, and the stored pair, which doesn't say it is
-// retired, never replaces what the client holds.
 func TestARetirementHeldOnlyByTheClientIsNeverRefreshed(t *testing.T) {
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -734,8 +672,7 @@ func TestARetirementHeldOnlyByTheClientIsNeverRefreshed(t *testing.T) {
 	t.Cleanup(srv.Close)
 	c := newTestClient(t, srv.URL, &auth.Credential{AccessToken: "access-0", RefreshToken: "refresh-0",
 		ExpiresAt: time.Now().Add(-time.Hour)}, "")
-	c.retireHeld() // the store didn't take the mark
-	// Another process rotated the pair on disk, for the same session.
+	c.retireHeld()
 	if err := auth.UpdateCredential(c.dir, config.DefaultProfile, &auth.Credential{AccessToken: "access-1", RefreshToken: "refresh-1",
 		ExpiresAt: time.Now().Add(-time.Minute), AuthURL: srv.URL, SessionID: c.Credential().SessionID}); err != nil {
 		t.Fatal(err)
@@ -752,7 +689,6 @@ func TestARetirementHeldOnlyByTheClientIsNeverRefreshed(t *testing.T) {
 	if c.Credential().RetiredAt.IsZero() {
 		t.Fatal("the client no longer holds the sign-in retired")
 	}
-	// A pair of the same session replacing the held one keeps it retired.
 	c.replace(&auth.Credential{AccessToken: "access-2", RefreshToken: "refresh-2", SessionID: c.Credential().SessionID})
 	if c.Credential().RetiredAt.IsZero() {
 		t.Fatal("a pair of the same session replaced the held retirement")

@@ -26,8 +26,6 @@ import (
 
 const acmeWeb = "aaaaaaaa-0000-4000-8000-000000000001"
 
-// pairingSandbox is u-1 (A) signed in with Acme and its team acmeWeb enrolled in routing
-// state under that sign-in, with every delivery going to ingest.
 func pairingSandbox(t *testing.T) (*fakeAuth, *recordingIngest) {
 	t.Helper()
 	f := newFakeAuth(t)
@@ -63,12 +61,8 @@ func emptyBeat() *logspb.LogsData {
 	return &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{}}}}}}}
 }
 
-// On a person's profile a beat goes with the sign-in's token to the selected team's ingest,
-// naming the team; it names the signed-in user only for the team whose validated policy the
-// profile fetched, at the profile's own ingest. With no team selected nothing is sent, and
-// nothing goes with a team key held here.
 func TestHeartbeatGoesWithTheSignIn(t *testing.T) {
-	var sent []string // "<bearer> <team>=<terma.user.id>" per beat
+	var sent []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		var beat logspb.LogsData
@@ -112,9 +106,6 @@ func TestHeartbeatGoesWithTheSignIn(t *testing.T) {
 	}
 }
 
-// On a profile set up with a server key, a beat goes only to the team enrolled in its
-// routing state (never falling back to other keys held on disk), with no X-Mirador-Project
-// header and naming no user.
 func TestServerKeyHeartbeatNamesNoOne(t *testing.T) {
 	var sent []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,8 +134,6 @@ func TestServerKeyHeartbeatNamesNoOne(t *testing.T) {
 	}
 }
 
-// signedInUser names the profile's login from user-credentials.json: no one signed out,
-// signed in for another environment, or set up with a server key.
 func TestSignedInUser(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	cfg := config.Config{Dir: testApp.dir, ProfileName: config.DefaultProfile, AuthURL: "https://auth.example", OrganizationID: "org-a"}
@@ -167,9 +156,6 @@ func TestSignedInUser(t *testing.T) {
 	}
 }
 
-// A relayed part names the signed-in user under the rule a heartbeat names them by: only one
-// bound for the selected team's validated policy at this profile's ingest, under the
-// configuration as it is when the relay asks, not as it started.
 func TestRelayUserFollowsTheHeartbeatsRule(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
@@ -197,7 +183,6 @@ func TestRelayUserFollowsTheHeartbeatsRule(t *testing.T) {
 			t.Errorf("%s: named %q", name, got)
 		}
 	}
-	// The relay asks about its own profile, whichever profile is active now.
 	t.Setenv("TERMA_PROFILE", "other")
 	if got := testApp.relayUser(relay, "team", srv.URL); got != "user-a" {
 		t.Errorf("with another profile active, named %q, want the relay's own profile's user-a", got)
@@ -214,8 +199,6 @@ func TestRelayUserFollowsTheHeartbeatsRule(t *testing.T) {
 	}
 }
 
-// A heartbeat refused as SIGN_IN_RETIRED marks the sign-in, so an idle machine's doctor says
-// what fixes it, whatever status the refusal comes with: a 401 is not taken for an expired token.
 func TestARetiredHeartbeatMarksTheSignIn(t *testing.T) {
 	for _, status := range []int{http.StatusForbidden, http.StatusUnauthorized} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
@@ -242,8 +225,6 @@ func TestARetiredHeartbeatMarksTheSignIn(t *testing.T) {
 	}
 }
 
-// A heartbeat carries the person's token, so it follows no redirect: Go would keep the
-// Authorization header on a same-host https→http downgrade.
 func TestAHeartbeatFollowsNoRedirect(t *testing.T) {
 	var followed atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -262,8 +243,12 @@ func TestAHeartbeatFollowsNoRedirect(t *testing.T) {
 	}
 }
 
-// What a person's token sends names that token's own user only: asked for another account
-// (one signed in, or out, since the token was had), it names no one.
+func TestAHeartbeatRequestIsBounded(t *testing.T) {
+	if heartbeatClient.Timeout <= 0 {
+		t.Fatal("a heartbeat's request has no timeout")
+	}
+}
+
 func TestAccountUserNamesOnlyTheTokensOwnUser(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
@@ -291,8 +276,6 @@ func TestAccountUserNamesOnlyTheTokensOwnUser(t *testing.T) {
 	}
 }
 
-// Heartbeats share the relay's sign-in source, so the system keychain is read once across
-// many beats and OTLP sends for the same session rather than prompting on every beat.
 func TestHeartbeatSharesTheRelaysSignInAndReadsTheKeychainOnce(t *testing.T) {
 	f, ingest := pairingSandbox(t)
 	if auth.StoredInFile(testApp.dir, config.DefaultProfile) {
@@ -322,7 +305,6 @@ func TestHeartbeatSharesTheRelaysSignInAndReadsTheKeychainOnce(t *testing.T) {
 			t.Fatalf("beat %d went with %q to %q; want %q to %q", i+1, r.auth, r.project, wantAuth, acmeWeb)
 		}
 	}
-	// A locked keychain after the first read still lets later beats reuse the cached session.
 	secret.FailForTest(t, testApp.dir)
 	if err := opts.HeartbeatSend(t.Context(), emptyBeat()); err != nil {
 		t.Fatalf("beat with locked keychain after cache warm: %v", err)
@@ -335,9 +317,6 @@ func TestHeartbeatSharesTheRelaysSignInAndReadsTheKeychainOnce(t *testing.T) {
 	}
 }
 
-// A heartbeat reads the profile's team and sign-in as one snapshot: an account switch
-// between the two reads, or an unpaired sign-in stored before the profile is rewritten,
-// sends no heartbeat and never pairs B's token with A's team.
 func TestHeartbeatNeverPairsAnothersTokenWithTheLastTeam(t *testing.T) {
 	tokenB := "Bearer " + fakeUserToken("u-2")
 	betaCore := projectsIn(orgB().ID)[0].ID
@@ -367,7 +346,6 @@ func TestHeartbeatNeverPairsAnothersTokenWithTheLastTeam(t *testing.T) {
 		if sent := ingest.take(); len(sent) != 0 {
 			t.Fatalf("beat across account switch sent %+v; want nothing", sent)
 		}
-		// After the switch completes and before B picks a team, no beat goes either.
 		if err := opts.HeartbeatSend(t.Context(), emptyBeat()); !errors.Is(err, relay.ErrNoKey) {
 			t.Fatalf("beat after switch with no team = %v, want %v", err, relay.ErrNoKey)
 		}
@@ -375,7 +353,6 @@ func TestHeartbeatNeverPairsAnothersTokenWithTheLastTeam(t *testing.T) {
 			t.Fatalf("beat after switch with no team sent %+v; want nothing", sent)
 		}
 
-		// Once B chooses their own organization and team, heartbeats go with B's token to B's team.
 		if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
 			p.SelectOrganization(orgB().ID, orgB().Name)
 		}); err != nil {

@@ -13,14 +13,6 @@ import (
 	"time"
 )
 
-// Cursor on a relay machine. cursor-agent's own tracer is fixed to Cursor's backend
-// (`${backendUrl}/v1/traces` with Cursor's token, service.name cursor-agent-cli;
-// 2026.09.08), so nothing `relay setup` writes redirects it: Cursor never reaches the
-// relay, and terma sees it through its hooks alone. Those must work exactly as they do
-// without a relay — delivered through the spool, silent — while also claiming the
-// conversation, harmlessly: nothing exports under it. Synthetic payloads through the
-// installed hook commands and the real binary; Cursor itself needs CURSOR_API_KEY
-// (cursor_test.go).
 func TestRelayCursorHooks(t *testing.T) {
 	track(t)
 	scenarioOf(t, "cursor")
@@ -68,7 +60,7 @@ func TestRelayCursorHooks(t *testing.T) {
 	}
 	sb.StopRelay()
 	c := sb.RelayStats()
-	noteRelayStats(t.Name(), c)
+	noteRelayStats(t, c)
 	failUnclassified(t, c)
 	if n := sum(c, "received."); n != 0 {
 		t.Errorf("the relay received %d records on a Cursor-only machine: %v", n, c)
@@ -82,13 +74,6 @@ func TestRelayCursorHooks(t *testing.T) {
 	}
 }
 
-// Claude Code applies settings.json's env — the relay's endpoint and its local token
-// in OTEL_EXPORTER_OTLP_HEADERS — to itself, and strips OTEL_* from what its tools run
-// (2.1.284). Were a release to pass them on, every program a session runs would export
-// to the relay with its token: an OTel-instrumented app under test, or cursor-agent,
-// whose bundled OTLP exporter merges OTEL_EXPORTER_OTLP_HEADERS into what it sends to
-// Cursor's backend. Nothing would be forwarded (no claimed session names those
-// processes), but the token would travel.
 func TestRelayClaudeToolsGetNoExporter(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.tools_no_token")

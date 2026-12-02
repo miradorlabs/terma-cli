@@ -14,12 +14,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// namedRepo is a git repository in a folder called name, with remote origin when given.
 func namedRepo(t *testing.T, name, remote string) string {
 	t.Helper()
 	parent, _ := filepath.EvalSymlinks(t.TempDir())
 	root := filepath.Join(parent, name)
-	// Its own hooks path keeps a developer's global one out, as hookruntest.InitRepo's does.
 	args := [][]string{{"init", "-q", "-b", "main", root}, {"-C", root, "config", "core.hooksPath", t.TempDir()},
 		{"-C", root, "config", "user.email", "dev@example.com"}, {"-C", root, "config", "user.name", "Dev"}}
 	if remote != "" {
@@ -39,13 +37,11 @@ func listing(entries ...string) config.Policy {
 	return p
 }
 
-// fetched is p as a team's validated policy.
 func fetched(p config.Policy) config.Policy {
 	p.TeamID, p.FetchedAt = "t1", time.Now()
 	return p
 }
 
-// markOf is sessionID's claim file when it holds only a mark: no project, no repository.
 func markOf(t *testing.T, stateDir, sessionID string) (claim.Claim, string) {
 	t.Helper()
 	c, ok := claim.Read(stateDir, sessionID, time.Now())
@@ -65,7 +61,6 @@ func markOf(t *testing.T, stateDir, sessionID string) (claim.Claim, string) {
 	return c, string(data)
 }
 
-// A checkout is admitted by origin alone, in any of git's URL forms, whatever its folder.
 func TestAdmissionByOrigin(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -90,7 +85,6 @@ func TestAdmissionByOrigin(t *testing.T) {
 	}
 }
 
-// Outside git nothing is admitted, whatever the folder is called.
 func TestAdmissionOutsideGit(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -104,9 +98,6 @@ func TestAdmissionOutsideGit(t *testing.T) {
 	}
 }
 
-// A hook in a repository the list does not name records nothing: no spool line, no claim,
-// no session state, no trailer. It only marks the session not collected, naming neither
-// the team nor the repository, so the relay drops its telemetry at once.
 func TestAHookOutsideTheListOnlyMarksTheSession(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -158,8 +149,6 @@ func TestAHookOutsideTheListOnlyMarksTheSession(t *testing.T) {
 	}
 }
 
-// A session started in a subdirectory, or in a linked worktree whose .git is a file, is
-// its checkout's, admitted by the origin the worktree reads from its main repository.
 func TestASubdirectorySessionIsItsCheckouts(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -189,9 +178,6 @@ func TestASubdirectorySessionIsItsCheckouts(t *testing.T) {
 	}
 }
 
-// A session whose next turn runs in a repository the list does not name is marked there:
-// its claim's latest placement names no project and no repository, which the relay drops,
-// while the earlier one stays.
 func TestATurnInAnUnlistedRepositoryMarksTheClaim(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -215,8 +201,6 @@ func TestATurnInAnUnlistedRepositoryMarksTheClaim(t *testing.T) {
 	}
 }
 
-// A session marked in an unlisted repository is claimed once a turn runs in a listed one:
-// the mark stays first, so what it sent before stays dropped.
 func TestAMarkedSessionIsClaimedInAListedRepository(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -238,8 +222,6 @@ func TestAMarkedSessionIsClaimedInAListedRepository(t *testing.T) {
 	}
 }
 
-// Every working copy the validated policy does not admit is marked, outside git and a
-// subagent's own id included; a policy not yet validated, or global mode, marks nothing.
 func TestWhereAHookMarks(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -266,8 +248,6 @@ func TestWhereAHookMarks(t *testing.T) {
 	}
 }
 
-// BenchmarkClaimFromPayloadUnlisted is an agent hook in an unlisted repository once its
-// session is marked: admission, then the mark's fast path.
 func BenchmarkClaimFromPayloadUnlisted(b *testing.B) {
 	stateDir := b.TempDir()
 	parent, _ := filepath.EvalSymlinks(b.TempDir())
@@ -292,7 +272,6 @@ func BenchmarkClaimFromPayloadUnlisted(b *testing.B) {
 	}
 }
 
-// Admits judges another directory as Repo judges the current one, wherever the hook runs.
 func TestAdmitsJudgesTheDirectoryItIsGiven(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()

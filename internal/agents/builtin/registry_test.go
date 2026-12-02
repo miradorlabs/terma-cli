@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// One name per adapter, one adapter per event, and no flush after an unhandled event.
 func TestRegistryIsConsistent(t *testing.T) {
 	t.Parallel()
 	names := map[string]bool{}
@@ -36,7 +35,6 @@ func TestRegistryIsConsistent(t *testing.T) {
 			}
 			owners[event] = a.Name()
 			if a.Name() != "claude" && !strings.HasPrefix(event, a.Name()+"-") {
-				// Claude Code's committed events predate the prefix convention.
 				t.Errorf("%s: event %q should be prefixed with the adapter name", a.Name(), event)
 			}
 		}
@@ -49,7 +47,7 @@ func TestRegistryIsConsistent(t *testing.T) {
 	if len(reg.Handlers()) != len(owners) {
 		t.Errorf("reg.Handlers() has %d entries, adapters declare %d", len(reg.Handlers()), len(owners))
 	}
-	for _, name := range []string{"claude", "cursor", "codex", "copilot", "opencode", "omp", "antigravity", "grok"} {
+	for _, name := range []string{"claude", "cursor", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok"} {
 		if _, ok := reg.Lookup(name); !ok {
 			t.Errorf("reg.Lookup(%q) failed", name)
 		}
@@ -59,7 +57,6 @@ func TestRegistryIsConsistent(t *testing.T) {
 	}
 }
 
-// Committed hook event names are pinned: renaming one breaks every repository that installed it.
 func TestEventNamesAreStable(t *testing.T) {
 	t.Parallel()
 	want := []string{
@@ -76,7 +73,7 @@ func TestEventNamesAreStable(t *testing.T) {
 		"grok-user-prompt-submit",
 		"hermes-file-edit", "hermes-prompt", "hermes-session-end", "hermes-session-start", "hermes-tool-reach",
 		"omp-file-edit", "omp-prompt", "omp-session-end", "omp-session-start", "omp-title", "omp-tool-reach",
-		"opencode-file-edit", "opencode-session-end", "opencode-session-start", "opencode-tool-reach",
+		"opencode-file-edit", "opencode-idle", "opencode-prompt", "opencode-session-end", "opencode-session-start", "opencode-tool-reach",
 		"pi-file-edit", "pi-prompt", "pi-session-end", "pi-session-start", "pi-tool-reach",
 		"post-tool-use", "pre-tool-use", "session-end", "session-start", "stop", "stop-failure", "subagent-start", "subagent-stop",
 		"user-prompt-submit",
@@ -85,19 +82,18 @@ func TestEventNamesAreStable(t *testing.T) {
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("event names changed:\n got %v\nwant %v", got, want)
 	}
-	for _, event := range []string{"stop", "cursor-stop", "codex-stop", "copilot-stop", "antigravity-stop", "session-end"} {
+	for _, event := range []string{"stop", "cursor-stop", "codex-stop", "copilot-stop", "antigravity-stop", "session-end", "opencode-idle", "opencode-session-end"} {
 		if !reg.FlushesAfter(event) {
 			t.Errorf("%s should flush the spool", event)
 		}
 	}
 	if reg.FlushesAfter("post-tool-use") || reg.FlushesAfter("antigravity-post-tool-use") || reg.FlushesAfter("copilot-post-tool-use") ||
-		reg.FlushesAfter("omp-tool-reach") || reg.FlushesAfter("pi-tool-reach") || reg.FlushesAfter("opencode-tool-reach") ||
+		reg.FlushesAfter("omp-tool-reach") || reg.FlushesAfter("pi-tool-reach") || reg.FlushesAfter("opencode-tool-reach") || reg.FlushesAfter("opencode-prompt") ||
 		reg.FlushesAfter("dsh-tool-reach") || reg.FlushesAfter("hermes-tool-reach") {
 		t.Error("a per-tool-call hook must not start a flush")
 	}
 }
 
-// Two adapters claiming one event would fail nowhere else: Handlers keeps the later one.
 func TestEventNamesAreUnique(t *testing.T) {
 	t.Parallel()
 	owner := map[string]string{}
@@ -116,7 +112,6 @@ func TestEventNamesAreUnique(t *testing.T) {
 
 var reg = Agents("")
 
-// An exporting agent's harness answers to the agent's name.
 func TestHarnessesAnswerToTheirAgentsName(t *testing.T) {
 	t.Parallel()
 	for _, e := range reg.With[agents.Exporting]() {
@@ -133,7 +128,6 @@ func TestHarnessesAnswerToTheirAgentsName(t *testing.T) {
 	}
 }
 
-// Every harness answers a status query against an empty sandbox without error.
 func TestEveryHarnessReportsStatusInASandbox(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -152,8 +146,6 @@ func TestEveryHarnessReportsStatusInASandbox(t *testing.T) {
 	}
 }
 
-// Every harness is a full agent in the support catalog, except Grok Build's attribution:
-// only search_replace's result proves an edit, and a write's is not known yet.
 func TestSupportCatalogCoversEveryHarness(t *testing.T) {
 	t.Parallel()
 	for _, h := range reg.Harnesses() {
@@ -172,8 +164,6 @@ func TestSupportCatalogCoversEveryHarness(t *testing.T) {
 	}
 }
 
-// An agent's label keys its sessions on disk and in trailers: a label the session store
-// refuses would leave every commit of that agent unstamped.
 func TestEveryToolLabelIsASessionKey(t *testing.T) {
 	t.Parallel()
 	for _, a := range reg.All() {
@@ -183,14 +173,11 @@ func TestEveryToolLabelIsASessionKey(t *testing.T) {
 	}
 }
 
-// Antigravity's hooks are checked with the POSIX command only, and Grok Build's hooks and
-// export are verified on Linux alone, so Windows offers both as Coming Soon; the agents
-// supported everywhere stay supported there.
 func TestAntigravityIsComingSoonOnWindows(t *testing.T) {
 	t.Parallel()
 	for goos, want := range map[string]bool{"linux": true, "darwin": true, "windows": false} {
 		r := AgentsOn("", goos)
-		for _, name := range []string{"antigravity", "grok"} {
+		for _, name := range []string{"antigravity", "grok", "pi"} {
 			if got := r.IsSupported(name); got != want {
 				t.Errorf("%s: %s supported = %v, want %v", goos, name, got, want)
 			}
@@ -199,6 +186,15 @@ func TestAntigravityIsComingSoonOnWindows(t *testing.T) {
 			if !r.IsSupported(name) {
 				t.Errorf("%s: %s should stay supported", goos, name)
 			}
+		}
+	}
+}
+
+func TestEveryHistorySourceAnswersForSetupSelection(t *testing.T) {
+	t.Parallel()
+	for _, src := range reg.With[agents.HistorySource]() {
+		if _, ok := src.(agents.ContentConsent); !ok {
+			t.Errorf("%s reads history but does not say whether setup selected it (agents.ContentConsent); history upload would send it to non-global teams unselected", src.Name())
 		}
 	}
 }

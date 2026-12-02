@@ -13,53 +13,32 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Signal is one of the three OTLP export paths.
 type Signal string
 
-// The OTLP signals, named as their export paths: /v1/<signal>.
 const (
 	Logs    Signal = "logs"
 	Metrics Signal = "metrics"
 	Traces  Signal = "traces"
 )
 
-// Exports decode as LogsData, MetricsData and TracesData, wire-identical to the requests,
-// because the collector packages would link gRPC into every hook.
-
-// part is the slice of one export request that belongs to one session.
 type part struct {
-	signal  Signal
-	session string
-	msg     proto.Message
-	records int
-	// pid is the process that exported it, 0 when unknown.
-	pid int
-	// at is the legacy placement timestamp (earliest: TimeUnixNano for metrics,
-	// StartTimeUnixNano for traces, TimeUnixNano/ObservedTimeUnixNano for logs).
-	// startAt and endAt are the record's [start, end] interval (intervalOf) used by
-	// routed placement-crossing and Mixed checks.
-	at      time.Time
-	startAt time.Time
-	endAt   time.Time
-	// start marks a conversation start, which waits as long as a trace: its claiming hook may be far off.
-	start bool
-	// narrow marks a part that arrived outside global mode, while the relay has one to
-	// enter: only a placement that needs a claim may send it, never one global mode grants.
-	narrow bool
-	// claimed marks a part named by a Claimed session key: only its session's claim may send it.
-	claimed bool
-	// account is the lane of the sign-in in place when the part arrived (arrivalLane),
-	// which it leaves under, however long it is held first; lost, when it had none, why it
-	// is lost once placed.
+	signal        Signal
+	session       string
+	msg           proto.Message
+	records       int
+	pid           int
+	at            time.Time
+	startAt       time.Time
+	endAt         time.Time
+	start         bool
+	narrow        bool
+	claimed       bool
 	account, lost string
-	// arrived is when the relay accepted it, which its outbox entry is named by however
-	// long it is held.
-	arrived time.Time
+	arrived       time.Time
+	gen           uint64
+	idx           *laneIndex
 }
 
-// sessionOf is the first session key, by rank, on the record's attributes, then its
-// resource's, read as declared for the record's instrumentation scope, and whether that key
-// is Claimed.
 func (ru *rules) sessionOf(scope string, attrs, resource []*commonpb.KeyValue) (string, bool) {
 	for _, set := range [][]*commonpb.KeyValue{attrs, resource} {
 		for _, key := range ru.sessionKeys {
@@ -87,9 +66,6 @@ func numeric(s string) bool {
 	return s != ""
 }
 
-// splitLogs divides a logs export by session, records naming none under the empty key.
-// A record naming its session and a trace teaches learn the trace's session, or an agent
-// that names the session only on its turn-end span would lose a long turn's child spans.
 func (ru *rules) splitLogs(req *logspb.LogsData, learn func(traceID, session string, claimed bool)) map[string]*part {
 	out := map[string]*part{}
 	for _, rl := range req.GetResourceLogs() {
@@ -129,11 +105,8 @@ func (ru *rules) splitLogs(req *logspb.LogsData, learn func(traceID, session str
 	return out
 }
 
-// tracePrefix keys spans of a trace whose session is not yet known.
 const tracePrefix = "trace:"
 
-// splitTraces divides a traces export by session, span by span; a span naming no session
-// belongs to its trace's, since children inherit the trace, not the attribute.
 func (ru *rules) splitTraces(req *tracepb.TracesData, learn func(traceID, session string, claimed bool), known func(traceID string) (string, bool)) map[string]*part {
 	for _, rs := range req.GetResourceSpans() {
 		res := rs.GetResource().GetAttributes()
@@ -186,7 +159,6 @@ func (ru *rules) splitTraces(req *tracepb.TracesData, learn func(traceID, sessio
 	return out
 }
 
-// splitMetrics divides a metrics export by data point, since one metric's points can name several sessions.
 func (ru *rules) splitMetrics(req *metricspb.MetricsData) map[string]*part {
 	out := map[string]*part{}
 	for _, rm := range req.GetResourceMetrics() {
@@ -303,7 +275,6 @@ func (ru *rules) splitMetric(scope string, m *metricspb.Metric, res []*commonpb.
 	return out
 }
 
-// cloneResource keeps one project's stamp from reaching a part bound for another.
 func cloneResource(r *resourcepb.Resource) *resourcepb.Resource {
 	if r == nil {
 		return &resourcepb.Resource{}

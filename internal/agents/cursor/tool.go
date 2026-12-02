@@ -4,22 +4,15 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/miradorlabs/terma-cli/internal/agents/internal/reach"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
-	"github.com/miradorlabs/terma-cli/internal/session"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// postToolUse records one finished tool call: the generic pair is the one place a
-// tool_use_id and a duration arrive together. When routing is active it first classifies
-// what the call reached (hookrun.Env.Classify); inputs are read only for that.
 func postToolUse(ctx context.Context, env hookrun.Env) error {
 	return cursorToolCall(ctx, env, "postToolUse")
 }
 
-// postToolUseFailure is postToolUse's record for a failed call, with the failure type
-// and nothing of the error's text.
 func postToolUseFailure(ctx context.Context, env hookrun.Env) error {
 	return cursorToolCall(ctx, env, "postToolUseFailure")
 }
@@ -31,11 +24,7 @@ func cursorToolCall(ctx context.Context, env hookrun.Env, hook string) error {
 		return nil
 	}
 	env.Cwd = in.cwd(env.Cwd)
-	var located *hookrun.Repo
-	if env.Routing != nil {
-		located = env.Classify(ctx, nil, session.Session{ID: in.id(), Tool: cursorTool}, reach.Cursor.Of(in.ToolInput, env.Cwd), nil)
-	}
-	r, err := env.RepoAt(ctx, located)
+	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil
 	}
@@ -48,8 +37,6 @@ func cursorToolCall(ctx context.Context, env hookrun.Env, hook string) error {
 	return nil
 }
 
-// cursorToolCallAttrs is the event body, false for a payload naming neither a tool nor a
-// call; failure types stay in Cursor's words, and no account email rides on a call.
 func cursorToolCallAttrs(in *cursorHookInput, hook string) (map[string]any, bool) {
 	a := hookrun.EvidenceAttrs(cursorTool, sourceCursorHook, hook)
 	if hookrun.ShortLabel(in.ToolName) {
@@ -67,7 +54,6 @@ func cursorToolCallAttrs(in *cursorHookInput, hook string) (map[string]any, bool
 		hookrun.BoundedAttr(a, k, v)
 	}
 	copyModelParams(in, a)
-	// Missing stays missing; a value not a non-negative integer is invalid, not repaired.
 	if value, present, ok := hookrun.JSONNumber(in.Duration, true); ok {
 		a[semconv.TermaOperationDurationMsKey] = int64(value)
 	} else if present {
@@ -91,8 +77,6 @@ func cursorToolCallAttrs(in *cursorHookInput, hook string) (map[string]any, bool
 	return a, true
 }
 
-// cursorCallID admits a tool_use_id of one printable token up to 256 bytes; as a replay
-// key it is rejected, never trimmed.
 func cursorCallID(v string) bool {
 	if v == "" || len(v) > 256 {
 		return false

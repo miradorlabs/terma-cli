@@ -31,14 +31,11 @@ func (r *recordingExchanger) ExchangeCode(_ context.Context, code, verifier stri
 	return &Credential{AccessToken: "mir_cli_test", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
-// ExchangeDelegatedCode records a delegated exchange as port 0, the port it sends.
 func (r *recordingExchanger) ExchangeDelegatedCode(ctx context.Context, code, verifier string) (*Credential, error) {
 	r.delegated = true
 	return r.ExchangeCode(ctx, code, verifier, 0)
 }
 
-// browser drives the login flow the way the approval page has so far: a GET with the code
-// and state in the query.
 func browser(t *testing.T, authURL string, code string, overrideState string) {
 	t.Helper()
 	port, state := portFrom(t, authURL)
@@ -55,8 +52,6 @@ func browser(t *testing.T, authURL string, code string, overrideState string) {
 	_, _ = io.Copy(io.Discard, resp.Body)
 }
 
-// postBrowser drives the login flow with a form POST, the code in the body and never in a
-// URL, as the approval page is to send it. It returns the listener's status.
 func postBrowser(t *testing.T, authURL string, code string, overrideState string) int {
 	t.Helper()
 	port, state := portFrom(t, authURL)
@@ -73,7 +68,6 @@ func postBrowser(t *testing.T, authURL string, code string, overrideState string
 	return resp.StatusCode
 }
 
-// startLogin runs Login in the background and returns the URL it asks the browser to open.
 func startLogin(t *testing.T, exchanger TokenExchanger) (authURL string, done <-chan error) {
 	t.Helper()
 	capture := &urlCapture{ch: make(chan string, 1)}
@@ -164,7 +158,6 @@ func TestLogin_ExchangesCodeWithTheVerifierAndPort(t *testing.T) {
 	if mode := parsed.Query().Get("response_mode"); mode != "form_post" {
 		t.Errorf("response_mode = %q, want form_post: the page posts the code only to a CLI that says it takes a POST", mode)
 	}
-	// The page runs the user-session approval only for this marker, and never infers it.
 	if protocol := parsed.Query().Get("protocol"); protocol != "user" {
 		t.Errorf("protocol = %q, want user: the approval is for one user session", protocol)
 	}
@@ -244,7 +237,6 @@ func TestNewPKCE_ProducesAValidS256Pair(t *testing.T) {
 	}
 }
 
-// callbackWithHost issues a raw callback with a chosen Host header, as DNS rebinding does.
 func callbackWithHost(t *testing.T, port int, host, code, state string) *http.Response {
 	t.Helper()
 	target := fmt.Sprintf("http://127.0.0.1:%d/callback?code=%s&state=%s",
@@ -276,7 +268,6 @@ func portFrom(t *testing.T, authURL string) (port int, state string) {
 	return p, parsed.Query().Get("state")
 }
 
-// TestLogin_RejectsCallbackFromAForeignHost refuses a DNS-rebinding page's callback.
 func TestLogin_RejectsCallbackFromAForeignHost(t *testing.T) {
 	t.Parallel()
 	exchanger := &recordingExchanger{}
@@ -311,7 +302,6 @@ func TestLogin_RejectsCallbackFromAForeignHost(t *testing.T) {
 	}
 }
 
-// TestLogin_WrongStateDoesNotCancelThePendingLogin proves a mismatched callback cannot deny the login.
 func TestLogin_WrongStateDoesNotCancelThePendingLogin(t *testing.T) {
 	t.Parallel()
 	exchanger := &recordingExchanger{}
@@ -340,8 +330,6 @@ func TestLogin_WrongStateDoesNotCancelThePendingLogin(t *testing.T) {
 	}
 }
 
-// TestLogin_HostileCallbacksAloneNeverAuthenticate proves mismatched callbacks alone fail closed
-// on the timeout, having exchanged nothing.
 func TestLogin_HostileCallbacksAloneNeverAuthenticate(t *testing.T) {
 	t.Parallel()
 	exchanger := &recordingExchanger{}
@@ -373,7 +361,6 @@ func TestLogin_HostileCallbacksAloneNeverAuthenticate(t *testing.T) {
 	}
 }
 
-// TestLogin_AcceptsAPostedCallback takes the code from a form POST, as the approval page sends it.
 func TestLogin_AcceptsAPostedCallback(t *testing.T) {
 	t.Parallel()
 	exchanger := &recordingExchanger{}
@@ -393,8 +380,6 @@ func TestLogin_AcceptsAPostedCallback(t *testing.T) {
 	}
 }
 
-// TestLogin_PostReadsOnlyItsBody proves a POST is answered from its form body: a code and state
-// in its query are not read.
 func TestLogin_PostReadsOnlyItsBody(t *testing.T) {
 	t.Parallel()
 	exchanger := &recordingExchanger{}
@@ -420,7 +405,6 @@ func TestLogin_PostReadsOnlyItsBody(t *testing.T) {
 		}
 	}
 
-	// The body wins outright: a query beside it, even one naming another code, is not read.
 	resp, err := http.PostForm(base+"?code=mir_cod_query&state=not-the-state-we-issued",
 		url.Values{"code": {"mir_cod_real"}, "state": {state}})
 	if err != nil {
@@ -438,7 +422,6 @@ func TestLogin_PostReadsOnlyItsBody(t *testing.T) {
 	}
 }
 
-// TestLogin_RejectsAPostedCallbackFromAForeignHost holds a POST to the same Host check as a GET.
 func TestLogin_RejectsAPostedCallbackFromAForeignHost(t *testing.T) {
 	t.Parallel()
 	exchanger := &recordingExchanger{}
@@ -470,8 +453,6 @@ func TestLogin_RejectsAPostedCallbackFromAForeignHost(t *testing.T) {
 	}
 }
 
-// TestLogin_RefusedCallbacksDoNotCancelThePendingLogin: a posted callback with the wrong state,
-// an oversized body or another method is refused, and the login still completes.
 func TestLogin_RefusedCallbacksDoNotCancelThePendingLogin(t *testing.T) {
 	t.Parallel()
 	exchanger := &recordingExchanger{}

@@ -21,23 +21,8 @@ import (
 	"time"
 )
 
-// The desktop apps' profiles (desktop.go): each release of Claude Desktop and of the Codex app
-// is run whole, as a person runs it, for one first turn against the fixture provider, and its
-// profile is keyed by the app's own version. What the app's agent sends the model, the agent's
-// command line and environment as the app started it, the app's and the agent's requests to
-// anything else, what they wrote, and both executables and their signatures are recorded. How
-// the run differed from a person's at the app is in the profile's notes, and from there in the
-// snapshot's.
-
-// claudeDesktopManaged is where Claude Desktop reads an organization's managed preferences.
 const claudeDesktopManaged = "/Library/Managed Preferences/com.anthropic.claudefordesktop.plist"
 
-// TestClaudeDesktopProfile runs each Claude Desktop release's Code tab for one turn. Desktop
-// needs either a claude.ai account or an organization's third-party inference: it runs here in
-// the latter, set up as an organization sets it up (managed preferences naming an inference
-// gateway, the fixture provider, and an egress proxy, the recording proxy), so no account is
-// needed. The session is started through the app's window: the welcome screen's Continue,
-// then a New Claude Code Session link with the prompt and the repository, and Return.
 func TestClaudeDesktopProfile(t *testing.T) {
 	forEachDesktopApp(t, "claude-desktop", func(t *testing.T, app DesktopApp) {
 		track(t)
@@ -55,9 +40,6 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		Placeholder(t, b, filepath.Join(home, ".claude"), "<claude-config>")
 
 		proxy := StartEgressProxy(t)
-		// The Claude Code build the release pins, which Desktop downloads on its first session:
-		// fetched here from the same URL, checked against the same checksum, and served to the
-		// app by the proxy.
 		agentURL, checksum := fmt.Sprintf("%s/%s/darwin-arm64/%s.zst", pin.BaseURL, pin.Version, platform.Binary), platform.Checksum
 		if platform.Bundle != nil {
 			agentURL, checksum = fmt.Sprintf("%s/%s/darwin-arm64/claude.app.tar.zst", pin.BaseURL, pin.Version), platform.Bundle.Checksum
@@ -74,8 +56,6 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		trustProxyCA(t, proxy)
 
 		var calls atomic.Int32
-		// The app asks its gateway itself too (a connection probe, a session's title): the turn is
-		// the agent's, Claude Code's requests.
 		var agentCalls atomic.Int32
 		provider := httptest.NewServer(proxy.Provider(isClaudeModelCall, CaptureProvider(t, b,
 			countAgent(&agentCalls, "claude-cli/", gatewayModels(claudeWorkloadProvider(&calls, nil, false))))))
@@ -87,8 +67,6 @@ func TestClaudeDesktopProfile(t *testing.T) {
 			"inferenceGatewayApiKey":  "synthetic-gateway-key",
 			"egressProxyUrl":          proxy.URL,
 		}))
-		// The recorder, for every hook event the pinned build knows (read from the same build as
-		// its CLI distribution ships it), in the user's settings, as a person's own hooks are.
 		cli, err := ensureClaude(pin.Version)
 		if err != nil {
 			t.Fatalf("fetch Claude Code %s to read its hook events: %v", pin.Version, err)
@@ -113,12 +91,10 @@ func TestClaudeDesktopProfile(t *testing.T) {
 		}
 		time.Sleep(15 * time.Second)
 		r.Snap("3-new-session")
-		// A folder new to Desktop is one it asks to trust, as it asks a person.
 		if r.Press("Trust workspace", 30*time.Second) {
 			time.Sleep(3 * time.Second)
 			r.Snap("3-trusted")
 		}
-		// Send, once the app has the folder ready; a press it was not ready for is pressed again.
 		for try := 1; agentCalls.Load() == 0 && try <= 3; try++ {
 			if !r.Press("Send", 60*time.Second) {
 				r.Key("return")
@@ -132,7 +108,7 @@ func TestClaudeDesktopProfile(t *testing.T) {
 			r.Keep(filepath.Join(home, "Library", "Logs", "Claude-3p"))
 			t.Fatalf("Desktop's Code session sent its provider nothing:\n%s", tail(r.Window(), 4000))
 		}
-		time.Sleep(15 * time.Second) // what follows the reply: the session's title, its idle
+		time.Sleep(15 * time.Second)
 		r.Snap("5-replied")
 		r.Keep(filepath.Join(home, "Library", "Logs", "Claude-3p"))
 
@@ -175,11 +151,6 @@ func TestClaudeDesktopProfile(t *testing.T) {
 	})
 }
 
-// TestCodexDesktopProfile runs each Codex app release for one thread's first turn. The app runs
-// its threads in the `codex app-server` it bundles; signed in with an API key and pointed at the
-// fixture provider in its config.toml (no ChatGPT account), with the repository as its project, it
-// is typed into as a person types: the prompt into its composer, then Return, through its
-// DevTools protocol.
 func TestCodexDesktopProfile(t *testing.T) {
 	forEachDesktopApp(t, "codex-desktop", func(t *testing.T, app DesktopApp) {
 		track(t)
@@ -224,8 +195,6 @@ trust_level = "trusted"
 			Exclude: []string{"<codex-home>/config.toml", "<codex-home>/auth.json", "<codex-home>/hooks.json"},
 			Kinds:   []StorageKind{{regexp.MustCompile(`^<codex-home>/(archived_)?sessions/.*\.jsonl$`), "transcript"}},
 		}
-		// The recorder, for every hook event the bundled Codex knows, in the user's hooks.json, and
-		// trusted as the app's Settings → Hooks trusts a person's.
 		events, source, _ := HookEventsOf(Binary{Harness: "codex", Version: pkg.Version, Path: codexPath})
 		rec := filepath.Join(sb.Dir, "hook-recorder")
 		desktopHooks(t, "codex", events, filepath.Join(codexHome, "hooks.json"), rec)
@@ -312,8 +281,6 @@ trust_level = "trusted"
 	})
 }
 
-// countAgent counts the model requests the agent sent, by its user agent's prefix, before
-// next answers them.
 func countAgent(n *atomic.Int32, agent string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isClaudeModelCall(r) && strings.HasPrefix(r.UserAgent(), agent) {
@@ -323,11 +290,6 @@ func countAgent(n *atomic.Int32, agent string, next http.Handler) http.Handler {
 	})
 }
 
-// gatewayModels answers an inference gateway's model list (GET /v1/models, which Claude
-// Desktop asks its gateway for before it offers a session, and which a gateway forwards to
-// Anthropic's API) as that API does, with the models the aliases of the Claude Code build the
-// release pins resolve to (the reference's own snapshot of that build); everything else goes to
-// next.
 func gatewayModels(next http.Handler) http.Handler {
 	models := []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -344,8 +306,6 @@ func gatewayModels(next http.Handler) http.Handler {
 	})
 }
 
-// desktopPlaceholders are the placeholders of a desktop app's run: the machine's home, the
-// sandbox's repository, the app bundle and the prompt.
 func desktopPlaceholders(t *testing.T, b Binary, app DesktopApp, sb *Sandbox, home string) {
 	t.Helper()
 	Placeholder(t, b, home, "<home>")
@@ -359,8 +319,6 @@ func desktopPlaceholders(t *testing.T, b Binary, app DesktopApp, sb *Sandbox, ho
 	}
 }
 
-// claudeDesktopStorage is where Desktop's Code sessions write: Claude Code's config folder, and
-// the app's own record of its sessions.
 func claudeDesktopStorage(home, userData string, sb *Sandbox) StorageOptions {
 	return StorageOptions{
 		Roots: []StorageRoot{{filepath.Join(home, ".claude"), "<claude-config>"},
@@ -374,8 +332,6 @@ func claudeDesktopStorage(home, userData string, sb *Sandbox) StorageOptions {
 	}
 }
 
-// desktopAgent is the process under the app whose command line is, by is, the agent, and its
-// executable.
 func desktopAgent(r *RunningApp, is func(argv []string) bool) (int, string) {
 	for _, p := range descendants(r.PID) {
 		argv, _, err := procArgs(p.PID)
@@ -386,8 +342,6 @@ func desktopAgent(r *RunningApp, is func(argv []string) bool) (int, string) {
 	return 0, ""
 }
 
-// waitCalls waits up to timeout for the provider's first model call, calling each every 30
-// seconds it waits.
 func waitCalls(calls *atomic.Int32, timeout time.Duration, each func(n int)) bool {
 	deadline := time.Now().Add(timeout)
 	for n := 1; time.Now().Before(deadline); n++ {
@@ -402,12 +356,10 @@ func waitCalls(calls *atomic.Int32, timeout time.Duration, each func(n int)) boo
 	return calls.Load() > 0
 }
 
-// helpEnv is what an agent's help runs with: the sandbox's home, nothing of the machine's.
 func helpEnv(sb *Sandbox) []string {
 	return []string{"HOME=" + sb.Home, "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "CODEX_HOME=" + sb.CodexHome, "CLAUDE_CONFIG_DIR=" + sb.ClaudeConfig}
 }
 
-// RecordCommandOf records the command line t's profile of b ran as program's, the prompt left out.
 func RecordCommandOf(t *testing.T, b Binary, program string, args []string) {
 	t.Helper()
 	p := profileOf(t, b)
@@ -416,8 +368,6 @@ func RecordCommandOf(t *testing.T, b Binary, program string, args []string) {
 	p.Command = append([]string{program}, args...)
 }
 
-// RecordDesktopFacts records the app bundle's facts and its agent's executable's, and who
-// signed each: the agent's signature as the profile's signing, the app's in its facts.
 func RecordDesktopFacts(t *testing.T, b Binary, app DesktopApp, agent AgentFacts) {
 	t.Helper()
 	facts, err := BinaryFactsOf(Binary{Harness: agentOf(b.Harness), Version: agent.Version, Path: agent.Path})
@@ -431,8 +381,6 @@ func RecordDesktopFacts(t *testing.T, b Binary, app DesktopApp, agent AgentFacts
 		Build: app.Build, Download: app.URL, SizeBytes: dirSize(app.Bundle), Signing: app.Signing}})
 }
 
-// RecordAppServerSurface records the JSON-RPC methods the app-server at codex serves and sends
-// (its generate-json-schema), as the "app-server" probe.
 func RecordAppServerSurface(t *testing.T, b Binary, codex string, env []string) {
 	t.Helper()
 	out := t.TempDir()
@@ -445,8 +393,6 @@ func RecordAppServerSurface(t *testing.T, b Binary, codex string, env []string) 
 	RecordProbe(t, b, "app-server", AppServerSurfaceOf(out))
 }
 
-// AppServerSurfaceOf reads a generate-json-schema bundle's methods, by the schema file that
-// names them ("ClientRequest", "ServerNotification", …).
 func AppServerSurfaceOf(dir string) map[string][]string {
 	surface := map[string][]string{}
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -471,7 +417,6 @@ func AppServerSurfaceOf(dir string) map[string][]string {
 	return surface
 }
 
-// methodsIn are the method names a schema's variants fix (properties.method's enum or const).
 func methodsIn(doc any) []string {
 	seen := map[string]bool{}
 	var walk func(v any)
@@ -510,7 +455,6 @@ func methodsIn(doc any) []string {
 	return out
 }
 
-// asideHome moves dir away for t, if it is there, and puts it back after.
 func asideHome(t *testing.T, dir string) {
 	t.Helper()
 	if _, err := os.Stat(dir); err != nil {
@@ -527,7 +471,6 @@ func asideHome(t *testing.T, dir string) {
 	})
 }
 
-// freePort is a loopback port nothing listens on.
 func freePort(t *testing.T) int {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

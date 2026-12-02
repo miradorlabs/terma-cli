@@ -6,13 +6,6 @@ import (
 	"regexp"
 )
 
-// Reading a schema out of a minified JavaScript bundle (Claude Code's): the bundle names zod's
-// builders as it likes ("o()" a string, "d({…})" an object), so they are learned from the
-// bundled zod itself, each builder function by the schema class it constructs; and a name the
-// schema uses is the nearest definition of it before the use, as a minifier's scopes mostly
-// have it. Both are heuristics: a name reused in a nearer scope reads as that one.
-
-// FromBundle is the options the object literal of zod schemas at src[at] declares (the "{").
 func FromBundle(src []byte, at int) Options {
 	if at < 0 || at >= len(src) || src[at] != '{' {
 		return nil
@@ -26,10 +19,8 @@ func FromBundle(src []byte, at int) Options {
 	return flatten(in.object(g))
 }
 
-// zodCtorRE is a zod schema class's definition: `I2t=Xn("ZodString",`.
 var zodCtorRE = regexp.MustCompile(`([A-Za-z_$][\w$]*)=[A-Za-z_$][\w$]*\("Zod(\w+)",`)
 
-// zodKinds are what each zod class's builder makes, as builderKinds says it.
 var zodKinds = map[string]string{
 	"String": "string", "StringFormat": "string", "Email": "string", "URL": "string", "UUID": "string", "GUID": "string",
 	"ISODateTime": "string", "ISODate": "string", "ISOTime": "string", "ISODuration": "string", "Base64": "string", "JWT": "string",
@@ -42,15 +33,10 @@ var zodKinds = map[string]string{
 	"Pipe": "pipe", "Preprocess": "last",
 }
 
-// zodBuilders are the builder functions of the zod copy bundled nearest before src[at], by
-// the bundle's names for them: each short function among its schema classes that constructs
-// one ("function o(e){return sn(I2t,e)}", I2t the ZodString class: o builds strings), by the
-// first class its body names.
 func zodBuilders(src []byte, at int) map[string]string {
 	lo := max(0, at-16<<20)
 	window := src[lo:at]
 	locs := zodCtorRE.FindAllSubmatchIndex(window, -1)
-	// The copy: the classes around the last ZodString class before the schema.
 	anchor := -1
 	for i, l := range locs {
 		if string(window[l[4]:l[5]]) == "String" {
@@ -61,7 +47,7 @@ func zodBuilders(src []byte, at int) map[string]string {
 		return nil
 	}
 	base := locs[anchor][0]
-	classes := map[string]string{} // the class's name → what its builders make
+	classes := map[string]string{}
 	first, last := len(window), 0
 	for _, l := range locs {
 		if l[0] < base-400_000 || l[0] > base+400_000 {
@@ -98,8 +84,6 @@ func zodBuilders(src []byte, at int) map[string]string {
 	return out
 }
 
-// funcBody is the body of a short function whose parameters code starts after, nil for one
-// longer than a builder is.
 func funcBody(code []byte) []byte {
 	open := bytes.IndexByte(code[:min(len(code), 80)], '{')
 	if open < 0 {
@@ -119,7 +103,6 @@ func funcBody(code []byte) []byte {
 	return nil
 }
 
-// mentionAt is where code first names name as a whole identifier, -1 for nowhere.
 func mentionAt(code, name []byte) int {
 	for i := 0; ; {
 		j := bytes.Index(code[i:], name)
@@ -142,12 +125,8 @@ type bundle struct {
 	cache map[string][]*tok
 }
 
-// lookupWindow bounds how far from a use its definition is looked for.
 const lookupWindow = 3 << 20
 
-// lookup is the expression a bare name is defined as nearest before from: `function N(…){…}`,
-// `N=…` (a var, a let, an assignment), else the nearest after. A name from calls is defined as
-// something a call can be made of: a function, an arrow, a memo of one (`N=p(()=>…)`).
 func (b *bundle) lookup(name string, from *tok, call bool) []*tok {
 	if !isIdentStart(name[0]) || bytes.ContainsAny([]byte(name), ".") {
 		return nil
@@ -158,7 +137,6 @@ func (b *bundle) lookup(name string, from *tok, call bool) []*tok {
 	}
 	window, key := lookupWindow, fmt.Sprintf("%s/%t", name, call)
 	if len(name) == 1 {
-		// A minifier gives its shortest names to a function's locals: one far off is another's.
 		window, key = 200_000, fmt.Sprintf("%s/%t@%d", name, call, at)
 	}
 	if seq, ok := b.cache[key]; ok {
@@ -179,12 +157,8 @@ func (b *bundle) lookup(name string, from *tok, call bool) []*tok {
 	return seq
 }
 
-// callableRE is the start of a definition a call can be made of: an arrow's parameters, a
-// function, or a call that makes one (a memo of an arrow).
 var callableRE = regexp.MustCompile(`^(?:\(|async\b|function\b|[A-Za-z_$][\w$]*=>|[A-Za-z_$][\w$]*\(\(\)=>)`)
 
-// defAt reports whether data[i:] defines name (as a callable, for call), and where its
-// expression starts.
 func defAt(data []byte, i int, name string, call bool) (int, bool) {
 	if bytes.HasPrefix(data[i:], []byte("function "+name+"(")) {
 		if i == 0 || !isIdentPart(data[i-1]) {
@@ -252,8 +226,6 @@ func firstDef(data []byte, name string, call bool) int {
 	return best
 }
 
-// parseExpr reads the expression at src[at], to the "," or ";" that ends it; a function's, to
-// its body's end.
 func parseExpr(src []byte, at int, isFn bool) []*tok {
 	l := &lexJS{src: src[:min(len(src), at+1<<20)], i: at}
 	var seq []*tok

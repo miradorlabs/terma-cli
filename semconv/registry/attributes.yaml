@@ -163,7 +163,8 @@ attributes:
     note: >
       Each agent has its own: claude_account, claude_statusline, claude_stop_failure,
       claude_transcript, codex_rollout, codex_hook, codex_session_index, copilot_workspace,
-      cursor_hook, antigravity_hook, antigravity_transcript and antigravity_statusline.
+      cursor_hook, antigravity_hook, antigravity_transcript, antigravity_statusline,
+      antigravity_annotations and grok_summary.
     examples: ["codex_rollout", "cursor_hook"]
   - key: terma.evidence.status
     type: string
@@ -839,6 +840,10 @@ attributes:
             A build that is not a numbered release, wherever it is installed: go build or go install, or
             make on a commit that is not a release tag (make on a release tag builds that release).
           stability: development
+        - id: nix
+          value: nix
+          brief: Installed via Nix (NixOS, Home Manager, or nix profile).
+          stability: development
     stability: development
     brief: How the relay's terma was installed, which says how it gets new releases.
     note: >-
@@ -870,8 +875,8 @@ attributes:
       would not update. A Homebrew or global npm install is on or off like the install
       script's: the relay upgrades a Homebrew install through Homebrew, and a global npm
       install's binary in place, never running npm. A source build, a project's npm
-      dependency, a Windows binary, a binary the relay cannot find, and a Homebrew install
-      without its brew are unsupported; so is an install whose directories the relay may not
+      dependency, a Nix install, a Windows binary, a binary the relay cannot find, and a
+      Homebrew install without its brew are unsupported; so is an install whose directories the relay may not
       write (a root-owned npm prefix, another user's Homebrew, a binary installed with sudo),
       until that is put right.
   - key: terma.relay.exit.reason

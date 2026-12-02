@@ -14,16 +14,8 @@ import (
 	"strings"
 )
 
-// Reading a build's files whole, and the environment variables its code reads. A
-// configuration schema is the build's wherever its tree keeps it (Gemini CLI generates its
-// settings schema into schemas/, DeepSeek Harness its catalog into docs/), so Files reads any
-// file the caller asks for; EnvReads reads only the code that ships, as Find does.
-
-// maxWhole bounds a file Files reads: a schema, not a bundle.
 const maxWhole = 16 << 20
 
-// Files are the files of a build of harness whose path from the top of its tree want takes,
-// each whole, by that path.
 func (l *Library) Files(harness, version string, want func(path string) bool) (map[string][]byte, error) {
 	s, ok := Sources[harness]
 	if !ok {
@@ -66,26 +58,20 @@ func (l *Library) Files(harness, version string, want func(path string) bool) (m
 	}
 }
 
-// The ways code reads an environment variable by its name, each the name its first group.
 var (
-	// Rust: std::env::var("X"), env::var_os("X"), env!("X"), option_env!("X"), and clap's
-	// #[arg(env = "X")].
 	rustEnvReads = []*regexp.Regexp{
 		regexp.MustCompile(`\benv::var(?:_os)?\(\s*"([^"]+)"`),
 		regexp.MustCompile(`\b(?:option_)?env!\(\s*"([^"]+)"`),
 		regexp.MustCompile(`#\[(?:arg|clap)\(.*\benv\s*=\s*"([^"]+)"`),
 	}
 	rustEnvConst = regexp.MustCompile(`\benv::var(?:_os)?\(\s*&?([A-Z][A-Z0-9_]*)\s*\)`)
-	// TypeScript and JavaScript: process.env.X, process.env["X"], and Bun's, Deno's and Vite's.
-	tsEnvReads = []*regexp.Regexp{
+	tsEnvReads   = []*regexp.Regexp{
 		regexp.MustCompile(`\b(?:process|Bun|Deno)\.env\.([A-Za-z_]\w*)`),
 		regexp.MustCompile(`\bimport\.meta\.env\.([A-Za-z_]\w*)`),
 		regexp.MustCompile(`\b(?:process|Bun)\.env\[\s*"([^"]+)"\s*\]`),
 		regexp.MustCompile(`\bDeno\.env\.get\(\s*"([^"]+)"`),
 	}
 	tsEnvConst = regexp.MustCompile(`\b(?:process|Bun)\.env\[\s*([A-Z][A-Z0-9_]*)\s*\]`)
-	// Python: os.environ.get("X"), os.environ["X"], os.getenv("X"), os.environ.setdefault("X",
-	// "X" in os.environ.
 	pyEnvReads = []*regexp.Regexp{
 		regexp.MustCompile(`\benviron\.(?:get|setdefault|pop)\(\s*"([^"]+)"`),
 		regexp.MustCompile(`\benviron\[\s*"([^"]+)"\s*\]`),
@@ -98,10 +84,6 @@ var (
 	constEnvRE = regexp.MustCompile(`^[A-Z][A-Z0-9_]*[A-Z0-9]$`)
 )
 
-// EnvReads are the environment variables a build of harness's code reads, by name, sorted: a
-// name its code passes to the language's way of reading one (std::env::var, process.env,
-// os.environ), directly or as a constant that holds it. Tests and comments are not the
-// build's code. A name built at run time is not read here.
 func (l *Library) EnvReads(harness, version string) ([]string, error) {
 	s, ok := Sources[harness]
 	if !ok {
@@ -126,8 +108,6 @@ func (l *Library) EnvReads(harness, version string) ([]string, error) {
 }
 
 var (
-	// A function that reads the variable its parameter names (fn env_var_present(name: &str)
-	// { std::env::var(name) … }) reads each name it is called with.
 	rustEnvParam = regexp.MustCompile(`\benv::var(?:_os)?\(\s*&?[a-z_][a-z0-9_]*\s*\)`)
 	tsEnvParam   = regexp.MustCompile(`\b(?:process|Bun)\.env\[\s*[a-z_$][\w$]*\s*\]`)
 	pyEnvParam   = regexp.MustCompile(`\b(?:environ\.get|getenv|environ\.setdefault)\(\s*[a-z_][a-z0-9_]*\s*[,)]`)
@@ -136,13 +116,9 @@ var (
 		"typescript": regexp.MustCompile(`(?:\bfunction\s+([A-Za-z_$][\w$]*)|([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(|^\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*\()`),
 		"python":     regexp.MustCompile(`\bdef\s+([a-z_][a-z0-9_]*)`),
 	}
-	// A call with a variable's name, or a constant, as its first argument: the constant maybe
-	// by reference, or through its module (auth::CODEX_API_KEY_ENV_VAR, env.HOME_VAR).
 	envCallRE = regexp.MustCompile(`\b([A-Za-z_$][\w$]*)\(\s*&?(?:"([A-Z][A-Z0-9_]+)"|(?:[A-Za-z_][\w]*(?:::|\.))*([A-Z][A-Z0-9_]+))\s*[,)]`)
 )
 
-// envTestish reports a file that is test support though no test (a test server's binary, a
-// crate of test helpers), or a build script, whose variables the build does not read.
 func envTestish(file string) bool {
 	for _, seg := range strings.Split(file, "/") {
 		seg = strings.ToLower(strings.TrimSuffix(seg, path.Ext(seg)))
@@ -158,8 +134,8 @@ func envTestish(file string) bool {
 func scanEnvReads(r io.Reader, s Source, lang *language) ([]string, error) {
 	reads, byConst := map[string]bool{}, map[string]bool{}
 	consts := map[string]string{}
-	wrappers := map[string]bool{}     // functions that read the variable their parameter names
-	calls := map[string][][2]string{} // each function's calls with a name, or a constant
+	wrappers := map[string]bool{}
+	calls := map[string][][2]string{}
 	patterns, constRead, paramRead := tsEnvReads, tsEnvConst, tsEnvParam
 	switch s.Lang {
 	case "rust":
@@ -200,8 +176,6 @@ func scanEnvReads(r io.Reader, s Source, lang *language) ([]string, error) {
 			for _, m := range constRead.FindAllStringSubmatch(line, -1) {
 				byConst[m[1]] = true
 			}
-			// A wrapper says what it is in its name (env_var_present, getEnv): a function as
-			// generic as get(key) reads other things by the names it is called with too.
 			if fn != "" && strings.Contains(strings.ToLower(fn), "env") && paramRead.MatchString(line) {
 				wrappers[fn] = true
 			}
@@ -225,7 +199,6 @@ func scanEnvReads(r io.Reader, s Source, lang *language) ([]string, error) {
 		}
 	}
 	for name := range byConst {
-		// What a constant holds is a variable's name only where it is spelled as one.
 		if v, ok := consts[name]; ok && constEnvRE.MatchString(v) {
 			reads[v] = true
 		}

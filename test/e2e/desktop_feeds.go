@@ -9,13 +9,9 @@ import (
 	"time"
 )
 
-// The desktop apps' releases, as each app's update feed lists them: Claude Desktop's Squirrel
-// RELEASES.json, the Codex app's Sparkle appcast.
-
-// DesktopRelease is one release of a desktop app, as its update feed lists it.
 type DesktopRelease struct {
 	Version  string
-	Build    string // the feed's build number, where it has one (Sparkle's)
+	Build    string
 	URL      string
 	Released time.Time
 }
@@ -25,10 +21,8 @@ const (
 	codexDesktopFeed  = "https://persistent.oaistatic.com/codex-app-prod/appcast.xml"
 )
 
-// DesktopFeeds are the update feeds the desktop apps' updaters read, by harness.
 var DesktopFeeds = map[string]string{"claude-desktop": claudeDesktopFeed, "codex-desktop": codexDesktopFeed}
 
-// ParseDesktopFeed reads the releases harness's update feed lists, oldest first.
 func ParseDesktopFeed(harness string, data []byte) ([]DesktopRelease, error) {
 	if harness == "claude-desktop" {
 		return parseSquirrelFeed(data)
@@ -36,8 +30,6 @@ func ParseDesktopFeed(harness string, data []byte) ([]DesktopRelease, error) {
 	return parseAppcast(data)
 }
 
-// claudeDesktopReleases are the releases Claude Desktop's updater offers (Squirrel's
-// RELEASES.json): the current one alone.
 func claudeDesktopReleases() ([]DesktopRelease, error) {
 	data, err := fetch(claudeDesktopFeed)
 	if err != nil {
@@ -46,7 +38,6 @@ func claudeDesktopReleases() ([]DesktopRelease, error) {
 	return parseSquirrelFeed(data)
 }
 
-// parseSquirrelFeed reads a Squirrel.Mac RELEASES.json.
 func parseSquirrelFeed(data []byte) ([]DesktopRelease, error) {
 	var feed struct {
 		Releases []struct {
@@ -63,7 +54,6 @@ func parseSquirrelFeed(data []byte) ([]DesktopRelease, error) {
 	var out []DesktopRelease
 	for _, r := range feed.Releases {
 		if u := r.UpdateTo; u.Version != "" && u.URL != "" {
-			// A release's version names the folder it is unpacked in, and its published files.
 			if err := CheckPathName("Claude Desktop's RELEASES.json version", u.Version); err != nil {
 				return nil, err
 			}
@@ -73,8 +63,6 @@ func parseSquirrelFeed(data []byte) ([]DesktopRelease, error) {
 	return sortReleases(out), nil
 }
 
-// codexDesktopReleases are the releases the Codex app's Sparkle feed lists, its full archives
-// (not the deltas between them).
 func codexDesktopReleases() ([]DesktopRelease, error) {
 	data, err := fetch(codexDesktopFeed)
 	if err != nil {
@@ -83,7 +71,6 @@ func codexDesktopReleases() ([]DesktopRelease, error) {
 	return parseAppcast(data)
 }
 
-// parseAppcast reads a Sparkle appcast's items.
 func parseAppcast(data []byte) ([]DesktopRelease, error) {
 	var feed struct {
 		Items []struct {
@@ -112,7 +99,6 @@ func parseAppcast(data []byte) ([]DesktopRelease, error) {
 	return sortReleases(out), nil
 }
 
-// sortReleases orders releases oldest first, one a version.
 func sortReleases(rs []DesktopRelease) []DesktopRelease {
 	sort.SliceStable(rs, func(i, j int) bool { return versionLess(rs[i].Version, rs[j].Version) })
 	return slices.CompactFunc(rs, func(a, b DesktopRelease) bool { return a.Version == b.Version })

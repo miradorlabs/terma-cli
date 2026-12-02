@@ -15,10 +15,6 @@ import (
 	"github.com/tailscale/hujson"
 )
 
-// agy's settings file is edited as a syntax tree, member by member: packed again, whatever
-// terma did not change is byte for byte what was read.
-
-// antigravitySettings is agy's settings file as its syntax tree.
 type antigravitySettings struct {
 	path, writePath string
 	data            []byte
@@ -60,7 +56,6 @@ func loadAntigravitySettings(path string) (*antigravitySettings, error) {
 	return s, nil
 }
 
-// find is the member agy reads for key: the last of that name.
 func (s *antigravitySettings) find(key string) int {
 	for i := len(s.obj.Members) - 1; i >= 0; i-- {
 		if lit, ok := s.obj.Members[i].Name.Value.(hujson.Literal); ok && lit.String() == key {
@@ -70,7 +65,6 @@ func (s *antigravitySettings) find(key string) int {
 	return -1
 }
 
-// raw is key's value as written, "" when absent.
 func (s *antigravitySettings) raw(key string) string {
 	i := s.find(key)
 	if i < 0 {
@@ -79,7 +73,6 @@ func (s *antigravitySettings) raw(key string) string {
 	return string(hujson.Value{Value: s.obj.Members[i].Value.Value}.Pack())
 }
 
-// set gives key the raw value in place, or adds it last, indented as the members before it.
 func (s *antigravitySettings) set(key, raw string) error {
 	value, err := hujson.Parse([]byte(raw))
 	if err != nil {
@@ -96,8 +89,6 @@ func (s *antigravitySettings) set(key, raw string) error {
 			indent = before[i+1:]
 		}
 	}
-	// A comment before the closing brace belongs to what it follows: it stays there, after
-	// the last member's value or ahead of the new member in an empty object.
 	before := hujson.Extra("\n" + indent)
 	if comment := bytes.TrimRight(s.obj.AfterExtra, " \t\r\n"); len(comment) > 0 {
 		if n := len(s.obj.Members); n > 0 {
@@ -115,13 +106,11 @@ func (s *antigravitySettings) set(key, raw string) error {
 	return nil
 }
 
-// remove takes key's member out.
 func (s *antigravitySettings) remove(key string) {
 	i := s.find(key)
 	if i < 0 {
 		return
 	}
-	// A comment written ahead of the member stays, ahead of what follows it.
 	if comment := bytes.TrimRight(s.obj.Members[i].Name.BeforeExtra, " \t\r\n"); len(comment) > 0 {
 		next := &s.obj.AfterExtra
 		if i+1 < len(s.obj.Members) {

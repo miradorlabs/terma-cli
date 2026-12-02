@@ -1,8 +1,6 @@
 package relay
 
 import (
-	"time"
-
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -19,10 +17,11 @@ type grouped[T any] struct {
 }
 
 func (r *Relay) pieces(key string, p *part) []*part {
+	r.unfencedIndex(p)
 	if !r.teams() {
 		return []*part{p}
 	}
-	session, _ := r.sessionOf(key, p.pid)
+	session, _ := r.sessionOfIn(p.idx, key, p.pid)
 	c, ok := r.lookup(session)
 	if session == "" || !ok || len(c.Placements) < 2 {
 		return []*part{p}
@@ -44,21 +43,6 @@ func (r *Relay) pieces(key string, p *part) []*part {
 		}
 		return placementKey(pl) + "\x02" + string([]byte{seg})
 	})
-}
-func splitBeforeMixed(p *part, mixedAt time.Time) (before, atOrAfter *part) {
-	parts := partitionPart(p, func(iv timeInterval) string {
-		if end := unixTime(iv.end); !end.IsZero() && end.Before(mixedAt) {
-			return "b"
-		}
-		return "m"
-	})
-	if len(parts) < 2 {
-		return nil, p
-	}
-	if parts[0].endAt.IsZero() || !parts[0].endAt.Before(mixedAt) {
-		return parts[1], parts[0]
-	}
-	return parts[0], parts[1]
 }
 func emptySignalMessage(sig Signal) proto.Message {
 	switch sig {
@@ -152,9 +136,6 @@ func isDelta(t metricspb.AggregationTemporality) bool {
 	return t == metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA
 }
 
-// pointInterval returns a metric data point's placement interval: [StartTimeUnixNano,
-// TimeUnixNano] for DELTA points, and [TimeUnixNano, TimeUnixNano] for cumulative,
-// gauge, summary, or unspecified points whose StartTimeUnixNano is process start.
 func pointInterval(p timedPoint, delta bool) timeInterval {
 	if delta {
 		return makeInterval(p.GetStartTimeUnixNano(), p.GetTimeUnixNano())

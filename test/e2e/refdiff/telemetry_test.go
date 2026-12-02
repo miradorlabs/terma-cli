@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// telemetrySnapshot is a build whose telemetry section is doc.
 func telemetrySnapshot(t *testing.T, version, doc string) *Snapshot {
 	t.Helper()
 	var tel map[string]any
@@ -28,20 +27,15 @@ func telemetryTitles(a, b *Snapshot) []string {
 }
 
 const (
-	// census is a nightly's capture: every surface with its keys, and the probe's findings.
 	census = `{"export":{"protocol":"http/protobuf","interval_ms":{"logs":1000},"interval_batches":{"logs":1}},
 	  "surfaces":{"logs/codex.api_request":{"keys":{"model":{"kinds":["text"],"class":"safe"}}},
 	  "metrics/codex.turns":{"keys":{},"type":"sum","monotonic":true}}}`
-	// censusOnly predates the probe: keys, no export, no metric types.
 	censusOnly = `{"surfaces":{"logs/codex.api_request":{"keys":{"model":{"kinds":["text"],"class":"safe"}}},
 	  "metrics/codex.turns":{"keys":{}}}}`
-	// probeOnly is the frequent check's capture: the probe's findings, fewer surfaces, no keys.
 	probeOnly = `{"export":{"protocol":"http/protobuf","interval_ms":{"logs":500},"interval_batches":{"logs":1}},
 	  "surfaces":{"metrics/codex.turns":{"type":"sum","monotonic":true}}}`
 )
 
-// A part of the telemetry one build's capture did not measure is not observed there: a capture
-// that ran the probe alone sends no surface "no longer", and the first to run it adds no export.
 func TestTelemetryComparesWhatBothMeasured(t *testing.T) {
 	for _, tc := range []struct{ name, a, b string }{
 		{"census to probe alone", census, probeOnly},
@@ -52,7 +46,6 @@ func TestTelemetryComparesWhatBothMeasured(t *testing.T) {
 			t.Errorf("%s: %q", tc.name, got)
 		}
 	}
-	// What both measured is still compared.
 	gone := strings.Replace(census, `"logs/codex.api_request":{"keys":{"model":{"kinds":["text"],"class":"safe"}}},`, "", 1)
 	if got := telemetryTitles(telemetrySnapshot(t, "1", census), telemetrySnapshot(t, "2", gone)); len(got) != 1 || !strings.Contains(got[0], "logs/codex.api_request") {
 		t.Errorf("a surface both censuses measured, gone: %q", got)
@@ -61,14 +54,10 @@ func TestTelemetryComparesWhatBothMeasured(t *testing.T) {
 	if got := telemetryTitles(telemetrySnapshot(t, "1", probeOnly), telemetrySnapshot(t, "2", monotonic)); len(got) != 1 {
 		t.Errorf("a probe finding both probes measured, changed: %q", got)
 	}
-	// A harness the census never covers (Copilot) lists its surfaces by its probe: one the
-	// newer build's probe no longer saw is no longer sent.
 	more := strings.Replace(probeOnly, `"surfaces":{`, `"surfaces":{"metrics/codex.tool_calls":{"type":"sum"},`, 1)
 	if got := telemetryTitles(telemetrySnapshot(t, "1", more), telemetrySnapshot(t, "2", probeOnly)); len(got) != 1 || !strings.Contains(got[0], "metrics/codex.tool_calls") {
 		t.Errorf("a surface both probes, and no census, listed, gone: %q", got)
 	}
-	// A surface both censuses list that one probe's turn did not make has no probe findings
-	// there: its type is not "removed".
 	unseen := strings.Replace(census, `"keys":{},"type":"sum","monotonic":true`, `"keys":{}`, 1)
 	for _, pair := range [][2]string{{census, unseen}, {unseen, census}} {
 		if got := telemetryTitles(telemetrySnapshot(t, "1", pair[0]), telemetrySnapshot(t, "2", pair[1])); len(got) > 0 {
@@ -81,8 +70,6 @@ func TestTelemetryComparesWhatBothMeasured(t *testing.T) {
 	}
 }
 
-// An export interval rests on the batches the run saw: from one, it is the run's jitter, and how
-// many there were is the run's; from several on both sides, a new interval is a change.
 func TestExportIntervalNeedsSeveralBatches(t *testing.T) {
 	const noInterval = `{"export":{"protocol":"http/protobuf"},"surfaces":{"metrics/m":{"type":"sum"}}}`
 	export := func(ms, batches int) string {
@@ -101,7 +88,6 @@ func TestExportIntervalNeedsSeveralBatches(t *testing.T) {
 		{export(1000, 3), export(500, 4), 1},
 		{export(1000, 2), export(500, 2), 1},
 		{export(1000, 2), export(500, 1), 0},
-		// A run that caught no batch before the cutoff measured no interval at all.
 		{export(1000, 1), noInterval, 0},
 		{noInterval, export(1000, 1), 0},
 		{export(1000, 3), noInterval, 0},
@@ -112,8 +98,6 @@ func TestExportIntervalNeedsSeveralBatches(t *testing.T) {
 	}
 }
 
-// A probe that saw logs alone measured the export, though no surface has a probe field: its
-// findings are compared with another probe's, and a census beside it measured none of them.
 func TestLogsOnlyProbeMeasuredTheExport(t *testing.T) {
 	logsProbe := `{"export":{"protocol":"http/protobuf"},"surfaces":{"logs/codex.api_request":{}}}`
 	var tel map[string]any

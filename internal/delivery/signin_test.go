@@ -18,7 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// fakeSignIn is a sign-in whose account is account and whose token is token.
 type fakeSignIn struct {
 	mu       sync.Mutex
 	account  string
@@ -48,7 +47,6 @@ func (f *fakeSignIn) Refused(_ context.Context, token string) {
 
 func (f *fakeSignIn) Retired(string) { f.retired = true }
 
-// sentRequest is what the ingest received.
 type sentRequest struct{ auth, project, body string }
 
 func recordingIngest(t *testing.T, status int) (*httptest.Server, func() []sentRequest) {
@@ -79,9 +77,7 @@ func signInMachine(t *testing.T, account string, signIn *fakeSignIn, teamIDs ...
 		tm.Policy.IncludePrompts, tm.Policy.IncludeToolContent = false, false
 		teams = append(teams, tm)
 	}
-	enr := m.createState(config.DefaultProfile, account, teams, func(s *routing.State, _ map[string]string) error {
-		return s.Bind(app.Origin, "org-a", false)
-	})
+	enr := m.createState(config.DefaultProfile, account, teams, nil)
 	r := m.router(signIn)
 	r.OTLPPinned = true
 	return m, r, enr
@@ -92,9 +88,6 @@ func eventFor(enrollment, session, account string) spool.Event {
 		Profile: config.DefaultProfile, Enrollment: enrollment, Attrs: map[string]any{}}
 }
 
-// On a person's profile, events leave with the sign-in's token, naming their team, and
-// only under the account they were collected under: another person's backlog is held,
-// never sent in this person's name. An event that names no lane is dropped, never sent.
 func TestEventsLeaveOnlyUnderTheAccountThatCollectedThem(t *testing.T) {
 	t.Parallel()
 	srv, sent := recordingIngest(t, http.StatusOK)
@@ -121,7 +114,6 @@ func TestEventsLeaveOnlyUnderTheAccountThatCollectedThem(t *testing.T) {
 	}
 }
 
-// Signed out, events are held, not failed: nothing about them is wrong.
 func TestEventsWaitForASignIn(t *testing.T) {
 	t.Parallel()
 	srv, sent := recordingIngest(t, http.StatusOK)
@@ -133,8 +125,6 @@ func TestEventsWaitForASignIn(t *testing.T) {
 	}
 }
 
-// A refused token is handed back for rotation, and the events stay queued for the next
-// pass; a retired sign-in is reported.
 func TestARefusedTokenIsRotatedAndKeepsTheEvents(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -144,7 +134,6 @@ func TestARefusedTokenIsRotatedAndKeepsTheEvents(t *testing.T) {
 	}{
 		{http.StatusUnauthorized, "", false},
 		{http.StatusForbidden, `{"code":7,"message":"retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`, true},
-		// Retired is retired, whatever the status: never handed back as expired.
 		{http.StatusUnauthorized, `{"code":16,"message":"retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`, true},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -171,8 +160,6 @@ func TestARefusedTokenIsRotatedAndKeepsTheEvents(t *testing.T) {
 	}
 }
 
-// A profile set up with a server key sends only events no person collected: never a
-// person's, nor one that names no lane, which is dropped.
 func TestAServerKeyNeverSendsAPersonsEvents(t *testing.T) {
 	t.Parallel()
 	srv, sent := recordingIngest(t, http.StatusOK)
@@ -197,8 +184,6 @@ func TestAServerKeyNeverSendsAPersonsEvents(t *testing.T) {
 	}
 }
 
-// Events sent with a person's token ask who they name for that token's account, the one
-// they were collected under, never the account signed in when the user is asked.
 func TestEventsAskForTheUserOfTheAccountWhoseTokenSendsThem(t *testing.T) {
 	t.Parallel()
 	srv, _ := recordingIngest(t, http.StatusOK)
@@ -214,8 +199,6 @@ func TestEventsAskForTheUserOfTheAccountWhoseTokenSendsThem(t *testing.T) {
 	}
 }
 
-// Events no credential here may send never read routing state: another person's events
-// wait untouched under this sign-in.
 func TestEventsThatCantLeaveAskForNoRoutingState(t *testing.T) {
 	t.Parallel()
 	srv, sent := recordingIngest(t, http.StatusOK)

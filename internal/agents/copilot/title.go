@@ -15,18 +15,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// sourceCopilotWorkspace is where a session's name comes from: the runtime's workspace.yaml.
 const sourceCopilotWorkspace = "copilot_workspace"
 
-// workspaceMaxBytes bounds the read of a session's workspace.yaml, which holds its whole first
-// prompt and is read at every turn's end: a larger one is not read.
 const workspaceMaxBytes = 1 << 20
 
 var copilotTitleStateDir = hookrun.AgentStateDir(name, "titles")
 
-// captureTitle spools the session's name when new or renamed. The runtime names a session
-// after its first prompt until someone renames it, so the name travels under titleConsented
-// and, at delivery, the policy's prompt switch. Its telemetry carries no name.
 func captureTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, sessionID string) {
 	if !titleConsented(e.Consent(r)) {
 		return
@@ -42,9 +36,6 @@ func captureTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, sessionID
 	})
 }
 
-// readSessionName is the name the runtime keeps for sessionID in
-// session-state/<id>/workspace.yaml: its first prompt, or the name someone gave it. found is
-// false before the runtime has written one, and for a file that names another session.
 func readSessionName(sessionID string, matches func(string) bool) (title string, found bool, err error) {
 	home, err := copilotHome()
 	if err != nil {
@@ -80,9 +71,6 @@ func readSessionName(sessionID string, matches func(string) bool) (title string,
 	return title, title != "", nil
 }
 
-// titleConsented reports whether a title may be sent at all: Copilot is among the developer's
-// agents, which setup points at the relay, or global mode collects every session. The team's
-// policy, checked at delivery, decides whether prompts may.
 func titleConsented(c hookrun.Consent) bool {
 	return c.Global || slices.Contains(c.Agents, name)
 }

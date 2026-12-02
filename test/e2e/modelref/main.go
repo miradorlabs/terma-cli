@@ -1,14 +1,3 @@
-// Command modelref publishes the Model Reference: what each AI model a coding agent runs on is
-// and does, as its vendor states it and as its API behaves, which harnesses use it, and what
-// changed (modelref/SCHEMA.md). Each run reads every vendor's docs and the public catalogs,
-// each vendor's API where its key is set, and probes the models it is asked to, then merges
-// what it read into the published tree:
-//
-//	go run ./modelref -out ../../docs/models -harnesses ../../docs/harnesses -probe new \
-//	    -announce "$RUNNER_TEMP/models-announcements.json"
-//
-// Keys come from ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY and XAI_API_KEY; a vendor
-// without one is read from its docs alone, and not probed.
 package main
 
 import (
@@ -114,8 +103,6 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	// Each model probed and answered this run (its plain request answered, or refused as the
-	// model's) is not due again for a day; a model that was not stays due, alone.
 	next := probeState{SchemaVersion: schemaVersion, Models: map[string]time.Time{}}
 	for id, at := range state.Models {
 		if res.snaps[id] != nil {
@@ -136,8 +123,6 @@ func main() {
 	}
 }
 
-// read reads every source of every vendor wanted (all, where none is named), and the public
-// catalogs, at once.
 func read(ctx context.Context, c *client, wanted map[string]bool, now time.Time) *run {
 	r := &run{now: now, read: map[string]bool{}, failed: map[string]string{}, wanted: wanted, keyed: map[string]bool{}}
 	for _, v := range vendors {
@@ -185,7 +170,6 @@ func read(ctx context.Context, c *client, wanted map[string]bool, now time.Time)
 	return r
 }
 
-// report says on standard error what the run read and what it published.
 func report(r *run, res *result) {
 	var read []string
 	for src := range r.read {
@@ -199,20 +183,13 @@ func report(r *run, res *result) {
 	fmt.Fprintf(os.Stderr, "modelref: %d models, %d new\n", len(res.snaps), len(res.new))
 }
 
-// probeStateFile keeps when each model was last probed and answered, beside the models.
 const probeStateFile = "probes.json"
 
-// probeState is probes.json: by model, when its probes last observed it.
 type probeState struct {
 	SchemaVersion int                  `json:"schema_version"`
 	Models        map[string]time.Time `json:"models"`
 }
 
-// needsProbe says whether a run in mode probes s, last probed and answered at last (zero for
-// never): every model in "all", none in "none"; in "new" a model whose probes never saw anything
-// (no probes, or every case unanswered); in "daily" those, and a model last answered a day ago or
-// more. A model the API keeps failing is due again next run, alone: it costs one request a run,
-// and every other model stays at once a day.
 func needsProbe(s *Snapshot, mode string, last, now time.Time) bool {
 	switch mode {
 	case "all":

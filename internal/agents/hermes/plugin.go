@@ -16,9 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// Hermes has no usable OpenTelemetry export and its shell hooks do not fire in its TUI,
-// so terma's plugin is its exporter and calls `terma hook hermes-*`.
-
 //go:embed plugin/__init__.py
 var hermesPluginTemplate string
 
@@ -40,7 +37,6 @@ type pluginConfig struct {
 	HookCommand        []string          `json:"hookCommand"`
 }
 
-// home is Hermes's configuration directory: HERMES_HOME, else ~/.hermes.
 func home() (string, error) {
 	if d := os.Getenv("HERMES_HOME"); d != "" {
 		return d, nil
@@ -60,7 +56,6 @@ func pluginDir() (string, error) {
 	return filepath.Join(home, "plugins", "terma"), nil
 }
 
-// renderPlugin splices cfg in as a JSON string literal: Go's quoting of it is valid Python too.
 func renderPlugin(cfg pluginConfig) (string, error) {
 	cfg.Version = 1
 	if len(cfg.HookCommand) == 0 {
@@ -76,7 +71,6 @@ func renderPlugin(cfg pluginConfig) (string, error) {
 	return strings.Replace(hermesPluginTemplate, hermesConfigMarker, hermesConfigPrefix+strconv.Quote(string(data))+hermesConfigSuffix, 1), nil
 }
 
-// refreshPlugin re-splices an installed Hermes plugin's configuration into this build's template.
 func refreshPlugin() (string, bool, error) {
 	dir, err := pluginDir()
 	if err != nil {
@@ -101,8 +95,6 @@ func refreshPlugin() (string, bool, error) {
 	})
 }
 
-// writePlugin writes terma's plugin and returns its directory, private to this user
-// since it holds the relay's token.
 func writePlugin(cfg pluginConfig) (string, error) {
 	dir, err := pluginDir()
 	if err != nil {
@@ -125,8 +117,6 @@ func writePlugin(cfg pluginConfig) (string, error) {
 	return dir, err
 }
 
-// enablePlugin runs `hermes plugins enable`, the supported writer of plugins.enabled;
-// stdin is closed, which declines its tool-override question (the plugin overrides none).
 func enablePlugin(ctx context.Context) error {
 	bin, err := exec.LookPath("hermes")
 	if err != nil {
@@ -142,7 +132,6 @@ func enablePlugin(ctx context.Context) error {
 	return nil
 }
 
-// disablePlugin turns terma's plugin off in Hermes, before its files go.
 func disablePlugin(ctx context.Context) error {
 	bin, err := exec.LookPath("hermes")
 	if err != nil {

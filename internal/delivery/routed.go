@@ -15,29 +15,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// maxParcelConcurrency bounds concurrent HTTP POSTs across distinct enrollments in one
-// routed batch so slow endpoints cannot exhaust the flush deadline before healthy sibling
-// enrollments get a turn.
 const maxParcelConcurrency = 4
 
-// routed sends a batch once multi-org routing is active. Each event is gated on its lane
-// first (Account / NoPerson) before touching any routing state or run ledger: another
-// lane's events wait untouched until they age out. In-lane events with no destination
-// enrollment are dropped and counted (no_destination / Unroutable), never sent to
-// Profile.Team or re-routed. Every other event goes only to the enrollment routing pinned
-// when it was spooled, rechecked against its profile's routing state (whose Account must
-// match the active lane) and the session's run ledger:
-//
-//   - profile routing state missing, unreadable, or paired to another account: held
-//     (fail closed, never falling back to Profile.Team);
-//   - enrollment ended, Refused, or no longer covers the location: dropped (Discarded);
-//   - session run became Mixed at or before the event's time: dropped (Mixed), unless it
-//     carries no content and routes by its own checkout location (OwnLocation && runs.Locational);
-//   - team expired, signing in, suspended, or binding still pending: held (Blocked);
-//   - team Active and still covering it: sent per enrollment with SignIn.Token +
-//     X-Mirador-Project (user token) or keys.json with no X-Mirador-Project (server key),
-//     filtered by the team's content policy now, and revalidated (state generation and
-//     policy expiry clock) immediately before each POST.
 func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event, error) {
 	now := p.r.currentTime()
 	res := p.res
@@ -52,20 +31,14 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 	var held, noDest []spool.Event
 
 	for _, e := range events {
-		// 1. Lane gate FIRST: wrong-lane events stay held untouched without reading
-		// routing.State, run ledgers, or policies.
 		if !p.inLane(e) {
 			held = append(held, e)
 			continue
 		}
-		// 2. Destination-less events (Enrollment == "" or missing Profile) are dropped
-		// and counted once routing is active, never sent to Profile.Team or re-routed.
 		if e.Enrollment == "" || e.Profile == "" {
 			noDest = append(noDest, e)
 			continue
 		}
-		// 3. Load routing.State, verify State.Account == lane, recheck pinned enrollment
-		// + HoldKey + run-ledger Mixed state, and filter through current policy.
 		pr := b.profile(e.Profile)
 		team, out, action := p.admit(e, pr, lane, now)
 		switch action {
@@ -116,13 +89,11 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			key, err = userKey, userKeyErr
 		}
 		if err != nil {
-			// The keychain is locked or the auth host out of reach: retry as for a refused send.
 			errs = append(errs, fmt.Errorf("%s: %w", pc.team.TeamID, err))
 			undelivered = append(undelivered, pc.raw...)
 			continue
 		}
 		if key == "" {
-			// No key or sign-in yet; MaxAge already dropped anything too old to wait.
 			held = append(held, pc.raw...)
 			continue
 		}
@@ -150,8 +121,6 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 	}
 
 	if len(noDest) > 0 {
-		// If the flush context already expired, spool.Flush cannot ackBatch and this batch
-		// will replay; leave noDest undelivered without recording a premature loss.
 		if ctx.Err() != nil {
 			undelivered = append(undelivered, noDest...)
 		} else if err := p.recordNoDestination(ctx, noDest); err != nil {
@@ -187,14 +156,6 @@ const (
 	maxAckHeadroom = 2 * time.Second
 )
 
-// sendParcels revalidates each job immediately before POST and executes HTTP sends with
-// bounded concurrency so slow enrollments cannot starve healthy sibling enrollments.
-// Shared routing cache and admission counters are guarded by mu only for local checks,
-// never held across network I/O; spool retry windows and result settlement run serially
-// in the caller after all goroutines return. Whenever ctx carries a deadline, sendParcels
-// reserves proportional acknowledgement headroom (deferring sends if insufficient budget
-// remains) and shares the send budget across waves so full-slot saturation by stalled
-// hosts still lets queued healthy parcels deliver and be durably acknowledged.
 func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) []parcelOutcome {
 	outcomes := make([]parcelOutcome, len(jobs))
 	limit := p.r.maxConcurrency
@@ -293,11 +254,6 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 	return outcomes
 }
 
-// profileConfig returns the resolved config for profile: the active pass's config when
-// profile matches p.cfg.ProfileName, else the named profile loaded from ConfigDir (with
-// any process-wide OTLPPinned override preserved). Missing, unreadable, or differently-
-// authenticated profiles fail closed so cross-profile events never post to the wrong
-// ingest endpoint.
 func (p *pass) profileConfig(profile string) (*config.Config, bool) {
 	if profile == p.cfg.ProfileName {
 		return p.cfg, true
@@ -322,10 +278,6 @@ func (p *pass) profileConfig(profile string) (*config.Config, bool) {
 	return cfg, true
 }
 
-// wrongEnvironment reports whether sending to team under cfg would cross environments:
-// either cfg disagrees with the active pass's auth host, the enrollment belongs to a
-// different auth host than cfg.AuthURL, or a server-key profile's key was set up against
-// a different auth host than cfg.AuthURL.
 func (p *pass) wrongEnvironment(cfg *config.Config, team routing.Team) bool {
 	if cfg == nil {
 		return true
@@ -345,22 +297,14 @@ func (p *pass) wrongEnvironment(cfg *config.Config, team routing.Team) bool {
 	return false
 }
 
-// wrongServerKeyTeam reports whether a server-key pass's parcel targets a team other than
-// cfg's configured server-key team. Matching daemon.Teams.Resolve and heartbeat, a
-// server-key profile may only send for cfg.Team even if keys.json still retains another
-// team's key.
 func (p *pass) wrongServerKeyTeam(cfg *config.Config, team routing.Team) bool {
 	return p.serverKey && (cfg == nil || !cfg.ServerKeySignIn || cfg.Team == "" || team.TeamID != cfg.Team)
 }
 
-// retryDest is the retry window key enrollment's sends keep, isolating backoff per
-// enrollment so one failing enrollment (e.g. ingest 403 ORG_NOT_ACCESSIBLE) never holds
-// back sibling enrollments sharing the same user token.
 func retryDest(enrollment string) string { return "enrollment/" + enrollment }
 
 type parcelKey struct{ profile, enrollment string }
 
-// parcel is one enrollment's events in a batch, and the state, team, and profile they go to.
 type parcel struct {
 	profile    string
 	enrollment string

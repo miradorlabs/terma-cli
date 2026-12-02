@@ -18,10 +18,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/project"
 )
 
-// Routed parts live under <dir>/.teams/@<account>/<enrollment>/<tool>/<name>.pb.
 const teamsDir, maxHeader = ".teams", 64 << 10
 
-var errCorruptHeader = errors.New("corrupt team header")
+var errCorruptHeader = errors.New("corrupt project header")
 
 type teamRoute struct{ account, enrollment, tool string }
 
@@ -87,24 +86,6 @@ func (o outbox) listTeam(rt teamRoute) ([]entry, error) {
 	return out, err
 }
 
-// QueuedSessions lists session/subagent IDs queued under dir/.teams/ for runs.Prune.
-func QueuedSessions(dir string) (map[string]bool, error) {
-	o, out := outbox{dir: dir}, map[string]bool{}
-	routes, err := o.teamRoutes()
-	for _, rt := range routes {
-		entries, lerr := o.listTeam(rt)
-		err = errors.Join(err, lerr)
-		for _, e := range entries {
-			if !e.corrupt && !e.unread && e.q.Session != "" {
-				out[e.q.Session] = true
-			}
-		}
-	}
-	return out, err
-}
-
-// QueuedSessions lists session/subagent IDs queued in this relay's .teams/ outbox.
-func (r *Relay) QueuedSessions() (map[string]bool, error) { return QueuedSessions(r.outbox.dir) }
 func readSubdirs(dir string) ([]os.DirEntry, error) {
 	if des, err := os.ReadDir(dir); !errors.Is(err, fs.ErrNotExist) {
 		return des, err
@@ -145,8 +126,6 @@ func pruneEmptyUp(dir string, levels int) {
 	}
 }
 
-// PurgeOldOutbox deletes pre-cutover parts outside .teams/ under dir, leaves .teams/ untouched,
-// and records dropped records in losses.json under "no_destination".
 func PurgeOldOutbox(dir string, now time.Time) (int, error) {
 	o, dropped := outbox{dir: dir}, 0
 	routes, err := o.routes()

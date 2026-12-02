@@ -27,11 +27,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// reg is every agent the build knows.
 var reg = builtin.Agents("")
 
-// grokHook is one hook process grok 1.0.92 started, as captured: its environment and the
-// payload on its stdin, the workspace scrubbed to /work/repo.
 type grokHook struct {
 	Event   string          `json:"env_event"`
 	Name    string          `json:"env_name"`
@@ -39,8 +36,6 @@ type grokHook struct {
 	Payload json.RawMessage `json:"payload"`
 }
 
-// grokPayloadFor is the grok event whose payload each Claude Code and Cursor event runs
-// with: its own, or the nearest.
 var grokPayloadFor = map[string]string{
 	"session-start":      "session_start",
 	"user-prompt-submit": "user_prompt_submit",
@@ -71,7 +66,6 @@ var grokPayloadFor = map[string]string{
 	"grok-session-end":        "session_end",
 }
 
-// grokHooks reads the captured hooks, in the order grok started them.
 func grokHooks(t *testing.T) []grokHook {
 	t.Helper()
 	f, err := os.Open(filepath.Join("testdata", "standdown_hooks.jsonl"))
@@ -95,7 +89,6 @@ func grokHooks(t *testing.T) []grokHook {
 	return out
 }
 
-// grokRun is what running every Claude Code and Cursor event with grok's payloads left.
 type grokRun struct {
 	root, stateDir   string
 	sp               *spool.Spool
@@ -103,14 +96,11 @@ type grokRun struct {
 	stdout, sessions []string
 }
 
-// runGrokHooks runs, for each captured hook in order, every event of owners mapped to it
-// through dispatch.Run, with grok's environment when grok is set.
 func runGrokHooks(t *testing.T, grok bool, owners ...string) *grokRun {
 	t.Helper()
 	root, stateDir, sp := hookruntest.Project(t)
 	hookruntest.RelayOn(t, stateDir)
 	run := &grokRun{root: root, stateDir: stateDir, sp: sp}
-	origin := "github.com/acme/" + filepath.Base(root)
 	p := hookruntest.Admitting(root)
 	p.TeamID, p.FetchedAt = hookruntest.Team, time.Now()
 	st := routing.State{
@@ -120,7 +110,6 @@ func runGrokHooks(t *testing.T, grok bool, owners ...string) *grokRun {
 			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: hookruntest.Team, Epoch: 1,
 			Policy: p,
 		}},
-		Bindings: map[string]routing.Binding{origin: {Organization: "org-a"}},
 	}
 	deps := dispatch.Deps{
 		ConfigDir: t.TempDir(),
@@ -172,9 +161,6 @@ func runGrokHooks(t *testing.T, grok bool, owners ...string) *grokRun {
 	return run
 }
 
-// grok runs the entries in Claude Code's and Cursor's hooks files. A hook process grok
-// started records nothing, claims nothing and replies nothing, whichever event it runs;
-// the same payloads without grok's environment record a Claude Code session.
 func TestGrokHooksStandDown(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 
@@ -206,7 +192,6 @@ func TestGrokHooksStandDown(t *testing.T) {
 		})
 	})
 
-	// Control: the same hooks, without grok's environment, record and claim the session.
 	t.Run("without grok", func(t *testing.T) {
 		run := runGrokHooks(t, false, "claude", "cursor")
 		events := hookruntest.Spooled(t, run.sp)
@@ -231,8 +216,6 @@ func TestGrokHooksStandDown(t *testing.T) {
 		}
 	})
 
-	// grok's mark stands down another agent's entries only: grok's own events, in grok's own
-	// environment, record grok's session and claim it.
 	t.Run("grok's own events", func(t *testing.T) {
 		run := runGrokHooks(t, true, "grok")
 		events := hookruntest.Spooled(t, run.sp)

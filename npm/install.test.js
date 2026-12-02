@@ -11,16 +11,12 @@ const { installArchive } = require('./install');
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'terma-installer-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  // These characters must remain path data, including inside PowerShell.
   const tmpRoot = path.join(root, "O'Brien ; $() space");
   const vendor = path.join(root, "vendor's directory");
   fs.mkdirSync(tmpRoot);
   return { root, tmpRoot, vendor };
 }
 
-// The package is published from a clean CI checkout, so a file that exists only on a
-// developer's disk ships missing. `npm/bin/terma.js` did exactly that under a root
-// `bin/` ignore rule: 0.0.1 installed with no `terma` command at all.
 test('every file the package declares is in the checkout', () => {
   const pkg = require('./package.json');
   const declared = [...new Set([...Object.values(pkg.bin), ...pkg.files])];
@@ -37,8 +33,6 @@ test('extracts a real archive through paths with apostrophes and shell character
   const archivePath = path.join(options.root, asset);
   fs.writeFileSync(source, 'fixture binary');
   if (windows) {
-    // .NET's ZipFile, as install.js uses, so the test does not depend on which Archive
-    // module the inherited PSModulePath loads either.
     execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
       "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem; " +
       "$zip = [System.IO.Compression.ZipFile]::Open($env:TEST_ARCHIVE, 'Create'); " +
@@ -108,10 +102,8 @@ test('failed extraction cleans temporary files and preserves the installed binar
   assert.equal(fs.readFileSync(path.join(options.vendor, 'terma'), 'utf8'), 'existing binary');
 });
 
-// A running terma maps the installed file, so the new one replaces it by a rename, never by
-// a write into it that the running one, or a relay starting meanwhile, would see half done.
 test('replaces the installed binary with a new file, leaving nothing staged', {
-  skip: process.platform === 'win32', // inode numbers are POSIX
+  skip: process.platform === 'win32',
 }, (t) => {
   const options = fixture(t);
   fs.mkdirSync(options.vendor);
@@ -139,7 +131,6 @@ test('an extracted directory cannot masquerade as the release binary', (t) => {
 });
 
 test('an extracted symlink cannot substitute an outside file for the binary', {
-  // Creating file symlinks on Windows requires privileges or Developer Mode.
   skip: process.platform === 'win32',
 }, (t) => {
   const options = fixture(t);
@@ -156,9 +147,6 @@ test('an extracted symlink cannot substitute an outside file for the binary', {
   assert.equal(fs.readFileSync(outside, 'utf8'), 'must not be installed');
 });
 
-// A package that depends on this one may be started through npx by an MCP client, which
-// reads its stdout as the protocol; with npm's foreground-scripts on, anything the install
-// script or its children print there corrupts the stream.
 test('the install script writes nothing to stdout', () => {
   const run = (env) => spawnSync(process.execPath, [path.join(__dirname, 'install.js')], {
     env: { ...process.env, TERMA_VERSION: '', ...env }, encoding: 'utf8',
@@ -167,7 +155,7 @@ test('the install script writes nothing to stdout', () => {
   assert.equal(skipped.status, 0);
   assert.equal(skipped.stdout, '');
   assert.match(skipped.stderr, /TERMA_SKIP_DOWNLOAD=1/);
-  if (require('./package.json').version === '0.0.0') { // a development copy: no version to fetch
+  if (require('./package.json').version === '0.0.0') {
     const failed = run({ TERMA_SKIP_DOWNLOAD: '' });
     assert.equal(failed.status, 1);
     assert.equal(failed.stdout, '');
@@ -177,7 +165,6 @@ test('the install script writes nothing to stdout', () => {
 
 test('an extracting child process writes nothing to stdout', (t) => {
   const options = fixture(t);
-  // The child prints to its stdout, as an extractor may; it must reach stderr instead.
   const child = `
     const fs = require('node:fs');
     const path = require('node:path');

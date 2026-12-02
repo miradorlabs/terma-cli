@@ -16,8 +16,6 @@ func ompSandbox(t *testing.T, cmd string) func(t *testing.T) *Sandbox {
 		sb := New(t, Isolated)
 		sb.RelayAgents = []string{"omp"}
 		var calls atomic.Int32
-		// omp asks for a session title first, offering no tools: the call goes to the first
-		// request that offers them.
 		tool, args := "", map[string]any(nil)
 		if cmd != "" {
 			tool, args = "bash", map[string]any{"command": cmd, "description": "workload"}
@@ -29,8 +27,6 @@ func ompSandbox(t *testing.T, cmd string) func(t *testing.T) *Sandbox {
 	}
 }
 
-// omp through the relay: its native exporter sends the same telemetry as it does pointed
-// straight at the receiver, and the relay drops none of an opted-in session's.
 func TestRelayWorkloadsOmp(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.equivalent")
@@ -47,8 +43,6 @@ func TestRelayWorkloadsOmp(t *testing.T) {
 	})
 }
 
-// omp outside any admitted repository: its native exporter sends to the relay, the relay holds
-// the unclaimed session and drops it, and nothing reaches upstream.
 func TestRelayOmpOutsideARepository(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.only_opted_in")
@@ -63,7 +57,7 @@ func TestRelayOmpOutsideARepository(t *testing.T) {
 		time.Sleep(6 * time.Second)
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if n := agentRecords(sb.Receiver.evidence()); n != 0 {
 			t.Errorf("omp outside a repository reached upstream: %d records, relay %v", n, c)
@@ -74,8 +68,6 @@ func TestRelayOmpOutsideARepository(t *testing.T) {
 	})
 }
 
-// Nothing omp runs inherits terma's endpoint or its key: omp keeps the OTEL_* of its .env
-// from the tools it runs (see TestRelayClaudeToolsGetNoExporter for why it matters).
 func TestRelayOmpToolsGetNoExporter(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.tools_no_token")
@@ -104,8 +96,6 @@ func TestRelayOmpToolsGetNoExporter(t *testing.T) {
 	})
 }
 
-// A file omp writes is attributed: terma's extension hands the edit to omp-file-edit, naming
-// the tool call as omp's spans do, and the commit of it is stamped with omp's session.
 func TestOmpAttribution(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -139,10 +129,6 @@ func TestOmpAttribution(t *testing.T) {
 	})
 }
 
-// terma asks OMP for all content because the relay applies the team's policy to it, and only
-// where it goes to the relay: a traces endpoint the developer's shell, repository .env or
-// agent .env sets gets no content on terma's request, OMP running terma's extension or not
-// (--no-extensions); with every signal on the relay the relay receives it all.
 func TestRelayOmpContentOnlyToTheRelay(t *testing.T) {
 	forEachOmp(t, func(t *testing.T, b Binary) {
 		track(t)
@@ -177,8 +163,6 @@ func TestRelayOmpContentOnlyToTheRelay(t *testing.T) {
 				})
 			}
 		}
-		// The agent .env pointed elsewhere after setup, or never pointed at the relay (a setup
-		// that wrote the extension and failed at the .env): the extension asks for nothing.
 		agentEnv := map[string]func(sb *Sandbox, other string){
 			"agent .env edited": func(sb *Sandbox, other string) {
 				path := filepath.Join(sb.Home, ".omp", "agent", ".env")

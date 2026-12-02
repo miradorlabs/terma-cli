@@ -18,7 +18,7 @@ func (app *App) newRelayDaemonCommand() *cobra.Command {
 		Short: "Install the relay service, or rewrite and restart it as this terma",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			app.relayServiceWanted("on") // an explicit install clears an opt-out
+			app.relayServiceWanted("on")
 			path, err := daemon.InstallService(cmd.Context(), app.stateDir)
 			if err != nil {
 				return err
@@ -35,7 +35,7 @@ func (app *App) newRelayDaemonCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			app.relayServiceWanted("off") // and install does not put it back
+			app.relayServiceWanted("off")
 			if removed {
 				fmt.Fprintln(cmd.OutOrStdout(), "The relay service is removed; hooks start the relay on demand.")
 			} else {

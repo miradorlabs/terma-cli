@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-// Stop signals only a relay holding the lock: the pid a relay recorded before it crashed, or
-// before a reboot, may belong to another process now.
 func TestStopSignalsOnlyARelayHoldingTheLock(t *testing.T) {
 	t.Parallel()
 	_, dir, _ := setUpRelay(t)
@@ -41,14 +39,13 @@ func TestStopSignalsOnlyARelayHoldingTheLock(t *testing.T) {
 		t.Fatalf("Stop asked the process a stale record names through the stop file: %v", err)
 	}
 
-	unlock, err := flock.TryLock(filepath.Join(dir, LockFile)) // the recorded relay holds it
+	unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
 	if err != nil {
 		t.Fatal(err)
 	}
 	stopped := make(chan struct{})
 	go func() { Stop(dir); close(stopped) }()
 	if runtime.GOOS == "windows" {
-		// No SIGTERM there: the relay is asked through the stop file.
 		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 			if data, err := os.ReadFile(filepath.Join(dir, StopFile)); err == nil && strings.TrimSpace(string(data)) == strconv.Itoa(pid) {
 				break
@@ -68,8 +65,6 @@ func TestStopSignalsOnlyARelayHoldingTheLock(t *testing.T) {
 	<-stopped
 }
 
-// relayPID ties the record to the lock's holder: a lock seen held for an instant, or taken
-// by a relay that then clears a dead relay's record, names no pid.
 func TestRelayPIDIsTheLockHoldersRecord(t *testing.T) {
 	_, dir, _ := setUpRelay(t)
 	record := filepath.Join(dir, RunFile)
@@ -88,7 +83,7 @@ func TestRelayPIDIsTheLockHoldersRecord(t *testing.T) {
 	}
 	prev := settle
 	t.Cleanup(func() { settle = prev })
-	settle = func() { _ = os.Remove(record) } // a relay taking the lock clears the record
+	settle = func() { _ = os.Remove(record) }
 	if pid := relayPID(dir); pid != 0 {
 		t.Errorf("relayPID = %d once a new relay cleared the record", pid)
 	}
@@ -100,14 +95,12 @@ func TestRelayPIDIsTheLockHoldersRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settle = func() { unlock() } // a probe that held the lock for an instant
+	settle = func() { unlock() }
 	if pid := relayPID(dir); pid != 0 {
 		t.Errorf("relayPID = %d for a lock held only an instant", pid)
 	}
 }
 
-// A relay that takes the lock clears a dead relay's record before anything else, so the
-// pid in it is never taken for its own.
 func TestARelayClearsADeadRelaysRecord(t *testing.T) {
 	t.Parallel()
 	stateDir, dir, _ := setUpRelay(t)

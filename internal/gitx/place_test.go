@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// placeFS is both steps: the checkout that holds path.
 func placeFS(path string) (root string, place Place) {
 	dir, ok := ResolveFolderFS(path)
 	if !ok {
@@ -26,12 +25,9 @@ func writePlaceFile(t *testing.T, path, body string) {
 	}
 }
 
-// A path's checkout is the nearest one that holds its resolved folder: links are followed, a
-// nested clone, a submodule and a linked worktree are each their own, and a file not there yet
-// is its nearest existing folder's.
 func TestPlaceFS(t *testing.T) {
 	for _, k := range []string{"GIT_DIR", "GIT_WORK_TREE"} {
-		t.Setenv(k, "") // registers the restore
+		t.Setenv(k, "")
 		if err := os.Unsetenv(k); err != nil {
 			t.Fatal(err)
 		}
@@ -62,11 +58,9 @@ func TestPlaceFS(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outer, "nowhere"), dangling); err != nil {
 		t.Fatal(err)
 	}
-	// A linked worktree: its .git a file naming its git directory in the main checkout's.
 	mustGit(t, outer, "commit", "-q", "--allow-empty", "-m", "made-up")
 	linked := filepath.Join(resolved(t.TempDir()), "wt")
 	mustGit(t, outer, "worktree", "add", "-q", linked)
-	// A submodule: its .git a file naming its git directory in the superproject's modules.
 	sub := filepath.Join(outer, "sub")
 	modules := filepath.Join(outer, ".git", "modules", "sub")
 	writePlaceFile(t, filepath.Join(modules, "HEAD"), "ref: refs/heads/main\n")
@@ -98,17 +92,13 @@ func TestPlaceFS(t *testing.T) {
 		}
 	}
 
-	// With GIT_DIR set any folder reads as that checkout, so none can be placed.
 	t.Setenv("GIT_DIR", filepath.Join(outer, ".git"))
 	if _, got := placeFS(filepath.Join(other, "file.txt")); got != Unplaced {
 		t.Errorf("with GIT_DIR set: %d", got)
 	}
 }
 
-// A folder is placed only when ResolveFolderFS's answer is: a relative one is not.
 func TestPlaceFolderFSWantsAnAbsoluteFolder(t *testing.T) {
-	// Relative on every system: on Windows a temp folder with its leading separator cut
-	// would still name its drive.
 	for _, dir := range []string{filepath.Join("some", "folder"), "."} {
 		if _, _, got := PlaceFolderFS(dir); got != Unplaced {
 			t.Errorf("a relative folder %q: %d", dir, got)

@@ -20,8 +20,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-// Only files a session recorded are stamped, and only for the message sources git lets
-// terma write: a developer's own commit beside an open session is theirs.
 func TestOnlyRecordedFilesAreStamped(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -44,8 +42,6 @@ func TestOnlyRecordedFilesAreStamped(t *testing.T) {
 		return trailer.Parse(string(data), "#")
 	}
 
-	// A session is announced and open, but has recorded no file: the developer's own
-	// commit is not the agent's.
 	if err := (Extension{Tool: "codex"}).sessionStart(ctx, env(`{"session_id":"thread-9","cwd":"`+hookruntest.InJSON(root)+`","model":"gpt-5.4"}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +53,6 @@ func TestOnlyRecordedFilesAreStamped(t *testing.T) {
 		t.Fatalf("a hand-written commit was stamped for an open session: %+v", got)
 	}
 
-	// The same session records a file, and a commit of it carries the trailer.
 	hookruntest.WriteFile(t, root, "a.txt", "a\n")
 	if err := editFile(ctx, env(`{"session_id":"thread-9","cwd":"`+hookruntest.InJSON(root)+`","tool_name":"Edit","tool_input":{"file_path":"`+hookruntest.InJSON(filepath.Join(root, "a.txt"))+`"}}`)); err != nil {
 		t.Fatal(err)
@@ -69,17 +64,14 @@ func TestOnlyRecordedFilesAreStamped(t *testing.T) {
 		t.Fatalf("a commit of the session's own file was not stamped: %+v", got)
 	}
 
-	// git's own messages are left alone: a merge and a squash.
 	for _, source := range []string{"merge", "squash"} {
 		if got := stamp("Merge branch 'x'\n", source); len(got) != 0 {
 			t.Errorf("a %s message was stamped: %+v", source, got)
 		}
 	}
-	// A message reused with -c, -C or --amend is stamped like any other, and never twice.
 	if got := stamp("reused\n", "commit", "HEAD"); len(got) != 1 || got[0].SessionID != "thread-9" {
 		t.Errorf("a reused message for the session's file was not stamped: %+v", got)
 	}
-	// Another version of the session's agent is the same session.
 	stamp("reused\n\nAgent-Session-Id: thread-9\nAgent-Tool: claude-code/2.0.0\n", "commit", "HEAD")
 	if data, _ := os.ReadFile(msgPath); strings.Count(string(data), "Agent-Session-Id") != 1 {
 		t.Errorf("a reused message already carrying the session's trailer was stamped again:\n%s", data)
@@ -125,10 +117,8 @@ func commitEvent(t *testing.T, sp *spool.Spool) map[string]any {
 	return commits[0].Attrs
 }
 
-// fileStats decodes file_stats as generic maps, so the test sees the wire's JSON keys.
 func fileStats(t *testing.T, attrs map[string]any) []map[string]any {
 	t.Helper()
-	// Spooled and read back, the list of maps is a list of any.
 	raw, ok := attrs[semconv.TermaCommitFileStatsKey].([]any)
 	if !ok {
 		t.Fatalf("%s is %T, want a list: %v", semconv.TermaCommitFileStatsKey, attrs[semconv.TermaCommitFileStatsKey], attrs)
@@ -171,7 +161,6 @@ func TestPostCommitReportsPerFileLineStats(t *testing.T) {
 	touch(now, "sess-a", "src/shared.go")
 	touch(now.Add(time.Minute), "sess-b", "src/b.go")
 	touch(now.Add(time.Minute), "sess-b", "assets/logo.bin")
-	// Both sessions touched shared.go; the later touch decides who owns it.
 	touch(now.Add(2*time.Minute), "sess-b", "src/shared.go")
 
 	if _, err := gitx.Git(ctx, root, "add", "-A"); err != nil {
@@ -198,7 +187,6 @@ func TestPostCommitReportsPerFileLineStats(t *testing.T) {
 	if got := attrs[semconv.TermaCommitFileCountKey]; got != float64(4) {
 		t.Fatalf("file_count = %v, want 4", got)
 	}
-	// 2 + 1 + 1 lines; the binary file contributes no counts.
 	if got, want := attrs[semconv.TermaCommitLinesAddedKey], float64(4); got != want {
 		t.Fatalf("lines_added = %v, want %v", got, want)
 	}
@@ -226,7 +214,6 @@ func TestPostCommitReportsPerFileLineStats(t *testing.T) {
 	if got := byPath["src/shared.go"]; got["session_id"] != "sess-b" {
 		t.Fatalf("the later touch should own shared.go: %v", got)
 	}
-	// A binary file has no line counts, rather than zeros.
 	bin := byPath["assets/logo.bin"]
 	if _, ok := bin["lines_added"]; ok {
 		t.Fatalf("a binary file must not carry a line count: %v", bin)
@@ -283,7 +270,6 @@ func TestPostCommitBoundsFileStats(t *testing.T) {
 	if attrs[semconv.TermaCommitFileStatsTruncatedKey] != true || attrs[semconv.TermaCommitFileStatsReportedKey] != float64(MaxCommitFileStats) {
 		t.Fatalf("truncation must be visible: %v / %v", attrs[semconv.TermaCommitFileStatsTruncatedKey], attrs[semconv.TermaCommitFileStatsReportedKey])
 	}
-	// One session still names each file it touched, so the commit's files join the session.
 	for _, s := range stats {
 		if s["session_id"] != "sess-wide" {
 			t.Fatalf("single-session commit lost its per-file session: %v", s)
@@ -291,8 +277,6 @@ func TestPostCommitBoundsFileStats(t *testing.T) {
 	}
 }
 
-// A commit the agent makes in its own session names the session on the files it edited,
-// and on nothing a hand edit added beside them.
 func TestPostCommitNamesTheSessionOnItsFilesInASingleSessionCommit(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -314,7 +298,6 @@ func TestPostCommitNamesTheSessionOnItsFilesInASingleSessionCommit(t *testing.T)
 	if _, err := gitx.Git(ctx, root, "add", "-A"); err != nil {
 		t.Fatal(err)
 	}
-	// `git commit -m` from inside the session: prepare-commit-msg sees source "message".
 	msgPath := filepath.Join(t.TempDir(), "MSG")
 	_ = os.WriteFile(msgPath, []byte("feat: agent work\n"), 0o644)
 	if err := PrepareCommitMsg(ctx, env("", msgPath, "message")); err != nil {
@@ -344,7 +327,6 @@ func TestPostCommitNamesTheSessionOnItsFilesInASingleSessionCommit(t *testing.T)
 
 func keysOf(attrs map[string]any) []string { return slices.Sorted(maps.Keys(attrs)) }
 
-// commitIdentity is what both commit events carry, and all the unattributed one does.
 var commitIdentity = []string{
 	AttrProjectID, semconv.TermaCommitFileCountKey, semconv.TermaCommitLinesAddedKey, semconv.TermaCommitLinesDeletedKey,
 	semconv.TermaRepositoryRootKey, semconv.VCSOwnerNameKey, semconv.VCSProviderNameKey, semconv.VCSRefHeadNameKey, semconv.VCSRefHeadRevisionKey,
@@ -358,7 +340,6 @@ func TestPostCommitOnAnUnstampedCommitEmitsOnlyACount(t *testing.T) {
 	ctx := context.Background()
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: listing("github.com/o/r"), Stdin: strings.NewReader(""), Spool: sp, Version: "test", Team: "proj_test"}
-	// A credentialed remote and a team, so the event carries every field it may.
 	if _, err := gitx.Git(ctx, root, "remote", "set-url", "origin", "https://dev:ghp_secret@github.com/o/r.git"); err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +377,6 @@ func TestPostCommitOnAnUnstampedCommitEmitsOnlyACount(t *testing.T) {
 			t.Errorf("%s = %v, want %v", k, ev.Attrs[k], v)
 		}
 	}
-	// No value may name the file, and the remote's credential must not survive.
 	blob, _ := json.Marshal(ev.Attrs)
 	for _, leak := range []string{"human.md", "notes", "ghp_secret", semconv.TermaCommitFileStatsKey, "dev@example.com"} {
 		if strings.Contains(string(blob), leak) {
@@ -405,7 +385,6 @@ func TestPostCommitOnAnUnstampedCommitEmitsOnlyACount(t *testing.T) {
 	}
 }
 
-// The two commit events differ by name alone, share the identity attributes, and leave terma.commit unchanged.
 func TestCommitEventsAreOneFilterApart(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -439,7 +418,6 @@ func TestCommitEventsAreOneFilterApart(t *testing.T) {
 		return sha
 	}
 
-	// A human commit, then an agent commit.
 	hookruntest.WriteFile(t, root, "notes/human.md", "mine\n")
 	humanSHA := commit("notes/human.md", "human note")
 	if err := startSession(ctx, env(`{"session_id":"sess-1","cwd":"`+hookruntest.InJSON(root)+`","hook_event_name":"SessionStart"}`)); err != nil {
@@ -451,7 +429,6 @@ func TestCommitEventsAreOneFilterApart(t *testing.T) {
 	}
 	agentSHA := commit("src/agent.go", "Add agent code")
 
-	// terma.commit.stamped is also spooled, so a prefix match would double count.
 	byName := map[string][]spool.Event{}
 	var all []string
 	for _, ev := range hookruntest.Spooled(t, sp) {
@@ -497,7 +474,6 @@ func TestCommitEventsAreOneFilterApart(t *testing.T) {
 	if got := keysOf(unstamped.Attrs); !slices.Equal(got, commitIdentity) {
 		t.Fatalf("unattributed event shape\n got %v\nwant %v", got, commitIdentity)
 	}
-	// The working tree names the checkout as the platform's file state does, for a quiet commit too.
 	if want, _ := filepath.EvalSymlinks(root); stamped.Attrs[semconv.TermaRepositoryRootKey] != want {
 		t.Errorf("terma.commit root = %v, want %s", stamped.Attrs[semconv.TermaRepositoryRootKey], want)
 	}
@@ -508,7 +484,6 @@ func TestCommitEventsAreOneFilterApart(t *testing.T) {
 	}
 }
 
-// Merge and squash commits, never stamped, are left out of the unattributed count.
 func TestPostCommitSkipsMergeAndSquashCommits(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -536,7 +511,6 @@ func TestPostCommitSkipsMergeAndSquashCommits(t *testing.T) {
 	git("checkout", "-q", "main")
 	commit("main.txt", "mainline work")
 
-	// A merge commit: two parents.
 	git("merge", "-q", "--no-ff", "--no-edit", "feature")
 	if err := PostCommit(ctx, env); err != nil {
 		t.Fatal(err)
@@ -545,7 +519,6 @@ func TestPostCommitSkipsMergeAndSquashCommits(t *testing.T) {
 		t.Fatalf("a merge commit must spool nothing, got %d event(s)", n)
 	}
 
-	// A squash: one parent, git's default subject.
 	git("checkout", "-q", "-b", "feature2")
 	commit("feature2.txt", "more feature work")
 	git("checkout", "-q", "main")
@@ -558,7 +531,6 @@ func TestPostCommitSkipsMergeAndSquashCommits(t *testing.T) {
 		t.Fatalf("a squash commit must spool nothing, got %d event(s)", n)
 	}
 
-	// The skip is specific: the next ordinary commit is counted.
 	commit("after.txt", "ordinary work")
 	if err := PostCommit(ctx, env); err != nil {
 		t.Fatal(err)

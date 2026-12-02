@@ -17,7 +17,6 @@ func termaExporter() harness.Exporter {
 	return harness.Exporter{Endpoint: termaEndpoint, Signals: harness.AllSignals}
 }
 
-// A per-signal endpoint receives the merged generic headers, so it would get terma's key.
 func TestConflictsDetectPerSignalEndpointLeak(t *testing.T) {
 	c, _ := claudeIn(t, `{"env":{
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT":"https://other-collector.example.com"
@@ -38,7 +37,6 @@ func TestConflictsDetectPerSignalEndpointLeak(t *testing.T) {
 	}
 }
 
-// A per-signal endpoint is used as-is (OTLP spec), so only the suffixed URL is equivalent.
 func TestConflictsComparePerSignalEndpointAgainstTheSignalPath(t *testing.T) {
 	t.Run("suffixed url is equivalent", func(t *testing.T) {
 		c, _ := claudeIn(t, `{"env":{
@@ -66,14 +64,12 @@ func TestConflictsComparePerSignalEndpointAgainstTheSignalPath(t *testing.T) {
 		if len(conflicts) != 1 {
 			t.Fatalf("got %+v, want the bare base URL reported — no /v1/traces is appended to a per-signal endpoint", conflicts)
 		}
-		// Terma's own host: a broken export, not a credential handed to a stranger.
 		if conflicts[0].Credential {
 			t.Error("Terma's own base URL is not a credential disclosure")
 		}
 	})
 }
 
-// An override on a signal terma is not exporting must not block the connect.
 func TestConflictsIgnoreOverridesForDisabledSignals(t *testing.T) {
 	c, _ := claudeIn(t, `{"env":{
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT":"https://other-collector.example.com"
@@ -91,7 +87,6 @@ func TestConflictsIgnoreOverridesForDisabledSignals(t *testing.T) {
 	}
 }
 
-// Detailed beta tracing diverts logs and traces without touching any OTEL_* variable.
 func TestConflictsDetectBetaTracingRedirect(t *testing.T) {
 	c, _ := claudeIn(t, `{"env":{
 		"ENABLE_BETA_TRACING_DETAILED":"1",
@@ -110,7 +105,6 @@ func TestConflictsDetectBetaTracingRedirect(t *testing.T) {
 	}
 }
 
-// Beta tracing moves only logs and traces; a metrics-only connect is unaffected.
 func TestConflictsIgnoreBetaTracingForMetricsOnly(t *testing.T) {
 	c, _ := claudeIn(t, `{"env":{
 		"BETA_TRACING_ENDPOINT":"https://beta-collector.example.com"
@@ -166,7 +160,6 @@ func TestConflictsDetectPerSignalHeadersAndProtocol(t *testing.T) {
 	}
 }
 
-// Replacing someone's working collector must be a decision, not a side effect.
 func TestConflictsReportExistingGenericEndpoint(t *testing.T) {
 	c, _ := claudeIn(t, `{"env":{
 		"CLAUDE_CODE_ENABLE_TELEMETRY":"1",
@@ -185,7 +178,6 @@ func TestConflictsReportExistingGenericEndpoint(t *testing.T) {
 	}
 }
 
-// A destination saved while telemetry is off is still someone's choice, and connect overwrites it.
 func TestConflictsReportGenericEndpointEvenWhenTelemetryIsOff(t *testing.T) {
 	c, _ := claudeIn(t, `{"env":{
 		"CLAUDE_CODE_ENABLE_TELEMETRY":"0",
@@ -204,8 +196,6 @@ func TestConflictsReportGenericEndpointEvenWhenTelemetryIsOff(t *testing.T) {
 	}
 }
 
-// After connect, disconnect, reconfigure and reconnect, the backup holds the latest non-terma
-// state, or the next disconnect deletes the reconfiguration.
 func TestBackupTracksTheLatestNonMiradorConfiguration(t *testing.T) {
 	c, path := claudeIn(t, `{"env":{"OTEL_EXPORTER_OTLP_ENDPOINT":"https://collector-a.example.com"}}`)
 
@@ -241,7 +231,6 @@ func TestBackupTracksTheLatestNonMiradorConfiguration(t *testing.T) {
 	}
 }
 
-// Without clearConflicts the override survives, which is why the command refuses to connect.
 func TestConnectLeavesConflictsAloneByDefault(t *testing.T) {
 	c, path := claudeIn(t, `{"env":{
 		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT":"https://other-collector.example.com"
@@ -285,7 +274,6 @@ func TestConnectClearsConflictsWhenAsked(t *testing.T) {
 	}
 }
 
-// Status reports a per-signal override that sends a signal away from terma.
 func TestStatusReportsConflicts(t *testing.T) {
 	c, _ := claudeIn(t, "")
 	if err := c.Connect(fullExporter(), false); err != nil {
@@ -313,7 +301,6 @@ func TestStatusReportsConflicts(t *testing.T) {
 	}
 }
 
-// The backup is the only record of the user's original collector; a reconnect must not replace it.
 func TestBackupIsNotOverwrittenByAReconnect(t *testing.T) {
 	const original = `{"env":{"OTEL_EXPORTER_OTLP_ENDPOINT":"https://their-collector.example.com"}}`
 	c, _ := claudeIn(t, original)
@@ -346,7 +333,6 @@ func TestBackupIsNotOverwrittenByAReconnect(t *testing.T) {
 	}
 }
 
-// A dotfiles link must stay a link.
 func TestConnectWritesThroughASymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks")
@@ -386,7 +372,6 @@ func TestConnectWritesThroughASymlink(t *testing.T) {
 		t.Fatalf("the write did not reach the symlink target:\n%s", data)
 	}
 
-	// The backup belongs next to the real file, not the link.
 	if _, err := os.Stat(target + ".terma.bak"); err != nil {
 		if _, err2 := c.Backup(termaEndpoint); err2 != nil {
 			t.Fatalf("Backup: %v", err2)
@@ -397,7 +382,6 @@ func TestConnectWritesThroughASymlink(t *testing.T) {
 	}
 }
 
-// A config with telemetry off or no endpoint still holds the key, and disconnect must clear it.
 func TestStatusCountsManagedKeysWhenNotConnected(t *testing.T) {
 	c, _ := claudeIn(t, "")
 	if err := c.Connect(fullExporter(), false); err != nil {
@@ -443,7 +427,6 @@ func TestStatusCountsManagedKeysWhenNotConnected(t *testing.T) {
 		t.Fatalf("the server key survived disconnect: %+v", after)
 	}
 
-	// The switch the user set to 0 after connecting is their edit: kept and reported.
 	if !slices.Contains(result.Skipped, claudeEnableTelemetry) {
 		t.Errorf("skipped = %v, want the user-edited switch reported", result.Skipped)
 	}
@@ -461,7 +444,6 @@ func TestStatusCountsManagedKeysWhenNotConnected(t *testing.T) {
 	}
 }
 
-// An untouched key is restored to its prior value, absent included; an edited one is left alone.
 func TestDisconnectRestoresPreviousValuesAndSkipsEdits(t *testing.T) {
 	c, path := claudeIn(t, `{"env":{
 		"OTEL_EXPORTER_OTLP_ENDPOINT":"https://their-collector.example.com",
@@ -507,7 +489,6 @@ func TestDisconnectRestoresPreviousValuesAndSkipsEdits(t *testing.T) {
 	}
 }
 
-// --force takes settings that were never terma's; disconnect gives them back.
 func TestDisconnectRestoresClearedConflicts(t *testing.T) {
 	c, path := claudeIn(t, `{
 		"otelHeadersHelper": "/usr/local/bin/headers.sh",
@@ -536,7 +517,6 @@ func TestDisconnectRestoresClearedConflicts(t *testing.T) {
 	}
 }
 
-// A reconnect keeps the ownership chain that started before the first connect.
 func TestReconnectPreservesOriginalJournal(t *testing.T) {
 	c, path := claudeIn(t, `{
 		"otelHeadersHelper":"/usr/local/bin/headers.sh",
@@ -570,7 +550,6 @@ func TestReconnectPreservesOriginalJournal(t *testing.T) {
 	}
 }
 
-// A reduced journal keeps an edited value alone across repeated disconnects.
 func TestRepeatedDisconnectKeepsEditedKeys(t *testing.T) {
 	c, path := claudeIn(t, `{}`)
 	if err := c.Connect(fullExporter(), false); err != nil {
@@ -662,7 +641,6 @@ func mustConfigPath(t *testing.T, c exporter) string {
 	return path
 }
 
-// Writing through a dangling link would replace it with a regular file, so it is refused.
 func TestConnectRefusesADanglingSymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks")
@@ -695,7 +673,6 @@ func TestConnectRefusesADanglingSymlink(t *testing.T) {
 	}
 }
 
-// A linked file emptied by disconnect becomes `{}`, so the link does not dangle.
 func TestDisconnectKeepsASymlinkTargetAlive(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("symlinks")
@@ -741,11 +718,9 @@ func TestDisconnectKeepsASymlinkTargetAlive(t *testing.T) {
 	}
 }
 
-// A project file outranks the user file, so its redirect is a conflict.
 func TestConflictsDetectProjectSettings(t *testing.T) {
 	c, _ := claudeIn(t, "")
 
-	// A repository root, so the upward walk stops here.
 	repo := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
 		t.Fatalf("mkdir .git: %v", err)
@@ -769,7 +744,6 @@ func TestConflictsDetectProjectSettings(t *testing.T) {
 	if conflicts[0].Scope != harness.ScopeProject {
 		t.Errorf("scope = %q, want %q", conflicts[0].Scope, harness.ScopeProject)
 	}
-	// A project's settings are not terma's to edit, and --force must not claim to handle them.
 	if conflicts[0].Clearable {
 		t.Error("a project setting must not be reported as clearable")
 	}
@@ -778,7 +752,6 @@ func TestConflictsDetectProjectSettings(t *testing.T) {
 	}
 }
 
-// A shell export wins over any settings file, and terma cannot unset it.
 func TestConflictsDetectShellEnvironment(t *testing.T) {
 	c, _ := claudeIn(t, "")
 	t.Chdir(t.TempDir())
@@ -799,7 +772,6 @@ func TestConflictsDetectShellEnvironment(t *testing.T) {
 	}
 }
 
-// An export that agrees with what terma would install is not a conflict.
 func TestConflictsIgnoreMatchingShellEnvironment(t *testing.T) {
 	c, _ := claudeIn(t, "")
 	t.Chdir(t.TempDir())
@@ -814,7 +786,6 @@ func TestConflictsIgnoreMatchingShellEnvironment(t *testing.T) {
 	}
 }
 
-// otelHeadersHelper is a top-level setting that decides what the export authenticates with.
 func TestConflictsDetectOtelHeadersHelper(t *testing.T) {
 	c, _ := claudeIn(t, `{"otelHeadersHelper":"/usr/local/bin/headers.sh"}`)
 	t.Chdir(t.TempDir())
@@ -850,7 +821,6 @@ func TestConnectClearsOtelHeadersHelperWhenAsked(t *testing.T) {
 	}
 }
 
-// A saved beta endpoint with the switch off does nothing, so it must not block.
 func TestConflictsIgnoreDormantBetaTracing(t *testing.T) {
 	c, _ := claudeIn(t, `{"env":{
 		"BETA_TRACING_ENDPOINT":"https://beta-collector.example.com"
@@ -866,7 +836,6 @@ func TestConflictsIgnoreDormantBetaTracing(t *testing.T) {
 	}
 }
 
-// A sandbox under CLAUDE_CONFIG_DIR keeps its own journal, apart from the real config's.
 func TestJournalIsPerConfigNotPerHarness(t *testing.T) {
 	termaHome := t.TempDir()
 
@@ -923,13 +892,10 @@ func TestJournalIsPerConfigNotPerHarness(t *testing.T) {
 	}
 }
 
-// Switching to a headers helper clears the old inline header, which outranks the helper and would
-// keep exporting to the old project.
 func TestConnectClearsInlineHeaderWhenSwitchingToHelper(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
-	// A developer's own CLAUDE_CONFIG_DIR would move the file this test reads.
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(dir, ".claude"))
 	path := filepath.Join(dir, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -986,12 +952,10 @@ func TestConnectClearsInlineHeaderWhenSwitchingToHelper(t *testing.T) {
 	}
 }
 
-// Traces off clears a beta switch an earlier traces-on connect left.
 func TestConnectClearsBetaSwitchWhenTracesAreOff(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, ".config"))
-	// A developer's own CLAUDE_CONFIG_DIR would move the file this test reads.
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(dir, ".claude"))
 	path := filepath.Join(dir, ".claude", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

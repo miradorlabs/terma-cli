@@ -29,14 +29,11 @@ import (
 
 const testKey = "ter_srv_minted0123456789abcdefghijklmnopqrstuv"
 
-// app is the working copy the tests' events come from, and listed the policies' repositories.
 var (
 	listed = []string{"github.com/acme/app"}
 	app    = config.Repository{Origin: "github.com/acme/app"}
 )
 
-// A project's events go where its key works: a pinned host, else the key's own, else the
-// profile's.
 func TestEachProjectGoesToItsKeysOwnEnvironment(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -61,8 +58,6 @@ func TestEachProjectGoesToItsKeysOwnEnvironment(t *testing.T) {
 	if pinned.Endpoint(cfg, "keyed") != cfg.OTLPURL {
 		t.Fatal("a pinned host was not used for every project")
 	}
-	// A person's token goes only to the profile's own host, never one keys.json filed for the
-	// team under another profile's server key.
 	person := *cfg
 	person.ServerKeySignIn = false
 	if got := r.Endpoint(&person, "keyed"); got != person.OTLPURL {
@@ -70,8 +65,6 @@ func TestEachProjectGoesToItsKeysOwnEnvironment(t *testing.T) {
 	}
 }
 
-// A reply or a thread's name leaves only when its agent consents; with no one to ask, or
-// an agent that refuses, it is withheld.
 func TestConversationContentNeedsItsAgentsConsent(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -101,8 +94,6 @@ func TestConversationContentNeedsItsAgentsConsent(t *testing.T) {
 	}
 }
 
-// A queued event is held to the policy in force when it leaves: one whose coverage moved
-// out of global mode, or whose repository left the list, sends nothing.
 func TestQueuedEventsMeetTodaysPolicy(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -122,20 +113,13 @@ func TestQueuedEventsMeetTodaysPolicy(t *testing.T) {
 	}
 }
 
-// A project with an expired policy, or no key, keeps its events; an event with no destination
-// enrollment is dropped and counted as no_destination, and every counter says why.
 func TestAProjectWithoutAPolicyOrAKeyKeepsItsEvents(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
 	expired := orgTeam("org-a", "expired", listed...)
 	expired.Policy.FetchedAt = time.Now().Add(-config.MaxPolicyAge - time.Minute)
 	keyless := orgTeam("org-b", "keyless", "github.com/acme/other")
-	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{expired, keyless}, func(s *routing.State, _ map[string]string) error {
-		if err := s.Bind(app.Origin, "org-a", false); err != nil {
-			return err
-		}
-		return s.Bind("github.com/acme/other", "org-b", false)
-	})
+	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{expired, keyless}, nil)
 	m.spool.BindNoPerson()
 	for _, ev := range []spool.Event{
 		{Repository: app, Name: semconv.TermaSessionStartEvent, Profile: config.DefaultProfile, Enrollment: enr["expired"]},
@@ -153,8 +137,6 @@ func TestAProjectWithoutAPolicyOrAKeyKeepsItsEvents(t *testing.T) {
 	}
 }
 
-// An event spooled while the team's policy collected content leaves under the policy in
-// force when it is sent: once tightened, without its content, the rest of it still sent.
 func TestContentSpooledUnderAnOlderPolicyLeavesWithoutIt(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
@@ -169,9 +151,7 @@ func TestContentSpooledUnderAnOlderPolicyLeavesWithoutIt(t *testing.T) {
 	}
 	tm := orgTeam("org-a", "p1", listed...)
 	tm.Policy.IncludePrompts, tm.Policy.IncludeToolContent = false, false
-	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{tm}, func(s *routing.State, _ map[string]string) error {
-		return s.Bind(app.Origin, "org-a", false)
-	})
+	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{tm}, nil)
 	m.spool.BindNoPerson()
 	for _, e := range []spool.Event{
 		{Repository: app, Name: semconv.TermaSessionQuotaEvent, SessionID: "s1", Profile: config.DefaultProfile, Enrollment: enr["p1"], Attrs: map[string]any{hookrun.AttrProjectID: "p1", semconv.TermaTurnIDKey: "turn-1", semconv.UserEmailKey: "private@example.com"}},
@@ -199,7 +179,6 @@ func TestContentSpooledUnderAnOlderPolicyLeavesWithoutIt(t *testing.T) {
 	}
 }
 
-// Outgoing withholds by kind and by switch, and leaves the spooled event as it was.
 func TestOutgoingWithholdsOnlyWhatThePolicyDoes(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -217,14 +196,11 @@ func TestOutgoingWithholdsOnlyWhatThePolicyDoes(t *testing.T) {
 	if out, ok := (Router{ConfigDir: dir, Consent: codexChosen}).Outgoing(everything, "p1", approval); !ok || out.Attrs[semconv.TermaApprovalReasonKey] != "r" {
 		t.Fatalf("approval = %+v, %v", out, ok)
 	}
-	// Not validated: nothing leaves at all.
 	if _, ok := (Router{ConfigDir: dir}).Outgoing(config.NoPolicy("", ""), "p1", approval); ok {
 		t.Fatal("an event left under no policy")
 	}
 }
 
-// A policy withholding either kind of content withholds user.email too, as the relay does,
-// and keeps the seat id that stands in for it.
 func TestOutgoingWithholdsTheEmailWithContent(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -247,8 +223,6 @@ func TestOutgoingWithholdsTheEmailWithContent(t *testing.T) {
 	}
 }
 
-// A commit's working tree is a local path: it leaves only with tool content,
-// whatever else the policy collects, and the event itself still leaves without it.
 func TestOutgoingWithholdsTheWorkingTreeWithToolContent(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -273,8 +247,6 @@ func TestOutgoingWithholdsTheWorkingTreeWithToolContent(t *testing.T) {
 	}
 }
 
-// A confirmed edit's checkout id names no path: it leaves under every policy, the working
-// tree only with tool content.
 func TestOutgoingSendsTheCheckoutIDUnderEveryPolicy(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
@@ -303,8 +275,6 @@ func TestOutgoingSendsTheCheckoutIDUnderEveryPolicy(t *testing.T) {
 	}
 }
 
-// Every event kind the hooks spool is classified, as content-bearing or content-free, so
-// delivery never sends an unknown kind's content past a policy that withholds it.
 func TestEveryHookEventKindIsClassified(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -319,7 +289,6 @@ func TestEveryHookEventKindIsClassified(t *testing.T) {
 			return true
 		}
 		for i, name := range spec.Names {
-			// The relay's heartbeat is no hook's event.
 			if !strings.HasSuffix(name.Name, "Event") || name.Name == "TermaRelayHeartbeatEvent" || i >= len(spec.Values) {
 				continue
 			}
@@ -344,7 +313,6 @@ func TestEveryHookEventKindIsClassified(t *testing.T) {
 	if kinds < 19 {
 		t.Fatalf("found %d event kinds in internal/semconv; the parse missed them", kinds)
 	}
-	// An unclassified kind leaves only under a policy that withholds nothing.
 	unknown := spool.Event{Repository: app, Name: "terma.something.new", Attrs: map[string]any{semconv.TermaMessageTextKey: "private"}}
 	if _, ok := (Router{ConfigDir: dir}).Outgoing(config.Policy{Mode: config.ModeRepo, Repositories: listed, IncludeToolContent: true}, "p1", unknown); ok {
 		t.Error("an unclassified kind left under a policy withholding prompts")
@@ -354,7 +322,6 @@ func TestEveryHookEventKindIsClassified(t *testing.T) {
 	}
 }
 
-// Events whose key the keychain will not give up now stay queued, and the flush says why.
 func TestALockedKeychainKeepsEventsQueued(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
@@ -364,9 +331,7 @@ func TestALockedKeychainKeepsEventsQueued(t *testing.T) {
 	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
-	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{orgTeam("org-a", "p1", listed...)}, func(s *routing.State, _ map[string]string) error {
-		return s.Bind(app.Origin, "org-a", false)
-	})
+	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{orgTeam("org-a", "p1", listed...)}, nil)
 	secret.FailForTest(t, m.config)
 	m.spool.BindNoPerson()
 	if err := m.spool.Append(spool.Event{Repository: app, Name: semconv.TermaToolCallEvent, SessionID: "s1", Profile: config.DefaultProfile, Enrollment: enr["p1"]}); err != nil {
@@ -383,8 +348,6 @@ func TestALockedKeychainKeepsEventsQueued(t *testing.T) {
 	}
 }
 
-// Each session leaves with its agent whatever content the policy withholds, as an OTLP list
-// of key-value lists, from the spooled shape a commit or push hook writes.
 func TestSessionPairsLeaveUnderEveryPolicy(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -419,9 +382,6 @@ func TestSessionPairsLeaveUnderEveryPolicy(t *testing.T) {
 	}
 }
 
-// A hook event names the Mirador user the router's EnrolledUser names for its team and
-// ingest, on the resource as the relay names it, under any policy; one it names no one for
-// carries none.
 func TestHookEventsNameTheUser(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
@@ -435,12 +395,7 @@ func TestHookEventsNameTheUser(t *testing.T) {
 	t1, t2 := orgTeam("org-a", "p1", listed...), orgTeam("org-b", "p2", other.Origin)
 	t1.Policy.IncludePrompts, t1.Policy.IncludeToolContent = false, false
 	t2.Policy.IncludePrompts, t2.Policy.IncludeToolContent = false, false
-	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{t1, t2}, func(s *routing.State, _ map[string]string) error {
-		if err := s.Bind(app.Origin, "org-a", false); err != nil {
-			return err
-		}
-		return s.Bind(other.Origin, "org-b", false)
-	})
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{t1, t2}, nil)
 	m.spool.Bind(aliceLane)
 	for _, ev := range []spool.Event{
 		{Repository: app, Name: semconv.TermaSessionQuotaEvent, SessionID: "s-p1", Profile: config.DefaultProfile, Enrollment: enr["p1"]},
@@ -479,10 +434,6 @@ func TestHookEventsNameTheUser(t *testing.T) {
 	}
 }
 
-// A prompt a hook spooled (terma.user.message) always leaves, so it counts: whole while the
-// policy collects prompts and its agent still has the developer's consent, without its text
-// once prompts are withheld or the agent was deselected, whatever happened to tool content.
-// The spooled event stays as it was.
 func TestOutgoingWithholdsAPromptsTextAlone(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -525,10 +476,6 @@ func TestOutgoingWithholdsAPromptsTextAlone(t *testing.T) {
 	}
 }
 
-// A tool's input (a call's arguments, an approval's reason) leaves only while the agent that
-// spooled it is still chosen, checked before an open policy's shortcut: a Codex Desktop
-// approval reason still leaves for a chosen Codex, and an Antigravity call queued under an
-// open policy loses its arguments once Antigravity is deselected. The rest of the event leaves.
 func TestOutgoingWithholdsAToolsInputOnceItsAgentIsDeselected(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -570,9 +517,6 @@ func TestOutgoingWithholdsAToolsInputOnceItsAgentIsDeselected(t *testing.T) {
 	}
 }
 
-// A tool's result (terma.tool.result) is tool content through and through: sent whole while
-// the policy collects tool content, its repository is listed and its agent is chosen, and
-// dropped whole otherwise; prompts alone do not send it.
 func TestAToolResultLeavesWholeOrNotAtAll(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

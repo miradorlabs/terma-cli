@@ -11,8 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
-// desktopActivity is a hosted action or compaction from the rollout: the activity Codex's
-// own telemetry does not report, so none of it counts twice.
 type desktopActivity struct {
 	Kind, ID, TurnID, TraceID, Model, ToolName, Input string
 	DurationMs                                        int64
@@ -21,7 +19,6 @@ type desktopActivity struct {
 	Cwd                                               string
 }
 
-// desktopCursor stores only position and turn metadata, never content.
 type desktopCursor struct {
 	Identity string `json:"identity"`
 	Offset   int64  `json:"offset"`
@@ -33,8 +30,6 @@ type desktopCursor struct {
 	turnState
 }
 
-// readDesktopActivity reads at most 1 MiB and 128 relevant records per hook; the
-// caller appends each activity before persisting the cursor.
 func readDesktopActivity(ctx context.Context, sessionID, transcript string, cursor desktopCursor, admits func(cwd string) bool, emit func(desktopActivity) error) (desktopCursor, string, error) {
 	f, status := openCodexRollout(ctx, sessionID, transcript)
 	if f == nil {

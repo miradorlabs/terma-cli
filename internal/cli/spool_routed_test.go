@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/delivery"
 	"github.com/miradorlabs/terma-cli/internal/routing"
-	"github.com/miradorlabs/terma-cli/internal/runs"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -31,19 +30,16 @@ func TestDescribeFlushRoutedClauses(t *testing.T) {
 		Unrouted:   1,
 		Unroutable: 3,
 		Discarded:  4,
-		Mixed:      5,
-		MixedBy:    map[runs.Reason]int{runs.Crossed: 3, runs.UnknownReach: 2},
 	}, "terma setup")
 	if delivered != "2 events" {
 		t.Fatalf("delivered = %q", delivered)
 	}
 	want := []string{
 		"holding 3 for a sign-in that may send them (run `terma setup`)",
-		"holding 2 until their team can send again (run `terma doctor`)",
+		"holding 2 until their project can send again (run `terma doctor`)",
 		"holding 1 until this machine's routing state can be read (run `terma doctor`)",
 		"dropped 3 with no destination",
-		"dropped 4 their team no longer collects",
-		"dropped 5 because their session's run is Mixed (3 crossed organizations, 2 ran a shell command whose reach is not known)",
+		"dropped 4 their project no longer collects",
 	}
 	if strings.Join(undelivered, "|") != strings.Join(want, "|") {
 		t.Fatalf("undelivered =\n  %q\nwant\n  %q", undelivered, want)
@@ -58,7 +54,6 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 	}
 	account := auth.AccountKey(f.srv.URL, "u-1")
 
-	// Set a stale single-team policy on config.json to prove routed flush skips refreshOnce.
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
 		p.Team = "team-old-single"
 	}); err != nil {
@@ -101,10 +96,7 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 		if enr["team-b"], err = s.Select(teamB); err != nil {
 			return err
 		}
-		if err := s.Bind("github.com/acme/app", "org-a", false); err != nil {
-			return err
-		}
-		return s.Bind("github.com/beta/lib", "org-b", false)
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +113,6 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 			Name: semconv.TermaToolCallEvent, Repository: config.Repository{Origin: "github.com/beta/lib"},
 			Profile: config.DefaultProfile, Enrollment: enr["team-b"],
 		},
-		// Destination-less event: must drop and count as no_destination, exiting ExitIncomplete.
 		spool.Event{
 			Name: semconv.TermaCommitEvent, Repository: config.Repository{Origin: "github.com/acme/app"},
 			Profile: config.DefaultProfile,
@@ -205,7 +196,7 @@ func TestCLISpoolFlushRoutedServerKeyOmitsProjectHeader(t *testing.T) {
 			return err
 		}
 		enrID = id
-		return s.Bind("github.com/acme/app", "org-s", false)
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -260,25 +251,18 @@ func TestCLISpoolFlushRoutedPolicyDropsSucceed(t *testing.T) {
 			return err
 		}
 		enrID = id
-		return s.Bind("github.com/acme/app", "org-a", false)
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	now := time.Now()
-	if _, err := runs.Start(testApp.stateDir, "sess-mixed", now.Add(-time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	if err := runs.MarkMixed(testApp.stateDir, "sess-mixed", now.Add(-30*time.Second), runs.Why{Reason: runs.Crossed}); err != nil {
-		t.Fatal(err)
-	}
-
 	s := spoolForTest(t)
 	s.Bind(account)
 	if err := s.Append(
 		spool.Event{
-			Time: now, Name: semconv.TermaToolCallEvent, SessionID: "sess-mixed",
+			Time: now, Name: semconv.TermaToolCallEvent, SessionID: "sess-1",
 			Repository: config.Repository{Origin: "github.com/acme/app"},
 			Profile:    config.DefaultProfile, Enrollment: enrID,
 		},
@@ -293,9 +277,9 @@ func TestCLISpoolFlushRoutedPolicyDropsSucceed(t *testing.T) {
 
 	out, err := runTerma(t, "spool", "flush")
 	if err != nil {
-		t.Fatalf("policy/Mixed drops must not fail flush: %v\n%s", err, out)
+		t.Fatalf("policy drops must not fail flush: %v\n%s", err, out)
 	}
-	for _, want := range []string{"dropped 1 their team no longer collects", "dropped 1 because their session's run is Mixed (1 crossed organizations)"} {
+	for _, want := range []string{"1 event", "dropped 1 their project no longer collects"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("output missing %q:\n%s", want, out)
 		}

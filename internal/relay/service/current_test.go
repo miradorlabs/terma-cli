@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// sandboxHome puts the per-user service directories (LaunchAgents, systemd --user) under a
-// temporary home, so a test never reads or writes the machine's own.
 func sandboxHome(t *testing.T) {
 	t.Helper()
 	home := t.TempDir()
@@ -37,8 +35,6 @@ func writeDefinition(t *testing.T, m Manager, content string) {
 	}
 }
 
-// Definition is what Install writes: the platform's renderer over the manager's binary,
-// environment and state directory.
 func TestDefinitionIsWhatInstallWrites(t *testing.T) {
 	t.Parallel()
 	if !Supported() {
@@ -59,9 +55,6 @@ func TestDefinitionIsWhatInstallWrites(t *testing.T) {
 	}
 }
 
-// Only the definition this terma would write now is current: a missing one, one an earlier
-// terma wrote (a command this build lacks), one for another binary, or one for another
-// environment is not.
 func TestOnlyTheDefinitionThisTermaWritesIsCurrent(t *testing.T) {
 	if !Supported() {
 		t.Skip("no relay service on this platform")
@@ -103,14 +96,12 @@ func TestOnlyTheDefinitionThisTermaWritesIsCurrent(t *testing.T) {
 	}
 }
 
-// earlierCommand is def as an earlier terma wrote it: the relay started with a command
-// this build no longer has, in each platform's own syntax.
 func earlierCommand(t *testing.T, def string) string {
 	t.Helper()
 	for _, cmd := range [][2]string{
-		{"<string>relay</string><string>run</string>", "<string>relay</string><string>serve</string>"}, // launchd
-		{" relay run ", " relay serve "},     // systemd
-		{" relay supervise", " relay serve"}, // the Windows launcher
+		{"<string>relay</string><string>run</string>", "<string>relay</string><string>serve</string>"},
+		{" relay run ", " relay serve "},
+		{" relay supervise", " relay serve"},
 	} {
 		if strings.Contains(def, cmd[0]) {
 			return strings.Replace(def, cmd[0], cmd[1], 1)
@@ -120,9 +111,6 @@ func earlierCommand(t *testing.T, def string) string {
 	return ""
 }
 
-// A definition for another path to this same binary is current: setup run as ./bin/terma and
-// install run through a symlink on PATH must not rewrite the service and restart the relay.
-// A path to another binary, with identical bytes, is not.
 func TestADefinitionForAnotherPathToThisBinaryIsCurrent(t *testing.T) {
 	if !Supported() {
 		t.Skip("no relay service on this platform")
@@ -136,7 +124,6 @@ func TestADefinitionForAnotherPathToThisBinaryIsCurrent(t *testing.T) {
 	if err := os.WriteFile(target, []byte("terma"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// Characters each renderer escapes (XML, Go quoting) that Windows still allows in a name.
 	link := filepath.Join(dir, "it's & linked", "terma")
 	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
 		t.Fatal(err)
@@ -177,7 +164,6 @@ func TestADefinitionForAnotherPathToThisBinaryIsCurrent(t *testing.T) {
 	}
 }
 
-// Start starts only a service that is installed; it never writes a definition.
 func TestStartNeedsAnInstalledService(t *testing.T) {
 	if !Supported() {
 		t.Skip("no relay service on this platform")

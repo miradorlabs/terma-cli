@@ -17,7 +17,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Every key the live goldens record with content withheld is classified here.
 func TestClassificationCoversTheGoldens(t *testing.T) {
 	t.Parallel()
 	files, _ := filepath.Glob(filepath.Join("..", "..", "test", "e2e", "golden", "*", "telemetry-redacted.json"))
@@ -37,7 +36,6 @@ func TestClassificationCoversTheGoldens(t *testing.T) {
 		}
 		for surface, keys := range surfaces {
 			for _, k := range keys {
-				// The goldens name a resource attribute "resource/<key>".
 				q := FieldQuery{Site: SiteRecord, Key: k}
 				if key, ok := strings.CutPrefix(k, "resource/"); ok {
 					q = FieldQuery{Site: SiteResource, Key: key}
@@ -50,7 +48,6 @@ func TestClassificationCoversTheGoldens(t *testing.T) {
 	}
 }
 
-// A key is safe or content, never both, on a metric alone too.
 func TestNoKeyIsBothSafeAndContent(t *testing.T) {
 	t.Parallel()
 	for key := range testRules.safeKeys {
@@ -67,8 +64,6 @@ func TestNoKeyIsBothSafeAndContent(t *testing.T) {
 	}
 }
 
-// With content withheld, unknown attributes and free-text bodies are dropped and counted;
-// with content allowed, nothing is touched.
 func TestWithheldContentPassesOnlyWhatIsClassified(t *testing.T) {
 	t.Parallel()
 	record := func() *part {
@@ -114,8 +109,6 @@ func TestWithheldContentPassesOnlyWhatIsClassified(t *testing.T) {
 	}
 }
 
-// Claude Code's login ids and settings pass whatever content is withheld: the platform stamps a
-// call's funding from user.account_uuid. The email is personal and stays behind.
 func TestWithheldContentKeepsClaudeAccountIDs(t *testing.T) {
 	kept := map[string]string{"user.account_uuid": "4f9c", "user.account_id": "user_01A", "organization.id": "0e5b",
 		"client_request_id": "7d2a", "effort": "high", "agent.name": "Explore"}
@@ -155,9 +148,6 @@ func TestWithheldContentKeepsClaudeAccountIDs(t *testing.T) {
 	}
 }
 
-// With the email withheld, a Codex record carries the backend's seat key in its place: the
-// golden is mirador-platform's scopedPrincipalID for this workspace and login. A Claude record,
-// keyed on user.account_uuid, gains nothing.
 func TestWithheldEmailLeavesCodexPrincipal(t *testing.T) {
 	const golden = "5902e6b5f0ef205a210b4e40a2bcbdb5d2cffd3d32e2bf818d631629cde6bdd8"
 	login := func(extra ...*commonpb.KeyValue) *logspb.LogRecord {
@@ -167,7 +157,6 @@ func TestWithheldEmailLeavesCodexPrincipal(t *testing.T) {
 	codex, claude := login(kv("conversation.id", "01a108fc")), login(kv("session.id", "863385f4"))
 	p := &part{signal: Logs, msg: &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
 		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{codex, claude}}}}}}}
-	// Twice: a queued export is withheld again when it is sent.
 	for range 2 {
 		testRules.withhold(p, false, true, map[string]int{})
 	}
@@ -185,8 +174,6 @@ func TestWithheldEmailLeavesCodexPrincipal(t *testing.T) {
 	}
 }
 
-// Codex sends some metric points at one timestamp told apart only by the MCP server they
-// name; dropping that attribute would merge them and the backend would keep one (#127).
 func TestWithheldContentKeepsCodexMCPSeriesApart(t *testing.T) {
 	t.Parallel()
 	for _, flags := range [][2]bool{{false, false}, {false, true}, {true, false}} {
@@ -210,8 +197,6 @@ func TestWithheldContentKeepsCodexMCPSeriesApart(t *testing.T) {
 	}
 }
 
-// Codex sends its rollout persistence metrics for 1% of threads, so a missing key fails
-// only the runs that land on a sampled thread.
 func TestWithheldContentKeepsCodexRolloutPersistenceKeys(t *testing.T) {
 	t.Parallel()
 	for _, flags := range [][2]bool{{false, false}, {false, true}, {true, false}} {
@@ -235,7 +220,6 @@ func TestWithheldContentKeepsCodexRolloutPersistenceKeys(t *testing.T) {
 	}
 }
 
-// A number or flag passes under any key, even as a string that is wholly one; anything more is text.
 func TestNumbersAndFlagsPassUnderAnyKey(t *testing.T) {
 	t.Parallel()
 	for v, want := range map[string]bool{"3": true, "-12.5": true, "true": true, "false": true, "0": true,
@@ -252,10 +236,6 @@ func TestNumbersAndFlagsPassUnderAnyKey(t *testing.T) {
 	}
 }
 
-// A tool-content event the policy sends keeps its output whatever the key: Claude's Read
-// tool puts it in `content` on tool.output, which no rule names (#126). Prompt keys in it are
-// still withheld, an unclassified key outside it is still dropped, and with tool content
-// withheld the event goes.
 func TestToolContentEventsKeepTheirOutput(t *testing.T) {
 	traces := func() *part {
 		sp := &tracepb.Span{Name: "tool", Attributes: []*commonpb.KeyValue{kv("content", "span-level text")},
@@ -268,8 +248,6 @@ func TestToolContentEventsKeepTheirOutput(t *testing.T) {
 		return p.msg.(*tracepb.TracesData).ResourceSpans[0].ScopeSpans[0].Spans[0]
 	}
 
-	// Prompts withheld, tool content sent: the Read output stays; its prompt keys and a
-	// span-level `content` do not.
 	p := traces()
 	testRules.withhold(p, false, true, map[string]int{})
 	sp := span(p)
@@ -283,7 +261,6 @@ func TestToolContentEventsKeepTheirOutput(t *testing.T) {
 		t.Fatalf("an unclassified span attribute passed: %v", sp.Attributes)
 	}
 
-	// Tool content withheld: the event goes whole.
 	p = traces()
 	testRules.withhold(p, true, false, map[string]int{})
 	if events := span(p).Events; len(events) != 0 {
@@ -291,9 +268,6 @@ func TestToolContentEventsKeepTheirOutput(t *testing.T) {
 	}
 }
 
-// terma.session.historical is non-content metadata: it leaves intact on both resource and
-// log record attributes under every withholding policy (as boolean true or string "true"),
-// while withheld prompts, replies, tool content, and unclassified text stay off the wire.
 func TestWithheldContentKeepsHistoricalSessionMarker(t *testing.T) {
 	t.Parallel()
 	values := []struct {
@@ -391,10 +365,64 @@ func TestWithheldContentKeepsHistoricalSessionMarker(t *testing.T) {
 	}
 }
 
-// End-to-end through the relay (dress, outbox, queued policy re-filter, upstream delivery):
-// under a restrictive policy, withheld prompt, reply, and tool content stay off the wire while
-// terma.session.historical=true survives on both resource and log record attributes.
-func TestRelayPreservesHistoricalSessionMarkerUnderRestrictivePolicy(t *testing.T) {
+func TestContentFilterPreservesHistoricalSessionMarkerUnderRestrictivePolicy(t *testing.T) {
+	t.Parallel()
+	filter := NewContentFilter(testCapturers)
+	boolTrue := &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}}
+	msg := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
+			kv("service.name", "claude-code"),
+			{Key: semconv.TermaSessionHistoricalKey, Value: proto.CloneOf(boolTrue)},
+			kv("process.command_args", "SECRET-ARGS"),
+			kv("cwd", "/work/SECRET-CWD"),
+		}},
+		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{
+			Body: strValue("SECRET-BODY"),
+			Attributes: []*commonpb.KeyValue{
+				kv("event.name", "user_prompt"),
+				kv("session.id", "A"),
+				{Key: semconv.TermaSessionHistoricalKey, Value: proto.CloneOf(boolTrue)},
+				kv("prompt", "SECRET-PROMPT"),
+				kv("response", "SECRET-REPLY"),
+				kv("gen_ai.tool.call.arguments", "SECRET-TOOL-ARGS"),
+				kv("gen_ai.tool.call.result", "SECRET-TOOL-RESULT"),
+			},
+		}}}},
+	}}}
+	changed, unclassified := filter.FilterLogs(msg, false, false)
+	if changed == 0 {
+		t.Fatal("expected restrictive policy to withhold content")
+	}
+	if len(unclassified) != 0 {
+		t.Fatalf("unexpected unclassified keys: %v", unclassified)
+	}
+	wire, err := proto.Marshal(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(wire), "SECRET-") {
+		t.Fatalf("withheld content survived filter: %q", string(wire))
+	}
+	rl := msg.ResourceLogs[0]
+	rec := rl.ScopeLogs[0].LogRecords[0]
+	checkBoolTrue := func(where string, attrs []*commonpb.KeyValue) {
+		t.Helper()
+		for _, a := range attrs {
+			if a.GetKey() == semconv.TermaSessionHistoricalKey {
+				b, ok := a.GetValue().GetValue().(*commonpb.AnyValue_BoolValue)
+				if !ok || !b.BoolValue {
+					t.Errorf("%s %s = %v, want bool true", where, semconv.TermaSessionHistoricalKey, a.GetValue())
+				}
+				return
+			}
+		}
+		t.Errorf("%s missing %s", where, semconv.TermaSessionHistoricalKey)
+	}
+	checkBoolTrue("resource", rl.Resource.Attributes)
+	checkBoolTrue("log record", rec.Attributes)
+}
+
+func TestRelayStripsHistoricalSessionMarkerOnLiveExports(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
 	f := newFixture()
@@ -445,6 +473,92 @@ func TestRelayPreservesHistoricalSessionMarkerUnderRestrictivePolicy(t *testing.
 	}
 	rl := got.ResourceLogs[0]
 	rec := rl.ScopeLogs[0].LogRecords[0]
+	hasKey := func(attrs []*commonpb.KeyValue, key string) bool {
+		for _, a := range attrs {
+			if a.GetKey() == key {
+				return true
+			}
+		}
+		return false
+	}
+	if hasKey(rl.Resource.Attributes, semconv.TermaSessionHistoricalKey) {
+		t.Errorf("live relay left %s on resource", semconv.TermaSessionHistoricalKey)
+	}
+	if hasKey(rec.Attributes, semconv.TermaSessionHistoricalKey) {
+		t.Errorf("live relay left %s on log record", semconv.TermaSessionHistoricalKey)
+	}
+	for name := range r.Stats().Snapshot().Counters {
+		if strings.Contains(name, semconv.TermaSessionHistoricalKey) {
+			t.Errorf("historical marker counted in relay stats: %s", name)
+		}
+	}
+}
+
+func TestContentFilterTracesPreservesHistoricalAndParentAndRedactsContent(t *testing.T) {
+	t.Parallel()
+	filter := &ContentFilter{rules: testRules}
+	boolTrue := &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}}
+	msg := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
+			kv("service.name", "oh-my-pi"),
+			kv("service.version", "19.0.1"),
+			{Key: semconv.TermaSessionHistoricalKey, Value: proto.CloneOf(boolTrue)},
+			kv(semconv.TermaSessionParentIDKey, "parent-sess-1"),
+			kv("process.command_args", "SECRET-ARGS"),
+			kv("cwd", "/work/SECRET-CWD"),
+		}},
+		ScopeSpans: []*tracepb.ScopeSpans{{
+			Scope: &commonpb.InstrumentationScope{Name: "@oh-my-pi/pi-agent-core"},
+			Spans: []*tracepb.Span{
+				{
+					Name: "chat claude-sonnet-4-6",
+					Attributes: []*commonpb.KeyValue{
+						kv("gen_ai.operation.name", "chat"),
+						kv("gen_ai.conversation.id", "sub-sess-1"),
+						kv("gen_ai.request.model", "claude-sonnet-4-6"),
+						kv("gen_ai.provider.name", "anthropic"),
+						kv("gen_ai.agent.id", "0-explore"),
+						kv("gen_ai.agent.name", "explore"),
+						{Key: semconv.TermaSessionHistoricalKey, Value: proto.CloneOf(boolTrue)},
+						kv("gen_ai.system_instructions", `[{"type":"text","content":"SECRET-SYS"}]`),
+						kv("gen_ai.input.messages", `[{"role":"user","parts":[{"type":"text","content":"SECRET-PROMPT"}]}]`),
+						kv("gen_ai.output.messages", `[{"role":"assistant","parts":[{"type":"text","content":"SECRET-REPLY"}]}]`),
+					},
+				},
+				{
+					Name: "execute_tool read",
+					Attributes: []*commonpb.KeyValue{
+						kv("gen_ai.operation.name", "execute_tool"),
+						kv("gen_ai.conversation.id", "sub-sess-1"),
+						kv("gen_ai.tool.name", "read"),
+						kv("gen_ai.tool.call.id", "call-1"),
+						kv("gen_ai.tool.type", "function"),
+						kv("omp.gen_ai.tool.status", "error"),
+						kv("error.type", "error"),
+						{Key: semconv.TermaSessionHistoricalKey, Value: proto.CloneOf(boolTrue)},
+						kv("gen_ai.tool.call.arguments", `{"path":"SECRET-PATH"}`),
+						kv("gen_ai.tool.call.result", `{"content":[{"type":"text","text":"SECRET-OUTPUT"}]}`),
+					},
+				},
+			},
+		}},
+	}}}
+
+	changed, unclassified := filter.FilterTraces(msg, false, false)
+	if changed == 0 {
+		t.Fatal("expected restrictive policy to withhold trace content")
+	}
+	if len(unclassified) != 0 {
+		t.Fatalf("unexpected unclassified keys: %v", unclassified)
+	}
+	wire, err := proto.Marshal(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(wire), "SECRET-") {
+		t.Fatalf("withheld trace content survived FilterTraces: %q", string(wire))
+	}
+	rs := msg.ResourceSpans[0]
 	checkBoolTrue := func(where string, attrs []*commonpb.KeyValue) {
 		t.Helper()
 		for _, a := range attrs {
@@ -458,11 +572,14 @@ func TestRelayPreservesHistoricalSessionMarkerUnderRestrictivePolicy(t *testing.
 		}
 		t.Errorf("%s missing %s", where, semconv.TermaSessionHistoricalKey)
 	}
-	checkBoolTrue("resource", rl.Resource.Attributes)
-	checkBoolTrue("log record", rec.Attributes)
-	for name := range r.Stats().Snapshot().Counters {
-		if strings.Contains(name, semconv.TermaSessionHistoricalKey) {
-			t.Errorf("historical marker counted in relay stats: %s", name)
+	checkBoolTrue("resource", rs.Resource.Attributes)
+	if got := attr(rs.Resource.Attributes, semconv.TermaSessionParentIDKey); got != "parent-sess-1" {
+		t.Errorf("resource %s = %q, want parent-sess-1", semconv.TermaSessionParentIDKey, got)
+	}
+	for i, sp := range rs.ScopeSpans[0].Spans {
+		checkBoolTrue("span", sp.Attributes)
+		if attr(sp.Attributes, "gen_ai.conversation.id") != "sub-sess-1" {
+			t.Errorf("span %d lost gen_ai.conversation.id", i)
 		}
 	}
 }

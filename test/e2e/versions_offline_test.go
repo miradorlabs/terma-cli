@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// "checked" tests the newest checked build and every release since, the newest few of a
-// burst, and nothing older: a quiet night is the one build, a busy one each new release.
 func TestSinceChecked(t *testing.T) {
 	releases := []string{"0.159.3", "0.160.0", "0.160.1", "0.161.0", "0.162.0", "0.162.1"}
 	for _, c := range []struct {
@@ -33,8 +31,6 @@ func TestSinceChecked(t *testing.T) {
 	}
 }
 
-// The history is the published compat history: a build counts as checked by a pass or a
-// failure, never by checks that were all skipped; without a history "checked" says why.
 func TestCheckedBuildsReadsTheHistory(t *testing.T) {
 	releases := []string{"0.161.0", "0.162.0", "0.162.1"}
 	path := filepath.Join(t.TempDir(), "history.json")
@@ -64,9 +60,6 @@ func TestCheckedBuildsReadsTheHistory(t *testing.T) {
 	}
 }
 
-// What another platform checked says nothing of this one: the Linux machine job tests the
-// newest release every night, and starting the macOS job from it would skip the releases
-// between.
 func TestCheckedBuildsAreThisPlatforms(t *testing.T) {
 	releases := []string{"0.161.0", "0.162.0", "0.162.1", "0.163.0"}
 	path := filepath.Join(t.TempDir(), "history.json")
@@ -85,8 +78,6 @@ func TestCheckedBuildsAreThisPlatforms(t *testing.T) {
 	}
 }
 
-// resolve with "checked": the builds it picks, each once beside the installed one, and the
-// last three, with a note saying why, where the history says nothing.
 func TestResolveChecked(t *testing.T) {
 	releases := []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"}
 	list := func() ([]string, error) { return releases, nil }
@@ -136,7 +127,6 @@ func countOf(vs []string, v string) int {
 	return n
 }
 
-// TERMA_E2E_ONLY runs the harnesses it names and skips the rest; unset, it skips none.
 func TestSkipUnlessSelected(t *testing.T) {
 	unrestricted(t)
 	for _, tc := range []struct {
@@ -147,7 +137,7 @@ func TestSkipUnlessSelected(t *testing.T) {
 		{"claude,codex", "codex", false},
 		{"claude, codex", "codex", false},
 		{"claude,codex", "gemini", true},
-		{"claude", "claude-desktop", false}, // its checks run Claude Code's builds
+		{"claude", "claude-desktop", false},
 		{"codex", "claude-desktop", true},
 	} {
 		t.Setenv("TERMA_E2E_ONLY", tc.only)
@@ -162,8 +152,6 @@ func TestSkipUnlessSelected(t *testing.T) {
 	}
 }
 
-// A run limited to one harness fetches no build of another for that one's own scenarios, but
-// does for a scenario of its own harness that drives the other (T3 runs Codex).
 func TestResolveForAnotherHarnessScenario(t *testing.T) {
 	unrestricted(t)
 	t.Setenv("TERMA_E2E_ONLY", "t3")
@@ -187,8 +175,6 @@ func TestResolveForAnotherHarnessScenario(t *testing.T) {
 	}
 }
 
-// A vendor's package is installed without the run's credentials: its install scripts run as soon
-// as the release is out.
 func TestInstallEnvHoldsNoCredential(t *testing.T) {
 	credentials := []string{"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "TERMA_E2E_CODEX_AUTH"}
 	for _, name := range credentials {
@@ -206,8 +192,6 @@ func TestInstallEnvHoldsNoCredential(t *testing.T) {
 	}
 }
 
-// A capture scenario (a profile or a probe) that failed before it recorded anything of a build
-// still leaves its profile of the build, failed, so the reference publishes the build partial.
 func TestFailedCaptureScenarioOffline(t *testing.T) {
 	for name, capture := range map[string]bool{
 		"TestClaudeProfile": true, "TestClaudeProfileFiles": true, "TestCodexProbeHooks": true,

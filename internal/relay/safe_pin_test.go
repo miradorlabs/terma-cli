@@ -8,8 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 )
 
-// pinnedSafeKeys and pinnedSafePrefixes are every key that may leave a machine with content
-// withheld; written by hand, so widening them is a reviewed edit.
 var pinnedSafeKeys = []string{
 	"access_kind", "actual_store", "agent.name", "agent.source", "agent_id", "agent_name", "agent_type",
 	"api.path", "app.entrypoint", "app.version", "app_server.api_version", "app_server.client_name",
@@ -22,8 +20,8 @@ var pinnedSafeKeys = []string{
 	"cache_read_tokens", "cache_write_token_count", "cached_token_count", "call_id", "cancellation_category",
 	"catalog_surface", "client.version", "client_identifier", "client_request_id", "code.file.path", "code.line.number",
 	"code.module.name", "codex.op", "codex.request.reasoning_effort", "codex.tool.phase",
-	"codex.turn.phase", "codex.turn.reasoning_effort", "command_category", "conversation.id",
-	"core_tools_enabled", "cost_usd", "cost_usd_micros", "credential_kind", "decision",
+	"codex.turn.phase", "codex.turn.reasoning_effort", "command_category", "config.legacy_multi_agent_disabled_sources", "conversation.id",
+	"core_tools_enabled", "cost_usd", "cost_usd_micros", "credential_kind", "critical_path_status", "decision",
 	"decision_model", "decision_source", "dsh.purpose", "dsh.turn", "duration_ms", "effort",
 	"embedding_model", "enabled_via", "encoding", "end_time", "endpoint",
 	"enduser.pseudo.id", "env",
@@ -56,7 +54,7 @@ var pinnedSafeKeys = []string{
 	"github.copilot.tool.parameters.mcp_server_name", "github.copilot.tool.parameters.mcp_tool_name",
 	"github.copilot.turn_count", "github.copilot.turn_id",
 	"github.copilot.user.message.interaction_id", "github.copilot.user.message.source",
-	"github.copilot.user.message.turn_id", "grok_code.release_line", "grok_code.schema.version", "handler_type", "hermes.turn_id",
+	"github.copilot.user.message.turn_id", "grok_code.release_line", "grok_code.schema.version", "guardian_context_mode", "handler_type", "hermes.turn_id",
 	"hook.command_outcome", "hook.display_order", "hook.event_name", "hook.execution_mode",
 	"hook.handler_type", "hook.scope", "hook.source", "hook.timeout_sec", "hook_event",
 	"hook_event_name", "hook_matcher", "hook_name", "hook_source", "hook_type", "host.arch",
@@ -71,14 +69,18 @@ var pinnedSafeKeys = []string{
 	"omp.agent.cost.unavailable_reasons", "omp.agent.coverage.models_used", "omp.agent.coverage.providers_used", "omp.agent.coverage.tools_available", "omp.agent.coverage.tools_invoked", "omp.agent.coverage.tools_unused",
 	"omp.gen_ai.agent.id", "omp.gen_ai.agent.name", "omp.gen_ai.agent.tools.available", "omp.gen_ai.agent.tools.invoked", "omp.gen_ai.agent.tools.unused", "omp.gen_ai.gateway.call_id",
 	"omp.gen_ai.gateway.endpoint", "omp.gen_ai.gateway.name", "omp.gen_ai.handoff.to_agent.id", "omp.gen_ai.handoff.to_agent.name", "omp.gen_ai.judgment.purpose", "omp.gen_ai.oneshot.kind", "omp.gen_ai.request.available_tools", "omp.gen_ai.request.reasoning.effort", "omp.gen_ai.tool.status", "omp.tool.status",
-	"opencode.agent",
-	"opencode.message.id", "opencode.parent_message.id", "opencode.project.id",
+	"opencode.agent", "opencode.call.id", "opencode.call.kind", "opencode.compaction.reason",
+	"opencode.mcp.server", "opencode.mcp.tool",
+	"opencode.message.id", "opencode.parent_message.id", "opencode.parent_session.id", "opencode.project.id",
+	"opencode.tool.denial", "opencode.tool.status", "opencode.tool.subagent_session.id",
 	"opencode.version", "operation", "organization.id",
 	"originator", "os", "os.type", "os.version", "os_arch", "os_platform", "os_release",
 	"os_version", "outcome", "output_format", "output_token_count", "output_tokens",
 	"output_truncated", "parent.source", "permission_mode", "phase", "phases",
+	"pi.call.id", "pi.call.kind", "pi.compaction.reason", "pi.entry.id", "pi.mcp.server", "pi.mcp.tool", "pi.mode",
+	"pi.parent_session.id", "pi.session.forked_from.id", "pi.thinking_level", "pi.tool.outcome", "pi.turn.id", "pi.version",
 	"plugin.name", "plugin.scope",
-	"plugin_id_hash", "process.command", "process.executable.name", "process.executable.path",
+	"plugin_id_hash", "probe_review", "process.command", "process.executable.name", "process.executable.path",
 	"process.exit.code",
 	"process.owner", "process.pid", "process.runtime.description", "process.runtime.name",
 	"process.runtime.version", "product_sku", "programming_language", "prompt.id",
@@ -129,7 +131,6 @@ type capturer shape.CaptureRules
 
 func (c capturer) CaptureRules() shape.CaptureRules { return shape.CaptureRules(c) }
 
-// A key one agent declares safe and another content is content, whichever registers first.
 func TestContentOutranksSafeAcrossAgents(t *testing.T) {
 	t.Parallel()
 	safe := capturer{SafeKeys: []string{"x.detail"}, SafePrefixes: []string{"y."}}

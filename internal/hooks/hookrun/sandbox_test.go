@@ -21,18 +21,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// Two people's accounts, as their sign-ins name them.
 const personA, personB = "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"
 
-// gitStore is p's session store, its manifests named for account.
 func gitStore(p *pushRepo, account string) *session.Store {
 	s := session.Open(filepath.Join(p.root, ".git", project.GitStoreDir))
 	s.Bind(account)
 	return s
 }
 
-// sandboxedHook is a git hook in an agent's sandbox: it can't read the sign-in, and neither
-// its spool nor its state directory takes a write, so whatever it keeps is parked.
 func sandboxedHook(t *testing.T, p *pushRepo) Env {
 	t.Helper()
 	dir, state := t.TempDir(), t.TempDir()
@@ -46,8 +42,6 @@ func sandboxedHook(t *testing.T, p *pushRepo) Env {
 		Account: sendas.AccountUnreadable, AwaitPush: func(string) {}}
 }
 
-// readOnly makes dirs refuse a write, as an agent's sandbox does, until the test ends; it
-// skips the test where a directory's mode can't (modeIgnored).
 func readOnly(t *testing.T, dirs ...string) {
 	t.Helper()
 	if why := modeIgnored(); why != "" {
@@ -56,8 +50,6 @@ func readOnly(t *testing.T, dirs ...string) {
 	chmodReadOnly(t, dirs...)
 }
 
-// chmodReadOnly sets dirs' mode to refuse a write until the test ends, where the mode is
-// kept (modeIgnored).
 func chmodReadOnly(t *testing.T, dirs ...string) {
 	t.Helper()
 	for _, d := range dirs {
@@ -68,9 +60,6 @@ func chmodReadOnly(t *testing.T, dirs ...string) {
 	}
 }
 
-// modeIgnored is why a directory whose mode forbids a write takes one anyway here, or ""
-// where the mode is kept. Where it is ignored, a sandboxed hook would write its state
-// directory and spool as any other hook does, and the sandbox's path would go untested.
 func modeIgnored() string {
 	switch {
 	case runtime.GOOS == "windows":
@@ -81,7 +70,6 @@ func modeIgnored() string {
 	return ""
 }
 
-// signedIn is a hook outside the sandbox signed in as account, whose AwaitPush reports at once.
 func signedIn(t *testing.T, p *pushRepo, account string) (Env, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -95,8 +83,6 @@ func signedIn(t *testing.T, p *pushRepo, account string) (Env, string) {
 	return env, dir
 }
 
-// commit commits files, each written anew, stamped with sessions (claude-code's), and runs
-// post-commit under env. It returns the commit.
 func commit(t *testing.T, p *pushRepo, env Env, files []string, sessions ...string) string {
 	t.Helper()
 	msg := "work\n\n"
@@ -115,7 +101,6 @@ func commit(t *testing.T, p *pushRepo, env Env, files []string, sessions ...stri
 	return p.sha("HEAD")
 }
 
-// prePush runs pre-push under env for main pushed up to sha.
 func prePush(t *testing.T, p *pushRepo, env Env, sha string) {
 	t.Helper()
 	env.Args = []string{"backup", p.remote}
@@ -125,8 +110,6 @@ func prePush(t *testing.T, p *pushRepo, env Env, sha string) {
 	}
 }
 
-// lanes is the lane each queued event is in, by its name and the commit it records, or for a
-// push the commits it pushed.
 func lanes(t *testing.T, sp *spool.Spool) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -153,9 +136,6 @@ func lossesIn(t *testing.T, dir string) map[string]int {
 	return l.Counts
 }
 
-// Two people's sessions in one repository: what a sandboxed git hook records of A's session
-// is A's, of B's is B's, whoever unparks it, and a commit or push of both is no one's: lost,
-// and counted ambiguous_push once the next hook outside the sandbox takes the counts in.
 func TestASandboxedRecordIsInItsSessionsLane(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -173,7 +153,6 @@ func TestASandboxedRecordIsInItsSessionsLane(t *testing.T) {
 	both := commit(t, p, sandboxed, []string{"both-a.go", "both-b.go"}, "sess-a", "sess-b")
 	prePush(t, p, sandboxed, both)
 
-	// Someone else entirely unparks it all.
 	outside, dir := signedIn(t, p, "cccccccccccccccc")
 	if _, err := outside.Repo(context.Background()); err != nil {
 		t.Fatal(err)
@@ -197,9 +176,6 @@ func TestASandboxedRecordIsInItsSessionsLane(t *testing.T) {
 	}
 }
 
-// Outside a sandbox a git hook's record is its own sign-in's, its collector's, and kept only
-// if no session it is of is another person's: a commit of A's session under A is A's, one of
-// B's or of both under A is lost. A session whose manifest names no one does not object.
 func TestARecordIsItsHooksOnlyWhereItsSessionsAgree(t *testing.T) {
 	p := newPushRepo(t)
 	if err := gitStore(p, personA).Touch(session.Session{ID: "sess-a", Tool: "claude-code"}, []string{"a.go", "both-a.go"}, time.Now()); err != nil {
@@ -225,9 +201,6 @@ func TestARecordIsItsHooksOnlyWhereItsSessionsAgree(t *testing.T) {
 	}
 }
 
-// A manifest with no account, as one written signed out has, gives a sandboxed record no lane:
-// it is lost, and counted, never put in the lane of whoever is signed in now, and a write
-// under someone's sign-in since never gives the manifest one.
 func TestAManifestWithNoAccountGivesNoLane(t *testing.T) {
 	p := newPushRepo(t)
 	sess := session.Session{ID: "sess-old", Tool: "claude-code"}
@@ -254,8 +227,6 @@ func TestAManifestWithNoAccountGivesNoLane(t *testing.T) {
 	}
 }
 
-// A sign-in switch mid-session leaves the session its first account's: B's hook records
-// nothing of A's session and spools nothing of it, but counts its event account_conflict.
 func TestASignInSwitchNeverRetagsASession(t *testing.T) {
 	p := newPushRepo(t)
 	sess := session.Session{ID: "sess-a", Tool: "claude-code"}
@@ -283,9 +254,6 @@ func TestASignInSwitchNeverRetagsASession(t *testing.T) {
 	}
 }
 
-// A parked event that names no lane is dropped as it is unparked, never queued: this
-// version parks none, and no sign-in may send one. What an older terma parked, under its
-// own names, is never read.
 func TestAnUntaggedParkedEventIsDropped(t *testing.T) {
 	p := newPushRepo(t)
 	parking := session.Open(filepath.Join(p.root, ".git", project.GitStoreDir))
@@ -313,16 +281,12 @@ func TestAnUntaggedParkedEventIsDropped(t *testing.T) {
 	}
 }
 
-// What a sandboxed hook lost is counted where it can write, and the next hook outside the
-// sandbox moves the counts into the spool's: once, however many hooks follow, and once even
-// when a move is retried after it wrote its copy.
 func TestSandboxedLossesAreCountedOnce(t *testing.T) {
 	p := newPushRepo(t)
 	sandboxed := sandboxedHook(t, p)
 	commit(t, p, sandboxed, []string{"x.go"}, "sess-unknown")
 	commit(t, p, sandboxed, []string{"y.go"}, "sess-unknown")
 	parking := session.Open(filepath.Join(p.root, ".git", project.GitStoreDir))
-	// A move that copied, then crashed before removing what it copied.
 	outside, dir := signedIn(t, p, personA)
 	if err := parking.Take(parkedLosses, func(path, id string) error {
 		data, err := os.ReadFile(path)
@@ -350,8 +314,6 @@ func TestSandboxedLossesAreCountedOnce(t *testing.T) {
 	}
 }
 
-// Signed out is signed out in a sandbox too: a sandboxed hook that reads no sign-in at all
-// loses its commit and push, counted signed_out, never putting them in its session's lane.
 func TestASignedOutSandboxedHookTakesNoSessionsLane(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -375,9 +337,6 @@ func TestASignedOutSandboxedHookTakesNoSessionsLane(t *testing.T) {
 	}
 }
 
-// B's hook that reads A's session as no one's, before A's hook claims it, is refused by the
-// write: whichever path records and reports, nothing of it is spooled under B, and the event
-// is counted account_conflict once.
 func TestAClaimBetweenTheCheckAndTheWriteDecides(t *testing.T) {
 	for _, path := range []struct {
 		name string
@@ -417,9 +376,6 @@ func TestAClaimBetweenTheCheckAndTheWriteDecides(t *testing.T) {
 	}
 }
 
-// A's hook claims a session in a delta, while another writer holds the store, after B's hook
-// read it as no one's: B's write, missing the lock too, is refused, so nothing of it is
-// spooled under B, and the event is counted account_conflict (PR #152, comment 7101173452).
 func TestADeltaClaimDecidesAnUnlockedWrite(t *testing.T) {
 	p := newPushRepo(t)
 	sess := session.Session{ID: "sess-a", Tool: "claude-code"}
@@ -449,8 +405,6 @@ func TestADeltaClaimDecidesAnUnlockedWrite(t *testing.T) {
 	if l := lossesIn(t, dir); l[sendas.LostAccountConflict] != 1 || len(l) != 1 {
 		t.Errorf("losses = %v; want B's touch counted account_conflict", l)
 	}
-	// A subsequent hook of B, with A's delta-only session already claimed and the lock still
-	// busy, is refused too.
 	asB.afterOwns = nil
 	asB.Touch(r, sess, "Edit", []string{"b2.go"}, nil)
 	if evs := hookruntest.Spooled(t, asB.Spool); len(evs) != 0 {
@@ -465,9 +419,6 @@ func TestADeltaClaimDecidesAnUnlockedWrite(t *testing.T) {
 	}
 }
 
-// A session whose manifest can't be read has an owner no one can check: neither another
-// account's hook nor the owning account's spools anything of it, and both count the event
-// account_conflict.
 func TestAnUnreadableManifestIsNoOnesToReport(t *testing.T) {
 	for _, account := range []string{personB, personA} {
 		t.Run(account, func(t *testing.T) {
@@ -493,9 +444,6 @@ func TestAnUnreadableManifestIsNoOnesToReport(t *testing.T) {
 	}
 }
 
-// A hook outside any sandbox whose sign-in can't be read loses its records even when their
-// loss can't be counted: its spool takes a write, so it is no sandbox's, and its records
-// never take their sessions' lane.
 func TestAnUncountedLossIsNoSandbox(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -504,7 +452,6 @@ func TestAnUncountedLossIsNoSandbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	unreadable, dir := signedIn(t, p, sendas.AccountUnreadable)
-	// The spool's losses can't be written, though its queue can ("losses" is spool's lossesDir).
 	losses := filepath.Join(dir, "losses")
 	if err := os.Mkdir(losses, 0o700); err != nil {
 		t.Fatal(err)
@@ -516,9 +463,6 @@ func TestAnUncountedLossIsNoSandbox(t *testing.T) {
 	}
 }
 
-// A push past the cap on the commits its report lists is still in one lane only if every
-// commit's session agrees: B's session in a commit past the cap keeps A's push of it from
-// A's lane, and it is lost, counted ambiguous_push.
 func TestAPushPastTheCapIsInALaneOnlyIfEveryCommitAgrees(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -528,7 +472,6 @@ func TestAPushPastTheCapIsInALaneOnlyIfEveryCommitAgrees(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The oldest commit, past the cap, is B's session's; the newest MaxPushCommits are A's.
 	var stream strings.Builder
 	for i := range MaxPushCommits + 1 {
 		sess := "sess-a"
@@ -558,9 +501,6 @@ func TestAPushPastTheCapIsInALaneOnlyIfEveryCommitAgrees(t *testing.T) {
 	}
 }
 
-// A push whose history walk stops at its bound has commits no one read, whose sessions may
-// be anyone's: it is lost, counted ambiguous_push. One whose walk reached every commit is in
-// its sessions' lane.
 func TestAPushPastTheWalkIsInNoLane(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -589,7 +529,6 @@ func TestAPushPastTheWalkIsInNoLane(t *testing.T) {
 	}
 }
 
-// tearManifest overwrites the manifest of session id in p's session store with a torn write.
 func tearManifest(t *testing.T, p *pushRepo, id string) {
 	t.Helper()
 	var manifest string
@@ -607,8 +546,6 @@ func tearManifest(t *testing.T, p *pushRepo, id string) {
 	}
 }
 
-// A commit and a push of a session whose manifest can't be read may be anyone's: B's git
-// hooks keep neither in B's lane, and count both ambiguous_push.
 func TestARecordOfAnUnreadableManifestIsInNoLane(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -627,8 +564,6 @@ func TestARecordOfAnUnreadableManifestIsInNoLane(t *testing.T) {
 	}
 }
 
-// A record of a session whose manifest can't be read is in no lane, whoever collects it:
-// a hook that read its sign-in, or a sandboxed one that goes by its sessions alone.
 func TestAnUnreadableManifestGivesARecordNoLane(t *testing.T) {
 	for _, own := range []spool.Lane{{Account: personB}, {Lost: sendas.LostUnreadable}} {
 		for _, accounts := range [][]string{{sendas.AccountUnreadable}, {personB, sendas.AccountUnreadable}} {
@@ -639,8 +574,6 @@ func TestAnUnreadableManifestGivesARecordNoLane(t *testing.T) {
 	}
 }
 
-// A manifest that becomes unreadable after owns read it refuses the write that waits on the
-// store's lock, so nothing of it is spooled, and the event is counted account_conflict.
 func TestAnUnreadableManifestRefusesAnUnlockedWrite(t *testing.T) {
 	p := newPushRepo(t)
 	sess := session.Session{ID: "sess-b", Tool: "claude-code"}
@@ -669,8 +602,6 @@ func TestAnUnreadableManifestRefusesAnUnlockedWrite(t *testing.T) {
 	}
 }
 
-// A tool call a hook first expects, then reports, is one event: lost to a conflict, it is
-// counted once.
 func TestAConflictIsCountedOncePerEvent(t *testing.T) {
 	p := newPushRepo(t)
 	sess := session.Session{ID: "sess-a", Tool: "codex"}
@@ -689,8 +620,6 @@ func TestAConflictIsCountedOncePerEvent(t *testing.T) {
 	}
 }
 
-// A session stamped with no agent has no manifest to name an account, in a push as in a
-// commit: a sandboxed push of it with A's session is no one's.
 func TestASandboxedPushOfASessionWithNoAgentIsNoOnes(t *testing.T) {
 	defer func(f func() int) { gitPushPID = f }(gitPushPID)
 	gitPushPID = func() int { return 0 }
@@ -713,8 +642,6 @@ func TestASandboxedPushOfASessionWithNoAgentIsNoOnes(t *testing.T) {
 	}
 }
 
-// Another person's session sends nothing whichever checkout its paths are in: B's touch of
-// A's session, of a file in a linked worktree alone, is counted lost, not reported under B.
 func TestATouchOfAnotherPersonsSessionInASiblingSendsNothing(t *testing.T) {
 	p := newPushRepo(t)
 	wt := filepath.Join(t.TempDir(), "wt")

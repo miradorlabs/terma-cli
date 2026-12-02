@@ -21,12 +21,9 @@ const (
 	relayToken    = "relay-token-0123456789abcdef"
 )
 
-// otelVars are every variable a conflict rule reads, cleared for a test.
 var otelVars = append([]string{envLogsEndpoint, envLogsExporter, envExternalOTel, envLogsProtocol, envCompression,
 	envMetricsExporter, envMetricsEndpoint, harness.EnvOTLPEndpoint, harness.EnvOTLPProtocol, sandboxEnv}, contentSwitches...)
 
-// sandbox is a scratch home with grok's home in it, no OTEL_* of the developer's, and on the
-// PATH a grok that prints version (none at all when version is empty). It returns grok's home.
 func sandbox(t *testing.T, version string) string {
 	t.Helper()
 	home := t.TempDir()
@@ -80,7 +77,6 @@ func readConfig(t *testing.T, path string) (string, map[string]any) {
 	return string(data), table
 }
 
-// installHooks writes terma's hooks file as setup's hooks step does, for this test binary.
 func installHooks(t *testing.T) {
 	t.Helper()
 	path, err := Agent{}.UserHooksPath()
@@ -111,9 +107,6 @@ default = "grok-4.7"
 base_url = "http://127.0.0.1:9/v1" # a local model
 `
 
-// Connect writes the eight keys and nothing else, keeps the developer's comments, tables and
-// keys, and makes the file private; Disconnect brings an untouched file back byte for byte,
-// mode included.
 func TestConnectAndDisconnectRoundTrip(t *testing.T) {
 	grokDir := sandbox(t, "")
 	path := writeConfig(t, grokDir, developerConfig, 0o644)
@@ -180,7 +173,6 @@ func TestConnectAndDisconnectRoundTrip(t *testing.T) {
 	}
 }
 
-// With no config.toml, setup creates one holding the eight keys, and teardown removes it.
 func TestConnectCreatesAndRemovesTheFile(t *testing.T) {
 	grokDir := sandbox(t, "")
 	a := Agent{ConfigDir: t.TempDir()}
@@ -199,8 +191,6 @@ func TestConnectCreatesAndRemovesTheFile(t *testing.T) {
 	}
 }
 
-// Keys the developer set before are journaled and put back as they were; a key changed since
-// setup is the developer's, left as it is and named.
 func TestDisconnectRestoresEarlierValuesAndSkipsChangedOnes(t *testing.T) {
 	grokDir := sandbox(t, "")
 	path := writeConfig(t, grokDir, "[telemetry]\notel_enabled = false\notel_log_tool_content = false\notel_endpoint = \"http://collector:4318\"\n", 0o600)
@@ -228,9 +218,6 @@ func TestDisconnectRestoresEarlierValuesAndSkipsChangedOnes(t *testing.T) {
 	}
 }
 
-// grok rewrites config.toml in its own form when it saves a setting: every key kept, every
-// comment gone. Terma marks nothing with comments, so the file still reads as connected;
-// one key changed or gone reads as drift.
 func TestStatusReadsTheKeysByValue(t *testing.T) {
 	grokDir := sandbox(t, "")
 	path := writeConfig(t, grokDir, developerConfig, 0o600)
@@ -276,9 +263,6 @@ func TestStatusReadsTheKeysByValue(t *testing.T) {
 	}
 }
 
-// Each shell variable that would send grok's logs elsewhere, switch them off or break them,
-// and a metrics exporter that would reach the relay, blocks; a content switch turned off is
-// advisory; the generic endpoint and protocol are no conflict, nor the relay's own logs URL.
 func TestConflicts(t *testing.T) {
 	relayLogs := relayEndpoint + "/" + relayToken + "/v1/logs"
 	for _, c := range []struct {
@@ -331,8 +315,6 @@ func TestConflicts(t *testing.T) {
 	}
 }
 
-// A blocking conflict stops setup before it writes anything: no config.toml, no journal,
-// and the error names the variable. An advisory one does not.
 func TestConfigureRelayRefusesABlockingConflictFirst(t *testing.T) {
 	for key, value := range map[string]string{
 		envLogsEndpoint: "http://collector:4318/v1/logs", envLogsExporter: "none", envExternalOTel: "0",
@@ -347,7 +329,7 @@ func TestConfigureRelayRefusesABlockingConflictFirst(t *testing.T) {
 			terma := t.TempDir()
 			_, err := Agent{ConfigDir: terma}.ConfigureRelay(context.Background(), relayConfig())
 			if err == nil || !strings.Contains(err.Error(), key) || strings.Contains(err.Error(), displayName) {
-				t.Fatalf("configure: %v", err) // setup names the agent itself
+				t.Fatalf("configure: %v", err)
 			}
 			if _, err := os.Stat(grokDir); !os.IsNotExist(err) {
 				t.Errorf("grok's home was written: %v", err)
@@ -370,7 +352,6 @@ func TestConfigureRelayRefusesABlockingConflictFirst(t *testing.T) {
 	})
 }
 
-// A grok before 1.0.92 is not offered, and setup writes neither its export nor its hooks.
 func TestAnOldGrokIsRefused(t *testing.T) {
 	grokDir := sandbox(t, "1.0.91")
 	a := Agent{ConfigDir: t.TempDir()}
@@ -394,8 +375,6 @@ func TestAnOldGrokIsRefused(t *testing.T) {
 	}
 }
 
-// Pointed is the eight keys at this relay, terma's current hooks file and no blocking
-// conflict. A sandbox is a warning only: the export still reaches the relay.
 func TestRelayPointed(t *testing.T) {
 	sandbox(t, "1.0.92")
 	a := Agent{ConfigDir: t.TempDir()}
@@ -434,7 +413,6 @@ func TestRelayPointed(t *testing.T) {
 		t.Error("the sandbox switched off still warns")
 	}
 
-	// A content switch turned off in the shell is a warning too: the export still arrives.
 	t.Setenv("OTEL_LOG_TOOL_CONTENT", "0")
 	if pointed, _ := a.RelayPointed("127.0.0.1:43180"); !pointed {
 		t.Error("a content switch turned off made the export read as not pointed")
@@ -459,7 +437,6 @@ func TestRelayPointed(t *testing.T) {
 	}
 	t.Setenv(envLogsExporter, "")
 
-	// A conflict in grok's own config is fixed there, not in the shell.
 	text := strings.Replace(readFile(t, path), "[telemetry]\n", "[telemetry]\notel_metrics_exporter = \"otlp\"\notel_endpoint = \"http://127.0.0.1:43180\"\n", 1)
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
@@ -478,7 +455,6 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// The hook processes grok starts carry GROK_HOOK_EVENT; the commands its tools run do not.
 func TestStartedHook(t *testing.T) {
 	t.Parallel()
 	env := map[string]string{"GROK_SESSION_ID": "s"}

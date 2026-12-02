@@ -16,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// filesUnder is every file under dir, with its contents.
 func filesUnder(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
@@ -30,13 +29,10 @@ func filesUnder(t *testing.T, dir string) map[string]string {
 	return files
 }
 
-// What a relay holds lives in memory alone: nothing unclaimed reaches the disk while it
-// waits, a claim still sends it on through the outbox, and a stopping relay drops and
-// counts the rest, so the next relay on the same directory has none of it.
 func TestRelayHoldsInMemoryOnly(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
-	u.status = http.StatusServiceUnavailable // so the claimed part stays in the outbox to be seen
+	u.status = http.StatusServiceUnavailable
 	f := newFixture()
 	dir := t.TempDir()
 	opts := Options{Dir: dir, Token: token, Hold: time.Minute, Lookup: f.lookup, Now: f.clock, Grace: 50 * time.Millisecond,
@@ -80,7 +76,6 @@ func TestRelayHoldsInMemoryOnly(t *testing.T) {
 	}
 }
 
-// postBench posts body to h's /v1/logs for each benchmark iteration.
 func postBench(b *testing.B, h http.Handler, body []byte) {
 	for b.Loop() {
 		req := httptest.NewRequest(http.MethodPost, "/v1/logs", bytes.NewReader(body))
@@ -90,7 +85,6 @@ func postBench(b *testing.B, h http.Handler, body []byte) {
 	}
 }
 
-// BenchmarkRelayHeldExport is one export of an unclaimed session, which the relay holds.
 func BenchmarkRelayHeldExport(b *testing.B) {
 	f := newFixture()
 	r := newRelay(Options{Dir: b.TempDir(), Token: token, Lookup: f.lookup})
@@ -99,8 +93,6 @@ func BenchmarkRelayHeldExport(b *testing.B) {
 	postBench(b, r.Handler(), body)
 }
 
-// BenchmarkRelayNotCollectedExport is BenchmarkRelayHeldExport's export from a session a
-// hook marked not collected, which the relay drops on arrival.
 func BenchmarkRelayNotCollectedExport(b *testing.B) {
 	f := newFixture()
 	f.claim("P", marked(f.now))

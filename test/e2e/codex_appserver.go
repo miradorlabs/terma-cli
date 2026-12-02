@@ -21,14 +21,6 @@ import (
 	"time"
 )
 
-// Codex Desktop, the IDE extension and — since 0.157, by default — the interactive TUI
-// run their threads in `codex app-server`, one process serving every workspace: it
-// spawns the hooks and exports all the telemetry. AppServer drives one over stdio
-// JSON-RPC the way Desktop does: initialize with a client name, then thread/start (or
-// thread/resume) with a cwd and turn/start, waiting for turn/completed. Verified against the 0.159 schema
-// (`codex app-server generate-json-schema`).
-
-// AppServer is a running `codex app-server` and its JSON-RPC client.
 type AppServer struct {
 	t      *testing.T
 	cmd    *exec.Cmd
@@ -44,17 +36,12 @@ type AppServer struct {
 	once    sync.Once
 }
 
-// StartAppServer starts `codex app-server` in the sandbox against providerURL and
-// introduces itself as client (Desktop names itself "Codex Desktop"; the first client
-// sets the process's originator).
 func (sb *Sandbox) StartAppServer(b Binary, client, providerURL string) *AppServer {
 	t := sb.T
 	t.Helper()
 	sb.prepareCodex(RouteAPIKey)
 	args := append([]string{"app-server", "-c", `cli_auth_credentials_store="file"`, "-c", "features.plugins=false",
 		"-c", "features.remote_plugin=false", "-c", `model_reasoning_effort="low"`}, fixtureCodexArgs(providerURL)...)
-	// fixtureCodexArgs ends with the CLI's sandbox flag, which app-server does not take:
-	// each thread names its sandbox instead.
 	args = args[:len(args)-2]
 	a, err := launchAppServer(t, b.Path, args, sb.Repo, sb.codexEnv(RouteAPIKey), client)
 	if err != nil {
@@ -63,8 +50,6 @@ func (sb *Sandbox) StartAppServer(b Binary, client, providerURL string) *AppServ
 	return a
 }
 
-// launchAppServer starts the app-server the Codex at path runs with args (app-server and its
-// options), in dir with env, and introduces itself as client. It closes with t.
 func launchAppServer(t *testing.T, path string, args []string, dir string, env []string, client string) (*AppServer, error) {
 	t.Helper()
 	a := &AppServer{t: t, results: map[int]map[string]any{}}
@@ -98,7 +83,6 @@ func launchAppServer(t *testing.T, path string, args []string, dir string, env [
 	return a, nil
 }
 
-// PID is the app-server's process: every thread's exporter and hook parent.
 func (a *AppServer) PID() int { return a.cmd.Process.Pid }
 
 func (a *AppServer) send(m map[string]any) error {
@@ -121,8 +105,6 @@ func (a *AppServer) read(r io.Reader) {
 		method, _ := m["method"].(string)
 		switch {
 		case hasID && method != "":
-			// A request of the server's (an approval): these threads never ask, and a
-			// refusal is the safe answer if one does.
 			_ = a.send(map[string]any{"jsonrpc": "2.0", "id": m["id"], "result": map[string]any{"decision": "decline"}})
 		case hasID:
 			a.mu.Lock()
@@ -142,7 +124,6 @@ func (a *AppServer) read(r io.Reader) {
 	a.mu.Unlock()
 }
 
-// wait blocks until ok holds (checked under the lock) or the timeout passes.
 func (a *AppServer) wait(timeout time.Duration, ok func() bool) bool {
 	deadline := time.Now().Add(timeout)
 	timer := time.AfterFunc(timeout, func() {
@@ -171,7 +152,6 @@ func (a *AppServer) call(method string, params any) map[string]any {
 	return r
 }
 
-// tryCall is call, its failure returned.
 func (a *AppServer) tryCall(method string, params any) (map[string]any, error) {
 	a.mu.Lock()
 	a.nextID++
@@ -191,9 +171,6 @@ func (a *AppServer) tryCall(method string, params any) (map[string]any, error) {
 	return r, nil
 }
 
-// threadParams are what Desktop sends for a thread in cwd; trustHooks stands in for
-// the developer's approval of the repository's hooks (Settings → Hooks), as
-// --dangerously-bypass-hook-trust does for `codex exec`.
 func threadParams(cwd string, trustHooks bool) map[string]any {
 	p := map[string]any{"cwd": cwd, "approvalPolicy": "never", "sandbox": "workspace-write"}
 	if trustHooks {
@@ -202,8 +179,6 @@ func threadParams(cwd string, trustHooks bool) map[string]any {
 	return p
 }
 
-// ThreadStart starts a thread in cwd and returns its id — the conversation.id its
-// telemetry carries.
 func (a *AppServer) ThreadStart(cwd string, trustHooks bool) string {
 	a.t.Helper()
 	res := a.call("thread/start", threadParams(cwd, trustHooks))
@@ -215,9 +190,6 @@ func (a *AppServer) ThreadStart(cwd string, trustHooks bool) string {
 	return id
 }
 
-// ThreadResume resumes thread in cwd and returns the cwd the thread now runs in. A
-// thread still loaded in the process keeps its own (Codex ignores the cwd), so
-// resuming it somewhere else takes Unload first.
 func (a *AppServer) ThreadResume(thread, cwd string, trustHooks bool) string {
 	a.t.Helper()
 	p := threadParams(cwd, trustHooks)
@@ -230,8 +202,6 @@ func (a *AppServer) ThreadResume(thread, cwd string, trustHooks bool) string {
 	return got
 }
 
-// Unload ends this client's subscription to thread and waits until the process no
-// longer holds it loaded (thread/loaded/list), as when Desktop closes a thread.
 func (a *AppServer) Unload(thread string) {
 	a.t.Helper()
 	a.call("thread/unsubscribe", map[string]any{"threadId": thread})
@@ -246,7 +216,6 @@ func (a *AppServer) Unload(thread string) {
 	a.t.Fatalf("thread %s stayed loaded after thread/unsubscribe", thread)
 }
 
-// Turn runs one turn of thread and waits for it to complete.
 func (a *AppServer) Turn(thread, text string) {
 	a.t.Helper()
 	a.mu.Lock()
@@ -277,7 +246,6 @@ func (a *AppServer) Turn(thread, text string) {
 	}
 }
 
-// Close ends the app-server: stdin closes, and it exits on its own.
 func (a *AppServer) Close() { a.once.Do(a.close) }
 
 func (a *AppServer) close() {
@@ -294,11 +262,6 @@ func (a *AppServer) close() {
 	}
 }
 
-// TrustHooks records the developer's approval of every hook Codex finds for cwd, as
-// Desktop's Settings → Hooks → Review (or the TUI's /hooks) does: the hooks/list key and
-// current hash of each, as [hooks.state."<key>"] trusted_hash in config.toml. An entry
-// `terma setup` already approved is left as it is, and must carry Codex's own hash. It
-// returns how many hooks Codex listed.
 func (a *AppServer) TrustHooks(sb *Sandbox, cwd string) int {
 	a.t.Helper()
 	res := a.call("hooks/list", map[string]any{"cwds": []string{cwd}})
@@ -321,15 +284,11 @@ func (a *AppServer) TrustHooks(sb *Sandbox, cwd string) int {
 	return len(hooks)
 }
 
-// codexListedHook is one hook a hooks/list response lists: its key, Codex's hash of it now,
-// and its trust status ("" where the build reports none).
 type codexListedHook struct {
 	Key, Hash, Status string
 	Managed           bool
 }
 
-// listedHooks are the hooks a hooks/list response lists, wherever they sit in it: an entry
-// with a key and a current hash (HookMetadata).
 func listedHooks(res any) []codexListedHook {
 	var out []codexListedHook
 	var walk func(v any)
@@ -358,20 +317,12 @@ func listedHooks(res any) []codexListedHook {
 	return out
 }
 
-// CodexHookTrust is what trustCodexHooks found and did. A build with hook trust (0.129 on)
-// runs a hook of the developer's only once they have trusted its current hash; `codex exec`
-// before 0.141 does not carry --dangerously-bypass-hook-trust into its threads, so there
-// the hooks have to be trusted indeed.
 type CodexHookTrust struct {
-	// Gated says the build has hook trust: its hooks/list reports each hook's trustStatus.
-	Gated bool
-	// Statuses counts the hooks Codex lists by trust status, once the trust is written.
+	Gated    bool
 	Statuses map[string]int
-	// Err is why the hooks could not be trusted.
-	Err error
+	Err      error
 }
 
-// Trusted reports whether every hook Codex lists runs: it is trusted or managed.
 func (h CodexHookTrust) Trusted() bool {
 	if h.Err != nil {
 		return false
@@ -384,8 +335,6 @@ func (h CodexHookTrust) Trusted() bool {
 	return true
 }
 
-// Probe is the trust as the hooks probe publishes it: "" for a build without hook trust,
-// "trusted" where every hook was trusted, else "untrusted".
 func (h CodexHookTrust) Probe() string {
 	switch {
 	case !h.Gated:
@@ -419,9 +368,6 @@ var (
 	codexTrustNamed = map[string]bool{}
 )
 
-// codexNamesHookTrust reports whether the Codex executable at path names trusted_hash, the
-// field a hook's trust is recorded in: a build without it has no hook trust, and no app-server
-// is started to ask.
 func codexNamesHookTrust(path string) bool {
 	codexTrustMu.Lock()
 	defer codexTrustMu.Unlock()
@@ -434,12 +380,6 @@ func codexNamesHookTrust(path string) bool {
 	return named
 }
 
-// trustCodexHooks trusts every hook sb's Codex finds for its working directory, the way Codex
-// records a developer's review of them (/hooks in the TUI, Settings → Hooks in Desktop): it
-// asks the build's own app-server (hooks/list, with config's -c options, so the hooks feature
-// is on as for the run) for each hook's key and current hash, writes each into config.toml as
-// [hooks.state."<key>"] trusted_hash, and lists them again to see Codex now trusts them.
-// Codex computes the hash; a hook rewritten after this is untrusted again.
 func trustCodexHooks(t *testing.T, sb *Sandbox, config []string) CodexHookTrust {
 	t.Helper()
 	if !codexNamesHookTrust(sb.Codex.Path) {
@@ -452,8 +392,6 @@ func trustCodexHooks(t *testing.T, sb *Sandbox, config []string) CodexHookTrust 
 			i++
 		}
 	}
-	// What the app-server makes of CODEX_HOME on its way (its databases, installation id,
-	// bundled skills) goes with it: the run finds the home as it would have, the trust aside.
 	before := pathsUnder(sb.CodexHome)
 	before[sb.CodexHome], before[filepath.Join(sb.CodexHome, "config.toml")] = true, true
 	a, err := launchAppServer(t, sb.Codex.Path, args, sb.workDir(), sb.codexEnv(RouteAPIKey), "terma-e2e")
@@ -506,7 +444,6 @@ func trustCodexHooks(t *testing.T, sb *Sandbox, config []string) CodexHookTrust 
 	return trust
 }
 
-// pathsUnder is every path under root, root's own included.
 func pathsUnder(root string) map[string]bool {
 	out := map[string]bool{}
 	_ = filepath.WalkDir(root, func(p string, _ fs.DirEntry, err error) error {
@@ -518,7 +455,6 @@ func pathsUnder(root string) map[string]bool {
 	return out
 }
 
-// removeAddedPaths removes from root whatever is not in before, a folder new since whole.
 func removeAddedPaths(root string, before map[string]bool) {
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || before[p] {
@@ -532,9 +468,6 @@ func removeAddedPaths(root string, before map[string]bool) {
 	})
 }
 
-// withCodexHookTrust is config with each of hashes' keys trusted at its hash: its
-// [hooks.state."<key>"] table's trusted_hash replaced, the table's other settings (enabled)
-// kept, or a table of its own appended.
 func withCodexHookTrust(config string, hashes map[string]string) string {
 	var out []string
 	done := map[string]bool{}
@@ -574,7 +507,6 @@ func withCodexHookTrust(config string, hashes map[string]string) string {
 	return strings.Join(out, "")
 }
 
-// trustedHashes reads each [hooks.state."<key>"] table's trusted_hash from config text.
 func trustedHashes(config string) map[string]string {
 	out := map[string]string{}
 	key := ""
@@ -596,19 +528,14 @@ func trustedHashes(config string) map[string]string {
 	return out
 }
 
-// CodexDaemon is a sandbox's own app-server daemon, listening where Codex's clients
-// look for one ($CODEX_HOME/app-server-control/app-server-control.sock).
 type CodexDaemon struct {
 	cmd    *exec.Cmd
 	stderr strings.Builder
 	once   sync.Once
 }
 
-// PID is the daemon's process.
 func (d *CodexDaemon) PID() int { return d.cmd.Process.Pid }
 
-// Stop ends the daemon as a service manager would (SIGTERM), so it flushes what its
-// exporters hold, and waits for it.
 func (d *CodexDaemon) Stop() {
 	d.once.Do(func() {
 		_ = d.cmd.Process.Signal(syscall.SIGTERM)
@@ -623,9 +550,6 @@ func (d *CodexDaemon) Stop() {
 	})
 }
 
-// UseCodexConfigFile moves what the tests otherwise pass as -c overrides into the
-// sandbox's config.toml: a TUI given any override runs in-process instead of in the
-// daemon ("remove configuration overrides"), so a daemon-attached TUI needs none.
 func (sb *Sandbox) UseCodexConfigFile(providerURL string) {
 	t := sb.T
 	t.Helper()
@@ -646,17 +570,11 @@ requires_openai_auth = false
 `
 	cfg := filepath.Join(sb.CodexHome, "config.toml")
 	existing, _ := os.ReadFile(cfg)
-	// Top-level keys first: after a [table] they would belong to it.
 	if err := os.WriteFile(cfg, append([]byte(top+"\n"), existing...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// UseShortCodexHome moves the sandbox's CODEX_HOME to a short path. Codex's clients
-// reach the daemon through $CODEX_HOME/app-server-control/app-server-control.sock, and
-// a socket path is bounded (SUN_LEN, 104 bytes on macOS): a test's temporary directory
-// is too long ("path must be shorter than SUN_LEN"). It must run before anything
-// writes Codex's configuration.
 func (sb *Sandbox) UseShortCodexHome() {
 	t := sb.T
 	t.Helper()
@@ -675,9 +593,6 @@ func (sb *Sandbox) UseShortCodexHome() {
 	sb.CodexHome = dir
 }
 
-// StartCodexDaemon runs `codex app-server --listen unix://` for the sandbox's
-// CODEX_HOME — the daemon a TUI attaches to when one is running (Codex 0.157+) — and
-// waits for its control socket.
 func (sb *Sandbox) StartCodexDaemon(b Binary) *CodexDaemon {
 	t := sb.T
 	t.Helper()
@@ -701,9 +616,6 @@ func (sb *Sandbox) StartCodexDaemon(b Binary) *CodexDaemon {
 	return nil
 }
 
-// CodexDaemonTUI runs the interactive TUI in dir with no overrides, so it attaches to
-// the running daemon, for one prompt; it returns once the reply is on screen and the
-// session has had time to title itself.
 func (sb *Sandbox) CodexDaemonTUI(b Binary, dir, prompt string) {
 	t := sb.T
 	t.Helper()
@@ -714,6 +626,6 @@ func (sb *Sandbox) CodexDaemonTUI(b Binary, dir, prompt string) {
 	if _, err := term.Expect(regexp.MustCompile(`TERMA_TELEMETRY_REPLY`), 90*time.Second); err != nil {
 		t.Fatalf("the daemon-attached TUI never replied:\n%s", tail(term.Text(), 3000))
 	}
-	time.Sleep(12 * time.Second) // the title conversation starts after the first reply
+	time.Sleep(12 * time.Second)
 	_ = term.Close("/quit", 8*time.Second)
 }

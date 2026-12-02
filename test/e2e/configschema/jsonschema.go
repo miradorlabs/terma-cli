@@ -7,10 +7,6 @@ import (
 	"strings"
 )
 
-// FromJSONSchema is the options a JSON schema of a configuration file describes (draft 7 or
-// 2020-12): each property, its $ref and allOf resolved, its oneOf and anyOf a union of the
-// kinds and values of their branches, a table of user-named keys (additionalProperties,
-// patternProperties) as "<name>".
 func FromJSONSchema(data []byte) (Options, error) {
 	var root map[string]any
 	if err := json.Unmarshal(data, &root); err != nil {
@@ -22,11 +18,10 @@ func FromJSONSchema(data []byte) (Options, error) {
 
 type jsonReader struct {
 	root  map[string]any
-	stack map[string]bool // the definitions being read, so a recursive one ends
-	depth int             // how deep in properties the schema being read is
+	stack map[string]bool
+	depth int
 }
 
-// def is the schema a local $ref names: #/definitions/X, #/$defs/X, #/components/schemas/X.
 func (r *jsonReader) def(ref string) map[string]any {
 	path, ok := strings.CutPrefix(ref, "#/")
 	if !ok {
@@ -57,11 +52,10 @@ func (r *jsonReader) read(s map[string]any) *node {
 				delete(r.stack, ref)
 			}
 		} else {
-			n.addType("object") // a definition inside itself: say what it is, not again what it holds
+			n.addType("object")
 		}
 	}
 	for _, sub := range list(s["allOf"]) {
-		// The schema's own keywords say more than what it is made of: read them over it.
 		base := r.read(sub)
 		base.merge(n)
 		n = base
@@ -70,7 +64,7 @@ func (r *jsonReader) read(s map[string]any) *node {
 		for _, sub := range list(s[key]) {
 			b := r.read(sub)
 			if len(list(s[key])) > 1 {
-				b.desc = "" // a branch's description is the branch's, not the option's
+				b.desc = ""
 			}
 			b.hasDef = false
 			n.merge(b)
@@ -137,8 +131,6 @@ func (r *jsonReader) read(s map[string]any) *node {
 	return n
 }
 
-// child reads a schema a level down. What is deeper than any path goes is read for what it is,
-// not for what it holds: a large schema's every branch need not be.
 func (r *jsonReader) child(s map[string]any) *node {
 	r.depth++
 	defer func() { r.depth-- }()

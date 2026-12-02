@@ -9,11 +9,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Run releases, drops and delivers held records until ctx is done, then stops every destination.
 func (r *Relay) Run(ctx context.Context) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	// The janitor weighs files by modification time, so it keeps the wall clock, never Options.Now.
 	if r.teams() && r.outbox.dir != "" {
 		r.lossMu.Lock()
 		_, _ = PurgeOldOutbox(r.outbox.dir, time.Now())
@@ -22,13 +20,11 @@ func (r *Relay) Run(ctx context.Context) {
 	r.janitor(time.Now())
 	r.recoverOutbox()
 	lastJanitor := time.Now()
-	// The first beat comes a minute after start, so a restarted relay says so soon.
 	lastBeat := r.opts.Now().Add(min(time.Minute, r.opts.HeartbeatEvery) - r.opts.HeartbeatEvery)
 	beaten := false
 	for {
 		select {
 		case <-ctx.Done():
-			// Claims that landed since the last sweep still count; the rest is dropped.
 			r.sweep()
 			r.dropHeldAtExit()
 			close(r.stopping)
@@ -50,8 +46,6 @@ func (r *Relay) Run(ctx context.Context) {
 				lastJanitor = now
 			}
 			if now := r.opts.Now(); now.Sub(lastBeat) >= r.opts.HeartbeatEvery {
-				// Off the sweep's goroutine, so a slow host cannot hold up the relay; the stop
-				// waits for it like any send.
 				reason := semconv.TermaRelayHeartbeatReasonInterval
 				if !beaten {
 					reason, beaten = semconv.TermaRelayHeartbeatReasonStart, true
@@ -80,9 +74,6 @@ func (r *Relay) janitor(now time.Time) {
 	}
 }
 
-// dropHeldAtExit drops what is still held: it lives in memory only, never on disk. Each
-// drop is named by what held the part (decide's reason), or "claimed" when a claim, or its
-// team's policy, landed too late; a claimed one is lost as lostPolicyTimeout.
 func (r *Relay) dropHeldAtExit() {
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()
@@ -108,7 +99,7 @@ func (r *Relay) dropHeldAtExit() {
 			}
 			r.dropStats(h.p.signal, why+"_at_exit", v.blocker, h.p.records)
 			if r.opts.Logf != nil {
-				c, _ := r.lookup(r.sessionFor(key))
+				c, _ := r.lookup(r.sessionForIn(h.p.idx, key))
 				r.opts.Logf("drop %s_at_exit %s: %d %s from pid %d; claim %q pids %v", why, key, h.p.records, h.p.signal, h.p.pid, c.ProjectID, c.PIDs)
 			}
 		}
@@ -124,7 +115,6 @@ func (r *Relay) dropHeldAtExit() {
 	}
 }
 
-// countQueuedAtExit counts the outbox as queued, not lost: the next relay delivers it.
 func (r *Relay) countQueuedAtExit() {
 	routes, _ := r.outbox.routes()
 	for _, rt := range routes {
@@ -142,23 +132,14 @@ func (r *Relay) countQueuedAtExit() {
 	}
 }
 
-// Holding reports whether any part waits in the hold.
 func (r *Relay) Holding() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.heldN > 0
 }
 
-// Quiesce prepares the relay to stop without losing what it holds in memory: when nothing is
-// held, no export is being read or routed, and none has arrived for quiet, it answers every
-// later export 503, which an exporter sends again, to the next relay, and reports true. What
-// is queued is on disk, so it does not count.
 func (r *Relay) Quiesce(quiet time.Duration) bool { return r.quiesce(quiet, false) }
 
-// QuiesceDroppingPolicyWaits is Quiesce for a relay that may wait no longer for the parts
-// waiting for their team's policy or key, which only it stopping may fix ("restart the
-// relay"), and which steady exports would renew for good: they are dropped at exit, counted
-// as policy_timeout (dropHeldAtExit). Every other held part is still waited for.
 func (r *Relay) QuiesceDroppingPolicyWaits(quiet time.Duration) bool { return r.quiesce(quiet, true) }
 
 func (r *Relay) quiesce(quiet time.Duration, dropPolicyWaits bool) bool {
@@ -188,7 +169,6 @@ func (r *Relay) quiesce(quiet time.Duration, dropPolicyWaits bool) bool {
 	return true
 }
 
-// Idle reports how long the relay has had no export, if it holds and queues nothing.
 func (r *Relay) Idle() (time.Duration, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

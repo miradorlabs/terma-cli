@@ -8,8 +8,6 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 )
 
-// Classify says what withholdAttrs does, key by key, for every key a rule names and for
-// keys none does: the field catalog is only worth what the relay actually does.
 func TestClassifyAgreesWithTheContentPolicy(t *testing.T) {
 	t.Parallel()
 	ru := compose(testCorrelators, testCapturers)
@@ -47,9 +45,6 @@ func TestClassifyAgreesWithTheContentPolicy(t *testing.T) {
 	}
 }
 
-// A resource key is classified as the relay's resource pass treats it, and a span event's
-// key as its event is treated; each verdict names the kinds of value the key keeps with all
-// content withheld, which for an unclassified key differs by where it sits.
 func TestClassifyWhereKeysSit(t *testing.T) {
 	t.Parallel()
 	all := []string{"text", "number", "bool", "list", "map", "bytes"}
@@ -60,19 +55,15 @@ func TestClassifyWhereKeysSit(t *testing.T) {
 	}{
 		{FieldQuery{Site: SiteRecord, Key: "from_mode"}, FieldSafe, all},
 		{FieldQuery{Site: SiteRecord, Key: "prompt"}, FieldPrompt, []string{}},
-		// A number or a flag cannot carry what was said: an unclassified one on a record passes.
 		{FieldQuery{Site: SiteRecord, Key: "a.key.no.rule.names"}, FieldUnclassified, []string{"number", "bool"}},
 		{FieldQuery{Site: SiteResource, Key: "service.name"}, FieldSafe, all},
 		{FieldQuery{Site: SiteResource, Key: "process.command_args"}, FieldPrompt, []string{}},
 		{FieldQuery{Site: SiteResource, Key: "terma.repository.root"}, FieldToolContent, []string{}},
-		// On a resource, an unclassified key goes whatever its value.
 		{FieldQuery{Site: SiteResource, Key: "process.parent_pid"}, FieldUnclassified, []string{}},
-		// Claude's tool.output is a tool-content event: it goes whole, its prompt keys with prompts.
 		{FieldQuery{Site: SiteEvent, Event: "tool.output", Key: "content"}, FieldToolContent, []string{}},
 		{FieldQuery{Site: SiteEvent, Event: "tool.output", Key: "prompt"}, FieldPrompt, []string{}},
 		{FieldQuery{Site: SiteEvent, Event: "tool.output", Key: "tool_name"}, FieldToolContent, []string{}},
 		{FieldQuery{Site: SiteEvent, Event: "exception", Key: "a.custom.key"}, FieldUnclassified, []string{"number", "bool"}},
-		// Codex names its events by source file; a slash in either name is no separator.
 		{FieldQuery{Site: SiteEvent, Event: "event otel/src/tool_result.rs", Key: "auth_mode"}, FieldSafe, all},
 		{FieldQuery{Site: SiteEvent, Event: "exception", Key: "a/b"}, FieldUnclassified, []string{"number", "bool"}},
 	} {
@@ -83,8 +74,6 @@ func TestClassifyWhereKeysSit(t *testing.T) {
 	}
 }
 
-// A process's arguments are what it was asked to do: withheld with prompts on a record as on
-// its resource. A record carrying them used to send them with content withheld.
 func TestProcessArgumentsOnARecordAreWithheld(t *testing.T) {
 	t.Parallel()
 	ru := compose(testCorrelators, testCapturers)

@@ -18,8 +18,6 @@ import (
 	"unicode/utf8"
 )
 
-// A fake Messages API: it refuses temperature (with a request id in its message), is always
-// overloaded for top_k, answers anything else, streams, and counts tokens a word each.
 func fakeAnthropic(t *testing.T) *client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +68,6 @@ func TestAnthropicProbe(t *testing.T) {
 	if r.Accepted || r.Status != 400 || r.Error != "temperature is not supported for this model (request <id>)." {
 		t.Errorf("temperature = %+v", r)
 	}
-	// Never answered meaningfully: left out, not a refusal.
 	if _, ok := p.Params["sampling.top_k"]; ok {
 		t.Errorf("an overloaded case was recorded: %+v", p.Params["sampling.top_k"])
 	}
@@ -131,8 +128,6 @@ func TestMerge(t *testing.T) {
 	}
 }
 
-// A re-probe the API partly did not answer (overloaded: the plain request, its stream, a case)
-// observes nothing new: the snapshot keeps every byte, and the timeline gets no step.
 func TestUnansweredProbesChangeNoByte(t *testing.T) {
 	overloaded := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +135,7 @@ func TestUnansweredProbesChangeNoByte(t *testing.T) {
 		data, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(data, &body)
 		_, extra := body["top_k"]
-		plain := len(body) == 3 // model, max_tokens, messages
+		plain := len(body) == 3
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/count_tokens"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"input_tokens": 7})
@@ -192,8 +187,6 @@ func TestUnansweredProbesChangeNoByte(t *testing.T) {
 	}
 }
 
-// A model the key may not use refuses the plain request: nothing else is sent, and the probes say
-// why, rather than every case looking refused by the model.
 func TestProbeUnavailableModel(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
@@ -209,7 +202,6 @@ func TestProbeUnavailableModel(t *testing.T) {
 	}
 }
 
-// A long refusal is cut at a character, never inside one.
 func TestAPIErrorCutsAtACharacter(t *testing.T) {
 	msg := apiError([]byte(`{"error":{"message":"` + strings.Repeat("é", 450) + `"}}`))
 	if !utf8.ValidString(msg) || utf8.RuneCountInString(msg) != 401 {
@@ -217,7 +209,6 @@ func TestAPIErrorCutsAtACharacter(t *testing.T) {
 	}
 }
 
-// A stream the API refuses is an answer (no events), unlike one it did not answer.
 func TestRefusedStreamIsObserved(t *testing.T) {
 	old := &Probes{Endpoint: "e", Params: map[string]ProbeResult{"baseline": {Accepted: true, Status: 200}},
 		Response: &ResponseShape{Model: "m", StreamEvents: []string{"message_start"}}}
@@ -264,9 +255,6 @@ func TestNeedsProbe(t *testing.T) {
 	}
 }
 
-// The stream's answer, as runProbes reads it: events where it streamed; none where the API refused
-// to stream (an answer, so the events are gone); unanswered where it was overloaded (what the
-// stream sent before stands).
 func TestStreamAnswers(t *testing.T) {
 	for _, tc := range []struct {
 		status   int
@@ -303,8 +291,6 @@ func TestStreamAnswers(t *testing.T) {
 	}
 }
 
-// A key the vendor refuses for its own reasons (401, out of credit) observes nothing: the probes
-// before stand, every case of them. Every model of a vendor refused at once is the key's doing too.
 func TestKeyRefusalsAreNoChange(t *testing.T) {
 	for _, tc := range []struct {
 		status int
@@ -339,8 +325,6 @@ func TestKeyRefusalsAreNoChange(t *testing.T) {
 	}
 }
 
-// A model that comes to count tokens the same as another (a new model of its tokenizer) records
-// that on its timeline; the snapshot before is not changed in the run that compares it.
 func TestTokenizerLikeIsAChange(t *testing.T) {
 	tokens := map[string]int{}
 	for _, c := range corpus {
@@ -368,7 +352,6 @@ func TestTokenizerLikeIsAChange(t *testing.T) {
 	}
 }
 
-// A vendor that refuses the key once is not asked again that run: its other models wait.
 func TestAKeyRefusedStopsTheVendor(t *testing.T) {
 	var mu sync.Mutex
 	calls := 0
@@ -396,7 +379,6 @@ func TestAKeyRefusedStopsTheVendor(t *testing.T) {
 	if len(res.observed) != 0 {
 		t.Errorf("observed %v", res.observed)
 	}
-	// At most the models already in flight when the first refusal came back (probeParallel).
 	if calls > probeParallel {
 		t.Errorf("%d requests for a refused key, want at most %d", calls, probeParallel)
 	}
@@ -424,9 +406,6 @@ func TestKeyRefusal(t *testing.T) {
 	}
 }
 
-// The key refused partway through a model's cases (its credit ran out): those cases are not the
-// model's answers, the probes before stand for them, no other request is sent, and the model is
-// not counted observed.
 func TestAKeyRefusedPartwayIsNoChange(t *testing.T) {
 	var mu sync.Mutex
 	calls, broke := 0, false
@@ -437,7 +416,7 @@ func TestAKeyRefusedPartwayIsNoChange(t *testing.T) {
 		mu.Lock()
 		calls++
 		if body["temperature"] != nil {
-			broke = true // the credit runs out here
+			broke = true
 		}
 		out := broke
 		mu.Unlock()
@@ -471,7 +450,6 @@ func TestAKeyRefusedPartwayIsNoChange(t *testing.T) {
 	}
 }
 
-// A model known to be unavailable to the key still is when its plain request is not answered.
 func TestUnavailableStaysWhenNotAnswered(t *testing.T) {
 	old := &Probes{Endpoint: "e", Unavailable: "404 model: claude-mythos-5-2", Params: map[string]ProbeResult{}}
 	p := &Probes{Endpoint: "e", Params: map[string]ProbeResult{}, unanswered: map[string]bool{"baseline": true}, streamMissed: true}

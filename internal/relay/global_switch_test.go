@@ -15,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// startRelay runs r with a server that names every sender by PeerPID; stop ends both.
 func startRelay(t *testing.T, r *Relay) (srv *httptest.Server, stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -49,7 +48,6 @@ func (f *fixture) claim(session string, c claim.Claim) {
 	f.mu.Unlock()
 }
 
-// sessionlessSpans are a turn's child spans, which name no session: Codex's fs and auth spans.
 func sessionlessSpans(trace []byte, n int) *tracepb.TracesData {
 	var spans []*tracepb.Span
 	for range n {
@@ -75,8 +73,6 @@ func postProto(t *testing.T, srv *httptest.Server, path string, m proto.Message)
 	}
 }
 
-// globalSwitch is a machine whose organization can switch to "Every repository": its
-// catch-all and its default project's need for a claim follow the switch, as the daemon's do.
 type globalSwitch struct {
 	on atomic.Bool
 	u  *upstream
@@ -96,10 +92,6 @@ func (g *globalSwitch) resolve(c claim.Claim) (Policy, error) {
 	return Policy{}, ErrNoKey
 }
 
-// Switching to "Every repository" collects from then on, never what was held while a
-// session was not collected: a session in a repository without terma, claimed by global
-// mode's hook once it is on, sends none of what it exported before. A session an installed
-// repository claimed for its own project still goes.
 func TestRelaySwitchToGlobalSendsNothingHeldFromBefore(t *testing.T) {
 	t.Parallel()
 	g := &globalSwitch{u: newUpstream(t)}
@@ -108,9 +100,9 @@ func TestRelaySwitchToGlobalSendsNothingHeldFromBefore(t *testing.T) {
 		CatchAll: g.catchAll, Resolve: g.resolve})
 	srv, _ := startRelay(t, r)
 	trace := []byte("fedcba9876543210")
-	postProto(t, srv, "/v1/logs", logsOf("U", 2))               // a repository without terma
-	postProto(t, srv, "/v1/traces", sessionlessSpans(trace, 2)) // and its turn's child spans
-	postProto(t, srv, "/v1/logs", logsOf("I", 1))               // an installed repository, claimed late
+	postProto(t, srv, "/v1/logs", logsOf("U", 2))
+	postProto(t, srv, "/v1/traces", sessionlessSpans(trace, 2))
+	postProto(t, srv, "/v1/logs", logsOf("I", 1))
 	r.sweep()
 	if c := r.Stats().Snapshot().Counters; c["held_parts"] != 3 || c["forwarded.logs"] != 0 {
 		t.Fatalf("before the switch: %v", c)
@@ -118,12 +110,10 @@ func TestRelaySwitchToGlobalSendsNothingHeldFromBefore(t *testing.T) {
 
 	f.advance(30 * time.Second)
 	g.on.Store(true)
-	f.claim("U", claim.Claim{ProjectID: "p-default", Tool: "codex"}) // global mode's hook
+	f.claim("U", claim.Claim{ProjectID: "p-default", Tool: "codex"})
 	f.claim("I", claim.Claim{ProjectID: "p1", Tool: "codex"})
 	postProto(t, srv, "/v1/logs", namingLog(trace, "U"))
 	r.sweep()
-	// The naming log arrived after the switch, so it goes; the earlier records never do,
-	// not at once, not when their hold runs out.
 	waitFor(t, func() bool {
 		c := r.Stats().Snapshot().Counters
 		return c["forwarded.logs"] == 2

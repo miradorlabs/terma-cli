@@ -2,52 +2,58 @@ package relay
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// unreadableRetry is how long an export waits for a sign-in that can't be read to read
-// again, covering a sign-in another process is writing as it arrives; unreadablePoll is
-// how often it asks.
 const (
-	unreadableRetry = 3 * time.Second
-	unreadablePoll  = 100 * time.Millisecond
-	// unreadableMemory is how many retries long a failed retry is remembered.
+	unreadableRetry  = 3 * time.Second
+	unreadablePoll   = 100 * time.Millisecond
 	unreadableMemory = 10
-	// unreadableBrief is how long an export waits while a failed retry is remembered: a
-	// couple of polls, enough for a sign-in written as it arrives.
-	unreadableBrief = 2 * unreadablePoll
+	unreadableBrief  = 2 * unreadablePoll
 )
 
-// arrivalLane is the lane what arrives now is bound to: the account key of the person
-// signed in, or no person's (sendas.NoPersonLane) under a server key. With neither, it is
-// why what arrives is lost once it is placed: signed out, or a sign-in that still can't be
-// read after unreadableRetry. Within unreadableRetry's last few multiples of a retry that
-// failed, an export waits only unreadableBrief: a sign-in that stays unreadable costs each
-// export a couple of polls, not the retry, and one that reads again is used at once.
-//
-// The retry covers a sign-in rewritten as the export arrives, as the same person's token
-// rotation rewrites it, so it may end only on the lane last read when the export arrived,
-// and only if no read since changed it (laneState: the lane and its version, taken together
-// at the start). One that reads as another lane (another person, or a switch between a
-// person and a server key), or that reads as the same lane once another export read
-// another meanwhile (a switch and back), was a switch, and what arrived during it may be
-// either's, so it is lost, as unreadable. A relay that has read no lane yet (none was
-// readable when it started, nor since) has nothing to tell a switch by, and takes what the
-// retry reads, unless a read meanwhile found one: losing every export a rotation meets at
-// its start would cost more than the rare switch in the moment it starts.
-//
-// A switch is seen only through an export's read. One from A to B with no export between
-// leaves the lane A's: B's first export, if a token rotation of B's meets it, is lost as
-// unreadable; but if B then switches back to A as an export arrives, its retry reads A, the
-// lane it started on, and is kept as A's though it may be B's. Telling that apart would
-// need the sign-in to carry a version of its own, read with its account.
-func (r *Relay) arrivalLane(ctx context.Context) (lane, lost string) {
+const LaneFileName = "relay-lane.json"
+
+const (
+	maxFutureSkew = 2 * time.Minute
+	warnInterval  = 10 * time.Minute
+)
+
+type persistedLane struct {
+	Profile    string    `json:"profile"`
+	Account    string    `json:"account"`
+	Generation uint64    `json:"generation"`
+	Since      time.Time `json:"since"`
+}
+
+type laneConfirm int
+
+const (
+	laneConfirmed laneConfirm = iota
+	laneStale
+	laneUncertain
+)
+
+type observed struct {
+	account string
+	gen     uint64
+	since   time.Time
+	idx     *laneIndex
+	changes uint64
+}
+
+func (r *Relay) arrivalLane(ctx context.Context) (observed, string) {
 	start := time.Now()
-	startLane, startGen := r.lanes.snapshot()
+	startLane, startGen, startChanges := r.lanes.snapshot()
 	r.mu.Lock()
 	deadline := start.Add(r.unreadableRetry)
 	if !r.unreadableAt.IsZero() && start.Sub(r.unreadableAt) < unreadableMemory*r.unreadableRetry {
@@ -55,53 +61,63 @@ func (r *Relay) arrivalLane(ctx context.Context) (lane, lost string) {
 	}
 	r.mu.Unlock()
 	for retried := false; ; retried = true {
-		ticket := r.lanes.take()
-		switch account := r.account(); account {
+		o := r.observeOnce()
+		switch o.account {
 		case "":
-			return "", lostSignedOut
+			return r.lostLane(), lostSignedOut
 		case sendas.AccountUnreadable:
 		default:
-			// The version other reads left: this one's own change is no switch it missed.
-			gen := r.lanes.apply(ticket, account)
 			r.mu.Lock()
 			r.unreadableAt = time.Time{}
 			r.mu.Unlock()
-			if retried && (gen != startGen || startLane != "" && startLane != account) {
-				return "", lostUnreadable
+			if retried && (o.changes != startChanges || startLane != "" && (startLane != o.account || startGen != o.gen)) {
+				return r.lostLane(), lostUnreadable
 			}
-			return account, ""
+			return o, ""
 		}
 		wait := min(unreadablePoll, time.Until(deadline))
 		if wait <= 0 {
 			r.mu.Lock()
 			r.unreadableAt = time.Now()
 			r.mu.Unlock()
-			return "", lostUnreadable
+			return r.lostLane(), lostUnreadable
 		}
 		t := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
 			t.Stop()
-			return "", lostUnreadable
+			return r.lostLane(), lostUnreadable
 		case <-t.C:
 		}
 	}
 }
 
-// laneState is the lane the sign-in read as last, versioned so a retry can tell whether it
-// changed while it waited, even back to what it was (arrivalLane). The sign-in is read
-// outside mu, so reads finish in any order: each takes a ticket before it reads, and only
-// one newer than every read applied so far moves the lane, so a stale read never moves it
-// back.
-type laneState struct {
-	mu      sync.Mutex
-	last    string
-	gen     uint64 // bumped whenever last changes
-	ticket  uint64 // the last ticket taken
-	applied uint64 // the newest ticket whose read was applied
+func (r *Relay) lostLane() observed {
+	if r.teams() {
+		return observed{}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return observed{idx: r.index}
 }
 
-// take is the ticket of a read about to start.
+type laneState struct {
+	observeMu        sync.Mutex
+	mu               sync.Mutex
+	profile          string
+	file, tokenFile  string
+	last             string
+	gen              uint64
+	since            time.Time
+	changes          uint64
+	ticket           uint64
+	applied          uint64
+	persisted        persistedLane
+	persistedMissing bool
+	lastPersistWarn  time.Time
+	lastClockWarn    time.Time
+}
+
 func (l *laneState) take() uint64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -109,40 +125,203 @@ func (l *laneState) take() uint64 {
 	return l.ticket
 }
 
-// apply records lane, read under ticket, unless a newer read was applied first, and
-// returns the version of the lane as it stood before: what other reads made it.
-func (l *laneState) apply(ticket uint64, lane string) (before uint64) {
+func (l *laneState) apply(ticket uint64, lane string, gen uint64) (before uint64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	before = l.gen
+	return l.applyLocked(ticket, lane, gen, time.Time{}, false)
+}
+
+func (l *laneState) applyLocked(ticket uint64, lane string, gen uint64, since time.Time, fenced bool) (before uint64) {
+	before = l.changes
 	if ticket > l.applied {
 		l.applied = ticket
-		if lane != l.last {
-			l.last = lane
-			l.gen++
+		if lane != l.last || gen != l.gen {
+			l.last, l.gen, l.since = lane, gen, since
+			l.changes++
+			if fenced {
+				l.persisted = persistedLane{Profile: l.profile, Account: lane, Generation: gen, Since: since}
+			}
 		}
 	}
 	return before
 }
 
-// snapshot is the lane read last and its version, together.
-func (l *laneState) snapshot() (string, uint64) {
+func (l *laneState) snapshot() (lane string, gen, changes uint64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.last, l.gen
+	return l.last, l.gen, l.changes
 }
 
-// seedLane records the lane in place as the relay starts, which its first export's retry
-// may end on (arrivalLane): none while the sign-in can't be read, or is signed out.
+func (r *Relay) fenced() bool { return r.lanes.file != "" && r.opts.SignIn != nil }
+
 func (r *Relay) seedLane() {
-	ticket := r.lanes.take()
-	if lane := r.account(); lane != "" && lane != sendas.AccountUnreadable {
-		r.lanes.apply(ticket, lane)
+	l := &r.lanes
+	l.profile, l.file, l.tokenFile = r.opts.Profile, r.opts.LaneFile, r.opts.TokenFile
+	if r.fenced() {
+		var saved persistedLane
+		data, err := os.ReadFile(l.file)
+		if err == nil {
+			err = json.Unmarshal(data, &saved)
+		}
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			l.persistedMissing = true
+		case err != nil:
+			r.warnf("relay: %s is unreadable (%v); this sign-in's telemetry starts now", l.file, err)
+		case saved.Account == "" || saved.Since.IsZero():
+			r.warnf("relay: %s names no account or start time; this sign-in's telemetry starts now", l.file)
+		default:
+			l.persisted = saved
+		}
 	}
+	r.observeLane()
 }
 
-// account is the lane of the sign-in now: the account key of the person signed in, or no
-// person's under a server key.
+func (r *Relay) observeLane() { r.observeOnce() }
+
+func (r *Relay) observeOnce() observed {
+	l := &r.lanes
+	l.observeMu.Lock()
+	defer l.observeMu.Unlock()
+	ticket := l.take()
+	account, gen := r.lane()
+	if account == "" || account == sendas.AccountUnreadable {
+		return observed{account: account}
+	}
+	r.mu.Lock()
+	l.mu.Lock()
+	if l.last == account && l.gen == gen {
+		l.applied = max(l.applied, ticket)
+		o := observed{account, gen, l.since, r.index, l.changes}
+		l.mu.Unlock()
+		r.mu.Unlock()
+		if r.fenced() {
+			r.warnFutureCutoff(o.since)
+		}
+		return o
+	}
+	l.mu.Unlock()
+	r.mu.Unlock()
+	since, err := r.activate(account, gen)
+	if err != nil {
+		return observed{account: sendas.AccountUnreadable}
+	}
+	r.mu.Lock()
+	l.mu.Lock()
+	prev := l.last
+	before := l.applyLocked(ticket, account, gen, since, r.fenced())
+	if prev != "" && r.fenced() {
+		r.index = newLaneIndex()
+	}
+	o := observed{account, gen, since, r.index, before}
+	l.mu.Unlock()
+	r.mu.Unlock()
+	return o
+}
+
+func (r *Relay) activate(account string, gen uint64) (time.Time, error) {
+	if !r.fenced() {
+		return time.Time{}, nil
+	}
+	l := &r.lanes
+	now := r.opts.Now().UTC()
+	saved := l.persisted
+	if saved.Account == account && saved.Profile == l.profile && saved.Generation == gen && !saved.Since.IsZero() {
+		r.warnFutureCutoff(saved.Since)
+		return saved.Since, nil
+	}
+	since := now
+	if l.persistedMissing {
+		since = tokenSeedTime(l.tokenFile, now)
+	}
+	if err := config.WriteJSON(l.file, persistedLane{Profile: l.profile, Account: account, Generation: gen, Since: since}, 0o600); err != nil {
+		l.mu.Lock()
+		warn := l.lastPersistWarn.IsZero() || now.Sub(l.lastPersistWarn) >= warnInterval
+		if warn {
+			l.lastPersistWarn = now
+		}
+		l.mu.Unlock()
+		if warn {
+			r.warnf("relay: cannot save %s (%v); no telemetry is collected until it can be written", l.file, err)
+		}
+		return time.Time{}, err
+	}
+	l.mu.Lock()
+	l.lastPersistWarn = time.Time{}
+	l.persistedMissing = false
+	l.mu.Unlock()
+	return since, nil
+}
+
+func tokenSeedTime(file string, now time.Time) time.Time {
+	if file == "" {
+		return now
+	}
+	fi, err := os.Stat(file)
+	if err != nil {
+		return now
+	}
+	if mt := fi.ModTime(); mt.UnixNano() > 0 && !mt.After(now) {
+		return mt.UTC()
+	}
+	return now
+}
+
+func (r *Relay) warnFutureCutoff(since time.Time) {
+	now := r.opts.Now().UTC()
+	if !since.After(now.Add(maxFutureSkew)) {
+		return
+	}
+	l := &r.lanes
+	l.mu.Lock()
+	if !l.lastClockWarn.IsZero() && now.Sub(l.lastClockWarn) < warnInterval {
+		l.mu.Unlock()
+		return
+	}
+	l.lastClockWarn = now
+	l.mu.Unlock()
+	r.warnf("relay: this sign-in's telemetry starts at %s, ahead of this machine's clock, so nothing is collected until then. "+
+		"To collect sooner, close every agent opened before the account switch, delete %s, then run `terma teardown` and `terma setup`",
+		since.Format(time.RFC3339), l.file)
+}
+
+func (r *Relay) staleLane(account string, gen uint64) bool {
+	if !r.fenced() {
+		return false
+	}
+	r.lanes.mu.Lock()
+	defer r.lanes.mu.Unlock()
+	return r.lanes.last != "" && (r.lanes.last != account || r.lanes.gen != gen)
+}
+
+func (r *Relay) confirmLane(account string, gen uint64) laneConfirm {
+	o := r.observeOnce()
+	switch {
+	case o.account == "" || o.account == sendas.AccountUnreadable:
+		return laneUncertain
+	case o.account != account || o.gen != gen:
+		return laneStale
+	}
+	return laneConfirmed
+}
+
+func (r *Relay) bindable(p *part) laneConfirm {
+	if r.testAfterJudge != nil {
+		r.testAfterJudge()
+	}
+	if !r.fenced() || p.lost != "" {
+		return laneConfirmed
+	}
+	return r.confirmLane(p.account, p.gen)
+}
+
+func (r *Relay) lane() (string, uint64) {
+	if r.opts.SignIn == nil {
+		return sendas.NoPersonLane, 0
+	}
+	return r.opts.SignIn.Lane()
+}
+
 func (r *Relay) account() string {
 	if r.opts.SignIn == nil {
 		return sendas.NoPersonLane
@@ -150,10 +329,6 @@ func (r *Relay) account() string {
 	return r.opts.SignIn.Account()
 }
 
-// mayLeave reports whether rt's parts may leave now. A route is one lane: a person's leaves
-// only with no server key (serverKey), while its account's sign-in is the one in place; no
-// person's only under a server key. Every other route, one without a lane among them,
-// waits, and ages out with the outbox.
 func (r *Relay) mayLeave(rt route, serverKey bool) bool {
 	return r.mayLeaveAccount(rt.account, serverKey)
 }

@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// A hook's trust replaces the hash recorded for its key, keeping the rest of its table and of
-// the file, and a hook with no record gets a table of its own.
 func TestWithCodexHookTrustOffline(t *testing.T) {
 	config := `model = "x"
 
@@ -56,9 +54,6 @@ trusted_hash = "sha256:kept"
 	}
 }
 
-// fakeCodexAppServer is a Codex whose app-server lists one hook, k1 hashed h1, trusted once
-// config.toml records that hash (never, if stubborn), and only where it was started with the
-// hooks feature on.
 func fakeCodexAppServer(t *testing.T, stubborn bool) string {
 	t.Helper()
 	trusted := `grep -q 'trusted_hash = "h1"' "$CODEX_HOME/config.toml" 2>/dev/null`
@@ -99,13 +94,10 @@ func hookTrustSandbox(t *testing.T, codex string) *Sandbox {
 	return sb
 }
 
-// The sandbox trusts the hooks the build's own app-server lists, at the hashes it gives, and
-// checks the build then trusts them; a build without hook trust is left alone.
 func TestTrustCodexHooksOffline(t *testing.T) {
 	config := []string{"exec", "--json", "-C", "/r", "-c", "features.hooks=true", "--sandbox", "workspace-write"}
 
 	sb := hookTrustSandbox(t, fakeCodexAppServer(t, false))
-	// The home's own files stay; what the app-server added to it goes.
 	sb.writeAbs(filepath.Join(sb.CodexHome, "log", "codex-login.log"), "login\n")
 	trust := trustCodexHooks(t, sb, config)
 	for _, p := range []string{"skills", "state_5.sqlite", "log/app.log"} {
@@ -127,7 +119,6 @@ func TestTrustCodexHooksOffline(t *testing.T) {
 		t.Errorf("config.toml trusts %v, want k1 at h1 alone (a managed hook needs none):\n%s", h, data)
 	}
 
-	// The options the run takes reach the app-server: without the feature it lists nothing.
 	trust = trustCodexHooks(t, hookTrustSandbox(t, fakeCodexAppServer(t, false)), []string{"exec"})
 	if !trust.Gated || trust.Err == nil || trust.Probe() != "untrusted" {
 		t.Errorf("with no hooks listed, trust = %+v, want an error", trust)

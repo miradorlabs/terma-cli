@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// writeRawManifest plants a manifest file in codex's folder, bypassing Touch's validation.
 func writeRawManifest(t *testing.T, s *Store, name, body string) {
 	t.Helper()
 	dir := filepath.Join(s.dir, manifestsDir, "codex")
@@ -19,7 +18,6 @@ func writeRawManifest(t *testing.T, s *Store, name, body string) {
 	}
 }
 
-// A manifest's session id is validated on read as on write: it becomes a path and a trailer.
 func TestManifestsRejectsUnsafeSessionID(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, id string }{
@@ -43,7 +41,6 @@ func TestManifestsRejectsUnsafeSessionID(t *testing.T) {
 	}
 }
 
-// A manifest whose id does not match its file name, or whose tool its folder, is skipped.
 func TestManifestsRequiresKeyToMatchPath(t *testing.T) {
 	t.Parallel()
 	s := newStore(t)
@@ -58,7 +55,6 @@ func TestManifestsRequiresKeyToMatchPath(t *testing.T) {
 	}
 }
 
-// Prune never removes a path outside the manifests directory.
 func TestPruneStaysInsideManifestsDir(t *testing.T) {
 	t.Parallel()
 	gitDir := filepath.Join(t.TempDir(), ".git")
@@ -81,8 +77,6 @@ func TestPruneStaysInsideManifestsDir(t *testing.T) {
 	}
 }
 
-// A tool label may not break out of its trailer line: a multi-line tool names no folder,
-// and a multi-line version is dropped.
 func TestManifestsStripsMultilineToolLabel(t *testing.T) {
 	t.Parallel()
 	s := newStore(t)
@@ -102,7 +96,6 @@ func TestManifestsStripsMultilineToolLabel(t *testing.T) {
 	}
 }
 
-// Nothing Attribute returns carries a line break.
 func TestAttributeNeverReturnsMultilineID(t *testing.T) {
 	t.Parallel()
 	s := newStore(t)
@@ -132,7 +125,6 @@ func quote(s string) string {
 	return string(append(out, '"'))
 }
 
-// A delta is trusted no more than a manifest: its id must be safe and match its file name.
 func TestDeltasRequireASafeIDMatchingTheirFileName(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, file, id string }{

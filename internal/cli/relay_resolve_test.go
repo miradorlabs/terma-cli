@@ -13,9 +13,6 @@ import (
 
 const mintedKey = "ter_srv_minted0123456789abcdefghijklmnopqrstuv"
 
-// On a profile set up with a server key, a claimed project without a key here waits for
-// one, which nothing mints; with a key, the organization's policy decides content. A
-// person's profile names no key at all: its parts go with the sign-in.
 func TestRelayResolverCapsContent(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	person := &config.Config{Dir: testApp.dir, OTLPURL: "https://otel.example", Policy: config.DefaultPolicy(), Harnesses: []string{"codex"}}

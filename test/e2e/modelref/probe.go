@@ -15,42 +15,26 @@ import (
 	"time"
 )
 
-// Probes: the reference's own requests to a model, on its vendor's API, with the vendor's key.
-// Each case is a small request (a short prompt, a few output tokens) that differs from a plain
-// one in one parameter, and what the API did with it (accepted it, or refused it and said why)
-// is the case's result: so the page shows what a model's API takes, not only what its docs say,
-// and its timeline shows when that changes. A fixed corpus's token counts show the tokenizer.
-// A request that never reached an answer the API meant (the network, a 429, a 5xx) is not
-// observed, never a refusal.
-
-// probeCase is one request: the plain request with body merged into it (del removes a key).
 type probeCase struct {
 	name string
-	path string // a path of its own, where it is not the vendor's plain endpoint
+	path string
 	body map[string]any
 }
 
-// del, as a value in a case's body, removes the key from the plain request.
 type delMarker struct{}
 
 var del = delMarker{}
 
-// probeTarget is how one vendor is probed.
 type probeTarget struct {
 	url     string
 	headers map[string]string
 	base    map[string]any
 	cases   []probeCase
-	// shape reads a plain answer: the model it says answered, why it stopped, its usage, and a
-	// fingerprint of the backend where the vendor sends one.
-	shape func(body []byte) ResponseShape
-	// stream is the plain request streamed, nil where the vendor is not probed streaming.
-	stream func(base map[string]any) (url string, body map[string]any)
-	// count is the token count of text, for the tokenizer corpus.
-	count func(ctx context.Context, c *client, text string) (int, error)
+	shape   func(body []byte) ResponseShape
+	stream  func(base map[string]any) (url string, body map[string]any)
+	count   func(ctx context.Context, c *client, text string) (int, error)
 }
 
-// runProbes probes one model.
 func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, now time.Time) *Probes {
 	p := &Probes{At: now, Endpoint: endpoint, Params: map[string]ProbeResult{}, unanswered: map[string]bool{}}
 	for _, pc := range t.cases {
@@ -83,24 +67,14 @@ func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, n
 		if pc.name == "baseline" && !r.Accepted {
 			p.Params = map[string]ProbeResult{}
 			if !keyRefusal(r.Status, r.Error) {
-				// The plain request refused for the model (one the key may not use, one taken
-				// down, one the API does not serve this way): no case would say anything of its
-				// API.
 				p.Unavailable = fmt.Sprintf("%d %s", r.Status, r.Error)
 				return p
 			}
-			// Refused for the key's own reasons (revoked, out of credit, over its budget): nothing
-			// of the model was observed, and what the probes saw before stands.
-			// The status alone: a vendor's message about a key may quote part of it, and the run's
-			// log is public.
 			p.Errors = append(p.Errors, fmt.Sprintf("baseline: %d %s", r.Status, http.StatusText(r.Status)))
 			p.keyRefused = true
 			return unanswered(p, t)
 		}
 		if !r.Accepted && keyRefusal(r.Status, r.Error) {
-			// The key refused partway (its credit ran out, it was revoked): this case and the ones
-			// after it are not the model's answers; what the probes saw of them before stands, and
-			// no other request is sent with the key this run.
 			p.Errors = append(p.Errors, fmt.Sprintf("%s: %d %s", pc.name, r.Status, http.StatusText(r.Status)))
 			p.keyRefused = true
 			return unansweredFrom(p, t)
@@ -117,13 +91,11 @@ func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, n
 		resp, err := c.post(ctx, url, t.headers, body)
 		switch {
 		case err != nil || retryable(resp.Status):
-			// Not answered: what the stream sent before stands.
 			p.streamMissed = true
 			p.Errors = append(p.Errors, "stream: not answered")
 		case resp.Status/100 == 2:
 			p.Response.StreamEvents = streamEvents(resp.Body)
 		}
-		// A refused stream is an answer: no events.
 	}
 	if t.count != nil {
 		p.Tokens = map[string]int{}
@@ -140,9 +112,6 @@ func runProbes(ctx context.Context, c *client, t probeTarget, endpoint string, n
 	return p
 }
 
-// unanswered is p with every case, the stream and the corpus not observed: the plain request
-// was not answered (or refused for the key's reasons), so no other request is sent this run, and
-// what the probes saw before stands.
 func unanswered(p *Probes, t probeTarget) *Probes {
 	p.Params = map[string]ProbeResult{}
 	for _, c := range t.cases {
@@ -152,8 +121,6 @@ func unanswered(p *Probes, t probeTarget) *Probes {
 	return p
 }
 
-// unansweredFrom is p with every case it has no answer for yet, the stream and the corpus not
-// observed: the probes stopped partway, and what they saw of the rest before stands.
 func unansweredFrom(p *Probes, t probeTarget) *Probes {
 	for _, c := range t.cases {
 		if _, ok := p.Params[c.name]; !ok {
@@ -164,18 +131,12 @@ func unansweredFrom(p *Probes, t probeTarget) *Probes {
 	return p
 }
 
-// keyRefusal says a refusal of the plain request is the key's, not the model's: 401 (a key the
-// vendor does not take), 402, or a refusal that speaks of the key itself or of the account's
-// credit, billing or quota (Anthropic's low-credit 400, Google's and xAI's 400 for a bad key). Any other refusal (404 not served to this key, 403, a 400 about
-// the model) is the model's: it is unavailable.
 func keyRefusal(status int, msg string) bool {
 	switch status {
 	case http.StatusUnauthorized, http.StatusPaymentRequired:
 		return true
 	}
 	m := strings.ToLower(msg)
-	// Google and xAI refuse a key they do not take with a 400 ("API key not valid",
-	// "Incorrect API key provided").
 	for _, w := range []string{"credit", "billing", "quota", "api key", "api_key", "x-api-key"} {
 		if strings.Contains(m, w) {
 			return true
@@ -184,17 +145,11 @@ func keyRefusal(status int, msg string) bool {
 	return false
 }
 
-// keepUnobserved is p with what this run did not observe taken from old, the model's probes
-// before: a case the API did not answer, the plain answer and its stream where those were not
-// read, the corpus where it was not counted. Not observed is no change; where nothing differs
-// from old after that, old itself is kept, its time included, so a run that only confirms the
-// probes writes the same bytes.
 func keepUnobserved(old, p *Probes) *Probes {
 	if old == nil {
 		return p
 	}
 	if p.unanswered["baseline"] && p.Unavailable == "" {
-		// The plain request not answered: a model known to be unavailable still is.
 		p.Unavailable = old.Unavailable
 	}
 	for name := range p.unanswered {
@@ -219,7 +174,6 @@ func keepUnobserved(old, p *Probes) *Probes {
 	return p
 }
 
-// merge is base with patch laid over it, maps merged key by key.
 func merge(base, patch map[string]any) map[string]any {
 	out := maps.Clone(base)
 	for k, v := range patch {
@@ -238,8 +192,6 @@ func merge(base, patch map[string]any) map[string]any {
 	return out
 }
 
-// apiError is the message an API's refusal gives, as the reference keeps it: without the ids
-// that make one refusal's text differ from the next.
 func apiError(body []byte) string {
 	var v map[string]any
 	msg := ""
@@ -266,9 +218,6 @@ func apiError(body []byte) string {
 
 var reRequestID = regexp.MustCompile(`\b(?:req|msg|resp|chatcmpl)_[A-Za-z0-9]+\b|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`)
 
-// headerNames are the response headers a reader of the API would read: its rate limits, its
-// request ids, what it says of processing and the model. Transport headers (the CDN's, caching)
-// are left out.
 func headerNames(h http.Header) []string {
 	var out []string
 	for k := range h {
@@ -284,8 +233,6 @@ func headerNames(h http.Header) []string {
 	return out
 }
 
-// streamEvents are the kinds of event a stream sent, each once, in the order first sent: its
-// SSE event names, or the type (or object) its data carries where it names none.
 func streamEvents(body []byte) []string {
 	var out []string
 	add := func(s string) {
@@ -324,7 +271,6 @@ func streamEvents(body []byte) []string {
 	return out
 }
 
-// usageKeys are the keys a usage object holds, nested ones dotted.
 func usageKeys(u any) []string {
 	var out []string
 	var walk func(prefix string, v any)
@@ -349,8 +295,6 @@ func usageKeys(u any) []string {
 	return out
 }
 
-// tokenizerLike sets, on each probed model, the other models that count every text of the
-// corpus the same.
 func tokenizerLike(snaps map[string]*Snapshot) {
 	type counted struct {
 		id     string
@@ -363,7 +307,6 @@ func tokenizerLike(snaps map[string]*Snapshot) {
 		}
 	}
 	for _, s := range snaps {
-		// A model whose corpus was not counted whole says nothing of its tokenizer.
 		if s.API != nil && s.API.Probes != nil && len(s.API.Probes.Tokens) != len(corpus) {
 			s.API.Probes.TokenizerLike = nil
 		}

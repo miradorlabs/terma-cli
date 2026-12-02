@@ -8,9 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// These handlers record observations, never additive counters: Cursor may repeat a token
-// snapshot at afterAgentResponse and stop, omit it, or exclude subagents.
-
 func beforeSubmitPrompt(ctx context.Context, env hookrun.Env) error {
 	return cursorObserve(ctx, env, "beforeSubmitPrompt")
 }
@@ -37,7 +34,6 @@ func cursorObserve(ctx context.Context, env hookrun.Env, hook string) error {
 		return nil
 	}
 	if hook == "beforeSubmitPrompt" {
-		// A conversation can outlive the active TTL, and the CLI may omit sessionStart.
 		env.SetActive(r, env.NewSession(r, in.id(), cursorTool, in.Model))
 	}
 	captureCursorObservation(ctx, env, r, in, hook)
@@ -95,7 +91,6 @@ func cursorObservationAttrs(in *cursorHookInput, hook string) map[string]any {
 			}
 		}
 	case "preCompact":
-		// Context occupancy is neither an allowance nor a usage delta.
 		for k, v := range map[string]json.RawMessage{semconv.TermaContextTokensKey: in.ContextTokens, semconv.TermaContextWindowSizeKey: in.ContextWindowSize} {
 			if value, _, ok := hookrun.JSONNumber(v, true); ok {
 				a[k] = int64(value)
@@ -112,7 +107,6 @@ func cursorObservationAttrs(in *cursorHookInput, hook string) map[string]any {
 	return a
 }
 
-// captureCursorObservation records one Cursor hook as an ordered observation.
 func captureCursorObservation(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *cursorHookInput, hook string) {
 	e.CaptureObservation(ctx, r, hookrun.Observation{
 		Tool: cursorTool, Source: sourceCursorHook, StateDir: cursorObservationDir,

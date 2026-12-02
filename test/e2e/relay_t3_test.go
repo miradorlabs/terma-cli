@@ -10,12 +10,6 @@ import (
 	"time"
 )
 
-// T3 Code through the relay. One T3 server runs a Codex thread and a Claude thread in
-// the admitted repository, and one of each in a personal project beside it: the
-// repository's reach its project — prompts included, content being allowed — and the
-// personal ones reach nothing. T3 spawns one app-server per thread and Claude through
-// the Agent SDK, each exporting from the process that runs its hooks, so nothing about
-// T3 is special to the relay.
 func TestRelayT3(t *testing.T) {
 	forEachT3(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.telemetry")
@@ -37,7 +31,6 @@ func TestRelayT3(t *testing.T) {
 		claudeProvider := httptest.NewServer(claudeWorkloadProvider(new(atomic.Int32), nil, false))
 		defer claudeProvider.Close()
 
-		// The developer trusted the repository's Codex hooks, and both folders.
 		probe := sb.StartAppServer(sb.Codex, "terma-e2e", codexProvider.URL)
 		if n := probe.TrustHooks(sb, sb.Repo); n == 0 {
 			t.Fatal("Codex listed no hooks to trust in the repository")
@@ -56,9 +49,6 @@ func TestRelayT3(t *testing.T) {
 		x.Turn(mine, T3Codex, "Reply. TERMA_PERSONAL_CODEX")
 		x.Turn(repo, T3Claude, "Reply. TERMA_REPO_CLAUDE")
 		x.Turn(mine, T3Claude, "Reply. TERMA_PERSONAL_CLAUDE")
-		// T3 keeps its agents running; their exporters send on their own schedule
-		// (Claude Code's logs every 5 s), so the repository's records are waited for
-		// before T3 is stopped rather than lost to the stop.
 		deadline := time.Now().Add(30 * time.Second)
 		for time.Now().Before(deadline) {
 			e := sb.Receiver.evidence()
@@ -68,7 +58,7 @@ func TestRelayT3(t *testing.T) {
 			time.Sleep(time.Second)
 		}
 		x.Stop()
-		time.Sleep(10 * time.Second) // past the hold
+		time.Sleep(10 * time.Second)
 		e := sb.Receiver.evidence()
 		seen := map[string]int{}
 		for _, r := range e.logs {
@@ -95,7 +85,7 @@ func TestRelayT3(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_team") == 0 {
 			t.Errorf("the personal threads were never received and dropped: %v", c)

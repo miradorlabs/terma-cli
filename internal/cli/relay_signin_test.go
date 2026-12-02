@@ -16,9 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// The relay and the spool's delivery send as the sign-in in place, read again at each send:
-// its own account gets its token; another account, a signed-out profile, a retired sign-in
-// and a server-key profile get none, which holds what waits for them.
 func TestTheSignInSourceSendsOnlyAsItsOwnAccount(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -56,9 +53,6 @@ func TestTheSignInSourceSendsOnlyAsItsOwnAccount(t *testing.T) {
 	}
 }
 
-// The account follows a sign-in another process changes at once, with no window in which
-// a part arriving is bound to the account before: a switch to another person, a switch to
-// a server key and a sign-out each show at the next part.
 func TestTheSignInSourceFollowsASwitchAtOnce(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -86,7 +80,7 @@ func TestTheSignInSourceFollowsASwitchAtOnce(t *testing.T) {
 	if got := src.Account(); got != sendas.NoPersonLane {
 		t.Fatalf("after a switch to a server key, account = %q, want no person's lane", got)
 	}
-	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.ServerKeySignIn = false }); err != nil {
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.SetServerKeySignIn(false, "") }); err != nil {
 		t.Fatal(err)
 	}
 	if got := src.Account(); got != auth.AccountKey(f.srv.URL, "u-2") {
@@ -100,8 +94,58 @@ func TestTheSignInSourceFollowsASwitchAtOnce(t *testing.T) {
 	}
 }
 
-// Account reads config.json and the sign-in as one snapshot: a switch to a server key that
-// lands between the two reads is read again, never bound to the person signed in before.
+func TestTheSignInSourceReadsASwitchAndBackAtAnotherGeneration(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	src := testApp.signInSource(cfg)
+	mine := auth.AccountKey(f.srv.URL, "u-1")
+	account, gen := src.Lane()
+	if account != mine || gen == 0 {
+		t.Fatalf("Lane = %q at %d, want u-1's at a generation", account, gen)
+	}
+	if err := saveSignIn(testApp.dir, storedSessionOf(f, "u-2")); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	if again, at := src.Lane(); again != mine || at != gen+2 {
+		t.Fatalf("after a switch and back, Lane = %q at %d, want u-1's at %d", again, at, gen+2)
+	}
+}
+
+func TestTheSignInSourceReadsAServerKeyRoundTripAtAnotherGeneration(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	src := testApp.signInSource(cfg)
+	mine := auth.AccountKey(f.srv.URL, "u-1")
+	account, gen := src.Lane()
+	if account != mine {
+		t.Fatalf("Lane = %q, want u-1's", account)
+	}
+	serverKeyProfile(t)
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { applyLogin(p, cfg, mine) }); err != nil {
+		t.Fatal(err)
+	}
+	if again, at := src.Lane(); again != mine || at != gen+2 {
+		t.Fatalf("after a server key and back, Lane = %q at %d, want u-1's at %d", again, at, gen+2)
+	}
+}
+
 func TestAccountReadsTheProfileAndTheSignInAsOne(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -131,9 +175,6 @@ func TestAccountReadsTheProfileAndTheSignInAsOne(t *testing.T) {
 	}
 }
 
-// A hook, and a push reported after git push exits, read config.json and the sign-in as one
-// snapshot: a sign-in as someone else that lands between the two reads makes the account
-// unreadable, so the event is lost and counted, never stamped with the new person's account.
 func TestAHookReadsTheProfileAndTheSignInAsOne(t *testing.T) {
 	for _, path := range []struct {
 		name string
@@ -142,7 +183,7 @@ func TestAHookReadsTheProfileAndTheSignInAsOne(t *testing.T) {
 		{"hook", func() *spool.Spool {
 			p := testApp.hookProfile()
 			s := testApp.openSpool()
-			s.Bind(p.Account) // as the hook's runtime does (spool.LaneOf)
+			s.Bind(p.Account)
 			return s
 		}},
 		{"push", func() *spool.Spool { return testApp.pushEnv().Spool }},
@@ -177,7 +218,6 @@ func TestAHookReadsTheProfileAndTheSignInAsOne(t *testing.T) {
 	}
 }
 
-// Doctor reads what the relay lost by reason from its outbox's losses.json.
 func TestDoctorReadsTheRelaysLossesByReason(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	at := time.Now().UTC().Truncate(time.Second)
@@ -190,8 +230,6 @@ func TestDoctorReadsTheRelaysLossesByReason(t *testing.T) {
 	}
 }
 
-// Doctor counts what hooks lost with what the relay lost, by reason, in one row, each
-// reason in words.
 func TestDoctorAddsTheHooksLossesToTheRelays(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	at := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
@@ -210,13 +248,11 @@ func TestDoctorAddsTheHooksLossesToTheRelays(t *testing.T) {
 	}
 	c := doctor.OutboxCheck(got)
 	if !strings.Contains(c.Detail, "5 collected while signed out") || !strings.Contains(c.Detail, "1 collected while the sign-in could not be read") ||
-		!strings.Contains(c.Detail, "4 claimed for a team whose policy or key the relay couldn't read within 15 minutes") {
+		!strings.Contains(c.Detail, "4 claimed for a project whose policy or key the relay couldn't read within 15 minutes") {
 		t.Fatalf("check = %+v", c)
 	}
 }
 
-// A retired sign-in is no credential doctor or status may call "your sign-in", and what
-// they say fixes it is a newer terma, signed in again.
 func TestARetiredSignInSendsNothingDoctorCounts(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -241,8 +277,6 @@ func TestARetiredSignInSendsNothingDoctorCounts(t *testing.T) {
 	}
 }
 
-// A retirement marks the sign-in that sent the refused token, never one made since: another
-// route's send may already hold the new sign-in's client.
 func TestARetirementMarksOnlyTheSignInThatSent(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -258,7 +292,7 @@ func TestARetirementMarksOnlyTheSignInThatSent(t *testing.T) {
 	if token, err := src.Token(t.Context(), mine); err != nil || token == "" {
 		t.Fatalf("token = %q, %v", token, err)
 	}
-	src.Retired(fakeUserToken("u-1")) // the old session's answer, arriving late
+	src.Retired(fakeUserToken("u-1"))
 	if auth.Retired(testApp.dir, config.DefaultProfile) {
 		t.Fatal("the new sign-in was retired for the old one's refusal")
 	}
@@ -268,7 +302,6 @@ func TestARetirementMarksOnlyTheSignInThatSent(t *testing.T) {
 	}
 }
 
-// Account never waits on the client lock, which a keychain read may hold for a prompt.
 func TestAccountDoesNotWaitOnTheClient(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -288,8 +321,6 @@ func TestAccountDoesNotWaitOnTheClient(t *testing.T) {
 	}
 }
 
-// A refusal for a token the same session has rotated since still retires that session: two
-// routes may race a send against another's refresh.
 func TestARetirementCountsAfterTheSessionRotated(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -306,7 +337,6 @@ func TestARetirementCountsAfterTheSessionRotated(t *testing.T) {
 	if err != nil || sent == "" {
 		t.Fatalf("token = %q, %v", sent, err)
 	}
-	// The session sent an earlier token before another route's refresh rotated it.
 	src.mu.Lock()
 	session := src.client.Credential().SessionID
 	src.mu.Unlock()
@@ -317,8 +347,6 @@ func TestARetirementCountsAfterTheSessionRotated(t *testing.T) {
 	}
 }
 
-// A retirement is recorded on the session that sent the refused token even after another
-// process rotated that session's token: it is matched by session, in user-credentials.json.
 func TestARetirementIsRecordedAfterAnotherProcessRotated(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -334,7 +362,6 @@ func TestARetirementIsRecordedAfterAnotherProcessRotated(t *testing.T) {
 	if err != nil || sent == "" {
 		t.Fatalf("token = %q, %v", sent, err)
 	}
-	// Another process rotates the same session's pair.
 	rotated := storedSession(f)
 	rotated.AccessToken, rotated.RefreshToken = rotated.AccessToken+"-2", rotated.RefreshToken+"-2"
 	if err := auth.UpdateCredential(testApp.dir, config.DefaultProfile, rotated); err != nil {
@@ -346,8 +373,6 @@ func TestARetirementIsRecordedAfterAnotherProcessRotated(t *testing.T) {
 	}
 }
 
-// A sign-in for another environment is no credential doctor may count here, though what it
-// collected keeps its account.
 func TestASignInForAnotherEnvironmentIsNoDeliveryCredential(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -368,7 +393,6 @@ func TestASignInForAnotherEnvironmentIsNoDeliveryCredential(t *testing.T) {
 	}
 }
 
-// A stored sign-in with no user id is no delivery credential: nothing can be sent as it.
 func TestASignInWithNoUserIsNoDeliveryCredential(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -386,7 +410,6 @@ func TestASignInWithNoUserIsNoDeliveryCredential(t *testing.T) {
 	}
 }
 
-// queued is the spool's events by name.
 func queued(t *testing.T, s *spool.Spool) map[string]spool.Event {
 	t.Helper()
 	events, err := s.Peek(100)
@@ -398,4 +421,27 @@ func queued(t *testing.T, s *spool.Spool) map[string]spool.Event {
 		out[e.Name] = e
 	}
 	return out
+}
+
+func TestAnUnpairedSignInIsNoDeliveryCredential(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
+		p.Account = auth.AccountKey(f.srv.URL, "u-2")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := testApp.signInSource(cfg).Account(); got != sendas.AccountUnreadable {
+		t.Fatalf("the relay reads the account as %q, want unreadable", got)
+	}
+	if got := testApp.deliveryCredential(cfg)("", "p1"); got != "" {
+		t.Fatalf("an unpaired sign-in reads %q, want none", got)
+	}
 }

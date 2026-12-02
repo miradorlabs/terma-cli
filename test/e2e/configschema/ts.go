@@ -6,13 +6,6 @@ import (
 	"strings"
 )
 
-// Reading a schema written across TypeScript modules (OpenCode's Effect Schema config): each
-// module's top-level constants, what it imports and under what name, and the namespaces it
-// exports (`export * as ConfigAgentV1 from "./agent"`), so that a name the schema uses is
-// what the module that uses it means by it.
-
-// FromTSModules is the options of the schema the constant root holds in the module rootFile,
-// files every module it may refer to, by path.
 func FromTSModules(files map[string][]byte, rootFile, root string) Options {
 	m := readModules(files)
 	i := slices.Index(m.paths, rootFile)
@@ -33,8 +26,8 @@ func FromTSModules(files map[string][]byte, rootFile, root string) Options {
 
 type module struct {
 	consts  map[string][]*tok
-	imports map[string][2]string // a local name → its module's specifier, and the name it has there ("*" the module)
-	exports map[string]string    // a namespace it exports → the specifier of the module it is
+	imports map[string][2]string
+	exports map[string]string
 }
 
 type modules struct {
@@ -59,7 +52,6 @@ func readModules(files map[string][]byte) *modules {
 	return m
 }
 
-// readModule reads a module's statements: what it defines, imports and exports.
 func readModule(g *tok) *module {
 	mod := &module{consts: map[string][]*tok{}, imports: map[string][2]string{}, exports: map[string]string{}}
 	var s []*tok
@@ -113,7 +105,6 @@ func readModule(g *tok) *module {
 		case (t.is('i', "const") || t.is('i', "let") || t.is('i', "var")) && i+1 < len(s) && s[i+1].kind == 'i':
 			name := s[i+1].text
 			j := i + 2
-			// Past a type annotation, to the "=".
 			for depth := 0; j < len(s) && !(depth == 0 && s[j].is('p', "=")); j++ {
 				if s[j].is('p', "<") {
 					depth++
@@ -133,8 +124,6 @@ func readModule(g *tok) *module {
 	return mod
 }
 
-// importName is an import list's item as the local name and the name it has in its module:
-// `A`, `A as B`, `type A`.
 func importName(it []*tok) (local, name string) {
 	if len(it) > 0 && it[0].is('i', "type") {
 		it = it[1:]
@@ -148,8 +137,6 @@ func importName(it []*tok) (local, name string) {
 	return "", ""
 }
 
-// chainAt is the expression at s[i]: a value and what is chained on it (.x, (…), […], a type's
-// arguments), or an arrow function.
 func chainAt(s []*tok, i int) []*tok {
 	start := i
 	if i >= len(s) {
@@ -159,7 +146,6 @@ func chainAt(s []*tok, i int) []*tok {
 		i++
 	}
 	if i < len(s) && (s[i].kind == '(' || s[i].kind == 'i') && i+1 < len(s) && s[i+1].is('p', "=>") {
-		// An arrow function: its body is the next value.
 		return append(s[start:i+2:i+2], chainAt(s, i+2)...)
 	}
 	i++
@@ -171,7 +157,6 @@ func chainAt(s []*tok, i int) []*tok {
 		case t.kind == '(' || t.kind == '[':
 			i++
 		case t.is('p', "<"):
-			// Type arguments, then a call: Schema.Class<Info>("Info")(…).
 			depth, j := 0, i
 			for ; j < len(s); j++ {
 				if s[j].is('p', "<") {
@@ -198,8 +183,6 @@ func chainAt(s []*tok, i int) []*tok {
 	return s[start:i]
 }
 
-// lookup is what name means in the module from is in: its constant, an import's constant in
-// its module, a namespace's member.
 func (m *modules) lookup(name string, from *tok, _ bool) []*tok {
 	file := 0
 	if from != nil {
@@ -221,7 +204,6 @@ func (m *modules) lookup(name string, from *tok, _ bool) []*tok {
 	return nil
 }
 
-// constOf is the expression file's name holds, following imports and re-exports.
 func (m *modules) constOf(file int, name string, hops int) []*tok {
 	mod := m.mods[file]
 	if e, ok := mod.consts[name]; ok {
@@ -238,8 +220,6 @@ func (m *modules) constOf(file int, name string, hops int) []*tok {
 	return nil
 }
 
-// namespace is the module a name in file stands for: an `import * as`, an imported namespace
-// another module exports, or one file itself exports.
 func (m *modules) namespace(file int, name string, hops int) int {
 	if hops > 4 {
 		return -1
@@ -259,8 +239,6 @@ func (m *modules) namespace(file int, name string, hops int) int {
 	return m.namespace(f, imp[1], hops+1)
 }
 
-// resolve is the module a specifier names from file: a relative path, or a workspace
-// package's (@scope/pkg/sub/path, as packages/pkg/src/sub/path.ts).
 func (m *modules) resolve(file int, spec string) int {
 	if spec == "" {
 		return -1

@@ -10,13 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Content of another repository (design 3.3), through the transcript's reader: a read of a
-// file in a checkout the team does not collect sends neither its arguments nor its result.
-// The hook judges its own call's arguments; the reader judges the call line's copy and
-// withholds every result of a batch that asked for a refused call (a tainted batch). The
-// workspace rule, the taint across hooks, and late hooks and order have a file each beside
-// this one (transcript_refusal_*_test.go).
-
 func TestAntigravityRefusedReadSendsNeitherArgumentsNorResult(t *testing.T) {
 	excluded := hookruntest.InitRepo(t)
 	other := hookruntest.InitRepo(t)
@@ -70,7 +63,6 @@ func TestAntigravityRefusedReadSendsNeitherArgumentsNorResult(t *testing.T) {
 			if _, called := byID(got[semconv.TermaToolCallEvent])["step-2"]; !called {
 				t.Error("the refused call did not go at all")
 			}
-			// The next batch's content and the reply still go.
 			if a, r := stepContent(got, "step-4"); !a || !r || len(got[semconv.TermaAssistantMessageEvent]) != 1 {
 				t.Errorf("the rest of the turn: arguments %v, result %v, replies %d", a, r, len(got[semconv.TermaAssistantMessageEvent]))
 			}
@@ -81,7 +73,6 @@ func TestAntigravityRefusedReadSendsNeitherArgumentsNorResult(t *testing.T) {
 	}
 }
 
-// A file in no repository is shown, or refused, by the package's answer.
 func TestAntigravityFileInNoRepositoryFollowsTheAnswer(t *testing.T) {
 	none, _ := filepath.EvalSymlinks(t.TempDir())
 	hookruntest.WriteFile(t, none, "note.md", "made-up\n")
@@ -96,9 +87,6 @@ func TestAntigravityFileInNoRepositoryFollowsTheAnswer(t *testing.T) {
 	}
 }
 
-// A batch of parallel calls, one refused: every result of the batch is withheld, the
-// siblings' too, with no pairing by position; each hook still judges its own arguments, and
-// the next batch's result goes.
 func TestAntigravityTaintedBatchWithholdsEveryResult(t *testing.T) {
 	file := excludedFile(t)
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
@@ -111,7 +99,6 @@ func TestAntigravityTaintedBatchWithholdsEveryResult(t *testing.T) {
 	g.hook(postToolUse, toolUse(2, "read_file", `{"Path":"`+hookruntest.InJSON(file)+`"}`))
 	g.write(3)
 	g.hook(postToolUse, toolUse(3, "read_file", `{"Path":"`+hookruntest.InJSON(own)+`"}`))
-	// The third call was cancelled: no hook, no result.
 	g.write(6)
 	g.hook(postToolUse, toolUse(5, "run_command", `{"CommandLine":"made-up"}`))
 	g.write(7)
@@ -131,7 +118,6 @@ func TestAntigravityTaintedBatchWithholdsEveryResult(t *testing.T) {
 	}
 }
 
-// A call line too long to read taints its batch: its calls are unknown.
 func TestAntigravityOverlongCallLineTaints(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	long := strings.Replace(replyLine(1), `"content":"<scrubbed>"`, `"content":"`+strings.Repeat("x", antigravityLineLimit)+`"`, 1)
@@ -154,8 +140,6 @@ func TestAntigravityOverlongCallLineTaints(t *testing.T) {
 	}
 }
 
-// A call line whose step is missing or negative cannot be placed: its calls are unknown, so it
-// taints until the next call line, though the batch before it was clean.
 func TestAntigravityCallLineWithNoStepTaints(t *testing.T) {
 	for name, edit := range map[string]string{"missing": "", "negative": `"step_index":-1,`} {
 		t.Run(name, func(t *testing.T) {
@@ -187,7 +171,6 @@ func TestAntigravityCallLineWithNoStepTaints(t *testing.T) {
 	}
 }
 
-// A tainted batch still links the subagent it opened: the link is not content.
 func TestAntigravityTaintedBatchStillLinksItsSubagent(t *testing.T) {
 	g := newTranscriptRig(t, parentConversation, "transcript_subagent_parent.jsonl")
 	other := strings.ReplaceAll(strings.Replace(g.lines[2], `"step_index":2`, `"step_index":3`, 1), childConversation, turnsConversation)
@@ -205,9 +188,6 @@ func TestAntigravityTaintedBatchStillLinksItsSubagent(t *testing.T) {
 	}
 }
 
-// A decision, not a gap: a batch of tools outside agy's own file and folder tools is never
-// tainted by what their arguments name, an argument-less call included, so every result goes,
-// as Claude Code's and Codex's do.
 func TestAntigravityOtherToolsResultsGoAsClaudeCodesAndCodexsDo(t *testing.T) {
 	calls := otherToolCalls(excludedFile(t))
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")

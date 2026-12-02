@@ -13,25 +13,16 @@ import (
 	"time"
 )
 
-// Reading the web. A page that is not there (404, 410) is errNotFound, which a source takes for
-// "this vendor has no such page"; anything else that fails is an error, which a source takes
-// for "not read this time", so that a vendor's outage never reads as its models going away.
-
 var errNotFound = errors.New("not found")
 
 const userAgent = "terma-model-reference/1 (+https://terma.ai/models)"
 
-// maxBody bounds what one response may hold: the largest page read is a vendor's changelog,
-// well under it.
 const maxBody = 16 << 20
 
 type client struct {
-	http *http.Client
-	// tries is how many times a request that failed for a reason that may pass (a timeout, a
-	// 429, a 5xx) is made in all.
-	tries int
-	wait  time.Duration
-	// rewrite, in tests, sends a request for one URL to another (a local server's).
+	http    *http.Client
+	tries   int
+	wait    time.Duration
 	rewrite func(url string) string
 }
 
@@ -39,13 +30,11 @@ func newClient() *client {
 	return &client{http: &http.Client{Timeout: 60 * time.Second}, tries: 3, wait: 2 * time.Second}
 }
 
-// text is the body of a GET of url.
 func (c *client) text(ctx context.Context, url string) (string, error) {
 	body, _, err := c.do(ctx, http.MethodGet, url, nil, nil)
 	return string(body), err
 }
 
-// getJSON decodes the body of a GET of url, with headers, into v.
 func (c *client) getJSON(ctx context.Context, url string, headers map[string]string, v any) error {
 	body, _, err := c.do(ctx, http.MethodGet, url, headers, nil)
 	if err != nil {
@@ -57,8 +46,6 @@ func (c *client) getJSON(ctx context.Context, url string, headers map[string]str
 	return nil
 }
 
-// apiResponse is an API's answer whatever its status: a probe reads a refusal as much as an
-// acceptance.
 type apiResponse struct {
 	Status  int
 	Header  http.Header
@@ -66,8 +53,6 @@ type apiResponse struct {
 	Elapsed time.Duration
 }
 
-// post sends body as JSON and returns the API's answer, whatever its status. It is tried again
-// only where the request never reached an answer the API meant (a 429, a 5xx, the network).
 func (c *client) post(ctx context.Context, url string, headers map[string]string, body any) (*apiResponse, error) {
 	if c.rewrite != nil {
 		url = c.rewrite(url)
@@ -177,8 +162,6 @@ func retryable(status int) bool {
 	return status == http.StatusTooManyRequests || status == http.StatusRequestTimeout || status/100 == 5
 }
 
-// backoff is how long to wait before try: what the server's retry-after asks, within reason,
-// or a wait that doubles.
 func (c *client) backoff(try int, last *apiResponse) time.Duration {
 	if last != nil {
 		if s, err := strconv.Atoi(last.Header.Get("Retry-After")); err == nil && s > 0 && s <= 60 {
@@ -199,7 +182,6 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// redactURL is url without its query, where an API key may ride (Gemini's ?key=).
 func redactURL(url string) string {
 	if i := strings.IndexByte(url, '?'); i >= 0 {
 		return url[:i]

@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// Both durabilities replace the file whole, at the mode asked for, leaving no temp file.
 func TestWriteFileAtomicVariants(t *testing.T) {
 	t.Parallel()
 	for name, write := range map[string]func(string, []byte, os.FileMode) error{
@@ -39,9 +38,6 @@ func TestWriteFileAtomicVariants(t *testing.T) {
 	}
 }
 
-// The durable write leaves a file already holding its bytes at its mode alone, and
-// rewrites one whose bytes or mode differ; the no-sync write still rewrites it, as claims
-// refresh their age that way.
 func TestWriteFileAtomicSkipsUnchanged(t *testing.T) {
 	t.Parallel()
 	old := time.Now().Add(-time.Hour).Truncate(time.Second)
@@ -50,7 +46,7 @@ func TestWriteFileAtomicSkipsUnchanged(t *testing.T) {
 		if err := os.WriteFile(path, []byte("same"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Chmod(path, 0o644); err != nil { // past the umask
+		if err := os.Chmod(path, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Chtimes(path, old, old); err != nil {
@@ -74,7 +70,6 @@ func TestWriteFileAtomicSkipsUnchanged(t *testing.T) {
 		t.Fatal("an unchanged file was rewritten")
 	}
 
-	// Windows keeps only the owner-write bit, which 0644 and 0600 share.
 	if runtime.GOOS != "windows" {
 		if err := WriteFileAtomic(path, []byte("same"), 0o600); err != nil {
 			t.Fatal(err)
@@ -120,8 +115,6 @@ func TestWriteFileAtomicLeavesTheOldFileWhenItCannotWrite(t *testing.T) {
 	}
 }
 
-// A write through a symlink lands on the file it points at; a dangling link is refused
-// rather than replaced by a regular file.
 func TestResolveWritePath(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -150,7 +143,6 @@ func TestResolveWritePath(t *testing.T) {
 	}
 }
 
-// WriteJSON creates its directory, so a first write needs nothing beforehand.
 func TestWriteJSONCreatesItsDirectory(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "not", "there", "yet", "keys.json")

@@ -17,7 +17,6 @@ func sampleCredential() *Credential {
 	return sessionCredential("s1")
 }
 
-// sessionCredential is a sign-in of session whose tokens name it.
 func sessionCredential(session string) *Credential {
 	return &Credential{
 		AccessToken:  "access-" + session,
@@ -91,7 +90,6 @@ func TestDeleteCredential_RemovesOnlyTheNamedProfile(t *testing.T) {
 	}
 }
 
-// TestDeleteCredential_MissingProfileIsNoError keeps logout idempotent.
 func TestDeleteCredential_MissingProfileIsNoError(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -100,8 +98,6 @@ func TestDeleteCredential_MissingProfileIsNoError(t *testing.T) {
 	}
 }
 
-// Signing in as a different session returns the one it replaced, for the caller to revoke.
-// Signing in again as the same session returns nothing, since there is nothing to revoke.
 func TestSaveCredential_ReturnsTheReplacedSession(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -126,8 +122,6 @@ func TestSaveCredential_ReturnsTheReplacedSession(t *testing.T) {
 	}
 }
 
-// A sign-in is not stored over one whose keychain item could not be read: that item may
-// hold the only copy of a live session's tokens. Once the keychain answers, the new one is.
 func TestSaveCredential_RefusesToReplaceAnUnreadSignIn(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := SaveCredential(dir, config.DefaultProfile, sessionCredential("s1")); err != nil {
@@ -147,8 +141,6 @@ func TestSaveCredential_RefusesToReplaceAnUnreadSignIn(t *testing.T) {
 	}
 }
 
-// DeleteCredentialIf forgets the sign-in only while it still holds the caller's refresh
-// token: one another process stored since stays.
 func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -169,8 +161,6 @@ func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	if _, err := LoadCredential(dir, config.DefaultProfile); err != ErrNotLoggedIn {
 		t.Fatalf("the matching sign-in survived: %v", err)
 	}
-	// The keychain item stays: a delete that timed out could land after the lock and take
-	// a new sign-in's tokens. The next sign-in overwrites it.
 	if _, err := secret.Get(dir, itemName(config.DefaultProfile)); err != nil {
 		t.Fatalf("an automatic removal touched the keychain: %v", err)
 	}
@@ -180,7 +170,6 @@ func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	if cred, err := LoadCredential(dir, config.DefaultProfile); err != nil || cred.RefreshToken != "refresh-s2" {
 		t.Fatalf("the next sign-in = %+v, %v; want s2's tokens", cred, err)
 	}
-	// Signing out removes the item.
 	if err := Locked(t.Context(), dir, func(tx *Tx) error { return tx.SignOutIf(config.DefaultProfile, "refresh-s2") }); err != nil {
 		t.Fatal(err)
 	}
@@ -193,8 +182,6 @@ func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	}
 }
 
-// A writer must not take a sign-in whose keychain item is missing for signed out: Tx.Load
-// reports an error, while a reader sees ErrNotLoggedIn.
 func TestTxLoad_AMissingKeychainItemIsAnError(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -220,8 +207,6 @@ func TestTxLoad_AMissingKeychainItemIsAnError(t *testing.T) {
 	}
 }
 
-// An entry without a session must not authenticate a profile, and an older terma's
-// credentials.json does not sign anyone in.
 func TestLoadCredential_IgnoresAnEntryWithoutASession(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -240,7 +225,6 @@ func TestLoadCredential_IgnoresAnEntryWithoutASession(t *testing.T) {
 	}
 }
 
-// A write waits for a holder that hangs only until lockWait, then fails naming the lock.
 func TestSaveCredential_GivesUpOnAHungHolder(t *testing.T) {
 	saved := lockWait
 	lockWait = 200 * time.Millisecond
@@ -272,8 +256,6 @@ func TestSaveCredential_GivesUpOnAHungHolder(t *testing.T) {
 	}
 }
 
-// A refresh mark counts only beside the refresh token it was recorded for: one the file
-// kept while the keychain took a newer pair is not the newer pair's.
 func TestARefreshMarkCountsOnlyForItsToken(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -299,8 +281,6 @@ func TestARefreshMarkCountsOnlyForItsToken(t *testing.T) {
 	}
 }
 
-// A sign-in that can't be read is no one's account but its own: never the "" of a signed-out
-// profile, which a server key may send for.
 func TestAnUnreadableSignInIsNoSignedOutOne(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -315,8 +295,6 @@ func TestAnUnreadableSignInIsNoSignedOutOne(t *testing.T) {
 	}
 }
 
-// A sign-in for another environment keeps its own account: what is collected under it is
-// that person's, never the "" of a signed-out profile, which a server key may send for.
 func TestASignInForAnotherEnvironmentKeepsItsAccount(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -329,7 +307,6 @@ func TestASignInForAnotherEnvironmentKeepsItsAccount(t *testing.T) {
 	}
 }
 
-// A sign-in records no start: nothing collected is bound to a sign-in by when it began.
 func TestASignInRecordsNoStart(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -343,8 +320,6 @@ func TestASignInRecordsNoStart(t *testing.T) {
 	}
 }
 
-// A sign-in with no user id to key it by is the unreadable account, in this environment as
-// in another: never the "" of a signed-out profile.
 func TestASignInWithNoUserIsUnreadable(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -356,5 +331,74 @@ func TestASignInWithNoUserIsUnreadable(t *testing.T) {
 		if got := Account(dir, "default", env); got != sendas.AccountUnreadable {
 			t.Errorf("for %s: %q, want %q", env, got, sendas.AccountUnreadable)
 		}
+	}
+}
+
+func TestTheGenerationCountsChangesOfWhoseSignInItIs(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	const profile = config.DefaultProfile
+	as := func(user, session string) *Credential {
+		c := sessionCredential(session)
+		c.UserID = user
+		return c
+	}
+	step := func(what string, write func() error, wantAccount string, wantGen uint64) {
+		t.Helper()
+		if err := write(); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if account, gen := AccountAt(dir, profile); account != wantAccount || gen != wantGen {
+			t.Fatalf("after %s: AccountAt = %q at %d, want %q at %d", what, account, gen, wantAccount, wantGen)
+		}
+	}
+	a, b := as("user-a", "s-a").Account(), as("user-b", "s-b").Account()
+	save := func(c *Credential) func() error {
+		return func() error { _, err := SaveCredential(dir, profile, c); return err }
+	}
+	if account, gen := AccountAt(dir, profile); account != "" || gen != 0 {
+		t.Fatalf("with no file: AccountAt = %q at %d, want signed out at 0", account, gen)
+	}
+	step("signing in as A", save(as("user-a", "s-a")), a, 1)
+	step("signing in as B", save(as("user-b", "s-b")), b, 2)
+	step("signing in as A again", save(as("user-a", "s-a2")), a, 3)
+	step("a rotation of A's", func() error {
+		c := as("user-a", "s-a2")
+		c.AccessToken, c.RefreshToken = c.AccessToken+"-rotated", c.RefreshToken+"-rotated"
+		return UpdateCredential(dir, profile, c)
+	}, a, 3)
+	step("a new session of A's", save(as("user-a", "s-a3")), a, 3)
+	step("signing out", func() error { return DeleteCredential(dir, profile) }, "", 4)
+	if _, err := LoadCredential(dir, profile); !errors.Is(err, ErrNotLoggedIn) {
+		t.Fatalf("LoadCredential after signing out: %v, want ErrNotLoggedIn", err)
+	}
+	step("signing in as A after signing out", save(as("user-a", "s-a4")), a, 5)
+	if _, err := SaveCredential(dir, "other", as("user-b", "s-other")); err != nil {
+		t.Fatal(err)
+	}
+	if account, gen := AccountAt(dir, "other"); account != b || gen != 1 {
+		t.Fatalf("another profile: AccountAt = %q at %d, want B at 1", account, gen)
+	}
+	if _, gen := AccountAt(dir, profile); gen != 5 {
+		t.Fatalf("another profile's sign-in moved this one's generation to %d", gen)
+	}
+}
+
+func TestASignInWithNoGenerationReadsAtZero(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	c := sessionCredential("s1")
+	data := `{"default":{"expires_at":"2030-01-01T00:00:00Z","session_id":"s1","auth_url":"` + c.AuthURL + `","user_id":"user-1"}}`
+	if err := os.WriteFile(config.CredentialsPath(dir), []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if account, gen := AccountAt(dir, config.DefaultProfile); account != c.Account() || gen != 0 {
+		t.Fatalf("AccountAt = %q at %d, want the sign-in's at 0", account, gen)
+	}
+	if err := DeleteCredential(dir, config.DefaultProfile); err != nil {
+		t.Fatal(err)
+	}
+	if account, gen := AccountAt(dir, config.DefaultProfile); account != "" || gen != 1 {
+		t.Fatalf("after signing out: AccountAt = %q at %d, want signed out at 1", account, gen)
 	}
 }

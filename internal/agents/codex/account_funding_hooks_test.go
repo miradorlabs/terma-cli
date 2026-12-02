@@ -15,8 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// testdata/codex_rollout_real.jsonl holds real rate-limit records only (a team plan, weekly
-// window at 91%); with a real auth.json shape they pin that stop stamps the account id.
 const realCodexAccountID = "a5c616f7-0e91-49d4-bcfb-000000000001"
 
 func writeRealCodexAuth(t *testing.T, mode string, apiKey any) {
@@ -80,8 +78,6 @@ func TestCodexStopStampsRealChatGPTAccountID(t *testing.T) {
 	}
 }
 
-// A record without present ChatGPT rate-limit evidence never carries the account id, even
-// on the chatgpt route.
 func TestCodexStopOmitsAccountIDOnNullRateLimits(t *testing.T) {
 	env := fundingEnv(t)
 	t.Setenv("OPENAI_API_KEY", "")
@@ -129,8 +125,6 @@ func TestCodexStopOmitsAccountIDOnAPIKeyRoute(t *testing.T) {
 	}
 }
 
-// A seat in a shared workspace is the login's email beside the account; the seat id stands
-// in for the email wherever the team's policy withholds it, as the relay's does.
 func TestCodexQuotaNamesTheSeatAndWithholdsTheEmailWithContent(t *testing.T) {
 	env := fundingEnv(t)
 	t.Setenv("OPENAI_API_KEY", "")

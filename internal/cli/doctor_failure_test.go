@@ -8,9 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// A refusal of what a profile sends with names its own credential: the server key on a
-// server-key profile, the person's sign-in otherwise (a 403 for an organization they left),
-// its token for a 401, and neither for a retired sign-in, which has its own fix.
 func TestADoctorFailureNamesTheProfilesOwnCredential(t *testing.T) {
 	t.Parallel()
 	forbidden := delivery.Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Err: &delivery.IngestError{Status: http.StatusForbidden, Detail: "ORG_NOT_ACCESSIBLE"}}

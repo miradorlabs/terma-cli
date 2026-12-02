@@ -7,19 +7,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 )
 
-// Enforcement is the server's answer to a revoke: ENFORCED when every gateway already
-// refuses the revoked session's access token, PENDING when that takes up to a minute more.
 type Enforcement string
 
-// The answers a revoke gives.
 const (
 	Enforced Enforcement = "ENFORCED"
 	Pending  Enforcement = "PENDING"
 )
 
-// RevokeRefreshToken ends the session refreshToken belongs to at the auth host authURL
-// (RFC 7009): the token is the credential, so none other is sent. The caller deletes its
-// stored copy whatever the answer says.
 func RevokeRefreshToken(ctx context.Context, authURL, version, refreshToken string) (Enforcement, error) {
 	c := NewAnonymous(authURL, version)
 	var out struct {
@@ -38,9 +32,6 @@ func RevokeRefreshToken(ctx context.Context, authURL, version, refreshToken stri
 	return out.Enforcement, nil
 }
 
-// RevokeLegacySession ends, best-effort, a session an older terma signed in to one
-// organization, with its access token: such sessions are retired, and an expired token
-// ends nothing, which only leaves the session to expire.
 func RevokeLegacySession(ctx context.Context, authURL, version, accessToken string) error {
 	c := NewAnonymous(authURL, version)
 	c.credential = &auth.Credential{AccessToken: accessToken}

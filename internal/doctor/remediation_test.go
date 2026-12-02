@@ -6,20 +6,23 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/remediation"
 )
 
-// A campaign's notice leads doctor's context, also without a configuration, and says
-// nothing when it asks nothing of this machine.
-func TestRemediationRowsLeadTheContext(t *testing.T) {
+func TestRemediationSectionLeadsTheContext(t *testing.T) {
 	t.Parallel()
 	c := &remediation.Campaign{Title: "Update terma", Steps: []string{"terma update"}, MinimumClientVersion: "0.43.0"}
-	rows := Context(Env{Remediation: remediation.Evaluate(c, "0.41.2", sessionOK)})
-	if len(rows) != 3 || rows[0].Label != "Required" || rows[1] != (Row{Value: "Update terma"}) || rows[2] != (Row{Value: "1. terma update"}) {
-		t.Fatalf("rows without a configuration = %+v", rows)
+	sections := Context(Env{Remediation: remediation.Evaluate(c, "0.41.2", sessionOK)})
+	if len(sections) != 1 || sections[0].Title != "Required" {
+		t.Fatalf("sections without a configuration = %+v", sections)
 	}
-	if rows := RemediationRows(remediation.Evaluate(c, "0.43.0", sessionOK)); rows != nil {
-		t.Fatalf("a current machine got %+v", rows)
+	lines := sections[0].Lines
+	if len(lines) != 3 || lines[0].Mark != MarkWarn || lines[0].Text == "" ||
+		lines[1] != (Line{Text: "Update terma"}) || lines[2] != (Line{Text: "1. terma update"}) {
+		t.Fatalf("lines = %+v", lines)
 	}
-	if rows := Context(Env{}); rows != nil {
-		t.Fatalf("no configuration and no campaign = %+v", rows)
+	if got := RemediationSections(remediation.Evaluate(c, "0.43.0", sessionOK)); got != nil {
+		t.Fatalf("a current machine got %+v", got)
+	}
+	if got := Context(Env{}); got != nil {
+		t.Fatalf("no configuration and no campaign = %+v", got)
 	}
 }
 

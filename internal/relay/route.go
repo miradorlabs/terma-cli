@@ -17,32 +17,24 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Why a part cannot leave now; the same reason names the drop when its hold runs out.
 const (
-	whyNoTrace        = "no_session_trace"   // a span of a trace no record has named yet
-	whyUnclaimed      = "unclaimed_expired"  // no hook in a collected repository claimed the session
-	whyProcess        = "uncovered_process"  // claimed, but by other processes: resumed elsewhere
-	whyNoKey          = "no_key"             // claimed, but its team has no policy (or key) here to send under yet
-	whyAmbiguous      = "ambiguous_process"  // no session named; its process named more than one session
-	whyProcessIdle    = "no_session_process" // no session named; its process has named none
-	whyProcessRunning = "process_running"    // no session named; attributed only once its process exits
-	whyWidened        = "policy_widened"     // arrived outside global mode, now placed only by it: dropped at once
-	whyNotCollected   = "not_collected"      // a hook marked the session where its team does not collect: dropped at once
+	whyNoTrace        = "no_session_trace"
+	whyUnclaimed      = "unclaimed_expired"
+	whyProcess        = "uncovered_process"
+	whyNoKey          = "no_key"
+	whyAmbiguous      = "ambiguous_process"
+	whyProcessIdle    = "no_session_process"
+	whyProcessRunning = "process_running"
+	whyWidened        = "policy_widened"
+	whyNotCollected   = "not_collected"
 )
 
-// attribution says how a part's session was found, when not by the part itself.
 type attribution struct {
 	how     string
 	session string
 }
 
-// decide reports whether a part may leave now, with which claim and policy, or why not.
-// A part is placed only by what it or its trace names; a part naming no session waits
-// for its process to exit (decideExited), because a shared process that has shown one
-// claimed session may be about to name a personal one: loss, never a guess. narrow and
-// claimed are the part's (part.narrow, part.claimed): global mode's catch-all may take neither;
-// lane is the part's too (part.account), the sign-in its policy must have been resolved for.
-func (r *Relay) decide(key string, pid int, at time.Time, narrow, claimed bool, lane string) (claim.Claim, Policy, string, bool, attribution) {
+func (r *Relay) decide(idx *laneIndex, key string, pid int, at time.Time, narrow, claimed bool, lane string) (claim.Claim, Policy, string, bool, attribution) {
 	if c, global := r.catchAll(); global && !narrow && !claimed {
 		pol, ok := r.resolve(c, lane)
 		if !ok {
@@ -54,15 +46,15 @@ func (r *Relay) decide(key string, pid int, at time.Time, narrow, claimed bool, 
 	}
 	if p, ok := strings.CutPrefix(key, procPrefix); ok {
 		n, _ := strconv.Atoi(p)
-		if r.collectsNone(n, at) {
+		if r.collectsNoneIn(idx, n, at) {
 			return claim.Claim{}, Policy{}, whyNotCollected, false, attribution{}
 		}
-		return r.decideExited(n, at, narrow, lane)
+		return r.decideExited(idx, n, at, narrow, lane)
 	}
-	session := r.sessionFor(key)
+	session := r.sessionForIn(idx, key)
 	if session == "" {
 		if pid != 0 {
-			c, pol, why, ok, how := r.decideExited(pid, at, narrow, lane)
+			c, pol, why, ok, how := r.decideExited(idx, pid, at, narrow, lane)
 			if ok {
 				return c, pol, "", true, how
 			}
@@ -76,9 +68,6 @@ func (r *Relay) decide(key string, pid int, at time.Time, narrow, claimed bool, 
 	return c, pol, why, ok, attribution{}
 }
 
-// decideClaimed places a part by its session's claim: the placement covering pid at the part's time.
-// A narrow part never leaves under a policy that needs no claim: only global mode grants
-// one, so the part's session was not collected when it arrived, whatever repository it is in.
 func (r *Relay) decideClaimed(session string, pid int, at time.Time, narrow bool, lane string) (claim.Claim, Policy, string, bool) {
 	c, ok := r.lookup(session)
 	if !ok {
@@ -88,7 +77,6 @@ func (r *Relay) decideClaimed(session string, pid int, at time.Time, narrow bool
 	if !ok {
 		return claim.Claim{}, Policy{}, whyProcess, false
 	}
-	// The placement's own project: a mark has none, and never reaches a key or a route.
 	if c.ProjectID == "" {
 		return claim.Claim{}, Policy{}, whyNotCollected, false
 	}
@@ -109,47 +97,54 @@ type verdict struct {
 	q, pin                *Queued
 	why, blocker, session string
 	ok, final             bool
-	mixedAt               time.Time
 }
 
 func (r *Relay) judge(key string, p *part) verdict {
+	r.unfencedIndex(p)
 	if r.teams() {
-		v := r.decideTeams(key, p)
-		if !v.mixedAt.IsZero() && v.session != "" {
-			r.dropMixed(v.session, v.c.Run, v.mixedAt)
-		}
-		return v
+		return r.decideTeams(key, p)
 	}
-	c, pol, why, ok, how := r.decide(key, p.pid, p.at, p.narrow, p.claimed, p.account)
+	c, pol, why, ok, how := r.decide(p.idx, key, p.pid, p.at, p.narrow, p.claimed, p.account)
 	return verdict{c: c, pol: pol, why: why, ok: ok, how: how}
 }
-func (r *Relay) splitMixed(p *part, v verdict) (*part, *part) {
-	if !r.teams() || v.why != string(WhyMixed) || v.mixedAt.IsZero() || p.records <= 1 || p.startAt.IsZero() || !p.startAt.Before(v.mixedAt) {
-		return nil, nil
+func (r *Relay) unfencedIndex(p *part) {
+	if p.idx == nil && !r.fenced() {
+		p.idx = r.currentIndex()
 	}
-	return splitBeforeMixed(p, v.mixedAt)
 }
+
 func (r *Relay) route(p *part) {
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()
+	if r.teams() && p.lost != "" {
+		r.lose(p)
+		return
+	}
+	if p.lost == "" && r.staleLane(p.account, p.gen) {
+		r.stats.dropped(p.signal, "before_lane", p.records)
+		return
+	}
 	for _, piece := range r.pieces(p.session, p) {
-		r.routePiece(piece, true)
+		r.routePiece(piece)
 	}
 }
-func (r *Relay) routePiece(p *part, allowSplit bool) {
+func (r *Relay) routePiece(p *part) {
 	if r.teams() && p.lost != "" {
 		r.lose(p)
 		return
 	}
 	v := r.judge(p.session, p)
-	if before, after := r.splitMixed(p, v); allowSplit && before != nil {
-		r.routePiece(before, false)
-		if after != nil {
-			r.routePiece(after, false)
-		}
-		return
-	}
 	c, pol, why, ok, how := v.c, v.pol, v.why, v.ok, v.how
+	if p.lost == "" && (ok || v.pin != nil) && why != whyNotCollected && !v.final {
+		switch r.bindable(p) {
+		case laneStale:
+			r.stats.dropped(p.signal, "before_lane", p.records)
+			return
+		case laneUncertain:
+			r.hold(p, true)
+			return
+		}
+	}
 	switch {
 	case why == whyNotCollected || v.final:
 		r.dropStats(p.signal, why, v.blocker, p.records)
@@ -177,7 +172,6 @@ func (r *Relay) deliver(v verdict, p *part) {
 	}
 }
 
-// deliverAttributed applies the content policy, stamps the project and enqueues. deliverMu is held.
 func (r *Relay) deliverAttributed(c claim.Claim, pol Policy, p *part, how attribution) {
 	if pol.Unadmitted {
 		r.stats.dropped(p.signal, "policy_repository", p.records)
@@ -186,7 +180,6 @@ func (r *Relay) deliverAttributed(c claim.Claim, pol Policy, p *part, how attrib
 	if !r.dress(pol, p, c.ProjectID, r.ranIn(c, p, how), how) {
 		return
 	}
-	// Its outbox entry is named by when it arrived, however long it was held.
 	r.enqueue(c, p, nonZeroTime(p.arrived, r.opts.Now()))
 }
 
@@ -206,48 +199,38 @@ func (r *Relay) dress(pol Policy, p *part, project string, ran claim.Claim, how 
 	for key, n := range unclassified {
 		r.stats.unclassified(key, n)
 	}
-	// terma.relay.attribution and terma.relay.session.id mark a part the relay placed by
-	// inference, so the backend can tell the relay's join from its own.
 	stamp(p, semconv.MiradorProjectIDKey, project)
-	// terma.version is the relay that accepted the part: the outbox keeps it across an upgrade.
 	if r.opts.Version != "" {
 		stamp(p, semconv.TermaVersionKey, r.opts.Version)
 	}
-	// The home directory, only on a part of an agent that writes it as ~ (HomeRelativeScopes).
 	home := ""
 	if r.rules.homeRelative(p) {
 		home = r.opts.HomeDir
 	}
 	stampCheckout(p, ran, pol.IncludeToolContent, home)
 	stampParent(p, ran)
+	stripHistorical(p)
 	nameUser(p, pol)
 	if how.how != "" {
 		stamp(p, semconv.TermaRelayAttributionKey, how.how)
 		if how.session != "" {
 			stamp(p, semconv.TermaRelaySessionIDKey, how.session)
 		}
-		// attributed_by_process or attributed_by_catch_all: global mode's default project is no process's.
 		r.stats.add("attributed_by_"+strings.ReplaceAll(how.how, "-", "_")+"."+string(p.signal), p.records)
 	}
 	return true
 }
 
-// lose drops a team's part collected with no sign-in to bind it to: never written, and
-// counted as lost by its reason.
 func (r *Relay) lose(p *part) {
 	r.stats.dropped(p.signal, p.lost, p.records)
 	r.recordLosses(map[string]int{p.lost: p.records}, r.opts.Now())
 }
 
-// ranIn is the claim naming where the part's session ran, its Root the working tree and its
-// Cwd the directory: the placing claim, or, where global mode's catch-all placed the part
-// without either, its session's own claim for the same project. Its checkout is empty when no
-// hook has named one.
 func (r *Relay) ranIn(c claim.Claim, p *part, how attribution) claim.Claim {
 	if c.Root != "" || c.Cwd != "" || how.how != semconv.TermaRelayAttributionCatchAll {
 		return c
 	}
-	session := r.sessionFor(p.session)
+	session := r.sessionForIn(p.idx, p.session)
 	if session == "" || strings.HasPrefix(session, procPrefix) {
 		return claim.Claim{}
 	}
@@ -268,7 +251,6 @@ func (r *Relay) catchAll() (claim.Claim, bool) {
 	return r.opts.CatchAll()
 }
 
-// stamp sets a resource attribute on every resource, replacing any value: the relay decides, not the agent.
 func stamp(p *part, key, value string) { stampValue(p, key, strValue(value)) }
 
 func stampValue(p *part, key string, value *commonpb.AnyValue) {
@@ -297,8 +279,6 @@ func stampValue(p *part, key string, value *commonpb.AnyValue) {
 	}
 }
 
-// homeRelative reports whether p holds records of an instrumentation scope an agent declared
-// as writing the home directory as ~ (shape.CaptureRules.HomeRelativeScopes).
 func (ru *rules) homeRelative(p *part) bool {
 	if len(ru.homeRelativeScopes) == 0 {
 		return false
@@ -335,7 +315,6 @@ func (ru *rules) homeRelative(p *part) bool {
 	return false
 }
 
-// unstamp removes a resource attribute from every resource.
 func unstamp(p *part, key string) {
 	drop := func(res *resourcepb.Resource) {
 		if res != nil {

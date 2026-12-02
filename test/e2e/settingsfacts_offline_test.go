@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// Claude Code's settings schema read out of a minified bundle: the object of zod schemas whose
-// first key is $schema, by the builders the bundled zod defines.
 func TestClaudeSettingsInOffline(t *testing.T) {
 	bundle := []byte(`var S0=Xn("ZodString",(e,t)=>{});function o(e){return sn(S0,e)}` +
 		`var B0=Xn("ZodBoolean",(e,t)=>{});function O(e){return sn(B0,e)}` +
@@ -21,7 +19,6 @@ func TestClaudeSettingsInOffline(t *testing.T) {
 	}
 }
 
-// The Copilot CLI's settings registry: each entry's path, kind, description and choices.
 func TestCopilotSettingsInOffline(t *testing.T) {
 	js := []byte(`x=1;[{"path":"banner","leafKind":"enum","description":"Frequency of the startup banner.","options":["always","once","never"]},` +
 		`{"path":"sidebar.enabled","leafKind":"boolean","description":"Show the sidebar."},{"path":"allowedUrls","leafKind":"string-array","description":"URLs."}]{"canonicalKeys":[]}`)
@@ -34,8 +31,6 @@ func TestCopilotSettingsInOffline(t *testing.T) {
 	}
 }
 
-// The variables a bundle reads: through process.env, and its own through the name it keeps
-// process.env under; not a constant's property, nor a name running into lowercase.
 func TestJSEnvReadsInOffline(t *testing.T) {
 	js := []byte(`let a=process.env.ANTHROPIC_API_KEY,b=process.env["HTTPS_PROXY"],c=e.CLAUDE_CODE_ENTRYPOINT;` +
 		`d=x().CLAUDE_CODE_NOT_A_NAME;f=CLAUDE_CODE_NOT_READ;g=a.CLAUDE_CODE_PARTial;h=process.env.npm_config_user_agent`)

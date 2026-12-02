@@ -8,9 +8,6 @@ import (
 	"github.com/tailscale/hujson"
 )
 
-// TermaPaths are the terma executables the machine-wide entries in a hooks file run, in the
-// order they first appear: what each UserHookCommand in it names. The file may be JSONC;
-// one that does not parse names none.
 func TermaPaths(data []byte) []string {
 	std, err := hujson.Standardize(data)
 	if err != nil {

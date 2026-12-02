@@ -14,7 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/routing"
-	"github.com/miradorlabs/terma-cli/internal/runs"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
@@ -24,13 +23,11 @@ const (
 )
 
 var (
-	errNoTeam           = errors.New("team is no longer selected")
-	errOtherEnvironment = errors.New("team was selected in another environment")
-	errWrongAccount     = errors.New("team belongs to another account")
+	errNoTeam           = errors.New("project is no longer selected")
+	errOtherEnvironment = errors.New("project was selected in another environment")
+	errWrongAccount     = errors.New("project belongs to another account")
 )
 
-// TeamsDeps are the CLI hooks daemon.Teams uses to resolve endpoints, users, harnesses,
-// and profile configurations.
 type TeamsDeps struct {
 	AgentName    func(tool string) string
 	RelayTargets func(selected []string) []string
@@ -41,8 +38,6 @@ type TeamsDeps struct {
 	Profile      func(name string) (*config.Config, error)
 }
 
-// Teams implements relay.Router over account-verified routing.State files and the run
-// ledger, using the profile's single user token (or keys.json on a server-key profile).
 type Teams struct {
 	cfg  *config.Config
 	deps TeamsDeps
@@ -60,11 +55,6 @@ type Teams struct {
 
 	userMu sync.Mutex
 	users  map[string]cachedUser
-
-	ledgerMu   sync.Mutex
-	ledgers    map[string]cachedLedger
-	ledgerTTL  time.Duration
-	readLedger func(stateDir, idOrAlias string) runs.Snapshot
 }
 
 type cachedUser struct {
@@ -72,7 +62,6 @@ type cachedUser struct {
 	at time.Time
 }
 
-// NewTeams returns a multi-org relay.Router for cfg's profile.
 func NewTeams(cfg *config.Config, deps TeamsDeps) *Teams {
 	if deps.Now == nil {
 		deps.Now = time.Now
@@ -80,22 +69,17 @@ func NewTeams(cfg *config.Config, deps TeamsDeps) *Teams {
 	return &Teams{
 		cfg: cfg, deps: deps,
 		profiles: map[string]*profileRoute{}, owners: map[string]string{}, ttl: stateTTL,
-		users:   map[string]cachedUser{},
-		ledgers: map[string]cachedLedger{}, ledgerTTL: ledgerTTL, readLedger: runs.Read,
+		users: map[string]cachedUser{},
 	}
 }
 
 var _ relay.Router = (*Teams)(nil)
 
-// UnknownToPersonal reports whether unplaced records currently route to Personal.
 func (t *Teams) UnknownToPersonal() bool {
 	pr := t.route("", false)
 	return pr.ok && routing.UnknownToPersonal(pr.st, t.deps.Now())
 }
 
-// Route decides where rec goes under its placement's profile (or the relay's start profile
-// when unplaced), checking the run ledger for interval Mixed before routing and pinning
-// held destinations whenever routing assigns an enrollment.
 func (t *Teams) Route(rec relay.Record) relay.Routed {
 	profile := ""
 	if rec.Placed {
@@ -108,19 +92,13 @@ func (t *Teams) Route(rec relay.Record) relay.Routed {
 	if rec.Placed && (rec.Placement.Account == "" || rec.Placement.Account != pr.st.Account) {
 		return relay.Routed{Outcome: relay.Hold, Why: relay.WhyNoState}
 	}
-	if from, mixed := t.mixedInterval(rec.Session, rec.At, rec.EffectiveEnd()); mixed || rec.Placed && rec.Placement.Kind == claim.KindMixed {
-		if !mixed {
-			from = rec.At
-		}
-		return relay.Routed{Outcome: relay.Drop, Why: relay.WhyMixed, Blocker: mixedBlocker(rec.Session), MixedAt: from}
-	}
 	loc := location(rec)
 	d := pr.router.Route(loc, t.deps.Now())
 	queuedFor := func(tm routing.Team) relay.Queued {
 		return relay.Queued{
 			Profile: pr.st.Profile, Enrollment: tm.EnrollmentID, Project: tm.TeamID, Account: pr.st.Account,
-			Kind: string(loc.Kind), Repository: loc.Repository, Narrow: loc.Narrow, HoldKey: d.Authority.Key,
-			Session: rec.Session, Run: rec.Placement.Run, At: rec.At, EndAt: rec.EndAt,
+			Kind: string(loc.Kind), Repository: loc.Repository, Narrow: loc.Narrow,
+			Session: rec.Session, At: rec.At, EndAt: rec.EndAt,
 		}
 	}
 	switch d.Outcome {
@@ -140,28 +118,23 @@ func (t *Teams) Route(rec relay.Record) relay.Routed {
 		}
 		return res
 	}
-	if d.Reason == routing.ReasonMixed {
-		return relay.Routed{Outcome: relay.Drop, Why: relay.WhyMixed, Blocker: mixedBlocker(rec.Session)}
-	}
 	return relay.Routed{Outcome: relay.Drop, Why: relay.WhyNoTeam}
 }
 
-// Recheck starts a recheck pass over enrollment's pinned/queued records for account.
 func (t *Teams) Recheck(enrollment, account string) relay.Rechecker {
 	pr, found, waits := t.owner(enrollment, account, true)
 	return &recheck{
-		stateDir: t.cfg.StateDir, enrollment: enrollment, st: pr.st, router: pr.router,
-		ok: found || !waits, now: t.deps.Now(), runs: map[string]runs.Snapshot{},
+		enrollment: enrollment, st: pr.st, router: pr.router,
+		ok: found || !waits, now: t.deps.Now(),
 	}
 }
 
 type recheck struct {
-	stateDir, enrollment string
-	st                   routing.State
-	router               *routing.Router
-	ok                   bool
-	now                  time.Time
-	runs                 map[string]runs.Snapshot
+	enrollment string
+	st         routing.State
+	router     *routing.Router
+	ok         bool
+	now        time.Time
 }
 
 func (p *recheck) StateID() string {
@@ -197,9 +170,6 @@ func (p *recheck) Entry(q relay.Queued) relay.Rechecked {
 	if !p.ok {
 		return relay.Rechecked{Verdict: relay.Wait, Why: relay.WhyNoState}
 	}
-	if from, mixed := p.mixedInterval(q.Session, q.At, q.EffectiveEnd()); mixed {
-		return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyMixed, Blocker: mixedBlocker(q.Session), MixedAt: from}
-	}
 	if p.router == nil {
 		return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyDeselected}
 	}
@@ -221,17 +191,11 @@ func (p *recheck) Entry(q relay.Queued) relay.Rechecked {
 	return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyNoTeam}
 }
 
-// Selected reports whether enrollment is still selected for account, returning true while a
-// potentially owning routing state cannot be read or belongs to another account.
 func (t *Teams) Selected(enrollment, account string) bool {
 	_, found, waits := t.owner(enrollment, account, true)
 	return found || waits
 }
 
-// Resolve builds the relay.Policy for enrollment under account: user-token profiles leave
-// Policy.Key empty so teamSender sends with SignIn.Token + X-Mirador-Project, while
-// server-key profiles validate cfg.Team and cfg.ServerKeyAuthURL and populate Policy.Key
-// from keys.json so no X-Mirador-Project header is sent.
 func (t *Teams) Resolve(enrollment, tool, account string) (relay.Policy, error) {
 	pr, found, _ := t.owner(enrollment, account, true)
 	if !found {
@@ -343,8 +307,6 @@ func (t *Teams) user(cfg *config.Config, account string, tm routing.Team, endpoi
 
 func held(d routing.Decision) (relay.Why, string) {
 	switch d.Reason {
-	case routing.ReasonPending:
-		return relay.WhyPending, "pending:" + d.Authority.Key
 	case routing.ReasonBlocked:
 		return relay.WhyBlocked, "team:" + d.EnrollmentID
 	}
@@ -358,14 +320,12 @@ func location(rec relay.Record) routing.Location {
 	c := rec.Placement
 	origin := cmp.Or(c.Repository.Origin, c.Remote)
 	switch c.Kind {
-	case claim.KindMixed:
-		return routing.Location{Kind: routing.Mixed}
 	case claim.KindOutsideGit:
 		return routing.Location{Kind: routing.OutsideGit}
 	case claim.KindRepository:
 		return routing.Location{Kind: routing.Repository, Repository: origin}
 	}
-	if origin != "" {
+	if c.Kind == "" && origin != "" {
 		return routing.Location{Kind: routing.Repository, Repository: origin}
 	}
 	return routing.Location{Kind: routing.Unknown, Narrow: true}

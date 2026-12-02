@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// FundingEvidence is allowlisted metadata with an explicit Status, so missing or
-// malformed data never reads as zero; SourceTime is when the provider wrote it.
 type FundingEvidence struct {
 	Source     string
 	Status     string
@@ -21,15 +19,10 @@ type FundingEvidence struct {
 	Cwd        string `json:"-"`
 }
 
-// EvidenceFileLimit bounds an evidence file terma reads.
 const EvidenceFileLimit = 2 << 20
 
-// EvidenceLabel is what an evidence value copied as a label may look like.
 var EvidenceLabel = regexp.MustCompile(`^[a-zA-Z0-9_.:-]{1,128}$`)
 
-// ReadEvidenceJSON reads a regular JSON object file within the bound, with the status
-// "present"; when it cannot, the document is nil and the status says why: missing,
-// unreadable, unsupported, oversized or malformed.
 func ReadEvidenceJSON(path string) (map[string]json.RawMessage, string) {
 	st, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -63,7 +56,6 @@ func ReadEvidenceJSON(path string) (map[string]json.RawMessage, string) {
 	return doc, "present"
 }
 
-// CopyEvidenceString copies doc[from] to dst[to] when it is a bounded label.
 func CopyEvidenceString(dst map[string]any, doc map[string]json.RawMessage, from, to string) {
 	var value string
 	if json.Unmarshal(doc[from], &value) == nil && EvidenceLabel.MatchString(value) {
@@ -71,7 +63,6 @@ func CopyEvidenceString(dst map[string]any, doc map[string]json.RawMessage, from
 	}
 }
 
-// CopyEvidenceBool copies doc[from] to dst[to] when it is a boolean.
 func CopyEvidenceBool(dst map[string]any, doc map[string]json.RawMessage, from, to string) {
 	var value *bool
 	if json.Unmarshal(doc[from], &value) == nil && value != nil {
@@ -79,8 +70,6 @@ func CopyEvidenceBool(dst map[string]any, doc map[string]json.RawMessage, from, 
 	}
 }
 
-// CopyEvidenceNumber copies doc[from] to dst[to] when it is a finite number in
-// [0, maxValue], and whole when integer is set.
 func CopyEvidenceNumber(dst map[string]any, doc map[string]json.RawMessage, from, to string, maxValue float64, integer bool) {
 	var n *float64
 	if json.Unmarshal(doc[from], &n) == nil && n != nil && !math.IsNaN(*n) && !math.IsInf(*n, 0) && *n >= 0 && *n <= maxValue && (!integer || math.Trunc(*n) == *n) {
@@ -88,7 +77,6 @@ func CopyEvidenceNumber(dst map[string]any, doc map[string]json.RawMessage, from
 	}
 }
 
-// ValidEmail is a bounded shape check, not RFC 5322, free of separators that would corrupt an attribute.
 func ValidEmail(s string) bool {
 	if len(s) < 3 || len(s) > 254 {
 		return false
@@ -105,7 +93,6 @@ func ValidEmail(s string) bool {
 	return true
 }
 
-// ValidCreditBalance reports whether s is a decimal credit balance.
 func ValidCreditBalance(s string) bool {
 	if len(s) == 0 || len(s) > 128 {
 		return false

@@ -12,7 +12,6 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 )
 
-// withhold applies a project's content policy to a part in place and returns how many records it changed.
 func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[string]int) int {
 	if prompts && toolContent {
 		return 0
@@ -26,8 +25,6 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 		return out
 	}
 	apply := func(attrs []*commonpb.KeyValue) []*commonpb.KeyValue { return applyIn(attrs, false) }
-	// onMetric withholds from a metric's data points, where the keys its agent lists under the
-	// metric are safe too (shape.CaptureRules.MetricSafeKeys).
 	onMetric := func(metric string) func([]*commonpb.KeyValue) []*commonpb.KeyValue {
 		return func(attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
 			out, did := ru.withholdAttrs(attrs, prompts, toolContent, false, ru.metricSafeKeys[metric], unclassified)
@@ -50,11 +47,10 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 					continue
 				}
 			case contains(checkoutSafeKeys, key), contains(userSafeKeys, key):
-				// The relay's own stamps (stampCheckout, nameUser), safe on the resource alone: on
-				// a record they would be an agent's, unchecked.
+			case !prompts && contains(ru.promptDropFields, key):
+				changed++
+				continue
 			case contains(checkoutContentKeys, key), contains(ru.toolContentFields, key):
-				// The relay's own stamps that leave only with tool content, and an agent's tool
-				// content where it puts it on the resource.
 				if !toolContent {
 					changed++
 					continue
@@ -120,13 +116,11 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 					switch {
 					case lr.GetBody().GetValue() == nil || plain && body == "":
 					case contains(ru.promptBodyEvents, event):
-						// The body is what was said: it follows the prompt policy alone.
 						if !prompts {
 							lr.Body = &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: ""}}
 							changed++
 						}
 					case !plain || !ru.bodyNamesItsEvent(body, event):
-						// A body is free text: kept only when it just names its event.
 						lr.Body = &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: ""}}
 						changed++
 					}
@@ -141,7 +135,6 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 					ss.Scope.Attributes = apply(ss.Scope.Attributes)
 				}
 				for _, sp := range ss.GetSpans() {
-					// Provider errors can repeat either prompts or tool input/output.
 					if sp.Status != nil && sp.Status.Message != "" {
 						sp.Status.Message = ""
 						changed++
@@ -157,7 +150,6 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 							changed++
 							continue
 						}
-						// An unnamed key in a tool-content event is the tool's own output.
 						ev.Attributes = applyIn(ev.GetAttributes(), toolEvent)
 						events = append(events, ev)
 					}
@@ -169,8 +161,6 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 	return changed
 }
 
-// withholdAttrs applies the content policy to attrs; in a toolEvent an unclassified key is
-// kept, and the keys in safeHere are safe in attrs alone (a metric's, MetricSafeKeys).
 func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent, toolEvent bool, safeHere []string, unclassified map[string]int) ([]*commonpb.KeyValue, bool) {
 	marker, principal := ru.marker(attrs), ru.principal(attrs)
 	changed := false
@@ -189,7 +179,6 @@ func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent,
 			}
 			kv.Value, changed = strValue(said), changed || did
 		case !prompts && (contains(ru.promptDropFields, key) || contains(ru.resourcePromptFields, key)):
-			// A process's arguments are withheld on a record as on its resource.
 			changed = true
 			continue
 		case !prompts && contains(ru.promptFields, key) && kv.GetValue().GetStringValue() != marker:
@@ -208,8 +197,6 @@ func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent,
 	return out, changed
 }
 
-// scalarNonText reports whether v is a number or boolean, which cannot carry what was said
-// whatever its key; agents send many as strings ("3", "true"), which count the same.
 func scalarNonText(v *commonpb.AnyValue) bool {
 	switch x := v.GetValue().(type) {
 	case *commonpb.AnyValue_IntValue, *commonpb.AnyValue_DoubleValue, *commonpb.AnyValue_BoolValue:

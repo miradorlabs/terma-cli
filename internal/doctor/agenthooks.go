@@ -13,13 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// AgentHooksCheck reports whether each agent the developer chose (mine) that reports
-// through its hooks alone, with no exporter for the relay, still has the machine-wide hooks
-// setup writes: without them nothing of that agent is recorded, and no other check notices.
-// The agent's own planner judges it: the hooks are in place when installing them again,
-// for terma at exe or for another path to the same file, would change nothing. Hooks that
-// run another terma that is there still work, and only warn. False when no such agent was
-// chosen.
 func AgentHooksCheck(ctx context.Context, reg *agents.Registry, mine []string, exe string) (Check, bool) {
 	var chosen []agents.UserHooks
 	for _, a := range reg.With[agents.UserHooks]() {
@@ -58,7 +51,6 @@ func AgentHooksCheck(ctx context.Context, reg *agents.Registry, mine []string, e
 	return Check{Key: KeyAgentHooks, Status: Pass, Detail: "terma's hooks run for " + strings.Join(ok, ", ")}, true
 }
 
-// timeAgentHooks adds AgentHooksCheck to a doctor run, where it applies.
 func timeAgentHooks(ctx context.Context, env Env, mine []string, timed func(key, name string, fn func() Check)) {
 	if c, ok := AgentHooksCheck(ctx, env.Agents, mine, env.HookExecutable); ok {
 		timed(KeyAgentHooks, "agent hooks in place", func() Check { return c })
@@ -73,9 +65,6 @@ const (
 	hooksRunOther
 )
 
-// judgeAgentHooks says whether a's hooks are in place for terma at exe in every one of its
-// files, or for another terma a file names, which detail then gives; for missing hooks,
-// detail names each file that lacks them.
 func judgeAgentHooks(a agents.UserHooks, exe string) (hooksVerdict, string) {
 	paths, err := agents.UserHooksPaths(a)
 	if err != nil {
@@ -99,7 +88,6 @@ func judgeAgentHooks(a agents.UserHooks, exe string) (hooksVerdict, string) {
 	return verdict, other
 }
 
-// judgeHooksFile is judgeAgentHooks for a's hooks file at path.
 func judgeHooksFile(a agents.UserHooks, path, exe string) (hooksVerdict, string) {
 	dir := filepath.Dir(path)
 	plan, err := a.PlanUserHooks(dir, hookmgr.UserHookCommand(exe), true)
@@ -127,7 +115,6 @@ func judgeHooksFile(a agents.UserHooks, path, exe string) (hooksVerdict, string)
 	return hooksMissing, output.TildePath(path)
 }
 
-// name is the agent's display name with the version installed here, when it says.
 func name(ctx context.Context, a agents.UserHooks) string {
 	if v, ok := a.(agents.VersionReporter); ok {
 		if version := v.DetectedVersion(ctx); version != "" {
@@ -152,8 +139,6 @@ func sameFile(a, b string) bool {
 	return errA == nil && errB == nil && os.SameFile(x, y)
 }
 
-// executable reports a regular file the hook's `[ -x ]` guard would run; Windows marks no
-// file executable.
 func executable(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0)

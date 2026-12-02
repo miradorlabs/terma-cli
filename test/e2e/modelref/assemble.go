@@ -9,30 +9,15 @@ import (
 	"time"
 )
 
-// Assembling a model from what each source says of it. Which models the reference follows is
-// the vendors' own lists: every model a vendor source that was read lists, and every model
-// published before whose vendor sources were not read this time (an outage is no news). A fact
-// takes the most trusted source's value (sourceRank); a source not read this time keeps saying
-// what it said before, from the snapshot's provenance, so a catalog's outage never reads as a
-// fact going away.
-
-// run is one run's reading: every observation, and which sources were read.
 type run struct {
-	now  time.Time
-	obs  []observation
-	read map[string]bool // source → read whole this run
-	// wanted are the vendors read this run; none named is every one.
+	now    time.Time
+	obs    []observation
+	read   map[string]bool
 	wanted map[string]bool
-	// keyed are the vendors whose API key is set this run: an API without one is no list the run
-	// expects to read.
-	keyed map[string]bool
-	// failed are the sources tried and not read.
+	keyed  map[string]bool
 	failed map[string]string
 }
 
-// followed are the ids of the models the reference follows after this run, by vendor, and
-// whether each is listed by its vendor now.
-// covers says whether the run read what sources say of vendor's models.
 func (r *run) covers(vendor string) bool { return len(r.wanted) == 0 || r.wanted[vendor] }
 
 func followed(r *run, prev map[string]*Snapshot) map[string]bool {
@@ -50,21 +35,16 @@ func followed(r *run, prev map[string]*Snapshot) map[string]bool {
 		if out[id] {
 			continue
 		}
-		// A model whose page its list links but could not be read this run (stalePage) was
-		// listed, and is listed still.
 		if s.Listed && stalePage(r, s) != "" {
 			out[id] = true
 			continue
 		}
-		// Still listed unless every vendor source that listed it was read this time and none
-		// lists it: a list that could not be read (an outage) may list it still.
 		listers, unread, keyless := 0, 0, 0
 		for src := range s.Sources {
 			if !listsModels(src, s.Vendor) {
 				continue
 			}
 			if src == s.Vendor+"-api" && !r.keyed[s.Vendor] {
-				// An API whose key was taken away is a choice, not an outage: it lists nothing now.
 				keyless++
 				continue
 			}
@@ -73,16 +53,11 @@ func followed(r *run, prev map[string]*Snapshot) map[string]bool {
 				unread++
 			}
 		}
-		// A model no list was ever known to name stays as it was; one only a keyless API named
-		// is listed by nothing now.
 		out[id] = s.Listed && (listers == 0 && keyless == 0 || unread > 0)
 	}
 	return out
 }
 
-// stalePage is the source whose list links s's page, that page not read this run (a stale
-// observation of the same page), or "". A page is known by its URL, so every model it lists
-// (a Google page's variants; an OpenAI page whose slug is not its model's id) is matched.
 func stalePage(r *run, s *Snapshot) string {
 	for _, o := range r.obs {
 		if o.stale && o.vendor == s.Vendor && s.Sources[o.source] == o.url {
@@ -92,15 +67,11 @@ func stalePage(r *run, s *Snapshot) string {
 	return ""
 }
 
-// listsModels says src is one of vendor's own lists of its models: its docs, or its API where
-// the API's list is the models it serves (not every model a key may use, embeddings and images
-// among them).
 func listsModels(src, vendorID string) bool {
 	v := vendorByID(vendorID)
 	return v != nil && (src == v.id+"-docs" || src == v.id+"-api" && v.apiLists)
 }
 
-// assemble builds a model's snapshot from this run's observations and its previous snapshot.
 func assemble(id, vendorID string, r *run, prev *Snapshot, listed bool) *Snapshot {
 	s := &Snapshot{SchemaVersion: schemaVersion, ID: id, Vendor: vendorID, FirstSeen: r.now, Listed: listed,
 		Facts: map[string]any{}, Provenance: map[string]map[string]any{}, Sources: map[string]string{},
@@ -108,8 +79,6 @@ func assemble(id, vendorID string, r *run, prev *Snapshot, listed bool) *Snapsho
 	if prev != nil {
 		s.FirstSeen = prev.FirstSeen
 	}
-	// What each source says of the model: this run's reading, or, for a source not read this
-	// time, what it said before.
 	bySource := map[string]map[string]any{}
 	key, undated := norm(id), norm(reDateSuffix.ReplaceAllString(id, ""))
 	exact := map[string]bool{}
@@ -128,8 +97,6 @@ func assemble(id, vendorID string, r *run, prev *Snapshot, listed bool) *Snapsho
 		if o.stale || staleFor[o.source] {
 			continue
 		}
-		// A catalog that names a dated model by its undated name (OpenRouter's claude-opus-4.5
-		// for claude-opus-4-5-20251101) says it of the dated one, where it names no other.
 		match := norm(o.id) == key || !o.listed && !exact[o.source] && undated != key && norm(o.id) == undated
 		if o.vendor != vendorID || !match {
 			continue
@@ -145,7 +112,6 @@ func assemble(id, vendorID string, r *run, prev *Snapshot, listed bool) *Snapsho
 			}
 		}
 		if _, ok := s.Sources[o.source]; !ok {
-			// A source's first page of the model (its own page, before a list that names it).
 			s.Sources[o.source] = o.url
 		}
 		for name, p := range o.docs {
@@ -190,8 +156,6 @@ func assemble(id, vendorID string, r *run, prev *Snapshot, listed bool) *Snapsho
 			if s.API == nil {
 				s.API = &API{}
 			}
-			// A copy: the run derives what it shares with other models (TokenizerLike) on it, and
-			// the snapshot before must stay as it was, to compare with.
 			kept := *prev.API.Probes
 			kept.TokenizerLike = slices.Clone(kept.TokenizerLike)
 			s.API.Probes = &kept
@@ -231,10 +195,6 @@ func assemble(id, vendorID string, r *run, prev *Snapshot, listed bool) *Snapsho
 	return s
 }
 
-// disagree says whether sources state different values of a fact: numbers that differ by more
-// than a vendor's rounding (1M against 1,048,576), dates where neither is the other to a coarser
-// precision (2026-06 agrees with 2026-06-30), anything else that differs. Lists are not
-// compared: catalogs name modalities and features each their own way.
 func disagree(vals map[string]any) bool {
 	var seen []any
 	for _, v := range vals {
@@ -285,9 +245,6 @@ func num(v any) (float64, bool) {
 	return 0, false
 }
 
-// family is a model's line: its id without version numbers, dates and release qualifiers.
-// claude-fable-5-2 is claude-fable, gpt-6.1-sol gpt-sol, gemini-3.5-flash-lite gemini-flash-lite,
-// claude-3-7-sonnet-20250219 claude-sonnet.
 func family(id string) string {
 	var keep []string
 	for _, t := range strings.Split(strings.ToLower(id), "-") {
@@ -304,8 +261,6 @@ func family(id string) string {
 
 var qualifier = map[string]bool{"preview": true, "latest": true, "exp": true, "experimental": true}
 
-// versionToken says whether a piece of an id is a version (5, 6.1, 4.20) or a date (0309,
-// 20251101).
 func versionToken(t string) bool {
 	if t == "" {
 		return false
@@ -318,7 +273,6 @@ func versionToken(t string) bool {
 	return true
 }
 
-// version is a model's version: the numbers in its id, a date's left out.
 func version(id string) []int {
 	var out []int
 	for _, t := range strings.Split(id, "-") {
@@ -336,9 +290,6 @@ func version(id string) []int {
 	return out
 }
 
-// lineage sets, on each model, the model before it in its family (a lower version of the same
-// vendor's same family, the newest such; at an equal version the one released earlier) and the
-// one after it.
 func lineage(snaps map[string]*Snapshot) (pred, succ map[string]string) {
 	pred, succ = map[string]string{}, map[string]string{}
 	byFamily := map[string][]*Snapshot{}

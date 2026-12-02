@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// fakeWeb serves pages by their real URL from a local server: a client it makes sends every
-// request there. A URL it has no page for is a 404.
 type fakeWeb struct {
 	mu    sync.Mutex
 	pages map[string]string

@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// The reader refuses a payload past the bound by name, whatever the head of it parses
-// as, and a missing reader.
 func TestReadInputRefusesOversizedInput(t *testing.T) {
 	t.Parallel()
 	type payload struct {

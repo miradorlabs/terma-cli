@@ -17,17 +17,16 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
-// globalSandbox makes the hooks setup writes call a built terma (the test binary is none).
 func globalSandbox(t *testing.T) (codexHome string) {
 	t.Helper()
-	bin := termaBinary(t) // before HOME moves, and Go's caches with it
+	bin := termaBinary(t)
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	sandboxMachine(t)
 	codexHome = t.TempDir()
 	t.Setenv("CODEX_HOME", codexHome)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig")) // global mode writes it
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
 	prev := testApp.hookExecutable
 	testApp.hookExecutable = func() (string, error) { return bin, nil }
 	t.Cleanup(func() { testApp.hookExecutable = prev })
@@ -48,19 +47,14 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 
 const globalStub = `{"mode":"global","include_prompts":true,"include_tool_content":true,"default_project_id":"p-default"}`
 
-// Setup wires user-level agent hooks in either mode and leaves git's own configuration
-// alone; teardown removes all of it.
 func TestSetupInstallsMachineHooksInEveryMode(t *testing.T) {
 	codexHome := globalSandbox(t)
-	// The developer's own global git config, which setup must not touch.
 	gitOut(t, t.TempDir(), "config", "--global", "user.name", "Dev")
 
-	// Repository mode, the package's stub.
 	out, err := runTerma(t, "setup", "--harness", "claude,codex")
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	// Setup approves its own machine-wide Codex hooks, so there is no trust step to take.
 	if !strings.Contains(out, "approved Terma's") || strings.Contains(out, "`/hooks`") {
 		t.Fatalf("setup did not approve Codex's hooks itself:\n%s", out)
 	}
@@ -78,8 +72,6 @@ func TestSetupInstallsMachineHooksInEveryMode(t *testing.T) {
 			t.Errorf("%s has no machine-wide hooks:\n%s", name, data)
 		}
 	}
-	// Nothing in git's configuration: a repository gets terma's hooks only when an agent
-	// session is claimed in it, in its own .git/hooks.
 	if got := gitConfig(t, "core.hooksPath"); got != "" {
 		t.Fatalf("setup set git's global core.hooksPath to %q", got)
 	}
@@ -92,7 +84,6 @@ func TestSetupInstallsMachineHooksInEveryMode(t *testing.T) {
 		t.Fatal("a setup in global mode rewrote Codex's hooks")
 	}
 
-	// Teardown: everything goes, and git's global hooks path is the developer's.
 	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
 		t.Fatalf("teardown: %v\n%s", err, out)
 	}
@@ -109,7 +100,6 @@ func TestSetupInstallsMachineHooksInEveryMode(t *testing.T) {
 	}
 }
 
-// gitConfig reads one global git setting, "" when it is unset.
 func gitConfig(t *testing.T, key string) string {
 	t.Helper()
 	cmd := exec.Command("git", "config", "--global", "--get", key)
@@ -118,8 +108,6 @@ func gitConfig(t *testing.T, key string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// The first claimed agent session in a collected repository installs terma's commit
-// hooks there, chaining to the hook already in it; teardown leaves them be.
 func TestAClaimedSessionInstallsTheRepositorysCommitHooks(t *testing.T) {
 	globalSandbox(t)
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -173,14 +161,12 @@ func TestAClaimedSessionInstallsTheRepositorysCommitHooks(t *testing.T) {
 	}
 }
 
-// Where managed hooks are deployed, setup writes none of its own and removes earlier ones.
 func TestSetupDefersToManagedHooks(t *testing.T) {
 	codexHome := globalSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", globalStub)
 	if out, err := runTerma(t, "setup", "--harness", "claude,codex"); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	// The organization deploys one agent's managed hooks afterwards.
 	root := t.TempDir()
 	prev := testApp.managedRoot
 	testApp.managedRoot = root
@@ -213,7 +199,6 @@ func TestSetupDefersToManagedHooks(t *testing.T) {
 	}
 }
 
-// --managed-config writes the files an organization deploys and needs no sign-in.
 func TestSetupWritesManagedConfig(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	dir := t.TempDir()
@@ -229,8 +214,6 @@ func TestSetupWritesManagedConfig(t *testing.T) {
 	}
 }
 
-// nate puts back what setup changed outside the config directory it deletes: the agents'
-// machine-wide hooks, and nothing of git's, which setup never touched.
 func TestNateRestoresGlobalMode(t *testing.T) {
 	globalSandbox(t)
 	gitOut(t, t.TempDir(), "config", "--global", "user.name", "Dev")

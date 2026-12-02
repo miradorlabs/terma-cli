@@ -10,8 +10,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// Each test hands one verdict to both status's and doctor's renderers, so they cannot disagree.
-
 func TestStatusLineVerdictInBothCommands(t *testing.T) {
 	cases := []struct {
 		name         string
@@ -29,7 +27,6 @@ func TestStatusLineVerdictInBothCommands(t *testing.T) {
 			status: "unknown (permission denied)",
 		},
 		{
-			// An override outranks everything else about the file, installed or not.
 			name:         "overridden by a repository's own settings",
 			st:           agents.StatusLineState{Installed: true, Overrides: []string{".claude/settings.json"}},
 			capture:      doctor.StatusLineOverridden,
@@ -40,7 +37,7 @@ func TestStatusLineVerdictInBothCommands(t *testing.T) {
 			name:         "capturing, the developer's renderer behind it",
 			st:           agents.StatusLineState{Installed: true, Renderer: "~/bin/line.sh"},
 			capture:      doctor.StatusLineBehind,
-			doctorStatus: doctor.Pass, doctorDetail: "capturing plan usage; ~/bin/line.sh runs behind it",
+			doctorStatus: doctor.Pass, doctorDetail: "capturing plan usage, your own line still runs",
 			status: "capturing plan usage; your own (~/bin/line.sh) runs behind it",
 		},
 		{
@@ -84,7 +81,6 @@ func TestStatusLineVerdictInBothCommands(t *testing.T) {
 			if got := doctor.StatusLineSummary(v); got != tc.status {
 				t.Errorf("status = %q; want %q", got, tc.status)
 			}
-			// Capturing is the only state doctor passes and status does not flag.
 			capturing := v.Capture == doctor.StatusLineBehind || v.Capture == doctor.StatusLineDefault
 			if (check.Status == doctor.Pass) != capturing || strings.HasPrefix(tc.status, "capturing") != capturing {
 				t.Errorf("the commands disagree about whether %v captures", v.Capture)
@@ -94,7 +90,6 @@ func TestStatusLineVerdictInBothCommands(t *testing.T) {
 }
 
 func TestHarnessVerdictInBothCommands(t *testing.T) {
-	// The pending case reads the shell's startup file; keep it away from the developer's.
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("SHELL", "/bin/zsh")
 
@@ -126,11 +121,10 @@ func TestHarnessVerdictInBothCommands(t *testing.T) {
 			name:  "reports to another project",
 			facts: doctor.HarnessFacts{Status: other}, bound: true,
 			route:        doctor.RouteOtherProject,
-			doctorStatus: doctor.Fail, doctorDetail: "Claude Code reports to team " + elsewhere + ", not " + project,
-			status: "→ reporting to team " + elsewhere + ", not this one — run `terma setup`", statusOK: false,
+			doctorStatus: doctor.Fail, doctorDetail: "Claude Code reports to project " + elsewhere + ", not " + project,
+			status: "→ reporting to project " + elsewhere + ", not this one — run `terma setup`", statusOK: false,
 		},
 		{
-			// Without live routing, a repository that asks still sends via the machine-wide config.
 			name:  "routing not live, but the repository's policy makes it send",
 			facts: doctor.HarnessFacts{Status: silent, RepoAsks: true, LocalScope: true}, bound: true,
 			route:        doctor.RouteRepoDecides,
@@ -141,7 +135,7 @@ func TestHarnessVerdictInBothCommands(t *testing.T) {
 			name:  "silent machine-wide config, and this repository neither routes nor asks",
 			facts: doctor.HarnessFacts{Status: silent, LocalScope: true}, bound: true,
 			route:        doctor.RouteRepoDecides,
-			doctorStatus: doctor.Fail, doctorDetail: "Claude Code → " + otlp + " (only where a repository asks); this repository does not route Claude Code to its team, so its sessions send nothing",
+			doctorStatus: doctor.Fail, doctorDetail: "Claude Code → " + otlp + " (only where a repository asks); this repository does not route Claude Code to its project, so its sessions send nothing",
 			status: "→ no telemetry: sessions here send nothing (run `terma setup`)", statusOK: false,
 		},
 		{
@@ -152,11 +146,10 @@ func TestHarnessVerdictInBothCommands(t *testing.T) {
 			status: "→ connected; repositories decide what is sent", statusOK: true,
 		},
 		{
-			// An agent that cannot carry a repository policy fails in doctor as in status.
 			name:  "silent config for an agent with no repository scope",
 			facts: doctor.HarnessFacts{Status: silent}, bound: true,
 			route:        doctor.RouteRepoDecides,
-			doctorStatus: doctor.Fail, doctorDetail: "Claude Code → " + otlp + " (only where a repository asks); this repository does not route Claude Code to its team, so its sessions send nothing",
+			doctorStatus: doctor.Fail, doctorDetail: "Claude Code → " + otlp + " (only where a repository asks); this repository does not route Claude Code to its project, so its sessions send nothing",
 			status: "→ no telemetry: sessions here send nothing (run `terma setup`)", statusOK: false,
 		},
 		{

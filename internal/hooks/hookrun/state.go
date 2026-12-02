@@ -17,37 +17,25 @@ import (
 
 const fundingStateDir = "funding"
 
-// AgentsDir is the state directory's folder of agents' hook state, one folder per agent.
 const AgentsDir = "agents"
 
-// AgentStateDir is where agent's hook state of kind lives under the state directory.
 func AgentStateDir(agent, kind string) string { return filepath.Join(AgentsDir, agent, kind) }
 
-// SnapshotStateRetention is how long a snapshot or evidence hash outlives its last write;
-// a live session rewrites one at least every QuotaHeartbeat.
 const SnapshotStateRetention = 48 * time.Hour
 
-// observationLockWait is how long an observation waits for the checkpoint before reporting a capture gap.
 const (
 	observationLockWait = time.Second
 	observationLockPoll = 10 * time.Millisecond
 )
 
-// WriteState atomically replaces a cursor or checkpoint without fsync: one more durable
-// than the unsynced spool would claim lost events were sent, and F_FULLFSYNC costs ~10 ms per call.
 func WriteState(path string, data []byte) error {
 	return config.WriteFileAtomicNoSync(path, data, 0o600)
 }
 
-// EvidenceID is the stable id for s, which makes a replay harmless.
 func EvidenceID(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
 
-// QuotaHeartbeat is how often an unchanged snapshot is re-sent, so "no change" differs from "no capture".
 const QuotaHeartbeat = 10 * time.Minute
 
-// PruneState removes `<id>.json` files and abandoned temporary files older than before,
-// then each lock that is past the cutoff, has no data file and is not held. A data file
-// goes under its lock and only if still old, so a hook resuming it keeps it.
 func PruneState(dir string, before time.Time) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -70,7 +58,7 @@ func PruneState(dir string, before time.Time) {
 	}
 	for _, lock := range locks {
 		if _, err := os.Lstat(lock); err != nil {
-			continue // went with its data file
+			continue
 		}
 		if _, err := os.Lstat(strings.TrimSuffix(lock, ".lock")); !os.IsNotExist(err) {
 			continue
@@ -83,8 +71,6 @@ func PruneState(dir string, before time.Time) {
 	}
 }
 
-// pruneData removes the data file at path, and its lock, if it is still older than before
-// once its lock is had.
 func pruneData(path string, before time.Time) {
 	unlock, err := LockEvidence(path + ".lock")
 	if err != nil {
@@ -100,11 +86,13 @@ func pruneData(path string, before time.Time) {
 	unlock()
 }
 
-// StateDirs are the hook state directories the runtime itself keeps, beside each agent's.
-var StateDirs = []string{fundingStateDir, turnStateDir}
+const (
+	legacyTurnStateDir = "turns"
+	legacyRunsStateDir = "runs"
+)
 
-// Sweep ages out the hook state directories dirs, named under the state directory dir,
-// and every private workspace store: the relay runs it, so state no hook revisits still goes.
+var StateDirs = []string{fundingStateDir, legacyTurnStateDir, legacyRunsStateDir}
+
 func Sweep(dir string, now time.Time, dirs []string) {
 	for _, d := range dirs {
 		PruneState(filepath.Join(dir, d), now.Add(-spool.MaxAge))
@@ -115,7 +103,7 @@ func Sweep(dir string, now time.Time, dirs []string) {
 		if d.IsDir() {
 			root := filepath.Join(workspaces, d.Name())
 			session.Open(root).Retire(now.Add(-ManifestRetention))
-			_ = os.Remove(root) // only once Retire emptied it
+			_ = os.Remove(root)
 		}
 	}
 }

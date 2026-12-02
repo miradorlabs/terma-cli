@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,15 +13,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// primaryCommands is terma's whole surface (MIR-80): what `terma --help` lists, and the
-// only commands a message may tell someone to run. Each is safe to run again.
 var primaryCommands = []string{
-	"doctor", "setup", "teams", "teardown", "update",
+	"doctor", "history", "projects", "setup", "teardown", "update",
 }
 
-// advancedCommands are hidden: other programs run them (auth, hook, launch, relay, spool,
-// version), Terma's engineers and the desktop do (config, nate, route), or the e2e suites
-// still do (status; MIR-80 removes it once those move to the primary commands).
 var advancedCommands = []string{
 	"auth", "config", "hook", "launch", "nate", "relay", "route", "spool", "status", "version",
 }
@@ -37,7 +33,6 @@ func commandNamed(root *cobra.Command, name string) *cobra.Command {
 func TestHelpListsOnlyThePrimaryCommands(t *testing.T) {
 	var visible []string
 	for _, c := range testApp.NewRootCommand().Commands() {
-		// cobra's own `help` and `completion` are not terma's to list or hide.
 		if c.IsAvailableCommand() && c.Name() != "help" && c.Name() != "completion" {
 			visible = append(visible, c.Name())
 		}
@@ -64,8 +59,6 @@ func TestHelpListsOnlyThePrimaryCommands(t *testing.T) {
 	}
 }
 
-// Every advanced command is still there, hidden, and answers `--help`, the cheapest proof
-// that it is wired.
 func TestAdvancedCommandsAreHiddenNotRemoved(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	root := testApp.NewRootCommand()
@@ -86,7 +79,6 @@ func TestAdvancedCommandsAreHiddenNotRemoved(t *testing.T) {
 			t.Errorf("`terma %s --help` = %v, output %q", name, err, out)
 		}
 	}
-	// Every command is one or the other: nothing is left unclassified.
 	for _, name := range known {
 		if name == "help" || name == "completion" {
 			continue
@@ -97,16 +89,10 @@ func TestAdvancedCommandsAreHiddenNotRemoved(t *testing.T) {
 	}
 }
 
-// namedCommand requires the closing backtick on the same line, so a raw string that begins
-// "terma connects …" is not read as a command called "connects".
 var namedCommand = regexp.MustCompile("`terma ([a-z][a-z-]*)[^`\n]*`")
 
-// unquotedCommand finds the two unquoted shapes: a doctor `Fix: "terma install"` and a
-// sentence ending `with: terma doctor`.
 var unquotedCommand = regexp.MustCompile(`(?:Fix:\s*"|[Ww]ith: )terma ([a-z][a-z-]*)`)
 
-// Every `terma <name>` the shipped source and docs name must be a command that exists,
-// hidden or not.
 func TestEveryCommandAMessageNamesExists(t *testing.T) {
 	root := testApp.NewRootCommand()
 	exists := map[string]bool{"help": true, "completion": true}
@@ -153,8 +139,6 @@ func TestEveryCommandAMessageNamesExists(t *testing.T) {
 	}
 }
 
-// Completion is hidden, not switched off: the Homebrew cask runs `terma completion <shell>`
-// during install, and a failure there fails the install.
 func TestCompletionIsHiddenNotRemoved(t *testing.T) {
 	out, err := runTerma(t, "completion", "zsh")
 	if err != nil || !strings.Contains(out, "compdef") {
@@ -162,8 +146,6 @@ func TestCompletionIsHiddenNotRemoved(t *testing.T) {
 	}
 }
 
-// --desktop-grant is Terma Desktop's, never a person's: setup takes it, and its help does
-// not show it.
 func TestDesktopGrantIsAHiddenSetupFlag(t *testing.T) {
 	setup := commandNamed(testApp.NewRootCommand(), "setup")
 	flag := setup.Flags().Lookup("desktop-grant")
@@ -176,14 +158,40 @@ func TestDesktopGrantIsAHiddenSetupFlag(t *testing.T) {
 	}
 }
 
-// hiddenCommandSources implement a hidden command whose own help names it. Every other
-// shipped line a person reads names only a primary command.
+var hiddenEnvHelpPattern = regexp.MustCompile(`(?i)\b(?:TERMA_ENV|dev)\b|--env\b|local\s+env|env\S*[^\n]*\blocal\b|dev\.terma\.ai`)
+
+func TestHelpHidesInternalEnvironments(t *testing.T) {
+	root := testApp.NewRootCommand()
+	for _, name := range []string{"env", "api-url", "auth-url", "app-url", "otlp-url"} {
+		flag := root.PersistentFlags().Lookup(name)
+		if flag == nil || !flag.Hidden {
+			t.Fatalf("root persistent flag --%s = %+v, want a hidden flag", name, flag)
+		}
+	}
+	var walk func(*cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		var buf bytes.Buffer
+		cmd.SetOut(&buf)
+		cmd.SetErr(&buf)
+		if err := cmd.Help(); err != nil {
+			t.Errorf("`%s --help`: %v", cmd.CommandPath(), err)
+		} else if m := hiddenEnvHelpPattern.FindString(buf.String()); m != "" {
+			t.Errorf("`%s --help` mentions hidden environment (%q):\n%s", cmd.CommandPath(), m, buf.String())
+		}
+		for _, sub := range cmd.Commands() {
+			if sub.Name() == "help" || sub.Name() == "completion" {
+				continue
+			}
+			walk(sub)
+		}
+	}
+	walk(root)
+}
+
 var hiddenCommandSources = []string{
 	"internal/cli/config.go", "internal/relay/service/windows.go",
 }
 
-// The fix-it hints, errors and help a developer reads name one of the six commands, so
-// nobody is sent to a command they were never meant to learn.
 func TestMessagesNameOnlyPrimaryCommands(t *testing.T) {
 	root := filepath.Join("..", "..")
 	for _, src := range hiddenCommandSources {
@@ -213,9 +221,6 @@ func TestMessagesNameOnlyPrimaryCommands(t *testing.T) {
 			}
 			named := append(namedCommand.FindAllStringSubmatch(line, -1), unquotedCommand.FindAllStringSubmatch(line, -1)...)
 			for _, m := range named {
-				// `terma hook` is named to say what agents and git run, never as advice.
-				// `terma login` is setup's alias, which some fixes name, as the onboarding
-				// emails do.
 				if !slices.Contains(primaryCommands, m[1]) && m[1] != "hook" && m[1] != "login" {
 					t.Errorf("%s:%d tells someone to run `terma %s`, which is not one of %v: %s", rel, i+1, m[1], primaryCommands, strings.TrimSpace(line))
 				}

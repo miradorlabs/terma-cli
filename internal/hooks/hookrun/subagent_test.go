@@ -16,10 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// A record that names an agent claims the agent's id for the relay too, for an agent whose
-// telemetry uses that id as its session. EmitForSession does not: there the agent is a session
-// of its own, whose claim, with its parent and its checkout, another hook wrote. Both claim
-// the record's session.
 func TestEmitForSessionLeavesTheAgentsClaimAlone(t *testing.T) {
 	about := func(session, agent string) spool.Event {
 		return spool.Event{Name: semconv.TermaSubagentCallEvent, SessionID: session,
@@ -57,7 +53,6 @@ func TestEmitForSessionLeavesTheAgentsClaimAlone(t *testing.T) {
 				EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: hookruntest.Team, Epoch: 1,
 				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{origin}, TeamID: hookruntest.Team, FetchedAt: now},
 			}},
-			Bindings: map[string]routing.Binding{origin: {Organization: "org-a"}},
 		}
 		env := hookrun.Env{StateDir: stateDir, Now: now, Cwd: root, Spool: sp, Account: hookruntest.Account, Routing: hookrun.NewRouting("default", &st)}
 		r, err := env.Repo(context.Background())
@@ -74,9 +69,6 @@ func TestEmitForSessionLeavesTheAgentsClaimAlone(t *testing.T) {
 	})
 }
 
-// A launch is one marker per (session, agent), {}\n, under the agent's state directory; it
-// proves that session's launch alone, ages out like the spool, and a hook with no spool
-// records none.
 func TestSubagentLaunchEvidence(t *testing.T) {
 	stateDir := t.TempDir()
 	dir := hookrun.AgentStateDir("someagent", "subagents")

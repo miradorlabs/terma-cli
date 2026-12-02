@@ -10,9 +10,6 @@ import (
 	"time"
 )
 
-// A machine is warned when its release is older than the campaign's minimum, or when the
-// campaign wants a person's sign-in and it has none; source, dirty and snapshot builds,
-// and a minimum that is no release, are never behind.
 func TestEvaluate(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -53,8 +50,6 @@ func TestEvaluate(t *testing.T) {
 	}
 }
 
-// The summary names this release, the required one and the commands, in that order; the
-// session is judged only for a campaign that requires one.
 func TestSummaryAndLines(t *testing.T) {
 	t.Parallel()
 	n := Evaluate(&Campaign{Title: "Update terma", Message: "Old releases stop sending.", Steps: []string{"Run terma update", "Run terma setup"}, MinimumClientVersion: "0.43.0"}, "0.41.2", func() bool { return true })
@@ -67,8 +62,6 @@ func TestSummaryAndLines(t *testing.T) {
 	}
 }
 
-// Fetch asks the public route with terma's User-Agent and no credential, and reads both
-// answers; control characters never reach the terminal.
 func TestFetch(t *testing.T) {
 	t.Setenv("TERMA_REMEDIATION_STUB", "")
 	var got *http.Request
@@ -99,8 +92,6 @@ func TestFetch(t *testing.T) {
 	}
 }
 
-// An older platform without the route, a failing one, a malformed answer and one too slow
-// are errors, never a campaign: the caller stays silent.
 func TestFetchFailures(t *testing.T) {
 	t.Setenv("TERMA_REMEDIATION_STUB", "")
 	for _, c := range []struct {
@@ -132,7 +123,6 @@ func TestFetchFailures(t *testing.T) {
 	}
 }
 
-// The stub stands in for the route and reaches nothing.
 func TestFetchStub(t *testing.T) {
 	t.Setenv("TERMA_REMEDIATION_STUB", `{"campaign":{"id":"c1","minimum_client_version":"0.43.0"}}`)
 	if c, err := Fetch(t.Context(), "http://127.0.0.1:1", "dev"); err != nil || c == nil || c.ID != "c1" {
@@ -144,8 +134,6 @@ func TestFetchStub(t *testing.T) {
 	}
 }
 
-// Fetch bounds itself: a platform that answers and then stalls the body costs Timeout, not
-// the caller's patience.
 func TestFetchTimesOutOnItsOwn(t *testing.T) {
 	t.Setenv("TERMA_REMEDIATION_STUB", "")
 	release := make(chan struct{})
@@ -166,7 +154,6 @@ func TestFetchTimesOutOnItsOwn(t *testing.T) {
 	}
 }
 
-// A redirect is a failure: Fetch never follows it, even to a route that would answer.
 func TestFetchFollowsNoRedirect(t *testing.T) {
 	t.Setenv("TERMA_REMEDIATION_STUB", "")
 	var followed atomic.Bool

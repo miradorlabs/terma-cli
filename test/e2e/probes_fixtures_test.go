@@ -10,12 +10,6 @@ import (
 	"sync/atomic"
 )
 
-// The probes' fixture providers (probes.go says what a probe is): the suite's own, made to say
-// what a probe needs (the model asked for, a usage, a tool call only where tools are offered).
-
-// claudeProbeProvider is claudeWorkloadProvider for probes: every reply names the model its
-// request asked for and reports usage(body) of the request's body (a small usage where usage is
-// nil or returns nil), and the nth call offering tools takes steps[n-1]'s tool calls.
 func claudeProbeProvider(calls *atomic.Int32, steps []claudeStep, usage func(body []byte) map[string]any) http.Handler {
 	var stepped atomic.Int32
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -78,10 +72,6 @@ func claudeProbeProvider(calls *atomic.Int32, steps []claudeStep, usage func(bod
 	})
 }
 
-// openAIProbeProvider is an OpenAI-compatible chat completions endpoint for probes: the first
-// request offering tools asks for one call of tool with args (none where tool is empty), and every
-// other request, one offering no tools (a session title) or one after the tool's result, gets the
-// reply.
 func openAIProbeProvider(calls *atomic.Int32, tool string, args map[string]any) http.Handler {
 	reply := openAIChatProvider(calls)
 	toolCall := openAIToolCallProvider(new(atomic.Int32), tool, args)
@@ -102,9 +92,6 @@ func openAIProbeProvider(calls *atomic.Int32, tool string, args map[string]any) 
 	})
 }
 
-// codexProbeProvider is codexWorkloadProvider for probes: call n runs cmds[n-1] in the shell
-// tool the build offers, then every call replies, each reporting usage() (the workload's small
-// usage where it is nil or returns nil).
 func codexProbeProvider(calls *atomic.Int32, cmds []string, usage func() map[string]any) http.Handler {
 	workload := codexWorkloadProvider(new(atomic.Int32), cmds)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

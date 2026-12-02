@@ -10,23 +10,21 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/account/serverkey"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// exporter configures OpenCode's export by installing a plugin: OpenCode's native export
-// reads only OTEL_* process env, so terma's plugin turns its events into OTLP/JSON and
-// runs terma's helper script for its key. With root set it is the repository's committed
-// policy file instead, which names no destination or key. dir is terma's config directory,
-// which holds the helper scripts.
 type exporter struct {
 	root string
 	dir  string
+	hook []string
 }
 
 //go:embed plugin/terma.js
@@ -37,7 +35,6 @@ const (
 	opencodePluginFile  = "terma.js"
 	opencodeLocalPolicy = ".opencode/terma.json"
 
-	// opencodeConfigPlaceholder is the line a connect replaces; unspliced, the plugin is inert.
 	opencodeConfigPlaceholder = "const CONFIG = null /* terma:config */"
 	opencodeConfigPrefix      = "const CONFIG = "
 
@@ -46,7 +43,6 @@ const (
 
 var opencodeConfigLine = regexp.MustCompile(`(?m)^const CONFIG = (.*)$`)
 
-// opencodeConfig is the JSON the plugin reads; field names are the plugin's contract.
 type opencodeConfig struct {
 	Version            int               `json:"version"`
 	Endpoint           string            `json:"endpoint,omitempty"`
@@ -57,40 +53,26 @@ type opencodeConfig struct {
 	IncludeToolContent bool              `json:"includeToolContent"`
 	ResourceAttributes map[string]string `json:"resourceAttributes,omitempty"`
 	HookCommand        []string          `json:"hookCommand,omitempty"`
-	// PerRepo resolves each session's project from its repository's binding and its key
-	// from HelpersDir/<HelperPrefix><projectID>, stamped on ProjectAttribute.
-	PerRepo          bool   `json:"perRepo,omitempty"`
-	HelpersDir       string `json:"helpersDir,omitempty"`
-	HelperPrefix     string `json:"helperPrefix,omitempty"`
-	ProjectAttribute string `json:"projectAttribute,omitempty"`
 }
 
-// opencodePolicy is the repository-scope file: what a repository may decide. Content is not
-// among it; an earlier terma's includePrompts and includeToolContent are read only to be
-// found stale, and a rewrite drops them.
 type opencodePolicy struct {
 	Signals            []string `json:"signals"`
 	IncludePrompts     *bool    `json:"includePrompts,omitempty"`
 	IncludeToolContent *bool    `json:"includeToolContent,omitempty"`
 }
 
-// Name is the token `--harness` accepts.
 func (exporter) Name() string { return name }
 
-// DisplayName is how the agent is written in prose.
 func (exporter) DisplayName() string { return displayName }
 
-// Local is the exporter bound to the repository at root.
 func (c exporter) Local(root string) (harness.Harness, bool) {
 	return exporter{root: root, dir: c.dir}, true
 }
 
-// Detect runs `opencode --version`; a missing binary is not-found, not an error.
 func (exporter) Detect(ctx context.Context) harness.Detection {
 	return harness.DetectBinary(ctx, "opencode", harness.SemverRE)
 }
 
-// opencodeConfigDir is $XDG_CONFIG_HOME/opencode, else ~/.config/opencode, on every platform.
 func opencodeConfigDir() (string, error) {
 	if dir := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); dir != "" {
 		return filepath.Join(dir, "opencode"), nil
@@ -102,7 +84,6 @@ func opencodeConfigDir() (string, error) {
 	return filepath.Join(home, ".config", "opencode"), nil
 }
 
-// ConfigPath is the plugin file OpenCode loads, or the repository's policy file.
 func (c exporter) ConfigPath() (string, error) {
 	if c.root != "" {
 		return filepath.Join(c.root, filepath.FromSlash(opencodeLocalPolicy)), nil
@@ -114,7 +95,6 @@ func (c exporter) ConfigPath() (string, error) {
 	return filepath.Join(dir, opencodePluginsDir, opencodePluginFile), nil
 }
 
-// config builds what the plugin reads; at repository scope only the policy fields.
 func (c exporter) config(e harness.Exporter) opencodeConfig {
 	cfg := opencodeConfig{
 		Version:            1,
@@ -140,7 +120,10 @@ func (c exporter) config(e harness.Exporter) opencodeConfig {
 			}
 		}
 	}
-	cfg.HookCommand = []string{"terma", "hook"}
+	cfg.HookCommand = c.hook
+	if len(cfg.HookCommand) == 0 {
+		cfg.HookCommand = []string{"terma", "hook"}
+	}
 	return cfg
 }
 
@@ -156,8 +139,6 @@ func renderPlugin(cfg opencodeConfig) ([]byte, error) {
 	return []byte(src), nil
 }
 
-// readPluginConfig parses an installed plugin's config; a null or missing one is inert,
-// not an error.
 func readPluginConfig(data []byte) (*opencodeConfig, bool) {
 	m := opencodeConfigLine.FindSubmatch(data)
 	if m == nil {
@@ -178,7 +159,6 @@ func readPluginConfig(data []byte) (*opencodeConfig, bool) {
 	return &cfg, true
 }
 
-// Status reads the installed plugin or policy back.
 func (c exporter) Status() (harness.Status, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -233,8 +213,6 @@ func opencodeKey(dir string, cfg *opencodeConfig) string {
 	return ""
 }
 
-// ConflictsWith reports, as advisory, a shell OTEL_EXPORTER_OTLP_ENDPOINT that sends
-// OpenCode's own export elsewhere beside the plugin's.
 func (c exporter) ConflictsWith(e harness.Exporter) ([]harness.Conflict, error) {
 	return opencodeConflicts(e), nil
 }
@@ -254,8 +232,6 @@ func opencodeConflicts(e harness.Exporter) []harness.Conflict {
 	}}
 }
 
-// Connect writes the plugin and its helper, or the repository's policy file, whole:
-// nothing to merge or journal.
 func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -274,7 +250,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 			return config.WriteFileAtomic(path, append(data, '\n'), 0o644)
 		}
 
-		// The helper first: an OpenCode starting between the two writes must find the credential.
 		if e.HelperPath != "" {
 			if err := harness.WriteHelper(e.HelperPath, e.APIKey); err != nil {
 				return err
@@ -284,7 +259,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 		if err != nil {
 			return err
 		}
-		// 0600 only when the key is inline; with the helper the file holds no secret.
 		mode := fs.FileMode(0o644)
 		if len(cfg.Headers) > 0 {
 			mode = harness.SettingsMode
@@ -293,8 +267,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	})
 }
 
-// RefreshPlugin re-splices an installed plugin's configuration into this build's source,
-// leaving an absent or inert plugin, and the file mode, alone.
 func (exporter) RefreshPlugin() (string, bool, error) {
 	path, err := (exporter{}).ConfigPath()
 	if err != nil {
@@ -305,12 +277,21 @@ func (exporter) RefreshPlugin() (string, bool, error) {
 		if !ok {
 			return nil, false, nil
 		}
+		if len(cfg.HookCommand) == 0 || !filepath.IsAbs(cfg.HookCommand[0]) || !executable(cfg.HookCommand[0]) {
+			if terma, err := procinfo.AbsExecutable(); err == nil {
+				cfg.HookCommand = []string{terma, "hook"}
+			}
+		}
 		src, err := renderPlugin(*cfg)
 		return src, true, err
 	})
 }
 
-// Disconnect removes the plugin and terma's helper, or the repository's policy file.
+func executable(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0)
+}
+
 func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -344,8 +325,6 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	return harness.DisconnectResult{Removed: removed}, err
 }
 
-// CurrentCredential returns the key the plugin presents to endpoint for projectID, so a
-// reconnect reuses it instead of minting an orphan.
 func (c exporter) CurrentCredential(endpoint, projectID string) (string, bool) {
 	if c.root != "" {
 		return "", false
@@ -368,7 +347,6 @@ func (c exporter) CurrentCredential(endpoint, projectID string) (string, bool) {
 	return "", false
 }
 
-// Backup takes none.
 func (exporter) Backup(string) (string, error) { return "", nil }
 
 var (

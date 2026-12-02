@@ -7,10 +7,6 @@ import (
 	"strings"
 )
 
-// A change's title: one line a person reads, by its category and what it changed, with its
-// values where they are short.
-
-// title is a change said in a line.
 func title(c *Change, labels map[string]string) string {
 	p := c.Path
 	at := func(i int) string {
@@ -323,7 +319,6 @@ func title(c *Change, labels map[string]string) string {
 	return strings.Join(p, ".") + " " + verb + valueNote(c)
 }
 
-// launchTitle is a change to how a desktop app starts its agent (cli.launch) said in a line.
 func launchTitle(c *Change, verb string, arrow func() string, short func(any) string) string {
 	p := c.Path
 	switch {
@@ -343,8 +338,6 @@ func launchTitle(c *Change, verb string, arrow func() string, short func(any) st
 	return "How the app starts its agent: " + strings.Join(p[2:], ".") + " " + verb
 }
 
-// hookTitle is a change to the hooks section said in a line: the events a build knows
-// (supported), and what each that fired was handed and did with a hook's answer (events).
 func hookTitle(c *Change, verb string, arrow func() string) string {
 	p := c.Path
 	at := func(i int) string {
@@ -388,7 +381,6 @@ func hookTitle(c *Change, verb string, arrow func() string) string {
 	return "Hook " + strings.Join(p[1:], ".") + " " + verb
 }
 
-// valueNote is ": before → after" for a short change of value, nothing otherwise.
 func valueNote(c *Change) string {
 	if c.Op != "changed" || c.TextDiff != nil {
 		return ""
@@ -410,7 +402,6 @@ func keyCount(v any) string {
 	return fmt.Sprintf(" (%d fields)", len(keys))
 }
 
-// grouped is a whole number with thousands separators: 212,412,032.
 func grouped(n float64) string {
 	s := strconv.FormatFloat(n, 'f', 0, 64)
 	var b strings.Builder
@@ -423,7 +414,6 @@ func grouped(n float64) string {
 	return b.String()
 }
 
-// humanBytes is a byte count in decimal units, as Finder shows it: 212.4 MB.
 func humanBytes(n float64) string {
 	units := []string{"bytes", "KB", "MB", "GB", "TB"}
 	i := 0

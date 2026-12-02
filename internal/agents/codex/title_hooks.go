@@ -14,18 +14,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// codexTitleMaxText bounds a title: Codex generates at most 36 characters, a rename has
-// no limit.
 const codexTitleMaxText = 256
 
-// codexTitleState keeps an unchanged name from being sent at every turn's end.
 type codexTitleState struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// captureCodexTitle spools the thread's name when new or renamed; it restates the first
-// prompt, so it travels under repliesConsented, and only once captureCodexReplies reports
-// every turn collected: any turn may have named it.
 func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput, collected bool) {
 	if !collected || e.Spool == nil || !session.ValidID(in.SessionID) || !repliesConsented(e.Consent(r)) {
 		return

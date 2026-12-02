@@ -17,19 +17,8 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e/sourcelink"
 )
 
-// Local copies of public harnesses' sources: a git clone of each repository, kept between
-// runs, that reads a release's tree without fetching its tarball and holds the history a
-// lineage lookup searches. Each is <root>/<owner>-<name> (openai-codex), root being
-// -source-clones, else $TERMA_SOURCE_CLONES, else $XDG_CACHE_HOME/terma-harness-reference
-// (~/.cache/terma-harness-reference). A run that looks lineage sources up clones a repository
-// there once (blobless: a tree's files are fetched the first time something reads them) and
-// fetches its new tags on later runs; any run that finds a clone there reads releases from
-// it, and falls back to the network for a tag it does not have.
-
-// envSourceClones overrides where clones are kept.
 const envSourceClones = "TERMA_SOURCE_CLONES"
 
-// defaultCloneRoot is where clones are kept when no flag says.
 func defaultCloneRoot() string {
 	if dir := os.Getenv(envSourceClones); dir != "" {
 		return dir
@@ -45,18 +34,15 @@ func defaultCloneRoot() string {
 	return filepath.Join(cache, "terma-harness-reference")
 }
 
-// sourceClone is a local clone of a harness's repository.
 type sourceClone struct {
 	dir  string
-	repo string // owner/name on GitHub
+	repo string
 }
 
-// clonePath is where a repository's clone is kept under root.
 func clonePath(root, repo string) string {
 	return filepath.Join(root, strings.ReplaceAll(repo, "/", "-"))
 }
 
-// openClone is the clone of repo kept under root, nil where there is none.
 func openClone(root, repo string) *sourceClone {
 	if root == "" {
 		return nil
@@ -68,7 +54,6 @@ func openClone(root, repo string) *sourceClone {
 	return c
 }
 
-// ensureClone clones repo under root, or fetches the tags the clone does not have yet.
 func ensureClone(root, repo string) (*sourceClone, error) {
 	if root == "" {
 		return nil, errors.New("no folder for source clones: set " + envSourceClones)
@@ -103,13 +88,11 @@ func (c *sourceClone) git(stdin io.Reader, args ...string) ([]byte, error) {
 	return out, nil
 }
 
-// hasRev reports whether the clone has a commit by that name.
 func (c *sourceClone) hasRev(rev string) bool {
 	_, err := c.git(nil, "rev-parse", "--verify", "--quiet", rev+"^{commit}")
 	return err == nil
 }
 
-// tarball is the tree at rev as GitHub serves a tag's: gzipped, under one folder.
 func (c *sourceClone) tarball(rev string) (io.ReadCloser, error) {
 	var data []byte
 	err := retry(func() (err error) {
@@ -122,8 +105,6 @@ func (c *sourceClone) tarball(rev string) (io.ReadCloser, error) {
 	return io.NopCloser(bytes.NewReader(data)), nil
 }
 
-// retry runs f again where it fails once: a blobless clone fetches the files a tree needs the
-// first time it is read, and a fetch can fail.
 func retry(f func() error) error {
 	if err := f(); err == nil {
 		return nil
@@ -131,8 +112,6 @@ func retry(f func() error) error {
 	return f()
 }
 
-// files are the files at rev under the paths specs name (all, with none) that want takes, by
-// their path from the top.
 func (c *sourceClone) files(rev string, specs []string, want func(string) bool) (out map[string][]byte, err error) {
 	err = retry(func() (err error) {
 		out, err = c.readFiles(rev, specs, want)
@@ -188,8 +167,6 @@ func (c *sourceClone) readFiles(rev string, specs []string, want func(string) bo
 	return out, nil
 }
 
-// releases are the versions of the clone's release tags as s names them, oldest first: no
-// prerelease.
 func (c *sourceClone) releases(s sourcelink.Source) ([]string, error) {
 	out, err := c.git(nil, "tag", "--list")
 	if err != nil {
@@ -206,12 +183,8 @@ func (c *sourceClone) releases(s sourcelink.Source) ([]string, error) {
 	return slices.Compact(vs), nil
 }
 
-// shaRE is a commit's full name.
 var shaRE = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
-// useClones makes lib read a release from its repository's clone under root where there is
-// one that has its tag (or, for a lookup's commit, the commit its version names), and from the
-// network otherwise.
 func useClones(lib *sourcelink.Library, root string) {
 	clones := map[string]*sourceClone{}
 	for _, s := range sourcelink.Sources {

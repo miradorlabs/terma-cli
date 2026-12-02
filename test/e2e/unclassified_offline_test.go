@@ -5,12 +5,8 @@ import (
 	"testing"
 )
 
-// The nightly notes a field the relay has not classified instead of failing the scenario: a
-// harness that sends one still sends all the telemetry terma expects.
 func TestUnclassifiedIsANoteInTheNightly(t *testing.T) {
 	t.Setenv("TERMA_E2E_UNCLASSIFIED", "note")
-	// A key no harness sends, and the notes as they were put back: in a nightly this runs
-	// after the scenarios, whose own notes the report must keep.
 	const key = "terma_e2e_self_test_key"
 	reportMu.Lock()
 	before, had := reportNotes[UnclassifiedNotes]
@@ -34,7 +30,6 @@ func TestUnclassifiedIsANoteInTheNightly(t *testing.T) {
 	}
 }
 
-// A key is noted with the harness of the scenario that met it, found up its parents.
 func TestUnclassifiedNotesNameTheHarness(t *testing.T) {
 	unrestricted(t)
 	t.Cleanup(func() {
@@ -57,7 +52,6 @@ func TestUnclassifiedNotesNameTheHarness(t *testing.T) {
 		{UnclassifiedNote("codex", "state"), "codex", "state"},
 		{UnclassifiedNote("claude-desktop", "state"), "claude-desktop", "state"},
 		{UnclassifiedNote("", "resource/host.id"), "", "resource/host.id"},
-		// The relay's overflow names no harness, though it has ": " in it.
 		{UnclassifiedNote("", "(and more: unclassified_overflow)"), "", "(and more: unclassified_overflow)"},
 	} {
 		if h, k := ParseUnclassifiedNote(c.note); h != c.harness || k != c.key {

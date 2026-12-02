@@ -1,6 +1,3 @@
-// Package selfupdate replaces the running binary with the latest GitHub release,
-// verified against its checksum and renamed into place so a hook never runs a
-// half-written file.
 package selfupdate
 
 import (
@@ -27,78 +24,50 @@ import (
 	"time"
 )
 
-// Repo is the GitHub repository releases are published from.
 const Repo = "miradorlabs/terma-cli"
 
-// BinaryName is the executable inside each release archive.
 const BinaryName = "terma"
 
-// CommandCheckInterval is how often an interactive command looks, after it has finished: the
-// relay keeps a machine current, so a command seldom waits on the network.
 const CommandCheckInterval = time.Hour
 
-// RetryInterval bounds how long a failed release lookup suppresses another check.
 const RetryInterval = 15 * time.Minute
 
-// AttemptInterval is how long a release whose install failed waits before it is tried again.
 const AttemptInterval = 24 * time.Hour
 
-// maxDownload bounds a release archive and any file read out of it.
 const maxDownload = 256 << 20
 
-// userAgentPrefix precedes the version in the User-Agent GitHub sees.
 const userAgentPrefix = "terma-cli/"
 
-// Release is the subset of the GitHub release payload the updater reads.
 type Release struct {
-	TagName    string  `json:"tag_name"`
-	Draft      bool    `json:"draft"`
-	Prerelease bool    `json:"prerelease"`
-	Assets     []Asset `json:"assets"`
-	// PublishedAt starts a minor or major release's soak (Soaking).
+	TagName     string    `json:"tag_name"`
+	Draft       bool      `json:"draft"`
+	Prerelease  bool      `json:"prerelease"`
+	Assets      []Asset   `json:"assets"`
 	PublishedAt time.Time `json:"published_at"`
 }
 
-// Asset is one downloadable file of a release.
 type Asset struct {
-	Name string `json:"name"`
-	URL  string `json:"browser_download_url"`
-	Size int64  `json:"size"`
-	// State is "uploaded" once GitHub holds the whole file, "open" while it is still being
-	// sent; "" in a payload that does not say.
+	Name  string `json:"name"`
+	URL   string `json:"browser_download_url"`
+	Size  int64  `json:"size"`
 	State string `json:"state,omitempty"`
 }
 
-// uploaded reports whether the whole file is on the release, to download.
 func (a Asset) uploaded() bool { return a.State == "" || a.State == "uploaded" }
 
-// Version is Release's version without the leading "v".
 func (r Release) Version() string { return strings.TrimPrefix(r.TagName, "v") }
 
-// Client talks to GitHub. Zero value works; fields exist for tests.
 type Client struct {
-	HTTP    *http.Client
-	BaseURL string // GitHub API base; defaults to https://api.github.com
-	Version string // the running version, for User-Agent
-	// ReleaseKeys, set, replace the keys built into this terma (tests); nil means those.
-	ReleaseKeys []ed25519.PublicKey
-	// Binary is the executable as this process started from it, or as it has installed it
-	// since (Apply). A process whose executable another install has since replaced is no
-	// longer the version installed (Replaced), and Auto replaces nothing for it; nor for a
-	// process that does not know what it started from.
-	Binary os.FileInfo
-	// RunsHomebrew has Auto upgrade a Homebrew install through Homebrew (Manager.Upgrade), as
-	// the relay's client does. Without it, as for an interactive command, such an install gets
-	// the notice only: Homebrew may take minutes, and the terminal is the developer's.
+	HTTP         *http.Client
+	BaseURL      string
+	Version      string
+	ReleaseKeys  []ed25519.PublicKey
+	Binary       os.FileInfo
 	RunsHomebrew bool
-	// upgrade runs Homebrew, Manager.Upgrade when nil; tests replace it.
-	upgrade func(ctx context.Context, m Manager, r UpgradeRequest) (string, error)
-	// installed is the release Apply or Upgrade last put in place of Binary, "" before any
-	// (current).
-	installed string
+	upgrade      func(ctx context.Context, m Manager, r UpgradeRequest) (string, error)
+	installed    string
 }
 
-// httpClient is the configured client, or one with a timeout, with redirects held to checkDownloadOrigin.
 func (c *Client) httpClient() *http.Client {
 	client := &http.Client{Timeout: 30 * time.Second}
 	if c.HTTP != nil {
@@ -128,14 +97,10 @@ func (c *Client) base() string {
 	return "https://api.github.com"
 }
 
-// ErrNoRelease means GitHub has no accessible stable release.
 var ErrNoRelease = errors.New("no published release is available")
 
-// ErrReplaced means another install put a release in place while this process ran, so what
-// it would have installed over it may be the earlier release: it installs nothing.
 var ErrReplaced = errors.New("another install replaced terma meanwhile; run `terma update` again")
 
-// Latest fetches the newest stable release.
 func (c *Client) Latest(ctx context.Context) (*Release, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base()+"/repos/"+Repo+"/releases/latest", nil)
 	if err != nil {
@@ -164,7 +129,6 @@ func (c *Client) Latest(ctx context.Context) (*Release, error) {
 	return &rel, nil
 }
 
-// AssetName is the archive .goreleaser.yaml publishes for a platform (terma_Linux_x86_64.tar.gz).
 func AssetName(goos, goarch string) string {
 	arch := goarch
 	if goarch == "amd64" {
@@ -177,8 +141,6 @@ func AssetName(goos, goarch string) string {
 	return BinaryName + "_" + strings.ToUpper(goos[:1]) + goos[1:] + "_" + arch + ext
 }
 
-// PickAsset finds the archive, the checksums file and its signature for this platform, each
-// wholly uploaded. A release without one of them is not ready (ErrNotReady).
 func PickAsset(rel *Release, goos, goarch string) (archive, checksums, signature *Asset, err error) {
 	want := AssetName(goos, goarch)
 	for i := range rel.Assets {
@@ -206,7 +168,6 @@ func PickAsset(rel *Release, goos, goarch string) (archive, checksums, signature
 	return archive, checksums, signature, nil
 }
 
-// ParseChecksums reads goreleaser's checksums.txt ("<sha256>  <file>" per line).
 func ParseChecksums(r io.Reader) map[string]string {
 	out := map[string]string{}
 	sc := bufio.NewScanner(r)
@@ -224,9 +185,6 @@ func ParseChecksums(r io.Reader) map[string]string {
 	return out
 }
 
-// Apply downloads the archive, verifies it against checksums, which a pinned release key
-// must have signed, and swaps the binary at exePath. Returns the installed version, which
-// this process goes on as (adopt).
 func (c *Client) Apply(ctx context.Context, rel *Release, exePath string, out io.Writer) (string, error) {
 	archive, sums, signature, err := PickAsset(rel, runtime.GOOS, runtime.GOARCH)
 	if err != nil {
@@ -262,8 +220,6 @@ func (c *Client) Apply(ctx context.Context, rel *Release, exePath string, out io
 	if err != nil {
 		return "", err
 	}
-	// Once more after the download, which takes a while: an installer that takes no lock
-	// (install.sh, a copy by hand) may have put a later release in place since.
 	if c.Replaced(exePath) {
 		return "", ErrReplaced
 	}
@@ -278,8 +234,6 @@ func (c *Client) get(ctx context.Context, target string) ([]byte, error) {
 	return c.getUpTo(ctx, target, maxDownload)
 }
 
-// getUpTo fetches target, reading at most limit bytes: a small file is read no further,
-// whatever is served in its place.
 func (c *Client) getUpTo(ctx context.Context, target string, limit int64) ([]byte, error) {
 	if err := c.checkDownloadOrigin(target); err != nil {
 		return nil, err
@@ -300,8 +254,6 @@ func (c *Client) getUpTo(ctx context.Context, target string, limit int64) ([]byt
 	return io.ReadAll(io.LimitReader(resp.Body, limit))
 }
 
-// checkDownloadOrigin refuses an asset URL outside GitHub or an explicit BaseURL: the
-// checksum comes from the same payload as the URL, so it is no defence on its own.
 func (c *Client) checkDownloadOrigin(target string) error {
 	u, err := url.Parse(target)
 	if err != nil {
@@ -332,7 +284,6 @@ func isGitHubHost(host string) bool {
 	return false
 }
 
-// extractBinaryFor pulls the executable out of goos's archive: a zip on Windows, else a tar.gz.
 func extractBinaryFor(goos string, archive []byte) ([]byte, error) {
 	if goos != "windows" {
 		return extractBinary(archive)
@@ -354,7 +305,6 @@ func extractBinaryFor(goos string, archive []byte) ([]byte, error) {
 	return nil, errors.New("archive does not contain terma.exe")
 }
 
-// extractBinary pulls the terma executable out of a tar.gz release archive.
 func extractBinary(archive []byte) ([]byte, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
@@ -377,7 +327,6 @@ func extractBinary(archive []byte) ([]byte, error) {
 	return nil, errors.New("archive does not contain the terma binary")
 }
 
-// replaceExecutable writes the new binary beside the old one and renames it into place.
 func replaceExecutable(exePath string, binary []byte) error {
 	resolved, err := filepath.EvalSymlinks(exePath)
 	if err == nil {
@@ -413,8 +362,6 @@ func replaceExecutable(exePath string, binary []byte) error {
 	return nil
 }
 
-// swapExecutable renames the new binary over the old one. Windows will not replace a
-// running file but lets it be renamed, so the old one steps aside to <exe>.old first.
 func swapExecutable(goos, next, exePath string) error {
 	if goos != "windows" {
 		return os.Rename(next, exePath)

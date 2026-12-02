@@ -10,20 +10,12 @@ import (
 	"testing"
 )
 
-// resolvers are the config package's functions that read terma's directories from the
-// environment, and the only files that may call each; everything else is handed the result.
 var resolvers = map[string][]string{
-	"Dir": {"internal/cli/root.go", "scripts/benchhooks/main.go"},
-	// The bench installs a repository's commit hooks, whose record is state, so it resolves
-	// both directories exactly as the command line does.
-	"StateDir": {"internal/cli/root.go", "scripts/benchhooks/main.go"},
-	// The relay service is named for whether its state directory is the default one.
+	"Dir":             {"internal/cli/root.go", "scripts/benchhooks/main.go"},
+	"StateDir":        {"internal/cli/root.go", "scripts/benchhooks/main.go"},
 	"DefaultStateDir": {"internal/relay/daemon/service.go"},
 }
 
-// TestOnlyTheEntryPointsResolveTheDirs holds config.Dir and config.StateDir to the command
-// line's entry (and the bench script): below it each directory is a value passed in, never
-// read again.
 func TestOnlyTheEntryPointsResolveTheDirs(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)

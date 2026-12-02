@@ -6,14 +6,8 @@ import (
 	"unicode/utf8"
 )
 
-// What a vendor says is new in a model, in a few lines: the headings of its "what's new" page's
-// breaking changes or new features (Anthropic's, Google's), or else the list that page leads
-// with; for a vendor with no such page, the first sentence of each changelog entry that names
-// the model. The vendor's words, cut, never rewritten.
-
 var reNewsSection = regexp.MustCompile(`(?i)breaking|what[’']?s new|new in|important details|changes`)
 
-// maxHighlight is how long a highlight may be before it is cut at a word.
 const maxHighlight = 160
 
 func vendorHighlights(page *Page, entries []ChangelogEntry, n int) []string {
@@ -47,12 +41,9 @@ func vendorHighlights(page *Page, entries []ChangelogEntry, n int) []string {
 	return out
 }
 
-// newsItems are what a page's sections about what is new or breaking list, in order: each
-// section's subheadings, or, where it has none, its list's items, each by its bold lead
-// ("**Long decode:** …") or its first sentence. The page's own title is no such section.
 func newsItems(text string) []string {
 	var out []string
-	in := 0 // the level of the news section being read, 0 outside one
+	in := 0
 	var heads, items []string
 	flush := func() {
 		if len(heads) > 0 {
@@ -88,7 +79,6 @@ func newsItems(text string) []string {
 
 var reBoldLead = regexp.MustCompile(`^\*\*([^*]+?):?\*\*`)
 
-// lead is a list item's bold label where it starts with one, else its first sentence.
 func lead(item string) string {
 	if m := reBoldLead.FindStringSubmatch(item); m != nil {
 		return strings.TrimSuffix(m[1], ":")
@@ -96,8 +86,6 @@ func lead(item string) string {
 	return firstSentence(item)
 }
 
-// leadList is the first list that follows a line about changes or what is new: Anthropic's
-// "Four changes from Claude Fable 5.1 can break your code:".
 func leadList(text string) []string {
 	lines := strings.Split(text, "\n")
 	for i, l := range lines {
@@ -125,9 +113,6 @@ func leadList(text string) []string {
 	return nil
 }
 
-// firstSentence is the first sentence of a changelog entry or list item. A line that only heads
-// the entry (an xAI note's title, OpenAI's "Feature · Model: … · API: …" tags) is not it, where
-// the entry has more.
 func firstSentence(s string) string {
 	lines := strings.Split(strings.TrimSpace(s), "\n")
 	for len(lines) > 1 {
@@ -146,7 +131,6 @@ func firstSentence(s string) string {
 	return s
 }
 
-// shorten cuts s at a word to at most maxHighlight characters.
 func shorten(s string) string {
 	if utf8.RuneCountInString(s) <= maxHighlight {
 		return s

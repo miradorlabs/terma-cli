@@ -28,15 +28,11 @@ func TestAncestorsStartAtTheParent(t *testing.T) {
 	}
 }
 
-// FindSender names a child connecting here, not this process; it pins the platform
-// layouts against a real socket.
 func TestFindSenderNamesTheConnectingProcess(t *testing.T) {
 	t.Parallel()
 	if !Supported {
 		t.Skip("unsupported")
 	}
-	// Over IPv4, as the relay listens, and IPv6, whose addresses each platform lays out apart;
-	// and to a listener on every address, which sees an IPv4 client as IPv4-mapped.
 	for _, network := range []struct{ name, listen, dial string }{
 		{"tcp4", "127.0.0.1:0", ""}, {"tcp6", "[::1]:0", ""}, {"tcp", "[::]:0", "127.0.0.1"},
 	} {
@@ -74,17 +70,13 @@ func TestFindSenderNamesTheConnectingProcess(t *testing.T) {
 	}
 }
 
-// connectEnv makes the test binary the connecting child: it dials the address and
-// holds the connection until its stdin closes. decoyEnv, "FROM TO", makes it dial TO from
-// FROM, say "bound" or "no" on stdout, and hold that until stdin closes.
 const (
 	connectEnv = "PROCINFO_TEST_CONNECT"
 	decoyEnv   = "PROCINFO_TEST_DECOY"
+	inheritEnv = "PROCINFO_TEST_INHERIT"
+	holdEnv    = "PROCINFO_TEST_HOLD"
 )
 
-// A newer process holding a connection with the sender's two port numbers, between other
-// addresses, is not the sender: matched on ports, it was, and a session's telemetry went to it
-// (macOS lists the newest process first).
 func TestFindSenderMatchesTheWholeConnection(t *testing.T) {
 	t.Parallel()
 	if !Supported {
@@ -140,28 +132,65 @@ func TestFindSenderMatchesTheWholeConnection(t *testing.T) {
 	if pid, ok := FindSender(client, server); !ok || pid != sender.Process.Pid {
 		t.Fatalf("FindSender(%v, %v) = %d, %v; want the sender %d, not the decoy %d on [::1]", client, server, pid, ok, sender.Process.Pid, decoy.Process.Pid)
 	}
-	// Where the platform asks each process, the decoy is refused outright: where it lists the
-	// sender first (Linux, oldest first), FindSender alone would pass on the ports.
 	whole := conn{client: client, server: server}
 	if ownsConnForTest != nil && (ownsConnForTest(decoy.Process.Pid, whole) || !ownsConnForTest(sender.Process.Pid, whole)) {
 		t.Fatalf("the decoy %d is taken for %v→%v, or the sender %d is not", decoy.Process.Pid, client, server, sender.Process.Pid)
 	}
 }
 
-// ownsConnForTest is ownsConn, where the platform asks each process (procinfo_scan_test.go).
-var ownsConnForTest func(pid int, c conn) bool
+func TestFindSenderNamesTheConnectingProcessNotAChildThatInheritedIt(t *testing.T) {
+	t.Parallel()
+	if !Supported || runtime.GOOS == "windows" {
+		t.Skip("no inherited sockets to tell apart here")
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	sender := exec.Command(os.Args[0], "-test.run=^$")
+	sender.Env = append(os.Environ(), connectEnv+"="+ln.Addr().String(), inheritEnv+"=1")
+	stdin, _ := sender.StdinPipe()
+	stdout, _ := sender.StdoutPipe()
+	if err := sender.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stdin.Close(); _ = sender.Process.Kill(); _ = sender.Wait() }()
+	accepted, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = accepted.Close() }()
+	var child int
+	if _, err := fmt.Fscan(stdout, &child); err != nil || child == 0 {
+		t.Fatalf("the sender started no child holding its connection: %v", err)
+	}
+	client, server := accepted.RemoteAddr().(*net.TCPAddr).AddrPort(), accepted.LocalAddr().(*net.TCPAddr).AddrPort()
+	if ownsConnForTest != nil && !ownsConnForTest(child, conn{client: client, server: server}) {
+		t.Fatalf("the child %d does not hold the connection it was given", child)
+	}
+	if pid, ok := FindSender(client, server); !ok || pid != sender.Process.Pid {
+		t.Fatalf("FindSender(%v, %v) = %d, %v; want the sender %d, not its child %d", client, server, pid, ok, sender.Process.Pid, child)
+	}
+	if eldestOwnerForTest != nil {
+		if pid := eldestOwnerForTest(child, conn{client: client, server: server}, os.Getpid()); pid != sender.Process.Pid {
+			t.Fatalf("from the child %d, the eldest owner is %d; want the sender %d", child, pid, sender.Process.Pid)
+		}
+	}
+}
 
-// executableEnv makes the test binary print AbsExecutable and exit.
+var (
+	ownsConnForTest    func(pid int, c conn) bool
+	eldestOwnerForTest func(owner int, c conn, self int) int
+)
+
 const executableEnv = "PROCINFO_TEST_EXECUTABLE"
 
-// A terma started through a symlink, as Homebrew links one, is that symlink: the link names
-// the new build after an upgrade, where its target (Linux's os.Executable) is removed.
-// Started by a bare name, it is the PATH entry the name found.
 func TestAbsExecutableIsThePathStartedAs(t *testing.T) {
 	bin := t.TempDir()
 	ext := ""
 	if runtime.GOOS == "windows" {
-		ext = ".exe" // Windows starts only a file with an executable extension
+		ext = ".exe"
 	}
 	link := filepath.Join(bin, "terma-link"+ext)
 	if err := os.Symlink(os.Args[0], link); err != nil {
@@ -208,10 +237,27 @@ func TestMain(m *testing.M) {
 		_ = c.Close()
 		os.Exit(0)
 	}
+	if os.Getenv(holdEnv) != "" {
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		os.Exit(0)
+	}
 	if addr := os.Getenv(connectEnv); addr != "" {
 		conn, err := net.Dial("tcp", addr)
 		if err != nil {
 			os.Exit(2)
+		}
+		if os.Getenv(inheritEnv) != "" {
+			f, err := conn.(*net.TCPConn).File()
+			if err != nil {
+				os.Exit(2)
+			}
+			child := exec.Command(os.Args[0], "-test.run=^$")
+			child.Env = append(os.Environ(), holdEnv+"=1")
+			child.Stdin, child.ExtraFiles = os.Stdin, []*os.File{f}
+			if err := child.Start(); err != nil {
+				os.Exit(2)
+			}
+			fmt.Println(child.Process.Pid)
 		}
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		_ = conn.Close()

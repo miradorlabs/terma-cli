@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// Evidence is read only from a regular, bounded, well-formed file, and each field is
-// copied only in the shape it is allowed.
 func TestEvidence(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

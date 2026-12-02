@@ -15,8 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// CheckIn asks the running relay for a setup heartbeat now, proving the relay, credential and
-// endpoint work, and briefly waits for a relay that is still starting.
 func CheckIn(ctx context.Context, stateDir string) (ok bool, what string) {
 	dir, err := Dir(stateDir)
 	if err != nil {
@@ -29,7 +27,6 @@ func CheckIn(ctx context.Context, stateDir string) (ok bool, what string) {
 	addr := Addr(dir)
 	client := &http.Client{Timeout: 20 * time.Second}
 	var resp *http.Response
-	// Waited for only when one is running or its service will start it again.
 	wait := 15 * time.Second
 	if unlock, err := flock.TryLock(filepath.Join(dir, LockFile)); err == nil {
 		unlock()

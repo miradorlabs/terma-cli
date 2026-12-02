@@ -26,7 +26,6 @@ func writeRealClaudeAccount(t *testing.T) {
 	hookruntest.WriteFile(t, os.Getenv("CLAUDE_CONFIG_DIR"), ".claude.json", string(b))
 }
 
-// A configured apiKeyHelper outranks the stored OAuth login, so the cached account is withheld.
 func TestClaudeAccountWithheldWhenApiKeyHelperConfigured(t *testing.T) {
 	env := newFundingEnv(t)
 	writeRealClaudeAccount(t)
@@ -41,8 +40,6 @@ func TestClaudeAccountWithheldWhenApiKeyHelperConfigured(t *testing.T) {
 	}
 }
 
-// A non-regular settings.json makes the helper state "unknown", which withholds the account; a
-// directory stands in for a symlink so the test runs on Windows.
 func TestClaudeAccountWithheldWhenHelperStateUnknown(t *testing.T) {
 	env := newFundingEnv(t)
 	writeRealClaudeAccount(t)
@@ -57,7 +54,6 @@ func TestClaudeAccountWithheldWhenHelperStateUnknown(t *testing.T) {
 	}
 }
 
-// A visible CLAUDE_CODE_OAUTH_TOKEN may belong to another account, so the cached id is withheld.
 func TestClaudeAccountWithheldWhenOAuthTokenVisible(t *testing.T) {
 	env := newFundingEnv(t)
 	writeRealClaudeAccount(t)
@@ -70,7 +66,6 @@ func TestClaudeAccountWithheldWhenOAuthTokenVisible(t *testing.T) {
 	}
 }
 
-// A cloud route enabled with "yes" withholds the cached account too.
 func TestClaudeAccountWithheldOnYesCloudFlag(t *testing.T) {
 	env := newFundingEnv(t)
 	writeRealClaudeAccount(t)
@@ -95,7 +90,6 @@ func TestClaudeAccountChangesAndDuplicateHooks(t *testing.T) {
 	if len(evs) != 2 || evs[1].Name != semconv.TermaSessionAccountEvent || evs[1].Attrs[hookrun.AttrProjectID] != "project-a" {
 		t.Fatalf("initial snapshot and duplicate stop: %+v", evs)
 	}
-	// Only the session's own /login moves it to the stored login.
 	hookruntest.WriteFile(t, os.Getenv("CLAUDE_CONFIG_DIR"), ".claude.json", `{"oauthAccount":{"accountUuid":"account-b"}}`)
 	env.Now = env.Now.Add(time.Second)
 	transcript := filepath.Join(t.TempDir(), "funding-session.jsonl")
@@ -165,7 +159,6 @@ func TestStopFailureAllowlist(t *testing.T) {
 	}
 }
 
-// A limit hit after another session's /login is the session's own account's.
 func TestStopFailureKeepsTheSessionsAccount(t *testing.T) {
 	env := newFundingEnv(t)
 	hookruntest.WriteFile(t, os.Getenv("CLAUDE_CONFIG_DIR"), ".claude.json", `{"oauthAccount":{"accountUuid":"account-l"}}`)
@@ -189,7 +182,6 @@ func TestStopFailureKeepsTheSessionsAccount(t *testing.T) {
 	}
 }
 
-// A failure under an override credential is not attributed to the cached OAuth account.
 func TestStopFailureOmitsAccountIDUnderOverrideCredential(t *testing.T) {
 	env := newFundingEnv(t)
 	hookruntest.WriteFile(t, os.Getenv("CLAUDE_CONFIG_DIR"), ".claude.json", `{"oauthAccount":{"accountUuid":"account-l"}}`)
@@ -218,7 +210,6 @@ func TestFundingRetriesAfterFailedAppend(t *testing.T) {
 		t.Fatal(err)
 	}
 	env.Spool = sp
-	// Remove the spool directory so the first append fails even as root.
 	if err := os.Remove(dir); err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +225,6 @@ func TestFundingRetriesAfterFailedAppend(t *testing.T) {
 	}
 }
 
-// A new process reads the stored login afresh; a compacted session keeps the one it had.
 func TestClaudeAccountRepinnedOnlyByNewProcess(t *testing.T) {
 	env := newFundingEnv(t)
 	start := func(source string) map[string]any {
@@ -271,7 +261,6 @@ func TestClaudeAccountRepinnedOnlyByNewProcess(t *testing.T) {
 	}
 }
 
-// A /login that kept the account is retired, so a later login elsewhere leaves the session alone.
 func TestClaudeAccountSameAccountLoginRetired(t *testing.T) {
 	env := newFundingEnv(t)
 	transcript := filepath.Join(t.TempDir(), "s.jsonl")
@@ -287,8 +276,6 @@ func TestClaudeAccountSameAccountLoginRetired(t *testing.T) {
 	}
 }
 
-// A hook that finds the pin's lock taken still holds the session's account, and a held pin is
-// kept fresh for the sweep.
 func TestClaudeAccountHeldUnderContentionAndSweep(t *testing.T) {
 	env := newFundingEnv(t)
 	hookruntest.WriteFile(t, os.Getenv("CLAUDE_CONFIG_DIR"), ".claude.json", `{"oauthAccount":{"accountUuid":"account-a"}}`)
@@ -313,7 +300,6 @@ func TestClaudeAccountHeldUnderContentionAndSweep(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("a held pin was swept: %v", err)
 	}
-	// Within the hour a held redraw writes nothing.
 	recent := env.Now.Add(-30 * time.Minute).Truncate(time.Second)
 	if err := os.Chtimes(path, recent, recent); err != nil {
 		t.Fatal(err)
@@ -324,7 +310,6 @@ func TestClaudeAccountHeldUnderContentionAndSweep(t *testing.T) {
 	}
 }
 
-// Only a /login the developer typed in this session, after the pin, counts.
 func TestLoggedInSince(t *testing.T) {
 	t.Parallel()
 	since := time.Date(2026, 10, 4, 10, 0, 0, 0, time.UTC)
@@ -347,14 +332,11 @@ func TestLoggedInSince(t *testing.T) {
 	}
 }
 
-// realClaudeAccountID and realClaudeOrganizationID are the anonymized ids in
-// testdata/claude_account_real.json, a real ~/.claude.json oauthAccount shape.
 const (
 	realClaudeAccountID      = "a1111111-1111-4111-8111-111111111111"
 	realClaudeOrganizationID = "b2222222-2222-4222-8222-222222222222"
 )
 
-// limitRun runs hooks for the session over a transcript and returns the limits spooled.
 func limitRun(t *testing.T, env hookrun.Env, transcript, kind string, hooks ...func(context.Context, hookrun.Env) error) []spool.Event {
 	t.Helper()
 	for _, hook := range hooks {
@@ -371,8 +353,6 @@ func limitRun(t *testing.T, env hookrun.Env, transcript, kind string, hooks ...f
 	return limits
 }
 
-// A headless run's StopFailure can die before it reports; the session's end reports the
-// transcript's API error once, and never one StopFailure already reported.
 func TestSessionEndReportsAnUnreportedLimit(t *testing.T) {
 	apiError := func(at time.Time, kind string) string {
 		b, _ := json.Marshal(map[string]any{"type": "assistant", "sessionId": "funding-session", "timestamp": at,
@@ -392,7 +372,6 @@ func TestSessionEndReportsAnUnreportedLimit(t *testing.T) {
 		t.Fatalf("no API error of the session's, yet %+v", got)
 	}
 
-	// A session resumed after the sweep may have lost its marker.
 	write(apiError(env.Now.Add(-spool.MaxAge-time.Second), "overloaded"))
 	if got := limitRun(t, env, path, "", sessionEnd); len(got) != 0 {
 		t.Fatalf("an error past the marker's retention was reported: %+v", got)
@@ -417,8 +396,6 @@ func TestSessionEndReportsAnUnreportedLimit(t *testing.T) {
 		t.Fatalf("a reported limit was sent again: %+v", got)
 	}
 
-	// A StopFailure whose append failed parks the limit in the repository: the session's end
-	// spools it, and does not report it again.
 	env.Now = env.Now.Add(time.Minute)
 	write(apiError(env.Now.Add(-time.Second), "overloaded"))
 	spoolDir := filepath.Join(t.TempDir(), "spool")
@@ -440,7 +417,6 @@ func TestSessionEndReportsAnUnreportedLimit(t *testing.T) {
 		t.Fatalf("a parked limit was not sent once: %+v", got)
 	}
 
-	// A failure Claude Code gave no category stays without one.
 	env.Now = env.Now.Add(time.Minute)
 	write(apiError(env.Now.Add(-time.Second), "unknown"))
 	if got := limitRun(t, env, path, "", stopFailure, sessionEnd); len(got) != 0 {
@@ -448,8 +424,6 @@ func TestSessionEndReportsAnUnreportedLimit(t *testing.T) {
 	}
 }
 
-// Signed out, a session's limit is lost once and marked reported: a later end, once someone
-// has signed in, never sends it in that person's name.
 func TestASignedOutLimitIsNeverSentUnderALaterSignIn(t *testing.T) {
 	env := newFundingEnv(t)
 	sp, err := spool.Open(t.TempDir())

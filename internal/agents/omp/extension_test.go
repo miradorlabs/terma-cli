@@ -14,9 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// driver loads the rendered extension under Node with a stand-in for OMP's extension API,
-// replays the events OMP 19.0.1 fired for a session that ran a subagent (their shapes as
-// a probe extension recorded them), and records any export it attempts.
 const driver = `
 const [ext, fetched, tmp] = process.argv.slice(2)
 globalThis.fetch = async (url) => { require("node:fs").appendFileSync(fetched, String(url) + "\n") }
@@ -47,13 +44,8 @@ handlers.tool_result({ toolName: "apply_patch", toolCallId: "patch|fc_6", isErro
 handlers.tool_result({ toolName: "apply_patch", toolCallId: "patch|fc_7", isError: false, input: { input: "*** Begin Patch" }, details: { perFileResults: [{ path: "/work/d.go" }, { path: "/work/e.go", isError: true }] } }, parent)
 handlers.tool_result({ toolName: "apply_patch", toolCallId: "patch|fc_8", isError: true, input: { input: "*** Begin Patch" }, details: { path: "/work/f.go" } }, parent)
 handlers.tool_result({ toolName: "read", toolCallId: "paHFu2n2k|fc_5", isError: false, input: { path: "notes.txt" }, details: {} }, parent)
-handlers.tool_call({ toolName: "grep", toolCallId: "grep|fc_13", input: { path: "/other", glob: "*.go" } }, parent)
 handlers.tool_result({ toolName: "grep", toolCallId: "grep|fc_13", isError: false, input: { path: "/other", glob: "*.go" }, details: {} }, parent)
-handlers.tool_call({ toolName: "bash", toolCallId: "bash|fc_14", input: { command: "cat ../other/a.go", cwd: "/other" } }, parent)
 handlers.tool_result({ toolName: "bash", toolCallId: "bash|fc_14", isError: false, input: { command: "cat ../other/a.go", cwd: "/other" }, details: {} }, parent)
-handlers.tool_call({ toolName: "ls", toolCallId: "ls|fc_15", input: { path: "/other" } }, parent)
-handlers.tool_call({ toolName: "read", toolCallId: "url|fc_16", input: { path: "agent://scout" } }, parent)
-handlers.tool_call({ toolName: "ast_grep", toolCallId: "ag|fc_17", input: { path: "src;/other", glob: "*.go" } }, parent)
 await handlers.session_start({ reason: "startup" }, child)
 await handlers.session_start({ reason: "startup" }, fork)
 const fs = await import("node:fs")
@@ -70,13 +62,6 @@ await handlers.session_shutdown({}, parent)
 fs.writeFileSync(tmp + "/shutdown_ms", String(Date.now() - shutdownStart))
 `
 
-// OMP's extension exports nothing, neither spans nor logs, and holds no token: it hands
-// OMP's hooks each session's start, naming a subagent's parent (a nested one's too) but
-// never a fork's, and each file a tool call changed, successful ones only, with the call's
-// id as OMP's own spans name it; an edit under its apply_patch wire name counts as an edit. A
-// write names its resolved file, and none when it touches no file (a message to a peer) or
-// goes to one of OMP's internal URLs that resolves to none. The session's name goes to
-// omp-title once, and again when it changes.
 func TestExtensionUnderNode(t *testing.T) {
 	byEvent, ext, fetched := runDriver(t)
 	data, err := os.ReadFile(ext)
@@ -148,7 +133,6 @@ func TestExtensionUnderNode(t *testing.T) {
 	if order, _ := os.ReadFile(filepath.Join(filepath.Dir(ext), "titles.log")); string(order) != "Fix the flaky build\nRenamed before switching\nRelease notes\n" {
 		t.Errorf("titles landed in the order %q, want each rename after the name it replaced", order)
 	}
-	// A slow last title still leaves the session's end inside OMP's 2 s for shutdown.
 	raw, _ := os.ReadFile(filepath.Join(filepath.Dir(ext), "shutdown_ms"))
 	if ms, err := strconv.Atoi(string(raw)); err != nil || ms >= 1900 {
 		t.Errorf("shutdown took %q ms, over OMP's 2 s budget", raw)
@@ -156,48 +140,29 @@ func TestExtensionUnderNode(t *testing.T) {
 	if len(starts) != 4 || len(byEvent["omp-prompt"]) != 2 || len(byEvent["omp-session-end"]) != 1 {
 		t.Errorf("prompts %v, ends %v", byEvent["omp-prompt"], byEvent["omp-session-end"])
 	}
-	if reaches := byEvent["omp-tool-reach"]; len(reaches) != 5 {
-		t.Errorf("omp-tool-reach calls = %d (%v); want 5 (read, grep, bash, ls, ast_grep; deduped and skipping internal URL)", len(reaches), reaches)
-	} else {
-		var sawSplit bool
-		for _, r := range reaches {
-			if r["tool"] == "ast_grep" {
-				if ps, ok := r["paths"].([]any); ok && len(ps) == 2 && ps[0] == "src" && ps[1] == "/other" {
-					sawSplit = true
-				}
-			}
-		}
-		if !sawSplit {
-			t.Errorf("ast_grep multi-target path not split into [src, /other]: %v", reaches)
-		}
+	if reaches := byEvent["omp-tool-reach"]; len(reaches) != 0 {
+		t.Errorf("omp-tool-reach calls = %v; want none", reaches)
 	}
 	if data, err := os.ReadFile(fetched); err == nil {
 		t.Errorf("the hooks-only extension exported:\n%s", data)
 	}
 }
 
-// runDriver renders the extension for a recording hook command, replays the driver's
-// events through it under Node, and returns each hook call's payloads by event, the
-// extension's path and the file any export would name.
 func runDriver(t *testing.T) (byEvent map[string][]map[string]any, ext, fetched string) {
 	t.Helper()
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	// The extension is TypeScript, which only a Node that strips types loads (22.18+, 23.6+).
 	if out, err := exec.Command(node, "-p", "process.features.typescript").Output(); err != nil || !slices.Contains([]string{"strip", "transform"}, strings.TrimSpace(string(out))) {
 		t.Skip("node does not run TypeScript")
 	}
 	dir := t.TempDir()
-	// Each hook call is a process of its own, racing the others: one file per call.
 	hooks := filepath.Join(dir, "hooks")
 	if err := os.Mkdir(hooks, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	hook := filepath.Join(dir, "hook.sh")
-	// The first name's hook is slow, as a cold start can be: the rename must still land after
-	// it. The last name's hook outlasts OMP's 2 s for a shutdown handler.
 	if err := os.WriteFile(hook, []byte("#!/bin/sh\nf=$(mktemp "+hooks+"/call.XXXXXX)\nprintf '{\"event\":\"%s\",\"payload\":' \"$1\" > $f.part\ncat >> $f.part\necho '}' >> $f.part\n"+
 		"if [ \"$1\" = omp-title ]; then grep -q flaky $f.part && sleep 1; grep -q Release $f.part && sleep 3; sed -n 's/.*\"title\":\"\\([^\"]*\\)\".*/\\1/p' $f.part >> "+filepath.Join(dir, "titles.log")+"; fi\nmv $f.part $f.json\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -219,7 +184,6 @@ func runDriver(t *testing.T) (byEvent map[string][]map[string]any, ext, fetched 
 		Event   string         `json:"event"`
 		Payload map[string]any `json:"payload"`
 	}
-	// Wait for every call the driver makes, then a while longer, so a late extra one counts.
 	var calls []call
 	deadline, steady := time.Now().Add(10*time.Second), 0
 	for {
@@ -232,7 +196,7 @@ func runDriver(t *testing.T) (byEvent map[string][]map[string]any, ext, fetched 
 				calls = append(calls, c)
 			}
 		}
-		if len(calls) >= 21 && len(calls) == last {
+		if len(calls) >= 16 && len(calls) == last {
 			steady++
 		} else {
 			steady = 0
@@ -249,10 +213,6 @@ func runDriver(t *testing.T) (byEvent map[string][]map[string]any, ext, fetched 
 	return byEvent, ext, fetched
 }
 
-// The extension asks OMP for full content, kept from the tools it runs as its agent .env's
-// settings are, only where every signal goes to the relay as OMP resolves it (the shell and
-// the launch directory's .env ahead of its own .env files): a collector of the developer's
-// for any signal, or none set, and it asks nothing, nor does it in an OMP without the module.
 func TestExtensionAsksForContentOnlyForTheRelay(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -328,7 +288,68 @@ export function claimOmpOtelEnvFileEntry(name, value) { globalThis.claimed = nam
 	}
 }
 
-// A title whose hook fails is sent again at the next look, and once it lands, not again.
+func TestExtensionStandsDownOnlyInPi(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	if out, err := exec.Command(node, "-p", "process.features.typescript").Output(); err != nil || !slices.Contains([]string{"strip", "transform"}, strings.TrimSpace(string(out))) {
+		t.Skip("node does not run TypeScript")
+	}
+	const pi, ompUtils = "@earendil-works/pi-coding-agent", "@oh-my-pi/pi-utils"
+	const inPi, inOMP, utils = `export const CONFIG_DIR_NAME = ".pi"`, `export const CONFIG_DIR_NAME = ".omp"`, `export function $otelEnv() {}`
+	for host, c := range map[string]struct {
+		modules map[string]string
+		runs    bool
+	}{
+		"Pi":                           {map[string]string{pi: inPi}, false},
+		"Pi with OMP's module on disk": {map[string]string{pi: inPi, ompUtils: utils}, false},
+		"OMP":                          {map[string]string{pi: inOMP, ompUtils: utils}, true},
+		"a package naming no folder":   {map[string]string{pi: `export const VERSION = "1.0.0"`}, true},
+	} {
+		t.Run(host, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, js := range c.modules {
+				mod := filepath.Join(dir, "node_modules", filepath.FromSlash(name))
+				if err := os.MkdirAll(mod, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				for file, text := range map[string]string{"package.json": `{"name":"` + name + `","type":"module","main":"index.js"}`, "index.js": js} {
+					if err := os.WriteFile(filepath.Join(mod, file), []byte(text), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			calls, hook := filepath.Join(dir, "calls"), filepath.Join(dir, "hook.sh")
+			if err := os.WriteFile(hook, []byte("#!/bin/sh\ncat > /dev/null\necho $1 >> "+calls+"\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			ext := filepath.Join(dir, "terma-ext.ts")
+			if _, err := writeExtension(ext, []string{hook}, relayConfig().Endpoint); err != nil {
+				t.Fatal(err)
+			}
+			script := `const mod = await import(process.argv[1]); const h = {}; await mod.default({ on: (n, fn) => { h[n] = fn } })
+const ctx = { cwd: "/work", sessionManager: { getSessionId: () => "s1" } }
+await h.session_start?.({ reason: "startup" }, ctx)
+await h.before_agent_start?.({ prompt: "do it" }, ctx)
+await h.session_shutdown?.({}, ctx)
+console.log(Object.keys(h).length)`
+			out, err := exec.Command(node, "--input-type=module", "-e", script, ext).CombinedOutput()
+			if err != nil {
+				t.Fatalf("node: %v\n%s", err, out)
+			}
+			handlers := strings.TrimSpace(string(out))
+			hooks, _ := os.ReadFile(calls)
+			if c.runs && (handlers == "0" || !strings.Contains(string(hooks), "omp-session-start")) {
+				t.Errorf("the extension registered %s handlers and ran the hooks %q, want it working", handlers, hooks)
+			}
+			if !c.runs && (handlers != "0" || len(hooks) > 0) {
+				t.Errorf("the extension registered %s handlers and ran the hooks %q, want none in Pi", handlers, hooks)
+			}
+		})
+	}
+}
+
 func TestExtensionRetriesAFailedTitle(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {

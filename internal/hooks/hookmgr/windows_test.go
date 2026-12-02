@@ -14,8 +14,6 @@ import (
 	"time"
 )
 
-// TestMain doubles as a stub terma: with TERMA_STUB_OUT set, it records its arguments and
-// stdin there and exits 2, the status with which Codex blocks, as a crashed Go binary does.
 func TestMain(m *testing.M) {
 	if out := os.Getenv("TERMA_STUB_OUT"); out != "" {
 		in, _ := io.ReadAll(os.Stdin)
@@ -25,9 +23,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// The shells Codex runs a Windows hook line with (codex-rs hooks/src/engine/command_runner.rs
-// build_command, core/src/shell.rs derive_exec_args): the session's PowerShell with
-// -NoProfile -Command, or cmd /C with the line wrapped in quotes as a raw argument.
 func codexShells(t *testing.T) map[string]func(line string) *exec.Cmd {
 	t.Helper()
 	shells := map[string]func(string) *exec.Cmd{
@@ -41,7 +36,6 @@ func codexShells(t *testing.T) map[string]func(line string) *exec.Cmd {
 	for _, ps := range []string{"powershell", "pwsh"} {
 		path, err := exec.LookPath(ps)
 		if err != nil {
-			// Windows PowerShell ships with Windows; pwsh is optional.
 			if ps == "powershell" {
 				t.Fatal(err)
 			}
@@ -53,9 +47,6 @@ func codexShells(t *testing.T) map[string]func(line string) *exec.Cmd {
 	return shells
 }
 
-// The line setup writes as commandWindows runs terma with the hook's stdin under every shell
-// Codex may use and exits 0 whatever terma exits with, and does nothing, successfully and
-// silently, once terma is gone.
 func TestWindowsHookCommandRunsUnderCodexShells(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {
@@ -97,7 +88,6 @@ func TestWindowsHookCommandRunsUnderCodexShells(t *testing.T) {
 			if err != nil {
 				t.Fatalf("terma did not run: %v; output %q", err, output.String())
 			}
-			// cmd /C hands terma the backtick PowerShell would have consumed, which it ignores.
 			args, stdin, _ := strings.Cut(string(got), "\n")
 			if strings.TrimSuffix(args, " `") != "hook --user codex-stop" || stdin != payload {
 				t.Fatalf("terma got %q", got)

@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// setUpRelay is a config directory where `terma relay setup` wrote the token, with its
-// relay directory dir.
 func setUpRelay(t *testing.T) (stateDir, dir, token string) {
 	t.Helper()
 	stateDir = t.TempDir()
@@ -48,7 +46,6 @@ func run(t *testing.T, c Config) Result {
 	return res
 }
 
-// A quiet relay exits once idle, leaving its counters and no pid behind.
 func TestARelayExitsWhenIdle(t *testing.T) {
 	t.Parallel()
 	stateDir, dir, _ := setUpRelay(t)
@@ -65,7 +62,6 @@ func TestARelayExitsWhenIdle(t *testing.T) {
 	}
 }
 
-// Removing the token stops a running relay: there is nothing left to relay for.
 func TestARelayStopsWhenItsSetupIsRemoved(t *testing.T) {
 	t.Parallel()
 	stateDir, _, token := setUpRelay(t)
@@ -75,7 +71,6 @@ func TestARelayStopsWhenItsSetupIsRemoved(t *testing.T) {
 	}
 }
 
-// One relay per state directory; a service relay without a token does not start at all.
 func TestOnlyOneRelayRuns(t *testing.T) {
 	t.Parallel()
 	stateDir, dir, token := setUpRelay(t)
@@ -95,8 +90,6 @@ func TestOnlyOneRelayRuns(t *testing.T) {
 	}
 }
 
-// A relay restarts after stepping aside for a newer terma, and a service relay unless
-// its setup is gone; one that found another running does not.
 func TestRestart(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -117,15 +110,10 @@ func TestRestart(t *testing.T) {
 	}
 }
 
-// The service's relay waiting behind a hook-started one listens within a moment of that
-// one's exit: nothing listens in between, and agents never resend what they exported into
-// the gap. AwaitRelay sees a relay only while one holds the lock and listens.
 func TestTheWaitingServiceRelayTakesOverAtOnce(t *testing.T) {
 	t.Parallel()
 	stateDir, dir, _ := setUpRelay(t)
 
-	// The hook-started relay takes any free port, which the test records as setup would: a
-	// port reserved and freed beforehand could go to another test's listener in between.
 	hook := startRun(t, runConfig(stateDir, time.Hour, nil))
 	hook.await(t, "the hook-started relay")
 	if err := os.WriteFile(filepath.Join(dir, AddrFile), []byte(hook.addr.String()+"\n"), 0o600); err != nil {
@@ -136,7 +124,7 @@ func TestTheWaitingServiceRelayTakesOverAtOnce(t *testing.T) {
 	}
 
 	c := runConfig(stateDir, 0, nil)
-	c.Addr = "" // the address setup recorded
+	c.Addr = ""
 	c.Service = true
 	service := startRun(t, c)
 	for deadline := time.Now().Add(5 * time.Second); !serviceWaiting(dir); time.Sleep(20 * time.Millisecond) {
@@ -144,8 +132,6 @@ func TestTheWaitingServiceRelayTakesOverAtOnce(t *testing.T) {
 			t.Fatal("the service relay never waited on the lock")
 		}
 	}
-	// The port is free from the hook-started relay's exit until the service relay's next
-	// try for the lock (lockPoll): a listener taking it then fails the test at once.
 	hook.stop(t, "the hook-started relay")
 	service.await(t, "the service relay")
 	if gap := service.upAt.Sub(hook.doneAt); gap > time.Second {

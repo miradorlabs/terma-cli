@@ -18,8 +18,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// A sign-in refused as retired gives no token again, even when the store can't take the
-// mark: the client that sent it holds it retired.
 func TestARetiredSignInGivesNoTokenWhenTheStoreFails(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -52,9 +50,6 @@ func TestARetiredSignInGivesNoTokenWhenTheStoreFails(t *testing.T) {
 	}
 }
 
-// A heartbeat refused as SIGN_IN_RETIRED keeps the in-memory retirement mark on the relay's
-// shared signInSource even when the store can't persist it, so later heartbeats and relay
-// sends stop immediately instead of retrying the retired sign-in.
 func TestARetiredHeartbeatStopsLaterBeatsWhenTheStoreFails(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes a read-only directory")
@@ -96,9 +91,6 @@ func TestARetiredHeartbeatStopsLaterBeatsWhenTheStoreFails(t *testing.T) {
 	}
 }
 
-// A profile whose mode can't be read binds nothing to the person signed in, nor to no one:
-// it may be a server key's, which keeps an earlier sign-in on disk, or a person's. Once it
-// can be read again, the sign-in counts again, though the file looks unchanged.
 func TestAnUnreadableProfileBindsTheUnreadableAccount(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a file its mode forbids")
@@ -131,8 +123,6 @@ func TestAnUnreadableProfileBindsTheUnreadableAccount(t *testing.T) {
 	}
 }
 
-// A sign-in that can't be read binds what arrives to no sign-in that could send it, nor to
-// no one: AccountUnreadable, read again at the next export, though the file looks unchanged.
 func TestAnUnreadableSignInBindsTheUnreadableAccount(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads a file its mode forbids")

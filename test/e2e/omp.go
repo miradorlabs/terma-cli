@@ -15,16 +15,6 @@ import (
 	"testing"
 )
 
-// OMP exports natively, reading OTEL_* privately from ~/.omp/agent/.env, which
-// relay setup points at the relay; terma's extension
-// (internal/agents/omp/terma-omp.ts, ~/.omp/agent/extensions/terma-omp.ts)
-// exports nothing and only hands sessions, prompts and file edits to
-// `terma hook omp-*`, so its commits carry attribution. The direct half of a comparison
-// points the native exporter at the receiver. The builds are the installed one, or
-// TERMA_E2E_OMP_VERSIONS's: each release's standalone binary from GitHub, checked against
-// the release's SHA256SUMS.txt (the npm package is over a gigabyte).
-
-// ompPackage is OMP's npm package, which lists its releases.
 const ompPackage = "@oh-my-pi/pi-coding-agent"
 
 func forEachOmp(t *testing.T, run func(t *testing.T, b Binary)) {
@@ -44,7 +34,6 @@ func forEachOmp(t *testing.T, run func(t *testing.T, b Binary)) {
 	}
 }
 
-// ensureOmp fetches the release's binary for this platform, checked against its SHA256SUMS.txt.
 func ensureOmp(version string) (string, error) {
 	if err := CheckPathName("omp version", version); err != nil {
 		return "", err
@@ -81,7 +70,6 @@ func ensureOmp(version string) (string, error) {
 	return abs(path), nil
 }
 
-// UseOmpProvider points the sandbox's omp at an OpenAI-compatible endpoint.
 func (sb *Sandbox) UseOmpProvider(url string) {
 	sb.writeAbs(filepath.Join(sb.Home, ".omp", "agent", "models.yml"), `providers:
   fake:
@@ -93,8 +81,6 @@ func (sb *Sandbox) UseOmpProvider(url string) {
 `)
 }
 
-// UseOmpNativeDirect points omp's native exporter straight at the receiver, as the
-// direct half of a comparison.
 func (sb *Sandbox) UseOmpNativeDirect() {
 	sb.writeAbs(filepath.Join(sb.Home, ".omp", "agent", ".env"), "OTEL_EXPORTER_OTLP_ENDPOINT="+sb.Receiver.URL()+`
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
@@ -103,7 +89,6 @@ OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=full
 `)
 }
 
-// OmpRun runs one `omp -p` in dir, with any further flags.
 func (sb *Sandbox) OmpRun(b Binary, dir, prompt string, flags ...string) string {
 	t := sb.T
 	t.Helper()

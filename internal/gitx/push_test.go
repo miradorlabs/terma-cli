@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The remote-tracking branch shows a push only when the push went where the fetch comes
-// from: one repository, however each URL spells it.
 func TestTrackingRefFSFollowsThePushURL(t *testing.T) {
 	for _, tc := range []struct {
 		what, pushURL string
@@ -37,9 +35,6 @@ func TestTrackingRefFSFollowsThePushURL(t *testing.T) {
 	}
 }
 
-// Each commit's session and tool trailers come back in their order, so a tool stays with
-// the session before it. The trailers are those of a real mixed commit, 3e6c16f in
-// terma-sim-sandbox, whose terma.commit and terma.push reached prd.
 func TestCommitsKeepEachToolWithItsSession(t *testing.T) {
 	dir := initRepo(t)
 	ctx := context.Background()

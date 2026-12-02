@@ -16,8 +16,6 @@ func configSnapshot(t *testing.T, version, config string) *Snapshot {
 	return s
 }
 
-// Options compare key by key: each kind of change is its own line, and its impact says what
-// someone relying on the harness would want to know of.
 func TestConfigOptionsDiff(t *testing.T) {
 	a := configSnapshot(t, "0.120.0", `{"source": "codex-rs/core/config.schema.json at rust-v0.120.0",
 	  "env_source": "the variables its source reads", "env_vars": ["CODEX_HOME", "CODEX_API_KEY"],
@@ -85,8 +83,6 @@ func TestConfigOptionsDiff(t *testing.T) {
 	}
 }
 
-// Options read from different kinds of source, or variables read differently, are not compared
-// one by one: the change is where they were read from.
 func TestConfigSourcesDiffer(t *testing.T) {
 	a := configSnapshot(t, "1", `{"env_vars": ["A", "B_STRINGS_ONLY"], "settings_keys": ["model"],
 	  "options": {"model": {"type": "string"}}, "source": "ConfigToml in codex-rs/core/src/config.rs at rust-v1"}`)

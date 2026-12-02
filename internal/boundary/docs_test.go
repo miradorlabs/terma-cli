@@ -12,14 +12,10 @@ import (
 	"testing"
 )
 
-// docPath is a repository path standing on its own in prose.
 var docPath = regexp.MustCompile(`(?:^|[^\w/.-])((?:internal|cmd|docs|scripts|test|npm)/[\w./-]*[\w/])`)
 
-// goSymbol is a path that ends in a Go identifier (internal/selfupdate.AssetName).
 var goSymbol = regexp.MustCompile(`^(.*)\.[A-Z]\w*$`)
 
-// TestDocsNamePathsThatExist requires every repository path the README, AGENTS.md
-// and docs/ name to exist.
 func TestDocsNamePathsThatExist(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -46,7 +42,7 @@ func TestDocsNamePathsThatExist(t *testing.T) {
 			for _, m := range docPath.FindAllStringSubmatch(line, -1) {
 				path := strings.TrimRight(m[1], "./")
 				if strings.Contains(path, "/bin/") || strings.HasSuffix(path, "/bin") {
-					continue // a build's output
+					continue
 				}
 				if exists(root, path) {
 					continue
@@ -65,16 +61,12 @@ func exists(root, path string) bool {
 	return err == nil
 }
 
-// docSymbol is a Go symbol in prose: `pkg.Name`, or `pkg.Type.Method`.
 var docSymbol = regexp.MustCompile("`([a-z][a-z0-9]*)\\.([A-Z]\\w*)(?:\\.(\\w+))?")
 
-// TestDocsNameSymbolsThatExist requires every `pkg.Name` the docs cite, for a package of
-// this module, to be declared there: renames and moves left the docs naming code that
-// was gone.
 func TestDocsNameSymbolsThatExist(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
-	declared := map[string]map[string]bool{} // package name -> declared identifiers
+	declared := map[string]map[string]bool{}
 	for _, p := range listPackages(t) {
 		name := filepath.Base(p.ImportPath)
 		if declared[name] == nil {
@@ -124,5 +116,48 @@ func TestDocsNameSymbolsThatExist(t *testing.T) {
 				t.Errorf("%s:%d names %s.%s, which package %s does not declare", doc, i+1, m[1], m[2], m[1])
 			}
 		}
+	}
+}
+
+const maxAgentsDocBytes = 3072
+
+func TestAgentsDocStaysSmallAndRootOnly(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	skipDirs := []string{".git", "bin", "node_modules", "testdata", "vendor"}
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if path != root && slices.Contains(skipDirs, d.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		upper := strings.ToUpper(d.Name())
+		if upper != "AGENTS.MD" && upper != "CLAUDE.MD" {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if rel != "AGENTS.md" {
+			t.Errorf("%s: only root AGENTS.md is allowed; keep rules in root AGENTS.md or enforce them in tests", rel)
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if info.Size() > maxAgentsDocBytes {
+			t.Errorf("AGENTS.md is %d bytes (limit %d): cut code narration and enforce mechanical rules in tests", info.Size(), maxAgentsDocBytes)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

@@ -28,8 +28,6 @@ func policy() config.Policy {
 	return config.Policy{Mode: config.ModeRepo, OrganizationID: "org_a", AuthURL: "https://auth.example", TeamID: "t1", FetchedAt: time.Now()}
 }
 
-// The agents are recorded before teams are activated, and routing state is committed
-// before the agents are pointed at the relay.
 func TestSetupRecordsThenActivatesThenConnects(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -38,7 +36,6 @@ func TestSetupRecordsThenActivatesThenConnects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Any chosen agent checks in, one with no relay exporter too: the relay runs for its hooks.
 	want := []string{"sign-in", "choose", "recorded", "teams", "spool-key", "relay", "machine-hooks", "check-in"}
 	if !slices.Equal(log, want) {
 		t.Fatalf("steps = %v, want %v", log, want)
@@ -55,7 +52,6 @@ func TestSetupRecordsThenActivatesThenConnects(t *testing.T) {
 	}
 }
 
-// Setup never runs without its sign-in or team setup, and a cancelled choice records nothing.
 func TestSetupRefusesWhatItCannotDoSafely(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

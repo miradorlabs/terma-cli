@@ -22,11 +22,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// Every refusal is classified by status, AIP-193 reason, and typed error — never by
-// message text.
 func TestClassifyByStatusAndReason(t *testing.T) {
 	t.Parallel()
-	// Decoy message carries both reason names to verify Message is never inspected.
 	refusal := func(status int, reason string) *api.Error {
 		return &api.Error{StatusCode: status, Reason: reason, Message: "ORG_NOT_ACCESSIBLE PROJECT_NOT_FOUND SIGN_IN_RETIRED"}
 	}
@@ -60,9 +57,6 @@ func TestClassifyByStatusAndReason(t *testing.T) {
 	}
 }
 
-// FetchTeam and RefreshTeam read any organization's team using the profile's single user
-// token, parse 2.x wildcards, stamp the team/org/authURL, and defer policy file writes so
-// a stale-epoch refresh never overwrites policies/<team>.json before ApplyRefresh runs.
 func TestFetchTeamUsesSingleUserToken(t *testing.T) {
 	var mu sync.Mutex
 	var bearer, named string
@@ -90,8 +84,6 @@ func TestFetchTeamUsesSingleUserToken(t *testing.T) {
 	cfg.Account = cred.Account()
 	settings, _ := os.ReadFile(config.Path(cfg.Dir))
 
-	// Seed routing.State and an existing policy file at revision 5 to verify RefreshTeam
-	// does not overwrite the policy file prior to a committed routing.Update.
 	seedPol := config.Policy{Mode: config.ModeRepo, TeamID: "team-b", OrganizationID: "org_b", AuthURL: srv.URL, Revision: 5, FetchedAt: time.Now().UTC()}
 	var enrID string
 	st, err := routing.Create(cfg.StateDir, cfg.ProfileName, cfg.Account, func(s *routing.State) error {
@@ -124,7 +116,6 @@ func TestFetchTeamUsesSingleUserToken(t *testing.T) {
 	if !p.Wildcards || p.TeamID != "team-b" || p.OrganizationID != "org_b" || p.AuthURL != srv.URL || p.Revision != 7 || !p.IncludePrompts || p.IncludeToolContent {
 		t.Fatalf("policy = %+v", p)
 	}
-	// Policy file stays at revision 5 until routing.Update commits the epoch-checked ApplyRefresh.
 	if stored, ok, err := config.ReadPolicy(cfg.StateDir, "team-b"); err != nil || !ok || stored.Revision != 5 {
 		t.Fatalf("RefreshTeam prematurely overwrote policy file: %+v, %v, %v", stored, ok, err)
 	}
@@ -152,9 +143,6 @@ func TestFetchTeamUsesSingleUserToken(t *testing.T) {
 	}
 }
 
-// RefreshTeam surfaces per-request 403 ORG_NOT_ACCESSIBLE as OrgAccessLost, 403
-// PROJECT_NOT_FOUND as Terminal, and fails closed on missing login, wrong environment,
-// empty/no_person state account, or state-vs-credential mismatch without hitting the server.
 func TestFetchTeamFailsClosed(t *testing.T) {
 	var asked atomic.Int32
 	var mu sync.Mutex
@@ -175,13 +163,11 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 	aliceAcct := auth.AccountKey(srv.URL, "alice")
 	bobAcct := auth.AccountKey(srv.URL, "bob")
 
-	// No login -> SignIn, zero HTTP calls.
 	r, err := (Source{}).RefreshTeam(t.Context(), cfg, aliceAcct, tm)
 	if err == nil || r.Failure != routing.SignIn || r.Policy != nil || asked.Load() != 0 {
 		t.Fatalf("signed out: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 
-	// Save Alice's login.
 	alice := &auth.Credential{
 		AccessToken: "alice-token-fixture",
 		AuthURL:     srv.URL,
@@ -193,14 +179,12 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Team from another environment -> ErrOtherEnvironment / Transient, zero HTTP calls.
 	otherEnvTeam := routing.Team{EnrollmentID: "e", OrganizationID: "org_a", AuthURL: "https://auth.elsewhere", TeamID: "team-a"}
 	r, err = (Source{}).RefreshTeam(t.Context(), cfg, aliceAcct, otherEnvTeam)
 	if !errors.Is(err, ErrOtherEnvironment) || r.Failure != routing.Transient || asked.Load() != 0 {
 		t.Fatalf("other environment team: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 
-	// Empty or no_person state account on user-token profile -> ErrCredentialAccount / SignIn, zero HTTP calls.
 	for _, badAcct := range []string{"", sendas.NoPersonLane} {
 		r, err = (Source{}).RefreshTeam(t.Context(), cfg, badAcct, tm)
 		if !errors.Is(err, ErrCredentialAccount) || r.Failure != routing.SignIn || asked.Load() != 0 {
@@ -208,19 +192,16 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 		}
 	}
 
-	// Account mismatch -> ErrCredentialAccount / SignIn, zero HTTP calls.
 	r, err = (Source{}).RefreshTeam(t.Context(), cfg, bobAcct, tm)
 	if !errors.Is(err, ErrCredentialAccount) || r.Failure != routing.SignIn || asked.Load() != 0 {
 		t.Fatalf("account mismatch: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 
-	// Matching account receives 403 ORG_NOT_ACCESSIBLE -> OrgAccessLost.
 	r, err = (Source{}).RefreshTeam(t.Context(), cfg, alice.Account(), tm)
 	if err == nil || r.Failure != routing.OrgAccessLost || asked.Load() != 1 {
 		t.Fatalf("403 ORG_NOT_ACCESSIBLE: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 
-	// Matching account receives 403 PROJECT_NOT_FOUND -> Terminal.
 	mu.Lock()
 	reason = "PROJECT_NOT_FOUND"
 	mu.Unlock()
@@ -229,7 +210,6 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 		t.Fatalf("403 PROJECT_NOT_FOUND: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 
-	// Stored credential from another environment (even with matching account key) -> SignIn, zero HTTP calls.
 	otherCred := &auth.Credential{
 		AccessToken: "other-env-token",
 		AuthURL:     "https://auth.elsewhere",
@@ -246,10 +226,6 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 	}
 }
 
-// Interrupted account switch: config.json and the stored credential both belong to Bob,
-// while the routing state is still owned by Alice. FetchTeam and RefreshTeam must refuse
-// with ErrCredentialAccount and make zero HTTP requests so Alice's teams are never
-// marked Refused using Bob's token.
 func TestFetchTeamRefusesStateAccountMismatchDespiteMatchingConfig(t *testing.T) {
 	var asked atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -271,9 +247,9 @@ func TestFetchTeamRefusesStateAccountMismatchDespiteMatchingConfig(t *testing.T)
 	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, bob); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Account = bob.Account() // config.json already updated to Bob
+	cfg.Account = bob.Account()
 
-	aliceAccount := auth.AccountKey(srv.URL, "alice") // routing.State still owned by Alice
+	aliceAccount := auth.AccountKey(srv.URL, "alice")
 	tm := routing.Team{EnrollmentID: "e", OrganizationID: "org_a", AuthURL: srv.URL, TeamID: "team-a"}
 
 	if _, err := (Source{}).FetchTeam(t.Context(), cfg, aliceAccount, tm); !errors.Is(err, ErrCredentialAccount) || asked.Load() != 0 {
@@ -285,8 +261,6 @@ func TestFetchTeamRefusesStateAccountMismatchDespiteMatchingConfig(t *testing.T)
 	}
 }
 
-// HTTP 404 with PROJECT_NOT_FOUND is classified as Transient (only 403 PROJECT_NOT_FOUND
-// is Terminal) end to end through RefreshTeam.
 func TestFetchTeam404ProjectNotFoundIsTransient(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
@@ -316,8 +290,6 @@ func TestFetchTeam404ProjectNotFoundIsTransient(t *testing.T) {
 	}
 }
 
-// A server-key profile requires the no_person state account, fetches only its configured
-// team using keys.json, omits project_id, and refuses another team or another auth host.
 func TestFetchTeamWithServerKey(t *testing.T) {
 	var mu sync.Mutex
 	var bearer, queryProject string
@@ -339,7 +311,6 @@ func TestFetchTeamWithServerKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Non-no_person state accounts (empty or user account) are refused before any HTTP request.
 	teamA := routing.Team{EnrollmentID: "e1", OrganizationID: "org_a", AuthURL: srv.URL, TeamID: "team-a"}
 	for _, badAcct := range []string{"", auth.AccountKey(srv.URL, "alice")} {
 		if _, err := (Source{}).FetchTeam(t.Context(), cfg, badAcct, teamA); !errors.Is(err, ErrCredentialAccount) || asked.Load() != 0 {
@@ -350,12 +321,10 @@ func TestFetchTeamWithServerKey(t *testing.T) {
 		}
 	}
 
-	// Another team is refused before any HTTP request.
 	if _, err := (Source{}).FetchTeam(t.Context(), cfg, sendas.NoPersonLane, routing.Team{EnrollmentID: "e2", OrganizationID: "org_a", AuthURL: srv.URL, TeamID: "team-b"}); err == nil || asked.Load() != 0 {
 		t.Fatalf("other team on server-key profile: err=%v, asked=%d", err, asked.Load())
 	}
 
-	// Configured team succeeds with no_person, keys.json, and no project_id query parameter.
 	p, err := (Source{}).FetchTeam(t.Context(), cfg, sendas.NoPersonLane, teamA)
 	mu.Lock()
 	gotBearer, gotQuery := bearer, queryProject
@@ -365,7 +334,6 @@ func TestFetchTeamWithServerKey(t *testing.T) {
 	}
 }
 
-// Under the offline stub a team's policy is the stub's, stamped as the team's.
 func TestFetchTeamUnderStub(t *testing.T) {
 	cfg := setUp(t, `{"mode":"repo","repositories":["github.com/acme/api"],"include_prompts":true}`)
 	p, err := (Source{}).FetchTeam(t.Context(), cfg, sendas.NoPersonLane, routing.Team{EnrollmentID: "e", OrganizationID: org, AuthURL: authURL, TeamID: "team-x"})

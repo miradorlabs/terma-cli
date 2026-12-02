@@ -19,27 +19,18 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-// The status-line payload carries the plan's rate-limit windows, and the only way to see it is to
-// be the statusLine command, so terma puts `terma hook statusline` in front of the configured one
-// (statusline_hook.go), copies every other option, falls back to the previous command when terma
-// is not on the PATH, and restores the entry only while the file still holds what terma wrote.
-
 const (
-	claudeStatusLineKey = "statusLine"
-	statusLineMarker    = "terma hook statusline"
-	// statusLineRecordFile keeps, per config path, the entry terma installed and the one it replaced.
+	claudeStatusLineKey  = "statusLine"
+	statusLineMarker     = "terma hook statusline"
 	statusLineRecordFile = "claude-statusline.json"
 )
 
 type statusLineRecord struct {
 	Installed json.RawMessage `json:"installed"`
-	// Previous is null when there was none.
-	Previous json.RawMessage `json:"previous"`
+	Previous  json.RawMessage `json:"previous"`
 }
 
-// statusLineCommand is the installed command; previous is its fallback when terma is not installed.
 func statusLineCommand(previous string) string {
-	// /bin/sh by absolute path: the fallback runs precisely when the PATH is not what it was.
 	fallback := "exit 0"
 	if strings.TrimSpace(previous) != "" {
 		fallback = "exec /bin/sh -c " + statusline.Quote(previous)
@@ -47,8 +38,6 @@ func statusLineCommand(previous string) string {
 	return "command -v terma >/dev/null 2>&1 && exec " + statusLineMarker + " || " + fallback
 }
 
-// isStatusLineCommand recognizes the installed guard and direct invocations, never a substring:
-// a renderer may print terma's command name.
 func isStatusLineCommand(command string) bool {
 	command = strings.TrimSpace(command)
 	if strings.HasPrefix(command, "command -v terma >/dev/null 2>&1 && exec "+statusLineMarker+" || ") {
@@ -93,8 +82,6 @@ func parseStatusLine(raw json.RawMessage) (*statusLineEntry, error) {
 	return e, nil
 }
 
-// InstallStatusLine puts terma's command in front of the configured one in the user settings,
-// idempotently, and reports whether the file changed.
 func (c exporter) InstallStatusLine() (bool, error) {
 	if c.root != "" {
 		return false, errors.New("the status line is a user setting; Terma does not write it into a repository")
@@ -133,7 +120,6 @@ func (c exporter) InstallStatusLine() (bool, error) {
 		return false, err
 	}
 
-	// Record first: Claude Code runs the new command the moment the settings change.
 	rec := statusLineRecord{Installed: installed, Previous: raw}
 	if len(raw) == 0 {
 		rec.Previous = json.RawMessage("null")
@@ -148,8 +134,6 @@ func (c exporter) InstallStatusLine() (bool, error) {
 	return true, nil
 }
 
-// RefreshStatusLine rewrites an older form of terma's command and never installs one; it returns
-// the settings path and whether the file changed.
 func (c exporter) RefreshStatusLine() (string, bool, error) {
 	if c.root != "" {
 		return "", false, nil
@@ -189,7 +173,6 @@ func (c exporter) RefreshStatusLine() (string, bool, error) {
 	if err != nil {
 		return path, false, err
 	}
-	// Record first, as InstallStatusLine does.
 	rec.Installed = installed
 	if err := saveStatusLineRecord(c.dir, path, rec); err != nil {
 		return path, false, err
@@ -201,7 +184,6 @@ func (c exporter) RefreshStatusLine() (string, bool, error) {
 	return path, true, nil
 }
 
-// RemoveStatusLine restores the entry terma replaced, if the file still holds terma's command.
 func (c exporter) RemoveStatusLine() (bool, error) {
 	if c.root != "" {
 		return false, nil
@@ -223,7 +205,6 @@ func (c exporter) RemoveStatusLine() (bool, error) {
 		return false, fmt.Errorf("%s: %w", path, err)
 	}
 	if cur == nil || !isStatusLineOurs(cur.Command) {
-		// A leftover record describes a wrap the user has since undone.
 		return false, deleteStatusLineRecord(c.dir, path)
 	}
 	switch {
@@ -240,7 +221,6 @@ func (c exporter) RemoveStatusLine() (bool, error) {
 	return true, deleteStatusLineRecord(c.dir, path)
 }
 
-// StatusLineState reports the status line as terma sees it; cwd names the repository checked for overrides.
 func (c exporter) StatusLineState(cwd string) (agents.StatusLineState, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -273,8 +253,6 @@ func (c exporter) StatusLineState(cwd string) (agents.StatusLineState, error) {
 	return st, nil
 }
 
-// statusLineRenderer is the command terma replaced, by its records under dir, in the config
-// in effect for this process.
 func statusLineRenderer(dir string) (string, error) {
 	path, err := exporter{}.ConfigPath()
 	if err != nil {
@@ -291,7 +269,6 @@ func statusLineRenderer(dir string) (string, error) {
 	return prev.Command, nil
 }
 
-// statusLineOverrides lists the project, local and managed settings files that define their own statusLine.
 func statusLineOverrides(cwd string) []string {
 	var candidates []string
 	if cwd != "" {
@@ -322,7 +299,6 @@ func statusLineOverrides(cwd string) []string {
 	return out
 }
 
-// statusLineRecordPath is the record file under terma's config directory dir.
 func statusLineRecordPath(dir string) string {
 	return filepath.Join(dir, config.SetupDir, statusLineRecordFile)
 }
@@ -363,8 +339,6 @@ func loadStatusLineRecord(dir, configPath string) (*statusLineRecord, error) {
 	return recs[configPath], nil
 }
 
-// updateStatusLineRecords edits the record file under a lock: it is one file for every config on
-// the machine, and unlocked, a second CLAUDE_CONFIG_DIR's install forgot what the first displaced.
 func updateStatusLineRecords(dir string, edit func(map[string]*statusLineRecord)) error {
 	return flock.Locked(statusLineRecordPath(dir), harness.RecordLockWait, func() error {
 		recs, err := loadStatusLineRecords(dir)

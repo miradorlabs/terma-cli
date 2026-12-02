@@ -11,9 +11,6 @@ import (
 	"testing"
 )
 
-// Each harness's hook events are read from its build: Claude Code's settings enum (the longest
-// array naming PreToolUse, SessionStart and Stop), Codex's input schemas, Gemini CLI's enum and
-// Copilot CLI's HookType schema.
 func TestHookEventsInOffline(t *testing.T) {
 	claude := []byte(`var a=new Set(["PreToolUse","PostToolUse","SessionStart"]),jm=["PreToolUse","PostToolUse","Notification","SessionStart","Stop","CwdChanged"],` +
 		`k=["Stop","PreToolUse","SessionStart"];x=["PreToolUse",b,"SessionStart","Stop","Other"]`)
@@ -36,7 +33,6 @@ func TestHookEventsInOffline(t *testing.T) {
 	}
 }
 
-// The recorder saves each run and answers as its control file says, as many times as it says.
 func TestRecordHookOffline(t *testing.T) {
 	dir := t.TempDir()
 	writeHookControls(t, dir, hookControls{"Stop": {Exit: 2, Stderr: "no", Times: 1}, "SessionStart": {Stdout: "{}"}})
@@ -57,9 +53,6 @@ func TestRecordHookOffline(t *testing.T) {
 	}
 }
 
-// A probe's shape: payload key paths four deep with their kinds, the variables the harness
-// added or changed (a sandbox path kept, for its placeholder), the first run's directory, and a
-// matcher measured by the match-nothing hook.
 func TestHooksProbeOfOffline(t *testing.T) {
 	root := "/sb"
 	started := []string{"HOME=/sb/home", "PATH=/usr/bin", "KEEP=1"}
@@ -115,10 +108,6 @@ func TestHooksProbeOfOffline(t *testing.T) {
 	}
 }
 
-// An event's example is its widest payload whole, and its variables' values the first run's,
-// each fit to publish: a secret by its name or its shape <redacted>, the PATH <path>, the
-// machine's folders and names placeholders, a long text cut. The sandbox's paths stay, for
-// normalization.
 func TestHooksProbeExampleOffline(t *testing.T) {
 	m := machine{home: "/Users/someone", user: "someone", host: "someones-mac"}
 	started := []string{"PATH=/opt/homebrew/bin:/usr/bin", "ANTHROPIC_API_KEY=synthetic-telemetry-key", "HOME=/sb/home"}
@@ -175,7 +164,6 @@ func TestHooksProbeExampleOffline(t *testing.T) {
 	}
 }
 
-// A name holds a secret by one of its words, in any case style.
 func TestSecretNameOffline(t *testing.T) {
 	for name, want := range map[string]bool{"ANTHROPIC_API_KEY": true, "apiKey": true, "CLAUDE_CODE_MESSAGING_TOKEN": true, "auth_token": true,
 		"x-api-key": true, "GITHUB_TOKEN": true, "client_secret": true, "Authorization": true, "OPENAI_API_KEY": true, "password": true,
@@ -187,8 +175,6 @@ func TestSecretNameOffline(t *testing.T) {
 	}
 }
 
-// The probe's MCP server answers the handshake, lists its one tool, and a call of it asks the
-// client a question, then returns how it was answered.
 func TestElicitingMCPOffline(t *testing.T) {
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
@@ -231,7 +217,6 @@ func TestElicitingMCPOffline(t *testing.T) {
 	}
 }
 
-// The recording hook's command runs this binary as the recorder, every word quoted.
 func TestHookRecorderCommandOffline(t *testing.T) {
 	cmd, err := HookRecorderCommand("/tmp/it's here", "PreToolUse", hookMatchAll)
 	if err != nil {

@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// dshSandbox is an admitted repository whose dsh is asked for the given tool calls.
 func dshSandbox(steps func(sb *Sandbox) []claudeStep) func(t *testing.T) *Sandbox {
 	return func(t *testing.T) *Sandbox {
 		sb := New(t, Isolated)
@@ -33,7 +32,6 @@ func dshWrite(content string) func(sb *Sandbox) []claudeStep {
 	}
 }
 
-// dshSession is the session dsh announced through terma's plugin.
 func dshSession(t *testing.T, sb *Sandbox) string {
 	t.Helper()
 	starts := sb.WaitEvents("terma.session.start", "", 10*time.Second)
@@ -43,8 +41,6 @@ func dshSession(t *testing.T, sb *Sandbox) string {
 	return starts[0].SessionID
 }
 
-// dsh through the relay: terma's plugin exports the same spans and logs as it does
-// pointed straight at the receiver, and the relay drops none of an opted-in session's.
 func TestRelayWorkloadsDsh(t *testing.T) {
 	forEachDsh(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.equivalent")
@@ -68,7 +64,6 @@ func TestRelayWorkloadsDsh(t *testing.T) {
 	})
 }
 
-// dsh's session through the relay, content allowed and withheld.
 func TestRelayDsh(t *testing.T) {
 	forEachDsh(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.telemetry")
@@ -84,8 +79,6 @@ func TestRelayDsh(t *testing.T) {
 				for agentRecords(sb.Receiver.evidence()) == 0 && time.Now().Before(deadline) {
 					time.Sleep(500 * time.Millisecond)
 				}
-				// The plugin exports on turn end and on exit: wait for the tool's span, not a
-				// fixed time — on a loaded CI runner three seconds was once not enough.
 				var e telemetryEvidence
 				for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(250 * time.Millisecond) {
 					e = sb.Receiver.evidence()
@@ -97,13 +90,13 @@ func TestRelayDsh(t *testing.T) {
 						break
 					}
 				}
-				time.Sleep(time.Second) // what the same flush carried after it
+				time.Sleep(time.Second)
 				e = sb.Receiver.evidence()
 				if agentRecords(e) == 0 {
 					t.Fatalf("nothing of the opted-in dsh session reached upstream: %v", sb.RelayStats())
 				}
 				var failures contractFailures
-				checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+				checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 				for _, f := range failures {
 					t.Error(f)
 				}
@@ -135,7 +128,7 @@ func TestRelayDsh(t *testing.T) {
 				}
 				sb.StopRelay()
 				c := sb.RelayStats()
-				noteRelayStats(t.Name(), c)
+				noteRelayStats(t, c)
 				failUnclassified(t, c)
 				if n := sum(c, "dropped."); n > 0 {
 					t.Errorf("the relay dropped %d records of an opted-in session: %v", n, c)
@@ -145,7 +138,6 @@ func TestRelayDsh(t *testing.T) {
 	})
 }
 
-// dsh outside any admitted repository reaches nothing upstream.
 func TestRelayDshOutsideARepository(t *testing.T) {
 	forEachDsh(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.only_opted_in")
@@ -160,7 +152,7 @@ func TestRelayDshOutsideARepository(t *testing.T) {
 		time.Sleep(8 * time.Second)
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if n := agentRecords(sb.Receiver.evidence()); n != 0 {
 			t.Errorf("dsh outside a repository reached upstream: %d records, relay %v", n, c)
@@ -171,7 +163,6 @@ func TestRelayDshOutsideARepository(t *testing.T) {
 	})
 }
 
-// A file dsh writes is attributed: the commit of it is stamped with dsh's session.
 func TestDshAttribution(t *testing.T) {
 	forEachDsh(t, func(t *testing.T, b Binary) {
 		track(t)

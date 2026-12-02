@@ -7,8 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// keyFromHeaders returns the raw key from an OTEL_EXPORTER_OTLP_HEADERS value, for reuse;
-// a display must mask it.
 func keyFromHeaders(headers string) string {
 	for pair := range strings.SplitSeq(headers, ",") {
 		name, value, found := strings.Cut(pair, "=")
@@ -21,8 +19,6 @@ func keyFromHeaders(headers string) string {
 	return ""
 }
 
-// CurrentCredential returns the key this config already presents to endpoint for projectID, so a
-// reconnect reuses it instead of minting an orphan. Endpoint and project must both match.
 func (c exporter) CurrentCredential(endpoint, projectID string) (string, bool) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -50,7 +46,6 @@ func (c exporter) CurrentCredential(endpoint, projectID string) (string, bool) {
 	return "", false
 }
 
-// maskKeyFromHeaders returns only the key's head: status output lands in screenshots.
 func maskKeyFromHeaders(headers string) string {
 	return harness.MaskKey(keyFromHeaders(headers))
 }

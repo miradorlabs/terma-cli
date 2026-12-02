@@ -5,18 +5,14 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// exporter configures omp's native OTLP exporter through the agent directory's .env, which
-// omp reads OTEL_* from privately: no tool, shell or extension omp runs inherits it. The
-// keys terma writes win over the developer's own lines for them, and what they held is
-// journaled under terma's config directory dir, so a disconnect restores it.
 type exporter struct {
 	dir string
 }
@@ -24,8 +20,6 @@ type exporter struct {
 const (
 	envFileName = ".env"
 
-	// omp's agent directory: PI_CODING_AGENT_DIR replaces it (in the default profile), and
-	// PI_CONFIG_DIR renames ~/.omp.
 	envAgentDir  = "PI_CODING_AGENT_DIR"
 	envConfigDir = "PI_CONFIG_DIR"
 
@@ -37,51 +31,26 @@ const (
 	exporterNone = "none"
 )
 
-// signalKey is the per-signal form of an OTEL_EXPORTER_OTLP_* key, which omp reads ahead of
-// the common one: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT for traces and "ENDPOINT".
 func signalKey(s harness.Signal, suffix string) string {
 	return "OTEL_EXPORTER_OTLP_" + strings.ToUpper(string(s)) + "_" + suffix
 }
 
-// signalExporterKey is OTEL_TRACES_EXPORTER and its kin; a list that does not name otlp, or names none, switches the signal off.
 func signalExporterKey(s harness.Signal) string {
 	return "OTEL_" + strings.ToUpper(string(s)) + "_EXPORTER"
 }
 
-// Name is the token `--harness` accepts.
 func (exporter) Name() string { return name }
 
-// DisplayName is how the agent is written in prose.
 func (exporter) DisplayName() string { return displayName }
 
-// Local is unsupported: omp reads its exporter from the developer's own files only.
 func (exporter) Local(string) (harness.Harness, bool) { return nil, false }
 
-// Detect runs `omp --version`; a missing binary is not-found, not an error.
 func (exporter) Detect(ctx context.Context) harness.Detection {
 	return harness.DetectBinary(ctx, "omp", harness.SemverRE)
 }
 
-// ompAgentDir is where omp keeps its user configuration: $PI_CODING_AGENT_DIR, else
-// ~/$PI_CONFIG_DIR/agent, ~/.omp/agent by default. A named profile (omp --profile) has its
-// own directory, which terma does not configure.
-func ompAgentDir() (string, error) {
-	// Accepted risk: a PI_CODING_AGENT_DIR that Pi and OMP share puts both terma extensions in one extensions/ folder, which each host loads; the upgrade path is a host check in each extension, once confirmed against Pi's source.
-	if dir := os.Getenv(envAgentDir); dir != "" {
-		return filepath.Abs(dir)
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	root := os.Getenv(envConfigDir)
-	if root == "" {
-		root = ".omp"
-	}
-	return filepath.Join(home, root, "agent"), nil
-}
+func ompAgentDir() (string, error) { return pisession.OMPAgentDir() }
 
-// ConfigPath is the agent directory's .env.
 func (exporter) ConfigPath() (string, error) {
 	dir, err := ompAgentDir()
 	if err != nil {
@@ -90,9 +59,6 @@ func (exporter) ConfigPath() (string, error) {
 	return filepath.Join(dir, envFileName), nil
 }
 
-// Status reads back where omp's exporter sends traces: their own endpoint, else the common
-// one. It is connected only where logs and metrics resolve to the same endpoint, as the
-// extension requires before it asks OMP for content.
 func (c exporter) Status() (harness.Status, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -105,8 +71,6 @@ func (c exporter) Status() (harness.Status, error) {
 	values := f.values()
 	status := harness.Status{ConfigPath: path, Exists: f.existed}
 
-	// omp sends a signal to its own endpoint as given: one not ending in the signal's path
-	// misses the relay's route.
 	misrouted := false
 	resolve := func(s harness.Signal) string {
 		if per := values[signalKey(s, "ENDPOINT")]; per != "" {
@@ -127,7 +91,6 @@ func (c exporter) Status() (harness.Status, error) {
 			status.Signals = append(status.Signals, s)
 		}
 	}
-	// Traces alone name OMP's session: without them nothing it sends is attributed.
 	status.Connected = !split && !misrouted && slices.Contains(status.Signals, harness.SignalTraces) && tokenPath(status.Endpoint)
 	status.Conflicts = ompConflicts(harness.Exporter{Endpoint: status.Endpoint})
 
@@ -145,13 +108,10 @@ func (c exporter) Status() (harness.Status, error) {
 	return status, nil
 }
 
-// ConflictsWith reports shell exports that would defeat or redirect e.
 func (c exporter) ConflictsWith(e harness.Exporter) ([]harness.Conflict, error) {
 	return ompConflicts(e), nil
 }
 
-// Connect writes terma's keys into the .env, leaving every other line as it was; what each
-// key held before is journaled first, so a failed write leaves nothing unrecorded.
 func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -166,7 +126,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 		return err
 	}
 	current := f.values()
-	// retireUnwritten edits previous; a failed write restores the journal as it was.
 	rollback := previous
 	if previous != nil {
 		kept := *previous
@@ -175,8 +134,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	}
 	changes := retireUnwritten(previous, current)
 	installing := managed(e, current)
-	// The journal keeps each entry's own text for teardown to put back, except where it still
-	// holds what terma wrote, which the journal compares by value.
 	existing := f.entries()
 	if previous != nil {
 		for key, installed := range previous.Installed {
@@ -186,7 +143,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 		}
 	}
 	j := harness.NewJournal(c.Name(), path, existing, installing, nil, nil, previous)
-	// The file as it was before terma's first connect, which a reconnect has since rewritten.
 	switch {
 	case previous != nil:
 		j.ConfigMode = previous.ConfigMode
@@ -220,8 +176,6 @@ func (c exporter) Connect(e harness.Exporter, _ bool) error {
 	return nil
 }
 
-// Disconnect puts back what each journaled key held before, where it still holds what terma
-// wrote; one changed since is the developer's and is named, not touched.
 func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -257,7 +211,6 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 		if err := f.apply(changes); err != nil {
 			return result, err
 		}
-		// A key teardown leaves can still hold the relay's token: the file stays private until the last one goes.
 		mode := j.ConfigMode
 		if mode != nil && !remaining.Empty() {
 			mode = new(harness.SettingsMode)
@@ -272,21 +225,10 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	return result, harness.DeleteJournal(c.dir, c.Name(), path)
 }
 
-// CurrentCredential has none to reuse: the relay's token is the machine's, not a project's key.
 func (exporter) CurrentCredential(string, string) (string, bool) { return "", false }
 
-// Backup takes none: the journal restores each key terma wrote.
 func (exporter) Backup(string) (string, error) { return "", nil }
 
-// managed is what a connect to e writes, given the file's current values: the common endpoint
-// and protocol, and every signal's own endpoint, protocol and exporter (an exporter list that
-// already names otlp kept as it is), with the SDK switched on. OMP fills a key this file leaves
-// unset from the dotenv files it reads after it (its config root's, then the home directory's),
-// so each key that could switch a signal off or send it elsewhere is set here, whether or not
-// this file had it. The relay's token leads each endpoint's path, never a header: a
-// repository's .env that sets a signal's endpoint outranks this file, and omp would send it
-// this file's headers. Content capture is not here for the same reason: terma's extension asks
-// for it in the running OMP, only where no endpoint outranks this file.
 func managed(e harness.Exporter, current map[string]string) map[string]string {
 	base := strings.TrimRight(e.Endpoint, "/") + "/" + e.APIKey
 	out := map[string]string{
@@ -304,10 +246,6 @@ func managed(e harness.Exporter, current map[string]string) map[string]string {
 	return out
 }
 
-// retireUnwritten undoes what an earlier setup wrote and this one does not: the Authorization
-// headers that carried the relay's token, and content capture, which reached any endpoint that
-// outranked the file. Each one still as written goes back to what it held, in current too, and
-// the journal previous no longer owns any. It returns the file changes that makes.
 func retireUnwritten(previous *harness.Journal, current map[string]string) map[string]*string {
 	changes := map[string]*string{}
 	if previous == nil {
@@ -337,8 +275,6 @@ func retireUnwritten(previous *harness.Journal, current map[string]string) map[s
 	return changes
 }
 
-// exportsOTLP reports whether omp exports a signal whose exporter list is list: an empty one
-// does, one naming none does not, and otherwise one must name otlp.
 func exportsOTLP(list string) bool {
 	otlp, named := false, false
 	for e := range strings.SplitSeq(list, ",") {
@@ -355,7 +291,6 @@ func exportsOTLP(list string) bool {
 	return otlp || !named
 }
 
-// tokenPath reports whether endpoint names a path, the relay's token, ahead of /v1/<signal>.
 func tokenPath(endpoint string) bool {
 	u, err := url.Parse(endpoint)
 	return err == nil && u.Host != "" && strings.Trim(u.Path, "/") != ""

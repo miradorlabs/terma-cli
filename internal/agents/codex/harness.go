@@ -14,35 +14,23 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// exporter configures the exporter CLI's export through the `[otel]` table of config.toml.
-// exporter reads no OTEL_* variables and has no headers helper, so the key is written
-// inline and the file tightened to 0600. What it wrote is recorded under terma's config
-// directory dir.
 type exporter struct {
 	dir string
 }
 
 const (
-	// `exporter` is the log exporter; metrics defaults to "statsig", OpenAI's own
-	// analytics, which connecting the metrics signal replaces.
 	codexLogExporter     = "exporter"
 	codexTraceExporter   = "trace_exporter"
 	codexMetricsExporter = "metrics_exporter"
 
-	// codexLogUserPrompt is the only content switch: Codex never exports response text.
 	codexLogUserPrompt = "log_user_prompt"
 
-	// codexToolResult caps tool output bytes (2048 upstream, zero drops it); tool
-	// arguments are logged regardless.
 	codexToolResult         = "tool_result"
 	codexToolResultMaxBytes = "max_bytes"
 
-	// codexSpanAttributes is the only per-user attribute Codex accepts, on spans only.
 	codexSpanAttributes      = "span_attributes"
 	codexSpanAttributePrefix = codexSpanAttributes + "/"
 
-	// With analytics `enabled` false Codex installs no metrics exporter at all, whatever
-	// `metrics_exporter` says.
 	codexAnalyticsTable      = "analytics"
 	codexAnalyticsEnabledKey = "enabled"
 
@@ -51,32 +39,24 @@ const (
 	codexExporterOTLPHTTP = "otlp-http"
 	codexExporterOTLPGRPC = "otlp-grpc"
 
-	codexEndpointKey = "endpoint"
-	codexHeadersKey  = "headers"
-	codexProtocolKey = "protocol"
-	// codexProtocolBinary is http/protobuf in Codex's spelling.
+	codexEndpointKey    = "endpoint"
+	codexHeadersKey     = "headers"
+	codexProtocolKey    = "protocol"
 	codexProtocolBinary = "binary"
 
 	codexAuthorizationHeader = "Authorization"
 
-	codexConfigFile = "config.toml"
-	// Profile files layer over config.toml only while selected with --profile.
+	codexConfigFile    = "config.toml"
 	codexProfileSuffix = ".config.toml"
 
-	// Administrator-managed layers outrank the user file; the macOS managed preference is a
-	// base64-encoded config.toml.
 	codexManagedConfigUnix       = "/etc/codex/managed_config.toml"
 	codexManagedConfigWindows    = "managed_config.toml"
 	codexManagedPreferenceDomain = "com.openai.codex"
 	codexManagedPreferenceKey    = "config_toml_base64"
 )
 
-// codexEntryTables are the otel subtables terma owns entry by entry, never whole, keyed
-// `<table>/<entry>` in the flat view; a slash cannot appear in an otel key, so the split
-// is unambiguous.
 var codexEntryTables = []string{codexSpanAttributes, codexToolResult}
 
-// codexSignalKeys maps each signal to its exporter key, in report order.
 var codexSignalKeys = []struct {
 	signal harness.Signal
 	key    string
@@ -86,19 +66,14 @@ var codexSignalKeys = []struct {
 	{harness.SignalMetrics, codexMetricsExporter},
 }
 
-// Name is the token `--harness` accepts.
 func (exporter) Name() string { return name }
 
-// DisplayName is how the agent is written in prose.
 func (exporter) DisplayName() string { return displayName }
 
-// Detect runs `codex --version`. A missing binary is not-found rather than an error.
 func (exporter) Detect(ctx context.Context) harness.Detection {
 	return harness.DetectBinary(ctx, "codex", harness.SemverRE)
 }
 
-// codexHome honours $CODEX_HOME: writing where Codex does not read is a connect that
-// silently does nothing.
 func codexHome() (string, error) {
 	if dir := strings.TrimSpace(os.Getenv("CODEX_HOME")); dir != "" {
 		return dir, nil
@@ -110,7 +85,6 @@ func codexHome() (string, error) {
 	return filepath.Join(home, ".codex"), nil
 }
 
-// ConfigPath is $CODEX_HOME/config.toml.
 func (exporter) ConfigPath() (string, error) {
 	dir, err := codexHome()
 	if err != nil {
@@ -119,7 +93,6 @@ func (exporter) ConfigPath() (string, error) {
 	return filepath.Join(dir, codexConfigFile), nil
 }
 
-// Status reads back what is currently installed.
 func (c exporter) Status() (harness.Status, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -136,7 +109,6 @@ func (c exporter) Status() (harness.Status, error) {
 		ProjectID:  codexSpanAttribute(f.Table, semconv.MiradorProjectIDKey),
 	}
 
-	// Codex has no switch beyond the exporters, so an OTLP exporter present is telemetry on.
 	for _, sk := range codexSignalKeys {
 		shape := codexExporterOf(f.Table[sk.key])
 		if shape.Kind != codexExporterOTLPHTTP && shape.Kind != codexExporterOTLPGRPC {
@@ -148,7 +120,6 @@ func (c exporter) Status() (harness.Status, error) {
 		}
 		if codexTermaExporter(f.Table[sk.key], status.Endpoint, sk.signal) {
 			status.Signals = append(status.Signals, sk.signal)
-			// Only a Terma key is named: the exporter may carry somebody else's bearer token.
 			if key := codexKeyFromExporter(f.Table[sk.key]); status.KeyPrefix == "" && serverkey.Is(key) {
 				status.KeyPrefix = harness.MaskKey(key)
 			}
@@ -156,7 +127,6 @@ func (c exporter) Status() (harness.Status, error) {
 	}
 	status.Connected = status.Endpoint != ""
 
-	// Computed before the analytics check below drops metrics.
 	status.Conflicts = codexConflicts(f, harness.Exporter{
 		Endpoint: status.Endpoint,
 		Signals:  status.Signals,
@@ -165,13 +135,10 @@ func (c exporter) Status() (harness.Status, error) {
 			semconv.MiradorProjectIDKey: status.ProjectID,
 		},
 	})
-	// A metrics exporter with analytics disabled sends nothing.
 	if codexAnalyticsDisabled(f.Doc) {
 		status.Signals = harness.WithoutSignal(status.Signals, harness.SignalMetrics)
 	}
 
-	// Ownership is by journal only: a config without one is somebody else's (a company
-	// collector, say), and disconnect must not delete it.
 	j, err := harness.LoadJournal(c.dir, c.Name(), path)
 	if err != nil {
 		return harness.Status{}, err
@@ -190,9 +157,6 @@ func (c exporter) Status() (harness.Status, error) {
 	return status, nil
 }
 
-// Connect merges Terma's keys into the otel table, leaving everything else as it was.
-// A key an earlier connect wrote and this one does not goes back to its pre-Terma value
-// while it still holds Terma's, or a narrower reconnect would keep sending more.
 func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 	rendered := c.render(e)
 
@@ -220,7 +184,6 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 				continue
 			}
 			key := strings.TrimPrefix(conflict.Key, otelTable+".")
-			// Overwritten by the merge anyway; the journal keeps the prior value for disconnect.
 			if _, overwritten := rendered[key]; overwritten {
 				continue
 			}
@@ -231,7 +194,6 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 		}
 	}
 
-	// carried drops the keys restored here, so the new journal does not own them.
 	carried := previousJournal
 	if previousJournal != nil {
 		copied := *previousJournal
@@ -242,7 +204,7 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 				continue
 			}
 			if current[key] != installed {
-				continue // edited since; theirs now, and named on disconnect
+				continue
 			}
 			if prior := previousJournal.Previous[key]; prior != nil {
 				current[key] = *prior
@@ -263,7 +225,6 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 		return err
 	}
 
-	// Ownership first, then the file; a failed write restores the previous journal.
 	if err := j.Save(c.dir); err != nil {
 		return err
 	}
@@ -283,7 +244,6 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 	return nil
 }
 
-// Disconnect undoes the recorded connect; without a journal nothing here is Terma's.
 func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -321,8 +281,6 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	return result, harness.DeleteJournal(c.dir, c.Name(), path)
 }
 
-// Backup exposes the pre-modification copy: kept when a journal makes the file Terma's
-// work, otherwise only when the config points at endpoint.
 func (c exporter) Backup(endpoint string) (string, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -348,8 +306,6 @@ func (c exporter) Backup(endpoint string) (string, error) {
 	return f.Backup(!pointsAtTerma)
 }
 
-// CurrentCredential returns the key installed for both endpoint and projectID, so a
-// reconnect reuses it instead of minting an orphan.
 func (c exporter) CurrentCredential(endpoint, projectID string) (string, bool) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -373,8 +329,6 @@ func (c exporter) CurrentCredential(endpoint, projectID string) (string, bool) {
 	return "", false
 }
 
-// A drifted optional method is a build error here, not a silent switch-off.
-// Local is unsupported: Codex strips `otel` from a project's config.
 func (exporter) Local(string) (harness.Harness, bool) { return nil, false }
 
 var (

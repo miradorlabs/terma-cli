@@ -12,8 +12,6 @@ import (
 
 var testCommand = hookmgr.UserHookCommand("/opt/terma/bin/terma")
 
-// agy's hooks.json names each hook at the top level; terma owns one, "terma", and the
-// developer's named hooks stay as they were.
 func TestAntigravityHooksMergeKeepsOtherNamedHooks(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -89,7 +87,6 @@ func TestAntigravityHooksMergeKeepsOtherNamedHooks(t *testing.T) {
 	}
 }
 
-// A file terma created holds nothing else once its hook is gone, and goes.
 func TestAntigravityHooksCreateAndRemoveFile(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -109,9 +106,6 @@ func TestAntigravityHooksCreateAndRemoveFile(t *testing.T) {
 	}
 }
 
-// A "terma" hook holding only the developer's handlers, as teardown leaves one, takes
-// terma's entries beside them on the next setup, and loses only those at teardown. One
-// that is not an object is refused by setup and left alone by removal.
 func TestAntigravityHooksMergeIntoADevelopersTermaHook(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -148,8 +142,6 @@ func TestAntigravityHooksMergeIntoADevelopersTermaHook(t *testing.T) {
 	}
 }
 
-// agy runs none of a hook set "enabled": false: setup switches terma's back on, so a
-// planner asked whether anything would change (doctor) says yes until it does.
 func TestAntigravityHooksSwitchTermasBackOn(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -184,7 +176,6 @@ func TestAntigravityHooksSwitchTermasBackOn(t *testing.T) {
 	if again, _ := planUserHooks(root, testCommand, true); !again.Empty() {
 		t.Fatal("install should be idempotent once enabled")
 	}
-	// A developer's "enabled": true is theirs to keep.
 	doc["terma"]["enabled"] = json.RawMessage("true")
 	data, _ = json.Marshal(doc)
 	hookruntest.WriteFile(t, root, "hooks.json", string(data))
@@ -193,9 +184,6 @@ func TestAntigravityHooksSwitchTermasBackOn(t *testing.T) {
 	}
 }
 
-// A file that is not JSON even as JSONC is refused by an install, naming the file.
-// Removal, which setup for any other agent and teardown run, leaves it alone unless it
-// holds terma's entries, which it then reports rather than skip.
 func TestAntigravityHooksMalformedFile(t *testing.T) {
 	t.Parallel()
 	for _, body := range []string{"[]", "{", "null", `{"lint": }`} {
@@ -215,8 +203,6 @@ func TestAntigravityHooksMalformedFile(t *testing.T) {
 	}
 }
 
-// agy reads its hooks file as JSONC: setup and teardown patch one with comments and
-// trailing commas in place, keeping the developer's comments.
 func TestAntigravityHooksKeepJSONCComments(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -245,8 +231,6 @@ func TestAntigravityHooksKeepJSONCComments(t *testing.T) {
 	}
 }
 
-// Removal takes out terma's own entries and leaves whatever else is in its hook, of any
-// shape: an event that is not a list, an entry that is not an object.
 func TestAntigravityHooksRemovalToleratesOddShapes(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -263,14 +247,11 @@ func TestAntigravityHooksRemovalToleratesOddShapes(t *testing.T) {
 	if strings.Contains(got, "hook --user") || !strings.Contains(got, `"nonsense"`) || !strings.Contains(got, "42") {
 		t.Fatalf("after removal:\n%s", got)
 	}
-	// Install, which writes the hook, refuses what it cannot merge into.
 	if _, err := planUserHooks(root, testCommand, true); err == nil {
 		t.Error("install merged into an event that is not a list")
 	}
 }
 
-// A handler the developer added inside terma's named hook stays through setup and
-// teardown; only terma's own entries are replaced or removed.
 func TestAntigravityHooksKeepAHandlerAddedToTermas(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -313,7 +294,6 @@ func TestAntigravityHooksKeepAHandlerAddedToTermas(t *testing.T) {
 		t.Fatalf("teardown should keep the hook with the developer's handler alone:\n%s", got)
 	}
 
-	// Setup again after that teardown puts terma's entries back beside the handler.
 	apply(moved, true)
 	got = hookruntest.ReadFile(t, root, "hooks.json")
 	if !strings.Contains(got, "./my-stop.sh") || !strings.Contains(got, moved("antigravity-pre-invocation")) {
@@ -321,7 +301,6 @@ func TestAntigravityHooksKeepAHandlerAddedToTermas(t *testing.T) {
 	}
 }
 
-// os.UserHomeDir reads USERPROFILE on Windows and HOME elsewhere.
 func TestAntigravityUserHooksPath(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -332,8 +311,6 @@ func TestAntigravityUserHooksPath(t *testing.T) {
 	}
 }
 
-// In a JSONC file, setup and teardown patch only the fields of terma's hook they change: a
-// comment on a part of it terma does not touch stays.
 func TestAntigravityHooksKeepCommentsInsideTermas(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -368,8 +345,6 @@ func TestAntigravityHooksKeepCommentsInsideTermas(t *testing.T) {
 	}
 }
 
-// Removal takes terma's handler out of a matcher group even when a sibling handler there
-// is not an object, which stays.
 func TestAntigravityHooksRemoveFromAGroupWithAMalformedSibling(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -387,8 +362,6 @@ func TestAntigravityHooksRemoveFromAGroupWithAMalformedSibling(t *testing.T) {
 	}
 }
 
-// Teardown takes terma's handlers out and keeps the hook's other fields, which setup never
-// writes and so are the developer's.
 func TestAntigravityHooksRemovalKeepsTheHooksOtherFields(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -406,9 +379,6 @@ func TestAntigravityHooksRemovalKeepsTheHooksOtherFields(t *testing.T) {
 	}
 }
 
-// A refresh points terma's existing entries at the terma it runs as, and changes nothing
-// else: a hook switched off stays off, and an event terma's hook no longer lists is not
-// added back.
 func TestAntigravityRefreshRewritesOnlyTermasCommands(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -427,10 +397,6 @@ func TestAntigravityRefreshRewritesOnlyTermasCommands(t *testing.T) {
 	}
 }
 
-// When setup switches terma's hook back on, its note says so, and says the developer's own
-// handlers come back on with it wherever in the hook they sit: under an event terma writes,
-// or under one it does not, such as a PreToolUse guard. A field that lists no handlers is
-// not one.
 func TestAntigravityHooksSwitchOnNoteNamesTheDevelopersHandlers(t *testing.T) {
 	t.Parallel()
 	const withTheirs = ", and with it the handlers you added to that hook"

@@ -1,8 +1,5 @@
 package main
 
-// The tokenizer corpus: a few fixed texts of the kinds a coding agent sends, counted on every
-// probed model. Two models that count each the same share a tokenizer, and a model whose counts
-// change has a new one. The texts never change: a change here would read as every model's.
 var corpus = []struct{ name, text string }{
 	{"prose", `The release notes say the build now retries a request that timed out, waits a little
 longer each time, and gives up after the fourth try. Nothing else changed for people who use

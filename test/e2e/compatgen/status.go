@@ -9,50 +9,25 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// The night's verdict on each harness, the first thing the digest says: does its newest build
-// tested tonight send all the telemetry terma expects? It does where every capability check it
-// ran passed. A field the relay has not classified is no failure (the nightly notes it,
-// TERMA_E2E_UNCLASSIFIED=note); the digest says it under what is to note.
-
-// Status is how a harness's newest build tested tonight did.
 type Status struct {
-	Harness string `json:"harness"`
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	// Checks counts the capability checks it ran, each capability on each platform once;
-	// Failed are those that failed. A check skipped is not counted.
-	Checks int           `json:"checks"`
-	Failed []FailedCheck `json:"failed,omitempty"`
-	// Release is set where Version is tested for the first time tonight.
-	Release *Release `json:"release,omitempty"`
-	// OlderFailed are the older builds tested tonight that failed a check.
-	OlderFailed []string `json:"older_failed,omitempty"`
-	// AlsoNew are the harness's other releases tonight that ran checks and failed none
-	// (OlderFailed names those that failed one), and AlsoUnchecked those that ran none besides
-	// Untested: several tested the first time in one night.
-	AlsoNew       []string `json:"also_new,omitempty"`
-	AlsoUnchecked []string `json:"also_unchecked,omitempty"`
-	// Untested is a newer build than Version tonight's rows name whose every check was
-	// skipped; UntestedNew says it is tested for the first time.
-	Untested    string `json:"untested,omitempty"`
-	UntestedNew bool   `json:"untested_new,omitempty"`
-	// Why says why the build that ran no checks did not, Untested or Version itself, where
-	// its scenario said (e2e.SkipBuild).
-	Why string `json:"why,omitempty"`
-	// Regressed says a check Version passed before failed tonight (CompatChange); Fixed, that
-	// it failed checks before and every one of them passed tonight (the history), none left
-	// unchecked.
-	Regressed bool `json:"regressed,omitempty"`
-	Fixed     bool `json:"fixed,omitempty"`
+	Harness       string        `json:"harness"`
+	Name          string        `json:"name"`
+	Version       string        `json:"version"`
+	Checks        int           `json:"checks"`
+	Failed        []FailedCheck `json:"failed,omitempty"`
+	Release       *Release      `json:"release,omitempty"`
+	OlderFailed   []string      `json:"older_failed,omitempty"`
+	AlsoNew       []string      `json:"also_new,omitempty"`
+	AlsoUnchecked []string      `json:"also_unchecked,omitempty"`
+	Untested      string        `json:"untested,omitempty"`
+	UntestedNew   bool          `json:"untested_new,omitempty"`
+	Why           string        `json:"why,omitempty"`
+	Regressed     bool          `json:"regressed,omitempty"`
+	Fixed         bool          `json:"fixed,omitempty"`
 }
 
-// Passed reports a build that ran checks and failed none.
 func (s Status) Passed() bool { return s.Checks > 0 && len(s.Failed) == 0 }
 
-// statuses are the night's harnesses, failing first, then by name: each one's newest build
-// tonight's rows name that ran checks (a newer one whose checks were all skipped is named
-// beside it), with its checks, its release where it is one, and whether it changed from
-// before: a regression from compat, a fix from the history before tonight (hist).
 func statuses(rows []e2e.CompatRow, rs []Release, compat []CompatChange, hist map[string]Entry) []Status {
 	type build struct{ harness, version string }
 	checks := map[build]map[FailedCheck]bool{}
@@ -89,7 +64,6 @@ func statuses(rows []e2e.CompatRow, rs []Release, compat []CompatChange, hist ma
 			passed[b][c] = true
 		}
 	}
-	// A release only a census saw (no check of it ran) has a verdict too: no checks ran.
 	for _, r := range rs {
 		if v, ok := newest[r.Harness]; !ok || versionLess(v, r.Version) {
 			newest[r.Harness] = r.Version
@@ -115,8 +89,6 @@ func statuses(rows []e2e.CompatRow, rs []Release, compat []CompatChange, hist ma
 				s.Regressed = s.Regressed || c.From == "pass" && c.To == "fail"
 			}
 		}
-		// Fixed only where every check it failed before passed tonight: one skipped tonight
-		// may still fail.
 		var before []FailedCheck
 		for _, e := range hist {
 			if e.Harness == harness && e.Version == v && e.Result == "fail" {
@@ -149,7 +121,6 @@ func statuses(rows []e2e.CompatRow, rs []Release, compat []CompatChange, hist ma
 		slices.SortFunc(s.AlsoUnchecked, compareVersions)
 		out = append(out, s)
 	}
-	// What is red first, so a long night never cuts it from the message.
 	rank := func(s Status) int {
 		switch {
 		case len(s.Failed) > 0:
@@ -163,8 +134,6 @@ func statuses(rows []e2e.CompatRow, rs []Release, compat []CompatChange, hist ma
 	return out
 }
 
-// line says a harness's verdict: green where its newest build sends all the telemetry terma
-// expects, red where it does not, naming the checks it failed; strong makes text bold.
 func (s Status) line(strong func(string) string) string {
 	mark, verdict := "✅", fmt.Sprintf(": passes all %d checks", s.Checks)
 	if s.Checks == 1 {
@@ -219,9 +188,6 @@ func (s Status) line(strong func(string) string) string {
 	return line
 }
 
-// failedNames names failed checks, at most three and a count of the rest: a platform by its
-// short name, unless two of them share one (linux/amd64 and linux/arm64), which then name the
-// architecture.
 func failedNames(failed []FailedCheck) []string {
 	short := map[string][]string{}
 	for _, c := range failed {
@@ -243,7 +209,6 @@ func failedNames(failed []FailedCheck) []string {
 	return names
 }
 
-// statusLines are the night's verdicts, with strong for bold.
 func (d Drift) statusLines(strong func(string) string) []string {
 	var out []string
 	for _, s := range d.Status {
@@ -252,9 +217,6 @@ func (d Drift) statusLines(strong func(string) string) []string {
 	return out
 }
 
-// newFields names, per harness, the fields new tonight that the relay withholds until
-// someone classifies them: a note, never a failure. Each harness's keys are sorted, at most
-// maxListed of them.
 func (d Drift) newFields() string {
 	var parts []string
 	for _, h := range d.Harnesses {
@@ -278,24 +240,13 @@ func (d Drift) newFields() string {
 	return "New fields, withheld until classified: " + strings.Join(parts, "; ") + "."
 }
 
-// MetKey is a key a tripwire met unclassified, and the harness whose scenario met it, ""
-// where the scenario proves none.
 type MetKey struct {
 	Harness string `json:"harness,omitempty"`
 	Key     string `json:"key"`
 }
 
-// censusOf names the harnesses whose agents a harness with no census of its own runs, and
-// whose census therefore says what it meets: T3 Code runs Claude Code and Codex, each
-// desktop app its own.
 var censusOf = map[string][]string{"t3": {"claude", "codex"}, "claude-desktop": {"claude"}, "codex-desktop": {"codex"}}
 
-// unclassified are the keys met that the census does not say withheld, new tonight
-// (newFields) or before (stillWithheld): the census of the harness that met one and of the
-// harnesses it runs (censusOf), or any harness's where no scenario says which. One harness's
-// census never hides another's key, even on a night the other's census is missing. They are
-// by harness then key, those no harness says last. The relay counts a resource's key as
-// "resource/<key>", the census as the key on the surface "resource".
 func unclassified(met map[MetKey]bool, hs []HarnessDrift) []MetKey {
 	withheld := func(h HarnessDrift, key string) bool {
 		return slices.ContainsFunc(slices.Concat(h.Withheld, h.StillWithheld), func(c FieldChange) bool {
@@ -326,8 +277,6 @@ func unclassified(met map[MetKey]bool, hs []HarnessDrift) []MetKey {
 	return out
 }
 
-// metUnclassified says the keys the tripwires met that no census says withheld, by harness,
-// or "".
 func (d Drift) metUnclassified() string {
 	if len(d.Unclassified) == 0 {
 		return ""
@@ -338,7 +287,7 @@ func (d Drift) metUnclassified() string {
 		var keys []string
 		for ; i < len(d.Unclassified) && d.Unclassified[i].Harness == h; i++ {
 			k := d.Unclassified[i].Key
-			if !strings.HasPrefix(k, "(") { // the relay's overflow, more than it names
+			if !strings.HasPrefix(k, "(") {
 				k = "`" + k + "`"
 			}
 			keys = append(keys, k)
@@ -355,8 +304,6 @@ func (d Drift) metUnclassified() string {
 	return "Unclassified keys the checks met, withheld until classified: " + strings.Join(parts, "; ") + "."
 }
 
-// summary is the notification's text: whether every harness tested sends what terma expects,
-// how many do not and how many ran no checks, or that none was tested.
 func (d Drift) summary() string {
 	failing, untested := 0, 0
 	for _, s := range d.Status {

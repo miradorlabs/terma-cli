@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// gitIn runs git in dir, failing the test where it fails.
 func gitIn(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
@@ -23,7 +22,6 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// codexTree writes a release of a miniature Codex: a command line, a schema, a variable read.
 func codexTree(t *testing.T, dir string, flags []string, settings []string, env []string) {
 	t.Helper()
 	var fields strings.Builder
@@ -54,9 +52,6 @@ func codexTree(t *testing.T, dir string, flags []string, settings []string, env 
 	}
 }
 
-// The lookup walks the releases back from the oldest build tracked, names the release and the
-// commit that introduced each item, where it is defined there and in the newest build, and
-// leaves an item it cannot tell without a source.
 func TestLineageSourceLookup(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")
@@ -85,7 +80,7 @@ func TestLineageSourceLookup(t *testing.T) {
 
 	root := t.TempDir()
 	gitIn(t, root, "clone", "-q", origin, clonePath(root, "openai/codex"))
-	clone, err := ensureClone(root, "openai/codex") // fetches its tags
+	clone, err := ensureClone(root, "openai/codex")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,11 +123,9 @@ func TestLineageSourceLookup(t *testing.T) {
 	if json.Ranges[0].Since != "0.2.0" || !json.SinceBounded {
 		t.Errorf("--json = %s", jsonOf(json))
 	}
-	// The newest build defines it two lines down.
 	if s.Current == nil || s.Current.Tag != "rust-v0.3.0" || s.Current.Line != 10 {
 		t.Errorf("--json current = %s", jsonOf(s.Current))
 	}
-	// In the first release: its commit is the first.
 	old := l.Items["cli.commands.codex.options.--old"]
 	if old.Source == nil || old.Source.Tag != "rust-v0.1.0" || !strings.Contains(old.Source.Verified, "the first release") {
 		t.Errorf("--old = %s", jsonOf(old))
@@ -146,17 +139,13 @@ func TestLineageSourceLookup(t *testing.T) {
 	if it := l.Items["config.env_vars.CODEX_API_KEY"]; it.Source != nil && it.Source.Commit != added {
 		t.Errorf("CODEX_API_KEY commit = %s, want %s", it.Source.Commit, added)
 	}
-	// Not in the source at all: not guessed.
 	if ghost := l.Items["cli.commands.codex.options.--ghost"]; ghost.Source != nil {
 		t.Errorf("--ghost = %s", jsonOf(ghost))
 	}
-	// Introduced within the window: no lookup.
 	if zzz := l.Items["cli.commands.codex.options.--zzz"]; zzz.Source != nil {
 		t.Errorf("--zzz = %s", jsonOf(zzz))
 	}
 
-	// A later render with no clone keeps every source; one with the clone refreshes current
-	// from the file it was in.
 	if err := writeLineage(dir, "codex", versions, byVersion, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -165,8 +154,6 @@ func TestLineageSourceLookup(t *testing.T) {
 		t.Errorf("a render without the clone changed the lineage:\n%s\nvs\n%s", jsonOf(again), jsonOf(l))
 	}
 
-	// A newer release moves --json down: a render that can read it moves current there, from
-	// the file it was in, and keeps the rest.
 	codexTree(t, origin, []string{"aaa", "zzz", "old", "json"}, []string{"model", "approval"}, []string{"CODEX_HOME", "CODEX_API_KEY"})
 	commit("more")
 	gitIn(t, origin, "tag", "rust-v0.4.0")
@@ -189,8 +176,6 @@ func TestLineageSourceLookup(t *testing.T) {
 	_ = clone
 }
 
-// An option a new command inherits is added by the commit that adds the command, which
-// touches no line that names the option: the lookup finds it on the release's line of commits.
 func TestLineageSourceInheritedOption(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")

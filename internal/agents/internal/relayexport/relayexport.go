@@ -1,4 +1,3 @@
-// Package relayexport is what the agents' relay exporters share.
 package relayexport
 
 import (
@@ -21,14 +20,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// Native points an agent's own OTLP exporter at the relay with all content; the relay
-// withholds it per the team's policy.
 func Native(h harness.Harness, cfg agents.RelayConfig) (agents.RelayResult, error) {
 	return agents.RelayResult{}, h.Connect(harness.Exporter{Endpoint: cfg.Endpoint, APIKey: cfg.Token, Signals: harness.AllSignals}, true)
 }
 
-// Unnative undoes Native, restoring the agent's own exporter settings from its journal,
-// and names any it did not restore because they changed since.
 func Unnative(h harness.Harness) (agents.RelayResult, error) {
 	result, err := h.Disconnect()
 	if err != nil || result.Removed+result.Restored+len(result.Skipped) == 0 {
@@ -49,8 +44,6 @@ func Unnative(h harness.Harness) (agents.RelayResult, error) {
 	return out, nil
 }
 
-// WithTemplateLock serializes setup, teardown, and refresh on a template path using a
-// canonicalized lock key in the temp directory (keeping HOME and extension dirs clean).
 func WithTemplateLock(path string, fn func() error) error {
 	key, err := filepath.Abs(filepath.Clean(path))
 	if err != nil {
@@ -81,7 +74,6 @@ func WithTemplateLock(path string, fn func() error) error {
 	return fn()
 }
 
-// WriteOwn atomically writes a terma-owned extension or plugin template under its lock.
 func WriteOwn(path string, data []byte, perm fs.FileMode) error {
 	return WithTemplateLock(path, func() error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -91,8 +83,6 @@ func WriteOwn(path string, data []byte, perm fs.FileMode) error {
 	})
 }
 
-// RemoveOwn deletes the file or directory terma wrote as an agent's relay exporter.
-// Optional lockPaths override the lock key (e.g. a directory holding an entry file).
 func RemoveOwn(path string, lockPaths ...string) (agents.RelayResult, error) {
 	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 		return agents.RelayResult{}, nil
@@ -118,8 +108,6 @@ func RemoveOwn(path string, lockPaths ...string) (agents.RelayResult, error) {
 	return agents.RelayResult{Paths: []string{path}}, nil
 }
 
-// RefreshTemplate re-splices an installed extension's configuration into this build's template,
-// leaving absent, unconfigured, or user-owned files and the file mode alone.
 func RefreshTemplate(path string, render func(existing []byte) ([]byte, bool, error)) (string, bool, error) {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return path, false, nil
@@ -150,7 +138,6 @@ func RefreshTemplate(path string, render func(existing []byte) ([]byte, bool, er
 	return path, changed, err
 }
 
-// NativePointed reports whether h's exporter sends to the relay at addr.
 func NativePointed(h harness.Harness, addr string) bool {
 	st, err := h.Status()
 	if err != nil || !st.Connected {
@@ -160,20 +147,14 @@ func NativePointed(h harness.Harness, addr string) bool {
 	return ep == "http://"+addr || strings.HasPrefix(ep, "http://"+addr+"/")
 }
 
-// Headers authenticate an extension's exports to the relay.
 func Headers(cfg agents.RelayConfig) map[string]string {
 	return map[string]string{"Authorization": "Bearer " + cfg.Token}
 }
 
-// Own is embedded by an agent whose relay exporter is terma's own extension, which no
-// settings file can say is pointed at the relay.
 type Own struct{}
 
-// RelayPointed is unknown: the exporter is terma's own.
 func (Own) RelayPointed(string) (bool, bool) { return false, false }
 
-// WithoutRelayToken is value with the first segment of its path, where the relay's token
-// sits, masked when it is an URL on the relay's host: a conflict's value is never a credential.
 func WithoutRelayToken(value, relayEndpoint string) string {
 	u, err := url.Parse(value)
 	relay, rerr := url.Parse(relayEndpoint)

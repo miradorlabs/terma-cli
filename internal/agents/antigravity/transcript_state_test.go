@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
-// callState is the path of the rig's conversation's calls state.
 func (g *transcriptRig) callState() string {
 	return filepath.Join(g.stateDir, antigravityCallDir, hookrun.EvidenceID(g.id)+".json")
 }
@@ -29,8 +28,6 @@ func (g *transcriptRig) readCallState() antigravityCallState {
 	return s
 }
 
-// A calls state terma cannot parse leaves what was sent unknown: a state begins again, and
-// nothing on disk then is sent or counted; the calls written after it go once each.
 func TestAntigravityUnparsableCallStateSendsNothingAgain(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -62,9 +59,6 @@ func TestAntigravityUnparsableCallStateSendsNothingAgain(t *testing.T) {
 	}
 }
 
-// The state is lost in the middle of a turn, unparsable or removed, and the read that
-// begins again is cut short before the calls already sent: no later hook sends them again
-// or counts them, and a call written after goes once.
 func TestAntigravityStateBegunAgainSendsNothingOnDiskThen(t *testing.T) {
 	for name, lose := range map[string]func(path string) error{
 		"unparsable": func(path string) error { return os.WriteFile(path, []byte("{not json"), 0o600) },
@@ -84,7 +78,6 @@ func TestAntigravityStateBegunAgainSendsNothingOnDiskThen(t *testing.T) {
 					t.Fatal(err)
 				}
 				if cut {
-					// Out of time before step 9.
 					g.readCut(9)
 					if s := g.readCallState(); s.Offset != g.size(9) || s.Before != g.size(12) {
 						t.Fatalf("saved %+v", s)
@@ -106,7 +99,6 @@ func TestAntigravityStateBegunAgainSendsNothingOnDiskThen(t *testing.T) {
 	}
 }
 
-// doneAfter is a hook's context whose time runs out after n checks.
 type doneAfter struct {
 	context.Context
 	n int
@@ -120,8 +112,6 @@ func (c *doneAfter) Err() error {
 	return nil
 }
 
-// readCut runs the conversation's read as a hook of the record's turn would, out of time
-// after n lines.
 func (g *transcriptRig) readCut(n int) {
 	g.t.Helper()
 	env := g.env(g.root, stopped)
@@ -134,7 +124,6 @@ func (g *transcriptRig) readCut(n int) {
 	conv.read(&doneAfter{Context: context.Background(), n: n})
 }
 
-// size is the bytes of the fixture's first n lines.
 func (g *transcriptRig) size(n int) int64 {
 	var size int64
 	for _, l := range g.lines[:n] {
@@ -143,9 +132,6 @@ func (g *transcriptRig) size(n int) int64 {
 	return size
 }
 
-// A hook out of time stops reading where it is, even among the lines before its turn, and
-// the next hook goes on from there. The lines on disk when the state began are never sent or
-// counted, however many hooks the read takes; a later turn's unread calls are counted.
 func TestAntigravityDeadlineStopsTheReadBeforeTheTurn(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -154,19 +140,15 @@ func TestAntigravityDeadlineStopsTheReadBeforeTheTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Turn 8's PreInvocation: the conversation's first read, out of time after five lines.
 	beginAntigravityTurn(env, r, &antigravityHookInput{ConversationID: g.id, InitialNumSteps: []byte("8")})
 	g.readCut(5)
 	if s := g.calls(); s != "" {
 		t.Fatalf("sent %s past the deadline", s)
 	}
-	// Step 4 is the result of step 3's call: the highest step handled.
 	if s := g.readCallState(); s.Offset != g.size(5) || s.Tail == "" || s.Step != 4 || s.Before != g.size(8) {
 		t.Fatalf("saved %+v, want offset %d, step 4, before %d", s, g.size(5), g.size(8))
 	}
 
-	// The turn's calls are written after its first hook; the next hook finishes the first
-	// read, passing step 6 uncounted, and sends them.
 	g.write(12)
 	g.hook(postInvocation, invoked)
 	g.hook(stop, stopped)
@@ -179,7 +161,6 @@ func TestAntigravityDeadlineStopsTheReadBeforeTheTurn(t *testing.T) {
 	if s := g.readCallState(); s.Before != 0 {
 		t.Fatalf("the boundary is still %d past it", s.Before)
 	}
-	// A later turn's calls no hook of theirs read are counted.
 	g.write(17)
 	g.hook(preInvocation, begin("18"))
 	if n := g.lost(); n != 2 {
@@ -187,9 +168,6 @@ func TestAntigravityDeadlineStopsTheReadBeforeTheTurn(t *testing.T) {
 	}
 }
 
-// A slow first read hides no loss of a turn begun after the state did: turn 8's first
-// read is cut short, turn 8 is cancelled with no hook after its first, and turn 13's first
-// hook counts turn 8's calls, and not step 6.
 func TestAntigravitySlowFirstReadCountsALaterTurnsLoss(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(8)
@@ -210,8 +188,6 @@ func TestAntigravitySlowFirstReadCountsALaterTurnsLoss(t *testing.T) {
 	}
 }
 
-// A rewrite before the first read passed the boundary begins it again: nothing the
-// rewritten file holds is sent or counted, and a call written after goes.
 func TestAntigravityRewriteWhileCatchingUpBeginsTheBoundaryAgain(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	g.write(13)
@@ -223,7 +199,6 @@ func TestAntigravityRewriteWhileCatchingUpBeginsTheBoundaryAgain(t *testing.T) {
 	beginAntigravityTurn(env, r, &antigravityHookInput{ConversationID: g.id, InitialNumSteps: []byte("13")})
 	g.readCut(5)
 	g.write(17)
-	// Compaction: turn 8's prompt to turn 13's last call, shorter than the boundary was.
 	g.lines = append([]string{}, g.lines[7:17]...)
 	g.write(len(g.lines))
 	g.hook(postInvocation, invoked)

@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// Concurrent claims on a new session race atomically on every platform (including Windows):
-// exactly one account wins and every caller observes that same winner.
 func TestConcurrentClaimsPickOneOwner(t *testing.T) {
 	t.Parallel()
 	const a, b = "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"
@@ -49,7 +47,6 @@ func TestConcurrentClaimsPickOneOwner(t *testing.T) {
 	}
 }
 
-// Accounts reports AccountUnreadable for a session whose owner file cannot be read.
 func TestAccountsReportsUnreadableOwner(t *testing.T) {
 	t.Parallel()
 	store := bound(Open(t.TempDir()), "aaaaaaaaaaaaaaaa")
@@ -65,8 +62,6 @@ func TestAccountsReportsUnreadableOwner(t *testing.T) {
 	}
 }
 
-// writeExclusive (the O_CREATE|O_EXCL fallback when os.Link is unsupported) writes the first
-// caller's content and fails with fs.ErrExist for a second caller without replacing it.
 func TestWriteExclusiveIsFirstWriterWins(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "sess.owner")
@@ -82,8 +77,6 @@ func TestWriteExclusiveIsFirstWriterWins(t *testing.T) {
 	}
 }
 
-// A foreign delta planted beside an owner file (with no manifest yet) is ignored by both
-// Manifests and Accounts, and a matching delta keeps the owner's account.
 func TestOwnerFiltersForeignDeltaWithNoManifest(t *testing.T) {
 	t.Parallel()
 	store := Open(t.TempDir())
@@ -114,8 +107,6 @@ func TestOwnerFiltersForeignDeltaWithNoManifest(t *testing.T) {
 	}
 }
 
-// Merge into a target that already has an owner file (but no manifest yet) succeeds when the
-// owner matches the source's account and returns ErrAccountConflict when it does not.
 func TestMergeRespectsOwnerOnlyTarget(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -124,7 +115,6 @@ func TestMergeRespectsOwnerOnlyTarget(t *testing.T) {
 	if err := bound(store, "aaaaaaaaaaaaaaaa").Touch(childA, []string{"a.go"}, now); err != nil {
 		t.Fatal(err)
 	}
-	// Target already claimed by B: merging A's child is refused.
 	parentB := Session{ID: "conv-parent-b", Tool: "cursor"}
 	if err := store.link(parentB.Key(), "bbbbbbbbbbbbbbbb"); err != nil {
 		t.Fatal(err)
@@ -132,7 +122,6 @@ func TestMergeRespectsOwnerOnlyTarget(t *testing.T) {
 	if moved, err := bound(store, "aaaaaaaaaaaaaaaa").Merge(childA.ID, parentB, now); !errors.Is(err, ErrAccountConflict) || len(moved) != 0 {
 		t.Fatalf("merging A into B-claimed target: %v, %v; want ErrAccountConflict", moved, err)
 	}
-	// Target already claimed by A: merging A's child succeeds and moves the file.
 	parentA := Session{ID: "conv-parent-a", Tool: "cursor"}
 	if err := store.link(parentA.Key(), "aaaaaaaaaaaaaaaa"); err != nil {
 		t.Fatal(err)
@@ -142,8 +131,6 @@ func TestMergeRespectsOwnerOnlyTarget(t *testing.T) {
 	}
 }
 
-// claim retries briefly when an owner file is empty (as during the O_CREATE|O_EXCL fallback),
-// succeeding once it fills and failing closed with ErrAccountConflict if it stays empty.
 func TestClaimRetriesTransientEmptyOwner(t *testing.T) {
 	t.Parallel()
 	store := bound(Open(t.TempDir()), "aaaaaaaaaaaaaaaa")
@@ -172,7 +159,6 @@ func TestClaimRetriesTransientEmptyOwner(t *testing.T) {
 	}
 }
 
-// A torn owner file beside deltas (with no manifest) ages out by the owner file's time.
 func TestPruneDropsTornOwnerWithDeltaAtRetention(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -196,8 +182,6 @@ func TestPruneDropsTornOwnerWithDeltaAtRetention(t *testing.T) {
 	}
 }
 
-// An aged owner file is kept while its session still has a live delta (with no manifest yet)
-// or a live manifest; only a lone aged owner with neither is removed.
 func TestPruneKeepsAgedOwnerWithLiveDeltaOrManifest(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -242,5 +226,49 @@ func TestPruneKeepsAgedOwnerWithLiveDeltaOrManifest(t *testing.T) {
 	}
 	if fileExists(store.ownerPath(lone.Key())) {
 		t.Fatalf("aged lone owner survived prune")
+	}
+}
+
+func TestOwnerHelpers(t *testing.T) {
+	t.Parallel()
+	const a, b = "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"
+	none := owner{}
+	ownedByA := owner{account: a, claimed: true}
+	ownedByNoOne := owner{account: "", claimed: true}
+	for _, c := range []struct {
+		name          string
+		o             owner
+		stored        bool
+		storedAccount string
+		claims        []string
+		write         string
+		wantAccount   string
+		wantConflicts bool
+		wantAdmits    bool
+	}{
+		{"claimed: the owner wins over the manifest", ownedByA, true, b, nil, a, a, false, false},
+		{"claimed: another account conflicts", ownedByA, true, a, nil, b, a, true, false},
+		{"claimed: a write naming no one", ownedByA, true, a, nil, "", a, false, true},
+		{"claimed for no one: stays no one's", ownedByNoOne, true, a, []string{a}, a, "", false, true},
+		{"claimed for no one, no manifest", ownedByNoOne, false, "", []string{a}, a, "", false, true},
+		{"unclaimed: the stored manifest's account", none, true, a, []string{b}, a, a, false, true},
+		{"unclaimed: a write against the stored account", none, true, a, nil, b, a, false, false},
+		{"unclaimed: a stored manifest naming no one", none, true, "", nil, b, "", false, true},
+		{"unclaimed deltas: the one they claim", none, false, "", []string{"", a, a}, b, a, false, true},
+		{"unclaimed deltas: several claim no one", none, false, "", []string{a, b}, a, "", false, true},
+		{"nothing at all", none, false, "", nil, a, "", false, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if got := c.o.resolveAccount(c.stored, c.storedAccount, c.claims); got != c.wantAccount {
+				t.Errorf("resolveAccount = %q, want %q", got, c.wantAccount)
+			}
+			if got := c.o.conflicts(c.write); got != c.wantConflicts {
+				t.Errorf("conflicts(%q) = %v, want %v", c.write, got, c.wantConflicts)
+			}
+			if got := c.o.admits(c.stored, c.storedAccount, c.write); got != c.wantAdmits {
+				t.Errorf("admits(%v, %q, %q) = %v, want %v", c.stored, c.storedAccount, c.write, got, c.wantAdmits)
+			}
+		})
 	}
 }

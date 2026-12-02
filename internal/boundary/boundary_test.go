@@ -23,7 +23,6 @@ var list = flag.Bool("mentions", false, "log every mention of an agent the test 
 
 const module = "github.com/miradorlabs/terma-cli"
 
-// agents are every registered agent's name: its package and the word that names it.
 var agents = builtin.Agents("").Names()
 
 func agentPackage(path string) (string, bool) {
@@ -46,7 +45,6 @@ var mayNameAgents = map[string]string{
 	module + "/internal/boundary":       "this test",
 }
 
-// global are the files that name agents by rule rather than by leak, each with the rule.
 var global = map[string]string{
 	"internal/ui/style/style.go": "the environment variables coding agents set, terma's or not, to tell a model from a person",
 }
@@ -76,8 +74,6 @@ func listPackages(t *testing.T) []pkg {
 			t.Fatal(err)
 		}
 		pkgs = append(pkgs, p)
-		// go test caches by what this process reads, and go list reads in its own: read
-		// the files here or an import-graph change is answered from the cache.
 		if _, err := os.ReadDir(p.Dir); err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +95,6 @@ func repoRoot(t *testing.T) string {
 	return dir
 }
 
-// bans are imports a package and everything below it never make; a package ending in $ is that package alone.
 var bans = []struct {
 	pkg    string
 	banned []string
@@ -127,7 +122,6 @@ var bans = []struct {
 	{"internal/ui", []string{"internal/account", "internal/agents", "internal/hooks", "internal/relay", "internal/cli", "internal/config"}, "terminal output depends on nothing of terma's"},
 }
 
-// onlyImportedBy are packages only one entry point imports outside tests.
 var onlyImportedBy = map[string]string{
 	"internal/cli":            "cmd/terma",
 	"internal/agents/builtin": "cmd/terma",
@@ -137,8 +131,6 @@ func within(path, pkg string) bool {
 	return path == module+"/"+pkg || strings.HasPrefix(path, module+"/"+pkg+"/")
 }
 
-// TestAgentPackagesAreImportedOnlyByTheRegistry holds the import graph: only the registry
-// imports an agent's package, no agent imports another, and no ban is broken.
 func TestAgentPackagesAreImportedOnlyByTheRegistry(t *testing.T) {
 	t.Parallel()
 	for _, p := range listPackages(t) {
@@ -154,7 +146,6 @@ func TestAgentPackagesAreImportedOnlyByTheRegistry(t *testing.T) {
 				t.Errorf("%s imports %s: only internal/agents/builtin imports an agent's package", p.ImportPath, imp)
 			}
 		}
-		// A test may build on the registry, but only the snapshots are about one agent.
 		for _, imp := range append(p.TestImports, p.XTestImports...) {
 			if other, ok := agentPackage(imp); ok && (!isAgent || other != self) && p.ImportPath != module+"/internal/contract" {
 				t.Errorf("%s's tests import %s: a test reaches an agent through internal/agents/builtin", p.ImportPath, imp)
@@ -183,8 +174,6 @@ func TestAgentPackagesAreImportedOnlyByTheRegistry(t *testing.T) {
 	}
 }
 
-// Every package directly under internal/agents is a registered agent, the registry, or
-// shared code: an unregistered agent would be neither wired nor guarded.
 func TestEveryAgentPackageIsRegistered(t *testing.T) {
 	t.Parallel()
 	entries, err := os.ReadDir(filepath.Join(repoRoot(t), "internal", "agents"))
@@ -201,8 +190,6 @@ func TestEveryAgentPackageIsRegistered(t *testing.T) {
 	}
 }
 
-// TestNothingElseNamesAnAgent finds identifiers and strings naming an agent in shipped
-// files outside an agent's package; there must be none.
 func TestNothingElseNamesAnAgent(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -212,7 +199,7 @@ func TestNothingElseNamesAnAgent(t *testing.T) {
 			continue
 		}
 		if strings.HasPrefix(p.ImportPath, module+"/internal/agents/internal/") {
-			continue // shared by a few agents, and invisible to everything else
+			continue
 		}
 		if _, ok := mayNameAgents[p.ImportPath]; ok {
 			continue
@@ -236,8 +223,6 @@ func TestNothingElseNamesAnAgent(t *testing.T) {
 
 var agentWord = regexp.MustCompile(`(?i)(^|[^a-z])(` + strings.Join(agents, "|") + `)([^a-z]|$)`)
 
-// mentions counts the identifiers, string literals and comments in a file that name an
-// agent.
 func mentions(t *testing.T, path string) int {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -260,7 +245,7 @@ func mentions(t *testing.T, path string) int {
 	ast.Inspect(f, func(node ast.Node) bool {
 		switch x := node.(type) {
 		case *ast.ImportSpec:
-			return false // an import is held by the import-graph test
+			return false
 		case *ast.Ident:
 			if identNamesAgent(x.Name) {
 				n++
@@ -283,8 +268,6 @@ func mentions(t *testing.T, path string) int {
 	return n
 }
 
-// identNamesAgent reports whether a word of a Go identifier (captureCodexFunding →
-// capture, codex, funding) is an agent's name.
 func identNamesAgent(name string) bool {
 	lower := strings.ToLower(name)
 	if strings.Contains(lower, "opencode") || strings.Contains(lower, "antigravity") {
@@ -293,7 +276,6 @@ func identNamesAgent(name string) bool {
 	ws := words(name)
 	for i, w := range ws {
 		if w == "cursor" {
-			// Usually a read position (nextCursor); the editor leads a name (cursorTool).
 			if i == 0 && len(ws) > 1 {
 				return true
 			}
@@ -306,7 +288,6 @@ func identNamesAgent(name string) bool {
 	return false
 }
 
-// cursorAgent is the editor in a string, never a read position ("next_cursor").
 var cursorAgent = regexp.MustCompile(`^cursor$|^cursor[-_.]|^CURSOR_|^\.cursor|(^|[^A-Za-z])Cursor([^A-Za-z]|$)`)
 
 func stringNamesAgent(s string) bool {
@@ -343,7 +324,6 @@ func words(name string) []string {
 	return out
 }
 
-// plural reports whether runes[i] is the s pluralising the acronym before it (PIDs).
 func plural(runes []rune, i int) bool {
 	return runes[i] == 's' && (i+1 == len(runes) || !unicode.IsLower(runes[i+1]))
 }

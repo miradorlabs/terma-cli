@@ -8,9 +8,6 @@ import (
 	"time"
 )
 
-// The relay's heartbeat is a log record sent to the selected team's ingest with the
-// person's sign-in, naming the team, every period, naming terma's version, the machine,
-// this installation and the signed-in user.
 func TestRelayHeartbeat(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.heartbeat")
@@ -44,9 +41,7 @@ func TestRelayHeartbeat(t *testing.T) {
 				t.Errorf("heartbeat has no %s: %v", k, beat.Attrs)
 			}
 		}
-		// How terma was installed is the resource's, read as the relay started; whether it
-		// updates itself is each record's.
-		if !slices.Contains([]string{"script", "homebrew", "npm", "npm_project", "source"}, beat.Resource["terma.install.method"]) {
+		if !slices.Contains([]string{"script", "homebrew", "npm", "npm_project", "source", "nix"}, beat.Resource["terma.install.method"]) {
 			t.Errorf("heartbeat resource terma.install.method = %q: %v", beat.Resource["terma.install.method"], beat.Resource)
 		}
 		if !slices.Contains([]string{"on", "off", "unsupported"}, beat.Attrs["terma.update.auto"]) {

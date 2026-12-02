@@ -49,7 +49,6 @@ func TestInstallStatusLineWrapsAndKeepsEveryOption(t *testing.T) {
 	if err != nil || !st.Installed || st.Renderer != "npx -y ccstatusline@latest" || st.Replaced {
 		t.Fatalf("state %+v err %v", st, err)
 	}
-	// Remove restores the original object exactly.
 	changed, err = c.RemoveStatusLine()
 	if err != nil || !changed {
 		t.Fatalf("remove: changed=%v err=%v", changed, err)
@@ -131,7 +130,6 @@ func TestStatusLineCommandFallbackRunsThePreviousRendererWithoutTerma(t *testing
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh")
 	}
-	// A previous command with quotes and a newline, run on a PATH without terma, is reproduced.
 	previous := "printf '%s|%s' \"it's\" 'two\nlines'"
 	cmd := exec.Command("sh", "-c", statusLineCommand(previous))
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
@@ -139,7 +137,6 @@ func TestStatusLineCommandFallbackRunsThePreviousRendererWithoutTerma(t *testing
 	if err != nil || string(out) != "it's|two\nlines" {
 		t.Fatalf("fallback output %q err %v", out, err)
 	}
-	// Without a previous renderer the fallback is silent and successful.
 	cmd = exec.Command("sh", "-c", statusLineCommand(""))
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	if out, err := cmd.Output(); err != nil || len(out) != 0 {

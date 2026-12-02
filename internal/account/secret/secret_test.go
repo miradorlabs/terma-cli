@@ -39,7 +39,6 @@ func TestSetGetDelete(t *testing.T) {
 	}
 }
 
-// A store that cannot be reached is never mistaken for a missing secret.
 func TestAnUnreachableStoreIsNotAMissingSecret(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -56,8 +55,6 @@ func TestAnUnreachableStoreIsNotAMissingSecret(t *testing.T) {
 	}
 }
 
-// Names reach a backend with nothing it could misread, such as a newline that would end
-// macOS's `security -i` line early, and two names never share an item.
 func TestNamesAreEncodedForEveryBackend(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
@@ -80,9 +77,6 @@ func TestNamesAreEncodedForEveryBackend(t *testing.T) {
 	}
 }
 
-// A store that never answers times out, and holds no more than inFlight calls however
-// often it is asked: later calls fail at their deadline without starting another. Not
-// parallel, since it fills the package's slots until it ends.
 func TestAWedgedStoreHoldsBoundedCalls(t *testing.T) {
 	dir := t.TempDir()
 	release := make(chan struct{})
@@ -113,8 +107,6 @@ func TestAWedgedStoreHoldsBoundedCalls(t *testing.T) {
 	}
 }
 
-// Calls waiting on an item a wedged call holds take no slot: however many retries queue
-// behind it, another item is still answered. Not parallel, since it holds a slot.
 func TestWaitersOnAWedgedItemLeaveOtherItemsAnswered(t *testing.T) {
 	dir := t.TempDir()
 	release := make(chan struct{})
@@ -138,8 +130,6 @@ func TestWaitersOnAWedgedItemLeaveOtherItemsAnswered(t *testing.T) {
 	}
 }
 
-// A write abandoned at its deadline still runs before a later delete of the same item, so
-// the delete cannot come first and be undone when the write lands.
 func TestALateWriteRunsBeforeALaterDelete(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -162,7 +152,6 @@ func TestALateWriteRunsBeforeALaterDelete(t *testing.T) {
 	}
 }
 
-// A value read after the deadline is never handed to a caller that gave up on it.
 func TestATimedOutReadReturnsNothing(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
@@ -176,8 +165,6 @@ func TestATimedOutReadReturnsNothing(t *testing.T) {
 	}
 }
 
-// TestTheSystemKeychain round-trips a secret through this machine's real store. It runs
-// only with TERMA_KEYCHAIN_TEST=1: CI's Windows job, and by hand on macOS and Linux.
 func TestTheSystemKeychain(t *testing.T) {
 	if os.Getenv("TERMA_KEYCHAIN_TEST") != "1" {
 		t.Skip("set TERMA_KEYCHAIN_TEST=1 to use this machine's keychain")
@@ -185,7 +172,6 @@ func TestTheSystemKeychain(t *testing.T) {
 	useSystemInTests = true
 	t.Cleanup(func() { useSystemInTests = false })
 	dir := t.TempDir()
-	// Quotes, spaces and a newline name one item intact, as a profile name may carry them.
 	const name, value = "credential/o'rg \"x\" y\nadd-generic-password -s injected", `{"access_token":"a'b \"c\""}`
 	if err := Set(dir, name, value); err != nil {
 		t.Fatal(err)

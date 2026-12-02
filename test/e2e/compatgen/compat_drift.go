@@ -6,7 +6,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// CompatChange is a capability whose result for a build changed, or a build's first failure.
 type CompatChange struct {
 	Harness    string `json:"harness"`
 	Version    string `json:"version"`
@@ -16,7 +15,6 @@ type CompatChange struct {
 	To         string `json:"to"`
 }
 
-// compatDrift compares a night's results with the history before they are merged.
 func compatDrift(hist map[string]Entry, rows []e2e.CompatRow) []CompatChange {
 	var out []CompatChange
 	for _, r := range rows {

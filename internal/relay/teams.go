@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Router places records on a routed machine using routing.State and the run ledger.
 type Router interface {
 	Active() bool
 	UnknownToPersonal() bool
@@ -21,7 +20,6 @@ type Router interface {
 	Selected(enrollment, account string) bool
 }
 
-// Rechecker re-evaluates destination-pinned parts under a single routing state snapshot.
 type Rechecker interface {
 	StateID() string
 	Generation() int64
@@ -30,35 +28,26 @@ type Rechecker interface {
 }
 
 type (
-	// Outcome classifies Router.Route's placement decision.
 	Outcome int
-	// Why names the reason a routed part is held or dropped.
-	Why string
-	// Verdict classifies a Rechecker's decision for a pinned or queued part.
+	Why     string
 	Verdict int
-	// Record is the telemetry interval and placement metadata supplied to Router.Route.
-	Record struct {
+	Record  struct {
 		Session, Account        string
 		Placement               claim.Claim
 		At, EndAt               time.Time
 		Placed, Narrow, Claimed bool
 	}
-	// Routed is the decision returned by Router.Route for a telemetry part.
 	Routed struct {
 		Outcome Outcome
 		Queued  Queued
 		Why     Why
 		Blocker string
-		MixedAt time.Time
 	}
-	// Rechecked is the verdict returned by a Rechecker for a pinned or queued entry.
 	Rechecked struct {
 		Verdict Verdict
 		Why     Why
 		Blocker string
-		MixedAt time.Time
 	}
-	// Queued is a routed record's pinned destination in pinnedHold and .teams/ outbox headers.
 	Queued struct {
 		Profile    string    `json:"profile,omitempty"`
 		Enrollment string    `json:"enrollment"`
@@ -67,9 +56,7 @@ type (
 		Kind       string    `json:"kind"`
 		Repository string    `json:"repository,omitempty"`
 		Narrow     bool      `json:"narrow,omitempty"`
-		HoldKey    string    `json:"hold_key,omitempty"`
 		Session    string    `json:"session,omitempty"`
-		Run        string    `json:"run,omitempty"`
 		At         time.Time `json:"at,omitzero"`
 		EndAt      time.Time `json:"end_at,omitzero"`
 	}
@@ -78,7 +65,6 @@ type (
 		teamSenders     map[teamRoute]*sender
 		teamRecovered   map[teamRoute]bool
 		teamDiscoverErr bool
-		mixedSeen       map[string]time.Time
 		nudging         map[string]bool
 	}
 )
@@ -88,12 +74,10 @@ func newTeamState() teamState {
 		pinnedHold:    map[string][]heldPart{},
 		teamSenders:   map[teamRoute]*sender{},
 		teamRecovered: map[teamRoute]bool{},
-		mixedSeen:     map[string]time.Time{},
 		nudging:       map[string]bool{},
 	}
 }
 
-// Routing outcomes, recheck verdicts, and hold/drop reasons.
 const (
 	Hold Outcome = iota
 	Send
@@ -103,7 +87,6 @@ const (
 	Discard
 	WhyUnknown    Why = "unknown_location"
 	WhyMixed      Why = "mixed_run"
-	WhyPending    Why = "pending_binding"
 	WhyBlocked    Why = "team_blocked"
 	WhyNoTeam     Why = "no_team"
 	WhyNoState    Why = "no_routing_state"
@@ -112,10 +95,8 @@ const (
 
 func (w Why) reason() string { return cmp.Or(string(w), string(WhyUnknown)) }
 
-// EffectiveEnd returns EndAt when non-zero, falling back to At.
 func (rec Record) EffectiveEnd() time.Time { return nonZeroTime(rec.EndAt, rec.At) }
 
-// EffectiveEnd returns EndAt when non-zero, falling back to At.
 func (q Queued) EffectiveEnd() time.Time { return nonZeroTime(q.EndAt, q.At) }
 func nonZeroTime(a, b time.Time) time.Time {
 	if !a.IsZero() {
@@ -131,20 +112,20 @@ func (r *Relay) takesUnplaced() bool {
 	_, global := r.catchAll()
 	return global
 }
-func (r *Relay) sessionOf(key string, pid int) (session, held string) {
+func (r *Relay) sessionOfIn(idx *laneIndex, key string, pid int) (session, held string) {
 	if ppid, ok := procOf(key); ok {
-		return r.exitedSession(ppid)
+		return r.exitedSessionIn(idx, ppid)
 	}
-	if session = r.sessionFor(key); session != "" {
+	if session = r.sessionForIn(idx, key); session != "" {
 		return session, ""
 	}
 	if pid != 0 {
-		session, held = r.exitedSession(pid)
+		session, held = r.exitedSessionIn(idx, pid)
 	}
 	return session, cmp.Or(held, whyNoTrace)
 }
 func placementKey(pl claim.Claim) string {
-	return strings.Join([]string{string(pl.Kind), pl.ProjectID, pl.Run, pl.Profile, pl.Account, pl.Repository.Origin, pl.Root, pl.Cwd, pl.Tool}, "\x00")
+	return strings.Join([]string{string(pl.Kind), pl.ProjectID, pl.Profile, pl.Account, pl.Repository.Origin, pl.Root, pl.Cwd, pl.Tool}, "\x00")
 }
 func crossedPlacement(raw claim.Claim, pid int, c claim.Claim, start, end time.Time) string {
 	if end.IsZero() || end.Equal(start) {
@@ -168,10 +149,10 @@ func crossedPlacement(raw claim.Claim, pid int, c claim.Claim, start, end time.T
 	return ""
 }
 func (r *Relay) decideTeams(key string, p *part) verdict {
-	if ppid, ok := procOf(key); ok && r.collectsNone(ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNone(ppid, p.endAt)) {
+	if ppid, ok := procOf(key); ok && r.collectsNoneIn(p.idx, ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNoneIn(p.idx, ppid, p.endAt)) {
 		return verdict{why: whyNotCollected, final: true}
 	}
-	session, held := r.sessionOf(key, p.pid)
+	session, held := r.sessionOfIn(p.idx, key, p.pid)
 	rec := Record{
 		Session: session,
 		Account: p.account,
@@ -182,22 +163,18 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 	}
 	var how attribution
 	if rec.Session != "" {
-		if strings.HasPrefix(key, procPrefix) || r.sessionFor(key) == "" {
+		if strings.HasPrefix(key, procPrefix) || r.sessionForIn(p.idx, key) == "" {
 			how = attribution{how: semconv.TermaRelayAttributionProcess, session: rec.Session}
 		}
 		held = whyUnclaimed
-		if raw, ok := r.lookup(rec.Session); ok {
+		if raw, ok, c, placed := r.lookupFor(rec.Session, p.pid, p.startAt); ok {
 			held = whyProcess
-			if c, ok := raw.At(p.pid, p.startAt); ok {
+			if placed {
 				if c.Kind == "" && c.ProjectID == "" {
 					return verdict{why: whyNotCollected, final: true}
 				}
 				if why := crossedPlacement(raw, p.pid, c, p.startAt, p.endAt); why != "" {
-					v := verdict{why: why, final: true}
-					if why == string(WhyMixed) {
-						v.blocker = "mixed:" + rec.Session
-					}
-					return v
+					return verdict{why: why, final: true}
 				}
 				rec.Placement = c
 				rec.Placed = true
@@ -209,7 +186,6 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 	v := verdict{
 		why:     routed.Why.reason(),
 		blocker: routed.Blocker,
-		mixedAt: routed.MixedAt,
 		session: rec.Session,
 		c:       rec.Placement,
 	}
@@ -217,7 +193,6 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 	if q.Enrollment != "" {
 		q.Account = cmp.Or(q.Account, p.account)
 		q.Session = cmp.Or(q.Session, rec.Session)
-		q.Run = cmp.Or(q.Run, rec.Placement.Run)
 		q.At = nonZeroTime(q.At, p.startAt)
 		q.EndAt = nonZeroTime(q.EndAt, p.endAt)
 	}
@@ -286,7 +261,6 @@ func (r *Relay) allTeamSenders() []*sender {
 	return slices.Collect(maps.Values(r.teamSenders))
 }
 
-// OnStateChange invalidates cached team policies and immediately wakes matching teamSenders.
 func (r *Relay) OnStateChange(enrollments ...string) {
 	r.invalidateTeamPolicy(enrollments...)
 	for _, s := range r.allTeamSenders() {

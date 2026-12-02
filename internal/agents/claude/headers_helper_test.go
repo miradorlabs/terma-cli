@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// helperExporter is fullExporter delivered through c's headers helper.
 func helperExporter(t *testing.T, c exporter) harness.Exporter {
 	t.Helper()
 	e := fullExporter()
@@ -23,7 +22,6 @@ func helperExporter(t *testing.T, c exporter) harness.Exporter {
 	return e
 }
 
-// After a helper-mode connect the settings file holds a path, and the key lives in a 0700 script.
 func TestHelperConnectKeepsKeyOutOfSettings(t *testing.T) {
 	c, path := claudeIn(t, `{"model":"opus"}`)
 	e := helperExporter(t, c)
@@ -64,7 +62,6 @@ func TestHelperConnectKeepsKeyOutOfSettings(t *testing.T) {
 	}
 }
 
-// A helper-mode connect keeps the user's own settings mode, a dotfiles 0644 included.
 func TestHelperConnectPreservesSettingsMode(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("unix file modes")
@@ -86,7 +83,6 @@ func TestHelperConnectPreservesSettingsMode(t *testing.T) {
 	}
 }
 
-// Terma's own helper is not a conflict, or every reconnect would fight the previous install.
 func TestOwnHelperIsNotAConflict(t *testing.T) {
 	c, _ := claudeIn(t, "")
 	t.Chdir(t.TempDir())
@@ -103,7 +99,6 @@ func TestOwnHelperIsNotAConflict(t *testing.T) {
 		t.Fatalf("got %+v, want none — the configured helper is Terma's own", conflicts)
 	}
 
-	// Status reads the key's prefix out of the helper.
 	st, err := c.Status()
 	if err != nil {
 		t.Fatalf("Status: %v", err)
@@ -116,7 +111,6 @@ func TestOwnHelperIsNotAConflict(t *testing.T) {
 	}
 }
 
-// Disconnect removes its helper setting and deletes the script, which holds a live key.
 func TestDisconnectRemovesOwnHelper(t *testing.T) {
 	c, path := claudeIn(t, `{"model":"opus"}`)
 	e := helperExporter(t, c)
@@ -139,7 +133,6 @@ func TestDisconnectRemovesOwnHelper(t *testing.T) {
 	}
 }
 
-// A helper the user repointed is their edit: left alone and reported.
 func TestDisconnectSkipsRepointedHelper(t *testing.T) {
 	c, path := claudeIn(t, "")
 	e := helperExporter(t, c)
@@ -174,7 +167,6 @@ func TestDisconnectSkipsRepointedHelper(t *testing.T) {
 	}
 }
 
-// CurrentCredential returns the installed key only for the same endpoint and project.
 func TestCurrentCredential(t *testing.T) {
 	t.Run("helper mode", func(t *testing.T) {
 		c, _ := claudeIn(t, "")
@@ -208,7 +200,6 @@ func TestCurrentCredential(t *testing.T) {
 	})
 }
 
-// A connect sweeps journals for configs that no longer exist and keeps the live one.
 func TestConnectPrunesStaleJournals(t *testing.T) {
 	termaHome := t.TempDir()
 	c := exporter{dir: termaHome}
@@ -244,8 +235,6 @@ func TestConnectPrunesStaleJournals(t *testing.T) {
 	}
 }
 
-// A reconnect must not record terma's own helper path as the previous value, or disconnect would
-// restore a path to the script it deleted.
 func TestHelperSurvivesReconnectThenDisconnect(t *testing.T) {
 	c, path := claudeIn(t, `{"model":"opus"}`)
 	e := helperExporter(t, c)
@@ -275,7 +264,6 @@ func TestHelperSurvivesReconnectThenDisconnect(t *testing.T) {
 	}
 }
 
-// A ter_srv_ key round-trips through the helper, or a connect would report as keyless.
 func TestCurrentCredentialAcceptsTermaPrefix(t *testing.T) {
 	c, _ := claudeIn(t, "")
 	e := helperExporter(t, c)

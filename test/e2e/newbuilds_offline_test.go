@@ -13,9 +13,6 @@ import (
 	"time"
 )
 
-// reference/new-builds.sh against a registry, an update feed and a published reference of the
-// test's own: which builds the frequent check captures, from what each harness has released and
-// what the reference has published of it.
 func TestNewBuilds(t *testing.T) {
 	for _, tool := range []string{"bash", "curl", "jq", "go"} {
 		if _, err := exec.LookPath(tool); err != nil {
@@ -24,7 +21,6 @@ func TestNewBuilds(t *testing.T) {
 	}
 	now := time.Now().UTC()
 	stamp := func(hours int) string { return now.Add(-time.Duration(hours) * time.Hour).Format(time.RFC3339Nano) }
-	// published is an index entry as refgen writes it: whole, captured two days ago.
 	published := func(version string) map[string]any {
 		return map[string]any{"version": version, "captured_at": stamp(48)}
 	}
@@ -35,8 +31,6 @@ func TestNewBuilds(t *testing.T) {
 		}
 		return out
 	}
-	// partial is a partial entry whose last attempt was at attempted ("" for an entry from
-	// before attempted_at).
 	partial := func(version, attempted string) map[string]any {
 		e := published(version)
 		e["partial"] = true
@@ -50,10 +44,13 @@ func TestNewBuilds(t *testing.T) {
 	afterFour := func(e map[string]any) []map[string]any { return append(whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"), e) }
 	for _, c := range []struct {
 		name    string
-		harness string           // claude unless set
-		index   []map[string]any // nil: the reference has no index (404)
-		down    bool             // the reference answers 500
-		env     []string         // the script's settings
+		harness string
+		index   []map[string]any
+		down    bool
+		env     []string
+		extra   []string
+		builds  map[string]string
+		pkgs    map[string][]string
 		want    string
 	}{
 		{name: "never published: the newest release alone", want: "claude=1.0.5"},
@@ -85,6 +82,18 @@ func TestNewBuilds(t *testing.T) {
 		{name: "a desktop app's newest published", harness: "claude-desktop", index: whole("1.2.0")},
 		{name: "a desktop app's partial newest, attempted long ago", harness: "claude-desktop",
 			index: []map[string]any{partial("1.2.0", stamp(7))}, want: "claude-desktop=1.2.0"},
+		{name: "a release whose Mac build is not on the registry yet waits", index: afterFour(published("1.0.4")),
+			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{macBuild: {"1.0.4"}, linuxBuild: {"1.0.5"}}},
+		{name: "a release whose capture platforms' builds are out is captured", index: whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"),
+			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{macBuild: {"1.0.5"}, linuxBuild: {"1.0.5"}}, want: "claude=1.0.5"},
+		{name: "a platform build's registry that cannot be read waits", index: whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"),
+			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{linuxBuild: {"1.0.5"}}},
+		{name: "a release whose aliased Linux build is not out waits", index: whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"),
+			extra: []string{"1.0.5-darwin-arm64"}, builds: aliasedBuilds("1.0.5")},
+		{name: "a release whose aliased builds are out is captured", index: whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"),
+			extra: []string{"1.0.5-darwin-arm64", "1.0.5-linux-x64"}, builds: aliasedBuilds("1.0.5"), want: "claude=1.0.5"},
+		{name: "a waiting release does not hold back an older one", index: whole("1.0.1", "1.0.2", "1.0.4"),
+			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{macBuild: {"1.0.3"}, linuxBuild: {"1.0.3"}}, want: "claude=1.0.3"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			harness := c.harness
@@ -95,10 +104,24 @@ func TestNewBuilds(t *testing.T) {
 				switch r.URL.Path {
 				case "/registry/@anthropic-ai/claude-code":
 					versions := map[string]any{}
-					for _, v := range releases {
+					for _, v := range append(slices.Clone(releases), c.extra...) {
 						versions[v] = map[string]any{}
 					}
+					if c.builds != nil {
+						versions["1.0.5"] = map[string]any{"optionalDependencies": c.builds}
+					}
 					_ = json.NewEncoder(w).Encode(map[string]any{"versions": versions, "dist-tags": map[string]string{"latest": "1.0.5"}})
+				case "/registry/" + macBuild, "/registry/" + linuxBuild:
+					out, ok := c.pkgs[strings.TrimPrefix(r.URL.Path, "/registry/")]
+					if !ok {
+						http.Error(w, "down", http.StatusInternalServerError)
+						return
+					}
+					versions := map[string]any{}
+					for _, v := range out {
+						versions[v] = map[string]any{}
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"versions": versions})
 				case "/feeds/claude-desktop":
 					_ = json.NewEncoder(w).Encode(map[string]any{"releases": []any{
 						map[string]any{"updateTo": map[string]string{"version": "1.1.0"}},
@@ -132,8 +155,23 @@ func TestNewBuilds(t *testing.T) {
 	}
 }
 
-// reference/capture-args.sh: every build a run set out to capture is attempted, and one whose job
-// wrote no compat.json (it did not finish), or whose desktop job failed, is unfinished.
+const (
+	macBuild   = "@anthropic-ai/claude-code-darwin-arm64"
+	linuxBuild = "@anthropic-ai/claude-code-linux-x64"
+)
+
+func platformBuilds(version string) map[string]string {
+	return map[string]string{macBuild: version, linuxBuild: version, "@anthropic-ai/claude-code-win32-x64": version}
+}
+
+func aliasedBuilds(version string) map[string]string {
+	out := map[string]string{}
+	for _, p := range []string{"darwin-arm64", "linux-x64", "win32-x64"} {
+		out["@anthropic-ai/claude-code-"+p] = "npm:@anthropic-ai/claude-code@" + version + "-" + p
+	}
+	return out
+}
+
 func TestCaptureArgs(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")
@@ -147,7 +185,6 @@ func TestCaptureArgs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The desktop job failed for one app: the other's profile is there.
 	if err := os.MkdirAll(filepath.Join(runs, "profiles-desktop"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -165,16 +202,15 @@ func TestCaptureArgs(t *testing.T) {
 	want := []string{
 		"-attempted", "claude=2.1.1",
 		"-attempted", "gemini=0.9.0",
-		"-attempted", "codex=0.200.0", "-unfinished", "codex=0.200.0", // macOS wrote nothing
-		"-attempted", "claude-desktop=1.1.0,1.2.0", "-unfinished", "claude-desktop=1.2.0", // the desktop job failed, recording 1.1.0 alone
-		"-attempted", "codex-desktop=26.1106.1", // recorded beside it
-		"-unfinished", "claude=2.1.1", "-unfinished", "codex=0.200.0", // Linux wrote nothing
+		"-attempted", "codex=0.200.0", "-unfinished", "codex=0.200.0",
+		"-attempted", "claude-desktop=1.1.0,1.2.0", "-unfinished", "claude-desktop=1.2.0",
+		"-attempted", "codex-desktop=26.1106.1",
+		"-unfinished", "claude=2.1.1", "-unfinished", "codex=0.200.0",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("capture-args.sh =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 
-	// A desktop job that succeeded finished every app it ran.
 	cmd = exec.Command("bash", "reference/capture-args.sh", t.TempDir())
 	cmd.Env = append(cmd.Environ(), "BUILDS=claude-desktop=1.2.0", "DESKTOP_CAPTURE=success")
 	if out, err := cmd.Output(); err != nil || strings.TrimSpace(string(out)) != "-attempted\nclaude-desktop=1.2.0" {
@@ -182,9 +218,6 @@ func TestCaptureArgs(t *testing.T) {
 	}
 }
 
-// reference/capture-plan.sh: the detect job's outputs from the builds to capture, one job a
-// command-line harness, the desktop apps' scenarios together, and no line that is not a harness
-// and its versions.
 func TestCapturePlan(t *testing.T) {
 	for _, tool := range []string{"bash", "jq"} {
 		if _, err := exec.LookPath(tool); err != nil {

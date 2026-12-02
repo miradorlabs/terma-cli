@@ -55,7 +55,6 @@ func TestAnthropicDocs(t *testing.T) {
 	if fable.docs["overview"].URL != base+"/models/fable-5-2/overview" || fable.docs["whats_new"].Text == "" {
 		t.Errorf("docs = %v", fable.docs)
 	}
-	// A model whose page there is none of is still followed, from the status table.
 	sonnet := m["claude-sonnet-4-5-20250929"]
 	wantFacts(t, "claude-sonnet-4-5-20250929", sonnet.facts, map[string]any{
 		factStatus: "deprecated", factDeprecatedAt: "2026-09-30", factRetiresAt: "2026-11-30"})
@@ -65,7 +64,6 @@ func TestAnthropicDocs(t *testing.T) {
 }
 
 func TestAnthropicDocsWithoutStatusTableFails(t *testing.T) {
-	// A page that lost its table must not read as "Anthropic lists no models".
 	c, _ := newFakeWeb(t, map[string]string{
 		"https://platform.claude.com/docs/en/about-claude/model-deprecations.md": "# Model deprecations\n\nNothing here.\n",
 	})
@@ -96,8 +94,6 @@ func TestOpenAIDocs(t *testing.T) {
 	if !ok {
 		t.Fatalf("gpt-6.1-sol not followed: %v", m)
 	}
-	// The effort levels' sentence wraps onto a second line in the page: every level is read,
-	// and nothing after the sentence's end (regression: `reasoning_effort` read as a level).
 	wantFacts(t, "gpt-6.1-sol", sol.facts, map[string]any{
 		factName: "GPT-6.1 Sol", factContextWindow: int64(1_050_000), factMaxInput: int64(922_000), factMaxOutput: int64(128_000),
 		factKnowledgeCutoff: "2026-04-30", factReasoning: true, factDefaultEffort: "medium",
@@ -169,10 +165,9 @@ func TestChangelogs(t *testing.T) {
 		id, name    string
 		mentions    int
 	}{
-		{anthropic, "anthropic/release-notes.md", "2026-11-09", "2026-10-30", "claude-fable-5-2", "Claude Fable 5.2", 7}, // the eighth says "Both models"
+		{anthropic, "anthropic/release-notes.md", "2026-11-09", "2026-10-30", "claude-fable-5-2", "Claude Fable 5.2", 7},
 		{openAI, "openai/changelog.md", "2026-11-05", "2026-10-30", "gpt-6.1-sol", "GPT-6.1 Sol", -1},
 		{google, "google/changelog.md.txt", "2026-11-06", "", "gemini-4-argon", "Gemini 4 Argon", -1},
-		// xAI's months name no year: November is this year's, September too.
 		{xAI, "xai/release-notes.md", "2026-11", "2026-09", "grok-4.7", "Grok 4.7", 1},
 	} {
 		entries := splitChangelog(testdata(t, tc.file), tc.v, testNow)
@@ -233,7 +228,6 @@ func TestVendorHighlights(t *testing.T) {
 	if len(got) == 0 || got[0] != "Unified 1M input-output token limit" {
 		t.Errorf("Google: %q", got)
 	}
-	// OpenAI's entries open with a line of tags, xAI's with a heading: neither is the news.
 	got = vendorHighlights(nil, []ChangelogEntry{
 		{Text: "Feature · Model: gpt-6.1-sol · API: v1/responses\n\nReleased [GPT-6.1 Sol](/x) for complex work. More text."},
 		{Text: "### Grok 4.7\n\nGrok 4.7 is now available on the xAI API. It has a 500k context."},
@@ -264,12 +258,10 @@ func TestLifecycles(t *testing.T) {
 	for _, o := range openAIDeprecations(testdata(t, "openai/deprecations.md"), "u", now) {
 		m[o.id] = o.facts
 	}
-	// A table cell's escaped pipe names two models, not two cells.
 	wantFacts(t, "gpt-image-2-2026-04-21", m["gpt-image-2-2026-04-21"], map[string]any{
 		factRetiresAt: "2027-02-10", factStatus: "deprecated", factDeprecatedAt: "2026-11-10",
 		factReplacement: "gpt-image-2.6-sunburst or gpt-image-2.6-flare"})
 	wantFacts(t, "gpt-4o-2024-11-20", m["gpt-4o-2024-11-20"], map[string]any{factRetiresAt: "2027-01-14", factReplacement: "gpt-6-luna"})
-	// Past its shutdown date a model is retired.
 	if f := m["gpt-4o-2024-11-20"]; lifecycle(f[factRetiresAt].(string), time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC)) != "retired" {
 		t.Error("a model past its shutdown is not retired")
 	}

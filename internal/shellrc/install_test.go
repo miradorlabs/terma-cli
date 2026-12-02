@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// installScript runs one of install.sh's functions in /bin/sh: the installer repeats
-// ShellRC and PathLine there, because it runs before terma is on PATH.
 func installScript(t *testing.T, fn string, args ...string) (string, bool) {
 	t.Helper()
 	script, err := filepath.Abs(filepath.Join("..", "..", "install.sh"))
@@ -53,7 +51,7 @@ func TestInstallScriptPicksTheSameStartupFiles(t *testing.T) {
 		}
 		check("bash with "+name, "bash")
 	}
-	if os.Geteuid() != 0 { // root reads it anyway
+	if os.Geteuid() != 0 {
 		if err := os.Chmod(filepath.Join(home, ".bash_profile"), 0o200); err != nil {
 			t.Fatal(err)
 		}

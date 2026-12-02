@@ -11,8 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// The sender refuses redirects: Go keeps the key's Authorization header across a
-// same-host https→http downgrade.
 func TestOTLPSenderRefusesRedirects(t *testing.T) {
 	t.Parallel()
 	var followed bool
@@ -45,7 +43,6 @@ func TestOTLPSenderRefusesRedirects(t *testing.T) {
 	}
 }
 
-// The ordinary path still works.
 func TestOTLPSenderDeliversWithoutRedirect(t *testing.T) {
 	t.Parallel()
 	var gotAuth string
