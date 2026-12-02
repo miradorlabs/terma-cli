@@ -84,10 +84,7 @@ func grokHistorySegments(t *testing.T) (string, []agents.HistorySegment) {
 		t.Fatalf("discovered %v (%v)", files, err)
 	}
 	var segs []agents.HistorySegment
-	err = src.ReadHistory(context.Background(), files[0], agents.HistoryReadOptions{IncludeSupplemental: true,
-		RoutesWith: func(_, _, origin string, outsideGit bool) bool {
-			return !outsideGit && origin == "github.com/org-a/repo-a"
-		}},
+	err = src.ReadHistory(context.Background(), files[0], agents.HistoryReadOptions{IncludeSupplemental: true},
 		func(s agents.HistorySegment) error { segs = append(segs, s); return nil })
 	if err != nil || len(segs) == 0 {
 		t.Fatalf("read %d segments (%v)", len(segs), err)

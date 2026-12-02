@@ -30,8 +30,7 @@ type grokModelUsage struct {
 
 type grokTurnUsage struct {
 	grokModelUsage
-	ModelUsage        map[string]*grokModelUsage `json:"modelUsage"`
-	UsageIsIncomplete bool                       `json:"usageIsIncomplete"`
+	ModelUsage map[string]*grokModelUsage `json:"modelUsage"`
 }
 
 type grokUsageTurn struct {

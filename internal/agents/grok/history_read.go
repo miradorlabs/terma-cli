@@ -52,7 +52,7 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 	parentID := ""
 	if child {
 		parentID = file.ParentSessionID
-		r.meta = parentMeta(root, rootPath, parentID, file.SessionID)
+		r.meta = parentMeta(root, rootPath, file)
 		r.start = map[string]any{semconv.TermaSessionParentIDKey: parentID}
 		if kind := r.subagentType(); hookrun.ShortLabel(kind) {
 			r.start[semconv.GenAIAgentNameKey] = kind

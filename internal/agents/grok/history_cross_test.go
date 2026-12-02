@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -89,8 +90,8 @@ func TestGrokHistorySubagents(t *testing.T) {
 		add(map[string]any{"sessionUpdate": "subagent_finished", "child_session_id": sessB, "status": "cancelled", "duration_ms": 30}).
 		add(map[string]any{"sessionUpdate": "subagent_finished", "child_session_id": sessE, "status": "completed"})
 	pdir := g.session(g.collected, sessA, nil, parent.out...)
-	g.meta(pdir, sessA, sessB, nil)
-	g.meta(pdir, sessA, sessC, map[string]any{"child_cwd": g.excluded})
+	g.meta(pdir, sessA, sessB, map[string]any{"subagent_type": "reviewer"})
+	g.meta(pdir, sessA, sessC, nil)
 	g.session(g.collected, sessB, map[string]any{"session_kind": "subagent", "agent_name": "general-purpose"},
 		g.lines(sessB).user("EXCERPT", 0).reply("CHILD-REPLY").done(prompt2, usage("grok-4.7-build", 2, 1, 1)).out...)
 	g.session(g.excluded, sessC, map[string]any{"session_kind": "subagent"}, g.lines(sessC).user("OTHER", 0).done(prompt3, usage("m", 1, 1, 1)).out...)
@@ -107,10 +108,10 @@ func TestGrokHistorySubagents(t *testing.T) {
 		t.Error("a child's content did not leave")
 	}
 	start := named(child, semconv.TermaSessionStartEvent)
-	if len(start) != 1 || start[0].str(semconv.TermaSessionParentIDKey) != sessA || start[0].str(semconv.GenAIAgentNameKey) != "general-purpose" {
+	if len(start) != 1 || start[0].str(semconv.TermaSessionParentIDKey) != sessA || start[0].str(semconv.GenAIAgentNameKey) != "reviewer" {
 		t.Errorf("start = %+v", start)
 	}
-	if u := named(child, semconv.TermaUserMessageEvent); len(u) != 1 || u[0].str(semconv.GenAIAgentNameKey) != "general-purpose" {
+	if u := named(child, semconv.TermaUserMessageEvent); len(u) != 1 || u[0].str(semconv.GenAIAgentNameKey) != "reviewer" {
 		t.Errorf("child prompt = %+v", u)
 	}
 	for _, r := range child {
@@ -146,7 +147,8 @@ func TestGrokHistorySubagents(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = os.Chmod(blocked, 0o755) })
 		start := named(g.mustUpload(sessB), semconv.TermaSessionStartEvent)
-		if len(start) != 1 || start[0].str(semconv.TermaSessionParentIDKey) != sessA {
+		if len(start) != 1 || start[0].str(semconv.TermaSessionParentIDKey) != sessA || start[0].str(semconv.GenAIAgentNameKey) != "reviewer" ||
+			start[0].at != uint64(g.at.Add(5*time.Second).UnixNano()) {
 			t.Errorf("an unreadable sibling folder broke a child's parent link: %+v", start)
 		}
 	}

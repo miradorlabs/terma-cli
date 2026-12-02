@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/pisession"
-	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 const (
@@ -63,11 +62,9 @@ func (s grokSummary) subagent() bool { return s.SessionKind == "subagent" }
 func (s grokSummary) forked() bool { return s.ParentSessionID != "" || s.ForkedAt != "" }
 
 type grokMeta struct {
-	SubagentID      string `json:"subagent_id"`
 	ParentSessionID string `json:"parent_session_id"`
 	ChildSessionID  string `json:"child_session_id"`
 	SubagentType    string `json:"subagent_type"`
-	Status          string `json:"status"`
 	StartedAt       string `json:"started_at"`
 }
 
@@ -251,46 +248,6 @@ func (l *grokLocated) close() {
 	if l != nil && l.dir != nil {
 		_ = l.dir.Close()
 	}
-}
-
-func locateGrokSession(root *os.Root, rootPath, id string) (*grokLocated, error) {
-	if !session.ValidID(id) {
-		return nil, fs.ErrNotExist
-	}
-	groups, err := fs.ReadDir(root.FS(), ".")
-	if err != nil {
-		return nil, err
-	}
-	var best *grokLocated
-	for _, g := range groups {
-		if !g.IsDir() || g.Type()&os.ModeSymlink != 0 {
-			continue
-		}
-		group, err := openGrokDir(root, g.Name())
-		if err != nil {
-			best.close()
-			return nil, err
-		}
-		found, err := locateInGroup(group, g.Name(), filepath.Join(rootPath, g.Name()), id)
-		_ = group.Close()
-		if err != nil {
-			best.close()
-			return nil, err
-		}
-		if found == nil {
-			continue
-		}
-		if best == nil || found.modTime.After(best.modTime) || found.modTime.Equal(best.modTime) && found.path < best.path {
-			best.close()
-			best = found
-		} else {
-			found.close()
-		}
-	}
-	if best == nil {
-		return nil, fs.ErrNotExist
-	}
-	return best, nil
 }
 
 func locateInGroup(group *os.Root, groupName, groupPath, id string) (*grokLocated, error) {
