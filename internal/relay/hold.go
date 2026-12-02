@@ -294,6 +294,10 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 		for _, h := range parts {
 			dn -= h.p.records
 			db -= h.size
+			if h.p.lost == "" && r.staleLane(h.p.account, h.p.gen) {
+				r.stats.dropped(h.p.signal, "before_lane", h.p.records)
+				continue
+			}
 			pn := h.pin
 			if !r.teams() || !r.laneActive(h.p.account) {
 				if r.teams() && now.Sub(h.at) < hold {

@@ -166,8 +166,10 @@ func (r *Relay) seedLane() {
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			l.persistedMissing = true
-		case err != nil || saved.Account == "" || saved.Since.IsZero():
+		case err != nil:
 			r.warnf("relay: %s is unreadable (%v); this sign-in's telemetry starts now", l.file, err)
+		case saved.Account == "" || saved.Since.IsZero():
+			r.warnf("relay: %s names no account or start time; this sign-in's telemetry starts now", l.file)
 		default:
 			l.persisted = saved
 		}

@@ -312,7 +312,7 @@ func TestTeardownThenSetupUnderAnotherAccountDropsTheEarlierAccountsTelemetry(t 
 	relayTokenA := rig.token
 	rig.stop()
 
-	if err := testApp.undoSetup(context.Background(), io.Discard, false); err != nil {
+	if err := testApp.undoSetup(context.Background(), io.Discard, true); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
@@ -381,8 +381,12 @@ func TestAnUpgradeKeepsTelemetryFromAgentsOpenedBeforeIt(t *testing.T) {
 	rig.post("logs", switchLogs("s-long-a", markedLog("A-LONG-LIVED", old.Add(time.Hour))), rig.token)
 	rig.waitForBody("A-LONG-LIVED", "Bearer "+fakeUserToken("u-1"))
 	rig.wantBeforeLane(0, 0, 0)
-	if saved := readLaneFile(t); saved["since"] != old.UTC().Format(time.RFC3339Nano) {
-		t.Fatalf("relay-lane.json since %v, want the relay token's age %s", saved["since"], old.UTC().Format(time.RFC3339Nano))
+	fi, err := os.Stat(claim.TokenPath(testApp.stateDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fi.ModTime().UTC().Format(time.RFC3339Nano); readLaneFile(t)["since"] != want {
+		t.Fatalf("relay-lane.json since %v, want the relay token's age %s", readLaneFile(t)["since"], want)
 	}
 }
 

@@ -526,7 +526,7 @@ func TestAMissingLaneFileStartsAtTheRelayTokensAge(t *testing.T) {
 		mtime time.Time
 		want  func(l persistedLane) bool
 	}{
-		"older token":  {now.Add(-6 * time.Hour), func(l persistedLane) bool { return l.Since.Equal(now.Add(-6 * time.Hour).UTC()) }},
+		"older token":  {now.Add(-6 * time.Hour).Truncate(time.Second), func(l persistedLane) bool { return l.Since.Equal(now.Add(-6 * time.Hour).Truncate(time.Second).UTC()) }},
 		"future token": {now.Add(6 * time.Hour), func(l persistedLane) bool { return !l.Since.Before(now) && l.Since.Before(now.Add(time.Minute)) }},
 		"no token":     {time.Time{}, func(l persistedLane) bool { return !l.Since.Before(now) && l.Since.Before(now.Add(time.Minute)) }},
 	} {
@@ -650,5 +650,24 @@ func TestLaneStateMachineNeverLetsAnEarlierLaneIn(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestASweepDropsPinnedHoldsOfAnEarlierLane(t *testing.T) {
+	t.Parallel()
+	signIn := &laneSignIn{}
+	signIn.to(accountA, 1)
+	router := &stubRouter{active: true, routeFn: func(rec Record) Routed {
+		return Routed{Outcome: Hold, Why: WhyBlocked, Queued: Queued{Enrollment: "e1", Project: "p1", Account: rec.Account, Kind: "team", Session: rec.Session}}
+	}}
+	f := fencedRelay(t, signIn, t.TempDir(), func(o *Options) { o.Router = router })
+	post(t, f.srv, "/v1/logs", timedLog("s", "PINNED-UNDER-A", time.Now()), "application/x-protobuf", token, false)
+	waitFor(t, func() bool { return f.r.Holding() })
+	signIn.to(accountB, 2)
+	signIn.to(accountA, 3)
+	f.r.sweep()
+	waitForCounters(t, f.r, func(c map[string]int) bool { return c["dropped.before_lane.logs"] == 1 })
+	if f.r.Holding() {
+		t.Fatal("a pinned hold from A's first lane survived into A's next one")
 	}
 }
