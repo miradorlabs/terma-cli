@@ -243,6 +243,7 @@ func (sb *Sandbox) openCodeRun(b Binary, dir, session, prompt string, env []stri
 	t := sb.T
 	t.Helper()
 	sb.requireOpenCodeSandbox(b)
+	sb.seedOpenCodePluginDeps(b)
 	args := openCodeRunArgs(b, dir, service)
 	if session != "" {
 		args = append(args, "--session", session)
