@@ -130,7 +130,7 @@ try {
   function Start-Running {
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = Join-Path $bin1 'terma.exe'
-    $psi.Arguments = 'setup -y --desktop-grant --org 11111111-1111-4111-8111-111111111111 --project 22222222-2222-4222-8222-222222222222'
+    $psi.Arguments = 'setup -y --desktop-grant --project 22222222-2222-4222-8222-222222222222'
     $psi.UseShellExecute = $false
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
