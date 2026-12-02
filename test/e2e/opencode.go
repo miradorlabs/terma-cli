@@ -164,6 +164,7 @@ func (sb *Sandbox) directOpenCode() {
 func (sb *Sandbox) OpenCodeRun(b Binary, dir, session, prompt string) string {
 	t := sb.T
 	t.Helper()
+	sb.seedOpenCodePluginDeps(b)
 	args := []string{"run", "--format", "json", "--dir", dir}
 	if session != "" {
 		args = append(args, "--session", session)
