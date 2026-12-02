@@ -59,8 +59,7 @@ func FuzzGrokHistoryParse(f *testing.F) {
 			pass1 += s.RecordCount
 			return nil
 		})
-		err2 := readGrokHistory(context.Background(), sessions, tmp, file, agents.HistoryReadOptions{IncludeSupplemental: true,
-			RoutesWith: func(string, string, string, bool) bool { return true }, ParentPresent: func(string) bool { return true }},
+		err2 := readGrokHistory(context.Background(), sessions, tmp, file, agents.HistoryReadOptions{IncludeSupplemental: true},
 			func(s agents.HistorySegment) error {
 				pass2 += s.RecordCount
 				if s.RecordCount > grokHistoryBatch {
@@ -76,7 +75,7 @@ func FuzzGrokHistoryParse(f *testing.F) {
 		if (err1 == nil) != (err2 == nil) {
 			t.Fatalf("passes disagree: %v / %v", err1, err2)
 		}
-		if pass2 > pass1 {
+		if pass2 != pass1 {
 			t.Fatalf("upload sent %d records, planning counted %d", pass2, pass1)
 		}
 	})

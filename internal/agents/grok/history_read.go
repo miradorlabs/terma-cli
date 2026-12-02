@@ -44,56 +44,35 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 		seg.FallbackBranch = s.HeadBranch
 	}
 	child := !file.OneWayParent && (file.ParentSessionID != "" || s.subagent())
+	if child && file.ParentSessionID == "" {
+		return nil
+	}
 	r := newGrokReplay(file.SessionID, s, grokCount)
-	r.dir, r.paths = loc.dir, &grokPaths{home: home}
-	if !opts.IncludeSupplemental {
-		r.sink = &grokSink{mode: grokCount}
-		if child && file.ParentSessionID != "" {
-			r.start = map[string]any{semconv.TermaSessionParentIDKey: file.ParentSessionID}
-		}
-		if err := r.run(ctx, f); err != nil {
-			return err
-		}
-		if err := r.finish(); err != nil || r.sink.count == 0 {
-			return err
-		}
-		seg.RecordCount = r.sink.count
-		return emit(seg)
-	}
-	if opts.RoutesWith == nil {
-		return nil
-	}
-	h := &grokHistory{ctx: ctx, root: root, rootPath: rootPath, scanned: map[string]bool{}, visiting: map[string]bool{file.SessionID: true},
-		paths: &grokPaths{home: home, owners: map[string]grokOwner{}, routesWith: func(origin string, outsideGit bool) bool {
-			return opts.RoutesWith(seg.Cwd, seg.FallbackRepoURL, origin, outsideGit)
-		}}}
-	r.mode, r.h, r.paths = grokEmit, h, h.paths.forSession(s)
-	if !r.paths.workspaceCollected(s.Info.Cwd, s.GitRootDir, seg.FallbackRepoURL) {
-		return nil
-	}
+	r.dir, r.home = loc.dir, home
 	parentID := ""
 	if child {
 		parentID = file.ParentSessionID
-		if parentID == "" || opts.ParentPresent == nil || !opts.ParentPresent(parentID) {
-			return nil
-		}
-		meta, tainted, ok := h.parentLink(file.SessionID, parentID)
-		if !ok {
-			return nil
-		}
-		r.meta, r.tainted = meta, tainted
+		r.meta = parentMeta(root, rootPath, parentID, file.SessionID)
 		r.start = map[string]any{semconv.TermaSessionParentIDKey: parentID}
 		if kind := r.subagentType(); hookrun.ShortLabel(kind) {
 			r.start[semconv.GenAIAgentNameKey] = kind
 		}
 		hookrun.BoundedAttr(r.start, semconv.GenAIRequestModelKey, s.CurrentModelID)
 	}
-	r.usage = newGrokUsageIndex(ctx, loc.dir, r.forkedAtMs)
-	r.sink = &grokSink{mode: grokEmit, seg: seg, parent: parentID, entry: grokEntrypoint(s), emit: emit}
+	r.sink = &grokSink{mode: grokCount}
+	if opts.IncludeSupplemental {
+		r.mode = grokEmit
+		r.usage = newGrokUsageIndex(ctx, loc.dir, r.forkedAtMs)
+		r.sink = &grokSink{mode: grokEmit, seg: seg, parent: parentID, entry: grokEntrypoint(s), emit: emit}
+	}
 	if err := r.run(ctx, f); err != nil {
 		return err
 	}
-	return r.finish()
+	if err := r.finish(); err != nil || r.mode == grokEmit || r.sink.count == 0 {
+		return err
+	}
+	seg.RecordCount = r.sink.count
+	return emit(seg)
 }
 
 func grokEntrypoint(s grokSummary) string {

@@ -17,7 +17,6 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
@@ -28,7 +27,6 @@ type grokRig struct {
 	collected string
 	excluded  string
 	none      string
-	pol       config.Policy
 	at        time.Time
 }
 
@@ -43,7 +41,6 @@ func newGrokRig(t *testing.T) *grokRig {
 	none, _ := filepath.EvalSymlinks(t.TempDir())
 	g := &grokRig{t: t, home: home, sessions: filepath.Join(home, ".grok", "sessions"), collected: hookruntest.InitRepo(t), excluded: hookruntest.InitRepo(t),
 		none: none, at: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
-	g.pol = hookruntest.Admitting(g.collected)
 	for _, dir := range []string{g.collected, g.excluded, g.none} {
 		hookruntest.WriteFile(g.t, dir, "file.txt", "made-up file\n")
 	}
@@ -207,17 +204,8 @@ func (g *grokRig) discover() map[string]agents.HistoryFile {
 	return out
 }
 
-func policyRoutes(pol config.Policy) func(cwd, fallbackRepoURL, origin string, outsideGit bool) bool {
-	return func(_, _, origin string, outsideGit bool) bool {
-		if outsideGit {
-			return pol.Global()
-		}
-		return pol.Admits(config.Repository{Origin: origin})
-	}
-}
-
 func (g *grokRig) upload(id string) ([]grokSeen, error) {
-	return g.readWith(id, agents.HistoryReadOptions{IncludeSupplemental: true, RoutesWith: policyRoutes(g.pol), ParentPresent: func(string) bool { return true }})
+	return g.readWith(id, agents.HistoryReadOptions{IncludeSupplemental: true})
 }
 
 func (g *grokRig) mustUpload(id string) []grokSeen {

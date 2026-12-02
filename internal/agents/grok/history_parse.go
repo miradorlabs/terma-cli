@@ -17,7 +17,6 @@ type grokMode int
 
 const (
 	grokCount grokMode = iota
-	grokScan
 	grokEmit
 )
 
@@ -61,8 +60,6 @@ type grokUpdate struct {
 	ChildSessionID string          `json:"child_session_id"`
 	SubagentType   string          `json:"subagent_type"`
 	DurationMs     json.RawMessage `json:"duration_ms"`
-	TaskID         string          `json:"task_id"`
-	ToolCallRef    string          `json:"tool_call_id"`
 	TokensBefore   *int64          `json:"tokens_before"`
 	TokensAfter    *int64          `json:"tokens_after"`
 }
@@ -112,31 +109,23 @@ type grokEnd struct {
 }
 
 type grokReplay struct {
-	h          *grokHistory
 	dir        *os.Root
+	home       string
 	id         string
 	summary    grokSummary
 	meta       grokMeta
 	mode       grokMode
-	paths      *grokPaths
 	fork       bool
 	forkedAtMs int64
-	tainted    bool
-	stopAt     func(*grokUpdate) bool
-	stopped    bool
 	start      map[string]any
 
 	turnIdx    int
 	turn       *grokTurn
 	usage      *grokUsageIndex
-	tasks      map[string]grokVerdict
-	taskOf     map[string][]string
-	children   map[string]grokChildVerdict
+	launched   map[string]bool
 	open       map[string]*grokTool
 	ended      map[string]bool
 	checkpoint int64
-	shellDir   string
-	shellPrev  string
 	firstAt    int64
 
 	sink *grokSink
@@ -144,7 +133,7 @@ type grokReplay struct {
 
 func newGrokReplay(id string, summary grokSummary, mode grokMode) *grokReplay {
 	r := &grokReplay{id: id, summary: summary, mode: mode, fork: summary.forked(),
-		tasks: map[string]grokVerdict{}, taskOf: map[string][]string{}, children: map[string]grokChildVerdict{}, open: map[string]*grokTool{}, ended: map[string]bool{}}
+		launched: map[string]bool{}, open: map[string]*grokTool{}, ended: map[string]bool{}}
 	if t, ok := parseGrokTime(summary.ForkedAt); ok {
 		r.forkedAtMs = t.UnixMilli()
 	}
@@ -161,15 +150,12 @@ func parseGrokTime(s string) (time.Time, bool) {
 
 func (r *grokReplay) run(ctx context.Context, updates io.Reader) error {
 	err := eachGrokLine(ctx, updates, func(lineNo int64, raw []byte) (bool, error) {
-		if err := r.line(lineNo, raw); err != nil {
-			return false, err
-		}
-		return !r.stopped, nil
+		return true, r.line(lineNo, raw)
 	})
 	if err != nil {
 		return err
 	}
-	return r.flush(nil, 0, 0, r.stopped)
+	return r.flush(nil, 0, 0, false)
 }
 
 func (r *grokReplay) line(lineNo int64, raw []byte) error {
@@ -178,7 +164,6 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 		if r.fork {
 			return errUnverifiedFork
 		}
-		r.tainted = r.tainted || r.mode != grokCount
 		return nil
 	}
 	ev := l.Params.Meta.EventID
@@ -194,7 +179,6 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 		return nil
 	}
 	if json.Unmarshal(l.Params.Update, &u) != nil {
-		r.tainted = r.tainted || r.mode != grokCount
 		return nil
 	}
 	if u.Kind == "" {
@@ -203,10 +187,6 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 	at := l.TimestampUs * 1000
 	if at <= 0 {
 		at = l.Timestamp * int64(time.Second)
-	}
-	if r.stopAt != nil && r.stopAt(&u) {
-		r.stopped = true
-		return nil
 	}
 	if !inherited && r.firstAt == 0 && at > 0 {
 		r.firstAt = at
@@ -230,10 +210,6 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 		}
 	case "tool_call", "tool_call_update":
 		r.toolUpdate(t, &u, lineNo, at, inherited)
-	case "task_backgrounded":
-		if u.ToolCallRef != "" && u.TaskID != "" {
-			r.taskOf[u.ToolCallRef] = append(r.taskOf[u.ToolCallRef], u.TaskID)
-		}
 	case "compaction_checkpoint":
 		r.checkpoint = at
 	case "auto_compact_completed":
@@ -342,19 +318,12 @@ func (r *grokReplay) flush(done *grokUpdate, lineNo, at int64, inherited bool) e
 		return nil
 	}
 	for _, tool := range t.tools {
-		r.judge(tool)
+		r.prep(tool)
 		if tool.status == "" {
 			r.open[tool.id] = tool
 		}
 	}
-	if r.mode != grokCount {
-		for _, e := range t.ends {
-			if r.childOf(e.child, nil).verdict() == grokTaint {
-				r.tainted = true
-			}
-		}
-	}
-	if inherited || r.mode == grokScan {
+	if inherited {
 		return nil
 	}
 	return r.emitTurn(t, done, lineNo, at)

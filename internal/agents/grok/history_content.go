@@ -108,7 +108,7 @@ func jsonText(raw json.RawMessage) string {
 }
 
 func (r *grokReplay) finishedRecord(e grokEnd) (grokRec, bool) {
-	if r.ended[e.child] || !r.sameTeamChild(e.child) {
+	if r.ended[e.child] || !r.linkedChild(e.child) {
 		return grokRec{}, false
 	}
 	var status string
@@ -129,26 +129,4 @@ func (r *grokReplay) finishedRecord(e grokEnd) (grokRec, bool) {
 		attrs[semconv.TermaOperationDurationMsKey] = int64(v)
 	}
 	return grokRec{event: semconv.TermaSubagentEndEvent, line: e.line, at: e.at, attrs: r.suppAttrs(attrs)}, true
-}
-
-func (r *grokReplay) prepCount(t *grokTool) {
-	if t.name == toolSpawnSubagent {
-		if attrs, child, err := parseSubagentCall(t.output, r.id, t.id); err == nil {
-			t.child, t.childCallAttrs, t.childVerdict = child, attrs, grokChildVerdict{sameTeam: true}
-			r.children[child] = t.childVerdict
-		}
-	}
-	if paths, ok := explicitPaths(t); ok && grokFileTools[t.name] {
-		targets := map[string]bool{}
-		for _, path := range paths {
-			if abs, _, ok := r.paths.resolve(r.summary.Info.Cwd, path); ok {
-				targets[targetKey(abs)] = true
-			}
-		}
-		for abs := range targets {
-			if len(targets) == 1 {
-				t.filePath = abs
-			}
-		}
-	}
 }

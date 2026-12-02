@@ -152,17 +152,14 @@ func (r *grokReplay) emitTurn(t *grokTurn, done *grokUpdate, lineNo, at int64) e
 		return grokRec{native: true, event: event, line: line, sub: sub, at: at, attrs: append(slices.Clone(common), attrs...)}
 	}
 	var recs []grokRec
-	content := !r.tainted
 	if promptID != "" && len(t.user) > 0 {
 		extra := map[string]any{semconv.TermaMessageIDKey: promptID}
 		if kind := r.subagentType(); hookrun.ShortLabel(kind) {
 			extra[semconv.GenAIAgentNameKey] = kind
 		}
-		if content {
-			text := t.prompt()
-			cut := hookrun.TruncateBytes(text, promptMaxBytes)
-			extra[semconv.TermaMessageTextKey], extra[semconv.TermaMessageTruncatedKey] = cut, len(cut) < len(text)
-		}
+		text := t.prompt()
+		cut := hookrun.TruncateBytes(text, promptMaxBytes)
+		extra[semconv.TermaMessageTextKey], extra[semconv.TermaMessageTruncatedKey] = cut, len(cut) < len(text)
 		recs = append(recs, grokRec{event: semconv.TermaUserMessageEvent, line: t.userLine, at: t.userAt, attrs: r.suppAttrs(extra)})
 	}
 	for _, tool := range t.tools {
@@ -192,10 +189,7 @@ func (r *grokReplay) emitTurn(t *grokTurn, done *grokUpdate, lineNo, at int64) e
 		recs = append(recs, r.usageRecords(done, lineNo, at, model, native)...)
 	}
 	if text := t.reply.String(); t.replied && len(text) > 0 && (done != nil || promptID != "") {
-		attrs := []*commonpb.KeyValue{grokKV("response_length", int64(len(text)))}
-		if content {
-			attrs = append(attrs, grokKV("response", hookrun.TruncateBytes(text, grokContentMax)))
-		}
+		attrs := []*commonpb.KeyValue{grokKV("response_length", int64(len(text))), grokKV("response", hookrun.TruncateBytes(text, grokContentMax))}
 		recs = append(recs, native(cmp.Or(lineNo, t.firstLine), 999, cmp.Or(at, t.userAt), "grok_code.assistant_response", attrs...))
 	}
 	if done != nil || len(recs) > 0 {
@@ -277,7 +271,7 @@ func (r *grokReplay) usageRecords(done *grokUpdate, lineNo, at int64, model stri
 }
 
 func (r *grokReplay) finish() error {
-	if r.sink.count > 0 && !r.summary.subagent() && r.start == nil && !r.tainted {
+	if r.sink.count > 0 && !r.summary.subagent() && r.start == nil {
 		if title := hookrun.TruncateBytes(strings.TrimSpace(r.summary.GeneratedTitle), hookrun.TitleMaxBytes); title != "" {
 			at := int64(0)
 			if t, ok := parseGrokTime(r.summary.UpdatedAt); ok {
