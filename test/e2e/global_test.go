@@ -43,7 +43,7 @@ func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 	if !setupSaysGlobal(out) {
 		t.Fatalf("setup did not enter global mode:\n%s", out)
 	}
-	if !strings.Contains(oneLine(out), "this machine reported to your organization") {
+	if !strings.Contains(oneLine(out), "this machine reported to Terma") {
 		t.Errorf("setup did not report its check-in:\n%s", out)
 	}
 	checkedIn := len(sb.Receiver.WaitLogs(time.Second, func(l LogRecord) bool {

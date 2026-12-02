@@ -101,8 +101,12 @@ func TestRecheckPersonalUnknownAndOutsideGit(t *testing.T) {
 		}
 		sRef, idRef := onlyPersonal()
 		sRef.Teams[0].Refusals = 2
-		if v, _ := NewRouter(*sRef).Recheck(Destination{EnrollmentID: idRef, Location: loc}, now); v != Discard {
-			t.Errorf("%s/refused: got %s, want drop", loc.Kind, v)
+		if v, d := NewRouter(*sRef).Recheck(Destination{EnrollmentID: idRef, Location: loc}, now); v != Wait || d.Blocked != Refused {
+			t.Errorf("%s/refused default: got %s (%+v), want wait until it can send again", loc.Kind, v, d)
+		}
+		sRef.Teams[0].Refusals = 0
+		if v, _ := NewRouter(*sRef).Recheck(Destination{EnrollmentID: idRef, Location: loc}, now); v != SendNow {
+			t.Errorf("%s/default recovered: got %s, want send", loc.Kind, v)
 		}
 	}
 	s2, id2 := onlyPersonal()

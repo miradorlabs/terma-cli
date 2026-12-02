@@ -54,9 +54,6 @@ func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyT
 
 func (r *cwdResolver) resolve(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (RouteTarget, bool, string) {
 	cwd = strings.TrimSpace(cwd)
-	if cwd == "" {
-		return RouteTarget{}, false, SkipNoCwd
-	}
 	cacheKey := cwd + "\x00" + fallbackRepoURL + "\x00" + fallbackBranch
 	if hit, ok := r.cache[cacheKey]; ok {
 		return hit.target, hit.ok, hit.skipReason
@@ -101,6 +98,9 @@ func (r *cwdResolver) resolveUncached(ctx context.Context, cwd, fallbackRepoURL,
 		if d.Blocked != "" {
 			return baseTarget, false, SkipTeamBlockedPrefix + string(d.Blocked)
 		}
+		if d.EnrollmentID == "" && d.Reason == routing.ReasonUnknown {
+			return baseTarget, false, SkipUnroutable
+		}
 		return baseTarget, false, SkipTeamBlockedPrefix + string(d.Reason)
 	default:
 		return baseTarget, false, SkipNotCollected
@@ -136,18 +136,19 @@ func (r *cwdResolver) routesWithFor(ctx context.Context, fixedEnrollmentID strin
 }
 
 func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (routing.Location, relay.CheckoutInfo, string) {
-	abs := filepath.Clean(cwd)
-	if !filepath.IsAbs(abs) {
-		return routing.Location{}, relay.CheckoutInfo{}, SkipMissingCwd
-	}
 	recordedOrigin := ""
 	if fallbackRepoURL != "" {
 		if id := gitx.RepositoryID(fallbackRepoURL); routing.Owner(id) != "" {
 			recordedOrigin = id
 		}
 	}
-	info, statErr := os.Stat(abs)
-	if statErr != nil || !info.IsDir() {
+	abs, present := "", false
+	if cwd != "" && filepath.IsAbs(filepath.Clean(cwd)) {
+		abs = filepath.Clean(cwd)
+		info, statErr := os.Stat(abs)
+		present = statErr == nil && info.IsDir()
+	}
+	if !present {
 		if recordedOrigin != "" {
 			return routing.Location{Kind: routing.Repository, Repository: recordedOrigin}, relay.CheckoutInfo{
 				Remote: gitx.NormalizeRemote(fallbackRepoURL),
@@ -156,7 +157,7 @@ func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBr
 				Cwd:    abs,
 			}, ""
 		}
-		return routing.Location{}, relay.CheckoutInfo{}, SkipMissingCwd
+		return routing.Location{Kind: routing.Unknown}, relay.CheckoutInfo{Cwd: abs}, ""
 	}
 
 	root, gitDir, err := termaproject.Locate(ctx, abs)

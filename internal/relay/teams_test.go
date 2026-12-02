@@ -40,8 +40,8 @@ type stubRouter struct {
 	selectedFn  func(enrollment, account string) bool
 }
 
-func (r *stubRouter) Active() bool            { r.mu.Lock(); defer r.mu.Unlock(); return r.active }
-func (r *stubRouter) UnknownToPersonal() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.unknownPers }
+func (r *stubRouter) Active() bool        { r.mu.Lock(); defer r.mu.Unlock(); return r.active }
+func (r *stubRouter) TakesUnplaced() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.unknownPers }
 func (r *stubRouter) Route(rec Record) Routed {
 	r.mu.Lock()
 	r.routeCalls++

@@ -529,7 +529,7 @@ func TestARetiredDeliveryIsNoRefusedKey(t *testing.T) {
 func TestARefusedSignInIsNotCalledARefusedKey(t *testing.T) {
 	t.Parallel()
 	signIn := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Refused: true, SignInRefused: true})
-	if strings.Contains(signIn, "key") || !strings.Contains(signIn, "organization") {
+	if strings.Contains(signIn, "key") || !strings.Contains(signIn, "workspace") {
 		t.Errorf("a refused sign-in's fix = %q", signIn)
 	}
 	if token := failureFix(Failure{ProjectID: "p1", Endpoint: "https://otlp.example", Refused: true, TokenRefused: true}); strings.Contains(token, "key") || !strings.Contains(token, "terma login") {

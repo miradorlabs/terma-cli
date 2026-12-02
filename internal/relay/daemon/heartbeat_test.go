@@ -41,7 +41,7 @@ func TestRelayCheckIn(t *testing.T) {
 		ok     bool
 		says   string
 	}{
-		{200, `{}`, true, "reported to your organization"},
+		{200, `{}`, true, "reported to Terma"},
 		{502, `{"error":"no key for this team on this machine"}`, true, "once a repository is connected"},
 		{502, `{"error":"invalid token"}`, false, "invalid token"},
 	} {

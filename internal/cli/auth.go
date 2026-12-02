@@ -156,14 +156,14 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	projects, err := fetchProjects(ctx, client, cfg.OrganizationID)
 	if apiErr, ok := errors.AsType[*api.Error](err); ok && apiErr.OrgNotAccessible() {
 		return nil, &tokenFailure{Code: tokenNoTeam,
-			Message: "you no longer have access to the organization chosen at setup: run `terma setup` to choose another", cause: err}
+			Message: "you no longer have access to your Terma workspace: run `terma setup` to sign in again", cause: err}
 	}
 	if failure := tokenFailureOf(err, true); failure != nil {
 		return nil, failure
 	}
 	if !slices.ContainsFunc(projects, func(p project) bool { return p.ID == teamID }) {
 		return nil, &tokenFailure{Code: tokenNoTeam,
-			Message: fmt.Sprintf("project %s, chosen at setup, is not in this organization: run `terma setup` to choose another", teamID)}
+			Message: fmt.Sprintf("project %s, chosen at setup, is no longer one of your projects: run `terma setup` to choose another", teamID)}
 	}
 	teams := make([]tokenTeam, 0, len(projects))
 	for _, p := range projects {

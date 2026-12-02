@@ -801,3 +801,24 @@ func TestTeamStateNoteSaysARefusedTeamIsSkipped(t *testing.T) {
 		t.Errorf("suspended note = %q", got)
 	}
 }
+
+func TestProjectsJSONNamesEveryRowsDefaultAndAnEmptyList(t *testing.T) {
+	f, _ := routedMachine(t, "alice", nil)
+	f.projects = workspace(defaultProject())
+	f.policyBodies[teamsPersonalTeam] = defaultGlobalBody
+	_, out, err := teamsJSON(t)
+	if err != nil {
+		t.Fatalf("projects: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, `"default": false`) || !strings.Contains(out, `"default": true`) {
+		t.Fatalf("projects --json leaves out a row's default flag:\n%s", out)
+	}
+	f.projectsUnavailable = true
+	_, out, err = teamsJSON(t)
+	if err != nil {
+		t.Fatalf("projects with no listing: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, `"projects": []`) {
+		t.Fatalf("projects --json with nothing listed or selected = %s, want an empty list", out)
+	}
+}

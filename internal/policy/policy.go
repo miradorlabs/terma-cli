@@ -45,7 +45,7 @@ func (s Source) Fetch(ctx context.Context, cfg *config.Config) (config.Policy, e
 		return config.Policy{}, err
 	}
 	if cfg.OrganizationID == "" {
-		return config.Policy{}, errors.New("no organization is chosen — run `terma setup`")
+		return config.Policy{}, errors.New("no workspace is chosen — run `terma setup`")
 	}
 	policyConfig := *cfg
 	policyConfig.APIKey = ""
@@ -69,7 +69,7 @@ func (s Source) FetchWithKey(ctx context.Context, cfg *config.Config, key string
 func (s Source) fetch(ctx context.Context, cfg *config.Config, client *api.Client) (config.Policy, error) {
 	pol, err := client.CollectionPolicy(ctx)
 	if err != nil {
-		return config.Policy{}, fmt.Errorf("fetch the organization's collection policy: %w", err)
+		return config.Policy{}, fmt.Errorf("fetch the collection policy: %w", err)
 	}
 	pol.OrganizationID, pol.AuthURL = cfg.OrganizationID, cfg.AuthURL
 	pol.TeamID = cmp.Or(cfg.ProjectID, pol.DefaultProjectID)

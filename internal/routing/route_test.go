@@ -241,11 +241,8 @@ func TestUnknownIsHeldWhenTheDefaultProjectIsUnavailable(t *testing.T) {
 		block(&s.Teams[len(s.Teams)-1])
 		for _, loc := range []Location{unknown, outside} {
 			d := NewRouter(*s).Route(loc, now)
-			if d.Outcome != Hold {
-				t.Errorf("%s/%s: outcome %s, want hold", name, loc.Kind, d.Outcome)
-			}
-			if d.EnrollmentID != "" && d.EnrollmentID != s.Teams[len(s.Teams)-1].EnrollmentID {
-				t.Errorf("%s/%s: held for %s, not the default project", name, loc.Kind, s.team(d.EnrollmentID).TeamID)
+			if d.Outcome != Hold || d.Reason != ReasonBlocked || d.EnrollmentID != s.Teams[len(s.Teams)-1].EnrollmentID {
+				t.Errorf("%s/%s: %+v, want held for the default project", name, loc.Kind, d)
 			}
 		}
 		expect(t, s, repo("github.com/acme/api"), Send, "acme-platform")

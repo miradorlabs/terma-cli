@@ -66,10 +66,13 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 	}
 	disc.names.save(app.stateDir, cfg.ProfileName)
 
-	if len(disc.teams) == 0 {
-		if len(disc.inaccessibleOrgs) > 0 && baseline.sameAccount {
+	if len(disc.inaccessibleOrgs) > 0 {
+		if baseline.sameAccount {
 			app.commitInaccessibleOrgs(ctx, cfg, cfg.Account, baseline, disc.inaccessibleOrgs)
 		}
+		return nil, fmt.Errorf("could not load projects: %s", orgInaccessibleNote)
+	}
+	if len(disc.teams) == 0 {
 		if len(disc.warnings) > 0 {
 			return nil, fmt.Errorf("could not load projects: %s", strings.Join(disc.warnings, "; "))
 		}

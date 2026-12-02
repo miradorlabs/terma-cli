@@ -177,6 +177,9 @@ func (r *Relay) sweep() {
 					}
 				}
 			}
+			if !ok && v.pin == nil && v.later != nil && now.Sub(h.at) >= limit {
+				v.pin, why = v.later, string(WhyBlocked)
+			}
 			switch {
 			case ok:
 				out = append(out, verdictPart{v, h.p})

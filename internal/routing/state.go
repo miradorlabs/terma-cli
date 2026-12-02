@@ -160,9 +160,14 @@ func (s *State) ApplyRefresh(r Refresh) (bool, error) {
 	return true, nil
 }
 
-func (s *State) ApplyOrgAccessLost(organizationID, authURL string, epochs map[string]int64, at time.Time) bool {
-	if organizationID == "" || authURL == "" || len(epochs) == 0 {
+func (s *State) ApplyOrgAccessLost(organizationID, authURL, reporter string, known map[string]int64, at time.Time) bool {
+	if organizationID == "" || authURL == "" || len(known) == 0 {
 		return false
+	}
+	if seen, ok := known[reporter]; ok {
+		if cur := s.team(reporter); cur != nil && cur.Epoch != seen {
+			return false
+		}
 	}
 	var changed bool
 	ts := refusedTimestamp(at)
@@ -171,8 +176,7 @@ func (s *State) ApplyOrgAccessLost(organizationID, authURL string, epochs map[st
 		if t.OrganizationID != organizationID || t.AuthURL != authURL {
 			continue
 		}
-		wantEpoch, ok := epochs[t.EnrollmentID]
-		if !ok || t.Epoch != wantEpoch {
+		if _, ok := known[t.EnrollmentID]; !ok {
 			continue
 		}
 		t.markOrgAccessLost(ts)
@@ -224,7 +228,7 @@ func (s *State) Select(t Team) (string, error) {
 		return "", errors.New("a project is selected only with its organization and its own validated policy")
 	}
 	if t.Policy.Global() && !t.Personal {
-		return "", errors.New("only a personal organization's policy may collect everything")
+		return "", errors.New("only the default project's policy may collect everything")
 	}
 	for _, have := range s.Teams {
 		if have.TeamID == t.TeamID {

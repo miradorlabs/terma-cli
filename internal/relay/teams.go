@@ -13,7 +13,7 @@ import (
 
 type Router interface {
 	Active() bool
-	UnknownToPersonal() bool
+	TakesUnplaced() bool
 	Route(rec Record) Routed
 	Recheck(enrollment, account string) Rechecker
 	Resolve(enrollment, tool, account string) (Policy, error)
@@ -107,7 +107,7 @@ func nonZeroTime(a, b time.Time) time.Time {
 func (r *Relay) teams() bool { return r.opts.Router != nil && r.opts.Router.Active() }
 func (r *Relay) takesUnplaced() bool {
 	if r.teams() {
-		return r.opts.Router.UnknownToPersonal()
+		return r.opts.Router.TakesUnplaced()
 	}
 	_, global := r.catchAll()
 	return global
@@ -203,10 +203,14 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 	case Drop:
 		v.final = true
 	case Hold:
-		if q.Enrollment != "" {
+		switch {
+		case q.Enrollment != "" && !rec.Placed:
+			v.later, v.how = &q, how
+			v.why = cmp.Or(held, v.why)
+		case q.Enrollment != "":
 			v.pin = &q
 			v.how = how
-		} else if held != "" && routed.Why == WhyUnknown {
+		case held != "" && routed.Why == WhyUnknown:
 			v.why = held
 		}
 	case Send:

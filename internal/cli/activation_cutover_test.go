@@ -659,6 +659,81 @@ func TestDesktopGrantRequiresThePersonalOrganization(t *testing.T) {
 	}
 }
 
+func TestSetupRecoveryAppliesOrgAccessLostToAllSiblings(t *testing.T) {
+	gateway := grantSandbox(t)
+	t.Setenv("TERMA_POLICY_STUB", "")
+	teamA1, teamA2 := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID
+	gateway.projects = map[string][]project{orgA().ID: append(projectsIn(orgA().ID), defaultProject())}
+	gateway.policyBodies = map[string]string{
+		teamA1:            policyBody("github.com/acme/web"),
+		teamA2:            policyBody("github.com/acme/api"),
+		teamsPersonalTeam: defaultGlobalBody,
+	}
+	gateway.grant("sib-init", deskUser)
+	for i, team := range []string{teamA1, teamA2, teamsPersonalTeam} {
+		stdin := identityLine(deskUser, orgA().ID)
+		if i == 0 {
+			stdin += `{"code":"sib-init"}` + "\n"
+		}
+		if out, stderr, err := desktopSetup(t, stdin, team); err != nil {
+			t.Fatalf("setup %s: %v\n%s%s", team, err, out, stderr)
+		}
+	}
+
+	gateway.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
+		switch r.URL.Query().Get("project_id") {
+		case teamA1:
+			orgNotAccessible(w)
+			return true
+		case teamA2:
+			unavailable(w)
+			return true
+		}
+		return false
+	}
+	_, _, _ = desktopSetup(t, identityLine(deskUser, orgA().ID), teamsPersonalTeam)
+
+	after, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
+	if err != nil || !found || len(after.Teams) != 3 {
+		t.Fatalf("after routing.Load: found=%v len=%d err=%v", found, len(after.Teams), err)
+	}
+	now := time.Now()
+	for _, tm := range after.Teams {
+		if tm.StateAt(now) != routing.Refused || tm.LastError != routing.OrgAccessLost {
+			t.Fatalf("project %s state=%s lastError=%q, want Refused/OrgAccessLost: one project's ORG_NOT_ACCESSIBLE loses the whole workspace", tm.TeamID, tm.StateAt(now), tm.LastError)
+		}
+	}
+}
+
+func TestSetupDiscoveryStopsWhenTheWorkspaceIsLost(t *testing.T) {
+	f, _ := routedMachine(t, "alice", nil)
+	f.projects = workspace(defaultProject())
+	f.policyBodies[teamsPersonalTeam] = defaultGlobalBody
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Account = storedSessionOf(f, "alice").Account() }); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	f.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Query().Get("project_id") == teamsAcmeWeb {
+			orgNotAccessible(w)
+			return true
+		}
+		return false
+	}
+	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err == nil || !strings.Contains(err.Error(), orgInaccessibleNote) {
+		t.Fatalf("setup after ORG_NOT_ACCESSIBLE = %v, want it to stop\n%s", err, out)
+	}
+	st := loadState(t)
+	now := time.Now()
+	for _, tm := range st.Teams {
+		if tm.StateAt(now) != routing.Refused || tm.LastError != routing.OrgAccessLost {
+			t.Fatalf("project %s = %s/%q, want every project refused once the workspace is lost", tm.TeamID, tm.StateAt(now), tm.LastError)
+		}
+	}
+}
+
 func TestActivationGateBlocksPreRoutingRelayStartedInFlight(t *testing.T) {
 	origWait := daemon.GateStopWait
 	daemon.GateStopWait = 120 * time.Millisecond

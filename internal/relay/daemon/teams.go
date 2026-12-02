@@ -75,9 +75,9 @@ func NewTeams(cfg *config.Config, deps TeamsDeps) *Teams {
 
 var _ relay.Router = (*Teams)(nil)
 
-func (t *Teams) UnknownToPersonal() bool {
+func (t *Teams) TakesUnplaced() bool {
 	pr := t.route("", false)
-	return pr.ok && routing.UnknownToPersonal(pr.st, t.deps.Now())
+	return pr.ok && routing.DefaultTakesUnknown(pr.st)
 }
 
 func (t *Teams) Route(rec relay.Record) relay.Routed {
@@ -159,8 +159,8 @@ func (p *recheck) TeamWaits() (relay.Rechecked, bool) {
 	if !ok {
 		return relay.Rechecked{}, false
 	}
-	switch tm.StateAt(p.now) {
-	case routing.Active, routing.Refused:
+	switch st := tm.StateAt(p.now); {
+	case st == routing.Active, st == routing.Refused && !tm.Personal:
 		return relay.Rechecked{}, false
 	}
 	return relay.Rechecked{Verdict: relay.Wait, Why: relay.WhyBlocked, Blocker: "team:" + p.enrollment}, true

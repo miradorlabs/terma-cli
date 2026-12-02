@@ -244,7 +244,7 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 		return
 	}
 	pid := r.senderPID(req)
-	narrow := (r.teams() || r.opts.CatchAll != nil) && !r.takesUnplaced()
+	narrow := !r.teams() && r.opts.CatchAll != nil && !r.takesUnplaced()
 	for _, p := range parts {
 		p.pid, p.narrow, p.account, p.lost, p.arrived = pid, narrow, lane, lost, arrived
 		p.at = earliest(p.msg)

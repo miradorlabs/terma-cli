@@ -37,7 +37,7 @@ type teamRow struct {
 	ID           string             `json:"id"`
 	Name         string             `json:"name,omitempty"`
 	Description  string             `json:"description,omitempty"`
-	Default      bool               `json:"default,omitempty"`
+	Default      bool               `json:"default"`
 	Selected     bool               `json:"selected"`
 	EnrollmentID string             `json:"enrollment_id,omitempty"`
 	State        routing.TeamState  `json:"state,omitempty"`
@@ -78,7 +78,7 @@ func (app *App) listTeams(ctx context.Context, cfg *config.Config, st routing.St
 }
 
 func (app *App) listTeamsWithClient(ctx context.Context, cfg *config.Config, st routing.State, client *api.Client, clientErr error) teamsView {
-	var v teamsView
+	v := teamsView{Projects: []teamRow{}}
 	names := loadTeamNames(app.stateDir, cfg.ProfileName)
 	var org organization
 	if clientErr == nil {

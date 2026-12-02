@@ -105,7 +105,7 @@ func (r Routing) teamLine(t routing.Team, number string, now time.Time) Line {
 func refusedNote(c routing.ErrorClass) string {
 	switch c {
 	case routing.OrgAccessLost:
-		return "no access to this organization, skipped"
+		return "no access to this workspace, skipped"
 	case routing.Terminal:
 		return "project removed, skipped"
 	}

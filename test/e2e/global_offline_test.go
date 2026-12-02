@@ -10,7 +10,7 @@ func TestSetupSaysGlobal(t *testing.T) {
 		{"the summary row", "✓ Setup complete\n  ✓ Project    Live\n  ✓ Collects   Every session and commit on this machine.\n", true},
 		{"the summary row wrapped", "  ✓ Collects   Every session and commit\n               on this machine.\n", true},
 		{"a repository-mode setup", "✓ Setup complete\n  ✓ Project    Live\n  ✓ Repos      github.com/acme/repo\n", false},
-		{"another row naming the machine", "  ✓ Check-in   this machine reported to your organization\n", false},
+		{"another row naming the machine", "  ✓ Check-in   this machine reported to Terma\n", false},
 	} {
 		if got := setupSaysGlobal(c.out); got != c.global {
 			t.Errorf("%s: setupSaysGlobal = %v, want %v", c.name, got, c.global)

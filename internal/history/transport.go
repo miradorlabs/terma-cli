@@ -42,7 +42,7 @@ type OrgAccessLostError struct {
 
 func (e *OrgAccessLostError) Error() string {
 	if e.Detail == "" {
-		return "organization is no longer accessible (ORG_NOT_ACCESSIBLE)"
+		return "your workspace is no longer accessible (ORG_NOT_ACCESSIBLE)"
 	}
 	return e.Detail
 }
@@ -306,7 +306,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			continue
 		}
 		if status == http.StatusForbidden && nameProject && reason == "ORG_NOT_ACCESSIBLE" {
-			return &OrgAccessLostError{Detail: fmt.Sprintf("HTTP 403 %s: organization not accessible", reason)}
+			return &OrgAccessLostError{Detail: fmt.Sprintf("HTTP 403 %s: workspace not accessible", reason)}
 		}
 		if status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusNotFound || status == http.StatusMethodNotAllowed {
 			return &RouteError{

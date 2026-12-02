@@ -214,7 +214,7 @@ func TestPiHistoryUploadPoliciesHoldingsAndSkips(t *testing.T) {
 		held.Add("pi", "pi-held")
 		sum := r.run(st, t.TempDir(), map[string]HeldSet{"team-a": held}, nil)
 		if sum.SentSessions != 1 || sum.SkippedSessions[SkipAlreadyHeld] != 1 || sum.SkippedSessions[SkipUnreadable] != 1 ||
-			sum.SkippedSegments[SkipNoCwd] != 1 || sum.SkippedSegments[SkipMissingCwd] != 1 {
+			sum.SkippedSegments[SkipUnroutable] != 2 {
 			t.Errorf("prompts=%v tools=%v: sent %d, sessions %v, segments %v", tc.prompts, tc.tools, sum.SentSessions, sum.SkippedSessions, sum.SkippedSegments)
 		}
 		if got := r.sessionsSent(); !slices.Equal(got, []string{"pi-clean"}) {

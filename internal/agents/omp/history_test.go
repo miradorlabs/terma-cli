@@ -1049,7 +1049,7 @@ func TestOmpMovedSessionClearsCwd(t *testing.T) {
 	}
 	for i, seg := range segs {
 		if seg.Cwd != "" {
-			t.Errorf("segment %d Cwd = %q, want empty so moved transcript is skipped as no_cwd", i, seg.Cwd)
+			t.Errorf("segment %d Cwd = %q, want empty so the moved transcript routes as an unknown location", i, seg.Cwd)
 		}
 	}
 }

@@ -161,7 +161,7 @@ func TestDryRunListsTeamsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 	}
 }
 
-func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.T) {
+func TestCrossRepoRoutingIsolatesTwoTeamsAndSendsMissingOrDeletedCwdToTheDefault(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
@@ -199,12 +199,15 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.
 	}))
 	defer srv.Close()
 
+	recordedOnly := makeNativeSegment("claude", "resumed-sess", "", "DISTINGUISHABLE_RECORDED_ORG_A_WORK", now.Add(-2*time.Hour-45*time.Minute))
+	recordedOnly.FallbackRepoURL = "https://github.com/org-a/repo-a.git"
 	src := &stubHistorySource{
 		source: "claude",
 		files:  []agents.HistoryFile{{SourceSystem: "claude", SessionID: "resumed-sess", ModTime: now.Add(-2 * time.Hour)}},
 		segments: map[string][]agents.HistorySegment{
 			"resumed-sess": {
 				makeNativeSegment("claude", "resumed-sess", repoA, "DISTINGUISHABLE_ORG_A_WORK", now.Add(-3*time.Hour)),
+				recordedOnly,
 				makeNativeSegment("claude", "resumed-sess", "", "DISTINGUISHABLE_NO_CWD_WORK", now.Add(-2*time.Hour-30*time.Minute)),
 				makeNativeSegment("claude", "resumed-sess", deletedDir, "DISTINGUISHABLE_DELETED_DIR_WORK", now.Add(-2*time.Hour-15*time.Minute)),
 				makeNativeSegment("claude", "resumed-sess", repoB, "DISTINGUISHABLE_ORG_B_WORK", now.Add(-2*time.Hour)),
@@ -225,26 +228,27 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sum.SentSessions != 2 {
-		t.Fatalf("sent sessions = %d, want 2 (one per destination team)", sum.SentSessions)
+	if sum.SentSessions != 3 {
+		t.Fatalf("sent sessions = %d, want 3 (one per destination project, the default among them)", sum.SentSessions)
 	}
-	if sum.SkippedSegments[SkipNoCwd] != 1 {
-		t.Errorf("skipped no_cwd = %d, want 1", sum.SkippedSegments[SkipNoCwd])
-	}
-	if sum.SkippedSegments[SkipMissingCwd] != 1 {
-		t.Errorf("skipped missing_cwd = %d, want 1", sum.SkippedSegments[SkipMissingCwd])
+	if len(sum.SkippedSegments) != 0 {
+		t.Errorf("skipped segments = %v, want none", sum.SkippedSegments)
 	}
 	teamABody := strings.Join(received["team-a"], "\n")
 	teamBBody := strings.Join(received["team-b"], "\n")
 	personalBody := strings.Join(received["team-personal"], "\n")
+	if !strings.Contains(teamABody, "DISTINGUISHABLE_RECORDED_ORG_A_WORK") || strings.Contains(personalBody, "DISTINGUISHABLE_RECORDED_ORG_A_WORK") {
+		t.Errorf("a segment with no working directory but a recorded repository must go to the project that lists it")
+	}
 	if !strings.Contains(teamABody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(teamABody, "DISTINGUISHABLE_ORG_B_WORK") || strings.Contains(teamABody, "NO_CWD") {
 		t.Errorf("team-a payload contamination or missing content")
 	}
 	if !strings.Contains(teamBBody, "DISTINGUISHABLE_ORG_B_WORK") || strings.Contains(teamBBody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(teamBBody, "NO_CWD") {
 		t.Errorf("team-b payload contamination or missing content")
 	}
-	if personalBody != "" {
-		t.Errorf("deleted directory leaked into personal team!")
+	if !strings.Contains(personalBody, "DISTINGUISHABLE_NO_CWD_WORK") || !strings.Contains(personalBody, "DISTINGUISHABLE_DELETED_DIR_WORK") ||
+		strings.Contains(personalBody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(personalBody, "DISTINGUISHABLE_ORG_B_WORK") {
+		t.Errorf("the default project should get exactly the segments with no or a deleted working directory:\n%s", personalBody)
 	}
 }
 

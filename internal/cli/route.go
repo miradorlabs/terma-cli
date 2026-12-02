@@ -262,7 +262,7 @@ func routeRefusalWords(c routing.ErrorClass) string {
 	case routing.OrgAccessLost:
 		return orgInaccessibleNote
 	case routing.Terminal:
-		return "its organization says the project is gone"
+		return "the server says the project is gone"
 	}
 	return "its refreshes were refused"
 }

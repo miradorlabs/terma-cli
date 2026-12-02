@@ -116,7 +116,7 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	suspSt.Teams[0].Refusals = 1
 	suspSt.Teams[0].LastError = routing.Terminal
 	out, v = explainText(suspSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "is suspended (its organization says the project is gone)")
+	wantRouteLines(t, out, "is suspended (the server says the project is gone)")
 	if v.Blocked != routing.Suspended {
 		t.Fatalf("suspended view = %+v", v)
 	}

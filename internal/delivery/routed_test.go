@@ -605,7 +605,7 @@ func TestRoutedIngest403OrgNotAccessibleBacksOffOnlyFailingEnrollment(t *testing
 	}
 
 	m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
-		s.ApplyOrgAccessLost("org-a", routedAuth, map[string]int64{enr["team-a"]: 0}, time.Now())
+		s.ApplyOrgAccessLost("org-a", routedAuth, enr["team-a"], map[string]int64{enr["team-a"]: 0}, time.Now())
 		return nil
 	})
 	res3 := r.Flush(t.Context(), m.spool, cfg, false, 0)

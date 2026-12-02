@@ -109,9 +109,9 @@ func quoteWord(s string) string {
 func refusalWords(c routing.ErrorClass) string {
 	switch c {
 	case routing.OrgAccessLost:
-		return "you no longer have access to its organization"
+		return "you no longer have access to your workspace"
 	case routing.Terminal:
-		return "its organization says the project is gone"
+		return "the server says the project is gone"
 	}
 	return "its refreshes were refused"
 }

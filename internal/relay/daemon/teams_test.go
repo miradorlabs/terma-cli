@@ -275,14 +275,14 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	if got1.StateAt(now) != routing.Refused || got1.LastError != routing.OrgAccessLost {
 		t.Fatalf("e1 = %+v; want Refused(OrgAccessLost)", got1)
 	}
-	if got2.StateAt(now) != routing.Active || got2.Policy.Revision != 5 {
-		t.Fatalf("newer-epoch sibling e2 was wrongly refused: %+v", got2)
+	if got2.StateAt(now) != routing.Refused || got2.LastError != routing.OrgAccessLost {
+		t.Fatalf("sibling e2 refreshed meanwhile = %+v; want Refused(OrgAccessLost) whatever its epoch", got2)
 	}
 	if got3.StateAt(now) != routing.Active {
 		t.Fatalf("other-org e3 was wrongly refused: %+v", got3)
 	}
-	if !slices.Equal(changed, []string{"e1"}) {
-		t.Fatalf("OrgAccessLost onChange = %v, want [e1]", changed)
+	if !slices.Equal(changed, []string{"e1", "e2"}) {
+		t.Fatalf("OrgAccessLost onChange = %v, want [e1 e2]", changed)
 	}
 }
 

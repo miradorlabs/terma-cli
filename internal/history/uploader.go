@@ -27,7 +27,7 @@ type Options struct {
 	Version          string
 	State            routing.State
 	ReloadState      func() (routing.State, error)
-	OnOrgAccessLost  func(orgID, authURL string, epochs map[string]int64, at time.Time)
+	OnOrgAccessLost  func(orgID, authURL, reporter string, epochs map[string]int64, at time.Time)
 	Sources          []agents.HistorySource
 	Filter           *relay.ContentFilter
 	Holdings         HoldingsChecker

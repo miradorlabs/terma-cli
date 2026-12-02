@@ -466,7 +466,7 @@ func TestPersonalWorkspaceSingleTokenEndToEnd(t *testing.T) {
 	if f.revokes.Load() != 0 {
 		t.Fatalf("org 403 revoked user token (%d revokes)", f.revokes.Load())
 	}
-	if docOut, docErr := runTerma(t, "doctor"); docErr == nil || !strings.Contains(docOut, "no access to this organization, skipped") {
+	if docOut, docErr := runTerma(t, "doctor"); docErr == nil || !strings.Contains(docOut, "no access to this workspace, skipped") {
 		t.Fatalf("doctor after org 403 (err=%v):\n%s", docErr, docOut)
 	}
 	if explainOut, err := runTerma(t, "route", "explain", acmeRepo); err != nil || !strings.Contains(explainOut, orgInaccessibleNote) {

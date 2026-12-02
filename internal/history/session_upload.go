@@ -206,7 +206,7 @@ func uploadOneSession(
 		if lost, ok := errors.AsType[*OrgAccessLostError](streamErr); ok {
 			orgBlocked[b.team.OrganizationID] = lost.Error()
 			if opts.OnOrgAccessLost != nil {
-				opts.OnOrgAccessLost(lastCheckTeam.OrganizationID, lastCheckTeam.AuthURL, lastOrgEpochs, nowFn().UTC())
+				opts.OnOrgAccessLost(lastCheckTeam.OrganizationID, lastCheckTeam.AuthURL, lastCheckTeam.EnrollmentID, lastOrgEpochs, nowFn().UTC())
 			}
 			return stopRouteWithIssue(b, remaining, SkipOrgAccessLost, lost.Error(), BlockPhaseUpload, report, sum), nil
 		}
@@ -396,7 +396,7 @@ func filterHeldCandidates(
 		if isAPI && apiErr.OrgNotAccessible() {
 			orgBlocked[b.team.OrganizationID] = apiErr.Error()
 			if opts.OnOrgAccessLost != nil {
-				opts.OnOrgAccessLost(b.team.OrganizationID, b.team.AuthURL, orgEpochs, nowFn().UTC())
+				opts.OnOrgAccessLost(b.team.OrganizationID, b.team.AuthURL, b.team.EnrollmentID, orgEpochs, nowFn().UTC())
 			}
 			stopRouteWithIssue(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, report, sum)
 			return nil, 0, HeldSet{}, true, nil

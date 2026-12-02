@@ -104,10 +104,14 @@ func (r *Router) Route(loc Location, now time.Time) Decision {
 		}
 		loc.Narrow = true
 	}
-	if p, ok := r.s.unknownTarget(); ok && !loc.Narrow && p.StateAt(now) == Active {
-		return Decision{Outcome: Send, EnrollmentID: p.EnrollmentID, Reason: ReasonUnknownToPersonal}
+	p, ok := r.s.unknownTarget()
+	switch {
+	case !ok || loc.Narrow:
+		return Decision{Outcome: Hold, Reason: ReasonUnknown}
+	case p.StateAt(now) != Active:
+		return Decision{Outcome: Hold, EnrollmentID: p.EnrollmentID, Reason: ReasonBlocked, Blocked: p.StateAt(now)}
 	}
-	return Decision{Outcome: Hold, Reason: ReasonUnknown}
+	return Decision{Outcome: Send, EnrollmentID: p.EnrollmentID, Reason: ReasonUnknownToPersonal}
 }
 
 func (r *Router) repository(repo string, now time.Time) Decision {
@@ -166,6 +170,11 @@ func (r *Router) personal(repo string, now time.Time) Decision {
 }
 
 func UnknownToPersonal(s State, now time.Time) bool { return s.unknownToPersonal(now) }
+
+func DefaultTakesUnknown(s State) bool {
+	_, ok := s.unknownTarget()
+	return ok
+}
 
 func (s State) defaultTeam() (Team, bool) {
 	last := len(s.Teams) - 1

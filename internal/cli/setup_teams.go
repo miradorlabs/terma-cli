@@ -274,7 +274,7 @@ func (app *App) refreshExistingTeams(ctx context.Context, cfg *config.Config, ac
 func applySetupRefreshes(s *routing.State, refreshes []setupRefresh) error {
 	for _, r := range refreshes {
 		if r.refresh.Failure == routing.OrgAccessLost {
-			s.ApplyOrgAccessLost(r.orgID, r.authURL, r.orgEpochs, r.refresh.At)
+			s.ApplyOrgAccessLost(r.orgID, r.authURL, r.refresh.EnrollmentID, r.orgEpochs, r.refresh.At)
 			continue
 		}
 		if _, err := s.ApplyRefresh(r.refresh); err != nil {

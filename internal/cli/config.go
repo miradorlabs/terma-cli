@@ -33,8 +33,8 @@ func (app *App) newConfigCommand() *cobra.Command {
 		Use:    "config",
 		Short:  "Inspect and switch configuration profiles",
 		Hidden: true,
-		Long: `Profiles keep separate selections side by side — two organizations you move
-between, or two projects you compare.
+		Long: `Profiles keep separate selections side by side — two accounts you move
+between, or two environments you compare.
 
 Credentials are stored per profile too, so switching profiles switches identity.`,
 	}
@@ -119,11 +119,11 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				if name == file.ActiveProfile {
 					marker = "*"
 				}
-				rows = append(rows, []string{marker, name, cmp.Or(file.Profiles[name].OrganizationName, file.Profiles[name].OrganizationID)})
+				rows = append(rows, []string{marker, name})
 			}
 
 			return output.Render(cmd.OutOrStdout(), format, output.Table{
-				Headers: []string{"", "PROFILE", "ORGANIZATION"},
+				Headers: []string{"", "PROFILE"},
 				Rows:    rows,
 			}, file)
 		},

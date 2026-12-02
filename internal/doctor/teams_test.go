@@ -128,7 +128,7 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	r.State.Teams[0].Refusals = 2
 	r.State.Teams[0].LastError = routing.OrgAccessLost
 	c := TeamsCheck(r, now)
-	if c.Status != Fail || !strings.Contains(c.Detail, "and is skipped") || strings.Contains(c.Detail, "blocks") || !strings.Contains(c.Detail, "refused (you no longer have access to its organization)") ||
+	if c.Status != Fail || !strings.Contains(c.Detail, "and is skipped") || strings.Contains(c.Detail, "blocks") || !strings.Contains(c.Detail, "refused (you no longer have access to your workspace)") ||
 		!strings.Contains(c.Fix, "terma projects --release Platform") {
 		t.Fatalf("OrgAccessLost check = %+v", c)
 	}
@@ -137,7 +137,7 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	r.State.Teams[0].Refusals = 1
 	r.State.Teams[0].LastError = routing.Terminal
 	c = TeamsCheck(r, now)
-	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (its organization says the project is gone)") || !strings.Contains(c.Detail, "blocks what it lists") {
+	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (the server says the project is gone)") || !strings.Contains(c.Detail, "blocks what it lists") {
 		t.Fatalf("Terminal suspended check = %+v", c)
 	}
 
@@ -268,7 +268,7 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
        github.com/beta/core
   ✓ 3. Personal  always last
        everything else
-  ✗ Ops  no access to this organization, skipped
+  ✗ Ops  no access to this workspace, skipped
     Projects are tried in order. The newest policy wins a shared repository.
 `
 	if got := render(r.teamSections(now), 80); got != want {
