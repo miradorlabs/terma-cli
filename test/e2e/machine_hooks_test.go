@@ -279,7 +279,7 @@ func codexResumedAcross(t *testing.T, b Binary, listedFirst bool) {
 	time.Sleep(6 * time.Second)
 	sb.StopRelay()
 	stats := sb.RelayStats()
-	noteRelayStats(t.Name(), stats)
+	noteRelayStats(t, stats)
 	e := sb.Receiver.evidence()
 	if len(leakedFieldsOf(e, "TERMA_LISTED_WORK")) == 0 {
 		t.Errorf("the listed run's prompt never reached the project: %v", stats)

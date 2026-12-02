@@ -38,7 +38,7 @@ func TestRelayCodexResumedElsewhere(t *testing.T) {
 		e := sb.Receiver.evidence()
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		prompts := 0
 		for _, r := range e.logs {
@@ -76,7 +76,7 @@ func TestRelayLinkedWorktree(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 	})
 }
@@ -112,7 +112,7 @@ func TestRelayClaudeSubagent(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if sum(c, "dropped.") != 0 {
 			t.Errorf("a subagent's records were dropped: %v", c)
@@ -140,7 +140,7 @@ func TestRelayCodexUntrustedHooks(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if sum(c, "received.") == 0 || sum(c, "forwarded.") != 0 {
 			t.Errorf("want received and nothing forwarded: %v", c)
@@ -171,7 +171,7 @@ func TestRelayCodexLongTurn(t *testing.T) {
 		})
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 	})
 }
@@ -240,7 +240,7 @@ func TestRelayClaudeInteractiveRestart(t *testing.T) {
 		sb.StopRelay()
 		Note(t.Name(), fmt.Sprintf("interactive restart: user_prompt records per turn %v (the relay died after turn 1)", counts))
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 	})
 }
@@ -287,7 +287,7 @@ func TestRelayCodexTUITitle(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		e := sb.Receiver.evidence()
 		threads := map[string]bool{}

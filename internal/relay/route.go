@@ -34,7 +34,7 @@ type attribution struct {
 	session string
 }
 
-func (r *Relay) decide(key string, pid int, at time.Time, narrow, claimed bool, lane string) (claim.Claim, Policy, string, bool, attribution) {
+func (r *Relay) decide(idx *laneIndex, key string, pid int, at time.Time, narrow, claimed bool, lane string) (claim.Claim, Policy, string, bool, attribution) {
 	if c, global := r.catchAll(); global && !narrow && !claimed {
 		pol, ok := r.resolve(c, lane)
 		if !ok {
@@ -46,15 +46,15 @@ func (r *Relay) decide(key string, pid int, at time.Time, narrow, claimed bool, 
 	}
 	if p, ok := strings.CutPrefix(key, procPrefix); ok {
 		n, _ := strconv.Atoi(p)
-		if r.collectsNone(n, at) {
+		if r.collectsNoneIn(idx, n, at) {
 			return claim.Claim{}, Policy{}, whyNotCollected, false, attribution{}
 		}
-		return r.decideExited(n, at, narrow, lane)
+		return r.decideExited(idx, n, at, narrow, lane)
 	}
-	session := r.sessionFor(key)
+	session := r.sessionForIn(idx, key)
 	if session == "" {
 		if pid != 0 {
-			c, pol, why, ok, how := r.decideExited(pid, at, narrow, lane)
+			c, pol, why, ok, how := r.decideExited(idx, pid, at, narrow, lane)
 			if ok {
 				return c, pol, "", true, how
 			}
@@ -100,15 +100,30 @@ type verdict struct {
 }
 
 func (r *Relay) judge(key string, p *part) verdict {
+	r.unfencedIndex(p)
 	if r.teams() {
 		return r.decideTeams(key, p)
 	}
-	c, pol, why, ok, how := r.decide(key, p.pid, p.at, p.narrow, p.claimed, p.account)
+	c, pol, why, ok, how := r.decide(p.idx, key, p.pid, p.at, p.narrow, p.claimed, p.account)
 	return verdict{c: c, pol: pol, why: why, ok: ok, how: how}
 }
+func (r *Relay) unfencedIndex(p *part) {
+	if p.idx == nil && !r.fenced() {
+		p.idx = r.currentIndex()
+	}
+}
+
 func (r *Relay) route(p *part) {
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()
+	if r.teams() && p.lost != "" {
+		r.lose(p)
+		return
+	}
+	if p.lost == "" && r.staleLane(p.account, p.gen) {
+		r.stats.dropped(p.signal, "before_lane", p.records)
+		return
+	}
 	for _, piece := range r.pieces(p.session, p) {
 		r.routePiece(piece)
 	}
@@ -120,6 +135,16 @@ func (r *Relay) routePiece(p *part) {
 	}
 	v := r.judge(p.session, p)
 	c, pol, why, ok, how := v.c, v.pol, v.why, v.ok, v.how
+	if p.lost == "" && (ok || v.pin != nil) && why != whyNotCollected && !v.final {
+		switch r.bindable(p) {
+		case laneStale:
+			r.stats.dropped(p.signal, "before_lane", p.records)
+			return
+		case laneUncertain:
+			r.hold(p, true)
+			return
+		}
+	}
 	switch {
 	case why == whyNotCollected || v.final:
 		r.dropStats(p.signal, why, v.blocker, p.records)
@@ -205,7 +230,7 @@ func (r *Relay) ranIn(c claim.Claim, p *part, how attribution) claim.Claim {
 	if c.Root != "" || c.Cwd != "" || how.how != semconv.TermaRelayAttributionCatchAll {
 		return c
 	}
-	session := r.sessionFor(p.session)
+	session := r.sessionForIn(p.idx, p.session)
 	if session == "" || strings.HasPrefix(session, procPrefix) {
 		return claim.Claim{}
 	}

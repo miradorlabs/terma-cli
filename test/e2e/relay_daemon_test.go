@@ -55,7 +55,7 @@ func TestRelayDaemon(t *testing.T) {
 			checkOnlyClaimed(r, e, run.ThreadID, sb.ProjectID, "conversation.id", "thread_id")
 		})
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		sb.terma(sb.Repo, "relay", "daemon", "remove")
 		if p := plists(); len(p) > 0 {

@@ -121,7 +121,7 @@ func runBoth(t *testing.T, b Binary, sandbox func(t *testing.T) *Sandbox, run fu
 		relayed := telemetryShape(sb.Receiver.evidence())
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if len(direct) == 0 {
 			t.Fatal("the direct run delivered nothing to compare with")

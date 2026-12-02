@@ -52,3 +52,25 @@ func TestALoginOverAServerKeyProfileSavedPairedDropsTheKeysTeam(t *testing.T) {
 		t.Fatalf("profile after signing in again = %+v; want the key's organization and team cleared", p)
 	}
 }
+
+func TestApplyServerKeyStartsANewLaneOnlyForAnotherServerKeyProject(t *testing.T) {
+	cfg := &config.Config{OrganizationID: "org", Team: "team-1", AuthURL: "https://auth.example"}
+	p := &config.Profile{}
+	applyServerKey(p, cfg)
+	first := p.ServerKeyGeneration
+	applyServerKey(p, cfg)
+	if p.ServerKeyGeneration != first {
+		t.Fatalf("setting up the same server-key project again moved the generation from %d to %d", first, p.ServerKeyGeneration)
+	}
+	for _, next := range []*config.Config{
+		{OrganizationID: "org", Team: "team-2", AuthURL: "https://auth.example"},
+		{OrganizationID: "org-2", Team: "team-2", AuthURL: "https://auth.example"},
+		{OrganizationID: "org-2", Team: "team-2", AuthURL: "https://auth.other"},
+	} {
+		before := p.ServerKeyGeneration
+		applyServerKey(p, next)
+		if p.ServerKeyGeneration != before+1 || p.Team != next.Team || !p.ServerKeySignIn {
+			t.Fatalf("switching server-key project to %+v left %+v (generation was %d)", next, p, before)
+		}
+	}
+}

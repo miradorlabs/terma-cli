@@ -184,7 +184,7 @@ func TestRelayGrok(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		t.Logf("model calls %d, relay %v", calls.Load(), c)
 		for name, n := range c {
 			if strings.HasPrefix(name, "unclassified.") && name != "unclassified.user.email" && n > 0 {

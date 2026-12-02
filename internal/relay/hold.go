@@ -122,6 +122,9 @@ func (r *Relay) evictOldestLocked() bool {
 }
 
 func (r *Relay) sweep() {
+	if r.fenced() {
+		r.observeLane()
+	}
 	now := r.opts.Now()
 	r.mu.Lock()
 	keys := make([]string, 0, len(r.held))
@@ -129,9 +132,9 @@ func (r *Relay) sweep() {
 		keys = append(keys, k)
 	}
 	pinnedKeys := slices.Collect(maps.Keys(r.pinnedHold))
-	for id, t := range r.traces {
+	for id, t := range r.index.traces {
 		if now.Sub(t.at) >= traceTTL {
-			delete(r.traces, id)
+			delete(r.index.traces, id)
 		}
 	}
 	r.mu.Unlock()
@@ -156,7 +159,15 @@ func (r *Relay) sweep() {
 		r.mu.Unlock()
 		var keep, pin []heldPart
 		var out []verdictPart
-		for _, h := range r.expandHeldPieces(key, parts) {
+		current := make([]heldPart, 0, len(parts))
+		for _, h := range parts {
+			if h.p.lost == "" && r.staleLane(h.p.account, h.p.gen) {
+				r.stats.dropped(h.p.signal, "before_lane", h.p.records)
+				continue
+			}
+			current = append(current, h)
+		}
+		for _, h := range r.expandHeldPieces(key, current) {
 			v := r.judge(key, h.p)
 			why, ok := v.why, v.ok
 			switch {
@@ -175,6 +186,20 @@ func (r *Relay) sweep() {
 						v, ok = verdict{c: cc, pol: cpol, ok: true, how: attribution{how: semconv.TermaRelayAttributionCatchAll}}, true
 						r.stats.add("caught_by_default."+string(h.p.signal), h.p.records)
 					}
+				}
+			}
+			if ok || v.pin != nil {
+				switch r.bindable(h.p) {
+				case laneStale:
+					r.stats.dropped(h.p.signal, "before_lane", h.p.records)
+					continue
+				case laneUncertain:
+					if now.Sub(h.at) < limit {
+						keep = append(keep, h)
+					} else {
+						r.lose(&part{signal: h.p.signal, records: h.p.records, lost: lostUnreadable})
+					}
+					continue
 				}
 			}
 			switch {
@@ -198,7 +223,7 @@ func (r *Relay) sweep() {
 				}
 				r.dropStats(h.p.signal, why, v.blocker, h.p.records)
 				if r.opts.Logf != nil {
-					c, _ := r.lookup(r.sessionFor(key))
+					c, _ := r.lookup(r.sessionForIn(h.p.idx, key))
 					r.opts.Logf("drop %s %s: %d %s from pid %d; claim %q pids %v", why, key, h.p.records, h.p.signal, h.p.pid, c.ProjectID, c.PIDs)
 				}
 			default:
@@ -269,6 +294,10 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 		for _, h := range parts {
 			dn -= h.p.records
 			db -= h.size
+			if h.p.lost == "" && r.staleLane(h.p.account, h.p.gen) {
+				r.stats.dropped(h.p.signal, "before_lane", h.p.records)
+				continue
+			}
 			pn := h.pin
 			if !r.teams() || !r.laneActive(h.p.account) {
 				if r.teams() && now.Sub(h.at) < hold {
@@ -301,7 +330,14 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 					ready[tk] = tr
 				}
 				if tr.ok {
-					out = append(out, verdictPart{verdict{ok: true, pol: tr.pol, c: pn.c, q: &pn.q, how: pn.how}, h.p})
+					switch r.bindable(h.p) {
+					case laneStale:
+						r.stats.dropped(h.p.signal, "before_lane", h.p.records)
+					case laneUncertain:
+						retain(h)
+					default:
+						out = append(out, verdictPart{verdict{ok: true, pol: tr.pol, c: pn.c, q: &pn.q, how: pn.how}, h.p})
+					}
 					continue
 				}
 				pn.why = whyNoKey
@@ -348,26 +384,51 @@ type verdictPart struct {
 	p *part
 }
 
+type laneIndex struct {
+	traces map[string]traceSession
+	procs  map[int]*procState
+}
+
+func newLaneIndex() *laneIndex {
+	return &laneIndex{traces: map[string]traceSession{}, procs: map[int]*procState{}}
+}
+
 func (r *Relay) learnTrace(traceID, session string, claimed bool) {
+	r.learnTraceIn(r.currentIndex(), traceID, session, claimed)
+}
+
+func (r *Relay) currentIndex() *laneIndex {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, known := r.traces[traceID]; !known && len(r.traces) >= maxTraces {
+	return r.index
+}
+
+func (r *Relay) learnTraceIn(idx *laneIndex, traceID, session string, claimed bool) {
+	if idx == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, known := idx.traces[traceID]; !known && len(idx.traces) >= maxTraces {
 		r.stats.add("trace_index_full", 1)
 		return
 	}
-	r.traces[traceID] = traceSession{session, claimed, r.opts.Now()}
+	idx.traces[traceID] = traceSession{session, claimed, r.opts.Now()}
 }
 
-func (r *Relay) traceOf(traceID string) (session string, claimed bool) {
+func (r *Relay) traceOfIn(idx *laneIndex, traceID string) (session string, claimed bool) {
+	if idx == nil {
+		return "", false
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	t := r.traces[traceID]
+	t := idx.traces[traceID]
 	return t.session, t.claimed
 }
 
-func (r *Relay) sessionFor(key string) string {
+func (r *Relay) sessionForIn(idx *laneIndex, key string) string {
 	if id, ok := strings.CutPrefix(key, tracePrefix); ok {
-		session, _ := r.traceOf(id)
+		session, _ := r.traceOfIn(idx, id)
 		return session
 	}
 	return key

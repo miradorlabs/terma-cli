@@ -166,7 +166,7 @@ func TestGlobalModeClaude(t *testing.T) {
 		sb.checkSentAsPerson(t, globalDefault)
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		if n := sum(c, "dropped.unclaimed"); n > 0 {
 			t.Errorf("global mode dropped %d unclaimed records: %v", n, c)
 		}
@@ -206,7 +206,7 @@ func TestGlobalModeCodex(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		for _, k := range []string{"dropped.unclaimed_expired.metrics", "dropped.no_session_id.metrics", "dropped.no_session_process.metrics"} {
 			if c[k] > 0 {
 				t.Errorf("global mode dropped Codex metrics (%s): %v", k, c)
