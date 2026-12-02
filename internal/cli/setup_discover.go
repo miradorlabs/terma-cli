@@ -78,6 +78,14 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		}
 		return nil, errNoProjects
 	}
+	di := slices.IndexFunc(disc.teams, func(dt discoveredTeam) bool { return dt.team.Personal })
+	if di < 0 {
+		if len(disc.warnings) > 0 {
+			return nil, fmt.Errorf("could not load your default project: %s", strings.Join(disc.warnings, "; "))
+		}
+		return nil, errNoDefaultProject
+	}
+	def := disc.teams[di]
 
 	if wantTeam != "" {
 		projects := make([]project, 0, len(disc.teams))
@@ -90,6 +98,9 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		}
 		idx := slices.IndexFunc(disc.teams, func(dt discoveredTeam) bool { return dt.team.TeamID == matched.ID })
 		disc.teams = []discoveredTeam{disc.teams[idx]}
+		if idx != di {
+			disc.teams = append(disc.teams, def)
+		}
 	}
 
 	return disc, nil

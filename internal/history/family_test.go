@@ -253,8 +253,8 @@ func TestRefusedTeamIsPassedOverAndSuspendedTeamStillHolds(t *testing.T) {
 	if sent["team-b"] != "" {
 		t.Errorf("a Refused team was sent to: %q", sent["team-b"])
 	}
-	if sum.SkippedSegments[SkipNotCollected] != 1 || sum.SkippedSegments[SkipTeamBlockedPrefix+string(routing.Refused)] != 0 {
-		t.Errorf("Refused team-b: want only s-secret not collected, got %+v", sum.SkippedSegments)
+	if sum.SkippedSegments[SkipTeamBlockedPrefix+string(routing.ReasonNoDefault)] != 1 || sum.SkippedSegments[SkipTeamBlockedPrefix+string(routing.Refused)] != 0 {
+		t.Errorf("Refused team-b: want only s-secret waiting for a default project, got %+v", sum.SkippedSegments)
 	}
 
 	srv, got = captureServer(t)

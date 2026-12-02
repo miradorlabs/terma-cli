@@ -39,7 +39,7 @@ func TestSetupTeamPickerDescriptionsAndDefault(t *testing.T) {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
 	want := []prompt.Item{
-		{Label: "Default", Detail: defaultDetail, Kind: prompt.Check, Selected: true},
+		{Label: "Default", Detail: defaultDetail, Kind: prompt.Check, Selected: true, Disabled: true, Reason: defaultAlwaysOn},
 		{Label: "Acme Web", Detail: "The web front end", Kind: prompt.Check, Selected: true},
 		{Label: "Acme API", Kind: prompt.Check, Selected: true},
 	}

@@ -49,7 +49,13 @@ func (rt *Routing) route(loc routing.Location, now time.Time) *dest {
 	if !rt.Usable() {
 		return &dest{loc: loc, d: routing.Decision{Outcome: routing.Drop}}
 	}
-	return &dest{loc: loc, d: rt.router.Route(loc, now)}
+	d := &dest{loc: loc, d: rt.router.Route(loc, now)}
+	if d.d.Outcome == routing.Hold && d.d.EnrollmentID == "" && d.d.Reason == routing.ReasonNoDefault {
+		if _, ok := routing.DefaultTeam(*rt.state); !ok {
+			d.awaitState = rt.state.StateID
+		}
+	}
+	return d
 }
 func (e Env) resolveRouted(ctx context.Context) (*Repo, error) {
 	if !e.Routing.Usable() {
@@ -102,12 +108,16 @@ func locationOf(gitDir, origin string) routing.Location {
 }
 
 type dest struct {
-	loc routing.Location
-	d   routing.Decision
+	loc        routing.Location
+	d          routing.Decision
+	awaitState string
 }
 
 func (d *dest) collected() bool {
-	return d != nil && (d.d.Outcome == routing.Send || d.d.Outcome == routing.Hold)
+	if d == nil || d.d.Outcome != routing.Send && d.d.Outcome != routing.Hold {
+		return false
+	}
+	return d.d.EnrollmentID != "" || d.awaitState != "" || d.d.Reason != routing.ReasonNoDefault
 }
 
 func (r *Repo) Collected() bool {
@@ -167,7 +177,7 @@ func (e Env) destine(ev spool.Event, d *dest) spool.Event {
 		l := e.lane()
 		ev.Account, ev.NoPerson = l.Account, l.NoPerson
 	}
-	ev.Profile, ev.Enrollment, ev.Repository = e.Routing.Profile, d.d.EnrollmentID, config.Repository{}
+	ev.Profile, ev.Enrollment, ev.Repository, ev.AwaitState = e.Routing.Profile, d.d.EnrollmentID, config.Repository{}, d.awaitState
 	if d.loc.Kind == routing.Repository {
 		ev.Repository.Origin = d.loc.Repository
 	}

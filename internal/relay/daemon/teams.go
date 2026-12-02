@@ -77,7 +77,7 @@ var _ relay.Router = (*Teams)(nil)
 
 func (t *Teams) TakesUnplaced() bool {
 	pr := t.route("", false)
-	return pr.ok && routing.DefaultTakesUnknown(pr.st)
+	return pr.ok && routing.TakesUnplaced(pr.st)
 }
 
 func (t *Teams) Route(rec relay.Record) relay.Routed {

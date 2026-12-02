@@ -197,8 +197,16 @@ func (f *fakeAuth) serve(w http.ResponseWriter, r *http.Request) {
 			unavailable(w)
 			return
 		}
+		isDefault := slices.ContainsFunc(orgs, func(o organization) bool {
+			return slices.ContainsFunc(projectsOf(o.ID), func(p project) bool { return p.ID == team && p.IsDefault })
+		})
 		if body, ok := f.policyBodies[team]; ok {
+			if isDefault && !strings.Contains(body, `"is_default"`) {
+				body = `{"is_default":true,` + strings.TrimPrefix(body, "{")
+			}
 			fmt.Fprint(w, body)
+		} else if isDefault {
+			fmt.Fprint(w, defaultGlobalBody)
 		} else if f.policyBody != "" {
 			fmt.Fprint(w, f.policyBody)
 		} else {
@@ -295,6 +303,7 @@ func projectsIn(org string) []project {
 		return []project{
 			{ID: "aaaaaaaa-0000-4000-8000-000000000001", Name: "Acme Web", OrganizationID: org},
 			{ID: "aaaaaaaa-0000-4000-8000-000000000002", Name: "Acme API", OrganizationID: org},
+			{ID: teamsPersonalTeam, Name: "Default", OrganizationID: org, IsDefault: true},
 		}
 	case orgB().ID:
 		return []project{{ID: "bbbbbbbb-0000-4000-8000-000000000001", Name: "Beta Core", OrganizationID: org}}

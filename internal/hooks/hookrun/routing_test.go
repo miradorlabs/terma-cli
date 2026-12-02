@@ -215,10 +215,14 @@ func TestRoutedTurns(t *testing.T) {
 	ctx := context.Background()
 
 	turns := env.Turns(ctx)
-	if !turns.Admits(repoA) || !turns.Admits(repoB) || turns.Admits(repoUn) {
-		t.Fatalf("Turns.Admits = (%v, %v, %v); want (true, true, false)", turns.Admits(repoA), turns.Admits(repoB), turns.Admits(repoUn))
+	if !turns.Admits(repoA) || !turns.Admits(repoB) || !turns.Admits(repoUn) {
+		t.Fatalf("Turns.Admits = (%v, %v, %v); want (true, true, true): a repository no project lists waits for the default project", turns.Admits(repoA), turns.Admits(repoB), turns.Admits(repoUn))
 	}
 	rA, _ := env.Repo(ctx)
+	evUn := turns.Routed(rA, repoUn, spool.Event{SessionID: "sess-t"})
+	if evUn.Enrollment != "" || evUn.AwaitState == "" || evUn.AwaitState != rt.state.StateID || evUn.Profile == "" || evUn.Account == "" {
+		t.Fatalf("an event for a repository no project lists, with no default selected = %+v; want it to await the default project of this state", evUn)
+	}
 	evA := turns.Routed(rA, repoA, spool.Event{SessionID: "sess-t", Attrs: map[string]any{AttrProjectID: "old"}})
 	evB := turns.Routed(rA, repoB, spool.Event{SessionID: "sess-t", Attrs: map[string]any{AttrProjectID: "old"}})
 	if evA.Enrollment == "" || evB.Enrollment == "" || evA.Enrollment == evB.Enrollment {

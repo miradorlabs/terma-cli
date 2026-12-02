@@ -19,8 +19,7 @@ func (app *App) chooseSetupTeams(cmd *cobra.Command, disc *setupDiscovery, assum
 	rerun := disc.baseline.found && disc.baseline.sameAccount && len(disc.baseline.state.Teams) > 0
 	keep := make([]bool, len(disc.teams))
 	for i, dt := range disc.teams {
-		keep[i] = !rerun || dt.team.Personal && disc.baseline.state.Rebuild() ||
-			slices.ContainsFunc(disc.baseline.state.Teams, func(t routing.Team) bool { return t.TeamID == dt.team.TeamID })
+		keep[i] = !rerun || dt.team.Personal || slices.ContainsFunc(disc.baseline.state.Teams, func(t routing.Team) bool { return t.TeamID == dt.team.TeamID })
 	}
 	canAsk := app.canAsk
 	if canAsk == nil {
@@ -44,6 +43,7 @@ func (app *App) chooseSetupTeams(cmd *cobra.Command, disc *setupDiscovery, assum
 			item := prompt.Item{Label: dt.teamName, Detail: pickerDetail(dt.description, ""), Kind: prompt.Check, Selected: keep[i]}
 			if dt.team.Personal {
 				item.Detail = pickerDetail(cmp.Or(dt.description, defaultDetail), "")
+				item.Selected, item.Disabled, item.Reason = true, true, defaultAlwaysOn
 			}
 			form.Items = append(form.Items, item)
 		}
@@ -56,7 +56,7 @@ func (app *App) chooseSetupTeams(cmd *cobra.Command, disc *setupDiscovery, assum
 			return err
 		}
 		for k, i := range order {
-			keep[i] = k < len(result) && result[k].Selected
+			keep[i] = disc.teams[i].team.Personal || k < len(result) && result[k].Selected
 		}
 	}
 	disc.untick = map[string]bool{}

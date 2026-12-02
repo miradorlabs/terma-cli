@@ -84,8 +84,8 @@ even empty) to leave your shell's startup file alone. It is POSIX `sh`, so `| sh
 
 `terma setup` signs you in once through your browser with your Terma account, then asks:
 
-1. **Projects**: one checklist of your projects. With only your default project there is
-   nothing to ask.
+1. **Projects**: one checklist of your projects. Your default project always stays ticked;
+   with only your default project there is nothing to ask.
 2. **Coding agents**: the ones installed on this machine are preselected.
 
 It then points your agents at terma's local relay, writes their machine-wide hooks, and tells
@@ -396,7 +396,7 @@ read, so they are covered too. A machine-wide hook routes each session against y
 projects (`terma projects`) and claims it for the matching project; the relay forwards only claimed
 sessions using your single user sign-in and `X-Mirador-Project` (or the stored server key on
 a `TERMA_API_KEY` profile). Everything else (repositories no project lists and folders
-outside git) goes to your default project, and never leaves your machine if you untick it. A session in an uncollected
+outside git) goes to your default project, which always stays selected. A session in an uncollected
 location is dropped as soon as its first hook runs; anything else unclaimed waits briefly in
 memory, never on disk, then is dropped; a relay restart drops it too. Each record goes to
 the project of the repository its session was in when it was made. Run

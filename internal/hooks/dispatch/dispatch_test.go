@@ -158,14 +158,14 @@ func TestRunMarksWithoutClaiming(t *testing.T) {
 	h.deps.Agents = agents.New(reading{fake{ran: &h.ran}})
 	st := routing.State{
 		Profile: "default",
-		Account: hookruntest.Account,
+		Account: sendas.NoPersonLane,
 		Teams: []routing.Team{{
 			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: "t1", Epoch: 1,
 			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/work"}, TeamID: "t1", FetchedAt: time.Now()},
 		}},
 	}
 	h.deps.Profile = func() Profile {
-		return Profile{Account: hookruntest.Account, Routing: hookrun.NewRouting("default", &st)}
+		return Profile{Account: sendas.NoPersonLane, Routing: hookrun.NewRouting("default", &st)}
 	}
 	r := request("fake-edit")
 	r.Cwd, _ = filepath.EvalSymlinks(t.TempDir())

@@ -22,20 +22,13 @@ func ValidAccount(a string) bool {
 	return len(a) == accountKeyLen && strings.Trim(a, "0123456789abcdef") == ""
 }
 
-const Format = 2
-
 type State struct {
-	Format            int    `json:"format,omitempty"`
 	StateID           string `json:"state_id,omitempty"`
 	Generation        int64  `json:"generation"`
 	ConsentGeneration int64  `json:"consent_generation,omitempty"`
 	Profile           string `json:"profile"`
 	Account           string `json:"account"`
 	Teams             []Team `json:"teams"`
-}
-
-func (s State) Rebuild() bool {
-	return s.Account != sendas.NoPersonLane && s.Format < Format
 }
 
 func (s State) Expect() Expect {
@@ -249,6 +242,48 @@ func (s *State) Select(t Team) (string, error) {
 		s.Teams = append(s.Teams[:len(s.Teams)-1:len(s.Teams)-1], t, s.Teams[len(s.Teams)-1])
 	}
 	return id, nil
+}
+
+var ErrNoDefault = errors.New("your default project must stay selected")
+
+func (s State) PersonLane() bool { return s.Account != sendas.NoPersonLane }
+
+func (s State) CheckSelection() error {
+	if !s.PersonLane() {
+		return nil
+	}
+	n := 0
+	for _, t := range s.Teams {
+		if t.Personal {
+			n++
+		}
+	}
+	if n != 1 || !s.Teams[len(s.Teams)-1].Personal {
+		return ErrNoDefault
+	}
+	return nil
+}
+
+func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool, error) {
+	switch {
+	case !s.PersonLane():
+		return "", false, errors.New("a server key's state has no default project")
+	case !t.Personal || personalOrg == "" || authURL == "" || t.OrganizationID != personalOrg || t.AuthURL != authURL:
+		return "", false, errors.New("the default project must be the signed-in account's own, in its personal workspace and environment")
+	}
+	for _, have := range s.Teams {
+		switch {
+		case have.AuthURL != authURL:
+			return "", false, fmt.Errorf("project %s is in another environment than the default project", have.TeamID)
+		case !have.Personal:
+		case have.OrganizationID != personalOrg || have.TeamID != t.TeamID:
+			return "", false, fmt.Errorf("another default project, %s, is already selected", have.TeamID)
+		default:
+			return have.EnrollmentID, false, nil
+		}
+	}
+	id, err := s.Select(t)
+	return id, err == nil, err
 }
 
 func (s *State) Deselect(enrollmentID string) bool {

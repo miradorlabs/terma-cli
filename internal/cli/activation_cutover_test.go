@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -167,8 +168,8 @@ func TestDesktopGrantTicksOnlyRequestedProjectAndPreservesExisting(t *testing.T)
 	if st.Account != wantAcct {
 		t.Fatalf("Account = %q, want %q", st.Account, wantAcct)
 	}
-	if len(st.Teams) != 1 || st.Teams[0].TeamID != teamA || st.Teams[0].Personal {
-		t.Fatalf("Teams after grant 1 = %+v, want only [%s] (not the default)", st.Teams, teamA)
+	if len(st.Teams) != 2 || st.Teams[0].TeamID != teamA || st.Teams[0].Personal || st.Teams[1].TeamID != teamsPersonalTeam || !st.Teams[1].Personal {
+		t.Fatalf("Teams after grant 1 = %+v, want [%s, the default]: a grant keeps the default selected", st.Teams, teamA)
 	}
 
 	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), teamsPersonalTeam); err != nil {
@@ -358,7 +359,7 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 		t.Fatalf("stale Alice Delete(Expect) = %v, want ErrAccountMismatch", err)
 	}
 	after, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || after.Account != bobAcct || len(after.Teams) != 1 || after.Teams[0].TeamID != teamB {
+	if err != nil || !found || after.Account != bobAcct || !slices.Equal(teamIDs(after), []string{teamB, teamsPersonalTeam}) {
 		t.Fatalf("Bob's state was altered after stale Alice writes: %+v %v %v", after, found, err)
 	}
 }
@@ -431,7 +432,7 @@ func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
 	}
 
 	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(st.Teams) != 2 {
+	if err != nil || !found || len(st.Teams) != 3 {
 		t.Fatalf("pre-recovery state: found=%v len=%d err=%v", found, len(st.Teams), err)
 	}
 	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, st.Expect(), func(s *routing.State) error {
@@ -449,7 +450,7 @@ func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
 		t.Fatalf("recovery setup: %v\n%s%s", err, out, stderr)
 	}
 	recovered, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(recovered.Teams) != 2 {
+	if err != nil || !found || len(recovered.Teams) != 3 {
 		t.Fatalf("post-recovery state: found=%v len=%d err=%v", found, len(recovered.Teams), err)
 	}
 	for _, tm := range recovered.Teams {
@@ -572,7 +573,7 @@ func TestStaleAliceSetupCannotOverwriteBobRoutingState(t *testing.T) {
 
 	after, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
 	bobAcct := auth.AccountKey(gateway.srv.URL, bob)
-	if err != nil || !found || after.Account != bobAcct || after.StateID != bobBefore.StateID || len(after.Teams) != 1 || after.Teams[0].TeamID != teamB {
+	if err != nil || !found || after.Account != bobAcct || after.StateID != bobBefore.StateID || !slices.Equal(teamIDs(after), []string{teamB, teamsPersonalTeam}) {
 		t.Fatalf("Bob's routing.State was modified by stale Alice setup: %+v (want StateID %s, Account %s)", after, bobBefore.StateID, bobAcct)
 	}
 }
@@ -589,7 +590,7 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 		t.Fatalf("initial setup: %v\n%s%s", err, out, stderr)
 	}
 	initial, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(initial.Teams) != 1 {
+	if err != nil || !found || len(initial.Teams) != 2 {
 		t.Fatalf("initial routing.Load: found=%v err=%v", found, err)
 	}
 	enrID := initial.Teams[0].EnrollmentID
@@ -597,8 +598,9 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 
 	entered := make(chan struct{})
 	release := make(chan struct{})
+	var enter sync.Once
 	gateway.onPolicy = func(_ http.ResponseWriter, _ *http.Request) bool {
-		close(entered)
+		enter.Do(func() { close(entered) })
 		<-release
 		return false
 	}
@@ -629,7 +631,7 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 	}
 
 	after, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(after.Teams) != 1 {
+	if err != nil || !found || len(after.Teams) != 2 {
 		t.Fatalf("after routing.Load: found=%v err=%v", found, err)
 	}
 	if !after.Teams[0].SignInNeeded || after.Teams[0].Epoch != startEpoch+1 {
@@ -996,7 +998,7 @@ func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 	}
 	aliceDone := make(chan error, 1)
 	go func() {
-		_, _, cerr := cloneTestApp().commitRoutingStateLocked(config.DefaultProfile, aliceAcct, baseline, []routing.Team{target}, nil, nil, false)
+		_, _, cerr := cloneTestApp().commitRoutingStateLocked(config.DefaultProfile, aliceAcct, "", baseline, []routing.Team{target}, nil, nil, false)
 		aliceDone <- cerr
 	}()
 
@@ -1056,4 +1058,12 @@ func TestTeardownRemovesRoutingStateForAllProfiles(t *testing.T) {
 			t.Fatalf("profile %q still has routing state after teardown: found=%v err=%v state=%+v", profile, found, err, st)
 		}
 	}
+}
+
+func teamIDs(st routing.State) []string {
+	ids := make([]string, 0, len(st.Teams))
+	for _, tm := range st.Teams {
+		ids = append(ids, tm.TeamID)
+	}
+	return ids
 }

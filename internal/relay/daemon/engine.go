@@ -22,21 +22,25 @@ import (
 const PolicyRefreshInterval = time.Minute
 
 type Deps struct {
-	Version       string
-	Correlators   []shape.Correlator
-	Capturers     []shape.Capturer
-	AgentName     func(tool string) string
-	RelayTargets  func(selected []string) []string
-	Endpoint      func(cfg *config.Config, projectID string) string
-	User          func(cfg *config.Config, projectID, endpoint string) string
-	HookPolicy    func() config.Policy
-	LoadConfig    func() (*config.Config, error)
-	RefreshPolicy func(ctx context.Context, cfg *config.Config) error
-	RefreshTeam   func(ctx context.Context, cfg *config.Config, account string, t routing.Team) (routing.Refresh, error)
-	TeamUser      func(cfg *config.Config, team routing.Team, endpoint string) string
-	ActiveProfile func() string
-	LoadProfile   func(name string) (*config.Config, error)
-	Bind          func(opts *relay.Options, cfg *config.Config)
+	Version        string
+	Correlators    []shape.Correlator
+	Capturers      []shape.Capturer
+	AgentName      func(tool string) string
+	RelayTargets   func(selected []string) []string
+	Endpoint       func(cfg *config.Config, projectID string) string
+	User           func(cfg *config.Config, projectID, endpoint string) string
+	HookPolicy     func() config.Policy
+	LoadConfig     func() (*config.Config, error)
+	RefreshPolicy  func(ctx context.Context, cfg *config.Config) error
+	RefreshTeam    func(ctx context.Context, cfg *config.Config, account string, t routing.Team) (routing.Refresh, error)
+	DefaultTeam    func(ctx context.Context, cfg *config.Config, account string) (routing.Team, error)
+	LiveAccount    func(cfg *config.Config) string
+	RepairEvery    time.Duration
+	RepairDiscover time.Duration
+	TeamUser       func(cfg *config.Config, team routing.Team, endpoint string) string
+	ActiveProfile  func() string
+	LoadProfile    func(name string) (*config.Config, error)
+	Bind           func(opts *relay.Options, cfg *config.Config)
 }
 
 type Settings struct {

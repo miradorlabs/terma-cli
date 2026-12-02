@@ -12,7 +12,7 @@ import (
 )
 
 func (app *App) refresher() refresh.Refresher {
-	return refresh.Refresher{StateDir: app.stateDir, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateRouting}
+	return refresh.Refresher{StateDir: app.stateDir, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting}
 }
 
 func (app *App) refreshRelayService(ctx context.Context) (path string, changed bool, err error) {

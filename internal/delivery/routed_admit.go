@@ -129,6 +129,28 @@ func (c routeCache) load(stateDir, profile string, loader func(string, string) (
 	return pr
 }
 
+func (p *pass) assignDefault(e spool.Event, pr *profileRoute, now time.Time) (spool.Event, bool) {
+	if pr == nil {
+		p.res.Unrouted++
+		return e, false
+	}
+	if pr.state.Account != e.Account || pr.state.StateID != e.AwaitState {
+		e.AwaitState = ""
+		return e, false
+	}
+	d := pr.router.Route(locationOf(e), now)
+	switch {
+	case d.EnrollmentID != "":
+		e.Enrollment, e.AwaitState = d.EnrollmentID, ""
+		return e, true
+	case d.Outcome == routing.Hold:
+		p.res.Blocked++
+		return e, false
+	}
+	e.AwaitState = ""
+	return e, false
+}
+
 func locationOf(e spool.Event) routing.Location {
 	if e.Repository.Origin == "" {
 		return routing.Location{Kind: routing.OutsideGit}

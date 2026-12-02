@@ -37,6 +37,8 @@ func (app *App) relayDeps() daemon.Deps {
 		LoadConfig:    app.loadConfig,
 		RefreshPolicy: pols.Refresh,
 		RefreshTeam:   pols.RefreshTeam,
+		DefaultTeam:   app.relayDefaultTeam,
+		LiveAccount:   app.liveAccount,
 		TeamUser:      app.selectedTeamUser,
 		ActiveProfile: app.activeProfileName,
 		LoadProfile:   app.loadProfileConfig,

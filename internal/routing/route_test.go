@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 var now = time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC)
@@ -110,16 +111,28 @@ func TestRouteScenarios(t *testing.T) {
 		s.Deselect(enrollment(t, s, "acme-platform"))
 		expect(t, s, repo("github.com/acme/api"), Send, "personal")
 	})
-	t.Run("a narrowed personal policy", func(t *testing.T) {
+	t.Run("a repo-mode default holds what it does not list", func(t *testing.T) {
 		s := fixture(t, team("acme", "acme-platform", "github.com/acme/*"), personal("github.com/dawson/terma"))
-		expect(t, s, repo("github.com/dawson/side"), Drop, "")
+		expect(t, s, repo("github.com/dawson/side"), Hold, "")
 		expect(t, s, repo("github.com/dawson/terma"), Send, "personal")
-		expect(t, s, Location{Kind: OutsideGit}, Drop, "")
+		expect(t, s, Location{Kind: OutsideGit}, Hold, "")
+		if d := NewRouter(*s).Route(Location{Kind: OutsideGit}, now); d.Reason != ReasonNoDefault {
+			t.Fatalf("outside git with a repo-mode default = %+v, want held for a default that can take it", d)
+		}
 	})
 	t.Run("nothing ticked matches", func(t *testing.T) {
 		s := fixture(t, team("acme", "acme-platform", "github.com/acme/*"))
+		expect(t, s, repo("github.com/dawson/side"), Hold, "")
+		expect(t, s, Location{Kind: OutsideGit}, Hold, "")
+	})
+	t.Run("a server key's state drops what its project does not list", func(t *testing.T) {
+		s := fixture(t, team("acme", "acme-platform", "github.com/acme/*"))
+		s.Account = sendas.NoPersonLane
 		expect(t, s, repo("github.com/dawson/side"), Drop, "")
 		expect(t, s, Location{Kind: OutsideGit}, Drop, "")
+		if TakesUnplaced(*s) {
+			t.Fatal("a server key's state with no default takes unplaced records")
+		}
 	})
 	t.Run("an organization's collect-everything policy collects nothing", func(t *testing.T) {
 		s := fixture(t)
@@ -250,11 +263,14 @@ func TestUnknownIsHeldWhenTheDefaultProjectIsUnavailable(t *testing.T) {
 
 	noDefault := fixture(t, team("acme", "acme-platform", "github.com/acme/*"), team("clientco", "clientco-contractors", "github.com/clientco/app"))
 	expect(t, noDefault, unknown, Hold, "")
-	expect(t, noDefault, outside, Drop, "")
+	expect(t, noDefault, outside, Hold, "")
+	if !TakesUnplaced(*noDefault) {
+		t.Fatal("a person's state with no default must hold unplaced records, not drop them")
+	}
 
 	listing := fixture(t, team("acme", "acme-platform", "github.com/acme/*"), personal("github.com/me/*"))
 	expect(t, listing, unknown, Hold, "")
-	expect(t, listing, outside, Drop, "")
+	expect(t, listing, outside, Hold, "")
 	if UnknownToPersonal(*listing, now) {
 		t.Fatal("a default project that lists repositories cannot take an unknown location")
 	}

@@ -3,8 +3,10 @@ package cli
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -68,16 +70,28 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 	if org != nil && org.Name != "" {
 		orgLabel = org.Name
 	}
+	targets := []routing.Team{target}
+	if !target.Personal {
+		def, err := app.setupDefaultTeam(ctx, cfg, account, target)
+		if err != nil {
+			return config.Policy{}, "", err
+		}
+		targets = append(targets, def)
+	}
 
 	var refreshes []setupRefresh
 	if baseline.sameAccount {
-		refreshes = app.refreshExistingTeams(ctx, cfg, account, baseline.state.Teams, map[string]bool{target.TeamID: true}, nil)
+		skip := map[string]bool{}
+		for _, t := range targets {
+			skip[t.TeamID] = true
+		}
+		refreshes = app.refreshExistingTeams(ctx, cfg, account, baseline.state.Teams, skip, nil)
 	}
 	var committed routing.State
 	var accountSwitched bool
 	err = daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
 		var cerr error
-		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, baseline, []routing.Team{target}, nil, refreshes, false)
+		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, target.OrganizationID, baseline, targets, nil, refreshes, false)
 		return cerr
 	})
 	if err != nil {
@@ -132,7 +146,7 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 	var accountSwitched bool
 	err := daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
 		var cerr error
-		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, baseline, targetTeams, disc.untick, refreshes, false)
+		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, disc.org.ID, baseline, targetTeams, disc.untick, refreshes, false)
 		return cerr
 	})
 	if err != nil {
@@ -184,7 +198,7 @@ func (app *App) gateRoutingActivation() error {
 }
 
 func (app *App) loadSetupBaseline(profile, account string) setupBaseline {
-	st, found, err := routing.LoadForRebuild(app.stateDir, profile)
+	st, found, err := routing.Load(app.stateDir, profile)
 	b := setupBaseline{found: found, loadErr: err}
 	if found && err == nil {
 		b.state = st
@@ -211,6 +225,9 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 		personal := pol.Default || pol.Global() && !desktopGrant
 		if pol.Global() && !personal {
 			pol.Mode, pol.Repositories = config.ModeRepo, nil
+		}
+		if personal {
+			teamID = stubDefaultTeam
 		}
 		pol.TeamID, pol.OrganizationID, pol.AuthURL = teamID, orgID, authURL
 		return routing.Team{
@@ -241,6 +258,43 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 	}
 	target.Policy = pol
 	return target, teamName, nil
+}
+
+const stubDefaultTeam = "stub-default"
+
+var errNoDefaultProject = errors.New("your Terma account lists no default project yet: open the Terma app once, then run `terma setup` again")
+
+func (app *App) setupDefaultTeam(ctx context.Context, cfg *config.Config, account string, target routing.Team) (routing.Team, error) {
+	if config.PolicyStub() != "" {
+		pol := target.Policy
+		pol.Mode, pol.Repositories, pol.Default = config.ModeGlobal, nil, true
+		pol.TeamID, pol.DefaultProjectID = stubDefaultTeam, stubDefaultTeam
+		return routing.Team{OrganizationID: target.OrganizationID, AuthURL: target.AuthURL, TeamID: stubDefaultTeam, Personal: true, Policy: pol}, nil
+	}
+	client, err := app.newClient(cfg)
+	if err != nil {
+		return routing.Team{}, err
+	}
+	org, err := personalOrganization(ctx, client)
+	if err != nil {
+		return routing.Team{}, err
+	}
+	if org.ID != target.OrganizationID {
+		return routing.Team{}, fmt.Errorf("project %s is not in your personal workspace", target.TeamID)
+	}
+	projects, err := availableProjects(ctx, client, target.OrganizationID)
+	if err != nil {
+		return routing.Team{}, err
+	}
+	i := slices.IndexFunc(projects, func(p project) bool { return p.IsDefault })
+	if i < 0 {
+		return routing.Team{}, errNoDefaultProject
+	}
+	def := routing.Team{OrganizationID: target.OrganizationID, AuthURL: target.AuthURL, TeamID: projects[i].ID, Personal: true}
+	if def.Policy, err = app.policies().FetchTeam(ctx, cfg, account, def); err != nil {
+		return routing.Team{}, err
+	}
+	return def, nil
 }
 
 func orgEpochSnapshot(teams []routing.Team, orgID, authURL string) map[string]int64 {

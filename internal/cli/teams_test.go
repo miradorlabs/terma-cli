@@ -157,7 +157,7 @@ func TestTeamsHonorsPersistentOutputFlag(t *testing.T) {
 
 func personalProjects() map[string][]project {
 	return map[string][]project{
-		orgA().ID: append(projectsIn(orgA().ID), project{ID: teamsPersonalTeam, Name: "Default", OrganizationID: orgA().ID, IsDefault: true}),
+		orgA().ID: projectsIn(orgA().ID),
 		orgB().ID: projectsIn(orgB().ID),
 	}
 }
@@ -330,8 +330,8 @@ func TestTeamsSelectRefreshesViewWhenPolicyChangesBetweenListAndTick(t *testing.
 		t.Fatalf("teams --yes: %v\n%s\n%s", err, stdout, stderr)
 	}
 	st := loadState(t)
-	if len(st.Teams) != 1 || !slices.Equal(st.Teams[0].Policy.Repositories, []string{"github.com/acme/payments"}) {
-		t.Fatalf("ticked a stale policy: %+v\n%s", st.Teams, stdout)
+	if len(st.Teams) != 2 || !st.Teams[1].Personal || !slices.Equal(st.Teams[0].Policy.Repositories, []string{"github.com/acme/payments"}) {
+		t.Fatalf("ticked a stale policy, or left out the default: %+v\n%s", st.Teams, stdout)
 	}
 }
 
@@ -441,8 +441,8 @@ func TestTeamsCASRejectsStaleConsentAndAccountSwitch(t *testing.T) {
 			t.Fatalf("teams across background refresh failed: %v\n%s\n%s", err, stdout, stderr)
 		}
 		st := loadState(t)
-		if len(st.Teams) != 2 {
-			t.Fatalf("teams = %+v, want 2", st.Teams)
+		if len(st.Teams) != 3 {
+			t.Fatalf("teams = %+v, want 2 and the default", st.Teams)
 		}
 		tm, ok := st.Team(enrID)
 		if !ok || tm.Policy.Revision != 5 || len(tm.Policy.Repositories) != 2 {
@@ -511,7 +511,7 @@ func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 			t.Fatalf("teams --select: %v\n%s", err, out)
 		}
 		st := loadState(t)
-		if len(st.Teams) != 1 || !st.Teams[0].Policy.Wildcards || !slices.Equal(st.Teams[0].Policy.Repositories, []string{"github.com/acme/*"}) {
+		if len(st.Teams) != 2 || !st.Teams[1].Personal || !st.Teams[0].Policy.Wildcards || !slices.Equal(st.Teams[0].Policy.Repositories, []string{"github.com/acme/*"}) {
 			t.Fatalf("ticked wildcard team = %+v", st.Teams)
 		}
 		if key, err := keystore.Get(testApp.dir, acmeAPI); err != nil || key != "" {
@@ -538,8 +538,8 @@ func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 		if len(v.Overlaps) != 1 || v.Overlaps[0].Entry != "github.com/acme/api" || !strings.Contains(v.Overlaps[0].Team, "Beta") {
 			t.Fatalf("overlaps = %+v, want github.com/acme/api to Beta Core", v.Overlaps)
 		}
-		if len(v.Order) != 2 || !strings.Contains(v.Order[0], "Beta") || !strings.Contains(v.Order[1], "Acme API") {
-			t.Fatalf("order = %v, want Beta Core then Acme API", v.Order)
+		if len(v.Order) != 3 || !strings.Contains(v.Order[0], "Beta") || !strings.Contains(v.Order[1], "Acme API") || !strings.Contains(v.Order[2], "Default") {
+			t.Fatalf("order = %v, want Beta Core, Acme API, then the default", v.Order)
 		}
 		text, err := runTerma(t, "projects")
 		if err != nil || !strings.Contains(flat(text), "! Conflict 'Beta Core' and 'Acme API' list the same repository.") || !strings.Contains(text, conflictStep) || strings.Contains(text, "Routing order") {
@@ -554,7 +554,7 @@ func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 		if err != nil {
 			t.Fatalf("teams --select: %v\n%s", err, out)
 		}
-		if st := loadState(t); len(st.Teams) != 1 || st.Teams[0].Policy.Global() || len(st.Teams[0].Policy.Repositories) != 0 {
+		if st := loadState(t); len(st.Teams) != 2 || st.Teams[0].Policy.Global() || len(st.Teams[0].Policy.Repositories) != 0 || !st.Teams[1].Personal {
 			t.Fatalf("state = %+v", st.Teams)
 		}
 		if !slices.ContainsFunc(v.Warnings, func(w string) bool { return strings.Contains(w, "collects nothing until repositories are chosen") }) {
@@ -606,7 +606,7 @@ func TestTeamsDeselectAndReleaseRequiresBlockedState(t *testing.T) {
 		if _, out, err := teamsJSON(t, "--release", refused); err != nil {
 			t.Fatalf("teams --release: %v\n%s", err, out)
 		}
-		if st := loadState(t); len(st.Teams) != 1 || st.Teams[0].EnrollmentID != active {
+		if st := loadState(t); len(st.Teams) != 2 || st.Teams[0].EnrollmentID != active || !st.Teams[1].Personal {
 			t.Fatalf("teams after release = %+v", st.Teams)
 		}
 	})
@@ -673,7 +673,7 @@ func TestTeamsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 		f, _ := routedMachine(t, "alice", nil)
 		dupA := project{ID: "dddddddd-0000-4000-8000-000000000001", Name: "Platform", OrganizationID: orgA().ID}
 		dupB := project{ID: "dddddddd-0000-4000-8000-000000000002", Name: "Platform", OrganizationID: orgA().ID}
-		f.projects = map[string][]project{orgA().ID: {dupA, dupB}}
+		f.projects = map[string][]project{orgA().ID: {dupA, dupB, defaultProject()}}
 		f.policyBodies[dupA.ID] = policyBody("github.com/acme/api")
 		f.policyBodies[dupB.ID] = policyBody("github.com/beta/core")
 
@@ -684,8 +684,8 @@ func TestTeamsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 			t.Fatalf("--select by id: %v\n%s", err, out)
 		}
 		st, _, _ := routing.Load(testApp.stateDir, config.DefaultProfile)
-		if len(st.Teams) != 1 || st.Teams[0].TeamID != dupB.ID {
-			t.Fatalf("selected teams = %+v, want only %s", st.Teams, dupB.ID)
+		if !slices.Equal(teamIDs(st), []string{dupB.ID, teamsPersonalTeam}) {
+			t.Fatalf("selected teams = %+v, want only %s and the default", st.Teams, dupB.ID)
 		}
 	})
 

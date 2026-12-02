@@ -17,6 +17,7 @@ import (
 )
 
 type teamsChange struct {
+	personalOrg       string
 	untick            []routing.Team
 	released          map[string]bool
 	ticks             []*tick
@@ -49,6 +50,9 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 			if err != nil {
 				return teamsView{}, err
 			}
+			if t.Personal {
+				return teamsView{}, fmt.Errorf("%s cannot be unticked or released: %s", teamLabel(names, t), defaultAlwaysOn)
+			}
 			if state := t.StateAt(time.Now()); g.rel && state != routing.Suspended && state != routing.Refused {
 				return teamsView{}, fmt.Errorf("%s is %s, not suspended or refused: `terma projects --deselect %s` unticks it", teamLabel(names, t), strings.ReplaceAll(string(state), "_", " "), quoteArg(ref))
 			}
@@ -79,7 +83,24 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 		}
 	}
 
-	next, err := routing.Update(app.stateDir, cfg.ProfileName, st.ExpectConsent(), func(s *routing.State) error {
+	if _, ok := routing.DefaultTeam(st); !ok && st.PersonLane() && !slices.ContainsFunc(ch.ticks, func(tk *tick) bool { return tk.team.Personal }) {
+		c, err := getClient()
+		if err != nil {
+			return teamsView{}, fmt.Errorf("your default project is not selected and could not be looked up, so nothing was changed: %w", err)
+		}
+		lv := list()
+		i := slices.IndexFunc(lv.Projects, func(r teamRow) bool { return r.Default })
+		if i < 0 || lv.organizationID == "" {
+			return teamsView{}, fmt.Errorf("your default project is not selected and was not listed, so nothing was changed: %s", cmp.Or(lv.Unlisted, "run `terma setup`"))
+		}
+		tk, err := prepareTick(ctx, c, cfg.AuthURL, lv.organizationID, lv.Projects[i])
+		if err != nil {
+			return teamsView{}, err
+		}
+		ch.ticks = append(ch.ticks, tk)
+	}
+	ch.personalOrg = v.organizationID
+	next, err := routing.UpdateSelection(app.stateDir, cfg.ProfileName, st.ExpectConsent(), func(s *routing.State) error {
 		return ch.write(s, time.Now())
 	})
 	if err != nil {
@@ -129,7 +150,12 @@ func (ch *teamsChange) write(s *routing.State, now time.Time) error {
 	}
 	for _, tk := range ch.ticks {
 		var err error
-		if tk.enrollment, err = s.Select(tk.team); err != nil {
+		if tk.team.Personal {
+			tk.enrollment, _, err = s.EnsureDefault(ch.personalOrg, tk.team.AuthURL, tk.team)
+		} else {
+			tk.enrollment, err = s.Select(tk.team)
+		}
+		if err != nil {
 			return err
 		}
 	}

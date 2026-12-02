@@ -94,7 +94,7 @@ func (app *App) migrateServerKeyProfile(name string) (string, bool, error) {
 	if _, found, err := routing.Load(app.stateDir, name); found || err != nil {
 		return "", false, nil
 	}
-	st, err := routing.Create(app.stateDir, name, sendas.NoPersonLane, func(s *routing.State) error {
+	st, err := routing.CreateSelection(app.stateDir, name, sendas.NoPersonLane, func(s *routing.State) error {
 		if now, ok := app.serverKeyTeam(name); !ok || now.TeamID != target.TeamID || now.OrganizationID != target.OrganizationID || now.AuthURL != target.AuthURL {
 			return errServerKeyProfileMoved
 		}

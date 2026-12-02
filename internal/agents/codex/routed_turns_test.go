@@ -116,8 +116,11 @@ func TestCodexPerTurnRouting(t *testing.T) {
 			byText[text] = ev
 		}
 	}
-	if len(byText) != 2 {
-		t.Fatalf("spooled replies = %v; want exactly 2 (repoA and repoB, not uncollected)", byText)
+	if len(byText) != 3 {
+		t.Fatalf("spooled replies = %v; want 3: repoA and repoB, and the uncollected one awaiting the default project", byText)
+	}
+	if u := byText["reply in uncollected"]; u.Enrollment != "" || u.AwaitState == "" {
+		t.Fatalf("uncollected turn event = %+v; want it to await the default project, not join another project", u)
 	}
 	if byText["reply in A"].Enrollment != enrollments["orgA"] {
 		t.Fatalf("turn A event = %+v; want enrollment %q", byText["reply in A"], enrollments["orgA"])

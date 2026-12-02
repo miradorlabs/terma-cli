@@ -19,15 +19,22 @@ const RefusedRecheck = 24 * time.Hour
 func BindTeams(d Deps, cfg *config.Config, opts *relay.Options) (worker func(context.Context), onRelay func(*relay.Relay)) {
 	teams := d.Teams(cfg)
 	var activeRelay atomic.Pointer[relay.Relay]
-	ref := d.TeamRefresher(func(enrollments ...string) {
+	changed := func(enrollments ...string) {
 		teams.Invalidate()
 		if r := activeRelay.Load(); r != nil {
 			r.OnStateChange(enrollments...)
 		}
-	})
+	}
+	ref := d.TeamRefresher(changed)
 	opts.Router = teams
 	opts.NudgeRefresh = ref.Nudge
-	return ref.Run, func(r *relay.Relay) { activeRelay.Store(r) }
+	run := func(ctx context.Context) {
+		var wg sync.WaitGroup
+		wg.Go(func() { d.RepairDefaults(ctx, changed) })
+		ref.Run(ctx)
+		wg.Wait()
+	}
+	return run, func(r *relay.Relay) { activeRelay.Store(r) }
 }
 
 func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresher {

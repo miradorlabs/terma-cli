@@ -35,6 +35,17 @@ func (p *pass) routed(ctx context.Context, events []spool.Event) ([]spool.Event,
 			held = append(held, e)
 			continue
 		}
+		if e.Enrollment == "" && e.AwaitState != "" && e.Profile != "" {
+			var assigned bool
+			if e, assigned = p.assignDefault(e, b.profile(e.Profile), now); !assigned {
+				if e.AwaitState != "" {
+					held = append(held, e)
+				} else {
+					noDest = append(noDest, e)
+				}
+				continue
+			}
+		}
 		if e.Enrollment == "" || e.Profile == "" {
 			noDest = append(noDest, e)
 			continue

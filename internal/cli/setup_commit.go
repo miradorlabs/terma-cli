@@ -22,9 +22,6 @@ func (app *App) verifyActiveLane(account string) error {
 
 func (app *App) checkSetupBaseline(profile, account string, b setupBaseline, singleTeamOnly bool) error {
 	existing, found, loadErr := routing.Load(app.stateDir, profile)
-	if errors.Is(loadErr, routing.ErrRebuild) && b.expectPrev != nil {
-		return nil
-	}
 	if loadErr != nil {
 		if b.loadErr != nil {
 			return nil
@@ -49,7 +46,17 @@ func (app *App) checkSetupBaseline(profile, account string, b setupBaseline, sin
 	return nil
 }
 
-func (app *App) commitRoutingStateLocked(profile, account string, b setupBaseline, targets []routing.Team, untick map[string]bool, refreshes []setupRefresh, singleTeamOnly bool) (routing.State, bool, error) {
+func (app *App) commitRoutingStateLocked(profile, account, personalOrg string, b setupBaseline, targets []routing.Team, untick map[string]bool, refreshes []setupRefresh, singleTeamOnly bool) (routing.State, bool, error) {
+	targets = slices.Clone(targets)
+	slices.SortStableFunc(targets, func(a, b routing.Team) int {
+		switch {
+		case a.Personal == b.Personal:
+			return 0
+		case a.Personal:
+			return 1
+		}
+		return -1
+	})
 	now := time.Now().UTC()
 	pre := make([]preFetchEntry, len(targets))
 	for i, target := range targets {
@@ -61,6 +68,12 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			return err
 		}
 		for _, target := range targets {
+			if target.Personal {
+				if _, _, err := s.EnsureDefault(personalOrg, target.AuthURL, target); err != nil {
+					return err
+				}
+				continue
+			}
 			if _, err := s.Select(target); err != nil {
 				return err
 			}
@@ -73,17 +86,11 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 		}
 		existing, found, loadErr := routing.Load(app.stateDir, profile)
 		switch {
-		case errors.Is(loadErr, routing.ErrRebuild):
-			if b.expectPrev == nil {
-				return routing.State{}, false, loadErr
-			}
-			st, err := routing.Replace(app.stateDir, profile, b.expectPrev, account, applyFresh)
-			return st, b.state.Account != account, err
 		case loadErr != nil:
 			if b.loadErr == nil {
 				return routing.State{}, false, loadErr
 			}
-			st, err := routing.ReplaceCorrupt(app.stateDir, profile, account, applyFresh)
+			st, err := routing.ReplaceCorruptSelection(app.stateDir, profile, account, applyFresh)
 			if errors.Is(err, routing.ErrStateExists) || errors.Is(err, routing.ErrNoState) {
 				continue
 			}
@@ -92,7 +99,7 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			if b.found && b.loadErr == nil && b.sameAccount {
 				return routing.State{}, false, routing.ErrNoState
 			}
-			st, err := routing.Create(app.stateDir, profile, account, applyFresh)
+			st, err := routing.CreateSelection(app.stateDir, profile, account, applyFresh)
 			if errors.Is(err, routing.ErrStateExists) {
 				continue
 			}
@@ -101,14 +108,14 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			if b.expectPrev == nil || existing.Account != b.expectPrev.Account || existing.StateID != b.expectPrev.StateID {
 				return routing.State{}, false, fmt.Errorf("%w: on disk %s, expected %s", routing.ErrAccountMismatch, existing.Account, account)
 			}
-			st, err := routing.Replace(app.stateDir, profile, b.expectPrev, account, applyFresh)
+			st, err := routing.ReplaceSelection(app.stateDir, profile, b.expectPrev, account, applyFresh)
 			return st, true, err
 		case singleTeamOnly && len(targets) == 1 && !sameSingleTeam(existing, targets[0]):
 			if b.expectPrev == nil || existing.StateID != b.expectPrev.StateID {
 				return routing.State{}, false, routing.ErrStaleGeneration
 			}
 			expectPrev := existing.Expect()
-			st, err := routing.Replace(app.stateDir, profile, &expectPrev, account, applyFresh)
+			st, err := routing.ReplaceSelection(app.stateDir, profile, &expectPrev, account, applyFresh)
 			if errors.Is(err, routing.ErrStaleGeneration) {
 				continue
 			}
@@ -117,17 +124,17 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			if singleTeamOnly && (b.expectPrev == nil || existing.StateID != b.expectPrev.StateID) {
 				return routing.State{}, false, routing.ErrStaleGeneration
 			}
-			st, err := routing.Update(app.stateDir, profile, existing.ExpectConsent(), func(s *routing.State) error {
+			st, err := routing.UpdateSelection(app.stateDir, profile, existing.ExpectConsent(), func(s *routing.State) error {
 				if err := app.verifyActiveLane(account); err != nil {
 					return err
 				}
 				for i, target := range targets {
-					if err := upsertTeam(s, target, pre[i].enrID, pre[i].epoch, pre[i].hadPre, now); err != nil {
+					if err := placeTarget(s, personalOrg, target, pre[i], now); err != nil {
 						return err
 					}
 				}
 				for _, t := range slices.Clone(s.Teams) {
-					if untick[t.TeamID] {
+					if untick[t.TeamID] && !t.Personal {
 						s.Deselect(t.EnrollmentID)
 					}
 				}
@@ -162,6 +169,9 @@ func sameSingleTeam(st routing.State, target routing.Team) bool {
 
 func upsertTeam(s *routing.State, target routing.Team, preEnrID string, preEpoch int64, hadPre bool, now time.Time) error {
 	for _, cur := range s.Teams {
+		if cur.TeamID == target.TeamID && cur.Personal != target.Personal {
+			return fmt.Errorf("project %s changed whether it is your default project: run `terma teardown` and then `terma setup`", target.TeamID)
+		}
 		if cur.TeamID == target.TeamID {
 			if cur.OrganizationID == target.OrganizationID && cur.AuthURL == target.AuthURL && cur.Personal == target.Personal {
 				if !hadPre || cur.EnrollmentID != preEnrID {
@@ -180,14 +190,17 @@ func upsertTeam(s *routing.State, target routing.Team, preEnrID string, preEpoch
 			break
 		}
 	}
-	if target.Personal {
-		for _, cur := range s.Teams {
-			if cur.Personal {
-				s.Deselect(cur.EnrollmentID)
-				break
-			}
-		}
-	}
 	_, err := s.Select(target)
+	return err
+}
+
+func placeTarget(s *routing.State, personalOrg string, target routing.Team, pre preFetchEntry, now time.Time) error {
+	if !target.Personal {
+		return upsertTeam(s, target, pre.enrID, pre.epoch, pre.hadPre, now)
+	}
+	if cur, ok := routing.DefaultTeam(*s); ok && cur.TeamID == target.TeamID && cur.OrganizationID == target.OrganizationID && cur.AuthURL == target.AuthURL {
+		return upsertTeam(s, target, pre.enrID, pre.epoch, pre.hadPre, now)
+	}
+	_, _, err := s.EnsureDefault(personalOrg, target.AuthURL, target)
 	return err
 }

@@ -70,7 +70,7 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, team *string, insecure
 				return err
 			}
 			var cerr error
-			committed, switched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, sendas.NoPersonLane, baseline, []routing.Team{target}, nil, nil, true)
+			committed, switched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, sendas.NoPersonLane, "", baseline, []routing.Team{target}, nil, nil, true)
 			return cerr
 		})
 		if err != nil {

@@ -16,7 +16,10 @@ func pickerDetail(description, note string) string {
 	return strings.TrimSpace(strings.Join(strings.Fields(description), " ") + note)
 }
 
-const defaultDetail = "Collects every session no other project lists, including sessions outside git."
+const (
+	defaultDetail   = "Collects every session no other project lists, including sessions outside git."
+	defaultAlwaysOn = "your default project always stays selected"
+)
 
 const teamPickerTitle = "Where do you want to send your session data?"
 
@@ -31,6 +34,9 @@ func teamsForm(v teamsView) (*prompt.Form, []int) {
 		item := prompt.Item{Label: cmp.Or(t.Name, t.ID), Detail: pickerDetail(t.Description, teamStateNote(t)), Kind: prompt.Check, Selected: t.Selected}
 		if t.Default {
 			item.Detail = pickerDetail(cmp.Or(t.Description, defaultDetail), teamStateNote(t))
+			if t.Selected {
+				item.Disabled, item.Reason = true, defaultAlwaysOn
+			}
 		}
 		if t.Unreadable != "" && !t.Selected {
 			item.Disabled, item.Reason = true, t.Unreadable

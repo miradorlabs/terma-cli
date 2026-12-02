@@ -161,8 +161,8 @@ func TestSetupWarnsWhenTheTeamListsNoRepositories(t *testing.T) {
 
 func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 	gateway := newFakeAuth(t)
-	gateway.projects = map[string][]project{orgA().ID: {{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID}}}
-	gateway.policyBody = `{}`
+	gateway.projects = map[string][]project{orgA().ID: {{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID, IsDefault: true}}}
+	gateway.policyBodies = map[string]string{betaCore: `{"is_default":true}`}
 	authSandbox(t, gateway)
 	sandboxMachine(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
@@ -195,8 +195,8 @@ func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 
 func TestSetupReadsAWildcardPolicy(t *testing.T) {
 	gateway := newFakeAuth(t)
-	gateway.projects = map[string][]project{orgA().ID: {{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID}}}
-	gateway.policyBody = `{"policy":{"version":"2.0","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"per_repository":{"repositories":["github.com/Acme/*","github.com/other/api"]}}},"revision":4,"updated_at":"2026-11-19T00:00:00Z"}`
+	gateway.projects = map[string][]project{orgA().ID: {{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID, IsDefault: true}}}
+	gateway.policyBodies = map[string]string{betaCore: `{"is_default":true,"policy":{"version":"2.0","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"per_repository":{"repositories":["github.com/Acme/*","github.com/other/api"]}}},"revision":4,"updated_at":"2026-11-19T00:00:00Z"}`}
 	authSandbox(t, gateway)
 	sandboxMachine(t)
 	t.Setenv("CODEX_HOME", t.TempDir())

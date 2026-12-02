@@ -39,6 +39,7 @@ const (
 	ReasonBlocked           Reason = "blocked"
 	ReasonUnknown           Reason = "unknown"
 	ReasonNoMatch           Reason = "no_match"
+	ReasonNoDefault         Reason = "no_default"
 )
 
 type Decision struct {
@@ -150,16 +151,20 @@ func newer(a, b config.Policy) bool {
 }
 
 func (r *Router) personal(repo string, now time.Time) Decision {
+	none := Decision{Outcome: Drop, Reason: ReasonNoMatch}
+	if r.s.PersonLane() {
+		none = Decision{Outcome: Hold, Reason: ReasonNoDefault}
+	}
 	p, ok := r.s.defaultTeam()
 	if !ok {
-		return Decision{Outcome: Drop, Reason: ReasonNoMatch}
+		return none
 	}
 	last := len(r.s.Teams) - 1
 	d := Decision{Outcome: Send, EnrollmentID: p.EnrollmentID, Reason: ReasonPersonal}
 	if !p.collectsEverything() {
 		e, ok := r.match(last, repo)
 		if repo == "" || !ok {
-			return Decision{Outcome: Drop, Reason: ReasonNoMatch}
+			return none
 		}
 		d.Entry = e.Raw
 	}
@@ -171,9 +176,9 @@ func (r *Router) personal(repo string, now time.Time) Decision {
 
 func UnknownToPersonal(s State, now time.Time) bool { return s.unknownToPersonal(now) }
 
-func DefaultTakesUnknown(s State) bool {
+func TakesUnplaced(s State) bool {
 	_, ok := s.unknownTarget()
-	return ok
+	return ok || s.PersonLane()
 }
 
 func (s State) defaultTeam() (Team, bool) {

@@ -296,8 +296,7 @@ func TestPersonalWorkspaceSingleTokenEndToEnd(t *testing.T) {
 	var acmeRevoked atomic.Bool
 	f.projects = map[string][]project{
 		orgA().ID: append(projectsIn(orgA().ID),
-			project{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID},
-			project{ID: teamsPersonalTeam, Name: "Default", OrganizationID: orgA().ID, IsDefault: true}),
+			project{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID}),
 		orgB().ID: projectsIn(orgB().ID),
 	}
 	f.policyBodies = map[string]string{
@@ -328,7 +327,7 @@ func TestPersonalWorkspaceSingleTokenEndToEnd(t *testing.T) {
 		"--project", acmeAPI, "--harness", "claude"); err != nil {
 		t.Fatalf("alice setup: %v\nstdout:\n%s\nstderr:\n%s", err, stdout, stderr)
 	}
-	if out, err := runTerma(t, "projects", "--select", "Acme Web", "--select", "Beta Core", "--select", "Default"); err != nil {
+	if out, err := runTerma(t, "projects", "--select", "Acme Web", "--select", "Beta Core"); err != nil {
 		t.Fatalf("teams --select: %v\n%s", err, out)
 	}
 	if f.exchanges.Load() != 1 {
@@ -486,7 +485,7 @@ func TestPersonalWorkspaceSingleTokenEndToEnd(t *testing.T) {
 	}
 	bobAcct := auth.AccountKey(f.srv.URL, bobID)
 	bobSt, ok, err := routing.Load(stateDir, config.DefaultProfile)
-	if err != nil || !ok || bobSt.Account != bobAcct || len(bobSt.Teams) != 1 || bobSt.Teams[0].TeamID != betaCore {
+	if err != nil || !ok || bobSt.Account != bobAcct || !slices.Equal(teamIDs(bobSt), []string{betaCore, teamsPersonalTeam}) {
 		t.Fatalf("bob routing.State = %+v (ok=%v, err=%v)", bobSt, ok, err)
 	}
 	if revoked := f.revokedTokens(); len(revoked) == 0 {
@@ -500,7 +499,7 @@ func TestPersonalWorkspaceSingleTokenEndToEnd(t *testing.T) {
 	if out, err := runTerma(t, "route", "explain", betaRepo); err != nil || !strings.Contains(out, "Goes to:   Beta Core") {
 		t.Fatalf("bob route explain beta (%v):\n%s", err, out)
 	}
-	if out, err := runTerma(t, "route", "explain", acmeRepo); err != nil || !strings.Contains(out, "nothing leaves this machine") {
+	if out, err := runTerma(t, "route", "explain", acmeRepo); err != nil || !strings.Contains(out, "Goes to:   Default") {
 		t.Fatalf("bob route explain acme (%v):\n%s", err, out)
 	}
 	if _, err := routing.Replace(stateDir, config.DefaultProfile, nil, aliceAcct, func(s *routing.State) error {

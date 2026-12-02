@@ -61,7 +61,12 @@ func defaultProject() project {
 
 func workspace(extra ...project) map[string][]project {
 	in := append(projectsIn(orgA().ID), project{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID})
-	return map[string][]project{orgA().ID: append(in, extra...)}
+	for _, p := range extra {
+		if !slices.ContainsFunc(in, func(have project) bool { return have.ID == p.ID }) {
+			in = append(in, p)
+		}
+	}
+	return map[string][]project{orgA().ID: in}
 }
 
 func setupMachine(t *testing.T, gateway *fakeAuth) {
@@ -140,8 +145,8 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 	if !slices.Equal(events, want) {
 		t.Fatalf("events = %v\nwant   = %v", events, want)
 	}
-	if got := enrolledTeams(t); !slices.Equal(got, []string{acmeWeb, betaTeam}) {
-		t.Fatalf("enrolled %v, want Acme Web and Beta Core", got)
+	if got := enrolledTeams(t); !slices.Equal(got, []string{acmeWeb, betaTeam, teamsPersonalTeam}) {
+		t.Fatalf("enrolled %v, want Acme Web and Beta Core, with the default kept", got)
 	}
 	if strings.Contains(out, "Conflict") || strings.Contains(out, "Routing order") {
 		t.Errorf("unexpected conflict for disjoint policies:\n%s", out)
@@ -306,7 +311,7 @@ func TestSetupRerunKeepsTeamChoices(t *testing.T) {
 	}
 }
 
-func TestSetupPickerOffersTheDefaultProjectAndKeepsItUnticked(t *testing.T) {
+func TestSetupPickerKeepsTheDefaultProjectSelected(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.projects = map[string][]project{orgA().ID: {projectsIn(orgA().ID)[0], defaultProject()}}
 	acmeWeb := projectsIn(orgA().ID)[0].ID
@@ -329,11 +334,11 @@ func TestSetupPickerOffersTheDefaultProjectAndKeepsItUnticked(t *testing.T) {
 	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	if !slices.ContainsFunc(offered, func(it prompt.Item) bool { return it.Label == "Default" && it.Selected }) {
-		t.Fatalf("first setup offered %+v, want the default project ticked among the projects", offered)
+	if !slices.ContainsFunc(offered, func(it prompt.Item) bool { return it.Label == "Default" && it.Selected && it.Disabled }) {
+		t.Fatalf("first setup offered %+v, want the default project ticked and fixed", offered)
 	}
-	if got := enrolledTeams(t); !slices.Equal(got, []string{acmeWeb}) {
-		t.Fatalf("enrolled %v, want Acme Web alone", got)
+	if got := enrolledTeams(t); !slices.Equal(got, []string{acmeWeb, teamsPersonalTeam}) {
+		t.Fatalf("enrolled %v, want Acme Web and the default, which cannot be unticked", got)
 	}
 	testApp.runForm = func(form *prompt.Form) ([]prompt.Item, error) {
 		if form.Title == teamPickerTitle {
@@ -344,11 +349,11 @@ func TestSetupPickerOffersTheDefaultProjectAndKeepsItUnticked(t *testing.T) {
 	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
 		t.Fatalf("re-run: %v\n%s", err, out)
 	}
-	if !slices.ContainsFunc(offered, func(it prompt.Item) bool { return it.Label == "Default" && !it.Selected }) {
-		t.Fatalf("re-run offered %+v, want the default project unticked", offered)
+	if !slices.ContainsFunc(offered, func(it prompt.Item) bool { return it.Label == "Default" && it.Selected && it.Disabled }) {
+		t.Fatalf("re-run offered %+v, want the default project ticked and fixed", offered)
 	}
-	if got := enrolledTeams(t); !slices.Equal(got, []string{acmeWeb}) {
-		t.Fatalf("re-run enrolled %v, want Acme Web alone", got)
+	if got := enrolledTeams(t); !slices.Equal(got, []string{acmeWeb, teamsPersonalTeam}) {
+		t.Fatalf("re-run enrolled %v, want Acme Web and the default", got)
 	}
 }
 

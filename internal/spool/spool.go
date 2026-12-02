@@ -29,6 +29,7 @@ type Event struct {
 	NoPerson   bool              `json:"no_person,omitempty"`
 	Profile    string            `json:"profile,omitempty"`
 	Enrollment string            `json:"enrollment,omitempty"`
+	AwaitState string            `json:"await_default_state,omitempty"`
 	Attrs      map[string]any    `json:"attrs,omitempty"`
 }
 
