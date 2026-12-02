@@ -348,10 +348,17 @@ func TestAntigravityHistoryLinksChildToPresentParent(t *testing.T) {
 			g.fixture(histA, "transcript_subagent_parent.jsonl")
 			g.fixture(histB, "transcript_subagent_child.jsonl")
 			g.summary(histB, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}, parentID: tc.parent, agentName: "research"})
-			opts.ParentPresent = tc.present
+			asked := ""
+			opts.ParentPresent = nil
+			if present := tc.present; present != nil {
+				opts.ParentPresent = func(id string) bool { asked = id; return present(id) }
+			}
 			start := named(g.replayed(histB, opts), semconv.TermaSessionStartEvent)[0]
-			if got := start.str(semconv.TermaSessionParentIDKey) != ""; got != tc.want {
-				t.Errorf("linked = %v, want %v", got, tc.want)
+			if got, want := start.str(semconv.TermaSessionParentIDKey), map[bool]string{true: histA}[tc.want]; got != want {
+				t.Errorf("parent = %q, want %q", got, want)
+			}
+			if want := map[bool]string{true: histA}[tc.present != nil && tc.parent == histA]; asked != want {
+				t.Errorf("asked about %q, want %q", asked, want)
 			}
 			if got := start.str(semconv.GenAIAgentNameKey) == "research"; got != tc.want {
 				t.Errorf("agent name = %q", start.str(semconv.GenAIAgentNameKey))
