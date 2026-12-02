@@ -48,6 +48,9 @@ func TestNewBuilds(t *testing.T) {
 		index   []map[string]any
 		down    bool
 		env     []string
+		extra   []string
+		builds  map[string]string
+		pkgs    map[string][]string
 		want    string
 	}{
 		{name: "never published: the newest release alone", want: "claude=1.0.5"},
@@ -79,6 +82,18 @@ func TestNewBuilds(t *testing.T) {
 		{name: "a desktop app's newest published", harness: "claude-desktop", index: whole("1.2.0")},
 		{name: "a desktop app's partial newest, attempted long ago", harness: "claude-desktop",
 			index: []map[string]any{partial("1.2.0", stamp(7))}, want: "claude-desktop=1.2.0"},
+		{name: "a release whose Mac build is not on the registry yet waits", index: afterFour(published("1.0.4")),
+			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{macBuild: {"1.0.4"}, linuxBuild: {"1.0.5"}}},
+		{name: "a release whose capture platforms' builds are out is captured", index: whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"),
+			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{macBuild: {"1.0.5"}, linuxBuild: {"1.0.5"}}, want: "claude=1.0.5"},
+		{name: "a platform build's registry that cannot be read waits", index: whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"),
+			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{linuxBuild: {"1.0.5"}}},
+		{name: "a release whose aliased Linux build is not out waits", index: whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"),
+			extra: []string{"1.0.5-darwin-arm64"}, builds: aliasedBuilds("1.0.5")},
+		{name: "a release whose aliased builds are out is captured", index: whole("1.0.1", "1.0.2", "1.0.3", "1.0.4"),
+			extra: []string{"1.0.5-darwin-arm64", "1.0.5-linux-x64"}, builds: aliasedBuilds("1.0.5"), want: "claude=1.0.5"},
+		{name: "a waiting release does not hold back an older one", index: whole("1.0.1", "1.0.2", "1.0.4"),
+			builds: platformBuilds("1.0.5"), pkgs: map[string][]string{macBuild: {"1.0.3"}, linuxBuild: {"1.0.3"}}, want: "claude=1.0.3"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			harness := c.harness
@@ -89,10 +104,24 @@ func TestNewBuilds(t *testing.T) {
 				switch r.URL.Path {
 				case "/registry/@anthropic-ai/claude-code":
 					versions := map[string]any{}
-					for _, v := range releases {
+					for _, v := range append(slices.Clone(releases), c.extra...) {
 						versions[v] = map[string]any{}
 					}
+					if c.builds != nil {
+						versions["1.0.5"] = map[string]any{"optionalDependencies": c.builds}
+					}
 					_ = json.NewEncoder(w).Encode(map[string]any{"versions": versions, "dist-tags": map[string]string{"latest": "1.0.5"}})
+				case "/registry/" + macBuild, "/registry/" + linuxBuild:
+					out, ok := c.pkgs[strings.TrimPrefix(r.URL.Path, "/registry/")]
+					if !ok {
+						http.Error(w, "down", http.StatusInternalServerError)
+						return
+					}
+					versions := map[string]any{}
+					for _, v := range out {
+						versions[v] = map[string]any{}
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"versions": versions})
 				case "/feeds/claude-desktop":
 					_ = json.NewEncoder(w).Encode(map[string]any{"releases": []any{
 						map[string]any{"updateTo": map[string]string{"version": "1.1.0"}},
@@ -124,6 +153,23 @@ func TestNewBuilds(t *testing.T) {
 			}
 		})
 	}
+}
+
+const (
+	macBuild   = "@anthropic-ai/claude-code-darwin-arm64"
+	linuxBuild = "@anthropic-ai/claude-code-linux-x64"
+)
+
+func platformBuilds(version string) map[string]string {
+	return map[string]string{macBuild: version, linuxBuild: version, "@anthropic-ai/claude-code-win32-x64": version}
+}
+
+func aliasedBuilds(version string) map[string]string {
+	out := map[string]string{}
+	for _, p := range []string{"darwin-arm64", "linux-x64", "win32-x64"} {
+		out["@anthropic-ai/claude-code-"+p] = "npm:@anthropic-ai/claude-code@" + version + "-" + p
+	}
+	return out
 }
 
 func TestCaptureArgs(t *testing.T) {

@@ -3,7 +3,6 @@ package e2e
 import (
 	"archive/tar"
 	"compress/gzip"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -448,25 +446,4 @@ func CheckPathName(kind, name string) error {
 		return fmt.Errorf("refusing %s %q to name a file: want a letter or digit, then letters, digits and . + _ -, and no \"..\"", kind, name)
 	}
 	return nil
-}
-
-func ensureNpmBuild(harness, pkg, bin string, env ...string) func(version string) (string, error) {
-	return func(version string) (string, error) {
-		if err := CheckPathName(harness+" version", version); err != nil {
-			return "", err
-		}
-		dir := filepath.Join(versionsDir(), harness, version)
-		path := filepath.Join(dir, "node_modules", ".bin", bin)
-		if _, err := os.Stat(path); err == nil {
-			return abs(path), nil
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "npm", "install", "--silent", "--no-audit", "--no-fund", "--prefix", dir, pkg+"@"+version)
-		cmd.Env = append(installEnv(), env...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return "", fmt.Errorf("npm install %s@%s: %v\n%s", pkg, version, err, out)
-		}
-		return abs(path), nil
-	}
 }

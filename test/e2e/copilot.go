@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,10 +14,12 @@ import (
 	"testing"
 )
 
+const copilotPackage = "@github/copilot"
+
 func CopilotBinaries(t *testing.T) []Binary {
 	t.Helper()
 	spec := cmp.Or(os.Getenv("TERMA_E2E_COPILOT_VERSIONS"), "last1")
-	return resolve(t, "copilot", spec, func() ([]string, error) { return npmReleases("@github/copilot") }, ensureCopilot)
+	return resolve(t, "copilot", spec, func() ([]string, error) { return npmReleases(copilotPackage) }, ensureNpmBuild("copilot", copilotPackage, "copilot"))
 }
 
 func forEachCopilot(t *testing.T, run func(t *testing.T, b Binary)) {
@@ -36,22 +37,6 @@ func forEachCopilot(t *testing.T, run func(t *testing.T, b Binary)) {
 	for _, b := range builds {
 		t.Run(b.Label(), func(t *testing.T) { scenarioOfBuild(t, b); run(t, b) })
 	}
-}
-
-func ensureCopilot(version string) (string, error) {
-	dir := filepath.Join(versionsDir(), "copilot", version)
-	bin := filepath.Join(dir, "node_modules", ".bin", "copilot")
-	if _, err := os.Stat(bin); err == nil {
-		return abs(bin), nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "npm", "install", "--silent", "--no-audit", "--no-fund", "--prefix", dir, "@github/copilot@"+version)
-	cmd.Env = installEnv()
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("npm install @github/copilot@%s: %v\n%s", version, err, out)
-	}
-	return abs(bin), nil
 }
 
 func (sb *Sandbox) UseCopilot(b Binary) {

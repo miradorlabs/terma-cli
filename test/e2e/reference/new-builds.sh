@@ -107,6 +107,59 @@ retry() {
 		| .version' --args "$@" <<<"$index"
 }
 
+capture_platforms=${TERMA_REFERENCE_PLATFORMS:-darwin-arm64 linux-x64}
+
+registry_has() {
+	local name=$1 version=$2 file
+	file="$vsort_dir/versions-${name//\//_}"
+	if ! [ -f "$file" ]; then
+		if ! curl -fsSL --max-time 30 -H "Accept: application/vnd.npm.install-v1+json" "$registry/${name//\//%2F}" |
+			jq -r '.versions | keys[]' >"$file.part"; then
+			echo "::warning::could not read $name's releases" >&2
+			rm -f "$file.part"
+			return 1
+		fi
+		mv "$file.part" "$file"
+	fi
+	grep -qxF "$version" "$file"
+}
+
+platform_builds_out() {
+	local version=$1 name spec target wanted
+	while IFS=$'\t' read -r name spec; do
+		[ -n "$name" ] || continue
+		target=$name
+		wanted=$spec
+		if [[ $spec == npm:* ]]; then
+			target=${spec#npm:}
+			target=${target%@*}
+			wanted=${spec##*@}
+		fi
+		[[ $wanted =~ ^[0-9][0-9A-Za-z.+_-]*$ ]] || continue
+		if [ "$target" = "$pkg" ]; then
+			jq -e --arg v "$wanted" '.versions | has($v)' <<<"$doc" >/dev/null || return 1
+		else
+			registry_has "$target" "$wanted" || return 1
+		fi
+	done < <(jq -r --arg v "$version" --arg platforms "$capture_platforms" '
+		($platforms | split(" ") | map(select(. != ""))) as $p
+		| .versions[$v].optionalDependencies // {} | to_entries[]
+		| select(.key as $k | $p | any(. as $x | $k | endswith("-" + $x)))
+		| "\(.key)\t\(.value)"' <<<"$doc")
+}
+
+published_whole() {
+	local version
+	while IFS= read -r version; do
+		[ -n "$version" ] || continue
+		if platform_builds_out "$version"; then
+			echo "$version"
+		else
+			echo "::notice::$pkg $version: a build for $capture_platforms is not on the registry yet" >&2
+		fi
+	done
+}
+
 for entry in "${harnesses[@]}"; do
 	read -r harness pkg mode <<<"$entry"
 	watched "$harness" || continue
@@ -139,6 +192,7 @@ for entry in "${harnesses[@]}"; do
 			retry $(tail -n "$max" <<<"$published")
 		} | vsort -u)
 	fi
+	todo=$(published_whole <<<"$todo")
 	[ -n "$todo" ] || continue
 	echo "$harness=$(paste -sd, - <<<"$todo")"
 done
