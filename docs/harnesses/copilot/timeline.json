@@ -3,6 +3,796 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.119",
+      "previous": "1.0.118",
+      "changes": [
+        {
+          "id": "behavior.tool_output",
+          "category": "behavior",
+          "op": "removed",
+          "title": "Behaviour: tool_output removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "hooks.source",
+          "category": "hooks",
+          "op": "changed",
+          "title": "Hook events read from: binary → seed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "hooks.supported.notification",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: notification",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "hooks.supported.permissionRequest",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: permissionRequest",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "hooks.supported.postToolUseFailure",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: postToolUseFailure",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "hooks.supported.preCompact",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: preCompact",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "hooks.supported.preMcpToolCall",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: preMcpToolCall",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "hooks.supported.subagentStart",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: subagentStart",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "hooks.supported.userPromptTransformed",
+          "category": "hooks",
+          "op": "removed",
+          "title": "Hook event no longer supported: userPromptTransformed",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "cli.commands.copilot.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `copilot` changed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.options",
+          "category": "cli",
+          "op": "removed",
+          "title": "cli.commands.copilot.options removed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot.usage",
+          "category": "cli",
+          "op": "removed",
+          "title": "Usage of `copilot` removed",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot app",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot app`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot completion",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot completion`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot config",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot config`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot init",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot init`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot instruction",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot instruction`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot instruction list",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot instruction list`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot login",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot login`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot lsp",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot lsp`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot lsp list",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot lsp list`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot mcp",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot mcp`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot mcp add",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot mcp add`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot mcp disable",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot mcp disable`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot mcp enable",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot mcp enable`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot mcp get",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot mcp get`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot mcp list",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot mcp list`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot mcp remove",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot mcp remove`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot memories",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot memories`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot memories import",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot memories import`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot plugin",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot plugin`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot plugin disable",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot plugin disable`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot plugin enable",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot plugin enable`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot plugin install",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot plugin install`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot plugin list",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot plugin list`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot plugin marketplace",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot plugin marketplace`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot plugin uninstall",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot plugin uninstall`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot plugin update",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot plugin update`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot sandbox",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot sandbox`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot sandbox ca",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot sandbox ca`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot sessions",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot sessions`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot sessions import",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot sessions import`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot skill",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot skill`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot skill add",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot skill add`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot skill disable",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot skill disable`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot skill enable",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot skill enable`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot skill list",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot skill list`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot skill remove",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot skill remove`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot update",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot update`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot version",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot version`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot workflow",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot workflow`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.copilot workflow run",
+          "category": "cli",
+          "op": "removed",
+          "title": "Command removed: `copilot workflow run`",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+149 −16454 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.app --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `app --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.app -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `app -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.completion --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `completion --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.completion -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `completion -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.config --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `config --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.config -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `config -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.help environment",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `help environment` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.help providers",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `help providers` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.init --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `init --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.init -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `init -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.instruction --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `instruction --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.instruction -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `instruction -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.login --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `login --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.login -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `login -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.lsp --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `lsp --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.lsp -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `lsp -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.mcp --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `mcp --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.mcp -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `mcp -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.memories --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `memories --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.plugin --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `plugin --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.plugin -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `plugin -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.sandbox --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `sandbox --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.sandbox -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `sandbox -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.sessions --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `sessions --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.skill --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `skill --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.skill -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `skill -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.update --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `update --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.update -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `update -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.version --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `version --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.version -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `version -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.workflow --help",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `workflow --help` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.workflow -h",
+          "category": "cli",
+          "op": "removed",
+          "title": "Full help text of `workflow -h` removed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_source",
+          "category": "config",
+          "op": "changed",
+          "title": "Environment variables read from: the variables its JavaScript reads → the names its strings hold",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "binary.form",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary form: executable → package",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "binary.heuristic.runtime",
+          "category": "binary",
+          "op": "removed",
+          "title": "Binary heuristic.runtime: runtime → none",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "binary.heuristic.settings",
+          "category": "binary",
+          "op": "removed",
+          "title": "Binary heuristic.settings: settings → none",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "binary.runtime",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary runtime: node v24.22.3 (single executable application) → node",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "binary.signing",
+          "category": "binary",
+          "op": "removed",
+          "title": "Code signature : {\"assessment\":\"accepted\\nsource=Notarized Developer ID\\no… → none",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "binary.size_bytes",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary size: 219,910,624 → 15,563 bytes (219.9 MB → 15.6 KB)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.only_opted_in@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Nothing leaves for sessions no repository opted in to now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.tools_no_token@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Tools the agent runs never inherit the relay's token now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.status",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma support: supported → unsupported",
+          "impact": "breaking",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "1.0.118",
       "previous": "1.0.117",
       "changes": [

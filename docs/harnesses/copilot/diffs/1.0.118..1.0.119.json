@@ -1,0 +1,2850 @@
+{
+  "schema_version": 1,
+  "harness": "copilot",
+  "from": "1.0.118",
+  "to": "1.0.119",
+  "generated_at": "2026-12-02T12:55:17.825852619Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
+    "text": "- Enable the Change session directory tool in Settings to let the agent move the session's tools to another existing directory mid-session without reloading project configuration.\n- Automatically resume saved local Copilot CLI sessions when a terminal that supports the Program Resume Protocol (OSC 7577) restarts.\n- Plugin updates report which plugins changed and which are already up to date, without reinstalling unchanged plugins.\n- Prevent request failures when Auto selects a model that isn't listed in the current session and requires a different API endpoint.\n- Prevent an editor shortcut pressed with /restart from opening an external editor over the restarted CLI.\n- Press Up to recall, newest first, prompts you submitted with Enter and canceled with Ctrl+C before they were sent.\n- Press Esc to close /settings after saving without waiting for MCP servers to reconnect. /mcp shows which servers are restarting.\n- The concise transcript shows tool calls as awaiting approval instead of making them look like they are already running.\n- Managed plugins from local directories no longer show redundant installation notices during update checks.\n- Shell commands that start with `cd` into the working directory and then read `~-`, `$_` or the previous directory now see the values that `cd` sets, instead of the terminal's previous directory.\n- Recover an unsent prompt instead of silently losing it when /clear or /reset closes the session while a prompt hook is running.\n- Show sub-agent and tool calls interrupted with Ctrl+C as cancelled, not failed, in the concise transcript.\n- Keep prompts and replies on their own rows after a prompt fails with an unavailable model or is blocked by a prompt hook.\n- In offline mode, --model, /clear and /new work with a model that a custom provider lists itself instead of failing to start a session.\n- Workspace MCP servers and tools load reliably after you accept the folder trust prompt during /cd.\n- Signing in to an MCP server in another Microsoft Entra tenant asks which account to use when your default work account belongs to a different tenant, instead of reporting success with a token the server then rejects.\n- Show sub-agent and tool calls interrupted with Ctrl+C as cancelled, not failed, in the concise transcript.\n- Keep prompts and replies on their own rows after a prompt fails with an unavailable model or is blocked by a prompt hook.\n- Workspace MCP servers and tools load reliably after you accept the folder trust prompt during /cd.\n- On Windows, pnpm 12 installs and uv tool commands work in the sandbox, and dotnet builds start without waiting for the MSBuild server to time out.\n- Copilot CLI automatically resumes a session waiting on a background agent when that agent fails, without requiring another prompt.\n- Honor nested preferences in settings.json when keys use snake_case or UPPER_CASE, such as show_branch under footer.\n- Install MCP servers that require credentials even when COPILOT_HOME is set to a relative path.\n- In Mission Control sessions, Assisted Permissions now takes your answers to Copilot's questions into account when reviewing later actions.\n- In ACP mode, Copilot CLI reports the current session mode before sending control updates when a session starts or resumes.\n- Copilot Fusion keeps the plan or proposal you responded to in context when reviewing or revising its answer.\n- Prevent duplicate messages in resumed sessions after the disk fills up while saving.\n- ACP-compatible editors show the correct mode when you start or resume a Copilot CLI session.\n- Prevent edits and patches from corrupting unchanged characters in edited lines of non-UTF-8 files.\n- `/move` keeps uncommitted changes and the repository reachable when `GIT_DIR` or a `.git` file reaches the Git directory through symbolic links inside the work tree.\n- The /settings list editor explains why it rejects an invalid change and continues to save later valid edits.\n- Returning with `/cd` from a folder trusted for this session to a saved trusted folder now usually reloads MCP servers once; before, the first reload often left out that folder's own servers and a second reload followed.\n- Restore active /every and /after schedules set before the first message when you resume a session with session sync off.\n- Installing an MCP server from the registry again no longer overwrites the saved credentials of an earlier installation you renamed in `/mcp`.\n- Changing one setting in /ide no longer undoes an IDE setting that another CLI session saved, or that was edited by hand, while the session was open.\n- Files selected with the @ picker now attach to prompts and resolve in shell mode even when their paths start with @.\n- Retry creating a custom agent with the same name after a disk write failure without deleting an incomplete file by hand.\n- Saving or resetting a hook in the Repo or Repo (local) tab of /settings preserves changes made to other hooks while the dialog was open.\n- Failed debug log exports no longer leave partial files at new paths. On Linux and macOS, they preserve existing archives when the disk is too full for the replacement.\n- `/move` no longer widens the Unix permissions of the files and directories it moves when it can list them and reapply the changes, so private files stay private.\n- `copilot -p --agent` can select custom agents provided by CLI extensions when extensions are enabled\n- `/move` no longer deletes the repository and your untracked files when the Git directory is stored inside the worktree.\n- Copilot CLI in ACP mode honors `--max-ai-credits` and stops sending model requests once the session reaches its AI credit limit.\n- Repository hooks run when you use /cd to switch from a folder trusted for the current session only to one you've already saved as trusted or choose to save as trusted.\n- Say when a permission prompt or agent question is waiting behind an open dialog like /tasks, instead of waiting with no sign on screen.\n- `/move` preserves in-progress Git merges, single-commit cherry-picks and reverts, and squash merges in the new worktree.\n- `/mcp search` keeps showing results instead of blanking the terminal when a registry entry has an invalid display name or star count.\n- In Vim mode, change commands such as c0 at the start of a line now enter Insert mode without deleting text.\n- Say when /clear or /reset drops a prompt that was still preparing, and put the prompt back in the input box if that is empty.\n- Restore the selected custom agent when resuming a session, even if repository customizations refresh during resume.\n- Use the administrator's pinned Fusion tier when the CLI starts on a saved model and switches it to Fusion.\n- Numbered lists in responses show the numbers the model wrote, so a list written as 1, 3, 6 no longer displays as 1, 2, 3.\n- Hooks from installed plugins and `--plugin-dir` plugins run again in a folder that is not trusted; folder trust still gates repository hooks\n- In Vim mode, when a click in a multiline prompt moves the caret, the next j or k uses the new column instead of the column from the previous vertical move.\n- After you trust a folder during `/cd`, the CLI shows any pending extension launch prompt instead of getting stuck on the folder trust prompt.\n- Plugin listings outside Git repositories return faster when no plugin marketplaces are configured and no marketplace plugins are installed.\n- Reduce background disk activity in idle Copilot CLI sessions that use indexed search.\n- Restore OpenTelemetry trace and metric exports from `copilot -p` to configured files and OTLP/HTTP collectors.\n- Keep the status message visible when you press Esc to close /settings while changes are still being applied.\n- Avoid repeating identical MCP policy warnings when /cd prompts for folder trust.\n- Repository indexing performs fewer background disk checks while waiting to retry and can finish deleting large index cache files on Windows and Linux.\n- Preserve the original prompt when shortening conversation history, even if a later message repeats it.\n- With content exclusion enabled on Linux and macOS, shell commands with paths starting with `//`, such as Perforce depot paths, are no longer blocked as UNC paths.\n- When no managed plugins are active, the CLI installs newly required organization plugins without waiting for unrelated MCP servers to start.\n- Prevent newly submitted prompts from appearing twice while the CLI loads conversation history.\n- Preserve draft review comments in /diff when Git cannot read a file's changes.\n- Assisted Permissions no longer auto-approves actions that match an explicit enterprise `permissions.ask` rule. These actions require human approval.\n- Assisted Permissions can skip confirmation for eligible local Git commits that contain only changes made by Copilot's file tools in the current session."
+  },
+  "summary": {
+    "changes": 98,
+    "categories": {
+      "behavior": 1,
+      "binary": 6,
+      "cli": 76,
+      "config": 1,
+      "hooks": 8,
+      "support": 6
+    },
+    "impact": {
+      "breaking": 6,
+      "degrading": 7,
+      "informational": 44,
+      "notable": 41
+    },
+    "undocumented": 46
+  },
+  "changes": [
+    {
+      "id": "behavior.tool_output",
+      "category": "behavior",
+      "op": "removed",
+      "path": [
+        "behavior",
+        "tool_output"
+      ],
+      "title": "Behaviour: tool_output removed",
+      "impact": "notable",
+      "before": {
+        "bytes": 450000,
+        "command": "seq -f 'TERMA-LINE-%06g' 1 25000",
+        "kept_lines": {
+          "count": 28,
+          "first": 0,
+          "last": 27
+        },
+        "limit_chars": 820,
+        "line": "TERMA-LINE-%06d",
+        "lines": 25000,
+        "marker": "Output too large to read at once (439.5 KB). Saved to: <"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "hooks.source",
+      "category": "hooks",
+      "op": "changed",
+      "path": [
+        "hooks",
+        "source"
+      ],
+      "title": "Hook events read from: binary → seed",
+      "impact": "informational",
+      "before": "binary",
+      "after": "seed",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "hooks.supported.notification",
+      "category": "hooks",
+      "op": "removed",
+      "path": [
+        "hooks",
+        "supported",
+        "notification"
+      ],
+      "title": "Hook event no longer supported: notification",
+      "impact": "degrading",
+      "before": "notification",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "hooks.supported.permissionRequest",
+      "category": "hooks",
+      "op": "removed",
+      "path": [
+        "hooks",
+        "supported",
+        "permissionRequest"
+      ],
+      "title": "Hook event no longer supported: permissionRequest",
+      "impact": "degrading",
+      "before": "permissionRequest",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "hooks.supported.postToolUseFailure",
+      "category": "hooks",
+      "op": "removed",
+      "path": [
+        "hooks",
+        "supported",
+        "postToolUseFailure"
+      ],
+      "title": "Hook event no longer supported: postToolUseFailure",
+      "impact": "degrading",
+      "before": "postToolUseFailure",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "hooks.supported.preCompact",
+      "category": "hooks",
+      "op": "removed",
+      "path": [
+        "hooks",
+        "supported",
+        "preCompact"
+      ],
+      "title": "Hook event no longer supported: preCompact",
+      "impact": "degrading",
+      "before": "preCompact",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "hooks.supported.preMcpToolCall",
+      "category": "hooks",
+      "op": "removed",
+      "path": [
+        "hooks",
+        "supported",
+        "preMcpToolCall"
+      ],
+      "title": "Hook event no longer supported: preMcpToolCall",
+      "impact": "degrading",
+      "before": "preMcpToolCall",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "hooks.supported.subagentStart",
+      "category": "hooks",
+      "op": "removed",
+      "path": [
+        "hooks",
+        "supported",
+        "subagentStart"
+      ],
+      "title": "Hook event no longer supported: subagentStart",
+      "impact": "degrading",
+      "before": "subagentStart",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "hooks.supported.userPromptTransformed",
+      "category": "hooks",
+      "op": "removed",
+      "path": [
+        "hooks",
+        "supported",
+        "userPromptTransformed"
+      ],
+      "title": "Hook event no longer supported: userPromptTransformed",
+      "impact": "degrading",
+      "before": "userPromptTransformed",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.commands.copilot.description",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "description"
+      ],
+      "title": "Description of `copilot` changed",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,4 +1,1 @@\n-GitHub Copilot CLI - An AI-powered coding assistant.\n-Start an interactive session to chat with Copilot, or use -p/--prompt for non-interactive scripting.\n-Copilot can edit files, run shell commands, search your codebase, and more — all with configurable permissions.\n-Run `copilot <command> --help` for details on any subcommand.\n+GitHub Copilot CLI: no platform package found. Reinstall with `npm install -g @github/copilot` to fetch the package for your platform. [exit status 1]\n",
+      "stats": {
+        "added_chars": 150,
+        "removed_chars": 326
+      },
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options"
+      ],
+      "title": "cli.commands.copilot.options removed",
+      "impact": "informational",
+      "before": {
+        "--acp": {
+          "description": "Start as Agent Client Protocol server",
+          "names": [
+            "--acp"
+          ]
+        },
+        "--add-dir": {
+          "description": "Allow file access to a directory and load its .github/skills and .github/agents as trusted configuration (can be used multiple times). A relative path resolves against the session working directory (the --resume/--worktree/-C directory), whatever order the options appear in",
+          "names": [
+            "--add-dir"
+          ],
+          "value": "<directory>"
+        },
+        "--add-github-mcp-tool": {
+          "description": "Add a tool to enable for the GitHub MCP server instead of the default CLI subset (can be used multiple times). Use \"*\" for all tools.",
+          "names": [
+            "--add-github-mcp-tool"
+          ],
+          "value": "<tool>"
+        },
+        "--add-github-mcp-toolset": {
+          "description": "Add a toolset to enable for the GitHub MCP server in addition to the default CLI subset (can be used multiple times). Use \"default\" for the server's default toolsets or \"all\" for all toolsets.",
+          "names": [
+            "--add-github-mcp-toolset"
+          ],
+          "value": "<toolset>"
+        },
+        "--additional-mcp-config": {
+          "description": "Additional MCP servers configuration as JSON string or file path (prefix with @) (can be used multiple times; augments config from ~/.copilot/mcp-config.json for this session). A relative @ path resolves against the session working directory (the --resume/--worktree/-C directory) and a leading ~/ expands to your home directory",
+          "names": [
+            "--additional-mcp-config"
+          ],
+          "value": "<json>"
+        },
+        "--agent": {
+          "description": "Specify a custom agent to use",
+          "names": [
+            "--agent"
+          ],
+          "value": "<agent>"
+        },
+        "--allow-all": {
+          "description": "Enable all permissions (equivalent to --allow-all-tools",
+          "names": [
+            "--allow-all"
+          ]
+        },
+        "--allow-all-mcp-server-instructions": {
+          "description": "Include initialization instructions from all MCP servers in the system prompt instead of only allowlisted servers",
+          "names": [
+            "--allow-all-mcp-server-instructions"
+          ]
+        },
+        "--allow-all-paths": {
+          "description": "Disable file path verification and allow access to any path",
+          "names": [
+            "--allow-all-paths"
+          ]
+        },
+        "--allow-all-tools": {
+          "description": "Allow all tools to run automatically without confirmation. Non-interactive mode cannot ask, so it denies tool requests that no allow rule (or `--assisted-approval`) approves. Run `copilot help environment` for what COPILOT_ALLOW_ALL accepts and what exact \"true\" grants",
+          "env": "COPILOT_ALLOW_ALL",
+          "names": [
+            "--allow-all-tools"
+          ]
+        },
+        "--allow-all-urls": {
+          "description": "Allow access to all URLs without confirmation",
+          "names": [
+            "--allow-all-urls"
+          ]
+        },
+        "--allow-tool": {
+          "description": "Tools the CLI has permission to use; will not prompt for permission. Takes rules like 'shell(npm:*)' for every npm command or 'write' for all file edits. Rules last for this run. Run `copilot help permissions` for the rule syntax",
+          "names": [
+            "--allow-tool"
+          ],
+          "value": "[<tools>...]"
+        },
+        "--allow-url": {
+          "description": "Allow access to specific URLs or domains",
+          "names": [
+            "--allow-url"
+          ],
+          "value": "[<urls>...]"
+        },
+        "--assisted-approval": {
+          "description": "Review tool permission requests with the assisted-approval safety judge instead of approving them outright. The judge is probabilistic and not a security boundary. Equivalent to the `assisted` mode of /permissions. Takes precedence over --allow-all-tools when the judge engages. Ignored, with a warning, when managed policy blocks it.",
+          "env": "COPILOT_ASSISTED_APPROVAL",
+          "names": [
+            "--assisted-approval"
+          ]
+        },
+        "--attachment": {
+          "description": "Attach a file (image or native document) to the initial prompt; only valid in non-interactive mode (can be used multiple times)",
+          "names": [
+            "--attachment"
+          ],
+          "value": "<path>"
+        },
+        "--auto-tier": {
+          "description": "Set the Auto routing profile by its exact advertised ID (validated against the available catalog)",
+          "names": [
+            "--auto-tier"
+          ],
+          "value": "<preference>"
+        },
+        "--autopilot": {
+          "description": "Start in autopilot mode",
+          "names": [
+            "--autopilot"
+          ]
+        },
+        "--available-tools": {
+          "description": "Only these tools will be available to the model",
+          "names": [
+            "--available-tools"
+          ],
+          "value": "[<tools>...]"
+        },
+        "--banner": {
+          "description": "Show the startup banner",
+          "names": [
+            "--banner"
+          ]
+        },
+        "--bash-env": {
+          "description": "Enable BASH_ENV support for bash shells (on|off)",
+          "names": [
+            "--bash-env"
+          ],
+          "value": "[<value>]"
+        },
+        "--choice": {
+          "description": "Allowed answer for --decision choice (repeat at least twice)",
+          "names": [
+            "--choice"
+          ],
+          "value": "<value>"
+        },
+        "--connect": {
+          "description": "Connect directly to a remote session (optionally specify session ID or task ID)",
+          "names": [
+            "--connect"
+          ],
+          "value": "[<sessionId>]"
+        },
+        "--context": {
+          "choices": [
+            "default",
+            "long_context"
+          ],
+          "description": "Set the context window tier (overrides persisted setting)",
+          "names": [
+            "--context"
+          ],
+          "value": "<tier>"
+        },
+        "--continue": {
+          "description": "Resume the most recent session",
+          "names": [
+            "--continue"
+          ]
+        },
+        "--decision": {
+          "choices": [
+            "boolean",
+            "choice"
+          ],
+          "description": "Use one-shot decision inference instead of the agent loop (requires -p/--prompt and DECISIONS_API opt-in via COPILOT_CLI_ENABLED_FEATURE_FLAGS; piped stdin is context). Refusals exit with a nonzero status.",
+          "names": [
+            "--decision"
+          ],
+          "value": "<kind>"
+        },
+        "--deny-tool": {
+          "description": "Tools the CLI does not have permission to use; will not prompt for permission. Takes rules like 'shell(git push)' or 'write(.env)'. Deny rules win over every allow, even --allow-all and --yolo. Run `copilot help permissions` for the rule syntax",
+          "names": [
+            "--deny-tool"
+          ],
+          "value": "[<tools>...]"
+        },
+        "--deny-url": {
+          "description": "Deny access to specific URLs or domains, takes precedence over --allow-url",
+          "names": [
+            "--deny-url"
+          ],
+          "value": "[<urls>...]"
+        },
+        "--disable-builtin-mcps": {
+          "description": "Disable all built-in MCP servers (currently: github-mcp-server, githubiq)",
+          "names": [
+            "--disable-builtin-mcps"
+          ]
+        },
+        "--disable-client-telemetry": {
+          "description": "Disable Copilot-owned GitHub and Entra telemetry (does not affect OpenTelemetry or server-side telemetry)",
+          "names": [
+            "--disable-client-telemetry"
+          ]
+        },
+        "--disable-mcp-server": {
+          "description": "Disable an MCP server by name (case-insensitive; exact matches take precedence; repeatable)",
+          "names": [
+            "--disable-mcp-server"
+          ],
+          "value": "<server-name>"
+        },
+        "--disallow-temp-dir": {
+          "description": "Prevent automatic access to the system temporary directory (and your /tmp files on macOS)",
+          "names": [
+            "--disallow-temp-dir"
+          ]
+        },
+        "--dynamic-retrieval": {
+          "description": "Enable or disable embeddings-based dynamic retrieval per category and persist the choice (category: skills). Repeatable, e.g. --dynamic-retrieval skills=off",
+          "names": [
+            "--dynamic-retrieval"
+          ],
+          "value": "<category=on|off>"
+        },
+        "--enable-all-github-mcp-tools": {
+          "description": "Enable all GitHub MCP server tools instead of the default CLI subset. Overrides --add-github-mcp-toolset and --add-github-mcp-tool options.",
+          "names": [
+            "--enable-all-github-mcp-tools"
+          ]
+        },
+        "--enable-mcp-server": {
+          "description": "Enable an MCP server disabled in settings for this run only; nothing is persisted (can be used multiple times)",
+          "names": [
+            "--enable-mcp-server"
+          ],
+          "value": "<server-name>"
+        },
+        "--enable-memory": {
+          "description": "Enable memory in prompt mode (disabled by default)",
+          "names": [
+            "--enable-memory"
+          ]
+        },
+        "--excluded-tools": {
+          "description": "These tools will not be available to the model",
+          "names": [
+            "--excluded-tools"
+          ],
+          "value": "[<tools>...]"
+        },
+        "--experimental": {
+          "description": "Enable experimental features",
+          "names": [
+            "--experimental"
+          ]
+        },
+        "--extension-sdk-path": {
+          "description": "Override the bundled @microsoft/copilot-sdk injected into extension subprocesses with a local `copilot-sdk/` folder. Invalid paths fall back to the bundled SDK.",
+          "names": [
+            "--extension-sdk-path"
+          ],
+          "value": "<directory>"
+        },
+        "--fleet": {
+          "description": "Run the prompt in fleet mode (parallel subagent orchestration); combine with -i, -p, or piped stdin",
+          "names": [
+            "--fleet"
+          ]
+        },
+        "--help": {
+          "description": "Print help",
+          "names": [
+            "-h",
+            "--help"
+          ]
+        },
+        "--interactive": {
+          "description": "Start interactive mode and automatically execute this prompt",
+          "names": [
+            "-i",
+            "--interactive"
+          ],
+          "value": "<prompt>"
+        },
+        "--log-dir": {
+          "default": "~/.copilot/logs/",
+          "description": "Set log file directory",
+          "names": [
+            "--log-dir"
+          ],
+          "value": "<directory>"
+        },
+        "--log-level": {
+          "choices": [
+            "none",
+            "error",
+            "warning",
+            "info",
+            "debug",
+            "all",
+            "default"
+          ],
+          "description": "Set the log level",
+          "names": [
+            "--log-level"
+          ],
+          "value": "<level>"
+        },
+        "--max-ai-credits": {
+          "description": "Set max AI credits for this session",
+          "names": [
+            "--max-ai-credits"
+          ],
+          "value": "<credits>"
+        },
+        "--max-autopilot-continues": {
+          "default": "5",
+          "description": "Maximum number of continuation messages in autopilot mode",
+          "names": [
+            "--max-autopilot-continues"
+          ],
+          "value": "<count>"
+        },
+        "--mcp-github-auth": {
+          "description": "Send the signed-in GitHub account credential only to this explicit --additional-mcp-config server and approved origin. HTTPS is required except for literal loopback HTTP. Never put a token in this argument. Can be used multiple times.",
+          "names": [
+            "--mcp-github-auth"
+          ],
+          "value": "<server=origin>"
+        },
+        "--mode": {
+          "choices": [
+            "interactive",
+            "plan",
+            "autopilot"
+          ],
+          "description": "Set the initial agent mode",
+          "names": [
+            "--mode"
+          ],
+          "value": "<mode>"
+        },
+        "--model": {
+          "description": "Set the AI model to use (use 'auto' to let Copilot pick automatically)",
+          "names": [
+            "--model"
+          ],
+          "value": "<model>"
+        },
+        "--mouse": {
+          "description": "Enable mouse support in alt screen mode (on|off)",
+          "names": [
+            "--mouse"
+          ],
+          "value": "[<value>]"
+        },
+        "--name": {
+          "description": "Set a name for the new session",
+          "names": [
+            "-n",
+            "--name"
+          ],
+          "value": "<name>"
+        },
+        "--no-ask-user": {
+          "description": "Disable the ask_user tool (the agent can still ask in its replies, but not through the question form)",
+          "names": [
+            "--no-ask-user"
+          ]
+        },
+        "--no-auto-update": {
+          "description": "Disable downloading CLI updates automatically. Copilot then runs the version bundled in the executable you launched rather than a newer previously downloaded one",
+          "names": [
+            "--no-auto-update"
+          ]
+        },
+        "--no-bash-env": {
+          "description": "Disable BASH_ENV support for bash shells",
+          "names": [
+            "--no-bash-env"
+          ]
+        },
+        "--no-color": {
+          "description": "Disable all color output",
+          "names": [
+            "--no-color"
+          ]
+        },
+        "--no-custom-instructions": {
+          "description": "Disable loading of custom instructions from AGENTS.md and related files",
+          "names": [
+            "--no-custom-instructions"
+          ]
+        },
+        "--no-eager-powershell-resolution": {
+          "description": "Disable background PowerShell prompt resolution on Windows",
+          "names": [
+            "--no-eager-powershell-resolution"
+          ]
+        },
+        "--no-experimental": {
+          "description": "Disable experimental features",
+          "names": [
+            "--no-experimental"
+          ]
+        },
+        "--no-mouse": {
+          "description": "Disable mouse support in alt screen mode",
+          "names": [
+            "--no-mouse"
+          ]
+        },
+        "--output-format": {
+          "choices": [
+            "text",
+            "json"
+          ],
+          "description": "Output format: 'text' (default) or 'json' (JSONL, one JSON object per line)",
+          "names": [
+            "--output-format"
+          ],
+          "value": "<format>"
+        },
+        "--plan": {
+          "description": "Start in plan mode (combine with --mode autopilot to auto-approve the plan and implement it autonomously)",
+          "names": [
+            "--plan"
+          ]
+        },
+        "--plugin-dir": {
+          "description": "Load a plugin from a local directory (can be used multiple times). A relative path resolves against the session working directory (the --resume/--worktree/-C directory), whatever order the options appear in",
+          "names": [
+            "--plugin-dir"
+          ],
+          "value": "<directory>"
+        },
+        "--prompt": {
+          "description": "Execute a prompt in non-interactive mode (exits after completion)",
+          "names": [
+            "-p",
+            "--prompt"
+          ],
+          "value": "<text>"
+        },
+        "--reasoning-effort": {
+          "choices": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "description": "Set the reasoning effort level; supported levels depend on the model",
+          "names": [
+            "--reasoning-effort"
+          ],
+          "value": "<level>"
+        },
+        "--resume": {
+          "description": "Resume from a previous session (optionally specify existing session ID, task ID, ID prefix, or name; name matching is exact, case-insensitive)",
+          "names": [
+            "-r",
+            "--resume"
+          ],
+          "value": "[<value>]"
+        },
+        "--sandbox": {
+          "description": "Run this session's shell commands inside the OS-level sandbox for this run only (does not change your saved sandbox setting)",
+          "names": [
+            "--sandbox"
+          ]
+        },
+        "--screen-reader": {
+          "description": "Enable screen reader optimizations",
+          "names": [
+            "--screen-reader"
+          ]
+        },
+        "--secret-env-vars": {
+          "description": "Environment variable names to remove from shell and MCP server environments. Their values are also masked in some output, such as --output-format json, but a value that reaches a tool result another way still goes to the model and is saved in the session history (e.g., --secret-env-vars=MY_KEY,OTHER_KEY)",
+          "names": [
+            "--secret-env-vars"
+          ],
+          "value": "[<vars>...]"
+        },
+        "--session-id": {
+          "description": "Resume an existing session or task by ID, or set the UUID for a new session",
+          "names": [
+            "--session-id"
+          ],
+          "value": "<id>"
+        },
+        "--share": {
+          "default": "./copilot-session-<id>.md",
+          "description": "Share session to markdown file after completion in non-interactive mode",
+          "names": [
+            "--share"
+          ],
+          "value": "[<path>]"
+        },
+        "--share-gist": {
+          "description": "Share session to a secret GitHub gist after completion in non-interactive mode",
+          "names": [
+            "--share-gist"
+          ]
+        },
+        "--silent": {
+          "description": "Output only the agent response (no stats), useful for scripting with -p",
+          "names": [
+            "-s",
+            "--silent"
+          ]
+        },
+        "--stream": {
+          "choices": [
+            "on",
+            "off"
+          ],
+          "description": "Enable or disable streaming mode",
+          "names": [
+            "--stream"
+          ],
+          "value": "<mode>"
+        },
+        "--sync-session[": {
+          "choices": [
+            "on",
+            "off"
+          ],
+          "description": "Enable or disable read-only account history sync for this run only (omitted: use configured/default behavior). Without a value, enables sync; does not enable incoming control.",
+          "names": [
+            "--sync-session["
+          ],
+          "value": "<on|off>]"
+        },
+        "--trust-folder": {
+          "description": "Trust the resolved working directory's configuration for one new prompt-mode session only (no saved trust or tool, path, or URL approvals)",
+          "names": [
+            "--trust-folder"
+          ]
+        },
+        "--usage-output-file": {
+          "description": "Write final usage statistics as JSON to the specified file when the session ends, also for -p and --silent runs: AI credits, premium requests, and input, output, cache and reasoning tokens per model and per agent (main and each subagent)",
+          "names": [
+            "--usage-output-file"
+          ],
+          "value": "<file>"
+        },
+        "--version": {
+          "description": "show version information",
+          "names": [
+            "-v",
+            "--version"
+          ]
+        },
+        "--yolo": {
+          "description": "Enable all permissions (equivalent to --allow-all-tools --allow-all-paths --allow-all-urls)",
+          "names": [
+            "--yolo"
+          ]
+        },
+        "-C": {
+          "description": "Change working directory before doing anything else",
+          "names": [
+            "-C"
+          ],
+          "value": "<directory>"
+        }
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.usage",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "usage"
+      ],
+      "title": "Usage of `copilot` removed",
+      "impact": "informational",
+      "before": [
+        "Usage: copilot [OPTIONS] [COMMAND]"
+      ],
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot app",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot app"
+      ],
+      "title": "Command removed: `copilot app`",
+      "impact": "notable",
+      "before": {
+        "description": "Open the GitHub Copilot app in the current directory.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot app"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot completion",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot completion"
+      ],
+      "title": "Command removed: `copilot completion`",
+      "impact": "notable",
+      "before": {
+        "arguments": {
+          "shell": {
+            "choices": [
+              "bash",
+              "zsh",
+              "fish"
+            ],
+            "description": "Target shell",
+            "names": null
+          }
+        },
+        "description": "Generate a shell completion script for the chosen shell. The script is written to stdout. Source it (or write it to the right location for your shell) to enable tab completion of `copilot` subcommands and flags. For `copilot config`, completion includes setting keys, boolean and enum values, and files or directories for path-valued settings. The generated script is self-contained — it does not call back into the `copilot` binary at completion time, so it works even if `copilot` is slow to start.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot completion <shell>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot config",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot config"
+      ],
+      "title": "Command removed: `copilot config`",
+      "impact": "notable",
+      "before": {
+        "arguments": {
+          "key": {
+            "description": "Setting key in dot notation",
+            "names": null
+          },
+          "value": {
+            "description": "Value to set, append, or remove from a list with --rm",
+            "names": null
+          }
+        },
+        "description": "Read and change Copilot settings. Give a key to print its value, or a key and value to set it. For a list setting, the value is appended only if it is not already present. Reading a list prints one item per line; reading a group prints JSON. An unset key exits with status 1. Use --list to print key=value lines, or --list --json for machine-readable output. Use --rm <key> to remove a setting, or --rm <key> <value> to remove one item from a list. Removing an absent key or item succeeds without a change. Values must match the setting's type: on/off or true/false for booleans, a number for numeric settings, or an accepted choice for enums. Put -- before a value that starts with -. Secret values are redacted from output. Keys use dot notation, for example `footer.showQuota`. Commands use your user settings file (settings.json in ~/.copilot, or in $COPILOT_HOME when set) by default. Use --repo for the repository's .github/copilot/settings.json, or --local for .github/copilot/settings.local.json. Those two files accept only the settings a repository can override. Run `copilot help config` for the available settings.",
+        "helped": true,
+        "options": {
+          "--global": {
+            "description": "Use your user settings file (the default)",
+            "names": [
+              "--global"
+            ]
+          },
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          },
+          "--json": {
+            "description": "Output --list as JSON",
+            "names": [
+              "--json"
+            ]
+          },
+          "--list": {
+            "description": "List settings as key=value lines",
+            "names": [
+              "--list"
+            ]
+          },
+          "--local": {
+            "description": "Use the repository's .github/copilot/settings.local.json",
+            "names": [
+              "--local"
+            ]
+          },
+          "--repo": {
+            "description": "Use the repository's .github/copilot/settings.json",
+            "names": [
+              "--repo"
+            ]
+          },
+          "--rm": {
+            "description": "Remove the key, or only the given item from a list",
+            "names": [
+              "--rm"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot config [OPTIONS] [key] [value]"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot init",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot init"
+      ],
+      "title": "Command removed: `copilot init`",
+      "impact": "notable",
+      "before": {
+        "description": "Initialize Copilot instructions for this repository. Analyzes your codebase using a restricted set of read-only tools and generates a `.github/copilot-instructions.md` file with contextual guidance for Copilot, including build and test commands, coding conventions, project structure, and technology stack. The generated instructions help Copilot understand your project's conventions so it can produce more relevant code suggestions and follow your team's practices. For more information, see: https://docs.github.com/copilot/how-tos/configure-custom-instructions/add-repository-instructions",
+        "helped": true,
+        "options": {
+          "--disable-client-telemetry": {
+            "description": "Disable Copilot-owned GitHub and Entra telemetry (does not affect OpenTelemetry or server-side telemetry)",
+            "names": [
+              "--disable-client-telemetry"
+            ]
+          },
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          },
+          "--no-eager-powershell-resolution": {
+            "description": "Disable background PowerShell prompt resolution on Windows",
+            "names": [
+              "--no-eager-powershell-resolution"
+            ]
+          },
+          "--no-experimental": {
+            "description": "Disable experimental features",
+            "names": [
+              "--no-experimental"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot init [OPTIONS]"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot instruction",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot instruction"
+      ],
+      "title": "Command removed: `copilot instruction`",
+      "impact": "notable",
+      "before": {
+        "description": "Inspect the instruction sources a session would load. Instructions come from your repository, the working directory, your personal configuration, and installed plugins.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot instruction <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot instruction list",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot instruction list"
+      ],
+      "title": "Command removed: `copilot instruction list`",
+      "impact": "notable",
+      "before": {
+        "description": "List discovered instruction sources",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot login",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot login"
+      ],
+      "title": "Command removed: `copilot login`",
+      "impact": "notable",
+      "before": {
+        "description": "Authenticate with Copilot via OAuth. The default authentication mode on a local desktop is a web-based browser flow: Copilot opens your browser to authorize and captures the result on a local loopback callback. Known remote environments (including SSH, Codespaces, dev containers, and CI) default to the OAuth device code flow instead, as does a non-interactive Linux process with no display. Use --device-code or --web-flow to force a specific mode. After completion, an authentication token will be stored securely in the system credential store. If a credential store is not found or there is an issue using it, the token will be stored in a plain text config file under ~/.copilot/. Alternatively, use --with-token to pass a token on standard input. When standard input is a terminal, Copilot prompts for the token without displaying it. Copilot login will also use an authentication token found in environment variables. This method is most suitable for \"headless\" use such as automation. The following are checked in order of precedence: COPILOT_GITHUB_TOKEN, GH_TOKEN, GITHUB_TOKEN. See `copilot help environment` for more info. Supported token types include fine-grained personal access tokens (v2 PATs) with the \"Copilot Requests\" permission, OAuth tokens from the GitHub Copilot CLI app, and OAuth tokens from the GitHub CLI (gh) app. Classic personal access tokens (ghp_) are not supported. Use --host to authenticate with a GitHub Enterprise Cloud instance that uses data residency (e.g., https://example.ghe.com). Without --host, all login flows use COPILOT_GH_HOST, then GH_HOST, then https://github.com.",
+        "helped": true,
+        "options": {
+          "--device-code": {
+            "description": "Authenticate using the OAuth device code flow (default in remote environments, CI, and non-interactive Linux with no display)",
+            "names": [
+              "--device-code"
+            ]
+          },
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          },
+          "--host": {
+            "description": "GitHub host URL (overrides COPILOT_GH_HOST and GH_HOST)",
+            "names": [
+              "--host"
+            ],
+            "value": "<host>"
+          },
+          "--web-flow": {
+            "description": "Authenticate using the browser (web) flow (default on local desktops)",
+            "names": [
+              "--web-flow"
+            ]
+          },
+          "--with-token": {
+            "description": "Read an authentication token from standard input",
+            "names": [
+              "--with-token"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot login [OPTIONS]"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot lsp",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot lsp"
+      ],
+      "title": "Command removed: `copilot lsp`",
+      "impact": "notable",
+      "before": {
+        "description": "Inspect the language servers configured for this CLI. Starting, stopping, and reloading language servers needs a running session; use the interactive `/lsp` command for those.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot lsp <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot lsp list",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot lsp list"
+      ],
+      "title": "Command removed: `copilot lsp list`",
+      "impact": "notable",
+      "before": {
+        "description": "List configured language servers",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot mcp",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot mcp"
+      ],
+      "title": "Command removed: `copilot mcp`",
+      "impact": "notable",
+      "before": {
+        "description": "Manage MCP server configuration. MCP (Model Context Protocol) servers extend Copilot with additional tools and capabilities. Servers can be local (stdio) processes or remote (HTTP/SSE) endpoints. Use `copilot mcp list` to see all configured servers, or `copilot mcp get <name>` for details about a specific server.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot mcp <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot mcp add",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot mcp add"
+      ],
+      "title": "Command removed: `copilot mcp add`",
+      "impact": "notable",
+      "before": {
+        "description": "Add an MCP server",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot mcp disable",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot mcp disable"
+      ],
+      "title": "Command removed: `copilot mcp disable`",
+      "impact": "notable",
+      "before": {
+        "description": "Disable an MCP server",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot mcp enable",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot mcp enable"
+      ],
+      "title": "Command removed: `copilot mcp enable`",
+      "impact": "notable",
+      "before": {
+        "description": "Enable an MCP server",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot mcp get",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot mcp get"
+      ],
+      "title": "Command removed: `copilot mcp get`",
+      "impact": "notable",
+      "before": {
+        "description": "Show server details",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot mcp list",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot mcp list"
+      ],
+      "title": "Command removed: `copilot mcp list`",
+      "impact": "notable",
+      "before": {
+        "description": "List configured MCP servers",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot mcp remove",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot mcp remove"
+      ],
+      "title": "Command removed: `copilot mcp remove`",
+      "impact": "notable",
+      "before": {
+        "description": "Remove an MCP server",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot memories",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot memories"
+      ],
+      "title": "Command removed: `copilot memories`",
+      "impact": "notable",
+      "before": {
+        "description": "Manage memories",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot memories <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot memories import",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot memories import"
+      ],
+      "title": "Command removed: `copilot memories import`",
+      "impact": "notable",
+      "before": {
+        "description": "Import semantic memories through the native memory service",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot plugin",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot plugin"
+      ],
+      "title": "Command removed: `copilot plugin`",
+      "impact": "notable",
+      "before": {
+        "description": "Manage plugins and plugin marketplaces. Plugins extend Copilot CLI with additional skills, agents, hooks, MCP servers, and LSP servers. They can be installed from plugin marketplaces, GitHub repositories, repository subdirectories, or direct git URLs. Use `copilot plugin marketplace browse <name>` to discover available plugins, or install directly from any GitHub repository. For more information, see: https://docs.github.com/copilot/concepts/agents/copilot-cli/about-cli-plugins",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot plugin <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot plugin disable",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot plugin disable"
+      ],
+      "title": "Command removed: `copilot plugin disable`",
+      "impact": "notable",
+      "before": {
+        "description": "Disable a plugin",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot plugin enable",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot plugin enable"
+      ],
+      "title": "Command removed: `copilot plugin enable`",
+      "impact": "notable",
+      "before": {
+        "description": "Enable a plugin",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot plugin install",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot plugin install"
+      ],
+      "title": "Command removed: `copilot plugin install`",
+      "impact": "notable",
+      "before": {
+        "description": "Install a plugin",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot plugin list",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot plugin list"
+      ],
+      "title": "Command removed: `copilot plugin list`",
+      "impact": "notable",
+      "before": {
+        "description": "List installed and --plugin-dir plugins",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot plugin marketplace",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot plugin marketplace"
+      ],
+      "title": "Command removed: `copilot plugin marketplace`",
+      "impact": "notable",
+      "before": {
+        "description": "Manage plugin marketplaces",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot plugin uninstall",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot plugin uninstall"
+      ],
+      "title": "Command removed: `copilot plugin uninstall`",
+      "impact": "notable",
+      "before": {
+        "description": "Uninstall a plugin",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot plugin update",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot plugin update"
+      ],
+      "title": "Command removed: `copilot plugin update`",
+      "impact": "notable",
+      "before": {
+        "description": "Update a plugin",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot sandbox",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot sandbox"
+      ],
+      "title": "Command removed: `copilot sandbox`",
+      "impact": "notable",
+      "before": {
+        "description": "Manage command sandboxing outside an interactive session. Use `copilot help sandbox` for how sandboxing works, and the interactive `/sandbox` command to change its settings.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot sandbox <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot sandbox ca",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot sandbox ca"
+      ],
+      "title": "Command removed: `copilot sandbox ca`",
+      "impact": "notable",
+      "before": {
+        "description": "Manage the credential proxy certificate authority",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot sessions",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot sessions"
+      ],
+      "title": "Command removed: `copilot sessions`",
+      "impact": "notable",
+      "before": {
+        "description": "Manage saved sessions",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot sessions <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot sessions import",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot sessions import"
+      ],
+      "title": "Command removed: `copilot sessions import`",
+      "impact": "notable",
+      "before": {
+        "description": "Import a semantic session from JSONL",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot skill",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot skill"
+      ],
+      "title": "Command removed: `copilot skill`",
+      "impact": "notable",
+      "before": {
+        "description": "Manage skills available to Copilot. Skills are reusable instructions (SKILL.md files) that extend Copilot with specialized capabilities. They are discovered from several sources: Use `copilot skill add` to add a skill from a file, URL, or directory.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot skill <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot skill add",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot skill add"
+      ],
+      "title": "Command removed: `copilot skill add`",
+      "impact": "notable",
+      "before": {
+        "description": "Add a skill from a file, URL, or directory",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot skill disable",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot skill disable"
+      ],
+      "title": "Command removed: `copilot skill disable`",
+      "impact": "notable",
+      "before": {
+        "description": "Disable a skill",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot skill enable",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot skill enable"
+      ],
+      "title": "Command removed: `copilot skill enable`",
+      "impact": "notable",
+      "before": {
+        "description": "Enable a skill",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot skill list",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot skill list"
+      ],
+      "title": "Command removed: `copilot skill list`",
+      "impact": "notable",
+      "before": {
+        "description": "List available skills",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot skill remove",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot skill remove"
+      ],
+      "title": "Command removed: `copilot skill remove`",
+      "impact": "notable",
+      "before": {
+        "description": "Remove a skill or custom skill directory",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot update",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot update"
+      ],
+      "title": "Command removed: `copilot update`",
+      "impact": "notable",
+      "before": {
+        "arguments": {
+          "channel": {
+            "choices": [
+              "stable",
+              "prerelease"
+            ],
+            "description": "update channel",
+            "names": null
+          }
+        },
+        "description": "Download the latest version. Checks for a newer release and downloads it. The CLI supports two update channels: \"stable\" and \"prerelease\". When you pass no channel and have not set autoUpdatesChannel, a prerelease build stays on prerelease. Other builds use stable, except staff with experimental mode enabled use prerelease. By default, the CLI also checks for updates automatically on startup, and on standalone-binary installations a downloaded version applies at your next launch of the CLI, as long as auto-update is still enabled then. Auto-update is disabled in CI environments (detected via CI, BUILD_NUMBER, RUN_ID, or SYSTEM_COLLECTIONURI environment variables). Use --no-auto-update or set COPILOT_AUTO_UPDATE=false to disable it manually. To downgrade (roll back to an earlier release) or install a specific version, run npm install -g @github/copilot@<version>, or download that release from https://github.com/github/copilot-cli/releases. Then launch the CLI with --no-auto-update or COPILOT_AUTO_UPDATE=false: otherwise a newer version already in its package cache can run instead, and auto-update can download the latest again.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot update [channel]"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot version",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot version"
+      ],
+      "title": "Command removed: `copilot version`",
+      "impact": "notable",
+      "before": {
+        "description": "Display version information and check for updates. Shows the currently installed version and performs a network request to check whether a newer release is available on your configured update channel. If a newer version is found, displays a download link. Use `copilot update` to download it.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot version"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot workflow",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot workflow"
+      ],
+      "title": "Command removed: `copilot workflow`",
+      "impact": "notable",
+      "before": {
+        "description": "Run registered dynamic workflows directly without a parent agent turn.",
+        "helped": true,
+        "options": {
+          "--help": {
+            "description": "Print help (see a summary with '-h')",
+            "names": [
+              "-h",
+              "--help"
+            ]
+          }
+        },
+        "usage": [
+          "Usage: copilot workflow <COMMAND>"
+        ]
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot workflow run",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "commands",
+        "copilot workflow run"
+      ],
+      "title": "Command removed: `copilot workflow run`",
+      "impact": "notable",
+      "before": {
+        "description": "Run a registered dynamic workflow",
+        "helped": false
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.--help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "--help"
+      ],
+      "title": "Full help text of `--help` changed (+149 −16454 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,387 +1,3 @@\n-Usage: copilot [OPTIONS] [COMMAND]\n-\n-GitHub Copilot CLI - An AI-powered coding assistant.\n-\n-Start an interactive session to chat with Copilot, or use -p/--prompt for\n-non-interactive scripting. Copilot can edit files, run shell commands, search\n-your codebase, and more — all with configurable permissions.\n-\n-Run `copilot <command> --help` for details on any subcommand.\n-\n-Commands:\n-  app          Open the GitHub Copilot app\n-  login        Authenticate with Copilot\n-  help         Display help information\n-  init         Initialize Copilot instructions\n-  config       Manage configuration settings\n-  update       Download the latest version\n-  version      Display version information\n-  workflow     Run dynamic workflows\n-  sessions     Manage saved sessions\n-  memories     Manage memories\n-  plugin       Manage plugins\n-  mcp          Manage MCP servers\n-  skill        Manage skills\n-  instruction  Inspect instruction sources\n-  lsp          Inspect language server configuration\n-  sandbox      Manage command sandboxing\n-  completion   Generate a shell completion script\n-\n-Options:\n-      --acp\n-          Start as Agent Client Protocol server\n-      --add-dir <directory>\n-          Allow file access to a directory and load its .github/skills\n-          and .github/agents as trusted configuration (can be used\n-          multiple times). A relative path resolves against the\n-          session working directory (the --resume/--worktree/-C\n-          directory), whatever order the options appear in\n-      --add-github-mcp-tool <tool>\n-          Add a tool to enable for the GitHub MCP server instead of\n-          the default CLI subset (can be used multiple times). Use \"*\"\n-          for all tools.\n-      --add-github-mcp-toolset <toolset>\n-          Add a toolset to enable for the GitHub MCP server in addition\n-          to the default CLI subset (can be used multiple times). Use\n-          \"default\" for the server's default toolsets or \"all\" for all\n-          toolsets.\n-      --additional-mcp-config <json>\n-          Additional MCP servers configuration as JSON string or file\n-          path (prefix with @) (can be used multiple times; augments\n-          config from ~/.copilot/mcp-config.json for this session). A\n-          relative @ path resolves against the session working\n-          directory (the --resume/--worktree/-C directory) and a\n-          leading ~/ expands to your home directory\n-      --agent <agent>\n-          Specify a custom agent to use\n-      --allow-all\n-          Enable all permissions (equivalent to --allow-all-tools\n-          --allow-all-paths --allow-all-urls)\n-      --allow-all-mcp-server-instructions\n-          Include initialization instructions from all MCP servers in\n-          the system prompt instead of only allowlisted servers\n-      --allow-all-paths\n-          Disable file path verification and allow access to any path\n-      --allow-all-tools\n-          Allow all tools to run automatically without confirmation.\n-          Non-interactive mode cannot ask, so it denies tool requests\n-          that no allow rule (or `--assisted-approval`) approves.\n-          Run `copilot help environment` for what COPILOT_ALLOW_ALL\n-          accepts and what exact \"true\" grants [env: COPILOT_ALLOW_ALL=]\n-      --allow-all-urls\n-          Allow access to all URLs without confirmation\n-      --allow-tool [<tools>...]\n-          Tools the CLI has permission to use; will not prompt for\n-          permission. Takes rules like 'shell(npm:*)' for every npm\n-          command or 'write' for all file edits. Rules last for this\n-          run. Run `copilot help permissions` for the rule syntax\n-      --allow-url [<urls>...]\n-          Allow access to specific URLs or domains\n-      --assisted-approval\n-          Review tool permission requests with the assisted-approval\n-          safety judge instead of approving them outright. The judge\n-          is probabilistic and not a security boundary. Equivalent\n-          to the `assisted` mode of /permissions. Takes precedence\n-          over --allow-all-tools when the judge engages. Ignored, with\n-          a warning, when managed policy blocks it.\n-          (env: COPILOT_ASSISTED_APPROVAL)\n-      --attachment <path>\n-          Attach a file (image or native document) to the initial\n-          prompt; only valid in non-interactive mode (can be used\n-          multiple times)\n-      --auto-tier <preference>\n-          Set the Auto routing profile by its exact advertised ID\n-          (validated against the available catalog)\n-      --autopilot\n-          Start in autopilot mode\n-      --available-tools [<tools>...]\n-          Only these tools will be available to the model\n-      --banner\n-          Show the startup banner\n-      --bash-env [<value>]\n-          Enable BASH_ENV support for bash shells (on|off)\n-  -C <directory>\n-          Change working directory before doing anything else\n-      --choice <value>\n-          Allowed answer for --decision choice (repeat at least twice)\n-      --connect [<sessionId>]\n-          Connect directly to a remote session (optionally specify\n-          session ID or task ID)\n-      --context <tier>\n-          Set the context window tier (overrides persisted setting) [possible values: default, long_context]\n-      --continue\n-          Resume the most recent session\n-      --decision <kind>\n-          Use one-shot decision inference instead of the agent loop\n-          (requires -p/--prompt and DECISIONS_API opt-in via\n-          COPILOT_CLI_ENABLED_FEATURE_FLAGS; piped stdin is context).\n-          Refusals exit with a nonzero status. [possible values: boolean, choice]\n-      --deny-tool [<tools>...]\n-          Tools the CLI does not have permission to use; will not\n-          prompt for permission. Takes rules like 'shell(git push)'\n-          or 'write(.env)'. Deny rules win over every allow, even\n-          --allow-all and --yolo. Run `copilot help permissions`\n-          for the rule syntax\n-      --deny-url [<urls>...]\n-          Deny access to specific URLs or domains, takes precedence\n-          over --allow-url\n-      --disable-builtin-mcps\n-          Disable all built-in MCP servers (currently:\n-          github-mcp-server, githubiq)\n-      --disable-client-telemetry\n-          Disable Copilot-owned GitHub and Entra telemetry\n-          (does not affect OpenTelemetry or server-side telemetry)\n-      --disable-mcp-server <server-name>\n-          Disable an MCP server by name (case-insensitive; exact matches take precedence; repeatable)\n-      --disallow-temp-dir\n-          Prevent automatic access to the system temporary directory (and your /tmp files on macOS)\n-      --dynamic-retrieval <category=on|off>\n-          Enable or disable embeddings-based dynamic retrieval per\n-          category and persist the choice (category: skills).\n-          Repeatable, e.g. --dynamic-retrieval skills=off\n-      --enable-all-github-mcp-tools\n-          Enable all GitHub MCP server tools instead of the default\n-          CLI subset. Overrides --add-github-mcp-toolset and\n-          --add-github-mcp-tool options.\n-      --enable-mcp-server <server-name>\n-          Enable an MCP server disabled in settings for this run only;\n-          nothing is persisted (can be used multiple times)\n-      --enable-memory\n-          Enable memory in prompt mode (disabled by default)\n-      --excluded-tools [<tools>...]\n-          These tools will not be available to the model\n-      --experimental\n-          Enable experimental features\n-      --extension-sdk-path <directory>\n-          Override the bundled @microsoft/copilot-sdk injected into\n-          extension subprocesses with a local `copilot-sdk/` folder.\n-          Invalid paths fall back to the bundled SDK.\n-      --fleet\n-          Run the prompt in fleet mode (parallel subagent\n-          orchestration); combine with -i, -p, or piped stdin\n-  -h, --help\n-          Print help\n-  -i, --interactive <prompt>\n-          Start interactive mode and automatically execute this prompt\n-      --log-dir <directory>\n-          Set log file directory (default: ~/.copilot/logs/)\n-      --log-level <level>\n-          Set the log level [possible values: none, error, warning, info, debug, all, default]\n-      --max-ai-credits <credits>\n-          Set max AI credits for this session\n-      --max-autopilot-continues <count>\n-          Maximum number of continuation messages in autopilot mode [default: 5]\n-      --mcp-github-auth <server=origin>\n-          Send the signed-in GitHub account credential only to this\n-          explicit --additional-mcp-config server and approved origin.\n-          HTTPS is required except for literal loopback HTTP. Never\n-          put a token in this argument. Can be used multiple times.\n-      --mode <mode>\n-          Set the initial agent mode [possible values: interactive, plan, autopilot]\n-      --model <model>\n-          Set the AI model to use (use 'auto' to let Copilot pick\n-          automatically)\n-      --mouse [<value>]\n-          Enable mouse support in alt screen mode (on|off)\n-  -n, --name <name>\n-          Set a name for the new session\n-      --no-ask-user\n-          Disable the ask_user tool (the agent can still ask in its\n-          replies, but not through the question form)\n-      --no-auto-update\n-          Disable downloading CLI updates automatically. Copilot then\n-          runs the version bundled in the executable you launched\n-          rather than a newer previously downloaded one\n-      --no-bash-env\n-          Disable BASH_ENV support for bash shells\n-      --no-color\n-          Disable all color output\n-      --no-custom-instructions\n-          Disable loading of custom instructions from AGENTS.md and\n-          related files\n-      --no-eager-powershell-resolution\n-          Disable background PowerShell prompt resolution on Windows\n-      --no-experimental\n-          Disable experimental features\n-      --no-mouse\n-          Disable mouse support in alt screen mode\n-      --output-format <format>\n-          Output format: 'text' (default) or 'json' (JSONL, one JSON\n-          object per line) [possible values: text, json]\n-      --plan\n-          Start in plan mode (combine with --mode autopilot to\n-          auto-approve the plan and implement it autonomously)\n-      --plugin-dir <directory>\n-          Load a plugin from a local directory (can be used multiple\n-          times). A relative path resolves against the session working\n-          directory (the --resume/--worktree/-C directory), whatever\n-          order the options appear in\n-  -p, --prompt <text>\n-          Execute a prompt in non-interactive mode (exits after\n-          completion)\n-      --reasoning-effort <level>\n-          Set the reasoning effort level; supported levels depend on the model [possible values: none, minimal, low, medium, high, xhigh, max]\n-  -r, --resume [<value>]\n-          Resume from a previous session (optionally specify existing\n-          session ID, task ID, ID prefix, or name; name matching is\n-          exact, case-insensitive)\n-      --sandbox\n-          Run this session's shell commands inside the OS-level\n-          sandbox for this run only (does not change your saved\n-          sandbox setting)\n-      --screen-reader\n-          Enable screen reader optimizations\n-      --secret-env-vars [<vars>...]\n-          Environment variable names to remove from shell and MCP\n-          server environments. Their values are also masked in some\n-          output, such as --output-format json, but a value that\n-          reaches a tool result another way still goes to the model\n-          and is saved in the session history\n-          (e.g., --secret-env-vars=MY_KEY,OTHER_KEY)\n-      --session-id <id>\n-          Resume an existing session or task by ID, or set the UUID\n-          for a new session\n-      --share [<path>]\n-          Share session to markdown file after completion in\n-          non-interactive mode (default: ./copilot-session-<id>.md)\n-      --share-gist\n-          Share session to a secret GitHub gist after completion in\n-          non-interactive mode\n-  -s, --silent\n-          Output only the agent response (no stats), useful for\n-          scripting with -p\n-      --stream <mode>\n-          Enable or disable streaming mode [possible values: on, off]\n-      --sync-session[=<on|off>]\n-          Enable or disable read-only account history sync for this\n-          run only (omitted: use configured/default behavior).\n-          Without a value, enables sync; does not enable incoming control. [possible values: on, off]\n-      --trust-folder\n-          Trust the resolved working directory's configuration for\n-          one new prompt-mode session only (no saved trust or tool,\n-          path, or URL approvals)\n-      --usage-output-file <file>\n-          Write final usage statistics as JSON to the specified file\n-          when the session ends, also for -p and --silent runs: AI\n-          credits, premium requests, and input, output, cache and\n-          reasoning tokens per model and per agent (main and each\n-          subagent)\n-  -v, --version\n-          show version information\n-      --yolo\n-          Enable all permissions (equivalent to --allow-all-tools\n-          --allow-all-paths --allow-all-urls)\n-\n-Help Topics:\n-  acp              Agent Client Protocol and foreground activity\n-  billing          AI credit usage\n-  commands         Interactive Mode Commands\n-  config           Configuration Settings\n-  environment      Environment Variables\n-  extensions       Extensions\n-  hooks            Hooks\n-  input            Input and Keys\n-  limits           Session Limits Controls\n-  logging          Logging\n-  lsp              Language Servers\n-  mcp              MCP Servers\n-  monitoring       Monitoring with OpenTelemetry\n-  network          Corporate proxies and certificates\n-  parallel-work    Working in Parallel\n-  permissions      Permissions\n-  providers        Models and providers (BYOK)\n-  providers-env    Provider environment variables (legacy)\n-  providers-local  Models you bring or run yourself\n-  sandbox          Command Sandboxing\n-  sessions         Sessions\n-  skills           Skills and custom slash commands\n-  timeline         Timeline and Tool Output\n-\n-Examples:\n-  # Start interactive mode\n-  $ copilot\n-\n-  # Start interactive mode and automatically execute a prompt\n-  $ copilot -i \"Fix the bug in main.js\"\n-\n-  # Execute a prompt in non-interactive mode (exits after completion)\n-  $ copilot -p \"Fix the bug in main.js\" --allow-all-tools\n-\n-  # Ask a decision model a yes/no question (POSIX shell; API opt-in required)\n-  $ COPILOT_CLI_ENABLED_FEATURE_FLAGS=DECISIONS_API copilot -p \"Is this a bug report?\" --decision boolean --output-format json\n-\n-  # Classify input from stdin using a decision model (POSIX shell; API opt-in required)\n-  $ COPILOT_CLI_ENABLED_FEATURE_FLAGS=DECISIONS_API copilot -p \"Classify this issue\" --decision choice --choice bug --choice feature < issue.txt\n-\n-  # Trust this checkout's configuration for one prompt-mode session only\n-  $ copilot --trust-folder -p \"Summarize this project\"\n-\n-  # Enable all permissions with a single flag\n-  $ copilot -p \"Fix the bug in main.js\" --allow-all\n-  $ copilot -p \"Fix the bug in main.js\" --yolo\n-\n-  # Start with a specific model\n-  $ copilot --model gpt-5.6-sol\n-\n-  # Resume the most recent session\n-  $ copilot --continue\n-\n-  # Resume a previous session using session picker\n-  $ copilot --resume\n-\n-  # Resume a specific session by ID\n-  $ copilot --resume=<session-id>\n-\n-  # Name a new session\n-  $ copilot --name=\"my feature\"\n-\n-  # Start a new session with a specific UUID\n-  $ copilot --session-id=<uuid>\n-\n-  # Resume or attach to an existing session or task by ID\n-  $ copilot --session-id=<session-or-task-id>\n-\n-  # Resume a session by name\n-  $ copilot --resume=\"my feature\"\n-\n-  # Resume a session by ID prefix (7+ hex chars)\n-  $ copilot --resume=0cb916d\n-\n-  # Resume with auto-approval\n-  $ copilot --allow-all-tools --resume\n-\n-  # Allow access to additional directory\n-  $ copilot --add-dir /home/user/projects\n-\n-  # Allow multiple directories\n-  $ copilot --add-dir ~/workspace --add-dir /tmp\n-\n-  # Disable path verification (allow access to any path)\n-  $ copilot --allow-all-paths\n-\n-  # Allow all git commands except git push\n-  $ copilot --allow-tool='shell(git:*)' --deny-tool='shell(git push)'\n-\n-  # Allow all file editing\n-  $ copilot --allow-tool='write'\n-\n-  # Allow all but one specific tool from MCP server with name \"MyMCP\"\n-  $ copilot --deny-tool='MyMCP(denied_tool)' --allow-tool='MyMCP'\n-\n-  # Allow GitHub API access (defaults to HTTPS)\n-  $ copilot --allow-url=github.com\n-\n-  # Deny access to specific domain over HTTPS\n-  $ copilot --deny-url=https://malicious-site.com\n-  $ copilot --deny-url=malicious-site.com\n-\n-  # Allow all URLs without confirmation\n-  $ copilot --allow-all-urls\n-\n-  # Initialize Copilot instructions for a repository\n-  $ copilot init\n-\n-Learn More:\n-  Use `copilot <command> --help` for more information about a command.\n-  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n+GitHub Copilot CLI: no platform package found. Reinstall with `npm install -g @github/copilot` to fetch the package for your platform.\n \n+[exit status 1]\n",
+      "stats": {
+        "added_chars": 149,
+        "removed_chars": 16454
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.app --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "app --help"
+      ],
+      "title": "Full help text of `app --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot app\n\nOpen the GitHub Copilot app in the current directory.\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.app -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "app -h"
+      ],
+      "title": "Full help text of `app -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot app\n\nOpen the GitHub Copilot app\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.completion --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "completion --help"
+      ],
+      "title": "Full help text of `completion --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot completion <shell>\n\nGenerate a shell completion script for the chosen shell.\n\nThe script is written to stdout. Source it (or write it to the\nright location for your shell) to enable tab completion of\n`copilot` subcommands and flags.\n\nFor `copilot config`, completion includes setting keys, boolean and enum\nvalues, and files or directories for path-valued settings.\n\nThe generated script is self-contained — it does not call back\ninto the `copilot` binary at completion time, so it works\neven if `copilot` is slow to start.\n\nArguments:\n  <shell>\n          Target shell\n          \n          [possible values: bash, zsh, fish]\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n\nExamples:\n  # Bash (current session)\n  $ source <(copilot completion bash)\n\n  # Bash (persistent, Linux)\n  $ copilot completion bash | sudo tee /etc/bash_completion.d/copilot\n\n  # Zsh — write to a directory on your $fpath, then restart the shell\n  $ copilot completion zsh > \"${fpath[1]}/_copilot\"\n\n  # Fish\n  $ copilot completion fish > ~/.config/fish/completions/copilot.fish\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.completion -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "completion -h"
+      ],
+      "title": "Full help text of `completion -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot completion <shell>\n\nGenerate a shell completion script\n\nArguments:\n  <shell>  Target shell [possible values: bash, zsh, fish]\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n\nExamples:\n  # Bash (current session)\n  $ source <(copilot completion bash)\n\n  # Bash (persistent, Linux)\n  $ copilot completion bash | sudo tee /etc/bash_completion.d/copilot\n\n  # Zsh — write to a directory on your $fpath, then restart the shell\n  $ copilot completion zsh > \"${fpath[1]}/_copilot\"\n\n  # Fish\n  $ copilot completion fish > ~/.config/fish/completions/copilot.fish\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.config --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "config --help"
+      ],
+      "title": "Full help text of `config --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot config [OPTIONS] [key] [value]\n\nRead and change Copilot settings.\n\nGive a key to print its value, or a key and value to set it. For a list setting,\nthe value is appended only if it is not already present. Reading a list prints\none item per line; reading a group prints JSON. An unset key exits with status 1.\n\nUse --list to print key=value lines, or --list --json for machine-readable\noutput. Use --rm <key> to remove a setting, or --rm <key> <value> to remove one\nitem from a list. Removing an absent key or item succeeds without a change.\n\nValues must match the setting's type: on/off or true/false for booleans, a number\nfor numeric settings, or an accepted choice for enums. Put -- before a value\nthat starts with -. Secret values are redacted from output.\n\nKeys use dot notation, for example `footer.showQuota`. Commands use your user\nsettings file (settings.json in ~/.copilot, or in $COPILOT_HOME when set) by\ndefault. Use --repo for the repository's .github/copilot/settings.json, or\n--local for .github/copilot/settings.local.json. Those two files accept only\nthe settings a repository can override.\n\nRun `copilot help config` for the available settings.\n\nArguments:\n  [key]\n          Setting key in dot notation\n\n  [value]\n          Value to set, append, or remove from a list with --rm\n\nOptions:\n      --global\n          Use your user settings file (the default)\n\n  -h, --help\n          Print help (see a summary with '-h')\n\n      --json\n          Output --list as JSON\n\n      --list\n          List settings as key=value lines\n\n      --local\n          Use the repository's\n          .github/copilot/settings.local.json\n\n      --repo\n          Use the repository's .github/copilot/settings.json\n\n      --rm\n          Remove the key, or only the given item from a list\n\nExamples:\n  # Print a setting\n  $ copilot config theme\n\n  # Set a nested value\n  $ copilot config footer.showQuota off\n\n  # Append an item to a list\n  $ copilot config allowedUrls github.com\n\n  # Append an item that starts with a dash\n  $ copilot config powershellFlags -- -NoProfile\n\n  # Remove a key, or one list item\n  $ copilot config --rm theme\n  $ copilot config --rm allowedUrls github.com\n\n  # List repository settings as JSON\n  $ copilot config --repo --list --json\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.config -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "config -h"
+      ],
+      "title": "Full help text of `config -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot config [OPTIONS] [key] [value]\n\nManage configuration settings\n\nArguments:\n  [key]    Setting key in dot notation\n  [value]  Value to set, append, or remove from a list with --rm\n\nOptions:\n      --global  Use your user settings file (the default)\n  -h, --help    Print help (see more with '--help')\n      --json    Output --list as JSON\n      --list    List settings as key=value lines\n      --local   Use the repository's\n                .github/copilot/settings.local.json\n      --repo    Use the repository's .github/copilot/settings.json\n      --rm      Remove the key, or only the given item from a list\n\nExamples:\n  # Print a setting\n  $ copilot config theme\n\n  # Set a nested value\n  $ copilot config footer.showQuota off\n\n  # Append an item to a list\n  $ copilot config allowedUrls github.com\n\n  # Append an item that starts with a dash\n  $ copilot config powershellFlags -- -NoProfile\n\n  # Remove a key, or one list item\n  $ copilot config --rm theme\n  $ copilot config --rm allowedUrls github.com\n\n  # List repository settings as JSON\n  $ copilot config --repo --list --json\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.help environment",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "help environment"
+      ],
+      "title": "Full help text of `help environment` removed",
+      "impact": "informational",
+      "before": "Environment Variables:\n\n  `COPILOT_ALLOW_ALL`: allow all tools to run automatically without confirmation. Accepts \"true\", \"1\", \"yes\", \"on\", or \"y\", case-insensitively and ignoring surrounding whitespace; \"false\", \"0\", \"no\", \"off\", \"n\", or an empty value turn it off. Setting it to exactly \"true\" additionally trusts the working directory without prompting, which loads that directory's skills, plugins, MCP servers, and hooks, including hooks that run shell commands; the other truthy spellings only auto-approve tools.\n\n  `COPILOT_ALLOW_PROCESS_SPAWN`: set to \"0\", \"false\", \"no\", or \"off\" to prevent the runtime from starting child processes, including shell commands, Git, and sandboxed commands. Launches are allowed by default. The runtime reads this setting once, on its first launch attempt. It does not stop existing processes or prevent a host application from launching its own processes.\n\n  `COPILOT_ASSISTED_APPROVAL`: set to \"true\" (or \"1\", \"yes\", \"on\") to review tool permission requests with the assisted-approval safety judge, like --assisted-approval. Supported only in non-interactive prompt mode (-p); an interactive session refuses to start while it is set.\n\n  `COPILOT_AUTO_TIER`: optionally set the Auto routing profile to \"efficiency\", \"balance\", or \"intelligence\", or a server-advertised profile in local sessions. \"fast\" is ignored with a notice, because the CLI cannot run on that profile. Requires the effective model to be Auto and is overridden by --auto-tier or persisted configuration.\n\n  `COPILOT_AUTO_UPDATE`: set to \"false\" to disable downloading updated CLI versions and the plugin updates run when a session starts. The --no-auto-update flag disables the CLI download only. Auto-update is enabled by default, except in CI environments (detected via `CI`, `BUILD_NUMBER`, `RUN_ID`, or `SYSTEM_COLLECTIONURI` environment variables), where it is disabled by default. Standalone development builds run their bundled package by default and do not offer or install CLI updates unless release-style package behavior is selected with a canonical semantic version in `COPILOT_CLI_VERSION`. `COPILOT_CLI_DIST_DIR` selects an explicit package but does not enable updates for a development-identity package. On other standalone-binary installations, disabling it this way or with --no-auto-update also makes launches ignore any newer version already in the package cache and run the version built into the installed binary.\n\n  `COPILOT_BACKGROUND_COMPACTION_THRESHOLD`: fraction of the model's context window (for example \"0.7\") at which the CLI starts compacting the conversation in the background; defaults to 0.8 (a few models have their own default).\n\n  `COPILOT_BASH_PATH`: path of the bash executable used for the agent's shell commands and for command hooks. By default the first executable of /bin/bash, /usr/bin/bash, /usr/local/bin/bash, and /run/current-system/sw/bin/bash is used, then bash from PATH; on Windows, bash from PATH.\n\n  `COPILOT_BUFFER_EXHAUSTION_THRESHOLD`: fraction of the model's context window at which compaction blocks the conversation until it finishes; defaults to 0.95.\n\n  `COPILOT_CACHE_HOME`: directory for cached data that can be deleted and re-created, such as downloaded CLI versions. Not affected by COPILOT_HOME. Defaults to `~/Library/Caches/copilot` on macOS, `%LOCALAPPDATA%\\copilot` on Windows, and `$XDG_CACHE_HOME/copilot` or `~/.cache/copilot` elsewhere.\n\n  `COPILOT_CHILD_OOM_SCORE_ADJ`: Linux only. The `oom_score_adj` given to shell processes the CLI starts, so that under memory pressure the kernel ends those before the CLI. An integer from -1000 to 1000, or \"off\" to leave it unchanged; defaults to 300. A child never gets a lower score than the CLI itself.\n\n  `COPILOT_CLI_POLICY_HELPER_FAILURE_MODE`: choose \"ignore\" (default) to continue with other policy channels when a registered Policy Helper fails, or \"failClosed\" to engage fail-closed protection. Device-managed settings take precedence over server-managed settings, and both take precedence over this variable. Unrelated managed settings do not suppress this fallback. Invalid values log a warning and use the default.\n\n  `COPILOT_CLI_VERSION`: override the CLI version used for update comparisons. On standalone development builds, a canonical semantic version also opts into release-style cached-package selection and CLI updates, but does not pin cache selection to that exact version or change the version displayed by `--version`. An empty or non-canonical value is treated as unset for package selection and updates.\n\n  `COPILOT_CUSTOM_INSTRUCTIONS_DIRS`: comma-separated list of additional directories to search for custom instructions files (in addition to git root and current working directory).\n\n  `COPILOT_DISABLE_DESKTOP_NOTIFICATIONS`: set to \"1\" to suppress desktop notifications, even when the `notifications` setting is on.\n\n  `COPILOT_DISABLE_LOGIN_SHELL_ENV`: set to \"1\" or \"true\" to stop re-reading your login-shell environment for the agent's shell commands. By default, on macOS and Linux, the CLI runs bash once as a login shell (`bash -l`, which reads /etc/profile and ~/.bash_profile, ~/.bash_login, or ~/.profile, but not ~/.bashrc) and applies the PATH and variables it exports, so tools your profile activates (conda, nvm, Homebrew) are found.\n\n  `COPILOT_DISABLE_RESUME_AUTO_CD`: set to \"1\" or \"true\" so that --resume does not switch to the working directory recorded for the resumed session.\n\n  `COPILOT_EDITOR`, `VISUAL`, `EDITOR` (in order of precedence): command used to interactively edit a file (e.g., the plan).\n\n  `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` (in order of precedence): an authentication token that takes precedence over previously stored credentials. Exception: in Codespaces, the auto-injected `GITHUB_TOKEN` (a user-to-server token) does not take precedence over a `/login` account. An explicitly exported `GITHUB_TOKEN`, `COPILOT_GITHUB_TOKEN`, or `GH_TOKEN` still takes precedence.\n\n  `COPILOT_HOME`: override the directory where configuration and state files are stored; defaults to `$HOME/.copilot`. See \"Files and directories\" in `copilot help config` for what it holds.\n\n  `COPILOT_HOOK_ALLOW_HTTP_AUTH_HOOKS`: set to \"1\" to let preToolUse, preMcpToolCall, and permissionRequest HTTP hooks use plain http:// URLs; otherwise they must use https://.\n\n  `COPILOT_HOOK_ALLOW_LOCALHOST`: set to \"1\" to let HTTP hooks post to localhost and other loopback addresses, which are otherwise blocked; plain http:// is then also accepted for those addresses.\n\n  `COPILOT_INLINE_IMAGES_TMUX`: set to \"0\" to stop forwarding inline images through tmux. Forwarding also requires `allow-passthrough on` in tmux.\n\n  `COPILOT_LOGIN_SHELL_ENV_TIMEOUT_MS`: time limit in milliseconds for reading the login-shell environment (see COPILOT_DISABLE_LOGIN_SHELL_ENV); defaults to 4000. Values that are not positive integers log a warning and use the default. If the capture fails or times out, the inherited environment is used.\n\n  `COPILOT_LLM_RESPONSE_MAX_BYTES`: maximum decoded/decompressed HTTP LLM response body (including streaming and error responses), or complete incoming WebSocket message, in bytes. Defaults to 134217728 (128 MiB). Larger responses fail the request without retrying; exactly the limit is accepted. Set before starting the process. Invalid or non-positive integers log a warning and use the default.\n\n  `COPILOT_MASCOT_BLINK`: set to \"0\" to turn off the mascot's blink animation in the header.\n\n  `COPILOT_MCP_TOOL_CACHE`: set to \"false\" to disable loading and persistence of MCP tool snapshots process-wide. Existing cache files are left untouched. To disable the cache for one server, set `disableToolCache` to `true` in that server's MCP configuration.\n\n  `COPILOT_MODEL`: optionally set the agent model, including a model for a provider set with COPILOT_PROVIDER_* variables. Can be overridden by the --model command line option or the /model command.\n\n  `COPILOT_MULTIPLEXER`: override which terminal multiplexer the CLI believes it is running directly inside. One of \"tmux\", \"herdr\", or \"none\"; unrecognized values are ignored. \"none\" declares that no multiplexer wraps this pane; it does not restore env-derived host-terminal identity inside a herdr pane, whose inherited `TERM_PROGRAM`/`WT_SESSION`-style markers describe the terminal that started the herdr server and stay untrusted. Detection is otherwise automatic from the environment. Set this when it guesses wrong — most often `COPILOT_MULTIPLEXER=tmux` for tmux running nested inside a herdr pane, because herdr panes inherit whatever `TMUX` the herdr server itself was started with.\n\n  `COPILOT_NOTIFICATION_BATCH_MAX_WAIT_SECONDS`: maximum wait in seconds for batching completed background notifications while other notifying work runs. Accepts non-negative numbers, including fractions; 0 removes the intentional wait. Defaults to 60 for missing or invalid values. Online experiment assignments take precedence over this local value.\n\n  `COPILOT_OFFLINE`: set to \"true\" to enable offline mode. When active, the CLI skips all network access: GitHub authentication, telemetry, web tools, GitHub MCP server, and auto-update are disabled. Requires a local model provider, either one you added in /model or one set with COPILOT_PROVIDER_BASE_URL. Refer to `copilot help providers`.\n\n  `COPILOT_PAC_EVALUATION_TIMEOUT_MS`: time limit for evaluating an operating-system proxy auto-configuration (PAC) script, including queueing and DNS calls. Defaults to 10000 milliseconds (10 seconds). Set before starting Copilot. Accepts whole milliseconds from 1 to 4294967295; invalid values use the default. Does not change the separate PAC download or per-DNS-call limits.\n\n  `COPILOT_PLUGIN_DIR_ONLY`: set to \"true\" to turn off automatic plugin discovery, so that only plugins passed with --plugin-dir are loaded.\n\n  `COPILOT_PROVIDERS_CONFIG`: path of the custom model providers file; defaults to `$COPILOT_HOME/providers.json`.\n\n  `COPILOT_PROVIDER_BASE_URL`: API endpoint URL for a custom model provider (BYOK), for providers you can't add in /model and for scripts. When set, the CLI uses this provider instead of GitHub Copilot's model routing and ignores a saved `providers.json`, unless COPILOT_PROVIDERS_CONFIG names a providers file, which then wins. GitHub authentication is not required. For type \"azure\", use a host URL or a full project URL, including its `/api/projects/<project>` path.\n\n  `COPILOT_PROVIDER_TYPE`: provider type when using BYOK. One of \"openai\" (default), \"azure\", \"anthropic\", or \"google\". Use \"openai\" for OpenAI-compatible endpoints including Ollama, vLLM, and Foundry Local. Use \"google\" (experimental) for Google's native Gemini Interactions API.\n\n  `COPILOT_PROVIDER_API_KEY`: API key for the custom provider. Optional for local providers like Ollama.\n\n  `COPILOT_PROVIDER_API_KEY_COMMAND`: shell command that prints a fresh API key for each provider request. Takes precedence over COPILOT_PROVIDER_API_KEY.\n\n  `COPILOT_PROVIDER_BEARER_TOKEN`: bearer token for custom provider authentication. For \"openai\", \"azure\" and \"google\" it takes precedence over COPILOT_PROVIDER_API_KEY; \"anthropic\" sends both.\n\n  `COPILOT_PROVIDER_WIRE_API`: API format for the custom provider. One of \"completions\" (default) or \"responses\". Use \"responses\" for GPT-5 series models.\n\n  `COPILOT_PROVIDER_TRANSPORT`: transport for the custom provider. One of \"http\" (default) or \"websockets\". \"websockets\" works only with `COPILOT_PROVIDER_TYPE=openai` and `COPILOT_PROVIDER_WIRE_API=responses`, to use OpenAI Responses over WebSocket.\n\n  `COPILOT_PROVIDER_AZURE_API_VERSION`: Azure API version when using type \"azure\". When omitted, uses the GA versionless v1 route. Set explicitly (e.g. \"<date>\") to use the legacy versioned deployment route.\n\n  `COPILOT_PROVIDER_MODEL_ID`: well-known model ID used for agent configuration and token limits. Defaults to the --model value, else COPILOT_MODEL.\n\n  `COPILOT_PROVIDER_WIRE_MODEL`: model name sent to the provider API for inference. Defaults to the --model value, else COPILOT_MODEL, else COPILOT_PROVIDER_MODEL_ID.\n\n  `COPILOT_PROVIDER_MAX_PROMPT_TOKENS`: maximum prompt tokens for the BYOK model. Overrides both catalog and default values.\n\n  `COPILOT_PROVIDER_MAX_OUTPUT_TOKENS`: maximum output tokens for the BYOK model. Overrides both catalog and default values.\n\n  `COPILOT_PROVIDER_VISION`: set to \"true\" if the BYOK model accepts image input. BYOK models are treated as text-only unless this is set, so images that tools return (such as an image file the agent views or a screenshot from an MCP server) are not sent to the model.\n\n  `COPILOT_PROVIDER_HEADERS`: custom HTTP headers sent only to the BYOK provider endpoint (not to GitHub Copilot services). Newline-separated \"Name: Value\" pairs; a literal \"\\n\" also separates entries in a double-quoted shell string. Useful for gateway keys, tenant IDs, or routing headers.\n\n  `COPILOT_PROXY_KERBEROS`: set to \"0\", \"false\", \"off\", or \"no\" to turn off automatic Kerberos/Negotiate authentication with proxies that ask for it.\n\n  `COPILOT_SKILLS_DIRS`: comma-separated list of additional directories to search for skills, used together with the `skillDirectories` setting. A leading `~` stands for your home directory.\n\n  `COPILOT_SYSTEM_PROXY`: set to \"0\" or \"false\" to ignore the operating system's proxy configuration; requests then go direct unless a proxy is set with HTTP_PROXY/HTTPS_PROXY or the `proxyUrl` setting.\n\n  `COPILOT_TASK_WAIT_TIMEOUT_SECONDS`: in non-interactive prompt mode (-p, including -p --autopilot), how many seconds to wait for background agents and shell commands to finish before exiting; defaults to 600. \"0\" stops waiting at once; empty, negative, or non-numeric values use the default.\n\n  `COPILOT_WEB_FETCH_ALLOW_LOCALHOST`: set to \"1\" to let the web_fetch tool fetch from hosts that resolve only to loopback addresses, such as localhost. When the sandbox is on, its `network.allowLocalNetwork` setting grants the same access.\n\n  `GH_HOST`: GitHub hostname for authentication and API requests; defaults to \"github.com\". Set this to your GitHub Enterprise Cloud with data residency hostname (e.g., \"mycompany.ghe.com\"). Use when both GitHub CLI and Copilot CLI should target the same host.\n\n  `COPILOT_GH_HOST`: GitHub hostname used only by Copilot CLI for authentication and API requests, overriding GH_HOST when set. Useful when GH_HOST points to a GitHub Enterprise Server instance but Copilot CLI needs to authenticate against github.com or a GitHub Enterprise Cloud with data residency hostname instead.\n\n  `HTTP_PROXY`, `HTTPS_PROXY` (case-insensitive): proxy server URL for outgoing HTTP and HTTPS connections respectively (e.g., \"http://proxy.example.com:8080\").\n\n  `NO_COLOR`: when set (to any value), disables color output. See https://no-color.org/ for details.\n\n  `NO_PROXY` (case-insensitive): comma-separated list of hostnames or patterns that should bypass the proxy (e.g., \"localhost,127.0.0.1,.example.com\").\n\n  `USE_BUILTIN_RIPGREP`: when set to \"false\", uses the ripgrep binary from PATH instead of the bundled version.\n\n  `USE_TGREP`: when set to \"true\", enables tgrep indexed search regardless of repository size, and also overrides the automatic-start checks described here (it does not override whether indexed search is available for your account, and `USE_BUILTIN_RIPGREP=false` still disables it). tgrep starts even outside a git repository, indexing the working directory itself (so avoid forcing it somewhere large, such as a home directory or filesystem root), and even on a virtualized or network filesystem (for example a VFS for Git checkout, or an SMB or 9p mount). Forcing tgrep also bypasses the Windows cloud-sync safety check, even if detection fails; indexing cloud-sync folders can download cloud-only files. When set to \"false\", disables tgrep and uses ripgrep. When unset, tgrep is enabled automatically only inside a git repository whose root is neither the user's home directory nor a filesystem root, on a non-virtualized filesystem, and at or above the file-count threshold (50,000 files with the current configuration); Windows cloud-sync folders and detection failures still disable automatic tgrep startup, and ripgrep is used otherwise.\n\n  Automatic startup skips Git roots that are the user's home directory or a filesystem root (including Windows drive and network-share roots) before counting files or reserving a server slot, even when the session starts in one of their subdirectories. If the home directory cannot be determined, automatic startup is also skipped. Separate repositories beneath these directories remain eligible, with or without a Git remote. `USE_TGREP=true` explicitly permits indexing these otherwise-excluded roots.\n\n  Git worktrees from the same repository share one tgrep daemon, identified by their canonical Git common directory. Sessions starting at the same committed tree share an immutable base index, even on different branches, while edits, untracked files, and deletions remain private to each worktree. Managed-v2 is enabled by default for eligible repositories, with bounded retention and adaptive advancement to the worktree's own committed HEAD when overlay-cost thresholds are met. Unrelated clones never share a base. Non-Git folders and repositories without a commit retain single-root indexing.\n\n  The built-in managed policy admits two repository daemons and two work slots per cache, with a 64 GiB aggregate storage budget, a 16 GiB allocation per repository, and an 8 GiB retention target per repository. Each daemon uses one indexing worker; staging and private-work reservations are each capped at 16 GiB in aggregate and 8 GiB per repository. These are accounting limits, not upfront allocations or hard process-memory limits. Admission and maintenance run in the background; searches scan until their view is ready. Shared bases live outside disposable worktrees under `tgrep-shared/tgrep-managed-v2`. Runtime shutdown reaps owned daemons after local session teardown; peers reconnect using authoritative pins. External servers are not killed or covered by the managed-daemon cap.\n\n  `USE_TGREP_MANAGED`: set to \"false\" to opt out of managed-v2 and restore v1 fixed-pin/retain-all compatibility, including its one-server limit. This overrides `TGREP_SHARED_CONFIG` without reading that file. Unset or \"true\" selects managed-v2; other values are rejected. This flag does not force indexing or bypass eligibility. `USE_TGREP=false` disables all tgrep indexing and runtime cache maintenance.\n\n  `TGREP_SHARED_CONFIG`: optional path to a complete managed-v2 JSON configuration overriding the built-in defaults. Durations are milliseconds and sizes are bytes; missing fields and invalid files are rejected, not merged with defaults. All managed processes sharing a cache must use the same effective configuration. Use `/index status`, `/index advance <commit>`, and `/index policy <version> <file>` to inspect or change authoritative state. `/index collect` only previews; `/index collect --run` authorizes collection. Before removing a worktree, require `/index release` to acknowledge `root_handles_released: true`; a busy response is not permission to delete. Scheduled tgrep-owned reclamation includes deleted repositories while an eligible Copilot host runs; no operating-system service is installed. Opting out does not convert or delete existing managed storage. See `copilot-runtime-requirements.md` in the runtime repository for configuration and rollout details.\n\n  `TGREP_FILE_COUNT_THRESHOLD`: minimum file count for automatic tgrep indexed search. Accepts a non-negative integer, ignoring surrounding whitespace. Defaults to 10,000 on Windows and 50,000 on other platforms. Invalid values log a warning and use the platform default. Automatic sessions must meet this threshold before reusing an existing index and recheck it before taking over its server. Setting it to 0 removes only the file-count requirement; all other automatic-start checks still apply. `USE_TGREP=true` bypasses this threshold, and `USE_TGREP=false` still disables tgrep.\n\n  `USE_TGREP_WARM_START`: when set to \"true\", blocks Copilot CLI startup until the tgrep index is ready when tgrep starts. It does not enable tgrep on its own; pair with `USE_TGREP=true` to force indexing and wait for readiness. Useful for evaluating tgrep search against a warm index.\n\n  Set by Copilot CLI for processes it starts:\n\n  `COPILOT_CLI`: \"1\" in the agent's shell commands and in hooks, so scripts such as git hooks can tell they run under Copilot CLI.\n\n  `COPILOT_AGENT_SESSION_ID`: the current session's ID, in the agent's shell commands.\n\n  `COPILOT_PROJECT_DIR`: the repository root, or the working directory outside a repository, in hooks (also as `CLAUDE_PROJECT_DIR`).\n\n  `COPILOT_PLUGIN_ROOT`, `COPILOT_PLUGIN_DATA`: a plugin's installation directory and its data directory, in that plugin's hooks (also as `PLUGIN_ROOT`, `CLAUDE_PLUGIN_ROOT`, and `CLAUDE_PLUGIN_DATA`).\n\n  `COPILOT_HOOK_DIR`: in a command hook, the directory of the file that defines it.\n\n  `COPILOT_HOOK_DEPTH`: in a command hook, how many hook launches lead to it (\"1\" when the CLI was not itself started from a hook), so a hook can stop sessions that keep launching each other.\n\n  `COPILOT_TRACEPARENT`, `COPILOT_TRACESTATE`: in a command hook, the W3C trace context of the operation that ran it, when there is one.\n\n  `COPILOT_SESSION_CWD`: the session's working directory, for `${COPILOT_SESSION_CWD}` references in LSP and local MCP server configs.\n\n  OpenTelemetry / Monitoring:\n\n  `COPILOT_TELEMETRY_DISABLED`: set to \"true\" before startup to disable Copilot-owned GitHub and Entra authentication telemetry process-wide, like `--disable-client-telemetry`. Does not affect independently configured OpenTelemetry, server-side telemetry, or OS/broker telemetry.\n\n  `COPILOT_INSTALLATION_TELEMETRY`: set to \"true\" before starting the CLI or SDK runtime process to enable installation-token telemetry discovery. Defaults to off; \"false\" also overrides COPILOT_CLI_ENABLED_FEATURE_FLAGS. Disabled processes neither request nor use cached installation metadata. Requires server authorization and normal telemetry consent; does not change inference, user-token telemetry, or OpenTelemetry. Restart the runtime process to change it.\n\n  `COPILOT_OTEL_ENABLED`: set to \"true\" to explicitly enable OpenTelemetry instrumentation.\n\n  `OTEL_EXPORTER_OTLP_ENDPOINT`: OTLP endpoint URL. Setting this automatically enables OTel.\n\n  `COPILOT_OTEL_EXPORTER_TYPE`: Copilot exporter backend; \"otlp-http\" (default) or \"file\" for local JSON-lines output.\n\n  `OTEL_EXPORTER_OTLP_PROTOCOL`: OTLP HTTP protocol for the \"otlp-http\" exporter; \"http/json\" (default) or \"http/protobuf\". Use `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL` or `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL` to override per signal.\n\n  `COPILOT_OTEL_FILE_EXPORTER_PATH`: file path for JSON-lines output. Setting this automatically enables OTel.\n\n  `COPILOT_OTEL_SOURCE_NAME`: instrumentation scope name for tracer and meter; defaults to \"github.copilot\".\n\n  `OTEL_SERVICE_NAME`: service name in resource attributes; defaults to \"github-copilot\".\n\n  `OTEL_RESOURCE_ATTRIBUTES`: extra resource attributes as comma-separated key=value pairs.\n\n  `OTEL_EXPORTER_OTLP_HEADERS`: authentication headers for the OTLP exporter (e.g., \"Authorization=Bearer token\").\n\n  `OTEL_EXPORTER_OTLP_CERTIFICATE`: path to a PEM file with extra CA certificate(s) to trust for the OTLP endpoint (e.g., a private/corporate CA). Merged with the OS trust store. Per-signal: `OTEL_EXPORTER_OTLP_TRACES_CERTIFICATE`, `OTEL_EXPORTER_OTLP_METRICS_CERTIFICATE`.\n\n  `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` / `OTEL_EXPORTER_OTLP_CLIENT_KEY`: paths to the client certificate and (unencrypted) private key PEM files for mutual TLS (mTLS). Both must be set together. Per-signal variants are supported.\n\n  `OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT`: \"SPAN_ONLY\" or \"SPAN_AND_EVENT\" enables span content; \"NO_CONTENT\" (default) or \"EVENT_ONLY\" disables it. Values are case-insensitive. Event export is not implemented.\n\n  `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`: legacy boolean fallback when the standard content variable is empty or unset.\n\n  `OTEL_LOG_LEVEL`: OTel diagnostic log level (not the CLI --log-level). One of: NONE, ERROR, WARN, INFO, DEBUG, VERBOSE, ALL.\n\n  See `copilot help monitoring` for detailed configuration and examples.\n\nXDG base directories:\n\n  XDG_CONFIG_HOME and XDG_STATE_HOME do not move Copilot CLI's files: settings, skills, sessions and\n  other state live in `$COPILOT_HOME` (default `~/.copilot`); set COPILOT_HOME to move them.\n\n  Older versions used the XDG variables: when COPILOT_HOME is unset, the CLI moves their `.copilot`\n  data into `~/.copilot` at startup.\n\n  Cached data such as downloaded CLI versions is kept apart, in COPILOT_CACHE_HOME, which uses\n  XDG_CACHE_HOME outside macOS and Windows.\n\n`COPILOT_SDK_FILE_LOG_PATH`: for SDK hosts that use the experimental `logging.file` API. Set this in the owned stdio connection's environment to grant one exact output file. This does not grant CLI authority and does not apply to TCP connections.\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.help providers",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "help providers"
+      ],
+      "title": "Full help text of `help providers` removed",
+      "impact": "informational",
+      "before": "Models and providers:\n\n  GitHub Copilot CLI works with models hosted by GitHub, custom models from\n  your enterprise, and models you bring yourself. Using your own models is\n  also known as bring your own key (BYOK).\n\n  The goal is one experience wherever a model runs. You can use models from\n  GitHub, your enterprise, or your own machine and switch between them\n  without leaving Copilot CLI.\n\nFind your models:\n\n  Run /model to see every model you can use, then select one. Run /model again\n  any time to switch. Your choice applies to the current session. To change\n  the default for future sessions, use /config model.\n\n  You can switch while the agent is working, too: the running turn finishes on\n  the model it started with, and the new model is queued to apply after it.\n  Changing only the reasoning effort applies from the agent's next model request,\n  unless a model switch is already queued: then it waits behind that switch.\n\nModels hosted by GitHub:\n\n  These models need a Copilot subscription. Your organization or enterprise\n  administrators may also limit which models you can use. GitHub doesn't\n  charge for custom models from your enterprise or models you bring yourself.\n\nMore help:\n\n  copilot help providers-local   Models you bring or run yourself\n  copilot help providers-env     Environment variables (legacy)\n\nLearn more:\n\n  Add your own model to Copilot CLI:\n    https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/use-byok-models\n  Enable custom models for your enterprise:\n    https://docs.github.com/en/copilot/how-tos/administer-copilot/manage-for-enterprise/enable-custom-models\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.init --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "init --help"
+      ],
+      "title": "Full help text of `init --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot init [OPTIONS]\n\nInitialize Copilot instructions for this repository.\n\nAnalyzes your codebase using a restricted set of read-only tools and generates a\n`.github/copilot-instructions.md` file with contextual guidance for Copilot,\nincluding build and test commands, coding conventions, project structure, and\ntechnology stack.\n\nThe generated instructions help Copilot understand your project's conventions so\nit can produce more relevant code suggestions and follow your team's practices.\n\nFor more information, see:\nhttps://docs.github.com/copilot/how-tos/configure-custom-instructions/add-repository-instructions\n\nOptions:\n      --disable-client-telemetry\n          Disable Copilot-owned GitHub and Entra telemetry\n          (does not affect OpenTelemetry or server-side telemetry)\n\n  -h, --help\n          Print help (see a summary with '-h')\n\n      --no-eager-powershell-resolution\n          Disable background PowerShell prompt resolution on Windows\n\n      --no-experimental\n          Disable experimental features\n\nExamples:\n  # Initialize instructions in the current repository\n  $ copilot init\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.init -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "init -h"
+      ],
+      "title": "Full help text of `init -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot init [OPTIONS]\n\nInitialize Copilot instructions\n\nOptions:\n      --disable-client-telemetry        Disable Copilot-owned GitHub and Entra telemetry\n                                        (does not affect OpenTelemetry or server-side telemetry)\n  -h, --help                            Print help (see more with '--help')\n      --no-eager-powershell-resolution  Disable background PowerShell prompt resolution on Windows\n      --no-experimental                 Disable experimental features\n\nExamples:\n  # Initialize instructions in the current repository\n  $ copilot init\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.instruction --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "instruction --help"
+      ],
+      "title": "Full help text of `instruction --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot instruction <COMMAND>\n\nInspect the instruction sources a session would load.\n\nInstructions come from your repository, the working directory, your\npersonal configuration, and installed plugins.\n\nCommands:\n  list  List discovered instruction sources\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.instruction -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "instruction -h"
+      ],
+      "title": "Full help text of `instruction -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot instruction <COMMAND>\n\nInspect instruction sources\n\nCommands:\n  list  List discovered instruction sources\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.login --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "login --help"
+      ],
+      "title": "Full help text of `login --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot login [OPTIONS]\n\nAuthenticate with Copilot via OAuth.\n\nThe default authentication mode on a local desktop is a web-based browser flow:\nCopilot opens your browser to authorize and captures the result on a local\nloopback callback. Known remote environments (including SSH, Codespaces, dev\ncontainers, and CI) default to the OAuth device code flow instead, as does a\nnon-interactive Linux process with no display. Use --device-code or --web-flow\nto force a specific mode.\nAfter\ncompletion, an authentication token will be stored securely in the system\ncredential store. If a credential store is not found or there is an issue using\nit, the token will be stored in a plain text config file under ~/.copilot/.\n\nAlternatively, use --with-token to pass a token on standard input. When standard\ninput is a terminal, Copilot prompts for the token without displaying it.\n\nCopilot login will also use an authentication token found in environment\nvariables. This method is most suitable for \"headless\" use such as automation.\nThe following are checked in order of precedence: COPILOT_GITHUB_TOKEN,\nGH_TOKEN,\nGITHUB_TOKEN. See `copilot help environment` for more info.\n\nSupported token types include fine-grained personal access tokens (v2 PATs) with\nthe \"Copilot Requests\" permission, OAuth tokens from the GitHub Copilot CLI app,\nand OAuth tokens from the GitHub CLI (gh) app.\n\nClassic personal access tokens (ghp_) are not supported.\n\nUse --host to authenticate with a GitHub Enterprise Cloud instance that uses\ndata residency (e.g., https://example.ghe.com). Without --host, all login flows\nuse COPILOT_GH_HOST, then GH_HOST, then https://github.com.\n\nOptions:\n      --device-code\n          Authenticate using the OAuth device code flow (default in\n          remote environments, CI, and non-interactive Linux with no display)\n\n  -h, --help\n          Print help (see a summary with '-h')\n\n      --host <host>\n          GitHub host URL (overrides COPILOT_GH_HOST and GH_HOST)\n\n      --web-flow\n          Authenticate using the browser (web) flow (default on local\n          desktops)\n\n      --with-token\n          Read an authentication token from standard input\n\nExamples:\n  # Authenticate with github.com\n  $ copilot login\n\n  # Authenticate using the device code flow\n  $ copilot login --device-code\n\n  # Force the browser (web) flow on a remote terminal\n  $ copilot login --web-flow\n\n  # Authenticate by reading a token from a file\n  $ copilot login --with-token < mytoken.txt\n\n  # Authenticate with GitHub Enterprise Cloud (data residency)\n  $ copilot login --host https://example.ghe.com\n\n  # Authenticate using a fine-grained PAT from an environment variable\n  $ COPILOT_GITHUB_TOKEN=github_pat_... copilot login\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.login -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "login -h"
+      ],
+      "title": "Full help text of `login -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot login [OPTIONS]\n\nAuthenticate with Copilot\n\nOptions:\n      --device-code  Authenticate using the OAuth device code flow (default in\n                     remote environments, CI, and non-interactive Linux with no display)\n  -h, --help         Print help (see more with '--help')\n      --host <host>  GitHub host URL (overrides COPILOT_GH_HOST and GH_HOST)\n      --web-flow     Authenticate using the browser (web) flow (default on local\n                     desktops)\n      --with-token   Read an authentication token from standard input\n\nExamples:\n  # Authenticate with github.com\n  $ copilot login\n\n  # Authenticate using the device code flow\n  $ copilot login --device-code\n\n  # Force the browser (web) flow on a remote terminal\n  $ copilot login --web-flow\n\n  # Authenticate by reading a token from a file\n  $ copilot login --with-token < mytoken.txt\n\n  # Authenticate with GitHub Enterprise Cloud (data residency)\n  $ copilot login --host https://example.ghe.com\n\n  # Authenticate using a fine-grained PAT from an environment variable\n  $ COPILOT_GITHUB_TOKEN=github_pat_... copilot login\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.lsp --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "lsp --help"
+      ],
+      "title": "Full help text of `lsp --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot lsp <COMMAND>\n\nInspect the language servers configured for this CLI.\n\nStarting, stopping, and reloading language servers needs a running\nsession; use the interactive `/lsp` command for those.\n\nCommands:\n  list  List configured language servers\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.lsp -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "lsp -h"
+      ],
+      "title": "Full help text of `lsp -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot lsp <COMMAND>\n\nInspect language server configuration\n\nCommands:\n  list  List configured language servers\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.mcp --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "mcp --help"
+      ],
+      "title": "Full help text of `mcp --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot mcp <COMMAND>\n\nManage MCP server configuration.\n\nMCP (Model Context Protocol) servers extend Copilot with additional tools\nand capabilities. Servers can be local (stdio) processes or remote (HTTP/SSE)\nendpoints.\n\nConfiguration is loaded from multiple sources:\n  User       ~/.copilot/mcp-config.json\n  Workspace  .mcp.json or .github/mcp.json\n  Plugin     Installed plugins with MCP servers\n\nUse `copilot mcp list` to see all configured servers,\nor `copilot mcp get <name>` for details about a specific server.\n\nCommands:\n  list     List configured MCP servers\n  get      Show server details\n  add      Add an MCP server\n  remove   Remove an MCP server\n  enable   Enable an MCP server\n  disable  Disable an MCP server\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.mcp -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "mcp -h"
+      ],
+      "title": "Full help text of `mcp -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot mcp <COMMAND>\n\nManage MCP servers\n\nCommands:\n  list     List configured MCP servers\n  get      Show server details\n  add      Add an MCP server\n  remove   Remove an MCP server\n  enable   Enable an MCP server\n  disable  Disable an MCP server\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.memories --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "memories --help"
+      ],
+      "title": "Full help text of `memories --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot memories <COMMAND>\n\nManage memories\n\nCommands:\n  import  Import semantic memories through the native memory service\n\nOptions:\n  -h, --help  Print help\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.plugin --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "plugin --help"
+      ],
+      "title": "Full help text of `plugin --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot plugin <COMMAND>\n\nManage plugins and plugin marketplaces.\n\nPlugins extend Copilot CLI with additional skills, agents, hooks, MCP servers,\nand LSP servers. They can be installed from plugin marketplaces, GitHub\nrepositories, repository subdirectories, or direct git URLs.\n\nOne marketplace is included by default:\n  awesome-copilot   github/awesome-copilot\n\nUse `copilot plugin marketplace browse <name>` to discover available plugins,\nor install directly from any GitHub repository.\n\nFor more information, see:\nhttps://docs.github.com/copilot/concepts/agents/copilot-cli/about-cli-plugins\n\nCommands:\n  install      Install a plugin\n  uninstall    Uninstall a plugin\n  update       Update a plugin\n  list         List installed and --plugin-dir plugins\n  enable       Enable a plugin\n  disable      Disable a plugin\n  marketplace  Manage plugin marketplaces\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.plugin -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "plugin -h"
+      ],
+      "title": "Full help text of `plugin -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot plugin <COMMAND>\n\nManage plugins\n\nCommands:\n  install      Install a plugin\n  uninstall    Uninstall a plugin\n  update       Update a plugin\n  list         List installed and --plugin-dir plugins\n  enable       Enable a plugin\n  disable      Disable a plugin\n  marketplace  Manage plugin marketplaces\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.sandbox --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "sandbox --help"
+      ],
+      "title": "Full help text of `sandbox --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot sandbox <COMMAND>\n\nManage command sandboxing outside an interactive session.\n\nUse `copilot help sandbox` for how sandboxing works, and the interactive\n`/sandbox` command to change its settings.\n\nCommands:\n  ca  Manage the credential proxy certificate authority\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.sandbox -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "sandbox -h"
+      ],
+      "title": "Full help text of `sandbox -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot sandbox <COMMAND>\n\nManage command sandboxing\n\nCommands:\n  ca  Manage the credential proxy certificate authority\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.sessions --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "sessions --help"
+      ],
+      "title": "Full help text of `sessions --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot sessions <COMMAND>\n\nManage saved sessions\n\nCommands:\n  import  Import a semantic session from JSONL\n\nOptions:\n  -h, --help  Print help\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.skill --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "skill --help"
+      ],
+      "title": "Full help text of `skill --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot skill <COMMAND>\n\nManage skills available to Copilot.\n\nSkills are reusable instructions (SKILL.md files) that extend Copilot with\nspecialized capabilities. They are discovered from several sources:\n  Project   .github/skills/, .agents/skills/, or .claude/skills/\n  Personal  ~/.copilot/skills/ or ~/.agents/skills/\n  Plugin    Installed plugins that bundle skills\n  Custom    Directories added with `copilot skill add <directory>`\n\nUse `copilot skill add` to add a skill from a file, URL, or directory.\n\nCommands:\n  list     List available skills\n  add      Add a skill from a file, URL, or directory\n  remove   Remove a skill or custom skill directory\n  enable   Enable a skill\n  disable  Disable a skill\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.skill -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "skill -h"
+      ],
+      "title": "Full help text of `skill -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot skill <COMMAND>\n\nManage skills\n\nCommands:\n  list     List available skills\n  add      Add a skill from a file, URL, or directory\n  remove   Remove a skill or custom skill directory\n  enable   Enable a skill\n  disable  Disable a skill\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.update --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "update --help"
+      ],
+      "title": "Full help text of `update --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot update [channel]\n\nDownload the latest version.\n\nChecks for a newer release and downloads it. The CLI supports two update\nchannels: \"stable\" and \"prerelease\". When you pass no channel and have not set\nautoUpdatesChannel, a prerelease build stays on prerelease. Other builds use\nstable, except staff with experimental mode enabled use prerelease.\n\nBy default, the CLI also checks for updates automatically on startup, and on\nstandalone-binary installations a downloaded version applies at your next\nlaunch of the CLI, as long as auto-update is still enabled then.\n\nAuto-update is disabled in CI environments (detected via CI, BUILD_NUMBER,\nRUN_ID, or SYSTEM_COLLECTIONURI environment variables).\n\nUse --no-auto-update or set COPILOT_AUTO_UPDATE=false to disable it manually.\n\nTo downgrade (roll back to an earlier release) or install a specific version,\nrun npm install -g @github/copilot@<version>, or download that release from\nhttps://github.com/github/copilot-cli/releases. Then launch the CLI with\n--no-auto-update or COPILOT_AUTO_UPDATE=false: otherwise a newer version\nalready in its package cache can run instead, and auto-update can download\nthe latest again.\n\nArguments:\n  [channel]\n          update channel\n          \n          [possible values: stable, prerelease]\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n\nExamples:\n  # Check for and install updates\n  $ copilot update\n\n  # Update to the latest stable release\n  $ copilot update stable\n\n  # Update to the latest prerelease\n  $ copilot update prerelease\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.update -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "update -h"
+      ],
+      "title": "Full help text of `update -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot update [channel]\n\nDownload the latest version\n\nArguments:\n  [channel]  update channel [possible values: stable, prerelease]\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n\nExamples:\n  # Check for and install updates\n  $ copilot update\n\n  # Update to the latest stable release\n  $ copilot update stable\n\n  # Update to the latest prerelease\n  $ copilot update prerelease\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.version --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "version --help"
+      ],
+      "title": "Full help text of `version --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot version\n\nDisplay version information and check for updates.\n\nShows the currently installed version and performs a network request to check\nwhether a newer release is available on your configured update channel.\n\nIf a newer version is found, displays a download link. Use `copilot update` to\ndownload it.\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n\nExamples:\n  # Show current version\n  $ copilot version\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.version -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "version -h"
+      ],
+      "title": "Full help text of `version -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot version\n\nDisplay version information\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n\nExamples:\n  # Show current version\n  $ copilot version\n\nLearn More:\n  Use `copilot <command> --help` for more information about a command.\n  Read the documentation at https://docs.github.com/copilot/how-tos/copilot-cli\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.workflow --help",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "workflow --help"
+      ],
+      "title": "Full help text of `workflow --help` removed",
+      "impact": "informational",
+      "before": "Usage: copilot workflow <COMMAND>\n\nRun registered dynamic workflows directly without a parent agent turn.\n\nCommands:\n  run  Run a registered dynamic workflow\n\nOptions:\n  -h, --help\n          Print help (see a summary with '-h')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.help.workflow -h",
+      "category": "cli",
+      "op": "removed",
+      "path": [
+        "cli",
+        "help",
+        "workflow -h"
+      ],
+      "title": "Full help text of `workflow -h` removed",
+      "impact": "informational",
+      "before": "Usage: copilot workflow <COMMAND>\n\nRun dynamic workflows\n\nCommands:\n  run  Run a registered dynamic workflow\n\nOptions:\n  -h, --help  Print help (see more with '--help')\n",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_source",
+      "category": "config",
+      "op": "changed",
+      "path": [
+        "config",
+        "env_source"
+      ],
+      "title": "Environment variables read from: the variables its JavaScript reads → the names its strings hold",
+      "impact": "informational",
+      "before": "the variables its JavaScript reads",
+      "after": "the names its strings hold",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "binary.form",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "form"
+      ],
+      "title": "Binary form: executable → package",
+      "impact": "informational",
+      "before": "executable",
+      "after": "package",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "binary.heuristic.runtime",
+      "category": "binary",
+      "op": "removed",
+      "path": [
+        "binary",
+        "heuristic",
+        "runtime"
+      ],
+      "title": "Binary heuristic.runtime: runtime → none",
+      "impact": "informational",
+      "before": "runtime",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "binary.heuristic.settings",
+      "category": "binary",
+      "op": "removed",
+      "path": [
+        "binary",
+        "heuristic",
+        "settings"
+      ],
+      "title": "Binary heuristic.settings: settings → none",
+      "impact": "informational",
+      "before": "settings",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "binary.runtime",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "runtime"
+      ],
+      "title": "Binary runtime: node v24.22.3 (single executable application) → node",
+      "impact": "informational",
+      "before": "node v24.22.3 (single executable application)",
+      "after": "node",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "binary.signing",
+      "category": "binary",
+      "op": "removed",
+      "path": [
+        "binary",
+        "signing"
+      ],
+      "title": "Code signature : {\"assessment\":\"accepted\\nsource=Notarized Developer ID\\no… → none",
+      "impact": "informational",
+      "before": {
+        "assessment": "accepted\nsource=Notarized Developer ID\norigin=Developer ID Application: GitHub (VEKTX9H2N7)",
+        "authority": [
+          "Developer ID Application: GitHub (VEKTX9H2N7)",
+          "Developer ID Certification Authority",
+          "Apple Root CA"
+        ],
+        "certificate": {
+          "not_after": "2028-03-14T13:23:10Z",
+          "not_before": "2023-03-14T13:23:11Z",
+          "serial": "57FECE51F5C420B83B49A8C99B20B5E7",
+          "sha256": "0ceff8812d4d172f7f565c34522f7c44975f8e42dcb1329d29a153c5cb250a67",
+          "subject": "Developer ID Application: GitHub (VEKTX9H2N7)"
+        },
+        "checked_at": "2026-12-01T19:03:21.95517Z",
+        "format": "developer-id",
+        "hardened_runtime": true,
+        "identifier": "copilot",
+        "notarized": true,
+        "signed_at": "Dec 1, 2026 at 11:30:19 AM",
+        "status": "valid",
+        "team_id": "VEKTX9H2N7"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "binary.size_bytes",
+      "category": "binary",
+      "op": "changed",
+      "path": [
+        "binary",
+        "size_bytes"
+      ],
+      "title": "Binary size: 219,910,624 → 15,563 bytes (219.9 MB → 15.6 KB)",
+      "impact": "informational",
+      "before": 219910624,
+      "after": 15563,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.content_allowed@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.content_allowed"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.content_withheld@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.content_withheld"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.only_opted_in@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.only_opted_in@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Nothing leaves for sessions no repository opted in to now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.only_opted_in"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.telemetry@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.telemetry"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.tools_no_token@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.tools_no_token@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Tools the agent runs never inherit the relay's token now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.tools_no_token"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.status",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "status"
+      ],
+      "title": "Terma support: supported → unsupported",
+      "impact": "breaking",
+      "before": "supported",
+      "after": "unsupported",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

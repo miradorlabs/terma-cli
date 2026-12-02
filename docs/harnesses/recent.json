@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T12:34:12.33409152Z",
+  "generated_at": "2026-12-02T12:55:17.825852619Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.119",
+      "released_at": "2026-12-02T12:49:54.867Z",
+      "captured_at": "2026-12-02T12:55:17.825852619Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "unsupported",
+      "previous": "1.0.118",
+      "changes": 98,
+      "categories": {
+        "behavior": 1,
+        "binary": 6,
+        "cli": 76,
+        "config": 1,
+        "hooks": 8,
+        "support": 6
+      },
+      "impact": {
+        "breaking": 6,
+        "degrading": 7,
+        "informational": 44,
+        "notable": 41
+      },
+      "undocumented": 46,
+      "highlights": [
+        "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+        "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
+        "Terma: Nothing leaves for sessions no repository opted in to now fails on darwin/arm64"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-02T12:55:17.825852619Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6206,35 +6243,6 @@
         "Description of `codex agents` changed",
         "New flag `codex exec --thread-source`",
         "Description of `codex mcp` changed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.241",
-      "released_at": "2026-08-22T23:58:33.046Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.240",
-      "changes": 2,
-      "categories": {
-        "hooks": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 2
-      },
-      "undocumented": 2,
-      "highlights": [
-        "SessionEnd hook environment variable CLAUDE_CODE_MESSAGING_SOCKET removed",
-        "SessionEnd hook environment variable CLAUDE_CODE_MESSAGING_TOKEN removed"
       ],
       "signing": "valid"
     }

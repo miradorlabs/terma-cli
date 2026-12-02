@@ -73,7 +73,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-02T12:34:11Z",
+  "generated_at": "2026-12-02T12:55:16Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -12509,6 +12509,56 @@
       "first_passed": "2026-12-01T12:58:02.463352Z",
       "terma": "terma version dev",
       "test": "TestRelayCopilotToolsGetNoExporter/v1.0.118"
+    },
+    {
+      "harness": "copilot",
+      "version": "1.0.119",
+      "platform": "darwin/arm64",
+      "capability": "relay.content_allowed",
+      "result": "fail",
+      "last_run": "2026-12-02T12:54:42.247508Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCopilot/v1.0.119/content"
+    },
+    {
+      "harness": "copilot",
+      "version": "1.0.119",
+      "platform": "darwin/arm64",
+      "capability": "relay.content_withheld",
+      "result": "fail",
+      "last_run": "2026-12-02T12:54:43.320012Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCopilot/v1.0.119/withheld"
+    },
+    {
+      "harness": "copilot",
+      "version": "1.0.119",
+      "platform": "darwin/arm64",
+      "capability": "relay.only_opted_in",
+      "result": "fail",
+      "last_run": "2026-12-02T12:54:44.444479Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCopilotOutsideARepository/v1.0.119"
+    },
+    {
+      "harness": "copilot",
+      "version": "1.0.119",
+      "platform": "darwin/arm64",
+      "capability": "relay.telemetry",
+      "result": "fail",
+      "last_run": "2026-12-02T12:54:43.320043Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCopilot/v1.0.119"
+    },
+    {
+      "harness": "copilot",
+      "version": "1.0.119",
+      "platform": "darwin/arm64",
+      "capability": "relay.tools_no_token",
+      "result": "fail",
+      "last_run": "2026-12-02T12:54:45.560512Z",
+      "terma": "terma version dev",
+      "test": "TestRelayCopilotToolsGetNoExporter/v1.0.119"
     },
     {
       "harness": "dsh",

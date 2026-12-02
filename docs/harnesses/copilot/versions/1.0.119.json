@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "harness": "copilot",
+  "version": "1.0.119",
+  "platform": "darwin/arm64",
+  "captured_at": "2026-12-02T12:55:17.825852619Z",
+  "capture": {
+    "partial": true,
+    "notes": [
+      "Model requests were answered by a local fixture provider, not the vendor's API; nothing was sent to a model.",
+      "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
+    ],
+    "sections": {
+      "behavior": "2026-12-02T12:55:17.825852619Z",
+      "binary": "2026-12-02T12:55:17.825852619Z",
+      "cli": "2026-12-02T12:55:17.825852619Z",
+      "config": "2026-12-02T12:55:17.825852619Z",
+      "hooks": "2026-12-02T12:55:17.825852619Z",
+      "support": "2026-12-02T12:55:17.825852619Z"
+    },
+    "attempted_at": "2026-12-02T12:55:17.825852619Z",
+    "attempts": 1,
+    "announced_at": "2026-12-02T12:55:17.825852619Z"
+  },
+  "side_requests": null,
+  "behavior": {
+    "retries": {
+      "statuses": {
+        "429": {
+          "error": "copilot: exit status 1",
+          "failed_first": 3,
+          "retry_after_seconds": 2,
+          "succeeded": false
+        },
+        "529": {
+          "error": "copilot: exit status 1",
+          "failed_first": 3,
+          "retry_after_seconds": 2,
+          "succeeded": false
+        }
+      }
+    }
+  },
+  "hooks": {
+    "events": {},
+    "method": 2,
+    "not_fired": {
+      "agentStop": "none of the probe's runs fired it",
+      "errorOccurred": "none of the probe's runs fired it",
+      "postToolUse": "none of the probe's runs fired it",
+      "preToolUse": "none of the probe's runs fired it",
+      "sessionEnd": "none of the probe's runs fired it",
+      "sessionStart": "none of the probe's runs fired it",
+      "subagentStop": "fires when a subagent stops; the probe's turn starts none",
+      "userPromptSubmitted": "none of the probe's runs fired it"
+    },
+    "source": "seed",
+    "supported": [
+      "agentStop",
+      "errorOccurred",
+      "postToolUse",
+      "preToolUse",
+      "sessionEnd",
+      "sessionStart",
+      "subagentStop",
+      "userPromptSubmitted"
+    ]
+  },
+  "cli": {
+    "commands": {
+      "copilot": {
+        "description": "GitHub Copilot CLI: no platform package found. Reinstall with `npm install -g @github/copilot` to fetch the package for your platform. [exit status 1]",
+        "helped": true
+      }
+    },
+    "help": {
+      "--help": "GitHub Copilot CLI: no platform package found. Reinstall with `npm install -g @github/copilot` to fetch the package for your platform.\n\n[exit status 1]"
+    }
+  },
+  "config": {
+    "env_source": "the names its strings hold",
+    "env_vars": [
+      "COPILOT_OSC7577_OWNER_PID"
+    ]
+  },
+  "binary": {
+    "form": "package",
+    "heuristic": [
+      "env_vars"
+    ],
+    "runtime": "node",
+    "size_bytes": 15563
+  },
+  "support": {
+    "capabilities": [
+      {
+        "id": "relay.content_allowed",
+        "label": "Prompts and tool content delivered when allowed",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      },
+      {
+        "id": "relay.content_withheld",
+        "label": "Prompts and tool content withheld when the project says so",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      },
+      {
+        "id": "relay.only_opted_in",
+        "label": "Nothing leaves for sessions no repository opted in to",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      },
+      {
+        "id": "relay.telemetry",
+        "label": "Telemetry reaches the project through the local relay",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      },
+      {
+        "id": "relay.tools_no_token",
+        "label": "Tools the agent runs never inherit the relay's token",
+        "platform": "darwin/arm64",
+        "result": "fail"
+      }
+    ],
+    "status": "unsupported"
+  }
+}
