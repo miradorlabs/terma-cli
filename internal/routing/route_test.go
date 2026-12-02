@@ -27,7 +27,7 @@ func team(org, id string, entries ...string) Team {
 
 func personal(entries ...string) Team {
 	t := team("me", "personal", entries...)
-	t.Personal = true
+	t.Personal, t.Policy.Default = true, true
 	if len(entries) == 0 {
 		t.Policy.Mode = config.ModeGlobal
 	}

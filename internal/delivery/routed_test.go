@@ -62,7 +62,7 @@ func orgTeam(org, id string, entries ...string) routing.Team {
 
 func personalTeam() routing.Team {
 	t := orgTeam("org-me", "team-personal")
-	t.Personal = true
+	t.Personal, t.Policy.Default = true, true
 	t.Policy.Mode = config.ModeGlobal
 	return t
 }

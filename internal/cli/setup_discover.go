@@ -133,6 +133,7 @@ func discoveredTeams(listed listedOrg, names *teamNames, authURL, orgID string) 
 		}
 		personal := p.IsDefault || p.policy.Default
 		pol := p.policy
+		pol.Default = personal
 		if !personal && pol.Global() {
 			pol.Mode, pol.Repositories = config.ModeRepo, nil
 		}

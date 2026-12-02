@@ -165,7 +165,7 @@ func TestHistorySendsNothingFromAnAgentNotSelectedForANonGlobalTeam(t *testing.T
 		t.Run(tc.name, func(t *testing.T) {
 			st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
 			if tc.global {
-				st.Teams[0].Policy.Mode, st.Teams[0].Personal = config.ModeGlobal, true
+				st.Teams[0].Policy.Mode, st.Teams[0].Personal, st.Teams[0].Policy.Default = config.ModeGlobal, true, true
 			}
 			var mu sync.Mutex
 			var bodies []string

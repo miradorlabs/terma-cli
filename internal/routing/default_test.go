@@ -184,3 +184,22 @@ func TestEnsureDefaultConfirmsALegacyDefaultOnlyWithACurrentPolicy(t *testing.T)
 		}
 	}
 }
+
+func TestPromotionNeverTakesAnOlderPolicyRevision(t *testing.T) {
+	t.Parallel()
+	selected := team("personal-p", "proj-y", "github.com/acme/y")
+	selected.Policy.Revision, selected.Policy.IncludePrompts = 5, false
+	s := fixture(t, selected, namedDefault("proj-x"))
+	older := namedDefault("proj-y")
+	older.Policy.Revision, older.Policy.IncludePrompts = 4, true
+	if _, _, err := s.EnsureDefault("personal-p", authURL, older); err != nil {
+		t.Fatal(err)
+	}
+	y := s.Teams[len(s.Teams)-1]
+	if !y.Personal || y.TeamID != "proj-y" || y.Policy.Revision != 5 || y.Policy.IncludePrompts {
+		t.Fatalf("promoted proj-y = %+v, want its stored revision 5 with prompts still excluded", y)
+	}
+	if _, ok := ConfirmedDefault(*s); ok || s.DefaultSettled() {
+		t.Fatal("a default promoted without the server's current policy counts as confirmed; it must wait for a newer revision")
+	}
+}

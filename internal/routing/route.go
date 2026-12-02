@@ -155,7 +155,7 @@ func (r *Router) personal(repo string, now time.Time) Decision {
 	if r.s.PersonLane() {
 		none = Decision{Outcome: Hold, Reason: ReasonNoDefault}
 	}
-	p, ok := r.s.defaultTeam()
+	p, ok := r.s.confirmedDefault()
 	if !ok {
 		return none
 	}
@@ -191,8 +191,15 @@ func (s State) defaultTeam() (Team, bool) {
 
 func DefaultTeam(s State) (Team, bool) { return s.defaultTeam() }
 
-func (s State) unknownTarget() (Team, bool) {
+func ConfirmedDefault(s State) (Team, bool) { return s.confirmedDefault() }
+
+func (s State) confirmedDefault() (Team, bool) {
 	p, ok := s.defaultTeam()
+	return p, ok && (p.Policy.Default || !s.PersonLane())
+}
+
+func (s State) unknownTarget() (Team, bool) {
+	p, ok := s.confirmedDefault()
 	return p, ok && p.collectsEverything()
 }
 

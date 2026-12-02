@@ -102,6 +102,7 @@ func selectPolicy(t *testing.T, pol config.Policy) {
 	orgID := cmp.Or(pol.OrganizationID, cfg.OrganizationID, "org-test")
 	authURL := cmp.Or(pol.AuthURL, cfg.AuthURL, "https://auth.example.test")
 	pol.OrganizationID, pol.AuthURL = orgID, authURL
+	pol.Default = pol.Default || pol.Global()
 	tm := routing.Team{
 		OrganizationID: orgID,
 		AuthURL:        authURL,

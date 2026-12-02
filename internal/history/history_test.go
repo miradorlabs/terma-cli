@@ -182,7 +182,7 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSendsMissingOrDeletedCwdToTheDefault
 			},
 			{
 				EnrollmentID: "enr-personal", TeamID: "team-personal", OrganizationID: "org-personal", Personal: true, AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-personal", TeamID: "team-personal", AuthURL: "https://auth.example.com", FetchedAt: now},
+				Policy: config.Policy{Mode: config.ModeGlobal, Default: true, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-personal", TeamID: "team-personal", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 		},
 	}
@@ -1112,7 +1112,7 @@ func TestUnreadableFileSkippedAndOutsideGitHasNoRepoRoot(t *testing.T) {
 		Account: "acc1",
 		Teams: []routing.Team{{
 			EnrollmentID: "enr-p", TeamID: "team-p", OrganizationID: "org-p", Personal: true, AuthURL: "https://auth.example.com",
-			Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-p", TeamID: "team-p", AuthURL: "https://auth.example.com", FetchedAt: now},
+			Policy: config.Policy{Mode: config.ModeGlobal, Default: true, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-p", TeamID: "team-p", AuthURL: "https://auth.example.com", FetchedAt: now},
 		}},
 	}
 
@@ -1222,7 +1222,7 @@ func TestOtherTeamPolicyRefreshClaimingPersonalRepoAbortsRetry(t *testing.T) {
 			},
 			{
 				EnrollmentID: "enr-p", TeamID: "team-p", OrganizationID: "org-p", Personal: true, AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-p", TeamID: "team-p", AuthURL: "https://auth.example.com", FetchedAt: now},
+				Policy: config.Policy{Mode: config.ModeGlobal, Default: true, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-p", TeamID: "team-p", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 		},
 	}

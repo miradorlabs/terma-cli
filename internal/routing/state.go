@@ -301,11 +301,11 @@ func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool
 	have := s.Teams[at]
 	switch {
 	case !have.Personal:
-		have.Personal, have.Policy = true, t.Policy
+		have.Personal, have.Policy = true, adoptPolicy(have.Policy, t.Policy)
 		have.Epoch++
 		changed = true
 	case !have.Policy.Default && t.Policy.Default && t.Policy.Revision >= have.Policy.Revision:
-		have.Policy = t.Policy
+		have.Policy = adoptPolicy(have.Policy, t.Policy)
 		have.Epoch++
 		changed = true
 	}
@@ -315,6 +315,17 @@ func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool
 	}
 	s.Teams[at] = have
 	return have.EnrollmentID, changed, nil
+}
+
+func adoptPolicy(stored, fetched config.Policy) config.Policy {
+	switch {
+	case fetched.Revision > stored.Revision:
+		return fetched
+	case fetched.Revision < stored.Revision:
+		return stored
+	}
+	stored.Mode, stored.Repositories, stored.Default = fetched.Mode, fetched.Repositories, fetched.Default
+	return stored
 }
 
 func (s State) DefaultSettled() bool {

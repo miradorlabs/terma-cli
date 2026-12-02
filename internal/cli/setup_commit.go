@@ -9,6 +9,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
+var errProjectsChanged = fmt.Errorf("%w: your projects changed while setup ran; run `terma setup` again", routing.ErrStaleGeneration)
+
 var errSignInChanged = fmt.Errorf("%w: this profile signed in as another account while setup ran, so nothing was changed: run `terma setup` again", routing.ErrAccountMismatch)
 
 func (app *App) verifyActiveLane(profile, account string) error {
@@ -126,7 +128,14 @@ func (app *App) commitRoutingStateLocked(profile, account, personalOrg string, b
 			if singleTeamOnly && (b.expectPrev == nil || existing.StateID != b.expectPrev.StateID) {
 				return routing.State{}, false, routing.ErrStaleGeneration
 			}
-			st, err := routing.UpdateSelection(app.stateDir, profile, existing.ExpectConsent(), func(s *routing.State) error {
+			if !singleTeamOnly && (!b.sameAccount || existing.StateID != b.state.StateID || existing.ConsentGeneration != b.state.ConsentGeneration) {
+				return routing.State{}, false, errProjectsChanged
+			}
+			expect := existing.ExpectConsent()
+			if !singleTeamOnly {
+				expect = b.state.ExpectConsent()
+			}
+			st, err := routing.UpdateSelection(app.stateDir, profile, expect, func(s *routing.State) error {
 				if err := app.verifyActiveLane(profile, account); err != nil {
 					return err
 				}

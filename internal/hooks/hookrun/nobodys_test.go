@@ -20,7 +20,7 @@ func TestRoutedScratchEditsAreReportedToNoTeam(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	personal := makeTeam("orgPersonal", "team-personal", nil, false)
-	personal.Personal = true
+	personal.Personal, personal.Policy.Default = true, true
 	personal.Policy.Mode = config.ModeGlobal
 	rt := routedState(t, stateDir, testAccountA, []routing.Team{makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true), personal})
 	personalEnrollment := rt.state.Teams[1].EnrollmentID

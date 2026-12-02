@@ -107,7 +107,7 @@ func (t *Teams) Route(rec relay.Record) relay.Routed {
 		if !ok {
 			return relay.Routed{Outcome: relay.Drop, Why: relay.WhyNoTeam}
 		}
-		if !rec.Placed && rec.Keyed && d.Reason == routing.ReasonUnknownToPersonal && len(pr.st.Teams) > 1 {
+		if !rec.Placed && d.Reason == routing.ReasonUnknownToPersonal && len(pr.st.Teams) > 1 {
 			return relay.Routed{Outcome: relay.Hold, Why: relay.WhyUnknown, Queued: queuedFor(tm)}
 		}
 		return relay.Routed{Outcome: relay.Send, Queued: queuedFor(tm)}

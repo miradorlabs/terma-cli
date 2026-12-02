@@ -27,7 +27,7 @@ func routePlanState(t *testing.T) (routing.State, teamNames) {
 			OrganizationID: org, AuthURL: authURL, TeamID: id, Wildcards: true,
 		}
 		if personal {
-			pol.Mode = config.ModeGlobal
+			pol.Mode, pol.Default = config.ModeGlobal, true
 		}
 		return routing.Team{OrganizationID: org, AuthURL: authURL, TeamID: id, Personal: personal, Policy: pol}
 	}

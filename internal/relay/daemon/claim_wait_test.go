@@ -10,6 +10,7 @@ import (
 	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
@@ -21,41 +22,44 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-func TestAnUnplacedRecordWaitsForItsClaimWhenItCanStillBeCorrelated(t *testing.T) {
+func TestEveryUnplacedRecordWaitsForItsClaimWhenOtherProjectsAreSelected(t *testing.T) {
 	t.Parallel()
-	stateDir, cfgDir := t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
 	alice := testAccount("alice")
-	setupProfileDir(t, cfgDir, "default", []string{"claude"})
-	repo := activeTeam("e-repo", "team-repo", testOrgA, false, now, "github.com/a/r1")
-	def := activeTeam("e-default", "team-default", testOrgA, true, now)
-	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Teams: []routing.Team{repo, def}})
-	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: alice}
-	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }})
-
 	for _, tc := range []struct {
-		name string
-		rec  relay.Record
-		want relay.Outcome
+		name  string
+		teams []routing.Team
+		want  relay.Outcome
 	}{
-		{"keyed by session", relay.Record{Session: "s1", Account: alice, Keyed: true, At: now}, relay.Hold},
-		{"keyed by trace ID or PID", relay.Record{Account: alice, Keyed: true, At: now}, relay.Hold},
-		{"no correlation key", relay.Record{Account: alice, At: now}, relay.Send},
+		{"a repository project and the default", []routing.Team{activeTeam("e-repo", "team-repo", testOrgA, false, now, "github.com/a/r1"), activeTeam("e-default", "team-default", testOrgA, true, now)}, relay.Hold},
+		{"only the default", []routing.Team{activeTeam("e-default", "team-default", testOrgA, true, now)}, relay.Send},
 	} {
-		got := teams.Route(tc.rec)
-		if got.Outcome != tc.want || got.Queued.Enrollment != "e-default" {
-			t.Errorf("%s: Route = %+v, want outcome %v for the default project", tc.name, got, tc.want)
+		stateDir, cfgDir := t.TempDir(), t.TempDir()
+		setupProfileDir(t, cfgDir, "default", []string{"claude"})
+		writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Teams: tc.teams})
+		cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: alice}
+		teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }})
+		for _, rec := range []relay.Record{{Session: "s1", Account: alice, At: now}, {Account: alice, At: now}} {
+			got := teams.Route(rec)
+			if got.Outcome != tc.want || got.Queued.Enrollment != "e-default" {
+				t.Errorf("%s, session %q: Route = %+v, want outcome %v for the default project", tc.name, rec.Session, got, tc.want)
+			}
 		}
 	}
 }
 
-func TestAnEarlyTraceSpanFollowsItsSessionToTheRepositoryProject(t *testing.T) {
-	t.Parallel()
+type claimRig struct {
+	t      *testing.T
+	r      *relay.Relay
+	ingest *projectIngest
+}
+
+func newClaimRig(t *testing.T, hold time.Duration) *claimRig {
+	t.Helper()
 	stateDir, cfgDir, outboxDir := t.TempDir(), t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
 	alice := testAccount("alice")
 	setupProfileDir(t, cfgDir, "default", []string{"claude"})
-
 	ingest := &projectIngest{}
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ingest.mu.Lock()
@@ -63,13 +67,11 @@ func TestAnEarlyTraceSpanFollowsItsSessionToTheRepositoryProject(t *testing.T) {
 		ingest.mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	}))
-	defer up.Close()
-
+	t.Cleanup(up.Close)
 	repo := activeTeam("e-repo", "team-repo", testOrgA, false, now, "github.com/a/r1")
 	def := activeTeam("e-default", "team-default", testOrgA, true, now)
 	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Teams: []routing.Team{repo, def}})
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: up.URL, Account: alice}
-
 	d := Deps{
 		LoadConfig: func() (*config.Config, error) { return cfg, nil },
 		AgentName:  func(s string) string { return s },
@@ -78,7 +80,7 @@ func TestAnEarlyTraceSpanFollowsItsSessionToTheRepositoryProject(t *testing.T) {
 		},
 	}
 	opts := relay.Options{
-		Dir: outboxDir, Token: "relay-tok", SignIn: &fakeSignIn{account: alice}, Hold: 5 * time.Second,
+		Dir: outboxDir, Token: "relay-tok", SignIn: &fakeSignIn{account: alice}, Hold: hold, TraceHold: hold,
 		Correlators: []shape.Correlator{sessionCorrelator{}},
 		Lookup: func(session string, _ time.Time) (claim.Claim, bool) {
 			if session != "s-trace" {
@@ -94,43 +96,91 @@ func TestAnEarlyTraceSpanFollowsItsSessionToTheRepositoryProject(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Go(func() { worker(ctx) })
 	wg.Go(func() { r.Run(ctx) })
-	defer func() { cancel(); wg.Wait() }()
+	t.Cleanup(func() { cancel(); wg.Wait() })
+	return &claimRig{t: t, r: r, ingest: ingest}
+}
 
-	traceID := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
-	post := func(body []byte) {
-		t.Helper()
-		req := httptest.NewRequest(http.MethodPost, "/v1/traces", bytes.NewReader(body))
-		req.Header.Set("Authorization", "Bearer relay-tok")
-		req.Header.Set("Content-Type", "application/x-protobuf")
-		rec := httptest.NewRecorder()
-		r.Handler().ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("ingest = %d", rec.Code)
-		}
+func (c *claimRig) post(path string, body []byte) {
+	c.t.Helper()
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer relay-tok")
+	req.Header.Set("Content-Type", "application/x-protobuf")
+	rec := httptest.NewRecorder()
+	c.r.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		c.t.Fatalf("ingest %s = %d", path, rec.Code)
 	}
-	post(spanBytes(t, traceID, "", "early", now))
-	time.Sleep(time.Second)
-	if got := ingest.seen(); len(got) != 0 {
-		t.Fatalf("sent %v before the span's session was known", got)
-	}
-	post(spanBytes(t, traceID, "s-trace", "session_loop", now))
+}
 
-	deadline := time.Now().Add(10 * time.Second)
-	for len(ingest.seen()) < 2 && time.Now().Before(deadline) {
+func (c *claimRig) delivered(counter string, n int, want string) {
+	c.t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for c.r.Stats().Snapshot().Counters[counter] < n && time.Now().Before(deadline) {
 		time.Sleep(50 * time.Millisecond)
 	}
-	got := ingest.seen()
-	if len(got) == 0 {
-		t.Fatalf("nothing delivered (counters %v)", r.Stats().Snapshot().Counters)
+	got, counters := c.ingest.seen(), c.r.Stats().Snapshot().Counters
+	if counters[counter] < n || len(got) == 0 {
+		c.t.Fatalf("delivered %v (counters %v), want %d %s to %s", got, counters, n, counter, want)
 	}
 	for _, p := range got {
-		if p != "team-repo" {
-			t.Fatalf("delivered to %v (counters %v), want both spans in team-repo", got, r.Stats().Snapshot().Counters)
+		if p != want {
+			c.t.Fatalf("delivered to %v (counters %v), want only %s", got, counters, want)
 		}
 	}
-	if n := r.Stats().Snapshot().Counters["forwarded.traces"]; n != 2 {
-		t.Fatalf("forwarded %d spans (counters %v), want 2", n, r.Stats().Snapshot().Counters)
+}
+
+var traceID = []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
+
+func TestAnEarlyTraceSpanFollowsItsSessionToTheRepositoryProject(t *testing.T) {
+	t.Parallel()
+	c := newClaimRig(t, 5*time.Second)
+	now := time.Now().UTC()
+	c.post("/v1/traces", spanBytes(t, traceID, "", "early", now))
+	time.Sleep(time.Second)
+	if got := c.ingest.seen(); len(got) != 0 {
+		t.Fatalf("sent %v before the span's session was known", got)
 	}
+	c.post("/v1/traces", spanBytes(t, traceID, "s-trace", "session_loop", now))
+	c.delivered("forwarded.traces", 2, "team-repo")
+}
+
+func TestATraceOnlyLogFollowsALaterSpanToTheRepositoryProject(t *testing.T) {
+	t.Parallel()
+	c := newClaimRig(t, 5*time.Second)
+	now := time.Now().UTC()
+	c.post("/v1/logs", traceLogBytes(t, traceID, "early log", now))
+	time.Sleep(time.Second)
+	if got := c.ingest.seen(); len(got) != 0 {
+		t.Fatalf("sent %v before the log's trace was tied to a session", got)
+	}
+	c.post("/v1/traces", spanBytes(t, traceID, "s-trace", "session_loop", now))
+	c.delivered("forwarded.logs", 1, "team-repo")
+}
+
+func TestAnUnclaimedLogGoesToTheDefaultWhenItsHoldExpires(t *testing.T) {
+	t.Parallel()
+	c := newClaimRig(t, 1500*time.Millisecond)
+	c.post("/v1/logs", traceLogBytes(t, []byte{9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9}, "unclaimed log", time.Now().UTC()))
+	time.Sleep(500 * time.Millisecond)
+	if got := c.ingest.seen(); len(got) != 0 {
+		t.Fatalf("sent %v to a default before the hold expired", got)
+	}
+	c.delivered("forwarded.logs", 1, "team-default")
+}
+
+func traceLogBytes(t *testing.T, traceID []byte, body string, at time.Time) []byte {
+	t.Helper()
+	b, err := proto.Marshal(&logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+		Resource: &resourcepb.Resource{},
+		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{
+			TimeUnixNano: uint64(at.UnixNano()), TraceId: traceID,
+			Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: body}},
+		}}}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func spanBytes(t *testing.T, traceID []byte, session, name string, at time.Time) []byte {

@@ -166,7 +166,7 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 			}
 			if tc.global {
 				if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-					s.Teams[1].Personal, s.Teams[1].Policy.Mode = true, config.ModeGlobal
+					s.Teams[1].Personal, s.Teams[1].Policy.Mode, s.Teams[1].Policy.Default = true, config.ModeGlobal, true
 					return nil
 				}); err != nil {
 					t.Fatal(err)

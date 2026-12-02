@@ -32,7 +32,7 @@ func TestEveryEventLeavesNamingItsRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	tm := orgTeam("org-a", "p1")
-	tm.Personal = true
+	tm.Personal, tm.Policy.Default = true, true
 	tm.Policy.Mode, tm.Policy.DefaultProjectID = config.ModeGlobal, "p1"
 	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{tm}, nil)
 	m.spool.BindNoPerson()

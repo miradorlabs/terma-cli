@@ -206,7 +206,8 @@ func (app *App) loadSetupBaseline(profile, account string) setupBaseline {
 	if found && err == nil {
 		b.state = st
 		b.sameAccount = st.Account == account
-		b.expectPrev = &routing.Expect{Account: st.Account, StateID: st.StateID}
+		consent := st.ExpectConsent()
+		b.expectPrev = &consent
 	}
 	return b
 }
@@ -231,6 +232,7 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 		}
 		if personal {
 			teamID = cmp.Or(pol.DefaultProjectID, stubDefaultTeam)
+			pol.Default = true
 		}
 		pol.TeamID, pol.OrganizationID, pol.AuthURL = teamID, orgID, authURL
 		return routing.Team{
@@ -297,6 +299,7 @@ func (app *App) setupDefaultTeam(ctx context.Context, cfg *config.Config, accoun
 	if def.Policy, err = app.policies().FetchTeam(ctx, cfg, account, def); err != nil {
 		return routing.Team{}, err
 	}
+	def.Policy.Default = true
 	return def, nil
 }
 

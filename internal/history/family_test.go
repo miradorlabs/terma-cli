@@ -37,7 +37,7 @@ func twoOrgState(now time.Time, personal bool) routing.State {
 	}
 	if personal {
 		p := team("enr-p", "team-p", "org-p", config.Policy{Mode: config.ModeGlobal})
-		p.Personal = true
+		p.Personal, p.Policy.Default = true, true
 		st.Teams = append(st.Teams, p)
 	}
 	return st

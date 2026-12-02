@@ -44,3 +44,38 @@ func TestSetupNeverCommitsOneAccountsDiscoveryIntoAnotherAccountsState(t *testin
 		t.Fatal("Alice's discovered projects were committed into Bob's routing state")
 	}
 }
+
+func TestAPausedSetupNeverUndoesANewerDefault(t *testing.T) {
+	gateway := newFakeAuth(t)
+	authSandbox(t, gateway)
+	sandboxMachine(t)
+	t.Setenv("CODEX_HOME", t.TempDir())
+	t.Setenv("TERMA_POLICY_STUB", "")
+	signInTo(t, gateway, orgA())
+	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err != nil {
+		t.Fatalf("first setup: %v\n%s", err, out)
+	}
+
+	var once sync.Once
+	gateway.onPolicy = func(http.ResponseWriter, *http.Request) bool {
+		once.Do(func() {
+			st := loadState(t)
+			y := stateTeam(gateway, orgA().ID, acmeAPI, true)
+			if _, err := routing.UpdateSelection(testApp.stateDir, st.Profile, st.ExpectConsent(), func(s *routing.State) error {
+				_, _, err := s.EnsureDefault(orgA().ID, y.AuthURL, y)
+				return err
+			}); err != nil {
+				t.Errorf("install Y as the default mid-setup: %v", err)
+			}
+		})
+		return false
+	}
+	out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
+	if err == nil || !errors.Is(err, routing.ErrStaleGeneration) || !strings.Contains(err.Error(), "your projects changed while setup ran") {
+		t.Fatalf("setup resumed after another writer installed Y = %v, want it to stop\n%s", err, out)
+	}
+	def, ok := routing.DefaultTeam(loadState(t))
+	if !ok || def.TeamID != acmeAPI {
+		t.Fatalf("default after the paused setup = %+v, want Y (%s) intact", def, acmeAPI)
+	}
+}
