@@ -260,7 +260,6 @@ func measureDryRunSession(
 	consented := sourceConsentMemo(src, opts)
 	readOpts := agents.HistoryReadOptions{
 		IncludeSupplemental: true,
-		RoutesWith:          resolver.routesWithFor(ctx, ""),
 		ParentPresent:       func(string) bool { return true },
 	}
 	err := src.ReadHistory(ctx, f, readOpts, func(seg agents.HistorySegment) error {
@@ -270,7 +269,7 @@ func measureDryRunSession(
 		if seg.RecordCount == 0 {
 			return nil
 		}
-		target, ok, _ := resolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
+		target, ok, _ := resolver.resolveSegment(ctx, seg)
 		if !ok || !consented(target.Team.Policy.Global()) {
 			return nil
 		}

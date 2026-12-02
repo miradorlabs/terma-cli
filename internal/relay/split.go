@@ -35,6 +35,8 @@ type part struct {
 	claimed       bool
 	account, lost string
 	arrived       time.Time
+	gen           uint64
+	idx           *laneIndex
 }
 
 func (ru *rules) sessionOf(scope string, attrs, resource []*commonpb.KeyValue) (string, bool) {

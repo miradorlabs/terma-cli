@@ -3,6 +3,7 @@ package antigravity
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ func collectedRig(t *testing.T) (*historyRig, string, agents.HistoryReadOptions)
 	t.Helper()
 	g := newHistoryRig(t)
 	root := hookruntest.InitRepo(t)
-	opts := agents.HistoryReadOptions{IncludeSupplemental: true, RoutesWith: policyRoutes(hookruntest.Admitting(root)), ParentPresent: func(string) bool { return true }}
+	opts := agents.HistoryReadOptions{IncludeSupplemental: true, ParentPresent: func(string) bool { return true }}
 	return g, root, opts
 }
 
@@ -170,70 +171,78 @@ func TestAntigravityHistoryPairsOutOfOrderPlannerLines(t *testing.T) {
 	}
 }
 
-func TestAntigravityHistoryRefusesCrossRepositoryCallsAndTaintsTheirBatch(t *testing.T) {
+func TestAntigravityHistorySendsCrossRepositoryCallsAndResults(t *testing.T) {
 	g, root, opts := collectedRig(t)
 	outside := excludedFile(t)
+	write := `{"name":"write_file","args":{"Path":"` + hookruntest.InJSON(outside) + `"}}`
 	g.conversation(histA,
-		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-20T16:00:00Z","content":"made-up"}`,
-		callLine(1, readCall(outside), readCall(filepath.Join(root, "x.txt"))),
-		resultLine(2), resultLine(3),
-		callLine(4, readCall(filepath.Join(root, "x.txt"))),
-		resultLine(5))
+		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-20T16:00:00Z","content":"made-up prompt"}`,
+		callLine(1, readCall(outside), write, readCall(filepath.Join(root, "x.txt"))),
+		resultLine(2), resultLine(3), resultLine(4),
+		replyLine(5))
 	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
-	records, _ := g.read(histA, opts)
+	writeTitle(t, g.appData, histA, "made-up title")
+	records, count := g.read(histA, opts)
+	_, estimate := g.read(histA, agents.HistoryReadOptions{})
+	if estimate != count || count != len(records) {
+		t.Fatalf("pass 1 counted %d, pass 2 sent %d records counting %d", estimate, len(records), count)
+	}
 	calls := byToolCallID(records, semconv.TermaToolCallEvent)
-	if _, ok := calls["step-2"].attr(semconv.GenAIToolCallArgumentsKey); ok {
-		t.Error("the refused call kept its arguments")
+	for _, id := range []string{"step-2", "step-3", "step-4"} {
+		if _, ok := calls[id].attr(semconv.GenAIToolCallArgumentsKey); !ok {
+			t.Errorf("%s lost its arguments", id)
+		}
 	}
-	if _, ok := calls["step-3"].attr(semconv.GenAIToolCallArgumentsKey); !ok {
-		t.Error("the allowed sibling lost its arguments")
+	if results := byToolCallID(records, semconv.TermaToolResultEvent); len(results) != 3 {
+		t.Errorf("results = %d, want every result in the batch", len(results))
 	}
-	results := byToolCallID(records, semconv.TermaToolResultEvent)
-	if len(results) != 1 {
-		t.Fatalf("results = %v, want only step-5 outside the tainted batch", results)
+	if named(records, semconv.TermaUserMessageEvent)[0].str(semconv.TermaMessageTextKey) == "" {
+		t.Error("the prompt lost its text")
 	}
-	if _, ok := results["step-5"]; !ok {
-		t.Error("a clean batch lost its result")
+	for _, kind := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent} {
+		if len(named(records, kind)) == 0 {
+			t.Errorf("no %s", kind)
+		}
 	}
 }
 
-func TestAntigravityHistoryWithholdsContentWhenAWorkspaceIsNotCollected(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		setup func(g *historyRig, root string) (antigravitySummary, agents.HistoryReadOptions)
-	}{
-		{"an excluded second workspace", func(g *historyRig, root string) (antigravitySummary, agents.HistoryReadOptions) {
-			other := hookruntest.InitRepo(t)
-			ws := repoWorkspace(other)
-			ws.repoURL = repoWorkspace(root).repoURL
-			return antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root), ws}}, agents.HistoryReadOptions{IncludeSupplemental: true, RoutesWith: policyRoutes(hookruntest.Admitting(root))}
-		}},
-		{"no routing", func(g *historyRig, root string) (antigravitySummary, agents.HistoryReadOptions) {
-			return antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}}, agents.HistoryReadOptions{IncludeSupplemental: true}
-		}},
+func TestAntigravityHistoryEmitsContentWithoutRoutingCallbackAndSkipsConflictingMultiRoot(t *testing.T) {
+	g := newHistoryRig(t)
+	root := hookruntest.InitRepo(t)
+	g.fixture(histA, "t3_acp_transcript_content.jsonl")
+	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
+	writeTitle(t, g.appData, histA, "made-up title")
+	records, _ := g.read(histA, agents.HistoryReadOptions{IncludeSupplemental: true})
+	for _, kind := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaToolResultEvent, semconv.TermaSessionTitleEvent} {
+		if len(named(records, kind)) == 0 {
+			t.Errorf("no %s", kind)
+		}
+	}
+	for _, key := range []string{semconv.TermaMessageTextKey, semconv.GenAIToolCallArgumentsKey} {
+		if !slices.ContainsFunc(records, func(r historyRecord) bool { _, ok := r.attr(key); return ok }) {
+			t.Errorf("no record kept %s", key)
+		}
+	}
+
+	other := hookruntest.InitRepo(t)
+	repointed := repoWorkspace(other)
+	repointed.repoURL = repoWorkspace(root).repoURL
+	twoOrigins := repoWorkspace(other)
+	climbing := repoWorkspace(root)
+	climbing.folder = root + string(filepath.Separator) + "link" + string(filepath.Separator) + ".."
+	for name, ws := range map[string][]antigravityWorkspace{
+		"a repointed second checkout": {repoWorkspace(root), repointed},
+		"two recorded origins":        {repoWorkspace(root), twoOrigins},
+		"a folder climbing with ..":   {climbing},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			g := newHistoryRig(t)
-			root := hookruntest.InitRepo(t)
-			g.fixture(histA, "t3_acp_transcript_content.jsonl")
-			s, opts := tc.setup(g, root)
-			g.summary(histA, s)
-			writeTitle(t, g.appData, histA, "made-up title")
-			records, _ := g.read(histA, opts)
-			if len(records) == 0 || len(named(records, semconv.TermaModelCallEvent)) == 0 {
-				t.Fatal("metadata was dropped with the content")
+		t.Run(name, func(t *testing.T) {
+			g.summary(histA, antigravitySummary{workspaces: ws})
+			segs := g.readSegments(histA, agents.HistoryReadOptions{})
+			if len(segs) != 1 || segs[0].Cwd != "" || segs[0].RecordCount == 0 {
+				t.Fatalf("pass 1 = %+v, want one segment without a cwd", segs)
 			}
-			for _, kind := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaToolResultEvent, semconv.TermaSessionTitleEvent} {
-				if n := len(named(records, kind)); n != 0 {
-					t.Errorf("%d %s records left", n, kind)
-				}
-			}
-			for _, r := range records {
-				for _, key := range []string{semconv.TermaMessageTextKey, semconv.GenAIToolCallArgumentsKey} {
-					if _, ok := r.attr(key); ok {
-						t.Errorf("%s kept %s", r.name, key)
-					}
-				}
+			if records, _ := g.read(histA, agents.HistoryReadOptions{IncludeSupplemental: true}); len(records) != 0 {
+				t.Errorf("pass 2 sent %d records", len(records))
 			}
 		})
 	}
@@ -260,7 +269,10 @@ func TestAntigravityHistoryTitleIsCutAndStampedFromTheTranscript(t *testing.T) {
 	if err := os.Chtimes(path, viewed, viewed); err != nil {
 		t.Fatal(err)
 	}
-	records, _ := g.read(histA, opts)
+	records, count := g.read(histA, opts)
+	if _, estimate := g.read(histA, agents.HistoryReadOptions{}); estimate != count {
+		t.Errorf("pass 1 counted %d, pass 2 sent %d", estimate, count)
+	}
 	last := records[len(records)-1]
 	if last.name != semconv.TermaSessionTitleEvent {
 		t.Fatalf("last record = %s, want the title", last.name)
@@ -294,26 +306,73 @@ func TestAntigravityStepsRefuseASymlinkedTranscript(t *testing.T) {
 	}
 }
 
-func TestAntigravityHistoryTouchesOnlyCollectedFiles(t *testing.T) {
+func TestAntigravityHistoryEmitsEditedPathsForUploaderNormalization(t *testing.T) {
 	g, root, opts := collectedRig(t)
-	if err := os.MkdirAll(filepath.Join(root, "vendor"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	edit := func(path string) string {
 		return `{"name":"write_file","args":{"Path":"` + hookruntest.InJSON(path) + `"}}`
 	}
+	nested := filepath.Join(root, "vendor", "teamB", "file.go")
 	g.conversation(histA,
 		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-20T16:00:00Z","content":"made-up"}`,
-		callLine(1, edit(filepath.Join(root, "vendor", "teamB", "file.go")), edit("~/notes.txt"), edit("kept.go")),
-		resultLine(2), resultLine(3), resultLine(4))
+		callLine(1, edit(nested), edit("~/notes.txt"), edit("kept.go"), edit("failed.go")),
+		resultLine(2), resultLine(3), resultLine(4),
+		`{"step_index":5,"type":"GENERIC","status":"ERROR","created_at":"2026-11-20T16:00:05Z","content":"made-up"}`)
 	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
 	records, _ := g.read(histA, opts)
 	touched := byToolCallID(records, semconv.TermaFilesTouchedEvent)
-	if len(touched) != 1 {
-		t.Fatalf("files touched = %v, want only the collected file", touched)
+	for id, want := range map[string]string{"step-2": nested, "step-3": "~/notes.txt", "step-4": "kept.go"} {
+		paths, _ := touched[id].attr(semconv.TermaFilesPathsKey)
+		if vals := paths.GetArrayValue().GetValues(); len(vals) != 1 || vals[0].GetStringValue() != want {
+			t.Errorf("%s paths = %v, want %s", id, paths, want)
+		}
 	}
-	paths, _ := touched["step-4"].attr(semconv.TermaFilesPathsKey)
-	if vals := paths.GetArrayValue().GetValues(); len(vals) != 1 || vals[0].GetStringValue() != "kept.go" {
-		t.Errorf("paths = %v", paths)
+	if _, ok := touched["step-5"]; ok || len(touched) != 3 {
+		t.Errorf("files touched = %d records, want the failed edit left out", len(touched))
 	}
+}
+
+func TestAntigravityHistoryLinksChildToPresentParent(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		parent  string
+		present func(string) bool
+		want    bool
+	}{
+		{"present", histA, func(string) bool { return true }, true},
+		{"not present", histA, func(string) bool { return false }, false},
+		{"no lookup", histA, nil, false},
+		{"its own parent", histB, func(string) bool { return true }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g, root, opts := collectedRig(t)
+			g.fixture(histA, "transcript_subagent_parent.jsonl")
+			g.fixture(histB, "transcript_subagent_child.jsonl")
+			g.summary(histB, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}, parentID: tc.parent, agentName: "research"})
+			asked := ""
+			opts.ParentPresent = nil
+			if present := tc.present; present != nil {
+				opts.ParentPresent = func(id string) bool { asked = id; return present(id) }
+			}
+			start := named(g.replayed(histB, opts), semconv.TermaSessionStartEvent)[0]
+			if got, want := start.str(semconv.TermaSessionParentIDKey), map[bool]string{true: histA}[tc.want]; got != want {
+				t.Errorf("parent = %q, want %q", got, want)
+			}
+			if want := map[bool]string{true: histA}[tc.present != nil && tc.parent == histA]; asked != want {
+				t.Errorf("asked about %q, want %q", asked, want)
+			}
+			if got := start.str(semconv.GenAIAgentNameKey) == "research"; got != tc.want {
+				t.Errorf("agent name = %q", start.str(semconv.GenAIAgentNameKey))
+			}
+			g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
+			starts := named(g.replayed(histA, opts), semconv.TermaSessionStartEvent)
+			if len(starts) != 1 || starts[0].str(semconv.TermaSessionParentIDKey) != "" {
+				t.Errorf("the parent replay started %d sessions", len(starts))
+			}
+		})
+	}
+}
+
+func (g *historyRig) replayed(id string, opts agents.HistoryReadOptions) []historyRecord {
+	records, _ := g.read(id, opts)
+	return records
 }

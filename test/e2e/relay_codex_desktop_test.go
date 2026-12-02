@@ -74,7 +74,7 @@ func TestRelayCodexDesktop(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if sum(c, "received.metrics") == sum(c, "dropped.no_session_process.metrics") {
 			Note(t.Name(), "the app-server exported no metrics")
@@ -134,7 +134,7 @@ func TestRelayCodexDesktopResumedElsewhere(t *testing.T) {
 		Note(t.Name(), fmt.Sprintf("conversation_starts forwarded for the thread: %d", starts))
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 	})
 }
@@ -226,7 +226,7 @@ func TestRelayCodexDaemonTUI(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_team") == 0 {
 			t.Errorf("the personal thread was never received and dropped: %v", c)

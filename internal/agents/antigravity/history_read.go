@@ -39,28 +39,25 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	seg := agents.HistorySegment{
 		SourceSystem: Agent{}.Name(), SessionID: file.SessionID,
 		Cwd: place.cwd, FallbackRepoURL: place.repoURL, FallbackBranch: place.branch,
+		ConflictingPlace: !placed && len(summary.workspaces) > 0,
+	}
+	var title func() (string, bool)
+	if placed {
+		title = func() (string, bool) { return antigravityHistoryTitle(appData, file.SessionID) }
 	}
 	if !opts.IncludeSupplemental {
 		count := 0
-		r := &antigravityReplay{id: file.SessionID, content: true, out: func(spool.Event) error { count++; return nil }}
-		if err := replayAntigravity(ctx, file.Path, r, nil); err != nil || count == 0 {
+		r := &antigravityReplay{id: file.SessionID, out: func(spool.Event) error { count++; return nil }}
+		if err := replayAntigravity(ctx, file.Path, r, title); err != nil || count == 0 {
 			return err
 		}
 		seg.RecordCount = count
 		return emit(seg)
 	}
-	if !placed {
+	if seg.ConflictingPlace {
 		return nil
 	}
-	var routesWith func(string, bool) bool
-	if opts.RoutesWith != nil {
-		routesWith = func(origin string, outsideGit bool) bool {
-			return opts.RoutesWith(seg.Cwd, seg.FallbackRepoURL, origin, outsideGit)
-		}
-	}
-	paths := newAntigravityHistoryPaths(routesWith, summary.workspaces)
-	r := &antigravityReplay{id: file.SessionID, cwd: seg.Cwd, paths: paths, content: paths.historyWorkspacesCollected(summary.workspaces)}
-	r.start = antigravityParentLink(file.SessionID, summary, summaryOf, opts.ParentPresent, paths)
+	r := &antigravityReplay{id: file.SessionID, start: antigravityParentLink(file.SessionID, summary, opts.ParentPresent)}
 	var batch []spool.Event
 	flush := func() error {
 		if len(batch) == 0 {
@@ -79,26 +76,15 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		}
 		return nil
 	}
-	var title func() (string, bool)
-	if r.content {
-		title = func() (string, bool) { return antigravityHistoryTitle(appData, file.SessionID) }
-	}
 	if err := replayAntigravity(ctx, file.Path, r, title); err != nil {
 		return err
 	}
 	return flush()
 }
 
-func antigravityParentLink(id string, child antigravitySummary, summaryOf func(string) (antigravitySummary, bool), present func(string) bool, paths *antigravityPaths) map[string]any {
+func antigravityParentLink(id string, child antigravitySummary, present func(string) bool) map[string]any {
 	parentID := child.parentID
 	if parentID == "" || parentID == id || !session.ValidID(parentID) || present == nil || !present(parentID) {
-		return nil
-	}
-	parent, ok := summaryOf(parentID)
-	if !ok {
-		return nil
-	}
-	if _, ok := resolveSummaryWorkspace(parent); !ok || !paths.historyWorkspacesCollected(parent.workspaces) {
 		return nil
 	}
 	link := map[string]any{semconv.TermaSessionParentIDKey: parentID}

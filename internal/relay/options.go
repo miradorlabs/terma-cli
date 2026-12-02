@@ -43,4 +43,7 @@ type Options struct {
 	UpdateAuto     func() string
 	Logf           func(format string, args ...any)
 	Warnf          func(format string, args ...any)
+	LaneFile       string
+	TokenFile      string
+	Profile        string
 }

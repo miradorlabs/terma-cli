@@ -17,10 +17,11 @@ type grouped[T any] struct {
 }
 
 func (r *Relay) pieces(key string, p *part) []*part {
+	r.unfencedIndex(p)
 	if !r.teams() {
 		return []*part{p}
 	}
-	session, _ := r.sessionOf(key, p.pid)
+	session, _ := r.sessionOfIn(p.idx, key, p.pid)
 	c, ok := r.lookup(session)
 	if session == "" || !ok || len(c.Placements) < 2 {
 		return []*part{p}

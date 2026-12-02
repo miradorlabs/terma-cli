@@ -977,3 +977,28 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 		t.Fatalf("Teams() with fresh active profile = %v, want [e-home e-work e-work-ref]", got)
 	}
 }
+
+func TestTeamsRouteForwardsTheSameAccountsSessionFromAnotherProfile(t *testing.T) {
+	t.Parallel()
+	stateDir, cfgDir := t.TempDir(), t.TempDir()
+	now := time.Now().UTC().Truncate(time.Second)
+	bob := testAccount("bob")
+	setupProfileDir(t, cfgDir, "default", []string{"claude"})
+	setupProfileDir(t, cfgDir, "other", []string{"claude"})
+	for _, profile := range []string{"default", "other"} {
+		writeRoutingState(t, stateDir, routing.State{
+			Profile: profile,
+			Account: bob,
+			Teams:   []routing.Team{activeTeam("e-"+profile, "team-"+profile, testOrgA, false, now, "github.com/a/r1")},
+		})
+	}
+	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: bob}
+	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }})
+	got := teams.Route(relay.Record{
+		Session: "s1", Account: bob, Placed: true, At: now, EndAt: now,
+		Placement: claim.Claim{Profile: "other", Account: bob, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
+	})
+	if got.Outcome != relay.Send || got.Queued.Enrollment != "e-other" || got.Queued.Profile != "other" {
+		t.Fatalf("a session placed on profile other by the same account routed %+v, want Send(e-other)", got)
+	}
+}

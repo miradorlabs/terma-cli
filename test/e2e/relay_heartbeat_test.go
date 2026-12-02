@@ -41,7 +41,7 @@ func TestRelayHeartbeat(t *testing.T) {
 				t.Errorf("heartbeat has no %s: %v", k, beat.Attrs)
 			}
 		}
-		if !slices.Contains([]string{"script", "homebrew", "npm", "npm_project", "source"}, beat.Resource["terma.install.method"]) {
+		if !slices.Contains([]string{"script", "homebrew", "npm", "npm_project", "source", "nix"}, beat.Resource["terma.install.method"]) {
 			t.Errorf("heartbeat resource terma.install.method = %q: %v", beat.Resource["terma.install.method"], beat.Resource)
 		}
 		if !slices.Contains([]string{"on", "off", "unsupported"}, beat.Attrs["terma.update.auto"]) {

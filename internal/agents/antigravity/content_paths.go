@@ -56,19 +56,16 @@ const (
 )
 
 type antigravityPaths struct {
-	routes  func(gitDir, origin string) bool
-	owners  map[string]antigravityOwner
-	history *antigravityHistoryScope
+	e      hookrun.Env
+	r      *hookrun.Repo
+	owners map[string]antigravityOwner
 }
 
 func newAntigravityPaths(e hookrun.Env, r *hookrun.Repo) *antigravityPaths {
-	return &antigravityPaths{
-		routes: func(gitDir, origin string) bool { return e.RoutesWith(r, gitDir, origin) },
-		owners: map[string]antigravityOwner{},
-	}
+	return &antigravityPaths{e: e, r: r, owners: map[string]antigravityOwner{}}
 }
 
-func (p *antigravityPaths) global() bool { return p.routes("", "") }
+func (p *antigravityPaths) global() bool { return p.e.RoutesWith(p.r, "", "") }
 
 func (p *antigravityPaths) owner(cwd, path string) antigravityOwner {
 	switch {
@@ -92,7 +89,7 @@ func (p *antigravityPaths) owner(cwd, path string) antigravityOwner {
 		owner = ownerNone
 	case gitx.InCheckout:
 		owner = ownerExcluded
-		if origin, _ := gitx.OriginFS(gitDir); p.routes(gitDir, origin) {
+		if origin, _ := gitx.OriginFS(gitDir); p.e.RoutesWith(p.r, gitDir, origin) {
 			owner = ownerCollected
 		}
 	}
@@ -148,7 +145,7 @@ func (p *antigravityPaths) refuses(cwd, name string, raw json.RawMessage) bool {
 			continue
 		}
 		named = true
-		switch p.ownerOf(cwd, path, tool.folder) {
+		switch p.owner(cwd, path) {
 		case ownerCollected:
 		case ownerNone:
 			if tool.folder && !p.global() || !tool.folder && !antigravityShowsFilesInNoRepository {
@@ -159,11 +156,4 @@ func (p *antigravityPaths) refuses(cwd, name string, raw json.RawMessage) bool {
 		}
 	}
 	return !named
-}
-
-func (p *antigravityPaths) ownerOf(cwd, path string, folder bool) antigravityOwner {
-	if p.history != nil {
-		return p.historyOwner(cwd, path, folder)
-	}
-	return p.owner(cwd, path)
 }

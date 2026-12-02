@@ -63,6 +63,13 @@ func (r *cwdResolver) resolve(ctx context.Context, cwd, fallbackRepoURL, fallbac
 	return target, ok, reason
 }
 
+func (r *cwdResolver) resolveSegment(ctx context.Context, seg agents.HistorySegment) (RouteTarget, bool, string) {
+	if seg.ConflictingPlace {
+		return RouteTarget{}, false, SkipConflictingPlace
+	}
+	return r.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
+}
+
 func (r *cwdResolver) resolveUncached(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (RouteTarget, bool, string) {
 	loc, checkout, skipReason := locateSegmentCheckout(ctx, cwd, fallbackRepoURL, fallbackBranch)
 	if skipReason != "" {
@@ -104,34 +111,6 @@ func (r *cwdResolver) resolveUncached(ctx context.Context, cwd, fallbackRepoURL,
 		return baseTarget, false, SkipTeamBlockedPrefix + string(d.Reason)
 	default:
 		return baseTarget, false, SkipNotCollected
-	}
-}
-
-func (r *cwdResolver) routesLocationTo(loc routing.Location, enrollmentID string) bool {
-	if enrollmentID == "" {
-		return false
-	}
-	d := r.router.Route(loc, r.now)
-	return (d.Outcome == routing.Send || d.Outcome == routing.Hold) && d.EnrollmentID == enrollmentID
-}
-
-func (r *cwdResolver) routesWithFor(ctx context.Context, fixedEnrollmentID string) func(cwd, fallbackRepoURL, origin string, outsideGit bool) bool {
-	return func(cwd, fallbackRepoURL, origin string, outsideGit bool) bool {
-		enrollmentID := fixedEnrollmentID
-		if enrollmentID == "" {
-			target, ok, _ := r.resolve(ctx, cwd, fallbackRepoURL, "")
-			if !ok {
-				return false
-			}
-			enrollmentID = target.Team.EnrollmentID
-		}
-		if outsideGit {
-			return r.routesLocationTo(routing.Location{Kind: routing.OutsideGit}, enrollmentID)
-		}
-		if routing.Owner(origin) == "" {
-			return false
-		}
-		return r.routesLocationTo(routing.Location{Kind: routing.Repository, Repository: origin}, enrollmentID)
 	}
 }
 

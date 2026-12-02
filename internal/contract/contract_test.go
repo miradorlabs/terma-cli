@@ -58,6 +58,9 @@ func TestManagedConfiguration(t *testing.T) {
 func TestRelayExporterFiles(t *testing.T) {
 	for _, a := range builtin.Agents("").With[agents.RelayExporter]() {
 		t.Run(a.Name(), func(t *testing.T) {
+			if runtime.GOOS == "windows" && a.Name() == "claude" {
+				t.Skip("the snapshot is the otelHeadersHelper written off Windows; Windows keeps the inline header")
+			}
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv("SHELL", "/bin/sh")

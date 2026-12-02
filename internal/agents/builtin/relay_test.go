@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -83,7 +84,7 @@ func TestConfigureIsolatesAgentFilesAndEnvironment(t *testing.T) {
 				if name != e.Name() && string(body) != "other agent's configuration" {
 					t.Errorf("overwrote %s's configuration", name)
 				}
-				if name == e.Name() && !strings.Contains(string(body), "private-relay-token") {
+				if name == e.Name() && !strings.Contains(string(body), relayCredential(e.Name(), "private-relay-token")) {
 					t.Error("the selected exporter lacks its local credential")
 				}
 			}
@@ -109,6 +110,13 @@ func TestConfigureIsolatesAgentFilesAndEnvironment(t *testing.T) {
 			}
 		})
 	}
+}
+
+func relayCredential(agent, token string) string {
+	if agent == "claude" && runtime.GOOS != "windows" {
+		return "relay auth-header --json"
+	}
+	return token
 }
 
 func vscodeSettings(t *testing.T, home string) string {
@@ -150,13 +158,14 @@ func TestUnconfigureRelayUndoesConfigure(t *testing.T) {
 			if _, err := e.ConfigureRelay(t.Context(), cfg); err != nil {
 				t.Fatal(err)
 			}
+			credential := relayCredential(e.Name(), token)
 			holding := func() []string {
 				var found []string
 				_ = filepath.WalkDir(home, func(path string, d os.DirEntry, err error) error {
 					if err != nil || d.IsDir() {
 						return err
 					}
-					if data, _ := os.ReadFile(path); strings.Contains(string(data), token) {
+					if data, _ := os.ReadFile(path); strings.Contains(string(data), credential) {
 						found = append(found, strings.TrimPrefix(path, home))
 					}
 					return nil

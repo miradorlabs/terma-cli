@@ -85,7 +85,7 @@ func TestRelayT3(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_team") == 0 {
 			t.Errorf("the personal threads were never received and dropped: %v", c)

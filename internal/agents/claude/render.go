@@ -9,6 +9,9 @@ import (
 
 func (c exporter) render(e harness.Exporter) map[string]string {
 	env := renderClaude(e)
+	if c.helperCommand != "" {
+		delete(env, harness.EnvOTLPHeaders)
+	}
 	if c.root == "" {
 		return env
 	}

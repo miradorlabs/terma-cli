@@ -613,3 +613,53 @@ func TestARelayStartsKnowingItsLane(t *testing.T) {
 		})
 	}
 }
+
+type pausingSignIn struct {
+	laneSignIn
+	armed   atomic.Bool
+	entered chan struct{}
+	resume  chan struct{}
+}
+
+func (s *pausingSignIn) Lane() (string, uint64) {
+	if s.armed.CompareAndSwap(true, false) {
+		close(s.entered)
+		<-s.resume
+	}
+	return s.laneSignIn.Lane()
+}
+
+func (s *pausingSignIn) Account() string { a, _ := s.Lane(); return a }
+
+func TestAnObservationPausedBeforeReadingTheSignInHoldsOffEveryOther(t *testing.T) {
+	t.Parallel()
+	signIn := &pausingSignIn{entered: make(chan struct{}), resume: make(chan struct{})}
+	signIn.to(accountA, 1)
+	f := fencedRelay(t, signIn, t.TempDir())
+	signIn.armed.Store(true)
+	first := make(chan observed, 1)
+	go func() { first <- f.r.observeOnce() }()
+	<-signIn.entered
+	signIn.to(accountB, 2)
+	second := make(chan observed, 1)
+	go func() { second <- f.r.observeOnce() }()
+	select {
+	case o := <-second:
+		t.Fatalf("an observation ran while another was paused mid-read: %+v", o)
+	case <-time.After(150 * time.Millisecond):
+	}
+	close(signIn.resume)
+	for _, ch := range []chan observed{first, second} {
+		select {
+		case <-ch:
+		case <-time.After(5 * time.Second):
+			t.Fatal("an observation never finished")
+		}
+	}
+	if lane, gen, _ := f.r.lanes.snapshot(); lane != accountB || gen != 2 {
+		t.Fatalf("lane %q %d after the switch, want B's", lane, gen)
+	}
+	if !f.r.staleLane(accountA, 1) {
+		t.Fatal("A's lane still reads as current")
+	}
+}

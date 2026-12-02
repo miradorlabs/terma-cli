@@ -13,12 +13,9 @@ import (
 )
 
 type antigravityReplay struct {
-	id      string
-	cwd     string
-	content bool
-	paths   *antigravityPaths
-	start   map[string]any
-	out     func(spool.Event) error
+	id    string
+	start map[string]any
+	out   func(spool.Event) error
 
 	last    int64
 	pending []spool.Event
@@ -66,7 +63,7 @@ func (r *antigravityReplay) emit(at time.Time, e spool.Event) error {
 
 func antigravityStepTime(s antigravityStep) time.Time {
 	t, err := time.Parse(time.RFC3339, s.CreatedAt)
-	if err != nil || t.UnixNano() <= 1 {
+	if err != nil || t.Year() < 1970 || t.Year() > 2200 || t.UnixNano() <= 1 {
 		return time.Time{}
 	}
 	return t
@@ -97,7 +94,7 @@ func (r *antigravityReplay) step(s antigravityStep) error {
 		if err := r.emit(at, antigravityCallEvent(r.id, s, r.turn)); err != nil {
 			return err
 		}
-		if s.Content != "" && r.content {
+		if s.Content != "" {
 			return r.emit(at, antigravityReplyEvent(r.id, s, r.turn))
 		}
 	case "GENERIC":
@@ -134,7 +131,7 @@ func (r *antigravityReplay) flushHeader() error {
 	if h.prompt == nil {
 		return nil
 	}
-	return r.emit(time.Time{}, antigravityPromptEvent(r.id, *h.prompt, h.turn, r.content))
+	return r.emit(time.Time{}, antigravityPromptEvent(r.id, *h.prompt, h.turn, true))
 }
 
 func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
@@ -149,16 +146,14 @@ func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
 			if failed {
 				call[semconv.TermaOperationStatusKey] = "error"
 			}
-			if r.content && r.paths != nil && !r.paths.refuses(r.cwd, s.toolCall.Name, s.toolCall.Args) {
-				if args, ok := cutArguments(s.toolCall.Args); ok {
-					call[semconv.GenAIToolCallArgumentsKey] = args
-				}
+			if args, ok := cutArguments(s.toolCall.Args); ok {
+				call[semconv.GenAIToolCallArgumentsKey] = args
 			}
 			if err := r.emit(at, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: r.id, Attrs: call}); err != nil {
 				return err
 			}
 		}
-		if files := r.collectedPaths(antigravityCallEditedPaths(s.toolCall.Name, s.toolCall.Args)); len(files) > 0 && !failed {
+		if files := antigravityCallEditedPaths(s.toolCall.Name, s.toolCall.Args); len(files) > 0 && !failed {
 			touched := map[string]any{
 				semconv.GenAIMainAgentNameKey: antigravityTool, semconv.GenAIToolNameKey: s.toolCall.Name, semconv.TermaFilesPathsKey: files,
 				semconv.GenAIToolCallIDKey: antigravityStepID(s), semconv.TermaStepIndexKey: *s.StepIndex,
@@ -171,32 +166,16 @@ func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
 			}
 		}
 	}
-	if s.toolResult && !s.withheld && s.Content != "" && r.content {
+	if s.toolResult && !s.withheld && s.Content != "" {
 		return r.emit(at, antigravityResultEvent(r.id, s, r.turn))
 	}
 	return nil
 }
 
-func (r *antigravityReplay) collectedPaths(files []string) []string {
-	if r.paths == nil {
-		return files
-	}
-	var kept []string
-	for _, f := range files {
-		if r.paths.ownerOf(r.cwd, f, false) == ownerCollected {
-			kept = append(kept, f)
-		}
-	}
-	return kept
-}
-
 func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, title func() (string, bool)) error {
-	refuses := func(string, json.RawMessage) bool { return false }
-	if r.paths != nil {
-		refuses = func(name string, args json.RawMessage) bool { return r.paths.refuses(r.cwd, name, args) }
-	}
+	never := func(string, json.RawMessage) bool { return false }
 	var stepErr error
-	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, refuses, func(s antigravityStep) bool {
+	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, never, func(s antigravityStep) bool {
 		stepErr = r.step(s)
 		return stepErr == nil
 	})

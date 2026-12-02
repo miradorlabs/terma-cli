@@ -52,7 +52,11 @@ func TestRelaySetupPointsAgentsAtTheRelay(t *testing.T) {
 	claude, _ := os.ReadFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json"))
 	codex, _ := os.ReadFile(filepath.Join(os.Getenv("CODEX_HOME"), "config.toml"))
 	for name, data := range map[string][]byte{"claude": claude, "codex": codex} {
-		if !strings.Contains(string(data), "http://"+addr) || !strings.Contains(string(data), token) {
+		credential := token
+		if name == "claude" {
+			credential = claudeRelayCredential(token)
+		}
+		if !strings.Contains(string(data), "http://"+addr) || !strings.Contains(string(data), credential) {
 			t.Errorf("%s does not export to the relay with its token:\n%s", name, data)
 		}
 	}

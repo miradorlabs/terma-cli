@@ -123,35 +123,6 @@ func TestSupplementalContentFollowsPolicy(t *testing.T) {
 	}
 }
 
-func TestRoutesWithForFailsClosedOnLocalOrigins(t *testing.T) {
-	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
-	r := newCwdResolver(twoOrgState(now, true), "https://auth.example.com", false, "", "", now)
-	fixedA, fixedP := r.routesWithFor(t.Context(), "enr-a"), r.routesWithFor(t.Context(), "enr-p")
-	for _, tc := range []struct {
-		name       string
-		routes     func(cwd, fallbackRepoURL, origin string, outsideGit bool) bool
-		origin     string
-		outsideGit bool
-		want       bool
-	}{
-		{"team a's repository", fixedA, "github.com/org-a/app", false, true},
-		{"team b's repository", fixedA, "github.com/org-b/secret", false, false},
-		{"an empty origin", fixedP, "", false, false},
-		{"a local remote", fixedP, "file:///srv/app.git", false, false},
-		{"outside git for personal", fixedP, "", true, true},
-		{"outside git for team a", fixedA, "", true, false},
-	} {
-		if got := tc.routes("", "", tc.origin, tc.outsideGit); got != tc.want {
-			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
-		}
-	}
-	dry := r.routesWithFor(t.Context(), "")
-	if !dry(repoA, "", "github.com/org-a/app", false) || dry(repoA, "", "github.com/org-b/secret", false) {
-		t.Error("dry-run routing did not follow the segment's own team")
-	}
-}
-
 type consentingSource struct {
 	stubHistorySource
 }

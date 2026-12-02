@@ -2,8 +2,12 @@ package history
 
 import (
 	"cmp"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -16,6 +20,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
+
+var uriScheme = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
 
 func normalizeFilesTouched(lr *logspb.LogRecord, checkout relay.CheckoutInfo) []*logspb.LogRecord {
 	if checkout.Origin == "" {
@@ -71,22 +77,35 @@ func normalizeFilesTouched(lr *logspb.LogRecord, checkout relay.CheckoutInfo) []
 	}
 	fallbackRoot := cmp.Or(checkout.Root, checkout.Cwd)
 	fallbackReal := resolvePath(fallbackRoot)
+	_, statErr := os.Stat(fallbackRoot)
+	fallbackMissing := fallbackRoot != "" && errors.Is(statErr, fs.ErrNotExist)
+	home, _ := os.UserHomeDir()
 	for _, elem := range pathsKV.GetValue().GetArrayValue().GetValues() {
 		raw := strings.TrimSpace(elem.GetStringValue())
-		if raw == "" {
+		if raw == "" || uriScheme.MatchString(raw) {
 			continue
 		}
-		abs := raw
-		if !filepath.IsAbs(abs) && checkout.Cwd != "" {
-			abs = filepath.Join(checkout.Cwd, abs)
+		abs, ok := expandHome(raw, home)
+		if !ok {
+			continue
 		}
-		abs = filepath.Clean(abs)
+		if !filepath.IsAbs(abs) && checkout.Cwd != "" {
+			abs = checkout.Cwd + string(filepath.Separator) + abs
+		}
+		dir, base := filepath.Split(abs)
+		if resolved, err := filepath.EvalSymlinks(dir); err == nil && base != ".." {
+			abs = filepath.Join(resolved, base)
+		} else if slices.Contains(strings.Split(filepath.ToSlash(abs), "/"), "..") {
+			continue
+		} else {
+			abs = filepath.Clean(abs)
+		}
 		if dir := deepestExistingDir(filepath.Dir(abs)); dir != "" {
 			if hit := locateDir(dir); hit.inGit {
 				if !strings.EqualFold(hit.origin, checkout.Origin) {
 					continue
 				}
-				if rel, ok := relInsideRoot(abs, "", hit.root, resolvePath(hit.root)); ok {
+				if rel, ok := relInsideRoot(abs, hit.root, resolvePath(hit.root)); ok {
 					addTo(hit.root, hit.root, cmp.Or(hit.remote, checkout.Remote), true, rel)
 				}
 				continue
@@ -95,8 +114,8 @@ func normalizeFilesTouched(lr *logspb.LogRecord, checkout relay.CheckoutInfo) []
 				continue
 			}
 		}
-		if fallbackRoot != "" {
-			if rel, ok := relInsideRoot(abs, "", fallbackRoot, fallbackReal); ok {
+		if fallbackMissing {
+			if rel, ok := relInsideRoot(abs, fallbackRoot, fallbackReal); ok {
 				addTo("fallback:"+fallbackRoot, checkout.Root, checkout.Remote, checkout.Root != "", rel)
 			}
 		}
@@ -131,12 +150,20 @@ func normalizeFilesTouched(lr *logspb.LogRecord, checkout relay.CheckoutInfo) []
 	return out
 }
 
-func relInsideRoot(raw, cwd, root, realRoot string) (string, bool) {
-	p := raw
-	if !filepath.IsAbs(p) && cwd != "" {
-		p = filepath.Join(cwd, p)
+func expandHome(raw, home string) (string, bool) {
+	switch {
+	case raw == "~":
+		return home, home != ""
+	case strings.HasPrefix(raw, "~/") || runtime.GOOS == "windows" && strings.HasPrefix(raw, `~\`):
+		return home + string(filepath.Separator) + raw[2:], home != ""
+	case strings.HasPrefix(raw, "~") && strings.ContainsAny(raw, `/\`):
+		return "", false
 	}
-	p = filepath.Clean(p)
+	return raw, true
+}
+
+func relInsideRoot(raw, root, realRoot string) (string, bool) {
+	p := filepath.Clean(raw)
 	tryRel := func(base, target string) (string, bool) {
 		rel, err := filepath.Rel(base, target)
 		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {

@@ -151,7 +151,6 @@ func uploadOneSession(
 
 	readOpts := agents.HistoryReadOptions{
 		IncludeSupplemental: true,
-		RoutesWith:          sessionResolver.routesWithFor(ctx, b.team.EnrollmentID),
 		ParentPresent:       parentPresentFor(st, held, sp.file.SourceSystem),
 	}
 	streamErr := sp.source.ReadHistory(ctx, sp.file, readOpts, func(seg agents.HistorySegment) error {
@@ -163,7 +162,7 @@ func uploadOneSession(
 		if seg.RecordCount == 0 {
 			return nil
 		}
-		target, ok, _ := sessionResolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
+		target, ok, _ := sessionResolver.resolveSegment(ctx, seg)
 		if opts.PlanFirst {
 			if err := ctx.Err(); err != nil {
 				return err

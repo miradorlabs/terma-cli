@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -117,7 +118,10 @@ func failUnclassified(t *testing.T, c map[string]int) {
 	t.Error(msg)
 }
 
-func noteRelayStats(name string, c map[string]int) {
+func noteRelayStats(t testing.TB, c map[string]int) {
+	t.Helper()
+	failBeforeLane(t, c)
+	name := t.Name()
 	totals := map[string]int{}
 	for k, v := range c {
 		family := k
@@ -136,6 +140,17 @@ func noteRelayStats(name string, c map[string]int) {
 		parts = append(parts, fmt.Sprintf("%s=%d", k, totals[k]))
 	}
 	Note(name, "relay: "+strings.Join(parts, " "))
+}
+
+func failBeforeLane(t testing.TB, c map[string]int) {
+	t.Helper()
+	if c == nil {
+		t.Error("the relay's stats are unreadable, so its drops cannot be checked")
+		return
+	}
+	if n := sum(c, "dropped.before_lane."); n != 0 {
+		t.Errorf("the relay dropped %d records as made before this sign-in's telemetry began, in a run with no account switch: %v", n, c)
+	}
 }
 
 func leakedFields(e telemetryEvidence) []string {
@@ -217,6 +232,7 @@ func TestRelayClaude(t *testing.T) {
 				t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 				sb := New(t, Isolated, WithClaude(b))
 				sb.UseRelay(RelayOptions{Start: true, Content: content})
+				checkClaudeRelayHelper(t, sb)
 				var calls atomic.Int32
 				provider := httptest.NewServer(claudeTelemetryProvider(&calls))
 				defer provider.Close()
@@ -233,7 +249,7 @@ func TestRelayClaude(t *testing.T) {
 				checkTelemetrySchemaAt(t, sb.Receiver.evidence(), "claude", "relay/claude-"+relayMode(content), newest)
 				sb.StopRelay()
 				c := sb.RelayStats()
-				noteRelayStats(t.Name(), c)
+				noteRelayStats(t, c)
 				failUnclassified(t, c)
 				if n := sum(c, "dropped.unclaimed"); n > 0 {
 					t.Errorf("an opted-in session lost %d records waiting for its claim: %v", n, c)
@@ -241,6 +257,31 @@ func TestRelayClaude(t *testing.T) {
 			})
 		}
 	})
+}
+
+func checkClaudeRelayHelper(t *testing.T, sb *Sandbox) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(sb.ClaudeConfig, "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings struct {
+		Env               map[string]string `json:"env"`
+		OtelHeadersHelper string            `json:"otelHeadersHelper"`
+	}
+	if err := json.Unmarshal(data, &settings); err != nil {
+		t.Fatal(err)
+	}
+	_, inline := settings.Env["OTEL_EXPORTER_OTLP_HEADERS"]
+	if runtime.GOOS == "windows" {
+		if !inline || settings.OtelHeadersHelper != "" {
+			t.Fatalf("Windows Claude is not on the inline relay header:\n%s", data)
+		}
+		return
+	}
+	if inline || !strings.HasSuffix(settings.OtelHeadersHelper, " relay auth-header --json || echo '{}'") {
+		t.Fatalf("Claude does not authenticate to the relay through terma's helper:\n%s", data)
+	}
 }
 
 func checkWorkingTree(t contractReporter, e telemetryEvidence, key, sid, repo string, content bool) {
@@ -306,7 +347,7 @@ func TestRelayCodex(t *testing.T) {
 				sb.WaitRelayCount("attributed_by_process.metrics", 1, 30*time.Second)
 				sb.StopRelay()
 				c := sb.RelayStats()
-				noteRelayStats(t.Name(), c)
+				noteRelayStats(t, c)
 				failUnclassified(t, c)
 				if n := sum(c, "dropped.unclaimed"); n > 0 {
 					t.Errorf("an opted-in session lost %d records waiting for its claim: %v", n, c)
@@ -341,7 +382,7 @@ func TestRelayNegativeControls(t *testing.T) {
 			}
 			sb.StopRelay()
 			c := sb.RelayStats()
-			noteRelayStats(t.Name(), c)
+			noteRelayStats(t, c)
 			failUnclassified(t, c)
 			if sum(c, "received.") == 0 {
 				t.Fatalf("the relay received nothing, so the control proves nothing: %v", c)
@@ -412,7 +453,7 @@ func TestRelayColdStart(t *testing.T) {
 		})
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 	})
 }
@@ -452,7 +493,7 @@ func TestRelayLateClaim(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if c["released_after_hold"] == 0 || sum(c, "forwarded.") == 0 || sum(c, "dropped.unclaimed") != 0 {
 			t.Errorf("want everything held and then released by the late claim: %v", c)
@@ -590,7 +631,7 @@ func TestRelayConcurrentProjects(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 	})
 }
@@ -615,7 +656,7 @@ func TestRelayCodexColdStart(t *testing.T) {
 		})
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 	})
 }
@@ -700,7 +741,7 @@ func TestRelayClaudeFileToolsContent(t *testing.T) {
 				}
 				sb.StopRelay()
 				c := sb.RelayStats()
-				noteRelayStats(t.Name(), c)
+				noteRelayStats(t, c)
 				failUnclassified(t, c)
 				if content {
 					Note(t.Name(), "file contents upstream in: "+strings.Join(found, ", "))
@@ -761,7 +802,7 @@ func TestRelayResumedElsewhere(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		switch {
 		case resumed != sid:

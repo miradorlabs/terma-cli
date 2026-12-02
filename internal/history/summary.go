@@ -17,6 +17,7 @@ const (
 	SkipDeselected        = "deselected"
 	SkipPolicyChanged     = "policy_changed"
 	SkipOriginMismatch    = "origin_mismatch"
+	SkipConflictingPlace  = "conflicting_workspace"
 	SkipMissingFile       = "missing_file"
 	SkipUnreadable        = "unreadable"
 	SkipUnroutable        = "unroutable"

@@ -199,7 +199,7 @@ func noticeOf(c *Client, ctx context.Context, dir, current string) string {
 		return ""
 	}
 	cache, _ := c.cachedCheck(ctx, dir, current, CommandCheckInterval)
-	return notice(cache, current)
+	return notice(cache, current, "")
 }
 
 func TestPreferencesDefaultOnAndRecordOnlyTheOptOut(t *testing.T) {

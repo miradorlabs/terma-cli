@@ -170,7 +170,7 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 	}
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		case "auth", "hook", "launch", "spool", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
+		case "auth", "auth-header", "hook", "launch", "spool", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
 			return false
 		}
 	}
@@ -243,6 +243,14 @@ func (app *App) Execute() int {
 		stateDir, err = config.StateDir()
 	}
 	if err != nil {
+		if authHeaderCommand(os.Args[1:]) {
+			stateDir, err := config.StateDir()
+			if err != nil {
+				stateDir = ""
+			}
+			writeAuthHeader(os.Stdout, stateDir)
+			return 0
+		}
 		if quietCommand(os.Args[1:]) {
 			return 0
 		}
