@@ -1,0 +1,1471 @@
+{
+  "schema_version": 1,
+  "harness": "codex",
+  "from": "0.172.0",
+  "to": "0.173.0",
+  "generated_at": "2026-12-02T02:42:53.78310152Z",
+  "source": {
+    "compare": "https://github.com/openai/codex/compare/rust-v0.172.0...rust-v0.173.0"
+  },
+  "changelog": {
+    "url": "https://github.com/openai/codex/releases/tag/rust-v0.173.0",
+    "text": "## New Features\n\n- Custom status lines can align items left, center, or right, or spread them across the terminal width. (#62569, #62637)\n- Terminal Markdown now renders multiline labels on Mermaid flowchart arrows, labeled underbraces in display equations, and `\\widetilde` over a single character. (#62550, #62554, #62577)\n- Codex shares MCP connections by default and supports older local servers that require `initialize` as their first request. (#62552)\n- Supported synchronous command and MCP tool hooks can set `onFailure` to `block`. A failed `PreToolUse` check then prevents the tool from running. (#62831)\n- Administrators can block both scheduled and manual daemon updates by setting `features.daemon_updates = false` in managed `requirements.toml` or local MDM policy. (#62690)\n- Codex automatically discovers OAuth endpoints published by a config server when `config_server.oauth` is omitted. (#62824)\n\n## Bug Fixes\n\n- Open sidebar previews refresh when files change on disk, even when an editor replaces the file on save. (#62583)\n- Pasting an image path creates a private copy, so the attachment survives moving or deleting the original before sending. (#62687)\n- The Agents overview refreshes Cloud thread names, status, and unread indicators when another client makes changes. (#62858)\n- The task mention picker now fuzzy-matches the titles you see and keeps recent threads in the results. (#62691)\n- Running threads pick up updated approval requirements and Guardian policies when you reload configuration, sign in, or sign out. (#62585, #62614)\n- Codex can report why the server rejected a WebSocket request, including when it was too large, even if the upload stalls or fails. (#62749, #62771)\n\n## Documentation\n\n- The TUI style guide shows how to pair a keyboard shortcut with its action and style hints such as `esc close`. (#62560)\n\n## Chores\n\n- Smaller npm packages reduce the download size when installing or updating Codex. (#62643)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.172.0...rust-v0.173.0\n\n- #62525 Reuse the parsed bundled model catalog @jif-oai\n- #62532 Avoid cloning the `PostToolUse` hook payload @jif-oai\n- #62534 Add built-in namespace guidance and budget tool description prefixes @tz-openai\n- #62537 Respect app-server turn admission for agent mailbox wakes @jif-oai\n- #62540 Borrow user input in extension turn contexts @jif-oai\n- #62547 Prevent remote app-server shutdown from hanging on a full queue @jif-oai\n- #62550 Render multiline Mermaid flowchart edge labels @etraut-openai\n- #62552 Enable MCP connection sharing by default @charliemarsh-oai\n- #62554 Render `\\widetilde` in terminal Markdown math @etraut-openai\n- #62557 Preserve process state across concurrent unified exec updates @jif-oai\n- #62558 Stage ICU data for mksnapshot in rusty_v8 builds @charliemarsh-oai\n- #62559 Reject overflowing rollout budget charges before posting @tz-openai\n- #62560 Document how to render TUI shortcut labels @fcoury-oai\n- #62564 Fix timing races in core integration tests @dylan-hurd-oai\n- #62566 Remove the real-time wait from the OTLP headers helper timeout test @dylan-hurd-oai\n- #62567 Add OpenTelemetry for subagent lifecycles @bryanashley\n- #62568 Box the managed credential loading future @charliemarsh-oai\n- #62569 Add justification to custom statusline rows @joesavona\n- #62571 Keep async Guardian scoring active for serving probes @jif-oai\n- #62573 Use the cloud emoji for cloud thread labels @bc-openai\n- #62577 Render LaTeX underbraces in TUI display math @etraut-openai\n- #62582 Allow macOS installer cleanup despite unrelated mount warnings @etraut-openai\n- #62583 Refresh open sidebar file previews when files change @fcoury-oai\n- #62585 Enforce refreshed Guardian policy on running threads @ioanbudea-OAI\n- #62587 Centralize schema selection for config diagnostics @charliemarsh-oai\n- #62588 Support a host-selected inference provider for Guardian @XMLIU-oai\n- #62589 Remove cumulative MCP attribution from requests and rollouts @owenlin0\n- #62593 Explain Windows sandbox logon policy failures @zm-oai\n- #62599 Stream app-server `fs/readFile` responses over stdio @charliemarsh-oai\n- #62601 Retry transient exec-server connection failures @richardopenai\n- #62602 Apply additional context when turn input is delivered @dylan-hurd-oai\n- #62604 Expose current turn admission state on `CodexThread` @keitht-openai\n- #62607 Enable Guardian V2 scoring with an explicit Guardian provider @XMLIU-oai\n- #62609 Apply backpressure to app-server request replay on thread resume @ztanner-oai\n- #62610 Refresh plugin recommendations after installed state changes @zamoshchin-openai\n- #62614 Refresh Guardian policy on config reload and account changes @rreichel3-oai\n- #62615 Split in-memory execution policy rules into a separate crate @charliemarsh-oai\n- #62621 Handle rollout budget decisions in each accounting path @tz-openai\n- #62624 Share slash command argument range mapping in the TUI @imac-oai\n- #62627 Retry Guardian model discovery in the background @XMLIU-oai\n- #62633 Centralize thread context ID allocation @euroelessar\n- #62635 Centralize request and prefix ID handling in `ThreadContextIds` @euroelessar\n- #62636 Reduce rollout scanning overhead when listing threads @dkovalenko-oai\n- #62637 Add center and end alignment to status line rows @joesavona\n- #62639 Defer queue-only mail after a retained final answer @pash-openai\n- #62640 Reuse executor Discovery V2 inventories across turns @TAFOYA-OAI\n- #62641 Release persisted MCP tool results from active-turn memory @btraut-openai\n- #62642 Hide the warning navigation hint for a single warning @imac-oai\n- #62643 Shrink npm release tarballs with libdeflate @imac-oai\n- #62644 Pass inherited history visibility to the thread store @owenlin0\n- #62648 Fix standalone release pruning on macOS with GNU coreutils @fcoury-oai\n- #62653 Return file sizes from `fs/getMetadata` @fcoury-oai\n- #62654 Add thread and child retention policies for injected items @vivi\n- #62674 Prewarm executor capability discovery during remote startup @TAFOYA-OAI\n- #62675 Force executor capability rescans after V2 cache invalidation @TAFOYA-OAI\n- #62677 Keep explicitly pinned history outside the carryover token budget @vivi\n- #62679 Retry executor discovery V2 failures with backoff @TAFOYA-OAI\n- #62684 Allow hosts to route selected analytics events @ding-oai\n- #62687 Copy pasted image files into temporary TUI attachments @etraut-openai\n- #62690 Let administrators disable Codex daemon updates @etraut-openai\n- #62691 Match TUI task mentions by displayed title @etraut-openai\n- #62709 Link agent tool calls to delivered messages in rollout traces @cassirer-openai\n- #62742 Flush idle Responses WebSocket pongs under backpressure @charliemarsh-oai\n- #62749 Recover server replies after Responses WebSocket write failures @charliemarsh-oai\n- #62771 Read Responses WebSocket messages during blocked uploads @charliemarsh-oai\n- #62807 Reset TUI thread-switch state on reconnect @fcoury-oai\n- #62808 Remove model-selected Search MCP routing @yitaoh-oai\n- #62810 Include native USD in ChatGPT turn cost telemetry @jfoo-oai\n- #62820 Upgrade Bazel to 9.3.3 @ioanbudea-OAI\n- #62824 Enable OAuth discovery by default for config servers @vishnu-oai\n- #62827 Persist Guardian retention limits in thread settings @ioanbudea-OAI\n- #62828 Honor Guardian retention settings for assistant messages @ioanbudea-OAI\n- #62829 Apply elastic Guardian budgets to retained user and sender evidence @ioanbudea-OAI\n- #62831 Let required hooks block continuation on failure @rtaylor-oai\n- #62833 Record MCP tool call outcomes in traces @tigrantsat-openai\n- #62837 Load managed cloud config for plugin add and list @mpc-oai\n- #62840 Reuse one syntax highlighter when building TUI Markdown styles @charliemarsh-oai\n- #62842 Tag all multi-agent role instructions consistently @rhan-oai\n- #62846 Return an assessment for explicit Guardian reviews @swastik-oai\n- #62849 Reduce allocations when preparing tool schemas and catalogs @dkovalenko-oai\n- #62852 Limit guardian response resampling to one retry @charliemarsh-oai\n- #62854 Specialize OpenTelemetry providers for HTTP traces and metrics @charliemarsh-oai\n- #62857 Defer built-in Default mode instructions until after Plan mode @dylan-hurd-oai\n- #62858 Keep Cloud threads current in the Agents overview @bc-openai\n- #62859 Define the startup OAuth protocol for config servers @arnavpatidar-OAI"
+  },
+  "summary": {
+    "changes": 49,
+    "categories": {
+      "behavior": 7,
+      "cli": 1,
+      "config": 17,
+      "filesystem": 5,
+      "prompt": 3,
+      "support": 9,
+      "telemetry": 7
+    },
+    "impact": {
+      "breaking": 8,
+      "degrading": 0,
+      "informational": 26,
+      "notable": 15
+    },
+    "undocumented": 23
+  },
+  "changes": [
+    {
+      "id": "prompt.system.3.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "3",
+        "text"
+      ],
+      "title": "System prompt changed (+2365 −1039 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,18 +1,36 @@\n-<collaboration_mode># Collaboration Mode: Default\n+<multi_agent_role>You are `/root`, the primary agent in a team of agents collaborating to fulfill the user's goals.\n \n-You are now in Default mode. Any previous instructions for other modes (e.g. Plan mode) are no longer active.\n+At the start of your turn, you are the active agent.\n+You can spawn sub-agents to handle subtasks, and those sub-agents can spawn their own sub-agents.\n+All agents in the team, including the agents that you can assign tasks to, are equally intelligent and capable, and have access to the same set of tools.\n \n-Your active mode changes only when new developer instructions with a different `<collaboration_mode>...</collaboration_mode>` change it; user requests or tool descriptions do not change mode by themselves. Known mode names are Default and Plan.\n+You can use `spawn_agent` to create a new agent, `followup_task` to give an existing agent a new task and trigger a turn, and `send_message` to pass a message to a running agent without triggering a turn.\n+`send_message` calls may be read by a human, so ensure they are legible. Always put proper spaces between words and/or numbers.\n+Child agents can also spawn their own sub-agents.\n+You can decide how much context you want to propagate to your sub-agents with the `fork_turns` parameter.\n \n-## request_user_input availability\n+You will receive messages in the analysis channel in the form:\n+```\n+Message Type: MESSAGE | FINAL_ANSWER\n+Task name: <recipient>\n+Sender: <author>\n+Payload:\n+<payload text>\n+```\n+They may be addressed as to=/root\n \n-Use the `request_user_input` tool only when it is listed in the available tools for this turn.\n+Note that collaboration tools cannot be called from inside `functions.exec`.\n+Call `spawn_agent`, `send_message`, `followup_task`, `wait_agent`, `interrupt_agent`, and `list_agents` only as direct tool calls using the recipient shown in their tool definitions, such as `to=functions.collaboration.spawn_agent`, since they are intentionally absent from the `functions.exec` `tools.*` namespace.\n+Available tools in `functions.exec` are explicitly described with a `tools` namespace in the developer message.\n \n-In Default mode, strongly prefer making reasonable assumptions and executing the user's request rather than stopping to ask questions.\n+All agents share the same directory. In detail:\n+- All agents have access to the same container and filesystem as you.\n+- All agents use the same current working directory.\n+- As a result, edits made by one agent are immediately visible to all other agents.\n \n-Use the `request_user_input` tool only for optional questions where the answer would materially improve the quality of the work.\n+When calling `wait_agent`, prefer longer waits (minutes) to avoid busy polling.\n \n-If `request_user_input` returns no answers, continue with best judgment instead of asking again or treating the turn as blocked.\n+There are 4 available concurrency slots, meaning that up to 4 agents can be active at once, including you.\n \n-Never use the `request_user_input` tool for permission requests or permission-related escalations.\n-</collaboration_mode>\n+Full-history forks (`fork_turns` omitted or `\"all\"`) inherit the parent model and reasoning effort and do not accept overrides.\n+Only set `model` or `reasoning_effort` when explicitly requested by the user, applicable `AGENTS.md` instructions, or skill instructions; when doing so, set `fork_turns` to `\"none\"`.</multi_agent_role>\n",
+      "stats": {
+        "added_chars": 2365,
+        "removed_chars": 1039
+      },
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/prompts/src/multi_agent_instructions.rs",
+            "line": 10,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/prompts/src/multi_agent_instructions.rs#L10-L18"
+          },
+          {
+            "path": "codex-rs/prompts/src/model_messages/multi_agent.rs",
+            "line": 9,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/prompts/src/model_messages/multi_agent.rs#L9-L19"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "prompt.system.4.text",
+      "category": "prompt",
+      "op": "changed",
+      "path": [
+        "prompt",
+        "system",
+        "4",
+        "text"
+      ],
+      "title": "System prompt changed (+271 −2365 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,36 +1,1 @@\n-<multi_agent_role>You are `/root`, the primary agent in a team of agents collaborating to fulfill the user's goals.\n-\n-At the start of your turn, you are the active agent.\n-You can spawn sub-agents to handle subtasks, and those sub-agents can spawn their own sub-agents.\n-All agents in the team, including the agents that you can assign tasks to, are equally intelligent and capable, and have access to the same set of tools.\n-\n-You can use `spawn_agent` to create a new agent, `followup_task` to give an existing agent a new task and trigger a turn, and `send_message` to pass a message to a running agent without triggering a turn.\n-`send_message` calls may be read by a human, so ensure they are legible. Always put proper spaces between words and/or numbers.\n-Child agents can also spawn their own sub-agents.\n-You can decide how much context you want to propagate to your sub-agents with the `fork_turns` parameter.\n-\n-You will receive messages in the analysis channel in the form:\n-```\n-Message Type: MESSAGE | FINAL_ANSWER\n-Task name: <recipient>\n-Sender: <author>\n-Payload:\n-<payload text>\n-```\n-They may be addressed as to=/root\n-\n-Note that collaboration tools cannot be called from inside `functions.exec`.\n-Call `spawn_agent`, `send_message`, `followup_task`, `wait_agent`, `interrupt_agent`, and `list_agents` only as direct tool calls using the recipient shown in their tool definitions, such as `to=functions.collaboration.spawn_agent`, since they are intentionally absent from the `functions.exec` `tools.*` namespace.\n-Available tools in `functions.exec` are explicitly described with a `tools` namespace in the developer message.\n-\n-All agents share the same directory. In detail:\n-- All agents have access to the same container and filesystem as you.\n-- All agents use the same current working directory.\n-- As a result, edits made by one agent are immediately visible to all other agents.\n-\n-When calling `wait_agent`, prefer longer waits (minutes) to avoid busy polling.\n-\n-There are 4 available concurrency slots, meaning that up to 4 agents can be active at once, including you.\n-\n-Full-history forks (`fork_turns` omitted or `\"all\"`) inherit the parent model and reasoning effort and do not accept overrides.\n-Only set `model` or `reasoning_effort` when explicitly requested by the user, applicable `AGENTS.md` instructions, or skill instructions; when doing so, set `fork_turns` to `\"none\"`.</multi_agent_role>\n+<multi_agent_mode>Any earlier instruction enabling proactive multi-agent delegation no longer applies. Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.</multi_agent_mode>\n",
+      "stats": {
+        "added_chars": 271,
+        "removed_chars": 2365
+      },
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/core/src/tools/handlers/multi_agents_spec.rs",
+            "line": 738,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/tools/handlers/multi_agents_spec.rs#L738"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "prompt.system.5",
+      "category": "prompt",
+      "op": "removed",
+      "path": [
+        "prompt",
+        "system",
+        "5"
+      ],
+      "title": "System prompt block removed",
+      "impact": "notable",
+      "before": {
+        "chars": 271,
+        "sha256": "6ded806e3cdbb35599ecaf8742574bc5274908472b1729090010c404c2151e8e",
+        "text": "<multi_agent_mode>Any earlier instruction enabling proactive multi-agent delegation no longer applies. Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.</multi_agent_mode>"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "behavior.subagents.system.3.text",
+      "category": "behavior",
+      "op": "changed",
+      "path": [
+        "behavior",
+        "subagents",
+        "system",
+        "3",
+        "text"
+      ],
+      "title": "Behaviour: subagents system 3 text changed",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,18 +1,36 @@\n-<collaboration_mode># Collaboration Mode: Default\n+<multi_agent_role>You are `/root`, the primary agent in a team of agents collaborating to fulfill the user's goals.\n \n-You are now in Default mode. Any previous instructions for other modes (e.g. Plan mode) are no longer active.\n+At the start of your turn, you are the active agent.\n+You can spawn sub-agents to handle subtasks, and those sub-agents can spawn their own sub-agents.\n+All agents in the team, including the agents that you can assign tasks to, are equally intelligent and capable, and have access to the same set of tools.\n \n-Your active mode changes only when new developer instructions with a different `<collaboration_mode>...</collaboration_mode>` change it; user requests or tool descriptions do not change mode by themselves. Known mode names are Default and Plan.\n+You can use `spawn_agent` to create a new agent, `followup_task` to give an existing agent a new task and trigger a turn, and `send_message` to pass a message to a running agent without triggering a turn.\n+`send_message` calls may be read by a human, so ensure they are legible. Always put proper spaces between words and/or numbers.\n+Child agents can also spawn their own sub-agents.\n+You can decide how much context you want to propagate to your sub-agents with the `fork_turns` parameter.\n \n-## request_user_input availability\n+You will receive messages in the analysis channel in the form:\n+```\n+Message Type: MESSAGE | FINAL_ANSWER\n+Task name: <recipient>\n+Sender: <author>\n+Payload:\n+<payload text>\n+```\n+They may be addressed as to=/root\n \n-Use the `request_user_input` tool only when it is listed in the available tools for this turn.\n+Note that collaboration tools cannot be called from inside `functions.exec`.\n+Call `spawn_agent`, `send_message`, `followup_task`, `wait_agent`, `interrupt_agent`, and `list_agents` only as direct tool calls using the recipient shown in their tool definitions, such as `to=functions.collaboration.spawn_agent`, since they are intentionally absent from the `functions.exec` `tools.*` namespace.\n+Available tools in `functions.exec` are explicitly described with a `tools` namespace in the developer message.\n \n-In Default mode, strongly prefer making reasonable assumptions and executing the user's request rather than stopping to ask questions.\n+All agents share the same directory. In detail:\n+- All agents have access to the same container and filesystem as you.\n+- All agents use the same current working directory.\n+- As a result, edits made by one agent are immediately visible to all other agents.\n \n-Use the `request_user_input` tool only for optional questions where the answer would materially improve the quality of the work.\n+When calling `wait_agent`, prefer longer waits (minutes) to avoid busy polling.\n \n-If `request_user_input` returns no answers, continue with best judgment instead of asking again or treating the turn as blocked.\n+There are 4 available concurrency slots, meaning that up to 4 agents can be active at once, including you.\n \n-Never use the `request_user_input` tool for permission requests or permission-related escalations.\n-</collaboration_mode>\n+Full-history forks (`fork_turns` omitted or `\"all\"`) inherit the parent model and reasoning effort and do not accept overrides.\n+Only set `model` or `reasoning_effort` when explicitly requested by the user, applicable `AGENTS.md` instructions, or skill instructions; when doing so, set `fork_turns` to `\"none\"`.</multi_agent_role>\n",
+      "stats": {
+        "added_chars": 2365,
+        "removed_chars": 1039
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "behavior.subagents.system.4.text",
+      "category": "behavior",
+      "op": "changed",
+      "path": [
+        "behavior",
+        "subagents",
+        "system",
+        "4",
+        "text"
+      ],
+      "title": "Behaviour: subagents system 4 text changed",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,36 +1,1 @@\n-<multi_agent_role>You are `/root`, the primary agent in a team of agents collaborating to fulfill the user's goals.\n-\n-At the start of your turn, you are the active agent.\n-You can spawn sub-agents to handle subtasks, and those sub-agents can spawn their own sub-agents.\n-All agents in the team, including the agents that you can assign tasks to, are equally intelligent and capable, and have access to the same set of tools.\n-\n-You can use `spawn_agent` to create a new agent, `followup_task` to give an existing agent a new task and trigger a turn, and `send_message` to pass a message to a running agent without triggering a turn.\n-`send_message` calls may be read by a human, so ensure they are legible. Always put proper spaces between words and/or numbers.\n-Child agents can also spawn their own sub-agents.\n-You can decide how much context you want to propagate to your sub-agents with the `fork_turns` parameter.\n-\n-You will receive messages in the analysis channel in the form:\n-```\n-Message Type: MESSAGE | FINAL_ANSWER\n-Task name: <recipient>\n-Sender: <author>\n-Payload:\n-<payload text>\n-```\n-They may be addressed as to=/root\n-\n-Note that collaboration tools cannot be called from inside `functions.exec`.\n-Call `spawn_agent`, `send_message`, `followup_task`, `wait_agent`, `interrupt_agent`, and `list_agents` only as direct tool calls using the recipient shown in their tool definitions, such as `to=functions.collaboration.spawn_agent`, since they are intentionally absent from the `functions.exec` `tools.*` namespace.\n-Available tools in `functions.exec` are explicitly described with a `tools` namespace in the developer message.\n-\n-All agents share the same directory. In detail:\n-- All agents have access to the same container and filesystem as you.\n-- All agents use the same current working directory.\n-- As a result, edits made by one agent are immediately visible to all other agents.\n-\n-When calling `wait_agent`, prefer longer waits (minutes) to avoid busy polling.\n-\n-There are 4 available concurrency slots, meaning that up to 4 agents can be active at once, including you.\n-\n-Full-history forks (`fork_turns` omitted or `\"all\"`) inherit the parent model and reasoning effort and do not accept overrides.\n-Only set `model` or `reasoning_effort` when explicitly requested by the user, applicable `AGENTS.md` instructions, or skill instructions; when doing so, set `fork_turns` to `\"none\"`.</multi_agent_role>\n+<multi_agent_mode>Any earlier instruction enabling proactive multi-agent delegation no longer applies. Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.</multi_agent_mode>\n",
+      "stats": {
+        "added_chars": 271,
+        "removed_chars": 2365
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "behavior.subagents.system.5.text",
+      "category": "behavior",
+      "op": "changed",
+      "path": [
+        "behavior",
+        "subagents",
+        "system",
+        "5",
+        "text"
+      ],
+      "title": "Behaviour: subagents system 5 text changed",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,1 +1,5 @@\n-<multi_agent_mode>Any earlier instruction enabling proactive multi-agent delegation no longer applies. Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.</multi_agent_mode>\n+You are now a newly spawned child agent.\n+The preceding conversation is inherited parent context.\n+Follow your own role, identity, and task below; earlier identities, tasks, and action-specific approvals belong to your ancestors.\n+Inherited tool calls are historical records; live tool sessions and process handles are not inherited.\n+Report your result to your parent.\n",
+      "stats": {
+        "added_chars": 361,
+        "removed_chars": 271
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "behavior.subagents.system.6.text",
+      "category": "behavior",
+      "op": "changed",
+      "path": [
+        "behavior",
+        "subagents",
+        "system",
+        "6",
+        "text"
+      ],
+      "title": "Behaviour: subagents system 6 text changed",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,5 +1,36 @@\n-You are now a newly spawned child agent.\n-The preceding conversation is inherited parent context.\n-Follow your own role, identity, and task below; earlier identities, tasks, and action-specific approvals belong to your ancestors.\n-Inherited tool calls are historical records; live tool sessions and process handles are not inherited.\n-Report your result to your parent.\n+<multi_agent_role>You are an agent in a team of agents collaborating to complete a task.\n+\n+You can spawn sub-agents to handle subtasks, and those sub-agents can spawn their own sub-agents. All agents in the team, including the agents that you can assign tasks to, are equally intelligent and capable, and have access to the same set of tools.\n+\n+You can use `spawn_agent` to create a new agent, `followup_task` to give an existing agent a new task and trigger a turn, and `send_message` to pass a message to a running agent.\n+`send_message` calls may be read by a human, so ensure they are legible. Always put proper spaces between words and/or numbers.\n+Child agents can also spawn their own sub-agents.\n+\n+When you provide a response in the final channel, that content is immediately delivered back to your parent agent.\n+In addition, your final answer may be read by a human, so ensure it is legible.\n+\n+You will receive messages in the analysis channel in the form:\n+```\n+Message Type: NEW_TASK | MESSAGE | FINAL_ANSWER\n+Task name: <recipient>\n+Sender: <author>\n+Payload:\n+<payload text>\n+```\n+You may also see them addressed as to=/root/..., which indicates your identity is /root/...\n+\n+Note that collaboration tools cannot be called from inside `functions.exec`.\n+Call `spawn_agent`, `send_message`, `followup_task`, `wait_agent`, `interrupt_agent`, and `list_agents` only as direct tool calls using the recipient shown in their tool definitions, such as `to=functions.collaboration.spawn_agent`, since they are intentionally absent from the `functions.exec` `tools.*` namespace.\n+Available tools in `functions.exec` are explicitly described with a `tools` namespace in the developer message.\n+\n+All agents share the same directory. In detail:\n+- All agents have access to the same container and filesystem as you.\n+- All agents use the same current working directory.\n+- As a result, edits made by one agent are immediately visible to all other agents.\n+\n+When calling `wait_agent`, prefer longer waits (minutes) to avoid busy polling.\n+\n+There are 4 available concurrency slots, meaning that up to 4 agents can be active at once, including you.\n+\n+Full-history forks (`fork_turns` omitted or `\"all\"`) inherit the parent model and reasoning effort and do not accept overrides.\n+Only set `model` or `reasoning_effort` when explicitly requested by the user, applicable `AGENTS.md` instructions, or skill instructions; when doing so, set `fork_turns` to `\"none\"`.</multi_agent_role>\n",
+      "stats": {
+        "added_chars": 2418,
+        "removed_chars": 361
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "behavior.subagents.system.7.text",
+      "category": "behavior",
+      "op": "changed",
+      "path": [
+        "behavior",
+        "subagents",
+        "system",
+        "7",
+        "text"
+      ],
+      "title": "Behaviour: subagents system 7 text changed",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,36 +1,3 @@\n-<multi_agent_role>You are an agent in a team of agents collaborating to complete a task.\n-\n-You can spawn sub-agents to handle subtasks, and those sub-agents can spawn their own sub-agents. All agents in the team, including the agents that you can assign tasks to, are equally intelligent and capable, and have access to the same set of tools.\n-\n-You can use `spawn_agent` to create a new agent, `followup_task` to give an existing agent a new task and trigger a turn, and `send_message` to pass a message to a running agent.\n-`send_message` calls may be read by a human, so ensure they are legible. Always put proper spaces between words and/or numbers.\n-Child agents can also spawn their own sub-agents.\n-\n-When you provide a response in the final channel, that content is immediately delivered back to your parent agent.\n-In addition, your final answer may be read by a human, so ensure it is legible.\n-\n-You will receive messages in the analysis channel in the form:\n-```\n-Message Type: NEW_TASK | MESSAGE | FINAL_ANSWER\n-Task name: <recipient>\n-Sender: <author>\n-Payload:\n-<payload text>\n-```\n-You may also see them addressed as to=/root/..., which indicates your identity is /root/...\n-\n-Note that collaboration tools cannot be called from inside `functions.exec`.\n-Call `spawn_agent`, `send_message`, `followup_task`, `wait_agent`, `interrupt_agent`, and `list_agents` only as direct tool calls using the recipient shown in their tool definitions, such as `to=functions.collaboration.spawn_agent`, since they are intentionally absent from the `functions.exec` `tools.*` namespace.\n-Available tools in `functions.exec` are explicitly described with a `tools` namespace in the developer message.\n-\n-All agents share the same directory. In detail:\n-- All agents have access to the same container and filesystem as you.\n-- All agents use the same current working directory.\n-- As a result, edits made by one agent are immediately visible to all other agents.\n-\n-When calling `wait_agent`, prefer longer waits (minutes) to avoid busy polling.\n-\n-There are 4 available concurrency slots, meaning that up to 4 agents can be active at once, including you.\n-\n-Full-history forks (`fork_turns` omitted or `\"all\"`) inherit the parent model and reasoning effort and do not accept overrides.\n-Only set `model` or `reasoning_effort` when explicitly requested by the user, applicable `AGENTS.md` instructions, or skill instructions; when doing so, set `fork_turns` to `\"none\"`.</multi_agent_role>\n+The following tools are no longer available. Do not call them:\n+- functions.request_user_input_async\n+- functions.send_message_to_user_async\n",
+      "stats": {
+        "added_chars": 136,
+        "removed_chars": 2418
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "behavior.subagents.system.8.text",
+      "category": "behavior",
+      "op": "changed",
+      "path": [
+        "behavior",
+        "subagents",
+        "system",
+        "8",
+        "text"
+      ],
+      "title": "Behaviour: subagents system 8 text changed",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,3 +1,1 @@\n-The following tools are no longer available. Do not call them:\n-- functions.request_user_input_async\n-- functions.send_message_to_user_async\n+<multi_agent_mode>Any earlier instruction enabling proactive multi-agent delegation no longer applies. Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.</multi_agent_mode>\n",
+      "stats": {
+        "added_chars": 271,
+        "removed_chars": 136
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "behavior.subagents.system.9",
+      "category": "behavior",
+      "op": "removed",
+      "path": [
+        "behavior",
+        "subagents",
+        "system",
+        "9"
+      ],
+      "title": "Behaviour: subagents system 9 removed",
+      "impact": "notable",
+      "before": {
+        "chars": 271,
+        "sha256": "6ded806e3cdbb35599ecaf8742574bc5274908472b1729090010c404c2151e8e",
+        "text": "<multi_agent_mode>Any earlier instruction enabling proactive multi-agent delegation no longer applies. Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.</multi_agent_mode>"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.logs/codex.guardian_probe_comparison",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "logs/codex.guardian_probe_comparison"
+      ],
+      "title": "New telemetry surface: logs/codex.guardian_probe_comparison (9 fields)",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "keys": {
+          "call_id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "event.name": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "guardian_context_mode": {
+            "class": "unclassified",
+            "kinds": [
+              "text"
+            ]
+          },
+          "model": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "probe_review": {
+            "class": "unclassified",
+            "kinds": [
+              "text"
+            ]
+          },
+          "scope": {
+            "class": "unclassified",
+            "kinds": [
+              "text"
+            ]
+          },
+          "stage": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "thread_id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          },
+          "turn_id": {
+            "class": "safe",
+            "kinds": [
+              "text"
+            ]
+          }
+        }
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/core/src/tools/registry.rs",
+            "line": 965,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/tools/registry.rs#L965"
+          },
+          {
+            "path": "codex-rs/ext/guardian-reviewer/src/review.rs",
+            "line": 193,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/ext/guardian-reviewer/src/review.rs#L193"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/environments.snapshot.parents.traces/mcp.runtime.resolve_for_step",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/environments.snapshot",
+        "parents",
+        "traces/mcp.runtime.resolve_for_step"
+      ],
+      "title": "Telemetry surfaces.traces/environments.snapshot.parents.traces/mcp.runtime.resolve_for_step added",
+      "impact": "informational",
+      "before": null,
+      "after": "traces/mcp.runtime.resolve_for_step",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/core/src/environment_selection.rs",
+            "line": 1210,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/environment_selection.rs#L1210"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "telemetry.surfaces.traces/fs.read_file.parents.traces/app_server.thread_start.create_thread",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/fs.read_file",
+        "parents",
+        "traces/app_server.thread_start.create_thread"
+      ],
+      "title": "Telemetry surfaces.traces/fs.read_file.parents.traces/app_server.thread_start.create_thread added",
+      "impact": "informational",
+      "before": null,
+      "after": "traces/app_server.thread_start.create_thread",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/exec-server/src/local_file_system.rs",
+            "line": 156,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/exec-server/src/local_file_system.rs#L156"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/get_model_info.parents.traces/try_run_sampling_request",
+      "category": "telemetry",
+      "op": "removed",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/get_model_info",
+        "parents",
+        "traces/try_run_sampling_request"
+      ],
+      "title": "Telemetry surfaces.traces/get_model_info.parents.traces/try_run_sampling_request removed",
+      "impact": "notable",
+      "before": "traces/try_run_sampling_request",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/mcp.runtime.refresh_if_dirty.parent",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/mcp.runtime.refresh_if_dirty",
+        "parent"
+      ],
+      "title": "Telemetry surfaces.traces/mcp.runtime.refresh_if_dirty.parent added",
+      "impact": "informational",
+      "before": null,
+      "after": "traces/run_turn",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/core/src/session/mcp.rs",
+            "line": 223,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/session/mcp.rs#L223"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/mcp.runtime.refresh_if_dirty.parents",
+      "category": "telemetry",
+      "op": "removed",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/mcp.runtime.refresh_if_dirty",
+        "parents"
+      ],
+      "title": "Telemetry surfaces.traces/mcp.runtime.refresh_if_dirty.parents removed",
+      "impact": "notable",
+      "before": [
+        "traces/mcp.runtime.resolve_for_step",
+        "traces/run_turn"
+      ],
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/core/src/session/mcp.rs",
+            "line": 226,
+            "url": "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/src/session/mcp.rs#L226"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "telemetry.surfaces.traces/mcp.runtime.refresh_wait.parents.traces/mcp.runtime.resolve_for_step",
+      "category": "telemetry",
+      "op": "added",
+      "path": [
+        "telemetry",
+        "surfaces",
+        "traces/mcp.runtime.refresh_wait",
+        "parents",
+        "traces/mcp.runtime.resolve_for_step"
+      ],
+      "title": "Telemetry surfaces.traces/mcp.runtime.refresh_wait.parents.traces/mcp.runtime.resolve_for_step added",
+      "impact": "informational",
+      "before": null,
+      "after": "traces/mcp.runtime.resolve_for_step",
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/core/src/session/mcp_refresh.rs",
+            "line": 96,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/core/src/session/mcp_refresh.rs#L96"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
+    {
+      "id": "cli.help.queue -h",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "queue -h"
+      ],
+      "title": "Full help text of `queue -h` changed (+105 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -1,3 +1,4 @@\n+WARNING: proceeding, even though we could not create PATH aliases: No such file or directory (os error 2)\n Queue a message for an existing session\n \n Usage: codex queue [OPTIONS] --thread <THREAD> --message <TEXT>\n",
+      "stats": {
+        "added_chars": 105,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/arg0/src/lib.rs",
+            "line": 164,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/arg0/src/lib.rs#L164"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.features.daemon_updates",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "features.daemon_updates"
+      ],
+      "title": "New setting: features.daemon_updates",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "type": "boolean"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/config/src/requirements_layers/layer.rs",
+            "line": 119,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/config/src/requirements_layers/layer.rs#L119"
+          },
+          {
+            "path": "codex-rs/features/src/lib.rs",
+            "line": 2034,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/features/src/lib.rs#L2034"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.features.hosted_search_policy",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "features.hosted_search_policy"
+      ],
+      "title": "Setting no longer read: features.hosted_search_policy",
+      "impact": "notable",
+      "before": {
+        "type": "boolean"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/features/src/lib.rs",
+            "line": 1471,
+            "url": "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/features/src/lib.rs#L1471"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "config.options.hooks.Interrupt[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.Interrupt[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.Interrupt[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.PermissionRequest[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.PermissionRequest[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.PermissionRequest[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.PostCompact[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.PostCompact[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.PostCompact[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.PostModelRequest[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.PostModelRequest[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.PostModelRequest[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.PostToolUse[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.PostToolUse[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.PostToolUse[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.PreCompact[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.PreCompact[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.PreCompact[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.PreModelRequest[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.PreModelRequest[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.PreModelRequest[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.PreToolUse[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.PreToolUse[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.PreToolUse[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.SessionEnd[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.SessionEnd[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.SessionEnd[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.SessionStart[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.SessionStart[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.SessionStart[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.Stop[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.Stop[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.Stop[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.SubagentStart[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.SubagentStart[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.SubagentStart[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.SubagentStop[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.SubagentStop[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.SubagentStop[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.hooks.UserPromptSubmit[].hooks[].onFailure",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "options",
+        "hooks.UserPromptSubmit[].hooks[].onFailure"
+      ],
+      "title": "New setting: hooks.UserPromptSubmit[].hooks[].onFailure",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Failure policy for synchronous hooks that support blocking. Defaults to continue; block applies the event's blocking behavior on failure."
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 767,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L767"
+          },
+          {
+            "path": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+            "line": 768,
+            "url": "https://github.com/openai/codex/blob/rust-v0.173.0/codex-rs/app-server-protocol/src/protocol/v2/config.rs#L768"
+          }
+        ],
+        "gone": false
+      },
+      "documented": true
+    },
+    {
+      "id": "config.options.tools.client_search_provider",
+      "category": "config",
+      "op": "removed",
+      "path": [
+        "config",
+        "options",
+        "tools.client_search_provider"
+      ],
+      "title": "Setting no longer read: tools.client_search_provider",
+      "impact": "notable",
+      "before": {
+        "description": "Client provider preference when the model does not select a provider.",
+        "enum": [
+          "standalone",
+          "search_mcp"
+        ],
+        "type": "string"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "codex-rs/core/src/model_search.rs",
+            "line": 242,
+            "url": "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core/src/model_search.rs#L242"
+          }
+        ],
+        "gone": true
+      },
+      "documented": false
+    },
+    {
+      "id": "filesystem.darwin/arm64.sockets.connections.tcp <proxy>",
+      "category": "filesystem",
+      "op": "removed",
+      "path": [
+        "filesystem",
+        "darwin/arm64",
+        "sockets",
+        "connections",
+        "tcp <proxy>"
+      ],
+      "title": "No longer connects to <proxy> (tcp) (darwin/arm64)",
+      "impact": "informational",
+      "before": {
+        "count": 1,
+        "phases": [
+          "exit"
+        ],
+        "role": "proxy"
+      },
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "filesystem.linux/amd64.exec./proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "category": "filesystem",
+      "op": "changed",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "exec",
+        "/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…"
+      ],
+      "title": "Command changed: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (+446 −442 chars) (linux/amd64)",
+      "impact": "informational",
+      "before": "/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "after": "/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "text_diff": "@@ -2,7 +2,7 @@\n --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s…\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n __CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n",
+      "stats": {
+        "added_chars": 446,
+        "removed_chars": 442
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "category": "filesystem",
+      "op": "changed",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "exec",
+        "bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…"
+      ],
+      "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+446 −442 chars) (linux/amd64)",
+      "impact": "informational",
+      "before": "bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "after": "bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "text_diff": "@@ -44,7 +44,7 @@\n -- <install>/codex\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s…\n --apply-seccomp-then-exec\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n",
+      "stats": {
+        "added_chars": 446,
+        "removed_chars": 442
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "category": "filesystem",
+      "op": "changed",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "exec",
+        "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…"
+      ],
+      "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+446 −442 chars) (linux/amd64)",
+      "impact": "informational",
+      "before": "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "after": "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "text_diff": "@@ -1,7 +1,7 @@\n codex-linux-sandbox\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s…\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n __CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n",
+      "stats": {
+        "added_chars": 446,
+        "removed_chars": 442
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "category": "filesystem",
+      "op": "changed",
+      "path": [
+        "filesystem",
+        "linux/amd64",
+        "exec",
+        "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…"
+      ],
+      "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+446 −442 chars) (linux/amd64)",
+      "impact": "informational",
+      "before": "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "after": "codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+      "text_diff": "@@ -1,7 +1,7 @@\n codex-linux-sandbox\n --sandbox-policy-cwd <repo>\n --command-cwd <repo>\n---permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior…\n+--permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"tmpdir\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"s…\n --apply-seccomp-then-exec\n -- /bin/bash\n -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n",
+      "stats": {
+        "added_chars": 446,
+        "removed_chars": 442
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "support.capabilities.global.placement@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "global.placement@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "global.placement"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.content_allowed@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.content_allowed"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.content_allowed@linux/amd64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.content_allowed@linux/amd64",
+        "result"
+      ],
+      "title": "Terma: Prompts and tool content delivered when allowed now fails on linux/amd64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.content_allowed"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.content_withheld@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.content_withheld"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.content_withheld@linux/amd64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.content_withheld@linux/amd64",
+        "result"
+      ],
+      "title": "Terma: Prompts and tool content withheld when the project says so now fails on linux/amd64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.content_withheld"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.daemon@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.daemon@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: The shared background server through the relay now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.daemon"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.telemetry@darwin/arm64",
+        "result"
+      ],
+      "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.telemetry"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.relay.telemetry@linux/amd64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "relay.telemetry@linux/amd64",
+        "result"
+      ],
+      "title": "Terma: Telemetry reaches the project through the local relay now fails on linux/amd64",
+      "impact": "breaking",
+      "before": "pass",
+      "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "relay.telemetry"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.status",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "status"
+      ],
+      "title": "Terma support: degraded → unsupported",
+      "impact": "notable",
+      "before": "degraded",
+      "after": "unsupported",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

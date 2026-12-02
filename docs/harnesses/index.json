@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T01:43:58.634765223Z",
+  "generated_at": "2026-12-02T02:42:53.78310152Z",
   "harnesses": [
     {
       "id": "claude",
@@ -67,21 +67,24 @@
         "language": "rust"
       },
       "changelog": "https://github.com/openai/codex/releases",
-      "latest": "0.172.0",
-      "support": "degraded",
-      "versions_tracked": 109,
+      "latest": "0.173.0",
+      "support": "unsupported",
+      "versions_tracked": 110,
       "first_tracked": "2026-01-25",
       "last_change": {
-        "from": "0.171.0",
-        "to": "0.172.0",
-        "at": "2026-11-24T00:44:18.786549385Z",
-        "released_at": "2026-11-24T00:09:39.503Z",
-        "changes": 30,
+        "from": "0.172.0",
+        "to": "0.173.0",
+        "at": "2026-12-02T02:42:53.78310152Z",
+        "released_at": "2026-12-02T02:23:00.683Z",
+        "changes": 49,
         "categories": {
-          "config": 13,
-          "filesystem": 2,
-          "support": 3,
-          "telemetry": 12
+          "behavior": 7,
+          "cli": 1,
+          "config": 17,
+          "filesystem": 5,
+          "prompt": 3,
+          "support": 9,
+          "telemetry": 7
         }
       }
     },

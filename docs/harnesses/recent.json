@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T01:43:58.634765223Z",
+  "generated_at": "2026-12-02T02:42:53.78310152Z",
   "versions": [
+    {
+      "harness": "codex",
+      "name": "Codex CLI",
+      "version": "0.173.0",
+      "released_at": "2026-12-02T02:23:00.683Z",
+      "captured_at": "2026-12-02T02:42:53.78310152Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "unsupported",
+      "previous": "0.172.0",
+      "changes": 49,
+      "categories": {
+        "behavior": 7,
+        "cli": 1,
+        "config": 17,
+        "filesystem": 5,
+        "prompt": 3,
+        "support": 9,
+        "telemetry": 7
+      },
+      "impact": {
+        "breaking": 8,
+        "degrading": 0,
+        "informational": 26,
+        "notable": 15
+      },
+      "undocumented": 23,
+      "highlights": [
+        "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
+        "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
+        "Terma: Prompts and tool content delivered when allowed now fails on linux/amd64"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-02T02:42:53.78310152Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -1254,20 +1292,21 @@
       ],
       "support": "supported",
       "previous": "0.169.0",
-      "changes": 15,
+      "changes": 219,
       "categories": {
         "behavior": 10,
         "model": 1,
         "prompt": 2,
+        "telemetry": 204,
         "tools": 2
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
+        "informational": 204,
         "notable": 15
       },
-      "undocumented": 15,
+      "undocumented": 219,
       "highlights": [
         "Default model: gpt-6.1-sol → gpt-6.2-sol",
         "System prompt changed (+16794 −12654 chars)",
@@ -1681,30 +1720,29 @@
       "name": "Codex CLI",
       "version": "0.169.0",
       "released_at": "2026-11-13T08:43:21.818Z",
-      "captured_at": "2026-11-13T13:08:26.328461566Z",
+      "captured_at": "2026-12-02T02:42:53.78310152Z",
       "platforms": [
         "darwin/arm64",
         "linux/amd64"
       ],
       "support": "supported",
       "previous": "0.168.0",
-      "changes": 240,
+      "changes": 36,
       "categories": {
         "behavior": 1,
         "binary": 1,
         "cli": 6,
         "config": 17,
         "filesystem": 10,
-        "prompt": 1,
-        "telemetry": 204
+        "prompt": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 231,
+        "informational": 27,
         "notable": 9
       },
-      "undocumented": 214,
+      "undocumented": 26,
       "highlights": [
         "System prompt changed (+634 −476 chars)",
         "Behaviour: subagents system 1 text changed",
@@ -6197,41 +6235,6 @@
         "Built-in price for claude-sonnet-5 changed",
         "Built-in price for claude-sonnet-5 changed",
         "Built-in price for claude-sonnet-5 changed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.149.0",
-      "released_at": "2026-08-20T21:09:05.284Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.148.0",
-      "changes": 63,
-      "categories": {
-        "behavior": 3,
-        "binary": 2,
-        "cli": 22,
-        "config": 28,
-        "filesystem": 6,
-        "request": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 51,
-        "notable": 12
-      },
-      "undocumented": 33,
-      "highlights": [
-        "No longer sends identifier header:authorization",
-        "Behaviour: subagents system 3 text changed",
-        "Behaviour: subagents system 4 text changed"
       ],
       "signing": "valid"
     }
