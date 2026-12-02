@@ -99,7 +99,9 @@ type trustSync struct{ Approved, Withdrawn int }
 func syncHookTrust(dir, configPath, hooksFile string, command func(event string) string, mode agents.HookTrustMode) (trustSync, error) {
 	var done trustSync
 	statePath := codexTrustStatePath(dir)
+	entered := false
 	err := flock.Locked(statePath, harness.RecordLockWait, func() error {
+		entered = true
 		paths, err := pathSpellings(hooksFile)
 		if err != nil {
 			return err
@@ -202,6 +204,9 @@ func syncHookTrust(dir, configPath, hooksFile string, command func(event string)
 		}
 		return nil
 	})
+	if err != nil && !entered {
+		err = fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+	}
 	if paths, perr := pathSpellings(hooksFile); perr == nil {
 		done.Approved /= len(paths)
 		done.Withdrawn /= len(paths)

@@ -44,14 +44,14 @@ func TestOwnFilesKeepTheirSymlinks(t *testing.T) {
 	if _, err := os.Lstat(link); err != nil {
 		t.Fatal("RemoveOwn removed a managed symlink")
 	}
-	real := filepath.Join(dir, "ext")
-	if err := os.MkdirAll(filepath.Join(real, "hooks"), 0o700); err != nil {
+	extDir := filepath.Join(dir, "ext")
+	if err := os.MkdirAll(filepath.Join(extDir, "hooks"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if res, err := RemoveOwn(real); err != nil || len(res.Paths) != 1 {
+	if res, err := RemoveOwn(extDir); err != nil || len(res.Paths) != 1 {
 		t.Fatalf("RemoveOwn of a real directory = %+v, %v", res, err)
 	}
-	if _, err := os.Stat(real); !os.IsNotExist(err) {
+	if _, err := os.Stat(extDir); !os.IsNotExist(err) {
 		t.Fatal("the directory survived")
 	}
 }

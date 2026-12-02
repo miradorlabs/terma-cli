@@ -91,10 +91,12 @@ key itself is revoked in the Terma web app.`,
 }
 
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
-	left := 0
+	warned := map[string]bool{}
 	warn := func(label, what string) {
-		left++
-		fmt.Fprintf(out, "! %s: %s\n", label, what)
+		if !warned[what] {
+			warned[what] = true
+			fmt.Fprintf(out, "! %s: %s\n", label, what)
+		}
 	}
 	readOnly := func(label string, err error) bool {
 		ros, ok := config.ReadOnlyErrors(err)
@@ -140,8 +142,8 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	if err != nil {
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
 	}
-	if left > 0 {
-		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", left)
+	if len(warned) > 0 {
+		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", len(warned))
 	}
 	_ = os.Remove(filepath.Join(app.dir, config.SetupDir))
 	if err := app.retireRelayToken(keepToken); err != nil {

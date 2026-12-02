@@ -20,7 +20,7 @@ type Refresher struct {
 	Migrate      func(ctx context.Context) (wrote []string, err error)
 }
 
-func (r Refresher) machine(ctx context.Context) ([]string, []error, error) {
+func (r Refresher) machine(ctx context.Context) ([]string, []*config.ReadOnlyError, error) {
 	changed, readOnly, err := r.Machine()
 	var serviceErr error
 	if r.RelayService != nil {
@@ -42,7 +42,7 @@ func (r Refresher) machine(ctx context.Context) ([]string, []error, error) {
 	return changed, readOnly, err
 }
 
-func (r Refresher) Machine() (changed []string, readOnly []error, _ error) {
+func (r Refresher) Machine() (changed []string, readOnly []*config.ReadOnlyError, _ error) {
 	var errs []error
 	note := func(name, path string, ok bool, err error) {
 		if ok && path != "" {
@@ -52,9 +52,7 @@ func (r Refresher) Machine() (changed []string, readOnly []error, _ error) {
 			return
 		}
 		if ros, isRO := config.ReadOnlyErrors(err); isRO {
-			for _, ro := range ros {
-				readOnly = append(readOnly, ro)
-			}
+			readOnly = append(readOnly, ros...)
 			return
 		}
 		errs = append(errs, fmt.Errorf("%s: %w", name, err))
@@ -115,7 +113,7 @@ func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 
 type Result struct {
 	Changed  []string
-	ReadOnly []error
+	ReadOnly []*config.ReadOnlyError
 }
 
 func (r Refresher) Run(ctx context.Context) (Result, error) {
@@ -130,7 +128,7 @@ func (r Refresher) Run(ctx context.Context) (Result, error) {
 type Upgrade struct {
 	Due      bool
 	Changed  []string
-	ReadOnly []error
+	ReadOnly []*config.ReadOnlyError
 }
 
 func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {

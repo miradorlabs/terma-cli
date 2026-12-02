@@ -46,3 +46,14 @@ func TestStatusLineRecordFailureIsAStateWrite(t *testing.T) {
 		t.Fatalf("got %v, want a terma state write failure", err)
 	}
 }
+
+func TestAReadOnlyHookRefreshReportsNoChange(t *testing.T) {
+	_, path := claudeIn(t, `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"[ -x '/usr/local/bin/terma' ] && '/usr/local/bin/terma' hook --user old-event || true"}]}]}}`)
+	if err := os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := refreshUserHooks(path)
+	if changed || !config.IsReadOnly(err) {
+		t.Fatalf("refresh of a read-only stale hook = %v, %v; want no change and read-only", changed, err)
+	}
+}

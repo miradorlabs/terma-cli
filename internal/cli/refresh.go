@@ -9,7 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/refresh"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/relay/service"
-	"github.com/miradorlabs/terma-cli/internal/ui/output"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
@@ -44,13 +43,9 @@ func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	return err
 }
 
-func printReadOnlyRefresh(out io.Writer, readOnly []error) {
-	for _, err := range readOnly {
-		path := err.Error()
-		if ro, ok := err.(*config.ReadOnlyError); ok {
-			path = ro.Path
-		}
-		fmt.Fprintf(out, "  ! left %s as it is: it is read-only. Update it in your config manager, or make it writable and rerun `terma setup`.\n", output.TildePath(path))
+func printReadOnlyRefresh(out io.Writer, readOnly []*config.ReadOnlyError) {
+	for _, ro := range readOnly {
+		fmt.Fprintf(out, "  ! %s\n", readOnlySetupHint(ro.Path))
 	}
 }
 

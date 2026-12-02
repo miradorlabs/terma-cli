@@ -204,7 +204,7 @@ func (c exporter) RemoveStatusLine() (bool, error) {
 	}
 	rec, err := loadStatusLineRecord(c.dir, path)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	cur, err := parseStatusLine(s.root[claudeStatusLineKey])
 	if err != nil {
@@ -375,5 +375,8 @@ func restoreStatusLineRecord(dir, configPath string, before *statusLineRecord, c
 }
 
 func deleteStatusLineRecord(dir, configPath string) error {
-	return updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { delete(recs, configPath) })
+	if err := updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { delete(recs, configPath) }); err != nil {
+		return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+	}
+	return nil
 }

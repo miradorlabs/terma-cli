@@ -66,7 +66,7 @@ func (m Machine) syncUserHookTrust(selected []string, install bool, approved, th
 			return ro, err
 		}
 		if ros, ok := config.ReadOnlyErrors(err); ok {
-			ro = append(ro, readOnlyHooks(a, ros)...)
+			ro = append(ro, readOnlyHooks(a, ros, mode == agents.TrustWithdraw)...)
 			continue
 		}
 		switch {
@@ -80,14 +80,15 @@ func (m Machine) syncUserHookTrust(selected []string, install bool, approved, th
 }
 
 type ReadOnlyHook struct {
-	Agent, Display, Path string
-	Err                  *config.ReadOnlyError
+	Display, Path string
+	Removing      bool
+	Err           *config.ReadOnlyError
 }
 
-func readOnlyHooks(a agents.Agent, ros []*config.ReadOnlyError) []ReadOnlyHook {
+func readOnlyHooks(a agents.Agent, ros []*config.ReadOnlyError, removing bool) []ReadOnlyHook {
 	out := make([]ReadOnlyHook, 0, len(ros))
 	for _, r := range ros {
-		out = append(out, ReadOnlyHook{Agent: a.Name(), Display: a.DisplayName(), Path: r.Path, Err: r})
+		out = append(out, ReadOnlyHook{Display: a.DisplayName(), Path: r.Path, Removing: removing, Err: r})
 	}
 	return out
 }
@@ -118,7 +119,7 @@ func (m Machine) applyUserHooks(selected []string, install bool) (changed, notes
 		for _, path := range paths {
 			done, err := m.applyAgentHooks(a, path, terma, want, &notes)
 			if ros, ok := config.ReadOnlyErrors(err); ok {
-				ro = append(ro, readOnlyHooks(a, ros)...)
+				ro = append(ro, readOnlyHooks(a, ros, !want)...)
 				continue
 			}
 			if err != nil {

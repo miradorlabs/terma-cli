@@ -225,7 +225,7 @@ func (a Agent) rewriteStatusLine(path string, s *antigravitySettings, entry anti
 	after := s.pack()
 	rec, err := a.statusLineRecord(path)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	if rec == nil {
 		if err := s.write(after); err != nil {
@@ -256,7 +256,7 @@ func (a Agent) RemoveStatusLine() (bool, error) {
 	}
 	rec, err := a.statusLineRecord(path)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	s, err := loadAntigravitySettings(path)
 	var cur antigravityStatusLineEntry

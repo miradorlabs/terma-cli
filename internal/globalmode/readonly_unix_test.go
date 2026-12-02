@@ -25,7 +25,7 @@ func TestReadOnlyHooksFileIsReportedAndTheRestWritten(t *testing.T) {
 	fake := agentstest.UserHooked{Agent: agentstest.Agent{ID: "fake", Label: "fake-cli"}, Path: hooks, Others: []string{locked}}
 	m.Agents = agents.New(fake).Support(fake)
 	ro, err := m.Apply([]string{"fake"}, func(string) {}, func(string) {}, func(string) {})
-	if err != nil || len(ro) != 1 || ro[0].Path != locked || ro[0].Agent != "fake" {
+	if err != nil || len(ro) != 1 || ro[0].Path != locked || ro[0].Removing {
 		t.Fatalf("Apply = %+v, %v; want the read-only file reported", ro, err)
 	}
 	if data, _ := os.ReadFile(hooks); !strings.Contains(string(data), "hook --user fake-stop") {

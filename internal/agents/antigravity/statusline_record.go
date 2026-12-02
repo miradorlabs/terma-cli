@@ -66,7 +66,10 @@ func (a Agent) updateStatusLineRecords(edit func(map[string]*antigravityStatusLi
 }
 
 func (a Agent) deleteStatusLineRecord(settingsPath string) error {
-	return a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { delete(recs, settingsPath) })
+	if err := a.updateStatusLineRecords(func(recs map[string]*antigravityStatusLineRecordEntry) { delete(recs, settingsPath) }); err != nil {
+		return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+	}
+	return nil
 }
 
 func (a Agent) restoreStatusLineRecord(settingsPath string, before *antigravityStatusLineRecordEntry, cause error) error {

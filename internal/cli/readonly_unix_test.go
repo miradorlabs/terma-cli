@@ -263,3 +263,41 @@ func TestRelaySetupFinishesPastAReadOnlyAgentConfig(t *testing.T) {
 		t.Fatalf("relay setup accepted a non-loopback address:\n%s", out)
 	}
 }
+
+func TestASecondTeardownFinishesWhatAReadOnlyFileHeldBack(t *testing.T) {
+	unprivilegedOnly(t)
+	gateway := newFakeAuth(t)
+	authSandbox(t, gateway)
+	sandboxMachine(t)
+	geminiHome := t.TempDir()
+	t.Setenv("GEMINI_CLI_HOME", geminiHome)
+	signInTo(t, gateway, orgA())
+	if out, err := runTerma(t, "relay", "setup", "--harness", "gemini", "--no-start"); err != nil {
+		t.Fatalf("relay setup: %v\n%s", err, out)
+	}
+	settings := filepath.Join(geminiHome, ".gemini", "settings.json")
+	pointed, err := os.ReadFile(settings)
+	if err != nil || !strings.Contains(string(pointed), "otlpEndpoint") {
+		t.Fatalf("Gemini was not pointed at the relay: %v\n%s", err, pointed)
+	}
+	storeLink(t, settings, pointed)
+	out, err := runTerma(t, "teardown", "--yes")
+	if err != nil || strings.Count(out, "settings.json as it is") != 1 || !strings.Contains(out, "1 read-only file(s)") {
+		t.Fatalf("first teardown: %v\n%s", err, out)
+	}
+	if err := os.Remove(settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, pointed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatalf("second teardown: %v\n%s", err, out)
+	}
+	if data, _ := os.ReadFile(settings); strings.Contains(string(data), "otlpEndpoint") {
+		t.Fatalf("the second teardown left terma's telemetry settings:\n%s", data)
+	}
+	if claim.Enabled(testApp.stateDir) {
+		t.Fatal("the relay's token came back")
+	}
+}

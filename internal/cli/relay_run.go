@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -55,11 +56,9 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 				StateDir: app.stateDir, Addr: addr, Idle: idle, Service: asService, Follow: follow, Launch: launch, Environment: cfg.Environment, Version: app.version, Log: log,
 				Engine: engine,
 				OnRelay: func(r *relay.Relay) {
-					names, err := app.serverKeyProfilesToMigrate()
-					var wrote []string
-					if err == nil {
-						wrote, err = app.writeServerKeyRouting(names)
-					}
+					names, skipped := app.serverKeyProfilesToMigrate()
+					wrote, err := app.writeServerKeyRouting(names)
+					err = errors.Join(skipped, err)
 					for _, path := range wrote {
 						log.Printf("wrote %s: the routing state of a server-key profile set up before project routing", path)
 					}

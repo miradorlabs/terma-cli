@@ -58,7 +58,10 @@ func refreshUserHooks(path string) (bool, error) {
 	if err != nil || plan.Empty() {
 		return false, err
 	}
-	return true, hookmgr.ApplyThroughLinks(dir, plan)
+	if err := hookmgr.ApplyThroughLinks(dir, plan); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func managedSettings(command func(event string) string) ([]byte, error) {

@@ -17,17 +17,17 @@ import (
 var errServerKeyProfileMoved = errors.New("the server-key profile changed while its routing state was written")
 
 func (app *App) migrateServerKeyRouting(context.Context) ([]string, error) {
-	names, err := app.serverKeyProfilesToMigrate()
-	if err != nil || len(names) == 0 {
-		return nil, err
+	names, skipped := app.serverKeyProfilesToMigrate()
+	if len(names) == 0 {
+		return nil, skipped
 	}
 	var wrote []string
-	err = daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
+	err := daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
 		var err error
 		wrote, err = app.writeServerKeyRouting(names)
 		return err
 	})
-	return wrote, err
+	return wrote, errors.Join(skipped, err)
 }
 
 func (app *App) serverKeyProfilesToMigrate() ([]string, error) {
@@ -39,13 +39,15 @@ func (app *App) serverKeyProfilesToMigrate() ([]string, error) {
 		return nil, err
 	}
 	var names []string
+	var errs []error
 	for name, p := range file.Profiles {
 		if p == nil || !p.ServerKeySignIn {
 			continue
 		}
 		_, found, err := routing.Load(app.stateDir, name)
 		if err != nil {
-			return nil, fmt.Errorf("profile %s: %w", name, err)
+			errs = append(errs, fmt.Errorf("profile %s: %w", name, err))
+			continue
 		}
 		if found {
 			continue
@@ -55,7 +57,7 @@ func (app *App) serverKeyProfilesToMigrate() ([]string, error) {
 		}
 	}
 	slices.Sort(names)
-	return names, nil
+	return names, errors.Join(errs...)
 }
 
 func (app *App) writeServerKeyRouting(names []string) ([]string, error) {

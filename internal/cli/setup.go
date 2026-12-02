@@ -247,7 +247,11 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			ro, err := app.globalMode().Apply(names, func(what string) { ui.OK("Machine", what) },
 				func(what string) { ui.Summary("Machine", what) }, ui.Then)
 			for _, h := range ro {
-				ui.Warn(h.Display, readOnlySetupHint(h.Path))
+				if h.Removing {
+					ui.Warn(h.Display, readOnlyRemoveHint(h.Path, false))
+				} else {
+					ui.Warn(h.Display, readOnlySetupHint(h.Path))
+				}
 			}
 			if err != nil {
 				return err

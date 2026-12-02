@@ -105,7 +105,10 @@ func installHooks(path, terma string) (bool, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return false, config.WrapReadOnly(path, err)
 	}
-	return true, hookmgr.ApplyThroughLinks(dir, plan)
+	if err := hookmgr.ApplyThroughLinks(dir, plan); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func refreshHooks(path, terma string) (string, bool, error) {
@@ -114,7 +117,10 @@ func refreshHooks(path, terma string) (string, bool, error) {
 	if err != nil || plan.Empty() {
 		return path, false, err
 	}
-	return path, true, hookmgr.ApplyThroughLinks(dir, plan)
+	if err := hookmgr.ApplyThroughLinks(dir, plan); err != nil {
+		return path, false, err
+	}
+	return path, true, nil
 }
 
 type antigravityHandler struct {

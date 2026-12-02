@@ -63,6 +63,9 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 
 func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {
 	token, _ := daemon.Token(app.stateDir)
+	if token == "" {
+		token = daemon.RetiredToken(app.stateDir)
+	}
 	for _, e := range app.agents.With[agents.RelayExporter]() {
 		if slices.Contains(targets, e.Name()) {
 			continue

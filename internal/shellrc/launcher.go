@@ -72,14 +72,14 @@ func LauncherInstalled(name string) bool {
 		if err != nil {
 			return false
 		}
-		if _, _, found := cutLauncher(string(data), name); !found && !(i > 0 && rc.Shell == "bash" && sourcesBashrc(data)) {
+		if _, _, found := cutLauncher(string(data), name); !found && (i == 0 || rc.Shell != "bash" || !sourcesBashrc(data)) {
 			return false
 		}
 	}
 	return true
 }
 
-var bashrcSource = regexp.MustCompile(`(?m)^[ \t]*(?:if[ \t]+\[\[?[^]\n]*\]\]?[ \t]*;[ \t]*then[ \t]+|\[\[?[^]\n]*\]\]?[ \t]*&&[ \t]*)?(?:\.|source)[ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]*(?:;.*)?$`)
+var bashrcSource = regexp.MustCompile(`(?m)^(?:if[ \t]+\[\[?[^]\n]*\]\]?[ \t]*;[ \t]*then[ \t]+|\[\[?[^]\n]*\]\]?[ \t]*&&[ \t]*)?(?:\.|source)[ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]*(?:;.*)?$`)
 
 func sourcesBashrc(data []byte) bool {
 	return bashrcSource.Match(data)
