@@ -84,7 +84,7 @@ func TestRelayGemini(t *testing.T) {
 					t.Fatalf("nothing of the opted-in Gemini session reached upstream: %v", sb.RelayStats())
 				}
 				var failures contractFailures
-				checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+				checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 				for _, f := range failures {
 					t.Error(f)
 				}

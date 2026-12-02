@@ -35,7 +35,9 @@ import (
 // checkOnlyClaimed fails if anything the agent exported reached upstream without
 // belonging to the claimed session and project. terma's own records (termaService) are
 // the hooks' delivery and the relay's heartbeat, not what it forwarded, and are skipped.
-func checkOnlyClaimed(t contractReporter, e telemetryEvidence, key, sid, project string) {
+// A log's session is the first of keys it carries, given in the relay's rank order: a
+// Codex 0.173 guardian probe log names its thread by thread_id alone.
+func checkOnlyClaimed(t contractReporter, e telemetryEvidence, sid, project string, keys ...string) {
 	t.Helper()
 	agent := func(res map[string]string) bool { return !termaService(res) }
 	// A record naming no session passes only as the relay's inference, said on its
@@ -46,6 +48,13 @@ func checkOnlyClaimed(t contractReporter, e telemetryEvidence, key, sid, project
 	for _, r := range e.logs {
 		if !agent(r.Resource) {
 			continue
+		}
+		key := keys[0]
+		for _, k := range keys {
+			if r.Attrs[k] != "" {
+				key = k
+				break
+			}
 		}
 		if r.Attrs[key] == "" && inferred(r.Resource) && r.Resource["mirador.project.id"] == project {
 			continue
@@ -256,7 +265,7 @@ func TestRelayClaude(t *testing.T) {
 				_, sid := sb.ClaudeHeadless(RouteAPIKey, telemetryPrompt, "--max-turns", "3", "--tools", "Bash", "--allowedTools", "Bash")
 				awaitTelemetry(t, sb, func(r contractReporter, e telemetryEvidence) {
 					checkClaudeTelemetry(r, e, sid, sb.ProjectID, !content)
-					checkOnlyClaimed(r, e, "session.id", sid, sb.ProjectID)
+					checkOnlyClaimed(r, e, sid, sb.ProjectID, "session.id")
 					checkWorkingTree(r, e, "session.id", sid, sb.Repo, content)
 				})
 				if !content && t.Failed() {
@@ -335,7 +344,7 @@ func TestRelayCodex(t *testing.T) {
 				})
 				awaitTelemetry(t, sb, func(r contractReporter, e telemetryEvidence) {
 					checkCodexTelemetry(r, e, run.ThreadID, sb.ProjectID, !content, true)
-					checkOnlyClaimed(r, e, "conversation.id", run.ThreadID, sb.ProjectID)
+					checkOnlyClaimed(r, e, run.ThreadID, sb.ProjectID, "conversation.id", "thread_id")
 				})
 				if !content && t.Failed() {
 					t.Logf("content upstream received: %v", leakedFields(sb.Receiver.evidence()))
@@ -500,7 +509,7 @@ func TestRelayLateClaim(t *testing.T) {
 			time.Sleep(500 * time.Millisecond)
 		}
 		var failures contractFailures
-		checkOnlyClaimed(&failures, sb.Receiver.evidence(), "session.id", sid, sb.ProjectID)
+		checkOnlyClaimed(&failures, sb.Receiver.evidence(), sid, sb.ProjectID, "session.id")
 		for _, f := range failures {
 			t.Error(f)
 		}
@@ -750,7 +759,7 @@ func TestRelayClaudeFileToolsContent(t *testing.T) {
 					t.Errorf("tool content withheld, but the file's contents reached upstream in: %v", found)
 				}
 				var failures contractFailures
-				checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+				checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 				for _, f := range failures {
 					t.Error(f)
 				}

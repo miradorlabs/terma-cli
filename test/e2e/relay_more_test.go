@@ -111,7 +111,7 @@ func TestRelayClaudeSubagent(t *testing.T) {
 			t.Errorf("want the parent's and the subagent's api_request records forwarded, got %d", n)
 		}
 		var failures contractFailures
-		checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+		checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 		for _, f := range failures {
 			t.Error(f)
 		}
@@ -184,7 +184,7 @@ func TestRelayCodexLongTurn(t *testing.T) {
 		run := sb.CodexExec(RouteAPIKey, telemetryPrompt, fixtureCodexArgs(provider.URL)...)
 		awaitTelemetry(t, sb, func(r contractReporter, e telemetryEvidence) {
 			checkCodexTelemetry(r, e, run.ThreadID, sb.ProjectID, false, true)
-			checkOnlyClaimed(r, e, "conversation.id", run.ThreadID, sb.ProjectID)
+			checkOnlyClaimed(r, e, run.ThreadID, sb.ProjectID, "conversation.id", "thread_id")
 		})
 		sb.StopRelay()
 		c := sb.RelayStats()
@@ -250,7 +250,7 @@ func TestRelayClaudeInteractiveRestart(t *testing.T) {
 		}
 		counts := perTurn()
 		var failures contractFailures
-		checkOnlyClaimed(&failures, sb.Receiver.evidence(), "session.id", run.SessionID, sb.ProjectID)
+		checkOnlyClaimed(&failures, sb.Receiver.evidence(), run.SessionID, sb.ProjectID, "session.id")
 		for _, f := range failures {
 			t.Error(f)
 		}

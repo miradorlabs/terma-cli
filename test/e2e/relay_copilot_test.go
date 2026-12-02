@@ -45,7 +45,7 @@ func TestRelayCopilot(t *testing.T) {
 					t.Fatalf("the opted-in Copilot session reached upstream with %d spans and %d metrics: %v", len(e.spans), len(e.metrics), sb.RelayStats())
 				}
 				var failures contractFailures
-				checkOnlyClaimed(&failures, e, "gen_ai.conversation.id", sid, sb.ProjectID)
+				checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "gen_ai.conversation.id")
 				for _, f := range failures {
 					t.Error(f)
 				}
