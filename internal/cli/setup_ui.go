@@ -88,15 +88,12 @@ func (u *setupUI) policyFetched(team string, pol config.Policy) {
 	u.policyNextSteps(pol, !pol.AdmitsNone(), doctor.GitHooksOff(pol, time.Now()))
 }
 
-func (u *setupUI) teamsConfigured(orgs []organization, st routing.State, names teamNames) {
-	if len(orgs) > 1 {
-		u.Summary("Organizations", strings.Join(orgNamesList(orgs), ", "))
-	}
-	dests := make([]orgTeam, 0, len(st.Teams))
+func (u *setupUI) teamsConfigured(st routing.State, names teamNames) {
+	dests := make([]string, 0, len(st.Teams))
 	anyAdmits, gitHooksOff := false, false
 	now := time.Now()
 	for _, t := range st.Teams {
-		dests = append(dests, orgTeam{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Teams[t.TeamID], t.TeamID), t.Personal})
+		dests = append(dests, teamLabel(names, t))
 		if pol := t.Policy; !pol.AdmitsNone() {
 			anyAdmits = true
 			gitHooksOff = gitHooksOff || doctor.GitHooksOff(pol, now)
@@ -150,17 +147,6 @@ func conflictLine(st routing.State, names teamNames) string {
 		return labels[0] + " and " + labels[1] + " list the same repository."
 	}
 	return strings.Join(labels[:len(labels)-1], ", ") + " and " + labels[len(labels)-1] + " list the same repositories."
-}
-
-func orgNamesList(orgs []organization) []string {
-	out := make([]string, 0, len(orgs))
-	for _, o := range orgs {
-		name := cmp.Or(o.Name, o.ID)
-		if !slices.Contains(out, name) {
-			out = append(out, name)
-		}
-	}
-	return out
 }
 
 func (u *setupUI) printLines() {

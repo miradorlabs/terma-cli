@@ -20,29 +20,16 @@ type Routing struct {
 	ActiveAccount   string
 	ServerKey       bool
 	SingleTeamLabel string
-	Teams, Orgs     map[string]string
+	Teams           map[string]string
 	Blocked         map[string]int
 }
 
 func (r Routing) label(t routing.Team) string {
 	if t.Personal {
-		return "Personal"
+		return cmp.Or(r.Teams[t.TeamID], "Default")
 	}
-	return TeamName(r.Orgs[t.OrganizationID], cmp.Or(r.Teams[t.TeamID], t.TeamID))
+	return cmp.Or(r.Teams[t.TeamID], t.TeamID)
 }
-
-func TeamName(org, team string) string {
-	first, _, _ := strings.Cut(org, " ")
-	switch {
-	case org == "" || team == org || strings.HasPrefix(team, first+" "):
-		return team
-	case strings.HasSuffix(org, " "+team) || genericTeams[strings.ToLower(team)]:
-		return org
-	}
-	return org + " › " + team
-}
-
-var genericTeams = map[string]bool{"default": true, "general": true, "main": true, "team": true}
 
 func (r Routing) setupFix() string {
 	if r.ServerKey {

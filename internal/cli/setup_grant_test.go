@@ -16,9 +16,9 @@ import (
 
 const deskUser = "33333333-3333-4333-8333-333333333333"
 
-func personalOrg() organization { return orgB() }
-func personalTeam() string      { return projectsIn(orgB().ID)[0].ID }
-func teamOrgTeam() string       { return projectsIn(orgA().ID)[0].ID }
+func personalOrg() organization { return orgA() }
+func personalTeam() string      { return projectsIn(orgA().ID)[0].ID }
+func teamOrgTeam() string       { return projectsIn(orgA().ID)[1].ID }
 
 func grantSandbox(t *testing.T) *fakeAuth {
 	t.Helper()
@@ -33,10 +33,10 @@ func identityLine(user, org string) string {
 	return `{"user_id":"` + user + `","org_id":"` + org + `"}` + "\n"
 }
 
-func desktopSetup(t *testing.T, stdin, org, team string) (stdout, stderr string, err error) {
+func desktopSetup(t *testing.T, stdin, team string) (stdout, stderr string, err error) {
 	t.Helper()
 	return termaRun{within: 30 * time.Second, stdin: strings.NewReader(stdin)}.exec(t,
-		"setup", "-y", "--desktop-grant", "--org", org, "--project", team, "--harness", "codex")
+		"setup", "-y", "--desktop-grant", "--project", team, "--harness", "codex")
 }
 
 func firstLine(t *testing.T, stdout string) map[string]any {
@@ -78,12 +78,11 @@ func TestDesktopGrantTakesOnlyIdsAndNeverAsks(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--org", org, "--project", team}, "needs -y"},
-		{[]string{"-y", "--project", team}, "needs --org"},
-		{[]string{"-y", "--org", "Beta Labs", "--project", team}, "needs --org"},
-		{[]string{"-y", "--org", org}, "needs --project"},
-		{[]string{"-y", "--org", org, "--project", "Beta Core"}, "needs --project"},
-		{[]string{"-y", "--org", org, "--project", team, "--no-browser"}, "drop --no-browser"},
+		{[]string{"--project", team}, "needs -y"},
+		{[]string{"-y", "--org", org, "--project", team}, "unknown flag: --org"},
+		{[]string{"-y"}, "needs --project"},
+		{[]string{"-y", "--project", "Beta Core"}, "needs --project"},
+		{[]string{"-y", "--project", team, "--no-browser"}, "drop --no-browser"},
 	} {
 		args := append([]string{"setup", "--desktop-grant", "--harness", "codex"}, tc.args...)
 		stdout, _, err := termaRun{stdin: strings.NewReader(identityLine(deskUser, org))}.exec(t, args...)
@@ -92,7 +91,7 @@ func TestDesktopGrantTakesOnlyIdsAndNeverAsks(t *testing.T) {
 		}
 	}
 	t.Setenv("TERMA_API_KEY", testServerKey)
-	if _, _, err := desktopSetup(t, identityLine(deskUser, org), org, team); err == nil || !strings.Contains(err.Error(), "TERMA_API_KEY") {
+	if _, _, err := desktopSetup(t, identityLine(deskUser, org), team); err == nil || !strings.Contains(err.Error(), "TERMA_API_KEY") {
 		t.Fatalf("a server key in the environment must refuse the grant: %v", err)
 	}
 }
@@ -131,20 +130,20 @@ func desktopLines(t *testing.T) map[string]string {
 
 func TestDesktopGrantIdentityForAnotherOrganizationIsBadInput(t *testing.T) {
 	gateway := grantSandbox(t)
-	stdout, _, err := desktopSetup(t, identityLine(deskUser, orgA().ID), personalOrg().ID, personalTeam())
+	storeSignIn(t, gateway, deskUser)
+	stdout, _, err := desktopSetup(t, identityLine(deskUser, orgB().ID), personalTeam())
 	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput {
 		t.Fatalf("code = %s, want %s", code, auth.GrantBadInput)
 	}
-	if want := desktopLines(t)["the CLI's own error"]; stdout != want+"\n" || gateway.exchanges.Load() != 0 {
-		t.Fatalf("stdout = %q, want only the desktop's pinned line %q", stdout, want)
+	if !strings.Contains(stdout, "personal workspace") || strings.Contains(stdout, "reused") || gateway.exchanges.Load() != 0 {
+		t.Fatalf("stdout = %q, want the refusal of a workspace that is not the personal one", stdout)
 	}
 }
 
 func TestDesktopGrantSignsInAndSetsUp(t *testing.T) {
 	gateway := grantSandbox(t)
 	gateway.grant("the-delegated-code", deskUser)
-	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"the-delegated-code"}`+"\n",
-		personalOrg().ID, personalTeam())
+	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"the-delegated-code"}`+"\n", personalTeam())
 	if err != nil {
 		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
 	}
@@ -171,7 +170,7 @@ func TestDesktopGrantSignsInAndSetsUp(t *testing.T) {
 	if probed, err := testApp.doctorProbes(cfg).Credential(); err != nil || !probed.ViaDesktop {
 		t.Fatalf("doctor's credential = %+v, %v; want it signed in through Terma Desktop", probed, err)
 	}
-	for _, want := range []string{"Signed in     dev@example.com (Beta Labs)", "Agents", "Machine"} {
+	for _, want := range []string{"Signed in     dev@example.com", "Agents", "Machine"} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("setup's own output does not say %q:\n%s", want, stdout)
 		}
@@ -187,7 +186,7 @@ func TestDesktopGrantSignsInAndSetsUp(t *testing.T) {
 func TestDesktopGrantReusesTheSameUsersSignIn(t *testing.T) {
 	gateway := grantSandbox(t)
 	storeSignIn(t, gateway, deskUser)
-	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID), personalOrg().ID, personalTeam())
+	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID), personalTeam())
 	if err != nil {
 		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
 	}
@@ -207,12 +206,12 @@ func TestDesktopGrantReusesTheSameUsersSignIn(t *testing.T) {
 }
 
 func TestDesktopGrantChecksTheOrganizationBeforeAnnouncingReuse(t *testing.T) {
-	for name, orgs := range map[string][]organization{"someone else's": {orgA()}, "none": {}} {
+	for name, orgs := range map[string][]organization{"no personal workspace": {orgB()}, "none": {}} {
 		t.Run(name, func(t *testing.T) {
 			gateway := grantSandbox(t)
 			gateway.orgs = orgs
 			storeSignIn(t, gateway, deskUser)
-			stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID), personalOrg().ID, personalTeam())
+			stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID), personalTeam())
 			if code := grantFailure(t, stdout, err); code != auth.GrantBadInput {
 				t.Fatalf("code = %s, want %s", code, auth.GrantBadInput)
 			}
@@ -225,14 +224,14 @@ func TestDesktopGrantChecksTheOrganizationBeforeAnnouncingReuse(t *testing.T) {
 
 func TestARefusedReuseLeavesTheProfileAlone(t *testing.T) {
 	gateway := grantSandbox(t)
-	gateway.orgs = []organization{orgA()}
+	gateway.orgs = []organization{orgB()}
 	storeSignIn(t, gateway, deskUser)
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
 		p.ServerKeySignIn, p.ServerKeyAuthURL = true, gateway.srv.URL
 	}); err != nil {
 		t.Fatal(err)
 	}
-	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID), personalOrg().ID, personalTeam())
+	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID), personalTeam())
 	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput {
 		t.Fatalf("code = %s, want %s", code, auth.GrantBadInput)
 	}
@@ -248,7 +247,7 @@ func TestARefusedReuseLeavesTheProfileAlone(t *testing.T) {
 func TestAReusedGrantListsTheOrganizationsOnce(t *testing.T) {
 	gateway := grantSandbox(t)
 	storeSignIn(t, gateway, deskUser)
-	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID), personalOrg().ID, personalTeam())
+	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID), personalTeam())
 	if err != nil {
 		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
 	}
@@ -279,7 +278,7 @@ func TestDesktopGrantReadsIdsWithoutRegardToCase(t *testing.T) {
 	gateway := grantSandbox(t)
 	const user = "abcdef01-2345-4678-89ab-cdef01234567"
 	storeSignIn(t, gateway, user)
-	stdout, stderr, err := desktopSetup(t, identityLine(strings.ToUpper(user), personalOrg().ID), personalOrg().ID, personalTeam())
+	stdout, stderr, err := desktopSetup(t, identityLine(strings.ToUpper(user), personalOrg().ID), personalTeam())
 	if err != nil {
 		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
 	}
@@ -293,7 +292,7 @@ func TestDesktopGrantAsksWhenTheStoredSignInIsSomeoneElses(t *testing.T) {
 	gateway := grantSandbox(t)
 	storeSignIn(t, gateway, "u-1")
 	gateway.grant("c1", deskUser)
-	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalTeam())
+	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalTeam())
 	if err != nil {
 		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
 	}
@@ -308,23 +307,22 @@ func TestDesktopGrantAsksWhenTheStoredSignInIsSomeoneElses(t *testing.T) {
 	}
 }
 
-func TestDesktopGrantTakesAnIdentityWithoutAnOrganization(t *testing.T) {
+func TestDesktopGrantRefusesAnIdentityWithoutAnOrganization(t *testing.T) {
 	gateway := grantSandbox(t)
 	gateway.grant("c1", deskUser)
-	stdout, stderr, err := desktopSetup(t, `{"user_id":"`+deskUser+`"}`+"\n"+`{"code":"c1"}`+"\n", personalOrg().ID, personalTeam())
-	if err != nil {
-		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
+	stdout, _, err := desktopSetup(t, `{"user_id":"`+deskUser+`"}`+"\n"+`{"code":"c1"}`+"\n", personalTeam())
+	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput {
+		t.Fatalf("code = %s, want %s", code, auth.GrantBadInput)
 	}
-	if org, team, n := selected(t); org != personalOrg().ID || team != personalTeam() || n != 1 {
-		t.Fatalf("org %s team %s, %d sign-ins", org, team, n)
+	if org, _, n := selected(t); org != "" || n != 0 || gateway.exchanges.Load() != 0 {
+		t.Fatalf("org %s, %d sign-ins, %d exchanges; want nothing signed in", org, n, gateway.exchanges.Load())
 	}
 }
 
-func TestDesktopGrantRefusesAnOrganizationOfSomeoneElse(t *testing.T) {
+func TestDesktopGrantRefusesAnOrganizationOtherThanThePersonalOne(t *testing.T) {
 	gateway := grantSandbox(t)
-	gateway.orgs = []organization{orgA()}
 	gateway.grant("c1", deskUser)
-	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalTeam())
+	stdout, _, err := desktopSetup(t, identityLine(deskUser, orgB().ID)+`{"code":"c1"}`+"\n", personalTeam())
 	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput {
 		t.Fatalf("code = %s, want %s", code, auth.GrantBadInput)
 	}
@@ -339,7 +337,7 @@ func TestDesktopGrantRefusesAnOrganizationOfSomeoneElse(t *testing.T) {
 func TestDesktopGrantKeepsNoSignInForAnotherIdentity(t *testing.T) {
 	gateway := grantSandbox(t)
 	gateway.grant("c1", "44444444-4444-4444-8444-444444444444")
-	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalTeam())
+	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalTeam())
 	if code := grantFailure(t, stdout, err); code != auth.GrantIdentityMismatch {
 		t.Fatalf("code = %s, want %s", code, auth.GrantIdentityMismatch)
 	}
@@ -358,7 +356,7 @@ func TestDesktopGrantFailures(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			grantSandbox(t)
-			stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+tc.code, personalOrg().ID, personalTeam())
+			stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+tc.code, personalTeam())
 			if code := grantFailure(t, stdout, err); code != tc.want {
 				t.Fatalf("code = %s, want %s\n%s", code, tc.want, stdout)
 			}
@@ -382,7 +380,7 @@ func TestDesktopGrantFailures(t *testing.T) {
 	}
 }
 
-func TestDesktopGrantSwitchesOrganizationsAndBack(t *testing.T) {
+func TestDesktopGrantSwitchesProjectsAndBack(t *testing.T) {
 	gateway := grantSandbox(t)
 	gateway.grant("to-team", deskUser)
 	for _, step := range []struct {
@@ -390,15 +388,15 @@ func TestDesktopGrantSwitchesOrganizationsAndBack(t *testing.T) {
 		team, code string
 		wantReused bool
 	}{
-		{orgA(), teamOrgTeam(), "to-team", false},
+		{personalOrg(), teamOrgTeam(), "to-team", false},
 		{personalOrg(), personalTeam(), "", true},
-		{orgA(), teamOrgTeam(), "", true},
+		{personalOrg(), teamOrgTeam(), "", true},
 	} {
 		stdin := identityLine(deskUser, step.org.ID)
 		if step.code != "" {
 			stdin += `{"code":"` + step.code + `"}` + "\n"
 		}
-		stdout, stderr, err := desktopSetup(t, stdin, step.org.ID, step.team)
+		stdout, stderr, err := desktopSetup(t, stdin, step.team)
 		if err != nil {
 			t.Fatalf("setup for %s: %v\n%s%s", step.org.Name, err, stdout, stderr)
 		}
@@ -424,7 +422,7 @@ func TestDesktopGrantDoesNotBlameTheDesktopForAnOutage(t *testing.T) {
 	gateway := grantSandbox(t)
 	gateway.orgsDown = true
 	gateway.grant("c1", deskUser)
-	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalTeam())
+	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalTeam())
 	if err == nil || strings.Contains(stdout, auth.GrantBadInput) {
 		t.Fatalf("err = %v, stdout:\n%s", err, stdout)
 	}
@@ -437,7 +435,7 @@ func TestDesktopGrantRefusesAUserWithNoOrganization(t *testing.T) {
 	gateway := grantSandbox(t)
 	gateway.orgs = []organization{}
 	gateway.grant("c1", deskUser)
-	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalTeam())
+	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalTeam())
 	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput {
 		t.Fatalf("code = %s, want %s", code, auth.GrantBadInput)
 	}

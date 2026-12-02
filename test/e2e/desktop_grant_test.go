@@ -92,7 +92,7 @@ func TestDesktopGrant(t *testing.T) {
 		t.Fatalf("user-credentials.json = %s, %v", creds, err)
 	}
 	if org := sb.profileOrganization("default"); org != accountOrg {
-		t.Fatalf("config.json's profile is in organization %q, want --org %s", org, accountOrg)
+		t.Fatalf("config.json's profile is in organization %q, want the personal workspace %s", org, accountOrg)
 	}
 	if doctor := sb.doctor(); !strings.Contains(doctor, "signed in through Terma Desktop") {
 		t.Fatalf("doctor does not name the desktop sign-in:\n%s", doctor)
@@ -120,7 +120,7 @@ func (sb *Sandbox) desktopSetup(user string, grant func(request map[string]any) 
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, sb.Terma, "setup", "-y", "--desktop-grant", "--org", accountOrg, "--project", sb.ProjectID,
+	cmd := exec.CommandContext(ctx, sb.Terma, "setup", "-y", "--desktop-grant", "--project", sb.ProjectID,
 		"--harness", "claude", "--insecure-storage", "--relay-service", "off", "--relay-addr", sb.relayAddr)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = sb.Repo

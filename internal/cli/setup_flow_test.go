@@ -53,6 +53,17 @@ func policyAt(updated string, repos ...string) string {
 		strings.Join(quoted, ","), updated)
 }
 
+const defaultGlobalBody = `{"is_default":true,"policy":{"version":"1.1","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"global":{}}},"revision":2,"updated_at":"2026-11-01T00:00:00Z"}`
+
+func defaultProject() project {
+	return project{ID: teamsPersonalTeam, Name: "Default", OrganizationID: orgA().ID, IsDefault: true}
+}
+
+func workspace(extra ...project) map[string][]project {
+	in := append(projectsIn(orgA().ID), project{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID})
+	return map[string][]project{orgA().ID: append(in, extra...)}
+}
+
 func setupMachine(t *testing.T, gateway *fakeAuth) {
 	t.Helper()
 	authSandbox(t, gateway)
@@ -79,7 +90,8 @@ func enrolledTeams(t *testing.T) []string {
 
 func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 	gateway := newFakeAuth(t)
-	acmeWeb, acmeAPI, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID, projectsIn(orgB().ID)[0].ID
+	gateway.projects = workspace()
+	acmeWeb, acmeAPI, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID, betaCore
 	gateway.policyBodies = map[string]string{
 		acmeWeb:  policyAt("2026-11-01T00:00:00Z", "github.com/acme/web"),
 		acmeAPI:  policyAt("2026-10-01T00:00:00Z", "github.com/shared/web"),
@@ -115,8 +127,7 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
 	want := []string{
-		"spinner:start:Fetching organizations…",
-		"spinner:update:Fetching projects…",
+		"spinner:start:Fetching projects…",
 		"spinner:stop",
 		"form:" + teamPickerTitle,
 		"form:Which coding agents do you use?",
@@ -147,9 +158,8 @@ func TestSetupOrderSpinnerAndTeamPicker(t *testing.T) {
 
 func TestSetupPersonalOnlyAsksNoTeams(t *testing.T) {
 	gateway := newFakeAuth(t)
-	gateway.orgs = []organization{orgPersonal()}
-	gateway.projects = map[string][]project{teamsPersonalOrg: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: teamsPersonalOrg}}}
-	gateway.policyBodies = map[string]string{teamsPersonalTeam: globalBody}
+	gateway.projects = map[string][]project{orgA().ID: {defaultProject()}}
+	gateway.policyBodies = map[string]string{teamsPersonalTeam: defaultGlobalBody}
 	setupMachine(t, gateway)
 
 	prevAsk, prevForm := testApp.canAsk, testApp.runForm
@@ -168,7 +178,10 @@ func TestSetupPersonalOnlyAsksNoTeams(t *testing.T) {
 		t.Fatalf("forms = %v, want only the agent picker", titles)
 	}
 	if got := enrolledTeams(t); !slices.Equal(got, []string{teamsPersonalTeam}) {
-		t.Fatalf("enrolled %v, want personal alone", got)
+		t.Fatalf("enrolled %v, want the default project alone", got)
+	}
+	if st := loadState(t); !st.Teams[0].Personal || !st.Teams[0].Policy.Global() {
+		t.Fatalf("the default project is not Personal with its global policy: %+v", st.Teams[0])
 	}
 }
 
@@ -194,7 +207,8 @@ func TestSetupCancelAtTeamPickerCommitsNothing(t *testing.T) {
 
 func TestSetupReportsPolicyConflicts(t *testing.T) {
 	gateway := newFakeAuth(t)
-	acmeWeb, acmeAPI, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID, projectsIn(orgB().ID)[0].ID
+	gateway.projects = workspace()
+	acmeWeb, acmeAPI, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID, betaCore
 	gateway.policyBodies = map[string]string{
 		acmeWeb:  policyAt("2026-11-01T00:00:00Z", "github.com/shared/*"),
 		acmeAPI:  policyAt("2026-10-01T00:00:00Z", "github.com/shared/web"),
@@ -233,7 +247,8 @@ func TestSetupReportsPolicyConflicts(t *testing.T) {
 
 func TestSetupRerunSummaryKeepsATeamWhosePolicyFailed(t *testing.T) {
 	gateway := newFakeAuth(t)
-	acmeWeb, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgB().ID)[0].ID
+	gateway.projects = workspace()
+	acmeWeb, betaTeam := projectsIn(orgA().ID)[0].ID, betaCore
 	gateway.policyBodies = map[string]string{
 		acmeWeb:  policyAt("2026-11-01T00:00:00Z", "github.com/acme/web"),
 		betaTeam: policyAt("2026-11-10T00:00:00Z", "github.com/beta/core"),
@@ -250,21 +265,16 @@ func TestSetupRerunSummaryKeepsATeamWhosePolicyFailed(t *testing.T) {
 	if !slices.Contains(enrolledTeams(t), betaTeam) {
 		t.Fatalf("re-run dropped Beta Core: %v", enrolledTeams(t))
 	}
-	if got := flat(out); !strings.Contains(got, "Beta Core: policy could not be read") || !regexp.MustCompile(`Sending to [^!]*Beta Labs › Beta Core`).MatchString(got) {
+	if got := flat(out); !strings.Contains(got, "Beta Core: policy could not be read") || !regexp.MustCompile(`Sending to [^!]*Beta Core`).MatchString(got) {
 		t.Fatalf("re-run summary leaves out Beta Core:\n%s", out)
 	}
 }
 
 func TestSetupRerunKeepsTeamChoices(t *testing.T) {
 	gateway := newFakeAuth(t)
-	gateway.orgs = []organization{orgA(), orgB(), orgPersonal()}
-	gateway.projects = map[string][]project{
-		orgA().ID:        projectsIn(orgA().ID),
-		orgB().ID:        projectsIn(orgB().ID),
-		teamsPersonalOrg: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: teamsPersonalOrg}},
-	}
-	acmeWeb, betaTeam := projectsIn(orgA().ID)[0].ID, projectsIn(orgB().ID)[0].ID
-	gateway.policyBodies = map[string]string{teamsPersonalTeam: globalBody}
+	gateway.projects = workspace(defaultProject())
+	acmeWeb, betaTeam := projectsIn(orgA().ID)[0].ID, betaCore
+	gateway.policyBodies = map[string]string{teamsPersonalTeam: defaultGlobalBody}
 	setupMachine(t, gateway)
 	prevAsk, prevForm := testApp.canAsk, testApp.runForm
 	t.Cleanup(func() { testApp.canAsk, testApp.runForm = prevAsk, prevForm })
@@ -272,12 +282,12 @@ func TestSetupRerunKeepsTeamChoices(t *testing.T) {
 	testApp.runForm = func(form *prompt.Form) ([]prompt.Item, error) {
 		items := slices.Clone(form.Items)
 		for i := range items {
-			items[i].Selected = items[i].Label == "Personal"
+			items[i].Selected = items[i].Label == "Default"
 		}
 		return items, nil
 	}
 	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
-		t.Fatalf("setup unticking every organization team: %v\n%s", err, out)
+		t.Fatalf("setup unticking every other project: %v\n%s", err, out)
 	}
 	if got := enrolledTeams(t); !slices.Equal(got, []string{teamsPersonalTeam}) {
 		t.Fatalf("enrolled %v, want personal alone", got)
@@ -296,15 +306,11 @@ func TestSetupRerunKeepsTeamChoices(t *testing.T) {
 	}
 }
 
-func TestSetupPickerOffersPersonalAndKeepsItUnticked(t *testing.T) {
+func TestSetupPickerOffersTheDefaultProjectAndKeepsItUnticked(t *testing.T) {
 	gateway := newFakeAuth(t)
-	gateway.orgs = []organization{orgA(), orgPersonal()}
-	gateway.projects = map[string][]project{
-		orgA().ID:        projectsIn(orgA().ID)[:1],
-		teamsPersonalOrg: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: teamsPersonalOrg}},
-	}
+	gateway.projects = map[string][]project{orgA().ID: {projectsIn(orgA().ID)[0], defaultProject()}}
 	acmeWeb := projectsIn(orgA().ID)[0].ID
-	gateway.policyBodies = map[string]string{teamsPersonalTeam: globalBody}
+	gateway.policyBodies = map[string]string{teamsPersonalTeam: defaultGlobalBody}
 	setupMachine(t, gateway)
 	prevAsk, prevForm := testApp.canAsk, testApp.runForm
 	t.Cleanup(func() { testApp.canAsk, testApp.runForm = prevAsk, prevForm })
@@ -315,7 +321,7 @@ func TestSetupPickerOffersPersonalAndKeepsItUnticked(t *testing.T) {
 		if form.Title == teamPickerTitle {
 			offered = slices.Clone(form.Items)
 			for i := range items {
-				items[i].Selected = items[i].Label != "Personal"
+				items[i].Selected = items[i].Label != "Default"
 			}
 		}
 		return items, nil
@@ -323,8 +329,8 @@ func TestSetupPickerOffersPersonalAndKeepsItUnticked(t *testing.T) {
 	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	if !slices.ContainsFunc(offered, func(it prompt.Item) bool { return it.Label == "Personal" && it.Selected }) {
-		t.Fatalf("first setup offered %+v, want Personal ticked among the teams", offered)
+	if !slices.ContainsFunc(offered, func(it prompt.Item) bool { return it.Label == "Default" && it.Selected }) {
+		t.Fatalf("first setup offered %+v, want the default project ticked among the projects", offered)
 	}
 	if got := enrolledTeams(t); !slices.Equal(got, []string{acmeWeb}) {
 		t.Fatalf("enrolled %v, want Acme Web alone", got)
@@ -338,15 +344,15 @@ func TestSetupPickerOffersPersonalAndKeepsItUnticked(t *testing.T) {
 	if out, err := runTerma(t, "setup", "--harness", "codex"); err != nil {
 		t.Fatalf("re-run: %v\n%s", err, out)
 	}
-	if !slices.ContainsFunc(offered, func(it prompt.Item) bool { return it.Label == "Personal" && !it.Selected }) {
-		t.Fatalf("re-run offered %+v, want Personal unticked", offered)
+	if !slices.ContainsFunc(offered, func(it prompt.Item) bool { return it.Label == "Default" && !it.Selected }) {
+		t.Fatalf("re-run offered %+v, want the default project unticked", offered)
 	}
 	if got := enrolledTeams(t); !slices.Equal(got, []string{acmeWeb}) {
 		t.Fatalf("re-run enrolled %v, want Acme Web alone", got)
 	}
 }
 
-func TestSetupSummaryNamesPersonalAndListsNoRepositories(t *testing.T) {
+func TestSetupSummaryNamesTheDefaultProjectAndListsNoRepositories(t *testing.T) {
 	team := func(org, id string, personal bool, pol config.Policy) routing.Team {
 		return routing.Team{OrganizationID: org, TeamID: id, Personal: personal, Policy: pol}
 	}
@@ -354,12 +360,11 @@ func TestSetupSummaryNamesPersonalAndListsNoRepositories(t *testing.T) {
 	global := config.Policy{Mode: config.ModeGlobal, TeamID: "p", FetchedAt: time.Now()}
 	var b strings.Builder
 	u := newSetupUI(&b, false)
-	names := teamNames{Orgs: map[string]string{"a": "Acme", "p": "Someone's Personal"}, Teams: map[string]string{"w": "Acme Web", "p": "Default"}}
-	u.teamsConfigured([]organization{{ID: "a", Name: "Acme"}, {ID: "p", Name: "Someone's Personal", Type: "personal"}},
-		routing.State{Teams: []routing.Team{team("a", "w", false, repos), team("p", "p", true, global)}}, names)
+	names := teamNames{Teams: map[string]string{"w": "Acme Web", "p": "Default"}}
+	u.teamsConfigured(routing.State{Teams: []routing.Team{team("a", "w", false, repos), team("a", "p", true, global)}}, names)
 	u.printLines()
 	out := b.String()
-	if !strings.Contains(flat(out), "Sending to Acme › Acme Web You › Personal") || strings.Contains(out, "Default") || strings.Contains(out, "Collects") || strings.Contains(out, "github.com") {
+	if !strings.Contains(flat(out), "Sending to Acme Web, Default") || strings.Contains(out, "›") || strings.Contains(out, "Collects") || strings.Contains(out, "github.com") {
 		t.Fatalf("summary:\n%s", out)
 	}
 }

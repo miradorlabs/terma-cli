@@ -34,7 +34,10 @@ func recordOrganization(dir, profile string, cred *auth.Credential, org *organiz
 	moved := false
 	err := config.UpdateProfile(dir, profile, func(p *config.Profile) {
 		if moved = p.Account != cred.Account(); !moved {
-			p.SelectOrganization(org.ID, org.Name)
+			if p.OrganizationID != org.ID {
+				p.Team, p.TeamName = "", ""
+			}
+			p.OrganizationID, p.OrganizationName = org.ID, org.Name
 		}
 	})
 	if err == nil && moved {

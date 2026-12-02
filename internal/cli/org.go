@@ -7,12 +7,7 @@ type organization struct {
 	Type string `json:"type,omitempty"`
 }
 
-func (o organization) note() string {
-	if o.Type == "personal" {
-		return "personal"
-	}
-	return o.Role
-}
+const personalType = "personal"
 
 type listOrganizationsResponse struct {
 	Organizations []organization `json:"organizations"`

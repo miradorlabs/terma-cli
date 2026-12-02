@@ -142,21 +142,21 @@ func TestRoutingStateFailClosedAcrossHooksRelayAndDelivery(t *testing.T) {
 	}
 }
 
-func TestDesktopGrantTicksOnlyRequestedTeamPreservesExistingAndNeverEnablesPersonal(t *testing.T) {
+func TestDesktopGrantTicksOnlyRequestedProjectAndPreservesExisting(t *testing.T) {
 	gateway := grantSandbox(t)
-	personalOrgEntry := organization{ID: "33333333-3333-4333-8333-333333333333", Name: "Personal", Role: "owner", Type: "personal"}
-	gateway.orgs = []organization{orgA(), orgB(), personalOrgEntry}
 	t.Setenv("TERMA_POLICY_STUB", "")
-	teamA := projectsIn(orgA().ID)[0].ID
-	teamB := projectsIn(orgB().ID)[0].ID
+	teamA, teamA2 := projectsIn(orgA().ID)[0].ID, projectsIn(orgA().ID)[1].ID
+	gateway.projects = map[string][]project{orgA().ID: append(projectsIn(orgA().ID),
+		project{ID: teamsPersonalTeam, Name: "Default", OrganizationID: orgA().ID, IsDefault: true})}
 	gateway.policyBodies = map[string]string{
-		teamA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		teamB: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
+		teamA:             `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
+		teamA2:            globalBody,
+		teamsPersonalTeam: `{"is_default":true,` + strings.TrimPrefix(globalBody, "{"),
 	}
 	gateway.grant("grant-1", deskUser)
 
 	stdin1 := identityLine(deskUser, orgA().ID) + `{"code":"grant-1"}` + "\n"
-	if out, stderr, err := desktopSetup(t, stdin1, orgA().ID, teamA); err != nil {
+	if out, stderr, err := desktopSetup(t, stdin1, teamA); err != nil {
 		t.Fatalf("desktop setup 1: %v\n%s%s", err, out, stderr)
 	}
 	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
@@ -168,12 +168,14 @@ func TestDesktopGrantTicksOnlyRequestedTeamPreservesExistingAndNeverEnablesPerso
 		t.Fatalf("Account = %q, want %q", st.Account, wantAcct)
 	}
 	if len(st.Teams) != 1 || st.Teams[0].TeamID != teamA || st.Teams[0].Personal {
-		t.Fatalf("Teams after grant 1 = %+v, want only [%s] (non-personal)", st.Teams, teamA)
+		t.Fatalf("Teams after grant 1 = %+v, want only [%s] (not the default)", st.Teams, teamA)
 	}
 
-	stdin2 := identityLine(deskUser, orgB().ID)
-	if out, stderr, err := desktopSetup(t, stdin2, orgB().ID, teamB); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), teamsPersonalTeam); err != nil {
 		t.Fatalf("desktop setup 2: %v\n%s%s", err, out, stderr)
+	}
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), teamA2); err != nil {
+		t.Fatalf("desktop setup 3: %v\n%s%s", err, out, stderr)
 	}
 	st2, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
 	if err != nil || !found {
@@ -181,13 +183,13 @@ func TestDesktopGrantTicksOnlyRequestedTeamPreservesExistingAndNeverEnablesPerso
 	}
 	var ids []string
 	for _, tm := range st2.Teams {
-		if tm.Personal {
-			t.Fatalf("Personal team was unexpectedly enabled: %+v", tm)
-		}
 		ids = append(ids, tm.TeamID)
+		if tm.Personal != (tm.TeamID == teamsPersonalTeam) || tm.Policy.Global() != tm.Personal {
+			t.Fatalf("only the default project is Personal, and only it collects everything: %+v", tm)
+		}
 	}
-	if !slices.Equal(ids, []string{teamA, teamB}) {
-		t.Fatalf("Teams after grant 2 = %v, want [%s %s]", ids, teamA, teamB)
+	if !slices.Equal(ids, []string{teamA, teamA2, teamsPersonalTeam}) {
+		t.Fatalf("Teams after the grants = %v, want [%s %s %s] with the default last", ids, teamA, teamA2, teamsPersonalTeam)
 	}
 }
 
@@ -306,7 +308,7 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	teamA := projectsIn(orgA().ID)[0].ID
-	teamB := projectsIn(orgB().ID)[0].ID
+	teamB := projectsIn(orgA().ID)[1].ID
 	gateway.policyBodies = map[string]string{
 		teamA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 		teamB: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
@@ -318,7 +320,7 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 	gateway.grant("alice-code", alice)
 	gateway.grant("bob-code", bob)
 
-	if out, stderr, err := desktopSetup(t, identityLine(alice, orgA().ID)+`{"code":"alice-code"}`+"\n", orgA().ID, teamA); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(alice, orgA().ID)+`{"code":"alice-code"}`+"\n", teamA); err != nil {
 		t.Fatalf("alice setup: %v\n%s%s", err, out, stderr)
 	}
 	aliceSnap, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
@@ -330,7 +332,7 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 		t.Fatalf("alice Account = %q, want %q", aliceSnap.Account, aliceAcct)
 	}
 
-	if out, stderr, err := desktopSetup(t, identityLine(bob, orgB().ID)+`{"code":"bob-code"}`+"\n", orgB().ID, teamB); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(bob, orgA().ID)+`{"code":"bob-code"}`+"\n", teamB); err != nil {
 		t.Fatalf("bob setup: %v\n%s%s", err, out, stderr)
 	}
 	bobSnap, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
@@ -415,16 +417,16 @@ func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	teamA := projectsIn(orgA().ID)[0].ID
-	teamB := projectsIn(orgB().ID)[0].ID
+	teamB := projectsIn(orgA().ID)[1].ID
 	gateway.policyBodies = map[string]string{
 		teamA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":2,"updated_at":"2026-11-01T00:00:00Z"}`,
 		teamB: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":2,"updated_at":"2026-11-01T00:00:00Z"}`,
 	}
 	gateway.grant("init-code", deskUser)
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"init-code"}`+"\n", orgA().ID, teamA); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"init-code"}`+"\n", teamA); err != nil {
 		t.Fatalf("setup teamA: %v\n%s%s", err, out, stderr)
 	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, teamB); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), teamB); err != nil {
 		t.Fatalf("setup teamB: %v\n%s%s", err, out, stderr)
 	}
 
@@ -443,7 +445,7 @@ func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, teamA); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), teamA); err != nil {
 		t.Fatalf("recovery setup: %v\n%s%s", err, out, stderr)
 	}
 	recovered, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
@@ -505,7 +507,7 @@ func cloneTestApp() *App {
 	return &cp
 }
 
-func runDesktopSetupApp(app *App, stdin, orgID, teamID string) (string, string, error) {
+func runDesktopSetupApp(app *App, stdin, teamID string) (string, string, error) {
 	cmd := app.NewRootCommand()
 	var stdout, stderr bytes.Buffer
 	cmd.SetIn(strings.NewReader(stdin))
@@ -513,7 +515,7 @@ func runDesktopSetupApp(app *App, stdin, orgID, teamID string) (string, string, 
 	cmd.SetErr(&stderr)
 	cmd.SetArgs([]string{
 		"setup", "--desktop-grant", "-y", "--relay-service", "off",
-		"--org", orgID, "--project", teamID,
+		"--project", teamID,
 	})
 	err := cmd.Execute()
 	return stdout.String(), stderr.String(), err
@@ -523,7 +525,7 @@ func TestStaleAliceSetupCannotOverwriteBobRoutingState(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	teamA := projectsIn(orgA().ID)[0].ID
-	teamB := projectsIn(orgB().ID)[0].ID
+	teamB := projectsIn(orgA().ID)[1].ID
 	gateway.policyBodies = map[string]string{
 		teamA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 		teamB: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
@@ -548,12 +550,12 @@ func TestStaleAliceSetupCannotOverwriteBobRoutingState(t *testing.T) {
 	aliceApp := cloneTestApp()
 	aliceDone := make(chan error, 1)
 	go func() {
-		_, _, err := runDesktopSetupApp(aliceApp, identityLine(alice, orgA().ID)+`{"code":"alice-race"}`+"\n", orgA().ID, teamA)
+		_, _, err := runDesktopSetupApp(aliceApp, identityLine(alice, orgA().ID)+`{"code":"alice-race"}`+"\n", teamA)
 		aliceDone <- err
 	}()
 
 	<-aliceEntered
-	if out, stderr, err := desktopSetup(t, identityLine(bob, orgB().ID)+`{"code":"bob-race"}`+"\n", orgB().ID, teamB); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(bob, orgA().ID)+`{"code":"bob-race"}`+"\n", teamB); err != nil {
 		close(releaseAlice)
 		t.Fatalf("bob setup: %v\n%s%s", err, out, stderr)
 	}
@@ -583,7 +585,7 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 		teamA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 	}
 	gateway.grant("epoch-init", deskUser)
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"epoch-init"}`+"\n", orgA().ID, teamA); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"epoch-init"}`+"\n", teamA); err != nil {
 		t.Fatalf("initial setup: %v\n%s%s", err, out, stderr)
 	}
 	initial, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
@@ -604,7 +606,7 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 	app2 := cloneTestApp()
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := runDesktopSetupApp(app2, identityLine(deskUser, orgA().ID), orgA().ID, teamA)
+		_, _, err := runDesktopSetupApp(app2, identityLine(deskUser, orgA().ID), teamA)
 		done <- err
 	}()
 
@@ -636,82 +638,24 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 	}
 }
 
-func TestDesktopGrantRejectsPersonalOrganization(t *testing.T) {
+func TestDesktopGrantRequiresThePersonalOrganization(t *testing.T) {
 	gateway := grantSandbox(t)
-	pers := organization{ID: "33333333-3333-4333-8333-333333333333", Name: "Personal", Role: "owner", Type: "personal"}
-	gateway.orgs = []organization{orgA(), pers}
 	t.Setenv("TERMA_POLICY_STUB", "")
-	gateway.grant("pers-code", deskUser)
+	gateway.grant("shared-code", deskUser)
 
-	stdin := identityLine(deskUser, pers.ID) + `{"code":"pers-code"}` + "\n"
-	out, _, err := desktopSetup(t, stdin, pers.ID, "44444444-4444-4444-8444-444444444444")
+	stdin := identityLine(deskUser, orgB().ID) + `{"code":"shared-code"}` + "\n"
+	out, _, err := desktopSetup(t, stdin, projectsIn(orgB().ID)[0].ID)
 	if err == nil {
-		t.Fatalf("desktopSetup accepted personal org, output:\n%s", out)
+		t.Fatalf("desktopSetup accepted an organization that is not the personal one, output:\n%s", out)
 	}
 	if !strings.Contains(out, `"code":"`+auth.GrantBadInput+`"`) {
 		t.Fatalf("stdout = %q, want GrantBadInput JSON", out)
 	}
 	if _, lerr := auth.LoadIdentity(testApp.dir, config.DefaultProfile); !errors.Is(lerr, auth.ErrNotLoggedIn) {
-		t.Fatalf("rejected personal grant stored a sign-in: err=%v", lerr)
+		t.Fatalf("rejected grant stored a sign-in: err=%v", lerr)
 	}
 	if _, found, lerr := routing.Load(testApp.stateDir, config.DefaultProfile); lerr != nil || found {
-		t.Fatalf("rejected personal grant wrote routing.State: found=%v err=%v", found, lerr)
-	}
-}
-
-func TestSetupRecoveryAppliesOrgAccessLostToAllSiblings(t *testing.T) {
-	gateway := grantSandbox(t)
-	t.Setenv("TERMA_POLICY_STUB", "")
-	teamA1 := projectsIn(orgA().ID)[0].ID
-	teamA2 := projectsIn(orgA().ID)[1].ID
-	teamB := projectsIn(orgB().ID)[0].ID
-	gateway.policyBodies = map[string]string{
-		teamA1: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		teamA2: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/api"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		teamB:  `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/core"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-	}
-	gateway.grant("sib-init", deskUser)
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"sib-init"}`+"\n", orgA().ID, teamA1); err != nil {
-		t.Fatalf("setup teamA1: %v\n%s%s", err, out, stderr)
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, teamA2); err != nil {
-		t.Fatalf("setup teamA2: %v\n%s%s", err, out, stderr)
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, teamB); err != nil {
-		t.Fatalf("setup teamB: %v\n%s%s", err, out, stderr)
-	}
-
-	gateway.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
-		switch r.URL.Query().Get("project_id") {
-		case teamA1:
-			orgNotAccessible(w)
-			return true
-		case teamA2:
-			unavailable(w)
-			return true
-		}
-		return false
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, teamB); err != nil {
-		t.Fatalf("recovery setup teamB: %v\n%s%s", err, out, stderr)
-	}
-
-	after, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(after.Teams) != 3 {
-		t.Fatalf("after routing.Load: found=%v len=%d err=%v", found, len(after.Teams), err)
-	}
-	now := time.Now()
-	for _, tm := range after.Teams {
-		switch tm.TeamID {
-		case teamB:
-			if tm.StateAt(now) != routing.Active {
-				t.Fatalf("teamB state = %s, want Active", tm.StateAt(now))
-			}
-		case teamA1, teamA2:
-			if tm.StateAt(now) != routing.Refused || tm.LastError != routing.OrgAccessLost {
-				t.Fatalf("orgA sibling %s state=%s lastError=%q, want Refused / OrgAccessLost", tm.TeamID, tm.StateAt(now), tm.LastError)
-			}
-		}
+		t.Fatalf("rejected grant wrote routing.State: found=%v err=%v", found, lerr)
 	}
 }
 
@@ -765,7 +709,7 @@ func TestServerKeyTeamSwitchReplacesTheTeam(t *testing.T) {
 	sandboxMachine(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	teamA := projectsIn(orgA().ID)[0].ID
-	teamB := projectsIn(orgB().ID)[0].ID
+	teamB := projectsIn(orgA().ID)[1].ID
 	keyA := "ter" + "_srv_aaaa1111bbbb2222cccc3333"
 	keyB := "ter" + "_srv_dddd4444eeee5555ffff6666"
 	f.serverKeys = map[string]string{keyA: teamA, keyB: teamB}
@@ -793,25 +737,27 @@ func TestServerKeyTeamSwitchReplacesTheTeam(t *testing.T) {
 	}
 }
 
-func TestSetupTargetOrgAccessLostRefusesAllOrgSiblingsAndRecoversOthers(t *testing.T) {
+func TestSetupTargetOrgAccessLostRefusesEveryProjectOfTheWorkspace(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	teamA1 := projectsIn(orgA().ID)[0].ID
 	teamA2 := projectsIn(orgA().ID)[1].ID
-	teamB := projectsIn(orgB().ID)[0].ID
+	teamB := teamsPersonalTeam
+	gateway.projects = map[string][]project{orgA().ID: append(projectsIn(orgA().ID),
+		project{ID: teamB, Name: "Default", OrganizationID: orgA().ID, IsDefault: true})}
 	gateway.policyBodies = map[string]string{
 		teamA1: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 		teamA2: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/api"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 		teamB:  `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/core"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 	}
 	gateway.grant("target403-init", deskUser)
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"target403-init"}`+"\n", orgA().ID, teamA1); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"target403-init"}`+"\n", teamA1); err != nil {
 		t.Fatalf("setup teamA1: %v\n%s%s", err, out, stderr)
 	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, teamA2); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), teamA2); err != nil {
 		t.Fatalf("setup teamA2: %v\n%s%s", err, out, stderr)
 	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, teamB); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), teamB); err != nil {
 		t.Fatalf("setup teamB: %v\n%s%s", err, out, stderr)
 	}
 	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
@@ -841,7 +787,7 @@ func TestSetupTargetOrgAccessLostRefusesAllOrgSiblingsAndRecoversOthers(t *testi
 		}
 		return false
 	}
-	if _, _, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, teamA1); err == nil {
+	if _, _, err := desktopSetup(t, identityLine(deskUser, orgA().ID), teamA1); err == nil {
 		t.Fatal("setup targeting 403 ORG_NOT_ACCESSIBLE team succeeded, want error")
 	}
 
@@ -852,13 +798,9 @@ func TestSetupTargetOrgAccessLostRefusesAllOrgSiblingsAndRecoversOthers(t *testi
 	now := time.Now()
 	for _, tm := range after.Teams {
 		switch tm.TeamID {
-		case teamA1, teamA2:
+		case teamA1, teamA2, teamB:
 			if tm.StateAt(now) != routing.Refused || tm.LastError != routing.OrgAccessLost {
-				t.Fatalf("orgA team %s state=%s lastError=%q, want Refused/OrgAccessLost", tm.TeamID, tm.StateAt(now), tm.LastError)
-			}
-		case teamB:
-			if tm.SignInNeeded || tm.StateAt(now) != routing.Active {
-				t.Fatalf("orgB teamB SignInNeeded=%v state=%s, want false/Active", tm.SignInNeeded, tm.StateAt(now))
+				t.Fatalf("project %s state=%s lastError=%q, want Refused/OrgAccessLost", tm.TeamID, tm.StateAt(now), tm.LastError)
 			}
 		}
 	}
@@ -870,7 +812,7 @@ func TestConcurrentServerKeySetupRejectsStaleReplacement(t *testing.T) {
 	sandboxMachine(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	teamA := projectsIn(orgA().ID)[0].ID
-	teamB := projectsIn(orgB().ID)[0].ID
+	teamB := projectsIn(orgA().ID)[1].ID
 	keyA := "ter" + "_srv_1111aaaa2222bbbb3333cccc"
 	keyB := "ter" + "_srv_4444dddd5555eeee6666ffff"
 	f.serverKeys = map[string]string{keyA: teamA, keyB: teamB}
@@ -935,7 +877,7 @@ func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	teamA := projectsIn(orgA().ID)[0].ID
-	teamB := projectsIn(orgB().ID)[0].ID
+	teamB := projectsIn(orgA().ID)[1].ID
 	gateway.policyBodies = map[string]string{
 		teamA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 		teamB: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
@@ -945,7 +887,7 @@ func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 		bob   = "22222222-2222-4222-8222-bbbbbbbbbbbb"
 	)
 	gateway.grant("bob-first", bob)
-	if out, stderr, err := desktopSetup(t, identityLine(bob, orgB().ID)+`{"code":"bob-first"}`+"\n", orgB().ID, teamB); err != nil {
+	if out, stderr, err := desktopSetup(t, identityLine(bob, orgA().ID)+`{"code":"bob-first"}`+"\n", teamB); err != nil {
 		t.Fatalf("bob initial setup: %v\n%s%s", err, out, stderr)
 	}
 	bobState, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)

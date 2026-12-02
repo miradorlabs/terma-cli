@@ -28,6 +28,8 @@ var ErrAccountMismatch = errors.New("routing state belongs to another account")
 
 var ErrStaleGeneration = errors.New("routing state changed since it was read")
 
+var ErrRebuild = errors.New("routing state was written by an earlier terma and is rebuilt from the server before anything is sent")
+
 type Expect struct {
 	Account           string
 	StateID           string
@@ -73,6 +75,18 @@ func Load(stateDir, profile string) (State, bool, error) {
 	if err != nil {
 		return State{}, false, err
 	}
+	s, ok, err := load(path, profile)
+	if err == nil && ok && s.Rebuild() {
+		return State{}, false, fmt.Errorf("%s: %w", path, ErrRebuild)
+	}
+	return s, ok, err
+}
+
+func LoadForRebuild(stateDir, profile string) (State, bool, error) {
+	path, err := StatePath(stateDir, profile)
+	if err != nil {
+		return State{}, false, err
+	}
 	return load(path, profile)
 }
 
@@ -114,10 +128,13 @@ func Update(stateDir, profile string, expect Expect, change func(*State) error) 
 		if !ok {
 			return ErrNoState
 		}
+		if s.Rebuild() {
+			return ErrRebuild
+		}
 		if err := expect.check(s); err != nil {
 			return err
 		}
-		origGen, origConsent, origID := s.Generation, s.ConsentGeneration, s.StateID
+		origGen, origConsent, origID, origFormat := s.Generation, s.ConsentGeneration, s.StateID, s.Format
 		before, err := json.Marshal(s)
 		if err != nil {
 			return err
@@ -126,8 +143,8 @@ func Update(stateDir, profile string, expect Expect, change func(*State) error) 
 		if err := change(&s); err != nil {
 			return err
 		}
-		if s.Profile != profile || s.Account != expect.Account || s.StateID != origID || s.Generation != origGen || s.ConsentGeneration != origConsent {
-			return errors.New("routing update may not change profile, account, state_id, generation, or consent_generation")
+		if s.Profile != profile || s.Account != expect.Account || s.StateID != origID || s.Generation != origGen || s.ConsentGeneration != origConsent || s.Format != origFormat {
+			return errors.New("routing update may not change profile, account, state_id, format, generation, or consent_generation")
 		}
 		if err := s.check(); err != nil {
 			return err
@@ -238,12 +255,13 @@ func writeFresh(path, profile, account string, nextGen, nextConsent int64, chang
 	if err := change(&s); err != nil {
 		return err
 	}
-	if s.Profile != profile || s.Account != account || s.StateID != stateID || s.Generation != 0 || s.ConsentGeneration != 0 {
-		return errors.New("routing write may not change profile, account, state_id, generation, or consent_generation")
+	if s.Profile != profile || s.Account != account || s.StateID != stateID || s.Format != 0 || s.Generation != 0 || s.ConsentGeneration != 0 {
+		return errors.New("routing write may not change profile, account, state_id, format, generation, or consent_generation")
 	}
 	if err := s.check(); err != nil {
 		return err
 	}
+	s.Format = Format
 	s.Generation = nextGen
 	s.ConsentGeneration = nextConsent
 	return writeAtomic(path, s, out)

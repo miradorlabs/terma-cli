@@ -22,6 +22,9 @@ func (app *App) verifyActiveLane(account string) error {
 
 func (app *App) checkSetupBaseline(profile, account string, b setupBaseline, singleTeamOnly bool) error {
 	existing, found, loadErr := routing.Load(app.stateDir, profile)
+	if errors.Is(loadErr, routing.ErrRebuild) && b.expectPrev != nil {
+		return nil
+	}
 	if loadErr != nil {
 		if b.loadErr != nil {
 			return nil
@@ -70,6 +73,12 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 		}
 		existing, found, loadErr := routing.Load(app.stateDir, profile)
 		switch {
+		case errors.Is(loadErr, routing.ErrRebuild):
+			if b.expectPrev == nil {
+				return routing.State{}, false, loadErr
+			}
+			st, err := routing.Replace(app.stateDir, profile, b.expectPrev, account, applyFresh)
+			return st, b.state.Account != account, err
 		case loadErr != nil:
 			if b.loadErr == nil {
 				return routing.State{}, false, loadErr

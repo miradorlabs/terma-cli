@@ -33,11 +33,11 @@ func (app *App) newProjectsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "projects",
 		Short: "Choose which projects this machine sends telemetry to",
-		Long: `Summarize the organizations and projects your sign-in belongs to, and choose which
-ones this machine sends telemetry to; --json lists each one by name. Each project's policy
-decides which repositories it collects. Where two projects' policies list the same
-repository, the most recently updated policy collects it; Personal collects what no
-ticked project does.`,
+		Long: `Summarize your projects, and choose which ones this machine sends telemetry to;
+--json lists each one by name. Each project's policy decides which repositories it
+collects. Where two projects' policies list the same repository, the most recently
+updated policy collects it. Your default project collects every session no other
+ticked project does, including sessions outside git.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runTeams(cmd, f) },
 	}
@@ -124,38 +124,33 @@ func loadRoutingState(stateDir, profile string) (routing.State, error) {
 }
 
 func renderTeams(w io.Writer, v teamsView) {
-	names := teamNames{Teams: map[string]string{}, Orgs: map[string]string{}}
-	for _, o := range v.Organizations {
-		names.Orgs[o.ID] = orgTitle(o)
-		for _, t := range o.Teams {
-			names.Teams[t.ID] = cmp.Or(t.Name, t.ID)
-		}
+	names := teamNames{Teams: map[string]string{}}
+	for _, t := range v.Projects {
+		names.Teams[t.ID] = cmp.Or(t.Name, t.ID)
 	}
 	u := newSetupUI(w, false)
-	var dests []orgTeam
+	var dests []string
 	now := time.Now()
 	for _, t := range v.state.Teams {
 		if t.StateAt(now) == routing.Refused {
 			continue
 		}
-		dests = append(dests, orgTeam{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Teams[t.TeamID], t.TeamID), t.Personal})
+		dests = append(dests, teamLabel(names, t))
 	}
 	if len(dests) == 0 {
 		u.Warn("Sending to", "Nowhere. Nothing is sent.")
 	} else {
 		u.Summary("Sending to", sendingTo(dests))
 	}
-	for _, o := range v.Organizations {
-		for _, t := range o.Teams {
-			if t.Selected {
-				if label, action := teamAttention(t); label != "" {
-					u.Warn(label, teamLabel(names, routing.Team{TeamID: t.ID, OrganizationID: o.ID, Personal: o.Type == "personal"})+". "+action)
-				}
+	for _, t := range v.Projects {
+		if t.Selected {
+			if label, action := teamAttention(t); label != "" {
+				u.Warn(label, teamLabel(names, routing.Team{TeamID: t.ID, Personal: t.Default})+". "+action)
 			}
 		}
 	}
 	if v.Unlisted != "" {
-		u.Caution("Note", "Your organizations could not be listed.")
+		u.Caution("Note", "Your projects could not be listed.")
 	}
 	for _, warn := range v.Warnings {
 		u.Caution("Note", warn)
@@ -191,8 +186,6 @@ func teamAttention(t teamRow) (label, action string) {
 	}
 	return "", ""
 }
-
-func orgTitle(o orgRow) string { return cmp.Or(o.Name, o.ID) }
 
 func teamStateNote(t teamRow) string {
 	switch {

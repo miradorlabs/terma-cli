@@ -104,8 +104,8 @@ func (r *Router) Route(loc Location, now time.Time) Decision {
 		}
 		loc.Narrow = true
 	}
-	if !loc.Narrow && r.s.unknownToPersonal(now) {
-		return Decision{Outcome: Send, EnrollmentID: r.s.Teams[0].EnrollmentID, Reason: ReasonUnknownToPersonal}
+	if p, ok := r.s.unknownTarget(); ok && !loc.Narrow && p.StateAt(now) == Active {
+		return Decision{Outcome: Send, EnrollmentID: p.EnrollmentID, Reason: ReasonUnknownToPersonal}
 	}
 	return Decision{Outcome: Hold, Reason: ReasonUnknown}
 }
@@ -146,11 +146,11 @@ func newer(a, b config.Policy) bool {
 }
 
 func (r *Router) personal(repo string, now time.Time) Decision {
-	last := len(r.s.Teams) - 1
-	if last < 0 || !r.s.Teams[last].Personal {
+	p, ok := r.s.defaultTeam()
+	if !ok {
 		return Decision{Outcome: Drop, Reason: ReasonNoMatch}
 	}
-	p := r.s.Teams[last]
+	last := len(r.s.Teams) - 1
 	d := Decision{Outcome: Send, EnrollmentID: p.EnrollmentID, Reason: ReasonPersonal}
 	if !p.collectsEverything() {
 		e, ok := r.match(last, repo)
@@ -167,10 +167,22 @@ func (r *Router) personal(repo string, now time.Time) Decision {
 
 func UnknownToPersonal(s State, now time.Time) bool { return s.unknownToPersonal(now) }
 
-func (s State) unknownToPersonalEligible() bool {
-	return len(s.Teams) == 1 && s.Teams[0].collectsEverything()
+func (s State) defaultTeam() (Team, bool) {
+	last := len(s.Teams) - 1
+	if last < 0 || !s.Teams[last].Personal {
+		return Team{}, false
+	}
+	return s.Teams[last], true
+}
+
+func DefaultTeam(s State) (Team, bool) { return s.defaultTeam() }
+
+func (s State) unknownTarget() (Team, bool) {
+	p, ok := s.defaultTeam()
+	return p, ok && p.collectsEverything()
 }
 
 func (s State) unknownToPersonal(now time.Time) bool {
-	return s.unknownToPersonalEligible() && s.Teams[0].StateAt(now) == Active
+	p, ok := s.unknownTarget()
+	return ok && p.StateAt(now) == Active
 }

@@ -5,12 +5,10 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/policy"
 	"github.com/miradorlabs/terma-cli/internal/relay"
@@ -55,9 +53,8 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 	baseline := app.loadSetupBaseline(cfg.ProfileName, account)
 	if disc != nil {
 		baseline = disc.baseline
-		if org == nil && len(disc.orgs) == 1 {
-			o := disc.orgs[0]
-			org = &o
+		if org == nil {
+			org = &disc.org
 		}
 	}
 	target, teamName, err := app.fetchSetupTarget(cmd, cfg, org, account, f.desktopGrant)
@@ -87,9 +84,6 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 		return config.Policy{}, "", err
 	}
 	primary := committedPrimary(committed, target)
-	if primary.Personal {
-		teamName = personalLabel
-	}
 	if err := app.persistCommittedPolicies(committed); err != nil {
 		return config.Policy{}, "", err
 	}
@@ -158,10 +152,7 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 		}
 	}
 	primary := committedPrimary(committed, primaryDisc.team)
-	if primary.Personal {
-		primaryDisc.teamName = personalLabel
-	}
-	if err := app.recordSetupTeam(cfg, account, primary.OrganizationID, primaryDisc.orgName, primary.TeamID, primaryDisc.teamName); err != nil {
+	if err := app.recordSetupTeam(cfg, account, primary.OrganizationID, disc.org.Name, primary.TeamID, primaryDisc.teamName); err != nil {
 		return config.Policy{}, "", err
 	}
 	if accountSwitched || cfg.Policy.OrganizationID != primary.OrganizationID || cfg.Policy.AuthURL != primary.AuthURL {
@@ -170,10 +161,10 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 		}
 	}
 
-	if len(committed.Teams) == 1 && len(disc.orgs) == 1 {
+	if len(committed.Teams) == 1 {
 		ui.policyFetched(primaryDisc.teamName, primary.Policy)
 	} else {
-		ui.teamsConfigured(disc.orgs, committed, disc.names)
+		ui.teamsConfigured(committed, disc.names)
 	}
 	for _, w := range disc.warnings {
 		ui.Caution("Projects", w)
@@ -193,7 +184,7 @@ func (app *App) gateRoutingActivation() error {
 }
 
 func (app *App) loadSetupBaseline(profile, account string) setupBaseline {
-	st, found, err := routing.Load(app.stateDir, profile)
+	st, found, err := routing.LoadForRebuild(app.stateDir, profile)
 	b := setupBaseline{found: found, loadErr: err}
 	if found && err == nil {
 		b.state = st
@@ -205,12 +196,9 @@ func (app *App) loadSetupBaseline(profile, account string) setupBaseline {
 
 func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *organization, account string, desktopGrant bool) (routing.Team, string, error) {
 	ctx := cmd.Context()
-	personal := org != nil && strings.EqualFold(org.Type, "personal")
-	if desktopGrant && personal {
-		return routing.Team{}, "", &auth.GrantError{
-			Code:    auth.GrantBadInput,
-			Message: "Personal cannot be enabled via --desktop-grant; run `terma setup` interactively",
-		}
+	orgID := cfg.OrganizationID
+	if org != nil {
+		orgID = org.ID
 	}
 	if config.PolicyStub() != "" {
 		pol, err := app.policies().Fetch(ctx, cfg)
@@ -218,15 +206,11 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 			return routing.Team{}, "", err
 		}
 		teamID := cmp.Or(cfg.ProjectID, cfg.Team, pol.TeamID, pol.DefaultProjectID, "stub")
-		orgID := cmp.Or(cfg.OrganizationID, pol.OrganizationID, "org_stub")
+		orgID = cmp.Or(orgID, pol.OrganizationID, "org_stub")
 		authURL := cmp.Or(cfg.AuthURL, pol.AuthURL)
+		personal := pol.Default || pol.Global() && !desktopGrant
 		if pol.Global() && !personal {
-			if desktopGrant {
-				pol.Mode, pol.Repositories = config.ModeRepo, nil
-			} else {
-				personal = true
-				orgID = "org_personal_stub"
-			}
+			pol.Mode, pol.Repositories = config.ModeRepo, nil
 		}
 		pol.TeamID, pol.OrganizationID, pol.AuthURL = teamID, orgID, authURL
 		return routing.Team{
@@ -237,21 +221,22 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 			Policy:         pol,
 		}, "", nil
 	}
+	cfg.OrganizationID = orgID
 	teamName, err := app.selectPolicyTeam(cmd, cfg, false)
 	if err != nil {
 		return routing.Team{}, "", err
 	}
 	target := routing.Team{
-		OrganizationID: cfg.OrganizationID,
+		OrganizationID: orgID,
 		AuthURL:        cfg.AuthURL,
 		TeamID:         cfg.ProjectID,
-		Personal:       personal,
 	}
 	pol, err := app.policies().FetchTeam(ctx, cfg, account, target)
 	if err != nil {
 		return target, teamName, err
 	}
-	if !personal && pol.Global() {
+	target.Personal = pol.Default
+	if !target.Personal && pol.Global() {
 		pol.Mode, pol.Repositories = config.ModeRepo, nil
 	}
 	target.Policy = pol

@@ -204,20 +204,63 @@ func TestNewestPolicyWins(t *testing.T) {
 	})
 }
 
-func TestUnknownGoesToPersonalOnlyWhenNothingElseCouldClaimIt(t *testing.T) {
+func TestUnknownAndOutsideGitGoToTheDefaultProject(t *testing.T) {
 	t.Parallel()
-	unknown := Location{Kind: Unknown}
-	expect(t, fixture(t), unknown, Hold, "")
-
-	alone := &State{Profile: "default"}
-	if _, err := alone.Select(personal()); err != nil {
-		t.Fatal(err)
+	unknown, outside := Location{Kind: Unknown}, Location{Kind: OutsideGit}
+	several := fixture(t)
+	expect(t, several, unknown, Send, "personal")
+	expect(t, several, outside, Send, "personal")
+	expect(t, several, repo("github.com/nobody/lists-this"), Send, "personal")
+	expect(t, several, Location{Kind: Unknown, Narrow: true}, Hold, "")
+	if d := NewRouter(*several).Route(unknown, now); d.Reason != ReasonUnknownToPersonal {
+		t.Fatalf("unknown location reason = %s, want %s", d.Reason, ReasonUnknownToPersonal)
 	}
-	expect(t, alone, unknown, Send, "personal")
-	expect(t, alone, Location{Kind: Unknown, Narrow: true}, Hold, "")
 
-	alone.Teams[0].SignInNeeded = true
-	expect(t, alone, unknown, Hold, "")
+	defaultFirst := fixture(t, personal(), team("acme", "acme-platform", "github.com/acme/*"), team("clientco", "clientco-contractors", "github.com/clientco/app"))
+	if !defaultFirst.Teams[len(defaultFirst.Teams)-1].Personal {
+		t.Fatalf("the default project must stay last: %+v", defaultFirst.Teams)
+	}
+	expect(t, defaultFirst, unknown, Send, "personal")
+	expect(t, defaultFirst, repo("github.com/acme/api"), Send, "acme-platform")
+
+	alone := fixture(t, personal())
+	expect(t, alone, unknown, Send, "personal")
+	expect(t, alone, outside, Send, "personal")
+}
+
+func TestUnknownIsHeldWhenTheDefaultProjectIsUnavailable(t *testing.T) {
+	t.Parallel()
+	unknown, outside := Location{Kind: Unknown}, Location{Kind: OutsideGit}
+	for name, block := range map[string]func(*Team){
+		"expired":        func(t *Team) { t.Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour) },
+		"sign_in_needed": func(t *Team) { t.SignInNeeded = true },
+		"suspended":      func(t *Team) { t.Refusals = 1 },
+		"refused":        func(t *Team) { t.Refusals = 2 },
+	} {
+		s := fixture(t)
+		block(&s.Teams[len(s.Teams)-1])
+		for _, loc := range []Location{unknown, outside} {
+			d := NewRouter(*s).Route(loc, now)
+			if d.Outcome != Hold {
+				t.Errorf("%s/%s: outcome %s, want hold", name, loc.Kind, d.Outcome)
+			}
+			if d.EnrollmentID != "" && d.EnrollmentID != s.Teams[len(s.Teams)-1].EnrollmentID {
+				t.Errorf("%s/%s: held for %s, not the default project", name, loc.Kind, s.team(d.EnrollmentID).TeamID)
+			}
+		}
+		expect(t, s, repo("github.com/acme/api"), Send, "acme-platform")
+	}
+
+	noDefault := fixture(t, team("acme", "acme-platform", "github.com/acme/*"), team("clientco", "clientco-contractors", "github.com/clientco/app"))
+	expect(t, noDefault, unknown, Hold, "")
+	expect(t, noDefault, outside, Drop, "")
+
+	listing := fixture(t, team("acme", "acme-platform", "github.com/acme/*"), personal("github.com/me/*"))
+	expect(t, listing, unknown, Hold, "")
+	expect(t, listing, outside, Drop, "")
+	if UnknownToPersonal(*listing, now) {
+		t.Fatal("a default project that lists repositories cannot take an unknown location")
+	}
 }
 
 func TestOverlaps(t *testing.T) {

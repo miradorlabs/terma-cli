@@ -28,8 +28,8 @@ func (r *Router) Recheck(d Destination, now time.Time) (Verdict, Decision) {
 		return Discard, Decision{Outcome: Hold, EnrollmentID: d.EnrollmentID, Reason: ReasonBlocked, Blocked: st}
 	}
 	got := r.Route(d.Location, now)
-	if got.Outcome == Hold && got.Reason == ReasonUnknown && !d.Location.Narrow &&
-		r.s.unknownToPersonalEligible() && r.s.Teams[0].EnrollmentID == d.EnrollmentID {
+	if p, ok := r.s.unknownTarget(); ok && got.Outcome == Hold && got.Reason == ReasonUnknown && !d.Location.Narrow &&
+		p.EnrollmentID == d.EnrollmentID {
 		got = Decision{Outcome: Hold, EnrollmentID: d.EnrollmentID, Reason: ReasonBlocked, Blocked: st}
 	}
 	switch {

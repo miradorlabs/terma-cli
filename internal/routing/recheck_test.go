@@ -108,8 +108,18 @@ func TestRecheckPersonalUnknownAndOutsideGit(t *testing.T) {
 	s2, id2 := onlyPersonal()
 	_, err := s2.Select(team("acme", "acme-platform", "github.com/acme/*"))
 	must(t, err)
-	if v, _ := NewRouter(*s2).Recheck(Destination{EnrollmentID: id2, Location: Location{Kind: Unknown}}, now); v != Discard {
-		t.Fatalf("unknown after second team ticked: got %s, want drop", v)
+	if v, _ := NewRouter(*s2).Recheck(Destination{EnrollmentID: id2, Location: Location{Kind: Unknown}}, now); v != SendNow {
+		t.Fatalf("unknown after second project ticked: got %s, want send to the default project", v)
+	}
+	s2.Teams[len(s2.Teams)-1].SignInNeeded = true
+	for _, loc := range []Location{{Kind: Unknown}, {Kind: OutsideGit}} {
+		if v, d := NewRouter(*s2).Recheck(Destination{EnrollmentID: id2, Location: loc}, now); v != Wait || d.EnrollmentID != id2 {
+			t.Fatalf("%s with the default project blocked among several: got %s for %s, want wait for the default project", loc.Kind, v, d.EnrollmentID)
+		}
+	}
+	other := enrollment(t, s2, "acme-platform")
+	if v, _ := NewRouter(*s2).Recheck(Destination{EnrollmentID: other, Location: Location{Kind: Unknown}}, now); v != Discard {
+		t.Fatalf("an unknown location queued for another project: got %s, want drop", v)
 	}
 	sNarrow, idNarrow := onlyPersonal()
 	sNarrow.Teams[0].SignInNeeded = true

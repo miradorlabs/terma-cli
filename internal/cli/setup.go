@@ -24,7 +24,6 @@ import (
 
 type setupFlags struct {
 	harnesses       string
-	org             string
 	noBrowser       bool
 	assumeYes       bool
 	relayService    string
@@ -41,16 +40,16 @@ func (app *App) newSetupCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "setup",
 		Aliases: []string{"login"},
-		Short:   "Sign in, load your organizations and projects, choose coding agents, and write hooks",
+		Short:   "Sign in, load your projects, choose coding agents, and write hooks",
 		Long: `Gets this machine ready to use terma, once per developer:
 
   1. Signs you in (a browser handoff; --no-browser prints the URL instead).
-  2. Fetches your organizations, projects, and collection policies, and asks which of
-     your organizations' projects to send to (--org or --project narrows setup to one).
-     With only a personal organization, there is nothing to ask.
+  2. Fetches your projects and their collection policies, and asks which projects
+     to send to (--project narrows setup to one). Your default project collects
+     every session no other project lists, including sessions outside git.
   3. Records which coding agents you work with.
   4. Activates your projects, and tells you of any policy conflict: where two
-     organizations' policies list the same repository, the most recently updated
+     projects' policies list the same repository, the most recently updated
      policy collects it.
   5. Points those agents' telemetry at terma's local relay, and runs the relay in
      the background (--relay-service off: started on demand instead).
@@ -61,20 +60,19 @@ func (app *App) newSetupCommand() *cobra.Command {
      .git/hooks, chaining to any hook already there. Nothing is written into a
      repository's working tree or committed files.
 
-Run it again any time: it reuses a working sign-in, refreshes your organizations and
-projects, offers the projects ticked before, and --relay-addr moves the relay
+Run it again any time: it reuses a working sign-in, refreshes your projects, offers
+the projects ticked before, and --relay-addr moves the relay
 off a port another program holds.
 
 With TERMA_API_KEY set to a project server key (Ingest permission), setup signs in with
-the key instead, with no browser: it sets up the key's own project, so --org and --project
-take only that organization's and project's ids. Nothing else needs TERMA_API_KEY
+the key instead, with no browser: it sets up the key's own project, so --project takes
+only that project's id. Nothing else needs TERMA_API_KEY
 afterwards, but setup itself does: run it again with the key set, or with a new key to
 rotate it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runSetup(cmd, f) },
 	}
 	cmd.Flags().StringVar(&f.harnesses, "harness", "", "comma-separated agents to record ("+strings.Join(app.availableAgentNames(), ", ")+"); default: a picker with the detected agents ticked")
-	cmd.Flags().StringVar(&f.org, "org", "", "limit setup to one organization, by name or id (default: all of your organizations)")
 	cmd.Flags().BoolVar(&f.noBrowser, "no-browser", false, "print the sign-in URL instead of opening a browser")
 	cmd.Flags().BoolVarP(&f.assumeYes, "yes", "y", false, "skip the browser prompt and agent picker; record the agents detected on this machine")
 	cmd.Flags().StringVar(&f.relayService, "relay-service", "", "run the local relay as a background service: on or off (default: on, or your last choice)")
@@ -83,7 +81,7 @@ rotate it.`,
 	cmd.Flags().BoolVar(&f.insecureStorage, "insecure-storage", false, "save credentials in plain text instead of the system keychain")
 	cmd.Flags().StringVar(&f.managedConfig, "managed-config", "", "write the machine-wide hooks as managed configuration into this directory, for your organization to deploy, and exit")
 	cmd.Flags().StringVar(&f.managedTerma, "managed-terma", "$HOME/.local/bin/terma", "with --managed-config: where terma is installed on the machines")
-	cmd.Flags().BoolVar(&f.desktopGrant, "desktop-grant", false, "sign in with a code Terma Desktop writes on stdin (with -y, --org and --project ids)")
+	cmd.Flags().BoolVar(&f.desktopGrant, "desktop-grant", false, "sign in with a code Terma Desktop writes on stdin (with -y and --project's id)")
 	_ = cmd.Flags().MarkHidden("desktop-grant")
 	return cmd
 }
@@ -154,16 +152,16 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		SignIn: func(ctx context.Context, cfg *config.Config) (*config.Config, error) {
 			var err error
 			if f.desktopGrant {
-				cfg, chosenOrg, err = app.signInWithGrant(cmd, cfg, parseOrgRef(f.org).ID)
+				cfg, chosenOrg, err = app.signInWithGrant(cmd, cfg)
 			} else {
-				opts := signInOptions{org: parseOrgRef(f.org), noBrowser: f.noBrowser, pauseBeforeBrowser: !f.assumeYes}
+				opts := signInOptions{noBrowser: f.noBrowser, pauseBeforeBrowser: !f.assumeYes}
 				var cred *auth.Credential
 				cred, err = app.signIn(cmd, cfg, opts)
 				if err == nil {
 					cfg, err = app.loadConfig()
 				}
 				if err == nil {
-					disc, err = app.discoverSetup(ctx, cmd, cfg, cred, opts.org, cfg.ProjectID)
+					disc, err = app.discoverSetup(ctx, cmd, cfg, cred, cfg.ProjectID)
 				}
 				if err == nil {
 					cfg, err = app.loadConfig()
@@ -171,7 +169,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			}
 			if err == nil {
 				fmt.Fprintln(out)
-				ui.Summary("Signed in", signedInSummary(cfg, disc))
+				ui.Summary("Signed in", signedInAs(cfg))
 				reportCredentialStore(ui, cfg, f.insecureStorage)
 				app.settleSecrets(ui, cfg, f.insecureStorage)
 			} else {
@@ -256,7 +254,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 	}
 	if cfg.APIKey != "" {
-		app.useServerKey(&steps, ui, parseOrgRef(f.org), &team, f.insecureStorage)
+		app.useServerKey(&steps, ui, &team, f.insecureStorage)
 	}
 	res, err := setup.Run(cmd.Context(), cfg, steps)
 	sp.Stop()

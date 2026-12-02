@@ -65,12 +65,13 @@ type policyResponse struct {
 	} `json:"policy"`
 	Revision  int64     `json:"revision"`
 	UpdatedAt time.Time `json:"updated_at"`
+	IsDefault bool      `json:"is_default"`
 }
 
 func (r policyResponse) collectionPolicy() (config.Policy, error) {
 	if r.Policy == nil {
 		p := config.DefaultPolicy()
-		p.Unset = true
+		p.Unset, p.Default = true, r.IsDefault
 		p.FetchedAt = time.Now().UTC()
 		return p, nil
 	}
@@ -88,7 +89,7 @@ func (r policyResponse) collectionPolicy() (config.Policy, error) {
 	}
 	p := config.Policy{Mode: config.ModeRepo, IncludePrompts: !*c.ExcludePrompts,
 		IncludeToolContent: !*c.ExcludeToolContent, GitHooks: t.GitHooks != nil && *t.GitHooks,
-		Revision: r.Revision, UpdatedAt: r.UpdatedAt, FetchedAt: time.Now().UTC(), Wildcards: major == "2"}
+		Revision: r.Revision, UpdatedAt: r.UpdatedAt, FetchedAt: time.Now().UTC(), Wildcards: major == "2", Default: r.IsDefault}
 	if t.Global != nil {
 		p.Mode = config.ModeGlobal
 	} else {

@@ -11,29 +11,29 @@ import (
 )
 
 type tick struct {
-	team                          routing.Team
-	orgName, teamName, enrollment string
-	notes                         []string
+	team                 routing.Team
+	teamName, enrollment string
+	notes                []string
 }
 
-func prepareTick(ctx context.Context, client *api.Client, authURL string, o orgRow, t teamRow) (*tick, error) {
-	personal := o.Type == "personal"
-	pol, err := fetchTeamPolicy(ctx, client, authURL, o.ID, t.ID)
+func prepareTick(ctx context.Context, client *api.Client, authURL, orgID string, t teamRow) (*tick, error) {
+	pol, err := fetchTeamPolicy(ctx, client, authURL, orgID, t.ID)
 	switch {
 	case teamNotFound(err):
-		return nil, fmt.Errorf("project %s is no longer in %s", cmp.Or(t.Name, t.ID), orgTitle(o))
+		return nil, fmt.Errorf("project %s is no longer one of your projects", cmp.Or(t.Name, t.ID))
 	case orgNotAccessibleErr(err):
-		return nil, fmt.Errorf("you no longer have access to %s, so %s cannot be ticked", orgTitle(o), cmp.Or(t.Name, t.ID))
+		return nil, fmt.Errorf("%s, so %s cannot be ticked", orgInaccessibleNote, cmp.Or(t.Name, t.ID))
 	case err != nil:
 		return nil, fmt.Errorf("fetch %s's policy: %w", cmp.Or(t.Name, t.ID), err)
 	}
-	tk := &tick{orgName: o.Name, teamName: cmp.Or(t.Name, t.ID)}
+	personal := t.Default || pol.Default
+	tk := &tick{teamName: cmp.Or(t.Name, t.ID)}
 	if pol.Global() && !personal {
 		pol.Mode, pol.Repositories = config.ModeRepo, nil
 	}
 	if !pol.Global() && len(pol.Repositories) == 0 {
-		tk.notes = append(tk.notes, tk.teamName+" collects nothing until an admin chooses its repositories")
+		tk.notes = append(tk.notes, tk.teamName+" collects nothing until repositories are chosen for it")
 	}
-	tk.team = routing.Team{OrganizationID: o.ID, AuthURL: authURL, TeamID: t.ID, Personal: personal, Policy: pol}
+	tk.team = routing.Team{OrganizationID: orgID, AuthURL: authURL, TeamID: t.ID, Personal: personal, Policy: pol}
 	return tk, nil
 }

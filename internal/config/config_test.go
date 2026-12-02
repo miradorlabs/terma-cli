@@ -289,20 +289,6 @@ func TestLoad_EndpointPrecedence(t *testing.T) {
 	})
 }
 
-func TestProfileSelectOrganization(t *testing.T) {
-	t.Parallel()
-	p := &Profile{OrganizationID: "org-a", OrganizationName: "Acme", Team: "t1", TeamName: "Acme Web"}
-	p.SelectOrganization("org-b", "")
-	if p.OrganizationID != "org-b" || p.OrganizationName != "" || p.Team != "" || p.TeamName != "" {
-		t.Fatalf("organization switch retained the previous name: %+v", p)
-	}
-	p.SelectOrganization("org-b", "Beta")
-	p.SelectOrganization("org-b", "")
-	if p.OrganizationName != "Beta" {
-		t.Fatalf("organization name not preserved: %+v", p)
-	}
-}
-
 func TestUpdateProfileConcurrentChoices(t *testing.T) {
 	t.Parallel()
 	dir := seedConfig(t, nil)

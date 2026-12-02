@@ -22,13 +22,6 @@ var projectKind = matchKind[project]{
 	name:  func(p project) string { return p.Name },
 }
 
-var organizationKind = matchKind[organization]{
-	noun:  "organization",
-	title: "Select an organization:",
-	id:    func(o organization) string { return o.ID },
-	name:  func(o organization) string { return o.Name },
-}
-
 func (k matchKind[T]) labels(items []T) map[string]string {
 	counts := map[string]int{}
 	for _, item := range items {

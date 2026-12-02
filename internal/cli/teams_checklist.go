@@ -12,65 +12,40 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/prompt"
 )
 
-type checklistSlot struct{ org, team int }
-
 func pickerDetail(description, note string) string {
 	return strings.TrimSpace(strings.Join(strings.Fields(description), " ") + note)
 }
 
-const personalLabel = "Personal"
-
-const (
-	personalHeading = "You"
-	personalDetail  = "Your own workspace."
-)
+const defaultDetail = "Collects every session no other project lists, including sessions outside git."
 
 const teamPickerTitle = "Where do you want to send your session data?"
 
-func teamsForm(v teamsView) (*prompt.Form, []checklistSlot) {
+func teamsForm(v teamsView) (*prompt.Form, []int) {
 	form := &prompt.Form{Title: teamPickerTitle}
-	var slots []checklistSlot
-	solo := func(o orgRow) bool { return o.Type == "personal" && len(o.Teams) == 1 }
-	order := make([]int, 0, len(v.Organizations))
-	for i, o := range v.Organizations {
-		if solo(o) {
-			order = append(order, i)
-		}
+	var slots []int
+	if len(v.Projects) == 0 && v.Unlisted != "" {
+		form.Items = append(form.Items, prompt.Item{Label: "(no projects listed)", Kind: prompt.Check, Disabled: true, Reason: v.Unlisted})
+		return form, []int{-1}
 	}
-	for i, o := range v.Organizations {
-		if !solo(o) {
-			order = append(order, i)
+	for j, t := range v.Projects {
+		item := prompt.Item{Label: cmp.Or(t.Name, t.ID), Detail: pickerDetail(t.Description, teamStateNote(t)), Kind: prompt.Check, Selected: t.Selected}
+		if t.Default {
+			item.Detail = pickerDetail(cmp.Or(t.Description, defaultDetail), teamStateNote(t))
 		}
-	}
-	for _, i := range order {
-		o := v.Organizations[i]
-		heading := orgTitle(o)
-		if len(o.Teams) == 0 && o.Note != "" {
-			form.Items = append(form.Items, prompt.Item{Label: "(no projects listed)", Kind: prompt.Check, Disabled: true, Reason: o.Note, Heading: heading})
-			slots = append(slots, checklistSlot{-1, -1})
-			continue
+		if t.Unreadable != "" && !t.Selected {
+			item.Disabled, item.Reason = true, t.Unreadable
 		}
-		for j, t := range o.Teams {
-			item := prompt.Item{Label: cmp.Or(t.Name, t.ID), Detail: pickerDetail(t.Description, teamStateNote(t)), Kind: prompt.Check, Selected: t.Selected, Heading: heading}
-			if solo(o) {
-				item.Label, item.Heading = personalLabel, personalHeading
-				item.Detail = pickerDetail(cmp.Or(t.Description, personalDetail), teamStateNote(t))
-			}
-			if (t.Unreadable != "" || o.Inaccessible) && !t.Selected {
-				item.Disabled, item.Reason = true, cmp.Or(t.Unreadable, o.Note)
-			}
-			form.Items, slots, heading = append(form.Items, item), append(slots, checklistSlot{i, j}), ""
-		}
+		form.Items, slots = append(form.Items, item), append(slots, j)
 	}
 	return form, slots
 }
 
-func checklistDiff(v teamsView, slots []checklistSlot, result []prompt.Item, base teamsFlags) teamsFlags {
-	for k, s := range slots {
-		if s.org < 0 || k >= len(result) {
+func checklistDiff(v teamsView, slots []int, result []prompt.Item, base teamsFlags) teamsFlags {
+	for k, j := range slots {
+		if j < 0 || k >= len(result) {
 			continue
 		}
-		switch t := v.Organizations[s.org].Teams[s.team]; {
+		switch t := v.Projects[j]; {
 		case result[k].Selected && !t.Selected:
 			base.selects = append(base.selects, t.ID)
 		case !result[k].Selected && t.Selected:

@@ -22,13 +22,20 @@ func ValidAccount(a string) bool {
 	return len(a) == accountKeyLen && strings.Trim(a, "0123456789abcdef") == ""
 }
 
+const Format = 2
+
 type State struct {
+	Format            int    `json:"format,omitempty"`
 	StateID           string `json:"state_id,omitempty"`
 	Generation        int64  `json:"generation"`
 	ConsentGeneration int64  `json:"consent_generation,omitempty"`
 	Profile           string `json:"profile"`
 	Account           string `json:"account"`
 	Teams             []Team `json:"teams"`
+}
+
+func (s State) Rebuild() bool {
+	return s.Account != sendas.NoPersonLane && s.Format < Format
 }
 
 func (s State) Expect() Expect {

@@ -33,9 +33,9 @@ func TestConflictLineNamesTeamsSharingALabel(t *testing.T) {
 		return routing.Team{EnrollmentID: id, OrganizationID: org, TeamID: id,
 			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/api"}}}
 	}
-	names := teamNames{Orgs: map[string]string{"acme": "Acme"}, Teams: map[string]string{"t1": "Engineering", "t2": "Engineering"}}
+	names := teamNames{Teams: map[string]string{"t1": "Engineering", "t2": "Engineering"}}
 	st := routing.State{Teams: []routing.Team{team("t1", "acme"), team("t2", "acme")}}
-	if got, want := conflictLine(st, names), "Two projects named 'Acme › Engineering' list the same repository."; got != want {
+	if got, want := conflictLine(st, names), "Two projects named 'Engineering' list the same repository."; got != want {
 		t.Fatalf("conflictLine = %q, want %q", got, want)
 	}
 }

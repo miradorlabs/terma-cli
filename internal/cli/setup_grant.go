@@ -22,8 +22,6 @@ func (app *App) checkDesktopGrant(f setupFlags) error {
 	switch {
 	case !f.assumeYes:
 		return errors.New("--desktop-grant needs -y")
-	case parseOrgRef(f.org).ID == "":
-		return errors.New("--desktop-grant needs --org with the organization's id")
 	case !uuidPattern.MatchString(app.flags.projectID):
 		return errors.New("--desktop-grant needs --project with the project's id")
 	case f.noBrowser:
@@ -34,7 +32,7 @@ func (app *App) checkDesktopGrant(f setupFlags) error {
 	return nil
 }
 
-func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID string) (*config.Config, *organization, error) {
+func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config) (*config.Config, *organization, error) {
 	ctx := cmd.Context()
 	in, out := cmd.InOrStdin(), cmd.OutOrStdout()
 	if f, ok := in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
@@ -44,9 +42,10 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 	if err != nil {
 		return nil, nil, err
 	}
-	if desktop.OrgID != "" && !strings.EqualFold(desktop.OrgID, orgID) {
-		return nil, nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "org_id does not match --org"}
+	if desktop.OrgID == "" {
+		return nil, nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "org_id is missing: Terma Desktop names the personal workspace it signs in to"}
 	}
+	orgID := desktop.OrgID
 	var chosen *organization
 	sameDesktop := func(verified *auth.Credential, whoami identityResponse) (bool, error) {
 		if !strings.EqualFold(cmp.Or(whoami.UserID, verified.UserID), desktop.UserID) {
@@ -56,8 +55,8 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 		if err != nil {
 			return false, err
 		}
-		orgs, err := fetchOrganizations(ctx, client)
-		chosen, err = grantOrganization(orgs, err, orgID)
+		org, err := personalOrganization(ctx, client)
+		chosen, err = grantOrganization(org, err, orgID)
 		return err == nil, err
 	}
 	signedIn, reused, err := app.reuseStoredSession(ctx, cfg, sameDesktop)
@@ -110,26 +109,21 @@ func (app *App) checkGrantOrganization(ctx context.Context, cfg *config.Config, 
 	if err != nil {
 		return cred, nil, err
 	}
-	orgs, err := fetchOrganizations(ctx, client)
-	org, err := grantOrganization(orgs, err, orgID)
-	return client.Credential(), org, err
+	org, err := personalOrganization(ctx, client)
+	chosen, err := grantOrganization(org, err, orgID)
+	return client.Credential(), chosen, err
 }
 
-func grantOrganization(orgs []organization, err error, orgID string) (*organization, error) {
+func grantOrganization(org organization, err error, orgID string) (*organization, error) {
 	switch {
+	case errors.Is(err, errNoPersonalAccount):
+		return nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "the signed-in user has no personal workspace yet", Err: err}
 	case err != nil:
 		return nil, err
-	case len(orgs) == 0:
-		return nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "the signed-in user belongs to no Terma organization yet"}
+	case !strings.EqualFold(org.ID, orgID):
+		return nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "org_id is not the signed-in user's personal workspace"}
 	}
-	org, err := matchOrganization(orgs, orgID)
-	if errors.As(err, new(noMatchError)) {
-		return nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "--org is not an organization the signed-in user belongs to", Err: err}
-	}
-	if err == nil && org != nil && strings.EqualFold(org.Type, "personal") {
-		return nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "Personal cannot be enabled via --desktop-grant; run `terma setup` interactively"}
-	}
-	return org, err
+	return &org, nil
 }
 
 func writeGrantFailure(stdout, stderr io.Writer, failure *auth.GrantError) error {

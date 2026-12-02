@@ -26,8 +26,8 @@ const (
 	teamsAcmeWeb      = "aaaaaaaa-0000-4000-8000-000000000001"
 	acmeAPI           = "aaaaaaaa-0000-4000-8000-000000000002"
 	betaCore          = "bbbbbbbb-0000-4000-8000-000000000001"
-	teamsPersonalOrg  = "99999999-9999-4999-8999-999999999999"
-	teamsPersonalTeam = "pppppppp-0000-4000-8000-000000000001"
+	teamsPersonalOrg  = "11111111-1111-4111-8111-111111111111"
+	teamsPersonalTeam = "eeeeeeee-0000-4000-8000-000000000001"
 )
 
 func policyBody(repos ...string) string {
@@ -43,10 +43,6 @@ func wildcardPolicyBody(repos ...string) string {
 }
 
 const globalBody = `{"policy":{"version":"1.1","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"global":{}}},"revision":2,"updated_at":"2026-11-01T00:00:00Z"}`
-
-func orgPersonal() organization {
-	return organization{ID: teamsPersonalOrg, Name: "Personal", Type: "personal"}
-}
 
 func routedMachine(t *testing.T, user string, seed func(*fakeAuth, *routing.State) error) (*fakeAuth, string) {
 	t.Helper()
@@ -111,15 +107,11 @@ func loadState(t *testing.T) routing.State {
 	return st
 }
 
-func (v teamsView) row(org, team string) (orgRow, teamRow, bool) {
-	for _, o := range v.Organizations {
-		for _, t := range o.Teams {
-			if o.ID == org && t.ID == team {
-				return o, t, true
-			}
-		}
+func (v teamsView) row(team string) (teamRow, bool) {
+	if i := slices.IndexFunc(v.Projects, func(t teamRow) bool { return t.ID == team }); i >= 0 {
+		return v.Projects[i], true
 	}
-	return orgRow{}, teamRow{}, false
+	return teamRow{}, false
 }
 
 func TestTeamsHasNoAuthorizeOrOrgReauthFlags(t *testing.T) {
@@ -152,8 +144,8 @@ func TestTeamsHonorsPersistentOutputFlag(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &v); err != nil {
 		t.Fatalf("teams --output json emitted non-JSON (%v):\n%s", err, stdout)
 	}
-	if _, _, ok := v.row(orgA().ID, acmeAPI); !ok {
-		t.Fatalf("teams --output json missing Acme API: %+v", v.Organizations)
+	if _, ok := v.row(acmeAPI); !ok {
+		t.Fatalf("teams --output json missing Acme API: %+v", v.Projects)
 	}
 	for _, bad := range []string{"yaml", "csv", "bogus"} {
 		_, _, err := termaRun{}.exec(t, "projects", "--output", bad)
@@ -163,69 +155,65 @@ func TestTeamsHonorsPersistentOutputFlag(t *testing.T) {
 	}
 }
 
-func TestTeamsListsAllOrgsOnSingleUserTokenAndHidesProjectNotFound(t *testing.T) {
-	f, _ := routedMachine(t, "alice", nil)
-	f.orgs = []organization{orgPersonal(), orgA(), orgB()}
-	f.projects = map[string][]project{
-		teamsPersonalOrg: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: teamsPersonalOrg}},
-		orgA().ID:        projectsIn(orgA().ID),
-		orgB().ID:        projectsIn(orgB().ID),
+func personalProjects() map[string][]project {
+	return map[string][]project{
+		orgA().ID: append(projectsIn(orgA().ID), project{ID: teamsPersonalTeam, Name: "Default", OrganizationID: orgA().ID, IsDefault: true}),
+		orgB().ID: projectsIn(orgB().ID),
 	}
+}
+
+func TestProjectsListsOnlyThePersonalWorkspaceAndHidesProjectNotFound(t *testing.T) {
+	f, _ := routedMachine(t, "alice", nil)
+	f.projects = personalProjects()
 	f.goneTeams = map[string]bool{teamsAcmeWeb: true}
 	f.forbiddenTeams = map[string]bool{acmeAPI: true}
 
 	v, out, err := teamsJSON(t)
 	if err != nil {
-		t.Fatalf("teams: %v\n%s", err, out)
+		t.Fatalf("projects: %v\n%s", err, out)
 	}
-	if len(v.Organizations) != 3 || v.Organizations[2].ID != teamsPersonalOrg {
-		t.Fatalf("organizations = %+v, want Personal last", v.Organizations)
+	if strings.Contains(out, `"organizations"`) || strings.Contains(out, "Beta Labs") {
+		t.Fatalf("projects --json lists organizations:\n%s", out)
 	}
-	if _, _, ok := v.row(orgA().ID, teamsAcmeWeb); ok {
-		t.Error("team returning 403 PROJECT_NOT_FOUND should be hidden")
+	if len(v.Projects) != 2 || v.Projects[0].ID != teamsPersonalTeam || !v.Projects[0].Default {
+		t.Fatalf("projects = %+v, want the default project first and Acme API", v.Projects)
 	}
-	if _, api, ok := v.row(orgA().ID, acmeAPI); !ok || api.Unreadable == "" {
-		t.Errorf("team returning bare 403 = %+v (listed=%v), want unreadable", api, ok)
+	if _, ok := v.row(teamsAcmeWeb); ok {
+		t.Error("project returning 403 PROJECT_NOT_FOUND should be hidden")
 	}
-	if _, beta, ok := v.row(orgB().ID, betaCore); !ok || beta.Collects != "github.com/beta/core" {
-		t.Errorf("Beta Core = %+v (listed=%v)", beta, ok)
+	if api, ok := v.row(acmeAPI); !ok || api.Unreadable == "" || api.Default {
+		t.Errorf("project returning bare 403 = %+v (listed=%v), want unreadable", api, ok)
 	}
-	if _, pers, ok := v.row(teamsPersonalOrg, teamsPersonalTeam); !ok || pers.Collects != personalCollects {
-		t.Errorf("Personal = %+v (listed=%v)", pers, ok)
+	if _, ok := v.row(betaCore); ok {
+		t.Error("a project outside the personal workspace is listed")
+	}
+	if pers, ok := v.row(teamsPersonalTeam); !ok || pers.Collects != personalCollects {
+		t.Errorf("default project = %+v (listed=%v)", pers, ok)
 	}
 
 	f.forbiddenTeams = nil
 	text, err := runTerma(t, "projects")
 	if err != nil {
-		t.Fatalf("teams text: %v\n%s", err, text)
+		t.Fatalf("projects text: %v\n%s", err, text)
 	}
 	if !strings.Contains(flat(text), "! Sending to Nowhere. Nothing is sent.") || strings.Contains(text, "[ ]") || strings.Contains(text, personalCollects) {
 		t.Errorf("text output is not the short summary:\n%s", text)
 	}
-	if strings.Contains(text, "--authorize") || strings.Contains(text, "--org") {
-		t.Errorf("text output mentions removed flags:\n%s", text)
+	if strings.Contains(text, "--authorize") || strings.Contains(text, "--org") || strings.Contains(text, "Acme ›") {
+		t.Errorf("text output mentions organizations or removed flags:\n%s", text)
 	}
 }
 
-func TestTeamsListsConcurrentlyBoundedAndInOrder(t *testing.T) {
-	const nOrgs, nTeams = 6, 3
-	orgs := make([]organization, 0, nOrgs)
-	projects := map[string][]project{}
-	for i := range nOrgs {
-		o := organization{ID: fmt.Sprintf("cccccccc-0000-4000-8000-%012d", i), Name: fmt.Sprintf("Org %d", i), Role: "member"}
-		orgs = append(orgs, o)
-		for j := range nTeams {
-			projects[o.ID] = append(projects[o.ID], project{
-				ID: fmt.Sprintf("dddddddd-%04d-4000-8000-%012d", i, j), Name: fmt.Sprintf("Team %d.%d", i, j), OrganizationID: o.ID,
-			})
-		}
+func TestProjectsListsConcurrentlyBoundedAndInOrder(t *testing.T) {
+	const nTeams = 9
+	var projects []project
+	for j := range nTeams {
+		projects = append(projects, project{ID: fmt.Sprintf("dddddddd-0000-4000-8000-%012d", j), Name: fmt.Sprintf("Team %d", j), OrganizationID: orgA().ID})
 	}
 	f, _ := routedMachine(t, "alice", nil)
-	f.orgs, f.projects = orgs, projects
-	for i, o := range orgs {
-		for j, p := range projects[o.ID] {
-			f.policyBodies[p.ID] = policyBody(fmt.Sprintf("github.com/o%d/t%d", i, j))
-		}
+	f.projects = map[string][]project{orgA().ID: projects}
+	for j, p := range projects {
+		f.policyBodies[p.ID] = policyBody(fmt.Sprintf("github.com/o/t%d", j))
 	}
 	var inFlight, peak atomic.Int32
 	f.slow = func(r *http.Request) {
@@ -235,41 +223,31 @@ func TestTeamsListsConcurrentlyBoundedAndInOrder(t *testing.T) {
 		}
 		delay := time.Millisecond
 		if team := r.URL.Query().Get("project_id"); team != "" {
-			var i, j int
-			_, _ = fmt.Sscanf(team, "dddddddd-%04d-4000-8000-%012d", &i, &j)
+			var j int
+			_, _ = fmt.Sscanf(team, "dddddddd-0000-4000-8000-%012d", &j)
 			delay = time.Duration(nTeams-j) * 3 * time.Millisecond
-		} else if org := r.URL.Query().Get("organization_id"); org != "" {
-			var i int
-			_, _ = fmt.Sscanf(org, "cccccccc-0000-4000-8000-%012d", &i)
-			delay = time.Duration(nOrgs-i) * 3 * time.Millisecond
 		}
 		time.Sleep(delay)
 	}
 
 	v, out, err := teamsJSON(t)
 	if err != nil {
-		t.Fatalf("teams: %v\n%s", err, out)
+		t.Fatalf("projects: %v\n%s", err, out)
 	}
 	if peak.Load() < 2 || peak.Load() > listLimit {
 		t.Errorf("peak concurrent requests = %d, want between 2 and %d", peak.Load(), listLimit)
 	}
-	if len(v.Organizations) != nOrgs {
-		t.Fatalf("got %d organizations, want %d", len(v.Organizations), nOrgs)
+	if len(v.Projects) != nTeams {
+		t.Fatalf("got %d projects, want %d", len(v.Projects), nTeams)
 	}
-	for i, o := range v.Organizations {
-		if o.ID != orgs[i].ID || len(o.Teams) != nTeams {
-			t.Fatalf("org[%d] = %+v, want %s with %d teams", i, o, orgs[i].ID, nTeams)
-		}
-		for j, tm := range o.Teams {
-			want := projects[o.ID][j]
-			if tm.ID != want.ID || tm.Collects != fmt.Sprintf("github.com/o%d/t%d", i, j) {
-				t.Errorf("org[%d].team[%d] = %+v, want %s", i, j, tm, want.ID)
-			}
+	for j, tm := range v.Projects {
+		if tm.ID != projects[j].ID || tm.Collects != fmt.Sprintf("github.com/o/t%d", j) {
+			t.Errorf("project[%d] = %+v, want %s", j, tm, projects[j].ID)
 		}
 	}
 }
 
-func TestTeamsAnnotatesOrgNotAccessibleWithoutFailingOthers(t *testing.T) {
+func TestProjectsAnnotatesAnInaccessibleWorkspace(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		projectsDenied bool
@@ -279,44 +257,33 @@ func TestTeamsAnnotatesOrgNotAccessibleWithoutFailingOthers(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _ := routedMachine(t, "alice", nil)
-			f.orgs = []organization{orgA(), orgB(), orgPersonal()}
-			f.projects = map[string][]project{
-				orgA().ID:        projectsIn(orgA().ID),
-				orgB().ID:        projectsIn(orgB().ID),
-				teamsPersonalOrg: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: teamsPersonalOrg}},
-			}
+			f.projects = personalProjects()
 			if tc.projectsDenied {
-				f.orgGone = orgB().ID
+				f.orgGone = orgA().ID
 			} else {
-				f.orgGonePolicyOnly = orgB().ID
+				f.orgGonePolicyOnly = orgA().ID
 			}
 
 			v, out, err := teamsJSON(t)
 			if err != nil {
-				t.Fatalf("teams: %v\n%s", err, out)
+				t.Fatalf("projects: %v\n%s", err, out)
 			}
-			if v.Unlisted != "" {
-				t.Fatalf("unexpected top-level Unlisted error: %q", v.Unlisted)
-			}
-			if _, api, ok := v.row(orgA().ID, acmeAPI); !ok || api.Collects != "github.com/acme/api" {
-				t.Errorf("Acme API = %+v (ok=%v)", api, ok)
-			}
-			if _, pers, ok := v.row(teamsPersonalOrg, teamsPersonalTeam); !ok || pers.Collects != personalCollects {
-				t.Errorf("Personal = %+v (ok=%v)", pers, ok)
-			}
-			bi := slices.IndexFunc(v.Organizations, func(o orgRow) bool { return o.ID == orgB().ID })
-			if bi < 0 || !v.Organizations[bi].Inaccessible || !strings.Contains(v.Organizations[bi].Note, "no longer have access") {
-				t.Fatalf("Beta Labs row = %+v, want Inaccessible with clear note", v.Organizations[bi])
+			if tc.projectsDenied {
+				if v.Unlisted != orgInaccessibleNote || len(v.Projects) != 0 {
+					t.Fatalf("projects = %+v (unlisted %q), want none with the workspace note", v.Projects, v.Unlisted)
+				}
+			} else if api, ok := v.row(acmeAPI); !ok || api.Unreadable != orgInaccessibleNote {
+				t.Fatalf("Acme API = %+v (ok=%v), want unreadable with the workspace note", api, ok)
 			}
 			text, err := runTerma(t, "projects")
 			if err != nil {
-				t.Fatalf("teams text: %v\n%s", err, text)
+				t.Fatalf("projects text: %v\n%s", err, text)
 			}
-			if !strings.Contains(text, "Sending to") || strings.Contains(text, "Beta Labs") {
+			if !strings.Contains(text, "Sending to") {
 				t.Errorf("unexpected text output:\n%s", text)
 			}
-			if _, _, err := teamsJSON(t, "--select", betaCore); err == nil {
-				t.Error("selecting a team in an ORG_NOT_ACCESSIBLE org should fail")
+			if _, _, err := teamsJSON(t, "--select", acmeAPI); err == nil {
+				t.Error("selecting a project in an inaccessible workspace should fail")
 			}
 		})
 	}
@@ -333,11 +300,11 @@ func TestTeamsPreservesFreshGlobalPolicyOverStaleState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("teams: %v\n%s", err, out)
 	}
-	_, row, ok := v.row(orgA().ID, acmeAPI)
+	row, ok := v.row(acmeAPI)
 	if !ok {
 		t.Fatal("Acme API row missing")
 	}
-	if len(row.Entries) != 0 || row.GitHooks || row.Collects != "nothing until an admin chooses repositories" {
+	if len(row.Entries) != 0 || row.GitHooks || row.Collects != "nothing until repositories are chosen for it" {
 		t.Fatalf("fresh global policy overwritten by stale state: %+v", row)
 	}
 }
@@ -557,11 +524,12 @@ func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 
 	t.Run("an overlap with a newer policy is reported", func(t *testing.T) {
 		f, _ := routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
-			tm := stateTeam(f, orgB().ID, betaCore, false, "github.com/acme/api")
+			tm := stateTeam(f, orgA().ID, betaCore, false, "github.com/acme/api")
 			tm.Policy.UpdatedAt = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 			_, err := s.Select(tm)
 			return err
 		})
+		f.projects = workspace()
 		f.policyBodies[acmeAPI] = wildcardPolicyBody("github.com/acme/*")
 		v, out, err := teamsJSON(t, "--select", "Acme API")
 		if err != nil {
@@ -579,7 +547,7 @@ func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 		}
 	})
 
-	t.Run("shared org global policy is downgraded to empty repo mode", func(t *testing.T) {
+	t.Run("a global policy on a project other than the default is downgraded to empty repo mode", func(t *testing.T) {
 		f, _ := routedMachine(t, "alice", nil)
 		f.policyBodies[acmeAPI] = globalBody
 		v, out, err := teamsJSON(t, "--select", "Acme API")
@@ -589,7 +557,7 @@ func TestTeamsSelectWildcardOverlapGlobalAndNoKeyMinting(t *testing.T) {
 		if st := loadState(t); len(st.Teams) != 1 || st.Teams[0].Policy.Global() || len(st.Teams[0].Policy.Repositories) != 0 {
 			t.Fatalf("state = %+v", st.Teams)
 		}
-		if !slices.ContainsFunc(v.Warnings, func(w string) bool { return strings.Contains(w, "collects nothing until an admin chooses") }) {
+		if !slices.ContainsFunc(v.Warnings, func(w string) bool { return strings.Contains(w, "collects nothing until repositories are chosen") }) {
 			t.Errorf("warnings = %v", v.Warnings)
 		}
 	})
@@ -604,11 +572,7 @@ func TestTeamsDeselectAndReleaseRequiresBlockedState(t *testing.T) {
 			_, err := s.Select(stateTeam(f, teamsPersonalOrg, teamsPersonalTeam, true))
 			return err
 		})
-		f.orgs = []organization{orgA(), orgPersonal()}
-		f.projects = map[string][]project{
-			orgA().ID:        projectsIn(orgA().ID),
-			teamsPersonalOrg: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: teamsPersonalOrg}},
-		}
+		f.projects = workspace(defaultProject())
 
 		_, out, err := teamsJSON(t, "--deselect", acmeAPI)
 		if err != nil {
@@ -705,14 +669,11 @@ func TestTeamsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 		}
 	})
 
-	t.Run("duplicate team names across organizations require an id", func(t *testing.T) {
+	t.Run("duplicate project names require an id", func(t *testing.T) {
 		f, _ := routedMachine(t, "alice", nil)
-		dupA := project{ID: "dddddddd-0000-4000-8000-000000000001", Name: "Platform"}
-		dupB := project{ID: "dddddddd-0000-4000-8000-000000000002", Name: "Platform"}
-		f.projects = map[string][]project{
-			orgA().ID: {dupA},
-			orgB().ID: {dupB},
-		}
+		dupA := project{ID: "dddddddd-0000-4000-8000-000000000001", Name: "Platform", OrganizationID: orgA().ID}
+		dupB := project{ID: "dddddddd-0000-4000-8000-000000000002", Name: "Platform", OrganizationID: orgA().ID}
+		f.projects = map[string][]project{orgA().ID: {dupA, dupB}}
 		f.policyBodies[dupA.ID] = policyBody("github.com/acme/api")
 		f.policyBodies[dupB.ID] = policyBody("github.com/beta/core")
 
@@ -770,12 +731,8 @@ func TestTeamsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 
 func TestSetupYesEnrollsEveryTeamWithoutAsking(t *testing.T) {
 	f, account := routedMachine(t, "alice", nil)
-	f.orgs = []organization{orgPersonal(), orgA(), orgB()}
-	f.projects = map[string][]project{
-		teamsPersonalOrg: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: teamsPersonalOrg}},
-		orgA().ID:        projectsIn(orgA().ID),
-		orgB().ID:        projectsIn(orgB().ID),
-	}
+	f.projects = workspace(defaultProject())
+	f.policyBodies[teamsPersonalTeam] = defaultGlobalBody
 	prevAsk, prevForm, prevPick := testApp.canAsk, testApp.runForm, testApp.pickOne
 	t.Cleanup(func() { testApp.canAsk, testApp.runForm, testApp.pickOne = prevAsk, prevForm, prevPick })
 	testApp.canAsk = func() bool { return true }
@@ -814,7 +771,8 @@ func TestSetupYesEnrollsEveryTeamWithoutAsking(t *testing.T) {
 }
 
 func TestTeamsSelectFailsWhenPolicyCannotBePersisted(t *testing.T) {
-	routedMachine(t, "u-1", nil)
+	f, _ := routedMachine(t, "u-1", nil)
+	f.projects = workspace()
 	polDir := filepath.Join(testApp.stateDir, config.PoliciesDir)
 	if err := os.RemoveAll(polDir); err != nil {
 		t.Fatal(err)

@@ -25,7 +25,6 @@ func (app *App) routingFacts(cfg *config.Config) *doctor.Routing {
 		ServerKey:       cfg.ServerKeySignIn,
 		SingleTeamLabel: doctor.TeamLabel(cfg),
 		Teams:           names.Teams,
-		Orgs:            names.Orgs,
 	}
 	r.Blocked = relayBlocked(app.stateDir)
 	return r
@@ -35,9 +34,6 @@ func (app *App) routeNames(cfg *config.Config) teamNames {
 	names := loadTeamNames(app.stateDir, cfg.ProfileName)
 	if cfg.Team != "" && cfg.TeamName != "" && names.Teams[cfg.Team] == "" {
 		names.Teams[cfg.Team] = cfg.TeamName
-	}
-	if cfg.OrganizationID != "" && cfg.OrganizationName != "" && names.Orgs[cfg.OrganizationID] == "" {
-		names.Orgs[cfg.OrganizationID] = cfg.OrganizationName
 	}
 	return names
 }

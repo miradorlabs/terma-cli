@@ -264,7 +264,7 @@ func startE2ERelay(t *testing.T, configDir, stateDir string) (stop func()) {
 	return stop
 }
 
-func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
+func TestPersonalWorkspaceSingleTokenEndToEnd(t *testing.T) {
 	for _, tool := range []string{"git", "sh", "curl"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("needs %s", tool)
@@ -294,17 +294,17 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	}
 
 	var acmeRevoked atomic.Bool
-	f.orgs = []organization{orgA(), orgB(), orgPersonal()}
 	f.projects = map[string][]project{
-		orgA().ID:        projectsIn(orgA().ID),
-		orgB().ID:        projectsIn(orgB().ID),
-		orgPersonal().ID: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: orgPersonal().ID}},
+		orgA().ID: append(projectsIn(orgA().ID),
+			project{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID},
+			project{ID: teamsPersonalTeam, Name: "Default", OrganizationID: orgA().ID, IsDefault: true}),
+		orgB().ID: projectsIn(orgB().ID),
 	}
 	f.policyBodies = map[string]string{
 		teamsAcmeWeb:      policyBody("github.com/acme/web"),
 		acmeAPI:           policyBody("github.com/acme/api"),
 		betaCore:          policyBody("github.com/beta/core"),
-		teamsPersonalTeam: globalBody,
+		teamsPersonalTeam: `{"is_default":true,` + strings.TrimPrefix(globalBody, "{"),
 	}
 	f.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
 		if !acmeRevoked.Load() {
@@ -325,10 +325,10 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	stdin := identityLine(aliceID, orgA().ID) + `{"code":"code-alice"}` + "\n"
 	if stdout, stderr, err := (termaRun{within: 30 * time.Second, stdin: strings.NewReader(stdin)}).exec(t,
 		"setup", "-y", "--desktop-grant", "--insecure-storage", "--relay-service", "off",
-		"--org", orgA().ID, "--project", acmeAPI, "--harness", "claude"); err != nil {
+		"--project", acmeAPI, "--harness", "claude"); err != nil {
 		t.Fatalf("alice setup: %v\nstdout:\n%s\nstderr:\n%s", err, stdout, stderr)
 	}
-	if out, err := runTerma(t, "projects", "--select", "Acme Web", "--select", "Beta Core", "--select", "Personal"); err != nil {
+	if out, err := runTerma(t, "projects", "--select", "Acme Web", "--select", "Beta Core", "--select", "Default"); err != nil {
 		t.Fatalf("teams --select: %v\n%s", err, out)
 	}
 	if f.exchanges.Load() != 1 {
@@ -356,7 +356,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	for repo, want := range map[string]string{
 		acmeRepo:     "Goes to:   Acme",
 		betaRepo:     "Goes to:   Beta Core",
-		personalRepo: "Goes to:   Personal",
+		personalRepo: "Goes to:   Default",
 	} {
 		out, err := runTerma(t, "route", "explain", repo)
 		if err != nil || !strings.Contains(out, want) {
@@ -440,26 +440,18 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		st, loaded, err = routing.Load(stateDir, config.DefaultProfile)
 		if err == nil && loaded {
 			now := time.Now()
-			acmeRefused := 0
-			otherActive := 0
+			refused := 0
 			for _, tm := range st.Teams {
-				switch tm.OrganizationID {
-				case orgA().ID:
-					if tm.StateAt(now) == routing.Refused && tm.LastError == routing.OrgAccessLost {
-						acmeRefused++
-					}
-				default:
-					if tm.StateAt(now) == routing.Active {
-						otherActive++
-					}
+				if tm.OrganizationID == orgA().ID && tm.StateAt(now) == routing.Refused && tm.LastError == routing.OrgAccessLost {
+					refused++
 				}
 			}
-			if acmeRefused == 2 && otherActive == 2 {
+			if refused == len(st.Teams) && refused == 4 {
 				break
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for both Acme enrollments to be Refused(OrgAccessLost): %+v (err=%v)", st.Teams, err)
+			t.Fatalf("timed out waiting for every project of the workspace to be Refused(OrgAccessLost): %+v (err=%v)", st.Teams, err)
 		}
 	}
 	if ingest.refusedCount(acmeAPI) == 0 {
@@ -480,27 +472,16 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	if explainOut, err := runTerma(t, "route", "explain", acmeRepo); err != nil || !strings.Contains(explainOut, orgInaccessibleNote) {
 		t.Fatalf("route explain after org 403 (%v):\n%s", err, explainOut)
 	}
-	runAgentSession(t, bin, betaRepo, "e2e-beta-2", "marker-beta-2", addr, relayToken)
-	runAgentSession(t, bin, personalRepo, "e2e-personal-2", "marker-personal-2", addr, relayToken)
-	if out, err := runTerma(t, "spool", "flush"); err != nil {
-		t.Fatalf("spool flush after org 403: %v\n%s", err, out)
-	}
-	if d := ingest.await(t, "marker-beta-2", nil); d.project != betaCore || d.token != aliceToken {
-		t.Fatalf("Beta delivery after Acme 403 = %+v", d)
-	}
-	if d := ingest.await(t, "marker-personal-2", nil); d.project != teamsPersonalTeam || d.token != aliceToken {
-		t.Fatalf("Personal delivery after Acme 403 = %+v", d)
-	}
 
 	aliceAcct := st.Account
 	aliceExpect := st.Expect()
 	stopRelay()
 
 	f.grant("code-bob", bobID)
-	bobStdin := identityLine(bobID, orgB().ID) + `{"code":"code-bob"}` + "\n"
+	bobStdin := identityLine(bobID, orgA().ID) + `{"code":"code-bob"}` + "\n"
 	if stdout, stderr, err := (termaRun{within: 30 * time.Second, stdin: strings.NewReader(bobStdin)}).exec(t,
 		"setup", "-y", "--desktop-grant", "--insecure-storage", "--relay-service", "off",
-		"--org", orgB().ID, "--project", betaCore, "--harness", "claude"); err != nil {
+		"--project", betaCore, "--harness", "claude"); err != nil {
 		t.Fatalf("bob setup: %v\nstdout:\n%s\nstderr:\n%s", err, stdout, stderr)
 	}
 	bobAcct := auth.AccountKey(f.srv.URL, bobID)

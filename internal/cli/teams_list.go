@@ -23,28 +23,21 @@ import (
 )
 
 type teamsView struct {
-	Organizations []orgRow     `json:"organizations"`
-	Unlisted      string       `json:"unlisted,omitempty"`
-	Overlaps      []overlapRow `json:"overlaps"`
-	Order         []string     `json:"order,omitempty"`
-	Changes       []string     `json:"changes,omitempty"`
-	Warnings      []string     `json:"warnings,omitempty"`
-	state         routing.State
-}
-
-type orgRow struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name,omitempty"`
-	Type         string    `json:"type,omitempty"`
-	Inaccessible bool      `json:"inaccessible,omitempty"`
-	Note         string    `json:"note,omitempty"`
-	Teams        []teamRow `json:"projects"`
+	Projects       []teamRow    `json:"projects"`
+	Unlisted       string       `json:"unlisted,omitempty"`
+	Overlaps       []overlapRow `json:"overlaps"`
+	Order          []string     `json:"order,omitempty"`
+	Changes        []string     `json:"changes,omitempty"`
+	Warnings       []string     `json:"warnings,omitempty"`
+	organizationID string
+	state          routing.State
 }
 
 type teamRow struct {
 	ID           string             `json:"id"`
 	Name         string             `json:"name,omitempty"`
 	Description  string             `json:"description,omitempty"`
+	Default      bool               `json:"default,omitempty"`
 	Selected     bool               `json:"selected"`
 	EnrollmentID string             `json:"enrollment_id,omitempty"`
 	State        routing.TeamState  `json:"state,omitempty"`
@@ -53,6 +46,7 @@ type teamRow struct {
 	Collects     string             `json:"collects"`
 	GitHooks     bool               `json:"git_hooks,omitempty"`
 	Unreadable   string             `json:"unreadable,omitempty"`
+	Note         string             `json:"note,omitempty"`
 }
 
 type overlapRow struct {
@@ -63,8 +57,9 @@ type overlapRow struct {
 
 const (
 	listLimit           = 4
-	personalCollects    = "everything no ticked organization collects"
-	orgInaccessibleNote = "you no longer have access to this organization"
+	personalCollects    = "every session no other ticked project collects, including sessions outside git"
+	orgInaccessibleNote = "you no longer have access to this workspace"
+	defaultLabel        = "Default"
 )
 
 func collectsSummary(pol config.Policy, personal bool) string {
@@ -72,7 +67,7 @@ func collectsSummary(pol config.Policy, personal bool) string {
 	case pol.Global() && personal:
 		return personalCollects
 	case pol.Global(), pol.Unset, len(pol.Repositories) == 0:
-		return "nothing until an admin chooses repositories"
+		return "nothing until repositories are chosen for it"
 	}
 	return strings.Join(pol.Repositories, ", ")
 }
@@ -85,40 +80,38 @@ func (app *App) listTeams(ctx context.Context, cfg *config.Config, st routing.St
 func (app *App) listTeamsWithClient(ctx context.Context, cfg *config.Config, st routing.State, client *api.Client, clientErr error) teamsView {
 	var v teamsView
 	names := loadTeamNames(app.stateDir, cfg.ProfileName)
-	var orgs []organization
+	var org organization
 	if clientErr == nil {
-		orgs, clientErr = fetchOrganizations(ctx, client)
+		org, clientErr = personalOrganization(ctx, client)
 	}
 	if clientErr != nil {
 		v.Unlisted = clientErr.Error()
-	}
-	for i, listed := range app.fetchTeams(ctx, client, cfg.AuthURL, orgs) {
-		o := orgs[i]
-		row := orgRow{ID: o.ID, Name: o.Name, Type: o.Type}
-		names.org(o.ID, o.Name)
+	} else {
+		v.organizationID = org.ID
+		listed := app.fetchTeams(ctx, client, cfg.AuthURL, org.ID)
 		switch {
 		case orgNotAccessibleErr(listed.err):
-			row.Inaccessible, row.Note = true, orgInaccessibleNote
+			v.Unlisted = orgInaccessibleNote
 		case listed.err != nil:
-			row.Note = "its projects could not be listed: " + listed.err.Error()
+			v.Unlisted = "your projects could not be listed: " + listed.err.Error()
 		}
 		for _, p := range listed.teams {
 			names.team(p.ID, p.Name)
 			if teamNotFound(p.err) {
 				continue
 			}
-			t := teamRow{ID: p.ID, Name: p.Name, Description: p.Description}
+			personal := p.IsDefault || p.policy.Default
+			t := teamRow{ID: p.ID, Name: p.Name, Description: p.Description, Default: personal}
 			switch {
 			case orgNotAccessibleErr(p.err):
-				row.Inaccessible, row.Note, t.Unreadable, t.Collects = true, orgInaccessibleNote, orgInaccessibleNote, "its policy could not be read"
+				t.Unreadable, t.Collects = orgInaccessibleNote, "its policy could not be read"
 			case p.err != nil:
 				t.Unreadable, t.Collects = p.err.Error(), "its policy could not be read"
 			default:
-				t.Entries, t.Collects, t.GitHooks = p.policy.Repositories, collectsSummary(p.policy, o.Type == "personal"), p.policy.GitHooks
+				t.Entries, t.Collects, t.GitHooks = p.policy.Repositories, collectsSummary(p.policy, personal), p.policy.GitHooks
 			}
-			row.Teams = append(row.Teams, t)
+			v.Projects = append(v.Projects, t)
 		}
-		v.Organizations = append(v.Organizations, row)
 	}
 	names.save(app.stateDir, cfg.ProfileName)
 	v.mergeState(st, names, time.Now())
@@ -135,33 +128,25 @@ type listedTeam struct {
 	err    error
 }
 
-func (app *App) fetchTeams(ctx context.Context, client *api.Client, authURL string, orgs []organization) []listedOrg {
-	out := make([]listedOrg, len(orgs))
-	slots := make(chan struct{}, listLimit)
-	run := func(fn func() error) error {
-		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
-			return fn()
-		case <-ctx.Done():
-			return ctx.Err()
-		}
+func (app *App) fetchTeams(ctx context.Context, client *api.Client, authURL, organizationID string) listedOrg {
+	var out listedOrg
+	projects, err := fetchProjects(ctx, client, organizationID)
+	if out.err = err; err != nil {
+		return out
 	}
+	slots := make(chan struct{}, listLimit)
+	out.teams = make([]listedTeam, len(projects))
 	var wg sync.WaitGroup
-	for i, o := range orgs {
-		org := &out[i]
+	for j, p := range projects {
+		team := &out.teams[j]
+		team.project = p
 		wg.Go(func() {
-			var projects []project
-			if org.err = run(func() (err error) { projects, err = fetchProjects(ctx, client, o.ID); return err }); org.err != nil {
-				return
-			}
-			org.teams = make([]listedTeam, len(projects))
-			for j, p := range projects {
-				team := &org.teams[j]
-				team.project = p
-				wg.Go(func() {
-					team.err = run(func() (err error) { team.policy, err = fetchTeamPolicy(ctx, client, authURL, o.ID, p.ID); return err })
-				})
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+				team.policy, team.err = fetchTeamPolicy(ctx, client, authURL, organizationID, p.ID)
+			case <-ctx.Done():
+				team.err = ctx.Err()
 			}
 		})
 	}
@@ -198,24 +183,19 @@ func fetchTeamPolicy(ctx context.Context, client *api.Client, authURL, organizat
 }
 
 func (v *teamsView) mergeState(st routing.State, names teamNames, now time.Time) {
-	for i := range v.Organizations {
-		for j := range v.Organizations[i].Teams {
-			t := &v.Organizations[i].Teams[j]
-			t.Selected, t.EnrollmentID, t.State, t.LastError = false, "", "", ""
-		}
+	for j := range v.Projects {
+		t := &v.Projects[j]
+		t.Selected, t.EnrollmentID, t.State, t.LastError = false, "", "", ""
 	}
 	for _, t := range st.Teams {
-		org := v.org(t.OrganizationID, names)
-		i := slices.IndexFunc(org.Teams, func(r teamRow) bool { return r.ID == t.TeamID })
+		i := slices.IndexFunc(v.Projects, func(r teamRow) bool { return r.ID == t.TeamID })
 		if i < 0 {
-			org.Teams = append(org.Teams, teamRow{ID: t.TeamID, Name: names.Teams[t.TeamID], Entries: t.Policy.Repositories, Collects: collectsSummary(t.Policy, t.Personal), GitHooks: t.Policy.GitHooks})
-			i = len(org.Teams) - 1
+			v.Projects = append(v.Projects, teamRow{ID: t.TeamID, Name: names.Teams[t.TeamID], Default: t.Personal, Entries: t.Policy.Repositories,
+				Collects: collectsSummary(t.Policy, t.Personal), GitHooks: t.Policy.GitHooks, Note: "not listed for you now"})
+			i = len(v.Projects) - 1
 		}
-		row := &org.Teams[i]
+		row := &v.Projects[i]
 		row.Selected, row.EnrollmentID, row.State, row.LastError = true, t.EnrollmentID, t.StateAt(now), t.LastError
-		if t.Personal && org.Type == "" {
-			org.Type = "personal"
-		}
 	}
 	v.Overlaps, v.Order = overlapRows(st, names), nil
 	if len(v.Overlaps) > 0 {
@@ -223,21 +203,15 @@ func (v *teamsView) mergeState(st routing.State, names teamNames, now time.Time)
 			v.Order = append(v.Order, teamLabel(names, t)+" — "+doctor.PolicyAge(t))
 		}
 	}
-	orgRank := func(o orgRow) int {
-		if o.Type == "personal" {
-			return 1
+	slices.SortStableFunc(v.Projects, func(a, b teamRow) int {
+		switch {
+		case a.Default == b.Default:
+			return 0
+		case a.Default:
+			return -1
 		}
-		return 0
-	}
-	slices.SortStableFunc(v.Organizations, func(a, b orgRow) int { return cmp.Compare(orgRank(a), orgRank(b)) })
-}
-
-func (v *teamsView) org(id string, names teamNames) *orgRow {
-	if i := slices.IndexFunc(v.Organizations, func(o orgRow) bool { return o.ID == id }); i >= 0 {
-		return &v.Organizations[i]
-	}
-	v.Organizations = append(v.Organizations, orgRow{ID: id, Name: names.Orgs[id], Note: "not listed for you now"})
-	return &v.Organizations[len(v.Organizations)-1]
+		return 1
+	})
 }
 
 func overlapRows(st routing.State, names teamNames) []overlapRow {
@@ -248,11 +222,9 @@ func overlapRows(st routing.State, names teamNames) []overlapRow {
 	return out
 }
 
-func (v *teamsView) findTeam(orgID, teamID string) *teamRow {
-	if oi := slices.IndexFunc(v.Organizations, func(o orgRow) bool { return o.ID == orgID }); oi >= 0 {
-		if ti := slices.IndexFunc(v.Organizations[oi].Teams, func(r teamRow) bool { return r.ID == teamID }); ti >= 0 {
-			return &v.Organizations[oi].Teams[ti]
-		}
+func (v *teamsView) findTeam(teamID string) *teamRow {
+	if i := slices.IndexFunc(v.Projects, func(r teamRow) bool { return r.ID == teamID }); i >= 0 {
+		return &v.Projects[i]
 	}
 	return nil
 }
@@ -268,45 +240,15 @@ func orgNotAccessibleErr(err error) bool {
 
 func teamLabel(names teamNames, t routing.Team) string {
 	if t.Personal {
-		return personalLabel
+		return cmp.Or(names.Teams[t.TeamID], defaultLabel)
 	}
-	return orgTeamLabel(names.Orgs[t.OrganizationID], cmp.Or(names.Teams[t.TeamID], t.TeamID))
+	return cmp.Or(names.Teams[t.TeamID], t.TeamID)
 }
 
-func sendingTo(teams []orgTeam) string {
-	var orgs []string
-	byOrg := map[string][]string{}
-	personal := false
-	for _, t := range teams {
-		if t.personal {
-			personal = true
-			continue
-		}
-		if _, ok := byOrg[t.org]; !ok {
-			orgs = append(orgs, t.org)
-		}
-		byOrg[t.org] = append(byOrg[t.org], t.team)
-	}
-	lines := make([]string, 0, len(orgs)+1)
-	for _, o := range orgs {
-		lines = append(lines, o+" › "+strings.Join(byOrg[o], ", "))
-	}
-	if personal {
-		lines = append(lines, "You › "+personalLabel)
-	}
-	return strings.Join(lines, "\n")
-}
-
-type orgTeam struct {
-	org, team string
-	personal  bool
-}
-
-func orgTeamLabel(org, team string) string { return doctor.TeamName(org, team) }
+func sendingTo(labels []string) string { return strings.Join(labels, ", ") }
 
 type teamNames struct {
 	Teams   map[string]string `json:"teams"`
-	Orgs    map[string]string `json:"organizations"`
 	changed bool
 }
 
@@ -318,12 +260,11 @@ func teamNamesPath(stateDir, profile string) (string, bool) {
 }
 
 func loadTeamNames(stateDir, profile string) teamNames {
-	n := teamNames{Teams: map[string]string{}, Orgs: map[string]string{}}
+	n := teamNames{Teams: map[string]string{}}
 	if path, ok := teamNamesPath(stateDir, profile); ok {
 		var raw teamNames
 		if b, err := os.ReadFile(path); err == nil && json.Unmarshal(b, &raw) == nil {
 			maps.Copy(n.Teams, raw.Teams)
-			maps.Copy(n.Orgs, raw.Orgs)
 		}
 	}
 	return n
@@ -335,7 +276,6 @@ func (n *teamNames) set(m map[string]string, id, name string) {
 	}
 }
 func (n *teamNames) team(id, name string) { n.set(n.Teams, id, name) }
-func (n *teamNames) org(id, name string)  { n.set(n.Orgs, id, name) }
 func (n teamNames) save(stateDir, profile string) {
 	if path, ok := teamNamesPath(stateDir, profile); n.changed && ok && os.MkdirAll(filepath.Dir(path), 0o700) == nil {
 		if b, err := json.MarshalIndent(n, "", "  "); err == nil {

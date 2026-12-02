@@ -84,13 +84,13 @@ even empty) to leave your shell's startup file alone. It is POSIX `sh`, so `| sh
 
 `terma setup` signs you in once through your browser with your Terma account, then asks:
 
-1. **Projects**: one checklist of your organizations' projects. With only a personal organization
-   there is nothing to ask; Personal is always kept.
+1. **Projects**: one checklist of your projects. With only your default project there is
+   nothing to ask.
 2. **Coding agents**: the ones installed on this machine are preselected.
 
 It then points your agents at terma's local relay, writes their machine-wide hooks, and tells
 you of any policy conflict: a repository two projects' policies both list. `terma doctor`
-shows the routing order, most recently updated policy first and Personal last, which
+shows the routing order, most recently updated policy first and your default project last, which
 changes whenever a project updates its policy.
 Restart any agent that was already running so it loads the new configuration, then check
 the result:
@@ -117,10 +117,11 @@ flowchart LR
 
 Each selected project's collection policy, set in the Terma web app, lists the repositories it
 collects. Using your one sign-in, hooks route each session to the matching project and the
-relay forwards only claimed sessions — filtered by that project's policy — never mixing
-organizations. A session that moves to another repository is claimed there, and what it does
-from then on goes to that repository's project. Everything else — uncollected repositories and folders outside git —
-never leaves your machine unless you also enabled Personal. When a project's policy asks for
+relay forwards only claimed sessions, filtered by that project's policy. A session that moves
+to another repository is claimed there, and what it does from then on goes to that
+repository's project. Everything else (repositories no project lists, folders outside git,
+and sessions whose location is unknown) goes to your default project, whose policy collects
+everything no other project lists. When a project's policy asks for
 commit stamping, a commit of files an agent session edited gets an `Agent-Session-Id` trailer.
 
 ## Commands
@@ -129,15 +130,15 @@ Every command is safe to run again:
 
 ```bash
 terma setup          # sign in once, choose agents and projects, write machine-wide hooks
-terma projects       # pick which projects collect across organizations
+terma projects       # pick which projects collect on this machine
 terma doctor         # check routing state, per-project health, losses, and delivery
 terma update         # install the latest release, or refresh what terma installed
 terma teardown       # undo setup on this machine (--sign-out also signs out)
 ```
 
 Run `terma setup` again to repair the machine or refresh a sign-in; it reuses a working
-sign-in and updates all selected projects. Run `terma projects` to tick or untick projects across
-your organizations, see policy conflicts, or release a suspended project.
+sign-in and updates all selected projects. Run `terma projects` to tick or untick projects,
+see policy conflicts, or release a suspended project.
 Run `terma route explain [path]` (or `--json`) to see which project a directory or repository
 routes to and why using the exact same router hooks and the relay use.
 
@@ -154,8 +155,8 @@ It ends with what needs you, each with the one command that fixes it.
 
 ### Managing projects and switching accounts
 
-Use `terma projects` to change which organizations and projects collect on this machine — no extra
-per-organization sign-ins are needed. To sign in as another account, run
+Use `terma projects` to change which projects collect on this machine. To sign in as another
+account, run
 `terma teardown --sign-out` and then `terma setup` (open the sign-in link in a private window
 if the Terma app is signed in as another account; `terma setup --no-browser` prints it).
 
@@ -263,11 +264,9 @@ run it before it restarts, and otherwise your next terma command runs it. On the
 Every question `terma setup` asks has a flag:
 
 ```bash
-terma setup --org acme --project platform --harness claude,codex,copilot,omp --yes
+terma setup --project platform --harness claude,codex,copilot,omp --yes
 ```
 
-- `--org <name-or-id>` narrows non-interactive project selection to that organization (your
-  single Terma account sign-in covers every organization you belong to).
 - `--project <name-or-id>` selects that project alongside any already-selected projects for your
   account; with `--yes` and no `--project`, setup keeps your current selection (or picks the
   only available project on a fresh machine). Use `terma projects` to tick or untick projects at
@@ -277,7 +276,7 @@ terma setup --org acme --project platform --harness claude,codex,copilot,omp --y
   machine. The picker ticks the same agents, marked "detected", and nothing else.
 - `--yes` skips interactive prompts, keeping the projects already ticked (all of them on a first
   setup).
-  On a fresh machine with several projects, pass `--project` (and `--org` if ambiguous).
+  On a fresh machine with several projects, pass `--project`.
 - `--no-browser` prints the sign-in URL instead of opening a browser.
 - `--relay-service off` starts the relay on demand from hooks instead of as a background
   service; `--relay-addr <host:port>` moves it off a loopback port another program holds.
@@ -338,12 +337,14 @@ So a clone in any folder, a subdirectory of it, and a worktree of it at
 `github.com/you/api` is not. An SSH host alias (`git@github-work:acme/api` through
 `~/.ssh/config`) normalises to host `github-work` and does not match
 `github.com/acme/api`: point origin at the real host and choose the key with
-`core.sshCommand`, as `terma doctor` shows. When you select projects across organizations, each
-project collects the repositories its policy lists. Where two policies list the same
+`core.sshCommand`, as `terma doctor` shows. Each selected project collects the repositories its
+policy lists. Where two policies list the same
 repository, the most recently updated policy collects it: policies are tried newest
-first, and the first that lists the repository wins. A project whose organization refused
-you (access lost, project deleted) is passed over. Personal's global policy collects everything no ticked
-organization's policy lists, including folders outside git. Each session
+first, and the first that lists the repository wins. A project the server refused (access
+lost, project deleted) is passed over. Your default project's global policy collects
+everything no other ticked project lists, including folders outside git and sessions whose
+location is unknown; while it cannot send (signed out, refused, or its policy out of date),
+those sessions wait rather than go to another project. Each session
 reports to the matching project on your machine, so two developers on different projects in one
 repository each report to their own.
 
@@ -394,8 +395,8 @@ user-level settings — which is also what Claude Desktop, Codex Desktop and IDE
 read, so they are covered too. A machine-wide hook routes each session against your selected
 projects (`terma projects`) and claims it for the matching project; the relay forwards only claimed
 sessions using your single user sign-in and `X-Mirador-Project` (or the stored server key on
-a `TERMA_API_KEY` profile). Everything else — uncollected repositories and folders outside
-git — never leaves your machine unless Personal is enabled. A session in an uncollected
+a `TERMA_API_KEY` profile). Everything else (repositories no project lists and folders
+outside git) goes to your default project, and never leaves your machine if you untick it. A session in an uncollected
 location is dropped as soon as its first hook runs; anything else unclaimed waits briefly in
 memory, never on disk, then is dropped; a relay restart drops it too. Each record goes to
 the project of the repository its session was in when it was made. Run
@@ -403,9 +404,9 @@ the project of the repository its session was in when it was made. Run
 
 What content leaves is the routed project's collection policy, set in the Terma web app, and
 nothing else. The relay and the hook queue's delivery refresh each selected project's policy
-with your login; until they have, nothing they would send leaves. If an organization revokes
-your access (`ORG_NOT_ACCESSIBLE`), terma refuses that organization's projects without retiring
-your sign-in, while your other organizations and Personal continue uninterrupted. Agents send prompts, model responses and tool input and
+with your login; until they have, nothing they would send leaves. If the server refuses your
+access to your workspace (`ORG_NOT_ACCESSIBLE`), terma refuses its projects without retiring
+your sign-in. Agents send prompts, model responses and tool input and
 output to the relay, and the relay removes what the policy does not collect before
 anything leaves. The relay also names the checkout a session's hooks last ran in, which
 the agents' own records do not: its repository's origin and branch (`vcs.repository.url.full`,

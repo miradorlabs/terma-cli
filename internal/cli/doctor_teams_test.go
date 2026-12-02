@@ -71,7 +71,6 @@ func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
 	}
 	names := teamNames{
 		Teams:   map[string]string{teamsAcmeWeb: "Acme Web", betaCore: "Beta Core"},
-		Orgs:    map[string]string{orgA().ID: "Acme", orgB().ID: "Beta Labs"},
 		changed: true,
 	}
 	names.save(testApp.stateDir, config.DefaultProfile)

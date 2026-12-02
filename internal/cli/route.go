@@ -45,13 +45,12 @@ type routeLocationView struct {
 }
 
 type routeTeamView struct {
-	EnrollmentID     string `json:"enrollment_id"`
-	TeamID           string `json:"team_id"`
-	TeamName         string `json:"team_name,omitempty"`
-	OrganizationID   string `json:"organization_id"`
-	OrganizationName string `json:"organization_name,omitempty"`
-	Personal         bool   `json:"personal,omitempty"`
-	Label            string `json:"label"`
+	EnrollmentID   string `json:"enrollment_id"`
+	TeamID         string `json:"team_id"`
+	TeamName       string `json:"team_name,omitempty"`
+	OrganizationID string `json:"organization_id"`
+	Personal       bool   `json:"personal,omitempty"`
+	Label          string `json:"label"`
 }
 
 func (app *App) newRouteCommand() *cobra.Command {
@@ -186,20 +185,19 @@ func buildRouteExplain(path string, st routing.State, names teamNames, loc routi
 		Blocked:           d.Blocked,
 		Entry:             d.Entry,
 		Notes:             routeReasons(st, names, loc, d, now),
-		Unknown:           unknownRule(st, now),
+		Unknown:           unknownRule(st, names, now),
 		UnknownToPersonal: routing.UnknownToPersonal(st, now),
 		ServerKey:         serverKey,
 	}
 	if t, ok := st.Team(d.EnrollmentID); ok {
 		v.LastError = t.LastError
 		v.Team = &routeTeamView{
-			EnrollmentID:     t.EnrollmentID,
-			TeamID:           t.TeamID,
-			TeamName:         names.Teams[t.TeamID],
-			OrganizationID:   t.OrganizationID,
-			OrganizationName: names.Orgs[t.OrganizationID],
-			Personal:         t.Personal,
-			Label:            teamLabel(names, t),
+			EnrollmentID:   t.EnrollmentID,
+			TeamID:         t.TeamID,
+			TeamName:       names.Teams[t.TeamID],
+			OrganizationID: t.OrganizationID,
+			Personal:       t.Personal,
+			Label:          teamLabel(names, t),
 		}
 		if d.Outcome == routing.Hold {
 			v.Fix = routeHoldFix(d, t, names, serverKey)
@@ -300,21 +298,19 @@ func routeReasons(st routing.State, names teamNames, loc routing.Location, d rou
 	return out
 }
 
-func unknownRule(st routing.State, now time.Time) string {
+func unknownRule(st routing.State, names teamNames, now time.Time) string {
+	p, ok := routing.DefaultTeam(st)
 	if routing.UnknownToPersonal(st, now) {
-		return "a record whose location is unknown goes to personal, the only ticked project, which collects everything"
+		return "a record whose location is unknown goes to " + teamLabel(names, p) + ", your default project"
 	}
 	const held = "a record whose location is unknown is held, then dropped: "
-	n := len(st.Teams)
 	switch {
-	case n == 0 || !st.Teams[n-1].Personal:
-		return held + "personal is not ticked"
-	case n > 1:
-		return held + "personal is not the only ticked project"
-	case !st.Teams[0].Policy.Global():
-		return held + "personal collects only the repositories it lists"
-	case st.Teams[0].StateAt(now) != routing.Active:
-		return held + "personal cannot send now"
+	case !ok:
+		return held + "your default project is not ticked"
+	case !p.Policy.Global():
+		return held + teamLabel(names, p) + " collects only the repositories it lists"
+	case p.StateAt(now) != routing.Active:
+		return held + teamLabel(names, p) + " cannot send now"
 	}
-	return held + "personal cannot take it"
+	return held + teamLabel(names, p) + " cannot take it"
 }

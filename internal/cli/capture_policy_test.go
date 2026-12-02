@@ -331,7 +331,9 @@ func TestPolicyCacheRejectsOlderRevisionAndOrganizationChanges(t *testing.T) {
 	if err := routing.StorePolicy(cfg, &p); err == nil {
 		t.Fatal("accepted older revision")
 	}
-	if err := config.UpdateProfile(testApp.dir, cfg.ProfileName, func(profile *config.Profile) { profile.SelectOrganization("other", "Other") }); err != nil {
+	if err := config.UpdateProfile(testApp.dir, cfg.ProfileName, func(profile *config.Profile) {
+		profile.OrganizationID, profile.OrganizationName, profile.Team, profile.TeamName = "other", "Other", "", ""
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := routing.StorePolicy(cfg, &p); err == nil {

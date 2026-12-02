@@ -20,9 +20,9 @@ import (
 
 const serverKeyAuth = "server_key"
 
-func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *string, insecure bool) {
+func (app *App) useServerKey(s *setup.Steps, ui *setupUI, team *string, insecure bool) {
 	s.SignIn = func(ctx context.Context, cfg *config.Config) (*config.Config, error) {
-		perms, err := app.serverKeySignIn(ctx, cfg, org)
+		perms, err := app.serverKeySignIn(ctx, cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +106,7 @@ func reportServerKeyStore(ui *setupUI, cfg *config.Config, insecure bool) {
 	}
 }
 
-func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org orgRef) (keyPermissions, error) {
+func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config) (keyPermissions, error) {
 	notAKey := errors.New("TERMA_API_KEY is set, but not to a project server key (" + serverkey.Display + "…) — set one, or unset it to sign in as a person")
 	if !serverkey.Is(cfg.APIKey) {
 		return keyPermissions{}, notAKey
@@ -130,10 +130,6 @@ func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org org
 		return keyPermissions{}, errors.New("the server key in TERMA_API_KEY belongs to no project — use a key minted for one project")
 	case id.Permissions == nil || !id.Permissions.Ingest:
 		return keyPermissions{}, errors.New("the server key in TERMA_API_KEY cannot send telemetry — use a key with the Ingest permission")
-	case org.Name != "":
-		return keyPermissions{}, fmt.Errorf("--org %s: under a server key, setup cannot look up an organization by name — pass its id, or leave --org out", org.Name)
-	case org.ID != "" && org.ID != id.OrganizationID:
-		return keyPermissions{}, fmt.Errorf("TERMA_API_KEY is set — its server key signs in to its own organization; unset it to sign in to %s as a person", org)
 	case cfg.ProjectID != "" && !uuidPattern.MatchString(cfg.ProjectID):
 		return keyPermissions{}, fmt.Errorf("--project %s: under a server key, setup cannot look up a project by name — pass its id, or leave --project out", cfg.ProjectID)
 	case cfg.ProjectID != "" && cfg.ProjectID != id.ProjectID:
@@ -176,7 +172,10 @@ func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 
 func applyServerKey(p *config.Profile, cfg *config.Config) {
 	p.Account = ""
-	p.SelectOrganization(cfg.OrganizationID, "")
+	if p.OrganizationID != cfg.OrganizationID {
+		p.OrganizationName = ""
+	}
+	p.OrganizationID = cfg.OrganizationID
 	p.PinEnvironment(cfg.Environment)
 	if p.Team != cfg.Team {
 		p.TeamName = ""

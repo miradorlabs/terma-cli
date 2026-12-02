@@ -65,7 +65,7 @@ type fakeGrant struct {
 }
 
 var fakeOrgs = []organization{
-	{ID: "11111111-1111-4111-8111-111111111111", Name: "Acme", Role: "admin"},
+	{ID: "11111111-1111-4111-8111-111111111111", Name: "Acme", Role: "admin", Type: personalType},
 	{ID: "22222222-2222-4222-8222-222222222222", Name: "Beta Labs", Role: "member"},
 }
 

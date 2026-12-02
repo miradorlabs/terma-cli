@@ -52,17 +52,6 @@ func (p *Profile) SetServerKeySignIn(on bool, authURL string) {
 	p.ServerKeySignIn, p.ServerKeyAuthURL = on, authURL
 }
 
-func (p *Profile) SelectOrganization(id, name string) {
-	if p.OrganizationID != id {
-		p.OrganizationName = ""
-		p.Team, p.TeamName = "", ""
-	}
-	p.OrganizationID = id
-	if name != "" {
-		p.OrganizationName = name
-	}
-}
-
 func (p *Profile) PinEnvironment(env string) {
 	if env == EnvProd {
 		env = ""
@@ -145,7 +134,7 @@ func Load(dir, stateDir string, o Overrides) (*Config, error) {
 		AppURL:             strings.TrimRight(firstNonEmpty(o.AppURL, os.Getenv("TERMA_APP_URL"), profile.AppURL, defaults.AppURL), "/"),
 		OTLPURL:            strings.TrimRight(firstNonEmpty(o.OTLPURL, os.Getenv("TERMA_OTLP_URL"), profile.OTLPURL, defaults.OTLPURL), "/"),
 		MCPURL:             strings.TrimRight(firstNonEmpty(os.Getenv("TERMA_MCP_URL"), defaults.MCPURL), "/"),
-		OrganizationID:     firstNonEmpty(os.Getenv("TERMA_ORGANIZATION_ID"), profile.OrganizationID),
+		OrganizationID:     profile.OrganizationID,
 		OrganizationName:   profile.OrganizationName,
 		Account:            profile.Account,
 		ProjectID:          firstNonEmpty(o.ProjectID, os.Getenv("TERMA_PROJECT_ID")),

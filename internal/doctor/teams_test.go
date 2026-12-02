@@ -54,7 +54,6 @@ func routedFixture(t *testing.T) Routing {
 		State:         st,
 		ActiveAccount: testAccount,
 		Teams:         map[string]string{testTeamPlat: "Platform", testTeamCore: "Core", testTeamOwn: "Personal"},
-		Orgs:          map[string]string{testOrgAcme: "Acme", testOrgBeta: "Beta Labs", testOrgOwn: "Personal"},
 	}
 }
 
@@ -227,7 +226,7 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 func collectsFixture(t *testing.T, now time.Time) Routing {
 	t.Helper()
 	r := routedFixture(t)
-	r.Teams[testTeamOps], r.Orgs[testOrgGamma] = "Ops", "Gamma"
+	r.Teams[testTeamOps] = "Ops"
 	r.State.Teams[0].Policy.Repositories = []string{"github.com/acme/one", "github.com/shared/tool"}
 	r.State.Teams[0].Policy.UpdatedAt = now
 	team := func(org, id string, age time.Duration, repos ...string) routing.Team {
@@ -260,16 +259,16 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
 	now := time.Date(2026, 11, 26, 9, 30, 0, 0, time.Local)
 	r := collectsFixture(t, now)
 	want := `Where your data goes
-  ✓ 1. Acme › Platform  updated 26 Nov 09:30
+  ✓ 1. Platform  updated 26 Nov 09:30
        github.com/acme/one
        github.com/shared/tool
-  ✓ 2. Beta Labs › Core  updated 26 Nov 08:30
+  ✓ 2. Core  updated 26 Nov 08:30
      ! github.com/acme/*  partly collected by Platform
      ! github.com/shared/tool  collected by Platform
        github.com/beta/core
   ✓ 3. Personal  always last
        everything else
-  ✗ Gamma › Ops  no access to this organization, skipped
+  ✗ Ops  no access to this organization, skipped
     Projects are tried in order. The newest policy wins a shared repository.
 `
 	if got := render(r.teamSections(now), 80); got != want {
@@ -277,7 +276,7 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
 	}
 
 	r.State.Teams[0].SignInNeeded = true
-	if got := render(r.teamSections(now), 80); !strings.Contains(got, "  ! 1. Acme › Platform  sign in again to send\n       github.com/acme/one\n") {
+	if got := render(r.teamSections(now), 80); !strings.Contains(got, "  ! 1. Platform  sign in again to send\n       github.com/acme/one\n") {
 		t.Errorf("held winner:\n%s", got)
 	}
 
@@ -286,7 +285,7 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
 	own.Policy.Mode, own.Policy.Repositories = config.ModeRepo, []string{"github.com/me/dotfiles", "github.com/acme/one"}
 	got := render(r.teamSections(now), 80)
 	for _, w := range []string{
-		"  ✓ 3. Personal  always last\n       github.com/me/dotfiles\n     ! github.com/acme/one  collected by Platform\n  ✗ Gamma",
+		"  ✓ 3. Personal  always last\n       github.com/me/dotfiles\n     ! github.com/acme/one  collected by Platform\n  ✗ Ops",
 	} {
 		if !strings.Contains(got, w) {
 			t.Errorf("sections lack %q:\n%s", w, got)
@@ -297,28 +296,8 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
 	}
 
 	r.State.Teams[0].Policy.Repositories = nil
-	if got := render(r.teamSections(now), 80); !strings.Contains(got, "  ✓ 1. Acme › Platform  no repositories yet\n  ✓ 2.") {
+	if got := render(r.teamSections(now), 80); !strings.Contains(got, "  ✓ 1. Platform  no repositories yet\n  ✓ 2.") {
 		t.Errorf("empty list:\n%s", got)
-	}
-}
-
-func TestTeamName(t *testing.T) {
-	t.Parallel()
-	for _, tc := range [][3]string{
-		{"Mirador Dev", "Engineering", "Mirador Dev › Engineering"},
-		{"Terma Demo", "Demo", "Terma Demo"},
-		{"Acme", "Default", "Acme"},
-		{"Acme", "Acme Web", "Acme Web"},
-		{"Beta Labs", "Beta Core", "Beta Core"},
-		{"", "Core", "Core"},
-	} {
-		if got := TeamName(tc[0], tc[1]); got != tc[2] {
-			t.Errorf("TeamName(%q, %q) = %q, want %q", tc[0], tc[1], got, tc[2])
-		}
-	}
-	r := routedFixture(t)
-	if got := r.label(r.State.Teams[1]); got != "Personal" {
-		t.Errorf("personal label = %q", got)
 	}
 }
 
@@ -330,7 +309,7 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 
 	c, team := RoutedRepository(r, gitDir, nil, now)
 	if c.Status != Pass || team == nil || team.TeamID != testTeamPlat ||
-		!strings.Contains(c.Detail, "github.com/acme/one goes to Acme › Platform (github.com/acme/*)") {
+		!strings.Contains(c.Detail, "github.com/acme/one goes to Platform (github.com/acme/*)") {
 		t.Fatalf("RoutedRepository = %+v, %v", c, team)
 	}
 
@@ -352,7 +331,7 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 	if tc := check(rep, KeyTeams); tc.Status != Pass {
 		t.Errorf("KeyTeams = %+v", tc)
 	}
-	if pc := check(rep, KeyProject); pc.Status != Pass || !strings.Contains(pc.Detail, "goes to Acme › Platform") {
+	if pc := check(rep, KeyProject); pc.Status != Pass || !strings.Contains(pc.Detail, "goes to Platform") {
 		t.Errorf("KeyProject = %+v", pc)
 	}
 	if hc := check(rep, KeyHooks); !strings.Contains(hc.Detail, "installed the first time an agent session is claimed here") {
@@ -375,8 +354,8 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 	}
 	joined := strings.Join(rowText, "\n")
 	for _, want := range []string{
-		"Where your data goes|1. Acme › Platform (",
-		"Repository|github.com/acme/one goes to Acme › Platform",
+		"Where your data goes|1. Platform (",
+		"Repository|github.com/acme/one goes to Platform",
 		"Records lost|terma dropped records it could not send",
 		"5 with no routed destination",
 	} {

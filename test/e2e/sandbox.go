@@ -208,8 +208,8 @@ func (sb *Sandbox) trySetup(env []string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	base := []string{"setup", "--yes", "--no-browser", "--insecure-storage", "--relay-service", "off", "--relay-addr", sb.relayAddr}
-	if len(sb.OtherOrganization) > 0 && !slices.Contains(args, "--org") {
-		base = append(base, "--org", accountOrg)
+	if len(sb.OtherOrganization) > 0 && !slices.Contains(args, "--project") {
+		base = append(base, "--project", sb.ProjectID)
 	}
 	cmd := exec.CommandContext(ctx, shim, append(base, args...)...)
 	cmd.WaitDelay = 2 * time.Second

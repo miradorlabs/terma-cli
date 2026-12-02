@@ -198,7 +198,7 @@ func (app *App) routingProfilesToRemove() ([]string, error) {
 
 func (app *App) removeProfileRoutingState(profile string) error {
 	for range 3 {
-		st, found, err := routing.Load(app.stateDir, profile)
+		st, found, err := routing.LoadForRebuild(app.stateDir, profile)
 		if err != nil {
 			err = routing.DeleteCorrupt(app.stateDir, profile)
 		} else if !found {

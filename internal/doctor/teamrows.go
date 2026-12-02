@@ -18,7 +18,7 @@ const orderNote = "Projects are tried in order. The newest policy wins a shared 
 func PolicyAge(t routing.Team) string {
 	switch {
 	case t.Personal:
-		return "last, collects what no organization does"
+		return "last, collects what no other project does"
 	case t.Policy.UpdatedAt.IsZero():
 		return "policy update time unknown"
 	}

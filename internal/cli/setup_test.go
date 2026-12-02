@@ -92,7 +92,7 @@ func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
 				t.Fatalf("selectPolicyTeam = %q, %v; asked %v, want %v", name, err, asked, c.asks)
 			}
 			if c.gone && len(projectsIn(c.org.ID)) > 1 {
-				if err == nil || !strings.Contains(err.Error(), "no longer in this organization") {
+				if err == nil || !strings.Contains(err.Error(), "no longer one of your projects") {
 					t.Fatalf("selectPolicyTeam = %q, %v; want the deleted team refused by name", name, err)
 				}
 				return
@@ -161,13 +161,13 @@ func TestSetupWarnsWhenTheTeamListsNoRepositories(t *testing.T) {
 
 func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 	gateway := newFakeAuth(t)
-	gateway.orgs = []organization{orgB()}
+	gateway.projects = map[string][]project{orgA().ID: {{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID}}}
 	gateway.policyBody = `{}`
 	authSandbox(t, gateway)
 	sandboxMachine(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("TERMA_POLICY_STUB", "")
-	signInTo(t, gateway, orgB())
+	signInTo(t, gateway, orgA())
 	out, err := runTerma(t, "setup", "--harness", "codex")
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
@@ -188,20 +188,20 @@ func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 		t.Fatalf("stored policy = %+v, %v; want unset and admitting nothing", loaded.Policy, err)
 	}
 	out, _ = runTerma(t, "doctor")
-	if !regexp.MustCompile(`! project "Beta Core" \(bbbbbbbb\) in Beta Labs has no collection policy\n`).MatchString(out) || !strings.Contains(out, doctor.NoPolicyStep) {
+	if !regexp.MustCompile(`! project "Beta Core" \(bbbbbbbb\) in Acme has no collection policy\n`).MatchString(out) || !strings.Contains(out, doctor.NoPolicyStep) {
 		t.Errorf("doctor did not say which project has no policy:\n%s", out)
 	}
 }
 
 func TestSetupReadsAWildcardPolicy(t *testing.T) {
 	gateway := newFakeAuth(t)
-	gateway.orgs = []organization{orgB()}
+	gateway.projects = map[string][]project{orgA().ID: {{ID: betaCore, Name: "Beta Core", OrganizationID: orgA().ID}}}
 	gateway.policyBody = `{"policy":{"version":"2.0","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"per_repository":{"repositories":["github.com/Acme/*","github.com/other/api"]}}},"revision":4,"updated_at":"2026-11-19T00:00:00Z"}`
 	authSandbox(t, gateway)
 	sandboxMachine(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("TERMA_POLICY_STUB", "")
-	signInTo(t, gateway, orgB())
+	signInTo(t, gateway, orgA())
 	out, err := runTerma(t, "setup", "--harness", "codex")
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
@@ -764,7 +764,7 @@ func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 		if code != "" {
 			stdin += `{"code":"` + code + `"}` + "\n"
 		}
-		if stdout, stderr, err := desktopSetup(t, stdin, org.ID, team); err != nil {
+		if stdout, stderr, err := desktopSetup(t, stdin, team); err != nil {
 			t.Fatalf("setup for %s: %v\n%s%s", org.Name, err, stdout, stderr)
 		}
 		ingest.take()

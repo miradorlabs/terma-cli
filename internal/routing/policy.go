@@ -57,7 +57,7 @@ func StorePolicy(cfg *config.Config, pol *config.Policy) error {
 			return
 		}
 		if p.OrganizationID == "" && cfg.OrganizationID != "" {
-			p.SelectOrganization(cfg.OrganizationID, "")
+			p.OrganizationID = cfg.OrganizationID
 		}
 		switch {
 		case p.OrganizationID != cfg.OrganizationID:

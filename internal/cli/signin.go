@@ -20,30 +20,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-type orgRef struct {
-	ID   string
-	Name string
-}
-
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
-func parseOrgRef(arg string) orgRef {
-	arg = strings.TrimSpace(arg)
-	if arg == "" {
-		return orgRef{}
-	}
-	if uuidPattern.MatchString(arg) {
-		return orgRef{ID: arg}
-	}
-	return orgRef{Name: arg}
-}
-
-func (r orgRef) empty() bool { return r.ID == "" && r.Name == "" }
-
-func (r orgRef) String() string { return cmp.Or(r.Name, r.ID) }
-
 type signInOptions struct {
-	org                orgRef
 	noBrowser          bool
 	pauseBeforeBrowser bool
 }
@@ -195,20 +174,26 @@ func (app *App) verifyCredential(ctx context.Context, cfg *config.Config, cred *
 	return client.Credential(), identity, nil
 }
 
-var errNoOrganization = errors.New("you belong to no Terma organization yet: create or join one in the Terma app, then run `terma setup` again")
+var errNoPersonalAccount = errors.New("your Terma account has no personal workspace yet: open the Terma app once to create it, then run `terma setup` again")
 
-var errNotYourOrganization = errors.New("not one of your organizations")
-
-func fetchOrganizations(ctx context.Context, client *api.Client) ([]organization, error) {
+func personalOrganization(ctx context.Context, client *api.Client) (organization, error) {
 	var resp listOrganizationsResponse
 	if err := client.AuthGet(ctx, "/v1/organizations", nil, &resp); err != nil {
-		return nil, err
+		return organization{}, err
 	}
-	return resp.Organizations, nil
-}
-
-func matchOrganization(orgs []organization, query string) (*organization, error) {
-	return organizationKind.match(orgs, query)
+	var found []organization
+	for _, o := range resp.Organizations {
+		if strings.EqualFold(o.Type, personalType) {
+			found = append(found, o)
+		}
+	}
+	switch len(found) {
+	case 0:
+		return organization{}, errNoPersonalAccount
+	case 1:
+		return found[0], nil
+	}
+	return organization{}, errors.New("the server lists several personal workspaces for your account, so nothing is chosen: contact Terma support")
 }
 
 var errRefreshInDoubt = errors.New("a refresh of this session got no answer, so its refresh token may be spent; it is left to expire")
@@ -295,25 +280,6 @@ func signedInAs(cfg *config.Config) string {
 	who := "signed in"
 	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
 		who = cred.UserEmail
-	}
-	if org := cmp.Or(cfg.OrganizationName, cfg.OrganizationID); org != "" {
-		who += " (" + org + ")"
-	}
-	return who
-}
-
-func signedInSummary(cfg *config.Config, disc *setupDiscovery) string {
-	if disc == nil {
-		return signedInAs(cfg)
-	}
-	who := "signed in"
-	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
-		who = cred.UserEmail
-	}
-	if len(disc.orgs) == 1 {
-		if org := cmp.Or(disc.orgs[0].Name, disc.orgs[0].ID); org != "" {
-			who += " (" + org + ")"
-		}
 	}
 	return who
 }

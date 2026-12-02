@@ -19,40 +19,31 @@ func (app *App) chooseSetupTeams(cmd *cobra.Command, disc *setupDiscovery, assum
 	rerun := disc.baseline.found && disc.baseline.sameAccount && len(disc.baseline.state.Teams) > 0
 	keep := make([]bool, len(disc.teams))
 	for i, dt := range disc.teams {
-		keep[i] = !rerun || slices.ContainsFunc(disc.baseline.state.Teams, func(t routing.Team) bool { return t.TeamID == dt.team.TeamID })
+		keep[i] = !rerun || dt.team.Personal && disc.baseline.state.Rebuild() ||
+			slices.ContainsFunc(disc.baseline.state.Teams, func(t routing.Team) bool { return t.TeamID == dt.team.TeamID })
 	}
 	canAsk := app.canAsk
 	if canAsk == nil {
 		canAsk = canPrompt
 	}
 	if !assumeYes && canAsk() {
+		order := make([]int, 0, len(disc.teams))
+		for i, dt := range disc.teams {
+			if dt.team.Personal {
+				order = append(order, i)
+			}
+		}
+		for i, dt := range disc.teams {
+			if !dt.team.Personal {
+				order = append(order, i)
+			}
+		}
 		form := &prompt.Form{Title: teamPickerTitle}
-		solo := func(dt discoveredTeam) bool {
-			return dt.team.Personal && !slices.ContainsFunc(disc.teams, func(o discoveredTeam) bool {
-				return o.team.OrganizationID == dt.team.OrganizationID && o.team.TeamID != dt.team.TeamID
-			})
-		}
-		var order []int
-		for i, dt := range disc.teams {
-			if solo(dt) {
-				order = append(order, i)
-			}
-		}
-		for i, dt := range disc.teams {
-			if !solo(dt) {
-				order = append(order, i)
-			}
-		}
-		prevOrg := ""
 		for _, i := range order {
 			dt := disc.teams[i]
 			item := prompt.Item{Label: dt.teamName, Detail: pickerDetail(dt.description, ""), Kind: prompt.Check, Selected: keep[i]}
-			switch {
-			case solo(dt):
-				item.Label, item.Heading = personalLabel, personalHeading
-				item.Detail = pickerDetail(cmp.Or(dt.description, personalDetail), "")
-			case dt.team.OrganizationID != prevOrg:
-				item.Heading, prevOrg = dt.orgName, dt.team.OrganizationID
+			if dt.team.Personal {
+				item.Detail = pickerDetail(cmp.Or(dt.description, defaultDetail), "")
 			}
 			form.Items = append(form.Items, item)
 		}

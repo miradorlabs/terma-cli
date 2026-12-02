@@ -20,6 +20,7 @@ type project struct {
 	Name           string `json:"name"`
 	Description    string `json:"description,omitempty"`
 	OrganizationID string `json:"organization_id"`
+	IsDefault      bool   `json:"is_default,omitempty"`
 	CreatedAt      string `json:"created_at,omitempty"`
 }
 
@@ -39,7 +40,7 @@ func fetchProjects(ctx context.Context, client *api.Client, organizationID strin
 	return resp.Projects, nil
 }
 
-var errNoProjects = errors.New("no projects in this organization yet — create one in the Terma app")
+var errNoProjects = errors.New("no projects in your Terma account yet — create one in the Terma app")
 
 func availableProjects(ctx context.Context, client *api.Client, organizationID string) ([]project, error) {
 	projects, err := fetchProjects(ctx, client, organizationID)
@@ -93,7 +94,7 @@ func (app *App) selectPolicyTeam(cmd *cobra.Command, cfg *config.Config, ask boo
 	}
 	if saved != "" && !slices.ContainsFunc(projects, func(p project) bool { return p.ID == saved }) {
 		if !ask && len(projects) > 1 {
-			return "", fmt.Errorf("project %s, chosen before, is no longer in this organization — pass --project to choose another", saved)
+			return "", fmt.Errorf("project %s, chosen before, is no longer one of your projects — pass --project to choose another", saved)
 		}
 		cfg.ProjectID, saved = "", ""
 	}

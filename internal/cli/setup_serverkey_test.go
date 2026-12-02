@@ -197,8 +197,7 @@ func TestSetupWithAServerKeyRefuses(t *testing.T) {
 		{"a key for no project", teamless, nil, "belongs to no project"},
 		{"a key that cannot ingest", noIngest, nil, "with the Ingest permission"},
 		{"a key with no permissions", bare, nil, "with the Ingest permission"},
-		{"another organization's id", testServerKey, []string{"--org", orgB().ID}, "unset it to sign in to " + orgB().ID + " as a person"},
-		{"an organization by name", testServerKey, []string{"--org", "acme"}, "--org acme: under a server key, setup cannot look up an organization by name — pass its id, or leave --org out"},
+		{"an organization flag", testServerKey, []string{"--org", orgA().ID}, "unknown flag: --org"},
 		{"another project's id", testServerKey, []string{"--project", other}, "--project " + other + ": the server key in TERMA_API_KEY is project " + team + "'s"},
 		{"a project by name", testServerKey, []string{"--project", "Acme API"}, "--project Acme API: under a server key, setup cannot look up a project by name — pass its id, or leave --project out"},
 	} {
@@ -227,7 +226,7 @@ func TestSetupWithAServerKeyRefuses(t *testing.T) {
 func TestSetupWithAReadServerKeyCautions(t *testing.T) {
 	gateway, team := keySandbox(t)
 	gateway.keyPermissions = map[string]map[string]bool{testServerKey: {"read": true, "write": false, "ingest": true}}
-	out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--project", team)
+	out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--project", team)
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
@@ -261,7 +260,7 @@ func TestAFailedServerKeySetupChangesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-		p.SelectOrganization(orgA().ID, orgA().Name)
+		p.OrganizationID, p.OrganizationName = orgA().ID, orgA().Name
 		p.PinEnvironment(config.EnvDev)
 		p.Team, p.Harnesses = projectsIn(orgA().ID)[0].ID, []string{"codex"}
 	}); err != nil {
@@ -432,7 +431,7 @@ func TestServerKeySetupAndSignInTakeTurns(t *testing.T) {
 		t.Fatal("a profile set up with a server key refreshed its policy with the login")
 	}
 
-	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--project", team); err != nil {
+	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--project", team); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
 	if cfg, err := testApp.loadConfig(); err != nil || cfg.ServerKeySignIn || cfg.Team != team {

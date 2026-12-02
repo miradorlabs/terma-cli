@@ -35,7 +35,7 @@ func pairingSandbox(t *testing.T) (*fakeAuth, *recordingIngest) {
 		t.Fatal(err)
 	}
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-		p.SelectOrganization(orgA().ID, orgA().Name)
+		p.OrganizationID, p.OrganizationName = orgA().ID, orgA().Name
 		p.Team = acmeWeb
 	}); err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestRelayUserFollowsTheHeartbeatsRule(t *testing.T) {
 		ExpiresAt: time.Now().Add(time.Hour), AuthURL: srv.URL, SessionID: "s-" + "org-a", UserID: "user-a"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.SelectOrganization("org-a", "A") }); err != nil {
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.OrganizationID, p.OrganizationName = "org-a", "A" }); err != nil {
 		t.Fatal(err)
 	}
 	relay := &config.Config{ProfileName: config.DefaultProfile}
@@ -257,7 +257,7 @@ func TestAccountUserNamesOnlyTheTokensOwnUser(t *testing.T) {
 		ExpiresAt: time.Now().Add(time.Hour), AuthURL: srv.URL, SessionID: "s-" + "org-a", UserID: "user-a"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.SelectOrganization("org-a", "A") }); err != nil {
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.OrganizationID, p.OrganizationName = "org-a", "A" }); err != nil {
 		t.Fatal(err)
 	}
 	selectPolicy(t, config.Policy{Mode: config.ModeRepo, TeamID: "team", Revision: 1, FetchedAt: time.Now()})
@@ -354,7 +354,7 @@ func TestHeartbeatNeverPairsAnothersTokenWithTheLastTeam(t *testing.T) {
 		}
 
 		if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-			p.SelectOrganization(orgB().ID, orgB().Name)
+			p.OrganizationID, p.OrganizationName = orgB().ID, orgB().Name
 		}); err != nil {
 			t.Fatal(err)
 		}

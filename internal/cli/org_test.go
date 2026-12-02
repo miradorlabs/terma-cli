@@ -22,50 +22,79 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-func TestParseOrgRef(t *testing.T) {
-	if ref := parseOrgRef(orgA().ID); ref.ID != orgA().ID || ref.Name != "" {
-		t.Fatalf("a UUID is an id: %+v", ref)
-	}
-	if ref := parseOrgRef("  Acme "); ref.Name != "Acme" || ref.ID != "" {
-		t.Fatalf("anything else is a name: %+v", ref)
-	}
-	if !parseOrgRef("").empty() {
-		t.Fatal("blank is empty")
-	}
-}
-
-func TestMatchOrganization(t *testing.T) {
-	if o, err := matchOrganization(fakeOrgs, orgB().ID); err != nil || o.Name != "Beta Labs" {
-		t.Fatalf("by id: %+v, %v", o, err)
-	}
-	if o, err := matchOrganization(fakeOrgs, "beta"); err != nil || o.ID != orgB().ID {
-		t.Fatalf("by unique prefix: %+v, %v", o, err)
-	}
-	if _, err := matchOrganization(fakeOrgs, "zeta"); err == nil || !strings.Contains(err.Error(), "no organization matches") {
-		t.Fatalf("unknown: %v", err)
-	}
-	ambiguous := append([]organization{{ID: "3", Name: "Acme Two"}}, fakeOrgs...)
-	if o, err := matchOrganization(ambiguous, "acme"); err != nil || o.Name != "Acme" {
-		t.Fatalf("an exact name wins over a longer one that shares the prefix: %+v, %v", o, err)
-	}
-	if _, err := matchOrganization(ambiguous, "ac"); err == nil || !strings.Contains(err.Error(), "several") {
-		t.Fatalf("an ambiguous prefix must not guess: %v", err)
-	}
-}
-
-func TestOrganizationTypeNamesThePersonalWorkspace(t *testing.T) {
-	var list listOrganizationsResponse
-	body := `{"organizations":[{"id":"s","name":"Personal","role":"admin","type":"shared"},` +
-		`{"id":"p","name":"Personal","role":"admin","type":"personal"},{"id":"o","name":"Old","role":"member"}]}`
-	if err := json.Unmarshal([]byte(body), &list); err != nil {
+func TestPersonalOrganizationIsTheOnlyOneUsed(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	t.Setenv("TERMA_POLICY_STUB", "")
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 		t.Fatal(err)
 	}
-	var notes []string
-	for _, o := range list.Organizations {
-		notes = append(notes, o.note())
+	shared := organization{ID: "33333333-3333-4333-8333-333333333333", Name: "Personal", Role: "admin", Type: "shared"}
+	f.orgs = []organization{orgB(), shared, orgA()}
+	disc, err := discoverHere(t)
+	if err != nil {
+		t.Fatalf("discover: %v", err)
 	}
-	if got := strings.Join(notes, ","); got != "admin,personal,member" {
-		t.Fatalf("notes = %s, want admin,personal,member", got)
+	if disc.org.ID != orgA().ID || len(disc.teams) != len(projectsIn(orgA().ID)) {
+		t.Fatalf("discovered %s with %d projects, want only the personal workspace %s", disc.org.ID, len(disc.teams), orgA().ID)
+	}
+	for _, dt := range disc.teams {
+		if dt.team.OrganizationID != orgA().ID {
+			t.Fatalf("a project outside the personal workspace was discovered: %+v", dt.team)
+		}
+	}
+
+	f.orgs = []organization{orgB(), shared}
+	if _, err := discoverHere(t); !errors.Is(err, errNoPersonalAccount) {
+		t.Fatalf("no personal workspace = %v, want errNoPersonalAccount", err)
+	}
+	second := orgA()
+	second.ID = "44444444-4444-4444-8444-444444444444"
+	f.orgs = []organization{orgA(), second}
+	if _, err := discoverHere(t); err == nil || !strings.Contains(err.Error(), "several personal workspaces") {
+		t.Fatalf("two personal workspaces = %v, want a refusal", err)
+	}
+}
+
+func TestDefaultProjectIsPersonal(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	t.Setenv("TERMA_POLICY_STUB", "")
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	web, api := projectsIn(orgA().ID)[0], projectsIn(orgA().ID)[1]
+	web.IsDefault = true
+	f.projects = map[string][]project{orgA().ID: {web, api}}
+	f.policyBodies = map[string]string{
+		web.ID: `{"is_default":true,"policy":{"version":"1.1","terma":{"global":{},"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
+		api.ID: `{"policy":{"version":"1.1","terma":{"global":{},"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
+	}
+	disc, err := discoverHere(t)
+	if err != nil {
+		t.Fatalf("discover: %v", err)
+	}
+	for _, dt := range disc.teams {
+		switch dt.team.TeamID {
+		case web.ID:
+			if !dt.team.Personal || !dt.team.Policy.Global() {
+				t.Fatalf("the default project is not Personal with its global policy: %+v", dt.team)
+			}
+		case api.ID:
+			if dt.team.Personal || dt.team.Policy.Global() {
+				t.Fatalf("another project kept a global policy or became Personal: %+v", dt.team)
+			}
+		}
+	}
+
+	web.IsDefault = false
+	f.projects = map[string][]project{orgA().ID: {web, api}}
+	disc, err = discoverHere(t)
+	if err != nil {
+		t.Fatalf("discover: %v", err)
+	}
+	if i := slices.IndexFunc(disc.teams, func(dt discoveredTeam) bool { return dt.team.TeamID == web.ID }); i < 0 || !disc.teams[i].team.Personal {
+		t.Fatalf("the policy response's is_default did not mark the default project: %+v", disc.teams)
 	}
 }
 
@@ -87,7 +116,7 @@ func signInHere(t *testing.T, opts signInOptions, wait time.Duration) (*auth.Cre
 	return cred, out.String(), err
 }
 
-func discoverHere(t *testing.T, want orgRef) (*setupDiscovery, error) {
+func discoverHere(t *testing.T) (*setupDiscovery, error) {
 	t.Helper()
 	cfg, err := testApp.loadConfig()
 	if err != nil {
@@ -101,7 +130,7 @@ func discoverHere(t *testing.T, want orgRef) (*setupDiscovery, error) {
 	cmd.SetContext(context.Background())
 	cmd.SetOut(io.Discard)
 	cmd.SetErr(io.Discard)
-	return testApp.discoverSetup(context.Background(), cmd, cfg, cred, want, "")
+	return testApp.discoverSetup(context.Background(), cmd, cfg, cred, "")
 }
 
 func TestSignInReusesAWorkingSession(t *testing.T) {
@@ -123,37 +152,6 @@ func TestSignInReusesAWorkingSession(t *testing.T) {
 	}
 }
 
-func TestDiscoverOrganizationsWithOneSignIn(t *testing.T) {
-	f := newFakeAuth(t)
-	authSandbox(t, f)
-	t.Setenv("TERMA_POLICY_STUB", "")
-	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
-		t.Fatal(err)
-	}
-	disc, err := discoverHere(t, orgRef{})
-	if err != nil {
-		t.Fatalf("discover all: %v", err)
-	}
-	if len(disc.orgs) != 2 || len(disc.teams) != 3 {
-		t.Fatalf("discovered %d orgs and %d teams, want 2 orgs and 3 teams", len(disc.orgs), len(disc.teams))
-	}
-	for _, step := range []struct {
-		ref  string
-		want organization
-	}{{"beta labs", orgB()}, {"beta", orgB()}, {orgA().ID, orgA()}} {
-		scoped, err := discoverHere(t, parseOrgRef(step.ref))
-		if err != nil {
-			t.Fatalf("--org %s: %v", step.ref, err)
-		}
-		if len(scoped.orgs) != 1 || scoped.orgs[0].ID != step.want.ID {
-			t.Fatalf("--org %s: orgs = %+v, want %s", step.ref, scoped.orgs, step.want.ID)
-		}
-	}
-	if f.exchanges.Load() != 0 || f.revokes.Load() != 0 {
-		t.Fatalf("discovering organizations signed in again: %d exchanges, %d revokes", f.exchanges.Load(), f.revokes.Load())
-	}
-}
-
 func TestDiscoverOrganizationsKeepsTheChoiceWhenUnavailable(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -161,13 +159,13 @@ func TestDiscoverOrganizationsKeepsTheChoiceWhenUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-		p.SelectOrganization(orgA().ID, "Acme")
+		p.OrganizationID, p.OrganizationName = orgA().ID, "Acme"
 		p.Team = projectsIn(orgA().ID)[0].ID
 	}); err != nil {
 		t.Fatal(err)
 	}
 	f.orgsDown = true
-	if _, err := discoverHere(t, orgRef{}); err == nil {
+	if _, err := discoverHere(t); err == nil {
 		t.Fatal("an unavailable organization list must be an error")
 	}
 	if p := mustProfile(t); p.OrganizationID != orgA().ID || p.Team == "" {
@@ -192,7 +190,7 @@ func TestSignInDropsADeadSession(t *testing.T) {
 	}
 	f.deadToken = fakeUserToken("u-1")
 
-	_, out, err := signInHere(t, signInOptions{org: parseOrgRef("Beta Labs"), noBrowser: true}, 2*time.Second)
+	_, out, err := signInHere(t, signInOptions{noBrowser: true}, 2*time.Second)
 	if err == nil {
 		t.Fatalf("a dead session should fall through to the browser, which the deadline cuts short:\n%s", out)
 	}
