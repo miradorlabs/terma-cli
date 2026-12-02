@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 var userHookShape = regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") \] && ('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user [a-z0-9-]+ \|\| true$`)
@@ -87,7 +89,69 @@ func MarshalOrdered(m map[string]json.RawMessage) ([]byte, error) {
 
 func ownedHookCommand(command string) bool {
 	command = strings.TrimSpace(command)
-	return userHookShape.MatchString(command)
+	return userHookShape.MatchString(command) || bareHookParts.MatchString(command)
+}
+
+func SameHookEntry(existing, want json.RawMessage) bool {
+	var x, y any
+	if json.Unmarshal(existing, &x) != nil || json.Unmarshal(want, &y) != nil {
+		return false
+	}
+	return sameHookValue(x, y)
+}
+
+func sameHookValue(x, y any) bool {
+	switch a := x.(type) {
+	case map[string]any:
+		b, ok := y.(map[string]any)
+		if !ok || len(a) != len(b) {
+			return false
+		}
+		for key, av := range a {
+			bv, ok := b[key]
+			if !ok {
+				return false
+			}
+			if key == "command" {
+				as, aok := av.(string)
+				bs, bok := bv.(string)
+				if aok && bok {
+					if !sameHookCommand(as, bs) {
+						return false
+					}
+					continue
+				}
+			}
+			if !sameHookValue(av, bv) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		b, ok := y.([]any)
+		if !ok || len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if !sameHookValue(a[i], b[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	return reflect.DeepEqual(x, y)
+}
+
+func sameHookCommand(existing, want string) bool {
+	if existing == want {
+		return true
+	}
+	binExisting, evExisting, _, okExisting := parseUserHookCommand(existing)
+	binWant, evWant, _, okWant := parseUserHookCommand(want)
+	if !okExisting || !okWant || evExisting != evWant {
+		return false
+	}
+	return binExisting == binWant || (!procinfo.IsNixStorePath(binExisting) && procinfo.SameBinary(binExisting, binWant))
 }
 
 func WithoutTerma(entry json.RawMessage) (json.RawMessage, bool, error) {

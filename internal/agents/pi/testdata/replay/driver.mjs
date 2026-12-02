@@ -28,9 +28,17 @@ Date.now = () => now
 
 const posts = []
 let failLeft = opts.failPosts ?? 0
+let unauthorizedLeft = opts.unauthorized ?? 0
 globalThis.fetch = async (url, init) => {
   const u = new URL(String(url))
-  posts.push({ path: u.pathname, body: String(init?.body ?? ""), status: failLeft > 0 ? 503 : 200 })
+  const authorization = String(init?.headers?.Authorization ?? init?.headers?.authorization ?? "")
+  const status = unauthorizedLeft > 0 ? 401 : failLeft > 0 ? 503 : 200
+  posts.push({ path: u.pathname, body: String(init?.body ?? ""), status, authorization })
+  if (opts.slowToken && authorization === "Bearer " + opts.slowToken) await new Promise((r) => setTimeout(r, opts.slowMs ?? 0))
+  if (unauthorizedLeft > 0) {
+    unauthorizedLeft--
+    return new Response("", { status: 401 })
+  }
   if (failLeft > 0) {
     failLeft--
     return new Response("", { status: 503 })
@@ -91,6 +99,8 @@ function context(c) {
 }
 
 const extURL = pathToFileURL(opts.ext).href
+const reloadURL = opts.reloadExt ? pathToFileURL(opts.reloadExt).href : extURL
+const shutdownMs = []
 let mod = null
 let imports = 0
 let factoryRuns = 0
@@ -106,7 +116,7 @@ function hooksLogged() {
 }
 
 async function load(fresh) {
-  if (!mod || fresh) mod = await import(extURL + (imports++ > 0 ? "?reload=" + imports : ""))
+  if (!mod || fresh) mod = await import((fresh ? reloadURL : extURL) + (imports++ > 0 ? "?reload=" + imports : ""))
 }
 
 async function runFactory(sessionId) {
@@ -175,8 +185,10 @@ for (const l of lines) {
   }
   for (const fn of table.get(l.e) ?? []) {
     try {
+      const began = performance.now()
       const p = fn(l.event, ctx)
       const r = await p
+      if (l.e === "session_shutdown") shutdownMs.push(performance.now() - began)
       if (r !== undefined) errors.push(`${l.e} returned ${JSON.stringify(r)}`)
       if (opts.trace) settled.push({ e: l.e, tool: l.event?.toolName ?? "", promise: !!p && typeof p.then === "function", hooks: hooksLogged() })
     } catch (err) {
@@ -190,6 +202,17 @@ function idle() {
   if (!state) return true
   const ex = state.exporter
   return ex.spans.length === 0 && ex.records.length === 0 && ex.batches.length === 0 && !ex.draining && state.hooks.pending === 0
+}
+let prevDrained = true
+const hadPrev = !!state?.exporter?.prevInflight
+if (hadPrev) {
+  prevDrained = false
+  await Promise.race([
+    Promise.all([state.exporter.inflight, state.exporter.prevInflight]).then(() => {
+      prevDrained = true
+    }),
+    new Promise((r) => setTimeout(r, 30000)),
+  ])
 }
 const start = performance.now()
 let quiet = 0
@@ -212,6 +235,11 @@ writeFileSync(
     settled,
     envParent: process.env.TERMA_PI_PARENT ?? null,
     posts,
+    shutdownMs,
+    prevDrained,
+    hadPrev,
+    exporterVersion: state?.exporter?.version ?? null,
+    dropped: state?.exporter?.dropped ?? 0,
   }),
 )
 process.exit(0)

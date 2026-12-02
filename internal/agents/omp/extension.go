@@ -6,9 +6,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 //go:embed terma-omp.ts
@@ -46,7 +48,28 @@ func writeExtension(path string, hookCommand []string, relay string) (string, er
 	if err != nil {
 		return "", err
 	}
-	return path, relayexport.WriteOwn(path, []byte(text), 0o600)
+	if data, err := os.ReadFile(path); err == nil && extensionMatches(data, hookCommand, relay) {
+		if relayexport.OthersCanWrite(path) {
+			return path, relayexport.WriteOwn(path, data, 0o644)
+		}
+		return path, nil
+	}
+	return path, relayexport.WriteOwn(path, []byte(text), 0o644)
+}
+
+func extensionMatches(data []byte, hookCommand []string, relay string) bool {
+	cfg, head, tail, ok := parseExtensionConfig(data)
+	if !ok || head+extensionConfigMarker+tail != extensionTemplate || cfg.Relay != strings.TrimRight(relay, "/") {
+		return false
+	}
+	if len(hookCommand) == 0 {
+		hookCommand = []string{"terma", "hook"}
+	}
+	if !slices.Equal(cfg.HookCommand[1:], hookCommand[1:]) {
+		return false
+	}
+	have, want := cfg.HookCommand[0], hookCommand[0]
+	return have == want || (!procinfo.IsNixStorePath(have) && procinfo.SameBinary(have, want))
 }
 
 func parseExtensionConfig(data []byte) (cfg extensionConfig, head, tail string, ok bool) {
@@ -63,13 +86,13 @@ func parseExtensionConfig(data []byte) (cfg extensionConfig, head, tail string, 
 	return cfg, head, tail, true
 }
 
-func extensionCurrent(path, addr string) bool {
+func extensionCurrent(path, addr string) (extensionConfig, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return false
+		return extensionConfig{}, false
 	}
 	cfg, head, tail, ok := parseExtensionConfig(data)
-	return ok && cfg.Relay == "http://"+addr && head+extensionConfigMarker+tail == extensionTemplate
+	return cfg, ok && cfg.Relay == "http://"+addr && head+extensionConfigMarker+tail == extensionTemplate
 }
 
 func refreshExtension() (string, bool, error) {

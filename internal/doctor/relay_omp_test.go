@@ -20,6 +20,13 @@ func ompInstalled(t *testing.T, bin string) {
 	if err := os.WriteFile(omp, []byte(text), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	terma := filepath.Join(bin, "terma")
+	if runtime.GOOS == "windows" {
+		terma += ".bat"
+	}
+	if err := os.WriteFile(terma, []byte(text), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 

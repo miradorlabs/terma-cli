@@ -23,8 +23,7 @@ func TermaPaths(data []byte) []string {
 	walk = func(v any) {
 		switch t := v.(type) {
 		case string:
-			if m := userHookParts.FindStringSubmatch(strings.TrimSpace(t)); m != nil && m[1] == m[2] {
-				p := strings.ReplaceAll(m[1][1:len(m[1])-1], `'\''`, "'")
+			if p, _, _, ok := parseUserHookCommand(strings.TrimSpace(t)); ok {
 				if !seen[p] {
 					seen[p] = true
 					paths = append(paths, p)

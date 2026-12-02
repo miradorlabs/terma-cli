@@ -17,11 +17,23 @@ type HooksFile struct {
 }
 
 func MergeEventHooks(root string, file HooksFile, own []EventHook, install bool) (Plan, error) {
-	p := Plan{}
 	before, err := ReadFile(filepath.Join(root, filepath.FromSlash(file.Path)))
 	if err != nil {
-		return p, err
+		return Plan{}, err
 	}
+	return mergeEventHooks(before, file, own, install)
+}
+
+func RenderEventHooks(file HooksFile, own []EventHook) ([]byte, error) {
+	p, err := mergeEventHooks(nil, file, own, true)
+	if err != nil || len(p.Changes) == 0 {
+		return nil, err
+	}
+	return p.Changes[0].After, nil
+}
+
+func mergeEventHooks(before []byte, file HooksFile, own []EventHook, install bool) (Plan, error) {
+	p := Plan{}
 	top := map[string]json.RawMessage{}
 	if before != nil {
 		if err := json.Unmarshal(before, &top); err != nil {
@@ -47,7 +59,7 @@ func MergeEventHooks(root string, file HooksFile, own []EventHook, install bool)
 		var kept []json.RawMessage
 		present := false
 		for _, entry := range entries {
-			if install && !present && h.Entry != nil && SameJSON(entry, h.Entry) {
+			if install && !present && h.Entry != nil && SameHookEntry(entry, h.Entry) {
 				kept = append(kept, entry)
 				present = true
 				continue

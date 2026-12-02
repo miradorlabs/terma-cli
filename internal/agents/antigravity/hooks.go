@@ -164,13 +164,27 @@ func planUserHooks(dir string, command func(event string) string, install bool) 
 }
 
 func planHooks(dir string, command func(event string) string, mode planMode) (hookmgr.Plan, error) {
-	const path = "hooks.json"
-	full := filepath.Join(dir, path)
-	p := hookmgr.Plan{}
+	full := filepath.Join(dir, hooksName)
 	before, err := hookmgr.ReadFile(full)
 	if err != nil {
-		return p, err
+		return hookmgr.Plan{}, err
 	}
+	return planHooksData(before, full, command, mode)
+}
+
+const hooksName = "hooks.json"
+
+func renderAntigravityHooks(command func(event string) string) ([]byte, error) {
+	p, err := planHooksData(nil, hooksName, command, modeInstall)
+	if err != nil || len(p.Changes) == 0 {
+		return nil, err
+	}
+	return p.Changes[0].After, nil
+}
+
+func planHooksData(before []byte, full string, command func(event string) string, mode planMode) (hookmgr.Plan, error) {
+	const path = hooksName
+	p := hookmgr.Plan{}
 	doc, top, err := parseHooks(before)
 	if err != nil {
 		if mode != modeInstall && !bytes.Contains(before, []byte(" hook --user antigravity-")) {
@@ -210,7 +224,7 @@ func planHooks(dir string, command func(event string) string, mode planMode) (ho
 		}
 		ours, hadOurs := false, false
 		for _, entry := range entries {
-			if mode != modeRemove && !ours && hookmgr.SameJSON(entry, own[h.Event]) {
+			if mode != modeRemove && !ours && hookmgr.SameHookEntry(entry, own[h.Event]) {
 				kept, ours = append(kept, entry), true
 				continue
 			}

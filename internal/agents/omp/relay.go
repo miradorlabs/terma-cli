@@ -15,6 +15,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 var (
@@ -109,11 +111,19 @@ func (Agent) RelayProblem(addr string) (detail, fix string, problem bool) {
 		return "", "", false
 	}
 	path := filepath.Join(dir, extensionPath)
-	if extensionCurrent(path, addr) {
-		return "", "", false
+	cfg, current := extensionCurrent(path, addr)
+	if !current {
+		return "OMP's terma extension " + path + " is missing or not this terma's, so no hook claims OMP's sessions and the relay drops their telemetry", "terma setup", true
 	}
-	return "OMP's terma extension " + path + " is missing or not this terma's, so no hook claims OMP's sessions and the relay drops their telemetry", "terma setup", true
+	if bin := cfg.HookCommand[0]; procinfo.IsNixStorePath(bin) {
+		return "OMP's terma extension runs terma from a Nix store path that garbage collection can remove (" + output.TildePath(bin) + ")", nixStoreFix, true
+	} else if !procinfo.Runnable(bin) {
+		return "OMP's terma extension runs a missing or non-executable terma binary (" + output.TildePath(bin) + ")", "terma setup", true
+	}
+	return "", "", false
 }
+
+const nixStoreFix = "install terma into your Nix profile or Home Manager configuration, then run terma setup"
 
 func (a Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 	st, err := a.Harness().Status()

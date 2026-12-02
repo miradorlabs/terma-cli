@@ -1,0 +1,15 @@
+{
+  "agent": "claude",
+  "files": [
+    {
+      "target": "~/.claude/settings.json",
+      "format": "json",
+      "merge": true,
+      "content": "",
+      "note": "merge these keys into your settings; statusLine replaces any status line of your own, so leave it out to keep yours (terma then shows no plan usage windows)"
+    }
+  ],
+  "notes": [
+    "otelHeadersHelper and the hooks run through a POSIX shell, so this configuration is for macOS and Linux"
+  ]
+}

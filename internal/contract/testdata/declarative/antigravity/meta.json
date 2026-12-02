@@ -1,0 +1,21 @@
+{
+  "agent": "antigravity",
+  "files": [
+    {
+      "target": "~/.gemini/config/hooks.json",
+      "format": "json",
+      "merge": true,
+      "content": ""
+    },
+    {
+      "target": "~/.gemini/antigravity-cli/settings.json",
+      "format": "json",
+      "merge": true,
+      "content": "",
+      "note": "optional: captures plan usage windows in interactive agy sessions"
+    }
+  ],
+  "notes": [
+    "terma setup still writes the hooks into each Antigravity client home it finds, where that file is writable"
+  ]
+}

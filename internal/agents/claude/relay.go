@@ -3,7 +3,6 @@ package claude
 import (
 	"context"
 	"os"
-	"os/exec"
 	"runtime"
 	"strings"
 
@@ -78,7 +77,7 @@ func (a Agent) relayProblemFor(goos, addr string) (detail, fix string, ok bool) 
 		if procinfo.IsNixStorePathFor(goos, bin) {
 			return "Claude Code's otelHeadersHelper points to a Nix store path that garbage collection can remove (" + output.TildePath(bin) + ")", nixStoreFix, true
 		}
-		if !runnable(bin) {
+		if !procinfo.Runnable(bin) {
 			return "Claude Code's otelHeadersHelper points to a missing or non-executable terma binary (" + output.TildePath(bin) + ")", "terma setup", true
 		}
 	}
@@ -90,15 +89,6 @@ func (a Agent) relayProblemFor(goos, addr string) (detail, fix string, ok bool) 
 		}
 	}
 	return "", "", false
-}
-
-func runnable(bin string) bool {
-	path, err := exec.LookPath(bin)
-	if err != nil {
-		return false
-	}
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir() && info.Mode().Perm()&0o111 != 0
 }
 
 var (

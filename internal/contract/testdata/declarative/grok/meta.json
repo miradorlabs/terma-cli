@@ -1,0 +1,14 @@
+{
+  "agent": "grok",
+  "files": [
+    {
+      "target": "~/.grok/hooks/terma.json",
+      "format": "json",
+      "merge": false,
+      "content": ""
+    }
+  ],
+  "notes": [
+    "~/.grok/config.toml holds the local relay's token, so leave it writable for terma setup to manage"
+  ]
+}

@@ -45,18 +45,18 @@ func planUserHooks(codexHome string, command func(event string) string, install 
 			return hookmgr.Plan{}, fmt.Errorf("no Windows hook command for %q: terma's path, or %s, holds a character cmd or PowerShell would not pass on as written", c, hookmgr.SystemCmd())
 		}
 	}
-	own, err := ownGroups(command)
+	own, err := ownGroupsFor(command, onWindows)
 	if err != nil {
 		return hookmgr.Plan{}, err
 	}
 	return hookmgr.MergeEventHooks(codexHome, hookmgr.HooksFile{Path: "hooks.json"}, own, install)
 }
 
-func ownGroups(command func(event string) string) ([]hookmgr.EventHook, error) {
+func ownGroupsFor(command func(event string) string, windows bool) ([]hookmgr.EventHook, error) {
 	own := make([]hookmgr.EventHook, 0, len(codexHooks))
 	for _, h := range codexHooks {
 		handler := codexHookHandler{Type: "command", Command: command(h.Hook), Timeout: h.Timeout, Async: h.Async}
-		if onWindows {
+		if windows {
 			handler.CommandWindows, _ = hookmgr.WindowsHookCommand(hookmgr.SystemCmd(), handler.Command)
 		}
 		entry, err := hookmgr.Group(h.Event, h.Matcher, handler)
@@ -132,14 +132,14 @@ func ownEntries(path string, command func(event string) string) ([]Entry, error)
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
-	own, err := ownGroups(command)
+	own, err := ownGroupsFor(command, onWindows)
 	if err != nil {
 		return nil, err
 	}
 	var out []Entry
 	for _, h := range own {
 		for g, raw := range doc.Hooks[h.Event] {
-			if !hookmgr.SameJSON(raw, h.Entry) {
+			if !hookmgr.SameHookEntry(raw, h.Entry) {
 				continue
 			}
 			var group struct {

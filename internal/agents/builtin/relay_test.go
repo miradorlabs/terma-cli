@@ -116,6 +116,9 @@ func relayCredential(agent, token string) string {
 	if agent == "claude" && runtime.GOOS != "windows" {
 		return "relay auth-header --json"
 	}
+	if agent == "pi" {
+		return `"relay","auth-header","--json"`
+	}
 	return token
 }
 

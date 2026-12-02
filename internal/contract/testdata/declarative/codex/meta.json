@@ -1,0 +1,15 @@
+{
+  "agent": "codex",
+  "files": [
+    {
+      "target": "~/.codex/hooks.json",
+      "format": "json",
+      "merge": true,
+      "content": ""
+    }
+  ],
+  "notes": [
+    "~/.codex/config.toml holds the local relay's token (Codex reads otel.headers_helper only from managed requirements), so leave it writable for terma setup to manage",
+    "Codex runs these hooks once you approve them in /hooks, or deploy them machine-wide with terma setup --managed-config"
+  ]
+}

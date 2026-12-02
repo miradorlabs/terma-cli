@@ -73,8 +73,8 @@ func TestSetupFinishesPastAReadOnlyAgentConfig(t *testing.T) {
 	if !strings.Contains(out, "read-only") || !strings.Contains(out, "settings.json") || !strings.Contains(out, "Almost done") {
 		t.Fatalf("setup did not name the read-only file:\n%s", out)
 	}
-	if strings.Contains(out, "--print-config") {
-		t.Fatalf("setup suggested a flag this build does not have:\n%s", out)
+	if !strings.Contains(out, "`terma setup --print-config --harness claude") {
+		t.Fatalf("setup did not point the read-only Claude settings at --print-config:\n%s", out)
 	}
 	requireUnchanged(t, claudeSettings, target, frozen)
 	data, err := os.ReadFile(filepath.Join(codexHome, "config.toml"))

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -46,6 +47,13 @@ type replayOptions struct {
 	Trace                    bool
 	NoPrompts, NoToolContent bool
 	Inert                    bool
+	Auth                     string
+	AuthRaw                  string
+	KeepHeaders              bool
+	Unauthorized             int
+	SlowToken                string
+	SlowMs                   int
+	FromV1                   bool
 }
 
 type hookCall struct {
@@ -54,9 +62,10 @@ type hookCall struct {
 }
 
 type post struct {
-	Path   string `json:"path"`
-	Body   string `json:"body"`
-	Status int    `json:"status"`
+	Path          string `json:"path"`
+	Body          string `json:"body"`
+	Status        int    `json:"status"`
+	Authorization string `json:"authorization"`
 }
 
 type settle struct {
@@ -67,16 +76,22 @@ type settle struct {
 }
 
 type replayed struct {
-	PID        int      `json:"pid"`
-	Registered int      `json:"registered"`
-	Idle       bool     `json:"idle"`
-	Errors     []string `json:"errors"`
-	Settled    []settle `json:"settled"`
-	EnvParent  *string  `json:"envParent"`
-	Posts      []post   `json:"posts"`
-	Hooks      []hookCall
-	Spans      []otlpSpan
-	Records    []otlpRecord
+	PID             int       `json:"pid"`
+	Registered      int       `json:"registered"`
+	Idle            bool      `json:"idle"`
+	Errors          []string  `json:"errors"`
+	Settled         []settle  `json:"settled"`
+	EnvParent       *string   `json:"envParent"`
+	Posts           []post    `json:"posts"`
+	ShutdownMs      []float64 `json:"shutdownMs"`
+	PrevDrained     bool      `json:"prevDrained"`
+	HadPrev         bool      `json:"hadPrev"`
+	ExporterVersion int       `json:"exporterVersion"`
+	Dropped         int       `json:"dropped"`
+	AuthRuns        int
+	Hooks           []hookCall
+	Spans           []otlpSpan
+	Records         []otlpRecord
 }
 
 func replay(t *testing.T, path string, o replayOptions) *replayed {
@@ -109,17 +124,50 @@ exit 0
 		t.Fatal(err)
 	}
 	text := extensionTemplate
+	authRuns := filepath.Join(dir, "auth.runs")
+	cfg := extensionConfig{
+		Endpoint:           "http://127.0.0.1:43180",
+		Headers:            map[string]string{"Authorization": "Bearer relay-token"},
+		IncludePrompts:     !o.NoPrompts,
+		IncludeToolContent: !o.NoToolContent,
+		HookCommand:        []string{hook},
+	}
 	if !o.Inert {
-		text, err = renderExtension(extensionConfig{
-			Endpoint:           "http://127.0.0.1:43180",
-			Headers:            map[string]string{"Authorization": "Bearer relay-token"},
-			IncludePrompts:     !o.NoPrompts,
-			IncludeToolContent: !o.NoToolContent,
-			HookCommand:        []string{hook},
-		})
+		if o.Auth != "" {
+			auth := filepath.Join(dir, "auth.sh")
+			if err := os.WriteFile(auth, []byte("#!/bin/sh\necho run >> '"+authRuns+"'\n"+o.Auth), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			cfg.AuthCommand = []string{auth}
+			if !o.KeepHeaders {
+				cfg.Headers = nil
+			}
+		}
+		text, err = renderExtension(cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
+		if o.AuthRaw != "" {
+			text = regexp.MustCompile(`"authCommand":\[[^\]]*\]`).ReplaceAllLiteralString(text, `"authCommand":`+o.AuthRaw)
+		}
+	}
+	reloadExt := ""
+	if o.FromV1 {
+		reloadExt = filepath.Join(dir, "ext", "terma-v2.ts")
+		if err := os.WriteFile(reloadExt, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		old, err := os.ReadFile(filepath.Join("testdata", "replay", "terma-v1.ts"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v1 := cfg
+		v1.AuthCommand, v1.Headers, v1.Version = nil, map[string]string{"Authorization": "Bearer relay-token"}, 1
+		literal, err := json.Marshal(v1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text = strings.Replace(string(old), extensionConfigMarker, extensionConfigPrefix+string(literal)+extensionConfigSuffix, 1)
 	}
 	if err := os.WriteFile(ext, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
@@ -128,7 +176,11 @@ exit 0
 	if host == nil {
 		host = map[string]any{"VERSION": nil, "CONFIG_DIR_NAME": ".pi"}
 	}
-	opts := map[string]any{"ext": ext, "recording": rec, "out": filepath.Join(dir, "out"), "host": host, "modules": o.Modules, "failPosts": o.FailPosts, "trace": o.Trace}
+	opts := map[string]any{"ext": ext, "recording": rec, "out": filepath.Join(dir, "out"), "host": host, "modules": o.Modules, "failPosts": o.FailPosts, "trace": o.Trace,
+		"unauthorized": o.Unauthorized, "slowToken": o.SlowToken, "slowMs": o.SlowMs}
+	if reloadExt != "" {
+		opts["reloadExt"] = reloadExt
+	}
 	if o.NoHost {
 		opts["host"] = nil
 	}
@@ -162,6 +214,9 @@ exit 0
 	var r replayed
 	if err := json.Unmarshal(data, &r); err != nil {
 		t.Fatal(err)
+	}
+	if runs, err := os.ReadFile(authRuns); err == nil {
+		r.AuthRuns = strings.Count(string(runs), "run\n")
 	}
 	if !r.Idle {
 		t.Errorf("the extension's queues did not drain")

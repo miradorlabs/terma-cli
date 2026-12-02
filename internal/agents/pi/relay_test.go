@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -44,13 +45,17 @@ func TestConfigureRelayWritesTheExtension(t *testing.T) {
 		t.Fatalf("result %+v", res)
 	}
 	data, _ := os.ReadFile(want)
-	for _, w := range []string{`"endpoint":"http://127.0.0.1:43180"`, `"hookCommand":["` + terma + `","hook"]`} {
+	for _, w := range []string{`"version":2`, `"endpoint":"http://127.0.0.1:43180"`, `"hookCommand":["` + terma + `","hook"]`,
+		`"authCommand":["` + terma + `","relay","auth-header","--json"]`} {
 		if !strings.Contains(string(data), w) {
 			t.Errorf("extension lacks %s", w)
 		}
 	}
-	if info, _ := os.Stat(want); info.Mode().Perm() != 0o600 {
-		t.Errorf("extension is %v: it holds the relay's token", info.Mode().Perm())
+	if strings.Contains(string(data), `"tok"`) || strings.Contains(string(data), "Bearer") || strings.Contains(string(data), `"headers"`) {
+		t.Errorf("the extension holds the relay's token:\n%s", data)
+	}
+	if info, _ := os.Stat(want); runtime.GOOS != "windows" && info.Mode().Perm() != 0o644 {
+		t.Errorf("extension is %v, want 0644 now that it holds no secret", info.Mode().Perm())
 	}
 	if !strings.Contains(extensionTemplate, extensionConfigMarker) {
 		t.Fatal("the raw template must stay inert, with its configuration line")
@@ -103,11 +108,18 @@ func TestRelayProblem(t *testing.T) {
 }
 
 func TestRelayTokenCurrent(t *testing.T) {
-	_, terma := relayIn(t)
+	dir, terma := relayIn(t)
 	if _, known := (Agent{}).RelayTokenCurrent("tok"); known {
 		t.Error("a token is known with no extension")
 	}
 	setUp(t, terma, "hook")
+	if _, known := (Agent{}).RelayTokenCurrent("tok"); known {
+		t.Error("a token is known for an extension that asks terma for it")
+	}
+	path := filepath.Join(dir, "extensions", "terma.ts")
+	if err := os.WriteFile(path, []byte(v1Extension(terma)), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if matches, known := (Agent{}).RelayTokenCurrent("tok"); !matches || !known {
 		t.Errorf("the relay's own token: matches %v, known %v", matches, known)
 	}
@@ -165,4 +177,8 @@ func TestRefreshMachineRewritesTheExtension(t *testing.T) {
 			}
 		})
 	}
+}
+
+func relayConfigFor(terma string) agents.RelayConfig {
+	return agents.RelayConfig{Endpoint: "http://" + relayAddr, Token: "tok", HookCommand: []string{terma, "hook"}}
 }

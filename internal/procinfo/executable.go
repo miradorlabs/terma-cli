@@ -57,6 +57,38 @@ func sameFile(a, b string) bool {
 	return err == nil && os.SameFile(ai, bi)
 }
 
+func resolveBinary(p string) (string, bool) {
+	if p == "" {
+		return "", false
+	}
+	if !strings.ContainsAny(p, `/\`) {
+		found, err := exec.LookPath(p)
+		if err != nil {
+			return "", false
+		}
+		p = found
+	}
+	if !filepath.IsAbs(p) {
+		return "", false
+	}
+	return p, true
+}
+
+func SameBinary(a, b string) bool {
+	ra, okA := resolveBinary(a)
+	rb, okB := resolveBinary(b)
+	return okA && okB && sameFile(ra, rb)
+}
+
+func Runnable(p string) bool {
+	resolved, ok := resolveBinary(p)
+	if !ok {
+		return false
+	}
+	info, err := os.Stat(resolved)
+	return err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0)
+}
+
 type Executable struct {
 	Path string
 	Run  string

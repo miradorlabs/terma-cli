@@ -1,0 +1,11 @@
+{
+  "agent": "pi",
+  "files": [
+    {
+      "target": "~/.pi/agent/extensions/terma.ts",
+      "format": "ts",
+      "merge": false,
+      "content": ""
+    }
+  ]
+}
