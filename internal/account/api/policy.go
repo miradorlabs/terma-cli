@@ -38,7 +38,7 @@ func (c *Client) collectionPolicy(ctx context.Context, projectID string) (config
 	query := url.Values{}
 	if c.apiKey == "" {
 		if projectID == "" {
-			return config.Policy{}, fmt.Errorf("collection policy requires a team ID")
+			return config.Policy{}, fmt.Errorf("collection policy requires a project ID")
 		}
 		query.Set("project_id", projectID)
 	}

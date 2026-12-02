@@ -535,7 +535,7 @@ func TestRelayConcurrentProjects(t *testing.T) {
 		}
 		sb.SignIn("other")
 		otherEnv := []string{"TERMA_PROFILE=other"}
-		sb.Setup(otherEnv, "--team", otherProject, "--harness", setupHarnesses)
+		sb.Setup(otherEnv, "--project", otherProject, "--harness", setupHarnesses)
 		sb.UseRelay(RelayOptions{Start: true, Hold: 5 * time.Second})
 
 		var calls atomic.Int32

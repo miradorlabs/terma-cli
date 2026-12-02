@@ -62,7 +62,7 @@ func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
 		asks     bool
 	}{
 		{"several teams, saved", orgA(), false, false, true, true},
-		{"several teams, --team", orgA(), true, false, true, false},
+		{"several teams, --project", orgA(), true, false, true, false},
 		{"one team, saved", orgB(), false, false, true, false},
 		{"one team, saved team deleted", orgB(), false, true, false, false},
 		{"several teams, saved team deleted, cannot ask", orgA(), false, true, false, false},
@@ -149,7 +149,7 @@ func TestSetupWarnsWhenTheTeamListsNoRepositories(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	for _, want := range []string{"! Collects nothing yet: your team lists no repositories", "Next steps:", doctor.NoRepositoriesStep} {
+	for _, want := range []string{"! Collects nothing yet: your project lists no repositories", "Next steps:", doctor.NoRepositoriesStep} {
 		if !strings.Contains(flat(out), want) {
 			t.Errorf("setup output lacks %q:\n%s", want, out)
 		}
@@ -172,7 +172,7 @@ func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	for _, want := range []string{"! Collects nothing yet: your team has no collection policy", "Next steps:", doctor.NoPolicyStep} {
+	for _, want := range []string{"! Collects nothing yet: your project has no collection policy", "Next steps:", doctor.NoPolicyStep} {
 		if !strings.Contains(flat(out), want) {
 			t.Errorf("setup output lacks %q:\n%s", want, out)
 		}
@@ -181,15 +181,15 @@ func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
 		t.Errorf("setup blamed an empty repository list:\n%s", out)
 	}
 	if strings.Contains(out, doctor.GitHooksOffStep) {
-		t.Errorf("setup recommended commit hooks to a team with no policy:\n%s", out)
+		t.Errorf("setup recommended commit hooks to a project with no policy:\n%s", out)
 	}
 	loaded, err := testApp.loadConfig()
 	if err != nil || !loaded.Policy.Unset || !loaded.Policy.AdmitsNone() {
 		t.Fatalf("stored policy = %+v, %v; want unset and admitting nothing", loaded.Policy, err)
 	}
 	out, _ = runTerma(t, "doctor")
-	if !regexp.MustCompile(`! team "Beta Core" \(bbbbbbbb\) in Beta Labs has no collection policy\n`).MatchString(out) || !strings.Contains(out, doctor.NoPolicyStep) {
-		t.Errorf("doctor did not say which team has no policy:\n%s", out)
+	if !regexp.MustCompile(`! project "Beta Core" \(bbbbbbbb\) in Beta Labs has no collection policy\n`).MatchString(out) || !strings.Contains(out, doctor.NoPolicyStep) {
+		t.Errorf("doctor did not say which project has no policy:\n%s", out)
 	}
 }
 

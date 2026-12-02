@@ -53,7 +53,7 @@ func grokConflicts(e harness.Exporter, table map[string]any) []harness.Conflict 
 	for _, key := range contentSwitches {
 		if off(os.Getenv(key)) {
 			out = append(out, harness.Conflict{Key: key, Value: os.Getenv(key), Scope: harness.ScopeEnvironment, Advisory: true,
-				Reason: "exported in your shell, where it turns that content off; the team's policy decides what leaves, so terma asks for all of it"})
+				Reason: "exported in your shell, where it turns that content off; the project's policy decides what leaves, so terma asks for all of it"})
 		}
 	}
 	return out

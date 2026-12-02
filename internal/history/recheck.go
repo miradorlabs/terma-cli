@@ -155,24 +155,24 @@ func recheckRouteTeam(opts Options, enrollmentID string, now time.Time) (routing
 	}
 	team, ok := st.Team(enrollmentID)
 	if !ok {
-		return routing.State{}, routing.Team{}, SkipDeselected, "team is no longer selected", false, nil
+		return routing.State{}, routing.Team{}, SkipDeselected, "project is no longer selected", false, nil
 	}
 	if state := team.StateAt(now); state != routing.Active {
 		reason := string(state)
-		return routing.State{}, routing.Team{}, SkipTeamBlockedPrefix + reason, "team is currently blocked (" + reason + ")", false, nil
+		return routing.State{}, routing.Team{}, SkipTeamBlockedPrefix + reason, "project is currently blocked (" + reason + ")", false, nil
 	}
 	if team.Policy.CollectsNothing || team.Policy.Unset {
-		return routing.State{}, routing.Team{}, SkipNotCollected, "team policy no longer collects telemetry", false, nil
+		return routing.State{}, routing.Team{}, SkipNotCollected, "project policy no longer collects telemetry", false, nil
 	}
 	if opts.AuthURL != "" && team.AuthURL != "" && !sameHost(team.AuthURL, opts.AuthURL) {
-		return routing.State{}, routing.Team{}, SkipWrongEnvironment, "team belongs to another environment", false, nil
+		return routing.State{}, routing.Team{}, SkipWrongEnvironment, "project belongs to another environment", false, nil
 	}
 	if opts.ServerKey {
 		if opts.AuthURL != "" && !sameHost(opts.ServerKeyAuthURL, opts.AuthURL) {
 			return routing.State{}, routing.Team{}, SkipWrongEnvironment, "server key belongs to another environment", false, nil
 		}
 		if opts.ServerKeyTeam == "" || team.TeamID != opts.ServerKeyTeam {
-			return routing.State{}, routing.Team{}, SkipNotCollected, "team does not match configured server-key team", false, nil
+			return routing.State{}, routing.Team{}, SkipNotCollected, "project does not match configured server-key project", false, nil
 		}
 	}
 	return st, team, "", "", true, nil

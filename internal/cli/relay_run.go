@@ -57,7 +57,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 				OnRelay: func(r *relay.Relay) {
 					wrote, err := app.writeServerKeyRouting(app.serverKeyProfilesToMigrate())
 					for _, path := range wrote {
-						log.Printf("wrote %s: the routing state of a server-key profile set up before team routing", path)
+						log.Printf("wrote %s: the routing state of a server-key profile set up before project routing", path)
 					}
 					if err != nil {
 						log.Printf("a server-key profile's routing state could not be written (%v): run `terma setup` with TERMA_API_KEY set", err)

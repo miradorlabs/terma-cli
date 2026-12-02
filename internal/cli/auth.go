@@ -63,9 +63,9 @@ func (app *App) newAuthTokenCommand() *cobra.Command {
 	var refusedSHA256 string
 	cmd := &cobra.Command{
 		Use:   "token --json",
-		Short: "Print a fresh access token, the organization and the team, for the terma-mcp bridge",
+		Short: "Print a fresh access token, the organization and the project, for the terma-mcp bridge",
 		Long: `Prints one JSON object on stdout: a fresh access token with its expiry, the
-organization, the team chosen at setup, the organization's teams and the MCP gateway's
+organization, the project chosen at setup, the organization's projects and the MCP gateway's
 URL. Never the refresh token. On failure it exits non-zero and prints
 {"error": {"code": ..., "message": ...}}, the code one of signed_out, no_team,
 revoked or unavailable.
@@ -131,7 +131,7 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 			Message: "TERMA_API_KEY is set, and a server key cannot be used for the MCP: unset it and run `terma setup` to sign in as yourself"}
 	case cfg.ServerKeySignIn:
 		return nil, &tokenFailure{Code: tokenSignedOut,
-			Message: "terma is signed in with a team's server key, which cannot be used for the MCP: run `terma setup` to sign in as yourself"}
+			Message: "terma is signed in with a project's server key, which cannot be used for the MCP: run `terma setup` to sign in as yourself"}
 	}
 	client, err := api.New(cfg, api.Options{Version: app.version})
 	if errors.Is(err, auth.ErrNotLoggedIn) && auth.HasLegacySignIns(app.dir) {
@@ -142,7 +142,7 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	}
 	teamID := cmp.Or(cfg.ProjectID, cfg.Team)
 	if teamID == "" || cfg.OrganizationID == "" {
-		return nil, &tokenFailure{Code: tokenNoTeam, Message: "no Terma team is chosen: run `terma setup` to choose one"}
+		return nil, &tokenFailure{Code: tokenNoTeam, Message: "no Terma project is chosen: run `terma setup` to choose one"}
 	}
 
 	if refusedSHA256 != "" {
@@ -163,7 +163,7 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	}
 	if !slices.ContainsFunc(projects, func(p project) bool { return p.ID == teamID }) {
 		return nil, &tokenFailure{Code: tokenNoTeam,
-			Message: fmt.Sprintf("team %s, chosen at setup, is not in this organization: run `terma setup` to choose another", teamID)}
+			Message: fmt.Sprintf("project %s, chosen at setup, is not in this organization: run `terma setup` to choose another", teamID)}
 	}
 	teams := make([]tokenTeam, 0, len(projects))
 	for _, p := range projects {

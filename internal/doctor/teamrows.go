@@ -11,9 +11,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-const OrderChanges = "policies can change at any time: the most recently updated policy wins an overlap, so this order changes whenever a team updates its policy"
+const OrderChanges = "policies can change at any time: the most recently updated policy wins an overlap, so this order changes whenever a project updates its policy"
 
-const orderNote = "Teams are tried top to bottom. The newest policy wins a shared repository."
+const orderNote = "Projects are tried in order. The newest policy wins a shared repository."
 
 func PolicyAge(t routing.Team) string {
 	switch {
@@ -107,7 +107,7 @@ func refusedNote(c routing.ErrorClass) string {
 	case routing.OrgAccessLost:
 		return "no access to this organization, skipped"
 	case routing.Terminal:
-		return "team removed, skipped"
+		return "project removed, skipped"
 	}
 	return "refused, skipped"
 }
@@ -154,7 +154,7 @@ func (r Routing) blockedLines() []Line {
 		n := r.Blocked[k]
 		what := fmt.Sprintf("%d %s", n, pick(n == 1, "record", "records"))
 		if kind, name, _ := strings.Cut(k, ":"); kind == "team" {
-			what += " for a team no longer ticked"
+			what += " for a project no longer ticked"
 			if t, ok := r.State.Team(name); ok {
 				what = fmt.Sprintf("%d %s for %s", n, pick(n == 1, "record", "records"), r.label(t))
 			}

@@ -101,7 +101,7 @@ func TestTeamsCheckFailsClosedOnUnusableState(t *testing.T) {
 			name:   "wrong_account_server_key",
 			mutate: func(r *Routing) { r.ActiveAccount = sendas.NoPersonLane; r.ServerKey = true },
 			want:   "belongs to another account",
-			fix:    "TERMA_API_KEY=<the team's server key> terma setup",
+			fix:    "TERMA_API_KEY=<the project's server key> terma setup",
 		},
 	}
 	for _, tc := range cases {
@@ -130,7 +130,7 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	r.State.Teams[0].LastError = routing.OrgAccessLost
 	c := TeamsCheck(r, now)
 	if c.Status != Fail || !strings.Contains(c.Detail, "and is skipped") || strings.Contains(c.Detail, "blocks") || !strings.Contains(c.Detail, "refused (you no longer have access to its organization)") ||
-		!strings.Contains(c.Fix, "terma teams --release Platform") {
+		!strings.Contains(c.Fix, "terma projects --release Platform") {
 		t.Fatalf("OrgAccessLost check = %+v", c)
 	}
 
@@ -138,7 +138,7 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	r.State.Teams[0].Refusals = 1
 	r.State.Teams[0].LastError = routing.Terminal
 	c = TeamsCheck(r, now)
-	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (its organization says the team is gone)") || !strings.Contains(c.Detail, "blocks what it lists") {
+	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (its organization says the project is gone)") || !strings.Contains(c.Detail, "blocks what it lists") {
 		t.Fatalf("Terminal suspended check = %+v", c)
 	}
 
@@ -200,7 +200,7 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 				r.State.Teams[1].LastError = routing.OrgAccessLost
 			},
 			status: Fail,
-			fix:    "terma teams --release Personal (or wait for its policy to come back)",
+			fix:    "terma projects --release Personal (or wait for its policy to come back)",
 		},
 		{
 			name: "shell_metachars_release",
@@ -210,7 +210,7 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 				r.State.Teams[0].LastError = routing.OrgAccessLost
 			},
 			status: Fail,
-			fix:    "terma teams --release 'R&D' (or wait for its policy to come back)",
+			fix:    "terma projects --release 'R&D' (or wait for its policy to come back)",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -270,7 +270,7 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
   ✓ 3. Personal  always last
        everything else
   ✗ Gamma › Ops  no access to this organization, skipped
-    Teams are tried top to bottom. The newest policy wins a shared repository.
+    Projects are tried in order. The newest policy wins a shared repository.
 `
 	if got := render(r.teamSections(now), 80); got != want {
 		t.Errorf("sections =\n%s\nwant\n%s", got, want)
@@ -293,7 +293,7 @@ func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
 		}
 	}
 	if strings.Contains(got, "everything else") || strings.Contains(got, "gamma") {
-		t.Errorf("sections collect everything else or a refused team's list:\n%s", got)
+		t.Errorf("sections collect everything else or a refused project's list:\n%s", got)
 	}
 
 	r.State.Teams[0].Policy.Repositories = nil

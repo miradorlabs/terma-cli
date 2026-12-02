@@ -64,7 +64,7 @@ func (sb *Sandbox) UseCopilot(b Binary) {
 		"COPILOT_HOME="+filepath.Join(sb.Home, ".copilot"), "SHELL=/bin/zsh")
 	sb.SetupAgents = append(sb.SetupAgents, "copilot")
 	sb.RelayAgents = append(sb.RelayAgents, "copilot")
-	sb.Setup(nil, "--team", sb.ProjectID, "--harness", sb.setupList())
+	sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())
 	sb.Receiver.Reset()
 }
 

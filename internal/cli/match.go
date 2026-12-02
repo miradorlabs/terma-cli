@@ -16,8 +16,8 @@ type matchKind[T any] struct {
 }
 
 var projectKind = matchKind[project]{
-	noun:  "team",
-	title: "Select a team:",
+	noun:  "project",
+	title: "Select a project:",
 	id:    func(p project) string { return p.ID },
 	name:  func(p project) string { return p.Name },
 }

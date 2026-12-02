@@ -20,7 +20,7 @@ import (
 
 const teamsDir, maxHeader = ".teams", 64 << 10
 
-var errCorruptHeader = errors.New("corrupt team header")
+var errCorruptHeader = errors.New("corrupt project header")
 
 type teamRoute struct{ account, enrollment, tool string }
 

@@ -46,7 +46,7 @@ func teamsForm(v teamsView) (*prompt.Form, []checklistSlot) {
 		o := v.Organizations[i]
 		heading := orgTitle(o)
 		if len(o.Teams) == 0 && o.Note != "" {
-			form.Items = append(form.Items, prompt.Item{Label: "(no teams listed)", Kind: prompt.Check, Disabled: true, Reason: o.Note, Heading: heading})
+			form.Items = append(form.Items, prompt.Item{Label: "(no projects listed)", Kind: prompt.Check, Disabled: true, Reason: o.Note, Heading: heading})
 			slots = append(slots, checklistSlot{-1, -1})
 			continue
 		}

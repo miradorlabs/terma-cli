@@ -255,7 +255,7 @@ func (s *sender) postBatch(ctx context.Context, pol Policy, batch []entry, body 
 		if discarded, waited := s.checkTeamWaits(rc); discarded {
 			return aborted, 0, ""
 		} else if waited {
-			return keyless, keylessRetry, "team waiting before send"
+			return keyless, keylessRetry, "project waiting before send"
 		}
 		var discarded, waited bool
 		for _, e := range batch {

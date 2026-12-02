@@ -540,7 +540,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			exitCode: 1,
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
 				"Skipped sessions: deselected=1\n" +
-				"Team issues:\n" +
+				"Project issues:\n" +
 				"  - team-b (1 skipped): active sign-in account changed during upload\n",
 			textStderr: "Checking team-a (1 session(s))...\n" +
 				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to team-a (3 records, N B)\n" +
@@ -588,7 +588,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			exitCode: 1,
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
 				"Skipped sessions: holdings_check_failed=1\n" +
-				"Team issues:\n" +
+				"Project issues:\n" +
 				"  - team-a (1 skipped): holdings check failed: Service Unavailable (status 503)\n",
 			textStderr: "  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to team-a (3 records, N B)\n" +
 				"Checking team-a (1 session(s))...\n" +
@@ -661,7 +661,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			exitCode: 1,
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
 				"Skipped sessions: org_access_lost=1\n" +
-				"Team issues:\n" +
+				"Project issues:\n" +
 				"  - team-b (1 skipped): organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
 			textStderr: "Checking team-a (1 session(s))...\n" +
 				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to team-a (3 records, N B)\n" +
@@ -743,7 +743,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			exitCode: 1,
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
 				"Skipped sessions: deselected=1, holdings_check_failed=1\n" +
-				"Team issues:\n" +
+				"Project issues:\n" +
 				"  - team-a (1 skipped): holdings check failed: not logged in: refresh token expired (UNAUTHENTICATED): session expired, run `terma setup`\n" +
 				"  - team-b (1 skipped): active sign-in account changed during upload\n",
 			textStderr: "Checking team-a (1 session(s))...\n" +
@@ -799,7 +799,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			exitCode: 1,
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
 				"Skipped sessions: send_failed=1\n" +
-				"Team issues:\n" +
+				"Project issues:\n" +
 				"  - team-a (1 skipped): no active sign-in token for this account\n",
 			textStderr: "  skipped team-a: no active sign-in token for this account\n",
 			jsonStdout: `{

@@ -26,7 +26,7 @@ func (s Source) Fetch(ctx context.Context, cfg *config.Config) (config.Policy, e
 		return s.fetch(ctx, cfg, api.NewAnonymous(cfg.AuthURL, s.Version))
 	case cfg.ServerKeySignIn:
 		if cfg.ProjectID != cfg.Team {
-			return config.Policy{}, fmt.Errorf("this machine is set up with team %s's server key, which fetches only that team's policy, not team %s's", cfg.Team, cfg.ProjectID)
+			return config.Policy{}, fmt.Errorf("this machine is set up with project %s's server key, which fetches only that project's policy, not project %s's", cfg.Team, cfg.ProjectID)
 		}
 		if cfg.AuthURL != cfg.ServerKeyAuthURL {
 			return config.Policy{}, fmt.Errorf("this machine's server key was set up against %s, not %s — run `terma setup` with TERMA_API_KEY set", cfg.ServerKeyAuthURL, cfg.AuthURL)
@@ -36,7 +36,7 @@ func (s Source) Fetch(ctx context.Context, cfg *config.Config) (config.Policy, e
 			return config.Policy{}, err
 		}
 		if key == "" {
-			return config.Policy{}, fmt.Errorf("no server key for team %s on this machine — run `terma setup` with TERMA_API_KEY set", cfg.ProjectID)
+			return config.Policy{}, fmt.Errorf("no server key for project %s on this machine — run `terma setup` with TERMA_API_KEY set", cfg.ProjectID)
 		}
 		return s.FetchWithKey(ctx, cfg, key)
 	}

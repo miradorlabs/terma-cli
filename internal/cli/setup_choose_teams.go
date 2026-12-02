@@ -76,7 +76,7 @@ func (app *App) chooseSetupTeams(cmd *cobra.Command, disc *setupDiscovery, assum
 	}
 	disc.teams = slices.DeleteFunc(disc.teams, func(dt discoveredTeam) bool { return disc.untick[dt.team.TeamID] })
 	if len(disc.teams) == 0 {
-		return errors.New("no team chosen: run `terma setup` again and tick at least one")
+		return errors.New("no project chosen: run `terma setup` again and tick at least one")
 	}
 	return nil
 }

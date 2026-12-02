@@ -72,24 +72,24 @@ func TestTeamsFormDescriptionsAndPersonal(t *testing.T) {
 	}
 	form.Items, slots = form.Items[1:], slots[1:]
 	if got := form.Items[0]; got.Detail != "The web front end" || got.Heading != "Acme" {
-		t.Errorf("described team = %+v", got)
+		t.Errorf("described project = %+v", got)
 	}
 	if got := form.Items[1].Detail; !strings.HasPrefix(got, "— suspended") || strings.Contains(got, "acme/api") {
-		t.Errorf("suspended team detail = %q, want its state note alone", got)
+		t.Errorf("suspended project detail = %q, want its state note alone", got)
 	}
 	if got := form.Items[2].Detail; got != "" {
-		t.Errorf("undescribed team detail = %q, want none", got)
+		t.Errorf("undescribed project detail = %q, want none", got)
 	}
 	if slots[0] != (checklistSlot{0, 0}) {
-		t.Errorf("first organization team at slot %+v", slots[0])
+		t.Errorf("first organization project at slot %+v", slots[0])
 	}
 
 	v.Changes = []string{"ticked Acme Web"}
 	v.state = routing.State{Teams: []routing.Team{{TeamID: "t1", OrganizationID: "o1"}, {TeamID: "pt", OrganizationID: "p1", Personal: true}}}
 	var out bytes.Buffer
 	renderTeams(&out, v)
-	if text := flat(out.String()); !strings.HasPrefix(text, "! Changes applied. Some teams need you. ✓ Sending to Acme › Acme Web You › Personal") || strings.Contains(text, "Default") || strings.Contains(text, "conflict") {
-		t.Errorf("teams text is not the short summary:\n%s", out.String())
+	if text := flat(out.String()); !strings.HasPrefix(text, "! Changes applied. Some projects need you. ✓ Sending to Acme › Acme Web You › Personal") || strings.Contains(text, "Default") || strings.Contains(text, "conflict") {
+		t.Errorf("projects text is not the short summary:\n%s", out.String())
 	}
 }
 

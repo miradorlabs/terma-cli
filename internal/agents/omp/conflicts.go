@@ -56,7 +56,7 @@ func ompConflicts(e harness.Exporter) []harness.Conflict {
 		out = append(out, harness.Conflict{
 			Key:       ompCaptureContentEnv,
 			Value:     value,
-			Reason:    "exported in your shell, where it turns content capture off; the team's policy decides what leaves, so terma asks for all of it",
+			Reason:    "exported in your shell, where it turns content capture off; the project's policy decides what leaves, so terma asks for all of it",
 			Scope:     harness.ScopeEnvironment,
 			Clearable: false,
 			Advisory:  true,

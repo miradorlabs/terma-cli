@@ -120,7 +120,7 @@ func (sb *Sandbox) desktopSetup(user string, grant func(request map[string]any) 
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, sb.Terma, "setup", "-y", "--desktop-grant", "--org", accountOrg, "--team", sb.ProjectID,
+	cmd := exec.CommandContext(ctx, sb.Terma, "setup", "-y", "--desktop-grant", "--org", accountOrg, "--project", sb.ProjectID,
 		"--harness", "claude", "--insecure-storage", "--relay-service", "off", "--relay-addr", sb.relayAddr)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = sb.Repo

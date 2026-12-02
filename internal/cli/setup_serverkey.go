@@ -36,7 +36,7 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *stri
 		}
 		if len(also) > 0 {
 			ui.Caution("Server key", "it can also "+strings.Join(also, " and ")+
-				" the team's data, and anything on this machine can use it: an Ingest-only key is enough")
+				" the project's data, and anything on this machine can use it: an Ingest-only key is enough")
 		}
 		return cfg, nil
 	}
@@ -107,7 +107,7 @@ func reportServerKeyStore(ui *setupUI, cfg *config.Config, insecure bool) {
 }
 
 func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org orgRef) (keyPermissions, error) {
-	notAKey := errors.New("TERMA_API_KEY is set, but not to a team server key (" + serverkey.Display + "…) — set one, or unset it to sign in as a person")
+	notAKey := errors.New("TERMA_API_KEY is set, but not to a project server key (" + serverkey.Display + "…) — set one, or unset it to sign in as a person")
 	if !serverkey.Is(cfg.APIKey) {
 		return keyPermissions{}, notAKey
 	}
@@ -127,7 +127,7 @@ func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org org
 	case id.AuthType != serverKeyAuth:
 		return keyPermissions{}, notAKey
 	case id.OrganizationID == "" || id.ProjectID == "":
-		return keyPermissions{}, errors.New("the server key in TERMA_API_KEY belongs to no team — use a key minted for one team")
+		return keyPermissions{}, errors.New("the server key in TERMA_API_KEY belongs to no project — use a key minted for one project")
 	case id.Permissions == nil || !id.Permissions.Ingest:
 		return keyPermissions{}, errors.New("the server key in TERMA_API_KEY cannot send telemetry — use a key with the Ingest permission")
 	case org.Name != "":
@@ -135,9 +135,9 @@ func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org org
 	case org.ID != "" && org.ID != id.OrganizationID:
 		return keyPermissions{}, fmt.Errorf("TERMA_API_KEY is set — its server key signs in to its own organization; unset it to sign in to %s as a person", org)
 	case cfg.ProjectID != "" && !uuidPattern.MatchString(cfg.ProjectID):
-		return keyPermissions{}, fmt.Errorf("--team %s: under a server key, setup cannot look up a team by name — pass its id, or leave --team out", cfg.ProjectID)
+		return keyPermissions{}, fmt.Errorf("--project %s: under a server key, setup cannot look up a project by name — pass its id, or leave --project out", cfg.ProjectID)
 	case cfg.ProjectID != "" && cfg.ProjectID != id.ProjectID:
-		return keyPermissions{}, fmt.Errorf("--team %s: the server key in TERMA_API_KEY is team %s's, the only team setup can set up with it — leave --team out", cfg.ProjectID, id.ProjectID)
+		return keyPermissions{}, fmt.Errorf("--project %s: the server key in TERMA_API_KEY is project %s's, the only project setup can set up with it — leave --project out", cfg.ProjectID, id.ProjectID)
 	}
 	cfg.OrganizationID, cfg.OrganizationName = id.OrganizationID, known
 	cfg.Team, cfg.ServerKeySignIn, cfg.ServerKeyAuthURL = id.ProjectID, true, cfg.AuthURL
@@ -147,7 +147,7 @@ func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org org
 
 func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 	if _, err := keystore.Get(app.dir, cfg.Team); err != nil {
-		return fmt.Errorf("read this team's current key (%w): unlock the system keychain, then run `terma setup` again", err)
+		return fmt.Errorf("read this project's current key (%w): unlock the system keychain, then run `terma setup` again", err)
 	}
 	was := config.InsecureStorage(app.dir)
 	if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = insecure }); err != nil {
@@ -164,7 +164,7 @@ func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 		return fmt.Errorf("move the sign-in credentials to where secrets are kept: %w", err)
 	}
 	if err := keystore.Relocate(app.dir); err != nil {
-		return fmt.Errorf("move the team keys to where secrets are kept: %w", err)
+		return fmt.Errorf("move the project keys to where secrets are kept: %w", err)
 	}
 	if !insecure && (keystore.StoredInFile(app.dir, cfg.Team) || auth.StoredInFile(app.dir, cfg.ProfileName)) {
 		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = true }); err != nil {

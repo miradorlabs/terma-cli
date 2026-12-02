@@ -41,33 +41,33 @@ func (app *App) newSetupCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "setup",
 		Aliases: []string{"login"},
-		Short:   "Sign in, load your organizations and teams, choose coding agents, and write hooks",
+		Short:   "Sign in, load your organizations and projects, choose coding agents, and write hooks",
 		Long: `Gets this machine ready to use terma, once per developer:
 
   1. Signs you in (a browser handoff; --no-browser prints the URL instead).
-  2. Fetches your organizations, teams, and collection policies, and asks which of
-     your organizations' teams to send to (--org or --team narrows setup to one).
+  2. Fetches your organizations, projects, and collection policies, and asks which of
+     your organizations' projects to send to (--org or --project narrows setup to one).
      With only a personal organization, there is nothing to ask.
   3. Records which coding agents you work with.
-  4. Activates your teams, and tells you of any policy conflict: where two
+  4. Activates your projects, and tells you of any policy conflict: where two
      organizations' policies list the same repository, the most recently updated
      policy collects it.
   5. Points those agents' telemetry at terma's local relay, and runs the relay in
      the background (--relay-service off: started on demand instead).
   6. Writes the agents' machine-wide hooks, so a session in a repository a policy
-     lists is collected for its team, and nothing anywhere else. git's
+     lists is collected for its project, and nothing anywhere else. git's
      configuration is not touched: where a policy asks for commit stamping, the
      first agent session in such a repository installs three hooks in its own
      .git/hooks, chaining to any hook already there. Nothing is written into a
      repository's working tree or committed files.
 
 Run it again any time: it reuses a working sign-in, refreshes your organizations and
-teams, offers the teams ticked before, and --relay-addr moves the relay
+projects, offers the projects ticked before, and --relay-addr moves the relay
 off a port another program holds.
 
-With TERMA_API_KEY set to a team server key (Ingest permission), setup signs in with
-the key instead, with no browser: it sets up the key's own team, so --org and --team
-take only that organization's and team's ids. Nothing else needs TERMA_API_KEY
+With TERMA_API_KEY set to a project server key (Ingest permission), setup signs in with
+the key instead, with no browser: it sets up the key's own project, so --org and --project
+take only that organization's and project's ids. Nothing else needs TERMA_API_KEY
 afterwards, but setup itself does: run it again with the key set, or with a new key to
 rotate it.`,
 		Args: cobra.NoArgs,
@@ -83,7 +83,7 @@ rotate it.`,
 	cmd.Flags().BoolVar(&f.insecureStorage, "insecure-storage", false, "save credentials in plain text instead of the system keychain")
 	cmd.Flags().StringVar(&f.managedConfig, "managed-config", "", "write the machine-wide hooks as managed configuration into this directory, for your organization to deploy, and exit")
 	cmd.Flags().StringVar(&f.managedTerma, "managed-terma", "$HOME/.local/bin/terma", "with --managed-config: where terma is installed on the machines")
-	cmd.Flags().BoolVar(&f.desktopGrant, "desktop-grant", false, "sign in with a code Terma Desktop writes on stdin (with -y, --org and --team ids)")
+	cmd.Flags().BoolVar(&f.desktopGrant, "desktop-grant", false, "sign in with a code Terma Desktop writes on stdin (with -y, --org and --project ids)")
 	_ = cmd.Flags().MarkHidden("desktop-grant")
 	return cmd
 }
@@ -194,7 +194,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			if err != nil {
 				return nil, err
 			}
-			phase("Applying team policies…")
+			phase("Applying project policies…")
 			return names, nil
 		},
 		Recorded: func(names []string) {
@@ -263,9 +263,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	if errors.Is(err, errCancelled) {
 		switch {
 		case team != "":
-			fmt.Fprintf(out, "Cancelled; your chosen agents and initial team (%s) stay recorded. Run `terma setup` again to finish.\n", team)
+			fmt.Fprintf(out, "Cancelled; your chosen agents and initial project (%s) stay recorded. Run `terma setup` again to finish.\n", team)
 		case recorded:
-			fmt.Fprintln(out, "Cancelled before a team was selected; the agents above stay recorded.")
+			fmt.Fprintln(out, "Cancelled before a project was selected; the agents above stay recorded.")
 		default:
 			fmt.Fprintln(out, "Cancelled. Nothing was recorded.")
 		}

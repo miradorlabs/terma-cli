@@ -249,6 +249,9 @@ func (s *sender) loop() {
 			}
 			s.r.stats.add("upstream_retries", 1)
 			s.r.warnf("upstream %s: %s; retrying", s.name, detail)
+			if stopping() {
+				return
+			}
 			backoff = nextBackoff(backoff, wait)
 			if !sleep(jitter(backoff, wait)) {
 				return

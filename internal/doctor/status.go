@@ -50,13 +50,13 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 			add("Account", "credentials unreadable: the system keychain is locked or unavailable")
 		} else if err != nil && cfg.ServerKeySignIn {
 			authOK = false
-			add("Account", "not signed in — run `TERMA_API_KEY=<the team's server key> terma setup`")
+			add("Account", "not signed in — run `TERMA_API_KEY=<the project's server key> terma setup`")
 		} else if err != nil {
 			authOK = false
 			add("Account", "not signed in — run `terma setup`")
 		} else if cred.ServerKey != "" && cred.OtherEnvironment {
 			authOK = false
-			add("Account", "server key set up against a different auth host — run `TERMA_API_KEY=<the team's server key> terma setup`")
+			add("Account", "server key set up against a different auth host — run `TERMA_API_KEY=<the project's server key> terma setup`")
 		} else if cred.ServerKey != "" {
 			add("Account", "server key %s in %s", cred.ServerKey, cmp.Or(cfg.OrganizationName, cred.OrganizationID))
 		} else {
@@ -167,14 +167,14 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				line += fmt.Sprintf(", delivery failing (retry at %s)", s.NextAttempt.Local().Format(time.Kitchen))
 				backendOK = false
 			} else if next, open := s.Windows[projectID]; open && projectID != "" {
-				line += fmt.Sprintf(", delivery failing for this team (retry at %s)", next.Local().Format(time.Kitchen))
+				line += fmt.Sprintf(", delivery failing for this project (retry at %s)", next.Local().Format(time.Kitchen))
 				backendOK = false
 			}
 			if projectID != "" {
 				if key := keyOf(p.Keys, projectID); key != "" {
 					line += ", sent with " + key
 				} else {
-					line += ", no sign-in or team key (run `" + p.signInFix() + "`)"
+					line += ", no sign-in or project key (run `" + p.signInFix() + "`)"
 					backendOK = false
 				}
 			}
@@ -295,7 +295,7 @@ func agentLine(v HarnessVerdict, bound bool) string {
 	case RouteGlobal:
 		return "→ connected"
 	case RouteOtherProject:
-		return "→ reporting to team " + v.OtherProject + ", not this one — run `terma setup`"
+		return "→ reporting to project " + v.OtherProject + ", not this one — run `terma setup`"
 	case RouteRepoDecides:
 		if bound && !v.RepoAsks {
 			return "→ no telemetry: sessions here send nothing (run `terma setup`)"
@@ -347,14 +347,14 @@ func PolicySummary(p config.Policy) string {
 	for i, raw := range p.Repositories {
 		entries[i] = entryLabel(p, raw)
 	}
-	scope := "sessions in the team's repositories (" + strings.Join(entries, ", ") + ")"
+	scope := "sessions in the project's repositories (" + strings.Join(entries, ", ") + ")"
 	switch {
 	case p.Global():
 		scope = "every session on this machine"
 	case p.Unset:
-		return "nothing yet: your team has no collection policy"
+		return "nothing yet: your project has no collection policy"
 	case p.AdmitsNone():
-		return "nothing yet: your team lists no repositories"
+		return "nothing yet: your project lists no repositories"
 	}
 	switch {
 	case p.IncludePrompts && p.IncludeToolContent:

@@ -148,7 +148,7 @@ func Load(dir, stateDir string, o Overrides) (*Config, error) {
 		OrganizationID:     firstNonEmpty(os.Getenv("TERMA_ORGANIZATION_ID"), profile.OrganizationID),
 		OrganizationName:   profile.OrganizationName,
 		Account:            profile.Account,
-		ProjectID:          firstNonEmpty(o.ProjectID, os.Getenv("TERMA_TEAM_ID")),
+		ProjectID:          firstNonEmpty(o.ProjectID, os.Getenv("TERMA_PROJECT_ID")),
 		Harnesses:          profile.Harnesses,
 		Team:               profile.Team,
 		TeamName:           profile.TeamName,

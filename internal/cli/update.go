@@ -36,8 +36,8 @@ this machine — the agents' status line wrap and plugins, and the relay's servi
 keeping every choice you made at setup. It works from what is on disk: it signs in to
 nothing and adds no file, but two: an agent's folder that an app such as T3 Code made after
 setup gets terma's hook when another folder of that agent has it switched on, and a machine
-set up with a server key (TERMA_API_KEY) before terma routed by team gets the routing state
-its stored team, key and policy name. Already on the latest release, update runs just that
+set up with a server key (TERMA_API_KEY) before terma routed by project gets the routing state
+its stored project, key and policy name. Already on the latest release, update runs just that
 refresh, so it is safe to run again.
 
 terma checks for a newer release and installs it by itself, a patch at once and a new minor

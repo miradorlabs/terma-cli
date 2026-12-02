@@ -13,7 +13,7 @@ const OutboxLossWindow = 14 * 24 * time.Hour
 var outboxLosses = []struct{ reason, what string }{
 	{"outbox_full", "because the outbox was full"},
 	{"outbox_expired", "older than it keeps them"},
-	{"policy_timeout", "claimed for a team whose policy or key the relay couldn't read within 15 minutes"},
+	{"policy_timeout", "claimed for a project whose policy or key the relay couldn't read within 15 minutes"},
 	{"signed_out", "collected while signed out"},
 	{"unreadable", "collected while the sign-in could not be read"},
 	{"turn_ended", "model calls in turns that ended before a hook of theirs read them"},

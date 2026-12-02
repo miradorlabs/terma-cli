@@ -280,7 +280,7 @@ func TestPlanStopsATeamWithoutItsServerKey(t *testing.T) {
 		t.Errorf("holdings asked of %v and %d sessions planned, want neither", asked, plan.Sessions)
 	}
 	if len(sum.TeamIssues) != 1 || sum.TeamIssues[0].Skipped != 2 || sum.SkippedSessions[SkipSendFailed] != 2 ||
-		sum.TeamIssues[0].Reason != "no server key available for this team" {
+		sum.TeamIssues[0].Reason != "no server key available for this project" {
 		t.Fatalf("issues = %+v skipped = %v, want one send_failed issue of both sessions", sum.TeamIssues, sum.SkippedSessions)
 	}
 }

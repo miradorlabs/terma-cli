@@ -25,7 +25,7 @@ scratch git global config and a scratch git repository, with the machine-wide ho
 claimed session installs in the scratch repository's own `.git/hooks`, and the export
 pointed at an OTLP receiver inside the test:
 through the local relay, or straight there by an exporter the sandbox writes into the
-agent's own config. The team policy's repository list (`WithRepositories`, default the
+agent's own config. The project policy's repository list (`WithRepositories`, default the
 scratch repository's origin, `github.com/acme/repo`) decides where the hooks record
 anything. Contracts then read
 three planes together:
@@ -575,7 +575,7 @@ separate regression check.
 
 ## Sandbox setup
 
-Each sandbox runs `terma setup --team … --harness claude,codex --yes --no-browser
+Each sandbox runs `terma setup --project … --harness claude,codex --yes --no-browser
 --relay-service off` with a local account fixture that supplies the developer login,
 project list, and collection policy. Setup runs from the recording shim's path, since
 the hooks it writes call terma by absolute path; the relay it starts and its check-in

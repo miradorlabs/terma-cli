@@ -21,7 +21,7 @@ func prepareTick(ctx context.Context, client *api.Client, authURL string, o orgR
 	pol, err := fetchTeamPolicy(ctx, client, authURL, o.ID, t.ID)
 	switch {
 	case teamNotFound(err):
-		return nil, fmt.Errorf("team %s is no longer in %s", cmp.Or(t.Name, t.ID), orgTitle(o))
+		return nil, fmt.Errorf("project %s is no longer in %s", cmp.Or(t.Name, t.ID), orgTitle(o))
 	case orgNotAccessibleErr(err):
 		return nil, fmt.Errorf("you no longer have access to %s, so %s cannot be ticked", orgTitle(o), cmp.Or(t.Name, t.ID))
 	case err != nil:

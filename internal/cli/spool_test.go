@@ -233,7 +233,7 @@ func TestDescribeFlushNamesEveryReasonOnce(t *testing.T) {
 		"holding 3 for a sign-in that may send them (run `terma setup`)",
 		"expired 4 past the spool's age limit",
 		"pruned 5 to stay under the size limit",
-		"dropped 6 with no team id",
+		"dropped 6 with no project id",
 		"dropped 7 unreadable",
 	}
 	if strings.Join(undelivered, "|") != strings.Join(want, "|") {

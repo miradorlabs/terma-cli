@@ -63,9 +63,9 @@ func (app *App) newRouteCommand() *cobra.Command {
 	var asJSON bool
 	explain := &cobra.Command{
 		Use:   "explain [path]",
-		Short: "Explain which team a session started in path would go to",
-		Long: `Says which ticked team a session started in path (default: here) would go to: the
-policy entry that matched, the teams passed over and why, and whether a record whose location is unknown may go to personal.`,
+		Short: "Explain which project a session started in path would go to",
+		Long: `Says which ticked project a session started in path (default: here) would go to: the
+policy entry that matched, the projects passed over and why, and whether a record whose location is unknown may go to personal.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path := "."
@@ -150,7 +150,7 @@ func routingStateProblem(st routing.State, found bool, loadErr error, lane strin
 
 func routeSetupFix(serverKey bool) string {
 	if serverKey {
-		return "TERMA_API_KEY=<the team's server key> terma setup"
+		return "TERMA_API_KEY=<the project's server key> terma setup"
 	}
 	return "terma setup"
 }
@@ -216,11 +216,11 @@ func routeHoldFix(d routing.Decision, t routing.Team, names teamNames, serverKey
 	case routing.SignInNeeded:
 		return "terma setup"
 	case routing.Suspended, routing.Refused:
-		return "terma teams --release " + quoteArg(cmp.Or(names.Teams[t.TeamID], t.TeamID)) + " (or wait for its policy to come back)"
+		return "terma projects --release " + quoteArg(cmp.Or(names.Teams[t.TeamID], t.TeamID)) + " (or wait for its policy to come back)"
 	case routing.Expired:
 		return "check the network; the relay refreshes it every minute"
 	}
-	return "terma teams"
+	return "terma projects"
 }
 
 func renderRouteExplain(w io.Writer, v routeExplainView) {
@@ -248,7 +248,7 @@ func renderRouteExplain(w io.Writer, v routeExplainView) {
 		fmt.Fprintf(w, "Entry:     %s\n", v.Entry)
 	}
 	if v.ServerKey {
-		fmt.Fprintln(w, "Profile:   server key (one team)")
+		fmt.Fprintln(w, "Profile:   server key (one project)")
 	}
 	for _, why := range v.Notes {
 		fmt.Fprintf(w, "  - %s\n", why)
@@ -264,7 +264,7 @@ func routeRefusalWords(c routing.ErrorClass) string {
 	case routing.OrgAccessLost:
 		return orgInaccessibleNote
 	case routing.Terminal:
-		return "its organization says the team is gone"
+		return "its organization says the project is gone"
 	}
 	return "its refreshes were refused"
 }
@@ -287,7 +287,7 @@ func routeReasons(st routing.State, names teamNames, loc routing.Location, d rou
 			if e, ok := routing.ParseEntry(raw, t.Policy.Wildcards); ok && e.Matches(repo) {
 				why := ", but a more recently updated policy collects it"
 				if !winner.Policy.UpdatedAt.After(t.Policy.UpdatedAt) {
-					why = ", but its policy is no newer, so the team ticked first collects it"
+					why = ", but its policy is no newer, so the project ticked first collects it"
 				}
 				if t.StateAt(now) == routing.Refused {
 					why = ", but it is refused (" + routeRefusalWords(t.LastError) + "), so it is passed over"
@@ -302,7 +302,7 @@ func routeReasons(st routing.State, names teamNames, loc routing.Location, d rou
 
 func unknownRule(st routing.State, now time.Time) string {
 	if routing.UnknownToPersonal(st, now) {
-		return "a record whose location is unknown goes to personal, the only ticked team, which collects everything"
+		return "a record whose location is unknown goes to personal, the only ticked project, which collects everything"
 	}
 	const held = "a record whose location is unknown is held, then dropped: "
 	n := len(st.Teams)
@@ -310,7 +310,7 @@ func unknownRule(st routing.State, now time.Time) string {
 	case n == 0 || !st.Teams[n-1].Personal:
 		return held + "personal is not ticked"
 	case n > 1:
-		return held + "personal is not the only ticked team"
+		return held + "personal is not the only ticked project"
 	case !st.Teams[0].Policy.Global():
 		return held + "personal collects only the repositories it lists"
 	case st.Teams[0].StateAt(now) != routing.Active:

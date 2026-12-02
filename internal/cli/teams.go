@@ -26,25 +26,25 @@ func (f teamsFlags) changes() bool {
 	return len(f.selects)+len(f.deselects)+len(f.releases) > 0
 }
 
-var errServerKeyTeams = errors.New("this machine signs in with a team server key (TERMA_API_KEY), which stays on its one team: sign in as yourself with `terma setup` to choose teams")
+var errServerKeyTeams = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: sign in as yourself with `terma setup` to choose projects")
 
-func (app *App) newTeamsCommand() *cobra.Command {
+func (app *App) newProjectsCommand() *cobra.Command {
 	var f teamsFlags
 	cmd := &cobra.Command{
-		Use:   "teams",
-		Short: "Choose which teams this machine sends telemetry to",
-		Long: `Summarize the organizations and teams your sign-in belongs to, and choose which
-ones this machine sends telemetry to; --json lists each one by name. Each team's policy
-decides which repositories it collects. Where two teams' policies list the same
+		Use:   "projects",
+		Short: "Choose which projects this machine sends telemetry to",
+		Long: `Summarize the organizations and projects your sign-in belongs to, and choose which
+ones this machine sends telemetry to; --json lists each one by name. Each project's policy
+decides which repositories it collects. Where two projects' policies list the same
 repository, the most recently updated policy collects it; Personal collects what no
-ticked team does.`,
+ticked project does.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runTeams(cmd, f) },
 	}
 	fl := cmd.Flags()
-	fl.StringArrayVar(&f.selects, "select", nil, "tick a team, by name or id")
-	fl.StringArrayVar(&f.deselects, "deselect", nil, "untick a team, by name or id")
-	fl.StringArrayVar(&f.releases, "release", nil, "remove a suspended or refused team, by name or id")
+	fl.StringArrayVar(&f.selects, "select", nil, "tick a project, by name or id")
+	fl.StringArrayVar(&f.deselects, "deselect", nil, "untick a project, by name or id")
+	fl.StringArrayVar(&f.releases, "release", nil, "remove a suspended or refused project, by name or id")
 	fl.BoolVar(&f.json, "json", false, "print the list, and what changed, as JSON")
 	return cmd
 }
@@ -57,7 +57,7 @@ func (app *App) runTeams(cmd *cobra.Command, f teamsFlags) error {
 		case format == output.FormatJSON:
 			f.json = true
 		case format != output.FormatTable:
-			return fmt.Errorf("`terma teams` supports table and json output, not %s", format)
+			return fmt.Errorf("`terma projects` supports table and json output, not %s", format)
 		}
 	}
 	cfg, err := app.loadConfig()
@@ -104,10 +104,10 @@ func (app *App) runTeams(cmd *cobra.Command, f teamsFlags) error {
 
 func verifyTeamsAccount(dir string, cfg *config.Config, st routing.State) error {
 	if cfg.Account != "" && cfg.Account != st.Account {
-		return fmt.Errorf("%w: this profile's routing state belongs to another account — run `terma setup` to choose your teams", routing.ErrAccountMismatch)
+		return fmt.Errorf("%w: this profile's routing state belongs to another account — run `terma setup` to choose your projects", routing.ErrAccountMismatch)
 	}
 	if live := auth.Account(dir, cfg.ProfileName, cfg.AuthURL); auth.ValidAccountKey(live) && live != st.Account {
-		return fmt.Errorf("%w: this machine is signed in as another account — run `terma setup` to choose your teams", routing.ErrAccountMismatch)
+		return fmt.Errorf("%w: this machine is signed in as another account — run `terma setup` to choose your projects", routing.ErrAccountMismatch)
 	}
 	return nil
 }
@@ -115,9 +115,9 @@ func verifyTeamsAccount(dir string, cfg *config.Config, st routing.State) error 
 func loadRoutingState(stateDir, profile string) (routing.State, error) {
 	switch st, ok, err := routing.Load(stateDir, profile); {
 	case err != nil:
-		return routing.State{}, fmt.Errorf("this machine's routing state cannot be read, so nothing is sent: run `terma setup` to choose your teams again: %w", err)
+		return routing.State{}, fmt.Errorf("this machine's routing state cannot be read, so nothing is sent: run `terma setup` to choose your projects again: %w", err)
 	case !ok:
-		return routing.State{}, errors.New("this profile has no routing state, so nothing is sent: run `terma setup` to choose your teams")
+		return routing.State{}, errors.New("this profile has no routing state, so nothing is sent: run `terma setup` to choose your projects")
 	default:
 		return st, nil
 	}
@@ -164,9 +164,9 @@ func renderTeams(w io.Writer, v teamsView) {
 	if line != "" {
 		u.Caution("Conflict", line)
 	}
-	u.title, u.warnTitle = "All set. Nothing changed.", "Nothing changed. Some teams need you."
+	u.title, u.warnTitle = "All set. Nothing changed.", "Nothing changed. Some projects need you."
 	if len(v.Changes) > 0 {
-		u.title, u.warnTitle = "Changes applied", "Changes applied. Some teams need you."
+		u.title, u.warnTitle = "Changes applied", "Changes applied. Some projects need you."
 	}
 	if len(dests) == 0 {
 		u.warnTitle = "Nothing is sent from this machine."
@@ -185,7 +185,7 @@ func teamAttention(t teamRow) (label, action string) {
 	case t.State == routing.SignInNeeded:
 		return "Signed out", "Run `terma setup` to sign in again."
 	case t.State == routing.Suspended, t.State == routing.Refused:
-		return "Blocked", "Run `terma teams --release " + quoteArg(cmp.Or(t.Name, t.ID)) + "` to remove it."
+		return "Blocked", "Run `terma projects --release " + quoteArg(cmp.Or(t.Name, t.ID)) + "` to remove it."
 	case t.State == routing.Expired:
 		return "Out of date", "Its policy could not be refreshed. Check the network."
 	}
@@ -213,7 +213,7 @@ func teamStateNote(t teamRow) string {
 		if t.State == routing.Refused {
 			what = ", skipped"
 		}
-		return note + what + ": `terma teams --release " + quoteArg(cmp.Or(t.Name, t.ID)) + "` removes it"
+		return note + what + ": `terma projects --release " + quoteArg(cmp.Or(t.Name, t.ID)) + "` removes it"
 	case routing.Expired:
 		return note + ": not refreshed for a week, blocking what it lists"
 	}

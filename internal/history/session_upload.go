@@ -103,7 +103,7 @@ func uploadOneSession(
 			return &preAttemptStopError{skipReason: checkSkip, reason: checkReason}
 		}
 		if checkState.StateID != freshState.StateID || checkState.ConsentGeneration != freshState.ConsentGeneration {
-			return &preAttemptStopError{skipReason: SkipDeselected, reason: "team selections changed during upload; re-run to apply"}
+			return &preAttemptStopError{skipReason: SkipDeselected, reason: "project selections changed during upload; re-run to apply"}
 		}
 		if !routingPoliciesMatch(freshState, checkState, curNow) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during upload; re-run to apply updated policy"}
@@ -334,7 +334,7 @@ func resolveRouteServerKey(opts Options, b *routeBucket, totalSkip int, phase st
 	if err == nil && key != "" {
 		return key, true
 	}
-	reason := "no server key available for this team"
+	reason := "no server key available for this project"
 	if err != nil {
 		reason = err.Error()
 	}

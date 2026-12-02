@@ -32,7 +32,7 @@ func (app *App) newHistoryCommand() *cobra.Command {
 		Use:   "history",
 		Short: "Upload past coding agent sessions to Terma",
 		Long: `Upload past local coding agent sessions to Terma, routed through each
-selected team's collection and content policy.`,
+selected project's collection and content policy.`,
 	}
 	cmd.AddCommand(app.newHistoryUploadCommand())
 	return cmd
@@ -48,10 +48,10 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "upload",
-		Short: "Send past local sessions that your teams do not already hold",
+		Short: "Send past local sessions that your projects do not already hold",
 		Long: `Discovers past local coding agent sessions, splits each session by its
-recorded working directory, routes each part through your selected teams'
-policies, skips sessions each destination team already holds, and uploads the
+recorded working directory, routes each part through your selected projects'
+policies, skips sessions each destination project already holds, and uploads the
 rest tagged as historical.
 
 Sessions modified within the last hour (--active-window) are skipped as
@@ -60,7 +60,7 @@ resumes unfinished sessions first.
 
 --json-stream prints one JSON object per line on stdout as the upload goes,
 each with a "type": start, discover, holdings, plan (what is left to send, in
-all and per team, before the first session is sent), session_start,
+all and per project, before the first session is sent), session_start,
 session_done, session_failed, session_skipped, team_blocked, summary (the
 summary -o json prints), and error. The last line is always summary or error;
 if error is present it is last, and fatal errors before work begins emit no
@@ -85,8 +85,8 @@ signed_out 6, and failed 1.`,
 	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return historyUsageError(cmd, jsonStream, err)
 	})
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "list what would be uploaded, to which team, and its estimated size without sending or writing state")
-	cmd.Flags().BoolVar(&retryFailed, "retry-failed", false, "try again the sessions a team rejected in an earlier run")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "list what would be uploaded, to which project, and its estimated size without sending or writing state")
+	cmd.Flags().BoolVar(&retryFailed, "retry-failed", false, "try again the sessions a project rejected in an earlier run")
 	return cmd
 }
 
@@ -163,7 +163,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 					return nil, err
 				}
 				if key == "" {
-					return nil, errors.New("no server key stored for this team")
+					return nil, errors.New("no server key stored for this project")
 				}
 				sc := *cfg
 				sc.APIKey = key
@@ -392,7 +392,7 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 		fmt.Fprintf(w, "Could not read: %s (sessions that may depend on them were skipped)\n", strings.Join(sum.Unreadable, ", "))
 	}
 	if len(sum.TeamIssues) > 0 {
-		fmt.Fprintln(w, "Team issues:")
+		fmt.Fprintln(w, "Project issues:")
 		for _, issue := range sum.TeamIssues {
 			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.TeamLabel, issue.Skipped, issue.Reason)
 		}

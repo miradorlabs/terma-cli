@@ -176,7 +176,7 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 		ui.teamsConfigured(disc.orgs, committed, disc.names)
 	}
 	for _, w := range disc.warnings {
-		ui.Caution("Teams", w)
+		ui.Caution("Projects", w)
 	}
 	ui.reportConflicts(committed, disc.names)
 	return primary.Policy, primaryDisc.teamName, nil

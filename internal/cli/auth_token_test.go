@@ -128,7 +128,7 @@ func signInForToken(t *testing.T, srv *tokenServer, expires time.Time, team stri
 	t.Setenv("TERMA_AUTH_URL", srv.URL)
 	t.Setenv("TERMA_API_URL", srv.URL)
 	t.Setenv("TERMA_API_KEY", "")
-	t.Setenv("TERMA_TEAM_ID", "")
+	t.Setenv("TERMA_PROJECT_ID", "")
 	t.Setenv("TERMA_MCP_URL", "")
 	if err := config.UpdateFile(dir, func(f *config.File) { f.InsecureStorage = true }); err != nil {
 		t.Fatal(err)

@@ -78,7 +78,7 @@ func (sb *Sandbox) UsePi(b Binary) string {
 	}
 	sb.SetupAgents = append(sb.SetupAgents, "pi")
 	sb.RelayAgents = append(sb.RelayAgents, "pi")
-	out := sb.Setup(nil, "--team", sb.ProjectID, "--harness", sb.setupList())
+	out := sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())
 	if !slices.Contains(sb.recordedHarnesses(), "pi") {
 		t.Fatalf("terma setup --harness %s did not record Pi: %v\n%s", sb.setupList(), sb.recordedHarnesses(), out)
 	}

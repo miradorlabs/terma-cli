@@ -50,7 +50,7 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 				return teamsView{}, err
 			}
 			if state := t.StateAt(time.Now()); g.rel && state != routing.Suspended && state != routing.Refused {
-				return teamsView{}, fmt.Errorf("%s is %s, not suspended or refused: `terma teams --deselect %s` unticks it", teamLabel(names, t), strings.ReplaceAll(string(state), "_", " "), quoteArg(ref))
+				return teamsView{}, fmt.Errorf("%s is %s, not suspended or refused: `terma projects --deselect %s` unticks it", teamLabel(names, t), strings.ReplaceAll(string(state), "_", " "), quoteArg(ref))
 			}
 			if !slices.ContainsFunc(ch.untick, func(u routing.Team) bool { return u.EnrollmentID == t.EnrollmentID }) {
 				ch.untick, ch.released[t.EnrollmentID] = append(ch.untick, t), g.rel
@@ -110,9 +110,9 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 func formatCASConflict(err error) error {
 	switch {
 	case errors.Is(err, routing.ErrAccountMismatch):
-		return fmt.Errorf("%w: this machine signed in as another account while `terma teams` was running; nothing was changed — run `terma setup`", err)
+		return fmt.Errorf("%w: this machine signed in as another account while `terma projects` was running; nothing was changed — run `terma setup`", err)
 	case errors.Is(err, routing.ErrStaleGeneration):
-		return fmt.Errorf("%w: teams changed while `terma teams` was running; nothing was changed — run `terma teams` again", err)
+		return fmt.Errorf("%w: projects changed while `terma projects` was running; nothing was changed — run `terma projects` again", err)
 	}
 	return err
 }
@@ -120,9 +120,9 @@ func formatCASConflict(err error) error {
 func (ch *teamsChange) write(s *routing.State, now time.Time) error {
 	for _, t := range ch.untick {
 		if live, ok := s.Team(t.EnrollmentID); !ok {
-			return fmt.Errorf("team %s was unticked meanwhile", t.TeamID)
+			return fmt.Errorf("project %s was unticked meanwhile", t.TeamID)
 		} else if state := live.StateAt(now); ch.released[t.EnrollmentID] && state != routing.Suspended && state != routing.Refused {
-			return fmt.Errorf("team %s is now %s, not suspended or refused: `terma teams --deselect %s` unticks it", t.TeamID, strings.ReplaceAll(string(state), "_", " "), quoteArg(t.TeamID))
+			return fmt.Errorf("project %s is now %s, not suspended or refused: `terma projects --deselect %s` unticks it", t.TeamID, strings.ReplaceAll(string(state), "_", " "), quoteArg(t.TeamID))
 		}
 		s.Deselect(t.EnrollmentID)
 	}
@@ -173,7 +173,7 @@ func selectedTeam(st routing.State, ref string, names teamNames, list func() tea
 		}
 	}
 	if len(st.Teams) == 0 {
-		return routing.Team{}, fmt.Errorf("no ticked team matches %q: none is ticked", ref)
+		return routing.Team{}, fmt.Errorf("no ticked project matches %q: none is ticked", ref)
 	}
 	live, candidates := list(), make([]project, 0, len(st.Teams))
 	for _, t := range st.Teams {
@@ -183,7 +183,7 @@ func selectedTeam(st routing.State, ref string, names teamNames, list func() tea
 		}
 		candidates = append(candidates, project{ID: t.TeamID, Name: name})
 	}
-	k := matchKind[project]{noun: "ticked team", id: projectKind.id, name: projectKind.name}
+	k := matchKind[project]{noun: "ticked project", id: projectKind.id, name: projectKind.name}
 	idx, err := matchUniqueRef(k, candidates, ref, func(p project) string { return fmt.Sprintf("%s (%s)", cmp.Or(p.Name, p.ID), p.ID) })
 	if err != nil {
 		return routing.Team{}, err
@@ -202,7 +202,7 @@ func unselectedTeam(v teamsView, ref string) (orgRow, teamRow, error) {
 			all = append(all, candidate{o, t})
 		}
 	}
-	k := matchKind[candidate]{noun: "team", id: func(c candidate) string { return c.team.ID }, name: func(c candidate) string { return c.team.Name }}
+	k := matchKind[candidate]{noun: "project", id: func(c candidate) string { return c.team.ID }, name: func(c candidate) string { return c.team.Name }}
 	idx, err := matchUniqueRef(k, all, ref, func(c candidate) string {
 		return fmt.Sprintf("%s (%s)", orgTeamLabel(orgTitle(c.org), cmp.Or(c.team.Name, c.team.ID)), c.team.ID)
 	})

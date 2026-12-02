@@ -464,8 +464,8 @@ func TestHistoryUploadExitsNonZeroOnHoldingsFailure(t *testing.T) {
 	if code, ok := exitCodeOf(err); !ok || code != 1 {
 		t.Fatalf("expected exit code 1 on holdings 503 failure, got err=%v\nstdout:\n%s", err, out)
 	}
-	if !strings.Contains(out, "Team issues:") || !strings.Contains(out, "holdings_check_failed=1") {
-		t.Errorf("expected summary with Team issues and holdings_check_failed=1:\n%s", out)
+	if !strings.Contains(out, "Project issues:") || !strings.Contains(out, "holdings_check_failed=1") {
+		t.Errorf("expected summary with Project issues and holdings_check_failed=1:\n%s", out)
 	}
 }
 

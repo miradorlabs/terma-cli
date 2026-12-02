@@ -44,7 +44,7 @@ func (e *Error) Superseded() bool {
 func (e *Error) Error() string {
 	msg := e.Message
 	if e.Code == "INVALID_ARGUMENT" && strings.Contains(msg, "missing X-Mirador-Project header") {
-		msg = "no team selected — run `terma setup` or pass --team"
+		msg = "no project selected — run `terma setup` or pass --project"
 	}
 	msg = gatewayRemedies.Replace(msg)
 	switch {

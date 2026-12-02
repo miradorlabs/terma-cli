@@ -128,7 +128,7 @@ func (s *State) ApplyRefresh(r Refresh) (bool, error) {
 	switch {
 	case r.Policy != nil:
 		if !t.owns(*r.Policy) || r.Policy.Revision < t.Policy.Revision {
-			return false, errors.New("the refreshed policy is another team's, organization's or environment's, or an older revision")
+			return false, errors.New("the refreshed policy is another project's, organization's or environment's, or an older revision")
 		}
 		pol := sanitizeTeamPolicy(*r.Policy, t.Personal)
 		t.Policy, t.Refusals, t.RefusedAt, t.SignInNeeded, t.LastError = pol, 0, time.Time{}, false, ""
@@ -214,17 +214,17 @@ func (s State) Team(id string) (Team, bool) {
 
 func (s *State) Select(t Team) (string, error) {
 	if t.Policy.FetchedAt.IsZero() || t.OrganizationID == "" || !t.owns(t.Policy) {
-		return "", errors.New("a team is selected only with its organization and its own validated policy")
+		return "", errors.New("a project is selected only with its organization and its own validated policy")
 	}
 	if t.Policy.Global() && !t.Personal {
 		return "", errors.New("only a personal organization's policy may collect everything")
 	}
 	for _, have := range s.Teams {
 		if have.TeamID == t.TeamID {
-			return "", fmt.Errorf("team %s is already selected", t.TeamID)
+			return "", fmt.Errorf("project %s is already selected", t.TeamID)
 		}
 		if t.Personal && have.Personal {
-			return "", errors.New("only one personal team can be selected")
+			return "", errors.New("only one personal project can be selected")
 		}
 	}
 	id, err := NewEnrollmentID()
@@ -262,13 +262,13 @@ func (s State) check() error {
 	for i, t := range s.Teams {
 		switch {
 		case t.EnrollmentID == "" || seen[t.EnrollmentID]:
-			return fmt.Errorf("team %d has a missing or repeated enrollment", i)
+			return fmt.Errorf("project %d has a missing or repeated enrollment", i)
 		case t.Personal && i != len(s.Teams)-1:
-			return errors.New("the personal team must be last")
+			return errors.New("the personal project must be last")
 		case t.Policy.Global() && !t.Personal:
-			return fmt.Errorf("team %s collects everything but is not personal", t.TeamID)
+			return fmt.Errorf("project %s collects everything but is not personal", t.TeamID)
 		case !t.owns(t.Policy):
-			return fmt.Errorf("team %s holds a policy fetched for another team, organization or environment", t.TeamID)
+			return fmt.Errorf("project %s holds a policy fetched for another project, organization or environment", t.TeamID)
 		}
 		seen[t.EnrollmentID] = true
 	}

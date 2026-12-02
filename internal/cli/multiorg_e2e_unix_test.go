@@ -325,10 +325,10 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	stdin := identityLine(aliceID, orgA().ID) + `{"code":"code-alice"}` + "\n"
 	if stdout, stderr, err := (termaRun{within: 30 * time.Second, stdin: strings.NewReader(stdin)}).exec(t,
 		"setup", "-y", "--desktop-grant", "--insecure-storage", "--relay-service", "off",
-		"--org", orgA().ID, "--team", acmeAPI, "--harness", "claude"); err != nil {
+		"--org", orgA().ID, "--project", acmeAPI, "--harness", "claude"); err != nil {
 		t.Fatalf("alice setup: %v\nstdout:\n%s\nstderr:\n%s", err, stdout, stderr)
 	}
-	if out, err := runTerma(t, "teams", "--select", "Acme Web", "--select", "Beta Core", "--select", "Personal"); err != nil {
+	if out, err := runTerma(t, "projects", "--select", "Acme Web", "--select", "Beta Core", "--select", "Personal"); err != nil {
 		t.Fatalf("teams --select: %v\n%s", err, out)
 	}
 	if f.exchanges.Load() != 1 {
@@ -500,7 +500,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	bobStdin := identityLine(bobID, orgB().ID) + `{"code":"code-bob"}` + "\n"
 	if stdout, stderr, err := (termaRun{within: 30 * time.Second, stdin: strings.NewReader(bobStdin)}).exec(t,
 		"setup", "-y", "--desktop-grant", "--insecure-storage", "--relay-service", "off",
-		"--org", orgB().ID, "--team", betaCore, "--harness", "claude"); err != nil {
+		"--org", orgB().ID, "--project", betaCore, "--harness", "claude"); err != nil {
 		t.Fatalf("bob setup: %v\nstdout:\n%s\nstderr:\n%s", err, stdout, stderr)
 	}
 	bobAcct := auth.AccountKey(f.srv.URL, bobID)

@@ -189,7 +189,7 @@ func (sb *Sandbox) UseOpenCode(b Binary) string {
 	}
 	sb.SetupAgents = append(sb.SetupAgents, "opencode")
 	sb.RelayAgents = append(sb.RelayAgents, "opencode")
-	out := sb.Setup(nil, "--team", sb.ProjectID, "--harness", sb.setupList())
+	out := sb.Setup(nil, "--project", sb.ProjectID, "--harness", sb.setupList())
 	if !slices.Contains(sb.recordedHarnesses(), "opencode") {
 		t.Fatalf("terma setup --harness %s did not record OpenCode: %v\n%s", sb.setupList(), sb.recordedHarnesses(), out)
 	}
