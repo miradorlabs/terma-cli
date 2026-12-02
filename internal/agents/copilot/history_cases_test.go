@@ -144,6 +144,31 @@ func TestCopilotHistoryInterruptedRequestKeepsItsOwnTurn(t *testing.T) {
 	}
 }
 
+func TestCopilotHistoryStartWithoutRequestStaysOnTheOpenTurn(t *testing.T) {
+	home := fxHome(t)
+	cwd, other := t.TempDir(), t.TempDir()
+	j := fxBasic(cwd)
+	j.reply("i1", "p1", "c-a", "", []map[string]any{{"toolCallId": "call_0", "name": "bash", "arguments": map[string]any{"command": "A-CMD"}}})
+	j.git(other, "beta/other", "github.com").user("i2", "p2", "TWO").turn("i2")
+	j.tool("call_0", "bash", map[string]any{"command": "B-CMD"}, map[string]any{"success": true, "result": map[string]any{"content": "B-OUT"}})
+	j.reply("i1", "p1", "c-late", "", []map[string]any{{"toolCallId": "call_9", "name": "read_agent", "arguments": map[string]any{"agent_id": "x"}}})
+	j.tool("call_9", "read_agent", map[string]any{"agent_id": "x"}, map[string]any{"success": true})
+	fxWrite(t, home, fxSession, j, map[string]any{"id": fxSession, "cwd": cwd})
+	segs, err := fxRead(t, fxSession)
+	if err != nil || len(segs) != 2 {
+		t.Fatalf("segments %d (%v)", len(segs), err)
+	}
+	for i, want := range [][]string{{"A-CMD", ""}, {"B-CMD"}} {
+		var got []string
+		for _, sp := range fxNamed(fxSpans(segs[i]), "execute_tool") {
+			got = append(got, fxStr(sp.GetAttributes(), "github.copilot.tool.parameters.command"))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("turn %d tool commands = %q, want %q (the follow-up read_agent stays on turn one)", i+1, got, want)
+		}
+	}
+}
+
 func TestCopilotHistorySubagentsStayOnTheLaunchingTurn(t *testing.T) {
 	home := fxHome(t)
 	cwd, other := t.TempDir(), t.TempDir()
