@@ -35,15 +35,17 @@ type HistoryReadOptions struct {
 }
 
 type HistorySegment struct {
-	SourceSystem     string
-	SessionID        string
-	Cwd              string
-	FallbackRepoURL  string
-	FallbackBranch   string
-	NativeLogs       *logspb.LogsData
-	NativeTraces     *tracepb.TracesData
-	SupplementalLogs *logspb.LogsData
-	RecordCount      int
+	SourceSystem       string
+	SessionID          string
+	Cwd                string
+	FallbackRepoURL    string
+	FallbackBranch     string
+	UnverifiedRepo     bool
+	ExpectedOutsideGit bool
+	NativeLogs         *logspb.LogsData
+	NativeTraces       *tracepb.TracesData
+	SupplementalLogs   *logspb.LogsData
+	RecordCount        int
 }
 
 type HistorySource interface {

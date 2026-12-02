@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,22 +53,23 @@ func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyT
 	}
 }
 
-func (r *cwdResolver) resolve(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (RouteTarget, bool, string) {
-	cwd = strings.TrimSpace(cwd)
+func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (RouteTarget, bool, string) {
+	cwd := strings.TrimSpace(seg.Cwd)
 	if cwd == "" {
 		return RouteTarget{}, false, SkipNoCwd
 	}
-	cacheKey := cwd + "\x00" + fallbackRepoURL + "\x00" + fallbackBranch
+	cacheKey := strings.Join([]string{cwd, seg.FallbackRepoURL, seg.FallbackBranch, strconv.FormatBool(seg.UnverifiedRepo), strconv.FormatBool(seg.ExpectedOutsideGit)}, "\x00")
 	if hit, ok := r.cache[cacheKey]; ok {
 		return hit.target, hit.ok, hit.skipReason
 	}
-	target, ok, reason := r.resolveUncached(ctx, cwd, fallbackRepoURL, fallbackBranch)
+	seg.Cwd = cwd
+	target, ok, reason := r.resolveUncached(ctx, seg)
 	r.cache[cacheKey] = cachedCwd{target: target, ok: ok, skipReason: reason}
 	return target, ok, reason
 }
 
-func (r *cwdResolver) resolveUncached(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (RouteTarget, bool, string) {
-	loc, checkout, skipReason := locateSegmentCheckout(ctx, cwd, fallbackRepoURL, fallbackBranch)
+func (r *cwdResolver) resolveUncached(ctx context.Context, seg agents.HistorySegment) (RouteTarget, bool, string) {
+	loc, checkout, skipReason := locateSegmentCheckout(ctx, seg)
 	if skipReason != "" {
 		return RouteTarget{}, false, skipReason
 	}
@@ -107,10 +109,14 @@ func (r *cwdResolver) resolveUncached(ctx context.Context, cwd, fallbackRepoURL,
 	}
 }
 
-func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (routing.Location, relay.CheckoutInfo, string) {
-	abs := filepath.Clean(cwd)
+func locateSegmentCheckout(ctx context.Context, seg agents.HistorySegment) (routing.Location, relay.CheckoutInfo, string) {
+	fallbackRepoURL, fallbackBranch := seg.FallbackRepoURL, seg.FallbackBranch
+	abs := filepath.Clean(seg.Cwd)
 	if !filepath.IsAbs(abs) {
 		return routing.Location{}, relay.CheckoutInfo{}, SkipMissingCwd
+	}
+	if seg.UnverifiedRepo {
+		return routing.Location{}, relay.CheckoutInfo{}, SkipOriginMismatch
 	}
 	recordedOrigin := ""
 	if fallbackRepoURL != "" {
@@ -134,6 +140,9 @@ func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBr
 	root, gitDir, err := termaproject.Locate(ctx, abs)
 	if err != nil {
 		return routing.Location{}, relay.CheckoutInfo{}, SkipUnroutable
+	}
+	if seg.ExpectedOutsideGit && gitDir != "" {
+		return routing.Location{}, relay.CheckoutInfo{}, SkipOriginMismatch
 	}
 	checkout := relay.CheckoutInfo{Cwd: abs}
 	if gitDir != "" {

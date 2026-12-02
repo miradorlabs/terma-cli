@@ -162,7 +162,7 @@ func uploadOneSession(
 		if seg.RecordCount == 0 {
 			return nil
 		}
-		target, ok, _ := sessionResolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
+		target, ok, _ := sessionResolver.resolve(ctx, seg)
 		if opts.PlanFirst {
 			if err := ctx.Err(); err != nil {
 				return err

@@ -269,7 +269,7 @@ func measureDryRunSession(
 		if seg.RecordCount == 0 {
 			return nil
 		}
-		target, ok, _ := resolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
+		target, ok, _ := resolver.resolve(ctx, seg)
 		if !ok || !consented(target.Team.Policy.Global()) {
 			return nil
 		}
