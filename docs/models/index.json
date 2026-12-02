@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T19:16:22.315742783Z",
+  "generated_at": "2026-12-02T19:29:57.122983433Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -218,8 +218,8 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-02T19:16:22.315742783Z",
-        "changes": 4
+        "at": "2026-12-02T19:29:57.122983433Z",
+        "changes": 2
       },
       "probed": false
     },

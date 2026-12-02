@@ -45,6 +45,8 @@
       "high"
     ],
     "released_at": "2026-10-13",
+    "replacement": "gemini-4-carbon (gemini-4-argon is deprecated. Effective December 15, 2026, API requests will automatically route to gemini-4-carbon. Consider gemini-4-neon for faster responses.)",
+    "retires_at": "2026-12-15",
     "sampling_parameters": true,
     "snapshots": [
       "gemini-4-argon",
@@ -157,6 +159,12 @@
     "released_at": {
       "google-docs": "2026-10-13",
       "models.dev": "2026-10-13"
+    },
+    "replacement": {
+      "google-docs": "gemini-4-carbon (gemini-4-argon is deprecated. Effective December 15, 2026, API requests will automatically route to gemini-4-carbon. Consider gemini-4-neon for faster responses.)"
+    },
+    "retires_at": {
+      "google-docs": "2026-12-15"
     },
     "sampling_parameters": {
       "models.dev": true

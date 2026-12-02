@@ -3,6 +3,46 @@
   "id": "gemini-4-argon",
   "steps": [
     {
+      "at": "2026-12-02T19:29:57.122983433Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/replacement",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "replacement"
+          ],
+          "title": "Replacement: now gemini-4-carbon (gemini-4-argon is deprecated. Effective December 15, 2026, API requests will automatically route to gemini-4-carbon. Consider gemini-4-neon for faster responses.)",
+          "impact": "notable",
+          "before": null,
+          "after": "gemini-4-carbon (gemini-4-argon is deprecated. Effective December 15, 2026, API requests will automatically route to gemini-4-carbon. Consider gemini-4-neon for faster responses.)",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/retires_at",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "retires_at"
+          ],
+          "title": "Retires: now 2026-12-15",
+          "impact": "notable",
+          "before": null,
+          "after": "2026-12-15",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-02T19:16:22.315742783Z",
       "event": "changed",
       "changes": [

@@ -1,7 +1,19 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T19:16:22.315742783Z",
+  "generated_at": "2026-12-02T19:29:57.122983433Z",
   "events": [
+    {
+      "at": "2026-12-02T19:29:57.122983433Z",
+      "model": "gemini-4-argon",
+      "vendor": "google",
+      "name": "Gemini 4 Argon",
+      "event": "changed",
+      "changes": 2,
+      "highlights": [
+        "Replacement: now gemini-4-carbon (gemini-4-argon is deprecated. Effective December 15, 2026, API requests will automatically route to gemini-4-carbon. Consider gemini-4-neon for faster responses.)",
+        "Retires: now 2026-12-15"
+      ]
+    },
     {
       "at": "2026-12-02T19:16:22.315742783Z",
       "model": "gemini-4-argon",
