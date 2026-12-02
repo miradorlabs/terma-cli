@@ -7,14 +7,6 @@
       "previous": "0.71.1",
       "changes": [
         {
-          "id": "hooks.events.BeforeModel.matcher",
-          "category": "hooks",
-          "op": "changed",
-          "title": "BeforeModel hook takes a matcher: false → true",
-          "impact": "informational",
-          "documented": false
-        },
-        {
           "id": "network.telemetry.POST play.googleapis.com/log.events.api_request",
           "category": "network",
           "op": "removed",

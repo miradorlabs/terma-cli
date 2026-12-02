@@ -22931,7 +22931,7 @@
         "read": true
       },
       "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS": {
-        "description": "Set to `1` to run dangerous `rm` commands with no prompt in `bypassPermissions` mode, which removes a safety prompt for destructive deletes. The linked section lists where it has no effect. Set it in the environment that launches Claude Code, because Claude Code ignores it in a settings `env` block. Requires Claude Code v2.1.311 or later",
+        "description": "Set to `1` to run dangerous `rm` commands with no prompt in `bypassPermissions` mode, which removes a safety prompt for destructive deletes. See when that prompt stays on. Set it in the environment that launches Claude Code, because Claude Code ignores it in a settings `env` block. Requires Claude Code v2.1.311 or later",
         "read": true
       },
       "CLAUDE_CODE_EXIT_AFTER_STOP_DELAY": {
@@ -23375,7 +23375,7 @@
         "read": true
       },
       "CLAUDE_CODE_SUBAGENT_HISTORY": {
-        "description": "Set to `0` to remove the `/tasks` row where you reopen subagents that have ended",
+        "description": "Set to `0` to hide the **Earlier in this session** row in `/tasks`. That row lists subagents that have ended",
         "read": true
       },
       "CLAUDE_CODE_SUBAGENT_MODEL": {
@@ -23395,11 +23395,11 @@
         "read": true
       },
       "CLAUDE_CODE_SYNC_PLUGIN_INSTALL": {
-        "description": "Set to `1` in non-interactive mode (the `-p` flag) to wait for plugin installation to complete before the first query. Without this, plugins install in the background and may not be available on the first turn. Combine with `CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS` to bound the wait",
+        "description": "Set to `1` in non-interactive mode with the `-p` flag to wait for plugin installation to complete before the first query. Without this, plugins install in the background and may not be available on the first turn",
         "read": true
       },
       "CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS": {
-        "description": "Timeout in milliseconds for synchronous plugin installation. When exceeded, Claude Code proceeds without plugins and logs an error. No default: without this variable, synchronous installation waits until complete",
+        "description": "Timeout in milliseconds for the stage of synchronous plugin installation that includes adding marketplaces. When exceeded, Claude Code moves on to loading plugins from the marketplaces added so far. When unset, Claude Code waits until that stage completes",
         "read": true
       },
       "CLAUDE_CODE_SYNC_SKILLS": {
@@ -23923,7 +23923,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-02T10:40:41.635186074Z",
+    "fetched_at": "2026-12-02T12:34:12.33409152Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",
@@ -26015,7 +26015,7 @@
       },
       "worktree.sparsePaths": {
         "default": "unset, so each worktree checks out the whole tree",
-        "description": "Check out only the listed directories in each worktree through git sparse-checkout. Claude Code writes only those directories plus root-level files to disk, which is faster in large monorepos; see Check out only the directories you need.",
+        "description": "Check out the listed directories in each worktree through git sparse-checkout. Claude Code writes those directories plus root-level files to disk, which is faster in large monorepos; see Check out only the directories you need.",
         "read": true,
         "scope": "Any file",
         "topic": "Agents, sessions, and worktrees",

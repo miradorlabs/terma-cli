@@ -18,12 +18,11 @@
     "last_change": {
       "from": "0.71.1",
       "to": "0.72.0",
-      "at": "2026-12-02T06:04:14.043985218Z",
+      "at": "2026-12-02T12:34:12.33409152Z",
       "released_at": "2026-12-02T05:47:23.314Z",
-      "changes": 10,
+      "changes": 9,
       "categories": {
         "binary": 1,
-        "hooks": 1,
         "network": 7,
         "storage": 1
       }
@@ -33,26 +32,25 @@
     {
       "version": "0.72.0",
       "released_at": "2026-12-02T05:47:23.314Z",
-      "captured_at": "2026-12-02T06:04:14.043985218Z",
+      "captured_at": "2026-12-02T12:34:12.33409152Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "0.71.1",
-      "changes": 10,
+      "changes": 9,
       "categories": {
         "binary": 1,
-        "hooks": 1,
         "network": 7,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 3,
+        "informational": 2,
         "notable": 7
       },
-      "undocumented": 9,
+      "undocumented": 8,
       "highlights": [
         "Vendor telemetry event no longer sent: api_request",
         "Vendor telemetry event no longer sent: api_response",
@@ -60,8 +58,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-02T06:04:14.043985218Z",
-      "attempts": 1
+      "attempted_at": "2026-12-02T12:34:12.33409152Z",
+      "attempts": 2
     },
     {
       "version": "0.71.1",
