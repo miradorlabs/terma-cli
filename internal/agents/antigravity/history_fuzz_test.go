@@ -91,3 +91,18 @@ func FuzzAntigravityHistoryReplay(f *testing.F) {
 		}
 	})
 }
+
+func TestAntigravityStepTimeIgnoresTimesOutsideUnixNanos(t *testing.T) {
+	for at, valid := range map[string]bool{
+		"2026-11-20T16:00:00Z":           true,
+		"1970-01-01T00:00:00Z":           false,
+		"1500-01-01T00:00:00Z":           false,
+		"1677-09-21T00:12:43.145224191Z": false,
+		"2262-04-11T23:47:16.854775807Z": false,
+		"9999-12-31T23:59:59Z":           false,
+	} {
+		if got := antigravityStepTime(antigravityStep{CreatedAt: at}); got.IsZero() == valid {
+			t.Errorf("%s: kept = %v, want %v", at, !got.IsZero(), valid)
+		}
+	}
+}

@@ -311,7 +311,7 @@ func TestAntigravityHistoryFollowsTheTeamsContentPolicy(t *testing.T) {
 			"reply":          (len(antigravityNamed(got, semconv.TermaAssistantMessageEvent)) > 0) == tc.prompts,
 			"title":          (len(antigravityNamed(got, semconv.TermaSessionTitleEvent)) > 0) == tc.prompts,
 			"tool arguments": antigravityHas(antigravityNamed(got, semconv.TermaToolCallEvent), semconv.GenAIToolCallArgumentsKey) == tc.tools,
-			"tool results":   (len(antigravityNamed(got, semconv.TermaToolResultEvent)) == len(calls)) == tc.tools,
+			"tool results":   len(antigravityNamed(got, semconv.TermaToolResultEvent)) == map[bool]int{true: len(calls)}[tc.tools],
 			"tool calls":     len(antigravityNamed(got, semconv.TermaToolCallEvent)) == len(calls),
 		} {
 			if !on {

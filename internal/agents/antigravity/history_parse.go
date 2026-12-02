@@ -63,7 +63,7 @@ func (r *antigravityReplay) emit(at time.Time, e spool.Event) error {
 
 func antigravityStepTime(s antigravityStep) time.Time {
 	t, err := time.Parse(time.RFC3339, s.CreatedAt)
-	if err != nil || t.Year() > 2200 || t.UnixNano() <= 1 {
+	if err != nil || t.Year() < 1970 || t.Year() > 2200 || t.UnixNano() <= 1 {
 		return time.Time{}
 	}
 	return t

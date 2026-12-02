@@ -93,8 +93,8 @@ func normalizeFilesTouched(lr *logspb.LogRecord, checkout relay.CheckoutInfo) []
 			abs = checkout.Cwd + string(filepath.Separator) + abs
 		}
 		dir, base := filepath.Split(abs)
-		if real, err := filepath.EvalSymlinks(dir); err == nil && base != ".." {
-			abs = filepath.Join(real, base)
+		if resolved, err := filepath.EvalSymlinks(dir); err == nil && base != ".." {
+			abs = filepath.Join(resolved, base)
 		} else if slices.Contains(strings.Split(filepath.ToSlash(abs), "/"), "..") {
 			continue
 		} else {

@@ -318,7 +318,7 @@ func workspaceOnDiskIs(folder, origin string) bool {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		_, lerr := os.Lstat(folder)
-		return lerr != nil
+		return errors.Is(lerr, fs.ErrNotExist)
 	case err != nil || !info.IsDir():
 		return false
 	}
