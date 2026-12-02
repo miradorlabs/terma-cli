@@ -119,7 +119,7 @@ func (r *cpReplay) toolFor(id string, ev cpEnvelope, scope string, in *cpInterac
 	case ev.Type == "tool.execution_complete":
 		var pending []*cpTool
 		for _, o := range r.toolOrder {
-			if o.id == id && !o.complete && o.scope == scope && (in == nil || o.inter == in) {
+			if o.id == id && !o.complete && o.scope == scope && (in == nil && o.started || in != nil && o.inter == in) {
 				pending = append(pending, o)
 			}
 		}

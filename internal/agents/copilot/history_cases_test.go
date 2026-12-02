@@ -125,9 +125,10 @@ func TestCopilotHistoryInterruptedRequestKeepsItsOwnTurn(t *testing.T) {
 	if err != nil || len(other2) != 2 {
 		t.Fatalf("untagged: segments %d (%v)", len(other2), err)
 	}
-	for _, sp := range fxNamed(fxSpans(other2[0]), "execute_tool") {
-		if fxStr(sp.GetAttributes(), "gen_ai.tool.call.result") == "B-OUT" {
-			t.Error("an untagged completion that could belong to two turns landed on turn one")
+	for i, want := range []string{"", "B-OUT"} {
+		tools := fxNamed(fxSpans(other2[i]), "execute_tool")
+		if len(tools) != 1 || fxStr(tools[0].GetAttributes(), "gen_ai.tool.call.result") != want {
+			t.Errorf("untagged completion: turn %d tools %v, want result %q", i+1, tools, want)
 		}
 	}
 	segs, err := fxRead(t, fxSession)
