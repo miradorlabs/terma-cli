@@ -143,7 +143,7 @@ func (e *cpEncoder) common(op string) []*commonpb.KeyValue {
 	return []*commonpb.KeyValue{kvStr("gen_ai.operation.name", op), kvStr("gen_ai.conversation.id", e.r.sessionID), kvBool(semconv.TermaSessionHistoricalKey, true)}
 }
 
-func (e *cpEncoder) takePrompts(c *cpCall) []*cpPrompt {
+func (e *cpEncoder) takePrompt(c *cpCall) *cpPrompt {
 	in := e.in
 	if c.errType != "" || c.usage != nil && c.usage.InteractionType == "conversation-compaction" {
 		return nil
@@ -153,7 +153,7 @@ func (e *cpEncoder) takePrompts(c *cpCall) []*cpPrompt {
 			for _, p := range in.prompts[:i+1] {
 				p.consumed = true
 			}
-			return in.prompts[i : i+1]
+			return in.prompts[i]
 		}
 	}
 	if c.usage != nil && c.usage.Initiator != "user" || c.usage == nil && e.mainCall > 0 {
@@ -161,7 +161,7 @@ func (e *cpEncoder) takePrompts(c *cpCall) []*cpPrompt {
 	}
 	if i := slices.IndexFunc(in.prompts, func(p *cpPrompt) bool { return !p.consumed }); i >= 0 {
 		in.prompts[i].consumed = true
-		return in.prompts[i : i+1]
+		return in.prompts[i]
 	}
 	return nil
 }
@@ -195,16 +195,12 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 	initiator := "sub-agent"
 	if !sub {
 		initiator = "agent"
-		prompts := e.takePrompts(c)
+		prompt := e.takePrompt(c)
 		attrs = append(attrs, kvStr("github.copilot.interaction_id", e.in.id), kvStr("github.copilot.turn_id", strconv.Itoa(e.mainCall)))
 		e.mainCall++
-		if len(prompts) > 0 {
+		if prompt != nil {
 			initiator = "user"
-			texts := make([]string, 0, len(prompts))
-			for _, p := range prompts {
-				texts = append(texts, p.content)
-			}
-			attrs = addStr(attrs, "gen_ai.input.messages", messagesJSON("user", texts))
+			attrs = addStr(attrs, "gen_ai.input.messages", messagesJSON("user", []string{prompt.content}))
 		}
 		e.provider, e.model = cmp.Or(e.provider, provider), cmp.Or(e.model, c.model)
 	}

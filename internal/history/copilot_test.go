@@ -226,15 +226,15 @@ func TestCopilotHistoryTwoOrgUploadRoutingHoldingsAndResume(t *testing.T) {
 	fork := copilotStart(id("13"), repoA).git(repoA, "org-a/app", "github.com").turn(id("13"), "pre", "FORK-PRE", "r")
 	fork.ev("session.info", map[string]any{"infoType": "fork", "message": "Forked from \"TITLE-A\" (" + id("0a") + ") as \"TITLE-A (fork)\" (" + id("13") + ")."})
 	session("13", fork.turn(id("13"), "post", "FORK-OWN", "r"), map[string]any{"cwd": repoA, "name": "FORK-TITLE"})
-	localOnly := filepath.Join(home, "local-only")
-	session("14", copilotStart(id("14"), localOnly).ev("session.context_changed", map[string]any{"cwd": localOnly, "gitRoot": localOnly, "branch": "main"}).turn(id("14"), "lo", "SECRET-LOCAL", "r"), map[string]any{})
+	gitlab := filepath.Join(home, "gitlab")
+	copilotGitInit(t, gitlab, "https://gitlab.com/org-a/lab.git")
+	session("14", copilotStart(id("14"), gitlab).ev("session.context_changed", map[string]any{"cwd": gitlab, "gitRoot": gitlab, "branch": "main"}).turn(id("14"), "gl", "GITLAB-TURN", "r"), map[string]any{})
 	copilotGitInit(t, scratch, "https://github.com/org-a/app.git")
-	copilotGitInit(t, localOnly, "https://github.com/org-a/app.git")
 
 	for _, planFirst := range []bool{false, true} {
 		srv, sent := captureServer(t)
 		st := twoOrgState(now, true)
-		st.Teams[0].Policy.Repositories = append(st.Teams[0].Policy.Repositories, "ssh.dev.azure.com/v3/org-a/proj/app")
+		st.Teams[0].Policy.Repositories = append(st.Teams[0].Policy.Repositories, "ssh.dev.azure.com/v3/org-a/proj/app", "gitlab.com/org-a/lab")
 		opts := uploadOpts(t.TempDir(), st, srv, now, copilotSource(t))
 		opts.ConsentFor = selectedAgents("copilot")
 		opts.PlanFirst = planFirst
@@ -246,12 +246,12 @@ func TestCopilotHistoryTwoOrgUploadRoutingHoldingsAndResume(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := sent()
-		checkSent(t, got["team-a"], []string{"SECRET-A", "TITLE-A", "SECRET-ADO", "MULTI-A", "FORK-OWN"},
-			[]string{"SECRET-B", "SECRET-GONE", "SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET-LOCAL", "SECRET-HELD", "MULTI-B", "MULTI-TITLE", "FORK-PRE", "FORK-TITLE"})
+		checkSent(t, got["team-a"], []string{"SECRET-A", "TITLE-A", "SECRET-ADO", "MULTI-A", "FORK-OWN", "GITLAB-TURN"},
+			[]string{"SECRET-B", "SECRET-GONE", "SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET-HELD", "MULTI-B", "MULTI-TITLE", "FORK-PRE", "FORK-TITLE"})
 		checkSent(t, got["team-b"], []string{"SECRET-B", "SECRET-GONE", "MULTI-B"}, []string{"SECRET-A", "SECRET-LEGACY", "MULTI-A", "MULTI-TITLE", "SECRET-SCRATCH"})
 		checkSent(t, got["team-p"], nil, []string{"SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET"})
-		if n := sum.SkippedSegments[SkipOriginMismatch] + sum.SkippedSessions[SkipOriginMismatch]; n != 4 {
-			t.Errorf("plan first %v: origin mismatches = %d (%+v %+v), want legacy, reuse, scratch and local-only", planFirst, n, sum.SkippedSessions, sum.SkippedSegments)
+		if n := sum.SkippedSegments[SkipOriginMismatch] + sum.SkippedSessions[SkipOriginMismatch]; n != 3 {
+			t.Errorf("plan first %v: origin mismatches = %d (%+v %+v), want legacy, reuse and scratch", planFirst, n, sum.SkippedSessions, sum.SkippedSegments)
 		}
 		if sum.SkippedSessions[SkipAlreadyHeld] != 1 {
 			t.Errorf("plan first %v: already held = %+v", planFirst, sum.SkippedSessions)

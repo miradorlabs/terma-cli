@@ -147,7 +147,6 @@ func (r *cpReplay) usage(ev cpEnvelope) {
 		r.usageSeen[id] = true
 	}
 	scope := r.scopeOf(ev, d.AgentID, "")
-	delete(r.lastGroup, scope)
 	sub := scope != "" || u.Initiator == "sub-agent" || u.InteractionType == "conversation-subagent"
 	if !sub && acc.SourceSessionID != "" && acc.SourceSessionID != r.sessionID {
 		return
@@ -155,6 +154,7 @@ func (r *cpReplay) usage(ev cpEnvelope) {
 	if sub && scope == "" {
 		scope = "agent:"
 	}
+	delete(r.lastGroup, scope)
 	key := u.APICallID
 	if key == "" && d.APICallIDFromUsageID {
 		key = acc.UsageID

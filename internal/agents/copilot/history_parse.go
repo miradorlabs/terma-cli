@@ -282,10 +282,8 @@ func (r *cpReplay) context(c cpContext, pending bool) {
 		return
 	}
 	r.ctx = ctxState{cwd: cwd, gitRoot: c.GitRoot, repo: c.Repository, hostType: c.HostType, repoHost: c.RepositoryHost, branch: c.Branch}
-	r.ctx.outsideGit = c.Repository == "" && c.RepositoryHost == ""
-	if c.Repository != "" {
-		r.repos[strings.ToLower(c.RepositoryHost+"/"+c.Repository)] = true
-	}
+	r.ctx.outsideGit = c.GitRoot == "" && c.Repository == "" && c.RepositoryHost == ""
+	r.repos[strings.ToLower(c.RepositoryHost+"/"+c.Repository)] = true
 	for _, in := range r.pendingInters {
 		in.ctx = r.ctx
 	}

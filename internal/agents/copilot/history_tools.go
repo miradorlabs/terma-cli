@@ -104,8 +104,12 @@ func (r *cpReplay) toolFor(id string, ev cpEnvelope, scope string, in *cpInterac
 	t := r.tools[id]
 	reused := t != nil && (ev.Type == "tool.execution_start" && t.started || ev.Type == "assistant.message" && (t.started || t.complete))
 	if t != nil && !reused {
-		if scope == "" && in != nil && ev.Type == "tool.execution_complete" {
-			t.inter = in
+		if ev.Type == "tool.execution_complete" && scope == "" && in != nil && t.inter != in {
+			for i := len(r.toolOrder) - 1; i >= 0; i-- {
+				if o := r.toolOrder[i]; o.id == id && o.inter == in && !o.complete {
+					return o
+				}
+			}
 		}
 		return t
 	}
