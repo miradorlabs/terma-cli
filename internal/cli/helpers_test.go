@@ -32,6 +32,7 @@ func userSandbox(t *testing.T) string {
 	t.Helper()
 	claudeDir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
+	t.Setenv("GROK_HOME", t.TempDir())
 	useConfigDir(t, t.TempDir())
 	t.Chdir(t.TempDir())
 	fakeClaudeOnPath(t)
@@ -84,6 +85,7 @@ func gitRepo(t *testing.T) string {
 	}
 	useConfigDir(t, t.TempDir())
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv("GROK_HOME", t.TempDir())
 	t.Chdir(repo)
 	realDir, _ := filepath.EvalSymlinks(repo)
 	return realDir

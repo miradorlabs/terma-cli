@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"strings"
 
@@ -84,11 +85,24 @@ type spawnResult struct {
 	Text         string          `json:"text"`
 }
 
+var (
+	errSpawnUnreadable = errors.New("without a readable result")
+	errSpawnNoChild    = errors.New("result names no subagent")
+)
+
 func subagentCall(env hookrun.Env, in *grokHookInput) (ev spool.Event, child string, ok bool) {
-	var res spawnResult
-	if len(in.ToolResponse) == 0 || json.Unmarshal(in.ToolResponse, &res) != nil {
-		env.Logf("%s without a readable result", in.ToolName)
+	attrs, child, err := parseSubagentCall(in.ToolResponse, in.SessionID, in.ToolUseID)
+	if err != nil {
+		env.Logf("%s %v", in.ToolName, err)
 		return spool.Event{}, "", false
+	}
+	return spool.Event{Name: semconv.TermaSubagentCallEvent, SessionID: in.SessionID, Attrs: attrs}, child, true
+}
+
+func parseSubagentCall(response json.RawMessage, sessionID, toolUseID string) (map[string]any, string, error) {
+	var res spawnResult
+	if len(response) == 0 || json.Unmarshal(response, &res) != nil {
+		return nil, "", errSpawnUnreadable
 	}
 	status, child := hookrun.UnknownValue, res.SubagentID
 	switch res.Type {
@@ -97,23 +111,22 @@ func subagentCall(env hookrun.Env, in *grokHookInput) (ev spool.Event, child str
 	case "Text":
 		status, child = "async_launched", launchedInBackground(res.Text)
 	}
-	if !uuidShape.MatchString(child) || child == in.SessionID {
-		env.Logf("%s result names no subagent", in.ToolName)
-		return spool.Event{}, "", false
+	if !uuidShape.MatchString(child) || child == sessionID {
+		return nil, "", errSpawnNoChild
 	}
 	kind := res.SubagentType
 	if status == "async_launched" {
 		kind = ""
 	}
 	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: name}, child, kind)
-	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, in.ToolUseID)
+	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, toolUseID)
 	attrs[semconv.TermaOperationStatusKey] = status
 	if status == "completed" {
 		if value, _, ok := hookrun.JSONNumber(res.DurationMs, true); ok {
 			attrs[semconv.TermaOperationDurationMsKey] = int64(value)
 		}
 	}
-	return spool.Event{Name: semconv.TermaSubagentCallEvent, SessionID: in.SessionID, Attrs: attrs}, child, true
+	return attrs, child, nil
 }
 
 const backgroundLaunch = "Subagent started in background.\nsubagent_id: "
@@ -136,11 +149,17 @@ type taskResult struct {
 }
 
 func subagentEnds(env hookrun.Env, in *grokHookInput, want string) []spool.Event {
+	return parseSubagentEnds(in.ToolResponse, want, in.SessionID, func(child string) bool {
+		return env.KnownSubagent(subagentDir, in.SessionID, child)
+	})
+}
+
+func parseSubagentEnds(response json.RawMessage, want, sessionID string, known func(string) bool) []spool.Event {
 	var out struct {
 		Type   string          `json:"type"`
 		Result json.RawMessage `json:"Result"`
 	}
-	if json.Unmarshal(in.ToolResponse, &out) != nil || out.Type != want {
+	if json.Unmarshal(response, &out) != nil || out.Type != want {
 		return nil
 	}
 	var raws []json.RawMessage
@@ -154,7 +173,7 @@ func subagentEnds(env hookrun.Env, in *grokHookInput, want string) []spool.Event
 	var events []spool.Event
 	for _, raw := range raws {
 		var task taskResult
-		if json.Unmarshal(raw, &task) != nil || !session.ValidID(task.TaskID) || task.TaskID == in.SessionID {
+		if json.Unmarshal(raw, &task) != nil || !session.ValidID(task.TaskID) || task.TaskID == sessionID {
 			continue
 		}
 		var status string
@@ -166,7 +185,7 @@ func subagentEnds(env hookrun.Env, in *grokHookInput, want string) []spool.Event
 		default:
 			continue
 		}
-		if !env.KnownSubagent(subagentDir, in.SessionID, task.TaskID) {
+		if !known(task.TaskID) {
 			continue
 		}
 		attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: name}, task.TaskID, "")
@@ -176,7 +195,7 @@ func subagentEnds(env hookrun.Env, in *grokHookInput, want string) []spool.Event
 				attrs[semconv.TermaOperationDurationMsKey] = int64(math.Round(secs * 1000))
 			}
 		}
-		events = append(events, spool.Event{Name: semconv.TermaSubagentEndEvent, SessionID: in.SessionID, Attrs: attrs})
+		events = append(events, spool.Event{Name: semconv.TermaSubagentEndEvent, SessionID: sessionID, Attrs: attrs})
 	}
 	return events
 }
