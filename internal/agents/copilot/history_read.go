@@ -192,7 +192,12 @@ func (r *cpReplay) build(wsMod time.Time) ([]cpSegment, error) {
 		return nil, err
 	}
 	calls := r.pairCalls()
-	r.toolSpans = map[*cpTool][]byte{}
+	r.toolSpans, r.launchKey = map[*cpTool][]byte{}, map[*cpTool]string{}
+	for key, s := range r.subs {
+		if s.launch != nil {
+			r.launchKey[s.launch] = key
+		}
+	}
 	seen := map[string]int{}
 	for _, t := range r.toolOrder {
 		seen[t.id]++

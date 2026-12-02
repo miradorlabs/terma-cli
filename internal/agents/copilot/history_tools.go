@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -54,6 +55,7 @@ type cpSub struct {
 	failed                   bool
 	seq                      int
 	fallback                 *cpInteraction
+	launch                   *cpTool
 }
 
 func capUTF8(s string, limit int) string {
@@ -105,57 +107,87 @@ func (r *cpReplay) fresh(t *cpTool, scope string) bool {
 	return scope != "" || r.open == nil || t.inter == r.open || t.seq > r.openSeq
 }
 
-func (r *cpReplay) toolFor(id string, ev cpEnvelope, scope string, in *cpInteraction) *cpTool {
-	t := r.tools[id]
-	usable := t != nil && !t.complete && t.scope == scope
-	switch ev.Type {
-	case "assistant.message":
-		if usable && !t.started && t.inter == in {
-			return t
+func (r *cpReplay) latestTool(id string, match func(*cpTool) bool) *cpTool {
+	for i := len(r.toolOrder) - 1; i >= 0; i-- {
+		if o := r.toolOrder[i]; o.id == id && (match == nil || match(o)) {
+			return o
 		}
-	case "tool.execution_start":
-		if usable && !t.started && (in != nil && t.inter == in || in == nil && r.fresh(t, scope)) {
+	}
+	return nil
+}
+
+func spansTurns(set []*cpTool) bool {
+	return slices.ContainsFunc(set, func(o *cpTool) bool { return o.inter != set[0].inter })
+}
+
+func (r *cpReplay) toolFor(id string, ev cpEnvelope, scope string, in *cpInteraction) *cpTool {
+	waiting := func(o *cpTool) bool {
+		return !o.started && !o.complete && o.scope == scope && (in == nil || o.inter == in)
+	}
+	switch ev.Type {
+	case "assistant.message", "tool.execution_start":
+		if in != nil {
+			if t := r.latestTool(id, waiting); t != nil {
+				return t
+			}
+		} else if t := r.untaggedStart(id, scope); t != nil {
 			return t
 		}
 		if in == nil {
 			in = r.openInteraction()
 		}
-	case "tool.execution_complete":
-		return r.pendingTool(id, scope, in)
 	default:
-		if usable && (in != nil && t.inter == in || in == nil && r.fresh(t, scope)) {
-			return t
-		}
-		return nil
+		return r.pendingTool(id, scope, in)
 	}
-	t = &cpTool{id: id, scope: scope, inter: in, seq: r.seq, start: r.now, end: r.now}
-	r.tools[id] = t
+	t := &cpTool{id: id, scope: scope, inter: in, seq: r.seq, start: r.now, end: r.now}
 	r.toolOrder = append(r.toolOrder, t)
 	return t
 }
 
+func (r *cpReplay) untaggedStart(id, scope string) *cpTool {
+	var fresh []*cpTool
+	for _, o := range r.toolOrder {
+		if o.id == id && !o.started && !o.complete && o.scope == scope && r.fresh(o, scope) {
+			fresh = append(fresh, o)
+		}
+	}
+	if t := r.latestTool(id, func(o *cpTool) bool { return slices.Contains(fresh, o) && o.inter == r.open }); t != nil {
+		return t
+	}
+	if len(fresh) == 0 || spansTurns(fresh) {
+		return nil
+	}
+	return fresh[len(fresh)-1]
+}
+
 func (r *cpReplay) pendingTool(id, scope string, in *cpInteraction) *cpTool {
-	var started, unstarted []*cpTool
+	var started, unstarted, fresh []*cpTool
 	for _, o := range r.toolOrder {
 		if o.id != id || o.complete || o.scope != scope || in != nil && o.inter != in {
 			continue
 		}
 		if o.started {
 			started = append(started, o)
-		} else {
-			unstarted = append(unstarted, o)
+		} else if unstarted = append(unstarted, o); r.fresh(o, scope) {
+			fresh = append(fresh, o)
 		}
 	}
-	for _, set := range [][]*cpTool{started, unstarted} {
-		if len(set) == 0 {
-			continue
-		}
-		if slices.ContainsFunc(set, func(o *cpTool) bool { return o.inter != set[0].inter }) || in == nil && !set[0].started && !r.fresh(set[0], scope) {
+	switch {
+	case in != nil && len(started) > 0:
+		return started[0]
+	case in != nil && len(unstarted) > 0:
+		return unstarted[0]
+	case in != nil:
+		return nil
+	case len(started) > 0:
+		if spansTurns(started) || slices.ContainsFunc(fresh, func(o *cpTool) bool { return o.inter != started[0].inter }) {
 			return nil
 		}
-		return set[0]
+		return started[0]
+	case len(unstarted) == 0 || spansTurns(unstarted) || len(fresh) == 0:
+		return nil
 	}
-	return nil
+	return unstarted[0]
 }
 
 func (r *cpReplay) tool(ev cpEnvelope) {
@@ -248,13 +280,19 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 	}
 }
 
-func (r *cpReplay) subFor(id string) *cpSub {
-	if s := r.subs[id]; s != nil {
-		return s
+func (r *cpReplay) subFor(toolCallID string, started bool) (string, *cpSub) {
+	key := r.subKey[toolCallID]
+	s := r.subs[key]
+	launch := r.latestTool(toolCallID, nil)
+	if s != nil && (!started || s.launch == launch) {
+		return key, s
 	}
-	s := &cpSub{id: id, seq: r.seq, start: r.now, end: r.now, fallback: r.open}
-	r.subs[id] = s
-	return s
+	if key = toolCallID; r.subs[key] != nil {
+		key += "#" + strconv.Itoa(r.seq)
+	}
+	s = &cpSub{id: key, seq: r.seq, start: r.now, end: r.now, fallback: r.open, launch: launch}
+	r.subs[key], r.subKey[toolCallID] = s, key
+	return key, s
 }
 
 func (r *cpReplay) subagent(ev cpEnvelope) {
@@ -267,12 +305,15 @@ func (r *cpReplay) subagent(ev cpEnvelope) {
 	if !decodeCp(ev.Data, &d) || d.ToolCallID == "" {
 		return
 	}
-	s := r.subFor(d.ToolCallID)
+	key, s := r.subFor(d.ToolCallID, ev.Type == "subagent.started")
+	if k, ok := r.agentToSub[ev.AgentID]; ok && ev.Type != "subagent.started" && r.subs[k] != nil {
+		key, s = k, r.subs[k]
+	}
 	s.agentName, s.agentType = cmp.Or(d.AgentName, s.agentName), cmp.Or(d.AgentType, s.agentType)
 	switch ev.Type {
 	case "subagent.started":
 		if ev.AgentID != "" {
-			r.agentToSub[ev.AgentID] = d.ToolCallID
+			r.agentToSub[ev.AgentID] = key
 		}
 		s.start, s.end = r.now, r.now
 	default:
@@ -289,17 +330,19 @@ func (r *cpReplay) rootOfScope(scope string) *cpInteraction {
 		if scope == "" {
 			break
 		}
-		if t := r.tools[scope]; t != nil {
-			if t.scope == "" {
-				return cmp.Or(t.inter, r.openInteraction())
+		t := r.latestTool(scope, nil)
+		if s := r.subs[scope]; s != nil {
+			if t = s.launch; t == nil {
+				return cmp.Or(s.fallback, r.openInteraction())
 			}
-			scope = t.scope
-			continue
 		}
-		if s := r.subs[scope]; s != nil && s.fallback != nil {
-			return s.fallback
+		if t == nil {
+			break
 		}
-		break
+		if t.scope == "" {
+			return cmp.Or(t.inter, r.openInteraction())
+		}
+		scope = t.scope
 	}
 	return r.openInteraction()
 }

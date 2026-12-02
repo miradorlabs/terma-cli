@@ -84,8 +84,8 @@ type cpReplay struct {
 	forkMsg       string
 	byokProvider  string
 	agentToSub    map[string]string
+	subKey        map[string]string
 	subs          map[string]*cpSub
-	tools         map[string]*cpTool
 	toolOrder     []*cpTool
 	usages        []*cpUsageRec
 	usageSeen     map[string]bool
@@ -93,6 +93,7 @@ type cpReplay struct {
 	lastGroup     map[string]*cpGroup
 	errCalls      []*cpCall
 	toolSpans     map[*cpTool][]byte
+	launchKey     map[*cpTool]string
 	keys          map[string]int
 }
 
@@ -108,7 +109,7 @@ func newCpReplay(sessionID string, ws copilotWorkspace) *cpReplay {
 func (r *cpReplay) resetTurns() {
 	r.inters, r.open, r.pendingInters, r.toolOrder, r.usages, r.groups, r.errCalls = nil, nil, nil, nil, nil, nil, nil
 	r.byInter, r.promptOwner, r.openSeq = map[string]*cpInteraction{}, map[string]*cpInteraction{}, 0
-	r.agentToSub, r.subs, r.tools = map[string]string{}, map[string]*cpSub{}, map[string]*cpTool{}
+	r.agentToSub, r.subs, r.subKey = map[string]string{}, map[string]*cpSub{}, map[string]string{}
 	r.usageSeen, r.lastGroup = map[string]bool{}, map[string]*cpGroup{}
 }
 
@@ -223,14 +224,14 @@ func (r *cpReplay) line(b []byte) {
 			return
 		}
 		if agent := cmp.Or(ev.AgentID, d.AgentID); agent != "" {
-			if d.ParentToolCallID != "" {
-				r.agentToSub[agent] = d.ParentToolCallID
+			if _, known := r.agentToSub[agent]; !known && d.ParentToolCallID != "" {
+				r.agentToSub[agent] = cmp.Or(r.subKey[d.ParentToolCallID], d.ParentToolCallID)
 			}
 			delete(r.lastGroup, r.scopeOf(ev, d.AgentID, d.ParentToolCallID))
 			return
 		}
 		if d.ParentToolCallID != "" {
-			delete(r.lastGroup, d.ParentToolCallID)
+			delete(r.lastGroup, cmp.Or(r.subKey[d.ParentToolCallID], d.ParentToolCallID))
 			return
 		}
 		delete(r.lastGroup, "")
@@ -315,9 +316,7 @@ func (r *cpReplay) newInteraction(id string) *cpInteraction {
 }
 
 func (r *cpReplay) setOpen(in *cpInteraction) {
-	if r.open != in {
-		r.open, r.openSeq = in, r.seq
-	}
+	r.open, r.openSeq = in, r.seq
 }
 
 func (r *cpReplay) openInteraction() *cpInteraction {
@@ -374,7 +373,7 @@ func (r *cpReplay) scopeOf(ev cpEnvelope, dataAgent, parentTool string) string {
 		}
 	}
 	if parentTool != "" {
-		return parentTool
+		return cmp.Or(r.subKey[parentTool], parentTool)
 	}
 	if agent != "" {
 		return "agent:" + agent

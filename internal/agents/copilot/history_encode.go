@@ -295,14 +295,19 @@ func (e *cpEncoder) scope(scope string, parent []byte, agentName string, depth i
 		}
 		t := it.tool
 		e.tool(t, parent, agentName)
-		sub := e.r.subs[t.id]
-		if e.visited[t.id] || depth >= maxScopeDepth || sub == nil && len(e.children[t.id]) == 0 {
+		key, sub := t.id, e.r.subs[e.r.launchKey[t]]
+		if sub != nil {
+			key = e.r.launchKey[t]
+		} else if e.r.subs[key] != nil {
+			continue
+		}
+		if e.visited[key] || depth >= maxScopeDepth || sub == nil && len(e.children[key]) == 0 {
 			continue
 		}
 		if sub == nil {
-			sub = &cpSub{id: t.id, start: t.start, end: t.end}
+			sub = &cpSub{id: key, start: t.start, end: t.end}
 		}
-		subID := cpHash(8, "terma-copilot-span:subagent:", e.r.sessionID, ":", t.id)
+		subID := cpHash(8, "terma-copilot-span:subagent:", e.r.sessionID, ":", key)
 		name := cmp.Or(sub.agentName, sub.agentType, "task")
 		attrs := append(e.common("invoke_agent"), kvStr(semconv.GenAIAgentNameKey, name), kvStr("github.copilot.agent.type", cmp.Or(sub.agentType, "builtin")))
 		sp := &tracepb.Span{TraceId: e.traceID, SpanId: subID, ParentSpanId: e.r.toolSpans[t], Name: "invoke_agent " + name, Kind: tracepb.Span_SPAN_KIND_INTERNAL, Attributes: attrs}
@@ -311,6 +316,6 @@ func (e *cpEncoder) scope(scope string, parent []byte, agentName string, depth i
 		}
 		spanTimes(sp, sub.start, sub.end, t.start)
 		e.spans = append(e.spans, sp)
-		e.scope(t.id, subID, name, depth+1)
+		e.scope(key, subID, name, depth+1)
 	}
 }
