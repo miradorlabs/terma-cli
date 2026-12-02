@@ -125,10 +125,7 @@ func writeCodexConfig(path string, out []byte) error {
 	if info, err := os.Stat(writePath); err == nil && info.Mode().Perm()&0o077 == 0 {
 		mode = info.Mode().Perm()
 	}
-	if err := os.MkdirAll(filepath.Dir(writePath), 0o700); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(writePath), err)
-	}
-	return config.WriteFileAtomic(writePath, out, mode)
+	return config.WriteExternalFile(path, writePath, out, mode)
 }
 
 func loadCodexNotifyChain(dir string) ([]string, error) {

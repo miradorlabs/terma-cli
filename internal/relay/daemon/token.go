@@ -92,3 +92,15 @@ func DiscardRetiredToken(stateDir string) error {
 	}
 	return nil
 }
+
+func RetiredToken(stateDir string) string {
+	data, err := os.ReadFile(filepath.Join(stateDir, RetiredTokenFile))
+	if err != nil {
+		return ""
+	}
+	var r retiredToken
+	if json.Unmarshal(data, &r) != nil {
+		return ""
+	}
+	return r.Token
+}

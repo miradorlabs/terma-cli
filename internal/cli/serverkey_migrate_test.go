@@ -108,9 +108,10 @@ func TestRelayStartMigratesAnUpgradedServerKeyProfile(t *testing.T) {
 
 func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		spoil func(t *testing.T, team string)
-		state string
+		name    string
+		spoil   func(t *testing.T, team string)
+		state   string
+		failing bool
 	}{
 		{name: "no stored key", spoil: func(t *testing.T, team string) {
 			if err := keystore.RetainOnly(testApp.dir, nil); err != nil {
@@ -167,7 +168,7 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 				t.Fatal(err)
 			}
 		}},
-		{name: "a corrupt routing state", state: "{corrupt", spoil: func(t *testing.T, _ string) {
+		{name: "a corrupt routing state", state: "{corrupt", failing: true, spoil: func(t *testing.T, _ string) {
 			path, err := routing.StatePath(testApp.stateDir, config.DefaultProfile)
 			if err != nil {
 				t.Fatal(err)
@@ -184,8 +185,8 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 			_, _, team, _ := upgradedServerKeyMachine(t)
 			tc.spoil(t, team)
 			wrote, err := testApp.migrateServerKeyRouting(t.Context())
-			if err != nil || len(wrote) != 0 {
-				t.Fatalf("migration wrote %v (%v), want nothing", wrote, err)
+			if (err != nil) != tc.failing || len(wrote) != 0 {
+				t.Fatalf("migration wrote %v (%v), want nothing, failing %v", wrote, err, tc.failing)
 			}
 			path, err := routing.StatePath(testApp.stateDir, config.DefaultProfile)
 			if err != nil {

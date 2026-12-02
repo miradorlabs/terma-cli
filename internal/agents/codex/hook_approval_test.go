@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
@@ -46,7 +47,7 @@ func read(t *testing.T, path string) string {
 
 func TestSyncHookTrustApprovesTermaEntriesAndKeepsTheRest(t *testing.T) {
 	a, hooksFile, configPath := approvalSandbox(t)
-	done, err := a.SyncHookTrust(hooksFile, testCommand)
+	done, err := a.SyncHookTrust(hooksFile, testCommand, agents.TrustInstall)
 	if err != nil || done.Approved != len(codexHooks) {
 		t.Fatalf("approved %+v, %v; want %d", done, err, len(codexHooks))
 	}
@@ -54,7 +55,7 @@ func TestSyncHookTrustApprovesTermaEntriesAndKeepsTheRest(t *testing.T) {
 	if !strings.HasPrefix(got, userConfig) {
 		t.Fatalf("the developer's config changed:\n%s", got)
 	}
-	again, err := a.SyncHookTrust(hooksFile, testCommand)
+	again, err := a.SyncHookTrust(hooksFile, testCommand, agents.TrustInstall)
 	if err != nil || again.Approved != 0 || again.Withdrawn != 0 || read(t, configPath) != got {
 		t.Fatalf("a second sync changed something: %+v, %v", again, err)
 	}
@@ -74,7 +75,7 @@ func TestSyncHookTrustLeavesOthersEntriesAndSwitchedOffOnes(t *testing.T) {
 	if err := os.WriteFile(configPath, []byte(userConfig+off), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	done, err := a.SyncHookTrust(hooksFile, testCommand)
+	done, err := a.SyncHookTrust(hooksFile, testCommand, agents.TrustInstall)
 	if err != nil || done.Approved != len(codexHooks)-2 {
 		t.Fatalf("approved %+v, %v; want all but Stop and SessionEnd", done, err)
 	}
@@ -97,7 +98,7 @@ func TestSyncHookTrustWithdrawsOnlyTermasApprovals(t *testing.T) {
 	if err := os.WriteFile(configPath, []byte(userConfig+mine), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.SyncHookTrust(hooksFile, testCommand); err != nil {
+	if _, err := a.SyncHookTrust(hooksFile, testCommand, agents.TrustInstall); err != nil {
 		t.Fatal(err)
 	}
 	plan, err := planUserHooks(filepath.Dir(hooksFile), testCommand, false)
@@ -107,7 +108,7 @@ func TestSyncHookTrustWithdrawsOnlyTermasApprovals(t *testing.T) {
 	if err := hookmgr.Apply(filepath.Dir(hooksFile), plan); err != nil {
 		t.Fatal(err)
 	}
-	done, err := a.SyncHookTrust(hooksFile, testCommand)
+	done, err := a.SyncHookTrust(hooksFile, testCommand, agents.TrustInstall)
 	if err != nil || done.Withdrawn != len(codexHooks)-1 {
 		t.Fatalf("withdrew %+v, %v; want all but the developer's own", done, err)
 	}
@@ -133,7 +134,7 @@ func TestSyncHookTrustRefreshesStaleApprovals(t *testing.T) {
 		if err := hookmgr.Apply(codexHome, plan); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := (Agent{ConfigDir: configDir}).SyncHookTrust(hooksFile, hookmgr.UserHookCommand(terma)); err != nil {
+		if _, err := (Agent{ConfigDir: configDir}).SyncHookTrust(hooksFile, hookmgr.UserHookCommand(terma), agents.TrustInstall); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -153,7 +154,7 @@ func TestSyncHookTrustRefusesAConfigItCannotEditSafely(t *testing.T) {
 	if err := os.WriteFile(configPath, []byte(odd), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.SyncHookTrust(hooksFile, testCommand); err == nil {
+	if _, err := a.SyncHookTrust(hooksFile, testCommand, agents.TrustInstall); err == nil {
 		t.Fatal("no error for a hooks key that is not a table")
 	}
 	if read(t, configPath) != odd {

@@ -60,7 +60,7 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 		chosen, err = grantOrganization(orgs, err, orgID)
 		return err == nil, err
 	}
-	signedIn, reused, err := app.reuseStoredSession(ctx, cfg, sameDesktop)
+	signedIn, reused, err := app.reuseStoredSession(ctx, cfg, sameDesktop, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -86,7 +86,7 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 			}
 			return nil, nil, err
 		}
-		if err := app.storeLogin(ctx, cfg, cred); err != nil {
+		if err := app.storeLogin(ctx, cfg, cred, nil); err != nil {
 			return nil, nil, err
 		}
 		signedIn = cred

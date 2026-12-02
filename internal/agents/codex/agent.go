@@ -61,12 +61,12 @@ func (Agent) ManagedDeploy() string {
 	return "`/etc/codex/requirements.toml` (append to one you already deploy), or\n  the same table in your MDM profile for `com.openai.codex`."
 }
 
-func (a Agent) SyncHookTrust(hooksFile string, command func(event string) string) (agents.TrustSync, error) {
+func (a Agent) SyncHookTrust(hooksFile string, command func(event string) string, mode agents.HookTrustMode) (agents.TrustSync, error) {
 	configPath, err := (exporter{}).ConfigPath()
 	if err != nil {
 		return agents.TrustSync{}, err
 	}
-	done, err := syncHookTrust(a.ConfigDir, configPath, hooksFile, command)
+	done, err := syncHookTrust(a.ConfigDir, configPath, hooksFile, command, mode)
 	return agents.TrustSync{Approved: done.Approved, Withdrawn: done.Withdrawn}, err
 }
 

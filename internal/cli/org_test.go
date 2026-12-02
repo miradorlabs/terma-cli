@@ -217,7 +217,7 @@ func TestStoreLoginEndsTheReplacedSessionAfterStoring(t *testing.T) {
 	}
 	fresh := storedSession(f)
 	fresh.RefreshToken, fresh.SessionID = refreshTokenPrefix+"fresh", "s-fresh"
-	if err := testApp.storeLogin(context.Background(), cfg, fresh); err != nil {
+	if err := testApp.storeLogin(context.Background(), cfg, fresh, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.revokedTokens(); len(got) != 1 || got[0] != old.RefreshToken {
@@ -256,7 +256,7 @@ func TestStoreLoginRetiresAnOlderTermasSignIns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := testApp.storeLogin(context.Background(), cfg, storedSession(f)); err != nil {
+	if err := testApp.storeLogin(context.Background(), cfg, storedSession(f), nil); err != nil {
 		t.Fatal(err)
 	}
 	got := f.legacyRevokedTokens()
@@ -426,7 +426,7 @@ func TestReuseForgetsARetiredSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cred, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil); ok || err != nil || cred != nil {
+	if cred, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); ok || err != nil || cred != nil {
 		t.Fatalf("reuse = %v, %v; want the browser opened", ok, err)
 	}
 	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
@@ -454,7 +454,7 @@ func TestReuseRefusesASessionReplacedMeanwhile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil); ok || err == nil || !strings.Contains(err.Error(), "signed in again") {
+	if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); ok || err == nil || !strings.Contains(err.Error(), "signed in again") {
 		t.Fatalf("reuse = %v, %v; want it refused", ok, err)
 	}
 }

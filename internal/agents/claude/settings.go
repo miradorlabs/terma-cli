@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
@@ -104,10 +103,7 @@ func (s *settingsFile) save(tighten bool) error {
 		if !s.existed {
 			return nil
 		}
-		if err := os.Remove(s.writePath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("remove %s: %w", s.writePath, err)
-		}
-		return nil
+		return config.RemoveExternalFile(s.path)
 	}
 
 	data, err := hookmgr.MarshalJSON(s.root, "", "  ")
@@ -121,10 +117,7 @@ func (s *settingsFile) save(tighten bool) error {
 		mode = harness.SettingsMode
 	}
 
-	if err := os.MkdirAll(filepath.Dir(s.writePath), 0o700); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(s.writePath), err)
-	}
-	return config.WriteFileAtomic(s.writePath, data, mode)
+	return config.WriteExternalFile(s.path, s.writePath, data, mode)
 }
 
 func (s *settingsFile) backup(replace bool) (string, error) {

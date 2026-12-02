@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"slices"
 	"syscall"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
@@ -206,6 +207,7 @@ type App struct {
 	newSpinner           func(io.Writer) progressSpinner
 	binary               os.FileInfo
 	betweenProfileReads  func()
+	keychainHintDelay    time.Duration
 }
 
 func New(agentsFor func(configDir string) *agents.Registry, version string) *App {
@@ -213,7 +215,7 @@ func New(agentsFor func(configDir string) *agents.Registry, version string) *App
 		managedRoot: "/", runUpdateStep: runUpdateStep, nateRemoveBinary: removeNateBinary, spawnRelay: daemon.SpawnFrom,
 		backgroundStep: runBackgroundStep,
 		canAsk:         canPrompt, runForm: prompt.Run, pickOne: pick,
-		newSpinner: func(w io.Writer) progressSpinner { return spinner.New(w) }}
+		newSpinner: func(w io.Writer) progressSpinner { return spinner.New(w) }, keychainHintDelay: 2 * time.Second}
 	app.nateBinaryCandidates = app.installedTermaBinaries
 	if exe, err := os.Executable(); err == nil {
 		app.binary, _ = os.Stat(exe)

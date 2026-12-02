@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/agentstest"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
@@ -21,7 +22,7 @@ func TestTheMachineRefreshCarriesOnPastAFailure(t *testing.T) {
 		agentstest.Refreshing{Agent: agentstest.Agent{ID: "fine"}, Path: "/home/dev/.fine/settings.json"},
 		agentstest.Refreshing{Agent: agentstest.Agent{ID: "current"}},
 	)}
-	changed, err := r.Machine()
+	changed, _, err := r.Machine()
 	if len(changed) != 1 || changed[0] != "/home/dev/.fine/settings.json" {
 		t.Fatalf("changed = %v", changed)
 	}
@@ -57,8 +58,8 @@ func TestARefreshRecordsTheBuildOnlyWhenNothingFailed(t *testing.T) {
 		t.Fatal("a failed refresh was recorded")
 	}
 	fine := Refresher{StateDir: dir, Version: "v4.0.0", Agents: agents.New(agentstest.Refreshing{Agent: agentstest.Agent{ID: "a"}, Path: "/x"})}
-	if changed, err := fine.Run(t.Context()); err != nil || len(changed) != 1 {
-		t.Fatalf("Run = %v, %v", changed, err)
+	if res, err := fine.Run(t.Context()); err != nil || len(res.Changed) != 1 {
+		t.Fatalf("Run = %v, %v", res, err)
 	}
 	if selfupdate.NeedsRefresh(dir, "v4.0.0") {
 		t.Fatal("a clean refresh was not recorded")
@@ -71,14 +72,15 @@ func TestARefreshRewritesAStaleRelayService(t *testing.T) {
 	calls := 0
 	stale := Refresher{StateDir: dir, Version: "v5.0.0", Agents: agents.New(agentstest.Refreshing{Agent: agentstest.Agent{ID: "a"}, Path: "/x"}),
 		RelayService: func(context.Context) (string, bool, error) { calls++; return "/svc.plist", true, nil }}
-	changed, err := stale.Run(t.Context())
+	res, err := stale.Run(t.Context())
+	changed := res.Changed
 	if err != nil || calls != 1 || !slices.Equal(changed, []string{"/x", "/svc.plist"}) {
 		t.Fatalf("Run = %v, %v after %d service refreshes", changed, err, calls)
 	}
 	current := Refresher{StateDir: dir, Version: "v5.0.0", Agents: agents.New(agentstest.Agent{ID: "a"}),
 		RelayService: func(context.Context) (string, bool, error) { return "/svc.plist", false, nil }}
-	if changed, err := current.Run(t.Context()); err != nil || len(changed) != 0 {
-		t.Fatalf("a current service was reported refreshed: %v, %v", changed, err)
+	if res, err := current.Run(t.Context()); err != nil || len(res.Changed) != 0 {
+		t.Fatalf("a current service was reported refreshed: %v, %v", res, err)
 	}
 }
 
@@ -121,7 +123,7 @@ func TestMachineRefreshUpdatesInstalledUserHooks(t *testing.T) {
 		Version: "v7.0.0",
 		Agents:  agents.New(installed, absent).Support(installed, absent),
 	}
-	changed, err := r.Machine()
+	changed, _, err := r.Machine()
 	if err != nil {
 		t.Fatalf("Machine: %v", err)
 	}
@@ -141,10 +143,12 @@ type trustingUserHooked struct {
 	agentstest.UserHooked
 	syncCalls int
 	syncFn    func(hooksFile string, command func(event string) string) (agents.TrustSync, error)
+	modes     []agents.HookTrustMode
 }
 
-func (a *trustingUserHooked) SyncHookTrust(hooksFile string, command func(event string) string) (agents.TrustSync, error) {
+func (a *trustingUserHooked) SyncHookTrust(hooksFile string, command func(event string) string, mode agents.HookTrustMode) (agents.TrustSync, error) {
 	a.syncCalls++
+	a.modes = append(a.modes, mode)
 	return a.syncFn(hooksFile, command)
 }
 
@@ -179,12 +183,13 @@ func TestMachineRefreshPropagatesHookTrustFailureAndRetriesWhenPlanEmpty(t *test
 		t.Fatal("failed SyncHookTrust was recorded as refreshed")
 	}
 	failTrust = false
-	changed, err := r.Run(t.Context())
+	res, err := r.Run(t.Context())
+	changed := res.Changed
 	if err != nil {
 		t.Fatalf("retry Run: %v", err)
 	}
-	if ag.syncCalls != 2 {
-		t.Fatalf("syncCalls = %d, want 2", ag.syncCalls)
+	if ag.syncCalls != 2 || !slices.Equal(ag.modes, []agents.HookTrustMode{agents.TrustRefresh, agents.TrustRefresh}) {
+		t.Fatalf("syncCalls = %d in modes %v, want 2 refreshes", ag.syncCalls, ag.modes)
 	}
 	if !slices.Equal(changed, []string{hooksPath}) {
 		t.Fatalf("retry changed = %v, want [%s]", changed, hooksPath)
@@ -208,7 +213,8 @@ func TestARefreshMigratesAfterTheRelayStepAndRetriesAFailure(t *testing.T) {
 		}
 	}
 	r := Refresher{StateDir: dir, Version: "v3.1.0", Agents: agents.New(), RelayService: service(nil), Migrate: migrate(nil)}
-	changed, err := r.Run(t.Context())
+	res, err := r.Run(t.Context())
+	changed := res.Changed
 	if err != nil || !slices.Equal(changed, []string{"/state/routing/default.json"}) || !slices.Equal(order, []string{"relay", "migrate"}) {
 		t.Fatalf("Run = %v, %v in order %v; want the migrated file, after the relay step", changed, err, order)
 	}
@@ -226,7 +232,43 @@ func TestARefreshMigratesAfterTheRelayStepAndRetriesAFailure(t *testing.T) {
 
 	order = nil
 	blocked := Refresher{StateDir: t.TempDir(), Version: "v3.1.0", Agents: agents.New(), RelayService: service(errors.New("a pre-routing relay is still running")), Migrate: migrate(nil)}
-	if changed, err := blocked.Run(t.Context()); err == nil || len(changed) != 0 || !slices.Equal(order, []string{"relay"}) {
-		t.Fatalf("Run with a failed relay step = %v, %v in order %v; want nothing migrated", changed, err, order)
+	if res, err := blocked.Run(t.Context()); err == nil || len(res.Changed) != 0 || !slices.Equal(order, []string{"relay"}) {
+		t.Fatalf("Run with a failed relay step = %v, %v in order %v; want nothing migrated", res, err, order)
+	}
+}
+
+func TestAReadOnlyRefreshIsRecordedAndReported(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ro := &config.ReadOnlyError{Path: "/nix/store/x/settings.json", Err: os.ErrPermission}
+	r := Refresher{StateDir: dir, Version: "v9.0.0", Agents: agents.New(
+		agentstest.Refreshing{Agent: agentstest.Agent{ID: "frozen"}, Path: "/home/dev/.frozen/hooks.json", Changed: true, Err: ro},
+		agentstest.Refreshing{Agent: agentstest.Agent{ID: "fine"}, Path: "/home/dev/.fine/settings.json"},
+	)}
+	res, err := r.Run(t.Context())
+	if err != nil || !slices.Equal(res.Changed, []string{"/home/dev/.frozen/hooks.json", "/home/dev/.fine/settings.json"}) || len(res.ReadOnly) != 1 {
+		t.Fatalf("Run = %+v, %v", res, err)
+	}
+	if selfupdate.NeedsRefresh(dir, "v9.0.0") {
+		t.Fatal("a refresh that met only read-only files was not recorded")
+	}
+	up, err := r.AfterUpgrade(t.Context())
+	if err != nil || up.Due {
+		t.Fatalf("the read-only refresh ran again after it was recorded: %+v, %v", up, err)
+	}
+}
+
+func TestAMixedRefreshFailureIsNotRecorded(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ro := &config.ReadOnlyError{Path: "/nix/store/x/settings.json", Err: os.ErrPermission}
+	r := Refresher{StateDir: dir, Version: "v9.1.0", Agents: agents.New(
+		agentstest.Refreshing{Agent: agentstest.Agent{ID: "mixed"}, Err: errors.Join(ro, errors.New("corrupt"))},
+	)}
+	if up, err := r.AfterUpgrade(t.Context()); err == nil || !strings.Contains(err.Error(), "corrupt") || len(up.ReadOnly) != 0 {
+		t.Fatalf("AfterUpgrade = %+v, %v", up, err)
+	}
+	if !selfupdate.NeedsRefresh(dir, "v9.1.0") {
+		t.Fatal("a refresh with a hard failure was recorded")
 	}
 }

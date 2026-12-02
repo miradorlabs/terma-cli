@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -102,20 +101,14 @@ func (f *File) Save(tighten bool) error {
 		if !f.Existed {
 			return nil
 		}
-		if err := os.Remove(f.writePath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("remove %s: %w", f.writePath, err)
-		}
-		return nil
+		return config.RemoveExternalFile(f.path)
 	}
 
 	mode := f.mode
 	if tighten && mode&0o077 != 0 {
 		mode = harness.SettingsMode
 	}
-	if err := os.MkdirAll(filepath.Dir(f.writePath), 0o700); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(f.writePath), err)
-	}
-	return config.WriteFileAtomic(f.writePath, out, mode)
+	return config.WriteExternalFile(f.path, f.writePath, out, mode)
 }
 
 func (f *File) Backup(replace bool) (string, error) {

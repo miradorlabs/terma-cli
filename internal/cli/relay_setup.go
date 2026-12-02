@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -14,7 +15,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
-	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 func (app *App) termaHookCommand() []string {
@@ -42,6 +42,8 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 			}
 			if addr == "" {
 				addr = daemon.Addr(dir)
+			} else if err := checkRelayAddr(addr); err != nil {
+				return err
 			}
 			if err := config.WriteFileAtomic(filepath.Join(dir, daemon.AddrFile), []byte(addr+"\n"), 0o600); err != nil {
 				return err
@@ -49,7 +51,9 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 			out := cmd.OutOrStdout()
 			err = app.pointAgentsAtRelay(cmd.Context(), splitCommas(agents), addr, token, func(agent, detail string) {
 				fmt.Fprintf(out, "%s exports to the relay at %s%s.\n", agent, addr, detail)
-			}, func(note string) { fmt.Fprintln(out, note) })
+			}, func(note string) { fmt.Fprintln(out, note) }, func(agent, what string) {
+				fmt.Fprintf(out, "! %s: %s\n", agent, what)
+			})
 			if err != nil {
 				return err
 			}
@@ -83,7 +87,7 @@ func (app *App) relayRefusal(ctx context.Context, selected []string) error {
 	return nil
 }
 
-func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr, token string, done func(agent, detail string), note func(string)) error {
+func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr, token string, done func(agent, detail string), note func(string), warn func(agent, what string)) error {
 	cfg := agents.RelayConfig{Endpoint: "http://" + addr, Token: token, HookCommand: app.termaHookCommand()}
 	for _, name := range selected {
 		integration, ok := app.agents.Find[agents.RelayExporter](name)
@@ -91,14 +95,25 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 			return fmt.Errorf("unknown relay exporter %q (choose %v)", name, app.agents.RelayTargets(app.agents.Names()))
 		}
 		result, err := integration.ConfigureRelay(ctx, cfg)
-		if err != nil {
+		ros, readOnly := config.ReadOnlyErrors(err)
+		if err != nil && (!readOnly || warn == nil) {
 			return fmt.Errorf("%s: %w", integration.DisplayName(), err)
 		}
-		if !result.Pending {
-			paths := make([]string, 0, len(result.Paths))
-			for _, path := range result.Paths {
-				paths = append(paths, output.TildePath(path))
+		written := nonEmpty(result.Paths)
+		for _, ro := range ros {
+			written = slices.DeleteFunc(written, func(p string) bool { return p == ro.Path })
+		}
+		paths := tildePaths(written)
+		switch {
+		case readOnly:
+			for i, ro := range ros {
+				what := readOnlySetupHint(ro.Path)
+				if i == 0 && len(paths) > 0 {
+					what = "updated " + strings.Join(paths, ", ") + ", but " + what
+				}
+				warn(integration.DisplayName(), what)
 			}
+		case !result.Pending:
 			detail := ""
 			if len(paths) > 0 {
 				detail = " (" + strings.Join(paths, ", ") + ")"

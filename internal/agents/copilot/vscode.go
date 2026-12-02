@@ -180,14 +180,18 @@ func (a Agent) connectVSCode(dir string, cfg agents.RelayConfig) (path string, c
 		installing[syncIgnored] = rawList(added)
 	}
 	if err := harness.NewJournal(name, path, existing, installing, nil, nil, previous).Save(a.ConfigDir); err != nil {
-		return path, false, "", err
+		return path, false, "", fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	out := doc.pack()
-	if err := config.WriteFileAtomic(writePath, out, harness.SettingsMode); err != nil {
+	if err := config.WriteExternalFile(path, writePath, out, harness.SettingsMode); err != nil {
+		var restoreErr error
 		if previous != nil {
-			_ = previous.Save(a.ConfigDir)
+			restoreErr = previous.Save(a.ConfigDir)
 		} else {
-			_ = harness.DeleteJournal(a.ConfigDir, name, path)
+			restoreErr = harness.DeleteJournal(a.ConfigDir, name, path)
+		}
+		if restoreErr != nil {
+			return path, false, "", errors.Join(err, fmt.Errorf("%w: restore the journal of %s: %w", config.ErrStateWrite, path, restoreErr))
 		}
 		return path, false, "", err
 	}
@@ -250,7 +254,7 @@ func (a Agent) disconnectVSCode(path, token string) (changed bool, skipped []str
 		if info, err := os.Stat(writePath); err == nil {
 			mode = info.Mode().Perm()
 		}
-		if err := config.WriteFileAtomic(writePath, out, mode); err != nil {
+		if err := config.WriteExternalFile(path, writePath, out, mode); err != nil {
 			return false, nil, err
 		}
 	}

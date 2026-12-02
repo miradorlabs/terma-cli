@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
@@ -40,11 +41,13 @@ func (m Machine) userHookAgents(selected []string) []string {
 	return out
 }
 
-func (m Machine) syncUserHookTrust(approved, then func(string)) {
+func (m Machine) syncUserHookTrust(selected []string, install bool, approved, then func(string)) ([]ReadOnlyHook, error) {
 	terma, err := m.Terma()
 	if err != nil {
-		return
+		return nil, nil
 	}
+	covered := m.userHookAgents(selected)
+	var ro []ReadOnlyHook
 	for _, a := range m.Agents.With[agents.UserHooks]() {
 		t, ok := a.(agents.HookTrusting)
 		if !ok {
@@ -54,7 +57,18 @@ func (m Machine) syncUserHookTrust(approved, then func(string)) {
 		if err != nil {
 			continue
 		}
-		done, err := t.SyncHookTrust(path, hookmgr.UserHookCommand(terma))
+		mode := agents.TrustWithdraw
+		if install && slices.Contains(covered, a.Name()) && !m.ManagedDeployed(a.Name()) {
+			mode = agents.TrustInstall
+		}
+		done, err := t.SyncHookTrust(path, hookmgr.UserHookCommand(terma), mode)
+		if errors.Is(err, config.ErrStateWrite) {
+			return ro, err
+		}
+		if ros, ok := config.ReadOnlyErrors(err); ok {
+			ro = append(ro, readOnlyHooks(a, ros, mode == agents.TrustWithdraw)...)
+			continue
+		}
 		switch {
 		case err != nil:
 			then("Terma could not approve its " + a.DisplayName() + " hooks itself (" + err.Error() + ").")
@@ -62,17 +76,35 @@ func (m Machine) syncUserHookTrust(approved, then func(string)) {
 			approved(fmt.Sprintf("%s: approved Terma's %d machine-wide hooks (review them with /hooks)", a.DisplayName(), done.Approved))
 		}
 	}
+	return ro, nil
+}
+
+type ReadOnlyHook struct {
+	Display, Path string
+	Removing      bool
+	Err           *config.ReadOnlyError
+}
+
+func readOnlyHooks(a agents.Agent, ros []*config.ReadOnlyError, removing bool) []ReadOnlyHook {
+	out := make([]ReadOnlyHook, 0, len(ros))
+	for _, r := range ros {
+		out = append(out, ReadOnlyHook{Display: a.DisplayName(), Path: r.Path, Removing: removing, Err: r})
+	}
+	return out
 }
 
 func (m Machine) ApplyUserHooks(selected []string, install bool) ([]string, error) {
-	changed, _, err := m.applyUserHooks(selected, install)
+	changed, _, ro, err := m.applyUserHooks(selected, install)
+	for _, r := range ro {
+		err = errors.Join(err, r.Err)
+	}
 	return changed, err
 }
 
-func (m Machine) applyUserHooks(selected []string, install bool) (changed, notes []string, _ error) {
+func (m Machine) applyUserHooks(selected []string, install bool) (changed, notes []string, ro []ReadOnlyHook, _ error) {
 	terma, err := m.Terma()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	covered := m.userHookAgents(selected)
 	for _, a := range m.Agents.With[agents.UserHooks]() {
@@ -82,19 +114,23 @@ func (m Machine) applyUserHooks(selected []string, install bool) (changed, notes
 		want := install && slices.Contains(covered, a.Name()) && !m.ManagedDeployed(a.Name())
 		paths, err := agents.UserHooksPaths(a)
 		if err != nil {
-			return changed, notes, err
+			return changed, notes, ro, err
 		}
 		for _, path := range paths {
 			done, err := m.applyAgentHooks(a, path, terma, want, &notes)
+			if ros, ok := config.ReadOnlyErrors(err); ok {
+				ro = append(ro, readOnlyHooks(a, ros, !want)...)
+				continue
+			}
 			if err != nil {
-				return changed, notes, err
+				return changed, notes, ro, err
 			}
 			if done {
 				changed = append(changed, path)
 			}
 		}
 	}
-	return changed, notes, nil
+	return changed, notes, ro, nil
 }
 
 func (m Machine) applyAgentHooks(a agents.UserHooks, path, terma string, want bool, notes *[]string) (bool, error) {
@@ -116,7 +152,7 @@ func (m Machine) applyAgentHooks(a agents.UserHooks, path, terma string, want bo
 	}
 	if want {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return false, err
+			return false, config.WrapReadOnly(path, err)
 		}
 	}
 	if err := hookmgr.ApplyThroughLinks(dir, plan); err != nil {

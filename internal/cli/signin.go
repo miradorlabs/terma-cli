@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +48,7 @@ type signInOptions struct {
 	org                orgRef
 	noBrowser          bool
 	pauseBeforeBrowser bool
+	keychainOut        io.Writer
 }
 
 func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOptions) (*auth.Credential, error) {
@@ -53,7 +56,7 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 		return nil, errors.New("TERMA_API_KEY is set — unset it to sign in as a user, or keep using the server key")
 	}
 	ctx := cmd.Context()
-	if cred, ok, err := app.reuseStoredSession(ctx, cfg, nil); err != nil {
+	if cred, ok, err := app.reuseStoredSession(ctx, cfg, nil, opts.keychainOut); err != nil {
 		return nil, err
 	} else if ok {
 		return cred, nil
@@ -78,14 +81,19 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 	if err != nil {
 		return nil, err
 	}
-	if err := app.storeLogin(ctx, cfg, cred); err != nil {
+	if err := app.storeLogin(ctx, cfg, cred, opts.keychainOut); err != nil {
 		return nil, err
 	}
 	return cred, nil
 }
 
-func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential) error {
-	replaced, err := auth.SaveCredential(app.dir, cfg.ProfileName, cred)
+func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential, keychainOut io.Writer) error {
+	var replaced *auth.Credential
+	err := app.withKeychainHint(keychainOut, func() error {
+		var err error
+		replaced, err = auth.SaveCredential(app.dir, cfg.ProfileName, cred)
+		return err
+	})
 	if err != nil {
 		_ = app.revokeSession(ctx, cfg, cred)
 		return err
@@ -141,8 +149,13 @@ type sessionCheck func(verified *auth.Credential, whoami identityResponse) (bool
 
 var errKeychainLocked = errors.New("the system keychain holding your sign-in is locked or unavailable: unlock it (on macOS over SSH, `security unlock-keychain`) and run `terma setup` again, or pass --insecure-storage to keep credentials in a file")
 
-func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, accept sessionCheck) (*auth.Credential, bool, error) {
-	cred, err := auth.LoadCredential(app.dir, cfg.ProfileName)
+func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, accept sessionCheck, keychainOut io.Writer) (*auth.Credential, bool, error) {
+	var cred *auth.Credential
+	err := app.withKeychainHint(keychainOut, func() error {
+		var err error
+		cred, err = auth.LoadCredential(app.dir, cfg.ProfileName)
+		return err
+	})
 	if secret.IsUnavailable(err) && !config.InsecureStorage(app.dir) {
 		return nil, false, errKeychainLocked
 	}
@@ -162,10 +175,16 @@ func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, acce
 			return nil, false, err
 		}
 	}
-	if err := auth.Relocate(app.dir); err != nil {
-		return nil, false, err
-	}
-	switch stored, err := auth.LoadCredential(app.dir, cfg.ProfileName); {
+	var stored *auth.Credential
+	err = app.withKeychainHint(keychainOut, func() error {
+		if err := auth.Relocate(app.dir); err != nil {
+			return err
+		}
+		var err error
+		stored, err = auth.LoadCredential(app.dir, cfg.ProfileName)
+		return err
+	})
+	switch {
 	case err != nil:
 		return nil, false, err
 	case stored.SessionID != verified.SessionID:
@@ -277,18 +296,46 @@ func reportCredentialStore(ui *setupUI, cfg *config.Config, insecure bool) {
 	}
 }
 
-func (app *App) settleSecrets(ui *setupUI, cfg *config.Config, insecure bool) {
+func (app *App) settleSecrets(ui *setupUI, cfg *config.Config, insecure bool, keychainOut io.Writer) {
 	if !insecure && auth.StoredInFile(cfg.Dir, cfg.ProfileName) {
 		if err := config.UpdateFile(cfg.Dir, func(f *config.File) { f.InsecureStorage = true }); err != nil {
 			fmt.Fprintf(ui.Detail(), "  could not record the plain-text fallback: %v\n", err)
 		}
 	}
-	if err := auth.Relocate(cfg.Dir); err != nil {
-		fmt.Fprintf(ui.Detail(), "  could not move the other profiles' credentials: %v\n", err)
+	var relocated, moved error
+	_ = app.withKeychainHint(keychainOut, func() error {
+		relocated, moved = auth.Relocate(cfg.Dir), keystore.Relocate(cfg.Dir)
+		return nil
+	})
+	if relocated != nil {
+		fmt.Fprintf(ui.Detail(), "  could not move the other profiles' credentials: %v\n", relocated)
 	}
-	if err := keystore.Relocate(cfg.Dir); err != nil {
-		fmt.Fprintf(ui.Detail(), "  could not move the project keys: %v\n", err)
+	if moved != nil {
+		fmt.Fprintf(ui.Detail(), "  could not move the project keys: %v\n", moved)
 	}
+}
+
+const keychainHint = "Waiting for the system keychain to unlock... (if no prompt appears, cancel and run `terma setup --insecure-storage`)"
+
+func (app *App) withKeychainHint(errOut io.Writer, fn func() error) error {
+	if runtime.GOOS != "linux" || errOut == nil || app.keychainHintDelay <= 0 || config.InsecureStorage(app.dir) {
+		return fn()
+	}
+	done := make(chan struct{})
+	timer := time.NewTimer(app.keychainHintDelay)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		select {
+		case <-timer.C:
+			fmt.Fprintln(errOut, keychainHint)
+		case <-done:
+		}
+	})
+	err := fn()
+	timer.Stop()
+	close(done)
+	wg.Wait()
+	return err
 }
 
 func signedInAs(cfg *config.Config) string {

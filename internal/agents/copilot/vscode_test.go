@@ -12,6 +12,7 @@ import (
 	"github.com/tailscale/hujson"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
 var relay = agents.RelayConfig{Endpoint: "http://" + relayAddr, Token: "tok-0123456789abcdef"}
@@ -248,8 +249,9 @@ func TestConnectCreatesSettingsAndUndoesWithoutItsRecord(t *testing.T) {
 	if err := os.Chmod(filepath.Dir(settings), 0o500); err != nil {
 		t.Fatal(err)
 	}
-	if res := configure(t, a); len(res.Paths) > 0 || !noted(res, "exports nothing") {
-		t.Fatalf("configure into a read-only directory: %+v", res)
+	res, err := a.ConfigureRelay(context.Background(), relay)
+	if ros, ok := config.ReadOnlyErrors(err); !ok || len(ros) != 1 || ros[0].Path != settings || len(res.Paths) > 0 {
+		t.Fatalf("configure into a read-only directory: %+v, %v", res, err)
 	}
 	if left, _ := filepath.Glob(filepath.Join(a.ConfigDir, "setup", "*")); len(left) > 0 {
 		t.Fatalf("a failed write left its record: %v", left)

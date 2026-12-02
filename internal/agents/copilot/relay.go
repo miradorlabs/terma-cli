@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/shellrc"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -16,18 +18,21 @@ import (
 
 func (a Agent) ConfigureRelay(_ context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
 	var out agents.RelayResult
-	a.configureVSCode(cfg, &out)
-	configureCLI(&out)
+	roErrs, err := a.configureVSCode(cfg, &out)
+	if err != nil {
+		return out, err
+	}
+	roErrs = append(roErrs, configureCLI(&out)...)
 	if len(out.Paths) == 0 {
 		out.Pending = true
-		if len(out.Notes) == 0 {
+		if len(out.Notes) == 0 && len(roErrs) == 0 {
 			out.Notes = append(out.Notes, "Found neither the "+command+" command nor a VS Code that Copilot has run in, so there is nothing of Copilot's to point at the relay yet. Run `terma setup` again once one is installed.")
 		}
 	}
-	return out, nil
+	return out, errors.Join(roErrs...)
 }
 
-func (a Agent) configureVSCode(cfg agents.RelayConfig, out *agents.RelayResult) {
+func (a Agent) configureVSCode(cfg agents.RelayConfig, out *agents.RelayResult) ([]error, error) {
 	dirs := vscodeUserDirs(false)
 	if variable, set := shellEndpoint(strings.TrimPrefix(cfg.Endpoint, "http://")); set {
 		took := false
@@ -39,21 +44,29 @@ func (a Agent) configureVSCode(cfg agents.RelayConfig, out *agents.RelayResult) 
 			took = took || changed
 		}
 		if len(dirs) == 0 && !took {
-			return
+			return nil, nil
 		}
 		note := variable + " is exported in your shell, and VS Code reads it ahead of its settings: Copilot there exports where it says, not to the relay, and terma's settings would add what was said to that export. Terma wrote none of its settings into VS Code"
 		if took {
 			note += ", and took out the ones an earlier setup wrote; restart VS Code so it stops using them"
 		}
 		out.Notes = append(out.Notes, note+". Unset "+variable+" where VS Code starts, then run `terma setup` again.")
-		return
+		return nil, nil
 	}
 	if len(dirs) == 0 {
-		return
+		return nil, nil
 	}
+	var roErrs []error
 	restart := false
 	for _, dir := range dirs {
 		path, changed, note, err := a.connectVSCode(dir, cfg)
+		if errors.Is(err, config.ErrStateWrite) {
+			return roErrs, err
+		}
+		if _, ok := config.ReadOnlyErrors(err); ok {
+			roErrs = append(roErrs, err)
+			continue
+		}
 		if err != nil {
 			out.Notes = append(out.Notes, fmt.Sprintf("Left %s alone, so Copilot in VS Code exports nothing: %v.", output.TildePath(path), err))
 			continue
@@ -67,16 +80,17 @@ func (a Agent) configureVSCode(cfg agents.RelayConfig, out *agents.RelayResult) 
 	if names := shellTLS(); names != "" && len(out.Paths) > 0 {
 		out.Pending = true
 		out.Notes = append(out.Notes, names+" exported in your shell keeps Copilot in VS Code exporting to an https:// endpoint alone, so it sends nothing to the relay. Unset "+names+" where VS Code starts, then restart VS Code.")
-		return
+		return roErrs, nil
 	}
 	if restart {
 		out.Notes = append(out.Notes, "Restart VS Code so Copilot starts exporting there: it reads these settings as it starts.")
 	}
+	return roErrs, nil
 }
 
-func configureCLI(out *agents.RelayResult) {
+func configureCLI(out *agents.RelayResult) []error {
 	if _, err := exec.LookPath(command); err != nil {
-		return
+		return nil
 	}
 	quiet := "the " + command + " command exports nothing when you start it yourself"
 	if shellrc.LaunchersOff() {
@@ -84,23 +98,32 @@ func configureCLI(out *agents.RelayResult) {
 			out.Notes = append(out.Notes, err.Error())
 		}
 		out.Notes = append(out.Notes, "TERMA_SHELL_LAUNCHERS=0 keeps terma's "+command+" function out of your shell: "+quiet+".")
-		return
+		return nil
 	}
 	changed, err := shellrc.InstallLauncher(command)
+	ros, readOnly := config.ReadOnlyErrors(err)
 	switch {
 	case errors.Is(err, shellrc.ErrNoShell):
 		out.Notes = append(out.Notes, "Terma defines the function that starts "+command+" with its exporter for zsh, bash and fish only: "+quiet+".")
-		return
-	case err != nil:
+		return nil
+	case err != nil && !readOnly:
 		out.Notes = append(out.Notes, fmt.Sprintf("Could not write the %s function into your shell's startup file (%v): %s.", command, err, quiet))
-		return
+		return nil
 	}
 	if rc, ok := shellrc.ShellRC(); ok {
-		out.Paths = append(out.Paths, rc.Paths...)
+		for _, path := range rc.Paths {
+			if !slices.ContainsFunc(ros, func(ro *config.ReadOnlyError) bool { return ro.Path == path }) {
+				out.Paths = append(out.Paths, path)
+			}
+		}
 	}
 	if len(changed) > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("Open a new terminal, or run `source %s`, so `%s` starts with its exporter.", output.TildePath(changed[0]), command))
 	}
+	if readOnly {
+		return []error{err}
+	}
+	return nil
 }
 
 func (a Agent) UnconfigureRelay(_ context.Context, token string) (agents.RelayResult, error) {

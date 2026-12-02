@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -51,5 +52,46 @@ func TestConnectRelayChangesOnlyTelemetry(t *testing.T) {
 	}
 	if _, _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err == nil {
 		t.Fatal("a settings file that does not parse was rewritten")
+	}
+}
+
+func TestRelaySettingsKeepTheirSymlink(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("GEMINI_CLI_HOME", home)
+	t.Setenv("HOME", home)
+	settings, err := settingsPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dotfiles := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(dotfiles, []byte(`{"theme":"dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dotfiles, settings); err != nil {
+		t.Fatal(err)
+	}
+	linked := func(stage string) {
+		t.Helper()
+		if info, err := os.Lstat(settings); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("%s replaced the settings symlink with a file", stage)
+		}
+	}
+	if _, _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err != nil {
+		t.Fatal(err)
+	}
+	linked("connect")
+	if data, _ := os.ReadFile(dotfiles); !strings.Contains(string(data), "127.0.0.1:43180/tok") {
+		t.Fatalf("the link's target was not updated:\n%s", data)
+	}
+	paths, err := disconnectRelay("tok")
+	if err != nil || !slices.Contains(paths, settings) {
+		t.Fatalf("disconnect: %v %v", paths, err)
+	}
+	linked("disconnect")
+	if data, _ := os.ReadFile(dotfiles); strings.Contains(string(data), "tok") || !strings.Contains(string(data), "dark") {
+		t.Fatalf("the link's target after disconnect:\n%s", data)
 	}
 }

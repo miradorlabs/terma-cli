@@ -157,7 +157,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			if f.desktopGrant {
 				cfg, chosenOrg, err = app.signInWithGrant(cmd, cfg, parseOrgRef(f.org).ID)
 			} else {
-				opts := signInOptions{org: parseOrgRef(f.org), noBrowser: f.noBrowser, pauseBeforeBrowser: !f.assumeYes}
+				opts := signInOptions{org: parseOrgRef(f.org), noBrowser: f.noBrowser, pauseBeforeBrowser: !f.assumeYes, keychainOut: stopFirst{sp, cmd.ErrOrStderr()}}
 				var cred *auth.Credential
 				cred, err = app.signIn(cmd, cfg, opts)
 				if err == nil {
@@ -174,7 +174,11 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				fmt.Fprintln(out)
 				ui.Summary("Signed in", signedInSummary(cfg, disc))
 				reportCredentialStore(ui, cfg, f.insecureStorage)
-				app.settleSecrets(ui, cfg, f.insecureStorage)
+				var keychainOut io.Writer = stopFirst{sp, cmd.ErrOrStderr()}
+				if f.desktopGrant {
+					keychainOut = nil
+				}
+				app.settleSecrets(ui, cfg, f.insecureStorage, keychainOut)
 			} else {
 				_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = wasInsecure })
 				_ = auth.Relocate(app.dir)
@@ -240,12 +244,19 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 		MachineHooks: func(_ context.Context, names []string) error {
 			phase("Writing agent hooks…")
-			err := app.globalMode().Apply(names, func(what string) { ui.OK("Machine", what) },
+			ro, err := app.globalMode().Apply(names, func(what string) { ui.OK("Machine", what) },
 				func(what string) { ui.Summary("Machine", what) }, ui.Then)
-			if err == nil {
-				app.setupStatusLine(stopFirst{sp, cmd.ErrOrStderr()}, ui, names)
+			for _, h := range ro {
+				if h.Removing {
+					ui.Warn(h.Display, readOnlyRemoveHint(h.Path, false))
+				} else {
+					ui.Warn(h.Display, readOnlySetupHint(h.Path))
+				}
 			}
-			return err
+			if err != nil {
+				return err
+			}
+			return app.setupStatusLine(stopFirst{sp, cmd.ErrOrStderr()}, ui, names)
 		},
 		CheckIn: func(ctx context.Context) {
 			phase("Checking in…")
