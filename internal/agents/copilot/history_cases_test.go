@@ -104,6 +104,29 @@ func TestCopilotHistoryReusedToolCallIDStaysOnItsOwnTurn(t *testing.T) {
 	}
 }
 
+func TestCopilotHistoryInterruptedRequestKeepsItsOwnTurn(t *testing.T) {
+	home := fxHome(t)
+	cwd, other := t.TempDir(), t.TempDir()
+	j := fxBasic(cwd)
+	j.reply("i1", "p1", "c-a", "", []map[string]any{{"toolCallId": "call_0", "name": "bash", "arguments": map[string]any{"command": "A-CMD"}}})
+	j.git(other, "beta/other", "github.com").user("i2", "p2", "TWO").turn("i2")
+	j.reply("i2", "p2", "c-b", "", []map[string]any{{"toolCallId": "call_0", "name": "bash", "arguments": map[string]any{"command": "B-CMD"}}})
+	j.tool("call_0", "bash", map[string]any{"command": "B-CMD"}, map[string]any{"success": true, "interactionId": "i2", "result": map[string]any{"content": "B-OUT"}})
+	j.ev("tool.execution_complete", map[string]any{"toolCallId": "call_0", "success": true, "interactionId": "i1", "result": map[string]any{"content": "LATE-A-OUT"}})
+	fxWrite(t, home, fxSession, j, map[string]any{"id": fxSession, "cwd": cwd})
+	segs, err := fxRead(t, fxSession)
+	if err != nil || len(segs) != 2 {
+		t.Fatalf("segments %d (%v)", len(segs), err)
+	}
+	a, b := fxNamed(fxSpans(segs[0]), "execute_tool"), fxNamed(fxSpans(segs[1]), "execute_tool")
+	if len(a) != 1 || fxStr(a[0].GetAttributes(), "gen_ai.tool.call.result") != "LATE-A-OUT" || fxStr(a[0].GetAttributes(), "github.copilot.tool.parameters.command") != "A-CMD" {
+		t.Errorf("turn one tool = %v, want only A's command and its own late result", a)
+	}
+	if len(b) != 1 || fxStr(b[0].GetAttributes(), "gen_ai.tool.call.result") != "B-OUT" || fxStr(b[0].GetAttributes(), "github.copilot.tool.parameters.command") != "B-CMD" {
+		t.Errorf("turn two tool = %v", b)
+	}
+}
+
 func TestCopilotHistorySubagentsStayOnTheLaunchingTurn(t *testing.T) {
 	home := fxHome(t)
 	cwd, other := t.TempDir(), t.TempDir()
@@ -272,6 +295,10 @@ func TestCopilotHistoryTitleNeedsOneFolderAndTheWorkspaceName(t *testing.T) {
 		{"a scratch folder that became a repository", map[string]any{"name": "My session"}, func(j *fxJournal) {
 			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": cwd}})
 		}, false},
+		{"a scratch folder that became a GitLab checkout", map[string]any{"name": "My session"}, func(j *fxJournal) {
+			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": other}})
+			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": other, "gitRoot": other, "branch": "main"}})
+		}, false},
 		{"another repository at the same folder", map[string]any{"name": "My session"}, func(j *fxJournal) {
 			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": cwd, "gitRoot": cwd, "repository": "beta/other", "repositoryHost": "github.com"}})
 		}, false},
@@ -332,7 +359,7 @@ func TestCopilotHistoryGitContextSettlement(t *testing.T) {
 		t.Errorf("scratch turn: %+v", segs[1])
 	}
 	if segs[2].Cwd != cwd || segs[2].FallbackRepoURL != "" || segs[2].UnverifiedRepo || segs[2].ExpectedOutsideGit || segs[2].FallbackBranch != "" {
-		t.Errorf("workspace.yaml seeded more than folder and branch: %+v", segs[2])
+		t.Errorf("workspace.yaml seeded more than the folder: %+v", segs[2])
 	}
 }
 

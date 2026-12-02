@@ -109,25 +109,11 @@ func providerName(u *cpUsage, byok string) string {
 	return cmp.Or(byok, "github")
 }
 
-func messagesJSON(role string, texts []string) string {
-	type part struct {
-		Type    string `json:"type"`
-		Content string `json:"content"`
-	}
-	type msg struct {
-		Role  string `json:"role"`
-		Parts []part `json:"parts"`
-	}
-	var out []msg
-	for _, t := range texts {
-		if t != "" {
-			out = append(out, msg{Role: role, Parts: []part{{Type: "text", Content: t}}})
-		}
-	}
-	if len(out) == 0 {
+func messagesJSON(role, text string) string {
+	if text == "" {
 		return ""
 	}
-	b, _ := json.Marshal(out)
+	b, _ := json.Marshal([]map[string]any{{"role": role, "parts": []map[string]string{{"type": "text", "content": text}}}})
 	return string(b)
 }
 
@@ -200,7 +186,7 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 		e.mainCall++
 		if prompt != nil {
 			initiator = "user"
-			attrs = addStr(attrs, "gen_ai.input.messages", messagesJSON("user", []string{prompt.content}))
+			attrs = addStr(attrs, "gen_ai.input.messages", messagesJSON("user", prompt.content))
 		}
 		e.provider, e.model = cmp.Or(e.provider, provider), cmp.Or(e.model, c.model)
 	}
@@ -240,7 +226,7 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 		attrs = append(attrs, kvInt("gen_ai.usage.output_tokens", c.group.output))
 	}
 	if c.group != nil {
-		attrs = addStr(attrs, "gen_ai.output.messages", messagesJSON("assistant", []string{c.group.content}))
+		attrs = addStr(attrs, "gen_ai.output.messages", messagesJSON("assistant", c.group.content))
 	}
 	sp := &tracepb.Span{TraceId: e.traceID, SpanId: id, ParentSpanId: parent, Name: strings.TrimSpace("chat " + c.model), Kind: tracepb.Span_SPAN_KIND_CLIENT}
 	if c.errType != "" {

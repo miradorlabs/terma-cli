@@ -283,7 +283,14 @@ func (r *cpReplay) context(c cpContext, pending bool) {
 	}
 	r.ctx = ctxState{cwd: cwd, gitRoot: c.GitRoot, repo: c.Repository, hostType: c.HostType, repoHost: c.RepositoryHost, branch: c.Branch}
 	r.ctx.outsideGit = c.GitRoot == "" && c.Repository == "" && c.RepositoryHost == ""
-	r.repos[strings.ToLower(c.RepositoryHost+"/"+c.Repository)] = true
+	switch {
+	case r.ctx.outsideGit:
+		r.repos["outside"] = true
+	case c.Repository == "" && c.RepositoryHost == "":
+		r.repos["git:"+cleanCwd(c.GitRoot)] = true
+	default:
+		r.repos["repo:"+strings.ToLower(c.RepositoryHost+"/"+c.Repository)] = true
+	}
 	for _, in := range r.pendingInters {
 		in.ctx = r.ctx
 	}

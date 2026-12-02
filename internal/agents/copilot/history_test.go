@@ -233,7 +233,7 @@ func TestCopilotHistoryPromptSelection(t *testing.T) {
 		}
 	}
 	msg := func(texts ...string) string {
-		return "user=" + messagesJSON("user", texts)
+		return "user=" + messagesJSON("user", strings.Join(texts, ""))
 	}
 	want := []string{msg("SRC-0"), msg("SRC-1"), msg("SRC-2"), msg("SRC-3"), msg("SRC-4"), "agent=", "agent=", "agent=", msg("Fix A"), msg("Also fix B"),
 		msg("BATCH-TWO"), "user="}

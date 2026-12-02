@@ -50,7 +50,6 @@ func (Agent) SourceSystem() string { return name }
 type copilotWorkspace struct {
 	ID         string `yaml:"id"`
 	Cwd        string `yaml:"cwd"`
-	Branch     string `yaml:"branch"`
 	Name       string `yaml:"name"`
 	ClientName string `yaml:"client_name"`
 	UpdatedAt  string `yaml:"updated_at"`

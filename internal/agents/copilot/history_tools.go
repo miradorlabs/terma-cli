@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -102,19 +103,30 @@ func (t *cpTool) setArgs(toolName string, raw json.RawMessage) {
 
 func (r *cpReplay) toolFor(id string, ev cpEnvelope, scope string, in *cpInteraction) *cpTool {
 	t := r.tools[id]
-	reused := t != nil && (ev.Type == "tool.execution_start" && t.started || ev.Type == "assistant.message" && (t.started || t.complete))
-	if t != nil && !reused {
-		if ev.Type == "tool.execution_complete" && scope == "" && in != nil && t.inter != in {
-			for i := len(r.toolOrder) - 1; i >= 0; i-- {
-				if o := r.toolOrder[i]; o.id == id && o.inter == in && !o.complete {
-					return o
-				}
-			}
+	switch {
+	case t == nil:
+	case ev.Type == "tool.execution_start":
+		if !t.started && t.scope == scope {
+			return t
 		}
+		if in == nil && scope == "" {
+			in = r.openInteraction()
+		}
+	case ev.Type == "assistant.message":
+		if !t.started && !t.complete && t.scope == scope && t.inter == in {
+			return t
+		}
+	case ev.Type == "tool.execution_complete":
+		if i := slices.IndexFunc(r.toolOrder, func(o *cpTool) bool {
+			return o.id == id && !o.complete && o.scope == scope && (in == nil || o.inter == in)
+		}); i >= 0 {
+			return r.toolOrder[i]
+		}
+		if in == nil && t.scope == scope {
+			return t
+		}
+	case t.scope == scope:
 		return t
-	}
-	if reused && in == nil && scope == "" {
-		in = r.openInteraction()
 	}
 	t = &cpTool{id: id, scope: scope, inter: in, seq: r.seq, start: r.now, end: r.now}
 	if scope == "" && in == nil {
