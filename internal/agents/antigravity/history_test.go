@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/gitx"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 )
 
 const (
@@ -159,10 +161,51 @@ func TestResolveSummaryWorkspace(t *testing.T) {
 		{"two origins", []antigravityWorkspace{{folder: a, repoURL: acme}, {folder: b, repoURL: "https://github.com/other/app"}}, antigravityPlace{}, false},
 		{"local only", []antigravityWorkspace{{folder: a}, {folder: b}}, antigravityPlace{}, false},
 		{"unparseable folder", []antigravityWorkspace{{folder: ""}}, antigravityPlace{}, false},
+		{"trailing separator", []antigravityWorkspace{{folder: a, repoURL: acme}, {folder: a + string(filepath.Separator), repoURL: acme}}, antigravityPlace{cwd: a, repoURL: acme}, true},
+		{"climbs with ..", []antigravityWorkspace{{folder: a + string(filepath.Separator) + "link" + string(filepath.Separator) + "..", repoURL: acme}}, antigravityPlace{}, false},
+		{"one folder, two origins", []antigravityWorkspace{{folder: a, repoURL: acme}, {folder: a, repoURL: "https://github.com/other/app"}}, antigravityPlace{}, false},
 	} {
 		got, ok := resolveSummaryWorkspace(antigravitySummary{workspaces: tc.ws})
 		if got != tc.want || ok != tc.ok {
 			t.Errorf("%s: got %+v %v, want %+v %v", tc.name, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestResolveSummaryWorkspaceChecksEveryFolderOnDisk(t *testing.T) {
+	a := hookruntest.InitRepo(t)
+	acme := repoWorkspace(a).repoURL
+	clone := hookruntest.InitRepo(t)
+	if _, err := gitx.Git(t.Context(), clone, "remote", "set-url", "origin", acme); err != nil {
+		t.Fatal(err)
+	}
+	other := hookruntest.InitRepo(t)
+	plain := t.TempDir()
+	gone := filepath.Join(t.TempDir(), "deleted-worktree")
+	links := t.TempDir()
+	intoOther, dangling := filepath.Join(links, "into-other"), filepath.Join(links, "dangling")
+	symlinks := os.Symlink(other, intoOther) == nil && os.Symlink(filepath.Join(links, "missing"), dangling) == nil
+	for _, tc := range []struct {
+		name    string
+		second  string
+		symlink bool
+		ok      bool
+	}{
+		{"another checkout of the same repository", clone, false, true},
+		{"a deleted worktree", gone, false, true},
+		{"another repository", other, false, false},
+		{"outside git", plain, false, false},
+		{"a link into another repository", intoOther, true, false},
+		{"a dangling link", dangling, true, false},
+	} {
+		if tc.symlink && !symlinks {
+			continue
+		}
+		for _, order := range [][2]string{{a, tc.second}, {tc.second, a}} {
+			ws := []antigravityWorkspace{{folder: order[0], repoURL: acme}, {folder: order[1], repoURL: acme}}
+			if _, ok := resolveSummaryWorkspace(antigravitySummary{workspaces: ws}); ok != tc.ok {
+				t.Errorf("%s (%s first): placed = %v, want %v", tc.name, filepath.Base(order[0]), ok, tc.ok)
+			}
 		}
 	}
 }

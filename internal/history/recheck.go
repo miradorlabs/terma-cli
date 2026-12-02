@@ -260,7 +260,6 @@ func measureDryRunSession(
 	consented := sourceConsentMemo(src, opts)
 	readOpts := agents.HistoryReadOptions{
 		IncludeSupplemental: true,
-		RoutesWith:          resolver.routesWithFor(ctx, ""),
 		ParentPresent:       func(string) bool { return true },
 	}
 	err := src.ReadHistory(ctx, f, readOpts, func(seg agents.HistorySegment) error {

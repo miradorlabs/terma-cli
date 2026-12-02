@@ -13,7 +13,6 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
 type historyRig struct {
@@ -82,10 +81,8 @@ func encodeWorkspace(w antigravityWorkspace) []byte {
 	var b []byte
 	b = protowire.AppendTag(b, 1, protowire.BytesType)
 	b = protowire.AppendString(b, fileURI(w.folder))
-	if w.gitRoot != "" {
-		b = protowire.AppendTag(b, 2, protowire.BytesType)
-		b = protowire.AppendString(b, fileURI(w.gitRoot))
-	}
+	b = protowire.AppendTag(b, 2, protowire.BytesType)
+	b = protowire.AppendString(b, fileURI(filepath.Join(w.folder, "ignored-git-root")))
 	if w.repoURL != "" {
 		var repo []byte
 		repo = protowire.AppendTag(repo, 1, protowire.BytesType)
@@ -153,7 +150,7 @@ func (g *historyRig) summaryIn(appData, id string, s antigravitySummary) {
 }
 
 func repoWorkspace(root string) antigravityWorkspace {
-	return antigravityWorkspace{folder: root, gitRoot: root, repoURL: "https://github.com/acme/" + filepath.Base(root) + ".git", branch: "main"}
+	return antigravityWorkspace{folder: root, repoURL: "https://github.com/acme/" + filepath.Base(root) + ".git", branch: "main"}
 }
 
 func (g *historyRig) discover() map[string]agents.HistoryFile {
@@ -169,13 +166,20 @@ func (g *historyRig) discover() map[string]agents.HistoryFile {
 	return out
 }
 
-func policyRoutes(pol config.Policy) func(cwd, fallbackRepoURL, origin string, outsideGit bool) bool {
-	return func(_, _, origin string, outsideGit bool) bool {
-		if outsideGit {
-			return pol.Global()
-		}
-		return pol.Admits(config.Repository{Origin: origin})
+func (g *historyRig) readSegments(id string, opts agents.HistoryReadOptions) []agents.HistorySegment {
+	g.t.Helper()
+	f, ok := g.discover()[id]
+	if !ok {
+		g.t.Fatalf("session %s not discovered", id)
 	}
+	var segs []agents.HistorySegment
+	if err := (Agent{}).ReadHistory(context.Background(), f, opts, func(seg agents.HistorySegment) error {
+		segs = append(segs, seg)
+		return nil
+	}); err != nil {
+		g.t.Fatal(err)
+	}
+	return segs
 }
 
 type historyRecord struct {
