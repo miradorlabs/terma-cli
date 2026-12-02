@@ -216,7 +216,10 @@ func copilotChain(dir *os.Root, id string) ([]string, time.Time, error) {
 		found := false
 		err := copilotHeadEach(dir, cur, func(h copilotHead) bool {
 			if h.Type == "session.journal_link" {
-				found = json.Unmarshal(h.Data, &link) == nil
+				found = true
+				if json.Unmarshal(h.Data, &link) != nil {
+					link.PreviousFile = ""
+				}
 			}
 			return false
 		})

@@ -141,9 +141,6 @@ func locateSegmentCheckout(ctx context.Context, seg agents.HistorySegment) (rout
 	if err != nil {
 		return routing.Location{}, relay.CheckoutInfo{}, SkipUnroutable
 	}
-	if seg.ExpectedOutsideGit && gitDir != "" {
-		return routing.Location{}, relay.CheckoutInfo{}, SkipOriginMismatch
-	}
 	checkout := relay.CheckoutInfo{Cwd: abs}
 	if gitDir != "" {
 		checkout.Root = root
@@ -153,7 +150,7 @@ func locateSegmentCheckout(ctx context.Context, seg agents.HistorySegment) (rout
 			checkout.Worktree = wtName
 		}
 		if routing.Owner(origin) != "" {
-			if recordedOrigin != "" && !strings.EqualFold(origin, recordedOrigin) {
+			if seg.ExpectedOutsideGit || recordedOrigin != "" && !strings.EqualFold(origin, recordedOrigin) {
 				return routing.Location{}, relay.CheckoutInfo{}, SkipOriginMismatch
 			}
 			checkout.Origin = origin

@@ -59,8 +59,6 @@ type cpInteraction struct {
 	ctx        ctxState
 	prompts    []*cpPrompt
 	start, end time.Time
-	calls      []*cpCall
-	tools      []*cpTool
 }
 
 type cpReplay struct {
@@ -77,11 +75,11 @@ type cpReplay struct {
 	ctxSeen       bool
 	pendingInters []*cpInteraction
 	cwds          map[string]bool
+	repos         map[string]bool
 	inters        []*cpInteraction
 	byInter       map[string]*cpInteraction
 	promptOwner   map[string]*cpInteraction
 	open          *cpInteraction
-	forkSeq       int
 	forkMsg       string
 	byokProvider  string
 	agentToSub    map[string]string
@@ -94,22 +92,24 @@ type cpReplay struct {
 	groups        []*cpGroup
 	lastGroup     map[string]*cpGroup
 	errCalls      []*cpCall
-	lastEventTime time.Time
 	toolSpans     map[*cpTool][]byte
 	keys          map[string]int
 }
 
 func newCpReplay(sessionID string, ws copilotWorkspace) *cpReplay {
-	r := &cpReplay{
-		sessionID: sessionID, ws: ws, cwds: map[string]bool{}, byInter: map[string]*cpInteraction{},
-		promptOwner: map[string]*cpInteraction{}, agentToSub: map[string]string{}, subs: map[string]*cpSub{},
-		tools: map[string]*cpTool{}, toolInter: map[string]*cpInteraction{}, usageSeen: map[string]bool{},
-		lastGroup: map[string]*cpGroup{},
-	}
+	r := &cpReplay{sessionID: sessionID, ws: ws, cwds: map[string]bool{}, repos: map[string]bool{}}
+	r.resetTurns()
 	if c := cleanCwd(ws.Cwd); c != "" {
 		r.cwds[c] = true
 	}
 	return r
+}
+
+func (r *cpReplay) resetTurns() {
+	r.inters, r.open, r.pendingInters, r.toolOrder, r.usages, r.groups, r.errCalls = nil, nil, nil, nil, nil, nil, nil
+	r.byInter, r.promptOwner, r.toolInter = map[string]*cpInteraction{}, map[string]*cpInteraction{}, map[string]*cpInteraction{}
+	r.agentToSub, r.subs, r.tools = map[string]string{}, map[string]*cpSub{}, map[string]*cpTool{}
+	r.usageSeen, r.lastGroup = map[string]bool{}, map[string]*cpGroup{}
 }
 
 func decodeCp(raw json.RawMessage, v any) bool {
@@ -151,7 +151,6 @@ func (r *cpReplay) line(b []byte) {
 	r.seq++
 	if t := parseCopilotTime(cmp.Or(ev.OccurredAt, ev.Timestamp)); !t.IsZero() {
 		r.now = t
-		r.lastEventTime = later(r.lastEventTime, t)
 	}
 	switch ev.Type {
 	case "session.start":
@@ -206,7 +205,8 @@ func (r *cpReplay) line(b []byte) {
 			Message  string `json:"message"`
 		}
 		if decodeCp(ev.Data, &d) && d.InfoType == "fork" && strings.HasPrefix(d.Message, "Forked from ") {
-			r.forkSeq, r.forkMsg = r.seq, d.Message
+			r.forkMsg = d.Message
+			r.resetTurns()
 		}
 	case "user.message":
 		var d cpUserMessage
@@ -226,11 +226,14 @@ func (r *cpReplay) line(b []byte) {
 			if d.ParentToolCallID != "" {
 				r.agentToSub[agent] = d.ParentToolCallID
 			}
+			delete(r.lastGroup, r.scopeOf(ev, d.AgentID, d.ParentToolCallID))
 			return
 		}
 		if d.ParentToolCallID != "" {
+			delete(r.lastGroup, d.ParentToolCallID)
 			return
 		}
+		delete(r.lastGroup, "")
 		if d.InteractionID != "" {
 			if in := r.byInter[d.InteractionID]; in != nil {
 				r.open = in
@@ -279,7 +282,10 @@ func (r *cpReplay) context(c cpContext, pending bool) {
 		return
 	}
 	r.ctx = ctxState{cwd: cwd, gitRoot: c.GitRoot, repo: c.Repository, hostType: c.HostType, repoHost: c.RepositoryHost, branch: c.Branch}
-	r.ctx.outsideGit = c.GitRoot == "" && c.Repository == "" && c.RepositoryHost == ""
+	r.ctx.outsideGit = c.Repository == "" && c.RepositoryHost == ""
+	if c.Repository != "" {
+		r.repos[strings.ToLower(c.RepositoryHost+"/"+c.Repository)] = true
+	}
 	for _, in := range r.pendingInters {
 		in.ctx = r.ctx
 	}

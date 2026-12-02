@@ -63,11 +63,11 @@ func TestCopilotHistorySkipsSymlinksAndFailsClosedOnBrokenCompanions(t *testing.
 		unreadL bool
 	}{
 		{"symlinked session folder", func(t *testing.T, home, dir string) {
-			real := filepath.Join(t.TempDir(), "real")
-			if err := os.Rename(dir, real); err != nil {
+			moved := filepath.Join(t.TempDir(), "real")
+			if err := os.Rename(dir, moved); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Symlink(real, dir); err != nil {
+			if err := os.Symlink(moved, dir); err != nil {
 				t.Fatal(err)
 			}
 		}, 0, false},
@@ -84,6 +84,10 @@ func TestCopilotHistorySkipsSymlinksAndFailsClosedOnBrokenCompanions(t *testing.
 		{"symlinked journal link predecessor", func(t *testing.T, home, dir string) {
 			fxLink(t, dir, "events.0.jsonl", fxSession, true)
 			fxRelink(t, filepath.Join(dir, "events.0.jsonl"))
+		}, 1, true},
+		{"malformed journal link", func(t *testing.T, home, dir string) {
+			body, _ := os.ReadFile(filepath.Join(dir, copilotEventsName))
+			fxFile(t, filepath.Join(dir, copilotEventsName), `{"type":"session.journal_link","data":{"previousFile":7}}`+"\n"+string(body))
 		}, 1, true},
 		{"journal link escaping the folder", func(t *testing.T, home, dir string) { fxLink(t, dir, "../events.0.jsonl", fxSession, false) }, 1, true},
 		{"detached child", func(t *testing.T, home, dir string) {
@@ -114,11 +118,11 @@ func TestCopilotHistorySkipsSymlinksAndFailsClosedOnBrokenCompanions(t *testing.
 
 func fxRelink(t *testing.T, path string) {
 	t.Helper()
-	real := filepath.Join(t.TempDir(), filepath.Base(path))
-	if err := os.Rename(path, real); err != nil {
+	moved := filepath.Join(t.TempDir(), filepath.Base(path))
+	if err := os.Rename(path, moved); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(real, path); err != nil {
+	if err := os.Symlink(moved, path); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -194,6 +198,10 @@ func TestCopilotHistoryUsageDedupePairingAndLegacyFallback(t *testing.T) {
 	if !slices.Equal(ins, want) {
 		t.Fatalf("chats = %v, want %v", ins, want)
 	}
+	if one, two := fxStr(chats[0].GetAttributes(), "gen_ai.output.messages"), fxStr(chats[1].GetAttributes(), "gen_ai.output.messages"); !strings.Contains(one, "REPLY-ONE") ||
+		strings.Contains(one, "SAME-ID-REPLY") || !strings.Contains(two, "SAME-ID-REPLY") {
+		t.Errorf("replies sharing a call id merged: %q / %q", one, two)
+	}
 	if got := fxStr(chats[2].GetAttributes(), "gen_ai.output.messages"); !strings.Contains(got, "PART-A PART-B") {
 		t.Errorf("legacy chunks not joined: %s", got)
 	}
@@ -228,7 +236,7 @@ func TestCopilotHistoryPromptSelection(t *testing.T) {
 		return "user=" + messagesJSON("user", texts)
 	}
 	want := []string{msg("SRC-0"), msg("SRC-1"), msg("SRC-2"), msg("SRC-3"), msg("SRC-4"), "agent=", "agent=", "agent=", msg("Fix A"), msg("Also fix B"),
-		msg("BATCH-ONE", "BATCH-TWO"), "user="}
+		msg("BATCH-TWO"), "user="}
 	if !slices.Equal(got, want) {
 		t.Errorf("chats:\n got %q\nwant %q", got, want)
 	}

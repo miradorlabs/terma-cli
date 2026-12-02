@@ -78,8 +78,11 @@ func readCopilotHistory(ctx context.Context, rootPath string, file agents.Histor
 		return err
 	}
 	for _, s := range segs {
-		hs := agents.HistorySegment{SourceSystem: name, SessionID: file.SessionID, Cwd: s.inter.ctx.cwd, FallbackBranch: cmp.Or(s.inter.ctx.branch, ws.Branch),
+		hs := agents.HistorySegment{SourceSystem: name, SessionID: file.SessionID, Cwd: s.inter.ctx.cwd, FallbackBranch: s.inter.ctx.branch,
 			ExpectedOutsideGit: s.inter.ctx.outsideGit, RecordCount: len(s.spans) + len(s.logs)}
+		if hs.FallbackBranch == "" && !s.inter.ctx.outsideGit && s.inter.ctx.cwd == cleanCwd(ws.Cwd) {
+			hs.FallbackBranch = ws.Branch
+		}
 		hs.FallbackRepoURL, hs.UnverifiedRepo = copilotFallbackRepo(s.inter.ctx.repo, s.inter.ctx.hostType, s.inter.ctx.repoHost)
 		if opts.IncludeSupplemental {
 			hs.NativeTraces = r.traces(s.spans)
@@ -122,15 +125,15 @@ func eachCopilotLine(ctx context.Context, dir *os.Root, file string, fn func([]b
 }
 
 func (r *cpReplay) lineage() (fork bool, err error) {
+	if r.detached != "" {
+		return false, errCopilotDetached
+	}
 	if r.forkMsg != "" {
 		src, dst, ok := parseForkNotice(r.forkMsg)
 		if !ok || dst != r.sessionID || !session.ValidID(src) || src == dst {
 			return false, errUnverifiedLineage
 		}
 		return true, nil
-	}
-	if r.detached != "" {
-		return false, errCopilotDetached
 	}
 	if r.startSession != "" && r.startSession != r.sessionID {
 		return false, errUnverifiedLineage
@@ -204,7 +207,7 @@ func (r *cpReplay) build(wsMod time.Time) ([]cpSegment, error) {
 	}
 	byInter := map[*cpInteraction]map[string][]cpItem{}
 	add := func(in *cpInteraction, scope string, it cpItem) {
-		if in == nil || in.seq <= r.forkSeq || it.seq <= r.forkSeq {
+		if in == nil {
 			return
 		}
 		if byInter[in] == nil {
@@ -223,9 +226,6 @@ func (r *cpReplay) build(wsMod time.Time) ([]cpSegment, error) {
 	var segs []cpSegment
 	var lastEnd time.Time
 	for _, in := range r.inters {
-		if in.seq <= r.forkSeq {
-			continue
-		}
 		e := &cpEncoder{r: r, in: in, children: byInter[in], visited: map[string]bool{}, callKeys: r.callKeys(),
 			traceID: cpHash(16, "terma-copilot-trace:", r.sessionID, ":", in.id), invokeID: cpHash(8, "terma-copilot-span:invoke:", r.sessionID, ":", in.id)}
 		e.scope("", e.invokeID, "", 0)
@@ -237,7 +237,9 @@ func (r *cpReplay) build(wsMod time.Time) ([]cpSegment, error) {
 			}
 		})
 		for _, s := range orphans {
-			e.scope(s, e.invokeID, "", 1)
+			if !e.visited[s] {
+				e.scope(s, e.invokeID, "", 1)
+			}
 		}
 		e.spans = append([]*tracepb.Span{e.invoke()}, e.spans...)
 		for _, sp := range e.spans {
@@ -245,7 +247,7 @@ func (r *cpReplay) build(wsMod time.Time) ([]cpSegment, error) {
 		}
 		segs = append(segs, cpSegment{inter: in, spans: e.spans, logs: e.logs})
 	}
-	if len(segs) > 0 && !fork && strings.TrimSpace(r.ws.Name) != "" && len(r.cwds) == 1 {
+	if len(segs) > 0 && !fork && strings.TrimSpace(r.ws.Name) != "" && len(r.cwds) == 1 && len(r.repos) <= 1 {
 		at := later(later(lastEnd.Add(time.Nanosecond), parseCopilotTime(r.ws.UpdatedAt)), wsMod)
 		title := hookrun.TruncateBytes(strings.TrimSpace(r.ws.Name), hookrun.TitleMaxBytes)
 		last := &segs[len(segs)-1]

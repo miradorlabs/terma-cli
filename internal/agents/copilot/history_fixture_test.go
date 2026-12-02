@@ -35,8 +35,6 @@ type fxOpt func(map[string]any)
 
 func fxAgent(id string) fxOpt { return func(m map[string]any) { m["agentId"] = id } }
 
-func fxCheckpoint(m map[string]any) { m["checkpoint"] = true }
-
 func (j *fxJournal) ev(typ string, data map[string]any, opts ...fxOpt) *fxJournal {
 	j.n++
 	m := map[string]any{"type": typ, "id": "ev-" + strconv.Itoa(j.n),

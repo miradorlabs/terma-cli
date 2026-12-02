@@ -80,6 +80,28 @@ func TestCopilotHistoryToolsOutcomesAndTouchedFiles(t *testing.T) {
 	}
 }
 
+func TestCopilotHistoryReusedToolCallIDStaysOnItsOwnTurn(t *testing.T) {
+	home := fxHome(t)
+	cwd, other := t.TempDir(), t.TempDir()
+	j := fxBasic(cwd)
+	j.reply("i1", "p1", "c-a", "", []map[string]any{{"toolCallId": "toolu_001", "name": "bash", "arguments": map[string]any{"command": "A-CMD"}}})
+	j.tool("toolu_001", "bash", map[string]any{"command": "A-CMD"}, map[string]any{"success": true, "interactionId": "i1"})
+	j.git(other, "beta/other", "github.com").user("i2", "p2", "TWO").turn("i2")
+	j.reply("i2", "p2", "c-b", "", []map[string]any{{"toolCallId": "toolu_001", "name": "bash", "arguments": map[string]any{"command": "B-CMD"}}})
+	j.tool("toolu_001", "bash", map[string]any{"command": "B-CMD"}, map[string]any{"success": true, "interactionId": "i2"})
+	fxWrite(t, home, fxSession, j, map[string]any{"id": fxSession, "cwd": cwd})
+	segs, err := fxRead(t, fxSession)
+	if err != nil || len(segs) != 2 {
+		t.Fatalf("segments %d (%v)", len(segs), err)
+	}
+	for i, want := range []string{"A-CMD", "B-CMD"} {
+		tools := fxNamed(fxSpans(segs[i]), "execute_tool")
+		if len(tools) != 1 || fxStr(tools[0].GetAttributes(), "github.copilot.tool.parameters.command") != want {
+			t.Errorf("turn %d tools = %v, want only %s", i+1, tools, want)
+		}
+	}
+}
+
 func TestCopilotHistorySubagentsStayOnTheLaunchingTurn(t *testing.T) {
 	home := fxHome(t)
 	cwd, other := t.TempDir(), t.TempDir()
@@ -188,7 +210,7 @@ func TestCopilotHistoryForksUploadOnlyTheirOwnTurns(t *testing.T) {
 			j := parent(fxSession).ev("session.info", map[string]any{"infoType": "fork", "message": fxForkMsg(fxThird, "", fxOther, "", "")})
 			j.user("mid", "mp", "MIDDLE").turn("mid").usage(fxSession, 2, "mid-call", "user", 9, 9).reply("mid", "mp", "mid-call", "", nil)
 			j.ev("session.info", map[string]any{"infoType": "fork", "message": fxForkMsg(fxOther, tricky, fxSession, tricky+" (fork)", "ev-7")})
-			return j.user("own", "op", "OWN-TURN").turn("own").usage(fxSession, 3, "own-call", "user", 1, 1).reply("own", "op", "own-call", "", nil)
+			return j.user("own", "op", "OWN-TURN").turn("own").usage(fxSession, 3, "parent-call", "user", 77, 1).reply("own", "op", "parent-call", "", nil)
 		}, map[string]any{"name": "Inherited"}, 2, false, nil},
 		{"fork with nothing new", func() *fxJournal {
 			return parent(fxSession).ev("session.info", map[string]any{"infoType": "fork", "message": fxForkMsg(fxOther, "", fxSession, "", "")})
@@ -217,6 +239,9 @@ func TestCopilotHistoryForksUploadOnlyTheirOwnTurns(t *testing.T) {
 				t.Errorf("spans %d, titles %d", len(spans), len(fxEvents(logs, "terma.session.title")))
 			}
 			for _, sp := range fxNamed(spans, "chat") {
+				if in, ok := fxAttr(sp.GetAttributes(), "gen_ai.usage.input_tokens"); !tc.title && (!ok || in.GetIntValue() != 77) {
+					t.Errorf("fork's own call lost its receipt: %v", in)
+				}
 				if !tc.title && strings.Contains(fxStr(sp.GetAttributes(), "gen_ai.input.messages"), "PARENT") || strings.Contains(fxStr(sp.GetAttributes(), "gen_ai.input.messages"), "MIDDLE") {
 					t.Error("a pre-fork turn was uploaded")
 				}
@@ -242,6 +267,9 @@ func TestCopilotHistoryTitleNeedsOneFolderAndTheWorkspaceName(t *testing.T) {
 			j.ev("session.context_changed", map[string]any{"cwd": other, "gitRoot": other, "repository": "acme/other", "repositoryHost": "github.com"})
 		}, false},
 		{"workspace in another folder", map[string]any{"name": "My session", "cwd": other}, nil, false},
+		{"another repository at the same folder", map[string]any{"name": "My session"}, func(j *fxJournal) {
+			j.ev("session.resume", map[string]any{"context": map[string]any{"cwd": cwd, "gitRoot": cwd, "repository": "beta/other", "repositoryHost": "github.com"}})
+		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := fxHome(t)
@@ -295,7 +323,7 @@ func TestCopilotHistoryGitContextSettlement(t *testing.T) {
 	if segs[0].FallbackRepoURL != "https://ghe.example.com/acme/app" || segs[0].UnverifiedRepo || segs[0].FallbackBranch != "main" {
 		t.Errorf("pending turn not backfilled: %+v", segs[0])
 	}
-	if segs[1].Cwd != scratch || !segs[1].ExpectedOutsideGit || segs[1].FallbackRepoURL != "" {
+	if segs[1].Cwd != scratch || !segs[1].ExpectedOutsideGit || segs[1].FallbackRepoURL != "" || segs[1].FallbackBranch != "" {
 		t.Errorf("scratch turn: %+v", segs[1])
 	}
 	if segs[2].Cwd != cwd || segs[2].FallbackRepoURL != "" || segs[2].UnverifiedRepo || segs[2].ExpectedOutsideGit || segs[2].FallbackBranch != "ws-branch" {

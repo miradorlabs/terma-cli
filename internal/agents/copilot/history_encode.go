@@ -150,14 +150,10 @@ func (e *cpEncoder) takePrompts(c *cpCall) []*cpPrompt {
 	}
 	if c.group != nil && c.group.originating != "" {
 		if i := slices.IndexFunc(in.prompts, func(p *cpPrompt) bool { return !p.consumed && p.messageID == c.group.originating }); i >= 0 {
-			var out []*cpPrompt
 			for _, p := range in.prompts[:i+1] {
-				if !p.consumed {
-					p.consumed = true
-					out = append(out, p)
-				}
+				p.consumed = true
 			}
-			return out
+			return in.prompts[i : i+1]
 		}
 	}
 	if c.usage != nil && c.usage.Initiator != "user" || c.usage == nil && e.mainCall > 0 {

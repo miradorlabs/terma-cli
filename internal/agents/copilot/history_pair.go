@@ -147,6 +147,7 @@ func (r *cpReplay) usage(ev cpEnvelope) {
 		r.usageSeen[id] = true
 	}
 	scope := r.scopeOf(ev, d.AgentID, "")
+	delete(r.lastGroup, scope)
 	sub := scope != "" || u.Initiator == "sub-agent" || u.InteractionType == "conversation-subagent"
 	if !sub && acc.SourceSessionID != "" && acc.SourceSessionID != r.sessionID {
 		return
@@ -180,7 +181,7 @@ func (r *cpReplay) pairCalls() []*cpCall {
 		if u.key == "" {
 			continue
 		}
-		if i := slices.IndexFunc(byKey[u.scope+"\x00"+u.key], func(g *cpGroup) bool { return g.usage == nil }); i >= 0 {
+		if i := slices.IndexFunc(byKey[u.scope+"\x00"+u.key], func(g *cpGroup) bool { return g.usage == nil && g.seq > u.seq }); i >= 0 {
 			link(u, byKey[u.scope+"\x00"+u.key][i])
 		}
 	}

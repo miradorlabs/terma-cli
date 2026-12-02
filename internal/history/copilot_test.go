@@ -226,7 +226,10 @@ func TestCopilotHistoryTwoOrgUploadRoutingHoldingsAndResume(t *testing.T) {
 	fork := copilotStart(id("13"), repoA).git(repoA, "org-a/app", "github.com").turn(id("13"), "pre", "FORK-PRE", "r")
 	fork.ev("session.info", map[string]any{"infoType": "fork", "message": "Forked from \"TITLE-A\" (" + id("0a") + ") as \"TITLE-A (fork)\" (" + id("13") + ")."})
 	session("13", fork.turn(id("13"), "post", "FORK-OWN", "r"), map[string]any{"cwd": repoA, "name": "FORK-TITLE"})
+	localOnly := filepath.Join(home, "local-only")
+	session("14", copilotStart(id("14"), localOnly).ev("session.context_changed", map[string]any{"cwd": localOnly, "gitRoot": localOnly, "branch": "main"}).turn(id("14"), "lo", "SECRET-LOCAL", "r"), map[string]any{})
 	copilotGitInit(t, scratch, "https://github.com/org-a/app.git")
+	copilotGitInit(t, localOnly, "https://github.com/org-a/app.git")
 
 	for _, planFirst := range []bool{false, true} {
 		srv, sent := captureServer(t)
@@ -244,11 +247,11 @@ func TestCopilotHistoryTwoOrgUploadRoutingHoldingsAndResume(t *testing.T) {
 		}
 		got := sent()
 		checkSent(t, got["team-a"], []string{"SECRET-A", "TITLE-A", "SECRET-ADO", "MULTI-A", "FORK-OWN"},
-			[]string{"SECRET-B", "SECRET-GONE", "SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET-HELD", "MULTI-B", "MULTI-TITLE", "FORK-PRE", "FORK-TITLE"})
+			[]string{"SECRET-B", "SECRET-GONE", "SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET-LOCAL", "SECRET-HELD", "MULTI-B", "MULTI-TITLE", "FORK-PRE", "FORK-TITLE"})
 		checkSent(t, got["team-b"], []string{"SECRET-B", "SECRET-GONE", "MULTI-B"}, []string{"SECRET-A", "SECRET-LEGACY", "MULTI-A", "MULTI-TITLE", "SECRET-SCRATCH"})
 		checkSent(t, got["team-p"], nil, []string{"SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET"})
-		if n := sum.SkippedSegments[SkipOriginMismatch] + sum.SkippedSessions[SkipOriginMismatch]; n != 3 {
-			t.Errorf("plan first %v: origin mismatches = %d (%+v %+v), want legacy, reuse and scratch", planFirst, n, sum.SkippedSessions, sum.SkippedSegments)
+		if n := sum.SkippedSegments[SkipOriginMismatch] + sum.SkippedSessions[SkipOriginMismatch]; n != 4 {
+			t.Errorf("plan first %v: origin mismatches = %d (%+v %+v), want legacy, reuse, scratch and local-only", planFirst, n, sum.SkippedSessions, sum.SkippedSegments)
 		}
 		if sum.SkippedSessions[SkipAlreadyHeld] != 1 {
 			t.Errorf("plan first %v: already held = %+v", planFirst, sum.SkippedSessions)
@@ -367,7 +370,7 @@ func TestTraceChunkerInteractionAtomicity(t *testing.T) {
 				t.Errorf("chunks = %d, want %d", len(got), tc.chunks)
 			}
 			for name, chunks := range inChunks {
-				if len(chunks) > 1 && !(tc.split && name == "big") {
+				if len(chunks) > 1 && (!tc.split || name != "big") {
 					t.Errorf("scope %s split across chunks %v", name, chunks)
 				}
 				if tc.split && name == "a" && chunks[1] {
