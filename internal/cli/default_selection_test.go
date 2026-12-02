@@ -151,3 +151,28 @@ func TestSetupRefusesToTurnTheDefaultIntoAnotherProject(t *testing.T) {
 		t.Fatalf("state changed: %+v", st.Teams)
 	}
 }
+
+func TestSetupOverAStateTheReleasedCLIWroteCorrectsTheDefault(t *testing.T) {
+	for _, args := range [][]string{nil, {"--project", acmeAPI}} {
+		t.Run(strings.Join(append([]string{"setup"}, args...), " "), func(t *testing.T) {
+			var marked string
+			signedInRoutedMachine(t, func(f *fakeAuth, s *routing.State) error {
+				var err error
+				marked, err = s.Select(stateTeam(f, orgA().ID, acmeAPI, true))
+				return err
+			})
+			if out, err := runTerma(t, append([]string{"setup", "--harness", "codex", "--yes"}, args...)...); err != nil {
+				t.Fatalf("setup over a state marking %s as the default: %v\n%s", acmeAPI, err, out)
+			}
+			st := loadState(t)
+			api := slices.IndexFunc(st.Teams, func(tm routing.Team) bool { return tm.TeamID == acmeAPI })
+			n := len(st.Teams)
+			if api < 0 || st.Teams[api].EnrollmentID != marked || st.Teams[api].Personal || st.Teams[api].Policy.Global() {
+				t.Fatalf("state = %+v, want %s kept under its enrollment as an ordinary project", st.Teams, acmeAPI)
+			}
+			if !st.Teams[n-1].Personal || st.Teams[n-1].TeamID != teamsPersonalTeam || !st.DefaultSettled() {
+				t.Fatalf("state = %v, want the server's default last", teamIDs(st))
+			}
+		})
+	}
+}

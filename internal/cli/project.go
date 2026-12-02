@@ -3,7 +3,6 @@ package cli
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -40,15 +39,13 @@ func fetchProjects(ctx context.Context, client *api.Client, organizationID strin
 	return resp.Projects, nil
 }
 
-var errNoProjects = errors.New("no projects in your Terma account yet — create one in the Terma app")
-
 func availableProjects(ctx context.Context, client *api.Client, organizationID string) ([]project, error) {
 	projects, err := fetchProjects(ctx, client, organizationID)
 	if err != nil {
 		return nil, err
 	}
 	if len(projects) == 0 {
-		return nil, errNoProjects
+		return nil, errNoDefaultProject
 	}
 	return projects, nil
 }

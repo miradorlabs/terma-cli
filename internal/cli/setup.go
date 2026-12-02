@@ -130,8 +130,11 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		}
 	}
 	wasInsecure := config.InsecureStorage(app.dir)
-	wasInFile := auth.StoredInFile(app.dir, cfg.ProfileName)
+	var wasAt auth.Locations
 	if cfg.APIKey == "" {
+		if wasAt, err = auth.StorageLocations(app.dir); err != nil {
+			return err
+		}
 		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = f.insecureStorage }); err != nil {
 			return err
 		}
@@ -180,8 +183,8 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				app.settleSecrets(ui, cfg, f.insecureStorage, keychainOut)
 			} else {
 				_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = wasInsecure })
-				if wasInsecure || !wasInFile {
-					_ = auth.Relocate(app.dir)
+				if rerr := auth.RestoreLocations(app.dir, wasAt, wasInsecure); rerr != nil {
+					err = errors.Join(err, rerr)
 				}
 			}
 			return cfg, err

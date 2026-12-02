@@ -36,6 +36,7 @@ type (
 		Placement               claim.Claim
 		At, EndAt               time.Time
 		Placed, Narrow, Claimed bool
+		Keyed                   bool
 	}
 	Routed struct {
 		Outcome Outcome
@@ -160,6 +161,7 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 		EndAt:   p.endAt,
 		Narrow:  p.narrow,
 		Claimed: p.claimed,
+		Keyed:   session != "" || p.pid != 0 || key != "" && key != procKey(0),
 	}
 	var how attribution
 	if rec.Session != "" {

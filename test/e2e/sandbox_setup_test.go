@@ -36,7 +36,7 @@ func TestSandboxSetupWithoutADefaultProjectFailsFast(t *testing.T) {
 	if elapsed > 10*time.Second {
 		t.Fatalf("setup took %s to fail for an account with no default project, want a few seconds:\n%s", elapsed, out)
 	}
-	for _, want := range []string{"no default project", "terma teardown --sign-out", "terma setup"} {
+	for _, want := range []string{"no default project", "contact Terma support", "terma setup"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("setup's error lacks %q:\n%s", want, out)
 		}

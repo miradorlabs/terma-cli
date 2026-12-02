@@ -137,3 +137,43 @@ func relocate(dir, profile string, inFile bool) error {
 	}
 	return err
 }
+
+type Locations map[string]bool
+
+func StorageLocations(dir string) (Locations, error) {
+	file, err := loadCredentialFile(dir)
+	if err != nil {
+		return nil, err
+	}
+	at := Locations{}
+	for profile, c := range file {
+		if c.present() {
+			at[profile] = c.AccessToken != ""
+		}
+	}
+	return at, nil
+}
+
+func RestoreLocations(dir string, was Locations, newInFile bool) error {
+	file, err := loadCredentialFile(dir)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for profile, c := range file {
+		if !c.present() {
+			continue
+		}
+		inFile, known := was[profile]
+		if !known {
+			inFile = newInFile
+		}
+		if err := relocate(dir, profile, inFile); err != nil {
+			errs = append(errs, fmt.Errorf("move the %s profile's sign-in back: %w", profile, err))
+		} else if !inFile && StoredInFile(dir, profile) {
+			errs = append(errs, fmt.Errorf("the %s profile's sign-in could not be moved back into the system keychain and stays in plain text", profile))
+		}
+	}
+	sweepStale(dir)
+	return errors.Join(errs...)
+}

@@ -55,6 +55,7 @@ func activeTeam(enrollment, teamID, orgID string, personal bool, now time.Time, 
 	if personal {
 		pol.Mode = config.ModeGlobal
 		pol.DefaultProjectID = teamID
+		pol.Default = true
 	}
 	return routing.Team{
 		EnrollmentID:   enrollment,

@@ -49,6 +49,9 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 	if !routing.ValidAccount(account) {
 		return config.Policy{}, "", fmt.Errorf("invalid account %q for routing state", account)
 	}
+	if disc != nil && (disc.account != account || disc.profile != cfg.ProfileName) {
+		return config.Policy{}, "", errSignInChanged
+	}
 	if disc != nil && !disc.stub {
 		return app.commitDiscoveredTeams(ctx, cfg, account, disc, ui)
 	}
@@ -262,7 +265,7 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 
 const stubDefaultTeam = "stub-default"
 
-var errNoDefaultProject = errors.New("your account has no default project in Terma yet. It is created when you sign in, so sign in again: run `terma teardown --sign-out`, then `terma setup`. If this keeps happening, contact Terma support")
+var errNoDefaultProject = errors.New("your Terma workspace has no default project, so sessions no project lists have nowhere to go. Signing in again does not create it: contact Terma support, then run `terma setup` again")
 
 func (app *App) setupDefaultTeam(ctx context.Context, cfg *config.Config, account string, target routing.Team) (routing.Team, error) {
 	if config.PolicyStub() != "" {
@@ -364,7 +367,7 @@ func (app *App) commitInaccessibleOrgs(ctx context.Context, cfg *config.Config, 
 	var committed routing.State
 	err := daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
 		st, uerr := routing.Update(app.stateDir, cfg.ProfileName, routing.Expect{Account: account}, func(s *routing.State) error {
-			if err := app.verifyActiveLane(account); err != nil {
+			if err := app.verifyActiveLane(cfg.ProfileName, account); err != nil {
 				return err
 			}
 			return applySetupRefreshes(s, refreshes)

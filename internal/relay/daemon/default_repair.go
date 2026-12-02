@@ -32,7 +32,7 @@ func (d Deps) RepairDefaults(ctx context.Context, onChange func(enrollments ...s
 			}
 			next[name] = now.Add(every)
 			if id, err := d.RepairDefault(ctx, cp.cfg); err == nil && id != "" && onChange != nil {
-				onChange(id)
+				onChange(enrollmentsOf(cp.cfg, id)...)
 			}
 		}
 		select {
@@ -51,8 +51,7 @@ func cmpDuration(d, fallback time.Duration) time.Duration {
 }
 
 func needsDefault(st routing.State) bool {
-	_, ok := routing.DefaultTeam(st)
-	return !ok && st.PersonLane()
+	return st.PersonLane() && !st.DefaultSettled()
 }
 
 var errDefaultLaneChanged = errors.New("this profile signed in as another account while its default project was looked up")
@@ -87,15 +86,18 @@ func (d Deps) RepairDefault(ctx context.Context, cfg *config.Config) (string, er
 		}
 		gen := st.Generation
 		var id string
+		var changed bool
 		committed, err := routing.UpdateSelection(cfg.StateDir, cfg.ProfileName, routing.Expect{Account: st.Account, StateID: st.StateID, Generation: &gen}, func(s *routing.State) error {
 			if d.LiveAccount(cfg) != s.Account {
 				return fmt.Errorf("%w: %w", routing.ErrAccountMismatch, errDefaultLaneChanged)
 			}
 			var err error
-			id, _, err = s.EnsureDefault(def.OrganizationID, cfg.AuthURL, def)
+			id, changed, err = s.EnsureDefault(def.OrganizationID, cfg.AuthURL, def)
 			return err
 		})
 		switch {
+		case err == nil && !changed:
+			return "", nil
 		case err == nil:
 			if t, ok := committed.Team(id); ok {
 				_ = routing.StoreTeamPolicy(cfg.StateDir, t)
@@ -108,4 +110,16 @@ func (d Deps) RepairDefault(ctx context.Context, cfg *config.Config) (string, er
 		}
 	}
 	return "", routing.ErrStaleGeneration
+}
+
+func enrollmentsOf(cfg *config.Config, id string) []string {
+	st, found, err := routing.Load(cfg.StateDir, cfg.ProfileName)
+	if err != nil || !found {
+		return []string{id}
+	}
+	ids := make([]string, 0, len(st.Teams))
+	for _, t := range st.Teams {
+		ids = append(ids, t.EnrollmentID)
+	}
+	return ids
 }

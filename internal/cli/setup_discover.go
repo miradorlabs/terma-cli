@@ -22,6 +22,7 @@ type discoveredTeam struct {
 }
 
 type setupDiscovery struct {
+	account, profile string
 	org              organization
 	teams            []discoveredTeam
 	names            teamNames
@@ -34,6 +35,9 @@ type setupDiscovery struct {
 }
 
 func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *config.Config, cred *auth.Credential, wantTeam string) (*setupDiscovery, error) {
+	if cred == nil || cred.Account() != cfg.Account {
+		return nil, errSignInChanged
+	}
 	baseline := app.loadSetupBaseline(cfg.ProfileName, cfg.Account)
 	client, err := api.New(cfg, api.Options{Version: app.version, Credential: cred})
 	if err != nil {
@@ -49,7 +53,7 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		return nil, fmt.Errorf("find your personal workspace: %w", err)
 	}
 	names := loadTeamNames(app.stateDir, cfg.ProfileName)
-	disc := &setupDiscovery{org: org, names: names, scoped: wantTeam != "", baseline: baseline}
+	disc := &setupDiscovery{account: cfg.Account, profile: cfg.ProfileName, org: org, names: names, scoped: wantTeam != "", baseline: baseline}
 
 	if config.PolicyStub() != "" {
 		if err := recordOrganization(app.dir, cfg.ProfileName, cred, &org); err != nil {
@@ -76,7 +80,7 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		if len(disc.warnings) > 0 {
 			return nil, fmt.Errorf("could not load projects: %s", strings.Join(disc.warnings, "; "))
 		}
-		return nil, errNoProjects
+		return nil, errNoDefaultProject
 	}
 	di := slices.IndexFunc(disc.teams, func(dt discoveredTeam) bool { return dt.team.Personal })
 	if di < 0 {

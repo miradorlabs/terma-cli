@@ -9,13 +9,15 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-func (app *App) verifyActiveLane(account string) error {
+var errSignInChanged = fmt.Errorf("%w: this profile signed in as another account while setup ran, so nothing was changed: run `terma setup` again", routing.ErrAccountMismatch)
+
+func (app *App) verifyActiveLane(profile, account string) error {
 	liveCfg, err := app.loadConfig()
 	if err != nil {
 		return err
 	}
-	if app.profileLane(liveCfg) != account {
-		return fmt.Errorf("%w: active profile lane changed during setup", routing.ErrAccountMismatch)
+	if liveCfg.ProfileName != profile || app.profileLane(liveCfg) != account {
+		return errSignInChanged
 	}
 	return nil
 }
@@ -53,9 +55,9 @@ func (app *App) commitRoutingStateLocked(profile, account, personalOrg string, b
 		case a.Personal == b.Personal:
 			return 0
 		case a.Personal:
-			return 1
+			return -1
 		}
-		return -1
+		return 1
 	})
 	now := time.Now().UTC()
 	pre := make([]preFetchEntry, len(targets))
@@ -64,7 +66,7 @@ func (app *App) commitRoutingStateLocked(profile, account, personalOrg string, b
 		pre[i] = preFetchEntry{enrID: enrID, epoch: epoch, hadPre: hadPre}
 	}
 	applyFresh := func(s *routing.State) error {
-		if err := app.verifyActiveLane(account); err != nil {
+		if err := app.verifyActiveLane(profile, account); err != nil {
 			return err
 		}
 		for _, target := range targets {
@@ -81,7 +83,7 @@ func (app *App) commitRoutingStateLocked(profile, account, personalOrg string, b
 		return nil
 	}
 	for range 3 {
-		if err := app.verifyActiveLane(account); err != nil {
+		if err := app.verifyActiveLane(profile, account); err != nil {
 			return routing.State{}, false, err
 		}
 		existing, found, loadErr := routing.Load(app.stateDir, profile)
@@ -125,7 +127,7 @@ func (app *App) commitRoutingStateLocked(profile, account, personalOrg string, b
 				return routing.State{}, false, routing.ErrStaleGeneration
 			}
 			st, err := routing.UpdateSelection(app.stateDir, profile, existing.ExpectConsent(), func(s *routing.State) error {
-				if err := app.verifyActiveLane(account); err != nil {
+				if err := app.verifyActiveLane(profile, account); err != nil {
 					return err
 				}
 				for i, target := range targets {
@@ -154,8 +156,7 @@ func preFetchTarget(b setupBaseline, target routing.Team) (string, int64, bool) 
 		return "", 0, false
 	}
 	for _, t := range b.state.Teams {
-		if t.TeamID == target.TeamID && t.OrganizationID == target.OrganizationID &&
-			t.AuthURL == target.AuthURL && t.Personal == target.Personal {
+		if t.TeamID == target.TeamID && t.OrganizationID == target.OrganizationID && t.AuthURL == target.AuthURL {
 			return t.EnrollmentID, t.Epoch, true
 		}
 	}

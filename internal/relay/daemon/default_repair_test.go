@@ -189,3 +189,56 @@ func TestRepairDefaultsRepairsAnEmptyStateWithoutAnyEnrollment(t *testing.T) {
 		t.Fatal("an empty person-lane state was never repaired")
 	}
 }
+
+func TestRepairDefaultsCorrectsADefaultTheReleasedCLIDerivedFromTheWorkspaceType(t *testing.T) {
+	now := time.Now().UTC()
+	marked := activeTeam("e-x", "team-x", personalOrgID, true, now)
+	marked.Policy.Default = false
+	cfg, before, alice := repairRig(t, marked)
+	t.Parallel()
+	changed := make(chan []string, 4)
+	d := Deps{
+		RepairEvery: 50 * time.Millisecond, RepairDiscover: 20 * time.Millisecond,
+		LoadConfig:  func() (*config.Config, error) { return cfg, nil },
+		LiveAccount: func(*config.Config) string { return alice },
+		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) { return fetchedDefault(now), nil },
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go d.RepairDefaults(ctx, func(ids ...string) { changed <- ids })
+	select {
+	case ids := <-changed:
+		st, _, _ := routing.Load(cfg.StateDir, "default")
+		if len(st.Teams) != 2 || st.Teams[0].EnrollmentID != "e-x" || st.Teams[0].Personal || st.Teams[0].Policy.Global() ||
+			!st.Teams[1].Personal || st.Teams[1].TeamID != "team-default" || st.StateID != before.StateID {
+			t.Fatalf("state = %+v, want team-x kept under e-x as an ordinary project and team-default appended as the default", st)
+		}
+		if len(ids) != 2 {
+			t.Fatalf("changed enrollments = %v, want both", ids)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a default the server does not mark as default was never corrected")
+	}
+}
+
+func TestRepairDefaultRecordsADefaultTheServerConfirms(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	unverified := activeTeam("e-def", "team-default", personalOrgID, true, now)
+	unverified.Policy.Default = false
+	cfg, before, alice := repairRig(t, unverified)
+	d := Deps{
+		LiveAccount: func(*config.Config) string { return alice },
+		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) { return fetchedDefault(now), nil },
+	}
+	if id, err := d.RepairDefault(t.Context(), cfg); id != "e-def" || err != nil {
+		t.Fatalf("RepairDefault of a default the server confirms = %q, %v; want it recorded as confirmed", id, err)
+	}
+	st, _, _ := routing.Load(cfg.StateDir, "default")
+	if len(st.Teams) != 1 || st.Teams[0].EnrollmentID != "e-def" || !st.DefaultSettled() || st.ConsentGeneration != before.ConsentGeneration {
+		t.Fatalf("state = %+v, want the same enrollment, now settled, with no consent change", st)
+	}
+	if id, err := d.RepairDefault(t.Context(), cfg); id != "" || err != nil {
+		t.Fatalf("a second RepairDefault = %q, %v; want nothing to do", id, err)
+	}
+}
