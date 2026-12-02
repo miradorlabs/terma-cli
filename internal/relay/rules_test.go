@@ -27,7 +27,7 @@ var (
 		"omp.gen_ai.request.messages", "omp.gen_ai.response.text",
 		"request_text", "response_text", "opencode.error.message",
 		"pi.error.message", "pi.compaction.summary",
-		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script",
+		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script", "scope",
 		"gen_ai.tool.description", "gen_ai.agent.description", "gen_ai.request.stop_sequences",
 		"exception.message", "github.copilot.shutdown_type"}
 	pinnedResourcePromptFields = []string{"process.command_args", "process.command_line"}

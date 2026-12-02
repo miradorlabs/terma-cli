@@ -52,7 +52,7 @@ func TestRelayDaemon(t *testing.T) {
 		run := sb.CodexExec(RouteAPIKey, telemetryPrompt, fixtureCodexArgs(provider.URL)...)
 		awaitTelemetry(t, sb, func(r contractReporter, e telemetryEvidence) {
 			checkCodexTelemetry(r, e, run.ThreadID, sb.ProjectID, false, true)
-			checkOnlyClaimed(r, e, "conversation.id", run.ThreadID, sb.ProjectID)
+			checkOnlyClaimed(r, e, run.ThreadID, sb.ProjectID, "conversation.id", "thread_id")
 		})
 		c := sb.RelayStats()
 		noteRelayStats(t.Name(), c)

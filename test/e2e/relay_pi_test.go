@@ -125,7 +125,7 @@ func TestRelayPi(t *testing.T) {
 				sid := sb.PiSession(b, sb.Repo, "Make the changes. TERMA_PI_PROMPT")
 				e := sb.waitPi(sid)
 				var failures contractFailures
-				checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+				checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 				checkExportRequests(&failures, e, "/v1/logs", "/v1/traces")
 				for _, f := range failures {
 					t.Error(f)

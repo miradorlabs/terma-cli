@@ -230,7 +230,7 @@ func TestRelayOpenCode(t *testing.T) {
 					t.Fatalf("nothing of the opted-in OpenCode session reached upstream: %v", sb.RelayStats())
 				}
 				var failures contractFailures
-				checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+				checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 				checkExportRequests(&failures, e, "/v1/logs", "/v1/traces")
 				for _, f := range failures {
 					t.Error(f)
@@ -543,7 +543,7 @@ func TestOpenCodeTermaOffPath(t *testing.T) {
 			t.Fatalf("a run with no terma on its PATH was not recorded; relay %v", sb.RelayStats())
 		}
 		var failures contractFailures
-		checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+		checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 		for _, f := range failures {
 			t.Error(f)
 		}
