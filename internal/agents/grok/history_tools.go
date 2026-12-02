@@ -13,18 +13,17 @@ import (
 )
 
 type grokTool struct {
-	id, name          string
-	callLine, endLine int64
-	callAt, endAt     int64
-	input, xaiInput   json.RawMessage
-	locations         []string
-	status            string
-	output            json.RawMessage
-	notRun            string
-	inherited, judged bool
-	filePath          string
-	child             string
-	childCallAttrs    map[string]any
+	id, name        string
+	endLine         int64
+	callAt, endAt   int64
+	input, xaiInput json.RawMessage
+	locations       []string
+	status          string
+	output          json.RawMessage
+	notRun          string
+	inherited       bool
+	filePath        string
+	childCallAttrs  map[string]any
 }
 
 var (
@@ -33,14 +32,10 @@ var (
 )
 
 func (r *grokReplay) prep(t *grokTool) {
-	if t.judged {
-		return
-	}
-	t.judged = true
-	t.filePath, t.child, t.childCallAttrs = "", "", nil
+	t.filePath, t.childCallAttrs = "", nil
 	if t.name == toolSpawnSubagent {
 		if attrs, child, err := parseSubagentCall(t.output, r.id, t.id); err == nil {
-			t.child, t.childCallAttrs = child, attrs
+			t.childCallAttrs = attrs
 			r.launched[child] = true
 		}
 	}
@@ -100,11 +95,9 @@ func (r *grokReplay) toolRecords(t *grokTool, model string, native func(int64, i
 		want := map[string]string{toolTaskOutput: "TaskOutput", toolKillTask: "KillTask"}[t.name]
 		for _, ev := range parseSubagentEnds(t.output, want, r.id, r.linkedChild) {
 			child, _ := ev.Attrs[semconv.TermaAgentIDKey].(string)
-			if child == "" || r.ended[child] {
-				continue
+			if child != "" {
+				recs = append(recs, grokRec{event: semconv.TermaSubagentEndEvent, line: t.endLine, sub: 3, at: t.endAt, attrs: r.suppAttrs(ev.Attrs), child: child})
 			}
-			r.ended[child] = true
-			recs = append(recs, grokRec{event: semconv.TermaSubagentEndEvent, line: t.endLine, sub: 3, at: t.endAt, attrs: r.suppAttrs(ev.Attrs)})
 		}
 	}
 	return recs

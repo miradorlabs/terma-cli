@@ -108,7 +108,7 @@ func jsonText(raw json.RawMessage) string {
 }
 
 func (r *grokReplay) finishedRecord(e grokEnd) (grokRec, bool) {
-	if r.ended[e.child] || !r.linkedChild(e.child) {
+	if !r.linkedChild(e.child) {
 		return grokRec{}, false
 	}
 	var status string
@@ -122,11 +122,10 @@ func (r *grokReplay) finishedRecord(e grokEnd) (grokRec, bool) {
 	default:
 		return grokRec{}, false
 	}
-	r.ended[e.child] = true
 	attrs := hookrun.AgentAttrs(map[string]any{}, e.child, "")
 	attrs[semconv.TermaOperationStatusKey] = status
 	if v, _, ok := hookrun.JSONNumber(e.durationMs, true); ok {
 		attrs[semconv.TermaOperationDurationMsKey] = int64(v)
 	}
-	return grokRec{event: semconv.TermaSubagentEndEvent, line: e.line, at: e.at, attrs: r.suppAttrs(attrs)}, true
+	return grokRec{event: semconv.TermaSubagentEndEvent, line: e.line, at: e.at, attrs: r.suppAttrs(attrs), child: e.child}, true
 }

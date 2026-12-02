@@ -75,7 +75,7 @@ func FuzzGrokHistoryParse(f *testing.F) {
 		if (err1 == nil) != (err2 == nil) {
 			t.Fatalf("passes disagree: %v / %v", err1, err2)
 		}
-		if pass2 != pass1 {
+		if err1 == nil && pass2 != pass1 {
 			t.Fatalf("upload sent %d records, planning counted %d", pass2, pass1)
 		}
 	})

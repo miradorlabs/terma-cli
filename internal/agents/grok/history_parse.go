@@ -58,7 +58,6 @@ type grokUpdate struct {
 	ElapsedMs      *int64          `json:"elapsed_ms"`
 	Usage          *grokTurnUsage  `json:"usage"`
 	ChildSessionID string          `json:"child_session_id"`
-	SubagentType   string          `json:"subagent_type"`
 	DurationMs     json.RawMessage `json:"duration_ms"`
 	TokensBefore   *int64          `json:"tokens_before"`
 	TokensAfter    *int64          `json:"tokens_after"`
@@ -274,12 +273,12 @@ func (r *grokReplay) toolUpdate(t *grokTurn, u *grokUpdate, lineNo, at int64, in
 	tool := t.byID[u.ToolCallID]
 	if prev := r.open[u.ToolCallID]; tool == nil && prev != nil {
 		delete(r.open, u.ToolCallID)
-		tool, prev.judged = prev, false
+		tool = prev
 		t.byID[u.ToolCallID] = tool
 		t.tools = append(t.tools, tool)
 	}
 	if tool == nil {
-		tool = &grokTool{id: u.ToolCallID, callLine: lineNo, callAt: at, inherited: inherited}
+		tool = &grokTool{id: u.ToolCallID, callAt: at, inherited: inherited}
 		t.byID[u.ToolCallID] = tool
 		t.tools = append(t.tools, tool)
 	}

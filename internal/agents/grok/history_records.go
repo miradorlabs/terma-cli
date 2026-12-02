@@ -34,6 +34,7 @@ type grokRec struct {
 	sub    int64
 	at     int64
 	attrs  []*commonpb.KeyValue
+	child  string
 }
 
 type grokSink struct {
@@ -192,15 +193,22 @@ func (r *grokReplay) emitTurn(t *grokTurn, done *grokUpdate, lineNo, at int64) e
 		attrs := []*commonpb.KeyValue{grokKV("response_length", int64(len(text))), grokKV("response", hookrun.TruncateBytes(text, grokContentMax))}
 		recs = append(recs, native(cmp.Or(lineNo, t.firstLine), 999, cmp.Or(at, t.userAt), "grok_code.assistant_response", attrs...))
 	}
+	sort.SliceStable(recs, func(i, j int) bool {
+		return recs[i].line < recs[j].line || recs[i].line == recs[j].line && recs[i].sub < recs[j].sub
+	})
+	recs = slices.DeleteFunc(recs, func(rec grokRec) bool {
+		ended := rec.child != "" && r.ended[rec.child]
+		if rec.child != "" {
+			r.ended[rec.child] = true
+		}
+		return ended
+	})
 	if done != nil || len(recs) > 0 {
 		r.turnIdx++
 	}
 	if len(recs) == 0 {
 		return nil
 	}
-	sort.SliceStable(recs, func(i, j int) bool {
-		return recs[i].line < recs[j].line || recs[i].line == recs[j].line && recs[i].sub < recs[j].sub
-	})
 	if err := r.ensureStart(recs[0].at); err != nil {
 		return err
 	}

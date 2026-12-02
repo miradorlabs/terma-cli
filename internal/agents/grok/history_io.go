@@ -50,7 +50,6 @@ type grokSummary struct {
 	CreatedAt       string   `json:"created_at"`
 	UpdatedAt       string   `json:"updated_at"`
 	CurrentModelID  string   `json:"current_model_id"`
-	GitRootDir      string   `json:"git_root_dir"`
 	GitRemotes      []string `json:"git_remotes"`
 	HeadBranch      string   `json:"head_branch"`
 	SessionKind     string   `json:"session_kind"`
@@ -70,7 +69,6 @@ type grokMeta struct {
 	SubagentType    string `json:"subagent_type"`
 	Status          string `json:"status"`
 	StartedAt       string `json:"started_at"`
-	ChildCwd        string `json:"child_cwd"`
 }
 
 func grokSessionsDir() (string, error) {

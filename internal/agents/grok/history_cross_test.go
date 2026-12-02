@@ -136,6 +136,39 @@ func TestGrokHistorySubagents(t *testing.T) {
 	if !strings.Contains(sentText(recs), "PARENT-PROMPT") {
 		t.Error("the parent's prompt did not leave")
 	}
+	if os.Getuid() != 0 {
+		blocked := filepath.Join(g.sessions, "blocked")
+		if err := os.MkdirAll(blocked, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(blocked, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(blocked, 0o755) })
+		start := named(g.mustUpload(sessB), semconv.TermaSessionStartEvent)
+		if len(start) != 1 || start[0].str(semconv.TermaSessionParentIDKey) != sessA {
+			t.Errorf("an unreadable sibling folder broke a child's parent link: %+v", start)
+		}
+	}
+}
+
+func TestGrokHistoryKeepsTheFirstChildEnd(t *testing.T) {
+	g := newGrokRig(t)
+	parent := g.lines(sessA).user("p", 0).
+		tool("call-s", toolSpawnSubagent, map[string]any{"prompt": "go"}, map[string]any{"type": "Text", "text": "Subagent started in background.\nsubagent_id: " + sessB}, "").
+		add(map[string]any{"sessionUpdate": "subagent_finished", "child_session_id": sessB, "status": "completed", "duration_ms": 1456}).
+		tool("call-o", toolTaskOutput, map[string]any{"task_ids": []string{sessB}}, map[string]any{"type": "TaskOutput", "Result": map[string]any{"task_id": sessB, "status": "completed", "exit_code": 0, "duration_secs": 1}}, "").
+		done(prompt1, usage("m", 1, 1, 1))
+	pdir := g.session(g.collected, sessA, nil, parent.out...)
+	g.meta(pdir, sessA, sessB, nil)
+	recs := g.mustUpload(sessA)
+	ends := named(recs, semconv.TermaSubagentEndEvent)
+	if len(ends) != 1 || ends[0].num(semconv.TermaOperationDurationMsKey) != 1456 {
+		t.Errorf("ends = %+v", ends)
+	}
+	if n, _ := g.count(sessA); n != len(recs) {
+		t.Errorf("planning counted %d, upload sent %d", n, len(recs))
+	}
 }
 
 func TestGrokHistoryReviewRegressions(t *testing.T) {
@@ -198,21 +231,5 @@ func TestGrokHistoryReviewRegressions(t *testing.T) {
 	g.session(g.collected, sessC, nil, late.out...)
 	if lateRecs := g.mustUpload(sessC); len(named(lateRecs, "grok_code.tool_result")) != 1 {
 		t.Error("a tool that finished after its turn was lost")
-	}
-
-	if os.Getuid() != 0 {
-		blocked := filepath.Join(g.sessions, "blocked")
-		if err := os.MkdirAll(blocked, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		files := g.discover()
-		if err := os.Chmod(blocked, 0); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = os.Chmod(blocked, 0o755) })
-		f := files[sessA]
-		if err := (Agent{}).ReadHistory(context.Background(), f, agents.HistoryReadOptions{}, func(agents.HistorySegment) error { return nil }); err != nil {
-			t.Errorf("an unreadable sibling folder blocked a session: %v", err)
-		}
 	}
 }
