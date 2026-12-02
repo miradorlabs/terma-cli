@@ -20,6 +20,9 @@ var pinnedMetricSafeKeys = map[string][]string{
 	"codex.tools.registered":                 {"exposure", "tool_mode"},
 	"codex.tool.call":                        {"shell_snapshot_mode"},
 	"codex.tool.call.duration_ms":            {"shell_snapshot_mode"},
+	"codex.exec_command.calls":               {"shell_snapshot_mode"},
+	"codex.exec_command.duration_total_ms":   {"shell_snapshot_mode"},
+	"codex.responses.reasoning_replay":       {"report"},
 }
 
 func TestComposedMetricSafeKeysArePinned(t *testing.T) {

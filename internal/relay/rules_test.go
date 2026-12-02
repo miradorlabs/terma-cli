@@ -28,7 +28,7 @@ var (
 		"omp.gen_ai.request.messages", "omp.gen_ai.response.text",
 		"request_text", "response_text",
 		// Free text that may restate what was said, and keys too generic to vouch for.
-		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script",
+		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script", "scope",
 		"gen_ai.tool.description", "gen_ai.agent.description", "gen_ai.request.stop_sequences"}
 	pinnedResourcePromptFields = []string{"process.command_args", "process.command_line"}
 	pinnedPromptBodyEvents     = []string{"opencode.user_prompt", "opencode.session.created", "pi.user_prompt", "omp.user_prompt", "hermes.user_prompt", "hermes.assistant_response", "dsh.user_prompt", "dsh.assistant_response"}
