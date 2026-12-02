@@ -22467,7 +22467,7 @@
         "read": true
       },
       "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": {
-        "description": "Set the percentage (1-100) of the auto-compact window at which auto-compaction triggers. Use lower values like `50` to compact earlier; the variable can't raise the threshold, so values above the default percentage are ignored. It applies only in sessions that compact before the model's context limit. Applies to both main conversations and subagents",
+        "description": "Set the percentage (1-100) of the auto-compact window at which auto-compaction triggers. Lower values compact earlier in that window, and higher ones stop at its default threshold. It applies only in sessions that compact before the model's context limit. On native 1M models outside cloud sessions, it makes the default window 1M. Applies to both main conversations and subagents",
         "read": true
       },
       "CLAUDE_AUTO_BACKGROUND_TASKS": {
@@ -22806,6 +22806,10 @@
         "description": "Set to `1` to turn off the automatic model switch when a safety classifier flags a request, the behavior the `switchModelsOnFlag` setting controls",
         "read": true
       },
+      "CLAUDE_CODE_DISABLE_REPLAYED_THINKING_PROBE": {
+        "description": "Except on a direct connection to the Claude API, Claude Code can retry a request twice after a `400` or `422` that it doesn't recognize. The first retry is unchanged, and the second omits the thinking blocks from earlier turns. Set to `1` to turn off both retries. Requires Claude Code v2.1.334 or later",
+        "read": true
+      },
       "CLAUDE_CODE_DISABLE_RESPONSE_COMPRESSION": {
         "description": "Set to `1` to request uncompressed model responses if your proxy leaves compressed ones unfinished. Not recommended for self-hosted runners or Remote Control. Ignored in project and local settings. Requires Claude Code v2.1.331 or later",
         "read": true
@@ -22823,7 +22827,7 @@
         "read": true
       },
       "CLAUDE_CODE_DISABLE_SUBSTITUTION_RM_PROMPT": {
-        "description": "Set to `1` to turn off the critical-path check for a recursive `rm` whose target is entirely the output of a command substitution, such as `rm -rf \"$(pwd)\"`. The other critical-path checks keep running. Set it in the environment that launches Claude Code, since Claude Code ignores a copy delivered through a settings `env` block. Requires Claude Code v2.1.281 or later",
+        "description": "Set to `1` to turn off the critical-path check for a recursive `rm` whose target is entirely the output of a command substitution, such as `rm -rf \"$(cat target.txt)\"`. The other critical-path checks keep running. Set it in the environment that launches Claude Code, since Claude Code ignores a copy delivered through a settings `env` block. Requires Claude Code v2.1.281 or later",
         "read": true
       },
       "CLAUDE_CODE_DISABLE_TERMINAL_TITLE": {
@@ -23271,7 +23275,7 @@
         "read": true
       },
       "CLAUDE_CODE_SAFE_MODE": {
-        "description": "Set to `1` to start in safe mode: CLAUDE.md, skills, plugins, hooks, MCP servers, custom commands and agents, output styles, workflows, custom themes, custom keybindings, status line and file-suggestion commands, LSP servers, and auto memory do not load, for troubleshooting a broken configuration. Managed settings policy still applies, including policy-configured hooks, status line, and file-suggestion commands; managed plugins, managed skills, managed CLAUDE.md, and policy-configured MCP servers do not. Equivalent to passing `--safe-mode`. Directly spawned child processes inherit the variable",
+        "description": "Set to `1` to start in safe mode and troubleshoot a broken configuration. With `--bg`, pass `--safe-mode` instead. Some managed configuration stays on",
         "read": true
       },
       "CLAUDE_CODE_SCRIPT_CAPS": {
@@ -23439,7 +23443,7 @@
         "read": true
       },
       "CLAUDE_CODE_USER_DIALOG_TIMEOUT_MS": {
-        "description": "Deadline in milliseconds for the dialogs that `dialogExpiry` covers. Overrides that setting. For held cross-session messages, see Control inbound messages and non-interactive sessions. `0` or a negative value disables the deadline. Ignored in project and local settings",
+        "description": "Deadline in milliseconds for the dialogs that `dialogExpiry` covers. Overrides that setting. `0` or a negative value disables the deadline. Ignored in project and local settings",
         "read": true
       },
       "CLAUDE_CODE_USE_ANTHROPIC_AWS": {
@@ -23563,7 +23567,7 @@
         "read": true
       },
       "DISABLE_AUTO_COMPACT": {
-        "description": "Set to `1` to disable automatic compaction when approaching the context limit, along with idle compaction. The manual `/compact` command remains available. Use when you want explicit control over when compaction occurs. Overrides the `autoCompactEnabled` setting",
+        "description": "Set to `1` to disable automatic compaction, along with idle compaction. The manual `/compact` command remains available. Use when you want explicit control over when compaction occurs. Overrides the `autoCompactEnabled` setting",
         "read": true
       },
       "DISABLE_COMPACT": {
@@ -23919,7 +23923,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-01T21:52:44.936468617Z",
+    "fetched_at": "2026-12-02T01:43:58.634765223Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",
@@ -24106,7 +24110,7 @@
       },
       "autoCompactEnabled": {
         "default": "`true`",
-        "description": "Have Claude Code compact the conversation automatically when context approaches the limit. Appears in `/config` as **Auto-compact**, and toggling it there writes this key to your user settings.",
+        "description": "Have Claude Code compact the conversation automatically when context approaches the auto-compact window. Appears in `/config` as **Auto-compact**, and toggling it there writes this key to your user settings.",
         "read": true,
         "scope": "Any file",
         "topic": "Memory and context",
@@ -26357,7 +26361,6 @@
       "CLAUDE_CODE_DISABLE_REDIRECT_CHECK",
       "CLAUDE_CODE_DISABLE_REDIRECT_DENY_RECHECK",
       "CLAUDE_CODE_DISABLE_REFUSAL_RETRY",
-      "CLAUDE_CODE_DISABLE_REPLAYED_THINKING_PROBE",
       "CLAUDE_CODE_DISABLE_RESUME_LOAD_GOODBYE_SKIP",
       "CLAUDE_CODE_DISABLE_SELF_NAMED_CERT_DROP",
       "CLAUDE_CODE_DISABLE_STARTUP_WORK_GATE",

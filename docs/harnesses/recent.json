@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T21:52:44.936468617Z",
+  "generated_at": "2026-12-02T01:43:58.634765223Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1123.91003",
+      "released_at": "2026-12-02T01:08:26Z",
+      "captured_at": "2026-12-02T01:43:58.634765223Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1120.50957",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-02T01:43:58.634765223Z",
+      "attempts": 1
+    },
     {
       "harness": "claude-desktop",
       "name": "Claude Desktop (Code)",
@@ -6206,38 +6232,6 @@
         "No longer sends identifier header:authorization",
         "Behaviour: subagents system 3 text changed",
         "Behaviour: subagents system 4 text changed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.238",
-      "released_at": "2026-08-20T18:01:54.712Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.237",
-      "changes": 15,
-      "categories": {
-        "cli": 3,
-        "config": 10,
-        "hooks": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 15,
-        "notable": 0
-      },
-      "undocumented": 13,
-      "highlights": [
-        "SessionEnd hook environment variable CLAUDE_CODE_MESSAGING_SOCKET added",
-        "SessionEnd hook environment variable CLAUDE_CODE_MESSAGING_TOKEN added",
-        "Description of `claude mcp get` changed"
       ],
       "signing": "valid"
     }
