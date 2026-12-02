@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,13 +20,15 @@ import (
 // Builds come from npm. It has no local provider fixture: these scenarios run against
 // GitHub's service with COPILOT_GITHUB_TOKEN, and are not run without it.
 
+const copilotPackage = "@github/copilot"
+
 // CopilotBinaries resolves the Copilot CLI builds to test (TERMA_E2E_COPILOT_VERSIONS,
 // the same spec as the others'). The default leaves out "installed": VS Code puts a
 // `copilot` on PATH that only offers to install the CLI.
 func CopilotBinaries(t *testing.T) []Binary {
 	t.Helper()
 	spec := cmp.Or(os.Getenv("TERMA_E2E_COPILOT_VERSIONS"), "last1")
-	return resolve(t, "copilot", spec, func() ([]string, error) { return npmReleases("@github/copilot") }, ensureCopilot)
+	return resolve(t, "copilot", spec, func() ([]string, error) { return npmReleases(copilotPackage) }, ensureNpmBuild("copilot", copilotPackage, "copilot"))
 }
 
 func forEachCopilot(t *testing.T, run func(t *testing.T, b Binary)) {
@@ -45,22 +46,6 @@ func forEachCopilot(t *testing.T, run func(t *testing.T, b Binary)) {
 	for _, b := range builds {
 		t.Run(b.Label(), func(t *testing.T) { scenarioOf(t, b.Harness); run(t, b) })
 	}
-}
-
-// ensureCopilot installs one Copilot CLI release under the versions directory.
-func ensureCopilot(version string) (string, error) {
-	dir := filepath.Join(versionsDir(), "copilot", version)
-	bin := filepath.Join(dir, "node_modules", ".bin", "copilot")
-	if _, err := os.Stat(bin); err == nil {
-		return abs(bin), nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "npm", "install", "--silent", "--no-audit", "--no-fund", "--prefix", dir, "@github/copilot@"+version)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("npm install @github/copilot@%s: %v\n%s", version, err, out)
-	}
-	return abs(bin), nil
 }
 
 // UseCopilot makes b the `copilot` on the sandbox's PATH, signed in by the token, with

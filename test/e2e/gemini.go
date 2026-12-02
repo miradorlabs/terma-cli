@@ -20,11 +20,13 @@ import (
 // Builds come from npm; the fake model speaks the Gemini API
 // (models/{m}:streamGenerateContent?alt=sse) at GOOGLE_GEMINI_BASE_URL.
 
+const geminiPackage = "@google/gemini-cli"
+
 // GeminiBinaries resolves the Gemini CLI builds to test (TERMA_E2E_GEMINI_VERSIONS,
 // the same spec as the others').
 func GeminiBinaries(t *testing.T) []Binary {
 	t.Helper()
-	return resolve(t, "gemini", os.Getenv("TERMA_E2E_GEMINI_VERSIONS"), func() ([]string, error) { return npmReleases("@google/gemini-cli") }, ensureGemini)
+	return resolve(t, "gemini", os.Getenv("TERMA_E2E_GEMINI_VERSIONS"), func() ([]string, error) { return npmReleases(geminiPackage) }, ensureNpmBuild("gemini", geminiPackage, "gemini"))
 }
 
 func forEachGemini(t *testing.T, run func(t *testing.T, b Binary)) {
@@ -39,22 +41,6 @@ func forEachGemini(t *testing.T, run func(t *testing.T, b Binary)) {
 	for _, b := range builds {
 		t.Run(b.Label(), func(t *testing.T) { scenarioOf(t, b.Harness); run(t, b) })
 	}
-}
-
-// ensureGemini installs one Gemini CLI release under the versions directory.
-func ensureGemini(version string) (string, error) {
-	dir := filepath.Join(versionsDir(), "gemini", version)
-	bin := filepath.Join(dir, "node_modules", ".bin", "gemini")
-	if _, err := os.Stat(bin); err == nil {
-		return abs(bin), nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "npm", "install", "--silent", "--no-audit", "--no-fund", "--prefix", dir, "@google/gemini-cli@"+version)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("npm install @google/gemini-cli@%s: %v\n%s", version, err, out)
-	}
-	return abs(bin), nil
 }
 
 // UseGemini sets the sandbox's Gemini up against a fake Gemini API: its API-key login,
