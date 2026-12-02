@@ -47,7 +47,8 @@ on it; interactive commands also check, hourly. Never inside agent hooks, script
 The relay upgrades a Homebrew installation through Homebrew, and a global npm installation
 in place, as the install script's, replacing the package's binary; the next command you run
 says what it installed. Use --auto off for notices only, and --auto on to go back to
-automatic updates. A project's npm dependency, and Windows, receive notices only.
+automatic updates. A project's npm dependency, a Nix installation, and Windows, receive
+notices only; update a Nix installation through your Nix configuration.
 
 Updates compare the installed release version with the latest published release.
 Source builds are not updated automatically; use --force to switch one to the latest
@@ -65,7 +66,7 @@ release.`,
 						return err
 					}
 					if automatic == "on" {
-						fmt.Fprintln(out, "Automatic updates enabled: terma installs each new release in the background, through Homebrew when Homebrew installed it, and in place otherwise, a global npm package's binary included. A project's npm dependency and Windows receive notices only; unversioned development builds are skipped.")
+						fmt.Fprintln(out, "Automatic updates enabled: terma installs each new release in the background, through Homebrew when Homebrew installed it, and in place otherwise, a global npm package's binary included. A project's npm dependency, a Nix installation, and Windows receive notices only; unversioned development builds are skipped.")
 					} else {
 						fmt.Fprintln(out, "Automatic updates disabled; update notices remain enabled.")
 					}
@@ -113,6 +114,8 @@ func updatesSummary(install selfupdate.Install, auto bool) string {
 		return "never for a development build: `terma update --force` installs the latest release"
 	case unsupported && install.CanUpdate() && m.Name != "":
 		return "through " + m.Name + ", run by a user who may write where it installed terma: `" + m.Command + "`"
+	case unsupported && m.Name != "" && m.Command == "":
+		return "through " + m.Name + " (update through your " + m.Name + " configuration)"
 	case unsupported && m.Name != "":
 		return "through " + m.Name + ": `" + m.Command + "`"
 	case unsupported && install.CanUpdate():
@@ -211,6 +214,9 @@ func (app *App) runUpdate(ctx context.Context, client *selfupdate.Client, dir, e
 func (app *App) upgradeManaged(ctx context.Context, m selfupdate.Manager, current, latest string, out io.Writer) error {
 	if m.Project != "" {
 		return fmt.Errorf("this terma is a dependency of the project in %s; run `%s` there", m.Project, m.Command)
+	}
+	if len(m.Argv) == 0 && m.Command == "" {
+		return fmt.Errorf("this installation is managed by %s; update it through your %s configuration", m.Name, m.Name)
 	}
 	if len(m.Argv) == 0 {
 		return fmt.Errorf("this installation is managed by %s; run `%s`", m.Name, m.Command)

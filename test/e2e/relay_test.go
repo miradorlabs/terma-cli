@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -231,6 +232,7 @@ func TestRelayClaude(t *testing.T) {
 				t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
 				sb := New(t, Isolated, WithClaude(b))
 				sb.UseRelay(RelayOptions{Start: true, Content: content})
+				checkClaudeRelayHelper(t, sb)
 				var calls atomic.Int32
 				provider := httptest.NewServer(claudeTelemetryProvider(&calls))
 				defer provider.Close()
@@ -255,6 +257,31 @@ func TestRelayClaude(t *testing.T) {
 			})
 		}
 	})
+}
+
+func checkClaudeRelayHelper(t *testing.T, sb *Sandbox) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(sb.ClaudeConfig, "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings struct {
+		Env               map[string]string `json:"env"`
+		OtelHeadersHelper string            `json:"otelHeadersHelper"`
+	}
+	if err := json.Unmarshal(data, &settings); err != nil {
+		t.Fatal(err)
+	}
+	_, inline := settings.Env["OTEL_EXPORTER_OTLP_HEADERS"]
+	if runtime.GOOS == "windows" {
+		if !inline || settings.OtelHeadersHelper != "" {
+			t.Fatalf("Windows Claude is not on the inline relay header:\n%s", data)
+		}
+		return
+	}
+	if inline || !strings.HasSuffix(settings.OtelHeadersHelper, " relay auth-header --json || echo '{}'") {
+		t.Fatalf("Claude does not authenticate to the relay through terma's helper:\n%s", data)
+	}
 }
 
 func checkWorkingTree(t contractReporter, e telemetryEvidence, key, sid, repo string, content bool) {

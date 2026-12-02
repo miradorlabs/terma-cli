@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -11,8 +12,17 @@ import (
 )
 
 type exporter struct {
-	root string
-	dir  string
+	root          string
+	dir           string
+	helperCommand string
+	goos          string
+}
+
+func (c exporter) targetGOOS() string {
+	if c.goos != "" {
+		return c.goos
+	}
+	return runtime.GOOS
 }
 
 const claudeProjectSettings = ".claude/settings.json"
@@ -20,7 +30,7 @@ const claudeProjectSettings = ".claude/settings.json"
 const claudeProjectLocalSettings = ".claude/settings.local.json"
 
 func (c exporter) Local(root string) (harness.Harness, bool) {
-	return exporter{root: root, dir: c.dir}, true
+	return exporter{root: root, dir: c.dir, goos: c.goos}, true
 }
 
 const (
@@ -176,7 +186,7 @@ func (c exporter) Status() (harness.Status, error) {
 		}
 	}
 
-	status.Conflicts = claudeConflicts(c.dir, s.env, s.root, harness.Exporter{
+	status.Conflicts = claudeConflicts(c.dir, c.targetGOOS(), s.env, s.root, harness.Exporter{
 		Endpoint: status.Endpoint,
 		Signals:  status.Signals,
 	}, c.layer())

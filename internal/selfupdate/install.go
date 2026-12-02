@@ -32,6 +32,8 @@ func InstallOn(exe, version, goos string) Install {
 	case exe == "":
 	case !managed:
 		i.Method, i.writes = semconv.TermaInstallMethodScript, inPlace(exe)
+	case m.Name == "Nix":
+		i.Method, i.Manager = semconv.TermaInstallMethodNix, m
 	case m.Name == "Homebrew":
 		i.Method, i.Manager, i.writes = semconv.TermaInstallMethodHomebrew, m, m.writes
 	case m.Project != "":

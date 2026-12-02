@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 type Manager struct {
@@ -22,8 +24,16 @@ func ManagedBy(exe string) (Manager, bool) {
 }
 
 func managedBy(exe, goos string) (Manager, bool) {
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
+	resolved := exe
+	if r, err := filepath.EvalSymlinks(exe); err == nil {
+		resolved = r
+	}
+	return managedByResolved(exe, resolved, goos)
+}
+
+func managedByResolved(original, exe, goos string) (Manager, bool) {
+	if procinfo.IsNixStorePathFor(goos, exe) {
+		return Manager{Name: "Nix", Terma: original}, true
 	}
 	path := filepath.ToSlash(exe)
 	for _, kind := range []struct{ dir, cask string }{{"/Caskroom/terma/", "--cask"}, {"/Cellar/terma/", ""}} {

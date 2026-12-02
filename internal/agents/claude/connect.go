@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -9,10 +10,16 @@ import (
 )
 
 func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
+	if e.HelperPath != "" && c.helperCommand != "" {
+		return errors.New("an OTLP headers helper file and command are both set")
+	}
 	env := c.render(e)
 	settings := map[string]string{}
 	if e.HelperPath != "" {
 		settings[claudeOtelHeadersHelper] = e.HelperPath
+	}
+	if c.helperCommand != "" {
+		settings[claudeOtelHeadersHelper] = c.helperCommand
 	}
 
 	path, err := c.ConfigPath()
@@ -31,7 +38,7 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 	cleared := map[string]string{}
 	clearedSettings := map[string]string{}
 	if clearConflicts {
-		for _, conflict := range claudeConflicts(c.dir, s.env, s.root, e, c.layer()) {
+		for _, conflict := range claudeConflicts(c.dir, c.targetGOOS(), s.env, s.root, e, c.layer()) {
 			if !conflict.Clearable {
 				continue
 			}
@@ -73,6 +80,9 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 				}
 			}
 		}
+		if key == harness.EnvOTLPHeaders && c.helperCommand != "" && restore == "Authorization=Bearer "+e.APIKey {
+			restore = ""
+		}
 		if restore != "" {
 			cleared[key] = restore
 		}
@@ -81,6 +91,12 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 
 	j := harness.NewJournal(c.Name(), path, s.env, env, cleared, clearedSettings, previousJournal)
 	j.ProjectID = e.ProjectID
+	for _, key := range c.managedKeys() {
+		if _, rendered := env[key]; !rendered {
+			delete(j.Installed, key)
+			delete(j.Previous, key)
+		}
+	}
 	for key, value := range settings {
 		j.InstalledSettings[key] = value
 		current := stringSetting(s.root, key)
@@ -90,7 +106,7 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 				continue
 			}
 		}
-		if current != "" {
+		if current != "" && !isOwnRelayHelperSyntax(current) && !harness.IsOwnHelper(c.dir, current) {
 			current := current
 			j.PreviousSettings[key] = &current
 		} else {
@@ -169,7 +185,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 					return result, err
 				}
 			}
-			if prior := j.PreviousSettings[key]; prior != nil {
+			if prior := j.PreviousSettings[key]; prior != nil && (key != claudeOtelHeadersHelper || !isOwnRelayHelperSyntax(*prior)) {
 				encoded, err := hookmgr.MarshalJSON(*prior, "", "")
 				if err != nil {
 					return result, err
@@ -182,6 +198,9 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 			}
 		}
 		for key, value := range j.ClearedSettings {
+			if key == claudeOtelHeadersHelper && isOwnRelayHelperSyntax(value) {
+				continue
+			}
 			if _, taken := s.root[key]; taken {
 				result.Skipped = append(result.Skipped, key)
 				remaining.ClearedSettings[key] = value
@@ -206,6 +225,7 @@ func (c exporter) Disconnect() (harness.DisconnectResult, error) {
 	}
 
 	slices.Sort(result.Skipped)
+	result.Skipped = slices.Compact(result.Skipped)
 	defer harness.PruneJournals(c.dir)
 	if result.Removed > 0 || result.Restored > 0 {
 		if err := s.save(false); err != nil {

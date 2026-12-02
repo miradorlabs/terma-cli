@@ -182,7 +182,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		}
 	}
 
-	rep.Checks = []Check{BinaryCheck(env.Exe, env.BinDirs), unlessCaptureOff(pol, export), {Key: KeyBackend, Status: Skip}}
+	rep.Checks = []Check{BinaryCheck(env.Exe, env.HookExecutable, env.BinDirs), unlessCaptureOff(pol, export), {Key: KeyBackend, Status: Skip}}
 	if !authOK {
 		rep.Checks = append(rep.Checks, Check{Status: Fail, Fix: p.signInFix()})
 	}

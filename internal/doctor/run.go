@@ -144,7 +144,7 @@ func Run(ctx context.Context, env Env, progress Progress) Report {
 	}
 
 	timed(KeyBinary, "terma on PATH", func() Check {
-		return BinaryCheck(env.Exe, env.BinDirs)
+		return BinaryCheck(env.Exe, env.HookExecutable, env.BinDirs)
 	})
 
 	if env.ConfigErr != nil {

@@ -15,13 +15,13 @@ func (c exporter) ConflictsWith(e harness.Exporter) ([]harness.Conflict, error) 
 	if err != nil {
 		return nil, err
 	}
-	return claudeConflicts(c.dir, s.env, s.root, e, c.layer()), nil
+	return claudeConflicts(c.dir, c.targetGOOS(), s.env, s.root, e, c.layer()), nil
 }
 
-func claudeConflicts(dir string, env map[string]string, root map[string]json.RawMessage, e harness.Exporter, l claudeLayer) []harness.Conflict {
+func claudeConflicts(dir, goos string, env map[string]string, root map[string]json.RawMessage, e harness.Exporter, l claudeLayer) []harness.Conflict {
 	var out []harness.Conflict
 
-	if helper := stringSetting(root, claudeOtelHeadersHelper); helper != "" && !harness.IsOwnHelper(dir, helper) {
+	if helper := stringSetting(root, claudeOtelHeadersHelper); helper != "" && !harness.IsOwnHelper(dir, helper) && !isOwnRelayHelperFor(goos, helper) {
 		out = append(out, harness.Conflict{
 			Key:        claudeOtelHeadersHelper,
 			Value:      helper,

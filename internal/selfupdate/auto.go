@@ -73,7 +73,7 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 	}
 	if !p.Auto || c.Binary == nil || cache.Unbuilt || !Newer(current, cache.Latest) || !c.installs(install) ||
 		cache.held(cache.Latest, c.Version, time.Now()) || Soaking(current, cache.Latest, cache.Published, time.Now()) {
-		return Outcome{Notice: notice(cache, current)}
+		return Outcome{Notice: notice(cache, current, install.Method)}
 	}
 	managed := install.throughHomebrew()
 	timeout := installTimeout
@@ -85,7 +85,7 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 	if rel == nil {
 		switch {
 		case cache.Failed:
-			return Outcome{Notice: notice(cache, current)}
+			return Outcome{Notice: notice(cache, current, install.Method)}
 		case managed:
 			rel = &Release{TagName: "v" + cache.Latest, PublishedAt: cache.Published}
 		default:
@@ -101,10 +101,10 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 	}
 	if cache.Unbuilt || !Newer(current, rel.TagName) || Soaking(current, rel.Version(), rel.PublishedAt, time.Now()) {
 		SaveCache(stateDir, cache)
-		return Outcome{Notice: notice(cache, current)}
+		return Outcome{Notice: notice(cache, current, install.Method)}
 	}
 	if ctx.Err() != nil {
-		return Outcome{Notice: notice(cache, current)}
+		return Outcome{Notice: notice(cache, current, install.Method)}
 	}
 	target := rel.Version()
 	cache.begin(target, c.Version, time.Now())

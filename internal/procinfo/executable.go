@@ -3,9 +3,24 @@ package procinfo
 import (
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
+
+func IsNixStorePath(p string) bool {
+	return IsNixStorePathFor(runtime.GOOS, p)
+}
+
+func IsNixStorePathFor(goos, p string) bool {
+	if goos == "windows" || p == "" {
+		return false
+	}
+	clean := path.Clean(filepath.ToSlash(p))
+	rest, ok := strings.CutPrefix(clean, "/nix/store/")
+	return ok && rest != "" && !strings.HasPrefix(rest, "/")
+}
 
 func AbsExecutable() (string, error) {
 	exe, err := os.Executable()
