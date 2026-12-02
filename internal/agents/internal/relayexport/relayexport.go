@@ -17,6 +17,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/harness"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -76,10 +77,11 @@ func WithTemplateLock(path string, fn func() error) error {
 
 func WriteOwn(path string, data []byte, perm fs.FileMode) error {
 	return WithTemplateLock(path, func() error {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		writePath, _, err := config.ResolveWritePath(path)
+		if err != nil {
 			return err
 		}
-		return config.WriteFileAtomic(path, data, perm)
+		return config.WriteExternalFile(path, writePath, data, perm)
 	})
 }
 
@@ -93,11 +95,25 @@ func RemoveOwn(path string, lockPaths ...string) (agents.RelayResult, error) {
 	}
 	var removed bool
 	err := WithTemplateLock(lockKey, func() error {
-		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
+		if err != nil {
+			return config.WrapReadOnly(path, err)
+		}
+		if !info.IsDir() {
+			if err := config.RemoveExternalFile(path); err != nil {
+				return err
+			}
+			removed = true
+			return nil
+		}
+		if procinfo.WriteDenied(path) || procinfo.WriteDenied(filepath.Dir(path)) {
+			return &config.ReadOnlyError{Path: path, Err: fs.ErrPermission}
+		}
 		if err := os.RemoveAll(path); err != nil {
-			return err
+			return config.WrapReadOnly(path, err)
 		}
 		removed = true
 		return nil
@@ -129,7 +145,11 @@ func RefreshTemplate(path string, render func(existing []byte) ([]byte, bool, er
 		if err != nil || !ok || bytes.Equal(next, data) {
 			return err
 		}
-		if err := config.WriteFileAtomic(path, next, info.Mode().Perm()); err != nil {
+		writePath, _, err := config.ResolveWritePath(path)
+		if err != nil {
+			return err
+		}
+		if err := config.WriteExternalFile(path, writePath, next, info.Mode().Perm()); err != nil {
 			return err
 		}
 		changed = true

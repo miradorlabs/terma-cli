@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -68,16 +67,31 @@ func LauncherInstalled(name string) bool {
 	if !ok || len(rc.Paths) == 0 {
 		return false
 	}
-	for _, path := range rc.Paths {
+	for i, path := range rc.Paths {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return false
 		}
-		if _, _, found := cutLauncher(string(data), name); !found {
+		if _, _, found := cutLauncher(string(data), name); !found && (i == 0 || rc.Shell != "bash" || !sourcesBashrc(data)) {
 			return false
 		}
 	}
 	return true
+}
+
+var bashrcSource = regexp.MustCompile(`(?m)^(?:[ \t]*if[ \t]+\[\[?[ \t]+-[efrs][ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]+\]\]?[ \t]*;[ \t]*then[ \t]+|[ \t]*\[\[?[ \t]+-[efrs][ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]+\]\]?[ \t]*&&[ \t]*)?(?:\.|source)[ \t]+["']?(?:~|\$HOME|\$\{HOME\})/\.bashrc["']?[ \t]*(?:;.*)?$`)
+
+func sourcesBashrc(data []byte) bool {
+	return bashrcSource.Match(data)
+}
+
+func loginSourcesBashrc(path, name string) bool {
+	data, err := os.ReadFile(path)
+	if err != nil || !sourcesBashrc(data) {
+		return false
+	}
+	_, _, found := cutLauncher(string(data), name)
+	return !found
 }
 
 func editLaunchers(name string, install bool) ([]string, error) {
@@ -89,16 +103,24 @@ func editLaunchers(name string, install bool) ([]string, error) {
 		return nil, ErrNoShell
 	}
 	var changed []string
-	for _, path := range rc.Paths {
+	var roErrs []error
+	for i, path := range rc.Paths {
+		if install && i > 0 && rc.Shell == "bash" && len(roErrs) == 0 && loginSourcesBashrc(path, name) {
+			continue
+		}
 		did, err := editLauncher(path, name, rc.LauncherBlock(name), install)
+		if _, ok := config.ReadOnlyErrors(err); ok {
+			roErrs = append(roErrs, err)
+			continue
+		}
 		if err != nil {
-			return changed, err
+			return changed, errors.Join(append(roErrs, err)...)
 		}
 		if did {
 			changed = append(changed, path)
 		}
 	}
-	return changed, nil
+	return changed, errors.Join(roErrs...)
 }
 
 func editLauncher(path, name, block string, install bool) (bool, error) {
@@ -146,10 +168,10 @@ func editLauncher(path, name, block string, install bool) (bool, error) {
 	if after == before {
 		return false, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(writePath), 0o755); err != nil {
+	if err := config.WriteExternalFile(path, writePath, []byte(after), mode); err != nil {
 		return false, err
 	}
-	return true, config.WriteFileAtomic(writePath, []byte(after), mode)
+	return true, nil
 }
 
 func cutLauncher(text, name string) (head, tail string, found bool) {

@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -125,13 +124,7 @@ func (f *envFile) apply(changes map[string]*string) error {
 
 func (f *envFile) save(mode *fs.FileMode) error {
 	if strings.TrimSpace(strings.Join(f.lines, "")) == "" && !f.symlinked && mode == nil {
-		if err := os.Remove(f.writePath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(f.writePath), 0o700); err != nil {
-		return err
+		return config.RemoveExternalFile(f.path)
 	}
 	text := strings.Join(f.lines, "\n")
 	if text != "" {
@@ -141,7 +134,7 @@ func (f *envFile) save(mode *fs.FileMode) error {
 	if mode != nil {
 		perm = *mode
 	}
-	return config.WriteFileAtomic(f.writePath, []byte(text), perm)
+	return config.WriteExternalFile(f.path, f.writePath, []byte(text), perm)
 }
 
 func envLine(key, value string) string {

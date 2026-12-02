@@ -110,7 +110,8 @@ func ApplyThroughLinks(root string, p Plan) error {
 
 func apply(root string, p Plan, throughLinks bool) error {
 	for _, c := range p.Changes {
-		path := filepath.Join(root, filepath.FromSlash(c.Path))
+		origPath := filepath.Join(root, filepath.FromSlash(c.Path))
+		path := origPath
 		if throughLinks {
 			resolved, linked, err := config.ResolveWritePath(path)
 			if err != nil {
@@ -122,14 +123,11 @@ func apply(root string, p Plan, throughLinks bool) error {
 			}
 		}
 		if c.After == nil {
-			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := config.RemoveExternalFile(origPath); err != nil {
 				return err
 			}
 			removeEmptyParents(root, filepath.Dir(path))
 			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return err
 		}
 		mode := c.Mode
 		if mode == 0 {
@@ -138,7 +136,7 @@ func apply(root string, p Plan, throughLinks bool) error {
 				mode = info.Mode().Perm()
 			}
 		}
-		if err := config.WriteFileAtomic(path, c.After, mode); err != nil {
+		if err := config.WriteExternalFile(origPath, path, c.After, mode); err != nil {
 			return err
 		}
 	}

@@ -51,12 +51,13 @@ func (u UserHooked) PlanUserHooks(dir string, command func(string) string, insta
 
 type Refreshing struct {
 	Agent
-	Path string
-	Err  error
+	Path    string
+	Err     error
+	Changed bool
 }
 
 func (r Refreshing) RefreshMachine() (string, bool, error) {
-	return r.Path, r.Path != "" && r.Err == nil, r.Err
+	return r.Path, r.Path != "" && (r.Err == nil || r.Changed), r.Err
 }
 
 var (

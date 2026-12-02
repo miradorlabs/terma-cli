@@ -13,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
@@ -29,21 +30,27 @@ func (a Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agen
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
-	ext, err := writeExtension(filepath.Join(dir, extensionPath), cfg.HookCommand, cfg.Endpoint)
-	if err != nil {
+	var ro readOnlySet
+	ext, extErr := writeExtension(filepath.Join(dir, extensionPath), cfg.HookCommand, cfg.Endpoint)
+	if err := ro.keep(extErr); err != nil {
 		return agents.RelayResult{}, err
 	}
-	result, err := relayexport.Native(a.Harness(), cfg)
-	if err != nil {
+	result, nativeErr := relayexport.Native(a.Harness(), cfg)
+	if err := ro.keep(nativeErr); err != nil {
 		return result, err
 	}
-	if path, err := a.Harness().ConfigPath(); err == nil {
+	if path, err := a.Harness().ConfigPath(); err == nil && nativeErr == nil {
 		result.Paths = append(result.Paths, path)
 	}
-	result.Paths = append(result.Paths, ext)
+	if extErr == nil {
+		result.Paths = append(result.Paths, ext)
+	}
 	removed, err := removeOwn(dir, legacyPaths)
 	result.Paths = append(result.Paths, removed...)
-	return result, err
+	if err := ro.keep(err); err != nil {
+		return result, err
+	}
+	return result, ro.err()
 }
 
 func (a Agent) UnconfigureRelay(context.Context, string) (agents.RelayResult, error) {
@@ -51,14 +58,30 @@ func (a Agent) UnconfigureRelay(context.Context, string) (agents.RelayResult, er
 	if err != nil {
 		return agents.RelayResult{}, err
 	}
+	var ro readOnlySet
 	result, err := relayexport.Unnative(a.Harness())
-	if err != nil {
+	if err := ro.keep(err); err != nil {
 		return result, err
 	}
 	removed, err := removeOwn(dir, append([]string{extensionPath}, legacyPaths...))
 	result.Paths = append(result.Paths, removed...)
-	return result, err
+	if err := ro.keep(err); err != nil {
+		return result, err
+	}
+	return result, ro.err()
 }
+
+type readOnlySet []error
+
+func (s *readOnlySet) keep(err error) error {
+	if _, ok := config.ReadOnlyErrors(err); ok {
+		*s = append(*s, err)
+		return nil
+	}
+	return err
+}
+
+func (s readOnlySet) err() error { return errors.Join(s...) }
 
 func (a Agent) RelayPointed(addr string) (bool, bool) {
 	if !(exporter{}).Detect(context.Background()).Found {
@@ -106,6 +129,7 @@ func (a Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 
 func removeOwn(dir string, rels []string) ([]string, error) {
 	var removed []string
+	var ro readOnlySet
 	for _, rel := range rels {
 		path := filepath.Join(dir, rel)
 		if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
@@ -123,20 +147,20 @@ func removeOwn(dir string, rels []string) ([]string, error) {
 			if !bytes.HasPrefix(data, []byte("// Terma ")) {
 				return nil
 			}
-			if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := config.RemoveExternalFile(path); err != nil {
 				return err
 			}
 			deleted = true
 			return nil
 		})
-		if err != nil {
-			return removed, err
+		if err := ro.keep(err); err != nil {
+			return removed, errors.Join(append(ro, err)...)
 		}
 		if deleted {
 			removed = append(removed, path)
 		}
 	}
-	return removed, nil
+	return removed, ro.err()
 }
 
 var (

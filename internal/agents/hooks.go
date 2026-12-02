@@ -33,8 +33,16 @@ type UserHooksTrust interface {
 	UserHooksTrusted() (present, trusted bool, err error)
 }
 
+type HookTrustMode int
+
+const (
+	TrustInstall HookTrustMode = iota
+	TrustWithdraw
+	TrustRefresh
+)
+
 type HookTrusting interface {
-	SyncHookTrust(hooksFile string, command func(event string) string) (TrustSync, error)
+	SyncHookTrust(hooksFile string, command func(event string) string, mode HookTrustMode) (TrustSync, error)
 }
 
 type TrustSync struct{ Approved, Withdrawn int }

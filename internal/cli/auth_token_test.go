@@ -390,7 +390,7 @@ func TestReuseStoredSessionKeepsAPairRotatedSince(t *testing.T) {
 		srv.serve(w, r)
 	})
 
-	res, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil)
+	res, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil)
 	if err != nil || !ok {
 		t.Fatalf("reuseStoredSession = %v, %v", ok, err)
 	}

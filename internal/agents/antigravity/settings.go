@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -137,8 +136,5 @@ func (s *antigravitySettings) pack() []byte {
 }
 
 func (s *antigravitySettings) write(data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(s.writePath), 0o700); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(s.writePath), err)
-	}
-	return config.WriteFileAtomic(s.writePath, data, s.mode)
+	return config.WriteExternalFile(s.path, s.writePath, data, s.mode)
 }

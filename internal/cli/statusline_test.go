@@ -36,7 +36,9 @@ func TestSetupStatusLineSaysWhenItSwitchesItBackOn(t *testing.T) {
 	app := &App{agents: agents.New(switchedOff{agentstest.Agent{ID: "one"}, &on})}
 	var out bytes.Buffer
 	ui := newSetupUI(&out, false)
-	app.setupStatusLine(&out, ui, []string{"one"})
+	if err := app.setupStatusLine(&out, ui, []string{"one"}); err != nil {
+		t.Fatal(err)
+	}
 	ui.printLines()
 	if !on || !strings.Contains(out.String(), "switched back on") {
 		t.Fatalf("on=%v output:\n%s", on, out.String())
@@ -49,7 +51,9 @@ func TestSetupStatusLineFollowsTheSelection(t *testing.T) {
 	dropped := liner{agentstest.Agent{ID: "two"}, &droppedIn, &droppedOut}
 	app := &App{agents: agents.New(chosen, dropped)}
 	var out bytes.Buffer
-	app.setupStatusLine(&out, newSetupUI(&out, false), []string{"one"})
+	if err := app.setupStatusLine(&out, newSetupUI(&out, false), []string{"one"}); err != nil {
+		t.Fatal(err)
+	}
 	if !chosenIn || chosenOut || droppedIn || !droppedOut {
 		t.Fatalf("chosen installed=%v removed=%v; dropped installed=%v removed=%v\n%s", chosenIn, chosenOut, droppedIn, droppedOut, out.String())
 	}

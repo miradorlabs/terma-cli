@@ -99,10 +99,10 @@ func TestSetupLeavesGitsConfigurationAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Apply([]string{"fake"}, func(string) {}, func(string) {}, func(string) {}); err != nil {
+	if _, err := m.Apply([]string{"fake"}, func(string) {}, func(string) {}, func(string) {}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Remove(func(string) {}); err != nil {
+	if _, err := m.Remove(func(string) {}); err != nil {
 		t.Fatal(err)
 	}
 	if after, _ := os.ReadFile(gitconfig); string(after) != string(before) {
@@ -171,7 +171,7 @@ func TestMachineWideHooksReportANoteWithNoChange(t *testing.T) {
 	m.Agents = agents.New(fake).Support(fake)
 	var said []string
 	say := func(s string) { said = append(said, s) }
-	if err := m.Apply([]string{"fake"}, say, say, say); err != nil {
+	if _, err := m.Apply([]string{"fake"}, say, say, say); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(said, "fake: left the file out") {

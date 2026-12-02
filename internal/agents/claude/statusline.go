@@ -124,12 +124,16 @@ func (c exporter) InstallStatusLine() (bool, error) {
 	if len(raw) == 0 {
 		rec.Previous = json.RawMessage("null")
 	}
+	before, err := loadStatusLineRecord(c.dir, path)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+	}
 	if err := saveStatusLineRecord(c.dir, path, &rec); err != nil {
-		return false, err
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	s.root[claudeStatusLineKey] = installed
 	if err := s.save(false); err != nil {
-		return false, err
+		return false, restoreStatusLineRecord(c.dir, path, before, err)
 	}
 	return true, nil
 }
@@ -173,13 +177,15 @@ func (c exporter) RefreshStatusLine() (string, bool, error) {
 	if err != nil {
 		return path, false, err
 	}
-	rec.Installed = installed
-	if err := saveStatusLineRecord(c.dir, path, rec); err != nil {
-		return path, false, err
+	before := *rec
+	next := *rec
+	next.Installed = installed
+	if err := saveStatusLineRecord(c.dir, path, &next); err != nil {
+		return path, false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	s.root[claudeStatusLineKey] = installed
 	if err := s.save(false); err != nil {
-		return path, false, err
+		return path, false, restoreStatusLineRecord(c.dir, path, &before, err)
 	}
 	return path, true, nil
 }
@@ -198,7 +204,7 @@ func (c exporter) RemoveStatusLine() (bool, error) {
 	}
 	rec, err := loadStatusLineRecord(c.dir, path)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 	}
 	cur, err := parseStatusLine(s.root[claudeStatusLineKey])
 	if err != nil {
@@ -354,6 +360,23 @@ func saveStatusLineRecord(dir, configPath string, rec *statusLineRecord) error {
 	return updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { recs[configPath] = rec })
 }
 
+func restoreStatusLineRecord(dir, configPath string, before *statusLineRecord, cause error) error {
+	err := updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) {
+		if before == nil {
+			delete(recs, configPath)
+		} else {
+			recs[configPath] = before
+		}
+	})
+	if err != nil {
+		return errors.Join(cause, fmt.Errorf("%w: restore %s: %w", config.ErrStateWrite, statusLineRecordFile, err))
+	}
+	return cause
+}
+
 func deleteStatusLineRecord(dir, configPath string) error {
-	return updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { delete(recs, configPath) })
+	if err := updateStatusLineRecords(dir, func(recs map[string]*statusLineRecord) { delete(recs, configPath) }); err != nil {
+		return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+	}
+	return nil
 }

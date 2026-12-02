@@ -67,10 +67,11 @@ func connectRelay(endpoint string, hookCommand []string) (settings, extension st
 	if err != nil {
 		return "", "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+	writeSettings, _, err := config.ResolveWritePath(settings)
+	if err != nil {
 		return "", "", err
 	}
-	if err := config.WriteFileAtomic(settings, append(data, '\n'), 0o600); err != nil {
+	if err := config.WriteExternalFile(settings, writeSettings, append(data, '\n'), 0o600); err != nil {
 		return "", "", err
 	}
 
@@ -134,7 +135,14 @@ func disconnectRelay(token string) ([]string, error) {
 	if err != nil {
 		return removed.Paths, err
 	}
-	return append(removed.Paths, settings), config.WriteFileAtomic(settings, append(out, '\n'), 0o600)
+	writeSettings, _, err := config.ResolveWritePath(settings)
+	if err != nil {
+		return removed.Paths, err
+	}
+	if err := config.WriteExternalFile(settings, writeSettings, append(out, '\n'), 0o600); err != nil {
+		return removed.Paths, err
+	}
+	return append(removed.Paths, settings), nil
 }
 
 func shellQuoteArgs(args []string) string {
