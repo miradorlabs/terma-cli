@@ -6,20 +6,44 @@
     "vendor": "OpenAI",
     "homepage": "https://openai.com/codex",
     "source": null,
-    "latest": "26.1123.91003",
+    "latest": "26.1123.92249",
     "support": "untested",
-    "versions_tracked": 11,
+    "versions_tracked": 12,
     "first_tracked": "2026-11-04",
     "last_change": {
-      "from": "26.1120.50957",
-      "to": "26.1123.91003",
-      "at": "2026-12-02T01:43:58.634765223Z",
-      "released_at": "2026-12-02T01:08:26Z",
+      "from": "26.1123.91003",
+      "to": "26.1123.92249",
+      "at": "2026-12-02T10:40:41.635186074Z",
+      "released_at": "2026-12-02T10:29:06Z",
       "changes": 0,
       "categories": {}
     }
   },
   "versions": [
+    {
+      "version": "26.1123.92249",
+      "released_at": "2026-12-02T10:29:06Z",
+      "captured_at": "2026-12-02T10:40:41.635186074Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1123.91003",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-02T10:40:41.635186074Z",
+      "attempts": 1
+    },
     {
       "version": "26.1123.91003",
       "released_at": "2026-12-02T01:08:26Z",

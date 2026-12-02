@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T07:55:20.126156413Z",
+  "generated_at": "2026-12-02T10:40:41.635186074Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1123.92249",
+      "released_at": "2026-12-02T10:29:06Z",
+      "captured_at": "2026-12-02T10:40:41.635186074Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1123.91003",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-02T10:40:41.635186074Z",
+      "attempts": 1
+    },
     {
       "harness": "gemini",
       "name": "Gemini CLI",
@@ -6210,35 +6236,6 @@
       "highlights": [
         "SessionEnd hook environment variable CLAUDE_CODE_MESSAGING_SOCKET removed",
         "SessionEnd hook environment variable CLAUDE_CODE_MESSAGING_TOKEN removed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.240",
-      "released_at": "2026-08-22T13:03:23.566Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.239",
-      "changes": 2,
-      "categories": {
-        "config": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 2,
-        "notable": 0
-      },
-      "undocumented": 2,
-      "highlights": [
-        "New environment variable: CLAUDE_CODE_SABLE_THRUSH",
-        "New environment variable: CLAUDE_CODE_THINKING_DISPLAY_UPDATES"
       ],
       "signing": "valid"
     }
