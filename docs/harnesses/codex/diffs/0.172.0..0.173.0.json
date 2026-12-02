@@ -3,7 +3,7 @@
   "harness": "codex",
   "from": "0.172.0",
   "to": "0.173.0",
-  "generated_at": "2026-12-02T02:42:53.78310152Z",
+  "generated_at": "2026-12-02T22:33:28.996097354Z",
   "source": {
     "compare": "https://github.com/openai/codex/compare/rust-v0.172.0...rust-v0.173.0"
   },
@@ -12,21 +12,21 @@
     "text": "## New Features\n\n- Custom status lines can align items left, center, or right, or spread them across the terminal width. (#62569, #62637)\n- Terminal Markdown now renders multiline labels on Mermaid flowchart arrows, labeled underbraces in display equations, and `\\widetilde` over a single character. (#62550, #62554, #62577)\n- Codex shares MCP connections by default and supports older local servers that require `initialize` as their first request. (#62552)\n- Supported synchronous command and MCP tool hooks can set `onFailure` to `block`. A failed `PreToolUse` check then prevents the tool from running. (#62831)\n- Administrators can block both scheduled and manual daemon updates by setting `features.daemon_updates = false` in managed `requirements.toml` or local MDM policy. (#62690)\n- Codex automatically discovers OAuth endpoints published by a config server when `config_server.oauth` is omitted. (#62824)\n\n## Bug Fixes\n\n- Open sidebar previews refresh when files change on disk, even when an editor replaces the file on save. (#62583)\n- Pasting an image path creates a private copy, so the attachment survives moving or deleting the original before sending. (#62687)\n- The Agents overview refreshes Cloud thread names, status, and unread indicators when another client makes changes. (#62858)\n- The task mention picker now fuzzy-matches the titles you see and keeps recent threads in the results. (#62691)\n- Running threads pick up updated approval requirements and Guardian policies when you reload configuration, sign in, or sign out. (#62585, #62614)\n- Codex can report why the server rejected a WebSocket request, including when it was too large, even if the upload stalls or fails. (#62749, #62771)\n\n## Documentation\n\n- The TUI style guide shows how to pair a keyboard shortcut with its action and style hints such as `esc close`. (#62560)\n\n## Chores\n\n- Smaller npm packages reduce the download size when installing or updating Codex. (#62643)\n\n## Changelog\n\nFull Changelog: https://github.com/openai/codex/compare/rust-v0.172.0...rust-v0.173.0\n\n- #62525 Reuse the parsed bundled model catalog @jif-oai\n- #62532 Avoid cloning the `PostToolUse` hook payload @jif-oai\n- #62534 Add built-in namespace guidance and budget tool description prefixes @tz-openai\n- #62537 Respect app-server turn admission for agent mailbox wakes @jif-oai\n- #62540 Borrow user input in extension turn contexts @jif-oai\n- #62547 Prevent remote app-server shutdown from hanging on a full queue @jif-oai\n- #62550 Render multiline Mermaid flowchart edge labels @etraut-openai\n- #62552 Enable MCP connection sharing by default @charliemarsh-oai\n- #62554 Render `\\widetilde` in terminal Markdown math @etraut-openai\n- #62557 Preserve process state across concurrent unified exec updates @jif-oai\n- #62558 Stage ICU data for mksnapshot in rusty_v8 builds @charliemarsh-oai\n- #62559 Reject overflowing rollout budget charges before posting @tz-openai\n- #62560 Document how to render TUI shortcut labels @fcoury-oai\n- #62564 Fix timing races in core integration tests @dylan-hurd-oai\n- #62566 Remove the real-time wait from the OTLP headers helper timeout test @dylan-hurd-oai\n- #62567 Add OpenTelemetry for subagent lifecycles @bryanashley\n- #62568 Box the managed credential loading future @charliemarsh-oai\n- #62569 Add justification to custom statusline rows @joesavona\n- #62571 Keep async Guardian scoring active for serving probes @jif-oai\n- #62573 Use the cloud emoji for cloud thread labels @bc-openai\n- #62577 Render LaTeX underbraces in TUI display math @etraut-openai\n- #62582 Allow macOS installer cleanup despite unrelated mount warnings @etraut-openai\n- #62583 Refresh open sidebar file previews when files change @fcoury-oai\n- #62585 Enforce refreshed Guardian policy on running threads @ioanbudea-OAI\n- #62587 Centralize schema selection for config diagnostics @charliemarsh-oai\n- #62588 Support a host-selected inference provider for Guardian @XMLIU-oai\n- #62589 Remove cumulative MCP attribution from requests and rollouts @owenlin0\n- #62593 Explain Windows sandbox logon policy failures @zm-oai\n- #62599 Stream app-server `fs/readFile` responses over stdio @charliemarsh-oai\n- #62601 Retry transient exec-server connection failures @richardopenai\n- #62602 Apply additional context when turn input is delivered @dylan-hurd-oai\n- #62604 Expose current turn admission state on `CodexThread` @keitht-openai\n- #62607 Enable Guardian V2 scoring with an explicit Guardian provider @XMLIU-oai\n- #62609 Apply backpressure to app-server request replay on thread resume @ztanner-oai\n- #62610 Refresh plugin recommendations after installed state changes @zamoshchin-openai\n- #62614 Refresh Guardian policy on config reload and account changes @rreichel3-oai\n- #62615 Split in-memory execution policy rules into a separate crate @charliemarsh-oai\n- #62621 Handle rollout budget decisions in each accounting path @tz-openai\n- #62624 Share slash command argument range mapping in the TUI @imac-oai\n- #62627 Retry Guardian model discovery in the background @XMLIU-oai\n- #62633 Centralize thread context ID allocation @euroelessar\n- #62635 Centralize request and prefix ID handling in `ThreadContextIds` @euroelessar\n- #62636 Reduce rollout scanning overhead when listing threads @dkovalenko-oai\n- #62637 Add center and end alignment to status line rows @joesavona\n- #62639 Defer queue-only mail after a retained final answer @pash-openai\n- #62640 Reuse executor Discovery V2 inventories across turns @TAFOYA-OAI\n- #62641 Release persisted MCP tool results from active-turn memory @btraut-openai\n- #62642 Hide the warning navigation hint for a single warning @imac-oai\n- #62643 Shrink npm release tarballs with libdeflate @imac-oai\n- #62644 Pass inherited history visibility to the thread store @owenlin0\n- #62648 Fix standalone release pruning on macOS with GNU coreutils @fcoury-oai\n- #62653 Return file sizes from `fs/getMetadata` @fcoury-oai\n- #62654 Add thread and child retention policies for injected items @vivi\n- #62674 Prewarm executor capability discovery during remote startup @TAFOYA-OAI\n- #62675 Force executor capability rescans after V2 cache invalidation @TAFOYA-OAI\n- #62677 Keep explicitly pinned history outside the carryover token budget @vivi\n- #62679 Retry executor discovery V2 failures with backoff @TAFOYA-OAI\n- #62684 Allow hosts to route selected analytics events @ding-oai\n- #62687 Copy pasted image files into temporary TUI attachments @etraut-openai\n- #62690 Let administrators disable Codex daemon updates @etraut-openai\n- #62691 Match TUI task mentions by displayed title @etraut-openai\n- #62709 Link agent tool calls to delivered messages in rollout traces @cassirer-openai\n- #62742 Flush idle Responses WebSocket pongs under backpressure @charliemarsh-oai\n- #62749 Recover server replies after Responses WebSocket write failures @charliemarsh-oai\n- #62771 Read Responses WebSocket messages during blocked uploads @charliemarsh-oai\n- #62807 Reset TUI thread-switch state on reconnect @fcoury-oai\n- #62808 Remove model-selected Search MCP routing @yitaoh-oai\n- #62810 Include native USD in ChatGPT turn cost telemetry @jfoo-oai\n- #62820 Upgrade Bazel to 9.3.3 @ioanbudea-OAI\n- #62824 Enable OAuth discovery by default for config servers @vishnu-oai\n- #62827 Persist Guardian retention limits in thread settings @ioanbudea-OAI\n- #62828 Honor Guardian retention settings for assistant messages @ioanbudea-OAI\n- #62829 Apply elastic Guardian budgets to retained user and sender evidence @ioanbudea-OAI\n- #62831 Let required hooks block continuation on failure @rtaylor-oai\n- #62833 Record MCP tool call outcomes in traces @tigrantsat-openai\n- #62837 Load managed cloud config for plugin add and list @mpc-oai\n- #62840 Reuse one syntax highlighter when building TUI Markdown styles @charliemarsh-oai\n- #62842 Tag all multi-agent role instructions consistently @rhan-oai\n- #62846 Return an assessment for explicit Guardian reviews @swastik-oai\n- #62849 Reduce allocations when preparing tool schemas and catalogs @dkovalenko-oai\n- #62852 Limit guardian response resampling to one retry @charliemarsh-oai\n- #62854 Specialize OpenTelemetry providers for HTTP traces and metrics @charliemarsh-oai\n- #62857 Defer built-in Default mode instructions until after Plan mode @dylan-hurd-oai\n- #62858 Keep Cloud threads current in the Agents overview @bc-openai\n- #62859 Define the startup OAuth protocol for config servers @arnavpatidar-OAI"
   },
   "summary": {
-    "changes": 49,
+    "changes": 48,
     "categories": {
       "behavior": 7,
       "cli": 1,
       "config": 17,
       "filesystem": 5,
       "prompt": 3,
-      "support": 9,
+      "support": 8,
       "telemetry": 7
     },
     "impact": {
-      "breaking": 8,
+      "breaking": 5,
       "degrading": 0,
       "informational": 26,
-      "notable": 15
+      "notable": 17
     },
     "undocumented": 23
   },
@@ -1267,6 +1267,29 @@
       "documented": false
     },
     {
+      "id": "support.capabilities.global.managed@linux/amd64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "global.managed@linux/amd64",
+        "result"
+      ],
+      "title": "Terma: Global mode: organization-managed hooks, no trust step now passes on linux/amd64",
+      "impact": "notable",
+      "before": "fail",
+      "after": "pass",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "global.managed"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
       "id": "support.capabilities.global.placement@darwin/arm64.result",
       "category": "support",
       "op": "changed",
@@ -1280,6 +1303,29 @@
       "impact": "breaking",
       "before": "pass",
       "after": "fail",
+      "text_diff": null,
+      "terma": {
+        "capabilities": [
+          "global.placement"
+        ]
+      },
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "support.capabilities.global.placement@linux/amd64.result",
+      "category": "support",
+      "op": "changed",
+      "path": [
+        "support",
+        "capabilities",
+        "global.placement@linux/amd64",
+        "result"
+      ],
+      "title": "Terma: Global mode: every session placed in its project now passes on linux/amd64",
+      "impact": "notable",
+      "before": "fail",
+      "after": "pass",
       "text_diff": null,
       "terma": {
         "capabilities": [
@@ -1313,29 +1359,6 @@
       "documented": true
     },
     {
-      "id": "support.capabilities.relay.content_allowed@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "relay.content_allowed@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Prompts and tool content delivered when allowed now fails on linux/amd64",
-      "impact": "breaking",
-      "before": "pass",
-      "after": "fail",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "relay.content_allowed"
-        ]
-      },
-      "source": null,
-      "documented": true
-    },
-    {
       "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
       "category": "support",
       "op": "changed",
@@ -1346,29 +1369,6 @@
         "result"
       ],
       "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
-      "impact": "breaking",
-      "before": "pass",
-      "after": "fail",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "relay.content_withheld"
-        ]
-      },
-      "source": null,
-      "documented": true
-    },
-    {
-      "id": "support.capabilities.relay.content_withheld@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "relay.content_withheld@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Prompts and tool content withheld when the project says so now fails on linux/amd64",
       "impact": "breaking",
       "before": "pass",
       "after": "fail",
@@ -1415,29 +1415,6 @@
         "result"
       ],
       "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
-      "impact": "breaking",
-      "before": "pass",
-      "after": "fail",
-      "text_diff": null,
-      "terma": {
-        "capabilities": [
-          "relay.telemetry"
-        ]
-      },
-      "source": null,
-      "documented": true
-    },
-    {
-      "id": "support.capabilities.relay.telemetry@linux/amd64.result",
-      "category": "support",
-      "op": "changed",
-      "path": [
-        "support",
-        "capabilities",
-        "relay.telemetry@linux/amd64",
-        "result"
-      ],
-      "title": "Terma: Telemetry reaches the project through the local relay now fails on linux/amd64",
       "impact": "breaking",
       "before": "pass",
       "after": "fail",

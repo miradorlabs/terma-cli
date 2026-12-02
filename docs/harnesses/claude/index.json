@@ -7,25 +7,62 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.334",
-    "support": "degraded",
-    "versions_tracked": 115,
+    "latest": "2.1.335",
+    "support": "supported",
+    "versions_tracked": 116,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.333",
-      "to": "2.1.334",
-      "at": "2026-12-01T19:11:46.62214894Z",
-      "released_at": "2026-12-01T18:55:49.579Z",
-      "changes": 18,
+      "from": "2.1.334",
+      "to": "2.1.335",
+      "at": "2026-12-02T22:33:28.996097354Z",
+      "released_at": "2026-12-02T21:54:01.311Z",
+      "changes": 24,
       "categories": {
-        "cli": 2,
-        "config": 12,
-        "filesystem": 3,
-        "hooks": 1
+        "config": 8,
+        "filesystem": 7,
+        "hooks": 1,
+        "network": 1,
+        "prompt": 2,
+        "support": 5
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.335",
+      "released_at": "2026-12-02T21:54:01.311Z",
+      "captured_at": "2026-12-02T22:33:28.996097354Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.334",
+      "changes": 24,
+      "categories": {
+        "config": 8,
+        "filesystem": 7,
+        "hooks": 1,
+        "network": 1,
+        "prompt": 2,
+        "support": 5
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 15,
+        "notable": 9
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+672 −657 chars)",
+        "Interactive session's injected context changed (+672 −657 chars)",
+        "New hook event: Interrupt"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-02T22:33:28.996097354Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.334",
       "released_at": "2026-12-01T18:55:49.579Z",

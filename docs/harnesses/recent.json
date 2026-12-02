@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T19:08:17.204355855Z",
+  "generated_at": "2026-12-02T22:33:28.996097354Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.335",
+      "released_at": "2026-12-02T21:54:01.311Z",
+      "captured_at": "2026-12-02T22:33:28.996097354Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.334",
+      "changes": 24,
+      "categories": {
+        "config": 8,
+        "filesystem": 7,
+        "hooks": 1,
+        "network": 1,
+        "prompt": 2,
+        "support": 5
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 15,
+        "notable": 9
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+672 −657 chars)",
+        "Interactive session's injected context changed (+672 −657 chars)",
+        "New hook event: Interrupt"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-02T22:33:28.996097354Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -106,27 +143,27 @@
       ],
       "support": "unsupported",
       "previous": "0.172.0",
-      "changes": 49,
+      "changes": 48,
       "categories": {
         "behavior": 7,
         "cli": 1,
         "config": 17,
         "filesystem": 5,
         "prompt": 3,
-        "support": 9,
+        "support": 8,
         "telemetry": 7
       },
       "impact": {
-        "breaking": 8,
+        "breaking": 5,
         "degrading": 0,
         "informational": 26,
-        "notable": 15
+        "notable": 17
       },
       "undocumented": 23,
       "highlights": [
         "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
         "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
-        "Terma: Prompts and tool content delivered when allowed now fails on linux/amd64"
+        "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64"
       ],
       "signing": "valid",
       "attempted_at": "2026-12-02T02:42:53.78310152Z",
@@ -6207,37 +6244,6 @@
         "ScheduleWakeup tool description changed (+462 −0 chars)",
         "ScheduleWakeup tool parameter noop added",
         "Setting askUserQuestionTimeout lost value 60s"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.149.1",
-      "released_at": "2026-08-24T00:32:45.066Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.149.0",
-      "changes": 8,
-      "categories": {
-        "cli": 7,
-        "config": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 8,
-        "notable": 0
-      },
-      "undocumented": 8,
-      "highlights": [
-        "Description of `codex agents` changed",
-        "New flag `codex exec --thread-source`",
-        "Description of `codex mcp` changed"
       ],
       "signing": "valid"
     }

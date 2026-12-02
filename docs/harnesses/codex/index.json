@@ -20,14 +20,14 @@
       "to": "0.173.0",
       "at": "2026-12-02T02:42:53.78310152Z",
       "released_at": "2026-12-02T02:23:00.683Z",
-      "changes": 49,
+      "changes": 48,
       "categories": {
         "behavior": 7,
         "cli": 1,
         "config": 17,
         "filesystem": 5,
         "prompt": 3,
-        "support": 9,
+        "support": 8,
         "telemetry": 7
       }
     }
@@ -43,27 +43,27 @@
       ],
       "support": "unsupported",
       "previous": "0.172.0",
-      "changes": 49,
+      "changes": 48,
       "categories": {
         "behavior": 7,
         "cli": 1,
         "config": 17,
         "filesystem": 5,
         "prompt": 3,
-        "support": 9,
+        "support": 8,
         "telemetry": 7
       },
       "impact": {
-        "breaking": 8,
+        "breaking": 5,
         "degrading": 0,
         "informational": 26,
-        "notable": 15
+        "notable": 17
       },
       "undocumented": 23,
       "highlights": [
         "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
         "Terma: Prompts and tool content delivered when allowed now fails on darwin/arm64",
-        "Terma: Prompts and tool content delivered when allowed now fails on linux/amd64"
+        "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64"
       ],
       "signing": "valid",
       "attempted_at": "2026-12-02T02:42:53.78310152Z",

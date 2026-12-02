@@ -48,7 +48,7 @@
       "request": "2026-12-02T02:42:53.78310152Z",
       "side_requests": "2026-12-02T02:42:53.78310152Z",
       "storage": "2026-12-02T02:42:53.78310152Z",
-      "support": "2026-12-02T02:42:53.78310152Z",
+      "support": "2026-12-02T22:33:28.996097354Z",
       "telemetry": "2026-12-02T02:42:53.78310152Z",
       "tools": "2026-12-02T02:42:53.78310152Z"
     },
@@ -77353,7 +77353,7 @@
         "id": "global.managed",
         "label": "Global mode: organization-managed hooks, no trust step",
         "platform": "linux/amd64",
-        "result": "fail"
+        "result": "pass"
       },
       {
         "id": "global.placement",
@@ -77365,7 +77365,7 @@
         "id": "global.placement",
         "label": "Global mode: every session placed in its project",
         "platform": "linux/amd64",
-        "result": "fail"
+        "result": "pass"
       },
       {
         "id": "relay.cold_start",
@@ -77383,7 +77383,7 @@
         "id": "relay.content_allowed",
         "label": "Prompts and tool content delivered when allowed",
         "platform": "linux/amd64",
-        "result": "fail"
+        "result": "pass"
       },
       {
         "id": "relay.content_withheld",
@@ -77395,7 +77395,7 @@
         "id": "relay.content_withheld",
         "label": "Prompts and tool content withheld when the project says so",
         "platform": "linux/amd64",
-        "result": "fail"
+        "result": "pass"
       },
       {
         "id": "relay.daemon",
@@ -77431,7 +77431,7 @@
         "id": "relay.telemetry",
         "label": "Telemetry reaches the project through the local relay",
         "platform": "linux/amd64",
-        "result": "fail"
+        "result": "pass"
       }
     ],
     "status": "unsupported"

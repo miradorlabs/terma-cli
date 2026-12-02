@@ -327,11 +327,27 @@
           "documented": false
         },
         {
+          "id": "support.capabilities.global.managed@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: organization-managed hooks, no trust step now passes on linux/amd64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
           "id": "support.capabilities.global.placement@darwin/arm64.result",
           "category": "support",
           "op": "changed",
           "title": "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
           "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now passes on linux/amd64",
+          "impact": "notable",
           "documented": true
         },
         {
@@ -343,26 +359,10 @@
           "documented": true
         },
         {
-          "id": "support.capabilities.relay.content_allowed@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Prompts and tool content delivered when allowed now fails on linux/amd64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
           "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
           "category": "support",
           "op": "changed",
           "title": "Terma: Prompts and tool content withheld when the project says so now fails on darwin/arm64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.relay.content_withheld@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Prompts and tool content withheld when the project says so now fails on linux/amd64",
           "impact": "breaking",
           "documented": true
         },
@@ -379,14 +379,6 @@
           "category": "support",
           "op": "changed",
           "title": "Terma: Telemetry reaches the project through the local relay now fails on darwin/arm64",
-          "impact": "breaking",
-          "documented": true
-        },
-        {
-          "id": "support.capabilities.relay.telemetry@linux/amd64.result",
-          "category": "support",
-          "op": "changed",
-          "title": "Terma: Telemetry reaches the project through the local relay now fails on linux/amd64",
           "impact": "breaking",
           "documented": true
         },

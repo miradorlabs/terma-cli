@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.334",
-    "builds": 115
+    "newest": "2.1.335",
+    "builds": 116
   },
   "items": {
     "cli.commands.claude agents": {
@@ -7040,6 +7040,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_DISABLE_IN_PROCESS_SHELL_READS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.335",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_DISABLE_LAUNCHER_SIGN_IN": {
       "kind": "env_var",
       "ranges": [
@@ -8354,6 +8365,17 @@
       "ranges": [
         {
           "since": "2.1.233",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_EVAL_MOCKED_TOOLS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.335",
           "until": null,
           "removed": null
         }
@@ -9789,6 +9811,17 @@
       "ranges": [
         {
           "since": "2.1.327",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_LAUNCH_FOLDER_PLUGINS_TRUSTED": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.335",
           "until": null,
           "removed": null
         }
@@ -11351,8 +11384,8 @@
       "ranges": [
         {
           "since": "2.1.323",
-          "until": null,
-          "removed": null
+          "until": "2.1.334",
+          "removed": "2.1.335"
         }
       ],
       "since_bounded": true
@@ -11818,6 +11851,17 @@
       "ranges": [
         {
           "since": "2.1.280",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_REMOTE_TOOLS_MCP_ONLY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.335",
           "until": null,
           "removed": null
         }
@@ -19391,6 +19435,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.USER_TYPE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.335",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.USE_API_CONTEXT_MANAGEMENT": {
       "kind": "env_var",
       "ranges": [
@@ -23658,6 +23713,17 @@
       "ranges": [
         {
           "since": "2.1.330",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.disableLocalMcpServers": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.335",
           "until": null,
           "removed": null
         }
