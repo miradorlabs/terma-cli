@@ -174,7 +174,7 @@ func (app *App) verifyCredential(ctx context.Context, cfg *config.Config, cred *
 	return client.Credential(), identity, nil
 }
 
-var errNoPersonalAccount = errors.New("your Terma account has no personal workspace yet: open the Terma app once to create it, then run `terma setup` again")
+var errNoPersonalAccount = errors.New("your account has no personal workspace in Terma yet. It is created when you sign in, so sign in again: run `terma teardown --sign-out`, then `terma setup`. If this keeps happening, contact Terma support")
 
 func personalOrganization(ctx context.Context, client *api.Client) (organization, error) {
 	var resp listOrganizationsResponse

@@ -27,8 +27,8 @@ func TestRelayHeartbeat(t *testing.T) {
 			t.Fatal("no heartbeat reached the project's ingest")
 		}
 		beat := beats[0]
-		if beat.Authorization != personBearer() || beat.Project != sb.ProjectID {
-			t.Errorf("heartbeat sent with %q naming team %q, want the person's sign-in naming %s", beat.Authorization, beat.Project, sb.ProjectID)
+		if beat.Authorization != personBearer() || beat.Project != sb.DefaultProject {
+			t.Errorf("heartbeat sent with %q naming team %q, want the person's sign-in naming the default project %s", beat.Authorization, beat.Project, sb.DefaultProject)
 		}
 		if beat.Resource["terma.installation.id"] != accountInstallation {
 			t.Errorf("heartbeat resource terma.installation.id = %q, want %s: %v", beat.Resource["terma.installation.id"], accountInstallation, beat.Resource)

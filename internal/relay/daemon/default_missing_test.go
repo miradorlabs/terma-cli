@@ -120,7 +120,7 @@ func dropped(r *relay.Relay) int {
 func TestAMissingDefaultIsRepairedBeforeItsHeldRecordsExpire(t *testing.T) {
 	t.Parallel()
 	rig := newMissingDefaultRig(t)
-	r, stop := rig.start(30 * time.Second)
+	r, stop := rig.start(3 * time.Second)
 	defer stop()
 	rig.send(r, "s-unplaced", "s-outside")
 	time.Sleep(time.Second)

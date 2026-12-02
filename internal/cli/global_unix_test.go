@@ -47,6 +47,8 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 
 const globalStub = `{"mode":"global","include_prompts":true,"include_tool_content":true,"default_project_id":"p-default"}`
 
+const globalStubSameDefault = `{"mode":"global","include_prompts":true,"include_tool_content":true}`
+
 func TestSetupInstallsMachineHooksInEveryMode(t *testing.T) {
 	codexHome := globalSandbox(t)
 	gitOut(t, t.TempDir(), "config", "--global", "user.name", "Dev")
@@ -76,7 +78,7 @@ func TestSetupInstallsMachineHooksInEveryMode(t *testing.T) {
 		t.Fatalf("setup set git's global core.hooksPath to %q", got)
 	}
 
-	t.Setenv("TERMA_POLICY_STUB", globalStub)
+	t.Setenv("TERMA_POLICY_STUB", globalStubSameDefault)
 	if out, err := runTerma(t, "setup", "--harness", "claude,codex"); err != nil {
 		t.Fatalf("global setup: %v\n%s", err, out)
 	}

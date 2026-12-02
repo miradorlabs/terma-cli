@@ -227,7 +227,7 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 			pol.Mode, pol.Repositories = config.ModeRepo, nil
 		}
 		if personal {
-			teamID = stubDefaultTeam
+			teamID = cmp.Or(pol.DefaultProjectID, stubDefaultTeam)
 		}
 		pol.TeamID, pol.OrganizationID, pol.AuthURL = teamID, orgID, authURL
 		return routing.Team{
@@ -262,7 +262,7 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 
 const stubDefaultTeam = "stub-default"
 
-var errNoDefaultProject = errors.New("your Terma account lists no default project yet: open the Terma app once, then run `terma setup` again")
+var errNoDefaultProject = errors.New("your account has no default project in Terma yet. It is created when you sign in, so sign in again: run `terma teardown --sign-out`, then `terma setup`. If this keeps happening, contact Terma support")
 
 func (app *App) setupDefaultTeam(ctx context.Context, cfg *config.Config, account string, target routing.Team) (routing.Team, error) {
 	if config.PolicyStub() != "" {

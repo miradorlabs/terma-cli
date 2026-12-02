@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/flock"
+	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
@@ -73,6 +75,17 @@ func TestAHookEventWithNoDefaultWaitsInTheSpoolAndReachesTheDefaultAfterTheRepai
 		t.Fatalf("setup: %v\n%s\n%s", err, stdout, stderr)
 	}
 
+	relayDir, err := daemon.Dir(stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	daemon.Stop(relayDir)
+	unlock, err := flock.TryLock(filepath.Join(relayDir, daemon.LockFile))
+	if err != nil {
+		t.Fatalf("hold the relay lock so no relay repairs the state behind this test: %v", err)
+	}
+	t.Cleanup(unlock)
+
 	withDefault := f.projects
 	f.projects = map[string][]project{orgA().ID: projectsIn(orgA().ID)[:2]}
 	st, _, err := routing.Load(stateDir, config.DefaultProfile)
@@ -105,12 +118,20 @@ func TestAHookEventWithNoDefaultWaitsInTheSpoolAndReachesTheDefaultAfterTheRepai
 	if err != nil {
 		t.Fatal(err)
 	}
+	if before, _, err := routing.Load(stateDir, config.DefaultProfile); err != nil || before.Account != cfg.Account {
+		t.Fatalf("before the repair: state %+v, %v; profile account %q", before, err, cfg.Account)
+	} else if _, ok := routing.DefaultTeam(before); ok {
+		t.Fatalf("something added the default before this test's repair: %v", teamIDs(before))
+	}
 	id, err := testApp.relayDeps().RepairDefault(t.Context(), cfg)
 	if err != nil || id == "" {
 		t.Fatalf("repair = %q, %v", id, err)
 	}
 	if out, err := runTerma(t, "spool", "flush"); err != nil {
 		t.Fatalf("flush after the repair: %v\n%s", err, out)
+	}
+	if running, ok := daemon.RunningRelay(relayDir); ok {
+		t.Fatalf("a relay (%+v) ran during a hook-only test", running)
 	}
 	got := ingest.matches("e2e-awaiting-default")
 	if len(got) == 0 {

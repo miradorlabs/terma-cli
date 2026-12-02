@@ -10,7 +10,8 @@ import (
 	"time"
 )
 
-func TestSandboxSetupWithoutProviderCredentials(t *testing.T) {
+func useFreshBuild(t *testing.T) {
+	t.Helper()
 	binary := filepath.Join(t.TempDir(), "terma")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -21,6 +22,32 @@ func TestSandboxSetupWithoutProviderCredentials(t *testing.T) {
 	}
 	t.Setenv("TERMA_E2E", "1")
 	t.Setenv("TERMA_E2E_BINARY", binary)
+}
+
+func TestSandboxSetupWithoutADefaultProjectFailsFast(t *testing.T) {
+	useFreshBuild(t)
+	sb := New(t, Isolated, WithoutDefaultProject())
+	start := time.Now()
+	out, err := sb.trySetup(nil, "--project", sb.ProjectID, "--harness", setupHarnesses)
+	elapsed := time.Since(start)
+	if err == nil {
+		t.Fatalf("setup succeeded for an account with no default project:\n%s", out)
+	}
+	if elapsed > 10*time.Second {
+		t.Fatalf("setup took %s to fail for an account with no default project, want a few seconds:\n%s", elapsed, out)
+	}
+	for _, want := range []string{"no default project", "terma teardown --sign-out", "terma setup"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("setup's error lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "open the Terma app") {
+		t.Errorf("setup's error sends a CLI user to an app:\n%s", out)
+	}
+}
+
+func TestSandboxSetupWithoutProviderCredentials(t *testing.T) {
+	useFreshBuild(t)
 	sb := New(t, Isolated)
 	shim := filepath.Join(sb.Dir, "path", "terma")
 	for _, f := range []string{filepath.Join(sb.ClaudeConfig, "settings.json"), filepath.Join(sb.CodexHome, "hooks.json")} {

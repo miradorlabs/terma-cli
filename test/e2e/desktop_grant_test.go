@@ -75,7 +75,7 @@ func TestDesktopGrant(t *testing.T) {
 	if len(beats) == 0 {
 		t.Fatal("setup's check-in reached no ingest")
 	}
-	if b := beats[0]; b.Authorization != personBearer() || b.Project != desktopTeam || b.Resource["terma.installation.id"] != accountInstallation {
+	if b := beats[0]; b.Authorization != personBearer() || b.Project != sb.DefaultProject || b.Resource["terma.installation.id"] != accountInstallation {
 		t.Errorf("setup's check-in went with %q naming team %q, resource %v", b.Authorization, b.Project, b.Resource)
 	}
 	if _, ok := first["challenge"]; !ok || sb.account.delegations.Load() != 2 {

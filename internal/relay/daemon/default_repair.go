@@ -64,11 +64,17 @@ func (d Deps) RepairDefault(ctx context.Context, cfg *config.Config) (string, er
 	var def routing.Team
 	fetchedFor := ""
 	for range defaultRepairAttempts {
-		cp, ok := loadCommitted(cfg)
-		if !ok || !needsDefault(cp.st) {
+		st, found, err := routing.Load(cfg.StateDir, cfg.ProfileName)
+		switch {
+		case err != nil:
+			return "", err
+		case !found:
+			return "", routing.ErrNoState
+		case st.Account != expectedAccount(cfg):
+			return "", fmt.Errorf("%w: the routing state is %s's, the profile %s's", routing.ErrAccountMismatch, st.Account, expectedAccount(cfg))
+		case !needsDefault(st):
 			return "", nil
 		}
-		st := cp.st
 		if d.LiveAccount(cfg) != st.Account {
 			return "", fmt.Errorf("%w: %w", routing.ErrAccountMismatch, errDefaultLaneChanged)
 		}

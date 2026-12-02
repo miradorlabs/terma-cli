@@ -36,8 +36,8 @@ func TestUnplacedAndOutsideGitRecordsWaitForTheDefaultProjectAndAreSent(t *testi
 		block func(*routing.Team)
 		hold  time.Duration
 	}{
-		{"expired", expired, 0},
-		{"refused", refused, 0},
+		{"expired", expired, 2 * time.Second},
+		{"refused", refused, 2 * time.Second},
 		{"expired, pinned once its hold ends", expired, 500 * time.Millisecond},
 		{"refused, pinned once its hold ends", refused, 500 * time.Millisecond},
 	} {
@@ -136,6 +136,15 @@ func TestUnplacedAndOutsideGitRecordsWaitForTheDefaultProjectAndAreSent(t *testi
 
 func TestAnUnplacedRecordStillFollowsALateClaimWhileTheDefaultIsBlocked(t *testing.T) {
 	t.Parallel()
+	for _, blocked := range []bool{true, false} {
+		t.Run(map[bool]string{true: "blocked default", false: "active default"}[blocked], func(t *testing.T) {
+			t.Parallel()
+			lateClaim(t, blocked)
+		})
+	}
+}
+
+func lateClaim(t *testing.T, blocked bool) {
 	stateDir, cfgDir, outboxDir := t.TempDir(), t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
 	alice := testAccount("alice")
@@ -152,7 +161,7 @@ func TestAnUnplacedRecordStillFollowsALateClaimWhileTheDefaultIsBlocked(t *testi
 
 	repo := activeTeam("e-repo", "team-repo", testOrgA, false, now, "github.com/a/r1")
 	def := activeTeam("e-default", "team-default", testOrgA, true, now)
-	def.SignInNeeded = true
+	def.SignInNeeded = blocked
 	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Teams: []routing.Team{repo, def}})
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: up.URL, Account: alice}
 

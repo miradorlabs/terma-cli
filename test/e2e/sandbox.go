@@ -40,6 +40,9 @@ type Sandbox struct {
 	ProjectID         string
 	Repositories      []string
 	OtherOrganization []string
+	DefaultProject    string
+	GlobalDefault     bool
+	noDefault         bool
 	RendererMarker    string
 	Claude            Binary
 	Codex             Binary
@@ -86,6 +89,10 @@ func WithOtherOrganization(repos ...string) Option {
 	return func(sb *Sandbox) { sb.OtherOrganization = repos }
 }
 
+func WithGlobalDefault() Option { return func(sb *Sandbox) { sb.GlobalDefault = true } }
+
+func WithoutDefaultProject() Option { return func(sb *Sandbox) { sb.noDefault = true } }
+
 const setupHarnesses = "claude,codex"
 
 func (sb *Sandbox) setupList() string {
@@ -107,7 +114,7 @@ func New(t *testing.T, mode Mode, opts ...Option) *Sandbox {
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real
 	}
-	sb := &Sandbox{T: t, Mode: mode, Dir: dir, ProjectID: "proj_live",
+	sb := &Sandbox{T: t, Mode: mode, Dir: dir, ProjectID: "proj_live", DefaultProject: "proj_default",
 		Home: filepath.Join(dir, "home"), TermaConfig: filepath.Join(dir, "terma"),
 		ClaudeConfig: filepath.Join(dir, "claude"), CodexHome: filepath.Join(dir, "codex"),
 		Repo: filepath.Join(dir, "repo"), RendererMarker: "LIVE-RENDERER",
@@ -176,6 +183,9 @@ func New(t *testing.T, mode Mode, opts ...Option) *Sandbox {
 	sb.relayAddr = ln.Addr().String()
 	_ = ln.Close()
 	t.Cleanup(sb.StopRelay)
+	if sb.noDefault {
+		return sb
+	}
 	sb.Setup(nil, "--project", sb.ProjectID, "--harness", setupHarnesses)
 	sb.Receiver.Reset()
 	return sb

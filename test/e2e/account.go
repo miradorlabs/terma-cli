@@ -105,18 +105,30 @@ func (sb *Sandbox) StartAccount() *Account {
 			if len(sb.OtherOrganization) > 0 {
 				projects = append(projects, map[string]any{"id": otherOrgProject, "name": "Elsewhere", "organization_id": accountOrg})
 			}
+			if !sb.noDefault {
+				projects = append(projects, map[string]any{"id": sb.DefaultProject, "name": "Default", "organization_id": accountOrg, "is_default": true})
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"projects": projects})
 		case "/v1/policy":
 			if r.URL.Query().Get("project_id") == "" {
 				http.Error(w, "missing policy project_id", http.StatusBadRequest)
 				return
 			}
+			project := r.URL.Query().Get("project_id")
 			list := sb.Repositories
-			if r.URL.Query().Get("project_id") == otherOrgProject {
+			if project == otherOrgProject {
 				list = sb.OtherOrganization
 			}
 			repos, _ := json.Marshal(append([]string{}, list...))
-			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, a.withholdPrompts.Load(), a.withholdTools.Load())
+			coverage := fmt.Sprintf(`"per_repository":{"repositories":%s}`, repos)
+			isDefault := project == sb.DefaultProject && !sb.noDefault
+			switch {
+			case isDefault && sb.GlobalDefault:
+				coverage = `"global":{}`
+			case isDefault:
+				coverage = `"per_repository":{"repositories":[]}`
+			}
+			fmt.Fprintf(w, `{"is_default":%t,"policy":{"version":"1.1","terma":{%s,"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, isDefault, coverage, a.withholdPrompts.Load(), a.withholdTools.Load())
 		default:
 			http.NotFound(w, r)
 		}
