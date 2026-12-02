@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -28,7 +29,7 @@ const (
 )
 
 type antigravityWorkspace struct {
-	folder, gitRoot, repoURL, branch string
+	folder, repoURL, branch string
 }
 
 type antigravitySummary struct {
@@ -228,11 +229,11 @@ func parseAntigravitySummary(b []byte) (antigravitySummary, error) {
 }
 
 func parseAntigravityWorkspace(b []byte) (antigravityWorkspace, error) {
-	fields, err := protoStrings(b, 1, 2, 3, 4)
+	fields, err := protoStrings(b, 1, 3, 4)
 	if err != nil {
 		return antigravityWorkspace{}, err
 	}
-	w := antigravityWorkspace{folder: parseFileURI(string(fields[1])), gitRoot: parseFileURI(string(fields[2])), branch: string(fields[4])}
+	w := antigravityWorkspace{folder: parseFileURI(string(fields[1])), branch: string(fields[4])}
 	if fields[3] != nil {
 		repo, err := protoStrings(fields[3], 2)
 		if err != nil {
@@ -274,12 +275,18 @@ type antigravityPlace struct {
 func resolveSummaryWorkspace(s antigravitySummary) (antigravityPlace, bool) {
 	var distinct []antigravityWorkspace
 	for _, w := range s.workspaces {
-		if w.folder == "" {
+		if w.folder == "" || slices.Contains(strings.Split(filepath.ToSlash(w.folder), "/"), "..") {
 			return antigravityPlace{}, false
 		}
+		w.folder = filepath.Clean(w.folder)
 		known := false
 		for _, d := range distinct {
-			known = known || d.folder == w.folder
+			if d.folder == w.folder {
+				if d.repoURL != w.repoURL {
+					return antigravityPlace{}, false
+				}
+				known = true
+			}
 		}
 		if !known {
 			distinct = append(distinct, w)
@@ -293,7 +300,7 @@ func resolveSummaryWorkspace(s antigravitySummary) (antigravityPlace, bool) {
 		first := gitx.RepositoryID(distinct[0].repoURL)
 		for _, w := range distinct {
 			origin := gitx.RepositoryID(w.repoURL)
-			if config.Owner(origin) == "" || !strings.EqualFold(origin, first) {
+			if config.Owner(origin) == "" || !strings.EqualFold(origin, first) || !workspaceOnDiskIs(w.folder, first) {
 				return antigravityPlace{}, false
 			}
 		}
@@ -304,4 +311,25 @@ func resolveSummaryWorkspace(s antigravitySummary) (antigravityPlace, bool) {
 		place.branch = w.branch
 	}
 	return place, true
+}
+
+func workspaceOnDiskIs(folder, origin string) bool {
+	info, err := os.Stat(folder)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		_, lerr := os.Lstat(folder)
+		return lerr != nil
+	case err != nil || !info.IsDir():
+		return false
+	}
+	dir, ok := gitx.ResolveFolderFS(folder)
+	if !ok {
+		return false
+	}
+	_, gitDir, place := gitx.PlaceFolderFS(dir)
+	if place != gitx.InCheckout {
+		return false
+	}
+	onDisk, _ := gitx.OriginFS(gitDir)
+	return strings.EqualFold(onDisk, origin)
 }
