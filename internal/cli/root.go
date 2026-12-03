@@ -225,6 +225,8 @@ type App struct {
 	newSpinner           func(io.Writer) progressSpinner
 	binary               os.FileInfo
 	betweenProfileReads  func()
+	beforeHoldingsClient func()
+	beforeChunkToken     func()
 	keychainHintDelay    time.Duration
 	dirErr               error
 }

@@ -313,6 +313,7 @@ jobs:
         env:
           # Read only by the cask template; the dry run pushes nothing.
           HOMEBREW_TAP_TOKEN: dry-run
+      - run: go run ./scripts/nixsources -tag v0.0.0-ci -allow-prerelease -checksums dist/checksums.txt -dist dist -out dist/nix/sources.json
       - uses: actions/upload-artifact@v7
         with:
           name: release-dry-run
@@ -321,6 +322,7 @@ jobs:
             dist/*.zip
             dist/checksums.txt
             dist/homebrew/
+            dist/nix/sources.json
           retention-days: 1
           if-no-files-found: error
 

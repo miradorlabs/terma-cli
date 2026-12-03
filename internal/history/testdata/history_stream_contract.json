@@ -1,0 +1,37 @@
+{
+  "$comment": [
+    "Cases of `terma history upload --json-stream` that Terma Desktop reads (MIR-828), additive within stream_version 1.",
+    "Byte-identical copies: terma-cli internal/history/testdata/history_stream_contract.json is the source; terma-desktop",
+    "shared/fixtures/history_stream_contract.json is the copy. A change lands here first.",
+    "streamCases: args (argv after `terma`), the stdout lines the CLI writes for them (each ends with a newline on the",
+    "wire) and the process exit code. terma-cli replays every case against the real command (a test server, temp",
+    "directories, TERMA_ENV=dev, and a sign-in as the case's user) and requires the same lines and exit code. The agents",
+    "listed are the ones terma supports on macOS and Linux.",
+    "terma-cli checks that every line decodes into its encoder's type with no unknown fields and encodes back to the same",
+    "bytes, so a renamed or reordered field fails here before the desktop sees it.",
+    "helpFlags: flags `terma history upload --help` lists, which the desktop's capability probe looks for.",
+    "Synthetic ids only."
+  ],
+  "helpFlags": ["--json-stream", "--expect-user"],
+  "streamCases": [
+    {
+      "name": "start_with_account_v1",
+      "args": ["history", "upload", "--json-stream", "--since", "2026-08-29T12:00:00Z", "--expect-user", "00000000-0000-4000-8000-000000000001"],
+      "lines": [
+        "{\"type\":\"start\",\"stream_version\":1,\"dry_run\":false,\"since\":\"2026-08-29T12:00:00Z\",\"active_window_seconds\":3600,\"account\":{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"env\":\"dev\"},\"agents\":[{\"name\":\"claude\",\"display_name\":\"Claude Code\",\"history\":true},{\"name\":\"codex\",\"display_name\":\"Codex\",\"history\":true},{\"name\":\"copilot\",\"display_name\":\"GitHub Copilot\",\"history\":false},{\"name\":\"opencode\",\"display_name\":\"OpenCode\",\"history\":false},{\"name\":\"omp\",\"display_name\":\"OMP\",\"history\":true},{\"name\":\"pi\",\"display_name\":\"Pi\",\"history\":true},{\"name\":\"antigravity\",\"display_name\":\"Antigravity\",\"history\":true},{\"name\":\"grok\",\"display_name\":\"Grok Build\",\"history\":true}]}",
+        "{\"type\":\"discover\",\"files\":0,\"skipped_sessions\":{}}",
+        "{\"type\":\"plan\",\"holdings_checked\":true,\"sessions\":0,\"resume_sessions\":0,\"records\":0,\"source_bytes\":0,\"skipped_sessions\":{},\"projects\":[]}",
+        "{\"type\":\"summary\",\"summary\":{\"discovered_files\":0,\"sent_sessions\":0,\"sent_records\":0,\"sent_bytes\":0}}"
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "account_mismatch_error_exit_7",
+      "args": ["history", "upload", "--json-stream", "--since", "2026-08-29T12:00:00Z", "--expect-user", "00000000-0000-4000-8000-000000000002"],
+      "lines": [
+        "{\"type\":\"error\",\"error\":{\"code\":\"account_mismatch\",\"message\":\"this terma profile is not signed in as user 00000000-0000-4000-8000-000000000002 on dev; sign in as that user with `terma login` and run the upload again\"}}"
+      ],
+      "exitCode": 7
+    }
+  ]
+}

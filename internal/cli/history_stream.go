@@ -41,6 +41,7 @@ type historyStreamStart struct {
 	DryRun              bool                 `json:"dry_run"`
 	Since               string               `json:"since"`
 	ActiveWindowSeconds int64                `json:"active_window_seconds"`
+	Account             historyStreamAccount `json:"account"`
 	Agents              []historyStreamAgent `json:"agents"`
 }
 
@@ -297,13 +298,14 @@ func awaitWriteOrGrace(done <-chan error, deadline <-chan time.Time) (err error,
 	}
 }
 
-func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Duration, reg *agents.Registry) {
+func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Duration, account historyStreamAccount, reg *agents.Registry) {
 	line := historyStreamStart{
 		Type:                historyLineStart,
 		StreamVersion:       historyStreamVersion,
 		DryRun:              dryRun,
 		Since:               since.UTC().Format(time.RFC3339Nano),
 		ActiveWindowSeconds: int64(activeWindow / time.Second),
+		Account:             account,
 		Agents:              []historyStreamAgent{},
 	}
 	for _, a := range reg.Supported() {
@@ -396,12 +398,12 @@ func (s *historyStream) exitError(err error) error {
 	return err
 }
 
-func (app *App) runHistoryUploadStream(cmd *cobra.Command, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool) error {
+func (app *App) runHistoryUploadStream(cmd *cobra.Command, args historyUploadArgs) error {
 	signalCtx := cmd.Context()
 	uploadCtx, cancelUpload := context.WithCancel(signalCtx)
 	defer cancelUpload()
 	stream := newHistoryStream(signalCtx, cmd.OutOrStdout(), cancelUpload)
-	err := app.runHistoryUpload(cmd, uploadCtx, sinceSpec, activeWindowSpec, dryRun, retryFailed, stream)
+	err := app.runHistoryUpload(cmd, uploadCtx, args, stream)
 	if _, coded := exitCodeOf(err); err != nil && !coded && !errors.Is(err, context.Canceled) {
 		err = stream.fail(err)
 	}

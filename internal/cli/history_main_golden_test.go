@@ -59,6 +59,7 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
 	t.Setenv("CODEX_HOME", codexDir)
 	t.Setenv("GROK_HOME", t.TempDir())
+	t.Setenv("COPILOT_HOME", t.TempDir())
 	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 	t.Setenv("PI_CONFIG_DIR", "")

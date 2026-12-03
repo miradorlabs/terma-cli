@@ -143,6 +143,9 @@ func recheckRouteProject(opts Options, enrollmentID string, now time.Time) (rout
 	if opts.ReloadState != nil {
 		fresh, err := opts.ReloadState()
 		if err != nil {
+			if changed, ok := errors.AsType[*AccountChangedError](err); ok {
+				return routing.State{}, routing.Project{}, "", "", false, changed
+			}
 			if fatal := signInGoneError(err); opts.FailOnSignInLost && fatal != nil {
 				return routing.State{}, routing.Project{}, "", "", false, fatal
 			}
@@ -269,7 +272,7 @@ func measureDryRunSession(
 		if seg.RecordCount == 0 {
 			return nil
 		}
-		target, ok, _ := resolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
+		target, ok, _ := resolver.resolve(ctx, seg)
 		if !ok || !consented(target.Project.Policy.Global()) {
 			return nil
 		}

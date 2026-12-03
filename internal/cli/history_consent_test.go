@@ -27,6 +27,8 @@ const (
 	codexNative     = "codex prompt repo b"
 	grokSecretA     = "GROK_PROMPT_SECRET_A"
 	grokSecretB     = "GROK_PROMPT_SECRET_B"
+	copilotSecretA  = "COPILOT_PROMPT_SECRET_A"
+	copilotSecretB  = "COPILOT_PROMPT_SECRET_B"
 )
 
 func agentContentSessions(t *testing.T, fx *historyFixture) {
@@ -36,6 +38,7 @@ func agentContentSessions(t *testing.T, fx *historyFixture) {
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("T3CODE_HOME", filepath.Join(home, ".t3"))
 	t.Setenv("GROK_HOME", filepath.Join(home, ".grok"))
+	t.Setenv("COPILOT_HOME", filepath.Join(home, ".copilot"))
 	old := time.Now().UTC().Add(-4 * time.Hour)
 	stamp := old.Format(time.RFC3339)
 
@@ -86,6 +89,25 @@ func agentContentSessions(t *testing.T, fx *historyFixture) {
 	}
 	grokSession(t, home, fx.repoA, "https://github.com/acme/repo-a.git", "01a20a89-0000-7000-8000-00000000000a", grokSecretA, old)
 	grokSession(t, home, fx.repoB, "https://github.com/beta/repo-b.git", "01a20a89-0000-7000-8000-00000000000b", grokSecretB, old)
+	copilotSession(t, home, fx.repoA, "acme/repo-a", "c0c0c0c0-0000-4000-8000-00000000000a", copilotSecretA, old)
+	copilotSession(t, home, fx.repoB, "beta/repo-b", "c0c0c0c0-0000-4000-8000-00000000000b", copilotSecretB, old)
+}
+
+func copilotSession(t *testing.T, home, cwd, repo, id, secret string, old time.Time) {
+	t.Helper()
+	dir := filepath.Join(home, ".copilot", "session-state", id)
+	at := old.Add(time.Second).Format(time.RFC3339Nano)
+	line := func(typ, data string) string {
+		return `{"type":"` + typ + `","id":"` + typ + `","timestamp":"` + at + `","data":` + data + `}`
+	}
+	writeAged(t, filepath.Join(dir, "workspace.yaml"), old, "id: "+id, "cwd: "+jsonQuote(cwd))
+	writeAged(t, filepath.Join(dir, "events.jsonl"), old,
+		line("session.start", `{"sessionId":"`+id+`","copilotVersion":"1.0.118","context":{"cwd":`+jsonQuote(cwd)+`}}`),
+		line("session.context_changed", `{"cwd":`+jsonQuote(cwd)+`,"gitRoot":`+jsonQuote(cwd)+`,"repository":"`+repo+`","hostType":"github","repositoryHost":"github.com","branch":"main"}`),
+		line("user.message", `{"content":"`+secret+`","messageId":"m1","interactionId":"i1"}`),
+		line("assistant.turn_start", `{"interactionId":"i1"}`),
+		line("session.usage_record", `{"apiCallIdFromUsageId":true,"usage":{"accounting":{"sourceSessionId":"`+id+`","sequence":1,"usageId":"c1"},"model":"claude-sonnet-4","initiator":"user","inputTokens":3,"outputTokens":1}}`),
+		line("assistant.message", `{"messageId":"r1","originatingMessageId":"m1","model":"claude-sonnet-4","content":"ok","interactionId":"i1","apiCallId":"c1"}`))
 }
 
 func grokSession(t *testing.T, home, cwd, remote, id, secret string, old time.Time) {
@@ -130,8 +152,8 @@ func (f *historyFixture) sentText() string {
 }
 
 func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T) {
-	everyone := []string{"antigravity", "claude", "codex", "grok", "omp"}
-	all := []string{agySecret, codexSecret, ompSecret, ompNativeSecret, claudeNative, codexNative, grokSecretA, grokSecretB}
+	everyone := []string{"antigravity", "claude", "codex", "copilot", "grok", "omp"}
+	all := []string{agySecret, codexSecret, ompSecret, ompNativeSecret, claudeNative, codexNative, grokSecretA, grokSecretB, copilotSecretA, copilotSecretB}
 	for _, tc := range []struct {
 		name     string
 		selected []string
@@ -141,9 +163,9 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 		want     []string
 	}{
 		{"nothing selected", []string{}, nil, false, 0, nil},
-		{"selected at setup", everyone, nil, false, 6, all},
+		{"selected at setup", everyone, nil, false, 8, all},
 		{"selected only in the active profile, not the one uploading", []string{}, everyone, false, 0, nil},
-		{"nothing selected, global project", []string{}, nil, true, 2, []string{codexSecret, codexNative, grokSecretB}},
+		{"nothing selected, global project", []string{}, nil, true, 3, []string{codexSecret, codexNative, grokSecretB, copilotSecretB}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := newHistoryFixture(t)
@@ -179,7 +201,7 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 			if !strings.Contains(out, `"sent_sessions": `+strconv.Itoa(tc.sent)+`,`) {
 				t.Fatalf("want %d sessions sent, summary:\n%s", tc.sent, out)
 			}
-			if tc.sent < 6 && !strings.Contains(out, `"not_selected"`) {
+			if tc.sent < 8 && !strings.Contains(out, `"not_selected"`) {
 				t.Errorf("no not_selected skip in:\n%s", out)
 			}
 			sent := fx.sentText()
