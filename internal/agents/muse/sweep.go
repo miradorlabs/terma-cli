@@ -81,6 +81,7 @@ func (p *parser) sweepFile(ctx context.Context, name, path string, lim *limits) 
 		if !complete {
 			return reachedEnd, nil
 		}
+		p.lastAt = time.Time{}
 		if line = bytes.TrimSpace(line); len(line) > 0 && !p.line(name, line) {
 			return stalled, nil
 		}
@@ -127,6 +128,9 @@ func (p *parser) sweepAll(ctx context.Context, rootPath string, lim *limits, don
 			if out == stopped && p.c.stream(name).Offset < upTo {
 				return stopped, nil
 			}
+		}
+		if name != "" && !p.relink(name, path) {
+			return stalled, nil
 		}
 		return p.sweepFile(ctx, name, path, lim)
 	}

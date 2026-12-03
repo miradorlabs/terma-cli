@@ -249,3 +249,21 @@ func TestEmitSpooledNeverParks(t *testing.T) {
 		t.Fatalf("spooled %s, want only the parked event", got)
 	}
 }
+
+func TestAdmitTargetFailsClosedForAFileWhoseFolderIsGone(t *testing.T) {
+	t.Parallel()
+	outside := t.TempDir()
+	never := func(string, string) bool { return false }
+	if !AdmitTarget(outside, "new.txt", false, never) {
+		t.Fatal("a new file in an existing folder outside git was refused")
+	}
+	if AdmitTarget(outside, "moved-repo/secret.txt", false, never) {
+		t.Fatal("a file in a folder that is gone was admitted")
+	}
+	if AdmitTarget(outside, ".", true, never) || !AdmitTarget(outside, ".", true, func(string, string) bool { return true }) {
+		t.Fatal("folders outside git follow the route's answer for outside git")
+	}
+	if AdmitTarget("", "rel.txt", false, never) || AdmitTarget(outside, "~/x", false, never) {
+		t.Fatal("an unresolvable path was admitted")
+	}
+}

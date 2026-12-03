@@ -39,6 +39,8 @@ type museRig struct {
 	done     map[string]int64
 	detached [][]string
 	consent  []string
+	account  string
+	flushes  int
 	ctx      context.Context
 	lines    []logLine
 	next     int
@@ -65,7 +67,7 @@ func newMuseRig(t *testing.T, prompts, tools bool) *museRig {
 	for _, rel := range []string{"README.md", "src/hello.txt", "src/alpha.txt", "src/notes.txt", "src/child-note.txt"} {
 		hookruntest.WriteFile(t, root, rel, "made-up\n")
 	}
-	g := &museRig{t: t, root: root, stateDir: t.TempDir(), spDir: t.TempDir(), data: t.TempDir(), consent: []string{museTool}, ctx: context.Background()}
+	g := &museRig{t: t, root: root, stateDir: t.TempDir(), spDir: t.TempDir(), data: t.TempDir(), consent: []string{museTool}, ctx: context.Background(), account: routedAccount}
 	hookruntest.RelayOn(t, g.stateDir)
 	g.sp, _ = hookruntest.OpenSpool(g.spDir)
 	at, _ := uuidTime(fixtureRoot)
@@ -124,13 +126,13 @@ func (g *museRig) deps() dispatch.Deps {
 	return dispatch.Deps{
 		StateDir: g.stateDir, Agents: agents.New(Agent{}),
 		Profile: func() dispatch.Profile {
-			return dispatch.Profile{Agents: g.consent, Routing: hookrun.NewRouting("default", &g.st), Account: routedAccount}
+			return dispatch.Profile{Agents: g.consent, Routing: hookrun.NewRouting("default", &g.st), Account: g.account}
 		},
 		Spool:  func() *spool.Spool { return g.sp },
-		Flush:  func() {},
+		Flush:  func() { g.flushes++ },
 		Detach: func(dir string, args ...string) { g.detached = append(g.detached, append([]string{dir}, args...)) },
 		HistoryDone: func(account, profile, enrollment, source, sessionID string) (map[string]int64, bool) {
-			if account != routedAccount || profile != "default" || enrollment != g.st.Projects[0].EnrollmentID || source != museTool || sessionID != fixtureRoot {
+			if account != g.account || profile != "default" || enrollment != g.st.Projects[0].EnrollmentID || source != museTool || sessionID != fixtureRoot {
 				return nil, false
 			}
 			return g.done, g.done != nil

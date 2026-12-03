@@ -1,6 +1,7 @@
 package hookrun
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -22,10 +23,18 @@ func AdmitTarget(cwd, target string, isDir bool, routes func(gitDir, origin stri
 	}
 	switch _, gitDir, place := gitx.PlaceFolderFS(dir); place {
 	case gitx.NoCheckout:
-		return !isDir || routes("", "")
+		return present(target, isDir) && (!isDir || routes("", ""))
 	case gitx.InCheckout:
 		origin, _ := gitx.OriginFS(gitDir)
 		return routes(gitDir, origin)
 	}
 	return false
+}
+
+func present(target string, isDir bool) bool {
+	if !isDir {
+		target = filepath.Dir(target)
+	}
+	info, err := os.Stat(target)
+	return err == nil && info.IsDir()
 }

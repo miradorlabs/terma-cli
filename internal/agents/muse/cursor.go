@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/flock"
@@ -92,10 +94,12 @@ func (h *held) release() {
 type prescanned struct {
 	meta      metadata
 	found     bool
+	branch    string
 	resumedAt int64
+	complete  bool
 }
 
-func prescan(path string, wholeFile bool) prescanned {
+func prescan(path string, wholeFile bool, deadline time.Time) prescanned {
 	var out prescanned
 	f, _, err := openLog(path)
 	if err != nil {
@@ -103,14 +107,19 @@ func prescan(path string, wholeFile bool) prescanned {
 	}
 	defer func() { _ = f.Close() }()
 	br := bufio.NewReaderSize(f, 64<<10)
-	for lines := 0; wholeFile || lines < metaScanLines; lines++ {
-		line, _, complete, err := readLine(br)
-		if err != nil || !complete {
+	for lines := 0; wholeFile || lines < metaScanLines && (!out.found || out.branch == ""); lines++ {
+		if !deadline.IsZero() && lines%256 == 0 && time.Now().After(deadline) {
 			return out
 		}
-		isMeta := !out.found && bytes.Contains(line, []byte(typeMetadata))
-		isResume := wholeFile && bytes.Contains(line, []byte(typeResumed))
-		if !isMeta && !isResume {
+		line, _, complete, err := readLine(br)
+		if err != nil {
+			return out
+		}
+		if !complete {
+			out.complete = true
+			return out
+		}
+		if !bytes.Contains(line, []byte(typeMetadata)) && !bytes.Contains(line, []byte(typeBranch)) && !(wholeFile && bytes.Contains(line, []byte(typeResumed))) {
 			continue
 		}
 		var e envelope
@@ -119,27 +128,34 @@ func prescan(path string, wholeFile bool) prescanned {
 		}
 		switch e.PayloadType {
 		case typeMetadata:
-			if m, ok := decodeRecord[metadata](e.Payload); ok && filepath.IsAbs(m.WorkspaceRoot) {
+			if m, ok := decodeRecord[metadata](e.Payload); ok && !out.found && filepath.IsAbs(m.WorkspaceRoot) {
 				out.meta, out.found = m, true
-				if !wholeFile {
-					return out
-				}
+			}
+		case typeBranch:
+			if b, ok := decodeRecord[branch](e.Payload); ok && out.branch == "" && b.Reference.Kind == "branch" {
+				out.branch = short(b.Reference.Name)
 			}
 		case typeResumed:
 			out.resumedAt = max(out.resumedAt, e.RecordedAt)
 		}
 	}
+	out.complete = true
 	return out
 }
 
 type liveSink struct {
-	env hookrun.Env
-	r   *hookrun.Repo
+	env  hookrun.Env
+	r    *hookrun.Repo
+	sent *int
 }
 
-func (s liveSink) emit(ev spool.Event) bool { return s.env.EmitSpooled(s.r, ev) }
+func (s liveSink) emit(ev spool.Event) bool {
+	*s.sent++
+	return s.env.EmitSpooled(s.r, ev)
+}
 
 func (s liveSink) touch(sid string, at time.Time, tool string, paths []string, extra map[string]any, telemetryOnly bool) bool {
+	*s.sent++
 	sess := session.Session{ID: sid, Tool: museTool}
 	if telemetryOnly {
 		return s.env.TouchTelemetryAt(s.r, sess, at, tool, paths, extra)
@@ -152,9 +168,35 @@ type liveRun struct {
 	r    *hookrun.Repo
 	p    *parser
 	done map[string]int64
+	sent int
 }
 
-func beginRun(ctx context.Context, env hookrun.Env, id string, mode lockMode) (*liveRun, bool) {
+func owner(env hookrun.Env, r *hookrun.Repo) string {
+	profile := ""
+	if env.Routing != nil {
+		profile = env.Routing.Profile
+	}
+	return strings.Join([]string{env.Account, strconv.FormatBool(env.ServerKey), profile, r.RouteKey()}, "\x00")
+}
+
+func (c *cursor) bindOwner(o string) {
+	if c.Owner != "" && c.Owner != o {
+		for _, s := range c.Streams {
+			for _, call := range s.Calls {
+				call.Args, call.Admit = "", false
+			}
+		}
+	}
+	c.Owner = o
+}
+
+func (run *liveRun) flush() {
+	if run.sent > 0 && run.env.Flush != nil {
+		run.env.Flush()
+	}
+}
+
+func beginRun(ctx context.Context, env hookrun.Env, id string, mode lockMode, deadline time.Time) (*liveRun, bool) {
 	h, busy := openCursor(ctx, env, id, mode)
 	if h == nil {
 		return nil, busy
@@ -166,13 +208,12 @@ func beginRun(ctx context.Context, env hookrun.Env, id string, mode lockMode) (*
 	}
 	h.c.Path = path
 	if h.c.Workspace == "" {
-		if pre := prescan(path, false); pre.found {
-			h.c.Workspace = filepath.Clean(pre.meta.WorkspaceRoot)
+		pre := prescan(path, false, deadline)
+		if !pre.found {
+			h.release()
+			return nil, !pre.complete
 		}
-	}
-	if h.c.Workspace == "" {
-		h.release()
-		return nil, false
+		h.c.Workspace = filepath.Clean(pre.meta.WorkspaceRoot)
 	}
 	env.Cwd = h.c.Workspace
 	r, err := env.Repo(ctx)
@@ -181,14 +222,20 @@ func beginRun(ctx context.Context, env hookrun.Env, id string, mode lockMode) (*
 		h.release()
 		return nil, false
 	}
+	h.c.bindOwner(owner(env, r))
 	if !h.c.Primed {
-		h.c.Boundary, h.c.Primed = prescan(path, true).resumedAt, true
+		pre := prescan(path, true, deadline)
+		if !pre.complete {
+			h.release()
+			return nil, true
+		}
+		h.c.Boundary, h.c.Primed = pre.resumedAt, true
 	}
 	run := &liveRun{held: h, r: r}
 	if env.HistoryDone != nil {
 		run.done, _ = env.HistoryDone(r.RouteKey(), museTool, id)
 	}
-	run.p = &parser{c: h.c, root: id, rule: liveRule(env, r), out: liveSink{env: env, r: r}}
+	run.p = &parser{c: h.c, root: id, rule: liveRule(env, r), out: liveSink{env: env, r: r, sent: &run.sent}}
 	now := env.Time()
 	sess := session.Session{ID: id, Tool: museTool, Model: h.c.stream("").Model, Cwd: r.Root, StartedAt: now, UpdatedAt: now}
 	if active, _ := r.Store.Active(now, 0); active != nil && active.ID == id && !active.StartedAt.IsZero() {

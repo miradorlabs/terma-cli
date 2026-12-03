@@ -63,18 +63,15 @@ type runPayload struct {
 	RunID  string          `json:"run_id"`
 	TaskID string          `json:"task_id"`
 	Event  json.RawMessage `json:"event"`
-	Record json.RawMessage `json:"record"`
 }
 
 type usage struct {
-	Input      json.RawMessage `json:"input_tokens"`
-	CacheRead  json.RawMessage `json:"cache_read_tokens"`
-	Cached     json.RawMessage `json:"cached_tokens"`
-	Output     json.RawMessage `json:"output_tokens"`
-	Reasoning  json.RawMessage `json:"reasoning_tokens"`
-	Reported   *bool           `json:"reported"`
-	MainSteps  json.RawMessage `json:"main_llm_steps"`
-	CacheWrite json.RawMessage `json:"cache_write_tokens"`
+	Input     json.RawMessage `json:"input_tokens"`
+	CacheRead json.RawMessage `json:"cache_read_tokens"`
+	Cached    json.RawMessage `json:"cached_tokens"`
+	Output    json.RawMessage `json:"output_tokens"`
+	Reasoning json.RawMessage `json:"reasoning_tokens"`
+	Reported  *bool           `json:"reported"`
 }
 
 type toolCall struct {

@@ -53,8 +53,8 @@ func (p *parser) frame(name string, line []byte, depth int) bool {
 		}
 		return true
 	}
-	if e.RecordedAt > 0 {
-		p.lastAt = e.at()
+	if at := e.at(); e.RecordedAt > 0 && at.After(p.lastAt) {
+		p.lastAt = at
 	}
 	if !handled(e) || e.Stream.ID != p.sessionOf(name) || e.RecordedAt <= 0 {
 		return true
@@ -318,7 +318,7 @@ func (p *parser) auxiliary(name string, e envelope, ev runEvent) bool {
 	if len(ev.Record) == 0 || json.Unmarshal(ev.Record, &a) != nil {
 		return true
 	}
-	if a.Quantity.Reported == nil || !*a.Quantity.Reported || !(a.Owner.OwnerType == "reminder_child" || a.UsageFamily == "compaction") {
+	if a.Quantity.Reported == nil || !*a.Quantity.Reported || a.Owner.OwnerType != "reminder_child" && a.UsageFamily != "compaction" {
 		return true
 	}
 	attrs := evidenceAttrs()

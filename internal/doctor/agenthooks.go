@@ -111,11 +111,12 @@ func judgeAgentHooks(a agents.UserHooks, exe string, env map[string]string) (hoo
 
 func judgeHooksFile(a agents.UserHooks, path, exe string, env map[string]string) (hooksVerdict, string) {
 	dir := filepath.Dir(path)
+	data, _ := os.ReadFile(path)
+	env = hookmgr.PreservedHookEnv(hookmgr.TermaHookEnv(data), env)
 	plan, err := a.PlanUserHooks(dir, agents.HookCommand(a, exe, env), true)
 	if err != nil {
 		return hooksMissing, err.Error()
 	}
-	data, _ := os.ReadFile(path)
 	termas := hookmgr.TermaPaths(data)
 	if plan.Empty() {
 		if slices.ContainsFunc(termas, bare) {

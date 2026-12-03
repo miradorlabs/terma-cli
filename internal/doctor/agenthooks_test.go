@@ -157,3 +157,22 @@ func TestAgentHooksCheckForACleanEnvironmentAgent(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentHooksCheckKeepsTheDataDirectoryTheHooksWereGiven(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	clean := agentstest.CleanHooked{UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "clean"}, Path: path}}
+	reg := agents.New(clean).Support(clean)
+	exe := binary(t, filepath.Join(t.TempDir(), "bin", "terma"))
+	plan, err := clean.PlanUserHooks(dir, hookmgr.UserHookCommandIn(exe, map[string]string{"XDG_DATA_HOME": "/data"}), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hookmgr.Apply(dir, plan); err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := AgentHooksCheckIn(ctx, reg, []string{"clean"}, exe, map[string]string{}); !ok || c.Status != Pass {
+		t.Fatalf("a shell without XDG_DATA_HOME failed the installed hooks: %+v", c)
+	}
+}

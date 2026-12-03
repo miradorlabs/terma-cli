@@ -1,7 +1,6 @@
 package muse
 
 import (
-	"encoding/json"
 	"maps"
 	"slices"
 	"time"
@@ -15,6 +14,7 @@ type cursor struct {
 	Workspace string             `json:"workspace,omitempty"`
 	Branch    string             `json:"branch,omitempty"`
 	Version   string             `json:"version,omitempty"`
+	Owner     string             `json:"owner,omitempty"`
 	Started   bool               `json:"started,omitempty"`
 	Primed    bool               `json:"primed,omitempty"`
 	Boundary  int64              `json:"boundary,omitempty"`
@@ -50,6 +50,9 @@ type child struct {
 	Model  string `json:"model,omitempty"`
 	Effort string `json:"effort,omitempty"`
 	Linked bool   `json:"linked,omitempty"`
+	Relink bool   `json:"relink,omitempty"`
+	LinkAs string `json:"link_model,omitempty"`
+	Bound  int64  `json:"bound,omitempty"`
 	Called bool   `json:"called,omitempty"`
 	Ended  bool   `json:"ended,omitempty"`
 }
@@ -102,15 +105,6 @@ func (c *cursor) offsets() map[string]int64 {
 		if s.Offset > 0 {
 			out[name] = s.Offset
 		}
-	}
-	return out
-}
-
-func (c *cursor) clone() *cursor {
-	b, err := json.Marshal(c)
-	out := newCursor()
-	if err == nil && json.Unmarshal(b, out) == nil {
-		out.normalize()
 	}
 	return out
 }

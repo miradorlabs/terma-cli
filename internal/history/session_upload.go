@@ -161,11 +161,11 @@ func uploadOneSession(
 		if !ok || target.Project.EnrollmentID != b.project.EnrollmentID {
 			return nil
 		}
+		offsets = maxOffsets(offsets, seg.StreamOffsets)
 		prepared, n := prepareSegmentForUpload(seg, opts.Filter, preparedPolicy, buildStampOptions(opts, target, userIDFor), resumeMax)
 		if n == 0 || prepared.Empty() {
 			return nil
 		}
-		offsets = maxOffsets(offsets, seg.StreamOffsets)
 		totalRecs += n
 		return chunker.AddPrepared(prepared)
 	})

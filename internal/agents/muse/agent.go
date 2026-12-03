@@ -37,7 +37,7 @@ func (Agent) Events() map[string]agents.Handler {
 		eventPostToolBatch: sweepHook,
 		eventStop:          stop,
 		eventSessionEnd:    sessionEnd,
-		eventInterrupt:     sweepHook,
+		eventInterrupt:     interrupt,
 		eventDrain:         drain,
 	}
 }

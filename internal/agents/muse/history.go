@@ -139,12 +139,12 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		return err
 	}
 	_ = f.Close()
-	pre := prescan(file.Path, false)
+	pre := prescan(file.Path, false, time.Time{})
 	if !pre.found {
 		return nil
 	}
 	c := newCursor()
-	c.Workspace = filepath.Clean(pre.meta.WorkspaceRoot)
+	c.Workspace, c.Branch = filepath.Clean(pre.meta.WorkspaceRoot), pre.branch
 	rule := contentRule{prompts: true, tools: true, admit: cachedAdmit(opts.AdmitPath)}
 	seg := func() agents.HistorySegment {
 		return agents.HistorySegment{SourceSystem: museTool, SessionID: file.SessionID, Cwd: c.Workspace, FallbackBranch: c.Branch}

@@ -50,17 +50,26 @@ func discardInput(env hookrun.Env) {
 }
 
 func sweepHook(ctx context.Context, env hookrun.Env) error {
+	return sweepAndMaybeFlush(ctx, env, false)
+}
+
+func interrupt(ctx context.Context, env hookrun.Env) error { return sweepAndMaybeFlush(ctx, env, true) }
+
+func sweepAndMaybeFlush(ctx context.Context, env hookrun.Env, flush bool) error {
 	discardInput(env)
 	id := sessionID(env)
 	if id == "" {
 		return nil
 	}
-	run, _ := beginRun(ctx, env, id, lockWait)
+	run, _ := beginRun(ctx, env, id, lockWait, time.Time{})
 	if run == nil {
 		return nil
 	}
 	defer run.release()
 	run.sweep(ctx, nil)
+	if flush {
+		run.flush()
+	}
 	return nil
 }
 
@@ -70,7 +79,8 @@ func stop(ctx context.Context, env hookrun.Env) error {
 	if id == "" {
 		return nil
 	}
-	run, busy := beginRun(ctx, env, id, lockTry)
+	deadline := time.Now().Add(stopBudget)
+	run, busy := beginRun(ctx, env, id, lockTry, deadline)
 	if run == nil {
 		if busy {
 			detachDrain(env, triggerStop, 0)
@@ -78,18 +88,14 @@ func stop(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	defer run.release()
-	if run.sweep(ctx, &limits{deadline: time.Now().Add(stopBudget), records: stopRecords}) != reachedEnd {
+	if run.sweep(ctx, &limits{deadline: deadline, records: stopRecords}) != reachedEnd {
 		detachDrain(env, triggerStop, 0)
 	}
+	run.flush()
 	return nil
 }
 
-func sessionEnd(_ context.Context, env hookrun.Env) error {
-	if sessionID(env) != "" {
-		detachDrain(env, triggerSessionEnd, 0)
-	}
-	return nil
-}
+func sessionEnd(context.Context, hookrun.Env) error { return nil }
 
 func detachDrain(env hookrun.Env, trigger string, depth int) {
 	home, err := os.UserHomeDir()
@@ -122,7 +128,7 @@ func drain(ctx context.Context, env hookrun.Env) error {
 	if id == "" {
 		return nil
 	}
-	run, _ := beginRun(ctx, env, id, lockDrain)
+	run, _ := beginRun(ctx, env, id, lockDrain, time.Time{})
 	if run == nil {
 		return nil
 	}
@@ -132,9 +138,7 @@ func drain(ctx context.Context, env hookrun.Env) error {
 		deadline = d.Add(-drainMargin)
 	}
 	before := run.c.stream("").Seq
-	lim := func() *limits {
-		return &limits{deadline: deadline, onLine: func(string, int64, time.Time) {}}
-	}
+	lim := func() *limits { return &limits{deadline: deadline} }
 	out := run.drainOnce(ctx, lim(), deadline)
 	for i := 0; trigger == triggerSessionEnd && i < endPollTicks && !run.ended(before) && time.Now().Before(deadline); i++ {
 		if !sleep(ctx, endPollTick) {
@@ -142,11 +146,8 @@ func drain(ctx context.Context, env hookrun.Env) error {
 		}
 		out = run.drainOnce(ctx, lim(), deadline)
 	}
-	for wait := 50 * time.Millisecond; !env.Unpark(run.r) && time.Now().Before(deadline); wait = min(2*wait, maxStallBackoff) {
-		if !sleep(ctx, wait) {
-			break
-		}
-	}
+	env.Unpark(run.r)
+	run.flush()
 	if out != reachedEnd && depth < maxDrainDepth {
 		run.save()
 		detachDrain(env, trigger, depth+1)

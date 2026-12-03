@@ -3,9 +3,11 @@ package muse
 import (
 	"cmp"
 	"strings"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 const workflowRunPrefix = "workflow-run-model-tool-"
@@ -46,15 +48,32 @@ func (p *parser) bind(e envelope) bool {
 	if ch == nil || ch.Linked {
 		return true
 	}
+	ch.Bound, ch.LinkAs = e.RecordedAt, cmp.Or(ch.Model, p.model(""))
+	if !p.send(p.childLink(b.ChildSessionID, ch)) {
+		return false
+	}
+	ch.Linked, ch.Relink = true, p.quiet
+	return true
+}
+
+func (p *parser) childLink(id string, ch *child) spool.Event {
 	attrs := baseAttrs()
 	attrs[semconv.TermaSessionParentIDKey] = p.root
 	label(attrs, semconv.GenAIAgentNameKey, ch.Agent)
-	label(attrs, semconv.GenAIRequestModelKey, cmp.Or(ch.Model, p.model("")))
+	label(attrs, semconv.GenAIRequestModelKey, ch.LinkAs)
 	label(attrs, semconv.TermaMainAgentVersionKey, p.c.Version)
-	if !p.send(newEvent(semconv.TermaSessionStartEvent, b.ChildSessionID, e, attrs)) {
+	return spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: id, Time: time.UnixMicro(ch.Bound).UTC(), Attrs: attrs}
+}
+
+func (p *parser) relink(id, path string) bool {
+	ch := p.c.Children[id]
+	if ch == nil || !ch.Relink || p.quiet || logSize(path) <= p.c.stream(id).Offset {
+		return true
+	}
+	if !p.out.emit(p.childLink(id, ch)) {
 		return false
 	}
-	ch.Linked = true
+	ch.Relink = false
 	return true
 }
 

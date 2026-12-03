@@ -98,3 +98,26 @@ func TestAResumedUploadCapsRecordsAtTheFirstAttempt(t *testing.T) {
 		t.Fatalf("max record time %v, want the first attempt's %v", src.opts.MaxRecordTime, want)
 	}
 }
+
+func TestAFullyFilteredSegmentStillMovesTheOffset(t *testing.T) {
+	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", false, false)
+	old := now.Add(-5 * time.Hour)
+	start := supplementalSegment(repoA, old, supplementalRecord(semconv.TermaSessionStartEvent, old, nil))
+	reply := supplementalSegment(repoA, old, supplementalRecord(semconv.TermaAssistantMessageEvent, old, nil))
+	src := &offsetSource{admitted: map[string]bool{}, offsets: []map[string]int64{{"": 10}, {"": 40}}}
+	src.source = "agentx"
+	src.files = []agents.HistoryFile{{SourceSystem: "agentx", SessionID: "s1", ModTime: old}}
+	src.segments = map[string][]agents.HistorySegment{"s1": {start, reply}}
+	srv, _ := captureServer(t)
+	stateDir := t.TempDir()
+	opts := uploadOpts(stateDir, st, srv, now, src)
+	opts.ConsentFor = selectedAgents("agentx")
+	if _, err := Upload(context.Background(), opts); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := DoneBoundary(stateDir, "acc1", "default", "enr-project-a", "agentx", "s1"); !ok || got[""] != 40 {
+		t.Fatalf("done offsets %v, %v; want past the reply the policy withheld", got, ok)
+	}
+}
