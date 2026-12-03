@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T01:21:02.901080457Z",
+  "generated_at": "2026-12-03T03:30:12.939786202Z",
   "versions": [
+    {
+      "harness": "codex-desktop",
+      "name": "Codex app",
+      "version": "26.1123.101703",
+      "released_at": "2026-12-03T03:13:33Z",
+      "captured_at": "2026-12-03T03:30:12.939786202Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "untested",
+      "previous": "26.1123.92249",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-03T03:30:12.939786202Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6211,39 +6237,6 @@
       "undocumented": 1,
       "highlights": [
         "Environment variable no longer read: ENABLE_LSP_TOOL"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.242",
-      "released_at": "2026-08-24T19:16:14.767Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.241",
-      "changes": 105,
-      "categories": {
-        "binary": 1,
-        "config": 99,
-        "hooks": 3,
-        "tools": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 14,
-        "notable": 91
-      },
-      "undocumented": null,
-      "highlights": [
-        "ScheduleWakeup tool description changed (+462 −0 chars)",
-        "ScheduleWakeup tool parameter noop added",
-        "Setting askUserQuestionTimeout lost value 60s"
       ],
       "signing": "valid"
     }

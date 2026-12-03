@@ -23462,6 +23462,10 @@
         "description": "Upper bound in milliseconds on how long WebFetch waits for a page to download, including any redirects it follows. A download that hasn't completed by then fails with a deadline error. The default is `300000`, which is five minutes. Set to `0` to remove the limit. Takes plain digits only; a decimal or any other spelling keeps the default. Requires Claude Code v2.1.268 or later",
         "read": true
       },
+      "CLAUDE_CODE_WEBFETCH_SILENCE_MS": {
+        "description": "Upper bound in milliseconds on how long WebFetch waits with no data arriving before the fetch fails with a message such as `No data for 30s`. Set to `0` to turn this limit off. With `0` or a value above `60000`, a fetch can still time out after 60 seconds with no data. Requires Claude Code v2.1.333 or later",
+        "read": true
+      },
       "CLAUDE_CODE_WEB_SEARCH_REFILLS_PER_HOUR": {
         "description": "Rate at which a session's WebSearch limit refills, in calls per hour. The default is `100` in an interactive terminal session. In a non-interactive session the default is `0`, which turns refill off. Takes plain digits only; any other spelling reads as unset. Requires Claude Code v2.1.290 or later",
         "read": true
@@ -23895,7 +23899,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-03T01:21:02.901080457Z",
+    "fetched_at": "2026-12-03T03:30:12.939786202Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",
@@ -23981,7 +23985,7 @@
         "type": "array of URL patterns, with `*` as a wildcard"
       },
       "allowedMcpServers": {
-        "default": "unset, so every server is allowed; an empty merged list blocks every server users add",
+        "default": "unset, so the `deniedMcpServers` setting and other MCP restrictions decide which servers are blocked; an empty merged list blocks every server users add",
         "description": "Allowlist the MCP servers people can add. Claude Code blocks any server that doesn't match an entry wherever it's defined, including plugin servers, servers a user passes with `--mcp-config`, and servers from claude.ai. For the servers it doesn't block, see Servers that skip the allowlist check.",
         "read": true,
         "scope": "Any file",
@@ -26752,7 +26756,6 @@
       "CLAUDE_CODE_USE_GATEWAY",
       "CLAUDE_CODE_VOICE_FORWARD_INTERIMS_TYPED",
       "CLAUDE_CODE_WEBFETCH_MCP_TOOL",
-      "CLAUDE_CODE_WEBFETCH_SILENCE_MS",
       "CLAUDE_CODE_WEBFETCH_USE_CCR_PROXY",
       "CLAUDE_CODE_WEBSEARCH_CITATIONS",
       "CLAUDE_CODE_WEBSEARCH_USE_CCR_PROXY",

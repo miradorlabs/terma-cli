@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T01:21:02.901080457Z",
+  "generated_at": "2026-12-03T03:30:12.939786202Z",
   "harnesses": [
     {
       "id": "claude",
@@ -96,15 +96,15 @@
       "vendor": "OpenAI",
       "homepage": "https://openai.com/codex",
       "source": null,
-      "latest": "26.1123.92249",
+      "latest": "26.1123.101703",
       "support": "untested",
-      "versions_tracked": 12,
+      "versions_tracked": 13,
       "first_tracked": "2026-11-04",
       "last_change": {
-        "from": "26.1123.91003",
-        "to": "26.1123.92249",
-        "at": "2026-12-02T10:40:41.635186074Z",
-        "released_at": "2026-12-02T10:29:06Z",
+        "from": "26.1123.92249",
+        "to": "26.1123.101703",
+        "at": "2026-12-03T03:30:12.939786202Z",
+        "released_at": "2026-12-03T03:13:33Z",
         "changes": 0,
         "categories": {}
       }
