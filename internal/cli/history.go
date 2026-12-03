@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	defaultHistorySince        = "90d"
+	defaultHistorySince        = "30d"
 	defaultHistoryActiveWindow = "1h"
 )
 
@@ -59,7 +59,8 @@ resumes unfinished sessions first.
 each with a "type": start, discover, holdings, plan (what is left to send, in
 all and per project, before the first session is sent), session_start,
 session_done, session_failed, session_skipped, project_blocked, summary (the
-summary -o json prints), and error. The last line is always summary or error;
+summary -o json prints), retry_wait (at least every 30 seconds while waiting
+on the server), and error. The last line is always summary or error;
 if error is present it is last, and fatal errors before work begins emit no
 summary. Error codes and exit codes: upload_running 4, not_set_up 5,
 signed_out 6, account_mismatch 7, and failed 1.
@@ -191,48 +192,6 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	signIn := app.signInSource(cfg)
 	_, laneGen := signIn.Lane()
 
-	holdings := &history.APIHoldingsChecker{
-		ClientFor: func(projectID string) (*api.Client, error) {
-			if app.beforeHoldingsClient != nil {
-				app.beforeHoldingsClient()
-			}
-			if serverKey {
-				key, err := keystore.Get(app.dir, projectID)
-				if err != nil {
-					return nil, err
-				}
-				if key == "" {
-					return nil, errors.New("no server key stored for this project")
-				}
-				sc := *cfg
-				sc.APIKey = key
-				return api.New(&sc, api.Options{Version: app.version})
-			}
-			plain := *cfg
-			plain.APIKey = ""
-			if pinned == nil {
-				return nil, auth.ErrNotLoggedIn
-			}
-			held, err := pinned.credential()
-			if err != nil {
-				return nil, err
-			}
-			return api.New(&plain, api.Options{Version: app.version, ProjectID: projectID, Credential: held})
-		},
-	}
-
-	httpClient := history.NewHTTPClient()
-	defer httpClient.CloseIdleConnections()
-	transport := &history.Transport{
-		Version: app.version,
-		HTTP:    httpClient,
-		SignIn:  signIn,
-	}
-	var checkSignInLost func(context.Context, string) error
-	if (stream != nil || expectUser != "") && !serverKey {
-		checkSignInLost = confirmSignInLost(cfg.Dir, cfg.ProfileName, cfg.AuthURL, expectUser)
-	}
-
 	var progress func(history.ProgressEvent)
 	if stream != nil {
 		account := streamAccount(cfg, lane)
@@ -248,6 +207,51 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		progress = func(ev history.ProgressEvent) {
 			renderHistoryProgress(errOut, ev)
 		}
+	}
+	keepalive, progress := historyKeepalive(uploadCtx, progress)
+
+	holdings := &history.APIHoldingsChecker{
+		Keepalive: keepalive,
+		ClientFor: func(projectID string) (*api.Client, error) {
+			if app.beforeHoldingsClient != nil {
+				app.beforeHoldingsClient()
+			}
+			if serverKey {
+				key, err := keystore.Get(app.dir, projectID)
+				if err != nil {
+					return nil, err
+				}
+				if key == "" {
+					return nil, errors.New("no server key stored for this project")
+				}
+				sc := *cfg
+				sc.APIKey = key
+				return api.New(&sc, api.Options{Version: app.version, UserAgentPrefix: historyUserAgentPrefix})
+			}
+			plain := *cfg
+			plain.APIKey = ""
+			if pinned == nil {
+				return nil, auth.ErrNotLoggedIn
+			}
+			held, err := pinned.credential()
+			if err != nil {
+				return nil, err
+			}
+			return api.New(&plain, api.Options{Version: app.version, ProjectID: projectID, Credential: held, UserAgentPrefix: historyUserAgentPrefix})
+		},
+	}
+
+	httpClient := history.NewHTTPClient()
+	defer httpClient.CloseIdleConnections()
+	transport := &history.Transport{
+		Version:   app.version,
+		HTTP:      httpClient,
+		SignIn:    signIn,
+		Keepalive: keepalive,
+	}
+	var checkSignInLost func(context.Context, string) error
+	if (stream != nil || expectUser != "") && !serverKey {
+		checkSignInLost = confirmSignInLost(cfg.Dir, cfg.ProfileName, cfg.AuthURL, expectUser)
 	}
 
 	sum, uploadErr := history.Upload(uploadCtx, history.Options{
@@ -359,6 +363,10 @@ func renderHistoryProgress(w io.Writer, ev history.ProgressEvent) {
 	case history.ProgressRouteBlocked:
 		if ev.Phase != history.BlockPhaseDiscovery {
 			fmt.Fprintf(w, "  skipped %s: %s\n", ev.RouteLabel, ev.Reason)
+		}
+	case history.ProgressRetryWait:
+		if ev.RetryWait != nil {
+			fmt.Fprint(w, formatRetryWaitTTY(*ev.RetryWait))
 		}
 	}
 }

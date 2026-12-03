@@ -2,11 +2,14 @@ package history
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -64,6 +67,9 @@ type APIHoldingsChecker struct {
 	ClientFor      func(projectID string) (*api.Client, error)
 	ChunkSize      int
 	MaxFilterBytes int
+	Keepalive      *Keepalive
+	Sleep          func(context.Context, time.Duration) error
+	Rand           func() float64
 }
 
 type listSessionsResponse struct {
@@ -116,7 +122,7 @@ func (c *APIHoldingsChecker) Check(ctx context.Context, project routing.Project,
 				"page":     {strconv.Itoa(page)},
 			}
 			var resp listSessionsResponse
-			if err := client.Get(ctx, aiSessionsPath, q, &resp); err != nil {
+			if err := c.getPage(ctx, client, q, &resp); err != nil {
 				return HeldSet{}, err
 			}
 			if resp.Sessions == nil || resp.Pagination == nil || resp.Pagination.Page < 1 || resp.Pagination.PerPage < 1 {
@@ -143,6 +149,29 @@ func (c *APIHoldingsChecker) Check(ctx context.Context, project routing.Project,
 		}
 	}
 	return held, nil
+}
+
+func (c *APIHoldingsChecker) getPage(ctx context.Context, client *api.Client, q url.Values, out *listSessionsResponse) error {
+	throttle := newThrottleTracker(c.Rand)
+	sleep := c.Sleep
+	if sleep == nil {
+		sleep = sleepContext
+	}
+	for {
+		var err error
+		c.Keepalive.runInFlight(ctx, RetryPhaseHoldings, func() { err = client.Get(ctx, aiSessionsPath, q, out) })
+		apiErr, ok := errors.AsType[*api.Error](err)
+		if !ok || (apiErr.StatusCode != http.StatusTooManyRequests && apiErr.StatusCode != http.StatusServiceUnavailable) {
+			return err
+		}
+		wait, fits := throttle.next(apiErr.RetryAfter)
+		if !fits {
+			return err
+		}
+		if err := c.Keepalive.sleep(ctx, wait, RetryPhaseHoldings, apiErr.StatusCode, sleep); err != nil {
+			return err
+		}
+	}
 }
 
 func BuildSessionIDFilterChunks(ids []string, maxIDs, maxBytes int) ([]string, error) {

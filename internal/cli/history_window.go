@@ -225,3 +225,49 @@ func historySources(reg *agents.Registry, chosen map[string]bool) []agents.Histo
 	}
 	return out
 }
+
+const historyUserAgentPrefix = "terma-history/"
+
+type keepaliveEveryKey struct{}
+
+func historyKeepalive(ctx context.Context, progress func(history.ProgressEvent)) (*history.Keepalive, func(history.ProgressEvent)) {
+	if progress == nil {
+		return nil, nil
+	}
+	every, _ := ctx.Value(keepaliveEveryKey{}).(time.Duration)
+	keepalive := history.NewKeepalive(func(ev history.RetryWaitEvent) {
+		progress(history.ProgressEvent{Kind: history.ProgressRetryWait, RetryWait: &ev})
+	}, every)
+	return keepalive, func(ev history.ProgressEvent) {
+		keepalive.Mark()
+		progress(ev)
+	}
+}
+
+type retryWaitLine struct {
+	Type          string `json:"type"`
+	StreamVersion int    `json:"stream_version"`
+	Phase         string `json:"phase"`
+	Status        int    `json:"status"`
+	WaitMS        int64  `json:"wait_ms"`
+	ElapsedMS     int64  `json:"elapsed_ms"`
+}
+
+func newRetryWaitLine(ev history.RetryWaitEvent) retryWaitLine {
+	return retryWaitLine{
+		Type:          historyLineRetryWait,
+		StreamVersion: historyStreamVersion,
+		Phase:         ev.Phase,
+		Status:        ev.Status,
+		WaitMS:        ev.Wait.Milliseconds(),
+		ElapsedMS:     ev.Elapsed.Milliseconds(),
+	}
+}
+
+func formatRetryWaitTTY(ev history.RetryWaitEvent) string {
+	if ev.Status == 0 {
+		return fmt.Sprintf("  still waiting on the server (%s, %s so far)...\n", ev.Phase, ev.Elapsed.Round(time.Second))
+	}
+	return fmt.Sprintf("  server answered HTTP %d; waiting %s before retrying %s (%s so far)...\n",
+		ev.Status, ev.Wait.Round(time.Second), ev.Phase, ev.Elapsed.Round(time.Second))
+}

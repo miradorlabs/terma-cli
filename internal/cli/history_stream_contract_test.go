@@ -933,7 +933,7 @@ func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 			t.Fatal(err)
 		}
 		fx.answer(func(f *historyFixture) {
-			f.holdingsStatus = map[string]int{"project-a": http.StatusServiceUnavailable}
+			f.holdingsStatus = map[string]int{"project-a": http.StatusInternalServerError}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
@@ -1715,4 +1715,48 @@ func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
 			t.Errorf("project_blocked = %v, want project-a upload/send_failed/skipped=1", b)
 		}
 	})
+}
+
+func TestHistoryUploadJSONStreamRetryWaitKeepalives(t *testing.T) {
+	fx := newHistoryFixture(t)
+	fx.answer(func(f *historyFixture) {
+		f.throttleHeld = 1
+		f.throttleOTLP = 1
+	})
+	ctx := context.WithValue(context.Background(), keepaliveEveryKey{}, 100*time.Millisecond)
+	var w hookWriter
+	if _, err := execWith(t, ctx, &w, "history", "upload", "--json-stream"); err != nil {
+		t.Fatalf("upload: %v\n%s", err, w.String())
+	}
+	lines := streamLines(t, w.String())
+	if last := lines[len(lines)-1]; last["type"] != "summary" {
+		t.Fatalf("last line = %v, want summary (types=%s)", last, streamTypes(lines))
+	}
+	checkStreamPlanAccounting(t, lines)
+	phases := map[string]int{}
+	for _, l := range lines {
+		if l["type"] != "retry_wait" {
+			continue
+		}
+		if l["stream_version"] != float64(1) {
+			t.Errorf("retry_wait without stream_version 1: %v", l)
+		}
+		for _, k := range []string{"phase", "status", "wait_ms", "elapsed_ms"} {
+			if _, ok := l[k]; !ok {
+				t.Errorf("retry_wait missing %s: %v", k, l)
+			}
+		}
+		if l["status"] == float64(http.StatusTooManyRequests) {
+			if wait := l["wait_ms"].(float64); wait < 1000 || wait > 1250 {
+				t.Errorf("retry_wait wait_ms = %v, want Retry-After 1s plus at most 25%%", wait)
+			}
+			phases[l["phase"].(string)]++
+		}
+	}
+	if phases["holdings"] == 0 || phases["upload"] == 0 {
+		t.Fatalf("429 retry_wait lines by phase = %v, want holdings and upload (types=%s)", phases, streamTypes(lines))
+	}
+	if fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
+		t.Fatalf("received project-a=%d project-b=%d, want 1/1 after the waits", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
+	}
 }

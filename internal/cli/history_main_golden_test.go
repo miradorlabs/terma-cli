@@ -127,7 +127,7 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 				"sessions":   []any{},
 				"pagination": map[string]any{"page": 1, "per_page": 200, "total": 0, "total_pages": 1},
 			})
-		case "/v1/logs":
+		case "/v1/historical/logs":
 			body, _ := io.ReadAll(r.Body)
 			var logs logspb.LogsData
 			if err := proto.Unmarshal(body, &logs); err != nil {
@@ -326,7 +326,7 @@ func allMainGoldenCases() []mainGoldenCase {
 					t.Fatal(err)
 				}
 				env.mu.Lock()
-				env.holdingsStatus = map[string]int{"project-a": http.StatusServiceUnavailable}
+				env.holdingsStatus = map[string]int{"project-a": http.StatusInternalServerError}
 				env.mu.Unlock()
 			},
 		},
@@ -592,10 +592,10 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
 				"Skipped sessions: holdings_check_failed=1\n" +
 				"Project issues:\n" +
-				"  - project-a (1 skipped): holdings check failed: Service Unavailable (status 503)\n",
+				"  - project-a (1 skipped): holdings check failed: Internal Server Error (status 500)\n",
 			textStderr: "  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to project-a (3 records, N B)\n" +
 				"Checking project-a (1 session(s))...\n" +
-				"  skipped project-a: holdings check failed: Service Unavailable (status 503)\n",
+				"  skipped project-a: holdings check failed: Internal Server Error (status 500)\n",
 			jsonStdout: `{
   "discovered_files": 2,
   "sent_sessions": 1,
@@ -621,7 +621,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
       "project_id": "project-a",
       "project_label": "project-a",
       "skipped": 1,
-      "reason": "holdings check failed: Service Unavailable (status 503)"
+      "reason": "holdings check failed: Internal Server Error (status 500)"
     }
   ]
 }
