@@ -17,7 +17,7 @@ func (f claudeFunding) servingBackend() string {
 	if f.route.unreadable {
 		return ""
 	}
-	return routeBackend(f.route.lookup, f.route.helper || f.Status == hookrun.StatusPresent)
+	return routeBackend(f.route.lookup, f.route.helper || f.storedLogin)
 }
 
 var claudeCloudBackends = []string{

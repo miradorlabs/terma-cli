@@ -2,6 +2,8 @@ package claude
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -24,12 +26,14 @@ type claudeFunding struct {
 	hookrun.FundingEvidence
 	route          claudeRoute
 	oauthEffective bool
+	storedLogin    bool
 }
 
 type claudeRoute struct {
-	envs       []map[string]json.RawMessage
-	helper     bool
-	unreadable bool
+	envs         []map[string]json.RawMessage
+	rejectedKeys []string
+	helper       bool
+	unreadable   bool
 }
 
 func readFunding(repoRoot string) claudeFunding {
@@ -73,49 +77,107 @@ func readFunding(repoRoot string) claudeFunding {
 		}
 	}
 	route := readClaudeRoute(repoRoot, configPath)
-	f := claudeFunding{FundingEvidence: e, route: route, oauthEffective: oauthAccountIsEffective(route)}
+	var responses struct {
+		Rejected []string `json:"rejected"`
+	}
+	if json.Unmarshal(doc["customApiKeyResponses"], &responses) == nil {
+		route.rejectedKeys = responses.Rejected
+	}
+	f := claudeFunding{FundingEvidence: e, route: route, oauthEffective: oauthAccountIsEffective(route), storedLogin: e.Status == hookrun.StatusPresent}
 	if !f.oauthEffective {
 		delete(e.Attrs, semconv.UserEmailKey)
 	}
 	return f
 }
 
-var claudeManagedSettingsRoot = string(filepath.Separator)
+var claudeManagedSettingsRoot = func() string {
+	if runtime.GOOS == "windows" {
+		return `C:\`
+	}
+	return "/"
+}()
+
+func claudeManagedSettingsPath() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return filepath.Join(claudeManagedSettingsRoot, "Library", "Application Support", "ClaudeCode", "managed-settings.json")
+	case "windows":
+		return filepath.Join(claudeManagedSettingsRoot, "Program Files", "ClaudeCode", "managed-settings.json")
+	}
+	return filepath.Join(claudeManagedSettingsRoot, "etc", "claude-code", "managed-settings.json")
+}
+
+type settingsSource struct {
+	path    string
+	trusted bool
+}
 
 func readClaudeRoute(repoRoot, configPath string) claudeRoute {
-	var paths []string
-	if repoRoot != "" {
-		paths = append(paths, filepath.Join(repoRoot, ".claude", "settings.local.json"), filepath.Join(repoRoot, ".claude", "settings.json"))
-	}
-	paths = append(paths, configPath)
-	var r claudeRoute
+	var sources []settingsSource
 	managed := isOn(os.Getenv("CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST"))
-	if !managed && runtime.GOOS != "windows" {
-		paths = append(Agent{}.ManagedHookFiles(claudeManagedSettingsRoot), paths...)
+	if !managed {
+		sources = append(sources, settingsSource{claudeManagedSettingsPath(), true})
 	}
-	for _, path := range paths {
-		settings, status := hookrun.ReadEvidenceJSON(path)
+	if repoRoot != "" {
+		sources = append(sources, settingsSource{filepath.Join(repoRoot, ".claude", "settings.local.json"), false},
+			settingsSource{filepath.Join(repoRoot, ".claude", "settings.json"), false})
+	}
+	sources = append(sources, settingsSource{configPath, true})
+	var r claudeRoute
+	helperDecided := false
+	for _, src := range sources {
+		settings, status := readSettings(src)
 		if status != hookrun.StatusPresent && status != "missing" {
 			r.unreadable = true
 			continue
 		}
 		var env map[string]json.RawMessage
-		if !managed && json.Unmarshal(settings["env"], &env) == nil {
+		if raw, ok := settings["env"]; ok && json.Unmarshal(raw, &env) != nil {
+			r.unreadable = true
+		} else if !managed && env != nil {
 			r.envs = append(r.envs, env)
 		}
-		if raw, ok := settings["apiKeyHelper"]; ok {
+		if raw, ok := settings["apiKeyHelper"]; ok && !helperDecided {
+			helperDecided = true
 			var command string
-			if json.Unmarshal(raw, &command) != nil || strings.TrimSpace(command) != "" {
-				r.helper = true
+			if json.Unmarshal(raw, &command) != nil {
+				r.unreadable = true
 			}
+			r.helper = strings.TrimSpace(command) != ""
 		}
 	}
 	return r
 }
 
+func readSettings(src settingsSource) (map[string]json.RawMessage, string) {
+	if !src.trusted {
+		return hookrun.ReadEvidenceJSON(src.path)
+	}
+	resolved, err := filepath.EvalSymlinks(src.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, "missing"
+	}
+	if err != nil {
+		return nil, "unreadable"
+	}
+	return hookrun.ReadEvidenceJSON(resolved)
+}
+
 var claudeCredentialVars = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
 
 func (r claudeRoute) lookup(key string) string {
+	v := r.configured(key)
+	if key == "ANTHROPIC_API_KEY" && slices.Contains(r.rejectedKeys, claudeKeySuffix(v)) {
+		return ""
+	}
+	return v
+}
+
+func claudeKeySuffix(key string) string {
+	return key[max(0, len(key)-20):]
+}
+
+func (r claudeRoute) configured(key string) string {
 	if v, ok := os.LookupEnv(key); ok && (v != "" || !slices.Contains(claudeCredentialVars, key)) {
 		return strings.TrimSpace(v)
 	}
