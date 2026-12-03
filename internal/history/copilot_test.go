@@ -123,7 +123,7 @@ func copilotSegments(t *testing.T, id string) []agents.HistorySegment {
 	return segs
 }
 
-func TestCopilotHistoryFollowsTheTeamsContentPolicy(t *testing.T) {
+func TestCopilotHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("COPILOT_HOME", home)
 	repo := initTestGitRepo(t, "https://github.com/org-a/app.git")
@@ -301,7 +301,7 @@ func TestCwdResolverCacheKeyIsolatesRoutingFlags(t *testing.T) {
 			target, ok, reason := r.resolve(context.Background(), seg)
 			isPlain := !seg.UnverifiedRepo && !seg.ExpectedOutsideGit
 			if ok != isPlain || reason != want[isPlain] || isPlain && target.Project.ProjectID != "project-a" {
-				t.Errorf("unverified=%v outside=%v: ok=%v reason=%q team=%q", seg.UnverifiedRepo, seg.ExpectedOutsideGit, ok, reason, target.Project.ProjectID)
+				t.Errorf("unverified=%v outside=%v: ok=%v reason=%q project=%q", seg.UnverifiedRepo, seg.ExpectedOutsideGit, ok, reason, target.Project.ProjectID)
 			}
 		}
 	}
