@@ -3,8 +3,8 @@
   "harness": "pi",
   "window": {
     "oldest": "1.2.0",
-    "newest": "1.7.0",
-    "builds": 9
+    "newest": "1.8.0",
+    "builds": 10
   },
   "items": {
     "cli.commands.pi auth": {
@@ -2267,8 +2267,8 @@
       "ranges": [
         {
           "since": "1.5.0",
-          "until": null,
-          "removed": null
+          "until": "1.7.0",
+          "removed": "1.8.0"
         }
       ],
       "since_bounded": false
@@ -2278,8 +2278,8 @@
       "ranges": [
         {
           "since": "1.5.0",
-          "until": null,
-          "removed": null
+          "until": "1.7.0",
+          "removed": "1.8.0"
         }
       ],
       "since_bounded": false

@@ -3,6 +3,212 @@
   "harness": "pi",
   "steps": [
     {
+      "version": "1.8.0",
+      "previous": "1.7.0",
+      "changes": [
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.pi.entry.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.entry.id on logs/pi.user_prompt",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.pi.mode",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.mode on logs/pi.user_prompt",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.pi.prompt.length",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.prompt.length on logs/pi.user_prompt",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.pi.turn.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.turn.id on logs/pi.user_prompt",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.pi.version",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.version on logs/pi.user_prompt",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.prompt_length",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: prompt_length on logs/pi.user_prompt",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.response.model",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.response.model on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.total_tokens",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.usage.total_tokens on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.pi.auth.oauth",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.auth.oauth on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.pi.call.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.call.id on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.pi.completion.length",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.completion.length on traces/chat {target}",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.pi.cost.from_provider",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.cost.from_provider on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.pi.mode",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.mode on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.pi.thinking_level",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.thinking_level on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.pi.turn.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.turn.id on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.pi.version",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.version on traces/chat {target}",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}.keys.pi.call.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.call.id on traces/execute_tool {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}.keys.pi.mode",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.mode on traces/execute_tool {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}.keys.pi.tool.exit_code",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.tool.exit_code on traces/execute_tool {target}",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}.keys.pi.tool.files",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.tool.files on traces/execute_tool {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}.keys.pi.tool.outcome",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.tool.outcome on traces/execute_tool {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}.keys.pi.turn.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.turn.id on traces/execute_tool {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}.keys.pi.version",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: pi.version on traces/execute_tool {target}",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.env_vars.WSL_DISTRO_NAME",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: WSL_DISTRO_NAME",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.WSL_INTEROP",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: WSL_INTEROP",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "1.7.0",
       "previous": "1.6.1",
       "changes": [
@@ -199,7 +405,144 @@
     {
       "version": "1.5.2",
       "previous": "1.5.1",
-      "changes": []
+      "changes": [
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.event.name",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: event.name on logs/pi.user_prompt",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.session.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: session.id on logs/pi.user_prompt",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.resource",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: resource (2 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.completion",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.completion on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.operation.name",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.operation.name on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.provider.name",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.provider.name on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.request.model",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.request.model on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.response.finish_reasons",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.response.finish_reasons on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.response.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.response.id on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.cache_creation.input_tokens",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.usage.cache_creation.input_tokens on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.cache_read.input_tokens",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.usage.cache_read.input_tokens on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.input_tokens",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.usage.input_tokens on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.output_tokens",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.usage.output_tokens on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.reasoning.output_tokens",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.usage.reasoning.output_tokens on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.total_cost",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: gen_ai.usage.total_cost on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.session.id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: session.id on traces/chat {target}",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/execute_tool {target} (6 fields)",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
     },
     {
       "version": "1.5.1",
@@ -219,6 +562,142 @@
           "op": "changed",
           "title": "Header user-agent: pi/<version> (darwin; node/v24.22.1; arm64) → pi/<version> (darwin; node/v24.22.2; arm64)",
           "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.event.name",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: event.name on logs/pi.user_prompt",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.logs/pi.user_prompt.keys.session.id",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: session.id on logs/pi.user_prompt",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.resource",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: resource",
+          "impact": "degrading",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.completion",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.completion on traces/chat {target}",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.operation.name",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.operation.name on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.provider.name",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.provider.name on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.request.model",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.request.model on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.response.finish_reasons",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.response.finish_reasons on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.response.id",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.response.id on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.cache_creation.input_tokens",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.usage.cache_creation.input_tokens on traces/chat {target}",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.cache_read.input_tokens",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.usage.cache_read.input_tokens on traces/chat {target}",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.input_tokens",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.usage.input_tokens on traces/chat {target}",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.output_tokens",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.usage.output_tokens on traces/chat {target}",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.reasoning.output_tokens",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.usage.reasoning.output_tokens on traces/chat {target}",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.gen_ai.usage.total_cost",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: gen_ai.usage.total_cost on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/chat {target}.keys.session.id",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry field no longer sent: session.id on traces/chat {target}",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/execute_tool {target}",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: traces/execute_tool {target}",
+          "impact": "degrading",
           "documented": false
         },
         {

@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T09:52:36.389603592Z",
+  "generated_at": "2026-12-03T12:58:50.713708751Z",
   "versions": [
+    {
+      "harness": "pi",
+      "name": "Pi",
+      "version": "1.8.0",
+      "released_at": "2026-12-03T12:40:45.354Z",
+      "captured_at": "2026-12-03T12:58:50.713708751Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.7.0",
+      "changes": 25,
+      "categories": {
+        "config": 2,
+        "telemetry": 23
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 22,
+        "notable": 3
+      },
+      "undocumented": 19,
+      "highlights": [
+        "Telemetry field no longer sent: prompt_length on logs/pi.user_prompt",
+        "Telemetry field no longer sent: gen_ai.response.model on traces/chat {target}",
+        "Telemetry field no longer sent: gen_ai.usage.total_tokens on traces/chat {target}"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-03T12:58:50.713708751Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -2314,16 +2347,22 @@
       ],
       "support": "supported",
       "previous": "1.5.1",
-      "changes": 0,
-      "categories": {},
+      "changes": 17,
+      "categories": {
+        "telemetry": 17
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
+        "informational": 17,
         "notable": 0
       },
-      "undocumented": 0,
-      "highlights": [],
+      "undocumented": 17,
+      "highlights": [
+        "New telemetry field: event.name on logs/pi.user_prompt",
+        "New telemetry field: session.id on logs/pi.user_prompt",
+        "New telemetry surface: resource (2 fields)"
+      ],
       "signing": null
     },
     {
@@ -2395,30 +2434,31 @@
       "name": "Pi",
       "version": "1.5.1",
       "released_at": "2026-11-09T23:45:13.428Z",
-      "captured_at": "2026-11-10T05:19:19.197557181Z",
+      "captured_at": "2026-12-03T12:58:50.713708751Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.5.0",
-      "changes": 18,
+      "changes": 35,
       "categories": {
         "caching": 1,
         "cli": 10,
         "config": 6,
-        "request": 1
+        "request": 1,
+        "telemetry": 17
       },
       "impact": {
         "breaking": 0,
-        "degrading": 0,
+        "degrading": 2,
         "informational": 16,
-        "notable": 2
+        "notable": 17
       },
-      "undocumented": 8,
+      "undocumented": 18,
       "highlights": [
-        "Caching across_turns: none → {\"breakpoints\":[[],[],[]],\"stable_cache_key\":false,\"stabl…",
-        "Default of cacheWarming: streaming → idle",
-        "Header user-agent: pi/<version> (darwin; node/v24.22.1; arm64) → pi/<version> (darwin; node/v24.22.2; arm64)"
+        "Telemetry surface no longer sent: resource",
+        "Telemetry surface no longer sent: traces/execute_tool {target}",
+        "Caching across_turns: none → {\"breakpoints\":[[],[],[]],\"stable_cache_key\":false,\"stabl…"
       ],
       "signing": null
     },
@@ -6209,34 +6249,6 @@
       "highlights": [
         "New environment variable: BUN_FEEDBACK_URL",
         "New environment variable: BUN_INSTALL"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.243",
-      "released_at": "2026-08-24T23:10:45.498Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.242",
-      "changes": 1,
-      "categories": {
-        "config": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 1,
-        "notable": 0
-      },
-      "undocumented": 1,
-      "highlights": [
-        "Environment variable no longer read: ENABLE_LSP_TOOL"
       ],
       "signing": "valid"
     }

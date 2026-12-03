@@ -11,23 +11,54 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/earendil-works/pi/releases",
-    "latest": "1.7.0",
+    "latest": "1.8.0",
     "support": "supported",
-    "versions_tracked": 9,
+    "versions_tracked": 10,
     "first_tracked": "2026-10-12",
     "last_change": {
-      "from": "1.6.1",
-      "to": "1.7.0",
-      "at": "2026-11-28T11:59:29.976692998Z",
-      "released_at": "2026-11-27T16:58:41.018Z",
-      "changes": 6,
+      "from": "1.7.0",
+      "to": "1.8.0",
+      "at": "2026-12-03T12:58:50.713708751Z",
+      "released_at": "2026-12-03T12:40:45.354Z",
+      "changes": 25,
       "categories": {
-        "cli": 4,
-        "config": 2
+        "config": 2,
+        "telemetry": 23
       }
     }
   },
   "versions": [
+    {
+      "version": "1.8.0",
+      "released_at": "2026-12-03T12:40:45.354Z",
+      "captured_at": "2026-12-03T12:58:50.713708751Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.7.0",
+      "changes": 25,
+      "categories": {
+        "config": 2,
+        "telemetry": 23
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 22,
+        "notable": 3
+      },
+      "undocumented": 19,
+      "highlights": [
+        "Telemetry field no longer sent: prompt_length on logs/pi.user_prompt",
+        "Telemetry field no longer sent: gen_ai.response.model on traces/chat {target}",
+        "Telemetry field no longer sent: gen_ai.usage.total_tokens on traces/chat {target}"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-03T12:58:50.713708751Z",
+      "attempts": 1
+    },
     {
       "version": "1.7.0",
       "released_at": "2026-11-27T16:58:41.018Z",
@@ -130,45 +161,52 @@
       ],
       "support": "supported",
       "previous": "1.5.1",
-      "changes": 0,
-      "categories": {},
+      "changes": 17,
+      "categories": {
+        "telemetry": 17
+      },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 0,
+        "informational": 17,
         "notable": 0
       },
-      "undocumented": 0,
-      "highlights": [],
+      "undocumented": 17,
+      "highlights": [
+        "New telemetry field: event.name on logs/pi.user_prompt",
+        "New telemetry field: session.id on logs/pi.user_prompt",
+        "New telemetry surface: resource (2 fields)"
+      ],
       "signing": null
     },
     {
       "version": "1.5.1",
       "released_at": "2026-11-09T23:45:13.428Z",
-      "captured_at": "2026-11-10T05:19:19.197557181Z",
+      "captured_at": "2026-12-03T12:58:50.713708751Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "1.5.0",
-      "changes": 18,
+      "changes": 35,
       "categories": {
         "caching": 1,
         "cli": 10,
         "config": 6,
-        "request": 1
+        "request": 1,
+        "telemetry": 17
       },
       "impact": {
         "breaking": 0,
-        "degrading": 0,
+        "degrading": 2,
         "informational": 16,
-        "notable": 2
+        "notable": 17
       },
-      "undocumented": 8,
+      "undocumented": 18,
       "highlights": [
-        "Caching across_turns: none → {\"breakpoints\":[[],[],[]],\"stable_cache_key\":false,\"stabl…",
-        "Default of cacheWarming: streaming → idle",
-        "Header user-agent: pi/<version> (darwin; node/v24.22.1; arm64) → pi/<version> (darwin; node/v24.22.2; arm64)"
+        "Telemetry surface no longer sent: resource",
+        "Telemetry surface no longer sent: traces/execute_tool {target}",
+        "Caching across_turns: none → {\"breakpoints\":[[],[],[]],\"stable_cache_key\":false,\"stabl…"
       ],
       "signing": null
     },
