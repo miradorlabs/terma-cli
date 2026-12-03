@@ -203,6 +203,7 @@ func TestRelayCodexDaemonPredatesSetup(t *testing.T) {
 func TestRelayStatusAgreesWithDoctor(t *testing.T) {
 	relaySandbox(t)
 	gitRepo(t)
+	markReady(t, testApp.stateDir)
 	addr := freeAddr(t)
 	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)

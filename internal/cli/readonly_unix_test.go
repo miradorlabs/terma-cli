@@ -182,6 +182,7 @@ func TestRefreshWarnsAndFinishesPastAReadOnlyConfig(t *testing.T) {
 	}
 	target := storeLink(t, path, stale)
 
+	markReady(t, testApp.stateDir)
 	out, err := runTerma(t, "update", "--refresh")
 	if err != nil {
 		t.Fatalf("refresh with a read-only status line: %v\n%s", err, out)
@@ -251,6 +252,7 @@ func TestRelaySetupFinishesPastAReadOnlyAgentConfig(t *testing.T) {
 	frozen := []byte("{}\n")
 	target := storeLink(t, claudeSettings, frozen)
 
+	markReady(t, testApp.stateDir)
 	out, err := runTerma(t, "relay", "setup", "--harness", "claude,codex", "--no-start")
 	if err != nil {
 		t.Fatalf("relay setup with a read-only Claude config: %v\n%s", err, out)
@@ -272,6 +274,7 @@ func TestASecondTeardownFinishesWhatAReadOnlyFileHeldBack(t *testing.T) {
 	geminiHome := t.TempDir()
 	t.Setenv("GEMINI_CLI_HOME", geminiHome)
 	signInTo(t, gateway, orgA())
+	markReady(t, testApp.stateDir)
 	if out, err := runTerma(t, "relay", "setup", "--harness", "gemini", "--no-start"); err != nil {
 		t.Fatalf("relay setup: %v\n%s", err, out)
 	}

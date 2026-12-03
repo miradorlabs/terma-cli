@@ -32,6 +32,9 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 		Short: "Point the agents' global exporters at the local relay",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !app.stateReady() {
+				return errTornDown
+			}
 			dir, err := daemon.Dir(app.stateDir)
 			if err != nil {
 				return err

@@ -35,6 +35,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	if err := config.MarkStateReady(stateDir); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	now, changed := time.Now(), false
 	if *routed {
 		pol := cfg.Policy

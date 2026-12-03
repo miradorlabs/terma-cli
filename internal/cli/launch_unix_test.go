@@ -74,6 +74,13 @@ func TestLaunchStartsTheCommandWithItsExporter(t *testing.T) {
 	if out, _ := run(bin+":/usr/bin:/bin", "launch", "copilot", "--help"); !strings.HasPrefix(out, "args: [--help]\n") {
 		t.Fatalf("the command's own flag was read as terma's:\n%s", out)
 	}
+	if err := os.Remove(filepath.Join(state, config.StateFormatFile)); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := run(bin+":/usr/bin:/bin", "launch", "copilot", "--", "-p", "two words", "--model=x"); out != untouched || code != 7 {
+		t.Fatalf("without the format marker: exit %d\n%s", code, out)
+	}
+	markReady(t, state)
 
 	extra = []string{"TERMA_SHELL_LAUNCHERS=0"}
 	if out, code := run(bin+":/usr/bin:/bin", "launch", "copilot", "--", "-p", "two words", "--model=x"); out != untouched || code != 7 {

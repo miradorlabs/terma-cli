@@ -153,6 +153,7 @@ func TestTeardownThenSetupKeepsTheTokenForTheSameSignIn(t *testing.T) {
 	addr := freeAddr(t)
 	setUp := func() string {
 		t.Helper()
+		markReady(t, testApp.stateDir)
 		if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr, "--harness", "claude"); err != nil {
 			t.Fatalf("relay setup: %v\n%s", err, out)
 		}

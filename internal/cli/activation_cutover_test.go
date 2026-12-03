@@ -239,6 +239,7 @@ func TestActivationGatesOnRoutingCapableRelay(t *testing.T) {
 	if _, found, err := routing.Load(testApp.stateDir, config.DefaultProfile); err != nil || found {
 		t.Fatalf("routing.State was written despite pre-routing relay: found=%v err=%v", found, err)
 	}
+	markReady(t, testApp.stateDir)
 	if _, err := runTerma(t, "update", "--refresh"); err == nil || !strings.Contains(err.Error(), "pre-routing relay") {
 		t.Fatalf("update --refresh with pre-routing relay = %v, want pre-routing relay error", err)
 	}

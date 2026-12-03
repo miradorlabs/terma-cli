@@ -46,6 +46,7 @@ func TestRefreshOutsideARepositoryRefreshesTheMachine(t *testing.T) {
 	t.Chdir(t.TempDir())
 	statusLine := plantStaleStatusLine(t)
 
+	markReady(t, testApp.stateDir)
 	out, err := runTerma(t, "update", "--refresh")
 	if err != nil {
 		t.Fatalf("refresh: %v\n%s", err, out)
@@ -225,6 +226,7 @@ func TestRefreshAfterUpgradeRunsOncePerRelease(t *testing.T) {
 	testApp.version = "9.9.9"
 	t.Cleanup(func() { testApp.version = original })
 	var out bytes.Buffer
+	markReady(t, testApp.stateDir)
 	testApp.refreshAfterUpgrade(context.Background(), &out)
 	if !strings.Contains(out.String(), "refreshed 1 file(s)") {
 		t.Fatalf("output:\n%s", &out)
@@ -288,6 +290,7 @@ func TestARefreshTakesOverARelayOfAnEarlierRelease(t *testing.T) {
 	original := testApp.version
 	testApp.version = "1.3.0"
 	t.Cleanup(func() { testApp.version = original })
+	markReady(t, testApp.stateDir)
 	if out, err := runTerma(t, "update", "--refresh"); err != nil {
 		t.Fatalf("refresh: %v\n%s", err, out)
 	}

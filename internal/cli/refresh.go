@@ -28,6 +28,9 @@ func (app *App) refreshRelayService(ctx context.Context) (path string, changed b
 }
 
 func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
+	if !app.stateReady() {
+		return errTornDown
+	}
 	out = style.Highlight(out)
 	res, err := app.refresher().Run(ctx)
 	switch {
@@ -50,6 +53,9 @@ func printReadOnlyRefresh(out io.Writer, readOnly []*config.ReadOnlyError) {
 }
 
 func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
+	if !app.stateReady() {
+		return
+	}
 	out = style.Highlight(out)
 	up, err := app.refresher().AfterUpgrade(ctx)
 	if !up.Due {

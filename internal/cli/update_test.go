@@ -164,6 +164,7 @@ func TestUpdateOnTheLatestReleaseRefreshes(t *testing.T) {
 	defer srv.Close()
 	c := &selfupdate.Client{BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0"}
 	var out bytes.Buffer
+	markReady(t, testApp.stateDir)
 	if err := testApp.updateOrRefresh(context.Background(), c, t.TempDir(), "unused", &out, false, false); err != nil {
 		t.Fatalf("update: %v\n%s", err, &out)
 	}

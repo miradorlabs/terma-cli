@@ -92,6 +92,11 @@ func TestWithoutTheFormatMarkerNothingRunsOrSends(t *testing.T) {
 	if out, err := runTerma(t, "relay", "auth-header"); err != nil || out != "{}\n" {
 		t.Errorf("relay auth-header = %q, %v; want {} without the format marker", out, err)
 	}
+	for _, args := range [][]string{{"route", "explain", testApp.stateDir}, {"relay", "setup", "--no-start"}, {"update", "--refresh"}} {
+		if _, err := runTerma(t, args...); err == nil || err.Error() != errTornDown.Error() {
+			t.Errorf("%v = %v; want %q", args, err, errTornDown)
+		}
+	}
 	_, _ = runTerma(t, "hook", "codex", "Stop")
 	_, _ = runTerma(t, "spool", "await-push", filepath.Join(testApp.stateDir, "pushes", "p1.json"))
 	if n := sent.Load(); n != 0 {
@@ -191,7 +196,7 @@ func TestSetupOverTerma03RemovesItsStateAndWritesOnlyTheNew(t *testing.T) {
 	if _, err := runTerma(t, "teardown", "--yes"); err != nil {
 		t.Fatal(err)
 	}
-	if left := testApp.stateEntries(daemon.RetiredTokenFile); len(left) > 0 {
+	if left := testApp.stateEntries(relayIdentity...); len(left) > 0 {
 		t.Errorf("teardown left %v in the state dir", left)
 	}
 }
