@@ -236,18 +236,12 @@ func (app *App) verifyCredential(ctx context.Context, cfg *config.Config, cred *
 	return client.Credential(), identity, nil
 }
 
-var errNotYourOrganization = errors.New("not one of your organizations")
-
 func fetchOrganizations(ctx context.Context, client *api.Client) ([]organization, error) {
 	var resp listOrganizationsResponse
 	if err := client.AuthGet(ctx, "/v1/organizations", nil, &resp); err != nil {
 		return nil, err
 	}
 	return resp.Organizations, nil
-}
-
-func matchOrganization(orgs []organization, query string) (*organization, error) {
-	return organizationKind.match(orgs, query)
 }
 
 var errRefreshInDoubt = errors.New("a refresh of this session got no answer, so its refresh token may be spent; it is left to expire")

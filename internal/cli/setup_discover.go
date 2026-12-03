@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
@@ -19,10 +20,8 @@ type setupDiscovery struct {
 }
 
 func (app *App) discoverSetup(ctx context.Context, cfg *config.Config, cred *auth.Credential, ws workspace, wantOrg orgRef) (*setupDiscovery, error) {
-	if !wantOrg.empty() {
-		if _, err := matchOrganization([]organization{ws.org}, wantOrg.String()); err != nil {
-			return nil, fmt.Errorf("%w: %w", errNotYourOrganization, err)
-		}
+	if !wantOrg.empty() && wantOrg.ID != ws.org.ID && !strings.EqualFold(wantOrg.Name, ws.org.Name) {
+		return nil, fmt.Errorf("--org %s is not your personal organization (%s)", wantOrg, cmp.Or(ws.org.Name, ws.org.ID))
 	}
 	if cfg.ProjectID != "" && cfg.ProjectID != ws.project.ID {
 		return nil, fmt.Errorf("project %s is not your personal workspace's project (%s)", cfg.ProjectID, ws.project.ID)

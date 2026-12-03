@@ -113,3 +113,32 @@ func TestSetupStoppedAtTheOrganizationStepKeepsTheCredentialWhereItWas(t *testin
 		t.Fatal("the credential stayed in plain text after setup stopped")
 	}
 }
+
+func TestSetupOrgFlagMustNameThePersonalOrganization(t *testing.T) {
+	for _, tc := range []struct {
+		org  string
+		want string
+	}{
+		{orgB().ID, "--org " + orgB().ID + " is not your personal organization (Acme)"},
+		{"Beta Labs", "--org Beta Labs is not your personal organization (Acme)"},
+		{"acme", ""},
+		{orgA().ID, ""},
+	} {
+		t.Run(tc.org, func(t *testing.T) {
+			setupMachine(t, newFakeAuth(t))
+			out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--org", tc.org)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("setup --org %s: %v\n%s", tc.org, err, out)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("setup --org %s = %v, want %q\n%s", tc.org, err, tc.want, out)
+			}
+			if _, found, _ := routing.Load(testApp.stateDir, config.DefaultProfile); found {
+				t.Fatal("routing state written for another organization")
+			}
+		})
+	}
+}

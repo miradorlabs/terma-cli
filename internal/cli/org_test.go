@@ -33,26 +33,6 @@ func TestParseOrgRef(t *testing.T) {
 	}
 }
 
-func TestMatchOrganization(t *testing.T) {
-	fakeOrgs := []organization{orgA(), orgB()}
-	if o, err := matchOrganization(fakeOrgs, orgB().ID); err != nil || o.Name != "Beta Labs" {
-		t.Fatalf("by id: %+v, %v", o, err)
-	}
-	if o, err := matchOrganization(fakeOrgs, "beta"); err != nil || o.ID != orgB().ID {
-		t.Fatalf("by unique prefix: %+v, %v", o, err)
-	}
-	if _, err := matchOrganization(fakeOrgs, "zeta"); err == nil || !strings.Contains(err.Error(), "no organization matches") {
-		t.Fatalf("unknown: %v", err)
-	}
-	ambiguous := append([]organization{{ID: "3", Name: "Acme Two"}}, fakeOrgs...)
-	if o, err := matchOrganization(ambiguous, "acme"); err != nil || o.Name != "Acme" {
-		t.Fatalf("an exact name wins over a longer one that shares the prefix: %+v, %v", o, err)
-	}
-	if _, err := matchOrganization(ambiguous, "ac"); err == nil || !strings.Contains(err.Error(), "several") {
-		t.Fatalf("an ambiguous prefix must not guess: %v", err)
-	}
-}
-
 func TestOrganizationTypeNamesThePersonalWorkspace(t *testing.T) {
 	var list listOrganizationsResponse
 	body := `{"organizations":[{"id":"s","name":"Personal","role":"admin","type":"shared"},` +
