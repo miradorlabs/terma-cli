@@ -12,6 +12,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/remediation"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -28,6 +29,7 @@ type Env struct {
 	Probes              Probes
 	Updates             []Row
 	Routing             *Routing
+	Remediation         remediation.Notice
 }
 
 type Probes struct {
@@ -53,7 +55,14 @@ type Credential struct {
 	Retired               bool
 }
 
-const RetiredFix = "terma update && terma login"
+const RetiredFix = "`terma update`, then `terma setup`"
+
+func Quoted(fix string) string {
+	if strings.Contains(fix, "`") {
+		return fix
+	}
+	return "`" + fix + "`"
+}
 
 func (c Credential) Origin() string {
 	if c.ViaDesktop && c.ServerKey == "" {
@@ -235,7 +244,7 @@ func (d *run) signedIn() Check {
 		return Check{Status: Fail, Detail: "signed in against a different environment", Fix: "terma setup"}
 	}
 	if cred.Retired {
-		return Check{Status: Fail, Detail: "Terma no longer accepts this sign-in: update terma and run `terma login`; until then nothing is sent, and what is queued waits",
+		return Check{Status: Fail, Detail: "Terma no longer accepts this sign-in: update terma, then run `terma setup`; until then nothing is sent, and what is queued waits",
 			Fix: RetiredFix}
 	}
 	who, storage := cmp.Or(cred.Email, "your account"), cred.Origin()+", credentials "+cred.Storage()

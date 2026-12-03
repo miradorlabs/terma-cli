@@ -29,7 +29,7 @@ func Account(dir, profile, authURL string) string {
 	return account
 }
 
-var ErrSignInRetired = errors.New("this sign-in is retired: update terma and run `terma login`")
+var ErrSignInRetired = errors.New("this sign-in is retired: run `terma update`, then `terma setup`")
 
 func MarkRetired(dir, profile, session string) error {
 	return lockedWrite(dir, func(tx *Tx) error { return tx.MarkRetired(profile, session) })

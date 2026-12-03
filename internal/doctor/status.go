@@ -44,7 +44,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 			add("Account", "not signed in — terma was updated and now signs in once per person: run `terma setup`")
 		} else if err == nil && cred.Retired {
 			authOK = false
-			add("Account", "this sign-in is retired — run `%s`", RetiredFix)
+			add("Account", "this sign-in is retired — run %s", RetiredFix)
 		} else if err == nil && cred.Locked {
 			authOK = false
 			add("Account", "credentials unreadable: the system keychain is locked or unavailable")
@@ -174,7 +174,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				if key := keyOf(p.Keys, projectID); key != "" {
 					line += ", sent with " + key
 				} else {
-					line += ", no sign-in or project key (run `" + p.signInFix() + "`)"
+					line += ", no sign-in or project key (run " + Quoted(p.signInFix()) + ")"
 					backendOK = false
 				}
 			}

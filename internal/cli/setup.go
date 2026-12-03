@@ -140,6 +140,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 
 	ui := newSetupUI(out, f.verbose)
 	ui.title, ui.warnTitle = "Setup complete", "Almost done. Finish the steps marked !"
+	if !f.desktopGrant {
+		app.cautionRemediation(cmd.Context(), ui, cfg)
+	}
 	recorded := false
 	team := ""
 	var chosenOrg *organization

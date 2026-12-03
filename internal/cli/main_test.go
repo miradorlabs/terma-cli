@@ -66,6 +66,7 @@ func runIsolated(m *testing.M) int {
 		"PI_CONFIG_DIR":               "",
 		"XDG_DATA_HOME":               home + "/.local/share",
 		"TERMA_POLICY_STUB":           `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"default_project_id":"team"}`,
+		"TERMA_REMEDIATION_STUB":      `{"campaign":null}`,
 	} {
 		_ = os.Setenv(k, v)
 	}

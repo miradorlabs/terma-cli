@@ -8,8 +8,9 @@ import (
 )
 
 func Context(env Env) []Section {
+	notice := RemediationSections(env.Remediation)
 	if env.Config == nil {
-		return nil
+		return notice
 	}
 	now := time.Now()
 	machine := Section{Title: "This machine"}
@@ -22,7 +23,7 @@ func Context(env Env) []Section {
 	for _, r := range env.Updates {
 		machine.Lines = append(machine.Lines, keyLine(r))
 	}
-	out := []Section{machine}
+	out := append(notice, machine)
 	if env.Routing != nil {
 		out = append(out, env.Routing.teamSections(now)...)
 	}
