@@ -3,6 +3,54 @@
   "id": "gemini-3.8-flash",
   "steps": [
     {
+      "at": "2026-12-03T20:17:04.097543395Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+381 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -9,6 +9,15 @@\n \n {% button href=\"https://aistudio.google.com/prompts/new_chat?model=gemini-3.8-flash\" variant=\"ais\" %}Try in Google AI Studio{% /button %}\n \n+{% callout type=\"info\" %}\n+  Use your coding agent to migrate to Gemini 3.8 Flash:\n+\n+  ```prompt\n+  Migrate this project to gemini-3.8-flash using https://aistudio.google.com/docs/models/gemini-3.8-flash.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n+  ```\n+\n+{% /callout %}\n+\n ## Documentation  {% id=\"documentation\" %}\n \n Visit the\n",
+          "stats": {
+            "added_chars": 381,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+381 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -7,6 +7,15 @@\n \n Gemini 3.8 Flash (`gemini-3.8-flash`) is our most intelligent Flash model, engineered for long-horizon software engineering, autonomous agents, and complex enterprise workflows.\n \n+{% callout type=\"info\" %}\n+  Use your coding agent to migrate to Gemini 3.8 Flash:\n+\n+  ```prompt\n+  Migrate this project to gemini-3.8-flash using https://aistudio.google.com/docs/models/gemini-3.8-flash.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n+  ```\n+\n+{% /callout %}\n+\n This guide explains what's new in Gemini 3.8 Flash, API changes, code examples, and migration guidance.\n \n ## New model  {% id=\"new-model\" %}\n",
+          "stats": {
+            "added_chars": 381,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-23T15:14:29.913232916Z",
       "event": "changed",
       "changes": [

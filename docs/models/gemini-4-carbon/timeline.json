@@ -3,6 +3,54 @@
   "id": "gemini-4-carbon",
   "steps": [
     {
+      "at": "2026-12-03T20:17:04.097543395Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+378 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -9,6 +9,15 @@\n \n {% button href=\"https://aistudio.google.com/prompts/new_chat?model=gemini-4-carbon\" variant=\"ais\" %}Try in Google AI Studio{% /button %}\n \n+{% callout type=\"info\" %}\n+  Use your coding agent to migrate to Gemini 4 Carbon:\n+\n+  ```prompt\n+  Migrate this project to gemini-4-carbon using https://aistudio.google.com/docs/models/gemini-4-carbon.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n+  ```\n+\n+{% /callout %}\n+\n ## Documentation  {% id=\"documentation\" %}\n \n Visit the [What's new in Gemini 4 Carbon](/docs/whats-new-gemini-4-carbon) page\n",
+          "stats": {
+            "added_chars": 378,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+378 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -8,6 +8,15 @@\n Gemini 4 Carbon (`gemini-4-carbon`) is our strongest reasoning model, built for sustained agentic workflows across complex software engineering, multimodal knowledge work, scientific reasoning, and cybersecurity defense.\n On hard problems, Carbon spends more thinking tokens to explore hypotheses, verify its work, and check edge cases before responding.\n \n+{% callout type=\"info\" %}\n+  Use your coding agent to migrate to Gemini 4 Carbon:\n+\n+  ```prompt\n+  Migrate this project to gemini-4-carbon using https://aistudio.google.com/docs/models/gemini-4-carbon.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n+  ```\n+\n+{% /callout %}\n+\n Gemini 4 Carbon is available on the paid tier of the Gemini API and in Google AI Studio. It supports a unified 1M-token context window, long decode up to 1M tokens, and tunable thinking levels (`low`, `medium`, `high`).\n \n {% card-grid %}\n",
+          "stats": {
+            "added_chars": 378,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-02T19:16:22.315742783Z",
       "event": "changed",
       "changes": [

@@ -3,6 +3,54 @@
   "id": "gemini-4-neon",
   "steps": [
     {
+      "at": "2026-12-03T20:17:04.097543395Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+372 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -9,6 +9,15 @@\n \n {% button href=\"https://aistudio.google.com/prompts/new_chat?model=gemini-4-neon\" variant=\"ais\" %}Try in Google AI Studio{% /button %}\n \n+{% callout type=\"info\" %}\n+  Use your coding agent to migrate to Gemini 4 Neon:\n+\n+  ```prompt\n+  Migrate this project to gemini-4-neon using https://aistudio.google.com/docs/models/gemini-4-neon.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n+  ```\n+\n+{% /callout %}\n+\n ## Documentation  {% id=\"documentation\" %}\n \n Visit the [What's new in Gemini 4 Neon](/docs/whats-new-gemini-4-neon) page\n",
+          "stats": {
+            "added_chars": 372,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+372 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -8,6 +8,15 @@\n Gemini 4 Neon (`gemini-4-neon`) brings frontier-level intelligence with fast end-to-end task completion across complex software engineering, knowledge work, and science workflows.\n It sits between [Gemini 4 Hydrogen](/docs/whats-new-gemini-4-hydrogen) and [Gemini 4 Carbon](/docs/whats-new-gemini-4-carbon) for high-frequency complex tasks.\n \n+{% callout type=\"info\" %}\n+  Use your coding agent to migrate to Gemini 4 Neon:\n+\n+  ```prompt\n+  Migrate this project to gemini-4-neon using https://aistudio.google.com/docs/models/gemini-4-neon.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n+  ```\n+\n+{% /callout %}\n+\n Gemini 4 Neon is available on the paid tier of the Gemini API (across both `generateContent` and the Interactions API) and with Google AI Pro and Ultra plans in Google AI Studio.\n Like the other Gemini 4 models, it features a unified 1M-token context window and long decode up to 1M tokens.\n It supports four thinking levels: `low`, `medium`, `high` (default), and [`xhigh`](/docs/thinking#understanding-thinking-levels).\n",
+          "stats": {
+            "added_chars": 372,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-25T04:17:04.591165422Z",
       "event": "changed",
       "changes": [

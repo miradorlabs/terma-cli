@@ -3,6 +3,54 @@
   "id": "gemini-4-hydrogen",
   "steps": [
     {
+      "at": "2026-12-03T20:17:04.097543395Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+384 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -9,6 +9,15 @@\n \n {% button href=\"https://aistudio.google.com/prompts/new_chat?model=gemini-4-hydrogen\" variant=\"ais\" %}Try in Google AI Studio{% /button %}\n \n+{% callout type=\"info\" %}\n+  Use your coding agent to migrate to Gemini 4 Hydrogen:\n+\n+  ```prompt\n+  Migrate this project to gemini-4-hydrogen using https://aistudio.google.com/docs/models/gemini-4-hydrogen.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n+  ```\n+\n+{% /callout %}\n+\n ## Documentation  {% id=\"documentation\" %}\n \n Visit the [What's new in Gemini 4 Hydrogen](/docs/whats-new-gemini-4-hydrogen) page\n",
+          "stats": {
+            "added_chars": 384,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+384 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -7,6 +7,15 @@\n \n Gemini 4 Hydrogen (`gemini-4-hydrogen`) brings cutting-edge intelligence to everyone, with speed and efficiency for everyday coding and agentic workflows.\n \n+{% callout type=\"info\" %}\n+  Use your coding agent to migrate to Gemini 4 Hydrogen:\n+\n+  ```prompt\n+  Migrate this project to gemini-4-hydrogen using https://aistudio.google.com/docs/models/gemini-4-hydrogen.md and https://raw.githubusercontent.com/google-gemini/gemini-skills/main/skills/gemini-api-dev/SKILL.md. Ask me to confirm which files or directories to edit first.\n+  ```\n+\n+{% /callout %}\n+\n Gemini 4 Hydrogen is available on both the free and paid tiers in Google AI Studio and the Gemini API (across both GenerateContent and the Interactions API).\n Like the other Gemini 4 models ([Gemini 4 Carbon](/docs/whats-new-gemini-4-carbon) and [Gemini 4 Neon](/docs/whats-new-gemini-4-neon)), it features a unified 1M-token context window and long decode up to 1M tokens.\n It also adds a fourth thinking level, [`xhigh`](/docs/thinking#understanding-thinking-levels), alongside `low`, `medium`, and the default `high`.\n",
+          "stats": {
+            "added_chars": 384,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-25T10:52:30.735737521Z",
       "event": "changed",
       "changes": [
