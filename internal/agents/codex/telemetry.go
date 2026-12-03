@@ -22,7 +22,7 @@ func (Agent) Correlation() shape.Correlation {
 func (Agent) CaptureRules() shape.CaptureRules {
 	return shape.CaptureRules{
 		PromptFields:      []string{"prompt"},
-		PromptDropFields:  []string{"query_script"},
+		PromptDropFields:  []string{"query_script", "scope"},
 		ToolContentFields: []string{"arguments", "output"},
 		Marker:            "[REDACTED]",
 		MarkerKeys:        []string{"conversation.id", "thread.id"},
@@ -34,7 +34,12 @@ func (Agent) CaptureRules() shape.CaptureRules {
 			"actual_store", "selected_store", "store_mode", "storage_phase", "credential_kind", "secure_outcome", "secure_error", "fallback_reason",
 			"codex.turn.phase", "product_sku",
 			// 0.166: a tool dispatch span's phase, only ever "dispatch" (core/src/tools/parallel.rs).
-			"codex.tool.phase"},
+			"codex.tool.phase",
+			// 0.173: which sources disable legacy multi-agent ("user,project"), a turn profile's
+			// critical path status ("disabled"), and a guardian probe's context mode
+			// ("thread_owned") and review ("not_reported"). Its scope ("tool_item") is dropped
+			// with prompts.
+			"config.legacy_multi_agent_disabled_sources", "critical_path_status", "guardian_context_mode", "probe_review"},
 		SafePrefixes: []string{"codex.turn.token_usage.", "codex.usage."},
 		// A shell snapshot's state is one of protected, prewarm_pending, prewarm_ready or
 		// unavailable (codex-rs core/src/tools/runtimes/unified_exec/snapshot_metrics.rs, from
@@ -60,6 +65,11 @@ func (Agent) CaptureRules() shape.CaptureRules {
 			// (core/src/tools/handlers/unified_exec/exec_command.rs).
 			"codex.tool.call":             {"shell_snapshot_mode"},
 			"codex.tool.call.duration_ms": {"shell_snapshot_mode"},
+			// 0.173 tags exec_command's own metrics with the same cohort ("v1"), and a reasoning
+			// replay with its report ("unavailable").
+			"codex.exec_command.calls":             {"shell_snapshot_mode"},
+			"codex.exec_command.duration_total_ms": {"shell_snapshot_mode"},
+			"codex.responses.reasoning_replay":     {"report"},
 		},
 		// The backend keys a Codex seat on the workspace and the login; the email is withheld.
 		Principal: shape.Principal{Scope: "user.account_id", Email: "user.email"},

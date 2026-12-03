@@ -57,15 +57,15 @@ type Outcome struct {
 	Err error
 }
 
-// Auto is the relay's pass: it looks for a newer release on every call, a cheap probe of the
-// latest tag (latestTag) unless that moved, as the relay spaces its calls itself, and so a
-// patch release, which installs without a soak, reaches a machine within one of the relay's
-// waits; a failed look still backs off (retryAfter). It installs the release for the terma
+// Auto is the relay's pass: it looks for a newer release of this terma's line (Line) on
+// every call, a cheap probe of the release pages (laterTags) unless a later patch is there,
+// as the relay spaces its calls itself, and so a patch release, which installs without a
+// soak, reaches a machine within one of the relay's waits; a failed look still backs off (retryAfter). It installs the release for the terma
 // at exe, unless the developer turned automatic updates off in configDir: in place of a
 // release binary, the install script's or a global npm package's, and through Homebrew for
 // a Homebrew install, when this client runs Homebrew (RunsHomebrew); the check's records go
-// in stateDir. A new minor or major version waits out SoakTime first, and is looked up
-// again before it is installed in place, so a release pulled since the check is not;
+// in stateDir. A release of a later line is never installed. A release is looked up again
+// before it is installed in place, so a release pulled since the check is not;
 // Homebrew needs no more than this pass's look. Each release is attempted once per
 // AttemptInterval at most, so a failing install is not retried at every pass; a release
 // still being built and signed (ErrNotReady) is no attempt, and each look asks after its
@@ -117,7 +117,7 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 		SaveCache(stateDir, cache)
 		saveUpdated(stateDir, Updated{At: time.Now(), From: cache.AttemptedBy, To: current, Through: install.through(), Method: install.Method})
 	}
-	if !p.Auto || c.Binary == nil || cache.Unbuilt || !Newer(current, cache.Latest) || !c.installs(install) ||
+	if !p.Auto || c.Binary == nil || cache.Unbuilt || !InLine(Line(current), cache.Latest) || !Newer(current, cache.Latest) || !c.installs(install) ||
 		cache.held(cache.Latest, c.Version, time.Now()) || Soaking(current, cache.Latest, cache.Published, time.Now()) {
 		return Outcome{Notice: notice(cache, current)}
 	}
@@ -134,9 +134,10 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 			// A check that failed waits out its backoff before any lookup, this one included.
 			return Outcome{Notice: notice(cache, current)}
 		case managed:
-			// This pass's look found the tag unmoved (latestTag), and a package manager needs
-			// none of the release's files: the API, which limits how often it is asked, is not
-			// asked again, on a retry least of all.
+			// This pass's look found the tag unmoved and, while it names a release to install,
+			// still published (lookFromCache), and a package manager needs none of the
+			// release's files: the API, which limits how often it is asked, is not asked again,
+			// on a retry least of all.
 			rel = &Release{TagName: "v" + cache.Latest, PublishedAt: cache.Published}
 		default:
 			if rel, err = c.Latest(updateCtx); err != nil {
@@ -153,7 +154,7 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 		}
 	}
 	// One that followed may be without its files still, or not be one to install by itself.
-	if cache.Unbuilt || !Newer(current, rel.TagName) || Soaking(current, rel.Version(), rel.PublishedAt, time.Now()) {
+	if cache.Unbuilt || !InLine(Line(current), rel.TagName) || !Newer(current, rel.TagName) || Soaking(current, rel.Version(), rel.PublishedAt, time.Now()) {
 		SaveCache(stateDir, cache)
 		return Outcome{Notice: notice(cache, current)}
 	}

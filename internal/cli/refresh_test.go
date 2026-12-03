@@ -85,8 +85,8 @@ func recordSteps(t *testing.T, fail string) *[][]string {
 func latestRelease(t *testing.T, tag string) *selfupdate.Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(selfupdate.Release{TagName: tag, Assets: []selfupdate.Asset{
-			{Name: selfupdate.AssetName(runtime.GOOS, runtime.GOARCH)}, {Name: "checksums.txt"}, {Name: selfupdate.SignatureName}}})
+		_ = json.NewEncoder(w).Encode([]selfupdate.Release{{TagName: tag, Assets: []selfupdate.Asset{
+			{Name: selfupdate.AssetName(runtime.GOOS, runtime.GOARCH)}, {Name: "checksums.txt"}, {Name: selfupdate.SignatureName}}}})
 	}))
 	t.Cleanup(srv.Close)
 	return &selfupdate.Client{BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0"}
@@ -111,7 +111,7 @@ func TestUpdateUpgradesThroughThePackageManager(t *testing.T) {
 
 	steps := recordSteps(t, "")
 	var out bytes.Buffer
-	if _, err := testApp.runUpdate(context.Background(), latestRelease(t, "v2.0.0"), t.TempDir(), exe, &out, false, false); err != nil {
+	if _, err := testApp.runUpdate(context.Background(), latestRelease(t, "v1.0.1"), t.TempDir(), exe, &out, false, false); err != nil {
 		t.Fatalf("update: %v\n%s", err, &out)
 	}
 	want := [][]string{{brew, "upgrade", "--cask", "terma"}, {filepath.Join(prefix, "bin", "terma"), "update", "--refresh"}}
@@ -121,7 +121,7 @@ func TestUpdateUpgradesThroughThePackageManager(t *testing.T) {
 
 	// A failed upgrade names the command, and nothing refreshes.
 	steps = recordSteps(t, "brew")
-	_, err = testApp.runUpdate(context.Background(), latestRelease(t, "v2.0.0"), t.TempDir(), exe, &out, false, false)
+	_, err = testApp.runUpdate(context.Background(), latestRelease(t, "v1.0.1"), t.TempDir(), exe, &out, false, false)
 	if err == nil || !strings.Contains(err.Error(), "brew upgrade terma") || len(*steps) != 1 {
 		t.Fatalf("failed upgrade: %v, ran %q", err, *steps)
 	}
@@ -131,7 +131,7 @@ func TestUpdateUpgradesThroughThePackageManager(t *testing.T) {
 		t.Fatal(err)
 	}
 	steps = recordSteps(t, "")
-	_, err = testApp.runUpdate(context.Background(), latestRelease(t, "v2.0.0"), t.TempDir(), exe, &out, false, false)
+	_, err = testApp.runUpdate(context.Background(), latestRelease(t, "v1.0.1"), t.TempDir(), exe, &out, false, false)
 	if err == nil || !strings.Contains(err.Error(), "brew upgrade terma") || len(*steps) != 0 {
 		t.Fatalf("no brew: %v, ran %q", err, *steps)
 	}
@@ -153,8 +153,8 @@ func TestUpdateSendsAProjectDependencyToItsProject(t *testing.T) {
 	}
 	steps := recordSteps(t, "")
 	var out bytes.Buffer
-	_, err = testApp.runUpdate(context.Background(), latestRelease(t, "v2.0.0"), t.TempDir(), exe, &out, false, false)
-	if err == nil || !strings.Contains(err.Error(), project) || !strings.Contains(err.Error(), "`npm install @miradorlabs/terma@latest`") || strings.Contains(err.Error(), " -g ") || len(*steps) != 0 {
+	_, err = testApp.runUpdate(context.Background(), latestRelease(t, "v1.0.1"), t.TempDir(), exe, &out, false, false)
+	if err == nil || !strings.Contains(err.Error(), project) || !strings.Contains(err.Error(), "`npm install @miradorlabs/terma@~1.0`") || strings.Contains(err.Error(), " -g ") || len(*steps) != 0 {
 		t.Fatalf("project dependency: %v, ran %q", err, *steps)
 	}
 }
@@ -173,12 +173,12 @@ func TestUpdateRefreshesWithTheReplacedBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/"+selfupdate.Repo+"/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/repos/"+selfupdate.Repo+"/releases", func(w http.ResponseWriter, r *http.Request) {
 		host := "http://" + r.Host
-		_, _ = w.Write([]byte(`{"tag_name":"v2.0.0","assets":[{"name":"checksums.txt","browser_download_url":"` + host + `/sums"},{"name":"` + selfupdate.SignatureName + `","browser_download_url":"` + host + `/sig"},{"name":"` + asset + `","browser_download_url":"` + host + `/archive"}]}`))
+		_, _ = w.Write([]byte(`[{"tag_name":"v1.0.1","assets":[{"name":"checksums.txt","browser_download_url":"` + host + `/sums"},{"name":"` + selfupdate.SignatureName + `","browser_download_url":"` + host + `/sig"},{"name":"` + asset + `","browser_download_url":"` + host + `/archive"}]}]`))
 	})
 	mux.HandleFunc("/sums", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(sums) })
-	mux.HandleFunc("/sig", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(selfupdate.Sign(priv, "v2.0.0", sums)) })
+	mux.HandleFunc("/sig", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(selfupdate.Sign(priv, "v1.0.1", sums)) })
 	mux.HandleFunc("/archive", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(archive) })
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)

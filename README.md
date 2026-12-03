@@ -54,7 +54,7 @@ terma setup
 **npm**. terma keeps a global install up to date in place, as the installer script's,
 replacing the package's binary (see [Updates](#updates)); `npm ls -g` shows the version npm
 last installed until your next `npm i -g`. When a newer release is out, `terma update` runs
-`npm install -g @miradorlabs/terma@latest` through the npm that owns it. A project's own
+`npm install -g @miradorlabs/terma@~0.3` (the newest 0.3.x) through the npm that owns it. A project's own
 dependency is upgraded in that project. The npm shim adds Node's startup time to every commit, so prefer
 the installer script or Homebrew where terma runs inside git hooks.
 
@@ -168,10 +168,11 @@ relay that a hook started, rather than the background service, starts its succes
 itself. While it waits to restart it goes on looking, so a release published meanwhile is
 installed too, and every hook and command runs the latest.
 
-A patch release (1.4.2 → 1.4.3) installs as soon as it is found, within 10 minutes of
-its build finishing on a machine whose relay runs. A new minor or major
-version (1.4 → 1.5, 1 → 2) installs once it has been out for 24 hours, so one that breaks
-can be pulled before it reaches every machine. `terma update` never waits.
+A patch release (0.3.2 → 0.3.3) installs as soon as it is found, within 10 minutes of
+its build finishing on a machine whose relay runs. terma 0.3 updates only within 0.3.x: a
+later minor or major version (0.4, 1.0) is not compatible with it, so neither the relay nor
+`terma update` ever installs or announces one, even once it is GitHub's latest release.
+`terma update` never waits.
 
 A release is installed only once it is whole. GitHub names a release the latest from the
 moment it is published, but its archives, checksums and signature come from a build that
@@ -231,11 +232,11 @@ them is the build provenance GitHub attaches to every release asset (`gh attesta
 verify <file> --owner miradorlabs`).
 
 **A bad release.** terma never installs an older version over a newer one, so a release
-is rolled back by rolling forward: delete the bad release, or mark it a pre-release, so
-GitHub's latest release is the previous one again and machines that have not taken it
-never will, then publish a fixed patch release, which every machine whose relay runs installs
-within 10 minutes. Pull a bad minor or major release within its 24 hours and no machine
-installs it automatically.
+is rolled back by rolling forward: delete the bad release and keep its tag, so machines that
+have not taken it never will (each look checks that a release it means to install still has
+its files, and a tag without them hides no release before it),
+then publish a fixed patch release, which every machine whose relay runs installs within
+10 minutes.
 
 After an update, the new version also refreshes what earlier versions wrote in your home
 directory — the wrapped Claude Code status line, the OpenCode plugin, the relay's service —

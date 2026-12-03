@@ -30,6 +30,11 @@ type publishing struct {
 	absent string
 	// open names a file whose download answers already while the API lists it as being sent.
 	open string
+	// pulled names a release deleted since it was published: its tag, and so its page, stays,
+	// and its files are gone.
+	pulled string
+	// refuseAPI, set, is the status the API answers with, as a rate-limited address gets.
+	refuseAPI int
 	// refuse, set, is the status every download answers with, as a throttled address gets.
 	refuse int
 	// duringArchive, set, runs as the archive is asked for, before any of it is sent.
@@ -39,6 +44,10 @@ type publishing struct {
 	// agents are the User-Agents that asked.
 	agents map[string]bool
 }
+
+// laterLine is a release of a later major version, published and built long since, which
+// every fake GitHub lists first, as the newest: no update ever installs or announces it.
+const laterLine = "v9.0.0"
 
 // binaryOf is the terma a release tagged tag installs.
 func binaryOf(tag string) []byte { return []byte("terma " + tag) }
@@ -57,9 +66,15 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 		sum := sha256.Sum256(archive)
 		sums := fmt.Appendf(nil, "%x  %s\n", sum, archiveName)
 		switch name, download := strings.CutPrefix(r.URL.Path, "/"+Repo+"/releases/download/"+p.tag+"/"); {
-		case r.URL.Path == "/"+Repo+"/releases/latest":
-			w.Header().Set("Location", "https://github.com/"+Repo+"/releases/tag/"+p.tag)
-			w.WriteHeader(http.StatusFound)
+		case strings.HasPrefix(r.URL.Path, "/"+Repo+"/releases/tag/"):
+			tag := strings.TrimPrefix(r.URL.Path, "/"+Repo+"/releases/tag/")
+			if tag == laterLine || tag == "v"+p.pulled || InLine(Line(p.tag), tag) && !Newer(p.tag, tag) {
+				w.WriteHeader(http.StatusOK)
+			} else {
+				w.WriteHeader(http.StatusNotFound)
+			}
+		case p.pulled != "" && strings.HasPrefix(r.URL.Path, "/"+Repo+"/releases/download/v"+p.pulled+"/"):
+			w.WriteHeader(http.StatusNotFound)
 		case download:
 			p.probes++
 			switch {
@@ -71,7 +86,9 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 				w.Header().Set("Location", "https://release-assets.githubusercontent.com/"+name)
 				w.WriteHeader(http.StatusFound)
 			}
-		case r.URL.Path == "/repos/"+Repo+"/releases/latest":
+		case p.refuseAPI != 0 && strings.HasPrefix(r.URL.Path, "/repos/"):
+			w.WriteHeader(p.refuseAPI)
+		case r.URL.Path == "/repos/"+Repo+"/releases", r.URL.Path == "/repos/"+Repo+"/releases/tags/"+p.tag:
 			p.lookups++
 			rel := Release{TagName: p.tag, PublishedAt: time.Now()}
 			for name, path := range map[string]string{archiveName: "/archive", checksumsName: "/sums", SignatureName: "/sig"} {
@@ -84,7 +101,12 @@ func (p *publishing) serve(t *testing.T, tag string, built bool) *httptest.Serve
 				}
 				rel.Assets = append(rel.Assets, Asset{Name: name, URL: base + path, State: state})
 			}
-			_ = json.NewEncoder(w).Encode(rel)
+			later := Release{TagName: laterLine, PublishedAt: time.Now().Add(-2 * SoakTime), Assets: builtAssets()}
+			if strings.HasSuffix(r.URL.Path, "/releases") {
+				_ = json.NewEncoder(w).Encode([]Release{later, rel})
+			} else {
+				_ = json.NewEncoder(w).Encode(rel)
+			}
 		case r.URL.Path == "/sums":
 			_, _ = w.Write(sums)
 		case r.URL.Path == "/sig":
@@ -494,6 +516,67 @@ func TestAReleaseIsReadyOnceItsFilesAreUploaded(t *testing.T) {
 			if unsigned := whole[missing].Name == SignatureName; errors.Is(err, ErrUnsigned) != unsigned {
 				t.Errorf("%s %s = %v, want ErrUnsigned: %v", whole[missing].Name, how, err, unsigned)
 			}
+		}
+	}
+}
+
+// A tag whose release was deleted, its page left, hides no built release before it: the look
+// installs the newest one with its files, and a later pass, with nothing newer built, goes on
+// naming it without asking the API, rather than the tag without files.
+func TestADeletedHigherReleaseHidesNoBuiltOneBeforeIt(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("in-place updates are Unix-only")
+	}
+	github := publishing{pulled: "1.0.2"}
+	srv := github.serve(t, "v1.0.1", true)
+	complete := Cache{CheckedAt: time.Now().Add(-time.Minute), Current: "1.0.0", Latest: "1.0.0", Published: time.Now().Add(-time.Hour)}
+
+	stateDir := t.TempDir()
+	SaveCache(stateDir, complete)
+	exe, started := oldBinary(t)
+	c := &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0", Binary: started}
+	if o := c.Auto(context.Background(), t.TempDir(), stateDir, exe, nil); o.Installed != "1.0.1" || installedAt(t, exe) != "terma v1.0.1" {
+		t.Fatalf("Auto = %+v, binary %q; want 1.0.1 installed", o, installedAt(t, exe))
+	}
+
+	stateDir, configDir := t.TempDir(), t.TempDir()
+	SaveCache(stateDir, complete)
+	if err := SavePreferences(configDir, Preferences{Auto: false}); err != nil {
+		t.Fatal(err)
+	}
+	exe, started = oldBinary(t)
+	c = &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0", Binary: started}
+	for pass := range 2 {
+		before, _ := github.asked()
+		o := c.Auto(context.Background(), configDir, stateDir, exe, nil)
+		lookups, _ := github.asked()
+		if !strings.Contains(o.Notice, "1.0.1") || pass == 1 && lookups != before {
+			t.Fatalf("pass %d = %+v after %d API lookups; want 1.0.1 named, the second pass without the API", pass, o, lookups-before)
+		}
+	}
+}
+
+// A release to install whose signature could not be asked after is not installed: the look
+// fails. One whose signature is gone is not announced either, though the lookup after fails:
+// the deleted release is dropped before it.
+func TestAnUnconfirmedReleaseIsNeitherInstalledNorAnnounced(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("in-place updates are Unix-only")
+	}
+	for _, github := range []*publishing{{refuse: http.StatusServiceUnavailable}, {pulled: "1.0.1", refuseAPI: http.StatusTooManyRequests}} {
+		srv := github.serve(t, "v1.0.1", true)
+		if github.pulled != "" {
+			github.change(func(p *publishing) { p.tag = "v1.0.0" })
+		}
+		stateDir := t.TempDir()
+		SaveCache(stateDir, Cache{CheckedAt: time.Now().Add(-time.Minute), Current: "1.0.0", Latest: "1.0.1", Published: time.Now().Add(-time.Hour)})
+		exe, started := oldBinary(t)
+		c := &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0", Binary: started}
+		o := c.Auto(context.Background(), t.TempDir(), stateDir, exe, nil)
+		if cache := LoadCache(stateDir); o.Installed != "" || github.pulled != "" && o.Notice != "" || !cache.Failed || installedAt(t, exe) != "old binary" {
+			t.Fatalf("refuse %d, pulled %q: Auto = %+v, check %+v; want a failed look, nothing installed", github.refuse, github.pulled, o, cache)
 		}
 	}
 }

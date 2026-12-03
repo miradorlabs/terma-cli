@@ -13,7 +13,6 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -55,7 +54,7 @@ type Release struct {
 	Draft      bool    `json:"draft"`
 	Prerelease bool    `json:"prerelease"`
 	Assets     []Asset `json:"assets"`
-	// PublishedAt starts a minor or major release's soak (Soaking).
+	// PublishedAt is when the release was published.
 	PublishedAt time.Time `json:"published_at"`
 }
 
@@ -134,35 +133,6 @@ var ErrNoRelease = errors.New("no published release is available")
 // ErrReplaced means another install put a release in place while this process ran, so what
 // it would have installed over it may be the earlier release: it installs nothing.
 var ErrReplaced = errors.New("another install replaced terma meanwhile; run `terma update` again")
-
-// Latest fetches the newest stable release.
-func (c *Client) Latest(ctx context.Context) (*Release, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base()+"/repos/"+Repo+"/releases/latest", nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", userAgentPrefix+c.Version)
-	resp, err := c.httpClient().Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, ErrNoRelease
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("github releases: HTTP %d", resp.StatusCode)
-	}
-	var rel Release
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&rel); err != nil {
-		return nil, err
-	}
-	if !IsRelease(rel.TagName) || rel.Draft || rel.Prerelease {
-		return nil, errors.New("github releases: latest is not a valid published release")
-	}
-	return &rel, nil
-}
 
 // AssetName is the archive .goreleaser.yaml publishes for a platform (terma_Linux_x86_64.tar.gz).
 func AssetName(goos, goarch string) string {

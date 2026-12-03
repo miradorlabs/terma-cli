@@ -25,7 +25,7 @@ var ErrNotReady = errors.New("the release is still being built and signed; try a
 
 // head asks github.com for the page at path without following where it redirects, which is
 // the answer. The pages are not held to the API's 60 requests an hour per address, so what
-// is asked at every pass is asked of them (latestTag, built).
+// is asked at every pass is asked of them (laterTags, built).
 func (c *Client) head(ctx context.Context, path string) (*http.Response, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()

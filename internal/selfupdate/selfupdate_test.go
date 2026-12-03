@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -124,20 +125,20 @@ func TestApplyVerifiesChecksumAndSwapsBinary(t *testing.T) {
 	sums := []byte(hex.EncodeToString(sum[:]) + "  " + assetName + "\n")
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/"+Repo+"/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/repos/"+Repo+"/releases", func(w http.ResponseWriter, r *http.Request) {
 		host := "http://" + r.Host
-		_, _ = w.Write([]byte(`{"tag_name":"v9.0.0","assets":[{"name":"checksums.txt","browser_download_url":"` + host + `/sums"},{"name":"` + SignatureName + `","browser_download_url":"` + host + `/sig"},{"name":"` + assetName + `","browser_download_url":"` + host + `/archive","size":` + "123" + `}]}`))
+		_, _ = w.Write([]byte(`[{"tag_name":"v1.0.9","assets":[{"name":"checksums.txt","browser_download_url":"` + host + `/sums"},{"name":"` + SignatureName + `","browser_download_url":"` + host + `/sig"},{"name":"` + assetName + `","browser_download_url":"` + host + `/archive","size":` + "123" + `}]}]`))
 	})
 	mux.HandleFunc("/sums", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(sums) })
-	mux.HandleFunc("/sig", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(testSign("v9.0.0", sums)) })
+	mux.HandleFunc("/sig", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(testSign("v1.0.9", sums)) })
 	// Signed by someone else: the checksums are right, and the release is still refused.
 	other, otherPriv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux.HandleFunc("/forged", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(Sign(otherPriv, "v9.0.0", sums)) })
+	mux.HandleFunc("/forged", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(Sign(otherPriv, "v1.0.9", sums)) })
 	// An earlier release's signed files, published again under this tag.
-	mux.HandleFunc("/republished", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(testSign("v8.0.0", sums)) })
+	mux.HandleFunc("/republished", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(testSign("v1.0.8", sums)) })
 	mux.HandleFunc("/archive", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(archive) })
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -179,7 +180,7 @@ func TestApplyVerifiesChecksumAndSwapsBinary(t *testing.T) {
 		t.Fatalf("a refused release replaced the binary: %q", data)
 	}
 	got, err := c.Apply(context.Background(), rel, exe, nil)
-	if err != nil || got != "9.0.0" {
+	if err != nil || got != "1.0.9" {
 		t.Fatalf("apply: %v (%s)", err, got)
 	}
 	data, _ := os.ReadFile(exe)
@@ -238,20 +239,20 @@ func TestNoticeUsesCache(t *testing.T) {
 	dir := t.TempDir()
 	calls := 0
 	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/"+Repo+"/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/repos/"+Repo+"/releases", func(w http.ResponseWriter, _ *http.Request) {
 		calls++
-		_ = json.NewEncoder(w).Encode(Release{TagName: "v2.0.0", Assets: builtAssets()})
+		_ = json.NewEncoder(w).Encode([]Release{{TagName: "v1.0.1", Assets: builtAssets()}})
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 	c := &Client{HTTP: srv.Client(), BaseURL: srv.URL, Version: "1.0.0"}
-	if msg := noticeOf(c, context.Background(), dir, "1.0.0"); !strings.Contains(msg, "2.0.0") {
+	if msg := noticeOf(c, context.Background(), dir, "1.0.0"); !strings.Contains(msg, "1.0.1") {
 		t.Fatalf("expected a notice, got %q", msg)
 	}
-	if msg := noticeOf(c, context.Background(), dir, "1.0.0"); !strings.Contains(msg, "2.0.0") || calls != 1 {
+	if msg := noticeOf(c, context.Background(), dir, "1.0.0"); !strings.Contains(msg, "1.0.1") || calls != 1 {
 		t.Fatalf("second notice should come from the cache (calls=%d): %q", calls, msg)
 	}
-	if msg := noticeOf(c, context.Background(), dir, "2.0.0"); msg != "" {
+	if msg := noticeOf(c, context.Background(), dir, "1.0.1"); msg != "" {
 		t.Fatalf("up to date should be silent, got %q", msg)
 	}
 }
@@ -261,9 +262,9 @@ func TestNoticeAsksNothingForABuildThatIsNotARelease(t *testing.T) {
 	t.Parallel()
 	calls := 0
 	mux := http.NewServeMux()
-	mux.HandleFunc("/repos/"+Repo+"/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/repos/"+Repo+"/releases", func(w http.ResponseWriter, _ *http.Request) {
 		calls++
-		_, _ = w.Write([]byte(`{"tag_name":"v2.0.0","assets":[]}`))
+		_, _ = w.Write([]byte(`[{"tag_name":"v2.0.0","assets":[]}]`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -275,5 +276,120 @@ func TestNoticeAsksNothingForABuildThatIsNotARelease(t *testing.T) {
 	}
 	if calls != 0 {
 		t.Fatalf("a build outside the release sequence made %d request(s)", calls)
+	}
+}
+
+// terma 0.3 updates only to a later 0.3 release: GitHub's latest may be 0.4.0, which is not
+// compatible with it, and a release of 0.3 published after it is still the one installed.
+func TestLatestStaysInTheRunningLine(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, version string
+		releases      []Release
+		want          string
+	}{
+		{"a patch after a later line", "0.3.3", []Release{
+			{TagName: "v0.3.5", Draft: true},
+			{TagName: "v0.3.5-rc1", Prerelease: true},
+			{TagName: "v0.4.0"},
+			{TagName: "v0.3.4"},
+			{TagName: "v1.0.0"},
+			{TagName: "v0.3.3"},
+			{TagName: "v0.3.2"},
+		}, "0.3.4"},
+		{"only a later line newer", "0.3.3", []Release{{TagName: "v0.4.1"}, {TagName: "v0.4.0"}, {TagName: "v0.3.3"}}, "0.3.3"},
+		{"a source build of the line", "0.3.2-4-g66fcba1", []Release{{TagName: "v0.4.0"}, {TagName: "v0.3.3"}}, "0.3.3"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/repos/"+Repo+"/releases" {
+					t.Errorf("unexpected request: %s", r.URL.Path)
+				}
+				_ = json.NewEncoder(w).Encode(tc.releases)
+			}))
+			t.Cleanup(srv.Close)
+			c := &Client{HTTP: srv.Client(), BaseURL: srv.URL, Version: tc.version}
+			rel, err := c.Latest(context.Background())
+			if err != nil || rel.Version() != tc.want {
+				t.Fatalf("Latest = %+v, %v; want %s", rel, err, tc.want)
+			}
+		})
+	}
+}
+
+// The line's newest release is found however many releases of later lines came since: the
+// list is read a page at a time until one holds a release of the line.
+func TestLatestPagesPastLaterLines(t *testing.T) {
+	t.Parallel()
+	pages := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pages++
+		var releases []Release
+		switch r.URL.Query().Get("page") {
+		case "1":
+			for i := range releasesPerPage {
+				releases = append(releases, Release{TagName: fmt.Sprintf("v0.4.%d", releasesPerPage-i)})
+			}
+		case "2":
+			releases = []Release{{TagName: "v0.4.0"}, {TagName: "v0.3.4"}, {TagName: "v0.3.3"}}
+		default:
+			t.Errorf("read page %s", r.URL.Query().Get("page"))
+		}
+		_ = json.NewEncoder(w).Encode(releases)
+	}))
+	t.Cleanup(srv.Close)
+	c := &Client{HTTP: srv.Client(), BaseURL: srv.URL, Version: "0.3.3"}
+	if rel, err := c.Latest(context.Background()); err != nil || rel.Version() != "0.3.4" || pages != 2 {
+		t.Fatalf("Latest = %+v, %v after %d pages; want 0.3.4 from the second", rel, err, pages)
+	}
+}
+
+// With no release of its line listed, or no line to name, there is nothing to install.
+func TestLatestWithoutAReleaseOfTheLine(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode([]Release{{TagName: "v0.4.0"}, {TagName: "v0.2.9"}})
+	}))
+	t.Cleanup(srv.Close)
+	for _, version := range []string{"0.3.3", "dev"} {
+		c := &Client{HTTP: srv.Client(), BaseURL: srv.URL, Version: version}
+		if rel, err := c.Latest(context.Background()); rel != nil || err == nil {
+			t.Errorf("%s: Latest = %+v, %v; want no release", version, rel, err)
+		}
+	}
+}
+
+// The release a look's pages showed is installed only if the API says it is a stable release
+// of the line.
+func TestReleaseOfRefusesAnotherLine(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(Release{TagName: "v0.4.0"})
+	}))
+	t.Cleanup(srv.Close)
+	c := &Client{HTTP: srv.Client(), BaseURL: srv.URL, Version: "0.3.3"}
+	if rel, err := c.releaseOf(context.Background(), "0.3.4"); rel != nil || err == nil {
+		t.Fatalf("releaseOf = %+v, %v; want refused", rel, err)
+	}
+}
+
+func TestLines(t *testing.T) {
+	t.Parallel()
+	for version, want := range map[string]string{"0.3.3": "0.3", "v0.3.3": "0.3", "1.12.0-rc1": "1.12", "0.3.2-4-g66fcba1": "0.3", "dev": "", "": ""} {
+		if got := Line(version); got != want {
+			t.Errorf("Line(%q) = %q, want %q", version, got, want)
+		}
+	}
+	for candidate, want := range map[string]bool{"v0.3.4": true, "0.3.0": true, "v0.4.0": false, "v1.3.0": false, "v0.3.5-rc1": false, "v0.30.0": false, "nightly": false} {
+		if got := InLine("0.3", candidate); got != want {
+			t.Errorf("InLine(0.3, %q) = %v, want %v", candidate, got, want)
+		}
+	}
+	if InLine("", "v0.3.4") {
+		t.Error("a build with no line has a release in it")
+	}
+	if got := npmSpec("0.3.3"); got != "@miradorlabs/terma@~0.3" {
+		t.Errorf("npmSpec(0.3.3) = %q", got)
 	}
 }

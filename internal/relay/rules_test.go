@@ -28,7 +28,7 @@ var (
 		"omp.gen_ai.request.messages", "omp.gen_ai.response.text",
 		"request_text", "response_text",
 		// Free text that may restate what was said, and keys too generic to vouch for.
-		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script",
+		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script", "scope",
 		"gen_ai.tool.description", "gen_ai.agent.description", "gen_ai.request.stop_sequences"}
 	pinnedResourcePromptFields = []string{"process.command_args", "process.command_line"}
 	pinnedPromptBodyEvents     = []string{"opencode.user_prompt", "opencode.session.created", "pi.user_prompt", "omp.user_prompt", "hermes.user_prompt", "hermes.assistant_response", "dsh.user_prompt", "dsh.assistant_response"}
@@ -36,6 +36,8 @@ var (
 		"gen_ai.tool.call.arguments", "gen_ai.tool.call.result", "opencode.tool.file_path", "opencode.session.directory",
 		"function_args", "hook_input", "hook_output", "stdout", "stderr",
 		"github.copilot.tool.parameters.command", "github.copilot.tool.parameters.file_path",
+		"github.copilot.git.repository", "github.copilot.github.org", "github.copilot.git.branch", "github.copilot.git.commit_sha",
+		"github.copilot.context.skills", "github.copilot.context.custom_agent_names",
 		"omp.gen_ai.request.messages", "omp.gen_ai.response.tool_calls",
 		"file_path", "result", "cwd"}
 	pinnedMessageFields     = []string{"gen_ai.input.messages", "gen_ai.output.messages"}
