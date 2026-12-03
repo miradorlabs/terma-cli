@@ -748,7 +748,7 @@ func TestHistoryUploadFallsBackToLegacyRoutesOnce(t *testing.T) {
 func TestFormatRetryWaitTTY(t *testing.T) {
 	t.Parallel()
 	got := formatRetryWaitTTY(history.RetryWaitEvent{Phase: "upload", Status: 429, Wait: 45 * time.Second, Elapsed: 30 * time.Second})
-	if got != "  server is busy (HTTP 429); waiting 45s before retrying upload (30s so far)...\n" {
+	if got != "  server answered HTTP 429; waiting 45s before retrying upload (30s so far)...\n" {
 		t.Errorf("throttle line = %q", got)
 	}
 	got = formatRetryWaitTTY(history.RetryWaitEvent{Phase: "holdings", Elapsed: time.Minute})

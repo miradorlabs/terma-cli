@@ -268,6 +268,6 @@ func formatRetryWaitTTY(ev history.RetryWaitEvent) string {
 	if ev.Status == 0 {
 		return fmt.Sprintf("  still waiting on the server (%s, %s so far)...\n", ev.Phase, ev.Elapsed.Round(time.Second))
 	}
-	return fmt.Sprintf("  server is busy (HTTP %d); waiting %s before retrying %s (%s so far)...\n",
+	return fmt.Sprintf("  server answered HTTP %d; waiting %s before retrying %s (%s so far)...\n",
 		ev.Status, ev.Wait.Round(time.Second), ev.Phase, ev.Elapsed.Round(time.Second))
 }
