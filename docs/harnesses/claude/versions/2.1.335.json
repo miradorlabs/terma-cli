@@ -23899,7 +23899,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-03T03:30:12.939786202Z",
+    "fetched_at": "2026-12-03T09:52:36.389603592Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",
@@ -24041,7 +24041,7 @@
         "read": true,
         "scope": "Any file",
         "topic": "Git and attribution",
-        "type": "object with `commit` and `pr` strings and a `sessionUrl` Boolean, or `false` to hide all attribution. The `false` value requires Claude Code v2.1.281 or later; earlier versions reject it and skip the whole user, project, or local settings file that holds it"
+        "type": "object with `commit` and `pr` strings and a `sessionUrl` Boolean, or `false` to turn off all three. The `false` value requires Claude Code v2.1.281 or later; earlier versions reject it and skip the whole user, project, or local settings file that holds it"
       },
       "attribution.commit": {
         "default": "unset, so Claude Code adds `Co-Authored-By: <name> <noreply@anthropic.com>`. The name is the model in use when the commit is made, such as `Claude Sonnet 5`. When a subagent makes the commit, the trailer names the subagent's model.",
@@ -24053,7 +24053,7 @@
       },
       "attribution.pr": {
         "default": "unset, so Claude Code adds `🤖 Generated with Claude Code`",
-        "description": "Set the attribution text Claude Code adds to pull request descriptions. Set it to an empty string to hide pull request attribution.",
+        "description": "Set the attribution text Claude Code adds to pull request descriptions. Set it to an empty string to hide that text.",
         "read": false,
         "scope": "Any file",
         "topic": "Git and attribution",
@@ -25058,7 +25058,7 @@
       },
       "permissions.disableBypassPermissionsMode": {
         "default": "unset",
-        "description": "Prevent anyone from entering `bypassPermissions` mode. Claude Code then rejects the `--dangerously-skip-permissions` flag, and ignores an agent definition's `permissionMode: bypassPermissions`, so the subagent runs with the parent session's permission mode.",
+        "description": "Prevent anyone from entering `bypassPermissions` mode. A session started with the `--dangerously-skip-permissions` flag then opens in another permission mode, such as the one in the `permissions.defaultMode` setting. Claude Code also ignores an agent definition's `permissionMode: bypassPermissions`, so the subagent runs with the parent session's permission mode.",
         "read": true,
         "scope": "Any file",
         "scope_note": "Typically set in managed settings to enforce organizational policy.",

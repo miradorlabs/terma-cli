@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T03:30:12.939786202Z",
+  "generated_at": "2026-12-03T09:52:36.389603592Z",
   "versions": [
     {
       "harness": "codex-desktop",
@@ -25,8 +25,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-03T03:30:12.939786202Z",
-      "attempts": 1
+      "attempted_at": "2026-12-03T09:52:36.389603592Z",
+      "attempts": 2
     },
     {
       "harness": "claude",
