@@ -524,7 +524,7 @@ func reached(r *Receiver) map[string]map[string]bool {
 						a := flatten(lr.Attributes)
 						s := a["session.id"] + a["conversation.id"]
 						note(s, "key "+req.Authorization)
-						note(s, "project "+req.Project)
+						note(s, "header "+req.Project)
 						note(s, "project "+res["mirador.project.id"])
 					}
 				}
@@ -536,7 +536,7 @@ func reached(r *Receiver) map[string]map[string]bool {
 					for _, sp := range ss.Spans {
 						a := flatten(sp.Attributes)
 						note(a["session.id"], "key "+req.Authorization)
-						note(a["session.id"], "project "+req.Project)
+						note(a["session.id"], "header "+req.Project)
 						note(a["session.id"], "project "+res["mirador.project.id"])
 					}
 				}
@@ -560,7 +560,7 @@ func (sb *Sandbox) checkSentAsPerson(t *testing.T, project string) {
 }
 
 func asPerson(project string) map[string]bool {
-	return map[string]bool{"key " + personBearer(): true, "project " + project: true}
+	return map[string]bool{"key " + personBearer(): true, "header " + project: true, "project " + project: true}
 }
 
 func TestRelayCodexColdStart(t *testing.T) {
