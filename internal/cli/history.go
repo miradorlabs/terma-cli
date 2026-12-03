@@ -137,6 +137,11 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	}
 	lane := app.profileLane(cfg)
 	serverKey := cfg.ServerKeySignIn || lane == sendas.NoPersonLane
+	if expectUser != "" && auth.ValidAccountKey(lane) {
+		if err := checkStreamSignIn(cfg.Dir, cfg.ProfileName); err != nil {
+			return err
+		}
+	}
 	if err := checkExpectedUser(lane, cfg.AuthURL, cfg.Environment, expectUser); err != nil {
 		return err
 	}
@@ -157,6 +162,13 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		}
 	}
 
+	var pinned *pinnedSignIn
+	if !serverKey && !dryRun {
+		if pinned, err = pinHistoryCredential(cfg, lane, expectUser); err != nil {
+			return err
+		}
+	}
+
 	sources := historySources(app.agents)
 	capturers := app.agents.With[shape.Capturer]()
 	filter := relay.NewContentFilter(capturers)
@@ -167,6 +179,9 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 
 	holdings := &history.APIHoldingsChecker{
 		ClientFor: func(teamID string) (*api.Client, error) {
+			if app.beforeHoldingsClient != nil {
+				app.beforeHoldingsClient()
+			}
 			if serverKey {
 				key, err := keystore.Get(app.dir, teamID)
 				if err != nil {
@@ -181,7 +196,14 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			}
 			plain := *cfg
 			plain.APIKey = ""
-			return api.New(&plain, api.Options{Version: app.version, ProjectID: teamID})
+			if pinned == nil {
+				return nil, auth.ErrNotLoggedIn
+			}
+			held, err := pinned.credential()
+			if err != nil {
+				return nil, err
+			}
+			return api.New(&plain, api.Options{Version: app.version, ProjectID: teamID, Credential: held})
 		},
 	}
 
@@ -225,7 +247,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		Version:          app.version,
 		State:            st,
 		ReloadState: func() (routing.State, error) {
-			return app.reloadHistoryState(cfg.ProfileName, lane, laneGen, stream != nil && !serverKey)
+			return app.reloadHistoryState(cfg.ProfileName, lane, laneGen, stream != nil && !serverKey, expectUser)
 		},
 		OnOrgAccessLost: func(orgID, authURL string, epochs map[string]int64, at time.Time) {
 			if serverKey || len(epochs) == 0 {
@@ -296,37 +318,6 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		return exitWith(1)
 	}
 	return nil
-}
-
-func (app *App) reloadHistoryState(profile, lane string, laneGen uint64, failOnSignInLost bool) (routing.State, error) {
-	freshCfg, err := app.loadConfig()
-	if err != nil {
-		return routing.State{}, err
-	}
-	if freshCfg.ProfileName != profile {
-		return routing.State{}, errors.New("active profile changed during upload")
-	}
-	freshLane := app.profileLane(freshCfg)
-	if freshLane != lane {
-		if failOnSignInLost && freshLane == "" {
-			return routing.State{}, fmt.Errorf("%w: signed out during upload", auth.ErrNotLoggedIn)
-		}
-		return routing.State{}, errors.New("active sign-in account changed during upload")
-	}
-	if failOnSignInLost && !freshCfg.ServerKeySignIn && auth.Retired(freshCfg.Dir, freshCfg.ProfileName) {
-		return routing.State{}, auth.ErrSignInRetired
-	}
-	if _, gen := app.signInSource(freshCfg).Lane(); gen != laneGen {
-		return routing.State{}, errors.New("active sign-in changed during upload")
-	}
-	fresh, found, loadErr := routing.Load(app.stateDir, freshCfg.ProfileName)
-	if reason, detail := routingStateProblem(fresh, found, loadErr, lane); reason != "" {
-		if failOnSignInLost && reason == "signed_out" {
-			return routing.State{}, fmt.Errorf("%w: %s", auth.ErrNotLoggedIn, detail)
-		}
-		return routing.State{}, errors.New(detail)
-	}
-	return fresh, nil
 }
 
 func hasNewHistoryFailures(sum history.Summary) bool {

@@ -19,12 +19,8 @@ import (
 )
 
 type historyStreamContract struct {
-	HelpFlags   []string `json:"helpFlags"`
-	StreamCases []struct {
-		Name     string   `json:"name"`
-		Lines    []string `json:"lines"`
-		ExitCode int      `json:"exitCode"`
-	} `json:"streamCases"`
+	HelpFlags   []string     `json:"helpFlags"`
+	StreamCases []replayCase `json:"streamCases"`
 }
 
 func loadHistoryStreamContract(t *testing.T) historyStreamContract {

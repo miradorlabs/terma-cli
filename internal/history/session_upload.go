@@ -371,6 +371,9 @@ func filterHeldCandidates(
 			sum.Interrupted = true
 			return nil, 0, HeldSet{}, false, err
 		}
+		if changed, ok := errors.AsType[*AccountChangedError](err); ok {
+			return nil, 0, HeldSet{}, false, changed
+		}
 		apiErr, isAPI := errors.AsType[*api.Error](err)
 		if !opts.ServerKey || !opts.PlanFirst {
 			if errors.Is(err, auth.ErrSignInRetired) || (isAPI && apiErr.SignInRetired()) {

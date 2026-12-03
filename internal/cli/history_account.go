@@ -10,6 +10,8 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/history"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
@@ -62,4 +64,90 @@ func streamAccount(cfg *config.Config, lane string) historyStreamAccount {
 		acct.UserID = ident.UserID
 	}
 	return acct
+}
+
+type pinnedSignIn struct {
+	cfg    *config.Config
+	cred   *auth.Credential
+	expect string
+}
+
+func pinHistoryCredential(cfg *config.Config, lane, expect string) (*pinnedSignIn, error) {
+	cred, err := auth.LoadCredential(cfg.Dir, cfg.ProfileName)
+	if errors.Is(err, auth.ErrNotLoggedIn) {
+		return nil, &historyError{code: historyErrSignedOut, exit: ExitSignedOut, err: err}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if cred.Account() != lane {
+		return nil, accountChanged(expect)
+	}
+	return &pinnedSignIn{cfg: cfg, cred: cred, expect: expect}, nil
+}
+
+func (p *pinnedSignIn) credential() (*auth.Credential, error) {
+	if ident, err := auth.LoadIdentity(p.cfg.Dir, p.cfg.ProfileName); err == nil && ident.SessionID == p.cred.SessionID {
+		held := *p.cred
+		return &held, nil
+	}
+	cred, err := auth.LoadCredential(p.cfg.Dir, p.cfg.ProfileName)
+	if err != nil {
+		return nil, err
+	}
+	if cred.Account() != p.cred.Account() {
+		if p.expect == "" {
+			return nil, accountChanged("")
+		}
+		return nil, &history.AccountChangedError{Err: accountChanged(p.expect)}
+	}
+	return cred, nil
+}
+
+func accountChanged(expect string) error {
+	err := errors.New("this terma profile signed in as another account after the upload started")
+	if expect == "" {
+		return err
+	}
+	return &historyError{
+		code: historyErrAccountMismatch,
+		exit: ExitAccountMismatch,
+		err:  fmt.Errorf("%w; nothing more is sent: expected user %s", err, expect),
+	}
+}
+
+func (app *App) reloadHistoryState(profile, lane string, laneGen uint64, failOnSignInLost bool, expectUser string) (routing.State, error) {
+	freshCfg, err := app.loadConfig()
+	if err != nil {
+		return routing.State{}, err
+	}
+	if freshCfg.ProfileName != profile {
+		return routing.State{}, errors.New("active profile changed during upload")
+	}
+	freshLane := app.profileLane(freshCfg)
+	if expectUser != "" && !freshCfg.ServerKeySignIn {
+		if signedIn, _ := auth.AccountAt(freshCfg.Dir, freshCfg.ProfileName); auth.ValidAccountKey(signedIn) && signedIn != lane {
+			return routing.State{}, &history.AccountChangedError{Err: accountChanged(expectUser)}
+		}
+	}
+	if freshLane != lane {
+		if failOnSignInLost && freshLane == "" {
+			return routing.State{}, fmt.Errorf("%w: signed out during upload", auth.ErrNotLoggedIn)
+		}
+		return routing.State{}, errors.New("active sign-in account changed during upload")
+	}
+	if failOnSignInLost && !freshCfg.ServerKeySignIn && auth.Retired(freshCfg.Dir, freshCfg.ProfileName) {
+		return routing.State{}, auth.ErrSignInRetired
+	}
+	if _, gen := app.signInSource(freshCfg).Lane(); gen != laneGen {
+		return routing.State{}, errors.New("active sign-in changed during upload")
+	}
+	fresh, found, loadErr := routing.Load(app.stateDir, freshCfg.ProfileName)
+	if reason, detail := routingStateProblem(fresh, found, loadErr, lane); reason != "" {
+		if failOnSignInLost && reason == "signed_out" {
+			return routing.State{}, fmt.Errorf("%w: %s", auth.ErrNotLoggedIn, detail)
+		}
+		return routing.State{}, errors.New(detail)
+	}
+	return fresh, nil
 }
