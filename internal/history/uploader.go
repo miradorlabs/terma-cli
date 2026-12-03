@@ -359,7 +359,7 @@ func discoverAndPlan(
 				if err := ctx.Err(); err != nil {
 					return err
 				}
-				target, ok, skipReason := resolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
+				target, ok, skipReason := resolver.resolve(ctx, seg)
 				if ok && !consented(target.Team.Policy.Global()) {
 					ok, skipReason = false, SkipNotSelected
 				}

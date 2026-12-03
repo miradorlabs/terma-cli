@@ -284,7 +284,7 @@ func TestRepositoryListedByTwoTeamsGoesToTheNewerPolicy(t *testing.T) {
 		}
 		st.Teams[newer].Policy.UpdatedAt = now.Add(-time.Hour)
 		r := newCwdResolver(st, "https://auth.example.com", false, "", "", now)
-		target, ok, reason := r.resolve(context.Background(), shared, "", "")
+		target, ok, reason := r.resolve(context.Background(), agents.HistorySegment{Cwd: shared})
 		if !ok || target.Team.TeamID != st.Teams[newer].TeamID {
 			t.Errorf("newer policy %s: routed to %q (%v, %q)", st.Teams[newer].TeamID, target.Team.TeamID, ok, reason)
 		}
