@@ -339,7 +339,7 @@ func TestPostCommitOnAnUnstampedCommitEmitsOnlyACount(t *testing.T) {
 	root := hookruntest.InitRepo(t)
 	ctx := context.Background()
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
-	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: listing("github.com/o/r"), Stdin: strings.NewReader(""), Spool: sp, Version: "test", Team: "proj_test"}
+	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: listing("github.com/o/r"), Stdin: strings.NewReader(""), Spool: sp, Version: "test", Project: "proj_test"}
 	if _, err := gitx.Git(ctx, root, "remote", "set-url", "origin", "https://dev:ghp_secret@github.com/o/r.git"); err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +393,7 @@ func TestCommitEventsAreOneFilterApart(t *testing.T) {
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	now := time.Now()
 	env := func(stdin string, args ...string) Env {
-		return Env{StateDir: stateDir, Now: now, Cwd: root, Policy: listing("github.com/o/r"), Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Version: "test", Team: "proj_test"}
+		return Env{StateDir: stateDir, Now: now, Cwd: root, Policy: listing("github.com/o/r"), Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Version: "test", Project: "proj_test"}
 	}
 	if _, err := gitx.Git(ctx, root, "remote", "set-url", "origin", "git@github.com:o/r.git"); err != nil {
 		t.Fatal(err)

@@ -13,17 +13,17 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-func TestRoutedScratchEditsAreReportedToNoTeam(t *testing.T) {
+func TestRoutedScratchEditsAreReportedToNoProject(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
 	home, scratch := resolved(t.TempDir()), resolved(t.TempDir())
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	personal := makeTeam("orgPersonal", "team-personal", nil, false)
+	personal := makeProject("orgPersonal", "project-personal", nil, false)
 	personal.Personal = true
 	personal.Policy.Mode = config.ModeGlobal
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true), personal})
-	personalEnrollment := rt.state.Teams[1].EnrollmentID
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true), personal})
+	personalEnrollment := rt.state.Projects[1].EnrollmentID
 	touchesFor := func(sid, path string) (personals int) {
 		t.Helper()
 		env, sp, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)

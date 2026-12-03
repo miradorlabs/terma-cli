@@ -68,16 +68,16 @@ func recordingIngest(t *testing.T, status int) (*httptest.Server, func() []sentR
 	}
 }
 
-func signInMachine(t *testing.T, account string, signIn *fakeSignIn, teamIDs ...string) (*routedMachine, Router, map[string]string) {
+func signInMachine(t *testing.T, account string, signIn *fakeSignIn, projectIDs ...string) (*routedMachine, Router, map[string]string) {
 	t.Helper()
 	m := newRoutedMachine(t)
-	teams := make([]routing.Team, 0, len(teamIDs))
-	for _, id := range teamIDs {
-		tm := orgTeam("org-a", id, listed...)
+	projects := make([]routing.Project, 0, len(projectIDs))
+	for _, id := range projectIDs {
+		tm := orgProject("org-a", id, listed...)
 		tm.Policy.IncludePrompts, tm.Policy.IncludeToolContent = false, false
-		teams = append(teams, tm)
+		projects = append(projects, tm)
 	}
-	enr := m.createState(config.DefaultProfile, account, teams, nil)
+	enr := m.createState(config.DefaultProfile, account, projects, nil)
 	r := m.router(signIn)
 	r.OTLPPinned = true
 	return m, r, enr
@@ -170,7 +170,7 @@ func TestAServerKeyNeverSendsAPersonsEvents(t *testing.T) {
 	keys := eventFor(enr["p1"], "the-keys", "")
 	keys.NoPerson = true
 	m.queueRaw(eventFor(enr["p1"], "a-persons", aliceLane), keys, eventFor(enr["p1"], "older-termas", ""))
-	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Team: "p1"}, true, 0)
+	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Project: "p1"}, true, 0)
 	if res.Sent != 1 || res.Held != 1 || res.Dropped != 1 {
 		t.Fatalf("Flush = %+v", res)
 	}
@@ -189,7 +189,7 @@ func TestEventsAskForTheUserOfTheAccountWhoseTokenSendsThem(t *testing.T) {
 	srv, _ := recordingIngest(t, http.StatusOK)
 	m, r, enr := signInMachine(t, aliceLane, &fakeSignIn{account: aliceLane, token: "token-a"}, "p1")
 	var asked []string
-	r.EnrolledUser = func(_ string, _ routing.Team, _, account string) string { asked = append(asked, account); return "" }
+	r.EnrolledUser = func(_ string, _ routing.Project, _, account string) string { asked = append(asked, account); return "" }
 	m.queueRaw(eventFor(enr["p1"], "mine", aliceLane))
 	if res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, OTLPURL: srv.URL}, true, 0); res.Sent != 1 || res.Err != nil {
 		t.Fatalf("Flush = %+v", res)
@@ -202,13 +202,13 @@ func TestEventsAskForTheUserOfTheAccountWhoseTokenSendsThem(t *testing.T) {
 func TestEventsThatCantLeaveAskForNoRoutingState(t *testing.T) {
 	t.Parallel()
 	srv, sent := recordingIngest(t, http.StatusOK)
-	m, r, enr := signInMachine(t, aliceLane, &fakeSignIn{account: aliceLane, token: "token-a"}, "team-b")
+	m, r, enr := signInMachine(t, aliceLane, &fakeSignIn{account: aliceLane, token: "token-a"}, "project-b")
 	asked := 0
 	r.loadState = func(dir, profile string) (routing.State, bool, error) {
 		asked++
 		return routing.Load(dir, profile)
 	}
-	m.queueRaw(eventFor(enr["team-b"], "someone-elses", bobLane))
+	m.queueRaw(eventFor(enr["project-b"], "someone-elses", bobLane))
 	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, OTLPURL: srv.URL}, true, 0)
 	if res.Sent != 0 || res.Held != 1 || len(sent()) != 0 {
 		t.Fatalf("Flush = %+v", res)

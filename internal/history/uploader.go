@@ -21,7 +21,7 @@ type Options struct {
 	Profile          string
 	Account          string
 	ServerKey        bool
-	ServerKeyTeam    string
+	ServerKeyProject string
 	ServerKeyAuthURL string
 	AuthURL          string
 	Version          string
@@ -33,10 +33,10 @@ type Options struct {
 	Filter           *relay.ContentFilter
 	Holdings         HoldingsChecker
 	Transport        *Transport
-	EndpointFor      func(teamID string) string
-	ServerKeyFor     func(teamID string) (string, error)
-	UserIDFor        func(team routing.Team, endpoint string) string
-	TeamLabel        func(team routing.Team) string
+	EndpointFor      func(projectID string) string
+	ServerKeyFor     func(projectID string) (string, error)
+	UserIDFor        func(project routing.Project, endpoint string) string
+	ProjectLabel     func(project routing.Project) string
 	Since            time.Time
 	ActiveWindow     *time.Duration
 	MaxReqBytes      int
@@ -82,7 +82,7 @@ type routeSessionPlan struct {
 }
 
 type routeBucket struct {
-	team     routing.Team
+	project  routing.Project
 	label    string
 	sessions map[string]*routeSessionPlan
 	rejected int
@@ -103,13 +103,13 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	if maxReqBytes <= 0 {
 		maxReqBytes = MaxRequestBytes
 	}
-	labelFor := func(t routing.Team) string {
-		if opts.TeamLabel != nil {
-			if l := opts.TeamLabel(t); l != "" {
+	labelFor := func(t routing.Project) string {
+		if opts.ProjectLabel != nil {
+			if l := opts.ProjectLabel(t); l != "" {
 				return l
 			}
 		}
-		return t.TeamID
+		return t.ProjectID
 	}
 	planTotal := 0
 	report := func(ev ProgressEvent) {
@@ -131,15 +131,15 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	}
 
 	userCache := map[string]string{}
-	cachedUserID := func(team routing.Team, endpoint string) string {
+	cachedUserID := func(project routing.Project, endpoint string) string {
 		if opts.UserIDFor == nil {
 			return ""
 		}
-		k := team.EnrollmentID + "\x00" + endpoint
+		k := project.EnrollmentID + "\x00" + endpoint
 		if v, ok := userCache[k]; ok {
 			return v
 		}
-		v := opts.UserIDFor(team, endpoint)
+		v := opts.UserIDFor(project, endpoint)
 		userCache[k] = v
 		return v
 	}
@@ -154,7 +154,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		return sum, err
 	}
 
-	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyTeam, opts.ServerKeyAuthURL, now)
+	resolver := newCwdResolver(opts.State, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
 	buckets, held, err := discoverAndPlan(ctx, opts, resolver, existingStates, resumableByRoute, resumableKeys, labelFor, cachedUserID, now, activeWindow, &sum)
 	if err != nil {
 		if opts.PlanFirst && errors.Is(err, context.Canceled) {
@@ -184,14 +184,14 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 				return sum, err
 			}
 		}
-		appendAgedOutFailures(opts.State.Teams, opts.chosenSources(), existingStates, labelFor, &sum)
+		appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
 		return sum, nil
 	}
 
 	emitDiscoveryBlocked(held, report)
 
-	sortTeamIssues := func() {
-		slices.SortStableFunc(sum.TeamIssues, func(a, b TeamIssue) int {
+	sortProjectIssues := func() {
+		slices.SortStableFunc(sum.ProjectIssues, func(a, b ProjectIssue) int {
 			return strings.Compare(a.EnrollmentID, b.EnrollmentID)
 		})
 	}
@@ -200,7 +200,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	for _, eid := range enrollmentIDs {
 		if err := ctx.Err(); err != nil {
 			sum.Interrupted = true
-			sortTeamIssues()
+			sortProjectIssues()
 			return sum, err
 		}
 		w, err := planRoute(ctx, opts, existingStates, buckets[eid], nowFn, report, orgBlocked, &sum)
@@ -208,7 +208,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 			if errors.Is(err, context.Canceled) {
 				sum.Interrupted = true
 			}
-			sortTeamIssues()
+			sortProjectIssues()
 			return sum, err
 		}
 		works = append(works, w)
@@ -220,8 +220,8 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	planTotal = plan.Sessions
 	report(ProgressEvent{Kind: ProgressPlan, Plan: &plan})
 	if opts.DryRun {
-		appendAgedOutFailures(opts.State.Teams, opts.chosenSources(), existingStates, labelFor, &sum)
-		sortTeamIssues()
+		appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
+		sortProjectIssues()
 		return sum, nil
 	}
 
@@ -231,24 +231,24 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		}
 		if err := ctx.Err(); err != nil {
 			sum.Interrupted = true
-			sortTeamIssues()
+			sortProjectIssues()
 			return sum, err
 		}
 		if err := uploadRoute(ctx, opts, w, activeWindow, maxReqBytes, cachedUserID, nowFn, report, orgBlocked, &sum); err != nil {
 			if errors.Is(err, context.Canceled) {
 				sum.Interrupted = true
 			}
-			sortTeamIssues()
+			sortProjectIssues()
 			return sum, err
 		}
 	}
-	appendAgedOutFailures(opts.State.Teams, opts.chosenSources(), existingStates, labelFor, &sum)
-	sortTeamIssues()
+	appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
+	sortProjectIssues()
 	return sum, nil
 }
 
 type heldRoute struct {
-	team       routing.Team
+	project    routing.Project
 	label      string
 	skipReason string
 	sessions   map[string]bool
@@ -265,12 +265,12 @@ func emitDiscoveryBlocked(held map[string]*heldRoute, report func(ProgressEvent)
 	slices.Sort(ids)
 	for _, eid := range ids {
 		hr := held[eid]
-		state := strings.TrimPrefix(hr.skipReason, SkipTeamBlockedPrefix)
+		state := strings.TrimPrefix(hr.skipReason, SkipProjectBlockedPrefix)
 		report(ProgressEvent{
 			Kind:         ProgressRouteBlocked,
 			RouteLabel:   hr.label,
-			EnrollmentID: hr.team.EnrollmentID,
-			TeamID:       hr.team.TeamID,
+			EnrollmentID: hr.project.EnrollmentID,
+			ProjectID:    hr.project.ProjectID,
 			SkipReason:   hr.skipReason,
 			Phase:        BlockPhaseDiscovery,
 			Reason:       "project is currently blocked (" + state + ")",
@@ -286,18 +286,18 @@ func discoverAndPlan(
 	existingStates map[string]RouteState,
 	resumableByRoute map[string]map[string]bool,
 	resumableKeys map[string]bool,
-	labelFor func(routing.Team) string,
-	userIDFor func(routing.Team, string) string,
+	labelFor func(routing.Project) string,
+	userIDFor func(routing.Project, string) string,
 	now time.Time,
 	activeWindow time.Duration,
 	sum *Summary,
 ) (map[string]*routeBucket, map[string]*heldRoute, error) {
 	buckets := map[string]*routeBucket{}
 	held := map[string]*heldRoute{}
-	addBucketPlan := func(eid string, team routing.Team, key string, f agents.HistoryFile, companions []agents.HistoryFile, src agents.HistorySource, recs int, bytes int64) {
+	addBucketPlan := func(eid string, project routing.Project, key string, f agents.HistoryFile, companions []agents.HistoryFile, src agents.HistorySource, recs int, bytes int64) {
 		b := buckets[eid]
 		if b == nil {
-			b = &routeBucket{team: team, label: labelFor(team), sessions: map[string]*routeSessionPlan{}}
+			b = &routeBucket{project: project, label: labelFor(project), sessions: map[string]*routeSessionPlan{}}
 			buckets[eid] = b
 		}
 		sp := b.sessions[key]
@@ -361,7 +361,7 @@ func discoverAndPlan(
 					return err
 				}
 				target, ok, skipReason := resolver.resolve(ctx, seg)
-				if ok && !consented(target.Team.Policy.Global()) {
+				if ok && !consented(target.Project.Policy.Global()) {
 					ok, skipReason = false, SkipNotSelected
 				}
 				if seg.RecordCount > 0 {
@@ -384,16 +384,16 @@ func discoverAndPlan(
 			anyRouted := false
 			for _, rs := range segSums {
 				if !rs.ok {
-					eid := rs.target.Team.EnrollmentID
-					teamBlocked := eid != "" && strings.HasPrefix(rs.skipReason, SkipTeamBlockedPrefix)
-					if !f.OutsideSince || resumableByRoute[eid][key] && (rs.skipReason == SkipNotSelected || opts.PlanFirst && teamBlocked) {
+					eid := rs.target.Project.EnrollmentID
+					projectBlocked := eid != "" && strings.HasPrefix(rs.skipReason, SkipProjectBlockedPrefix)
+					if !f.OutsideSince || resumableByRoute[eid][key] && (rs.skipReason == SkipNotSelected || opts.PlanFirst && projectBlocked) {
 						sum.addSkippedSegment(rs.skipReason, 1)
-						if opts.PlanFirst && teamBlocked {
+						if opts.PlanFirst && projectBlocked {
 							hr := held[eid]
 							if hr == nil {
 								hr = &heldRoute{
-									team:       rs.target.Team,
-									label:      labelFor(rs.target.Team),
+									project:    rs.target.Project,
+									label:      labelFor(rs.target.Project),
 									skipReason: rs.skipReason,
 									sessions:   map[string]bool{},
 								}
@@ -404,13 +404,13 @@ func discoverAndPlan(
 					}
 					continue
 				}
-				eid := rs.target.Team.EnrollmentID
+				eid := rs.target.Project.EnrollmentID
 				if f.OutsideSince && !resumableByRoute[eid][key] {
 					continue
 				}
 				anyRouted = true
 				if !opts.DryRun {
-					addBucketPlan(eid, rs.target.Team, key, f, companions, src, rs.records, 0)
+					addBucketPlan(eid, rs.target.Project, key, f, companions, src, rs.records, 0)
 				}
 			}
 			if !opts.DryRun || !anyRouted {
@@ -434,7 +434,7 @@ func discoverAndPlan(
 				continue
 			}
 			for eid, est := range byRoute {
-				addBucketPlan(eid, est.team, key, f, companions, src, est.records, est.bytes)
+				addBucketPlan(eid, est.project, key, f, companions, src, est.records, est.bytes)
 			}
 		}
 	}

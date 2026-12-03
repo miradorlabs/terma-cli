@@ -25,7 +25,7 @@ func TestEmitForSessionLeavesTheAgentsClaimAlone(t *testing.T) {
 		root, stateDir, sp := hookruntest.Project(t)
 		hookruntest.RelayOn(t, stateDir)
 		now := time.Now()
-		env := hookrun.Env{StateDir: stateDir, Now: now, Cwd: root, Spool: sp, Team: hookruntest.Team, Policy: hookruntest.Admitting(root), Account: hookruntest.Account}
+		env := hookrun.Env{StateDir: stateDir, Now: now, Cwd: root, Spool: sp, Project: hookruntest.ProjectID, Policy: hookruntest.Admitting(root), Account: hookruntest.Account}
 		r, err := env.Repo(context.Background())
 		if err != nil {
 			t.Fatal(err)
@@ -49,9 +49,9 @@ func TestEmitForSessionLeavesTheAgentsClaimAlone(t *testing.T) {
 		st := routing.State{
 			Profile: "default",
 			Account: hookruntest.Account,
-			Teams: []routing.Team{{
-				EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: hookruntest.Team, Epoch: 1,
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{origin}, TeamID: hookruntest.Team, FetchedAt: now},
+			Projects: []routing.Project{{
+				EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", ProjectID: hookruntest.ProjectID, Epoch: 1,
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{origin}, ProjectID: hookruntest.ProjectID, FetchedAt: now},
 			}},
 		}
 		env := hookrun.Env{StateDir: stateDir, Now: now, Cwd: root, Spool: sp, Account: hookruntest.Account, Routing: hookrun.NewRouting("default", &st)}

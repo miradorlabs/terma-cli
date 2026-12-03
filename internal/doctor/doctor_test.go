@@ -100,11 +100,10 @@ func TestPrinterWrapsToTheTerminalButNeverACommand(t *testing.T) {
 	}
 	var b strings.Builder
 	pr := &Printer{W: &b, P: style.Plain(), Cols: 80}
-	pr.Sections([]Section{{Title: "Teams", Lines: []Line{
-		{Mark: MarkOK, Text: "1. Mirador Dev › Platform", Note: "updated 26 Nov 09:07"},
+	pr.Sections([]Section{{Title: "Projects", Lines: []Line{
+		{Mark: MarkOK, Text: "Personal", Note: "updated 26 Nov 09:07"},
 		{Depth: 1, Text: "github.com/miradorlabs/mirador-platform"},
-		{Depth: 2, Quiet: true, Text: "Also listed by Engineering. This policy is newer."},
-	}, Footnote: orderNote}})
+	}}})
 	for _, c := range checks {
 		pr.Check(c)
 	}

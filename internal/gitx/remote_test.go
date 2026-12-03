@@ -35,8 +35,8 @@ func TestNormalizeRemoteStripsCredentials(t *testing.T) {
 		},
 		{
 			name: "self-hosted",
-			in:   "git@git.internal.example.com:team/repo.git",
-			want: "https://git.internal.example.com/team/repo",
+			in:   "git@git.internal.example.com:project/repo.git",
+			want: "https://git.internal.example.com/project/repo",
 		},
 		{
 			name: "http is upgraded",

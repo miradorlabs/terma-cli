@@ -68,8 +68,8 @@ func streamLineType(typ string) any {
 		return &historyStreamPlan{}
 	case historyLineSessionStart, historyLineSessionDone, historyLineSessionFailed, historyLineSessionSkipped:
 		return &historyStreamSession{}
-	case historyLineTeamBlocked:
-		return &historyStreamTeamBlocked{}
+	case historyLineProjectBlocked:
+		return &historyStreamProjectBlocked{}
 	case historyLineSummary:
 		return &historyStreamSummary{}
 	case historyLineError:
@@ -204,11 +204,11 @@ func TestHistoryUploadExpectUserMismatchStopsBeforeAnyRequest(t *testing.T) {
 		if err := auth.DeleteCredential(fx.cfgDir, config.DefaultProfile); err != nil {
 			t.Fatal(err)
 		}
-		if err := keystore.Set(fx.cfgDir, "team-a", testServerKey, keystore.Hosts{}); err != nil {
+		if err := keystore.Set(fx.cfgDir, "project-a", testServerKey, keystore.Hosts{}); err != nil {
 			t.Fatal(err)
 		}
 		if err := config.UpdateProfile(fx.cfgDir, config.DefaultProfile, func(p *config.Profile) {
-			p.ServerKeySignIn, p.ServerKeyAuthURL, p.Team, p.OrganizationID = true, fx.srv.URL, "team-a", "org-a"
+			p.ServerKeySignIn, p.ServerKeyAuthURL, p.Project, p.OrganizationID = true, fx.srv.URL, "project-a", "org-a"
 		}); err != nil {
 			t.Fatal(err)
 		}

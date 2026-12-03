@@ -220,12 +220,12 @@ func (o outbox) remove(rt route, batch []entry) {
 }
 
 type queued struct {
-	rt    route
-	team  *teamRoute
-	e     entry
-	path  string
-	size  int64
-	mtime time.Time
+	rt      route
+	project *projectRoute
+	e       entry
+	path    string
+	size    int64
+	mtime   time.Time
 }
 
 func (r *Relay) sweepOutbox(now time.Time) map[route][]entry {
@@ -243,27 +243,27 @@ func (r *Relay) sweepOutbox(now time.Time) map[route][]entry {
 			all = append(all, queued{rt: rt, e: e, path: p, size: info.Size(), mtime: info.ModTime()})
 		}
 	}
-	teams, _ := o.teamRoutes()
-	for _, rt := range teams {
-		entries, _ := o.listTeam(rt)
+	projects, _ := o.projectRoutes()
+	for _, rt := range projects {
+		entries, _ := o.listProject(rt)
 		for _, e := range entries {
-			p := filepath.Join(o.teamDir(rt), e.name)
+			p := filepath.Join(o.projectDir(rt), e.name)
 			if info, err := os.Stat(p); err == nil {
-				all = append(all, queued{team: &rt, e: e, path: p, size: info.Size(), mtime: info.ModTime()})
+				all = append(all, queued{project: &rt, e: e, path: p, size: info.Size(), mtime: info.ModTime()})
 			}
 		}
 	}
 	slices.SortFunc(all, func(a, b queued) int { return strings.Compare(a.e.name, b.e.name) })
 	removed := map[route][]entry{}
-	teamRemoved := map[teamRoute][]entry{}
+	projectRemoved := map[projectRoute][]entry{}
 	lost := map[string]int{}
 	defer func() { r.recordLosses(lost, now) }()
 	drop := func(q queued, why string) {
 		if os.Remove(q.path) == nil {
 			r.stats.dropped(q.e.signal, why, q.e.records)
 			lost[why] += q.e.records
-			if q.team != nil {
-				teamRemoved[*q.team] = append(teamRemoved[*q.team], q.e)
+			if q.project != nil {
+				projectRemoved[*q.project] = append(projectRemoved[*q.project], q.e)
 				return
 			}
 			removed[q.rt] = append(removed[q.rt], q.e)
@@ -314,19 +314,19 @@ func (r *Relay) sweepOutbox(now time.Time) map[route][]entry {
 		_ = os.Remove(q.path)
 		deadTotal -= q.size
 	}
-	for rt, gone := range teamRemoved {
+	for rt, gone := range projectRemoved {
 		r.mu.Lock()
-		s := r.teamSenders[rt]
+		s := r.projectSenders[rt]
 		r.mu.Unlock()
 		if s != nil {
 			s.forget(gone)
 		}
 	}
-	r.removeEmptyRoutes(routes, teams)
+	r.removeEmptyRoutes(routes, projects)
 	return removed
 }
 
-func (r *Relay) removeEmptyRoutes(routes []route, teams []teamRoute) {
+func (r *Relay) removeEmptyRoutes(routes []route, projects []projectRoute) {
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()
 	o := r.outbox
@@ -347,8 +347,8 @@ func (r *Relay) removeEmptyRoutes(routes []route, teams []teamRoute) {
 			_ = os.Remove(filepath.Dir(filepath.Dir(filepath.Dir(dir))))
 		}
 	}
-	for _, rt := range teams {
-		pruneEmptyUp(o.teamDir(rt), 3)
+	for _, rt := range projects {
+		pruneEmptyUp(o.projectDir(rt), 3)
 	}
 }
 
@@ -387,4 +387,4 @@ func mergeBodies(sig Signal, bodies [][]byte) ([]byte, error) {
 	}
 }
 
-const OutboxDir = "outbox-v2"
+const OutboxDir = "outbox"

@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"strings"
 	"testing"
-	"unicode/utf8"
 )
 
 const esc = 0x1b
@@ -32,35 +31,6 @@ func TestSanitizeTerminal_StripsControlSequences(t *testing.T) {
 			}
 			if strings.ContainsRune(got, esc) {
 				t.Errorf("result still contains ESC: %q", got)
-			}
-		})
-	}
-}
-
-func TestTruncate_IsRuneAware(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name string
-		in   string
-		max  int
-	}{
-		{"ascii under limit", "short", 40},
-		{"ascii over limit", "a-very-long-service-name", 10},
-		{"multibyte over limit", "日本語のサービス名前です", 5},
-		{"emoji over limit", "🚀🚀🚀🚀🚀🚀", 3},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := Truncate(tc.in, tc.max)
-			if !utf8.ValidString(got) {
-				t.Errorf("Truncate(%q, %d) = %q is not valid UTF-8", tc.in, tc.max, got)
-			}
-			if utf8.RuneCountInString(tc.in) <= tc.max {
-				if got != tc.in {
-					t.Errorf("Truncate(%q, %d) = %q, want it unchanged", tc.in, tc.max, got)
-				}
-			} else if n := utf8.RuneCountInString(got); n != tc.max {
-				t.Errorf("Truncate(%q, %d) = %q has %d runes, want %d (incl. the ellipsis)", tc.in, tc.max, got, n, tc.max)
 			}
 		})
 	}

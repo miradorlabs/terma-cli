@@ -20,7 +20,7 @@ func TestResolverGrantsOnlyAValidatedPolicyOfThisLogin(t *testing.T) {
 	const org, auth = "org_a", "https://auth.example"
 	fetched := time.Now()
 	valid := config.Policy{Mode: config.ModeRepo, IncludePrompts: true, IncludeToolContent: true,
-		OrganizationID: org, AuthURL: auth, TeamID: "p1", FetchedAt: fetched}
+		OrganizationID: org, AuthURL: auth, ProjectID: "p1", FetchedAt: fetched}
 	for _, tc := range []struct {
 		name   string
 		policy func() *config.Policy
@@ -38,7 +38,7 @@ func TestResolverGrantsOnlyAValidatedPolicyOfThisLogin(t *testing.T) {
 			configDir := t.TempDir()
 			t.Setenv("TERMA_POLICY_STUB", "")
 			cfg := &config.Config{Dir: configDir, StateDir: configDir, ProfileName: "default", OrganizationID: org, AuthURL: auth}
-			if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.Team = cmp.Or(tc.org, org), "p1" }); err != nil {
+			if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.Project = cmp.Or(tc.org, org), "p1" }); err != nil {
 				t.Fatal(err)
 			}
 			if pol := tc.policy(); pol != nil {
@@ -68,7 +68,7 @@ func TestResolverGrantsNothingOnceTheProfileIsGone(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv("TERMA_POLICY_STUB", "")
 	cfg := &config.Config{Dir: configDir, ProfileName: "default", OrganizationID: "org_a",
-		Policy: config.Policy{Mode: config.ModeRepo, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org_a", TeamID: "p1", FetchedAt: time.Now()}}
+		Policy: config.Policy{Mode: config.ModeRepo, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org_a", ProjectID: "p1", FetchedAt: time.Now()}}
 	if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestResolverGrantsNothingOnceTheProfileIsGone(t *testing.T) {
 func TestResolverTellsALockedKeychainFromAMissingKey(t *testing.T) {
 	configDir := t.TempDir()
 	cfg := &config.Config{Dir: configDir, ProfileName: "default", ServerKeySignIn: true}
-	if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.ServerKeySignIn, p.Team = true, "p1" }); err != nil {
+	if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.ServerKeySignIn, p.Project = true, "p1" }); err != nil {
 		t.Fatal(err)
 	}
 	if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {
@@ -98,7 +98,7 @@ func TestResolverTellsALockedKeychainFromAMissingKey(t *testing.T) {
 func TestResolverWaitsBeforeAskingALockedKeychainAgain(t *testing.T) {
 	configDir := t.TempDir()
 	cfg := &config.Config{Dir: configDir, ProfileName: "default", ServerKeySignIn: true}
-	if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.ServerKeySignIn, p.Team = true, "p1" }); err != nil {
+	if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.ServerKeySignIn, p.Project = true, "p1" }); err != nil {
 		t.Fatal(err)
 	}
 	if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {
@@ -120,10 +120,10 @@ func TestResolverNamesTheUserForEveryClaim(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	const org, auth = "org_a", "https://auth.example"
 	cfg := &config.Config{Dir: configDir, StateDir: configDir, ProfileName: "default", OrganizationID: org, AuthURL: auth}
-	if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.Team = org, "p1" }); err != nil {
+	if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.Project = org, "p1" }); err != nil {
 		t.Fatal(err)
 	}
-	if err := config.WritePolicy(configDir, config.Policy{Mode: config.ModeRepo, OrganizationID: org, AuthURL: auth, TeamID: "p1", FetchedAt: time.Now()}); err != nil {
+	if err := config.WritePolicy(configDir, config.Policy{Mode: config.ModeRepo, OrganizationID: org, AuthURL: auth, ProjectID: "p1", FetchedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {

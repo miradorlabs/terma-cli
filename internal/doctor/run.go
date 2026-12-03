@@ -38,6 +38,7 @@ type Probes struct {
 	Credential func() (Credential, error)
 	Keys       Keys
 	SignInFix  string
+	StateReady func() (bool, []string)
 }
 
 func (p Probes) signInFix() string { return cmp.Or(p.SignInFix, "terma setup") }
@@ -154,6 +155,12 @@ func Run(ctx context.Context, env Env, progress Progress) Report {
 	cfg := env.Config
 	d := &run{ctx: ctx, env: env, cfg: cfg}
 	timed(KeyAuth, "signed in", d.signedIn)
+	if env.Probes.StateReady != nil {
+		if ready, old := env.Probes.StateReady(); !ready {
+			timed(KeyStateFormat, "set up for this version", func() Check { return StateFormatCheck(old) })
+			return Build(checks)
+		}
+	}
 
 	d.nonGit = env.RepoErr == nil && env.GitDir == ""
 	d.collectionChecks(timed)
@@ -190,7 +197,7 @@ type run struct {
 	nonGit    bool
 	admitted  bool
 	projectID string
-	team      *routing.Team
+	project   *routing.Project
 }
 
 func unlessCaptureOff(pol config.Policy, c Check) Check {
@@ -351,7 +358,7 @@ func failureFix(f Failure) string {
 		return "the key this machine holds for project " + f.ProjectID + " was refused by " + f.Endpoint + " — it may have been revoked, or belong to another environment"
 	}
 	if f.SignInRefused {
-		return "your sign-in was refused for project " + f.ProjectID + " by " + f.Endpoint + " — check you still belong to its organization, or run `terma setup` to choose another"
+		return "your sign-in was refused for project " + f.ProjectID + " by " + f.Endpoint + " — check you still belong to its organization, or run `terma setup` again"
 	}
 	if f.TokenRefused {
 		return "your sign-in's token was refused by " + f.Endpoint + " — run `terma doctor` again, or `terma login` to sign in again"

@@ -48,8 +48,8 @@ func TestPolicyRefreshFiltersAlreadyQueuedReplies(t *testing.T) {
 			fmt.Fprintf(w, `{"policy":{"version":"1.0","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"capture":{"exclude_prompts":%t,"exclude_tool_content":false}}},"revision":%d,"updated_at":"2026-09-30T12:27:05Z"}`, revision.Load() > 1, revision.Load())
 			return
 		}
-		if r.Header.Get("Authorization") != "Bearer developer-policy-token" || r.Header.Get(relay.ProjectHeader) != "team" {
-			t.Error("export did not use the developer's sign-in, naming the team")
+		if r.Header.Get("Authorization") != "Bearer developer-policy-token" || r.Header.Get(relay.ProjectHeader) != "project" {
+			t.Error("export did not use the developer's sign-in, naming the project")
 		}
 		b, _ := io.ReadAll(r.Body)
 		arrived <- b
@@ -59,7 +59,7 @@ func TestPolicyRefreshFiltersAlreadyQueuedReplies(t *testing.T) {
 	t.Setenv("TERMA_AUTH_URL", srv.URL)
 	t.Setenv("TERMA_API_URL", srv.URL)
 	t.Setenv("TERMA_OTLP_URL", srv.URL)
-	if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{OTLP: srv.URL}); err != nil {
+	if err := keystore.Set(testApp.dir, "project", policyTestKey, keystore.Hosts{OTLP: srv.URL}); err != nil {
 		t.Fatal(err)
 	}
 	seedPolicyLogin(t, srv.URL)
@@ -68,8 +68,8 @@ func TestPolicyRefreshFiltersAlreadyQueuedReplies(t *testing.T) {
 		t.Fatal(err)
 	}
 	account := auth.AccountKey(srv.URL, "u-1")
-	target := routing.Team{OrganizationID: cfg.OrganizationID, AuthURL: cfg.AuthURL, TeamID: "team"}
-	pol1, err := testApp.policies().FetchTeam(t.Context(), cfg, account, target)
+	target := routing.Project{OrganizationID: cfg.OrganizationID, AuthURL: cfg.AuthURL, ProjectID: "project"}
+	pol1, err := testApp.policies().FetchProject(t.Context(), cfg, account, target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,10 +81,10 @@ func TestPolicyRefreshFiltersAlreadyQueuedReplies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	enrID := st.Teams[0].EnrollmentID
+	enrID := st.Projects[0].EnrollmentID
 	s := spoolForTest(t)
 	for _, name := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent, "terma.commit"} {
-		attrs := map[string]any{hookrun.AttrProjectID: "team"}
+		attrs := map[string]any{hookrun.AttrProjectID: "project"}
 		if name != "terma.commit" {
 			attrs["text"] = "PRIVATE_CONTENT"
 		}
@@ -93,7 +93,7 @@ func TestPolicyRefreshFiltersAlreadyQueuedReplies(t *testing.T) {
 		}
 	}
 	revision.Store(2)
-	ref, _ := testApp.policies().RefreshTeam(t.Context(), cfg, account, st.Teams[0])
+	ref, _ := testApp.policies().RefreshProject(t.Context(), cfg, account, st.Projects[0])
 	if _, err := routing.Update(testApp.stateDir, cfg.ProfileName, st.Expect(), func(s *routing.State) error {
 		_, err := s.ApplyRefresh(ref)
 		return err
@@ -137,13 +137,13 @@ func TestRelayRespectsHarnessSelection(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 			}))
 			defer host.Close()
-			if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{OTLP: host.URL}); err != nil {
+			if err := keystore.Set(testApp.dir, "project", policyTestKey, keystore.Hosts{OTLP: host.URL}); err != nil {
 				t.Fatal(err)
 			}
 			cfg := &config.Config{Dir: testApp.dir, StateDir: testApp.stateDir, Policy: config.DefaultPolicy(), OTLPURL: host.URL, Harnesses: []string{test.harness}, ServerKeySignIn: true}
 			cfg.Policy.Repositories = []string{appRepo.Origin}
 			r := newTestRelay(relay.Options{Token: "test-token", Dir: t.TempDir(), Resolve: testApp.relayDeps().Resolver(cfg), Lookup: func(string, time.Time) (claim.Claim, bool) {
-				return claim.Claim{ProjectID: "team", Tool: test.tool, Repository: appRepo, Account: sendas.NoPersonLane}, true
+				return claim.Claim{ProjectID: "project", Tool: test.tool, Repository: appRepo, Account: sendas.NoPersonLane}, true
 			}})
 			ctx, cancel := context.WithCancel(t.Context())
 			done := make(chan struct{})
@@ -208,13 +208,13 @@ func TestQueuedRelayExportsRespectHarnessDeselection(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer host.Close()
-	if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{OTLP: host.URL}); err != nil {
+	if err := keystore.Set(testApp.dir, "project", policyTestKey, keystore.Hosts{OTLP: host.URL}); err != nil {
 		t.Fatal(err)
 	}
 	choose := func(agents ...string) {
 		t.Helper()
 		pol := config.DefaultPolicy()
-		pol.TeamID, pol.FetchedAt, pol.Repositories = "team", time.Now(), []string{appRepo.Origin}
+		pol.ProjectID, pol.FetchedAt, pol.Repositories = "project", time.Now(), []string{appRepo.Origin}
 		if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses, p.ServerKeySignIn = agents, true }); err != nil {
 			t.Fatal(err)
 		}
@@ -224,7 +224,7 @@ func TestQueuedRelayExportsRespectHarnessDeselection(t *testing.T) {
 	dir := t.TempDir()
 	cfg := &config.Config{Dir: testApp.dir, StateDir: testApp.stateDir, ProfileName: config.DefaultProfile, Policy: config.DefaultPolicy(), OTLPURL: host.URL}
 	r := newTestRelay(relay.Options{Token: "test-token", Dir: dir, Resolve: testApp.relayDeps().Resolver(cfg), Lookup: func(string, time.Time) (claim.Claim, bool) {
-		return claim.Claim{ProjectID: "team", Tool: "codex", Repository: appRepo, Account: sendas.NoPersonLane}, true
+		return claim.Claim{ProjectID: "project", Tool: "codex", Repository: appRepo, Account: sendas.NoPersonLane}, true
 	}})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -257,7 +257,7 @@ func TestQueuedRelayExportsRespectHarnessDeselection(t *testing.T) {
 	choose("claude")
 	unblock()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		entries, err := filepath.Glob(filepath.Join(dir, "team", "codex", "*.pb"))
+		entries, err := filepath.Glob(filepath.Join(dir, "project", "codex", "*.pb"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -297,14 +297,14 @@ func TestPolicyRefreshOutageRetainsValidatedPolicy(t *testing.T) {
 			defer srv.Close()
 			seedPolicyLogin(t, srv.URL)
 			p := config.DefaultPolicy()
-			p.OrganizationID, p.AuthURL, p.TeamID = "org-test", srv.URL, "team"
+			p.OrganizationID, p.AuthURL, p.ProjectID = "org-test", srv.URL, "project"
 			p.Revision, p.IncludePrompts = 9, false
 			p.FetchedAt = time.Now().Add(-time.Hour)
 			cfg := &config.Config{Dir: testApp.dir, StateDir: testApp.stateDir, ProfileName: config.DefaultProfile, OrganizationID: "org-test", Account: auth.AccountKey(srv.URL, "u-1"), AuthURL: srv.URL, APIURL: srv.URL, Policy: p}
 			if err := routing.StorePolicy(cfg, &p); err != nil {
 				t.Fatal(err)
 			}
-			got, err := testApp.policies().Current(context.Background(), cfg, "team")
+			got, err := testApp.policies().Current(context.Background(), cfg, "project")
 			if err != nil || got.IncludePrompts || got.Revision != 9 {
 				t.Fatalf("outage widened capture: %+v %v", got, err)
 			}
@@ -312,7 +312,7 @@ func TestPolicyRefreshOutageRetainsValidatedPolicy(t *testing.T) {
 			if _, err := testApp.policies().Current(context.Background(), cfg, "unknown"); err == nil {
 				t.Fatal("unfetched policy defaulted to capture during rejection")
 			}
-			if k, _ := keystore.Get(testApp.dir, "team"); k != "" {
+			if k, _ := keystore.Get(testApp.dir, "project"); k != "" {
 				t.Fatal("policy fetch minted a server key")
 			}
 		})
@@ -321,9 +321,9 @@ func TestPolicyRefreshOutageRetainsValidatedPolicy(t *testing.T) {
 
 func TestPolicyCacheRejectsOlderRevisionAndOrganizationChanges(t *testing.T) {
 	useConfigDir(t, t.TempDir())
-	cfg := &config.Config{Dir: testApp.dir, StateDir: testApp.stateDir, ProfileName: config.DefaultProfile, ProjectID: "team", AuthURL: "https://auth-dev.terma.ai"}
+	cfg := &config.Config{Dir: testApp.dir, StateDir: testApp.stateDir, ProfileName: config.DefaultProfile, ProjectID: "project", AuthURL: "https://auth-dev.terma.ai"}
 	p := config.DefaultPolicy()
-	p.AuthURL, p.TeamID, p.Revision, p.FetchedAt = cfg.AuthURL, "team", 9, time.Now()
+	p.AuthURL, p.ProjectID, p.Revision, p.FetchedAt = cfg.AuthURL, "project", 9, time.Now()
 	if err := routing.StorePolicy(cfg, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestQueuedGlobalHookEventsAreWithheldAfterCoverageChange(t *testing.T) {
 	}
 }
 
-func TestPolicyGlobalDestinationIsTheRequestedTeam(t *testing.T) {
+func TestPolicyGlobalDestinationIsTheRequestedProject(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	t.Setenv("TERMA_POLICY_STUB", "")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -366,7 +366,7 @@ func TestPolicyGlobalDestinationIsTheRequestedTeam(t *testing.T) {
 	seedPolicyLogin(t, srv.URL)
 	cfg := &config.Config{Dir: testApp.dir, StateDir: testApp.stateDir, ProfileName: config.DefaultProfile, OrganizationID: "org-test", AuthURL: srv.URL, APIURL: srv.URL, ProjectID: "chosen", Policy: config.Policy{DefaultProjectID: "other"}}
 	p, err := testApp.policies().Fetch(t.Context(), cfg)
-	if err != nil || p.DefaultProjectID != "chosen" || p.TeamID != "chosen" {
+	if err != nil || p.DefaultProjectID != "chosen" || p.ProjectID != "chosen" {
 		t.Fatalf("policy=%+v error=%v", p, err)
 	}
 	if k, _ := keystore.Get(testApp.dir, "chosen"); k != "" {
@@ -374,18 +374,18 @@ func TestPolicyGlobalDestinationIsTheRequestedTeam(t *testing.T) {
 	}
 }
 
-func TestPolicyRefreshOtherTeamKeepsSelectedCoverage(t *testing.T) {
+func TestPolicyRefreshOtherProjectKeepsSelectedCoverage(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	t.Setenv("TERMA_POLICY_STUB", "")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("project_id") != "other" || r.Header.Get("Authorization") != "Bearer developer-policy-token" {
-			t.Error("wrong team policy request")
+			t.Error("wrong project policy request")
 		}
 		fmt.Fprint(w, `{"policy":{"version":"1.0","terma":{"per_repository":{"repositories":[]},"capture":{"exclude_prompts":true,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`)
 	}))
 	defer srv.Close()
 	seedPolicyLogin(t, srv.URL)
-	selected := config.Policy{Mode: config.ModeGlobal, TeamID: "selected", OrganizationID: "org-test", AuthURL: srv.URL, DefaultProjectID: "selected", Revision: 9, FetchedAt: time.Now()}
+	selected := config.Policy{Mode: config.ModeGlobal, ProjectID: "selected", OrganizationID: "org-test", AuthURL: srv.URL, DefaultProjectID: "selected", Revision: 9, FetchedAt: time.Now()}
 	cfg := &config.Config{Dir: testApp.dir, StateDir: testApp.stateDir, ProfileName: config.DefaultProfile, OrganizationID: "org-test", Account: auth.AccountKey(srv.URL, "u-1"), AuthURL: srv.URL, ProjectID: "selected", Policy: selected}
 	if err := routing.StorePolicy(cfg, &selected); err != nil {
 		t.Fatal(err)
@@ -398,11 +398,11 @@ func TestPolicyRefreshOtherTeamKeepsSelectedCoverage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := loaded.Policy; !p.Global() || p.TeamID != "selected" || p.Revision != 9 {
-		t.Fatalf("other team changed coverage: %+v", p)
+	if p := loaded.Policy; !p.Global() || p.ProjectID != "selected" || p.Revision != 9 {
+		t.Fatalf("other project changed coverage: %+v", p)
 	}
 	if other, ok, err := config.ReadPolicy(testApp.stateDir, "other"); err != nil || !ok || other.Global() || other.IncludePrompts {
-		t.Fatalf("other team's capture policy missing: %+v %v", other, err)
+		t.Fatalf("other project's capture policy missing: %+v %v", other, err)
 	}
 }
 
@@ -415,7 +415,7 @@ func TestEveryReaderSeesTheStoredPolicy(t *testing.T) {
 	}
 	cfg.OrganizationID = "org-test"
 	pol := listingApp
-	pol.TeamID, pol.OrganizationID, pol.AuthURL, pol.Revision, pol.FetchedAt = "team", cfg.OrganizationID, cfg.AuthURL, 1, time.Now()
+	pol.ProjectID, pol.OrganizationID, pol.AuthURL, pol.Revision, pol.FetchedAt = "project", cfg.OrganizationID, cfg.AuthURL, 1, time.Now()
 	if err := routing.StorePolicy(cfg, &pol); err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +428,7 @@ func TestEveryReaderSeesTheStoredPolicy(t *testing.T) {
 	}
 	pol.FetchedAt = time.Now().Add(-config.MaxPolicyAge - time.Hour)
 	selectPolicy(t, pol)
-	if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{}); err != nil {
+	if err := keystore.Set(testApp.dir, "project", policyTestKey, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -441,7 +441,7 @@ func TestEveryReaderSeesTheStoredPolicy(t *testing.T) {
 		t.Fatalf("routing state load: found=%v err=%v", found, err)
 	}
 	if got := routing.NewRouter(st).Route(routing.Location{Kind: routing.Repository, Repository: appRepo.Origin}, time.Now()); got.Outcome != routing.Hold || got.Blocked != routing.Expired {
-		t.Fatalf("the hooks routed expired team as %+v, want hold/expired", got)
+		t.Fatalf("the hooks routed expired project as %+v, want hold/expired", got)
 	}
 	rec := relay.Record{
 		Placed: true,
@@ -454,14 +454,14 @@ func TestEveryReaderSeesTheStoredPolicy(t *testing.T) {
 		Account: st.Account,
 		At:      time.Now(),
 	}
-	if got := testApp.relayDeps().Teams(cfg).Route(rec); got.Outcome == relay.Send {
+	if got := testApp.relayDeps().Projects(cfg).Route(rec); got.Outcome == relay.Send {
 		t.Fatalf("the relay granted %+v", got)
 	}
 	stored, err := testApp.loadConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if testApp.delivery().Allowed(stored.Policy, "team", spool.Event{Repository: appRepo, Name: semconv.TermaSessionStartEvent}) {
+	if testApp.delivery().Allowed(stored.Policy, "project", spool.Event{Repository: appRepo, Name: semconv.TermaSessionStartEvent}) {
 		t.Fatal("delivery sent under an expired policy")
 	}
 	if s := doctor.Context(doctor.Env{Config: stored, RepoErr: errors.New("outside git")}); !slices.ContainsFunc(s[0].Lines, func(l doctor.Line) bool { return l.Key == "capture" }) {

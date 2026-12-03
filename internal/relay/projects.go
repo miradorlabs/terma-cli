@@ -23,7 +23,7 @@ type Router interface {
 type Rechecker interface {
 	StateID() string
 	Generation() int64
-	TeamWaits() (Rechecked, bool)
+	ProjectWaits() (Rechecked, bool)
 	Entry(q Queued) Rechecked
 }
 
@@ -60,21 +60,21 @@ type (
 		At         time.Time `json:"at,omitzero"`
 		EndAt      time.Time `json:"end_at,omitzero"`
 	}
-	teamState struct {
-		pinnedHold      map[string][]heldPart
-		teamSenders     map[teamRoute]*sender
-		teamRecovered   map[teamRoute]bool
-		teamDiscoverErr bool
-		nudging         map[string]bool
+	projectState struct {
+		pinnedHold         map[string][]heldPart
+		projectSenders     map[projectRoute]*sender
+		projectRecovered   map[projectRoute]bool
+		projectDiscoverErr bool
+		nudging            map[string]bool
 	}
 )
 
-func newTeamState() teamState {
-	return teamState{
-		pinnedHold:    map[string][]heldPart{},
-		teamSenders:   map[teamRoute]*sender{},
-		teamRecovered: map[teamRoute]bool{},
-		nudging:       map[string]bool{},
+func newProjectState() projectState {
+	return projectState{
+		pinnedHold:       map[string][]heldPart{},
+		projectSenders:   map[projectRoute]*sender{},
+		projectRecovered: map[projectRoute]bool{},
+		nudging:          map[string]bool{},
 	}
 }
 
@@ -87,10 +87,10 @@ const (
 	Discard
 	WhyUnknown    Why = "unknown_location"
 	WhyMixed      Why = "mixed_run"
-	WhyBlocked    Why = "team_blocked"
-	WhyNoTeam     Why = "no_team"
+	WhyBlocked    Why = "project_blocked"
+	WhyNoProject  Why = "no_project"
 	WhyNoState    Why = "no_routing_state"
-	WhyDeselected Why = "team_deselected"
+	WhyDeselected Why = "project_deselected"
 )
 
 func (w Why) reason() string { return cmp.Or(string(w), string(WhyUnknown)) }
@@ -104,9 +104,9 @@ func nonZeroTime(a, b time.Time) time.Time {
 	}
 	return b
 }
-func (r *Relay) teams() bool { return r.opts.Router != nil && r.opts.Router.Active() }
+func (r *Relay) projects() bool { return r.opts.Router != nil && r.opts.Router.Active() }
 func (r *Relay) takesUnplaced() bool {
-	if r.teams() {
+	if r.projects() {
 		return r.opts.Router.UnknownToPersonal()
 	}
 	_, global := r.catchAll()
@@ -148,7 +148,7 @@ func crossedPlacement(raw claim.Claim, pid int, c claim.Claim, start, end time.T
 	}
 	return ""
 }
-func (r *Relay) decideTeams(key string, p *part) verdict {
+func (r *Relay) decideProjects(key string, p *part) verdict {
 	if ppid, ok := procOf(key); ok && r.collectsNoneIn(p.idx, ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNoneIn(p.idx, ppid, p.endAt)) {
 		return verdict{why: whyNotCollected, final: true}
 	}
@@ -210,7 +210,7 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 			v.why = held
 		}
 	case Send:
-		if pol, ok := r.teamReady(q.Enrollment, rec.Placement.Tool, p.account, false); ok {
+		if pol, ok := r.projectReady(q.Enrollment, rec.Placement.Tool, p.account, false); ok {
 			v.ok = true
 			v.why = ""
 			v.pol = pol
@@ -224,11 +224,11 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 	}
 	return v
 }
-func (r *Relay) teamReady(enrollment, tool, account string, fresh bool) (Policy, bool) {
+func (r *Relay) projectReady(enrollment, tool, account string, fresh bool) (Policy, bool) {
 	if !r.laneActive(account) {
 		return Policy{}, false
 	}
-	now, key, ttl := r.opts.Now(), "\x01team\x00"+account+"\x00"+enrollment+"\x00"+tool, r.opts.PolicyCacheTTL
+	now, key, ttl := r.opts.Now(), "\x01project\x00"+account+"\x00"+enrollment+"\x00"+tool, r.opts.PolicyCacheTTL
 	if ttl > 0 && !fresh {
 		r.cache.mu.Lock()
 		e, hit := r.cache.policies[key]
@@ -246,25 +246,25 @@ func (r *Relay) teamReady(enrollment, tool, account string, fresh bool) (Policy,
 	}
 	return pol, ok && r.mayLeaveAccount(account, pol.Key != "")
 }
-func (r *Relay) invalidateTeamPolicy(enrollments ...string) {
+func (r *Relay) invalidateProjectPolicy(enrollments ...string) {
 	r.cache.mu.Lock()
 	defer r.cache.mu.Unlock()
 	for k := range r.cache.policies {
-		if rest, ok := strings.CutPrefix(k, "\x01team\x00"); ok && (len(enrollments) == 0 || slices.Contains(enrollments, strings.Split(rest, "\x00")[1])) {
+		if rest, ok := strings.CutPrefix(k, "\x01project\x00"); ok && (len(enrollments) == 0 || slices.Contains(enrollments, strings.Split(rest, "\x00")[1])) {
 			delete(r.cache.policies, k)
 		}
 	}
 }
-func (r *Relay) allTeamSenders() []*sender {
+func (r *Relay) allProjectSenders() []*sender {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return slices.Collect(maps.Values(r.teamSenders))
+	return slices.Collect(maps.Values(r.projectSenders))
 }
 
 func (r *Relay) OnStateChange(enrollments ...string) {
-	r.invalidateTeamPolicy(enrollments...)
-	for _, s := range r.allTeamSenders() {
-		if len(enrollments) == 0 || slices.Contains(enrollments, s.team.enrollment) {
+	r.invalidateProjectPolicy(enrollments...)
+	for _, s := range r.allProjectSenders() {
+		if len(enrollments) == 0 || slices.Contains(enrollments, s.project.enrollment) {
 			s.setKeyless(false)
 			select {
 			case s.stateChange <- struct{}{}:

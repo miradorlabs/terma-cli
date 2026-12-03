@@ -21,7 +21,7 @@ func TestARelayCapturesNothingBeforeTheFirstFetch(t *testing.T) {
 	configDir := t.TempDir()
 	for _, pol := range []config.Policy{
 		{},
-		{Mode: config.ModeRepo, IncludePrompts: true, TeamID: "t1"},
+		{Mode: config.ModeRepo, IncludePrompts: true, ProjectID: "t1"},
 	} {
 		cfg := &config.Config{Dir: configDir, OrganizationID: "org_a", AuthURL: "https://auth.example", Policy: pol}
 		Prepare(cfg)
@@ -29,7 +29,7 @@ func TestARelayCapturesNothingBeforeTheFirstFetch(t *testing.T) {
 			t.Errorf("Prepare(%+v) = %+v", pol, cfg.Policy)
 		}
 	}
-	fetched := config.Policy{Mode: config.ModeRepo, IncludePrompts: true, TeamID: "t1", FetchedAt: time.Now()}
+	fetched := config.Policy{Mode: config.ModeRepo, IncludePrompts: true, ProjectID: "t1", FetchedAt: time.Now()}
 	cfg := &config.Config{Dir: configDir, Policy: fetched}
 	if Prepare(cfg); cfg.Policy.CollectsNothing || !cfg.Policy.IncludePrompts {
 		t.Fatalf("a validated policy was replaced: %+v", cfg.Policy)
@@ -83,7 +83,7 @@ func TestTheEngineNamesTheHomeDirectory(t *testing.T) {
 	}
 }
 
-func TestTheRefresherKeepsTheSelectedTeamFresh(t *testing.T) {
+func TestTheRefresherKeepsTheSelectedProjectFresh(t *testing.T) {
 	t.Parallel()
 	configDir := t.TempDir()
 	var refreshed []string
@@ -97,25 +97,25 @@ func TestTheRefresherKeepsTheSelectedTeamFresh(t *testing.T) {
 		},
 	}
 	r := d.Refresher()
-	if teams := r.Teams(); !slices.Equal(teams, []string{"t1"}) {
-		t.Fatalf("Teams = %v", teams)
+	if projects := r.Projects(); !slices.Equal(projects, []string{"t1"}) {
+		t.Fatalf("Projects = %v", projects)
 	}
 	if !r.Fetched("t1").IsZero() {
-		t.Fatal("a team never fetched has a fetch time")
+		t.Fatal("a project never fetched has a fetch time")
 	}
 	if err := r.Refresh(t.Context(), "t1"); err != nil || !slices.Equal(refreshed, []string{"t1"}) {
 		t.Fatalf("Refresh = %v, refreshed %v", err, refreshed)
 	}
 }
 
-func TestTheRefresherFindsASelectedTeamWithNoPolicyStored(t *testing.T) {
+func TestTheRefresherFindsASelectedProjectWithNoPolicyStored(t *testing.T) {
 	t.Parallel()
 	configDir := t.TempDir()
 	d := Deps{LoadConfig: func() (*config.Config, error) {
-		return &config.Config{Dir: configDir, Team: "t1", Policy: config.NoPolicy("", "")}, nil
+		return &config.Config{Dir: configDir, Project: "t1", Policy: config.NoPolicy("", "")}, nil
 	}}
-	if teams := d.Refresher().Teams(); !slices.Equal(teams, []string{"t1"}) {
-		t.Fatalf("Teams = %v; want the profile's selected team", teams)
+	if projects := d.Refresher().Projects(); !slices.Equal(projects, []string{"t1"}) {
+		t.Fatalf("Projects = %v; want the profile's selected project", projects)
 	}
 }
 
@@ -135,7 +135,7 @@ func TestAFreshBindingIsHeldUntilTheRelayFetchesItsPolicy(t *testing.T) {
 		RelayTargets: func(s []string) []string { return s }})
 	c := claim.Claim{ProjectID: "p1", Tool: "claude"}
 	if pol, err := resolve(c); err == nil {
-		t.Fatalf("a team with no policy fetched was granted %+v", pol)
+		t.Fatalf("a project with no policy fetched was granted %+v", pol)
 	}
 
 	var fetched []string
@@ -144,20 +144,20 @@ func TestAFreshBindingIsHeldUntilTheRelayFetchesItsPolicy(t *testing.T) {
 		RefreshPolicy: func(_ context.Context, scoped *config.Config) error {
 			fetched = append(fetched, scoped.ProjectID)
 			pol := config.Policy{Mode: config.ModeRepo, IncludePrompts: true, OrganizationID: org, AuthURL: auth,
-				TeamID: scoped.ProjectID, Revision: 1, FetchedAt: time.Now()}
+				ProjectID: scoped.ProjectID, Revision: 1, FetchedAt: time.Now()}
 			return routing.StorePolicy(scoped, &pol)
 		},
 	}
 	r := d.Refresher()
-	if !slices.Contains(r.Teams(), "p1") || !r.Fetched("p1").IsZero() {
-		t.Fatalf("the fresh team was not due at once: teams %v", r.Teams())
+	if !slices.Contains(r.Projects(), "p1") || !r.Fetched("p1").IsZero() {
+		t.Fatalf("the fresh project was not due at once: projects %v", r.Projects())
 	}
 	if err := r.Refresh(t.Context(), "p1"); err != nil || !slices.Equal(fetched, []string{"p1"}) {
 		t.Fatalf("Refresh = %v, fetched %v", err, fetched)
 	}
 	pol, err := resolve(c)
 	if err != nil || !pol.IncludePrompts || pol.IncludeToolContent || pol.Signals != nil {
-		t.Fatalf("after the fetch: %+v, %v; want the team's prompts-only policy", pol, err)
+		t.Fatalf("after the fetch: %+v, %v; want the project's prompts-only policy", pol, err)
 	}
 }
 

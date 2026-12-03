@@ -20,13 +20,13 @@ func TestRecheckNeverReroutes(t *testing.T) {
 	d := Destination{EnrollmentID: eAcme, Location: repo("github.com/acme/api")}
 
 	if got := verdict(s, d); got != SendNow {
-		t.Fatalf("active matching team: %s, want send", got)
+		t.Fatalf("active matching project: %s, want send", got)
 	}
 
 	for name, block := range map[string]func(*State){
-		"expired":        func(st *State) { st.Teams[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour) },
-		"sign_in_needed": func(st *State) { st.Teams[0].SignInNeeded = true },
-		"suspended":      func(st *State) { st.Teams[0].Refusals = 1 },
+		"expired":        func(st *State) { st.Projects[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour) },
+		"sign_in_needed": func(st *State) { st.Projects[0].SignInNeeded = true },
+		"suspended":      func(st *State) { st.Projects[0].Refusals = 1 },
 	} {
 		st := fixture(t)
 		block(st)
@@ -38,22 +38,17 @@ func TestRecheckNeverReroutes(t *testing.T) {
 
 	for name, change := range map[string]func(*State){
 		"refused": func(st *State) {
-			st.Teams[0].Refusals = 2
+			st.Projects[0].Refusals = 2
 		},
 		"deselected_and_personal_collects": func(st *State) {
 			st.Deselect(enrollment(t, st, "acme-platform"))
 		},
-		"a_newer_policy_claims_it": func(st *State) {
-			st.Teams[1].Policy.Repositories = []string{"github.com/acme/*"}
-			st.Teams[1].Policy.UpdatedAt = now.Add(-time.Hour)
-			st.Teams[0].Policy.UpdatedAt = now.Add(-48 * time.Hour)
-		},
 		"policy_dropped_repo": func(st *State) {
-			st.Teams[0].Policy.Repositories = []string{"github.com/acme/other"}
+			st.Projects[0].Policy.Repositories = []string{"github.com/acme/other"}
 		},
 		"reselected_new_enrollment": func(st *State) {
 			st.Deselect(enrollment(t, st, "acme-platform"))
-			if _, err := st.Select(team("acme", "acme-platform", "github.com/acme/*")); err != nil {
+			if _, err := st.Select(project("acme", "acme-platform", "github.com/acme/*")); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -89,9 +84,9 @@ func TestRecheckPersonalUnknownAndOutsideGit(t *testing.T) {
 			t.Fatalf("%s active personal: got %s, want send", loc.Kind, v)
 		}
 		for name, block := range map[string]func(*State){
-			"expired":        func(s *State) { s.Teams[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour) },
-			"sign_in_needed": func(s *State) { s.Teams[0].SignInNeeded = true },
-			"suspended":      func(s *State) { s.Teams[0].Refusals = 1 },
+			"expired":        func(s *State) { s.Projects[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour) },
+			"sign_in_needed": func(s *State) { s.Projects[0].SignInNeeded = true },
+			"suspended":      func(s *State) { s.Projects[0].Refusals = 1 },
 		} {
 			s, id := onlyPersonal()
 			block(s)
@@ -100,19 +95,19 @@ func TestRecheckPersonalUnknownAndOutsideGit(t *testing.T) {
 			}
 		}
 		sRef, idRef := onlyPersonal()
-		sRef.Teams[0].Refusals = 2
+		sRef.Projects[0].Refusals = 2
 		if v, _ := NewRouter(*sRef).Recheck(Destination{EnrollmentID: idRef, Location: loc}, now); v != Discard {
 			t.Errorf("%s/refused: got %s, want drop", loc.Kind, v)
 		}
 	}
 	s2, id2 := onlyPersonal()
-	_, err := s2.Select(team("acme", "acme-platform", "github.com/acme/*"))
+	_, err := s2.Select(project("acme", "acme-platform", "github.com/acme/*"))
 	must(t, err)
 	if v, _ := NewRouter(*s2).Recheck(Destination{EnrollmentID: id2, Location: Location{Kind: Unknown}}, now); v != Discard {
-		t.Fatalf("unknown after second team ticked: got %s, want drop", v)
+		t.Fatalf("unknown after a second project was set up: got %s, want drop", v)
 	}
 	sNarrow, idNarrow := onlyPersonal()
-	sNarrow.Teams[0].SignInNeeded = true
+	sNarrow.Projects[0].SignInNeeded = true
 	if v, _ := NewRouter(*sNarrow).Recheck(Destination{EnrollmentID: idNarrow, Location: Location{Kind: Unknown, Narrow: true}}, now); v != Discard {
 		t.Fatalf("narrow unknown on blocked personal: got %s, want drop", v)
 	}

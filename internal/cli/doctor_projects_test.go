@@ -18,7 +18,7 @@ import (
 
 func TestDoctorFailsClosedOnMissingCorruptAndWrongAccountRoutingState(t *testing.T) {
 	f, _ := routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
-		_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
+		_, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, false, "github.com/acme/web"))
 		return err
 	})
 	statePath, err := routing.StatePath(testApp.stateDir, config.DefaultProfile)
@@ -28,7 +28,7 @@ func TestDoctorFailsClosedOnMissingCorruptAndWrongAccountRoutingState(t *testing
 
 	bobAcct := auth.AccountKey(f.srv.URL, "bob")
 	if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, bobAcct, func(s *routing.State) error {
-		_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
+		_, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, false, "github.com/acme/web"))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -53,26 +53,26 @@ func TestDoctorFailsClosedOnMissingCorruptAndWrongAccountRoutingState(t *testing
 	}
 }
 
-func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
+func TestDoctorReportsProjectsHealthSignInAndLosses(t *testing.T) {
 	f, acct := routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
-		if _, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web")); err != nil {
+		if _, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, false, "github.com/acme/web")); err != nil {
 			return err
 		}
-		_, err := s.Select(stateTeam(f, orgB().ID, betaCore, false, "github.com/beta/core"))
+		_, err := s.Select(stateProject(f, orgB().ID, betaCore, false, "github.com/beta/core"))
 		return err
 	})
 	_ = f
 	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, routing.Expect{Account: acct}, func(s *routing.State) error {
-		s.Teams[0].Refusals = 2
-		s.Teams[0].LastError = routing.OrgAccessLost
+		s.Projects[0].Refusals = 2
+		s.Projects[0].LastError = routing.OrgAccessLost
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	names := teamNames{
-		Teams:   map[string]string{teamsAcmeWeb: "Acme Web", betaCore: "Beta Core"},
-		Orgs:    map[string]string{orgA().ID: "Acme", orgB().ID: "Beta Labs"},
-		changed: true,
+	names := projectNames{
+		Projects: map[string]string{projectsAcmeWeb: "Acme Web", betaCore: "Beta Core"},
+		Orgs:     map[string]string{orgA().ID: "Acme", orgB().ID: "Beta Labs"},
+		changed:  true,
 	}
 	names.save(testApp.stateDir, config.DefaultProfile)
 
@@ -94,7 +94,7 @@ func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
 
 	out, err := runTerma(t, "doctor")
 	if err == nil {
-		t.Fatalf("expected doctor failure on refused team:\n%s", out)
+		t.Fatalf("expected doctor failure on refused project:\n%s", out)
 	}
 	for _, want := range []string{
 		"no access to this organization, skipped",
@@ -111,8 +111,8 @@ func TestDoctorReportsTeamsHealthSignInAndLosses(t *testing.T) {
 	}
 
 	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, routing.Expect{Account: acct}, func(s *routing.State) error {
-		s.Teams[0].Refusals, s.Teams[0].LastError, s.Teams[0].SignInNeeded = 0, routing.SignIn, true
-		s.Teams[1].SignInNeeded, s.Teams[1].LastError = true, routing.SignIn
+		s.Projects[0].Refusals, s.Projects[0].LastError, s.Projects[0].SignInNeeded = 0, routing.SignIn, true
+		s.Projects[1].SignInNeeded, s.Projects[1].LastError = true, routing.SignIn
 		return nil
 	}); err != nil {
 		t.Fatal(err)

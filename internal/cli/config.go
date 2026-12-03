@@ -33,8 +33,8 @@ func (app *App) newConfigCommand() *cobra.Command {
 		Use:    "config",
 		Short:  "Inspect and switch configuration profiles",
 		Hidden: true,
-		Long: `Profiles keep separate selections side by side — two organizations you move
-between, or two projects you compare.
+		Long: `Profiles keep separate setups side by side, such as two Terma accounts or
+environments.
 
 Credentials are stored per profile too, so switching profiles switches identity.`,
 	}
@@ -63,7 +63,7 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 			case cfg.APIKey != "":
 				authMode = "server key (TERMA_API_KEY)"
 			case cfg.ServerKeySignIn:
-				authMode = strings.TrimSpace("server key " + app.storedKeys("", cfg.Team))
+				authMode = strings.TrimSpace("server key " + app.storedKeys("", cfg.Project))
 			}
 
 			view := configView{

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,6 +37,7 @@ type Receiver struct {
 	metr     []Metric
 	auth     []string
 	requests []ExportRequest
+	down     atomic.Bool
 }
 
 type LogRecord struct {
@@ -87,13 +89,21 @@ func StartReceiver(t *testing.T) *Receiver {
 	mux.HandleFunc("/v1/logs", r.handleLogs)
 	mux.HandleFunc("/v1/traces", r.handleTraces)
 	mux.HandleFunc("/v1/metrics", r.handleMetrics)
-	r.srv = &http.Server{Handler: mux}
+	r.srv = &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if r.down.Load() {
+			http.Error(w, "receiver down", http.StatusServiceUnavailable)
+			return
+		}
+		mux.ServeHTTP(w, req)
+	})}
 	go func() { _ = r.srv.Serve(ln) }()
 	t.Cleanup(func() { _ = r.srv.Close() })
 	return r
 }
 
 func (r *Receiver) URL() string { return "http://" + r.addr }
+
+func (r *Receiver) Down(down bool) { r.down.Store(down) }
 
 func (r *Receiver) read(req *http.Request, msg proto.Message) error {
 	body, err := io.ReadAll(io.LimitReader(req.Body, 32<<20))

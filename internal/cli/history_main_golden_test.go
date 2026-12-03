@@ -177,31 +177,32 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 	now := time.Now().UTC()
 	rtState := routing.State{
 		Account: cred.Account(),
-		Teams: []routing.Team{
+		Projects: []routing.Project{
 			{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: srv.URL,
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: srv.URL,
 				Policy: config.Policy{
 					Mode: config.ModeRepo, Repositories: []string{"github.com/acme/repo-a"},
 					IncludePrompts: true, IncludeToolContent: true,
-					OrganizationID: "org-a", TeamID: "team-a", AuthURL: srv.URL, FetchedAt: now,
+					OrganizationID: "org-a", ProjectID: "project-a", AuthURL: srv.URL, FetchedAt: now,
 				},
 			},
 			{
-				EnrollmentID: "enr-b", TeamID: "team-b", OrganizationID: "org-b", AuthURL: srv.URL,
+				EnrollmentID: "enr-b", ProjectID: "project-b", OrganizationID: "org-b", AuthURL: srv.URL,
 				Policy: config.Policy{
 					Mode: config.ModeRepo, Repositories: []string{"github.com/beta/repo-b"},
 					IncludePrompts: true, IncludeToolContent: true,
-					OrganizationID: "org-b", TeamID: "team-b", AuthURL: srv.URL, FetchedAt: now,
+					OrganizationID: "org-b", ProjectID: "project-b", AuthURL: srv.URL, FetchedAt: now,
 				},
 			},
 		},
 	}
 	if _, err := routing.Replace(stateDir, config.DefaultProfile, nil, rtState.Account, func(s *routing.State) error {
-		s.Teams = rtState.Teams
+		s.Projects = rtState.Projects
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, stateDir)
 
 	oldTime := now.Add(-4 * time.Hour)
 	ccDir := filepath.Join(claudeDir, "projects", "-acme-repo-a")
@@ -296,11 +297,11 @@ type mainGoldenCase struct {
 func allMainGoldenCases() []mainGoldenCase {
 	return []mainGoldenCase{
 		{
-			name: "sign-out during team B holdings",
+			name: "sign-out during project B holdings",
 			setup: func(t *testing.T, env *mainGoldenEnv) {
 				env.mu.Lock()
 				env.onHoldings = func(proj string) {
-					if proj == "team-b" {
+					if proj == "project-b" {
 						_ = auth.DeleteCredential(env.cfgDir, config.DefaultProfile)
 					}
 				}
@@ -319,44 +320,44 @@ func allMainGoldenCases() []mainGoldenCase {
 					t.Fatal(err)
 				}
 				_ = os.Chtimes(p2, oldTime, oldTime)
-				rs := history.NewRouteState(env.account, config.DefaultProfile, "enr-a", "team-a")
+				rs := history.NewRouteState(env.account, config.DefaultProfile, "enr-a", "project-a")
 				rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 				if err := history.SaveState(env.stateDir, rs); err != nil {
 					t.Fatal(err)
 				}
 				env.mu.Lock()
-				env.holdingsStatus = map[string]int{"team-a": http.StatusServiceUnavailable}
+				env.holdingsStatus = map[string]int{"project-a": http.StatusServiceUnavailable}
 				env.mu.Unlock()
 			},
 		},
 		{
-			name:  "successful two-team upload",
+			name:  "successful two-project upload",
 			setup: func(*testing.T, *mainGoldenEnv) {},
 		},
 		{
-			name: "late ORG_NOT_ACCESSIBLE on team B",
+			name: "late ORG_NOT_ACCESSIBLE on project B",
 			setup: func(t *testing.T, env *mainGoldenEnv) {
 				if _, err := routing.Update(env.stateDir, config.DefaultProfile, routing.Expect{Account: env.account}, func(s *routing.State) error {
-					for i := range s.Teams {
-						s.Teams[i].OrganizationID = "org-shared"
-						s.Teams[i].Policy.OrganizationID = "org-shared"
+					for i := range s.Projects {
+						s.Projects[i].OrganizationID = "org-shared"
+						s.Projects[i].Policy.OrganizationID = "org-shared"
 					}
 					return nil
 				}); err != nil {
 					t.Fatal(err)
 				}
 				env.mu.Lock()
-				env.holdingsStatus = map[string]int{"team-b": http.StatusForbidden}
-				env.holdingsBody = map[string]string{"team-b": `{"error":{"code":"PERMISSION_DENIED","reason":"ORG_NOT_ACCESSIBLE","message":"organization is not accessible"}}`}
+				env.holdingsStatus = map[string]int{"project-b": http.StatusForbidden}
+				env.holdingsBody = map[string]string{"project-b": `{"error":{"code":"PERMISSION_DENIED","reason":"ORG_NOT_ACCESSIBLE","message":"organization is not accessible"}}`}
 				env.mu.Unlock()
 			},
 		},
 		{
-			name: "team A first send returns SIGN_IN_RETIRED",
+			name: "project A first send returns SIGN_IN_RETIRED",
 			setup: func(t *testing.T, env *mainGoldenEnv) {
 				env.mu.Lock()
-				env.logsStatus = map[string]int{"team-a": http.StatusUnauthorized}
-				env.logsBody = map[string]string{"team-a": `{"message":"sign-in retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`}
+				env.logsStatus = map[string]int{"project-a": http.StatusUnauthorized}
+				env.logsBody = map[string]string{"project-a": `{"message":"sign-in retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`}
 				env.mu.Unlock()
 			},
 		},
@@ -371,15 +372,15 @@ func allMainGoldenCases() []mainGoldenCase {
 				if err := os.Chtimes(env.ccPath, veryOld, veryOld); err != nil {
 					t.Fatal(err)
 				}
-				rs := history.NewRouteState(env.account, config.DefaultProfile, "enr-a", "team-a")
+				rs := history.NewRouteState(env.account, config.DefaultProfile, "enr-a", "project-a")
 				rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 				if err := history.SaveState(env.stateDir, rs); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := routing.Update(env.stateDir, config.DefaultProfile, routing.Expect{Account: env.account}, func(s *routing.State) error {
-					for i := range s.Teams {
-						if s.Teams[i].TeamID == "team-a" {
-							s.Teams[i].Refusals = 1
+					for i := range s.Projects {
+						if s.Projects[i].ProjectID == "project-a" {
+							s.Projects[i].Refusals = 1
 						}
 					}
 					return nil
@@ -408,7 +409,7 @@ func allMainGoldenCases() []mainGoldenCase {
 				if err := os.Remove(env.cxPath); err != nil {
 					t.Fatal(err)
 				}
-				rs := history.NewRouteState(env.account, config.DefaultProfile, "enr-a", "team-a")
+				rs := history.NewRouteState(env.account, config.DefaultProfile, "enr-a", "project-a")
 				rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 				if err := history.SaveState(env.stateDir, rs); err != nil {
 					t.Fatal(err)
@@ -431,9 +432,9 @@ func allMainGoldenCases() []mainGoldenCase {
 					t.Fatal(err)
 				}
 				if _, err := routing.Update(env.stateDir, config.DefaultProfile, routing.Expect{Account: env.account}, func(s *routing.State) error {
-					for i := range s.Teams {
-						if s.Teams[i].TeamID == "team-a" {
-							s.Teams[i].Refusals = 1
+					for i := range s.Projects {
+						if s.Projects[i].ProjectID == "project-a" {
+							s.Projects[i].Refusals = 1
 						}
 					}
 					return nil
@@ -448,7 +449,7 @@ func allMainGoldenCases() []mainGoldenCase {
 				if err := os.Remove(env.cxPath); err != nil {
 					t.Fatal(err)
 				}
-				rs := history.NewRouteState(env.account, config.DefaultProfile, "enr-a", "team-a")
+				rs := history.NewRouteState(env.account, config.DefaultProfile, "enr-a", "project-a")
 				rs.MarkFailed("claude", "11111111-1111-1111-1111-111111111111", time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC), "HTTP 400: bad payload", 2)
 				if err := history.SaveState(env.stateDir, rs); err != nil {
 					t.Fatal(err)
@@ -538,16 +539,16 @@ type mainGoldenExpect struct {
 
 func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 	goldens := map[string]mainGoldenExpect{
-		"sign-out during team B holdings": {
+		"sign-out during project B holdings": {
 			exitCode: 1,
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
 				"Skipped sessions: deselected=1\n" +
 				"Project issues:\n" +
-				"  - team-b (1 skipped): active sign-in account changed during upload\n",
-			textStderr: "Checking team-a (1 session(s))...\n" +
-				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to team-a (3 records, N B)\n" +
-				"Checking team-b (1 session(s))...\n" +
-				"  skipped team-b: active sign-in account changed during upload\n",
+				"  - project-b (1 skipped): active sign-in account changed during upload\n",
+			textStderr: "Checking project-a (1 session(s))...\n" +
+				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to project-a (3 records, N B)\n" +
+				"Checking project-b (1 session(s))...\n" +
+				"  skipped project-b: active sign-in account changed during upload\n",
 			jsonStdout: `{
   "discovered_files": 2,
   "sent_sessions": 1,
@@ -556,16 +557,16 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
     },
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
@@ -574,11 +575,11 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "skipped_sessions": {
     "deselected": 1
   },
-  "team_issues": [
+  "project_issues": [
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "skipped": 1,
       "reason": "active sign-in account changed during upload"
     }
@@ -591,10 +592,10 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
 				"Skipped sessions: holdings_check_failed=1\n" +
 				"Project issues:\n" +
-				"  - team-a (1 skipped): holdings check failed: Service Unavailable (status 503)\n",
-			textStderr: "  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to team-a (3 records, N B)\n" +
-				"Checking team-a (1 session(s))...\n" +
-				"  skipped team-a: holdings check failed: Service Unavailable (status 503)\n",
+				"  - project-a (1 skipped): holdings check failed: Service Unavailable (status 503)\n",
+			textStderr: "  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to project-a (3 records, N B)\n" +
+				"Checking project-a (1 session(s))...\n" +
+				"  skipped project-a: holdings check failed: Service Unavailable (status 503)\n",
 			jsonStdout: `{
   "discovered_files": 2,
   "sent_sessions": 1,
@@ -603,8 +604,8 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 2,
       "resume_sessions": 1,
       "records": 6,
@@ -614,11 +615,11 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "skipped_sessions": {
     "holdings_check_failed": 1
   },
-  "team_issues": [
+  "project_issues": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "skipped": 1,
       "reason": "holdings check failed: Service Unavailable (status 503)"
     }
@@ -626,13 +627,13 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 }
 `,
 		},
-		"successful two-team upload": {
+		"successful two-project upload": {
 			exitCode:   0,
 			textStdout: "Sent: 2 session(s), 6 records, N B\n",
-			textStderr: "Checking team-a (1 session(s))...\n" +
-				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to team-a (3 records, N B)\n" +
-				"Checking team-b (1 session(s))...\n" +
-				"  [1/1] uploaded codex:22222222-2222-2222-2222-222222222222 to team-b (3 records, N B)\n",
+			textStderr: "Checking project-a (1 session(s))...\n" +
+				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to project-a (3 records, N B)\n" +
+				"Checking project-b (1 session(s))...\n" +
+				"  [1/1] uploaded codex:22222222-2222-2222-2222-222222222222 to project-b (3 records, N B)\n",
 			jsonStdout: `{
   "discovered_files": 2,
   "sent_sessions": 2,
@@ -641,16 +642,16 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
     },
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
@@ -659,16 +660,16 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 }
 `,
 		},
-		"late ORG_NOT_ACCESSIBLE on team B": {
+		"late ORG_NOT_ACCESSIBLE on project B": {
 			exitCode: 1,
 			textStdout: "Sent: 1 session(s), 3 records, N B\n" +
 				"Skipped sessions: org_access_lost=1\n" +
 				"Project issues:\n" +
-				"  - team-b (1 skipped): organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
-			textStderr: "Checking team-a (1 session(s))...\n" +
-				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to team-a (3 records, N B)\n" +
-				"Checking team-b (1 session(s))...\n" +
-				"  skipped team-b: organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
+				"  - project-b (1 skipped): organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
+			textStderr: "Checking project-a (1 session(s))...\n" +
+				"  [1/1] uploaded claude:11111111-1111-1111-1111-111111111111 to project-a (3 records, N B)\n" +
+				"Checking project-b (1 session(s))...\n" +
+				"  skipped project-b: organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)\n",
 			jsonStdout: `{
   "discovered_files": 2,
   "sent_sessions": 1,
@@ -677,16 +678,16 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
     },
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
@@ -695,11 +696,11 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "skipped_sessions": {
     "org_access_lost": 1
   },
-  "team_issues": [
+  "project_issues": [
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "skipped": 1,
       "reason": "organization is not accessible (PERMISSION_DENIED, ORG_NOT_ACCESSIBLE)"
     }
@@ -707,11 +708,11 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 }
 `,
 		},
-		"team A first send returns SIGN_IN_RETIRED": {
+		"project A first send returns SIGN_IN_RETIRED": {
 			exitCode:   1,
 			wantErr:    auth.ErrSignInRetired,
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n",
-			textStderr: "Checking team-a (1 session(s))...\n",
+			textStderr: "Checking project-a (1 session(s))...\n",
 			jsonStdout: `{
   "discovered_files": 2,
   "sent_sessions": 0,
@@ -720,8 +721,8 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
@@ -746,11 +747,11 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
 				"Skipped sessions: deselected=1, holdings_check_failed=1\n" +
 				"Project issues:\n" +
-				"  - team-a (1 skipped): holdings check failed: not logged in: refresh token expired (UNAUTHENTICATED): session expired, run `terma setup`\n" +
-				"  - team-b (1 skipped): active sign-in account changed during upload\n",
-			textStderr: "Checking team-a (1 session(s))...\n" +
-				"  skipped team-a: holdings check failed: not logged in: refresh token expired (UNAUTHENTICATED): session expired, run `terma setup`\n" +
-				"  skipped team-b: active sign-in account changed during upload\n",
+				"  - project-a (1 skipped): holdings check failed: not logged in: refresh token expired (UNAUTHENTICATED): session expired, run `terma setup`\n" +
+				"  - project-b (1 skipped): active sign-in account changed during upload\n",
+			textStderr: "Checking project-a (1 session(s))...\n" +
+				"  skipped project-a: holdings check failed: not logged in: refresh token expired (UNAUTHENTICATED): session expired, run `terma setup`\n" +
+				"  skipped project-b: active sign-in account changed during upload\n",
 			jsonStdout: `{
   "discovered_files": 2,
   "sent_sessions": 0,
@@ -759,16 +760,16 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
     },
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
@@ -778,18 +779,18 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
     "deselected": 1,
     "holdings_check_failed": 1
   },
-  "team_issues": [
+  "project_issues": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "skipped": 1,
       "reason": "holdings check failed: not logged in: refresh token expired (UNAUTHENTICATED): session expired, run ` + "`terma setup`" + `"
     },
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "skipped": 1,
       "reason": "active sign-in account changed during upload"
     }
@@ -802,8 +803,8 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
 				"Skipped sessions: send_failed=1\n" +
 				"Project issues:\n" +
-				"  - team-a (1 skipped): no active sign-in token for this account\n",
-			textStderr: "  skipped team-a: no active sign-in token for this account\n",
+				"  - project-a (1 skipped): no active sign-in token for this account\n",
+			textStderr: "  skipped project-a: no active sign-in token for this account\n",
 			jsonStdout: `{
   "discovered_files": 1,
   "sent_sessions": 0,
@@ -812,8 +813,8 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "resume_sessions": 1,
       "records": 3,
@@ -823,11 +824,11 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "skipped_sessions": {
     "send_failed": 1
   },
-  "team_issues": [
+  "project_issues": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "skipped": 1,
       "reason": "no active sign-in token for this account"
     }
@@ -838,14 +839,14 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 		"discovery-blocked in window": {
 			exitCode: 0,
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
-				"Skipped segments: team_blocked:suspended=1\n",
+				"Skipped segments: project_blocked:suspended=1\n",
 			jsonStdout: `{
   "discovered_files": 1,
   "sent_sessions": 0,
   "sent_records": 0,
   "sent_bytes": 0,
   "skipped_segments": {
-    "team_blocked:suspended": 1
+    "project_blocked:suspended": 1
   }
 }
 `,
@@ -855,7 +856,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
 				"Skipped sessions: failed_previously=1\n" +
 				"Failed sessions (1):\n" +
-				"  - team-a claude:11111111-1111-1111-1111-111111111111 [previous run]: HTTP 400: bad payload\n" +
+				"  - project-a claude:11111111-1111-1111-1111-111111111111 [previous run]: HTTP 400: bad payload\n" +
 				"Run `terma history upload --retry-failed` to try failed sessions again.\n",
 			jsonStdout: `{
   "discovered_files": 1,
@@ -868,8 +869,8 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "failed": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "source_system": "claude",
       "session_id": "11111111-1111-1111-1111-111111111111",
       "reason": "HTTP 400: bad payload",
@@ -897,7 +898,7 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
 			exitCode: 0,
 			textStdout: "Sent: 0 session(s), 0 records, 0 B\n" +
 				"Skipped sessions: empty_after_filter=1\n",
-			textStderr: "Checking team-a (1 session(s))...\n",
+			textStderr: "Checking project-a (1 session(s))...\n",
 			jsonStdout: `{
   "discovered_files": 1,
   "sent_sessions": 0,
@@ -906,8 +907,8 @@ func TestHistoryUploadD1TextAndJSONMatchMain(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0

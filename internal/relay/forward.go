@@ -35,7 +35,7 @@ type sender struct {
 
 	route route
 
-	team        *teamRoute
+	project     *projectRoute
 	stateChange chan struct{}
 	blocked     bool
 	stateID     string
@@ -97,7 +97,7 @@ func (s *sender) busy() bool {
 func (s *sender) setKeyless(v bool) {
 	s.mu.Lock()
 	s.keyless = v
-	if s.team != nil {
+	if s.project != nil {
 		s.blocked = v
 	}
 	s.mu.Unlock()
@@ -109,7 +109,7 @@ func (s *sender) loop() {
 	backoff := time.Duration(0)
 	single := false
 	var c claim.Claim
-	if s.team == nil {
+	if s.project == nil {
 		c = claim.Claim{ProjectID: s.route.project, Tool: s.route.toolLabel(), Repository: s.r.outbox.identity(s.route), Account: s.route.account}
 	}
 	stopping := func() bool {
@@ -183,7 +183,7 @@ func (s *sender) loop() {
 			continue
 		}
 		s.setKeyless(false)
-		if s.team == nil && pol.Unadmitted {
+		if s.project == nil && pol.Unadmitted {
 			for _, e := range entries {
 				s.r.stats.dropped(e.signal, "policy_repository", e.records)
 			}
@@ -197,7 +197,7 @@ func (s *sender) loop() {
 			}
 			continue
 		}
-		body, tl := s.r.filterQueued(batch[0].signal, body, pol, s.team)
+		body, tl := s.r.filterQueued(batch[0].signal, body, pol, s.project)
 		if pol.Signals != nil && !contains(pol.Signals, string(batch[0].signal)) || body == nil {
 			reason, records := "policy_signal_or_content", 0
 			for _, e := range batch {

@@ -57,11 +57,11 @@ func (h HeldSet) Contains(sourceSystem, sessionID string) bool {
 }
 
 type HoldingsChecker interface {
-	Check(ctx context.Context, team routing.Team, sessionIDs []string) (HeldSet, error)
+	Check(ctx context.Context, project routing.Project, sessionIDs []string) (HeldSet, error)
 }
 
 type APIHoldingsChecker struct {
-	ClientFor      func(teamID string) (*api.Client, error)
+	ClientFor      func(projectID string) (*api.Client, error)
 	ChunkSize      int
 	MaxFilterBytes int
 }
@@ -81,7 +81,7 @@ type listSessionsResponse struct {
 	ProjectID string `json:"project_id"`
 }
 
-func (c *APIHoldingsChecker) Check(ctx context.Context, team routing.Team, sessionIDs []string) (HeldSet, error) {
+func (c *APIHoldingsChecker) Check(ctx context.Context, project routing.Project, sessionIDs []string) (HeldSet, error) {
 	held := NewHeldSet()
 	if len(sessionIDs) == 0 {
 		return held, nil
@@ -101,7 +101,7 @@ func (c *APIHoldingsChecker) Check(ctx context.Context, team routing.Team, sessi
 	if err != nil {
 		return HeldSet{}, err
 	}
-	client, err := c.ClientFor(team.TeamID)
+	client, err := c.ClientFor(project.ProjectID)
 	if err != nil {
 		return HeldSet{}, err
 	}
@@ -122,8 +122,8 @@ func (c *APIHoldingsChecker) Check(ctx context.Context, team routing.Team, sessi
 			if resp.Sessions == nil || resp.Pagination == nil || resp.Pagination.Page < 1 || resp.Pagination.PerPage < 1 {
 				return HeldSet{}, fmt.Errorf("unexpected holdings response envelope from %s", aiSessionsPath)
 			}
-			if resp.ProjectID == "" || resp.ProjectID != team.TeamID {
-				return HeldSet{}, fmt.Errorf("holdings response project_id %q does not match requested project %q", resp.ProjectID, team.TeamID)
+			if resp.ProjectID == "" || resp.ProjectID != project.ProjectID {
+				return HeldSet{}, fmt.Errorf("holdings response project_id %q does not match requested project %q", resp.ProjectID, project.ProjectID)
 			}
 			if resp.Pagination.Page != page {
 				return HeldSet{}, fmt.Errorf("holdings response page %d does not match requested page %d", resp.Pagination.Page, page)

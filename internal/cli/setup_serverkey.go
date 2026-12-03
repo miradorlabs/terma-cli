@@ -20,7 +20,7 @@ import (
 
 const serverKeyAuth = "server_key"
 
-func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *string, insecure bool) {
+func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, project *string, insecure bool) {
 	s.SignIn = func(ctx context.Context, cfg *config.Config) (*config.Config, error) {
 		perms, err := app.serverKeySignIn(ctx, cfg, org)
 		if err != nil {
@@ -40,12 +40,12 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *stri
 		}
 		return cfg, nil
 	}
-	s.SetupTeams = func(ctx context.Context, cfg *config.Config) (config.Policy, error) {
+	s.SetupProjects = func(ctx context.Context, cfg *config.Config) (config.Policy, error) {
 		if err := app.gateRoutingActivation(); err != nil {
 			return config.Policy{}, err
 		}
 		baseline := app.loadSetupBaseline(cfg.ProfileName, sendas.NoPersonLane)
-		cfg.ProjectID, *team = cfg.Team, cfg.Team
+		cfg.ProjectID, *project = cfg.Project, cfg.Project
 		pol, err := app.policies().FetchWithKey(ctx, cfg, cfg.APIKey)
 		if err != nil {
 			return config.Policy{}, err
@@ -53,24 +53,24 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *stri
 		if pol.Global() {
 			pol.Mode, pol.Repositories = config.ModeRepo, nil
 		}
-		target := routing.Team{
+		target := routing.Project{
 			OrganizationID: cfg.OrganizationID,
 			AuthURL:        cfg.AuthURL,
-			TeamID:         cfg.Team,
+			ProjectID:      cfg.Project,
 			Personal:       false,
 			Policy:         pol,
 		}
 		var committed routing.State
 		var switched bool
-		err = daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
-			if err := app.checkSetupBaseline(cfg.ProfileName, sendas.NoPersonLane, baseline, true); err != nil {
+		err = app.withSetupGate(func() error {
+			if err := app.checkSetupBaseline(cfg.ProfileName, sendas.NoPersonLane, baseline); err != nil {
 				return err
 			}
 			if err := app.keepServerKey(cfg, insecure); err != nil {
 				return err
 			}
 			var cerr error
-			committed, switched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, sendas.NoPersonLane, baseline, []routing.Team{target}, nil, nil, true)
+			committed, switched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, sendas.NoPersonLane, baseline, target)
 			return cerr
 		})
 		if err != nil {
@@ -80,12 +80,15 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *stri
 		if err := app.persistCommittedPolicies(committed); err != nil {
 			return config.Policy{}, err
 		}
-		if switched || cfg.Policy.OrganizationID != primary.OrganizationID || cfg.Policy.AuthURL != primary.AuthURL || cfg.Policy.TeamID != primary.TeamID {
+		if err := config.MarkStateReady(app.stateDir); err != nil {
+			return config.Policy{}, err
+		}
+		if switched || cfg.Policy.OrganizationID != primary.OrganizationID || cfg.Policy.AuthURL != primary.AuthURL || cfg.Policy.ProjectID != primary.ProjectID {
 			if dir, derr := daemon.Dir(app.stateDir); derr == nil {
 				daemon.Stop(dir)
 			}
 		}
-		ui.policyFetched(*team, primary.Policy)
+		ui.policyFetched(*project, primary.Policy)
 		return primary.Policy, nil
 	}
 	s.SpoolKey = func(_ context.Context, cfg *config.Config) {
@@ -97,7 +100,7 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, team *stri
 func reportServerKeyStore(ui *setupUI, cfg *config.Config, insecure bool) {
 	file := output.TildePath(keystore.FilePath(cfg.Dir))
 	switch {
-	case !keystore.StoredInFile(cfg.Dir, cfg.Team):
+	case !keystore.StoredInFile(cfg.Dir, cfg.Project):
 		ui.Summary("Server key", "in the system keychain")
 	case insecure:
 		ui.Summary("Server key", "in plain text in "+file+" (--insecure-storage)")
@@ -140,24 +143,24 @@ func (app *App) serverKeySignIn(ctx context.Context, cfg *config.Config, org org
 		return keyPermissions{}, fmt.Errorf("--project %s: the server key in TERMA_API_KEY is project %s's, the only project setup can set up with it — leave --project out", cfg.ProjectID, id.ProjectID)
 	}
 	cfg.OrganizationID, cfg.OrganizationName = id.OrganizationID, known
-	cfg.Team, cfg.ServerKeySignIn, cfg.ServerKeyAuthURL = id.ProjectID, true, cfg.AuthURL
+	cfg.Project, cfg.ServerKeySignIn, cfg.ServerKeyAuthURL = id.ProjectID, true, cfg.AuthURL
 	cfg.ProfileEnvironment = cfg.Environment
 	return *id.Permissions, nil
 }
 
 func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
-	if _, err := keystore.Get(app.dir, cfg.Team); err != nil {
+	if _, err := keystore.Get(app.dir, cfg.Project); err != nil {
 		return fmt.Errorf("read this project's current key (%w): unlock the system keychain, then run `terma setup` again", err)
 	}
 	was := config.InsecureStorage(app.dir)
 	if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = insecure }); err != nil {
 		return err
 	}
-	if err := keystore.Set(app.dir, cfg.Team, cfg.APIKey, keystore.HostsOf(cfg)); err != nil {
+	if err := keystore.Set(app.dir, cfg.Project, cfg.APIKey, keystore.HostsOf(cfg)); err != nil {
 		_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = was })
 		return fmt.Errorf("store the server key: %w", err)
 	}
-	if err := keystore.DeleteHarnessKeys(app.dir, cfg.Team); err != nil {
+	if err := keystore.DeleteHarnessKeys(app.dir, cfg.Project); err != nil {
 		return fmt.Errorf("store the server key: %w", err)
 	}
 	if err := auth.Relocate(app.dir); err != nil {
@@ -166,7 +169,7 @@ func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 	if err := keystore.Relocate(app.dir); err != nil {
 		return fmt.Errorf("move the project keys to where secrets are kept: %w", err)
 	}
-	if !insecure && (keystore.StoredInFile(app.dir, cfg.Team) || auth.StoredInFile(app.dir, cfg.ProfileName)) {
+	if !insecure && (keystore.StoredInFile(app.dir, cfg.Project) || auth.StoredInFile(app.dir, cfg.ProfileName)) {
 		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = true }); err != nil {
 			return err
 		}
@@ -175,15 +178,15 @@ func (app *App) keepServerKey(cfg *config.Config, insecure bool) error {
 }
 
 func applyServerKey(p *config.Profile, cfg *config.Config) {
-	if p.ServerKeySignIn && (p.Team != cfg.Team || p.OrganizationID != cfg.OrganizationID || p.ServerKeyAuthURL != cfg.AuthURL) {
+	if p.ServerKeySignIn && (p.Project != cfg.Project || p.OrganizationID != cfg.OrganizationID || p.ServerKeyAuthURL != cfg.AuthURL) {
 		p.ServerKeyGeneration++
 	}
 	p.Account = ""
 	p.SelectOrganization(cfg.OrganizationID, "")
 	p.PinEnvironment(cfg.Environment)
-	if p.Team != cfg.Team {
-		p.TeamName = ""
+	if p.Project != cfg.Project {
+		p.ProjectName = ""
 	}
-	p.Team = cfg.Team
+	p.Project = cfg.Project
 	p.SetServerKeySignIn(true, cfg.AuthURL)
 }

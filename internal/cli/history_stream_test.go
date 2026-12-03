@@ -90,16 +90,16 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": N
     },
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": N
@@ -115,16 +115,16 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
     },
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
@@ -151,8 +151,8 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
 	t.Run("failure order matches main", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
-			f.holdingsStatus = map[string]int{"team-a": http.StatusServiceUnavailable}
-			f.logsStatus = map[string]int{"team-b": http.StatusBadRequest}
+			f.holdingsStatus = map[string]int{"project-a": http.StatusServiceUnavailable}
+			f.logsStatus = map[string]int{"project-b": http.StatusBadRequest}
 		})
 		_, _, err := termaRun{}.exec(t, "history", "upload", "-o", "json")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
@@ -161,7 +161,7 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
 
 		fx.answer(func(f *historyFixture) {
 			f.holdingsStatus = nil
-			f.logsStatus = map[string]int{"team-a": http.StatusBadRequest}
+			f.logsStatus = map[string]int{"project-a": http.StatusBadRequest}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "-o", "json")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
@@ -175,8 +175,8 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
   "planned": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "sessions": 1,
       "records": 3,
       "estimated_bytes": 0
@@ -188,8 +188,8 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
   "failed": [
     {
       "enrollment_id": "enr-a",
-      "team_id": "team-a",
-      "team_label": "team-a",
+      "project_id": "project-a",
+      "project_label": "project-a",
       "source_system": "claude",
       "session_id": "11111111-1111-1111-1111-111111111111",
       "reason": "HTTP 400: refused",
@@ -197,8 +197,8 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
     },
     {
       "enrollment_id": "enr-b",
-      "team_id": "team-b",
-      "team_label": "team-b",
+      "project_id": "project-b",
+      "project_label": "project-b",
       "source_system": "codex",
       "session_id": "22222222-2222-2222-2222-222222222222",
       "reason": "HTTP 400: refused",
@@ -257,7 +257,7 @@ func TestHistoryUploadJSONStreamDryRun(t *testing.T) {
 	}
 	ccInfo, _ := os.Stat(fx.ccPath)
 	cxInfo, _ := os.Stat(fx.cxPath)
-	if plan.HoldingsChecked || plan.Sessions != 2 || plan.Records != 6 || len(plan.Teams) != 2 ||
+	if plan.HoldingsChecked || plan.Sessions != 2 || plan.Records != 6 || len(plan.Projects) != 2 ||
 		plan.SourceBytes != ccInfo.Size()+cxInfo.Size() ||
 		plan.EstimatedBytes != drySum.Planned[0].EstimatedBytes+drySum.Planned[1].EstimatedBytes {
 		t.Errorf("plan = %+v, want 2 sessions, 6 records, %d source bytes, the summary's estimate, holdings not checked", plan.UploadPlan, ccInfo.Size()+cxInfo.Size())
@@ -295,7 +295,7 @@ func TestHistoryUploadJSONStreamDryRun(t *testing.T) {
 	if !maps.Equal(withHistory, wantHistory) {
 		t.Errorf("agents = %v, want %v", withHistory, wantHistory)
 	}
-	if fx.holdingsCalls() != 0 || fx.receivedBy("team-a")+fx.receivedBy("team-b") != 0 {
+	if fx.holdingsCalls() != 0 || fx.receivedBy("project-a")+fx.receivedBy("project-b") != 0 {
 		t.Errorf("the dry run reached the server")
 	}
 	if _, err := os.Stat(filepath.Join(fx.stateDir, history.Dir)); !os.IsNotExist(err) {
@@ -333,11 +333,11 @@ func TestHistoryUploadJSONStreamUpload(t *testing.T) {
 		t.Errorf("plan = %v: an upload does not estimate bytes", plan)
 	}
 	var sentBytes float64
-	for i, team := range []string{"team-a", "team-b"} {
+	for i, project := range []string{"project-a", "project-b"} {
 		start, done := lines[5+2*i], lines[6+2*i]
 		for _, l := range []map[string]any{start, done} {
-			if l["team_id"] != team || l["index"] != float64(i+1) || l["total"] != float64(2) || l["session_id"] == "" {
-				t.Errorf("%s = %v, want %s, session %d of 2", l["type"], l, team, i+1)
+			if l["project_id"] != project || l["index"] != float64(i+1) || l["total"] != float64(2) || l["session_id"] == "" {
+				t.Errorf("%s = %v, want %s, session %d of 2", l["type"], l, project, i+1)
 			}
 		}
 		if done["records"] != float64(3) || done["sent_bytes"].(float64) <= 0 {
@@ -370,31 +370,31 @@ func TestHistoryUploadJSONStreamUpload(t *testing.T) {
 func TestHistoryUploadJSONStreamHeldFailedAndBlocked(t *testing.T) {
 	fx := newHistoryFixture(t)
 	fx.answer(func(f *historyFixture) {
-		f.holdingsStatus = map[string]int{"team-b": http.StatusServiceUnavailable}
-		f.logsStatus = map[string]int{"team-a": http.StatusBadRequest}
+		f.holdingsStatus = map[string]int{"project-b": http.StatusServiceUnavailable}
+		f.logsStatus = map[string]int{"project-a": http.StatusBadRequest}
 	})
 	out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 	if code, ok := exitCodeOf(err); !ok || code != 1 {
 		t.Fatalf("exit = %v, want 1\n%s", err, out)
 	}
 	lines := streamLines(t, out)
-	const want = "start discover holdings holdings team_blocked plan session_start session_failed summary"
+	const want = "start discover holdings holdings project_blocked plan session_start session_failed summary"
 	if got := streamTypes(lines); got != want {
 		t.Fatalf("lines = %s\nwant    %s\n%s", got, want, out)
 	}
-	if b := lines[4]; b["team_id"] != "team-b" || b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
-		t.Errorf("team_blocked = %v, want team-b's one session, plan phase, holdings_check_failed", b)
+	if b := lines[4]; b["project_id"] != "project-b" || b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
+		t.Errorf("project_blocked = %v, want project-b's one session, plan phase, holdings_check_failed", b)
 	}
 	if p := lines[5]; p["sessions"] != float64(1) {
-		t.Errorf("plan = %v, want team-a's one session", p)
+		t.Errorf("plan = %v, want project-a's one session", p)
 	}
-	if f := lines[7]; f["team_id"] != "team-a" || f["index"] != float64(1) || f["total"] != float64(1) || f["reason"] == "" {
-		t.Errorf("session_failed = %v, want team-a's session 1 of 1 with the server's reason", f)
+	if f := lines[7]; f["project_id"] != "project-a" || f["index"] != float64(1) || f["total"] != float64(1) || f["reason"] == "" {
+		t.Errorf("session_failed = %v, want project-a's session 1 of 1 with the server's reason", f)
 	}
 
 	fx.answer(func(f *historyFixture) {
 		f.holdingsStatus = nil
-		f.held = map[string][]map[string]any{"team-b": {{"source_system": "codex", "session_id": "22222222-2222-2222-2222-222222222222"}}}
+		f.held = map[string][]map[string]any{"project-b": {{"source_system": "codex", "session_id": "22222222-2222-2222-2222-222222222222"}}}
 	})
 	out, _, err = termaRun{}.exec(t, "history", "upload", "--json-stream")
 	if err != nil {
@@ -411,15 +411,15 @@ func TestHistoryUploadJSONStreamHeldFailedAndBlocked(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantSkips := map[string]map[string]int{
-		"team-a": {"failed_previously": 1},
-		"team-b": {"already_held": 1},
+		"project-a": {"failed_previously": 1},
+		"project-b": {"already_held": 1},
 	}
-	if plan.Sessions != 0 || len(plan.Teams) != 2 || plan.SkippedSessions["failed_previously"] != 1 || plan.SkippedSessions["already_held"] != 1 {
+	if plan.Sessions != 0 || len(plan.Projects) != 2 || plan.SkippedSessions["failed_previously"] != 1 || plan.SkippedSessions["already_held"] != 1 {
 		t.Fatalf("plan = %+v, want nothing left, one failed_previously and one already_held", plan)
 	}
-	for _, team := range plan.Teams {
-		if !maps.Equal(team.SkippedSessions, wantSkips[team.TeamID]) {
-			t.Errorf("%s skipped = %v, want %v", team.TeamID, team.SkippedSessions, wantSkips[team.TeamID])
+	for _, project := range plan.Projects {
+		if !maps.Equal(project.SkippedSessions, wantSkips[project.ProjectID]) {
+			t.Errorf("%s skipped = %v, want %v", project.ProjectID, project.SkippedSessions, wantSkips[project.ProjectID])
 		}
 	}
 }
@@ -475,6 +475,7 @@ func TestHistoryUploadJSONStreamErrorCodes(t *testing.T) {
 		if _, err := routing.Replace(stateDir, config.DefaultProfile, nil, account, func(*routing.State) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
+		markReady(t, stateDir)
 		check(t, "signed_out", 6)
 	})
 	t.Run("upload running", func(t *testing.T) {
@@ -485,7 +486,7 @@ func TestHistoryUploadJSONStreamErrorCodes(t *testing.T) {
 		}
 		defer unlock()
 		check(t, "upload_running", 4)
-		if fx.holdingsCalls() != 0 || fx.receivedBy("team-a")+fx.receivedBy("team-b") != 0 {
+		if fx.holdingsCalls() != 0 || fx.receivedBy("project-a")+fx.receivedBy("project-b") != 0 {
 			t.Errorf("a run that found another running reached the server")
 		}
 	})
@@ -588,8 +589,8 @@ func TestHistoryUploadActiveWindow(t *testing.T) {
 	if start := lineOf(t, streamLines(t, out), "start"); start["active_window_seconds"] != float64(0) {
 		t.Errorf("start = %v, want a zero window", start)
 	}
-	if fx.receivedBy("team-a") != 1 || fx.receivedBy("team-b") != 1 {
-		t.Errorf("with no window, sent team-a=%d team-b=%d, want both sessions", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+	if fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
+		t.Errorf("with no window, sent project-a=%d project-b=%d, want both sessions", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 	}
 }
 
@@ -656,7 +657,7 @@ func TestHistoryUploadJSONStreamSignInLostMidRun(t *testing.T) {
 		}
 	})
 
-	t.Run("refresh refused in text mode matches main holdings team issues", func(t *testing.T) {
+	t.Run("refresh refused in text mode matches main holdings project issues", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		cred := storedSession(&fakeAuth{srv: fx.srv})
 		cred.ExpiresAt = time.Now().Add(-time.Hour)
@@ -672,8 +673,8 @@ func TestHistoryUploadJSONStreamSignInLostMidRun(t *testing.T) {
 			t.Fatalf("text mode exit = %v, want exitWith(1)\nstdout:\n%s\nstderr:\n%s", err, out, stderr)
 		}
 		if !strings.Contains(out, "Skipped sessions: deselected=1, holdings_check_failed=1\n") ||
-			!strings.Contains(out, "  - team-a (1 skipped): holdings check failed:") ||
-			!strings.Contains(out, "  - team-b (1 skipped): active sign-in account changed during upload\n") {
+			!strings.Contains(out, "  - project-a (1 skipped): holdings check failed:") ||
+			!strings.Contains(out, "  - project-b (1 skipped): active sign-in account changed during upload\n") {
 			t.Errorf("text mode stdout did not match main:\n%s", out)
 		}
 	})
@@ -682,7 +683,7 @@ func TestHistoryUploadJSONStreamSignInLostMidRun(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
 			f.onHoldings = func(proj string) {
-				if proj == "team-b" {
+				if proj == "project-b" {
 					_ = auth.DeleteCredential(fx.cfgDir, config.DefaultProfile)
 				}
 			}
@@ -703,8 +704,8 @@ func TestHistoryUploadJSONStreamSignInLostMidRun(t *testing.T) {
 	t.Run("sign-in retired on send", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
-			f.logsStatus = map[string]int{"team-a": http.StatusUnauthorized}
-			f.logsBody = map[string]string{"team-a": `{"message":"sign-in retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`}
+			f.logsStatus = map[string]int{"project-a": http.StatusUnauthorized}
+			f.logsBody = map[string]string{"project-a": `{"message":"sign-in retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 6 {
@@ -723,10 +724,10 @@ func TestHistoryUploadJSONStreamSignInLostMidRun(t *testing.T) {
 func TestHistoryUploadJSONStreamDiscoveryBlocked(t *testing.T) {
 	fx := newHistoryFixture(t)
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-		for i := range s.Teams {
-			s.Teams[i].Refusals = 1
+		for i := range s.Projects {
+			s.Projects[i].Refusals = 1
 		}
-		s.Teams[0], s.Teams[1] = s.Teams[1], s.Teams[0]
+		s.Projects[0], s.Projects[1] = s.Projects[1], s.Projects[0]
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -737,16 +738,16 @@ func TestHistoryUploadJSONStreamDiscoveryBlocked(t *testing.T) {
 			t.Fatalf("upload: %v\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		const want = "start discover team_blocked team_blocked plan summary"
+		const want = "start discover project_blocked project_blocked plan summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q, want %q\n%s", got, want, out)
 		}
-		for i, wantTeam := range []struct{ eid, tid string }{{"enr-a", "team-a"}, {"enr-b", "team-b"}} {
+		for i, wantProject := range []struct{ eid, tid string }{{"enr-a", "project-a"}, {"enr-b", "project-b"}} {
 			b := lines[2+i]
-			if b["team_id"] != wantTeam.tid || b["enrollment_id"] != wantTeam.eid || b["team_label"] != wantTeam.tid ||
-				b["phase"] != "discovery" || b["reason_code"] != "team_blocked:suspended" ||
+			if b["project_id"] != wantProject.tid || b["enrollment_id"] != wantProject.eid || b["project_label"] != wantProject.tid ||
+				b["phase"] != "discovery" || b["reason_code"] != "project_blocked:suspended" ||
 				b["reason"] == "" || b["skipped"] != float64(1) {
-				t.Errorf("team_blocked[%d] = %v, want %s discovery team_blocked:suspended skipped=1", i, b, wantTeam.eid)
+				t.Errorf("project_blocked[%d] = %v, want %s discovery project_blocked:suspended skipped=1", i, b, wantProject.eid)
 			}
 		}
 		if p := lines[4]; p["sessions"] != float64(0) || p["source_bytes"] != float64(0) {
@@ -758,46 +759,46 @@ func TestHistoryUploadJSONStreamDiscoveryBlocked(t *testing.T) {
 func TestHistoryUploadJSONStreamOrgBlockedPlan(t *testing.T) {
 	fx := newHistoryFixture(t)
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-		for i := range s.Teams {
-			s.Teams[i].OrganizationID = "org-shared"
-			s.Teams[i].Policy.OrganizationID = "org-shared"
+		for i := range s.Projects {
+			s.Projects[i].OrganizationID = "org-shared"
+			s.Projects[i].Policy.OrganizationID = "org-shared"
 		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	fx.answer(func(f *historyFixture) {
-		f.holdingsStatus = map[string]int{"team-b": http.StatusForbidden}
-		f.holdingsBody = map[string]string{"team-b": `{"error":{"code":"PERMISSION_DENIED","reason":"ORG_NOT_ACCESSIBLE","message":"organization is not accessible"}}`}
+		f.holdingsStatus = map[string]int{"project-b": http.StatusForbidden}
+		f.holdingsBody = map[string]string{"project-b": `{"error":{"code":"PERMISSION_DENIED","reason":"ORG_NOT_ACCESSIBLE","message":"organization is not accessible"}}`}
 	})
 	out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 	if code, ok := exitCodeOf(err); !ok || code != 1 {
 		t.Fatalf("exit = %v, want 1\n%s", err, out)
 	}
 	lines := streamLines(t, out)
-	const want = "start discover holdings holdings team_blocked team_blocked plan summary"
+	const want = "start discover holdings holdings project_blocked project_blocked plan summary"
 	if got := streamTypes(lines); got != want {
 		t.Fatalf("lines = %q, want %q\n%s", got, want, out)
 	}
 	for _, idx := range []int{4, 5} {
 		b := lines[idx]
 		if b["phase"] != "plan" || b["reason_code"] != "org_access_lost" || b["skipped"] != float64(1) {
-			t.Errorf("team_blocked[%d] = %v, want plan phase org_access_lost skipped=1", idx, b)
+			t.Errorf("project_blocked[%d] = %v, want plan phase org_access_lost skipped=1", idx, b)
 		}
 	}
 	plan := lineOf(t, lines, "plan")
 	if plan["sessions"] != float64(0) || plan["source_bytes"] != float64(0) {
 		t.Errorf("plan = %v, want 0 sessions and 0 source_bytes", plan)
 	}
-	if fx.receivedBy("team-a") != 0 || fx.receivedBy("team-b") != 0 {
-		t.Errorf("sent requests for blocked org: team-a=%d team-b=%d", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+	if fx.receivedBy("project-a") != 0 || fx.receivedBy("project-b") != 0 {
+		t.Errorf("sent requests for blocked org: project-a=%d project-b=%d", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 	}
 
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-		for i := range s.Teams {
-			s.Teams[i].Refusals = 0
-			s.Teams[i].RefusedAt = time.Time{}
-			s.Teams[i].LastError = ""
+		for i := range s.Projects {
+			s.Projects[i].Refusals = 0
+			s.Projects[i].RefusedAt = time.Time{}
+			s.Projects[i].LastError = ""
 		}
 		return nil
 	}); err != nil {
@@ -811,8 +812,8 @@ func TestHistoryUploadJSONStreamOrgBlockedPlan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("recovery upload: %v\n%s", err, out2)
 	}
-	if fx.receivedBy("team-a") != 1 || fx.receivedBy("team-b") != 1 {
-		t.Errorf("recovery run received team-a=%d team-b=%d, want 1 each", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+	if fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
+		t.Errorf("recovery run received project-a=%d project-b=%d, want 1 each", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 	}
 }
 

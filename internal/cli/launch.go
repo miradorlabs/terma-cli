@@ -50,7 +50,7 @@ func (app *App) newLaunchCommand() *cobra.Command {
 }
 
 func (app *App) launchRelay(a agents.Agent) (agents.RelayConfig, bool) {
-	if app.stateDir == "" || shellrc.LaunchersOff() {
+	if !app.stateReady() || shellrc.LaunchersOff() {
 		return agents.RelayConfig{}, false
 	}
 	cfg, err := config.Load(app.dir, app.stateDir, config.Overrides{})

@@ -136,15 +136,15 @@ func replay(t *testing.T, fixture string, o replayOpts) *replayRun {
 		Agents:    reg,
 		Profile: func() dispatch.Profile {
 			p := hookruntest.Admitting(root)
-			p.TeamID, p.FetchedAt = hookruntest.Team, time.Now()
+			p.ProjectID, p.FetchedAt = hookruntest.ProjectID, time.Now()
 			if o.policy != nil {
 				p = o.policy(p)
 			}
 			st := routing.State{
 				Profile: "default",
 				Account: hookruntest.Account,
-				Teams: []routing.Team{{
-					EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: hookruntest.Team, Epoch: 1,
+				Projects: []routing.Project{{
+					EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", ProjectID: hookruntest.ProjectID, Epoch: 1,
 					Policy: p,
 				}},
 			}

@@ -38,8 +38,8 @@ type Profile struct {
 	OrganizationName    string   `json:"organization_name,omitempty"`
 	Account             string   `json:"account,omitempty"`
 	Harnesses           []string `json:"harnesses,omitempty"`
-	Team                string   `json:"team,omitempty"`
-	TeamName            string   `json:"team_name,omitempty"`
+	Project             string   `json:"project,omitempty"`
+	ProjectName         string   `json:"project_name,omitempty"`
 	ServerKeySignIn     bool     `json:"server_key_sign_in,omitempty"`
 	ServerKeyAuthURL    string   `json:"server_key_auth_url,omitempty"`
 	ServerKeyGeneration uint64   `json:"server_key_generation,omitempty"`
@@ -55,7 +55,7 @@ func (p *Profile) SetServerKeySignIn(on bool, authURL string) {
 func (p *Profile) SelectOrganization(id, name string) {
 	if p.OrganizationID != id {
 		p.OrganizationName = ""
-		p.Team, p.TeamName = "", ""
+		p.Project, p.ProjectName = "", ""
 	}
 	p.OrganizationID = id
 	if name != "" {
@@ -92,12 +92,11 @@ type Config struct {
 	OrganizationID   string
 	OrganizationName string
 	ProjectID        string
-	ProjectName      string
 	Account          string
 
 	Harnesses        []string
-	Team             string
-	TeamName         string
+	Project          string
+	ProjectName      string
 	ServerKeySignIn  bool
 	ServerKeyAuthURL string
 
@@ -150,14 +149,14 @@ func Load(dir, stateDir string, o Overrides) (*Config, error) {
 		Account:            profile.Account,
 		ProjectID:          firstNonEmpty(o.ProjectID, os.Getenv("TERMA_PROJECT_ID")),
 		Harnesses:          profile.Harnesses,
-		Team:               profile.Team,
-		TeamName:           profile.TeamName,
+		Project:            profile.Project,
+		ProjectName:        profile.ProjectName,
 		ServerKeySignIn:    profile.ServerKeySignIn,
 		ServerKeyAuthURL:   profile.ServerKeyAuthURL,
 		Policy:             DefaultPolicy(),
 		APIKey:             strings.TrimSpace(os.Getenv("TERMA_API_KEY")),
 	}
-	switch stored, ok, err := ReadPolicy(stateDir, profile.Team); {
+	switch stored, ok, err := ReadPolicy(stateDir, profile.Project); {
 	case err != nil || ok && !stored.AppliesTo(cfg.OrganizationID, cfg.AuthURL):
 		cfg.Policy = NoPolicy("", "")
 	case ok:

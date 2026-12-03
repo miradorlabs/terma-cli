@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -35,6 +36,9 @@ func relaySandbox(t *testing.T) string {
 	fakeClaudeOnPath(t)
 	useConfigDir(t, t.TempDir())
 	t.Setenv("CODEX_HOME", t.TempDir())
+	if err := config.MarkStateReady(testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
 	return claim.Dir(testApp.stateDir)
 }
 
@@ -199,6 +203,7 @@ func TestRelayCodexDaemonPredatesSetup(t *testing.T) {
 func TestRelayStatusAgreesWithDoctor(t *testing.T) {
 	relaySandbox(t)
 	gitRepo(t)
+	markReady(t, testApp.stateDir)
 	addr := freeAddr(t)
 	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)

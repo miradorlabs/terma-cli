@@ -12,7 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
-	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
@@ -81,29 +80,11 @@ func (u *setupUI) Then(step string) {
 	}
 }
 
-func (u *setupUI) policyFetched(team string, pol config.Policy) {
-	if team != "" {
-		u.Summary("Project", team)
+func (u *setupUI) policyFetched(project string, pol config.Policy) {
+	if project != "" {
+		u.Summary("Project", project)
 	}
 	u.policyNextSteps(pol, !pol.AdmitsNone(), doctor.GitHooksOff(pol, time.Now()))
-}
-
-func (u *setupUI) teamsConfigured(orgs []organization, st routing.State, names teamNames) {
-	if len(orgs) > 1 {
-		u.Summary("Organizations", strings.Join(orgNamesList(orgs), ", "))
-	}
-	dests := make([]orgTeam, 0, len(st.Teams))
-	anyAdmits, gitHooksOff := false, false
-	now := time.Now()
-	for _, t := range st.Teams {
-		dests = append(dests, orgTeam{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Teams[t.TeamID], t.TeamID), t.Personal})
-		if pol := t.Policy; !pol.AdmitsNone() {
-			anyAdmits = true
-			gitHooksOff = gitHooksOff || doctor.GitHooksOff(pol, now)
-		}
-	}
-	u.Summary("Sending to", sendingTo(dests))
-	u.policyNextSteps(st.Teams[0].Policy, anyAdmits, gitHooksOff)
 }
 
 func (u *setupUI) policyNextSteps(pol config.Policy, admits, gitHooksOff bool) {
@@ -116,52 +97,7 @@ func (u *setupUI) policyNextSteps(pol config.Policy, admits, gitHooksOff bool) {
 	}
 }
 
-func (u *setupUI) reportConflicts(st routing.State, names teamNames) {
-	if line := conflictLine(st, names); line != "" {
-		u.Caution("Conflict", line)
-	}
-}
-
-const doctorStep = "Run `terma doctor` to check everything and see which project collects each repository."
-
-const conflictStep = "Run `terma doctor` to see which project collects each repository."
-
-func conflictLine(st routing.State, names teamNames) string {
-	var ids, labels []string
-	for _, o := range routing.Overlaps(st) {
-		for _, t := range []routing.Team{o.Winner, o.Other} {
-			if slices.Contains(ids, t.EnrollmentID) {
-				continue
-			}
-			ids = append(ids, t.EnrollmentID)
-			if l := "'" + teamLabel(names, t) + "'"; !slices.Contains(labels, l) {
-				labels = append(labels, l)
-			}
-		}
-	}
-	switch {
-	case len(ids) == 0:
-		return ""
-	case len(labels) == 1 && len(ids) == 2:
-		return "Two projects named " + labels[0] + " list the same repository."
-	case len(labels) == 1:
-		return fmt.Sprintf("%d projects named %s list the same repositories.", len(ids), labels[0])
-	case len(labels) == 2:
-		return labels[0] + " and " + labels[1] + " list the same repository."
-	}
-	return strings.Join(labels[:len(labels)-1], ", ") + " and " + labels[len(labels)-1] + " list the same repositories."
-}
-
-func orgNamesList(orgs []organization) []string {
-	out := make([]string, 0, len(orgs))
-	for _, o := range orgs {
-		name := cmp.Or(o.Name, o.ID)
-		if !slices.Contains(out, name) {
-			out = append(out, name)
-		}
-	}
-	return out
-}
+const doctorStep = "Run `terma doctor` to check everything."
 
 func (u *setupUI) printLines() {
 	if len(u.lines) > 0 {

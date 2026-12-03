@@ -49,34 +49,34 @@ func newRoutedMachine(t *testing.T) *routedMachine {
 	return m
 }
 
-func orgTeam(org, id string, entries ...string) routing.Team {
-	return routing.Team{
-		OrganizationID: org, AuthURL: routedAuth, TeamID: id,
+func orgProject(org, id string, entries ...string) routing.Project {
+	return routing.Project{
+		OrganizationID: org, AuthURL: routedAuth, ProjectID: id,
 		Policy: config.Policy{
-			Mode: config.ModeRepo, TeamID: id, OrganizationID: org, AuthURL: routedAuth,
+			Mode: config.ModeRepo, ProjectID: id, OrganizationID: org, AuthURL: routedAuth,
 			Repositories: entries, Wildcards: true, Revision: 1, FetchedAt: time.Now().Add(-time.Hour),
 			IncludePrompts: true, IncludeToolContent: true,
 		},
 	}
 }
 
-func personalTeam() routing.Team {
-	t := orgTeam("org-me", "team-personal")
+func personalProject() routing.Project {
+	t := orgProject("org-me", "project-personal")
 	t.Personal = true
 	t.Policy.Mode = config.ModeGlobal
 	return t
 }
 
-func (m *routedMachine) createState(profile, account string, teams []routing.Team, change func(*routing.State, map[string]string) error) map[string]string {
+func (m *routedMachine) createState(profile, account string, projects []routing.Project, change func(*routing.State, map[string]string) error) map[string]string {
 	m.t.Helper()
 	enrolled := map[string]string{}
 	_, err := routing.Create(m.state, profile, account, func(s *routing.State) error {
-		for _, tm := range teams {
+		for _, tm := range projects {
 			id, err := s.Select(tm)
 			if err != nil {
 				return err
 			}
-			enrolled[tm.TeamID] = id
+			enrolled[tm.ProjectID] = id
 		}
 		if change != nil {
 			return change(s, enrolled)
@@ -222,14 +222,14 @@ func TestRoutedStateAccountPairingFailsClosed(t *testing.T) {
 	t.Run("wrong-account user state fails closed", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		enr := m.createState(config.DefaultProfile, bobLane, []routing.Team{orgTeam("org-a", "team-a", "github.com/acme/app")}, nil)
+		enr := m.createState(config.DefaultProfile, bobLane, []routing.Project{orgProject("org-a", "project-a", "github.com/acme/app")}, nil)
 		srv, sent := recordingIngest(t, http.StatusOK)
-		ev := routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/app", semconv.TermaToolCallEvent)
-		ev.Attrs[hookrun.AttrProjectID] = "team-fallback"
+		ev := routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent)
+		ev.Attrs[hookrun.AttrProjectID] = "project-fallback"
 		m.queueRaw(ev)
 
 		res := m.router(&fakeSignIn{account: aliceLane, token: "tok-alice"}).Flush(
-			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, Team: "team-fallback"}, true, 0)
+			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, Project: "project-fallback"}, true, 0)
 		if !res.Routed || res.Sent != 0 || res.Held != 1 || res.Unrouted != 1 || res.Discarded != 0 || len(sent()) != 0 {
 			t.Fatalf("wrong-account user state: res=%+v sent=%d", res, len(sent()))
 		}
@@ -238,9 +238,9 @@ func TestRoutedStateAccountPairingFailsClosed(t *testing.T) {
 	t.Run("user event against no_person state fails closed", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{orgTeam("org-a", "team-a", "github.com/acme/app")}, nil)
+		enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Project{orgProject("org-a", "project-a", "github.com/acme/app")}, nil)
 		srv, sent := recordingIngest(t, http.StatusOK)
-		m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/app", semconv.TermaToolCallEvent))
+		m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent))
 
 		res := m.router(&fakeSignIn{account: aliceLane, token: "tok-alice"}).Flush(
 			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile}, true, 0)
@@ -252,12 +252,12 @@ func TestRoutedStateAccountPairingFailsClosed(t *testing.T) {
 	t.Run("server-key event against user state fails closed", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{orgTeam("org-a", "team-a", "github.com/acme/app")}, nil)
-		if err := keystore.Set(m.config, "team-a", testKey, keystore.Hosts{}); err != nil {
+		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{orgProject("org-a", "project-a", "github.com/acme/app")}, nil)
+		if err := keystore.Set(m.config, "project-a", testKey, keystore.Hosts{}); err != nil {
 			t.Fatal(err)
 		}
 		srv, sent := recordingIngest(t, http.StatusOK)
-		m.queueRaw(routedEvent(sendas.NoPersonLane, config.DefaultProfile, enr["team-a"], "github.com/acme/app", semconv.TermaToolCallEvent))
+		m.queueRaw(routedEvent(sendas.NoPersonLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent))
 
 		res := m.router(nil).Flush(
 			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, ServerKeySignIn: true}, true, 0)
@@ -269,14 +269,14 @@ func TestRoutedStateAccountPairingFailsClosed(t *testing.T) {
 	t.Run("missing state for event profile fails closed", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		m.createState("other", aliceLane, []routing.Team{personalTeam()}, nil)
+		m.createState("other", aliceLane, []routing.Project{personalProject()}, nil)
 		srv, sent := recordingIngest(t, http.StatusOK)
 		ev := routedEvent(aliceLane, "missing", "enr-1", "github.com/acme/app", semconv.TermaToolCallEvent)
-		ev.Attrs[hookrun.AttrProjectID] = "team-fallback"
+		ev.Attrs[hookrun.AttrProjectID] = "project-fallback"
 		m.queueRaw(ev)
 
 		res := m.router(&fakeSignIn{account: aliceLane, token: "tok-alice"}).Flush(
-			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: "missing", Team: "team-fallback"}, true, 0)
+			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: "missing", Project: "project-fallback"}, true, 0)
 		if !res.Routed || res.Sent != 0 || res.Held != 1 || res.Unrouted != 1 || len(sent()) != 0 {
 			t.Fatalf("missing profile state: res=%+v sent=%d", res, len(sent()))
 		}
@@ -287,11 +287,11 @@ func TestRoutedStateAccountPairingFailsClosed(t *testing.T) {
 		m := newRoutedMachine(t)
 		srv, sent := recordingIngest(t, http.StatusOK)
 		ev := routedEvent(aliceLane, config.DefaultProfile, "enr-deleted", "github.com/acme/app", semconv.TermaToolCallEvent)
-		ev.Attrs[hookrun.AttrProjectID] = "team-fallback"
+		ev.Attrs[hookrun.AttrProjectID] = "project-fallback"
 		m.queueRaw(ev)
 
 		res := m.router(&fakeSignIn{account: aliceLane, token: "tok-alice"}).Flush(
-			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, Team: "team-fallback"}, true, 0)
+			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, Project: "project-fallback"}, true, 0)
 		if res.Sent != 0 || res.Held != 1 || res.Unrouted != 1 || res.Unroutable != 0 || len(sent()) != 0 {
 			t.Fatalf("deleted state for routed event: res=%+v sent=%d", res, len(sent()))
 		}
@@ -312,11 +312,11 @@ func TestRoutedStateAccountPairingFailsClosed(t *testing.T) {
 		}
 		srv, sent := recordingIngest(t, http.StatusOK)
 		ev := routedEvent(aliceLane, config.DefaultProfile, "enr-1", "github.com/acme/app", semconv.TermaToolCallEvent)
-		ev.Attrs[hookrun.AttrProjectID] = "team-fallback"
+		ev.Attrs[hookrun.AttrProjectID] = "project-fallback"
 		m.queueRaw(ev)
 
 		res := m.router(&fakeSignIn{account: aliceLane, token: "tok-alice"}).Flush(
-			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, Team: "team-fallback"}, true, 0)
+			t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, Project: "project-fallback"}, true, 0)
 		if !res.Routed || res.Sent != 0 || res.Held != 1 || res.Unrouted != 1 || len(sent()) != 0 {
 			t.Fatalf("corrupt state: res=%+v sent=%d", res, len(sent()))
 		}
@@ -326,19 +326,19 @@ func TestRoutedStateAccountPairingFailsClosed(t *testing.T) {
 func TestRoutedDestinationLessEventsDroppedAndCounted(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
-	m.createState(config.DefaultProfile, aliceLane, []routing.Team{personalTeam()}, nil)
+	m.createState(config.DefaultProfile, aliceLane, []routing.Project{personalProject()}, nil)
 	srv, sent := recordingIngest(t, http.StatusOK)
 
 	preAct := spool.Event{
 		Time: time.Now(), Name: semconv.TermaCommitEvent, Repository: config.Repository{Origin: "github.com/acme/app"},
-		Account: aliceLane, Attrs: map[string]any{hookrun.AttrProjectID: "team-legacy"},
+		Account: aliceLane, Attrs: map[string]any{hookrun.AttrProjectID: "project-legacy"},
 	}
 	parked := routedEvent(aliceLane, config.DefaultProfile, "", "github.com/acme/app", semconv.TermaCommitEvent)
 	noProfile := routedEvent(aliceLane, "", "enr-orphan", "github.com/acme/app", semconv.TermaCommitEvent)
 	m.queueRaw(preAct, parked, noProfile)
 
 	res := m.router(&fakeSignIn{account: aliceLane, token: "tok-alice"}).Flush(
-		t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, Team: "team-legacy"}, true, 0)
+		t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, Project: "project-legacy"}, true, 0)
 	if !res.Routed || res.Sent != 0 || res.Unroutable != 3 || !res.Lost() || res.Held != 0 || len(sent()) != 0 {
 		t.Fatalf("Flush = %+v, sent = %d", res, len(sent()))
 	}
@@ -357,10 +357,10 @@ func TestRoutedDestinationLessEventsDroppedAndCounted(t *testing.T) {
 func TestRoutedRecheckNeverReroutes(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
-	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-		orgTeam("org-a", "team-a", "github.com/acme/*"),
-		orgTeam("org-b", "team-b", "github.com/beta/*"),
-		personalTeam(),
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+		orgProject("org-a", "project-a", "github.com/acme/*"),
+		orgProject("org-b", "project-b", "github.com/beta/*"),
+		personalProject(),
 	}, nil)
 
 	srv, sent := recordingIngest(t, http.StatusOK)
@@ -368,30 +368,30 @@ func TestRoutedRecheckNeverReroutes(t *testing.T) {
 	r := m.router(signIn)
 	cfg := &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth}
 
-	activeEv := routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/api", semconv.TermaToolCallEvent)
+	activeEv := routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/api", semconv.TermaToolCallEvent)
 	endedEv := routedEvent(aliceLane, config.DefaultProfile, "enr-deselected", "github.com/acme/api", semconv.TermaToolCallEvent)
-	outsideEv := routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "", semconv.TermaToolCallEvent)
+	outsideEv := routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "", semconv.TermaToolCallEvent)
 	m.queueRaw(activeEv, endedEv, outsideEv)
 
 	res := r.Flush(t.Context(), m.spool, cfg, true, 0)
 	if res.Sent != 1 || res.Blocked != 0 || res.Held != 0 || res.Discarded != 2 || res.Lost() {
 		t.Fatalf("pass 1 = %+v", res)
 	}
-	if got := sent(); len(got) != 1 || got[0].project != "team-a" {
-		t.Fatalf("pass 1 sent = %+v, want only team-a", got)
+	if got := sent(); len(got) != 1 || got[0].project != "project-a" {
+		t.Fatalf("pass 1 sent = %+v, want only project-a", got)
 	}
 
 	m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
-		_, err := s.ApplyRefresh(routing.Refresh{EnrollmentID: enr["team-a"], Epoch: 0, Failure: routing.OrgAccessLost})
+		_, err := s.ApplyRefresh(routing.Refresh{EnrollmentID: enr["project-a"], Epoch: 0, Failure: routing.OrgAccessLost})
 		if err != nil {
 			return err
 		}
-		_, err = s.ApplyRefresh(routing.Refresh{EnrollmentID: enr["team-b"], Epoch: 0, Failure: routing.Terminal})
+		_, err = s.ApplyRefresh(routing.Refresh{EnrollmentID: enr["project-b"], Epoch: 0, Failure: routing.Terminal})
 		return err
 	})
 	m.queueRaw(
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/api", semconv.TermaToolCallEvent),
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-b"], "github.com/beta/repo", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/api", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-b"], "github.com/beta/repo", semconv.TermaToolCallEvent),
 	)
 	res4 := r.Flush(t.Context(), m.spool, cfg, true, 0)
 	if res4.Sent != 0 || res4.Discarded != 1 || res4.Blocked != 1 || res4.Held != 1 {
@@ -399,14 +399,14 @@ func TestRoutedRecheckNeverReroutes(t *testing.T) {
 	}
 
 	m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
-		pol := s.Teams[len(s.Teams)-1].Policy
+		pol := s.Projects[len(s.Projects)-1].Policy
 		pol.Revision = 2
 		pol.IncludePrompts, pol.IncludeToolContent = false, false
-		_, err := s.ApplyRefresh(routing.Refresh{EnrollmentID: enr["team-personal"], Epoch: 0, Policy: &pol})
+		_, err := s.ApplyRefresh(routing.Refresh{EnrollmentID: enr["project-personal"], Epoch: 0, Policy: &pol})
 		return err
 	})
-	toolResultEv := routedEvent(aliceLane, config.DefaultProfile, enr["team-personal"], "", semconv.TermaToolResultEvent)
-	toolEv := routedEvent(aliceLane, config.DefaultProfile, enr["team-personal"], "", semconv.TermaToolCallEvent)
+	toolResultEv := routedEvent(aliceLane, config.DefaultProfile, enr["project-personal"], "", semconv.TermaToolResultEvent)
+	toolEv := routedEvent(aliceLane, config.DefaultProfile, enr["project-personal"], "", semconv.TermaToolCallEvent)
 	toolEv.Attrs[semconv.GenAIToolCallArgumentsKey] = "secret-args"
 	toolEv.Attrs[semconv.UserEmailKey] = "alice@example.com"
 	m.queueRaw(toolResultEv, toolEv)
@@ -426,21 +426,21 @@ func TestRoutedAuthHeadersUserTokenVsServerKey(t *testing.T) {
 	t.Run("user token sends X-Mirador-Project and EnrolledUser", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-			orgTeam("org-a", "team-a", "github.com/acme/app"),
-			personalTeam(),
+		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+			orgProject("org-a", "project-a", "github.com/acme/app"),
+			personalProject(),
 		}, nil)
 		srv, sent := recordingIngest(t, http.StatusOK)
 		signIn := &fakeSignIn{account: aliceLane, token: "user-tok-1"}
 		r := m.router(signIn)
 		var userCalls []string
-		r.EnrolledUser = func(profile string, team routing.Team, _ string, account string) string {
-			userCalls = append(userCalls, profile+"/"+team.TeamID+"/"+account)
+		r.EnrolledUser = func(profile string, project routing.Project, _ string, account string) string {
+			userCalls = append(userCalls, profile+"/"+project.ProjectID+"/"+account)
 			return "user-alice"
 		}
 		m.queueRaw(
-			routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/app", semconv.TermaToolCallEvent),
-			routedEvent(aliceLane, config.DefaultProfile, enr["team-personal"], "", semconv.TermaToolCallEvent),
+			routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent),
+			routedEvent(aliceLane, config.DefaultProfile, enr["project-personal"], "", semconv.TermaToolCallEvent),
 		)
 
 		res := r.Flush(t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth}, true, 0)
@@ -462,14 +462,14 @@ func TestRoutedAuthHeadersUserTokenVsServerKey(t *testing.T) {
 			projects = append(projects, req.project)
 		}
 		slices.Sort(projects)
-		if !slices.Equal(projects, []string{"team-a", "team-personal"}) {
+		if !slices.Equal(projects, []string{"project-a", "project-personal"}) {
 			t.Fatalf("X-Mirador-Project headers = %v", projects)
 		}
 		if len(userCalls) != 2 {
 			t.Fatalf("EnrolledUser calls = %v", userCalls)
 		}
 
-		m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/app", semconv.TermaToolCallEvent))
+		m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent))
 		resOtherEnv := r.Flush(t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, AuthURL: "https://other-env.example"}, true, 0)
 		if resOtherEnv.Sent != 0 || resOtherEnv.Held != 1 || len(sent()) != 2 {
 			t.Fatalf("cross-env should hold without sending: res=%+v sent=%d", resOtherEnv, len(sent()))
@@ -479,23 +479,23 @@ func TestRoutedAuthHeadersUserTokenVsServerKey(t *testing.T) {
 	t.Run("server key sends keys.json key and NO X-Mirador-Project", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{
-			orgTeam("org-a", "team-srv", "github.com/acme/app"),
+		enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Project{
+			orgProject("org-a", "project-srv", "github.com/acme/app"),
 		}, nil)
 		keyHost, keySent := recordingIngest(t, http.StatusOK)
-		if err := keystore.Set(m.config, "team-srv", testKey, keystore.Hosts{OTLP: keyHost.URL}); err != nil {
+		if err := keystore.Set(m.config, "project-srv", testKey, keystore.Hosts{OTLP: keyHost.URL}); err != nil {
 			t.Fatal(err)
 		}
 		r := m.router(nil)
-		r.EnrolledUser = func(string, routing.Team, string, string) string {
+		r.EnrolledUser = func(string, routing.Project, string, string) string {
 			t.Error("server-key delivery must never ask for EnrolledUser")
 			return "should-not-appear"
 		}
-		m.queueRaw(routedEvent(sendas.NoPersonLane, config.DefaultProfile, enr["team-srv"], "github.com/acme/app", semconv.TermaToolCallEvent))
+		m.queueRaw(routedEvent(sendas.NoPersonLane, config.DefaultProfile, enr["project-srv"], "github.com/acme/app", semconv.TermaToolCallEvent))
 
 		res := r.Flush(t.Context(), m.spool, &config.Config{
 			OTLPURL: "http://127.0.0.1:1", ProfileName: config.DefaultProfile, AuthURL: routedAuth,
-			ServerKeySignIn: true, Team: "team-srv", ServerKeyAuthURL: routedAuth,
+			ServerKeySignIn: true, Project: "project-srv", ServerKeyAuthURL: routedAuth,
 		}, true, 0)
 		if res.Sent != 1 || res.Err != nil {
 			t.Fatalf("server-key Flush = %+v", res)
@@ -514,34 +514,34 @@ func TestRoutedAuthHeadersUserTokenVsServerKey(t *testing.T) {
 			t.Errorf("server-key delivery must not stamp terma.user.id: %s", reqs[0].body)
 		}
 
-		m.queueRaw(routedEvent(sendas.NoPersonLane, config.DefaultProfile, enr["team-srv"], "github.com/acme/app", semconv.TermaToolCallEvent))
+		m.queueRaw(routedEvent(sendas.NoPersonLane, config.DefaultProfile, enr["project-srv"], "github.com/acme/app", semconv.TermaToolCallEvent))
 		resWrongSrvAuth := r.Flush(t.Context(), m.spool, &config.Config{
 			OTLPURL: keyHost.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth,
-			ServerKeySignIn: true, Team: "team-srv", ServerKeyAuthURL: "https://other-env.example",
+			ServerKeySignIn: true, Project: "project-srv", ServerKeyAuthURL: "https://other-env.example",
 		}, true, 0)
 		if resWrongSrvAuth.Sent != 0 || resWrongSrvAuth.Held != 1 || len(keySent()) != 1 {
 			t.Fatalf("mismatched ServerKeyAuthURL should hold: res=%+v sent=%d", resWrongSrvAuth, len(keySent()))
 		}
 		resWrongEnv := r.Flush(t.Context(), m.spool, &config.Config{
 			OTLPURL: keyHost.URL, ProfileName: config.DefaultProfile, AuthURL: "https://other-env.example",
-			ServerKeySignIn: true, Team: "team-srv", ServerKeyAuthURL: "https://other-env.example",
+			ServerKeySignIn: true, Project: "project-srv", ServerKeyAuthURL: "https://other-env.example",
 		}, true, 0)
 		if resWrongEnv.Sent != 0 || resWrongEnv.Held != 1 || len(keySent()) != 1 {
-			t.Fatalf("mismatched team.AuthURL should hold: res=%+v sent=%d", resWrongEnv, len(keySent()))
+			t.Fatalf("mismatched project.AuthURL should hold: res=%+v sent=%d", resWrongEnv, len(keySent()))
 		}
-		resWrongTeam := r.Flush(t.Context(), m.spool, &config.Config{
+		resWrongProject := r.Flush(t.Context(), m.spool, &config.Config{
 			OTLPURL: keyHost.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth,
-			ServerKeySignIn: true, Team: "team-other", ServerKeyAuthURL: routedAuth,
+			ServerKeySignIn: true, Project: "project-other", ServerKeyAuthURL: routedAuth,
 		}, true, 0)
-		if resWrongTeam.Sent != 0 || resWrongTeam.Held != 1 || len(keySent()) != 1 {
-			t.Fatalf("changed server-key cfg.Team should hold: res=%+v sent=%d", resWrongTeam, len(keySent()))
+		if resWrongProject.Sent != 0 || resWrongProject.Held != 1 || len(keySent()) != 1 {
+			t.Fatalf("changed server-key cfg.Project should hold: res=%+v sent=%d", resWrongProject, len(keySent()))
 		}
-		resEmptyTeam := r.Flush(t.Context(), m.spool, &config.Config{
+		resEmptyProject := r.Flush(t.Context(), m.spool, &config.Config{
 			OTLPURL: keyHost.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth,
 			ServerKeySignIn: true, ServerKeyAuthURL: routedAuth,
 		}, true, 0)
-		if resEmptyTeam.Sent != 0 || resEmptyTeam.Held != 1 || len(keySent()) != 1 {
-			t.Fatalf("empty server-key cfg.Team should hold: res=%+v sent=%d", resEmptyTeam, len(keySent()))
+		if resEmptyProject.Sent != 0 || resEmptyProject.Held != 1 || len(keySent()) != 1 {
+			t.Fatalf("empty server-key cfg.Project should hold: res=%+v sent=%d", resEmptyProject, len(keySent()))
 		}
 	})
 }
@@ -549,19 +549,19 @@ func TestRoutedAuthHeadersUserTokenVsServerKey(t *testing.T) {
 func TestRoutedIngest403OrgNotAccessibleBacksOffOnlyFailingEnrollment(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
-	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-		orgTeam("org-a", "team-a", "github.com/acme/app"),
-		orgTeam("org-b", "team-b", "github.com/beta/app"),
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+		orgProject("org-a", "project-a", "github.com/acme/app"),
+		orgProject("org-b", "project-b", "github.com/beta/app"),
 	}, nil)
 
 	var mu sync.Mutex
 	hits := map[string]int{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		team := r.Header.Get(sendas.ProjectHeader)
+		project := r.Header.Get(sendas.ProjectHeader)
 		mu.Lock()
-		hits[team]++
+		hits[project]++
 		mu.Unlock()
-		if team == "team-a" {
+		if project == "project-a" {
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = io.WriteString(w, `{"code":7,"message":"no access","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"ORG_NOT_ACCESSIBLE"}]}`)
 			return
@@ -575,11 +575,11 @@ func TestRoutedIngest403OrgNotAccessibleBacksOffOnlyFailingEnrollment(t *testing
 	cfg := &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth}
 
 	m.queueRaw(
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/app", semconv.TermaToolCallEvent),
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-b"], "github.com/beta/app", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-b"], "github.com/beta/app", semconv.TermaToolCallEvent),
 	)
 	res1 := r.Flush(t.Context(), m.spool, cfg, false, 0)
-	if res1.Sent != 1 || res1.Failed != 1 || len(res1.Failures) != 1 || res1.Failures[0].ProjectID != "team-a" || res1.Failures[0].RetryAt.IsZero() {
+	if res1.Sent != 1 || res1.Failed != 1 || len(res1.Failures) != 1 || res1.Failures[0].ProjectID != "project-a" || res1.Failures[0].RetryAt.IsZero() {
 		t.Fatalf("pass 1 = %+v", res1)
 	}
 	if len(signIn.refused) != 0 || signIn.retired {
@@ -588,24 +588,24 @@ func TestRoutedIngest403OrgNotAccessibleBacksOffOnlyFailingEnrollment(t *testing
 	if !m.spool.NextAttempt().IsZero() {
 		t.Fatalf("per-enrollment 403 must not open spool-wide backoff: %s", m.spool.NextAttempt())
 	}
-	if windows := m.spool.RetryWindows(time.Now()); len(windows) != 1 || windows[retryDest(enr["team-a"])].IsZero() {
-		t.Fatalf("retry windows = %v, want only enrollment/%s", windows, enr["team-a"])
+	if windows := m.spool.RetryWindows(time.Now()); len(windows) != 1 || windows[retryDest(enr["project-a"])].IsZero() {
+		t.Fatalf("retry windows = %v, want only enrollment/%s", windows, enr["project-a"])
 	}
 
-	m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["team-b"], "github.com/beta/app", semconv.TermaToolCallEvent))
+	m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["project-b"], "github.com/beta/app", semconv.TermaToolCallEvent))
 	res2 := r.Flush(t.Context(), m.spool, cfg, false, 0)
-	if res2.Sent != 1 || res2.Failed != 1 || res2.Err != nil || len(res2.Waiting) != 1 || res2.Waiting[0].ProjectID != "team-a" {
+	if res2.Sent != 1 || res2.Failed != 1 || res2.Err != nil || len(res2.Waiting) != 1 || res2.Waiting[0].ProjectID != "project-a" {
 		t.Fatalf("pass 2 = %+v", res2)
 	}
 	mu.Lock()
-	aHits, bHits := hits["team-a"], hits["team-b"]
+	aHits, bHits := hits["project-a"], hits["project-b"]
 	mu.Unlock()
 	if aHits != 1 || bHits != 2 {
-		t.Fatalf("hits = team-a:%d team-b:%d, want 1 and 2", aHits, bHits)
+		t.Fatalf("hits = project-a:%d project-b:%d, want 1 and 2", aHits, bHits)
 	}
 
 	m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
-		s.ApplyOrgAccessLost("org-a", routedAuth, map[string]int64{enr["team-a"]: 0}, time.Now())
+		s.ApplyOrgAccessLost("org-a", routedAuth, map[string]int64{enr["project-a"]: 0}, time.Now())
 		return nil
 	})
 	res3 := r.Flush(t.Context(), m.spool, cfg, false, 0)
@@ -629,14 +629,14 @@ func TestRouted401RotatesAndSignInRetiredRetires(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			m := newRoutedMachine(t)
-			enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{personalTeam()}, nil)
+			enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{personalProject()}, nil)
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, tc.body)
 			}))
 			t.Cleanup(srv.Close)
 			signIn := &fakeSignIn{account: aliceLane, token: "tok-1"}
-			m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["team-personal"], "", semconv.TermaToolCallEvent))
+			m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr["project-personal"], "", semconv.TermaToolCallEvent))
 			res := m.router(signIn).Flush(t.Context(), m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth}, true, 0)
 			if res.Sent != 0 || len(res.Failures) != 1 {
 				t.Fatalf("Flush = %+v", res)
@@ -654,25 +654,25 @@ func TestRoutedRevalidatesBeforePostWhenRoutingChangesMidPass(t *testing.T) {
 	t.Run("deselected mid-pass discards instead of posting", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-			orgTeam("org-a", "team-a", "github.com/acme/app"),
-			orgTeam("org-b", "team-b", "github.com/beta/app"),
+		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+			orgProject("org-a", "project-a", "github.com/acme/app"),
+			orgProject("org-b", "project-b", "github.com/beta/app"),
 		}, nil)
-		secondEnr := enr["team-b"]
-		firstTeam, secondTeam := "team-a", "team-b"
-		if enr["team-b"] < enr["team-a"] {
-			secondEnr = enr["team-a"]
-			firstTeam, secondTeam = secondTeam, firstTeam
+		secondEnr := enr["project-b"]
+		firstProject, secondProject := "project-a", "project-b"
+		if enr["project-b"] < enr["project-a"] {
+			secondEnr = enr["project-a"]
+			firstProject, secondProject = secondProject, firstProject
 		}
 
 		var mu sync.Mutex
 		var posted []string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			team := r.Header.Get(sendas.ProjectHeader)
+			project := r.Header.Get(sendas.ProjectHeader)
 			mu.Lock()
-			posted = append(posted, team)
+			posted = append(posted, project)
 			mu.Unlock()
-			if team == firstTeam {
+			if project == firstProject {
 				m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
 					if !s.Deselect(secondEnr) {
 						return errors.New("deselect failed")
@@ -685,8 +685,8 @@ func TestRoutedRevalidatesBeforePostWhenRoutingChangesMidPass(t *testing.T) {
 		t.Cleanup(srv.Close)
 
 		m.queueRaw(
-			routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/app", semconv.TermaToolCallEvent),
-			routedEvent(aliceLane, config.DefaultProfile, enr["team-b"], "github.com/beta/app", semconv.TermaToolCallEvent),
+			routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent),
+			routedEvent(aliceLane, config.DefaultProfile, enr["project-b"], "github.com/beta/app", semconv.TermaToolCallEvent),
 		)
 		r := m.router(&fakeSignIn{account: aliceLane, token: "tok"})
 		r.maxConcurrency = 1
@@ -698,41 +698,41 @@ func TestRoutedRevalidatesBeforePostWhenRoutingChangesMidPass(t *testing.T) {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if !slices.Equal(posted, []string{firstTeam}) {
-			t.Fatalf("posted = %v, want only [%s] (deselected %s must not POST)", posted, firstTeam, secondTeam)
+		if !slices.Equal(posted, []string{firstProject}) {
+			t.Fatalf("posted = %v, want only [%s] (deselected %s must not POST)", posted, firstProject, secondProject)
 		}
 	})
 
 	t.Run("content policy tightened mid-pass strips content before posting", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-			orgTeam("org-a", "team-a", "github.com/acme/app"),
-			orgTeam("org-b", "team-b", "github.com/beta/app"),
+		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+			orgProject("org-a", "project-a", "github.com/acme/app"),
+			orgProject("org-b", "project-b", "github.com/beta/app"),
 		}, nil)
-		firstEnr, secondEnr := enr["team-a"], enr["team-b"]
-		firstTeam, secondTeam := "team-a", "team-b"
+		firstEnr, secondEnr := enr["project-a"], enr["project-b"]
+		firstProject, secondProject := "project-a", "project-b"
 		secondRepo := "github.com/beta/app"
 		firstRepo := "github.com/acme/app"
 		if secondEnr < firstEnr {
 			firstEnr, secondEnr = secondEnr, firstEnr
-			firstTeam, secondTeam = secondTeam, firstTeam
+			firstProject, secondProject = secondProject, firstProject
 			firstRepo, secondRepo = secondRepo, firstRepo
 		}
 
 		var mu sync.Mutex
 		bodies := map[string]string{}
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			team := r.Header.Get(sendas.ProjectHeader)
+			project := r.Header.Get(sendas.ProjectHeader)
 			b, _ := io.ReadAll(r.Body)
 			mu.Lock()
-			bodies[team] = string(b)
+			bodies[project] = string(b)
 			mu.Unlock()
-			if team == firstTeam {
+			if project == firstProject {
 				m.updateState(config.DefaultProfile, aliceLane, func(s *routing.State) error {
-					t2, ok := s.Team(secondEnr)
+					t2, ok := s.Project(secondEnr)
 					if !ok {
-						return errors.New("missing second team")
+						return errors.New("missing second project")
 					}
 					pol := t2.Policy
 					pol.Revision++
@@ -760,8 +760,8 @@ func TestRoutedRevalidatesBeforePostWhenRoutingChangesMidPass(t *testing.T) {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if strings.Contains(bodies[secondTeam], "must-be-stripped-mid-pass") {
-			t.Fatalf("tightened tool content leaked in second parcel: %s", bodies[secondTeam])
+		if strings.Contains(bodies[secondProject], "must-be-stripped-mid-pass") {
+			t.Fatalf("tightened tool content leaked in second parcel: %s", bodies[secondProject])
 		}
 	})
 
@@ -770,10 +770,10 @@ func TestRoutedRevalidatesBeforePostWhenRoutingChangesMidPass(t *testing.T) {
 		m := newRoutedMachine(t)
 		var clockMu sync.Mutex
 		now := time.Now()
-		tm := orgTeam("org-a", "team-a", "github.com/acme/app")
+		tm := orgProject("org-a", "project-a", "github.com/acme/app")
 		tm.Policy.FetchedAt = now.Add(-config.MaxPolicyAge + 5*time.Second)
-		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{tm}, nil)
-		ev := routedEvent(aliceLane, config.DefaultProfile, enr["team-a"], "github.com/acme/app", semconv.TermaToolCallEvent)
+		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{tm}, nil)
+		ev := routedEvent(aliceLane, config.DefaultProfile, enr["project-a"], "github.com/acme/app", semconv.TermaToolCallEvent)
 		ev.Time = now
 		m.queueRaw(ev)
 
@@ -819,12 +819,12 @@ func (h *hookSignIn) Retired(token string)                      { h.inner.Retire
 func TestRoutedSlowEnrollmentsDoNotStarveHealthySibling(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
-	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-		orgTeam("org-a", "team-slow", "github.com/acme/slow"),
-		orgTeam("org-b", "team-fast-1", "github.com/acme/fast1"),
-		orgTeam("org-c", "team-fast-2", "github.com/acme/fast2"),
-		orgTeam("org-d", "team-fast-3", "github.com/acme/fast3"),
-		orgTeam("org-e", "team-fast-4", "github.com/acme/fast4"),
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+		orgProject("org-a", "project-slow", "github.com/acme/slow"),
+		orgProject("org-b", "project-fast-1", "github.com/acme/fast1"),
+		orgProject("org-c", "project-fast-2", "github.com/acme/fast2"),
+		orgProject("org-d", "project-fast-3", "github.com/acme/fast3"),
+		orgProject("org-e", "project-fast-4", "github.com/acme/fast4"),
 	}, nil)
 
 	var mu sync.Mutex
@@ -845,8 +845,8 @@ func TestRoutedSlowEnrollmentsDoNotStarveHealthySibling(t *testing.T) {
 			mu.Unlock()
 		}()
 
-		team := r.Header.Get(sendas.ProjectHeader)
-		if team != "team-slow" {
+		project := r.Header.Get(sendas.ProjectHeader)
+		if project != "project-slow" {
 			mu.Lock()
 			fastHits++
 			done := fastHits == 4
@@ -870,11 +870,11 @@ func TestRoutedSlowEnrollmentsDoNotStarveHealthySibling(t *testing.T) {
 	})
 
 	m.queueRaw(
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-slow"], "github.com/acme/slow", semconv.TermaToolCallEvent),
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-fast-1"], "github.com/acme/fast1", semconv.TermaToolCallEvent),
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-fast-2"], "github.com/acme/fast2", semconv.TermaToolCallEvent),
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-fast-3"], "github.com/acme/fast3", semconv.TermaToolCallEvent),
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-fast-4"], "github.com/acme/fast4", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-slow"], "github.com/acme/slow", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-fast-1"], "github.com/acme/fast1", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-fast-2"], "github.com/acme/fast2", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-fast-3"], "github.com/acme/fast3", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-fast-4"], "github.com/acme/fast4", semconv.TermaToolCallEvent),
 	)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -896,7 +896,7 @@ func TestRoutedSlowEnrollmentsDoNotStarveHealthySibling(t *testing.T) {
 func TestRoutedCountLostFailureRetainsDestinationLessEvents(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
-	m.createState(config.DefaultProfile, aliceLane, []routing.Team{personalTeam()}, nil)
+	m.createState(config.DefaultProfile, aliceLane, []routing.Project{personalProject()}, nil)
 
 	if err := os.WriteFile(filepath.Join(m.state, spool.Dir, "losses"), []byte("blocker"), 0o600); err != nil {
 		t.Fatal(err)
@@ -926,20 +926,20 @@ func TestRoutedCrossProfileUsesEventProfileEndpoint(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	enrDefault := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-		orgTeam("org-a", "team-default", "github.com/acme/default"),
+	enrDefault := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+		orgProject("org-a", "project-default", "github.com/acme/default"),
 	}, nil)
-	enrWork := m.createState("work", aliceLane, []routing.Team{
-		orgTeam("org-b", "team-work", "github.com/acme/work"),
+	enrWork := m.createState("work", aliceLane, []routing.Project{
+		orgProject("org-b", "project-work", "github.com/acme/work"),
 	}, nil)
-	enrMissing := m.createState("deleted", aliceLane, []routing.Team{
-		orgTeam("org-c", "team-deleted", "github.com/acme/deleted"),
+	enrMissing := m.createState("deleted", aliceLane, []routing.Project{
+		orgProject("org-c", "project-deleted", "github.com/acme/deleted"),
 	}, nil)
 
 	m.queueRaw(
-		routedEvent(aliceLane, config.DefaultProfile, enrDefault["team-default"], "github.com/acme/default", semconv.TermaToolCallEvent),
-		routedEvent(aliceLane, "work", enrWork["team-work"], "github.com/acme/work", semconv.TermaToolCallEvent),
-		routedEvent(aliceLane, "deleted", enrMissing["team-deleted"], "github.com/acme/deleted", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enrDefault["project-default"], "github.com/acme/default", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, "work", enrWork["project-work"], "github.com/acme/work", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, "deleted", enrMissing["project-deleted"], "github.com/acme/deleted", semconv.TermaToolCallEvent),
 	)
 
 	cfg := &config.Config{OTLPURL: defaultSrv.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth}
@@ -947,14 +947,14 @@ func TestRoutedCrossProfileUsesEventProfileEndpoint(t *testing.T) {
 	if res.Sent != 2 || res.Held != 1 || res.Err != nil {
 		t.Fatalf("cross-profile Flush = %+v, want Sent=2 Held=1", res)
 	}
-	if len(defaultSent()) != 1 || defaultSent()[0].project != "team-default" {
-		t.Fatalf("default endpoint received %+v, want only team-default", defaultSent())
+	if len(defaultSent()) != 1 || defaultSent()[0].project != "project-default" {
+		t.Fatalf("default endpoint received %+v, want only project-default", defaultSent())
 	}
-	if len(workSent()) != 1 || workSent()[0].project != "team-work" {
-		t.Fatalf("work endpoint received %+v, want only team-work", workSent())
+	if len(workSent()) != 1 || workSent()[0].project != "project-work" {
+		t.Fatalf("work endpoint received %+v, want only project-work", workSent())
 	}
 
-	m.queueRaw(routedEvent(aliceLane, "work", enrWork["team-work"], "github.com/acme/work", semconv.TermaToolCallEvent))
+	m.queueRaw(routedEvent(aliceLane, "work", enrWork["project-work"], "github.com/acme/work", semconv.TermaToolCallEvent))
 	rPinned := m.router(&fakeSignIn{account: aliceLane, token: "tok"})
 	rPinned.OTLPPinned = true
 	resPinned := rPinned.Flush(t.Context(), m.spool, &config.Config{
@@ -969,9 +969,9 @@ func TestPreActivationFailsClosedOnProfileOnlyRoutedEvent(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
 	ev := routedEvent(aliceLane, config.DefaultProfile, "", "github.com/acme/app", semconv.TermaToolCallEvent)
-	ev.Attrs[hookrun.AttrProjectID] = "legacy-team"
+	ev.Attrs[hookrun.AttrProjectID] = "legacy-project"
 	enrolled := routedEvent(aliceLane, config.DefaultProfile, "enr-missing", "github.com/acme/app", semconv.TermaToolCallEvent)
-	enrolled.Attrs[hookrun.AttrProjectID] = "legacy-team"
+	enrolled.Attrs[hookrun.AttrProjectID] = "legacy-project"
 	m.queueRaw(ev, enrolled)
 
 	srv, sent := recordingIngest(t, http.StatusOK)
@@ -987,8 +987,8 @@ func TestPreActivationFailsClosedOnProfileOnlyRoutedEvent(t *testing.T) {
 func TestRoutedNoDestinationLossIsIdempotentOnCanceledFlush(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
-	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-		orgTeam("org-a", "team-slow", "github.com/acme/app"),
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+		orgProject("org-a", "project-slow", "github.com/acme/app"),
 	}, nil)
 
 	release := make(chan struct{})
@@ -1017,7 +1017,7 @@ func TestRoutedNoDestinationLossIsIdempotentOnCanceledFlush(t *testing.T) {
 
 	evA := routedEvent(aliceLane, config.DefaultProfile, "", "github.com/acme/app", semconv.TermaToolCallEvent)
 	m.queueRaw(
-		routedEvent(aliceLane, config.DefaultProfile, enr["team-slow"], "github.com/acme/app", semconv.TermaToolCallEvent),
+		routedEvent(aliceLane, config.DefaultProfile, enr["project-slow"], "github.com/acme/app", semconv.TermaToolCallEvent),
 		evA,
 	)
 
@@ -1108,20 +1108,20 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 	t.Run("full-slot saturation under sub-second deadline progresses queued healthy parcel", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		teams := []routing.Team{
-			orgTeam("org-1", "team-1", "github.com/acme/r1"),
-			orgTeam("org-2", "team-2", "github.com/acme/r2"),
-			orgTeam("org-3", "team-3", "github.com/acme/r3"),
-			orgTeam("org-4", "team-4", "github.com/acme/r4"),
-			orgTeam("org-5", "team-5", "github.com/acme/r5"),
+		projects := []routing.Project{
+			orgProject("org-1", "project-1", "github.com/acme/r1"),
+			orgProject("org-2", "project-2", "github.com/acme/r2"),
+			orgProject("org-3", "project-3", "github.com/acme/r3"),
+			orgProject("org-4", "project-4", "github.com/acme/r4"),
+			orgProject("org-5", "project-5", "github.com/acme/r5"),
 		}
-		enr := m.createState(config.DefaultProfile, aliceLane, teams, nil)
-		fastTeam := ""
+		enr := m.createState(config.DefaultProfile, aliceLane, projects, nil)
+		fastProject := ""
 		maxEnr := ""
-		for _, tm := range teams {
-			if enr[tm.TeamID] > maxEnr {
-				maxEnr = enr[tm.TeamID]
-				fastTeam = tm.TeamID
+		for _, tm := range projects {
+			if enr[tm.ProjectID] > maxEnr {
+				maxEnr = enr[tm.ProjectID]
+				fastProject = tm.ProjectID
 			}
 		}
 
@@ -1131,7 +1131,7 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 		release := make(chan struct{})
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.Copy(io.Discard, r.Body)
-			if r.Header.Get(sendas.ProjectHeader) == fastTeam {
+			if r.Header.Get(sendas.ProjectHeader) == fastProject {
 				w.WriteHeader(http.StatusOK)
 				return
 			}
@@ -1163,8 +1163,8 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 			srv.Close()
 		})
 
-		for i, tm := range teams {
-			m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr[tm.TeamID], fmt.Sprintf("github.com/acme/r%d", i+1), semconv.TermaToolCallEvent))
+		for i, tm := range projects {
+			m.queueRaw(routedEvent(aliceLane, config.DefaultProfile, enr[tm.ProjectID], fmt.Sprintf("github.com/acme/r%d", i+1), semconv.TermaToolCallEvent))
 		}
 
 		ctx, cancel := context.WithTimeout(t.Context(), 800*time.Millisecond)
@@ -1186,9 +1186,9 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 	t.Run("early 403 keeps retry backoff despite sibling context cancellation", func(t *testing.T) {
 		t.Parallel()
 		m := newRoutedMachine(t)
-		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{
-			orgTeam("org-403", "team-403", "github.com/acme/denied"),
-			orgTeam("org-stall", "team-stall", "github.com/acme/stall"),
+		enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{
+			orgProject("org-403", "project-403", "github.com/acme/denied"),
+			orgProject("org-stall", "project-stall", "github.com/acme/stall"),
 		}, nil)
 
 		got403 := make(chan struct{}, 1)
@@ -1196,7 +1196,7 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 		release := make(chan struct{})
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			_, _ = io.Copy(io.Discard, r.Body)
-			if r.Header.Get(sendas.ProjectHeader) == "team-403" {
+			if r.Header.Get(sendas.ProjectHeader) == "project-403" {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusForbidden)
 				_, _ = w.Write([]byte(`{"error":"ORG_NOT_ACCESSIBLE"}`))
@@ -1221,8 +1221,8 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 		})
 
 		m.queueRaw(
-			routedEvent(aliceLane, config.DefaultProfile, enr["team-403"], "github.com/acme/denied", semconv.TermaToolCallEvent),
-			routedEvent(aliceLane, config.DefaultProfile, enr["team-stall"], "github.com/acme/stall", semconv.TermaToolCallEvent),
+			routedEvent(aliceLane, config.DefaultProfile, enr["project-403"], "github.com/acme/denied", semconv.TermaToolCallEvent),
+			routedEvent(aliceLane, config.DefaultProfile, enr["project-stall"], "github.com/acme/stall", semconv.TermaToolCallEvent),
 		)
 
 		si := &fakeSignIn{account: aliceLane, token: "shared-tok"}
@@ -1237,7 +1237,7 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 		res := r.Flush(ctx, m.spool, &config.Config{OTLPURL: srv.URL, ProfileName: config.DefaultProfile, AuthURL: routedAuth}, true, 0)
 		var retry403 time.Time
 		for _, f := range res.Failures {
-			if f.ProjectID == "team-403" {
+			if f.ProjectID == "project-403" {
 				retry403 = f.RetryAt
 			}
 		}
@@ -1247,8 +1247,8 @@ func TestRoutedFullSlotSaturationAndEarly403Backoff(t *testing.T) {
 		if len(si.refused) != 0 || si.retired {
 			t.Fatalf("403 ORG_NOT_ACCESSIBLE must not call Refused/Retired: refused=%v retired=%v", si.refused, si.retired)
 		}
-		if m.spool.RetryAt(retryDest(enr["team-403"])).IsZero() {
-			t.Fatalf("team-403 retry window was not persisted in spool")
+		if m.spool.RetryAt(retryDest(enr["project-403"])).IsZero() {
+			t.Fatalf("project-403 retry window was not persisted in spool")
 		}
 	})
 }

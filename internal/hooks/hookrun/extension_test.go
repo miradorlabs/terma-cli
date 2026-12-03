@@ -20,9 +20,9 @@ func TestExtensionSubagentStartAndLegacyToolReach(t *testing.T) {
 	if err := os.WriteFile(fileB, []byte("package b\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{
-		makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true),
-		makeTeam("orgB", "team-b", []string{"github.com/orgB/beta"}, true),
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{
+		makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true),
+		makeProject("orgB", "project-b", []string{"github.com/orgB/beta"}, true),
 	})
 	env, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
 	ctx := context.Background()

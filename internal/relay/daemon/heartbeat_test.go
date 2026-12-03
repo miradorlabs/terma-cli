@@ -42,7 +42,7 @@ func TestRelayCheckIn(t *testing.T) {
 		says   string
 	}{
 		{200, `{}`, true, "reported to your organization"},
-		{502, `{"error":"no key for this team on this machine"}`, true, "once a repository is connected"},
+		{502, `{"error":"no key for this project on this machine"}`, true, "once a repository is connected"},
 		{502, `{"error":"invalid token"}`, false, "invalid token"},
 	} {
 		ln, err := net.Listen("tcp", addr)

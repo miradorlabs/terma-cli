@@ -31,9 +31,9 @@ func (r *Repo) parking() *session.Store {
 }
 
 const (
-	parkedEvents = "events-v2"
-	parkedPushes = "pushes-v2"
-	parkedLosses = "losses-v2"
+	parkedEvents = "events"
+	parkedPushes = "pushes"
+	parkedLosses = "losses"
 )
 
 func (e Env) park(r *Repo, name string, v any) bool {

@@ -291,9 +291,9 @@ func TestLoad_EndpointPrecedence(t *testing.T) {
 
 func TestProfileSelectOrganization(t *testing.T) {
 	t.Parallel()
-	p := &Profile{OrganizationID: "org-a", OrganizationName: "Acme", Team: "t1", TeamName: "Acme Web"}
+	p := &Profile{OrganizationID: "org-a", OrganizationName: "Acme", Project: "t1", ProjectName: "Acme Web"}
 	p.SelectOrganization("org-b", "")
-	if p.OrganizationID != "org-b" || p.OrganizationName != "" || p.Team != "" || p.TeamName != "" {
+	if p.OrganizationID != "org-b" || p.OrganizationName != "" || p.Project != "" || p.ProjectName != "" {
 		t.Fatalf("organization switch retained the previous name: %+v", p)
 	}
 	p.SelectOrganization("org-b", "Beta")

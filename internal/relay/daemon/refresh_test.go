@@ -52,14 +52,14 @@ type refresher struct {
 	done   chan struct{}
 }
 
-func startRefresher(t *testing.T, teams func() []string, fetched func(string) time.Time, refresh func(context.Context, string) error) *refresher {
+func startRefresher(t *testing.T, projects func() []string, fetched func(string) time.Time, refresh func(context.Context, string) error) *refresher {
 	t.Helper()
 	c := newClock()
 	r := &refresher{clock: c, calls: make(chan string, 16), done: make(chan struct{})}
-	r.PolicyRefresher = &PolicyRefresher{Interval: time.Minute, Discover: 5 * time.Second, Teams: teams, Fetched: fetched,
-		Refresh: func(ctx context.Context, team string) error {
-			r.calls <- team
-			return refresh(ctx, team)
+	r.PolicyRefresher = &PolicyRefresher{Interval: time.Minute, Discover: 5 * time.Second, Projects: projects, Fetched: fetched,
+		Refresh: func(ctx context.Context, project string) error {
+			r.calls <- project
+			return refresh(ctx, project)
 		},
 		Now: c.Now, After: c.After}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -77,17 +77,17 @@ func (r *refresher) fetched(t *testing.T, want ...string) {
 	t.Helper()
 	for range want {
 		select {
-		case team := <-r.calls:
-			if !contains(want, team) {
-				t.Fatalf("fetched %s, want %v", team, want)
+		case project := <-r.calls:
+			if !contains(want, project) {
+				t.Fatalf("fetched %s, want %v", project, want)
 			}
 		case <-time.After(5 * time.Second):
 			t.Fatalf("no fetch of %v", want)
 		}
 	}
 	select {
-	case team := <-r.calls:
-		t.Fatalf("fetched %s as well", team)
+	case project := <-r.calls:
+		t.Fatalf("fetched %s as well", project)
 	case <-time.After(20 * time.Millisecond):
 	}
 }
@@ -98,7 +98,7 @@ func contains(s []string, v string) bool {
 
 func none(string) time.Time { return time.Time{} }
 
-func TestRefresherFetchesEachTeamOncePerInterval(t *testing.T) {
+func TestRefresherFetchesEachProjectOncePerInterval(t *testing.T) {
 	t.Parallel()
 	r := startRefresher(t, func() []string { return []string{"a"} }, none, func(context.Context, string) error { return nil })
 	r.fetched(t, "a")
@@ -134,17 +134,17 @@ func TestRefresherThrottlesARefusedFetch(t *testing.T) {
 	r.fetched(t, "a")
 }
 
-func TestRefresherDiscoversATeamWhileAFetchHangs(t *testing.T) {
+func TestRefresherDiscoversAProjectWhileAFetchHangs(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
-	teams := []string{"a"}
+	projects := []string{"a"}
 	release := make(chan struct{})
 	r := startRefresher(t, func() []string {
 		mu.Lock()
 		defer mu.Unlock()
-		return append([]string(nil), teams...)
-	}, none, func(ctx context.Context, team string) error {
-		if team == "a" {
+		return append([]string(nil), projects...)
+	}, none, func(ctx context.Context, project string) error {
+		if project == "a" {
 			select {
 			case <-release:
 			case <-ctx.Done():
@@ -154,7 +154,7 @@ func TestRefresherDiscoversATeamWhileAFetchHangs(t *testing.T) {
 	})
 	r.fetched(t, "a")
 	mu.Lock()
-	teams = append(teams, "b")
+	projects = append(projects, "b")
 	mu.Unlock()
 	r.clock.step(t, time.Minute)
 	r.fetched(t, "b")

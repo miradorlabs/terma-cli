@@ -15,13 +15,13 @@ import (
 )
 
 const (
-	desktopTeam = "55555555-5555-4555-8555-555555555555"
-	anotherUser = "99999999-9999-4999-8999-999999999999"
+	desktopProject = "55555555-5555-4555-8555-555555555555"
+	anotherUser    = "99999999-9999-4999-8999-999999999999"
 )
 
 func TestDesktopGrant(t *testing.T) {
 	track(t)
-	sb := New(t, Isolated, WithProject(desktopTeam))
+	sb := New(t, Isolated, WithProject(desktopProject))
 	credsPath := filepath.Join(sb.TermaConfig, "user-credentials.json")
 	if err := os.Remove(credsPath); err != nil {
 		t.Fatal(err)
@@ -75,8 +75,8 @@ func TestDesktopGrant(t *testing.T) {
 	if len(beats) == 0 {
 		t.Fatal("setup's check-in reached no ingest")
 	}
-	if b := beats[0]; b.Authorization != personBearer() || b.Project != desktopTeam || b.Resource["terma.installation.id"] != accountInstallation {
-		t.Errorf("setup's check-in went with %q naming team %q, resource %v", b.Authorization, b.Project, b.Resource)
+	if b := beats[0]; b.Authorization != personBearer() || b.Project != desktopProject || b.Resource["terma.installation.id"] != accountInstallation {
+		t.Errorf("setup's check-in went with %q naming project %q, resource %v", b.Authorization, b.Project, b.Resource)
 	}
 	if _, ok := first["challenge"]; !ok || sb.account.delegations.Load() != 2 {
 		t.Fatalf("first line = %v after %d delegations", first, sb.account.delegations.Load())
@@ -116,12 +116,21 @@ func exitCode(err error) (int, bool) {
 }
 
 func (sb *Sandbox) desktopSetup(user string, grant func(request map[string]any) string) (map[string]any, string, error) {
+	sb.T.Helper()
+	first, rest, err := sb.grantSetup(user, accountOrg, grant, "--org", accountOrg, "--project", sb.ProjectID, "--harness", "claude")
+	if err == nil && sb.waitRelay(5*time.Second) {
+		sb.StopRelay()
+	}
+	return first, rest, err
+}
+
+func (sb *Sandbox) grantSetup(user, org string, grant func(request map[string]any) string, args ...string) (map[string]any, string, error) {
 	t := sb.T
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, sb.Terma, "setup", "-y", "--desktop-grant", "--org", accountOrg, "--project", sb.ProjectID,
-		"--harness", "claude", "--insecure-storage", "--relay-service", "off", "--relay-addr", sb.relayAddr)
+	cmd := exec.CommandContext(ctx, sb.Terma, append([]string{"setup", "-y", "--desktop-grant", "--insecure-storage",
+		"--relay-service", "off", "--relay-addr", sb.relayAddr}, args...)...)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = sb.Repo
 	cmd.Env = sb.termaEnv()
@@ -138,7 +147,7 @@ func (sb *Sandbox) desktopSetup(user string, grant func(request map[string]any) 
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.WriteString(stdin, `{"user_id":"`+user+`","org_id":"`+accountOrg+`"}`+"\n"); err != nil {
+	if _, err := io.WriteString(stdin, `{"user_id":"`+user+`","org_id":"`+org+`"}`+"\n"); err != nil {
 		t.Fatal(err)
 	}
 	lines := bufio.NewReader(stdout)
@@ -158,9 +167,6 @@ func (sb *Sandbox) desktopSetup(user string, grant func(request map[string]any) 
 	_ = stdin.Close()
 	rest, _ := io.ReadAll(lines)
 	err = cmd.Wait()
-	if err == nil && sb.waitRelay(5*time.Second) {
-		sb.StopRelay()
-	}
 	return first, string(rest) + stderr.String(), err
 }
 

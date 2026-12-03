@@ -8,15 +8,14 @@ import (
 )
 
 type Steps struct {
-	SignIn       func(ctx context.Context, cfg *config.Config) (*config.Config, error)
-	ChooseTeams  func(ctx context.Context) error
-	ChooseAgents func(ctx context.Context, cfg *config.Config) ([]string, error)
-	Recorded     func(names []string)
-	SetupTeams   func(ctx context.Context, cfg *config.Config) (config.Policy, error)
-	SpoolKey     func(ctx context.Context, cfg *config.Config)
-	ConnectRelay func(ctx context.Context, names []string) error
-	MachineHooks func(ctx context.Context, names []string) error
-	CheckIn      func(ctx context.Context)
+	SignIn        func(ctx context.Context, cfg *config.Config) (*config.Config, error)
+	ChooseAgents  func(ctx context.Context, cfg *config.Config) ([]string, error)
+	Recorded      func(names []string)
+	SetupProjects func(ctx context.Context, cfg *config.Config) (config.Policy, error)
+	SpoolKey      func(ctx context.Context, cfg *config.Config)
+	ConnectRelay  func(ctx context.Context, names []string) error
+	MachineHooks  func(ctx context.Context, names []string) error
+	CheckIn       func(ctx context.Context)
 }
 
 type Result struct {
@@ -25,17 +24,12 @@ type Result struct {
 }
 
 func Run(ctx context.Context, cfg *config.Config, s Steps) (Result, error) {
-	if s.SignIn == nil || s.ChooseAgents == nil || s.SetupTeams == nil {
+	if s.SignIn == nil || s.ChooseAgents == nil || s.SetupProjects == nil {
 		return Result{}, errors.New("setup: sign-in, the agent choice and project setup are required")
 	}
 	cfg, err := s.SignIn(ctx, cfg)
 	if err != nil {
 		return Result{}, err
-	}
-	if s.ChooseTeams != nil {
-		if err := s.ChooseTeams(ctx); err != nil {
-			return Result{}, err
-		}
 	}
 	names, err := s.ChooseAgents(ctx, cfg)
 	if err != nil {
@@ -46,7 +40,7 @@ func Run(ctx context.Context, cfg *config.Config, s Steps) (Result, error) {
 	}
 	call(s.Recorded, names)
 
-	pol, err := s.SetupTeams(ctx, cfg)
+	pol, err := s.SetupProjects(ctx, cfg)
 	if err != nil {
 		return Result{}, err
 	}

@@ -24,7 +24,7 @@ func newFundingEnv(t *testing.T) hookrun.Env {
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
 	root, stateDir, sp := hookruntest.Project(t)
-	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root), Team: hookruntest.Team}
+	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID}
 }
 
 func hookPayload(env hookrun.Env, event string) string {

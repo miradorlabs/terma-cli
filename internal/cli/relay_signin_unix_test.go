@@ -67,7 +67,7 @@ func TestARetiredHeartbeatStopsLaterBeatsWhenTheStoreFails(t *testing.T) {
 	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 		t.Fatal(err)
 	}
-	selectPolicy(t, config.Policy{Mode: config.ModeRepo, TeamID: "team", Revision: 1, FetchedAt: time.Now()})
+	selectPolicy(t, config.Policy{Mode: config.ModeRepo, ProjectID: "project", Revision: 1, FetchedAt: time.Now()})
 	opts := testHeartbeatOpts(t)
 	if err := os.Chmod(testApp.dir, 0o500); err != nil {
 		t.Fatal(err)

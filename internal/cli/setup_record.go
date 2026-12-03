@@ -8,9 +8,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-func committedPrimary(st routing.State, fallback routing.Team) routing.Team {
-	for _, t := range st.Teams {
-		if t.TeamID == fallback.TeamID {
+func committedPrimary(st routing.State, fallback routing.Project) routing.Project {
+	for _, t := range st.Projects {
+		if t.ProjectID == fallback.ProjectID {
 			return t
 		}
 	}
@@ -18,18 +18,18 @@ func committedPrimary(st routing.State, fallback routing.Team) routing.Team {
 }
 
 func (app *App) persistCommittedPolicies(st routing.State) error {
-	for _, t := range st.Teams {
+	for _, t := range st.Projects {
 		if t.Policy.FetchedAt.IsZero() {
 			continue
 		}
-		if err := routing.StoreTeamPolicy(app.stateDir, t); err != nil {
+		if err := routing.StoreProjectPolicy(app.stateDir, t); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (app *App) recordSetupTeam(cfg *config.Config, account, orgID, orgName, teamID, teamName string) error {
+func (app *App) recordSetupProject(cfg *config.Config, account, orgID, orgName, projectID, projectName string) error {
 	var rejected error
 	err := config.UpdateProfile(app.dir, cfg.ProfileName, func(p *config.Profile) {
 		if account != sendas.NoPersonLane && p.Account != account {
@@ -45,12 +45,12 @@ func (app *App) recordSetupTeam(cfg *config.Config, account, orgID, orgName, tea
 				p.OrganizationName = orgName
 			}
 		}
-		if p.Team != teamID {
-			p.TeamName = ""
+		if p.Project != projectID {
+			p.ProjectName = ""
 		}
-		p.Team = teamID
-		if teamName != "" && teamName != teamID {
-			p.TeamName = teamName
+		p.Project = projectID
+		if projectName != "" && projectName != projectID {
+			p.ProjectName = projectName
 		}
 	})
 	if err != nil {

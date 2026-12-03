@@ -26,21 +26,21 @@ import (
 func (app *App) relayDeps() daemon.Deps {
 	pols := app.policies()
 	return daemon.Deps{
-		Version:       app.version,
-		Correlators:   app.agents.With[shape.Correlator](),
-		Capturers:     app.agents.With[shape.Capturer](),
-		AgentName:     app.agents.NameForTool,
-		RelayTargets:  app.agents.RelayTargets,
-		Endpoint:      app.delivery().Endpoint,
-		User:          app.relayUser,
-		HookPolicy:    app.hookPolicy,
-		LoadConfig:    app.loadConfig,
-		RefreshPolicy: pols.Refresh,
-		RefreshTeam:   pols.RefreshTeam,
-		TeamUser:      app.selectedTeamUser,
-		ActiveProfile: app.activeProfileName,
-		LoadProfile:   app.loadProfileConfig,
-		Bind:          app.bindRelay,
+		Version:        app.version,
+		Correlators:    app.agents.With[shape.Correlator](),
+		Capturers:      app.agents.With[shape.Capturer](),
+		AgentName:      app.agents.NameForTool,
+		RelayTargets:   app.agents.RelayTargets,
+		Endpoint:       app.delivery().Endpoint,
+		User:           app.relayUser,
+		HookPolicy:     app.hookPolicy,
+		LoadConfig:     app.loadConfig,
+		RefreshPolicy:  pols.Refresh,
+		RefreshProject: pols.RefreshProject,
+		ProjectUser:    app.selectedProjectUser,
+		ActiveProfile:  app.activeProfileName,
+		LoadProfile:    app.loadProfileConfig,
+		Bind:           app.bindRelay,
 	}
 }
 
@@ -75,7 +75,7 @@ func (app *App) relayHeartbeatSend(ctx context.Context, src *signInSource, beat 
 	if loadErr != nil {
 		return loadErr
 	}
-	return app.teamHeartbeatSend(ctx, src, cfg, lane, beat)
+	return app.projectHeartbeatSend(ctx, src, cfg, lane, beat)
 }
 
 func (app *App) relayUser(relay *config.Config, projectID, endpoint string) string {
@@ -83,11 +83,11 @@ func (app *App) relayUser(relay *config.Config, projectID, endpoint string) stri
 	if err != nil {
 		return ""
 	}
-	return app.teamUser(cfg, projectID, endpoint)
+	return app.projectUser(cfg, projectID, endpoint)
 }
 
-func (app *App) teamUser(cfg *config.Config, projectID, endpoint string) string {
-	if projectID != cfg.Policy.Team() || !cfg.Policy.Validated() || !sameHost(endpoint, cfg.OTLPURL) {
+func (app *App) projectUser(cfg *config.Config, projectID, endpoint string) string {
+	if projectID != cfg.Policy.Project() || !cfg.Policy.Validated() || !sameHost(endpoint, cfg.OTLPURL) {
 		return ""
 	}
 	if h, ok := keystore.HostsFor(app.dir, projectID); ok && h.API != "" && !sameHost(h.API, cfg.APIURL) {
@@ -97,7 +97,7 @@ func (app *App) teamUser(cfg *config.Config, projectID, endpoint string) string 
 }
 
 func (app *App) accountUser(cfg *config.Config, projectID, endpoint, account string) string {
-	user := app.teamUser(cfg, projectID, endpoint)
+	user := app.projectUser(cfg, projectID, endpoint)
 	if auth.AccountKey(cfg.AuthURL, user) != account {
 		return ""
 	}
@@ -124,7 +124,7 @@ type heartbeatError struct {
 
 func (e *heartbeatError) Error() string { return fmt.Sprintf("the ingest answered HTTP %d", e.status) }
 
-func sendHeartbeat(ctx context.Context, endpoint, bearer, team string, beat *logspb.LogsData) error {
+func sendHeartbeat(ctx context.Context, endpoint, bearer, project string, beat *logspb.LogsData) error {
 	body, err := proto.Marshal(beat)
 	if err != nil {
 		return err
@@ -135,8 +135,8 @@ func sendHeartbeat(ctx context.Context, endpoint, bearer, team string, beat *log
 	}
 	req.Header.Set("Content-Type", "application/x-protobuf")
 	req.Header.Set("Authorization", "Bearer "+bearer)
-	if team != "" {
-		req.Header.Set(relay.ProjectHeader, team)
+	if project != "" {
+		req.Header.Set(relay.ProjectHeader, project)
 	}
 	resp, err := heartbeatClient.Do(req)
 	if err != nil {

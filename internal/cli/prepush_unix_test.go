@@ -36,7 +36,7 @@ func TestARealPushIsReportedByTheInstalledHook(t *testing.T) {
 	gitOut(t, root, "remote", "add", "backup", remote)
 	gitOut(t, root, "commit", "-q", "--allow-empty", "-m", "init")
 	gitOut(t, root, "push", "-q", "backup", "main")
-	admitHere(t, root, "team")
+	admitHere(t, root, "project")
 	signInHereAs(t, "u-push")
 	hookruntest.RelayOn(t, stateDir)
 	if _, err := repohooks.Install(stateDir, bin, filepath.Join(root, ".git")); err != nil {

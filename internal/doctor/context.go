@@ -24,7 +24,7 @@ func Context(env Env) []Section {
 	}
 	out := []Section{machine}
 	if env.Routing != nil {
-		out = append(out, env.Routing.teamSections(now)...)
+		out = append(out, env.Routing.projectSections(now)...)
 	}
 	return append(out, repositorySection(env, now))
 }
@@ -61,7 +61,7 @@ func RepositoryVerdict(env Env, now time.Time) Check {
 	if env.RepoErr == nil && pol.Global() {
 		return unlessCaptureOff(pol, Check{Status: Pass, Detail: "every session, in global mode: " + GlobalDestination(env.Config)})
 	}
-	return unlessCaptureOff(pol, RepositoryCheck(pol, TeamLabel(env.Config), env.GitDir, env.RepoErr))
+	return unlessCaptureOff(pol, RepositoryCheck(pol, ProjectLabel(env.Config), env.GitDir, env.RepoErr))
 }
 
-func InContext(c Check) bool { return c.Key == KeyTeams || c.Key == KeyProject }
+func InContext(c Check) bool { return c.Key == KeyProjects || c.Key == KeyProject }

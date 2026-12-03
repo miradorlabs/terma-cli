@@ -19,6 +19,9 @@ hook wiring, connected agents, the event spool, and remaining setup steps.
 Nothing is written and nothing is sent — run
 ` + "`terma doctor`" + ` for the end-to-end verification.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !app.stateReady() {
+				return errTornDown
+			}
 			out := style.Highlight(cmd.OutOrStdout())
 			env := app.doctorEnv(cmd.Context())
 			if env.ConfigErr != nil {

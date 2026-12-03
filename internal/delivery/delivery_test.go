@@ -116,10 +116,10 @@ func TestQueuedEventsMeetTodaysPolicy(t *testing.T) {
 func TestAProjectWithoutAPolicyOrAKeyKeepsItsEvents(t *testing.T) {
 	t.Parallel()
 	m := newRoutedMachine(t)
-	expired := orgTeam("org-a", "expired", listed...)
+	expired := orgProject("org-a", "expired", listed...)
 	expired.Policy.FetchedAt = time.Now().Add(-config.MaxPolicyAge - time.Minute)
-	keyless := orgTeam("org-b", "keyless", "github.com/acme/other")
-	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{expired, keyless}, nil)
+	keyless := orgProject("org-b", "keyless", "github.com/acme/other")
+	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Project{expired, keyless}, nil)
 	m.spool.BindNoPerson()
 	for _, ev := range []spool.Event{
 		{Repository: app, Name: semconv.TermaSessionStartEvent, Profile: config.DefaultProfile, Enrollment: enr["expired"]},
@@ -149,9 +149,9 @@ func TestContentSpooledUnderAnOlderPolicyLeavesWithoutIt(t *testing.T) {
 	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
-	tm := orgTeam("org-a", "p1", listed...)
+	tm := orgProject("org-a", "p1", listed...)
 	tm.Policy.IncludePrompts, tm.Policy.IncludeToolContent = false, false
-	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{tm}, nil)
+	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Project{tm}, nil)
 	m.spool.BindNoPerson()
 	for _, e := range []spool.Event{
 		{Repository: app, Name: semconv.TermaSessionQuotaEvent, SessionID: "s1", Profile: config.DefaultProfile, Enrollment: enr["p1"], Attrs: map[string]any{hookrun.AttrProjectID: "p1", semconv.TermaTurnIDKey: "turn-1", semconv.UserEmailKey: "private@example.com"}},
@@ -164,7 +164,7 @@ func TestContentSpooledUnderAnOlderPolicyLeavesWithoutIt(t *testing.T) {
 	}
 	r := m.router(nil)
 	r.OTLPPinned = true
-	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Team: "p1"}, true, 0)
+	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Project: "p1"}, true, 0)
 	if res.Sent != 3 || res.Err != nil {
 		t.Fatalf("Flush = %+v", res)
 	}
@@ -251,7 +251,7 @@ func TestOutgoingSendsTheCheckoutIDUnderEveryPolicy(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
-	env := hookrun.Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: root, Spool: sp, Team: hookruntest.Team, Policy: hookruntest.Admitting(root)}
+	env := hookrun.Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: root, Spool: sp, Project: hookruntest.ProjectID, Policy: hookruntest.Admitting(root)}
 	r, err := env.Repo(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -268,7 +268,7 @@ func TestOutgoingSendsTheCheckoutIDUnderEveryPolicy(t *testing.T) {
 		{Mode: config.ModeRepo, Repositories: repos, IncludeToolContent: true},
 		{Mode: config.ModeRepo, Repositories: repos, IncludePrompts: true, IncludeToolContent: true},
 	} {
-		out, ok := (Router{ConfigDir: t.TempDir()}).Outgoing(pol, hookruntest.Team, touched[0])
+		out, ok := (Router{ConfigDir: t.TempDir()}).Outgoing(pol, hookruntest.ProjectID, touched[0])
 		if !ok || out.Attrs[semconv.TermaCheckoutIDKey] != hookruntest.CheckoutID(root) {
 			t.Errorf("prompts %v, tool content %v: files touched = %+v, %v", pol.IncludePrompts, pol.IncludeToolContent, out.Attrs, ok)
 		}
@@ -331,7 +331,7 @@ func TestALockedKeychainKeepsEventsQueued(t *testing.T) {
 	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
-	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{orgTeam("org-a", "p1", listed...)}, nil)
+	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Project{orgProject("org-a", "p1", listed...)}, nil)
 	secret.FailForTest(t, m.config)
 	m.spool.BindNoPerson()
 	if err := m.spool.Append(spool.Event{Repository: app, Name: semconv.TermaToolCallEvent, SessionID: "s1", Profile: config.DefaultProfile, Enrollment: enr["p1"]}); err != nil {
@@ -339,7 +339,7 @@ func TestALockedKeychainKeepsEventsQueued(t *testing.T) {
 	}
 	r := m.router(nil)
 	r.OTLPPinned = true
-	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Team: "p1"}, true, 0)
+	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Project: "p1"}, true, 0)
 	if sent != 0 || res.Sent != 0 || !secret.IsUnavailable(res.Err) {
 		t.Fatalf("Flush = %+v, sent %d; want nothing sent and the keychain named", res, sent)
 	}
@@ -392,10 +392,10 @@ func TestHookEventsNameTheUser(t *testing.T) {
 	}))
 	defer srv.Close()
 	other := config.Repository{Origin: "github.com/acme/other"}
-	t1, t2 := orgTeam("org-a", "p1", listed...), orgTeam("org-b", "p2", other.Origin)
+	t1, t2 := orgProject("org-a", "p1", listed...), orgProject("org-b", "p2", other.Origin)
 	t1.Policy.IncludePrompts, t1.Policy.IncludeToolContent = false, false
 	t2.Policy.IncludePrompts, t2.Policy.IncludeToolContent = false, false
-	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Team{t1, t2}, nil)
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{t1, t2}, nil)
 	m.spool.Bind(aliceLane)
 	for _, ev := range []spool.Event{
 		{Repository: app, Name: semconv.TermaSessionQuotaEvent, SessionID: "s-p1", Profile: config.DefaultProfile, Enrollment: enr["p1"]},
@@ -409,9 +409,9 @@ func TestHookEventsNameTheUser(t *testing.T) {
 	r := m.router(&fakeSignIn{account: aliceLane, token: "token-a"})
 	r.OTLPPinned = true
 	r.maxConcurrency = 1
-	r.EnrolledUser = func(_ string, team routing.Team, endpoint, _ string) string {
-		asked = append(asked, team.TeamID+"@"+endpoint)
-		if team.TeamID == "p1" {
+	r.EnrolledUser = func(_ string, project routing.Project, endpoint, _ string) string {
+		asked = append(asked, project.ProjectID+"@"+endpoint)
+		if project.ProjectID == "p1" {
 			return "user-a"
 		}
 		return ""

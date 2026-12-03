@@ -120,14 +120,14 @@ func TestDispatchVerifyPromptFailsClosedWhenClaimLocked(t *testing.T) {
 	st := routing.State{
 		Account: "acct-test",
 		Profile: "default",
-		Teams: []routing.Team{
+		Projects: []routing.Project{
 			{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/api"}, OrganizationID: "org-a", TeamID: "team-a", FetchedAt: now},
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/api"}, OrganizationID: "org-a", ProjectID: "project-a", FetchedAt: now},
 			},
 			{
-				EnrollmentID: "enr-b", TeamID: "team-b", OrganizationID: "org-b",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/beta/core"}, OrganizationID: "org-b", TeamID: "team-b", FetchedAt: now},
+				EnrollmentID: "enr-b", ProjectID: "project-b", OrganizationID: "org-b",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/beta/core"}, OrganizationID: "org-b", ProjectID: "project-b", FetchedAt: now},
 			},
 		},
 	}

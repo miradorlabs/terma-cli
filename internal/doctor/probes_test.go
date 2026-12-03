@@ -44,7 +44,7 @@ func env(t *testing.T, p Probes) Env {
 }
 
 func fetched(p config.Policy) config.Policy {
-	p.TeamID, p.FetchedAt = "p1", time.Now()
+	p.ProjectID, p.FetchedAt = "p1", time.Now()
 	return p
 }
 
@@ -258,7 +258,7 @@ func TestDoctorChecksTheRepositoryList(t *testing.T) {
 	}
 }
 
-func TestTeamLabel(t *testing.T) {
+func TestProjectLabel(t *testing.T) {
 	t.Parallel()
 	const id, other = "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
 	for _, c := range []struct {
@@ -266,16 +266,16 @@ func TestTeamLabel(t *testing.T) {
 		cfg  config.Config
 		want string
 	}{
-		{"named", config.Config{Team: id, TeamName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `project "Acme Web" (aaaaaaaa) in Acme`},
-		{"off production", config.Config{Team: id, TeamName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `project "Acme Web" (aaaaaaaa) in org-1 (dev)`},
-		{"the name is another project's", config.Config{Team: other, TeamName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
+		{"named", config.Config{Project: id, ProjectName: "Acme Web", OrganizationName: "Acme", Environment: config.EnvProd}, `project "Acme Web" (aaaaaaaa) in Acme`},
+		{"off production", config.Config{Project: id, ProjectName: "Acme Web", OrganizationID: "org-1", Environment: "dev"}, `project "Acme Web" (aaaaaaaa) in org-1 (dev)`},
+		{"the name is another project's", config.Config{Project: other, ProjectName: "Acme API", OrganizationName: "Acme"}, "project " + id + " in Acme"},
 		{"no project", config.Config{}, "your project"},
 	} {
 		if c.name != "no project" {
-			c.cfg.Policy = config.Policy{TeamID: id}
+			c.cfg.Policy = config.Policy{ProjectID: id}
 		}
-		if got := TeamLabel(&c.cfg); got != c.want {
-			t.Errorf("%s: TeamLabel = %q, want %q", c.name, got, c.want)
+		if got := ProjectLabel(&c.cfg); got != c.want {
+			t.Errorf("%s: ProjectLabel = %q, want %q", c.name, got, c.want)
 		}
 	}
 }
@@ -312,7 +312,7 @@ func TestRepositoryCheckAdvisesOnAnSSHAlias(t *testing.T) {
 		}
 		c := RepositoryCheck(pol, "", gitDir, nil)
 		advised := strings.Contains(c.Fix, "git remote set-url origin 'git@<real host>:acme/one.git'") && strings.Contains(c.Fix, "core.sshCommand")
-		if c.Status != Warn || advised != alias || alias && strings.Contains(c.Fix, "ask a team admin") {
+		if c.Status != Warn || advised != alias || alias && strings.Contains(c.Fix, "ask a project admin") {
 			t.Errorf("%s: %+v", origin, c)
 		}
 	}
@@ -378,11 +378,11 @@ func TestDoctorRepositoryCheckUsesThePolicyHooksApply(t *testing.T) {
 		fix     string
 		passing bool
 	}{
-		{"validated, listed", config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/one"}, TeamID: "p1", FetchedAt: time.Now()}, "", true},
+		{"validated, listed", config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/one"}, ProjectID: "p1", FetchedAt: time.Now()}, "", true},
 		{"listed but never fetched", config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/one"}}, "terma setup", false},
 		{"global but never fetched", config.Policy{Mode: config.ModeGlobal}, "terma setup", false},
-		{"validated, no repositories", config.Policy{Mode: config.ModeRepo, Repositories: []string{" "}, TeamID: "p1", FetchedAt: time.Now()}, NoRepositoriesStep, false},
-		{"validated, no policy set", config.Policy{Mode: config.ModeRepo, Unset: true, TeamID: "p1", FetchedAt: time.Now()}, NoPolicyStep, false},
+		{"validated, no repositories", config.Policy{Mode: config.ModeRepo, Repositories: []string{" "}, ProjectID: "p1", FetchedAt: time.Now()}, NoRepositoriesStep, false},
+		{"validated, no policy set", config.Policy{Mode: config.ModeRepo, Unset: true, ProjectID: "p1", FetchedAt: time.Now()}, NoPolicyStep, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := env(t, Probes{Credential: signedIn, Spool: func() SpoolState { return SpoolState{} }})

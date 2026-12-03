@@ -36,7 +36,7 @@ func TestHookKillSwitch(t *testing.T) {
 	git("remote", "add", "origin", "git@github.com:acme/"+filepath.Base(root)+".git")
 	useConfigDir(t, t.TempDir())
 	t.Setenv("TERMA_HOOKS", "")
-	admitHere(t, root, "team")
+	admitHere(t, root, "project")
 	hookruntest.RelayOn(t, testApp.stateDir)
 
 	wd, err := os.Getwd()

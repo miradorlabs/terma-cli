@@ -20,13 +20,13 @@ import (
 
 const routedAccount = "1111111111111111"
 
-func routedTeam(t *testing.T, root, org, team string, prompts, tools bool) routing.State {
+func routedProject(t *testing.T, root, org, project string, prompts, tools bool) routing.State {
 	t.Helper()
 	repo := "github.com/acme/" + filepath.Base(root)
 	st, err := routing.Create(t.TempDir(), "default", routedAccount, func(s *routing.State) error {
-		if _, err := s.Select(routing.Team{OrganizationID: org, AuthURL: "https://api.example.com", TeamID: team, Policy: config.Policy{
+		if _, err := s.Select(routing.Project{OrganizationID: org, AuthURL: "https://api.example.com", ProjectID: project, Policy: config.Policy{
 			Mode: config.ModeRepo, Repositories: []string{repo}, IncludePrompts: prompts, IncludeToolContent: tools,
-			Revision: 1, FetchedAt: time.Now().UTC(), TeamID: team, OrganizationID: org, AuthURL: "https://api.example.com"}}); err != nil {
+			Revision: 1, FetchedAt: time.Now().UTC(), ProjectID: project, OrganizationID: org, AuthURL: "https://api.example.com"}}); err != nil {
 			return err
 		}
 		return nil
@@ -37,7 +37,7 @@ func routedTeam(t *testing.T, root, org, team string, prompts, tools bool) routi
 	return st
 }
 
-func TestAntigravityContentFollowsTheRoutedTeamsPolicyThroughDispatch(t *testing.T) {
+func TestAntigravityContentFollowsTheRoutedProjectsPolicyThroughDispatch(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		prompts, tools bool
@@ -50,8 +50,8 @@ func TestAntigravityContentFollowsTheRoutedTeamsPolicyThroughDispatch(t *testing
 		t.Run(tc.name, func(t *testing.T) {
 			g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 			hookruntest.RelayOn(t, g.stateDir)
-			st := routedTeam(t, g.root, "orgA", "team-a", tc.prompts, tc.tools)
-			enrollment := st.Teams[0].EnrollmentID
+			st := routedProject(t, g.root, "orgA", "project-a", tc.prompts, tc.tools)
+			enrollment := st.Projects[0].EnrollmentID
 			deps := dispatch.Deps{
 				StateDir: g.stateDir, Agents: agents.New(Agent{}),
 				Profile: func() dispatch.Profile {
@@ -85,7 +85,7 @@ func TestAntigravityContentFollowsTheRoutedTeamsPolicyThroughDispatch(t *testing
 			}
 			for _, c := range calls {
 				if c.Enrollment != enrollment || c.Profile != "default" || c.Account != routedAccount {
-					t.Errorf("tool call routed to %q/%q as %q, want the team's enrollment %q", c.Profile, c.Enrollment, c.Account, enrollment)
+					t.Errorf("tool call routed to %q/%q as %q, want the project's enrollment %q", c.Profile, c.Enrollment, c.Account, enrollment)
 				}
 				if _, args := c.Attrs[semconv.GenAIToolCallArgumentsKey]; args != tc.tools {
 					t.Errorf("arguments on %v: %v, want %v", c.Attrs[semconv.GenAIToolCallIDKey], args, tc.tools)
@@ -105,28 +105,27 @@ func TestAntigravityContentFollowsTheRoutedTeamsPolicyThroughDispatch(t *testing
 				t.Errorf("prompt sent %v, reply sent %v, want both %v", prompt, reply, tc.prompts)
 			}
 			if !tc.prompts && !tc.tools && (g.spoke(0) || g.spoke(2) || g.spoke(4) || g.spoke(6)) {
-				t.Errorf("content left with the team's content switched off")
+				t.Errorf("content left with the project's content switched off")
 			}
 		})
 	}
 }
 
-func TestAntigravityRoutedWorkspacesShareOnlyTheSameTeam(t *testing.T) {
+func TestAntigravityRoutedWorkspacesShareOnlyTheSameProject(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	other := hookruntest.InitRepo(t)
 	now := time.Now().UTC()
-	updated := map[string]time.Time{"team-a": now.Add(-time.Hour), "team-b": now}
-	pol := func(org, team string, repos ...string) config.Policy {
+	pol := func(org, project string, repos ...string) config.Policy {
 		return config.Policy{Mode: config.ModeRepo, Repositories: repos, IncludePrompts: true, IncludeToolContent: true,
-			Revision: 1, FetchedAt: now, UpdatedAt: updated[team], TeamID: team, OrganizationID: org, AuthURL: "https://api.example.com"}
+			Revision: 1, FetchedAt: now, UpdatedAt: now, ProjectID: project, OrganizationID: org, AuthURL: "https://api.example.com"}
 	}
 	mine, theirs := "github.com/acme/"+filepath.Base(g.root), "github.com/acme/"+filepath.Base(other)
 	st, err := routing.Create(t.TempDir(), "default", routedAccount, func(s *routing.State) error {
-		for _, team := range []routing.Team{
-			{OrganizationID: "orgA", AuthURL: "https://api.example.com", TeamID: "team-a", Policy: pol("orgA", "team-a", mine, theirs)},
-			{OrganizationID: "orgB", AuthURL: "https://api.example.com", TeamID: "team-b", Policy: pol("orgB", "team-b", theirs)},
+		for _, project := range []routing.Project{
+			{OrganizationID: "orgA", AuthURL: "https://api.example.com", ProjectID: "project-a", Policy: pol("orgA", "project-a", mine)},
+			{OrganizationID: "orgB", AuthURL: "https://api.example.com", ProjectID: "project-b", Policy: pol("orgB", "project-b", theirs)},
 		} {
-			if _, err := s.Select(team); err != nil {
+			if _, err := s.Select(project); err != nil {
 				return err
 			}
 		}
@@ -141,7 +140,7 @@ func TestAntigravityRoutedWorkspacesShareOnlyTheSameTeam(t *testing.T) {
 		t.Fatal(err)
 	}
 	if prompts, tools := e.PolicyFor(r).Content(); !prompts || !tools {
-		t.Fatalf("the routed team's policy: prompts %v, tool content %v", prompts, tools)
+		t.Fatalf("the routed project's policy: prompts %v, tool content %v", prompts, tools)
 	}
 	paths := newAntigravityPaths(e, r)
 	if !paths.workspacesCollected(g.root, &antigravityHookInput{WorkspacePaths: []string{g.root}}) {
@@ -151,7 +150,7 @@ func TestAntigravityRoutedWorkspacesShareOnlyTheSameTeam(t *testing.T) {
 		t.Error("a workspace routed to another organization shares the conversation's content")
 	}
 	if paths.workspacesCollected(g.root, &antigravityHookInput{WorkspacePaths: []string{g.root, t.TempDir()}}) {
-		t.Error("a workspace outside git, which no selected team collects, shares the conversation's content")
+		t.Error("a workspace outside git, which no selected project collects, shares the conversation's content")
 	}
 	if !paths.refuses(g.root, "view_file", argsJSON(t, map[string]any{"AbsolutePath": filepath.Join(other, "b.go")})) {
 		t.Error("a read in another organization's repository is not refused")

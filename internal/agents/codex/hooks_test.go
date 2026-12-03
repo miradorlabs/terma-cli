@@ -55,7 +55,7 @@ func TestCodexHooksMergeKeepsDescriptionAndUserGroups(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	hookruntest.WriteFile(t, root, "hooks.json", `{
-  "description": "team hooks",
+  "description": "project hooks",
   "hooks": {
     "PostToolUse": [{"matcher": "^shell$", "hooks": [{"type": "command", "command": "./audit.sh"}]}],
     "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "./log.sh"}]}]
@@ -71,7 +71,7 @@ func TestCodexHooksMergeKeepsDescriptionAndUserGroups(t *testing.T) {
 	}
 	doc := parseCodex(t, hookruntest.ReadFile(t, root, "hooks.json"))
 
-	if doc.Description != "team hooks" {
+	if doc.Description != "project hooks" {
 		t.Fatalf("description lost: %q", doc.Description)
 	}
 	post := doc.Hooks["PostToolUse"]
@@ -139,7 +139,7 @@ func TestCodexHooksMergeKeepsDescriptionAndUserGroups(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := parseCodex(t, hookruntest.ReadFile(t, root, "hooks.json"))
-	if after.Description != "team hooks" {
+	if after.Description != "project hooks" {
 		t.Fatalf("uninstall lost the description: %q", after.Description)
 	}
 	if len(after.Hooks["PostToolUse"]) != 1 || after.Hooks["PostToolUse"][0].Hooks[0].Command != "./audit.sh" {

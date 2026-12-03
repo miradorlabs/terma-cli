@@ -131,7 +131,7 @@ func (r *piRig) run(st routing.State, stateDir string, held map[string]HeldSet, 
 		State:      st,
 		Sources:    r.sources,
 		Filter:     r.filter,
-		Holdings:   stubHoldings{heldByTeam: held},
+		Holdings:   stubHoldings{heldByProject: held},
 		Transport: &Transport{
 			Version:     "0.4.0-test",
 			HTTP:        r.srv.Client(),
@@ -209,10 +209,10 @@ func TestPiHistoryUploadPoliciesHoldingsAndSkips(t *testing.T) {
 	_ = os.Chtimes(fork, r.now.Add(-24*time.Hour), r.now.Add(-24*time.Hour))
 
 	for _, tc := range []struct{ prompts, tools bool }{{true, true}, {true, false}, {false, true}, {false, false}} {
-		st := singleTeamRoutingState(r.now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", tc.prompts, tc.tools)
+		st := singleProjectRoutingState(r.now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", tc.prompts, tc.tools)
 		held := NewHeldSet()
 		held.Add("pi", "pi-held")
-		sum := r.run(st, t.TempDir(), map[string]HeldSet{"team-a": held}, nil)
+		sum := r.run(st, t.TempDir(), map[string]HeldSet{"project-a": held}, nil)
 		if sum.SentSessions != 1 || sum.SkippedSessions[SkipAlreadyHeld] != 1 || sum.SkippedSessions[SkipUnreadable] != 1 ||
 			sum.SkippedSegments[SkipNoCwd] != 1 || sum.SkippedSegments[SkipMissingCwd] != 1 {
 			t.Errorf("prompts=%v tools=%v: sent %d, sessions %v, segments %v", tc.prompts, tc.tools, sum.SentSessions, sum.SkippedSessions, sum.SkippedSegments)
@@ -253,7 +253,7 @@ func TestPiHistoryUploadPoliciesHoldingsAndSkips(t *testing.T) {
 		}
 	}
 
-	st := singleTeamRoutingState(r.now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(r.now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	stateDir := t.TempDir()
 	r.run(st, stateDir, nil, nil)
 	if sum := r.run(st, stateDir, nil, nil); sum.SkippedSessions[SkipAlreadyDone] != 2 || len(r.spans) != 0 {
@@ -267,7 +267,7 @@ func TestPiHistoryUploadWindowsAndRetries(t *testing.T) {
 	r.session(proj, "pi-old", r.repoA, r.editing("pi-old", "a.go")...)
 	recent := r.session(proj, "pi-recent", r.repoA, r.editing("pi-recent", "b.go")...)
 	_ = os.Chtimes(recent, r.now.Add(-2*time.Hour), r.now.Add(-2*time.Hour))
-	st := singleTeamRoutingState(r.now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(r.now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 
 	window := 3 * time.Hour
 	sum := r.run(st, t.TempDir(), nil, func(o *Options) { o.ActiveWindow = &window })
@@ -313,7 +313,7 @@ func TestPiAndOMPShareAnAgentDirWithoutDuplicates(t *testing.T) {
 	unsharedOMP := filepath.Join(r.home, ".omp", "agent", "sessions", "--repo-a--")
 	r.session(unsharedOMP, "stale-pi", r.repoA, r.editing("stale-pi", "s.go")...)
 
-	st := singleTeamRoutingState(r.now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(r.now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	sum := r.run(st, t.TempDir(), nil, nil)
 	if sum.SentSessions != 2 {
 		t.Errorf("sent %d sessions, want pi-own and omp-own", sum.SentSessions)

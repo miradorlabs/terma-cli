@@ -19,7 +19,7 @@ func titleEnv(t *testing.T) hookrun.Env {
 	t.Helper()
 	root, stateDir, sp := hookruntest.Project(t)
 	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root),
-		Team: hookruntest.Team, Agents: []string{name}}
+		Project: hookruntest.ProjectID, Agents: []string{name}}
 }
 
 func sendTitle(t *testing.T, env hookrun.Env, title string) []string {
@@ -31,7 +31,7 @@ func sendTitle(t *testing.T, env hookrun.Env, title string) []string {
 	var titles []string
 	for _, e := range hookruntest.Named(hookruntest.Spooled(t, env.Spool), semconv.TermaSessionTitleEvent) {
 		for k, want := range map[string]any{
-			semconv.GenAIMainAgentNameKey: name, semconv.TermaEvidenceSourceKey: sourceOmpSession, hookrun.AttrProjectID: hookruntest.Team,
+			semconv.GenAIMainAgentNameKey: name, semconv.TermaEvidenceSourceKey: sourceOmpSession, hookrun.AttrProjectID: hookruntest.ProjectID,
 		} {
 			if e.Attrs[k] != want {
 				t.Errorf("attrs[%q] = %v, want %v", k, e.Attrs[k], want)

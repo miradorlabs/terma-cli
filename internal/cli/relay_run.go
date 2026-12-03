@@ -32,6 +32,12 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 		Short: "Run the relay in the foreground until it has been idle for --idle",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !app.stateReady() {
+				if asService {
+					return nil
+				}
+				return errTornDown
+			}
 			dir, err := daemon.Dir(app.stateDir)
 			if err != nil {
 				return err
@@ -47,7 +53,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 			log := daemon.NewLog(dir)
 			defer log.Close()
 			engine := deps.Engine(ctx, app.stateDir, cfg, daemon.SettingsFromEnv(), cmd.ErrOrStderr())
-			teamWorker, onRelay := daemon.BindTeams(deps, cfg, &engine)
+			projectWorker, onRelay := daemon.BindProjects(deps, cfg, &engine)
 			engine.Warnf = log.Printf
 			install := app.installed()
 			engine.InstallMethod = install.Method
@@ -67,7 +73,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 					}
 					onRelay(r)
 				},
-				Workers: []func(context.Context){teamWorker, app.sweepHookState},
+				Workers: []func(context.Context){projectWorker, app.sweepHookState},
 				Updater: app.relayUpdater(install),
 				Listening: func(at net.Addr, hold time.Duration) {
 					if !quiet {

@@ -1,18 +1,10 @@
 package cli
 
 import (
-	"cmp"
 	"context"
-	"errors"
-	"fmt"
 	"net/url"
-	"slices"
-
-	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
-	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 type project struct {
@@ -21,6 +13,7 @@ type project struct {
 	Description    string `json:"description,omitempty"`
 	OrganizationID string `json:"organization_id"`
 	CreatedAt      string `json:"created_at,omitempty"`
+	IsDefault      bool   `json:"is_default"`
 }
 
 type listProjectsResponse struct {
@@ -37,78 +30,4 @@ func fetchProjects(ctx context.Context, client *api.Client, organizationID strin
 		return nil, err
 	}
 	return resp.Projects, nil
-}
-
-var errNoProjects = errors.New("no projects in this organization yet — create one in the Terma app")
-
-func availableProjects(ctx context.Context, client *api.Client, organizationID string) ([]project, error) {
-	projects, err := fetchProjects(ctx, client, organizationID)
-	if err != nil {
-		return nil, err
-	}
-	if len(projects) == 0 {
-		return nil, errNoProjects
-	}
-	return projects, nil
-}
-
-func soleOrPick(cmd *cobra.Command, projects []project, current string) (*project, error) {
-	if len(projects) == 1 {
-		return &projects[0], nil
-	}
-	return pickProject(cmd, projects, current)
-}
-
-func matchProject(projects []project, query string) (*project, error) {
-	return projectKind.match(projects, query)
-}
-
-func pickProject(cmd *cobra.Command, projects []project, current string) (*project, error) {
-	labels := projectKind.labels(projects)
-	return projectKind.pick(cmd, projects, func(p project) pickRow {
-		return pickRow{
-			Label:   labels[p.ID],
-			Note:    output.Truncate(p.Description, 48),
-			Current: p.ID == current,
-			Default: p.ID == current || (current == "" && len(projects) == 1),
-		}
-	})
-}
-
-func (app *App) selectPolicyTeam(cmd *cobra.Command, cfg *config.Config, ask bool) (string, error) {
-	if config.PolicyStub() != "" {
-		return "", nil
-	}
-	saved := ""
-	if cfg.ProjectID == "" {
-		cfg.ProjectID, saved = cfg.Team, cfg.Team
-	}
-	client, err := app.newClient(cfg)
-	if err != nil {
-		return "", err
-	}
-	projects, err := availableProjects(cmd.Context(), client, cfg.OrganizationID)
-	if err != nil {
-		return "", err
-	}
-	if saved != "" && !slices.ContainsFunc(projects, func(p project) bool { return p.ID == saved }) {
-		if !ask && len(projects) > 1 {
-			return "", fmt.Errorf("project %s, chosen before, is no longer in this organization — pass --project to choose another", saved)
-		}
-		cfg.ProjectID, saved = "", ""
-	}
-	var team *project
-	switch {
-	case saved != "" && ask && len(projects) > 1:
-		team, err = pickProject(cmd, projects, saved)
-	case cfg.ProjectID != "":
-		team, err = matchProject(projects, cfg.ProjectID)
-	default:
-		team, err = soleOrPick(cmd, projects, "")
-	}
-	if err != nil {
-		return "", err
-	}
-	cfg.ProjectID = team.ID
-	return cmp.Or(team.Name, team.ID), nil
 }

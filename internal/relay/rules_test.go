@@ -172,9 +172,9 @@ func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.Sessio
 		Resolve: func(claim.Claim) (Policy, error) { return pol, nil }}
 	sid, sessionKey := "S", key.Attr
 	if global {
-		opts.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "team"}, true }
+		opts.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "project"}, true }
 		if key.Claimed {
-			f.claims[sid] = claim.Claim{ProjectID: "team"}
+			f.claims[sid] = claim.Claim{ProjectID: "project"}
 		}
 	} else {
 		f.claims[sid] = claim.Claim{ProjectID: "p1"}

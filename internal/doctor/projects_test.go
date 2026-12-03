@@ -15,36 +15,36 @@ import (
 )
 
 const (
-	testAccount  = "0123456789abcdef"
-	otherAccount = "fedcba9876543210"
-	testAuthURL  = "https://auth.example.test"
-	testOrgAcme  = "11111111-1111-4111-8111-111111111111"
-	testOrgBeta  = "22222222-2222-4222-8222-222222222222"
-	testOrgOwn   = "33333333-3333-4333-8333-333333333333"
-	testTeamPlat = "platform"
-	testTeamCore = "core"
-	testTeamOwn  = "personal"
-	testOrgGamma = "44444444-4444-4444-8444-444444444444"
-	testTeamOps  = "ops"
+	testAccount     = "0123456789abcdef"
+	otherAccount    = "fedcba9876543210"
+	testAuthURL     = "https://auth.example.test"
+	testOrgAcme     = "11111111-1111-4111-8111-111111111111"
+	testOrgBeta     = "22222222-2222-4222-8222-222222222222"
+	testOrgOwn      = "33333333-3333-4333-8333-333333333333"
+	testProjectPlat = "platform"
+	testProjectCore = "core"
+	testProjectOwn  = "personal"
+	testOrgGamma    = "44444444-4444-4444-8444-444444444444"
+	testProjectOps  = "ops"
 )
 
 func routedFixture(t *testing.T) Routing {
 	t.Helper()
 	now := time.Now().UTC()
-	team := func(org, id string, personal bool, repos ...string) routing.Team {
+	project := func(org, id string, personal bool, repos ...string) routing.Project {
 		pol := config.Policy{
 			Mode: config.ModeRepo, Repositories: repos, Revision: 1, FetchedAt: now,
-			OrganizationID: org, AuthURL: testAuthURL, TeamID: id, Wildcards: true, GitHooks: true,
+			OrganizationID: org, AuthURL: testAuthURL, ProjectID: id, Wildcards: true, GitHooks: true,
 		}
 		if personal {
 			pol.Mode = config.ModeGlobal
 		}
-		return routing.Team{OrganizationID: org, AuthURL: testAuthURL, TeamID: id, Personal: personal, Policy: pol}
+		return routing.Project{OrganizationID: org, AuthURL: testAuthURL, ProjectID: id, Personal: personal, Policy: pol}
 	}
 	st := routing.State{Profile: config.DefaultProfile, Account: testAccount}
-	for _, tm := range []routing.Team{
-		team(testOrgAcme, testTeamPlat, false, "github.com/acme/*"),
-		team(testOrgOwn, testTeamOwn, true),
+	for _, tm := range []routing.Project{
+		project(testOrgAcme, testProjectPlat, false, "github.com/acme/*"),
+		project(testOrgOwn, testProjectOwn, true),
 	} {
 		if _, err := st.Select(tm); err != nil {
 			t.Fatal(err)
@@ -53,12 +53,12 @@ func routedFixture(t *testing.T) Routing {
 	return Routing{
 		State:         st,
 		ActiveAccount: testAccount,
-		Teams:         map[string]string{testTeamPlat: "Platform", testTeamCore: "Core", testTeamOwn: "Personal"},
+		Projects:      map[string]string{testProjectPlat: "Platform", testProjectCore: "Core", testProjectOwn: "Personal"},
 		Orgs:          map[string]string{testOrgAcme: "Acme", testOrgBeta: "Beta Labs", testOrgOwn: "Personal"},
 	}
 }
 
-func TestTeamsCheckFailsClosedOnUnusableState(t *testing.T) {
+func TestProjectsCheckFailsClosedOnUnusableState(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
 	cases := []struct {
@@ -108,51 +108,51 @@ func TestTeamsCheckFailsClosedOnUnusableState(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			r := routedFixture(t)
 			tc.mutate(&r)
-			if c := TeamsCheck(r, now); c.Status != Fail || !strings.Contains(c.Detail, tc.want) || c.Fix != tc.fix {
-				t.Errorf("TeamsCheck = %+v, want Fail containing %q with Fix %q", c, tc.want, tc.fix)
+			if c := ProjectsCheck(r, now); c.Status != Fail || !strings.Contains(c.Detail, tc.want) || c.Fix != tc.fix {
+				t.Errorf("ProjectsCheck = %+v, want Fail containing %q with Fix %q", c, tc.want, tc.fix)
 			}
-			if c, team := RoutedRepository(r, "", nil, now); c.Status != Fail || team != nil || c.Fix != tc.fix {
-				t.Errorf("RoutedRepository = %+v, %v", c, team)
+			if c, project := RoutedRepository(r, "", nil, now); c.Status != Fail || project != nil || c.Fix != tc.fix {
+				t.Errorf("RoutedRepository = %+v, %v", c, project)
 			}
-			if rows := TeamRows(r, now); len(rows) != 1 || !strings.Contains(rows[0].Value, tc.want) {
-				t.Errorf("TeamRows = %+v", rows)
+			if rows := ProjectRows(r, now); len(rows) != 1 || !strings.Contains(rows[0].Value, tc.want) {
+				t.Errorf("ProjectRows = %+v", rows)
 			}
 		})
 	}
 }
 
-func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
+func TestProjectsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
 
 	r := routedFixture(t)
-	r.State.Teams[0].Refusals = 2
-	r.State.Teams[0].LastError = routing.OrgAccessLost
-	c := TeamsCheck(r, now)
+	r.State.Projects[0].Refusals = 2
+	r.State.Projects[0].LastError = routing.OrgAccessLost
+	c := ProjectsCheck(r, now)
 	if c.Status != Fail || !strings.Contains(c.Detail, "and is skipped") || strings.Contains(c.Detail, "blocks") || !strings.Contains(c.Detail, "refused (you no longer have access to its organization)") ||
-		!strings.Contains(c.Fix, "terma projects --release Platform") {
+		c.Fix != "terma setup" {
 		t.Fatalf("OrgAccessLost check = %+v", c)
 	}
 
 	r = routedFixture(t)
-	r.State.Teams[0].Refusals = 1
-	r.State.Teams[0].LastError = routing.Terminal
-	c = TeamsCheck(r, now)
+	r.State.Projects[0].Refusals = 1
+	r.State.Projects[0].LastError = routing.Terminal
+	c = ProjectsCheck(r, now)
 	if c.Status != Fail || !strings.Contains(c.Detail, "suspended (its organization says the project is gone)") || !strings.Contains(c.Detail, "blocks what it lists") {
 		t.Fatalf("Terminal suspended check = %+v", c)
 	}
 
 	r = routedFixture(t)
-	r.State.Teams[0].SignInNeeded = true
-	r.State.Teams[1].SignInNeeded = true
-	c = TeamsCheck(r, now)
+	r.State.Projects[0].SignInNeeded = true
+	r.State.Projects[1].SignInNeeded = true
+	c = ProjectsCheck(r, now)
 	if c.Status != Warn || c.Fix != "terma setup" || strings.Contains(c.Detail, "--org") || strings.Contains(c.Fix, "--org") {
 		t.Fatalf("SignInNeeded check = %+v, want Warn with Fix 'terma setup' and no per-org instructions", c)
 	}
 
 	r = routedFixture(t)
-	r.State.Teams[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour)
-	c = TeamsCheck(r, now)
+	r.State.Projects[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour)
+	c = ProjectsCheck(r, now)
 	if c.Status != Warn || !strings.Contains(c.Detail, "over a week") {
 		t.Fatalf("Expired check = %+v", c)
 	}
@@ -166,8 +166,8 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 		{
 			name: "expired_then_signin",
 			mutate: func(r *Routing) {
-				r.State.Teams[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour)
-				r.State.Teams[1].SignInNeeded = true
+				r.State.Projects[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour)
+				r.State.Projects[1].SignInNeeded = true
 			},
 			status: Warn,
 			fix:    "terma setup",
@@ -175,9 +175,9 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 		{
 			name: "refused_then_signin",
 			mutate: func(r *Routing) {
-				r.State.Teams[0].Refusals = 2
-				r.State.Teams[0].LastError = routing.OrgAccessLost
-				r.State.Teams[1].SignInNeeded = true
+				r.State.Projects[0].Refusals = 2
+				r.State.Projects[0].LastError = routing.OrgAccessLost
+				r.State.Projects[1].SignInNeeded = true
 			},
 			status: Fail,
 			fix:    "terma setup",
@@ -185,9 +185,9 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 		{
 			name: "signin_then_refused",
 			mutate: func(r *Routing) {
-				r.State.Teams[0].SignInNeeded = true
-				r.State.Teams[1].Refusals = 2
-				r.State.Teams[1].LastError = routing.OrgAccessLost
+				r.State.Projects[0].SignInNeeded = true
+				r.State.Projects[1].Refusals = 2
+				r.State.Projects[1].LastError = routing.OrgAccessLost
 			},
 			status: Fail,
 			fix:    "terma setup",
@@ -195,30 +195,30 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 		{
 			name: "expired_then_refused",
 			mutate: func(r *Routing) {
-				r.State.Teams[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour)
-				r.State.Teams[1].Refusals = 2
-				r.State.Teams[1].LastError = routing.OrgAccessLost
+				r.State.Projects[0].Policy.FetchedAt = now.Add(-config.MaxPolicyAge - time.Hour)
+				r.State.Projects[1].Refusals = 2
+				r.State.Projects[1].LastError = routing.OrgAccessLost
 			},
 			status: Fail,
-			fix:    "terma projects --release Personal (or wait for its policy to come back)",
+			fix:    "terma setup",
 		},
 		{
 			name: "shell_metachars_release",
 			mutate: func(r *Routing) {
-				r.Teams[r.State.Teams[0].TeamID] = "R&D"
-				r.State.Teams[0].Refusals = 2
-				r.State.Teams[0].LastError = routing.OrgAccessLost
+				r.Projects[r.State.Projects[0].ProjectID] = "R&D"
+				r.State.Projects[0].Refusals = 2
+				r.State.Projects[0].LastError = routing.OrgAccessLost
 			},
 			status: Fail,
-			fix:    "terma projects --release 'R&D' (or wait for its policy to come back)",
+			fix:    "terma setup",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := routedFixture(t)
 			tc.mutate(&r)
-			c := TeamsCheck(r, now)
+			c := ProjectsCheck(r, now)
 			if c.Status != tc.status || c.Fix != tc.fix {
-				t.Fatalf("TeamsCheck = %+v, want status=%v fix=%q", c, tc.status, tc.fix)
+				t.Fatalf("ProjectsCheck = %+v, want status=%v fix=%q", c, tc.status, tc.fix)
 			}
 		})
 	}
@@ -227,24 +227,24 @@ func TestTeamsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 func collectsFixture(t *testing.T, now time.Time) Routing {
 	t.Helper()
 	r := routedFixture(t)
-	r.Teams[testTeamOps], r.Orgs[testOrgGamma] = "Ops", "Gamma"
-	r.State.Teams[0].Policy.Repositories = []string{"github.com/acme/one", "github.com/shared/tool"}
-	r.State.Teams[0].Policy.UpdatedAt = now
-	team := func(org, id string, age time.Duration, repos ...string) routing.Team {
-		return routing.Team{OrganizationID: org, AuthURL: testAuthURL, TeamID: id, Policy: config.Policy{
+	r.Projects[testProjectOps], r.Orgs[testOrgGamma] = "Ops", "Gamma"
+	r.State.Projects[0].Policy.Repositories = []string{"github.com/acme/one", "github.com/shared/tool"}
+	r.State.Projects[0].Policy.UpdatedAt = now
+	project := func(org, id string, age time.Duration, repos ...string) routing.Project {
+		return routing.Project{OrganizationID: org, AuthURL: testAuthURL, ProjectID: id, Policy: config.Policy{
 			Mode: config.ModeRepo, Repositories: repos, Revision: 1, FetchedAt: now, UpdatedAt: now.Add(-age), Wildcards: true,
-			OrganizationID: org, AuthURL: testAuthURL, TeamID: id,
+			OrganizationID: org, AuthURL: testAuthURL, ProjectID: id,
 		}}
 	}
-	for _, tm := range []routing.Team{
-		team(testOrgBeta, testTeamCore, time.Hour, "github.com/acme/*", "github.com/shared/tool", "github.com/beta/core"),
-		team(testOrgGamma, testTeamOps, 0, "github.com/gamma/*", "github.com/beta/core"),
+	for _, tm := range []routing.Project{
+		project(testOrgBeta, testProjectCore, time.Hour, "github.com/acme/*", "github.com/shared/tool", "github.com/beta/core"),
+		project(testOrgGamma, testProjectOps, 0, "github.com/gamma/*", "github.com/beta/core"),
 	} {
 		if _, err := r.State.Select(tm); err != nil {
 			t.Fatal(err)
 		}
 	}
-	ops := &r.State.Teams[slices.IndexFunc(r.State.Teams, func(t routing.Team) bool { return t.TeamID == testTeamOps })]
+	ops := &r.State.Projects[slices.IndexFunc(r.State.Projects, func(t routing.Project) bool { return t.ProjectID == testProjectOps })]
 	ops.Refusals, ops.LastError = 2, routing.OrgAccessLost
 	return r
 }
@@ -255,54 +255,45 @@ func render(ss []Section, cols int) string {
 	return b.String()
 }
 
-func TestTeamSectionsShowWhatEachTeamCollects(t *testing.T) {
+func TestProjectSectionsShowWhatEachProjectCollects(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 26, 9, 30, 0, 0, time.Local)
 	r := collectsFixture(t, now)
 	want := `Where your data goes
-  ✓ 1. Acme › Platform  updated 26 Nov 09:30
+  ✓ Acme › Platform  updated 26 Nov 09:30
        github.com/acme/one
        github.com/shared/tool
-  ✓ 2. Beta Labs › Core  updated 26 Nov 08:30
-     ! github.com/acme/*  partly collected by Platform
-     ! github.com/shared/tool  collected by Platform
+  ✓ Beta Labs › Core  updated 26 Nov 08:30
+       github.com/acme/*
+       github.com/shared/tool
        github.com/beta/core
-  ✓ 3. Personal  always last
-       everything else
   ✗ Gamma › Ops  no access to this organization, skipped
-    Projects are tried in order. The newest policy wins a shared repository.
+  ✓ Personal  update date unknown
+       everything
 `
-	if got := render(r.teamSections(now), 80); got != want {
+	if got := render(r.projectSections(now), 80); got != want {
 		t.Errorf("sections =\n%s\nwant\n%s", got, want)
 	}
 
-	r.State.Teams[0].SignInNeeded = true
-	if got := render(r.teamSections(now), 80); !strings.Contains(got, "  ! 1. Acme › Platform  sign in again to send\n       github.com/acme/one\n") {
-		t.Errorf("held winner:\n%s", got)
+	r.State.Projects[0].SignInNeeded = true
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ! Acme › Platform  sign in again to send\n       github.com/acme/one\n") {
+		t.Errorf("held project:\n%s", got)
 	}
 
-	r.State.Teams[0].SignInNeeded = false
-	own := &r.State.Teams[len(r.State.Teams)-1]
-	own.Policy.Mode, own.Policy.Repositories = config.ModeRepo, []string{"github.com/me/dotfiles", "github.com/acme/one"}
-	got := render(r.teamSections(now), 80)
-	for _, w := range []string{
-		"  ✓ 3. Personal  always last\n       github.com/me/dotfiles\n     ! github.com/acme/one  collected by Platform\n  ✗ Gamma",
-	} {
-		if !strings.Contains(got, w) {
-			t.Errorf("sections lack %q:\n%s", w, got)
-		}
-	}
-	if strings.Contains(got, "everything else") || strings.Contains(got, "gamma") {
-		t.Errorf("sections collect everything else or a refused project's list:\n%s", got)
+	r.State.Projects[0].SignInNeeded = false
+	own := &r.State.Projects[len(r.State.Projects)-1]
+	own.Policy.Mode, own.Policy.Repositories = config.ModeRepo, []string{"github.com/me/dotfiles"}
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ Personal  update date unknown\n       github.com/me/dotfiles\n") || strings.Contains(got, "everything") || strings.Contains(got, "gamma") {
+		t.Errorf("personal repo list:\n%s", got)
 	}
 
-	r.State.Teams[0].Policy.Repositories = nil
-	if got := render(r.teamSections(now), 80); !strings.Contains(got, "  ✓ 1. Acme › Platform  no repositories yet\n  ✓ 2.") {
+	r.State.Projects[0].Policy.Repositories = nil
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ Acme › Platform  no repositories yet\n  ✓ Beta") {
 		t.Errorf("empty list:\n%s", got)
 	}
 }
 
-func TestTeamName(t *testing.T) {
+func TestProjectName(t *testing.T) {
 	t.Parallel()
 	for _, tc := range [][3]string{
 		{"Mirador Dev", "Engineering", "Mirador Dev › Engineering"},
@@ -312,12 +303,12 @@ func TestTeamName(t *testing.T) {
 		{"Beta Labs", "Beta Core", "Beta Core"},
 		{"", "Core", "Core"},
 	} {
-		if got := TeamName(tc[0], tc[1]); got != tc[2] {
-			t.Errorf("TeamName(%q, %q) = %q, want %q", tc[0], tc[1], got, tc[2])
+		if got := ProjectName(tc[0], tc[1]); got != tc[2] {
+			t.Errorf("ProjectName(%q, %q) = %q, want %q", tc[0], tc[1], got, tc[2])
 		}
 	}
 	r := routedFixture(t)
-	if got := r.label(r.State.Teams[1]); got != "Personal" {
+	if got := r.label(r.State.Projects[1]); got != "Personal" {
 		t.Errorf("personal label = %q", got)
 	}
 }
@@ -328,10 +319,10 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 	now := time.Now()
 	r := routedFixture(t)
 
-	c, team := RoutedRepository(r, gitDir, nil, now)
-	if c.Status != Pass || team == nil || team.TeamID != testTeamPlat ||
+	c, project := RoutedRepository(r, gitDir, nil, now)
+	if c.Status != Pass || project == nil || project.ProjectID != testProjectPlat ||
 		!strings.Contains(c.Detail, "github.com/acme/one goes to Acme › Platform (github.com/acme/*)") {
-		t.Fatalf("RoutedRepository = %+v, %v", c, team)
+		t.Fatalf("RoutedRepository = %+v, %v", c, project)
 	}
 
 	e := env(t, Probes{
@@ -349,8 +340,8 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 	e.Routing = &r
 
 	rep := Run(t.Context(), e, Progress{})
-	if tc := check(rep, KeyTeams); tc.Status != Pass {
-		t.Errorf("KeyTeams = %+v", tc)
+	if tc := check(rep, KeyProjects); tc.Status != Pass {
+		t.Errorf("KeyProjects = %+v", tc)
 	}
 	if pc := check(rep, KeyProject); pc.Status != Pass || !strings.Contains(pc.Detail, "goes to Acme › Platform") {
 		t.Errorf("KeyProject = %+v", pc)
@@ -375,7 +366,7 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 	}
 	joined := strings.Join(rowText, "\n")
 	for _, want := range []string{
-		"Where your data goes|1. Acme › Platform (",
+		"Where your data goes|Acme › Platform (",
 		"Repository|github.com/acme/one goes to Acme › Platform",
 		"Records lost|terma dropped records it could not send",
 		"5 with no routed destination",
@@ -389,7 +380,7 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 	}
 }
 
-func TestTeamSectionsCapLongLists(t *testing.T) {
+func TestProjectSectionsCapLongLists(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 26, 9, 30, 0, 0, time.Local)
 	r := collectsFixture(t, now)
@@ -397,14 +388,9 @@ func TestTeamSectionsCapLongLists(t *testing.T) {
 	for i := range many {
 		many[i] = fmt.Sprintf("github.com/beta/repo%02d", i)
 	}
-	core := &r.State.Teams[1]
-	core.Policy.Repositories = append(many, "github.com/shared/tool")
-	got := render(r.teamSections(now), 80)
-	if !strings.Contains(got, "       github.com/beta/repo04\n     ! + 46 more\n  ✓ 3.") || strings.Contains(got, "repo05") {
-		t.Errorf("long list not capped at five with its hidden conflict marked:\n%s", got)
-	}
+	core := &r.State.Projects[1]
 	core.Policy.Repositories = many
-	if got := render(r.teamSections(now), 80); !strings.Contains(got, "       github.com/beta/repo04\n       + 45 more\n") {
-		t.Errorf("overflow without a conflict is marked:\n%s", got)
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "       github.com/beta/repo04\n       + 45 more\n") || strings.Contains(got, "repo05") {
+		t.Errorf("long list not capped at five:\n%s", got)
 	}
 }

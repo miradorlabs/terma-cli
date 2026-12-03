@@ -25,10 +25,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-func routedTeam(enrollment, teamID, orgID, authURL string, personal bool, now time.Time) routing.Team {
+func routedProject(enrollment, projectID, orgID, authURL string, personal bool, now time.Time) routing.Project {
 	pol := config.Policy{
 		Mode:           config.ModeRepo,
-		TeamID:         teamID,
+		ProjectID:      projectID,
 		OrganizationID: orgID,
 		AuthURL:        authURL,
 		Revision:       1,
@@ -36,11 +36,11 @@ func routedTeam(enrollment, teamID, orgID, authURL string, personal bool, now ti
 	}
 	if personal {
 		pol.Mode = config.ModeGlobal
-		pol.DefaultProjectID = teamID
+		pol.DefaultProjectID = projectID
 	}
-	return routing.Team{
+	return routing.Project{
 		EnrollmentID:   enrollment,
-		TeamID:         teamID,
+		ProjectID:      projectID,
 		OrganizationID: orgID,
 		AuthURL:        authURL,
 		Personal:       personal,
@@ -52,14 +52,14 @@ func routedTeam(enrollment, teamID, orgID, authURL string, personal bool, now ti
 func saveRoutingState(t *testing.T, stateDir string, st routing.State) {
 	t.Helper()
 	if _, err := routing.Replace(stateDir, st.Profile, nil, st.Account, func(s *routing.State) error {
-		s.Teams = st.Teams
+		s.Projects = st.Projects
 		return nil
 	}); err != nil {
 		t.Fatalf("routing.Replace: %v", err)
 	}
 }
 
-func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
+func TestProjectHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	type seenBeat struct {
 		auth    string
 		project string
@@ -106,9 +106,9 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	st := routing.State{
 		Profile: config.DefaultProfile,
 		Account: account,
-		Teams: []routing.Team{
-			routedTeam("e-org", "team-org", "org-a", srv.URL, false, now),
-			routedTeam("e-personal", "team-personal", "org-p", srv.URL, true, now),
+		Projects: []routing.Project{
+			routedProject("e-org", "project-org", "org-a", srv.URL, false, now),
+			routedProject("e-personal", "project-personal", "org-p", srv.URL, true, now),
 		},
 	}
 	saveRoutingState(t, testApp.stateDir, st)
@@ -117,19 +117,19 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	if err := opts.HeartbeatSend(context.Background(), emptyBeat()); err != nil {
 		t.Fatalf("routed heartbeat: %v", err)
 	}
-	if len(seen) != 1 || seen[0].project != "team-personal" || seen[0].auth != "Bearer "+fakeUserToken("u-1") || strings.Join(seen[0].users, ",") != "u-1" {
-		t.Fatalf("first beat = %+v; want team-personal with single user u-1", seen)
+	if len(seen) != 1 || seen[0].project != "project-personal" || seen[0].auth != "Bearer "+fakeUserToken("u-1") || strings.Join(seen[0].users, ",") != "u-1" {
+		t.Fatalf("first beat = %+v; want project-personal with single user u-1", seen)
 	}
 
 	mu.Lock()
 	seen = nil
-	refuseProject = "team-personal"
+	refuseProject = "project-personal"
 	mu.Unlock()
 	if err := opts.HeartbeatSend(context.Background(), emptyBeat()); err != nil {
 		t.Fatalf("fallback heartbeat after 403 ORG_NOT_ACCESSIBLE: %v", err)
 	}
-	if len(seen) != 2 || seen[0].project != "team-personal" || seen[1].project != "team-org" {
-		t.Fatalf("fallback beats = %+v; want [team-personal, team-org]", seen)
+	if len(seen) != 2 || seen[0].project != "project-personal" || seen[1].project != "project-org" {
+		t.Fatalf("fallback beats = %+v; want [project-personal, project-org]", seen)
 	}
 	if len(seen[1].users) != 1 || seen[1].users[0] != "u-1" {
 		t.Fatalf("fallback beat terma.user.id = %v; want exactly [u-1]", seen[1].users)
@@ -162,7 +162,7 @@ func TestTeamHeartbeatPrefersPersonalSkips403AndFailsClosed(t *testing.T) {
 	}
 }
 
-func TestTeamHeartbeatServerKeySendsNoProjectOrUser(t *testing.T) {
+func TestProjectHeartbeatServerKeySendsNoProjectOrUser(t *testing.T) {
 	var gotAuth, gotProject string
 	var gotUsers int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -185,20 +185,20 @@ func TestTeamHeartbeatServerKeySendsNoProjectOrUser(t *testing.T) {
 	authSandbox(t, &fakeAuth{srv: srv})
 	serverKeyProfile(t)
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-		p.Team = "team-srv"
+		p.Project = "project-srv"
 		p.ServerKeyAuthURL = srv.URL
 	}); err != nil {
 		t.Fatal(err)
 	}
 	srvKey := "ter_srv_" + "heartbeat0123456789"
-	if err := keystore.Set(testApp.dir, "team-srv", srvKey, keystore.Hosts{OTLP: srv.URL, API: srv.URL}); err != nil {
+	if err := keystore.Set(testApp.dir, "project-srv", srvKey, keystore.Hosts{OTLP: srv.URL, API: srv.URL}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
 	saveRoutingState(t, testApp.stateDir, routing.State{
-		Profile: config.DefaultProfile,
-		Account: sendas.NoPersonLane,
-		Teams:   []routing.Team{routedTeam("e-srv", "team-srv", "org-a", srv.URL, false, now)},
+		Profile:  config.DefaultProfile,
+		Account:  sendas.NoPersonLane,
+		Projects: []routing.Project{routedProject("e-srv", "project-srv", "org-a", srv.URL, false, now)},
 	})
 
 	opts := testHeartbeatOpts(t)

@@ -36,13 +36,16 @@ func (app *App) doctorEnv(ctx context.Context) doctor.Env {
 	env.Root, env.GitDir, env.RepoErr = workspaceHere(ctx)
 	if env.Config != nil {
 		env.Probes = app.doctorProbes(env.Config)
-		env.Routing = app.routingFacts(env.Config)
+		if app.stateReady() {
+			env.Routing = app.routingFacts(env.Config)
+		}
 	}
 	return env
 }
 
 func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 	return doctor.Probes{
+		StateReady: func() (bool, []string) { return app.stateReady(), app.oldStateLeftovers() },
 		Spool: func() doctor.SpoolState {
 			s := app.openSpool()
 			if s == nil {
@@ -110,7 +113,7 @@ func (app *App) signInFix(cfg *config.Config) string {
 }
 
 func (app *App) serverKeyCredential(cfg *config.Config) (doctor.Credential, error) {
-	key, err := keystore.Get(app.dir, cfg.Team)
+	key, err := keystore.Get(app.dir, cfg.Project)
 	switch {
 	case secret.IsUnavailable(err):
 		return doctor.Credential{Locked: true}, nil

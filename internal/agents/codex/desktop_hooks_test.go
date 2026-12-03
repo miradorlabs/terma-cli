@@ -74,7 +74,7 @@ func TestCodexHooksSendOnlyWhatCodexDoesNotReport(t *testing.T) {
 			_, hasReason := approvals[0].Attrs[semconv.TermaApprovalReasonKey]
 			_, hasQuery := calls[0].Attrs[semconv.GenAIToolCallArgumentsKey]
 			if hasReason != allow || hasQuery != allow {
-				t.Fatalf("content under the team's policy: %+v %+v", approvals[0], calls[0])
+				t.Fatalf("content under the project's policy: %+v %+v", approvals[0], calls[0])
 			}
 		})
 	}

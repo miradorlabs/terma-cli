@@ -311,7 +311,7 @@ func TestAntigravityHistoryEmitsEditedPathsForUploaderNormalization(t *testing.T
 	edit := func(path string) string {
 		return `{"name":"write_file","args":{"Path":"` + hookruntest.InJSON(path) + `"}}`
 	}
-	nested := filepath.Join(root, "vendor", "teamB", "file.go")
+	nested := filepath.Join(root, "vendor", "projectB", "file.go")
 	g.conversation(histA,
 		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-20T16:00:00Z","content":"made-up"}`,
 		callLine(1, edit(nested), edit("~/notes.txt"), edit("kept.go"), edit("failed.go")),

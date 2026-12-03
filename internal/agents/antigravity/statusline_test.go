@@ -515,26 +515,26 @@ func TestAntigravityStatusLineRoutesQuotaAndKeysItOnTheRoute(t *testing.T) {
 		}
 		return hookruntest.Named(hookruntest.Spooled(t, sp), semconv.TermaSessionQuotaEvent)
 	}
-	teamA, teamB := routedTeam(t, root, "orgA", "team-a", true, true), routedTeam(t, root, "orgB", "team-b", true, true)
-	for _, st := range []*routing.State{&teamA, &teamB} {
-		st.Teams[0].Policy.FetchedAt = now
+	projectA, projectB := routedProject(t, root, "orgA", "project-a", true, true), routedProject(t, root, "orgB", "project-b", true, true)
+	for _, st := range []*routing.State{&projectA, &projectB} {
+		st.Projects[0].Policy.FetchedAt = now
 	}
 
-	quota := draw(teamA, 0)
+	quota := draw(projectA, 0)
 	if len(quota) != 1 {
 		t.Fatalf("%d quota events, want 1", len(quota))
 	}
-	if q := quota[0]; q.Enrollment != teamA.Teams[0].EnrollmentID || q.Profile != "default" || q.Account != routedAccount || q.Global {
-		t.Fatalf("quota routed to profile %q enrollment %q as %q (global %v), want team A's enrollment %q", q.Profile, q.Enrollment, q.Account, q.Global, teamA.Teams[0].EnrollmentID)
+	if q := quota[0]; q.Enrollment != projectA.Projects[0].EnrollmentID || q.Profile != "default" || q.Account != routedAccount || q.Global {
+		t.Fatalf("quota routed to profile %q enrollment %q as %q (global %v), want project A's enrollment %q", q.Profile, q.Enrollment, q.Account, q.Global, projectA.Projects[0].EnrollmentID)
 	}
 	if _, legacy := quota[0].Attrs[hookrun.AttrProjectID]; legacy {
 		t.Errorf("a routed quota names a project of its own: %v", quota[0].Attrs)
 	}
-	if again := draw(teamA, time.Second); len(again) != 0 {
+	if again := draw(projectA, time.Second); len(again) != 0 {
 		t.Fatalf("an unchanged redraw on the same route queued %d quota events", len(again))
 	}
-	moved := draw(teamB, 2*time.Second)
-	if len(moved) != 1 || moved[0].Enrollment != teamB.Teams[0].EnrollmentID {
-		t.Fatalf("the same snapshot routed to another team: %+v, want one event for enrollment %q", moved, teamB.Teams[0].EnrollmentID)
+	moved := draw(projectB, 2*time.Second)
+	if len(moved) != 1 || moved[0].Enrollment != projectB.Projects[0].EnrollmentID {
+		t.Fatalf("the same snapshot routed to another project: %+v, want one event for enrollment %q", moved, projectB.Projects[0].EnrollmentID)
 	}
 }

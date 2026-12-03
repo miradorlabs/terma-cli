@@ -38,7 +38,7 @@ func newSwitchRig(t *testing.T) *switchRig {
 	t.Helper()
 	f, ingest := pairingSandbox(t)
 	selectPolicy(t, config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true,
-		TeamID: acmeWeb, OrganizationID: orgA().ID, AuthURL: f.srv.URL, Revision: 1, FetchedAt: time.Now()})
+		ProjectID: acmeWeb, OrganizationID: orgA().ID, AuthURL: f.srv.URL, Revision: 1, FetchedAt: time.Now()})
 	rig := &switchRig{t: t, f: f, ingest: ingest}
 	rig.mintToken()
 	return rig
@@ -65,7 +65,7 @@ func (rig *switchRig) start() {
 	daemon.Prepare(cfg)
 	deps := testApp.relayDeps()
 	engine := deps.Engine(context.Background(), testApp.stateDir, cfg, daemon.Settings{Hold: time.Minute}, nil)
-	_, onRelay := daemon.BindTeams(deps, cfg, &engine)
+	_, onRelay := daemon.BindProjects(deps, cfg, &engine)
 	engine.Token = rig.token
 	r := newTestRelay(engine)
 	onRelay(r)
@@ -87,7 +87,7 @@ func (rig *switchRig) start() {
 	rig.t.Cleanup(rig.stop)
 }
 
-func (rig *switchRig) switchTo(user string, org organization, team string) {
+func (rig *switchRig) switchTo(user string, org organization, project string) {
 	rig.t.Helper()
 	cfg, err := testApp.loadConfig()
 	if err != nil {
@@ -102,7 +102,7 @@ func (rig *switchRig) switchTo(user string, org organization, team string) {
 		rig.t.Fatal(err)
 	}
 	selectPolicy(rig.t, config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true,
-		TeamID: team, OrganizationID: org.ID, AuthURL: rig.f.srv.URL, Revision: 1, FetchedAt: time.Now()})
+		ProjectID: project, OrganizationID: org.ID, AuthURL: rig.f.srv.URL, Revision: 1, FetchedAt: time.Now()})
 }
 
 func (rig *switchRig) post(signal string, msg proto.Message, token string) int {
@@ -271,7 +271,7 @@ func TestADirectAccountSwitchDropsTelemetryBufferedUnderTheEarlierAccount(t *tes
 	rig.post("logs", switchLogs("s-open-a", markedLog("A-LIVE-LOG", underA)), rig.token)
 	rig.waitForBody("A-LIVE-LOG", tokenA)
 
-	rig.switchTo("u-2", orgB(), personalTeam())
+	rig.switchTo("u-2", orgB(), personalProject())
 	rig.flushBufferedA(rig.token, underA)
 	rig.flushMixed(rig.token, underA)
 	rig.post("logs", switchLogs("s-new-b", markedLog("B-LIVE-LOG", time.Now())), rig.token)
@@ -316,7 +316,7 @@ func TestTeardownThenSetupUnderAnotherAccountDropsTheEarlierAccountsTelemetry(t 
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
-	rig.switchTo("u-2", orgB(), personalTeam())
+	rig.switchTo("u-2", orgB(), personalProject())
 	rig.mintToken()
 	if rig.token == relayTokenA {
 		t.Fatal("setup under account B revived account A's relay token")

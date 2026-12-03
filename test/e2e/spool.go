@@ -19,7 +19,7 @@ type Event struct {
 }
 
 func (sb *Sandbox) Spool() []Event {
-	f, err := os.Open(filepath.Join(sb.TermaConfig, "spool", "events-v2.jsonl"))
+	f, err := os.Open(filepath.Join(sb.TermaConfig, "spool", "events.jsonl"))
 	if err != nil {
 		return nil
 	}

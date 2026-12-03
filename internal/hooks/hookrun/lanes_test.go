@@ -41,7 +41,7 @@ func lanedHook(t *testing.T, p *pushRepo, signIn string, serverKey, sandboxed bo
 		state = t.TempDir()
 		chmodReadOnly(t, state)
 	}
-	return Env{StateDir: state, Now: time.Now(), Cwd: p.root, Spool: sp, Team: p.team, Policy: hookruntest.Admitting(p.root),
+	return Env{StateDir: state, Now: time.Now(), Cwd: p.root, Spool: sp, Project: p.project, Policy: hookruntest.Admitting(p.root),
 		Account: signIn, ServerKey: serverKey, AwaitPush: func(string) {}}, dir
 }
 
@@ -241,7 +241,7 @@ func TestASignInSwitchNeverHandsAsEventsToB(t *testing.T) {
 	p := newPushRepo(t)
 	queue := spoolOpen(t)
 	queue.Bind(a)
-	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: queue, Team: p.team, Policy: hookruntest.Admitting(p.root), Account: a}
+	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: queue, Project: p.project, Policy: hookruntest.Admitting(p.root), Account: a}
 	r, err := env.Repo(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -250,7 +250,7 @@ func TestASignInSwitchNeverHandsAsEventsToB(t *testing.T) {
 	out, _ := lanedHook(t, p, "", false, true)
 	out.EmitFor(r, spool.Event{Name: "signed-out"})
 	queue.Bind(b)
-	env = Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: queue, Team: p.team, Policy: hookruntest.Admitting(p.root), Account: b}
+	env = Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: queue, Project: p.project, Policy: hookruntest.Admitting(p.root), Account: b}
 	r, err = env.Repo(context.Background())
 	if err != nil {
 		t.Fatal(err)

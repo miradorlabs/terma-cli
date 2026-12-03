@@ -12,7 +12,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-const retryFile = "retry-v2.json"
+const retryFile = "retry.json"
 
 type retryWindow struct {
 	Next int64 `json:"next"`

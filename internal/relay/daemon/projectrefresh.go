@@ -16,21 +16,21 @@ import (
 
 const RefusedRecheck = 24 * time.Hour
 
-func BindTeams(d Deps, cfg *config.Config, opts *relay.Options) (worker func(context.Context), onRelay func(*relay.Relay)) {
-	teams := d.Teams(cfg)
+func BindProjects(d Deps, cfg *config.Config, opts *relay.Options) (worker func(context.Context), onRelay func(*relay.Relay)) {
+	projects := d.Projects(cfg)
 	var activeRelay atomic.Pointer[relay.Relay]
-	ref := d.TeamRefresher(func(enrollments ...string) {
-		teams.Invalidate()
+	ref := d.ProjectRefresher(func(enrollments ...string) {
+		projects.Invalidate()
 		if r := activeRelay.Load(); r != nil {
 			r.OnStateChange(enrollments...)
 		}
 	})
-	opts.Router = teams
+	opts.Router = projects
 	opts.NudgeRefresh = ref.Nudge
 	return ref.Run, func(r *relay.Relay) { activeRelay.Store(r) }
 }
 
-func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresher {
+func (d Deps) ProjectRefresher(onChange func(enrollments ...string)) *PolicyRefresher {
 	var ref *PolicyRefresher
 	clock := func() time.Time {
 		if ref != nil && ref.Now != nil {
@@ -40,7 +40,7 @@ func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresh
 	}
 	var ownerMu sync.Mutex
 	owners := map[string]string{}
-	find := func(enrollment string) (committedProfile, routing.Team, bool) {
+	find := func(enrollment string) (committedProfile, routing.Project, bool) {
 		ownerMu.Lock()
 		hint := owners[enrollment]
 		ownerMu.Unlock()
@@ -55,7 +55,7 @@ func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresh
 	ref = &PolicyRefresher{
 		Interval: PolicyRefreshInterval,
 		Discover: 5 * time.Second,
-		Teams: func() []string {
+		Projects: func() []string {
 			profiles := d.committedRoutings()
 			if len(profiles) == 0 {
 				return nil
@@ -64,7 +64,7 @@ func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresh
 			seen := map[string]bool{}
 			ownerMu.Lock()
 			for _, cp := range profiles {
-				for _, t := range cp.st.Teams {
+				for _, t := range cp.st.Projects {
 					if seen[t.EnrollmentID] {
 						continue
 					}
@@ -94,10 +94,10 @@ func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresh
 		},
 		Refresh: func(ctx context.Context, enrollment string) error {
 			cp, t, ok := find(enrollment)
-			if !ok || d.RefreshTeam == nil {
+			if !ok || d.RefreshProject == nil {
 				return nil
 			}
-			return d.refreshTeam(ctx, cp, t, onChange)
+			return d.refreshProject(ctx, cp, t, onChange)
 		},
 	}
 	return ref
@@ -178,40 +178,40 @@ func (d Deps) committedRoutings() []committedProfile {
 	return out
 }
 
-func (d Deps) findCommitted(enrollment, hint string) (committedProfile, routing.Team, bool) {
+func (d Deps) findCommitted(enrollment, hint string) (committedProfile, routing.Project, bool) {
 	if hint != "" && d.LoadConfig != nil {
 		if active, err := d.LoadConfig(); err == nil && active != nil {
 			if cp, ok := d.committedFor(hint, active); ok {
-				if t, has := cp.st.Team(enrollment); has {
+				if t, has := cp.st.Project(enrollment); has {
 					return cp, t, true
 				}
 			}
 		}
 	}
 	for _, cp := range d.committedRoutings() {
-		if t, has := cp.st.Team(enrollment); has {
+		if t, has := cp.st.Project(enrollment); has {
 			return cp, t, true
 		}
 	}
-	return committedProfile{}, routing.Team{}, false
+	return committedProfile{}, routing.Project{}, false
 }
 
-func (d Deps) refreshTeam(ctx context.Context, cp committedProfile, t routing.Team, onChange func(...string)) error {
+func (d Deps) refreshProject(ctx context.Context, cp committedProfile, t routing.Project, onChange func(...string)) error {
 	cfg, st := cp.cfg, cp.st
 	enrollment := t.EnrollmentID
 	epochs := map[string]int64{}
-	for _, tm := range st.Teams {
+	for _, tm := range st.Projects {
 		if tm.OrganizationID == t.OrganizationID && tm.AuthURL == t.AuthURL {
 			epochs[tm.EnrollmentID] = tm.Epoch
 		}
 	}
-	r, fetchErr := d.RefreshTeam(ctx, cfg, st.Account, t)
+	r, fetchErr := d.RefreshProject(ctx, cfg, st.Account, t)
 	var applied bool
 	var changed []string
 	committed, err := routing.Update(cfg.StateDir, cfg.ProfileName, routing.Expect{Account: st.Account}, func(s *routing.State) error {
 		changed = nil
 		if r.Failure == routing.OrgAccessLost && t.OrganizationID != "" && t.AuthURL != "" {
-			for _, tm := range s.Teams {
+			for _, tm := range s.Projects {
 				if tm.OrganizationID == t.OrganizationID && tm.AuthURL == t.AuthURL {
 					if want, ok := epochs[tm.EnrollmentID]; ok && tm.Epoch == want {
 						changed = append(changed, tm.EnrollmentID)
@@ -236,8 +236,8 @@ func (d Deps) refreshTeam(ctx context.Context, cp committedProfile, t routing.Te
 	})
 	if err == nil && applied {
 		if r.Policy != nil {
-			if tm, has := committed.Team(enrollment); has {
-				_ = routing.StoreTeamPolicy(cfg.StateDir, tm)
+			if tm, has := committed.Project(enrollment); has {
+				_ = routing.StoreProjectPolicy(cfg.StateDir, tm)
 			}
 		}
 		if len(changed) > 0 && onChange != nil {

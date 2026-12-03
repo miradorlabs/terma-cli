@@ -49,8 +49,8 @@ func TestHistoryUploadHarnessOneAgent(t *testing.T) {
 	}
 	fx.mu.Lock()
 	defer fx.mu.Unlock()
-	if len(fx.received["team-b"]) != 0 {
-		t.Errorf("codex history reached team-b: %d request(s)", len(fx.received["team-b"]))
+	if len(fx.received["project-b"]) != 0 {
+		t.Errorf("codex history reached project-b: %d request(s)", len(fx.received["project-b"]))
 	}
 }
 
@@ -147,15 +147,15 @@ func TestHistoryUploadHarnessInTextDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("exit = %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "team-b") || strings.Contains(out, "team-a") {
-		t.Errorf("dry run with --harness codex should plan only team-b:\n%s", out)
+	if !strings.Contains(out, "project-b") || strings.Contains(out, "project-a") {
+		t.Errorf("dry run with --harness codex should plan only project-b:\n%s", out)
 	}
 }
 
 func TestHistoryUploadHarnessLeavesOutOtherAgentsStoredWork(t *testing.T) {
 	fx := newHistoryFixture(t)
 	const codexSession = "22222222-2222-2222-2222-222222222222"
-	rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-b", "team-b")
+	rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-b", "project-b")
 	rs.MarkInProgress("codex", codexSession, time.Now().Add(-2*time.Hour), 3, 100, time.Time{})
 	rs.MarkFailed("codex", "33333333-3333-3333-3333-333333333333", time.Now().Add(-3*time.Hour), "HTTP 400: rejected", 0)
 	if err := history.SaveState(fx.stateDir, rs); err != nil {
@@ -177,10 +177,10 @@ func TestHistoryUploadHarnessLeavesOutOtherAgentsStoredWork(t *testing.T) {
 		t.Errorf("codex appears in the stream of a claude-only upload:\n%s", out)
 	}
 	fx.mu.Lock()
-	reachedB := len(fx.received["team-b"])
+	reachedB := len(fx.received["project-b"])
 	fx.mu.Unlock()
 	if reachedB != 0 {
-		t.Errorf("codex history reached team-b: %d request(s)", reachedB)
+		t.Errorf("codex history reached project-b: %d request(s)", reachedB)
 	}
 
 	all, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream", "--dry-run")

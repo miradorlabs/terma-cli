@@ -55,7 +55,7 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 	account := auth.AccountKey(f.srv.URL, "u-1")
 
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-		p.Team = "team-old-single"
+		p.Project = "project-old-single"
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -75,25 +75,25 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 
 	enr := map[string]string{}
 	_, err := routing.Create(testApp.stateDir, config.DefaultProfile, account, func(s *routing.State) error {
-		teamA := routing.Team{
-			OrganizationID: "org-a", AuthURL: f.srv.URL, TeamID: "team-a",
+		projectA := routing.Project{
+			OrganizationID: "org-a", AuthURL: f.srv.URL, ProjectID: "project-a",
 			Policy: config.Policy{
-				Mode: config.ModeRepo, TeamID: "team-a", OrganizationID: "org-a", AuthURL: f.srv.URL,
+				Mode: config.ModeRepo, ProjectID: "project-a", OrganizationID: "org-a", AuthURL: f.srv.URL,
 				Repositories: []string{"github.com/acme/app"}, Revision: 1, FetchedAt: time.Now(),
 			},
 		}
-		teamB := routing.Team{
-			OrganizationID: "org-b", AuthURL: f.srv.URL, TeamID: "team-b",
+		projectB := routing.Project{
+			OrganizationID: "org-b", AuthURL: f.srv.URL, ProjectID: "project-b",
 			Policy: config.Policy{
-				Mode: config.ModeRepo, TeamID: "team-b", OrganizationID: "org-b", AuthURL: f.srv.URL,
+				Mode: config.ModeRepo, ProjectID: "project-b", OrganizationID: "org-b", AuthURL: f.srv.URL,
 				Repositories: []string{"github.com/beta/lib"}, Revision: 1, FetchedAt: time.Now(),
 			},
 		}
 		var err error
-		if enr["team-a"], err = s.Select(teamA); err != nil {
+		if enr["project-a"], err = s.Select(projectA); err != nil {
 			return err
 		}
-		if enr["team-b"], err = s.Select(teamB); err != nil {
+		if enr["project-b"], err = s.Select(projectB); err != nil {
 			return err
 		}
 		return nil
@@ -107,11 +107,11 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 	if err := s.Append(
 		spool.Event{
 			Name: semconv.TermaToolCallEvent, Repository: config.Repository{Origin: "github.com/acme/app"},
-			Profile: config.DefaultProfile, Enrollment: enr["team-a"],
+			Profile: config.DefaultProfile, Enrollment: enr["project-a"],
 		},
 		spool.Event{
 			Name: semconv.TermaToolCallEvent, Repository: config.Repository{Origin: "github.com/beta/lib"},
-			Profile: config.DefaultProfile, Enrollment: enr["team-b"],
+			Profile: config.DefaultProfile, Enrollment: enr["project-b"],
 		},
 		spool.Event{
 			Name: semconv.TermaCommitEvent, Repository: config.Repository{Origin: "github.com/acme/app"},
@@ -143,12 +143,12 @@ func TestCLISpoolFlushRoutedUserTokenAndEnrolledUser(t *testing.T) {
 			t.Errorf("auth = %q, want user token", r.auth)
 		}
 		if !strings.Contains(r.body, `"stringValue":"u-1"`) {
-			t.Errorf("enrolledUser must stamp terma.user.id for all enrolled teams: %s", r.body)
+			t.Errorf("enrolledUser must stamp terma.user.id for all enrolled projects: %s", r.body)
 		}
 		projects = append(projects, r.project)
 	}
 	slices.Sort(projects)
-	if !slices.Equal(projects, []string{"team-a", "team-b"}) {
+	if !slices.Equal(projects, []string{"project-a", "project-b"}) {
 		t.Fatalf("X-Mirador-Project headers = %v", projects)
 	}
 
@@ -162,7 +162,7 @@ func TestCLISpoolFlushRoutedServerKeyOmitsProjectHeader(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	t.Setenv("TERMA_AUTH_URL", "https://auth.example")
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-		p.ServerKeySignIn, p.ServerKeyAuthURL, p.Team = true, "https://auth.example", "team-srv"
+		p.ServerKeySignIn, p.ServerKeyAuthURL, p.Project = true, "https://auth.example", "project-srv"
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -179,15 +179,15 @@ func TestCLISpoolFlushRoutedServerKeyOmitsProjectHeader(t *testing.T) {
 	t.Cleanup(ingest.Close)
 	t.Setenv("TERMA_OTLP_URL", ingest.URL)
 
-	if err := keystore.Set(testApp.dir, "team-srv", testServerKey, keystore.Hosts{}); err != nil {
+	if err := keystore.Set(testApp.dir, "project-srv", testServerKey, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
 	var enrID string
 	_, err := routing.Create(testApp.stateDir, config.DefaultProfile, sendas.NoPersonLane, func(s *routing.State) error {
-		id, err := s.Select(routing.Team{
-			OrganizationID: "org-s", AuthURL: "https://auth.example", TeamID: "team-srv",
+		id, err := s.Select(routing.Project{
+			OrganizationID: "org-s", AuthURL: "https://auth.example", ProjectID: "project-srv",
 			Policy: config.Policy{
-				Mode: config.ModeRepo, TeamID: "team-srv", OrganizationID: "org-s", AuthURL: "https://auth.example",
+				Mode: config.ModeRepo, ProjectID: "project-srv", OrganizationID: "org-s", AuthURL: "https://auth.example",
 				Repositories: []string{"github.com/acme/app"}, Revision: 1, FetchedAt: time.Now(),
 				IncludePrompts: true, IncludeToolContent: true,
 			},
@@ -239,10 +239,10 @@ func TestCLISpoolFlushRoutedPolicyDropsSucceed(t *testing.T) {
 
 	var enrID string
 	_, err := routing.Create(testApp.stateDir, config.DefaultProfile, account, func(s *routing.State) error {
-		id, err := s.Select(routing.Team{
-			OrganizationID: "org-a", AuthURL: f.srv.URL, TeamID: "team-a",
+		id, err := s.Select(routing.Project{
+			OrganizationID: "org-a", AuthURL: f.srv.URL, ProjectID: "project-a",
 			Policy: config.Policy{
-				Mode: config.ModeRepo, TeamID: "team-a", OrganizationID: "org-a", AuthURL: f.srv.URL,
+				Mode: config.ModeRepo, ProjectID: "project-a", OrganizationID: "org-a", AuthURL: f.srv.URL,
 				Repositories: []string{"github.com/acme/app"}, Revision: 1, FetchedAt: time.Now(),
 				IncludePrompts: true, IncludeToolContent: true,
 			},

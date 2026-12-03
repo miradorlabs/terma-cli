@@ -39,7 +39,7 @@ func rebindUser(t *testing.T, fx *historyFixture, user string) {
 		t.Fatal(err)
 	}
 	if _, err := routing.Replace(fx.stateDir, config.DefaultProfile, nil, cred.Account(), func(s *routing.State) error {
-		s.Teams = st.Teams
+		s.Projects = st.Projects
 		return nil
 	}); err != nil {
 		t.Fatal(err)

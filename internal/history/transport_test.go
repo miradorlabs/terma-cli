@@ -122,7 +122,7 @@ func TestTransportPacingAt2MiBPerSecAndSerialFlight(t *testing.T) {
 				break
 			}
 		}
-		if r.Header.Get(sendas.ProjectHeader) != "team-1" {
+		if r.Header.Get(sendas.ProjectHeader) != "project-1" {
 			t.Errorf("missing %s header", sendas.ProjectHeader)
 		}
 		if r.Header.Get("Authorization") != "Bearer tok-1" {
@@ -150,7 +150,7 @@ func TestTransportPacingAt2MiBPerSecAndSerialFlight(t *testing.T) {
 	payload := make([]byte, 1<<20)
 	for range 3 {
 		if err := pacer.Send(context.Background(), SendRequest{
-			Endpoint: srv.URL, TeamID: "team-1", Account: "acc1", Body: payload,
+			Endpoint: srv.URL, ProjectID: "project-1", Account: "acc1", Body: payload,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +196,7 @@ func TestTransportBackoffOn429RetryAfterAnd5xx(t *testing.T) {
 	}
 	pacer := tr.NewRoutePacer()
 	if err := pacer.Send(context.Background(), SendRequest{
-		Endpoint: srv.URL, TeamID: "team-1", Account: "acc1", Body: []byte("abc"),
+		Endpoint: srv.URL, ProjectID: "project-1", Account: "acc1", Body: []byte("abc"),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 		}))
 		defer srv.Close()
 		tr := &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "a", tokens: []string{"t"}}}
-		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, TeamID: "p1", Account: "a", Body: []byte("x")})
+		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")})
 		var perm *PermanentError
 		if !errors.As(err, &perm) || perm.Rejected != 3 || !strings.Contains(perm.Reason, "record too large") {
 			t.Fatalf("err = %v, want PermanentError(rejected=3, record too large)", err)
@@ -240,7 +240,7 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 		defer srv.Close()
 		si := &fakeSignIn{account: "a", tokens: []string{"tok-old", "tok-fresh"}}
 		tr := &Transport{Version: "test", HTTP: srv.Client(), SignIn: si}
-		if err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, TeamID: "p1", Account: "a", Body: []byte("x")}); err != nil {
+		if err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")}); err != nil {
 			t.Fatal(err)
 		}
 		if len(si.refused) != 1 || si.refused[0] != "tok-old" {
@@ -257,7 +257,7 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 		defer srv.Close()
 		si := &fakeSignIn{account: "a", tokens: []string{"tok-1"}}
 		tr := &Transport{Version: "test", HTTP: srv.Client(), SignIn: si}
-		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, TeamID: "p1", Account: "a", Body: []byte("x")})
+		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")})
 		if _, ok := errors.AsType[*OrgAccessLostError](err); !ok {
 			t.Fatalf("err = %v, want *OrgAccessLostError", err)
 		}
@@ -275,7 +275,7 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 		defer srv.Close()
 		si := &fakeSignIn{account: "a", tokens: []string{"tok-1"}}
 		tr := &Transport{Version: "test", HTTP: srv.Client(), SignIn: si}
-		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, TeamID: "p1", Account: "a", Body: []byte("x")})
+		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")})
 		if _, ok := errors.AsType[*SignInRetiredError](err); !ok {
 			t.Fatalf("err = %v, want *SignInRetiredError", err)
 		}
@@ -292,7 +292,7 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 			}))
 			si := &fakeSignIn{account: "a", tokens: []string{"tok-1", "tok-2"}}
 			tr := &Transport{Version: "test", HTTP: srv.Client(), SignIn: si}
-			err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, TeamID: "p1", Account: "a", Body: []byte("x")})
+			err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")})
 			srv.Close()
 			if _, ok := errors.AsType[*RouteError](err); !ok {
 				t.Fatalf("HTTP %d error = %T (%v), want *RouteError", code, err, err)
@@ -314,7 +314,7 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 			Version: "test", HTTP: htmlSrv.Client(), SignIn: &fakeSignIn{account: "a", tokens: []string{"t"}},
 			MaxRetries: 1, InitialBackoff: time.Millisecond, Sleep: func(context.Context, time.Duration) error { return nil },
 		}
-		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: htmlSrv.URL, TeamID: "p1", Account: "a", Body: []byte("x")})
+		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: htmlSrv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")})
 		if _, ok := errors.AsType[*TransientError](err); !ok {
 			t.Fatalf("HTML 200 error = %T (%v), want *TransientError", err, err)
 		}
@@ -338,7 +338,7 @@ func TestTransportPartialSuccessAndAuthResponses(t *testing.T) {
 			Version: "test", HTTP: truncSrv.Client(), SignIn: &fakeSignIn{account: "a", tokens: []string{"t"}},
 			MaxRetries: 1, InitialBackoff: time.Millisecond, Sleep: func(context.Context, time.Duration) error { return nil },
 		}
-		err = tr2.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: truncSrv.URL, TeamID: "p1", Account: "a", Body: []byte("x")})
+		err = tr2.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: truncSrv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")})
 		if _, ok := errors.AsType[*TransientError](err); !ok {
 			t.Fatalf("truncated 200 error = %T (%v), want *TransientError", err, err)
 		}

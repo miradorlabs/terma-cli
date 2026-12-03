@@ -247,7 +247,7 @@ func TestHistoryUploadJSONStreamBlockedStdoutReleasesLock(t *testing.T) {
 			<-done
 			t.Fatalf("poll pipe: %v", pollErr)
 		}
-		sent := fx.receivedBy("team-a")
+		sent := fx.receivedBy("project-a")
 		if unread > 0 && !writable && unread == lastUnread && sent == lastSent {
 			stableTicks++
 			if stableTicks >= 15 {

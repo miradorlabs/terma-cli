@@ -123,7 +123,7 @@ func copilotSegments(t *testing.T, id string) []agents.HistorySegment {
 	return segs
 }
 
-func TestCopilotHistoryFollowsTheTeamsContentPolicy(t *testing.T) {
+func TestCopilotHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("COPILOT_HOME", home)
 	repo := initTestGitRepo(t, "https://github.com/org-a/app.git")
@@ -240,22 +240,22 @@ func TestCopilotHistoryTwoOrgUploadRoutingHoldingsAndResume(t *testing.T) {
 	for _, planFirst := range []bool{false, true} {
 		srv, sent := captureServer(t)
 		st := twoOrgState(now, true)
-		st.Teams[0].Policy.Repositories = append(st.Teams[0].Policy.Repositories, "ssh.dev.azure.com/v3/org-a/proj/app", "gitlab.com/org-a/lab")
+		st.Projects[0].Policy.Repositories = append(st.Projects[0].Policy.Repositories, "ssh.dev.azure.com/v3/org-a/proj/app", "gitlab.com/org-a/lab")
 		opts := uploadOpts(t.TempDir(), st, srv, now, copilotSource(t))
 		opts.ConsentFor = selectedAgents("copilot")
 		opts.PlanFirst = planFirst
 		held := NewHeldSet()
 		held.Add("copilot", ids["11"])
-		opts.Holdings = stubHoldings{heldByTeam: map[string]HeldSet{"team-a": held}}
+		opts.Holdings = stubHoldings{heldByProject: map[string]HeldSet{"project-a": held}}
 		sum, err := Upload(context.Background(), opts)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got := sent()
-		checkSent(t, got["team-a"], []string{"SECRET-A", "TITLE-A", "SECRET-ADO", "MULTI-A", "FORK-OWN", "GITLAB-TURN"},
+		checkSent(t, got["project-a"], []string{"SECRET-A", "TITLE-A", "SECRET-ADO", "MULTI-A", "FORK-OWN", "GITLAB-TURN"},
 			[]string{"SECRET-B", "SECRET-GONE", "SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET-UNSETTLED", "SECRET-HELD", "MULTI-B", "MULTI-TITLE", "FORK-PRE", "FORK-TITLE"})
-		checkSent(t, got["team-b"], []string{"SECRET-B", "SECRET-GONE", "MULTI-B"}, []string{"SECRET-A", "SECRET-LEGACY", "MULTI-A", "MULTI-TITLE", "SECRET-SCRATCH", "SECRET-UNSETTLED"})
-		checkSent(t, got["team-p"], nil, []string{"SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET"})
+		checkSent(t, got["project-b"], []string{"SECRET-B", "SECRET-GONE", "MULTI-B"}, []string{"SECRET-A", "SECRET-LEGACY", "MULTI-A", "MULTI-TITLE", "SECRET-SCRATCH", "SECRET-UNSETTLED"})
+		checkSent(t, got["project-p"], nil, []string{"SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET"})
 		if n := sum.SkippedSegments[SkipOriginMismatch] + sum.SkippedSessions[SkipOriginMismatch]; n != 4 {
 			t.Errorf("plan first %v: origin mismatches = %d (%+v %+v), want legacy, reuse, scratch and unsettled", planFirst, n, sum.SkippedSessions, sum.SkippedSegments)
 		}
@@ -274,7 +274,7 @@ func TestCopilotHistoryResumeTrimsAPostInterruptRename(t *testing.T) {
 	interrupted := now.Add(-5 * time.Hour)
 	copilotSession(t, home, id, copilotStart(id, repo).git(repo, "org-a/app", "github.com").turn(id, "i1", "RESUMED-PROMPT", "r"), map[string]any{"cwd": repo, "name": "RENAMED-LATER"}, now.Add(-3*time.Hour))
 	stateDir := t.TempDir()
-	rs := NewRouteState("acc1", "default", "enr-a", "team-a")
+	rs := NewRouteState("acc1", "default", "enr-a", "project-a")
 	rs.MarkInProgress("copilot", id, interrupted, 1, 10, interrupted)
 	if err := SaveState(stateDir, rs); err != nil {
 		t.Fatal(err)
@@ -285,7 +285,7 @@ func TestCopilotHistoryResumeTrimsAPostInterruptRename(t *testing.T) {
 	if _, err := Upload(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
-	checkSent(t, sent()["team-a"], []string{"RESUMED-PROMPT"}, []string{"RENAMED-LATER"})
+	checkSent(t, sent()["project-a"], []string{"RESUMED-PROMPT"}, []string{"RENAMED-LATER"})
 }
 
 func TestCwdResolverCacheKeyIsolatesRoutingFlags(t *testing.T) {
@@ -300,8 +300,8 @@ func TestCwdResolverCacheKeyIsolatesRoutingFlags(t *testing.T) {
 		for _, seg := range order {
 			target, ok, reason := r.resolve(context.Background(), seg)
 			isPlain := !seg.UnverifiedRepo && !seg.ExpectedOutsideGit
-			if ok != isPlain || reason != want[isPlain] || isPlain && target.Team.TeamID != "team-a" {
-				t.Errorf("unverified=%v outside=%v: ok=%v reason=%q team=%q", seg.UnverifiedRepo, seg.ExpectedOutsideGit, ok, reason, target.Team.TeamID)
+			if ok != isPlain || reason != want[isPlain] || isPlain && target.Project.ProjectID != "project-a" {
+				t.Errorf("unverified=%v outside=%v: ok=%v reason=%q project=%q", seg.UnverifiedRepo, seg.ExpectedOutsideGit, ok, reason, target.Project.ProjectID)
 			}
 		}
 	}

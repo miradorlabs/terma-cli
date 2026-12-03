@@ -11,9 +11,8 @@ import (
 )
 
 type Section struct {
-	Title    string
-	Lines    []Line
-	Footnote string
+	Title string
+	Lines []Line
 }
 
 type Line struct {
@@ -89,11 +88,6 @@ func (pr *Printer) Sections(ss []Section) {
 		pr.Title(s.Title)
 		for _, l := range s.Lines {
 			pr.Line(l)
-		}
-		if s.Footnote != "" {
-			for f := range strings.SplitSeq(s.Footnote, "\n") {
-				pr.block("    ", "    ", f, pr.P.Dim)
-			}
 		}
 	}
 }

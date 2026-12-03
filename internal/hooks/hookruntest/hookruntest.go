@@ -84,7 +84,7 @@ func Spooled(t *testing.T, sp *spool.Spool) []spool.Event {
 	return out
 }
 
-const Team = "project-a"
+const ProjectID = "project-a"
 
 func Admitting(root string) config.Policy {
 	p := config.DefaultPolicy()

@@ -35,12 +35,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	if err := config.MarkStateReady(stateDir); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	now, changed := time.Now(), false
 	if *routed {
 		pol := cfg.Policy
 		pol.OrganizationID, pol.AuthURL = "org_bench", cfg.AuthURL
 		_, err = routing.Create(stateDir, cfg.ProfileName, sendas.NoPersonLane, func(s *routing.State) error {
-			_, err := s.Select(routing.Team{OrganizationID: "org_bench", AuthURL: cfg.AuthURL, TeamID: "proj_bench", Policy: pol})
+			_, err := s.Select(routing.Project{OrganizationID: "org_bench", AuthURL: cfg.AuthURL, ProjectID: "proj_bench", Policy: pol})
 			return err
 		})
 		if err == nil {

@@ -18,23 +18,23 @@ func (app *App) routingFacts(cfg *config.Config) *doctor.Routing {
 	st, ok, err := routing.Load(app.stateDir, cfg.ProfileName)
 	names := app.routeNames(cfg)
 	r := &doctor.Routing{
-		State:           st,
-		Err:             err,
-		Missing:         err == nil && !ok,
-		ActiveAccount:   app.profileLane(cfg),
-		ServerKey:       cfg.ServerKeySignIn,
-		SingleTeamLabel: doctor.TeamLabel(cfg),
-		Teams:           names.Teams,
-		Orgs:            names.Orgs,
+		State:              st,
+		Err:                err,
+		Missing:            err == nil && !ok,
+		ActiveAccount:      app.profileLane(cfg),
+		ServerKey:          cfg.ServerKeySignIn,
+		SingleProjectLabel: doctor.ProjectLabel(cfg),
+		Projects:           names.Projects,
+		Orgs:               names.Orgs,
 	}
 	r.Blocked = relayBlocked(app.stateDir)
 	return r
 }
 
-func (app *App) routeNames(cfg *config.Config) teamNames {
-	names := loadTeamNames(app.stateDir, cfg.ProfileName)
-	if cfg.Team != "" && cfg.TeamName != "" && names.Teams[cfg.Team] == "" {
-		names.Teams[cfg.Team] = cfg.TeamName
+func (app *App) routeNames(cfg *config.Config) projectNames {
+	names := loadProjectNames(app.stateDir, cfg.ProfileName)
+	if cfg.Project != "" && cfg.ProjectName != "" && names.Projects[cfg.Project] == "" {
+		names.Projects[cfg.Project] = cfg.ProjectName
 	}
 	if cfg.OrganizationID != "" && cfg.OrganizationName != "" && names.Orgs[cfg.OrganizationID] == "" {
 		names.Orgs[cfg.OrganizationID] = cfg.OrganizationName

@@ -12,7 +12,7 @@ import (
 func (r *Relay) Run(ctx context.Context) {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	if r.teams() && r.outbox.dir != "" {
+	if r.projects() && r.outbox.dir != "" {
 		r.lossMu.Lock()
 		_, _ = PurgeOldOutbox(r.outbox.dir, time.Now())
 		r.lossMu.Unlock()
@@ -67,10 +67,10 @@ func (r *Relay) janitor(now time.Time) {
 		}
 	}
 	r.mu.Lock()
-	retry := r.teamDiscoverErr
+	retry := r.projectDiscoverErr
 	r.mu.Unlock()
 	if retry {
-		r.recoverTeamOutbox()
+		r.recoverProjectOutbox()
 	}
 }
 
@@ -123,9 +123,9 @@ func (r *Relay) countQueuedAtExit() {
 			r.stats.add("queued_at_exit."+string(e.signal), e.records)
 		}
 	}
-	teams, _ := r.outbox.teamRoutes()
-	for _, rt := range teams {
-		entries, _ := r.outbox.listTeam(rt)
+	projects, _ := r.outbox.projectRoutes()
+	for _, rt := range projects {
+		entries, _ := r.outbox.listProject(rt)
 		for _, e := range entries {
 			r.stats.add("queued_at_exit."+string(e.signal), e.records)
 		}
@@ -180,7 +180,7 @@ func (r *Relay) Idle() (time.Duration, bool) {
 			return 0, false
 		}
 	}
-	for _, s := range r.teamSenders {
+	for _, s := range r.projectSenders {
 		if s.busy() {
 			return 0, false
 		}

@@ -141,7 +141,7 @@ const (
 
 func (app *App) updateOrRefresh(ctx context.Context, client *selfupdate.Client, dir, exe string, out io.Writer, check, force bool) error {
 	installing, err := app.runUpdate(ctx, client, dir, exe, out, check, force)
-	if installing || check || err != nil {
+	if installing || check || err != nil || !app.stateReady() {
 		return err
 	}
 	return app.runRefresh(ctx, out)

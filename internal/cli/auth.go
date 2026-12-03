@@ -31,21 +31,21 @@ const signInAfterUpdate = "terma was updated and now signs in once per person: r
 
 const (
 	tokenSignedOut   = "signed_out"
-	tokenNoTeam      = "no_team"
+	tokenNoProject   = "no_project"
 	tokenRevoked     = "revoked"
 	tokenUnavailable = "unavailable"
 )
 
 type tokenGrant struct {
-	AccessToken    string      `json:"access_token"`
-	ExpiresAt      string      `json:"expires_at"`
-	OrganizationID string      `json:"organization_id"`
-	TeamID         string      `json:"team_id"`
-	Teams          []tokenTeam `json:"teams"`
-	MCPURL         string      `json:"mcp_url"`
+	AccessToken    string         `json:"access_token"`
+	ExpiresAt      string         `json:"expires_at"`
+	OrganizationID string         `json:"organization_id"`
+	ProjectID      string         `json:"project_id"`
+	Projects       []tokenProject `json:"projects"`
+	MCPURL         string         `json:"mcp_url"`
 }
 
-type tokenTeam struct {
+type tokenProject struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
@@ -67,7 +67,7 @@ func (app *App) newAuthTokenCommand() *cobra.Command {
 		Long: `Prints one JSON object on stdout: a fresh access token with its expiry, the
 organization, the project chosen at setup, the organization's projects and the MCP gateway's
 URL. Never the refresh token. On failure it exits non-zero and prints
-{"error": {"code": ..., "message": ...}}, the code one of signed_out, no_team,
+{"error": {"code": ..., "message": ...}}, the code one of signed_out, no_project,
 revoked or unavailable.
 
 --force-refresh rotates a token that has not expired yet, once a server refused it, but
@@ -140,9 +140,9 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	if failure := tokenFailureOf(err, false); failure != nil {
 		return nil, failure
 	}
-	teamID := cmp.Or(cfg.ProjectID, cfg.Team)
-	if teamID == "" || cfg.OrganizationID == "" {
-		return nil, &tokenFailure{Code: tokenNoTeam, Message: "no Terma project is chosen: run `terma setup` to choose one"}
+	projectID := cmp.Or(cfg.ProjectID, cfg.Project)
+	if projectID == "" || cfg.OrganizationID == "" {
+		return nil, &tokenFailure{Code: tokenNoProject, Message: "no Terma project is chosen: run `terma setup` to choose one"}
 	}
 
 	if refusedSHA256 != "" {
@@ -153,29 +153,29 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	if failure := tokenFailureOf(err, true); failure != nil {
 		return nil, failure
 	}
-	projects, err := fetchProjects(ctx, client, cfg.OrganizationID)
+	listed, err := fetchProjects(ctx, client, cfg.OrganizationID)
 	if apiErr, ok := errors.AsType[*api.Error](err); ok && apiErr.OrgNotAccessible() {
-		return nil, &tokenFailure{Code: tokenNoTeam,
-			Message: "you no longer have access to the organization chosen at setup: run `terma setup` to choose another", cause: err}
+		return nil, &tokenFailure{Code: tokenNoProject,
+			Message: "you no longer have access to the organization chosen at setup: run `terma setup` again", cause: err}
 	}
 	if failure := tokenFailureOf(err, true); failure != nil {
 		return nil, failure
 	}
-	if !slices.ContainsFunc(projects, func(p project) bool { return p.ID == teamID }) {
-		return nil, &tokenFailure{Code: tokenNoTeam,
-			Message: fmt.Sprintf("project %s, chosen at setup, is not in this organization: run `terma setup` to choose another", teamID)}
+	if !slices.ContainsFunc(listed, func(p project) bool { return p.ID == projectID }) {
+		return nil, &tokenFailure{Code: tokenNoProject,
+			Message: fmt.Sprintf("project %s, chosen at setup, is not in this organization: run `terma setup` again", projectID)}
 	}
-	teams := make([]tokenTeam, 0, len(projects))
-	for _, p := range projects {
-		teams = append(teams, tokenTeam{ID: p.ID, Name: p.Name})
+	projects := make([]tokenProject, 0, len(listed))
+	for _, p := range listed {
+		projects = append(projects, tokenProject{ID: p.ID, Name: p.Name})
 	}
 	cred := client.Credential()
 	return &tokenGrant{
 		AccessToken:    cred.AccessToken,
 		ExpiresAt:      cred.ExpiresAt.UTC().Format(time.RFC3339),
 		OrganizationID: cfg.OrganizationID,
-		TeamID:         teamID,
-		Teams:          teams,
+		ProjectID:      projectID,
+		Projects:       projects,
 		MCPURL:         cfg.MCPURL,
 	}, nil
 }

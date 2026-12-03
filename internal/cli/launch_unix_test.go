@@ -50,6 +50,7 @@ func TestLaunchStartsTheCommandWithItsExporter(t *testing.T) {
 	if err := os.WriteFile(claim.TokenPath(state), []byte("tok-0123456789abcdef\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, state)
 	choose := func(agents ...string) {
 		t.Helper()
 		if err := config.UpdateProfile(configDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = agents }); err != nil {
@@ -73,6 +74,13 @@ func TestLaunchStartsTheCommandWithItsExporter(t *testing.T) {
 	if out, _ := run(bin+":/usr/bin:/bin", "launch", "copilot", "--help"); !strings.HasPrefix(out, "args: [--help]\n") {
 		t.Fatalf("the command's own flag was read as terma's:\n%s", out)
 	}
+	if err := os.Remove(filepath.Join(state, config.StateFormatFile)); err != nil {
+		t.Fatal(err)
+	}
+	if out, code := run(bin+":/usr/bin:/bin", "launch", "copilot", "--", "-p", "two words", "--model=x"); out != untouched || code != 7 {
+		t.Fatalf("without the format marker: exit %d\n%s", code, out)
+	}
+	markReady(t, state)
 
 	extra = []string{"TERMA_SHELL_LAUNCHERS=0"}
 	if out, code := run(bin+":/usr/bin:/bin", "launch", "copilot", "--", "-p", "two words", "--model=x"); out != untouched || code != 7 {

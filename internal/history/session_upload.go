@@ -33,7 +33,7 @@ func uploadOneSession(
 	endpoint, serverKey string,
 	activeWindow time.Duration,
 	maxReqBytes, idx, total, extraRemaining int,
-	userIDFor func(routing.Team, string) string,
+	userIDFor func(routing.Project, string) string,
 	nowFn func() time.Time,
 	report func(ProgressEvent),
 	sum *Summary,
@@ -61,15 +61,15 @@ func uploadOneSession(
 		return false, nil
 	}
 
-	freshState, freshTeam, skipReason, reasonDetail, ok, fatalErr := recheckRouteTeam(opts, b.team.EnrollmentID, now)
+	freshState, freshProject, skipReason, reasonDetail, ok, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, now)
 	if fatalErr != nil {
 		return true, fatalErr
 	}
 	if !ok {
 		return stopRouteWithIssue(b, remaining, skipReason, reasonDetail, BlockPhaseUpload, report, sum), nil
 	}
-	sessionResolver := newCwdResolver(freshState, opts.AuthURL, opts.ServerKey, opts.ServerKeyTeam, opts.ServerKeyAuthURL, now)
-	preparedPolicy := freshTeam.Policy
+	sessionResolver := newCwdResolver(freshState, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
+	preparedPolicy := freshProject.Policy
 	if !sourceConsented(sp.source, opts, preparedPolicy.Global()) {
 		skipped(SkipNotSelected)
 		return false, nil
@@ -84,8 +84,8 @@ func uploadOneSession(
 		resumeMax = prev.SourceModTime
 	}
 
-	lastCheckTeam := freshTeam
-	lastOrgEpochs := orgEpochSnapshot(freshState.Teams, freshTeam.OrganizationID, freshTeam.AuthURL)
+	lastCheckProject := freshProject
+	lastOrgEpochs := orgEpochSnapshot(freshState.Projects, freshProject.OrganizationID, freshProject.AuthURL)
 	beforeAttempt := func(context.Context) error {
 		curNow := nowFn()
 		snap, statSkip := statSessionFiles(sp.file, sp.companions)
@@ -95,7 +95,7 @@ func uploadOneSession(
 		if snap != preSnap || changedWithin(curNow, snap.modTime, activeWindow) {
 			return &preAttemptStopError{skipReason: SkipActive, reason: "session transcript modified during upload", active: true}
 		}
-		checkState, checkTeam, checkSkip, checkReason, ok, fatalErr := recheckRouteTeam(opts, b.team.EnrollmentID, curNow)
+		checkState, checkProject, checkSkip, checkReason, ok, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, curNow)
 		if fatalErr != nil {
 			return fatalErr
 		}
@@ -108,11 +108,11 @@ func uploadOneSession(
 		if !routingPoliciesMatch(freshState, checkState, curNow) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "routing or content policy changed during upload; re-run to apply updated policy"}
 		}
-		if !sourceConsented(sp.source, opts, checkTeam.Policy.Global()) {
+		if !sourceConsented(sp.source, opts, checkProject.Policy.Global()) {
 			return &preAttemptStopError{skipReason: SkipPolicyChanged, reason: "the agent was deselected at setup during upload; re-run to apply"}
 		}
-		lastCheckTeam = checkTeam
-		lastOrgEpochs = orgEpochSnapshot(checkState.Teams, checkTeam.OrganizationID, checkTeam.AuthURL)
+		lastCheckProject = checkProject
+		lastOrgEpochs = orgEpochSnapshot(checkState.Projects, checkProject.OrganizationID, checkProject.AuthURL)
 		return nil
 	}
 
@@ -135,7 +135,7 @@ func uploadOneSession(
 		if err := pacer.Send(ctx, SendRequest{
 			Endpoint:         endpoint,
 			Path:             ch.Path,
-			TeamID:           b.team.TeamID,
+			ProjectID:        b.project.ProjectID,
 			Account:          opts.Account,
 			ServerKey:        serverKey,
 			Body:             ch.Body,
@@ -168,7 +168,7 @@ func uploadOneSession(
 				return err
 			}
 		}
-		if !ok || target.Team.EnrollmentID != b.team.EnrollmentID {
+		if !ok || target.Project.EnrollmentID != b.project.EnrollmentID {
 			return nil
 		}
 		prepared, n := prepareSegmentForUpload(seg, opts.Filter, preparedPolicy, buildStampOptions(opts, target, userIDFor), resumeMax)
@@ -206,9 +206,9 @@ func uploadOneSession(
 			return true, lost
 		}
 		if lost, ok := errors.AsType[*OrgAccessLostError](streamErr); ok {
-			orgBlocked[b.team.OrganizationID] = lost.Error()
+			orgBlocked[b.project.OrganizationID] = lost.Error()
 			if opts.OnOrgAccessLost != nil {
-				opts.OnOrgAccessLost(lastCheckTeam.OrganizationID, lastCheckTeam.AuthURL, lastOrgEpochs, nowFn().UTC())
+				opts.OnOrgAccessLost(lastCheckProject.OrganizationID, lastCheckProject.AuthURL, lastOrgEpochs, nowFn().UTC())
 			}
 			return stopRouteWithIssue(b, remaining, SkipOrgAccessLost, lost.Error(), BlockPhaseUpload, report, sum), nil
 		}
@@ -278,18 +278,18 @@ func changedWithin(now, mod time.Time, window time.Duration) bool {
 
 func stopRouteWithIssue(b *routeBucket, remaining int, skipReason, reason, phase string, report func(ProgressEvent), sum *Summary) bool {
 	sum.addSkippedSession(skipReason, remaining)
-	sum.TeamIssues = append(sum.TeamIssues, TeamIssue{
-		EnrollmentID: b.team.EnrollmentID,
-		TeamID:       b.team.TeamID,
-		TeamLabel:    b.label,
+	sum.ProjectIssues = append(sum.ProjectIssues, ProjectIssue{
+		EnrollmentID: b.project.EnrollmentID,
+		ProjectID:    b.project.ProjectID,
+		ProjectLabel: b.label,
 		Skipped:      remaining,
 		Reason:       reason,
 	})
 	report(ProgressEvent{
 		Kind:         ProgressRouteBlocked,
 		RouteLabel:   b.label,
-		EnrollmentID: b.team.EnrollmentID,
-		TeamID:       b.team.TeamID,
+		EnrollmentID: b.project.EnrollmentID,
+		ProjectID:    b.project.ProjectID,
 		Reason:       reason,
 		SkipReason:   skipReason,
 		Phase:        phase,
@@ -313,9 +313,9 @@ func markSessionFailed(
 		return fmt.Errorf("save history state: %w", err)
 	}
 	sum.Failed = append(sum.Failed, FailedSession{
-		EnrollmentID:    b.team.EnrollmentID,
-		TeamID:          b.team.TeamID,
-		TeamLabel:       b.label,
+		EnrollmentID:    b.project.EnrollmentID,
+		ProjectID:       b.project.ProjectID,
+		ProjectLabel:    b.label,
 		SourceSystem:    sp.file.SourceSystem,
 		SessionID:       sp.file.SessionID,
 		Reason:          perm.Reason,
@@ -332,7 +332,7 @@ func resolveRouteServerKey(opts Options, b *routeBucket, totalSkip int, phase st
 	if !opts.ServerKey || opts.ServerKeyFor == nil {
 		return "", true
 	}
-	key, err := opts.ServerKeyFor(b.team.TeamID)
+	key, err := opts.ServerKeyFor(b.project.ProjectID)
 	if err == nil && key != "" {
 		return key, true
 	}
@@ -360,15 +360,15 @@ func filterHeldCandidates(
 	for _, sp := range candidateQueue {
 		ids = append(ids, sp.file.SessionID)
 	}
-	report(ProgressEvent{Kind: ProgressHoldings, RouteLabel: b.label, EnrollmentID: b.team.EnrollmentID, TeamID: b.team.TeamID, Total: len(ids)})
+	report(ProgressEvent{Kind: ProgressHoldings, RouteLabel: b.label, EnrollmentID: b.project.EnrollmentID, ProjectID: b.project.ProjectID, Total: len(ids)})
 	ids = append(ids, referencedParentIDs(ids, candidateQueue, resumeQueue)...)
 	resumed := len(resumeQueue)
 	if opts.Holdings == nil {
 		stopRouteWithIssue(b, len(candidateQueue), SkipHoldingsFailed, "holdings check is unavailable", BlockPhasePlan, report, sum)
 		return nil, 0, HeldSet{}, false, nil
 	}
-	orgEpochs := orgEpochSnapshot(freshState.Teams, b.team.OrganizationID, b.team.AuthURL)
-	heldSet, err = opts.Holdings.Check(ctx, b.team, ids)
+	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
+	heldSet, err = opts.Holdings.Check(ctx, b.project, ids)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
@@ -399,9 +399,9 @@ func filterHeldCandidates(
 			}
 		}
 		if isAPI && apiErr.OrgNotAccessible() {
-			orgBlocked[b.team.OrganizationID] = apiErr.Error()
+			orgBlocked[b.project.OrganizationID] = apiErr.Error()
 			if opts.OnOrgAccessLost != nil {
-				opts.OnOrgAccessLost(b.team.OrganizationID, b.team.AuthURL, orgEpochs, nowFn().UTC())
+				opts.OnOrgAccessLost(b.project.OrganizationID, b.project.AuthURL, orgEpochs, nowFn().UTC())
 			}
 			stopRouteWithIssue(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, report, sum)
 			return nil, 0, HeldSet{}, true, nil

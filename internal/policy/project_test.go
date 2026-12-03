@@ -49,7 +49,7 @@ func TestClassifyByStatusAndReason(t *testing.T) {
 		{"5xx is transient", refusal(503, ""), routing.Transient},
 		{"429 is transient", refusal(429, ""), routing.Transient},
 		{"network error is transient", errors.New("dial tcp: connection refused"), routing.Transient},
-		{"team from another environment is transient", ErrOtherEnvironment, routing.Transient},
+		{"project from another environment is transient", ErrOtherEnvironment, routing.Transient},
 	} {
 		if got := Classify(tc.err); got != tc.want {
 			t.Errorf("%s: Classify = %q, want %q", tc.name, got, tc.want)
@@ -57,7 +57,7 @@ func TestClassifyByStatusAndReason(t *testing.T) {
 	}
 }
 
-func TestFetchTeamUsesSingleUserToken(t *testing.T) {
+func TestFetchProjectUsesSingleUserToken(t *testing.T) {
 	var mu sync.Mutex
 	var bearer, named string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -84,40 +84,40 @@ func TestFetchTeamUsesSingleUserToken(t *testing.T) {
 	cfg.Account = cred.Account()
 	settings, _ := os.ReadFile(config.Path(cfg.Dir))
 
-	seedPol := config.Policy{Mode: config.ModeRepo, TeamID: "team-b", OrganizationID: "org_b", AuthURL: srv.URL, Revision: 5, FetchedAt: time.Now().UTC()}
+	seedPol := config.Policy{Mode: config.ModeRepo, ProjectID: "project-b", OrganizationID: "org_b", AuthURL: srv.URL, Revision: 5, FetchedAt: time.Now().UTC()}
 	var enrID string
 	st, err := routing.Create(cfg.StateDir, cfg.ProfileName, cfg.Account, func(s *routing.State) error {
 		var selErr error
-		enrID, selErr = s.Select(routing.Team{OrganizationID: "org_b", AuthURL: srv.URL, TeamID: "team-b", Policy: seedPol})
+		enrID, selErr = s.Select(routing.Project{OrganizationID: "org_b", AuthURL: srv.URL, ProjectID: "project-b", Policy: seedPol})
 		return selErr
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm, ok := st.Team(enrID)
+	tm, ok := st.Project(enrID)
 	if !ok {
-		t.Fatalf("missing team %s", enrID)
+		t.Fatalf("missing project %s", enrID)
 	}
-	if err := routing.StoreTeamPolicy(cfg.StateDir, tm); err != nil {
+	if err := routing.StoreProjectPolicy(cfg.StateDir, tm); err != nil {
 		t.Fatal(err)
 	}
 
-	r, err := (Source{}).RefreshTeam(t.Context(), cfg, st.Account, tm)
+	r, err := (Source{}).RefreshProject(t.Context(), cfg, st.Account, tm)
 	if err != nil || r.Policy == nil || r.Epoch != 0 || r.EnrollmentID != enrID || r.At.IsZero() {
-		t.Fatalf("RefreshTeam = %+v, %v", r, err)
+		t.Fatalf("RefreshProject = %+v, %v", r, err)
 	}
 	mu.Lock()
 	gotBearer, gotNamed := bearer, named
 	mu.Unlock()
-	if gotBearer != "user-token-fixture" || gotNamed != "team-b" {
-		t.Fatalf("asked with %q for %q, want user token for team-b", gotBearer, gotNamed)
+	if gotBearer != "user-token-fixture" || gotNamed != "project-b" {
+		t.Fatalf("asked with %q for %q, want user token for project-b", gotBearer, gotNamed)
 	}
 	p := *r.Policy
-	if !p.Wildcards || p.TeamID != "team-b" || p.OrganizationID != "org_b" || p.AuthURL != srv.URL || p.Revision != 7 || !p.IncludePrompts || p.IncludeToolContent {
+	if !p.Wildcards || p.ProjectID != "project-b" || p.OrganizationID != "org_b" || p.AuthURL != srv.URL || p.Revision != 7 || !p.IncludePrompts || p.IncludeToolContent {
 		t.Fatalf("policy = %+v", p)
 	}
-	if stored, ok, err := config.ReadPolicy(cfg.StateDir, "team-b"); err != nil || !ok || stored.Revision != 5 {
-		t.Fatalf("RefreshTeam prematurely overwrote policy file: %+v, %v, %v", stored, ok, err)
+	if stored, ok, err := config.ReadPolicy(cfg.StateDir, "project-b"); err != nil || !ok || stored.Revision != 5 {
+		t.Fatalf("RefreshProject prematurely overwrote policy file: %+v, %v, %v", stored, ok, err)
 	}
 	var changed bool
 	committed, err := routing.Update(cfg.StateDir, cfg.ProfileName, st.Expect(), func(s *routing.State) error {
@@ -128,22 +128,22 @@ func TestFetchTeamUsesSingleUserToken(t *testing.T) {
 	if err != nil || !changed {
 		t.Fatalf("routing.Update(ApplyRefresh) = %v, %v", changed, err)
 	}
-	committedTeam, ok := committed.Team(enrID)
+	committedProject, ok := committed.Project(enrID)
 	if !ok {
-		t.Fatalf("missing committed team %s", enrID)
+		t.Fatalf("missing committed project %s", enrID)
 	}
-	if err := routing.StoreTeamPolicy(cfg.StateDir, committedTeam); err != nil {
+	if err := routing.StoreProjectPolicy(cfg.StateDir, committedProject); err != nil {
 		t.Fatal(err)
 	}
-	if stored, ok, err := config.ReadPolicy(cfg.StateDir, "team-b"); err != nil || !ok || stored.Revision != 7 {
-		t.Fatalf("StoreTeamPolicy did not write policy: %+v, %v, %v", stored, ok, err)
+	if stored, ok, err := config.ReadPolicy(cfg.StateDir, "project-b"); err != nil || !ok || stored.Revision != 7 {
+		t.Fatalf("StoreProjectPolicy did not write policy: %+v, %v, %v", stored, ok, err)
 	}
 	if after, _ := os.ReadFile(config.Path(cfg.Dir)); !bytes.Equal(after, settings) {
-		t.Fatalf("StoreTeamPolicy rewrote config.json:\n%s", after)
+		t.Fatalf("StoreProjectPolicy rewrote config.json:\n%s", after)
 	}
 }
 
-func TestFetchTeamFailsClosed(t *testing.T) {
+func TestFetchProjectFailsClosed(t *testing.T) {
 	var asked atomic.Int32
 	var mu sync.Mutex
 	reason := "ORG_NOT_ACCESSIBLE"
@@ -159,11 +159,11 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 
 	cfg := setUp(t, "")
 	cfg.AuthURL = srv.URL
-	tm := routing.Team{EnrollmentID: "e", OrganizationID: "org_b", AuthURL: srv.URL, TeamID: "team-b"}
+	tm := routing.Project{EnrollmentID: "e", OrganizationID: "org_b", AuthURL: srv.URL, ProjectID: "project-b"}
 	aliceAcct := auth.AccountKey(srv.URL, "alice")
 	bobAcct := auth.AccountKey(srv.URL, "bob")
 
-	r, err := (Source{}).RefreshTeam(t.Context(), cfg, aliceAcct, tm)
+	r, err := (Source{}).RefreshProject(t.Context(), cfg, aliceAcct, tm)
 	if err == nil || r.Failure != routing.SignIn || r.Policy != nil || asked.Load() != 0 {
 		t.Fatalf("signed out: %+v, %v, asked=%d", r, err, asked.Load())
 	}
@@ -179,25 +179,25 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	otherEnvTeam := routing.Team{EnrollmentID: "e", OrganizationID: "org_a", AuthURL: "https://auth.elsewhere", TeamID: "team-a"}
-	r, err = (Source{}).RefreshTeam(t.Context(), cfg, aliceAcct, otherEnvTeam)
+	otherEnvProject := routing.Project{EnrollmentID: "e", OrganizationID: "org_a", AuthURL: "https://auth.elsewhere", ProjectID: "project-a"}
+	r, err = (Source{}).RefreshProject(t.Context(), cfg, aliceAcct, otherEnvProject)
 	if !errors.Is(err, ErrOtherEnvironment) || r.Failure != routing.Transient || asked.Load() != 0 {
-		t.Fatalf("other environment team: %+v, %v, asked=%d", r, err, asked.Load())
+		t.Fatalf("other environment project: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 
 	for _, badAcct := range []string{"", sendas.NoPersonLane} {
-		r, err = (Source{}).RefreshTeam(t.Context(), cfg, badAcct, tm)
+		r, err = (Source{}).RefreshProject(t.Context(), cfg, badAcct, tm)
 		if !errors.Is(err, ErrCredentialAccount) || r.Failure != routing.SignIn || asked.Load() != 0 {
 			t.Fatalf("account %q: %+v, %v, asked=%d", badAcct, r, err, asked.Load())
 		}
 	}
 
-	r, err = (Source{}).RefreshTeam(t.Context(), cfg, bobAcct, tm)
+	r, err = (Source{}).RefreshProject(t.Context(), cfg, bobAcct, tm)
 	if !errors.Is(err, ErrCredentialAccount) || r.Failure != routing.SignIn || asked.Load() != 0 {
 		t.Fatalf("account mismatch: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 
-	r, err = (Source{}).RefreshTeam(t.Context(), cfg, alice.Account(), tm)
+	r, err = (Source{}).RefreshProject(t.Context(), cfg, alice.Account(), tm)
 	if err == nil || r.Failure != routing.OrgAccessLost || asked.Load() != 1 {
 		t.Fatalf("403 ORG_NOT_ACCESSIBLE: %+v, %v, asked=%d", r, err, asked.Load())
 	}
@@ -205,7 +205,7 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 	mu.Lock()
 	reason = "PROJECT_NOT_FOUND"
 	mu.Unlock()
-	r, err = (Source{}).RefreshTeam(t.Context(), cfg, alice.Account(), tm)
+	r, err = (Source{}).RefreshProject(t.Context(), cfg, alice.Account(), tm)
 	if err == nil || r.Failure != routing.Terminal || asked.Load() != 2 {
 		t.Fatalf("403 PROJECT_NOT_FOUND: %+v, %v, asked=%d", r, err, asked.Load())
 	}
@@ -220,13 +220,13 @@ func TestFetchTeamFailsClosed(t *testing.T) {
 	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, otherCred); err != nil {
 		t.Fatal(err)
 	}
-	r, err = (Source{}).RefreshTeam(t.Context(), cfg, otherCred.Account(), tm)
+	r, err = (Source{}).RefreshProject(t.Context(), cfg, otherCred.Account(), tm)
 	if err == nil || r.Failure != routing.SignIn || asked.Load() != 2 {
 		t.Fatalf("wrong-environment credential: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 }
 
-func TestFetchTeamRefusesStateAccountMismatchDespiteMatchingConfig(t *testing.T) {
+func TestFetchProjectRefusesStateAccountMismatchDespiteMatchingConfig(t *testing.T) {
 	var asked atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		asked.Add(1)
@@ -250,18 +250,18 @@ func TestFetchTeamRefusesStateAccountMismatchDespiteMatchingConfig(t *testing.T)
 	cfg.Account = bob.Account()
 
 	aliceAccount := auth.AccountKey(srv.URL, "alice")
-	tm := routing.Team{EnrollmentID: "e", OrganizationID: "org_a", AuthURL: srv.URL, TeamID: "team-a"}
+	tm := routing.Project{EnrollmentID: "e", OrganizationID: "org_a", AuthURL: srv.URL, ProjectID: "project-a"}
 
-	if _, err := (Source{}).FetchTeam(t.Context(), cfg, aliceAccount, tm); !errors.Is(err, ErrCredentialAccount) || asked.Load() != 0 {
-		t.Fatalf("FetchTeam with Bob cred+config against Alice state: err=%v, asked=%d", err, asked.Load())
+	if _, err := (Source{}).FetchProject(t.Context(), cfg, aliceAccount, tm); !errors.Is(err, ErrCredentialAccount) || asked.Load() != 0 {
+		t.Fatalf("FetchProject with Bob cred+config against Alice state: err=%v, asked=%d", err, asked.Load())
 	}
-	r, err := (Source{}).RefreshTeam(t.Context(), cfg, aliceAccount, tm)
+	r, err := (Source{}).RefreshProject(t.Context(), cfg, aliceAccount, tm)
 	if !errors.Is(err, ErrCredentialAccount) || r.Failure != routing.SignIn || asked.Load() != 0 {
-		t.Fatalf("RefreshTeam with Bob cred+config against Alice state: %+v, %v, asked=%d", r, err, asked.Load())
+		t.Fatalf("RefreshProject with Bob cred+config against Alice state: %+v, %v, asked=%d", r, err, asked.Load())
 	}
 }
 
-func TestFetchTeam404ProjectNotFoundIsTransient(t *testing.T) {
+func TestFetchProject404ProjectNotFoundIsTransient(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		fmt.Fprint(w, `{"error":{"code":"NOT_FOUND","reason":"PROJECT_NOT_FOUND","message":"not found"}}`)
@@ -284,13 +284,13 @@ func TestFetchTeam404ProjectNotFoundIsTransient(t *testing.T) {
 	if !routing.ValidAccount(cfg.Account) {
 		t.Fatalf("routing.ValidAccount rejected auth.AccountKey %q", cfg.Account)
 	}
-	r, err := (Source{}).RefreshTeam(t.Context(), cfg, cred.Account(), routing.Team{EnrollmentID: "e", OrganizationID: "org_b", AuthURL: srv.URL, TeamID: "team-b"})
+	r, err := (Source{}).RefreshProject(t.Context(), cfg, cred.Account(), routing.Project{EnrollmentID: "e", OrganizationID: "org_b", AuthURL: srv.URL, ProjectID: "project-b"})
 	if err == nil || r.Failure != routing.Transient {
 		t.Fatalf("404 PROJECT_NOT_FOUND: %+v, %v, want Transient", r, err)
 	}
 }
 
-func TestFetchTeamWithServerKey(t *testing.T) {
+func TestFetchProjectWithServerKey(t *testing.T) {
 	var mu sync.Mutex
 	var bearer, queryProject string
 	var asked atomic.Int32
@@ -304,40 +304,40 @@ func TestFetchTeamWithServerKey(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	key := serverkey.Display + "team"
+	key := serverkey.Display + "project"
 	cfg := setUp(t, "")
-	cfg.AuthURL, cfg.ServerKeySignIn, cfg.ServerKeyAuthURL, cfg.Team = srv.URL, true, srv.URL, "team-a"
-	if err := keystore.Set(cfg.Dir, "team-a", key, keystore.Hosts{}); err != nil {
+	cfg.AuthURL, cfg.ServerKeySignIn, cfg.ServerKeyAuthURL, cfg.Project = srv.URL, true, srv.URL, "project-a"
+	if err := keystore.Set(cfg.Dir, "project-a", key, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
 
-	teamA := routing.Team{EnrollmentID: "e1", OrganizationID: "org_a", AuthURL: srv.URL, TeamID: "team-a"}
+	projectA := routing.Project{EnrollmentID: "e1", OrganizationID: "org_a", AuthURL: srv.URL, ProjectID: "project-a"}
 	for _, badAcct := range []string{"", auth.AccountKey(srv.URL, "alice")} {
-		if _, err := (Source{}).FetchTeam(t.Context(), cfg, badAcct, teamA); !errors.Is(err, ErrCredentialAccount) || asked.Load() != 0 {
+		if _, err := (Source{}).FetchProject(t.Context(), cfg, badAcct, projectA); !errors.Is(err, ErrCredentialAccount) || asked.Load() != 0 {
 			t.Fatalf("server-key with account %q: err=%v, asked=%d", badAcct, err, asked.Load())
 		}
-		if r, err := (Source{}).RefreshTeam(t.Context(), cfg, badAcct, teamA); !errors.Is(err, ErrCredentialAccount) || r.Failure != routing.SignIn || asked.Load() != 0 {
-			t.Fatalf("RefreshTeam server-key with account %q: %+v, %v, asked=%d", badAcct, r, err, asked.Load())
+		if r, err := (Source{}).RefreshProject(t.Context(), cfg, badAcct, projectA); !errors.Is(err, ErrCredentialAccount) || r.Failure != routing.SignIn || asked.Load() != 0 {
+			t.Fatalf("RefreshProject server-key with account %q: %+v, %v, asked=%d", badAcct, r, err, asked.Load())
 		}
 	}
 
-	if _, err := (Source{}).FetchTeam(t.Context(), cfg, sendas.NoPersonLane, routing.Team{EnrollmentID: "e2", OrganizationID: "org_a", AuthURL: srv.URL, TeamID: "team-b"}); err == nil || asked.Load() != 0 {
-		t.Fatalf("other team on server-key profile: err=%v, asked=%d", err, asked.Load())
+	if _, err := (Source{}).FetchProject(t.Context(), cfg, sendas.NoPersonLane, routing.Project{EnrollmentID: "e2", OrganizationID: "org_a", AuthURL: srv.URL, ProjectID: "project-b"}); err == nil || asked.Load() != 0 {
+		t.Fatalf("other project on server-key profile: err=%v, asked=%d", err, asked.Load())
 	}
 
-	p, err := (Source{}).FetchTeam(t.Context(), cfg, sendas.NoPersonLane, teamA)
+	p, err := (Source{}).FetchProject(t.Context(), cfg, sendas.NoPersonLane, projectA)
 	mu.Lock()
 	gotBearer, gotQuery := bearer, queryProject
 	mu.Unlock()
-	if err != nil || gotBearer != "Bearer "+key || gotQuery != "" || p.TeamID != "team-a" || p.Wildcards {
-		t.Fatalf("FetchTeam = %+v, %v, bearer=%q, query=%q", p, err, gotBearer, gotQuery)
+	if err != nil || gotBearer != "Bearer "+key || gotQuery != "" || p.ProjectID != "project-a" || p.Wildcards {
+		t.Fatalf("FetchProject = %+v, %v, bearer=%q, query=%q", p, err, gotBearer, gotQuery)
 	}
 }
 
-func TestFetchTeamUnderStub(t *testing.T) {
+func TestFetchProjectUnderStub(t *testing.T) {
 	cfg := setUp(t, `{"mode":"repo","repositories":["github.com/acme/api"],"include_prompts":true}`)
-	p, err := (Source{}).FetchTeam(t.Context(), cfg, sendas.NoPersonLane, routing.Team{EnrollmentID: "e", OrganizationID: org, AuthURL: authURL, TeamID: "team-x"})
-	if err != nil || p.TeamID != "team-x" || p.OrganizationID != org || p.AuthURL != authURL || p.FetchedAt.IsZero() {
-		t.Fatalf("FetchTeam = %+v, %v", p, err)
+	p, err := (Source{}).FetchProject(t.Context(), cfg, sendas.NoPersonLane, routing.Project{EnrollmentID: "e", OrganizationID: org, AuthURL: authURL, ProjectID: "project-x"})
+	if err != nil || p.ProjectID != "project-x" || p.OrganizationID != org || p.AuthURL != authURL || p.FetchedAt.IsZero() {
+		t.Fatalf("FetchProject = %+v, %v", p, err)
 	}
 }

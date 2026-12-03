@@ -450,30 +450,6 @@ func TestARouteWithNoTokenWaitsIdle(t *testing.T) {
 	}
 }
 
-func TestAnOlderRelaysOutboxIsNeitherReadNorWritten(t *testing.T) {
-	t.Parallel()
-	u := newSignInUpstream(t)
-	parent := t.TempDir()
-	older := filepath.Join(parent, "outbox")
-	queue(t, older, "")
-	queue(t, older, accountA)
-	r := signedInRelay(t, u, &testSignIn{account: accountA}, filepath.Join(parent, OutboxDir))
-	r.janitor(time.Now())
-	srv := httptest.NewServer(r.Handler())
-	defer srv.Close()
-	post(t, srv, "/v1/logs", oneLog("new"), "application/x-protobuf", token, false)
-	waitFor(t, func() bool { return len(u.requests()) >= 1 })
-	time.Sleep(200 * time.Millisecond)
-	if got := u.requests(); len(got) != 1 {
-		t.Fatalf("sent %q; want only the part this relay accepted", got)
-	}
-	for _, account := range []string{"", accountA} {
-		if entries, _ := (outbox{dir: older}).list(routeOf(account, claim.Claim{ProjectID: "p1"})); len(entries) != 1 {
-			t.Fatalf("the older outbox's %q route holds %d parts, want its one untouched", account, len(entries))
-		}
-	}
-}
-
 func TestARetiredRefusalLeavesTheRelayIdle(t *testing.T) {
 	t.Parallel()
 	u := newSignInUpstream(t, http.StatusUnauthorized)
