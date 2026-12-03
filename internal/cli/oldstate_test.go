@@ -97,6 +97,9 @@ func TestWithoutTheFormatMarkerNothingRunsOrSends(t *testing.T) {
 			t.Errorf("%v = %v; want %q", args, err, errTornDown)
 		}
 	}
+	if _, err := runTerma(t, "relay", "run", "--service", "--idle", "0", "--quiet"); err != nil {
+		t.Errorf("relay run --service = %v; want a clean exit so the service manager does not restart it", err)
+	}
 	_, _ = runTerma(t, "hook", "codex", "Stop")
 	_, _ = runTerma(t, "spool", "await-push", filepath.Join(testApp.stateDir, "pushes", "p1.json"))
 	if n := sent.Load(); n != 0 {

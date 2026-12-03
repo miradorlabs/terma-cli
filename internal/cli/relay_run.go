@@ -33,6 +33,9 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !app.stateReady() {
+				if asService {
+					return nil
+				}
 				return errTornDown
 			}
 			dir, err := daemon.Dir(app.stateDir)

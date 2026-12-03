@@ -226,6 +226,10 @@ func TestRefreshAfterUpgradeRunsOncePerRelease(t *testing.T) {
 	testApp.version = "9.9.9"
 	t.Cleanup(func() { testApp.version = original })
 	var out bytes.Buffer
+	testApp.refreshAfterUpgrade(context.Background(), &out)
+	if out.Len() > 0 {
+		t.Fatalf("refreshed without the format marker:\n%s", &out)
+	}
 	markReady(t, testApp.stateDir)
 	testApp.refreshAfterUpgrade(context.Background(), &out)
 	if !strings.Contains(out.String(), "refreshed 1 file(s)") {

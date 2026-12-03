@@ -164,6 +164,10 @@ func TestUpdateOnTheLatestReleaseRefreshes(t *testing.T) {
 	defer srv.Close()
 	c := &selfupdate.Client{BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0"}
 	var out bytes.Buffer
+	if err := testApp.updateOrRefresh(context.Background(), c, t.TempDir(), "unused", &out, false, false); err != nil || strings.Contains(out.String(), "refresh") {
+		t.Fatalf("update without the format marker: %v\n%s", err, &out)
+	}
+	out.Reset()
 	markReady(t, testApp.stateDir)
 	if err := testApp.updateOrRefresh(context.Background(), c, t.TempDir(), "unused", &out, false, false); err != nil {
 		t.Fatalf("update: %v\n%s", err, &out)
