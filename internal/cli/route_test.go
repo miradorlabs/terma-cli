@@ -95,7 +95,7 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	suspSt.Projects[0].Refusals = 1
 	suspSt.Projects[0].LastError = routing.Terminal
 	out, v = explainText(suspSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "is suspended (its organization says the project is gone)")
+	wantRouteLines(t, out, "is suspended (its organization says the project is gone)", "Fix:       terma setup (or wait for its policy to come back)")
 	if v.Blocked != routing.Suspended {
 		t.Fatalf("suspended view = %+v", v)
 	}
@@ -103,7 +103,7 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	expSt, _ := routePlanState(t)
 	expSt.Projects[0].Policy.FetchedAt = time.Now().Add(-config.MaxPolicyAge - time.Hour)
 	out, v = explainText(expSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "is expired")
+	wantRouteLines(t, out, "is expired", "Fix:       check the network; the relay refreshes it every minute")
 	if v.Blocked != routing.Expired {
 		t.Fatalf("expired view = %+v", v)
 	}

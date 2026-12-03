@@ -459,3 +459,14 @@ func TestServerKeyProfileOnAnotherAuthHost(t *testing.T) {
 		t.Errorf("status on another auth host:\n%s", statusOut)
 	}
 }
+
+func TestServerKeySetupEnrollsItsOwnProjectNotAPersonalOne(t *testing.T) {
+	_, project := keySandbox(t)
+	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--insecure-storage"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	st := loadState(t)
+	if len(st.Projects) != 1 || st.Projects[0].ProjectID != project || st.Projects[0].Personal {
+		t.Fatalf("enrolled projects = %+v, want only the key's project, not personal", st.Projects)
+	}
+}

@@ -198,25 +198,22 @@ func buildRouteExplain(path string, st routing.State, names projectNames, loc ro
 			Label:            projectLabel(names, t),
 		}
 		if d.Outcome == routing.Hold {
-			v.Fix = routeHoldFix(d, t, names, serverKey)
+			v.Fix = routeHoldFix(d, serverKey)
 		}
 	}
 	return v
 }
 
-func routeHoldFix(d routing.Decision, t routing.Project, names projectNames, serverKey bool) string {
-	if serverKey {
+func routeHoldFix(d routing.Decision, serverKey bool) string {
+	switch {
+	case serverKey:
 		return routeSetupFix(true)
-	}
-	switch d.Blocked {
-	case routing.SignInNeeded:
-		return "terma setup"
-	case routing.Suspended, routing.Refused:
-		return "terma setup (or wait for its policy to come back)"
-	case routing.Expired:
+	case d.Blocked == routing.Expired:
 		return "check the network; the relay refreshes it every minute"
+	case d.Blocked == routing.Suspended, d.Blocked == routing.Refused:
+		return "terma setup (or wait for its policy to come back)"
 	}
-	return "terma projects"
+	return "terma setup"
 }
 
 func renderRouteExplain(w io.Writer, v routeExplainView) {

@@ -12,10 +12,9 @@ import (
 )
 
 type setupDiscovery struct {
-	org         organization
-	project     routing.Project
-	projectName string
-	baseline    setupBaseline
+	org      organization
+	project  routing.Project
+	baseline setupBaseline
 }
 
 func (app *App) discoverSetup(ctx context.Context, cfg *config.Config, cred *auth.Credential, ws workspace, wantOrg orgRef) (*setupDiscovery, error) {
@@ -34,9 +33,8 @@ func (app *App) discoverSetup(ctx context.Context, cfg *config.Config, cred *aut
 	names.save(app.stateDir, cfg.ProfileName)
 
 	disc := &setupDiscovery{
-		org:         ws.org,
-		projectName: cmp.Or(ws.project.Name, ws.project.ID),
-		baseline:    app.loadSetupBaseline(cfg.ProfileName, cfg.Account),
+		org:      ws.org,
+		baseline: app.loadSetupBaseline(cfg.ProfileName, cfg.Account),
 	}
 	pol, err := app.fetchSetupPolicy(ctx, cfg, cred, ws)
 	if err != nil {
