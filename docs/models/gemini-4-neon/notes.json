@@ -16,6 +16,11 @@
   ],
   "changelog": [
     {
+      "date": "2026-12-03",
+      "url": "https://ai.google.dev/gemini-api/docs/changelog",
+      "text": "*   **Mid-conversation system instructions (Public Preview)**: The Interactions\n    API now supports `system_input` steps (`v1beta`). Send new system\n    instructions or update function tools (`added_tools` and `removed_tools`)\n    mid-conversation without invalidating the prompt cache.\n\n    Mid-conversation system instructions work with Gemini 4 models\n    (`gemini-4-carbon`, `gemini-4-neon`, and `gemini-4-hydrogen`) in the\n    Interactions API. See the\n    [Mid-conversation system instructions](/docs/mid-conversation-instructions)\n    guide."
+    },
+    {
       "date": "2026-12-01",
       "url": "https://ai.google.dev/gemini-api/docs/changelog",
       "text": "*   **Gemini 4 Argon deprecation**:\n    [`gemini-4-argon`](/docs/models/gemini-4-argon) is\n    [deprecated](/docs/deprecations#gemini-4-models). Effective December 15,\n    2026, Gemini 4 Argon will no longer be available to select in Google AI\n    Studio. All API requests to `gemini-4-argon` will automatically route to\n    [`gemini-4-carbon`](/docs/models/gemini-4-carbon) at\n    [Gemini 4 Carbon rates](/docs/pricing#gemini-4-carbon). Both models share\n    the same API schema and rate limits, so existing integrations keep working.\n    Standard, Batch, Flex, and Priority rates also match ($4.00 per 1M input\n    tokens and $20.00 per 1M output tokens on Standard). `gemini-4-carbon` can\n    spend more thinking tokens on complex tasks, which can raise your output\n    token spend and latency per request. Review your `thinking_level`,\n    `max_output_tokens`, and client timeouts before December 15, 2026. See the\n    [Gemini 4 Carbon migration guide](/docs/whats-new-gemini-4-carbon#migrate-from-gemini-4-argon).\n    For faster responses and lower per-turn token spend, see the\n    [Gemini 4 Neon migration guide](/docs/whats-new-gemini-4-neon#migrate-from-gemini-4)\n    (`gemini-4-neon`)."
