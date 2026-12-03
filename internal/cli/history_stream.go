@@ -27,6 +27,7 @@ const (
 	historyLineProjectBlocked = "project_blocked"
 	historyLineSummary        = "summary"
 	historyLineError          = "error"
+	historyLineRetryWait      = "retry_wait"
 )
 
 type historyStreamAgent struct {
@@ -359,6 +360,10 @@ func (s *historyStream) progress(ev history.ProgressEvent) {
 		s.write(line, false)
 	case history.ProgressRouteBlocked:
 		s.write(historyStreamProjectBlocked{Type: historyLineProjectBlocked, historyStreamProject: project, Phase: ev.Phase, ReasonCode: ev.SkipReason, Reason: ev.Reason, Skipped: ev.Skipped}, false)
+	case history.ProgressRetryWait:
+		if ev.RetryWait != nil {
+			s.write(newRetryWaitLine(*ev.RetryWait), false)
+		}
 	}
 }
 

@@ -362,6 +362,7 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 				APIURL: apiSrv.URL, AuthURL: "https://auth.example.com", APIKey: "k",
 			}, api.Options{Version: "test", ProjectID: projectID})
 		},
+		Sleep: func(context.Context, time.Duration) error { return nil },
 	}
 	checker.ClientFor = func(projectID string) (*api.Client, error) {
 		cfg := &config.Config{APIURL: apiSrv.URL, AuthURL: "https://auth.example.com", Dir: stateDir, ProfileName: "default"}

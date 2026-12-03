@@ -26,10 +26,11 @@ const (
 )
 
 type Client struct {
-	baseURL string
-	authURL string
-	http    *http.Client
-	version string
+	baseURL   string
+	authURL   string
+	http      *http.Client
+	version   string
+	userAgent string
 
 	dir            string
 	profile        string
@@ -47,10 +48,11 @@ type Client struct {
 }
 
 type Options struct {
-	Version    string
-	ProjectID  string
-	Timeout    time.Duration
-	Credential *auth.Credential
+	Version         string
+	ProjectID       string
+	Timeout         time.Duration
+	Credential      *auth.Credential
+	UserAgentPrefix string
 }
 
 func New(cfg *config.Config, opts Options) (*Client, error) {
@@ -63,6 +65,7 @@ func New(cfg *config.Config, opts Options) (*Client, error) {
 		authURL:    strings.TrimRight(cfg.AuthURL, "/"),
 		http:       newHTTPClient(timeout),
 		version:    opts.Version,
+		userAgent:  firstNonEmpty(opts.UserAgentPrefix, userAgentPrefix),
 		dir:        cfg.Dir,
 		profile:    cfg.ProfileName,
 		apiKey:     cfg.APIKey,
@@ -322,7 +325,7 @@ func (c *Client) newRequest(ctx context.Context, h host, method, path string, qu
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", userAgentPrefix+c.version)
+	req.Header.Set("User-Agent", firstNonEmpty(c.userAgent, userAgentPrefix)+c.version)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

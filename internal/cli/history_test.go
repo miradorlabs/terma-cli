@@ -90,6 +90,11 @@ type historyFixture struct {
 	onHoldings     func(proj string)
 	onLogs         func(proj string)
 	onLogsCtx      func(ctx context.Context, proj string)
+	legacyOnly     bool
+	otlpPaths      []string
+	holdingsUA     []string
+	throttleHeld   int
+	throttleOTLP   int
 }
 
 func (f *historyFixture) answer(set func(f *historyFixture)) {
@@ -154,7 +159,30 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
+		path, historical := r.URL.Path, strings.HasPrefix(r.URL.Path, "/v1/historical/")
+		if historical {
+			path = "/v1/" + strings.TrimPrefix(path, "/v1/historical/")
+		}
+		if path == "/v1/logs" || path == "/v1/traces" {
+			fx.mu.Lock()
+			fx.otlpPaths = append(fx.otlpPaths, r.URL.Path)
+			unrouted := fx.legacyOnly == historical
+			throttle := !unrouted && fx.throttleOTLP > 0
+			if throttle {
+				fx.throttleOTLP--
+			}
+			fx.mu.Unlock()
+			if unrouted {
+				http.NotFound(w, r)
+				return
+			}
+			if throttle {
+				w.Header().Set("Retry-After", "1")
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+		}
+		switch path {
 		case "/v1/auth/user/token":
 			fx.mu.Lock()
 			status, body, hook := fx.refreshStatus, fx.refreshBody, fx.onRefresh
@@ -175,7 +203,13 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 			proj := r.Header.Get(sendas.ProjectHeader)
 			fx.mu.Lock()
 			fx.holdings++
+			fx.holdingsUA = append(fx.holdingsUA, r.UserAgent())
 			status, body, held, hook := fx.holdingsStatus[proj], fx.holdingsBody[proj], fx.held[proj], fx.onHoldings
+			if fx.throttleHeld > 0 {
+				fx.throttleHeld--
+				w.Header().Set("Retry-After", "1")
+				status = http.StatusTooManyRequests
+			}
 			fx.mu.Unlock()
 			if hook != nil {
 				hook(proj)
@@ -427,7 +461,7 @@ func TestHistoryUploadExitsNonZeroOnHoldingsFailure(t *testing.T) {
 		}
 	}
 	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
+		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer apiSrv.Close()
 
@@ -627,5 +661,98 @@ func TestHistoryUploadPiSessionsAndAnUnverifiableFork(t *testing.T) {
 	}
 	if strings.Contains(out, "home-canary") {
 		t.Errorf("a transcript in the developer's own home was read")
+	}
+}
+
+func TestHistoryUploadDefaultsToThirtyDays(t *testing.T) {
+	fx := newHistoryFixture(t)
+	if got := testApp.newHistoryUploadCommand().Flags().Lookup("since").DefValue; got != "30d" {
+		t.Fatalf("--since default = %q, want 30d", got)
+	}
+	old := time.Now().Add(-45 * 24 * time.Hour)
+	for _, p := range []string{fx.ccPath, fx.cxPath} {
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, _, err := termaRun{}.exec(t, "history", "upload", "-o", "json")
+	if err != nil {
+		t.Fatalf("default upload: %v\n%s", err, out)
+	}
+	var sum history.Summary
+	if err := json.Unmarshal([]byte(out), &sum); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if sum.SentSessions != 0 || sum.SkippedSessions[history.SkipOutsideSince] != 2 {
+		t.Fatalf("default run sent %d, outside_since=%d, want 0 and 2 for 45-day-old sessions\n%s", sum.SentSessions, sum.SkippedSessions[history.SkipOutsideSince], out)
+	}
+	out, _, err = termaRun{}.exec(t, "history", "upload", "--since", "90d", "-o", "json")
+	if err != nil {
+		t.Fatalf("--since 90d upload: %v\n%s", err, out)
+	}
+	sum = history.Summary{}
+	if err := json.Unmarshal([]byte(out), &sum); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if sum.SentSessions != 2 || fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
+		t.Fatalf("--since 90d sent %d (project-a=%d project-b=%d), want both 45-day-old sessions\n%s", sum.SentSessions, fx.receivedBy("project-a"), fx.receivedBy("project-b"), out)
+	}
+}
+
+func TestHistoryUploadUsesHistoricalRoutesAndUserAgent(t *testing.T) {
+	fx := newHistoryFixture(t)
+	out, _, err := termaRun{}.exec(t, "history", "upload")
+	if err != nil {
+		t.Fatalf("upload: %v\n%s", err, out)
+	}
+	fx.mu.Lock()
+	defer fx.mu.Unlock()
+	if len(fx.otlpPaths) == 0 || len(fx.holdingsUA) != 2 {
+		t.Fatalf("otlp=%v holdingsUA=%v, want sends and two holdings checks", fx.otlpPaths, fx.holdingsUA)
+	}
+	for _, p := range fx.otlpPaths {
+		if !strings.HasPrefix(p, "/v1/historical/") {
+			t.Errorf("upload went to %s, want /v1/historical/*", p)
+		}
+	}
+	for _, ua := range fx.holdingsUA {
+		if !strings.HasPrefix(ua, "terma-history/") {
+			t.Errorf("holdings User-Agent = %q, want terma-history/*", ua)
+		}
+	}
+}
+
+func TestHistoryUploadFallsBackToLegacyRoutesOnce(t *testing.T) {
+	fx := newHistoryFixture(t)
+	fx.answer(func(f *historyFixture) { f.legacyOnly = true })
+	out, _, err := termaRun{}.exec(t, "history", "upload")
+	if err != nil {
+		t.Fatalf("upload: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "Sent: 2 session(s)") || fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
+		t.Fatalf("legacy-only server: project-a=%d project-b=%d\n%s", fx.receivedBy("project-a"), fx.receivedBy("project-b"), out)
+	}
+	fx.mu.Lock()
+	defer fx.mu.Unlock()
+	historical := 0
+	for _, p := range fx.otlpPaths {
+		if strings.HasPrefix(p, "/v1/historical/") {
+			historical++
+		}
+	}
+	if historical != 1 || len(fx.otlpPaths) < 3 {
+		t.Fatalf("paths = %v, want one historical 404 then only legacy routes", fx.otlpPaths)
+	}
+}
+
+func TestFormatRetryWaitTTY(t *testing.T) {
+	t.Parallel()
+	got := formatRetryWaitTTY(history.RetryWaitEvent{Phase: "upload", Status: 429, Wait: 45 * time.Second, Elapsed: 30 * time.Second})
+	if got != "  server is busy (HTTP 429); waiting 45s before retrying upload (30s so far)...\n" {
+		t.Errorf("throttle line = %q", got)
+	}
+	got = formatRetryWaitTTY(history.RetryWaitEvent{Phase: "holdings", Elapsed: time.Minute})
+	if got != "  still waiting on the server (holdings, 1m0s so far)...\n" {
+		t.Errorf("in-flight line = %q", got)
 	}
 }

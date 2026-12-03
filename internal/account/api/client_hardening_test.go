@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
 func TestClient_RefusesToFollowRedirects(t *testing.T) {
@@ -123,5 +124,31 @@ func TestClient_Concurrent401sRefreshOnce(t *testing.T) {
 
 	if got := refreshes.Load(); got != 1 {
 		t.Errorf("token exchanges = %d, want exactly 1 despite %d concurrent 401s", got, n)
+	}
+}
+
+func TestClient_UserAgentPrefixDefaultsToCLI(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var agents []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		agents = append(agents, r.UserAgent())
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	for _, prefix := range []string{"", "terma-history/"} {
+		c, err := New(&config.Config{APIURL: srv.URL, AuthURL: srv.URL, APIKey: "k"}, Options{Version: "1.2.3", UserAgentPrefix: prefix})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Get(context.Background(), "/v1/ai/sessions", nil, &struct{}{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(agents) != 2 || agents[0] != "terma-cli/1.2.3" || agents[1] != "terma-history/1.2.3" {
+		t.Fatalf("User-Agents = %v, want [terma-cli/1.2.3 terma-history/1.2.3]", agents)
 	}
 }

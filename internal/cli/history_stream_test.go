@@ -151,7 +151,7 @@ func TestHistoryUploadJSONOutputUnchanged(t *testing.T) {
 	t.Run("failure order matches main", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
-			f.holdingsStatus = map[string]int{"project-a": http.StatusServiceUnavailable}
+			f.holdingsStatus = map[string]int{"project-a": http.StatusInternalServerError}
 			f.logsStatus = map[string]int{"project-b": http.StatusBadRequest}
 		})
 		_, _, err := termaRun{}.exec(t, "history", "upload", "-o", "json")
@@ -370,7 +370,7 @@ func TestHistoryUploadJSONStreamUpload(t *testing.T) {
 func TestHistoryUploadJSONStreamHeldFailedAndBlocked(t *testing.T) {
 	fx := newHistoryFixture(t)
 	fx.answer(func(f *historyFixture) {
-		f.holdingsStatus = map[string]int{"project-b": http.StatusServiceUnavailable}
+		f.holdingsStatus = map[string]int{"project-b": http.StatusInternalServerError}
 		f.logsStatus = map[string]int{"project-a": http.StatusBadRequest}
 	})
 	out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")

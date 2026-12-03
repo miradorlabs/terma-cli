@@ -44,6 +44,7 @@ const (
 	ProgressSessionFailed  ProgressKind = "session_failed"
 	ProgressSessionSkipped ProgressKind = "session_skipped"
 	ProgressRouteBlocked   ProgressKind = "route_blocked"
+	ProgressRetryWait      ProgressKind = "retry_wait"
 )
 
 const (
@@ -72,6 +73,7 @@ type ProgressEvent struct {
 	Skipped      int
 	Skips        map[string]int
 	Plan         *UploadPlan
+	RetryWait    *RetryWaitEvent
 }
 
 type UploadPlan struct {

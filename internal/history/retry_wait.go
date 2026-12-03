@@ -1,0 +1,244 @@
+package history
+
+import (
+	"context"
+	"math/rand/v2"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/sendas"
+)
+
+const (
+	throttleWaitBudget     = 30 * time.Minute
+	defaultThrottleBackoff = 5 * time.Second
+	maxFallbackBackoff     = 2 * time.Minute
+	maxFallbackShift       = 5
+	keepaliveInterval      = 30 * time.Second
+	throttleJitterPct      = 25
+	retryAfterCeiling      = 24 * time.Hour
+	legacyOTLPLogsPath     = "/v1/logs"
+	legacyOTLPTracesPath   = "/v1/traces"
+	reasonOrgNotAccessible = "ORG_NOT_ACCESSIBLE"
+)
+
+const (
+	RetryPhaseHoldings = "holdings"
+	RetryPhaseUpload   = "upload"
+	RetryPhaseSignIn   = "sign_in"
+)
+
+type RetryWaitEvent struct {
+	Phase   string
+	Status  int
+	Wait    time.Duration
+	Elapsed time.Duration
+}
+
+type RetryWaitFunc func(RetryWaitEvent)
+
+type retryAction int
+
+const (
+	actionExistingError retryAction = iota
+	actionInspectSuccess
+	actionFallbackLegacy
+	actionRefreshAuth
+	actionRetryThrottle
+	actionRetryNetwork
+)
+
+func classifyHTTPResponse(status int, bodyReason string, usedHistoricalPath, canRefresh401, consecutive401 bool) retryAction {
+	switch {
+	case bodyReason == sendas.ReasonSignInRetired || bodyReason == reasonOrgNotAccessible:
+		return actionExistingError
+	case status/100 == 2:
+		return actionInspectSuccess
+	case status == http.StatusNotFound && usedHistoricalPath:
+		return actionFallbackLegacy
+	case status == http.StatusUnauthorized && canRefresh401 && !consecutive401:
+		return actionRefreshAuth
+	case status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable:
+		return actionRetryThrottle
+	case status == http.StatusRequestTimeout || status >= 500:
+		return actionRetryNetwork
+	}
+	return actionExistingError
+}
+
+func legacyPath(path string) string {
+	switch path {
+	case otlpLogsPath:
+		return legacyOTLPLogsPath
+	case otlpTracesPath:
+		return legacyOTLPTracesPath
+	}
+	return path
+}
+
+func positiveJitter(base time.Duration, pct int, randFloat func() float64) time.Duration {
+	if base <= 0 {
+		return 0
+	}
+	r := min(max(randFloat(), 0), 1)
+	return base + time.Duration(r*float64(pct)/100*float64(base))
+}
+
+type throttleTracker struct {
+	budget  time.Duration
+	elapsed time.Duration
+	attempt int
+	rand    func() float64
+}
+
+func newThrottleTracker(randFloat func() float64) *throttleTracker {
+	if randFloat == nil {
+		randFloat = rand.Float64
+	}
+	return &throttleTracker{budget: throttleWaitBudget, rand: randFloat}
+}
+
+func (tt *throttleTracker) next(retryAfter time.Duration) (time.Duration, bool) {
+	base := retryAfter
+	if base <= 0 {
+		base = min(defaultThrottleBackoff<<min(tt.attempt, maxFallbackShift), maxFallbackBackoff)
+	}
+	tt.attempt++
+	wait := positiveJitter(base, throttleJitterPct, tt.rand)
+	if tt.elapsed+wait > tt.budget {
+		return wait, false
+	}
+	tt.elapsed += wait
+	return wait, true
+}
+
+type Keepalive struct {
+	emit     RetryWaitFunc
+	interval time.Duration
+	now      func() time.Time
+	after    func(time.Duration) (<-chan time.Time, func())
+	mu       sync.Mutex
+	lastEmit time.Time
+}
+
+func NewKeepalive(emit RetryWaitFunc, every time.Duration) *Keepalive {
+	if emit == nil {
+		return nil
+	}
+	if every <= 0 {
+		every = keepaliveInterval
+	}
+	return newKeepalive(emit, every, time.Now, realAfter)
+}
+
+func newKeepalive(emit RetryWaitFunc, interval time.Duration, now func() time.Time, after func(time.Duration) (<-chan time.Time, func())) *Keepalive {
+	return &Keepalive{emit: emit, interval: interval, now: now, after: after, lastEmit: now()}
+}
+
+func realAfter(d time.Duration) (<-chan time.Time, func()) {
+	t := time.NewTimer(d)
+	return t.C, func() { t.Stop() }
+}
+
+func (k *Keepalive) Mark() {
+	if k == nil {
+		return
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.lastEmit = k.now()
+}
+
+func (k *Keepalive) untilDue() time.Duration {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.lastEmit.Add(k.interval).Sub(k.now())
+}
+
+func (k *Keepalive) fire(ev RetryWaitEvent) {
+	k.Mark()
+	k.emit(ev)
+}
+
+func (k *Keepalive) sleep(ctx context.Context, total time.Duration, phase string, status int, sleepFn func(context.Context, time.Duration) error) error {
+	if k == nil || total <= 0 {
+		return sleepFn(ctx, total)
+	}
+	var elapsed time.Duration
+	for {
+		step := total - elapsed
+		gap := k.untilDue()
+		if gap >= step {
+			return sleepFn(ctx, step)
+		}
+		if gap > 0 {
+			if err := sleepFn(ctx, gap); err != nil {
+				return err
+			}
+			elapsed += gap
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		k.fire(RetryWaitEvent{Phase: phase, Status: status, Wait: total, Elapsed: elapsed})
+	}
+}
+
+func (k *Keepalive) runInFlight(ctx context.Context, phase string, fn func()) {
+	if k == nil {
+		fn()
+		return
+	}
+	stop, done := make(chan struct{}), make(chan struct{})
+	start := k.now()
+	go func() {
+		defer close(done)
+		for {
+			fired, cancel := k.after(max(k.untilDue(), 0))
+			select {
+			case <-stop:
+				cancel()
+				return
+			case <-ctx.Done():
+				cancel()
+				return
+			case <-fired:
+			}
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			k.fire(RetryWaitEvent{Phase: phase, Elapsed: k.now().Sub(start)})
+		}
+	}()
+	defer func() {
+		close(stop)
+		<-done
+	}()
+	fn()
+}
+
+func parseRetryAfter(v string, now time.Time, capWait time.Duration) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	if secs, err := strconv.Atoi(v); err == nil {
+		if secs <= 0 {
+			return 0
+		}
+		return min(time.Duration(secs)*time.Second, capWait)
+	}
+	if at, err := http.ParseTime(v); err == nil {
+		d := at.Sub(now)
+		if d <= 0 {
+			return 0
+		}
+		return min(d, capWait)
+	}
+	return 0
+}
