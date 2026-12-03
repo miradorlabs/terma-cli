@@ -17,7 +17,7 @@ import (
 )
 
 type RouteTarget struct {
-	Team     routing.Team
+	Project  routing.Project
 	Location routing.Location
 	Checkout relay.CheckoutInfo
 }
@@ -33,19 +33,19 @@ type cwdResolver struct {
 	router           *routing.Router
 	authURL          string
 	serverKey        bool
-	serverKeyTeam    string
+	serverKeyProject string
 	serverKeyAuthURL string
 	now              time.Time
 	cache            map[string]cachedCwd
 }
 
-func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyTeam, serverKeyAuthURL string, now time.Time) *cwdResolver {
+func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyProject, serverKeyAuthURL string, now time.Time) *cwdResolver {
 	return &cwdResolver{
 		state:            st,
 		router:           routing.NewRouter(st),
 		authURL:          authURL,
 		serverKey:        serverKey,
-		serverKeyTeam:    serverKeyTeam,
+		serverKeyProject: serverKeyProject,
 		serverKeyAuthURL: serverKeyAuthURL,
 		now:              now,
 		cache:            map[string]cachedCwd{},
@@ -75,33 +75,33 @@ func (r *cwdResolver) resolveUncached(ctx context.Context, cwd, fallbackRepoURL,
 	d := r.router.Route(loc, r.now)
 	switch d.Outcome {
 	case routing.Send:
-		team, ok := r.state.Team(d.EnrollmentID)
+		project, ok := r.state.Project(d.EnrollmentID)
 		if !ok {
 			return baseTarget, false, SkipNotCollected
 		}
-		if team.Policy.CollectsNothing || team.Policy.Unset {
+		if project.Policy.CollectsNothing || project.Policy.Unset {
 			return baseTarget, false, SkipNotCollected
 		}
-		if r.authURL != "" && team.AuthURL != "" && !sameHost(team.AuthURL, r.authURL) {
+		if r.authURL != "" && project.AuthURL != "" && !sameHost(project.AuthURL, r.authURL) {
 			return baseTarget, false, SkipWrongEnvironment
 		}
 		if r.serverKey {
 			if r.authURL != "" && !sameHost(r.serverKeyAuthURL, r.authURL) {
 				return baseTarget, false, SkipWrongEnvironment
 			}
-			if r.serverKeyTeam == "" || team.TeamID != r.serverKeyTeam {
+			if r.serverKeyProject == "" || project.ProjectID != r.serverKeyProject {
 				return baseTarget, false, SkipNotCollected
 			}
 		}
-		return RouteTarget{Team: team, Location: loc, Checkout: checkout}, true, ""
+		return RouteTarget{Project: project, Location: loc, Checkout: checkout}, true, ""
 	case routing.Hold:
-		if team, ok := r.state.Team(d.EnrollmentID); ok {
-			baseTarget.Team = team
+		if project, ok := r.state.Project(d.EnrollmentID); ok {
+			baseTarget.Project = project
 		}
 		if d.Blocked != "" {
-			return baseTarget, false, SkipTeamBlockedPrefix + string(d.Blocked)
+			return baseTarget, false, SkipProjectBlockedPrefix + string(d.Blocked)
 		}
-		return baseTarget, false, SkipTeamBlockedPrefix + string(d.Reason)
+		return baseTarget, false, SkipProjectBlockedPrefix + string(d.Reason)
 	default:
 		return baseTarget, false, SkipNotCollected
 	}

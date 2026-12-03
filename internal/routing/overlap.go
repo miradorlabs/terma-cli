@@ -4,17 +4,17 @@ import "slices"
 
 type Overlap struct {
 	Entry         string
-	Winner, Other Team
+	Winner, Other Project
 }
 
-func Order(s State) []Team {
-	var out []Team
-	for _, t := range s.Teams {
+func Order(s State) []Project {
+	var out []Project
+	for _, t := range s.Projects {
 		if !t.Personal && !t.refused() {
 			out = append(out, t)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b Team) int {
+	slices.SortStableFunc(out, func(a, b Project) int {
 		switch {
 		case newer(a.Policy, b.Policy):
 			return -1
@@ -23,21 +23,21 @@ func Order(s State) []Team {
 		}
 		return 0
 	})
-	if n := len(s.Teams); n > 0 && s.Teams[n-1].Personal {
-		out = append(out, s.Teams[n-1])
+	if n := len(s.Projects); n > 0 && s.Projects[n-1].Personal {
+		out = append(out, s.Projects[n-1])
 	}
 	return out
 }
 
 func Overlaps(s State) []Overlap {
 	order := Order(s)
-	rank := func(t Team) int {
-		return slices.IndexFunc(order, func(o Team) bool { return o.EnrollmentID == t.EnrollmentID })
+	rank := func(t Project) int {
+		return slices.IndexFunc(order, func(o Project) bool { return o.EnrollmentID == t.EnrollmentID })
 	}
 	var out []Overlap
-	for i, a := range s.Teams {
-		for j := i + 1; j < len(s.Teams); j++ {
-			b := s.Teams[j]
+	for i, a := range s.Projects {
+		for j := i + 1; j < len(s.Projects); j++ {
+			b := s.Projects[j]
 			if a.Personal || b.Personal || a.refused() || b.refused() {
 				continue
 			}
@@ -69,7 +69,7 @@ func (o Overlap) same(v Overlap) bool {
 	return o.Entry == v.Entry && o.Winner.EnrollmentID == v.Winner.EnrollmentID && o.Other.EnrollmentID == v.Other.EnrollmentID
 }
 
-func outranked(first []Team, e Entry) bool {
+func outranked(first []Project, e Entry) bool {
 	for _, t := range first {
 		for _, te := range entries(t) {
 			if te.Contains(e) {
@@ -80,7 +80,7 @@ func outranked(first []Team, e Entry) bool {
 	return false
 }
 
-func entries(t Team) []Entry {
+func entries(t Project) []Entry {
 	if t.Policy.Global() || t.Policy.Unset {
 		return nil
 	}

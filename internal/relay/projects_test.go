@@ -89,12 +89,12 @@ type stubRechecker struct {
 	entryFn func(Queued) Rechecked
 }
 
-func (s stubRechecker) StateID() string              { return s.stateID }
-func (s stubRechecker) Generation() int64            { return s.gen }
-func (s stubRechecker) TeamWaits() (Rechecked, bool) { return s.waitRes, s.waits }
-func (s stubRechecker) Entry(q Queued) Rechecked     { return s.entryFn(q) }
+func (s stubRechecker) StateID() string                 { return s.stateID }
+func (s stubRechecker) Generation() int64               { return s.gen }
+func (s stubRechecker) ProjectWaits() (Rechecked, bool) { return s.waitRes, s.waits }
+func (s stubRechecker) Entry(q Queued) Rechecked        { return s.entryFn(q) }
 
-func startTeamRelay(t *testing.T, opts Options) (*Relay, *httptest.Server) {
+func startProjectRelay(t *testing.T, opts Options) (*Relay, *httptest.Server) {
 	t.Helper()
 	if opts.Dir == "" {
 		opts.Dir = t.TempDir()
@@ -212,8 +212,8 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 			return Routed{
 				Outcome: Hold,
 				Why:     WhyBlocked,
-				Blocker: "team:enr_team",
-				Queued:  Queued{Enrollment: "enr_team", Project: "proj_team", Account: accountA, Kind: "team", Session: rec.Session},
+				Blocker: "project:enr_project",
+				Queued:  Queued{Enrollment: "enr_project", Project: "proj_project", Account: accountA, Kind: "project", Session: rec.Session},
 			}
 		},
 		recheckFn: func(enrollment, _ string) Rechecker {
@@ -225,9 +225,9 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 					case 1:
 						return Rechecked{Verdict: SendNow}
 					case 2:
-						return Rechecked{Verdict: Wait, Why: WhyBlocked, Blocker: "team:" + enrollment}
+						return Rechecked{Verdict: Wait, Why: WhyBlocked, Blocker: "project:" + enrollment}
 					default:
-						return Rechecked{Verdict: Wait, Why: WhyBlocked, Blocker: "team:enr_team"}
+						return Rechecked{Verdict: Wait, Why: WhyBlocked, Blocker: "project:enr_project"}
 					}
 				},
 			}
@@ -238,12 +238,12 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	r, srv := startTeamRelay(t, Options{
+	r, srv := startProjectRelay(t, Options{
 		Dir: dir, SignIn: si, Router: router, Now: clock,
 		Hold: 30 * time.Second,
 		Lookup: func(s string, _ time.Time) (claim.Claim, bool) {
 			if s == "s_pin" || s == "s_pol" {
-				return claim.Claim{ProjectID: "proj_team", Placements: []claim.Placement{{Kind: claim.KindRepository, ProjectID: "proj_team", Since: now}}}, true
+				return claim.Claim{ProjectID: "proj_project", Placements: []claim.Placement{{Kind: claim.KindRepository, ProjectID: "proj_project", Since: now}}}, true
 			}
 			return claim.Claim{}, false
 		},
@@ -277,8 +277,8 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 	if routesAfterRelease != 1 {
 		t.Fatalf("pinnedHold release called Router.Route (%d calls, want 1)", routesAfterRelease)
 	}
-	if got := u.requests()[0]; got != "Bearer token-"+accountA+" proj_team" {
-		t.Fatalf("sent to %q, want Bearer token-%s proj_team", got, accountA)
+	if got := u.requests()[0]; got != "Bearer token-"+accountA+" proj_project" {
+		t.Fatalf("sent to %q, want Bearer token-%s proj_project", got, accountA)
 	}
 
 	verdict.Store(2)
@@ -302,7 +302,7 @@ func TestPinnedHoldNeverReroutesAndPolicyTimeout(t *testing.T) {
 	}
 }
 
-func TestTeamOutboxIsolationAndPurge(t *testing.T) {
+func TestProjectOutboxIsolationAndPurge(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	now := time.Unix(1_700_000_000, 0).UTC()
@@ -317,15 +317,15 @@ func TestTeamOutboxIsolationAndPurge(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rt := teamRoute{account: accountA, enrollment: "enr_1", tool: "claude-code"}
-	q := Queued{Enrollment: "enr_1", Project: "proj_1", Account: accountA, Kind: "team", Session: "sess_keep"}
+	rt := projectRoute{account: accountA, enrollment: "enr_1", tool: "claude-code"}
+	q := Queued{Enrollment: "enr_1", Project: "proj_1", Account: accountA, Kind: "project", Session: "sess_keep"}
 	e := newEntry(now, Logs, 4)
-	if err := o.putTeam(rt, q, e, []byte("team-body")); err != nil {
+	if err := o.putProject(rt, q, e, []byte("project-body")); err != nil {
 		t.Fatal(err)
 	}
-	wantPath := filepath.Join(dir, ".teams", "@"+accountA, "enr_1", "claude-code", e.name)
+	wantPath := filepath.Join(dir, ".projects", "@"+accountA, "enr_1", "claude-code", e.name)
 	if _, err := os.Stat(wantPath); err != nil {
-		t.Fatalf("expected .teams/ path %s: %v", wantPath, err)
+		t.Fatalf("expected .projects/ path %s: %v", wantPath, err)
 	}
 
 	dropped, err := PurgeOldOutbox(dir, now)
@@ -333,7 +333,7 @@ func TestTeamOutboxIsolationAndPurge(t *testing.T) {
 		t.Fatalf("PurgeOldOutbox = (%d, %v), want (5, nil)", dropped, err)
 	}
 	if _, err := os.Stat(wantPath); err != nil {
-		t.Fatalf("PurgeOldOutbox touched .teams/ file: %v", err)
+		t.Fatalf("PurgeOldOutbox touched .projects/ file: %v", err)
 	}
 	losses, err := ReadOutboxLosses(dir)
 	if err != nil || losses.Counts[lostNoDestination] != 5 {
@@ -364,9 +364,9 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: "hi"}}}}}},
 	}}}
 	keyDir := t.TempDir()
-	if err := (outbox{dir: keyDir}).putTeam(
-		teamRoute{sendas.NoPersonLane, "enr_srv", "claude-code"},
-		Queued{Enrollment: "enr_srv", Project: "proj_srv", Account: sendas.NoPersonLane, Kind: "team"},
+	if err := (outbox{dir: keyDir}).putProject(
+		projectRoute{sendas.NoPersonLane, "enr_srv", "claude-code"},
+		Queued{Enrollment: "enr_srv", Project: "proj_srv", Account: sendas.NoPersonLane, Kind: "project"},
 		newEntry(now, Logs, 1), mustMarshal(t, rawLog),
 	); err != nil {
 		t.Fatal(err)
@@ -377,7 +377,7 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 			return Policy{Endpoint: keySrv.URL, Key: "srv-key-1", Account: account, IncludePrompts: true, IncludeToolContent: true}, nil
 		},
 	}
-	startTeamRelay(t, Options{Dir: keyDir, SignIn: &testSignIn{account: sendas.NoPersonLane}, Router: keyRouter})
+	startProjectRelay(t, Options{Dir: keyDir, SignIn: &testSignIn{account: sendas.NoPersonLane}, Router: keyRouter})
 	waitFor(t, func() bool { gotMu.Lock(); defer gotMu.Unlock(); return gotAuth != "" })
 	gotMu.Lock()
 	authHdr, projHdr, bodyBytes := gotAuth, gotProj, gotBody
@@ -395,9 +395,9 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 
 	userU := newSignInUpstream(t)
 	userDir := t.TempDir()
-	if err := (outbox{dir: userDir}).putTeam(
-		teamRoute{accountA, "enr_u", "claude-code"},
-		Queued{Enrollment: "enr_u", Project: "proj_u", Account: accountA, Kind: "team"},
+	if err := (outbox{dir: userDir}).putProject(
+		projectRoute{accountA, "enr_u", "claude-code"},
+		Queued{Enrollment: "enr_u", Project: "proj_u", Account: accountA, Kind: "project"},
 		newEntry(now, Logs, 1), mustMarshal(t, rawLog),
 	); err != nil {
 		t.Fatal(err)
@@ -408,7 +408,7 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 			return Policy{Endpoint: userU.srv.URL, Account: account, User: "usr_alice", UserAccount: account, IncludePrompts: true, IncludeToolContent: true}, nil
 		},
 	}
-	startTeamRelay(t, Options{Dir: userDir, SignIn: &testSignIn{account: accountA}, Router: userRouter})
+	startProjectRelay(t, Options{Dir: userDir, SignIn: &testSignIn{account: accountA}, Router: userRouter})
 	waitFor(t, func() bool { return len(userU.requests()) == 1 })
 	if got := userU.requests()[0]; got != "Bearer token-"+accountA+" proj_u" {
 		t.Fatalf("user send = %q, want Bearer token-%s proj_u", got, accountA)
@@ -452,14 +452,14 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 		},
 	}
 	fenceDir := t.TempDir()
-	if err := (outbox{dir: fenceDir}).putTeam(
-		teamRoute{accountA, "enr_f", "claude-code"},
-		Queued{Enrollment: "enr_f", Project: "proj_f", Account: accountA, Kind: "team", Session: "s_fence"},
+	if err := (outbox{dir: fenceDir}).putProject(
+		projectRoute{accountA, "enr_f", "claude-code"},
+		Queued{Enrollment: "enr_f", Project: "proj_f", Account: accountA, Kind: "project", Session: "s_fence"},
 		newEntry(now, Logs, 1), mustMarshal(t, rawLog),
 	); err != nil {
 		t.Fatal(err)
 	}
-	fr, fsrv := startTeamRelay(t, Options{Dir: fenceDir, SignIn: si, Router: fenceRouter})
+	fr, fsrv := startProjectRelay(t, Options{Dir: fenceDir, SignIn: si, Router: fenceRouter})
 	waitForCounters(t, fr, func(c map[string]int) bool { return c["dropped.mixed_run.logs"] == 1 })
 	if httpCalls.Load() != 0 {
 		t.Fatalf("pre-POST fence failed: HTTP.Do called %d times, want 0", httpCalls.Load())
@@ -468,7 +468,7 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 	recheckCount.Store(10)
 	fenceRouter.mu.Lock()
 	fenceRouter.routeFn = func(rec Record) Routed {
-		return Routed{Outcome: Send, Queued: Queued{Enrollment: "enr_f", Project: "proj_f", Account: accountA, Kind: "team", Session: rec.Session}}
+		return Routed{Outcome: Send, Queued: Queued{Enrollment: "enr_f", Project: "proj_f", Account: accountA, Kind: "project", Session: rec.Session}}
 	}
 	fenceRouter.mu.Unlock()
 	post(t, fsrv, "/v1/logs", mustMarshal(t, oneSessionLog("s_block", "block")), "application/x-protobuf", token, false)
@@ -481,12 +481,12 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 	close(releaseHTTP)
 	waitFor(t, func() bool { return httpCalls.Load() >= 2 })
 
-	aliceRT := teamRoute{accountA, "enr_shared", "claude-code"}
-	bobRT := teamRoute{accountB, "enr_shared", "claude-code"}
-	if err := o.putTeam(aliceRT, Queued{Enrollment: "enr_shared", Project: "p", Account: accountA, Kind: "team", Session: "sa"}, newEntry(now, Logs, 1), mustMarshal(t, rawLog)); err != nil {
+	aliceRT := projectRoute{accountA, "enr_shared", "claude-code"}
+	bobRT := projectRoute{accountB, "enr_shared", "claude-code"}
+	if err := o.putProject(aliceRT, Queued{Enrollment: "enr_shared", Project: "p", Account: accountA, Kind: "project", Session: "sa"}, newEntry(now, Logs, 1), mustMarshal(t, rawLog)); err != nil {
 		t.Fatal(err)
 	}
-	if err := o.putTeam(bobRT, Queued{Enrollment: "enr_shared", Project: "p", Account: accountB, Kind: "team", Session: "sb"}, newEntry(now, Logs, 1), mustMarshal(t, rawLog)); err != nil {
+	if err := o.putProject(bobRT, Queued{Enrollment: "enr_shared", Project: "p", Account: accountB, Kind: "project", Session: "sb"}, newEntry(now, Logs, 1), mustMarshal(t, rawLog)); err != nil {
 		t.Fatal(err)
 	}
 	deselRouter := &stubRouter{
@@ -496,15 +496,15 @@ func TestFencedSendAdmissionAndAccountScopedDeselect(t *testing.T) {
 			return stubRechecker{waits: true, waitRes: Rechecked{Verdict: Wait, Why: WhyBlocked}}
 		},
 	}
-	dr, _ := startTeamRelay(t, Options{Dir: dir, SignIn: &testSignIn{account: accountB}, Router: deselRouter})
+	dr, _ := startProjectRelay(t, Options{Dir: dir, SignIn: &testSignIn{account: accountB}, Router: deselRouter})
 	waitFor(t, func() bool {
 		dr.mu.Lock()
 		defer dr.mu.Unlock()
-		return dr.teamSenders[aliceRT] != nil && dr.teamSenders[bobRT] != nil
+		return dr.projectSenders[aliceRT] != nil && dr.projectSenders[bobRT] != nil
 	})
 	dr.dropDeselected()
-	aliceLeft, _ := o.listTeam(aliceRT)
-	bobLeft, _ := o.listTeam(bobRT)
+	aliceLeft, _ := o.listProject(aliceRT)
+	bobLeft, _ := o.listProject(bobRT)
 	if len(bobLeft) != 0 {
 		t.Fatalf("Bob's deselected backlog has %d parts, want 0", len(bobLeft))
 	}
@@ -537,14 +537,14 @@ func TestIngest403OrgNotAccessibleNudgeAndImmediateWakeup(t *testing.T) {
 		},
 	}
 	dir := t.TempDir()
-	rt := teamRoute{accountA, "enr_403", "claude-code"}
-	if err := (outbox{dir: dir}).putTeam(
-		rt, Queued{Enrollment: "enr_403", Project: "proj_403", Account: accountA, Kind: "team"},
+	rt := projectRoute{accountA, "enr_403", "claude-code"}
+	if err := (outbox{dir: dir}).putProject(
+		rt, Queued{Enrollment: "enr_403", Project: "proj_403", Account: accountA, Kind: "project"},
 		newEntry(time.Now(), Logs, 1), mustMarshal(t, oneSessionLog("s403", "hi")),
 	); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := startTeamRelay(t, Options{
+	r, _ := startProjectRelay(t, Options{
 		Dir:    dir,
 		SignIn: si,
 		Router: router,
@@ -585,12 +585,12 @@ func TestReviewEdgeCases(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
 
-	t.Run("corrupt_team_header_cleaned_and_counted", func(t *testing.T) {
+	t.Run("corrupt_project_header_cleaned_and_counted", func(t *testing.T) {
 		t.Parallel()
 		dir := t.TempDir()
-		rt := teamRoute{accountA, "enr_bad", "claude-code"}
+		rt := projectRoute{accountA, "enr_bad", "claude-code"}
 		o := outbox{dir: dir}
-		d := o.teamDir(rt)
+		d := o.projectDir(rt)
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -657,7 +657,7 @@ func TestReviewEdgeCases(t *testing.T) {
 				return Policy{Endpoint: up.srv.URL, Account: account, IncludePrompts: includePrompts.Load(), IncludeToolContent: true}, nil
 			},
 		}
-		r, srv := startTeamRelay(t, Options{
+		r, srv := startProjectRelay(t, Options{
 			Dir: t.TempDir(), SignIn: si, Router: router,
 			Lookup: func(string, time.Time) (claim.Claim, bool) {
 				return claim.Claim{ProjectID: "proj_g0", Kind: claim.KindRepository, Tool: "claude-code", PIDs: []int{1}}, true
@@ -681,7 +681,7 @@ func TestReviewEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("team_waits_discard_drops_queued_in_nextBatch_and_fence", func(t *testing.T) {
+	t.Run("project_waits_discard_drops_queued_in_nextBatch_and_fence", func(t *testing.T) {
 		t.Parallel()
 		for _, inFence := range []bool{false, true} {
 			name := "nextBatch"
@@ -693,10 +693,10 @@ func TestReviewEdgeCases(t *testing.T) {
 				up := newSignInUpstream(t)
 				si := &testSignIn{account: accountA}
 				dir := t.TempDir()
-				rt := teamRoute{accountA, "enr_tw", "claude-code"}
+				rt := projectRoute{accountA, "enr_tw", "claude-code"}
 				o := outbox{dir: dir}
 				e := newEntry(time.Now(), Logs, 2)
-				if err := o.putTeam(rt, Queued{Enrollment: "enr_tw", Project: "proj_tw", Account: accountA, Session: "s1"}, e, mustMarshal(t, oneSessionLog("s1", "hi"))); err != nil {
+				if err := o.putProject(rt, Queued{Enrollment: "enr_tw", Project: "proj_tw", Account: accountA, Session: "s1"}, e, mustMarshal(t, oneSessionLog("s1", "hi"))); err != nil {
 					t.Fatal(err)
 				}
 				var discardNow atomic.Bool
@@ -718,19 +718,19 @@ func TestReviewEdgeCases(t *testing.T) {
 						return Policy{Endpoint: up.srv.URL, Account: account, IncludePrompts: true, IncludeToolContent: true}, nil
 					},
 				}
-				r, _ := startTeamRelay(t, Options{Dir: dir, SignIn: si, Router: router})
-				waitForCounters(t, r, func(c map[string]int) bool { return c["dropped.team_deselected.logs"] == 2 })
+				r, _ := startProjectRelay(t, Options{Dir: dir, SignIn: si, Router: router})
+				waitForCounters(t, r, func(c map[string]int) bool { return c["dropped.project_deselected.logs"] == 2 })
 				if len(up.bodies()) != 0 {
-					t.Fatalf("expected 0 upstream posts when TeamWaits returned Discard, got %d", len(up.bodies()))
+					t.Fatalf("expected 0 upstream posts when ProjectWaits returned Discard, got %d", len(up.bodies()))
 				}
-				if entries, err := o.listTeam(rt); err != nil || len(entries) != 0 {
-					t.Fatalf("expected empty outbox after TeamWaits Discard, got entries=%d err=%v", len(entries), err)
+				if entries, err := o.listProject(rt); err != nil || len(entries) != 0 {
+					t.Fatalf("expected empty outbox after ProjectWaits Discard, got entries=%d err=%v", len(entries), err)
 				}
 			})
 		}
 	})
 
-	t.Run("transient_unreadable_team_file_fails_queued_sessions_and_recovers", func(t *testing.T) {
+	t.Run("transient_unreadable_project_file_fails_queued_sessions_and_recovers", func(t *testing.T) {
 		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 			t.Skip("POSIX chmod 0000 test")
 		}
@@ -738,13 +738,13 @@ func TestReviewEdgeCases(t *testing.T) {
 		up := newSignInUpstream(t)
 		si := &testSignIn{account: accountA}
 		dir := t.TempDir()
-		rt := teamRoute{accountA, "enr_perm", "claude-code"}
+		rt := projectRoute{accountA, "enr_perm", "claude-code"}
 		o := outbox{dir: dir}
 		e := newEntry(time.Now(), Logs, 1)
-		if err := o.putTeam(rt, Queued{Enrollment: "enr_perm", Project: "proj_perm", Account: accountA, Session: "sess-unreadable"}, e, mustMarshal(t, oneSessionLog("sess-unreadable", "hello"))); err != nil {
+		if err := o.putProject(rt, Queued{Enrollment: "enr_perm", Project: "proj_perm", Account: accountA, Session: "sess-unreadable"}, e, mustMarshal(t, oneSessionLog("sess-unreadable", "hello"))); err != nil {
 			t.Fatal(err)
 		}
-		p := filepath.Join(o.teamDir(rt), e.name)
+		p := filepath.Join(o.projectDir(rt), e.name)
 		if err := os.Chmod(p, 0o000); err != nil {
 			t.Fatal(err)
 		}
@@ -759,7 +759,7 @@ func TestReviewEdgeCases(t *testing.T) {
 				return Policy{Endpoint: up.srv.URL, Account: account, IncludePrompts: true, IncludeToolContent: true}, nil
 			},
 		}
-		r, _ := startTeamRelay(t, Options{Dir: dir, SignIn: si, Router: router})
+		r, _ := startProjectRelay(t, Options{Dir: dir, SignIn: si, Router: router})
 		if err := os.Chmod(p, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -772,9 +772,9 @@ func TestReviewEdgeCases(t *testing.T) {
 		up := newSignInUpstream(t)
 		si := &testSignIn{account: sendas.NoPersonLane}
 		dir := t.TempDir()
-		rt := teamRoute{sendas.NoPersonLane, "enr_sk", "claude-code"}
+		rt := projectRoute{sendas.NoPersonLane, "enr_sk", "claude-code"}
 		o := outbox{dir: dir}
-		if err := o.putTeam(rt, Queued{Enrollment: "enr_sk", Project: "proj_sk", Account: sendas.NoPersonLane, Session: "s_sk"}, newEntry(time.Now(), Logs, 1), mustMarshal(t, oneSessionLog("s_sk", "server-key"))); err != nil {
+		if err := o.putProject(rt, Queued{Enrollment: "enr_sk", Project: "proj_sk", Account: sendas.NoPersonLane, Session: "s_sk"}, newEntry(time.Now(), Logs, 1), mustMarshal(t, oneSessionLog("s_sk", "server-key"))); err != nil {
 			t.Fatal(err)
 		}
 		var switched atomic.Bool
@@ -790,13 +790,13 @@ func TestReviewEdgeCases(t *testing.T) {
 				return Policy{Endpoint: up.srv.URL, Key: "srv-key-fence", Account: account, IncludePrompts: true, IncludeToolContent: true}, nil
 			},
 		}
-		r, _ := startTeamRelay(t, Options{Dir: dir, SignIn: si, Router: router})
+		r, _ := startProjectRelay(t, Options{Dir: dir, SignIn: si, Router: router})
 		waitFor(t, func() bool {
 			if !switched.Load() {
 				return false
 			}
 			r.mu.Lock()
-			s := r.teamSenders[rt]
+			s := r.projectSenders[rt]
 			r.mu.Unlock()
 			return s != nil && !s.busy()
 		})
@@ -813,16 +813,16 @@ func TestReviewEdgeCases(t *testing.T) {
 		up := newSignInUpstream(t)
 		si := &testSignIn{account: accountA}
 		dir := t.TempDir()
-		rt := teamRoute{accountA, "enr_scan", "claude-code"}
+		rt := projectRoute{accountA, "enr_scan", "claude-code"}
 		o := outbox{dir: dir}
 		t0 := time.Now().Add(-time.Minute)
 		const waitCount = 600
 		for i := range waitCount {
-			if err := o.putTeam(rt, Queued{Enrollment: "enr_scan", Project: "proj_scan", Account: accountA, Session: "wait"}, newEntry(t0.Add(time.Duration(i)*time.Millisecond), Logs, 1), mustMarshal(t, oneSessionLog("wait", "w"))); err != nil {
+			if err := o.putProject(rt, Queued{Enrollment: "enr_scan", Project: "proj_scan", Account: accountA, Session: "wait"}, newEntry(t0.Add(time.Duration(i)*time.Millisecond), Logs, 1), mustMarshal(t, oneSessionLog("wait", "w"))); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := o.putTeam(rt, Queued{Enrollment: "enr_scan", Project: "proj_scan", Account: accountA, Session: "go"}, newEntry(t0.Add(waitCount*time.Millisecond), Logs, 1), mustMarshal(t, oneSessionLog("go", "tail"))); err != nil {
+		if err := o.putProject(rt, Queued{Enrollment: "enr_scan", Project: "proj_scan", Account: accountA, Session: "go"}, newEntry(t0.Add(waitCount*time.Millisecond), Logs, 1), mustMarshal(t, oneSessionLog("go", "tail"))); err != nil {
 			t.Fatal(err)
 		}
 		var maxPerCall atomic.Int32
@@ -848,18 +848,18 @@ func TestReviewEdgeCases(t *testing.T) {
 				return Policy{Endpoint: up.srv.URL, Account: account, IncludePrompts: true, IncludeToolContent: true}, nil
 			},
 		}
-		r, _ := startTeamRelay(t, Options{Dir: dir, SignIn: si, Router: router})
+		r, _ := startProjectRelay(t, Options{Dir: dir, SignIn: si, Router: router})
 		waitForCounters(t, r, func(c map[string]int) bool { return c["forwarded.logs"] == 1 })
 		if got := maxPerCall.Load(); got > int32(maxMergeFiles*4) {
 			t.Fatalf("single Recheck scanned %d entries, want <= %d", got, maxMergeFiles*4)
 		}
 		waitFor(t, func() bool {
 			r.mu.Lock()
-			s := r.teamSenders[rt]
+			s := r.projectSenders[rt]
 			r.mu.Unlock()
 			return s != nil && !s.busy()
 		})
-		r.enqueueTeam(Queued{Enrollment: "enr_scan", Project: "proj_scan", Account: accountA, Session: "go"}, "claude-code", &part{
+		r.enqueueProject(Queued{Enrollment: "enr_scan", Project: "proj_scan", Account: accountA, Session: "go"}, "claude-code", &part{
 			signal: Logs, records: 1, account: accountA, arrived: time.Now(), msg: oneSessionLog("go", "pushed"),
 		})
 		waitForCounters(t, r, func(c map[string]int) bool { return c["forwarded.logs"] == 2 })
@@ -890,7 +890,7 @@ func TestReviewEdgeCases(t *testing.T) {
 				if rec.Placement.ProjectID == "proj_2" {
 					enr = "enr_2"
 				}
-				return Routed{Outcome: Send, Queued: Queued{Enrollment: enr, Project: rec.Placement.ProjectID, Account: rec.Account, Kind: "team", Session: rec.Session}}
+				return Routed{Outcome: Send, Queued: Queued{Enrollment: enr, Project: rec.Placement.ProjectID, Account: rec.Account, Kind: "project", Session: rec.Session}}
 			},
 			resolveFn: func(enr, _, account string) (Policy, error) {
 				ep := up1.srv.URL
@@ -932,7 +932,7 @@ func TestReviewEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("startup_team_routes_discovery_failure_retried_by_janitor", func(t *testing.T) {
+	t.Run("startup_project_routes_discovery_failure_retried_by_janitor", func(t *testing.T) {
 		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 			t.Skip("POSIX chmod 0000 test")
 		}
@@ -940,12 +940,12 @@ func TestReviewEdgeCases(t *testing.T) {
 		up := newSignInUpstream(t)
 		si := &testSignIn{account: accountA}
 		dir := t.TempDir()
-		rt := teamRoute{accountA, "enr_disc", "claude-code"}
+		rt := projectRoute{accountA, "enr_disc", "claude-code"}
 		o := outbox{dir: dir}
-		if err := o.putTeam(rt, Queued{Enrollment: "enr_disc", Project: "proj_disc", Account: accountA, Session: "s_disc"}, newEntry(time.Now(), Logs, 1), mustMarshal(t, oneSessionLog("s_disc", "retry-discover"))); err != nil {
+		if err := o.putProject(rt, Queued{Enrollment: "enr_disc", Project: "proj_disc", Account: accountA, Session: "s_disc"}, newEntry(time.Now(), Logs, 1), mustMarshal(t, oneSessionLog("s_disc", "retry-discover"))); err != nil {
 			t.Fatal(err)
 		}
-		acctDir := filepath.Join(dir, teamsDir, accountPrefix+accountA)
+		acctDir := filepath.Join(dir, projectsDir, accountPrefix+accountA)
 		if err := os.Chmod(acctDir, 0o000); err != nil {
 			t.Fatal(err)
 		}
@@ -960,11 +960,11 @@ func TestReviewEdgeCases(t *testing.T) {
 				return Policy{Endpoint: up.srv.URL, Account: account, IncludePrompts: true, IncludeToolContent: true}, nil
 			},
 		}
-		r, _ := startTeamRelay(t, Options{Dir: dir, SignIn: si, Router: router})
+		r, _ := startProjectRelay(t, Options{Dir: dir, SignIn: si, Router: router})
 		waitFor(t, func() bool {
 			r.mu.Lock()
 			defer r.mu.Unlock()
-			return r.teamDiscoverErr
+			return r.projectDiscoverErr
 		})
 		if err := os.Chmod(acctDir, 0o700); err != nil {
 			t.Fatal(err)
@@ -972,10 +972,10 @@ func TestReviewEdgeCases(t *testing.T) {
 		r.janitor(time.Now())
 		waitForCounters(t, r, func(c map[string]int) bool { return c["forwarded.logs"] == 1 })
 		r.mu.Lock()
-		stillErr := r.teamDiscoverErr
+		stillErr := r.projectDiscoverErr
 		r.mu.Unlock()
 		if stillErr {
-			t.Fatal("expected teamDiscoverErr=false after janitor retry succeeded")
+			t.Fatal("expected projectDiscoverErr=false after janitor retry succeeded")
 		}
 	})
 
@@ -1181,23 +1181,23 @@ func TestReviewEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("partial_listTeam_error_retries_recovery_without_duplicating", func(t *testing.T) {
+	t.Run("partial_listProject_error_retries_recovery_without_duplicating", func(t *testing.T) {
 		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 			t.Skip("requires POSIX non-root chmod 000")
 		}
 		dir := t.TempDir()
-		rt := teamRoute{accountA, "enr_retry", "claude-code"}
+		rt := projectRoute{accountA, "enr_retry", "claude-code"}
 		o := outbox{dir: dir}
 		e1 := newEntry(t0, Logs, 1)
 		e2 := newEntry(t0.Add(time.Second), Logs, 1)
 		q := Queued{Enrollment: "enr_retry", Project: "p", Account: accountA, Session: "s1"}
-		if err := o.putTeam(rt, q, e1, []byte("b1")); err != nil {
+		if err := o.putProject(rt, q, e1, []byte("b1")); err != nil {
 			t.Fatal(err)
 		}
-		if err := o.putTeam(rt, q, e2, []byte("b2")); err != nil {
+		if err := o.putProject(rt, q, e2, []byte("b2")); err != nil {
 			t.Fatal(err)
 		}
-		p2 := filepath.Join(o.teamDir(rt), e2.name)
+		p2 := filepath.Join(o.projectDir(rt), e2.name)
 		if err := os.Chmod(p2, 0o000); err != nil {
 			t.Fatal(err)
 		}
@@ -1210,25 +1210,25 @@ func TestReviewEdgeCases(t *testing.T) {
 			}},
 		})
 		t.Cleanup(func() { r.cancelSend(); r.wg.Wait() })
-		r.recoverTeamOutbox()
+		r.recoverProjectOutbox()
 		r.mu.Lock()
-		discoverErr := r.teamDiscoverErr
-		recovered := r.teamRecovered[rt]
+		discoverErr := r.projectDiscoverErr
+		recovered := r.projectRecovered[rt]
 		r.mu.Unlock()
 		if !discoverErr || recovered {
-			t.Fatalf("after partial listTeam error: teamDiscoverErr=%v teamRecovered=%v, want true, false", discoverErr, recovered)
+			t.Fatalf("after partial listProject error: projectDiscoverErr=%v projectRecovered=%v, want true, false", discoverErr, recovered)
 		}
 		if err := os.Chmod(p2, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		r.recoverTeamOutbox()
+		r.recoverProjectOutbox()
 		r.mu.Lock()
-		discoverErr = r.teamDiscoverErr
-		recovered = r.teamRecovered[rt]
-		s := r.teamSenders[rt]
+		discoverErr = r.projectDiscoverErr
+		recovered = r.projectRecovered[rt]
+		s := r.projectSenders[rt]
 		r.mu.Unlock()
 		if discoverErr || !recovered {
-			t.Fatalf("after chmod restore: teamDiscoverErr=%v teamRecovered=%v, want false, true", discoverErr, recovered)
+			t.Fatalf("after chmod restore: projectDiscoverErr=%v projectRecovered=%v, want false, true", discoverErr, recovered)
 		}
 		s.mu.Lock()
 		got := len(s.queue[Logs])
@@ -1238,7 +1238,7 @@ func TestReviewEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("sweepPinned_memoizes_teamReady_per_pass", func(t *testing.T) {
+	t.Run("sweepPinned_memoizes_projectReady_per_pass", func(t *testing.T) {
 		t.Parallel()
 		var resolveCalls atomic.Int32
 		var verdict atomic.Int32
@@ -1365,7 +1365,7 @@ func TestRoutedRelayPlacesCumulativeMetricsByReadTimeNotProcessStart(t *testing.
 			{Since: movedAt},
 		}},
 	}
-	r, srv := startTeamRelay(t, Options{
+	r, srv := startProjectRelay(t, Options{
 		SignIn: si, Router: router,
 		Lookup: func(session string, _ time.Time) (claim.Claim, bool) {
 			c, ok := claims[session]
@@ -1463,7 +1463,7 @@ func TestPrePOSTFenceAbortsOnStateIDChange(t *testing.T) {
 			return Policy{Endpoint: u.srv.URL, Account: account, User: "usr_a", UserAccount: account, IncludePrompts: true, IncludeToolContent: true}, nil
 		},
 	}
-	_, srv := startTeamRelay(t, Options{
+	_, srv := startProjectRelay(t, Options{
 		SignIn: si, Router: router,
 		Lookup: func(string, time.Time) (claim.Claim, bool) {
 			return claim.Claim{Kind: claim.KindRepository, ProjectID: "proj_1"}, true
@@ -1508,7 +1508,7 @@ func TestClaimReadAgainOncePerUnnamedProcess(t *testing.T) {
 	c := claim.Claim{Tool: "claude-code", PIDs: []int{100}, Placements: []claim.Placement{
 		{Since: t0, Kind: claim.KindRepository, ProjectID: "proj", Tool: "claude-code", PIDs: []int{100}},
 	}}
-	r, _ := startTeamRelay(t, Options{
+	r, _ := startProjectRelay(t, Options{
 		Dir: t.TempDir(), SignIn: &testSignIn{account: accountA}, Router: sendingRouter(up.srv.URL),
 		ClaimCacheTTL: time.Hour,
 		Lookup: func(session string, _ time.Time) (claim.Claim, bool) {

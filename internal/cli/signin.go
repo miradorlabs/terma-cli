@@ -111,7 +111,7 @@ func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.C
 
 func (app *App) retireOlderSignIns(ctx context.Context, authURL string) {
 	app.retireLegacySessions(ctx, authURL)
-	_ = keystore.RetainOnly(app.dir, serverKeyTeams(app.dir))
+	_ = keystore.RetainOnly(app.dir, serverKeyProjects(app.dir))
 }
 
 func (app *App) retireLegacySessions(ctx context.Context, authURL string) {
@@ -131,18 +131,18 @@ func (app *App) retireLegacySessions(ctx context.Context, authURL string) {
 
 const legacyRevokeWait = 5 * time.Second
 
-func serverKeyTeams(dir string) []string {
+func serverKeyProjects(dir string) []string {
 	file, err := config.LoadFile(dir)
 	if err != nil {
 		return nil
 	}
-	var teams []string
+	var projects []string
 	for _, p := range file.Profiles {
-		if p != nil && p.ServerKeySignIn && p.Team != "" {
-			teams = append(teams, p.Team)
+		if p != nil && p.ServerKeySignIn && p.Project != "" {
+			projects = append(projects, p.Project)
 		}
 	}
-	return teams
+	return projects
 }
 
 type sessionCheck func(verified *auth.Credential, whoami identityResponse) (bool, error)
@@ -248,7 +248,7 @@ func (app *App) revokeSession(ctx context.Context, cfg *config.Config, cred *aut
 
 func applyLogin(p *config.Profile, cfg *config.Config, account string) {
 	if p.Account != account || p.ServerKeySignIn {
-		p.OrganizationID, p.OrganizationName, p.Team, p.TeamName = "", "", "", ""
+		p.OrganizationID, p.OrganizationName, p.Project, p.ProjectName = "", "", "", ""
 	}
 	p.Account = account
 	p.PinEnvironment(cfg.Environment)

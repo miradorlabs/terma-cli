@@ -75,13 +75,13 @@ func pickProject(cmd *cobra.Command, projects []project, current string) (*proje
 	})
 }
 
-func (app *App) selectPolicyTeam(cmd *cobra.Command, cfg *config.Config, ask bool) (string, error) {
+func (app *App) selectPolicyProject(cmd *cobra.Command, cfg *config.Config, ask bool) (string, error) {
 	if config.PolicyStub() != "" {
 		return "", nil
 	}
 	saved := ""
 	if cfg.ProjectID == "" {
-		cfg.ProjectID, saved = cfg.Team, cfg.Team
+		cfg.ProjectID, saved = cfg.Project, cfg.Project
 	}
 	client, err := app.newClient(cfg)
 	if err != nil {
@@ -97,18 +97,18 @@ func (app *App) selectPolicyTeam(cmd *cobra.Command, cfg *config.Config, ask boo
 		}
 		cfg.ProjectID, saved = "", ""
 	}
-	var team *project
+	var project *project
 	switch {
 	case saved != "" && ask && len(projects) > 1:
-		team, err = pickProject(cmd, projects, saved)
+		project, err = pickProject(cmd, projects, saved)
 	case cfg.ProjectID != "":
-		team, err = matchProject(projects, cfg.ProjectID)
+		project, err = matchProject(projects, cfg.ProjectID)
 	default:
-		team, err = soleOrPick(cmd, projects, "")
+		project, err = soleOrPick(cmd, projects, "")
 	}
 	if err != nil {
 		return "", err
 	}
-	cfg.ProjectID = team.ID
-	return cmp.Or(team.Name, team.ID), nil
+	cfg.ProjectID = project.ID
+	return cmp.Or(project.Name, project.ID), nil
 }

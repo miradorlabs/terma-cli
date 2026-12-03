@@ -65,7 +65,7 @@ func runIsolated(m *testing.M) int {
 		"PI_CODING_AGENT_SESSION_DIR": "",
 		"PI_CONFIG_DIR":               "",
 		"XDG_DATA_HOME":               home + "/.local/share",
-		"TERMA_POLICY_STUB":           `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"default_project_id":"team"}`,
+		"TERMA_POLICY_STUB":           `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"default_project_id":"project"}`,
 	} {
 		_ = os.Setenv(k, v)
 	}
@@ -80,7 +80,7 @@ func selectPolicy(t *testing.T, pol config.Policy) {
 	if err := config.WritePolicy(testApp.stateDir, pol); err != nil {
 		t.Fatal(err)
 	}
-	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Team = pol.TeamID }); err != nil {
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Project = pol.ProjectID }); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := testApp.loadConfig()
@@ -96,16 +96,16 @@ func selectPolicy(t *testing.T, pol config.Policy) {
 	default:
 		lane = auth.Account(cfg.Dir, cfg.ProfileName, cfg.AuthURL)
 	}
-	if !routing.ValidAccount(lane) || pol.TeamID == "" || pol.FetchedAt.IsZero() {
+	if !routing.ValidAccount(lane) || pol.ProjectID == "" || pol.FetchedAt.IsZero() {
 		return
 	}
 	orgID := cmp.Or(pol.OrganizationID, cfg.OrganizationID, "org-test")
 	authURL := cmp.Or(pol.AuthURL, cfg.AuthURL, "https://auth.example.test")
 	pol.OrganizationID, pol.AuthURL = orgID, authURL
-	tm := routing.Team{
+	tm := routing.Project{
 		OrganizationID: orgID,
 		AuthURL:        authURL,
-		TeamID:         pol.TeamID,
+		ProjectID:      pol.ProjectID,
 		Personal:       pol.Global(),
 		Policy:         pol,
 	}
@@ -117,13 +117,13 @@ func selectPolicy(t *testing.T, pol config.Policy) {
 	}
 }
 
-func admitHere(t *testing.T, root, team string) {
+func admitHere(t *testing.T, root, project string) {
 	t.Helper()
 	if cfg, err := testApp.loadConfig(); err == nil && !cfg.ServerKeySignIn && cfg.Account == "" && auth.Account(cfg.Dir, cfg.ProfileName, cfg.AuthURL) == "" {
 		signInHereAs(t, "u-test")
 	}
 	pol := config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/" + filepath.Base(root)}, IncludePrompts: true, IncludeToolContent: true, GitHooks: true,
-		TeamID: team, Revision: 1, FetchedAt: time.Now()}
+		ProjectID: project, Revision: 1, FetchedAt: time.Now()}
 	selectPolicy(t, pol)
 }
 
@@ -137,7 +137,7 @@ func signInHereAs(t *testing.T, user string) string {
 	acct := auth.AccountKey(authURL, user)
 	if st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile); err == nil && found && st.Account != acct {
 		_, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, acct, func(s *routing.State) error {
-			for _, tm := range st.Teams {
+			for _, tm := range st.Projects {
 				if _, err := s.Select(tm); err != nil {
 					return err
 				}

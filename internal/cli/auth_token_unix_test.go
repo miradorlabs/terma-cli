@@ -18,7 +18,7 @@ func TestAuthToken_ConcurrentProcessesRedeemOnce(t *testing.T) {
 	terma := termaBinary(t)
 	srv := newTokenServer(t)
 	srv.delay = 300 * time.Millisecond
-	dir := signInForToken(t, srv, time.Now().Add(30*time.Second), grantTeam)
+	dir := signInForToken(t, srv, time.Now().Add(30*time.Second), grantProject)
 	cfg, err := testApp.loadConfig()
 	if err != nil {
 		t.Fatal(err)

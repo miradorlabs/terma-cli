@@ -65,7 +65,7 @@ func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 	s := fixture(t)
 	id := enrollment(t, s, "acme-platform")
 	ok := func(rev int64) *config.Policy {
-		return &config.Policy{Mode: config.ModeRepo, TeamID: "acme-platform", OrganizationID: "acme", AuthURL: authURL, Repositories: []string{"github.com/acme/*"}, Wildcards: true, Revision: rev, FetchedAt: now}
+		return &config.Policy{Mode: config.ModeRepo, ProjectID: "acme-platform", OrganizationID: "acme", AuthURL: authURL, Repositories: []string{"github.com/acme/*"}, Wildcards: true, Revision: rev, FetchedAt: now}
 	}
 	apply := func(r Refresh) bool {
 		t.Helper()
@@ -73,58 +73,58 @@ func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 		must(t, err)
 		return changed
 	}
-	state := func() TeamState { return s.team(id).StateAt(now) }
+	state := func() ProjectState { return s.project(id).StateAt(now) }
 
-	beforeSuccess := s.team(id).Epoch
-	if !apply(Refresh{EnrollmentID: id, Epoch: beforeSuccess, Policy: ok(2), At: now}) || s.team(id).Epoch != beforeSuccess+1 {
-		t.Fatalf("success did not advance epoch: %+v", s.team(id))
+	beforeSuccess := s.project(id).Epoch
+	if !apply(Refresh{EnrollmentID: id, Epoch: beforeSuccess, Policy: ok(2), At: now}) || s.project(id).Epoch != beforeSuccess+1 {
+		t.Fatalf("success did not advance epoch: %+v", s.project(id))
 	}
 	for _, delayed := range []ErrorClass{Terminal, OrgAccessLost, SignIn, Transient} {
-		if apply(Refresh{EnrollmentID: id, Epoch: beforeSuccess, Failure: delayed, At: now}) || state() != Active || s.team(id).LastError != "" {
-			t.Fatalf("delayed %s from stale epoch overwrote newer success: %+v", delayed, s.team(id))
+		if apply(Refresh{EnrollmentID: id, Epoch: beforeSuccess, Failure: delayed, At: now}) || state() != Active || s.project(id).LastError != "" {
+			t.Fatalf("delayed %s from stale epoch overwrote newer success: %+v", delayed, s.project(id))
 		}
 	}
 
-	inFlight := s.team(id).Epoch
+	inFlight := s.project(id).Epoch
 	apply(Refresh{EnrollmentID: id, Epoch: inFlight, Failure: Terminal})
 	if state() != Suspended {
-		t.Fatalf("one terminal refusal left the team %s", state())
+		t.Fatalf("one terminal refusal left the project %s", state())
 	}
 	if apply(Refresh{EnrollmentID: id, Epoch: inFlight, Policy: ok(3)}) || state() != Suspended {
 		t.Fatal("a success started before the refusal undid it")
 	}
-	apply(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Failure: Transient})
+	apply(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Failure: Transient})
 	if state() != Suspended {
 		t.Fatal("a network failure cleared a suspension")
 	}
 	refusedAt := now.Add(time.Minute)
-	apply(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Failure: Terminal, At: refusedAt})
-	if state() != Refused || !s.team(id).RefusedAt.Equal(refusedAt) {
-		t.Fatalf("two terminal refusals left the team %s, refusedAt=%v", state(), s.team(id).RefusedAt)
+	apply(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Failure: Terminal, At: refusedAt})
+	if state() != Refused || !s.project(id).RefusedAt.Equal(refusedAt) {
+		t.Fatalf("two terminal refusals left the project %s, refusedAt=%v", state(), s.project(id).RefusedAt)
 	}
-	apply(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Policy: ok(3)})
-	if state() != Active || !s.team(id).RefusedAt.IsZero() {
-		t.Fatal("the daily recheck's success did not restore the team and clear RefusedAt")
+	apply(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Policy: ok(3)})
+	if state() != Active || !s.project(id).RefusedAt.IsZero() {
+		t.Fatal("the daily recheck's success did not restore the project and clear RefusedAt")
 	}
-	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Policy: ok(2)}); err == nil {
+	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Policy: ok(2)}); err == nil {
 		t.Fatal("accepted an older revision")
 	}
-	beforeSignIn := s.team(id).Epoch
+	beforeSignIn := s.project(id).Epoch
 	apply(Refresh{EnrollmentID: id, Epoch: beforeSignIn, Failure: SignIn})
 	if state() != SignInNeeded {
-		t.Fatal("a refused sign-in did not block the team")
+		t.Fatal("a refused sign-in did not block the project")
 	}
 	if apply(Refresh{EnrollmentID: id, Epoch: beforeSignIn, Policy: ok(4)}) || state() != SignInNeeded {
 		t.Fatal("a success started under the refused sign-in cleared it")
 	}
 	orgLostAt := now.Add(2 * time.Minute)
-	apply(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Failure: OrgAccessLost, At: orgLostAt})
-	if state() != Refused || s.team(id).LastError != OrgAccessLost || !s.team(id).RefusedAt.Equal(orgLostAt) {
-		t.Fatalf("OrgAccessLost left %+v", s.team(id))
+	apply(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Failure: OrgAccessLost, At: orgLostAt})
+	if state() != Refused || s.project(id).LastError != OrgAccessLost || !s.project(id).RefusedAt.Equal(orgLostAt) {
+		t.Fatalf("OrgAccessLost left %+v", s.project(id))
 	}
 	for _, bad := range []Refresh{
-		{EnrollmentID: id, Epoch: s.team(id).Epoch, Policy: &config.Policy{TeamID: "clientco-contractors", Revision: 9, FetchedAt: now}},
-		{EnrollmentID: id, Epoch: s.team(id).Epoch},
+		{EnrollmentID: id, Epoch: s.project(id).Epoch, Policy: &config.Policy{ProjectID: "clientco-contractors", Revision: 9, FetchedAt: now}},
+		{EnrollmentID: id, Epoch: s.project(id).Epoch},
 	} {
 		if _, err := s.ApplyRefresh(bad); err == nil {
 			t.Errorf("accepted %+v", bad)
@@ -132,20 +132,20 @@ func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 	}
 
 	s.Deselect(id)
-	again, err := s.Select(team("acme", "acme-platform", "github.com/acme/*"))
+	again, err := s.Select(project("acme", "acme-platform", "github.com/acme/*"))
 	must(t, err)
-	if apply(Refresh{EnrollmentID: id, Epoch: 0, Failure: Terminal}) || s.team(again).StateAt(now) != Active {
-		t.Fatal("an ended enrollment's refresh reached the team ticked again")
+	if apply(Refresh{EnrollmentID: id, Epoch: 0, Failure: Terminal}) || s.project(again).StateAt(now) != Active {
+		t.Fatal("an ended enrollment's refresh reached the project ticked again")
 	}
 }
 
 func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 	t.Parallel()
 	s := fixture(t,
-		team("acme", "acme-platform", "github.com/acme/*"),
-		team("acme", "acme-mobile", "github.com/acme/mobile"),
-		team("acme", "acme-fresh", "github.com/acme/fresh"),
-		team("clientco", "clientco-contractors", "github.com/clientco/app"),
+		project("acme", "acme-platform", "github.com/acme/*"),
+		project("acme", "acme-mobile", "github.com/acme/mobile"),
+		project("acme", "acme-fresh", "github.com/acme/fresh"),
+		project("clientco", "clientco-contractors", "github.com/clientco/app"),
 		personal(),
 	)
 	ePlat := enrollment(t, s, "acme-platform")
@@ -154,20 +154,20 @@ func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 	eClient := enrollment(t, s, "clientco-contractors")
 	ePers := enrollment(t, s, "personal")
 
-	otherEnv := team("acme", "acme-staging", "github.com/acme/staging")
+	otherEnv := project("acme", "acme-staging", "github.com/acme/staging")
 	otherEnv.AuthURL = "https://auth.staging.example"
 	otherEnv.Policy.AuthURL = otherEnv.AuthURL
 	eOtherEnv, err := s.Select(otherEnv)
 	must(t, err)
 
 	snapshot := map[string]int64{
-		ePlat:     s.team(ePlat).Epoch,
-		eMob:      s.team(eMob).Epoch,
-		eFresh:    s.team(eFresh).Epoch,
-		eOtherEnv: s.team(eOtherEnv).Epoch,
+		ePlat:     s.project(ePlat).Epoch,
+		eMob:      s.project(eMob).Epoch,
+		eFresh:    s.project(eFresh).Epoch,
+		eOtherEnv: s.project(eOtherEnv).Epoch,
 	}
 	freshPol := config.Policy{
-		Mode: config.ModeRepo, TeamID: "acme-fresh", OrganizationID: "acme", AuthURL: authURL,
+		Mode: config.ModeRepo, ProjectID: "acme-fresh", OrganizationID: "acme", AuthURL: authURL,
 		Repositories: []string{"github.com/acme/fresh"}, Wildcards: true, Revision: 2, FetchedAt: now,
 	}
 	if changed, err := s.ApplyRefresh(Refresh{EnrollmentID: eFresh, Epoch: snapshot[eFresh], Policy: &freshPol}); err != nil || !changed {
@@ -182,20 +182,20 @@ func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 		t.Fatal("ApplyOrgAccessLost reported no change")
 	}
 	for _, refusedID := range []string{ePlat, eMob} {
-		tm := s.team(refusedID)
+		tm := s.project(refusedID)
 		if tm.StateAt(now) != Refused || tm.LastError != OrgAccessLost || !tm.RefusedAt.Equal(at) || tm.Epoch != snapshot[refusedID]+1 {
 			t.Errorf("enrollment %s = %+v, want Refused/OrgAccessLost at %v", refusedID, tm, at)
 		}
 	}
 	for _, activeID := range []string{eFresh, eOtherEnv, eClient, ePers} {
-		if st := s.team(activeID).StateAt(now); st != Active {
+		if st := s.project(activeID).StateAt(now); st != Active {
 			t.Errorf("enrollment %s became %s, want Active", activeID, st)
 		}
 	}
 	if s.ApplyOrgAccessLost("acme", authURL, snapshot, at.Add(time.Hour)) {
 		t.Fatal("stale snapshot modified already-advanced enrollments")
 	}
-	if !s.team(ePlat).RefusedAt.Equal(at) {
+	if !s.project(ePlat).RefusedAt.Equal(at) {
 		t.Fatal("RefusedAt changed on stale re-apply")
 	}
 	expect(t, s, repo("github.com/acme/api"), Send, "personal")
@@ -206,21 +206,21 @@ func TestApplyOrgAccessLostRefusesMatchingEpochSiblingsOnly(t *testing.T) {
 func TestSelect(t *testing.T) {
 	t.Parallel()
 	s := &State{Profile: "default", Account: testAccount}
-	for _, tm := range []Team{personal(), team("acme", "acme-platform", "github.com/acme/*"), team("clientco", "clientco-contractors")} {
+	for _, tm := range []Project{personal(), project("acme", "acme-platform", "github.com/acme/*"), project("clientco", "clientco-contractors")} {
 		if _, err := s.Select(tm); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if !s.Teams[len(s.Teams)-1].Personal || s.Teams[0].TeamID != "acme-platform" || s.Teams[1].TeamID != "clientco-contractors" {
-		t.Fatalf("teams out of order: %+v", s.Teams)
+	if !s.Projects[len(s.Projects)-1].Personal || s.Projects[0].ProjectID != "acme-platform" || s.Projects[1].ProjectID != "clientco-contractors" {
+		t.Fatalf("projects out of order: %+v", s.Projects)
 	}
-	unfetched := team("acme", "acme-mobile")
+	unfetched := project("acme", "acme-mobile")
 	unfetched.Policy.FetchedAt = time.Time{}
-	global := team("acme", "acme-all")
+	global := project("acme", "acme-all")
 	global.Policy.Mode = config.ModeGlobal
-	for _, tm := range []Team{unfetched, global, personal(), team("acme", "acme-platform")} {
+	for _, tm := range []Project{unfetched, global, personal(), project("acme", "acme-platform")} {
 		if _, err := s.Select(tm); err == nil {
-			t.Errorf("selected %s", tm.TeamID)
+			t.Errorf("selected %s", tm.ProjectID)
 		}
 	}
 	if err := s.check(); err != nil {
@@ -245,7 +245,7 @@ func TestUpdate(t *testing.T) {
 	for i := range 20 {
 		wg.Go(func() {
 			_, err := Update(dir, "default", exp, func(s *State) error {
-				return tick(s, "acme", fmt.Sprintf("team%d", i))
+				return tick(s, "acme", fmt.Sprintf("project%d", i))
 			})
 			if err != nil {
 				t.Error(err)
@@ -254,8 +254,8 @@ func TestUpdate(t *testing.T) {
 	}
 	wg.Wait()
 	s, ok, err := Load(dir, "default")
-	if err != nil || !ok || s.Account != testAccount || len(s.Teams) != 20 || s.Generation != 21 {
-		t.Fatalf("after 20 concurrent writes: account=%q, %d teams, generation %d, %v", s.Account, len(s.Teams), s.Generation, err)
+	if err != nil || !ok || s.Account != testAccount || len(s.Projects) != 20 || s.Generation != 21 {
+		t.Fatalf("after 20 concurrent writes: account=%q, %d projects, generation %d, %v", s.Account, len(s.Projects), s.Generation, err)
 	}
 	for _, noop := range []func(*State) error{
 		func(s *State) error { s.Deselect("never-selected"); return nil },
@@ -266,8 +266,8 @@ func TestUpdate(t *testing.T) {
 	}
 
 	if _, err := Update(dir, "default", exp, func(s *State) error {
-		s.Teams = append(s.Teams, personal(), team("acme", "acme-platform"))
-		s.Teams[0].EnrollmentID, s.Teams[1].EnrollmentID = "a", "b"
+		s.Projects = append(s.Projects, personal(), project("acme", "acme-platform"))
+		s.Projects[0].EnrollmentID, s.Projects[1].EnrollmentID = "a", "b"
 		return nil
 	}); err == nil {
 		t.Fatal("wrote a state with personal before an organization")
@@ -390,7 +390,7 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		return tick(s, "bobco", "bobco")
 	})
 	must(t, err)
-	if bob1.Account != bobAccount || bob1.Generation != 3 || bob1.StateID == alice2.StateID || len(bob1.Teams) != 1 || bob1.Teams[0].OrganizationID != "bobco" {
+	if bob1.Account != bobAccount || bob1.Generation != 3 || bob1.StateID == alice2.StateID || len(bob1.Projects) != 1 || bob1.Projects[0].OrganizationID != "bobco" {
 		t.Fatalf("bob1 = %+v", bob1)
 	}
 	if SameGeneration(State{StateID: bob1.StateID, Generation: 3, Account: testAccount}, bob1) {
@@ -450,70 +450,70 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 	}
 }
 
-func TestStoreTeamPolicyValidation(t *testing.T) {
+func TestStoreProjectPolicyValidation(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	basePol := config.Policy{Mode: config.ModeRepo, TeamID: "team-a", OrganizationID: "acme", AuthURL: authURL, Revision: 3, FetchedAt: now}
-	baseTeam := Team{TeamID: "team-a", OrganizationID: "acme", AuthURL: authURL, Policy: basePol}
-	for _, bad := range []Team{
+	basePol := config.Policy{Mode: config.ModeRepo, ProjectID: "project-a", OrganizationID: "acme", AuthURL: authURL, Revision: 3, FetchedAt: now}
+	baseProject := Project{ProjectID: "project-a", OrganizationID: "acme", AuthURL: authURL, Policy: basePol}
+	for _, bad := range []Project{
 		{OrganizationID: "acme", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, OrganizationID: "acme", AuthURL: authURL, FetchedAt: now}},
-		{TeamID: "team-a", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, TeamID: "team-a", AuthURL: authURL, FetchedAt: now}},
-		{TeamID: "team-a", OrganizationID: "acme", Policy: config.Policy{Mode: config.ModeRepo, TeamID: "team-a", OrganizationID: "acme", FetchedAt: now}},
-		{TeamID: "team-a", OrganizationID: "acme", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, TeamID: "other-team", OrganizationID: "acme", AuthURL: authURL, FetchedAt: now}},
-		{TeamID: "team-a", OrganizationID: "acme", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, TeamID: "team-a", OrganizationID: "other-org", AuthURL: authURL, FetchedAt: now}},
-		{TeamID: "team-a", OrganizationID: "acme", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, TeamID: "team-a", OrganizationID: "acme", AuthURL: "https://other.example", FetchedAt: now}},
+		{ProjectID: "project-a", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, ProjectID: "project-a", AuthURL: authURL, FetchedAt: now}},
+		{ProjectID: "project-a", OrganizationID: "acme", Policy: config.Policy{Mode: config.ModeRepo, ProjectID: "project-a", OrganizationID: "acme", FetchedAt: now}},
+		{ProjectID: "project-a", OrganizationID: "acme", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, ProjectID: "other-project", OrganizationID: "acme", AuthURL: authURL, FetchedAt: now}},
+		{ProjectID: "project-a", OrganizationID: "acme", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, ProjectID: "project-a", OrganizationID: "other-org", AuthURL: authURL, FetchedAt: now}},
+		{ProjectID: "project-a", OrganizationID: "acme", AuthURL: authURL, Policy: config.Policy{Mode: config.ModeRepo, ProjectID: "project-a", OrganizationID: "acme", AuthURL: "https://other.example", FetchedAt: now}},
 	} {
-		if err := StoreTeamPolicy(dir, bad); err == nil {
-			t.Errorf("StoreTeamPolicy accepted invalid/mismatched team %+v", bad)
+		if err := StoreProjectPolicy(dir, bad); err == nil {
+			t.Errorf("StoreProjectPolicy accepted invalid/mismatched project %+v", bad)
 		}
 	}
-	must(t, StoreTeamPolicy(dir, baseTeam))
-	older := baseTeam
+	must(t, StoreProjectPolicy(dir, baseProject))
+	older := baseProject
 	older.Policy.Revision = 2
-	if err := StoreTeamPolicy(dir, older); err == nil {
-		t.Fatal("StoreTeamPolicy accepted backward revision")
+	if err := StoreProjectPolicy(dir, older); err == nil {
+		t.Fatal("StoreProjectPolicy accepted backward revision")
 	}
-	got, ok, err := config.ReadPolicy(dir, "team-a")
+	got, ok, err := config.ReadPolicy(dir, "project-a")
 	if err != nil || !ok || got.Revision != 3 {
 		t.Fatalf("after rejected backward write: %+v, ok=%v, err=%v", got, ok, err)
 	}
 
 	globalPol := config.Policy{
-		Mode: config.ModeGlobal, TeamID: "team-a", OrganizationID: "acme", AuthURL: authURL,
+		Mode: config.ModeGlobal, ProjectID: "project-a", OrganizationID: "acme", AuthURL: authURL,
 		Revision: 4, Repositories: []string{"github.com/acme/api"}, FetchedAt: now,
 	}
 	st, err := Create(dir, "default", testAccount, func(s *State) error {
-		_, err := s.Select(baseTeam)
+		_, err := s.Select(baseProject)
 		return err
 	})
 	must(t, err)
-	enrID := st.Teams[0].EnrollmentID
+	enrID := st.Projects[0].EnrollmentID
 	committed, err := Update(dir, "default", st.Expect(), func(s *State) error {
 		_, err := s.ApplyRefresh(Refresh{EnrollmentID: enrID, Epoch: 0, Policy: &globalPol, At: now})
 		return err
 	})
 	must(t, err)
-	must(t, StoreTeamPolicy(dir, *committed.team(enrID)))
-	got, ok, err = config.ReadPolicy(dir, "team-a")
-	if err != nil || !ok || got.Mode != config.ModeRepo || len(got.Repositories) != 0 || got.Revision != 4 || committed.team(enrID).Policy.Mode != got.Mode {
-		t.Fatalf("non-personal global stored unsanitized: file=%+v state=%+v, ok=%v, err=%v", got, committed.team(enrID).Policy, ok, err)
+	must(t, StoreProjectPolicy(dir, *committed.project(enrID)))
+	got, ok, err = config.ReadPolicy(dir, "project-a")
+	if err != nil || !ok || got.Mode != config.ModeRepo || len(got.Repositories) != 0 || got.Revision != 4 || committed.project(enrID).Policy.Mode != got.Mode {
+		t.Fatalf("non-personal global stored unsanitized: file=%+v state=%+v, ok=%v, err=%v", got, committed.project(enrID).Policy, ok, err)
 	}
 
-	unsanitized := baseTeam
+	unsanitized := baseProject
 	unsanitized.Policy = globalPol
 	unsanitized.Policy.Revision = 5
-	must(t, StoreTeamPolicy(dir, unsanitized))
-	got, ok, err = config.ReadPolicy(dir, "team-a")
+	must(t, StoreProjectPolicy(dir, unsanitized))
+	got, ok, err = config.ReadPolicy(dir, "project-a")
 	if err != nil || !ok || got.Mode != config.ModeRepo || len(got.Repositories) != 0 || got.Revision != 5 {
 		t.Fatalf("direct non-personal global stored unsanitized: %+v, ok=%v, err=%v", got, ok, err)
 	}
 
-	personalGlobal := Team{
-		TeamID: "personal-team", OrganizationID: "personal-org", AuthURL: authURL, Personal: true,
-		Policy: config.Policy{Mode: config.ModeGlobal, TeamID: "personal-team", OrganizationID: "personal-org", AuthURL: authURL, Revision: 1, FetchedAt: now},
+	personalGlobal := Project{
+		ProjectID: "personal-project", OrganizationID: "personal-org", AuthURL: authURL, Personal: true,
+		Policy: config.Policy{Mode: config.ModeGlobal, ProjectID: "personal-project", OrganizationID: "personal-org", AuthURL: authURL, Revision: 1, FetchedAt: now},
 	}
-	must(t, StoreTeamPolicy(dir, personalGlobal))
-	got, ok, err = config.ReadPolicy(dir, "personal-team")
+	must(t, StoreProjectPolicy(dir, personalGlobal))
+	got, ok, err = config.ReadPolicy(dir, "personal-project")
 	if err != nil || !ok || got.Mode != config.ModeGlobal {
 		t.Fatalf("personal global stored wrong mode: %+v, ok=%v, err=%v", got, ok, err)
 	}
@@ -521,7 +521,7 @@ func TestStoreTeamPolicyValidation(t *testing.T) {
 
 func TestRefusedAtPreservedAcrossRefusalReasons(t *testing.T) {
 	t.Parallel()
-	s := fixture(t, team("acme", "acme-platform", "github.com/acme/*"))
+	s := fixture(t, project("acme", "acme-platform", "github.com/acme/*"))
 	id := enrollment(t, s, "acme-platform")
 	t1 := now.Add(time.Minute)
 	t2 := now.Add(2 * time.Hour)
@@ -533,19 +533,19 @@ func TestRefusedAtPreservedAcrossRefusalReasons(t *testing.T) {
 	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: 1, Failure: Terminal, At: t1}); err != nil {
 		t.Fatal(err)
 	}
-	if !s.team(id).RefusedAt.Equal(t1) {
-		t.Fatalf("initial RefusedAt = %v, want %v", s.team(id).RefusedAt, t1)
+	if !s.project(id).RefusedAt.Equal(t1) {
+		t.Fatalf("initial RefusedAt = %v, want %v", s.project(id).RefusedAt, t1)
 	}
 	if changed, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: 2, Failure: OrgAccessLost, At: t2}); err != nil || !changed {
 		t.Fatalf("OrgAccessLost on Refused: changed=%v err=%v", changed, err)
 	}
-	if tm := s.team(id); !tm.RefusedAt.Equal(t1) || tm.Epoch != 3 || tm.LastError != OrgAccessLost {
+	if tm := s.project(id); !tm.RefusedAt.Equal(t1) || tm.Epoch != 3 || tm.LastError != OrgAccessLost {
 		t.Fatalf("after OrgAccessLost on Refused: %+v", tm)
 	}
 	if changed, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: 3, Failure: Terminal, At: t3}); err != nil || !changed {
 		t.Fatalf("Terminal on OrgAccessLost: changed=%v err=%v", changed, err)
 	}
-	if tm := s.team(id); !tm.RefusedAt.Equal(t1) || tm.Epoch != 4 || tm.LastError != Terminal {
+	if tm := s.project(id); !tm.RefusedAt.Equal(t1) || tm.Epoch != 4 || tm.LastError != Terminal {
 		t.Fatalf("after Terminal on OrgAccessLost: %+v", tm)
 	}
 }
@@ -554,12 +554,12 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	pol := func(rev int64) config.Policy {
-		return config.Policy{Mode: config.ModeRepo, TeamID: "acme-platform", OrganizationID: "acme", AuthURL: authURL, Revision: rev, FetchedAt: now}
+		return config.Policy{Mode: config.ModeRepo, ProjectID: "acme-platform", OrganizationID: "acme", AuthURL: authURL, Revision: rev, FetchedAt: now}
 	}
 	var enrID string
 	st, err := Create(dir, "default", testAccount, func(s *State) error {
 		var selErr error
-		enrID, selErr = s.Select(Team{OrganizationID: "acme", AuthURL: authURL, TeamID: "acme-platform", Policy: pol(1)})
+		enrID, selErr = s.Select(Project{OrganizationID: "acme", AuthURL: authURL, ProjectID: "acme-platform", Policy: pol(1)})
 		return selErr
 	})
 	must(t, err)
@@ -627,22 +627,22 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 	}
 }
 
-func TestTeamReturnsDefensiveCopy(t *testing.T) {
+func TestProjectReturnsDefensiveCopy(t *testing.T) {
 	t.Parallel()
-	s := fixture(t, team("acme", "acme-platform", "github.com/acme/api"))
+	s := fixture(t, project("acme", "acme-platform", "github.com/acme/api"))
 	id := enrollment(t, s, "acme-platform")
-	if _, ok := s.Team("missing"); ok {
-		t.Fatal("Team(missing) returned ok=true")
+	if _, ok := s.Project("missing"); ok {
+		t.Fatal("Project(missing) returned ok=true")
 	}
-	cp, ok := s.Team(id)
+	cp, ok := s.Project(id)
 	if !ok {
-		t.Fatalf("Team(%s) returned ok=false", id)
+		t.Fatalf("Project(%s) returned ok=false", id)
 	}
 	cp.Policy.Repositories[0] = "github.com/mutated/repo"
 	cp.Refusals = 99
-	fresh, _ := s.Team(id)
+	fresh, _ := s.Project(id)
 	if fresh.Policy.Repositories[0] != "github.com/acme/api" || fresh.Refusals != 0 {
-		t.Fatalf("State.Team aliased internal state: %+v", fresh)
+		t.Fatalf("State.Project aliased internal state: %+v", fresh)
 	}
 }
 
@@ -679,7 +679,7 @@ func TestDeleteCorruptAndReplaceCorruptUnderLock(t *testing.T) {
 		return tick(s, "bobco", "bob-app")
 	})
 	must(t, err)
-	if repaired.Account != bobAccount || repaired.Generation != 1 || len(repaired.Teams) != 1 || repaired.Teams[0].OrganizationID != "bobco" {
+	if repaired.Account != bobAccount || repaired.Generation != 1 || len(repaired.Projects) != 1 || repaired.Projects[0].OrganizationID != "bobco" {
 		t.Fatalf("repaired = %+v", repaired)
 	}
 
@@ -691,6 +691,6 @@ func TestDeleteCorruptAndReplaceCorruptUnderLock(t *testing.T) {
 }
 
 func tick(s *State, org, id string) error {
-	_, err := s.Select(team(org, id))
+	_, err := s.Select(project(org, id))
 	return err
 }

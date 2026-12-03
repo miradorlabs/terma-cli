@@ -263,7 +263,7 @@ func TestWriteSurvivesAReaderHoldingTheClaim(t *testing.T) {
 	}
 }
 
-func TestMarkNamesNoTeamNoRepository(t *testing.T) {
+func TestMarkNamesNoProjectNoRepository(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
 	now := time.Now()

@@ -79,7 +79,7 @@ func TestRelayCodexDesktop(t *testing.T) {
 		if sum(c, "received.metrics") == sum(c, "dropped.no_session_process.metrics") {
 			Note(t.Name(), "the app-server exported no metrics")
 		}
-		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_team") == 0 {
+		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_project") == 0 {
 			t.Errorf("the personal thread was never received and dropped: %v", c)
 		}
 	})
@@ -228,7 +228,7 @@ func TestRelayCodexDaemonTUI(t *testing.T) {
 		c := sb.RelayStats()
 		noteRelayStats(t, c)
 		failUnclassified(t, c)
-		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_team") == 0 {
+		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_project") == 0 {
 			t.Errorf("the personal thread was never received and dropped: %v", c)
 		}
 	})

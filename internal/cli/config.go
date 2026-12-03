@@ -63,7 +63,7 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 			case cfg.APIKey != "":
 				authMode = "server key (TERMA_API_KEY)"
 			case cfg.ServerKeySignIn:
-				authMode = strings.TrimSpace("server key " + app.storedKeys("", cfg.Team))
+				authMode = strings.TrimSpace("server key " + app.storedKeys("", cfg.Project))
 			}
 
 			view := configView{

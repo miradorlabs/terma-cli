@@ -48,14 +48,14 @@ type pushRepo struct {
 	root, remote string
 	stateDir     string
 	sp           *spool.Spool
-	team         string
+	project      string
 }
 
 func newPushRepo(t *testing.T) *pushRepo {
 	t.Helper()
 	root := hookruntest.InitRepo(t)
 	remote := filepath.Join(t.TempDir(), "backup.git")
-	p := &pushRepo{t: t, root: root, remote: remote, stateDir: t.TempDir(), team: hookruntest.Team}
+	p := &pushRepo{t: t, root: root, remote: remote, stateDir: t.TempDir(), project: hookruntest.ProjectID}
 	p.git("init", "-q", "--bare", "-b", "main", remote)
 	p.git("remote", "add", "backup", remote)
 	p.git("commit", "-q", "--allow-empty", "-m", "init")
@@ -88,7 +88,7 @@ func (p *pushRepo) push(line string, args ...string) ([]spool.Event, bool) {
 	gitPushPID = func() int { return fakeGit.Process.Pid }
 	var recorded string
 	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{"backup", p.remote},
-		Stdin: strings.NewReader(line + "\n"), Spool: p.sp, Team: p.team, Policy: hookruntest.Admitting(p.root),
+		Stdin: strings.NewReader(line + "\n"), Spool: p.sp, Project: p.project, Policy: hookruntest.Admitting(p.root),
 		AwaitPush: func(path string) { recorded = path }}
 	if err := PrePush(context.Background(), env); err != nil {
 		p.t.Fatal(err)
@@ -156,7 +156,7 @@ func TestPushReportsEachBranchOnceGitPushExits(t *testing.T) {
 		a[semconv.TermaPushCommitsTruncatedKey] != false || !slices.Equal(strs(a[semconv.TermaPushSessionIDsKey]), []string{"sess-1"}) ||
 		events[0].SessionID != "sess-1" || a[semconv.TermaPushRemoteNameKey] != "backup" || a[semconv.TermaPushRemoteRefKey] != "refs/heads/feature" ||
 		a[semconv.TermaPushNewRevisionKey] != c1 || a[semconv.TermaPushOldRevisionKey] != nil || a[semconv.TermaPushForcedKey] != nil ||
-		a[AttrProjectID] != hookruntest.Team || a[semconv.VCSRepositoryURLFullKey] == nil {
+		a[AttrProjectID] != hookruntest.ProjectID || a[semconv.VCSRepositoryURLFullKey] == nil {
 		t.Errorf("new branch: %+v", a)
 	}
 	if got := sessionMaps(a[semconv.TermaPushSessionsKey]); !reflect.DeepEqual(got, []map[string]any{
@@ -254,7 +254,7 @@ func TestAPushToAURLIsUnknown(t *testing.T) {
 	url := "https://user:token@example.com/acme/r.git"
 	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{url, url},
 		Stdin: strings.NewReader(pushLine("refs/heads/main", head, "refs/heads/main", zero) + "\n"), Spool: p.sp,
-		Team: p.team, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }}
+		Project: p.project, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }}
 	if err := PrePush(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestSweepReportsAnAbandonedPush(t *testing.T) {
 	var recorded string
 	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{"backup", p.remote},
 		Stdin: strings.NewReader(pushLine("refs/heads/main", head, "refs/heads/main", p.sha("backup/main")) + "\n"), Spool: p.sp,
-		Team: p.team, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }}
+		Project: p.project, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }}
 	if err := PrePush(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func TestASweptPushKeepsTheAccountItWasRecordedUnder(t *testing.T) {
 			var recorded string
 			env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{"backup", p.remote},
 				Stdin: strings.NewReader(pushLine("refs/heads/main", head, "refs/heads/main", p.sha("backup/main")) + "\n"), Spool: p.sp,
-				Team: p.team, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }, Account: recordedAs, ServerKey: recordedAs == ""}
+				Project: p.project, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }, Account: recordedAs, ServerKey: recordedAs == ""}
 			if recordedAs == "" {
 				p.sp.BindNoPerson()
 			} else {
@@ -339,7 +339,7 @@ func TestPrePushWithNothingToReport(t *testing.T) {
 	p := newPushRepo(t)
 	called := false
 	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{"backup", p.remote}, Stdin: strings.NewReader(""),
-		Spool: p.sp, Team: p.team, Policy: hookruntest.Admitting(p.root), AwaitPush: func(string) { called = true }}
+		Spool: p.sp, Project: p.project, Policy: hookruntest.Admitting(p.root), AwaitPush: func(string) { called = true }}
 	if err := PrePush(context.Background(), env); err != nil || called {
 		t.Fatalf("err %v, awaited %v", err, called)
 	}
@@ -357,7 +357,7 @@ func TestSweepReportsATakenPushItsReporterLeft(t *testing.T) {
 	var recorded string
 	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{"backup", p.remote},
 		Stdin: strings.NewReader(pushLine("refs/heads/main", head, "refs/heads/main", p.sha("backup/main")) + "\n"), Spool: p.sp,
-		Team: p.team, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }}
+		Project: p.project, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }}
 	if err := PrePush(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +415,7 @@ func TestARemoteNamedForItsLocationIsARemote(t *testing.T) {
 	var recorded string
 	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{"same.git", "same.git"},
 		Stdin: strings.NewReader(pushLine("refs/heads/main", head, "refs/heads/main", zero) + "\n"), Spool: p.sp,
-		Team: p.team, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }}
+		Project: p.project, Policy: hookruntest.Admitting(p.root), AwaitPush: func(path string) { recorded = path }}
 	if err := PrePush(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
@@ -435,7 +435,7 @@ func TestAPushRecordIsKeptForTheRefsNotReported(t *testing.T) {
 	input := pushLine("refs/heads/main", head, "refs/heads/main", p.sha("backup/main")) + "\n" +
 		pushLine("refs/heads/gone", missing, "refs/heads/gone", zero) + "\n"
 	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{"backup", p.remote},
-		Stdin: strings.NewReader(input), Spool: p.sp, Team: p.team, Policy: hookruntest.Admitting(p.root),
+		Stdin: strings.NewReader(input), Spool: p.sp, Project: p.project, Policy: hookruntest.Admitting(p.root),
 		AwaitPush: func(path string) { recorded = path }}
 	if err := PrePush(context.Background(), env); err != nil {
 		t.Fatal(err)

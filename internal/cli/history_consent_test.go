@@ -143,7 +143,7 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 		{"nothing selected", []string{}, nil, false, 0, nil},
 		{"selected at setup", everyone, nil, false, 6, all},
 		{"selected only in the active profile, not the one uploading", []string{}, everyone, false, 0, nil},
-		{"nothing selected, global team", []string{}, nil, true, 2, []string{codexSecret, codexNative, grokSecretB}},
+		{"nothing selected, global project", []string{}, nil, true, 2, []string{codexSecret, codexNative, grokSecretB}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := newHistoryFixture(t)
@@ -166,7 +166,7 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 			}
 			if tc.global {
 				if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-					s.Teams[1].Personal, s.Teams[1].Policy.Mode = true, config.ModeGlobal
+					s.Projects[1].Personal, s.Projects[1].Policy.Mode = true, config.ModeGlobal
 					return nil
 				}); err != nil {
 					t.Fatal(err)

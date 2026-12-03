@@ -53,14 +53,14 @@ func delivered(env hookrun.Env, events []spool.Event) []spool.Event {
 	return out
 }
 
-func TestTeamPolicyWithholdsCodexHookContent(t *testing.T) {
-	for label, team := range map[string]config.Policy{
+func TestProjectPolicyWithholdsCodexHookContent(t *testing.T) {
+	for label, project := range map[string]config.Policy{
 		"prompts and tool content off": {Mode: config.ModeRepo},
 	} {
 		t.Run(label, func(t *testing.T) {
 			env := fundingEnv(t)
-			team.TeamID, team.FetchedAt, team.Repositories = "project-a", time.Now(), env.Policy.Repositories
-			env.Policy = team
+			project.ProjectID, project.FetchedAt, project.Repositories = "project-a", time.Now(), env.Policy.Repositories
+			env.Policy = project
 			routeCodex(t, &env)
 			rollout := sequenceFixture(t, turnContext(replyTurn, env.Cwd)+`{"timestamp":"2026-09-19T18:18:41Z","type":"event_msg","payload":{"type":"item_completed","turn_id":"`+replyTurn+`","item":{"type":"Extension","id":"item_web","kind":"web.search","query":"private query"}}}`+"\n")
 			run := func(input map[string]any, fn func(context.Context, hookrun.Env) error) {
@@ -88,7 +88,7 @@ func TestTeamPolicyWithholdsCodexHookContent(t *testing.T) {
 			for _, ev := range sent {
 				for _, key := range []string{"prompt", "arguments", "output", "reason"} {
 					if _, ok := ev.Attrs[key]; ok && (ev.Name != semconv.TermaSessionEndEvent || key != "reason") {
-						t.Fatalf("%s left with %s against the team's policy: %+v", ev.Name, key, ev.Attrs)
+						t.Fatalf("%s left with %s against the project's policy: %+v", ev.Name, key, ev.Attrs)
 					}
 				}
 				if b, _ := json.Marshal(ev.Attrs); strings.Contains(string(b), "private") {

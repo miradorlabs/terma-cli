@@ -27,7 +27,7 @@ var listingApp = config.Policy{Mode: config.ModeRepo, Repositories: []string{app
 func TestSpoolRepliesUseCurrentCodexConsent(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	reply := spool.Event{Repository: appRepo, Name: semconv.TermaAssistantMessageEvent, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "codex"}}
-	if testApp.delivery().Allowed(listingApp, "team", reply) {
+	if testApp.delivery().Allowed(listingApp, "project", reply) {
 		t.Fatal("a reply left for a developer who did not choose Codex")
 	}
 	hookruntest.RelayOn(t, testApp.stateDir)
@@ -35,18 +35,18 @@ func TestSpoolRepliesUseCurrentCodexConsent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent} {
-		if !testApp.delivery().Allowed(listingApp, "team", spool.Event{Repository: appRepo, Name: name, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "codex"}}) {
+		if !testApp.delivery().Allowed(listingApp, "project", spool.Event{Repository: appRepo, Name: name, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "codex"}}) {
 			t.Fatalf("queued %s ignored the developer's consent", name)
 		}
 	}
-	if testApp.delivery().Allowed(listingApp, "team", spool.Event{Repository: appRepo, Name: semconv.TermaAssistantMessageEvent}) {
+	if testApp.delivery().Allowed(listingApp, "project", spool.Event{Repository: appRepo, Name: semconv.TermaAssistantMessageEvent}) {
 		t.Fatal("a reply no agent's label vouches for was delivered")
 	}
 	withheld := listingApp
 	withheld.IncludePrompts = false
 	for _, name := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent} {
-		if testApp.delivery().Allowed(withheld, "team", spool.Event{Repository: appRepo, Name: name, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "codex"}}) {
-			t.Fatalf("queued %s ignored the team's prompts-off", name)
+		if testApp.delivery().Allowed(withheld, "project", spool.Event{Repository: appRepo, Name: name, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "codex"}}) {
+			t.Fatalf("queued %s ignored the project's prompts-off", name)
 		}
 	}
 }
@@ -55,13 +55,13 @@ func TestSpoolTitlesUseCurrentClaudeConsent(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	title := spool.Event{Repository: appRepo, Name: semconv.TermaSessionTitleEvent, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "claude-code"}}
 	hookruntest.RelayOn(t, testApp.stateDir)
-	if testApp.delivery().Allowed(listingApp, "team", title) {
+	if testApp.delivery().Allowed(listingApp, "project", title) {
 		t.Fatal("a title left for a developer who did not choose Claude Code")
 	}
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = []string{"claude"} }); err != nil {
 		t.Fatal(err)
 	}
-	if !testApp.delivery().Allowed(listingApp, "team", title) {
+	if !testApp.delivery().Allowed(listingApp, "project", title) {
 		t.Fatal("a queued Claude title ignored the developer's consent")
 	}
 }
@@ -80,7 +80,7 @@ func TestRelayAdmissionStopsGlobalCoverageWithStaleCatchAll(t *testing.T) {
 	}
 	cfg.OrganizationID = "org-test"
 	pol := config.DefaultPolicy()
-	pol.Mode, pol.TeamID, pol.DefaultProjectID = config.ModeGlobal, "team", "team"
+	pol.Mode, pol.ProjectID, pol.DefaultProjectID = config.ModeGlobal, "project", "project"
 	pol.OrganizationID, pol.AuthURL = cfg.OrganizationID, cfg.AuthURL
 	pol.Revision, pol.FetchedAt = 1, time.Now()
 	save := func() {
@@ -92,7 +92,7 @@ func TestRelayAdmissionStopsGlobalCoverageWithStaleCatchAll(t *testing.T) {
 	}
 	save()
 	cfg.Policy, cfg.ServerKeySignIn = pol, true
-	if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{OTLP: upstream.URL}); err != nil {
+	if err := keystore.Set(testApp.dir, "project", policyTestKey, keystore.Hosts{OTLP: upstream.URL}); err != nil {
 		t.Fatal(err)
 	}
 	r := newTestRelay(relay.Options{Token: "token", Dir: t.TempDir(), Hold: 30 * time.Millisecond, TraceHold: 30 * time.Millisecond,
@@ -150,16 +150,16 @@ func TestAPersonsTokenGoesToTheProfilesHostAfterASwitch(t *testing.T) {
 	}
 	cfg.OrganizationID, cfg.ServerKeySignIn = "org-test", true
 	pol := config.DefaultPolicy()
-	pol.TeamID, pol.OrganizationID, pol.AuthURL, pol.Revision, pol.FetchedAt = "team", cfg.OrganizationID, cfg.AuthURL, 1, time.Now()
+	pol.ProjectID, pol.OrganizationID, pol.AuthURL, pol.Revision, pol.FetchedAt = "project", cfg.OrganizationID, cfg.AuthURL, 1, time.Now()
 	selectPolicy(t, pol)
 	cfg.Policy = pol
-	if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{OTLP: "https://otlp.filed-for-the-key"}); err != nil {
+	if err := keystore.Set(testApp.dir, "project", policyTestKey, keystore.Hosts{OTLP: "https://otlp.filed-for-the-key"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := config.UpdateProfile(testApp.dir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.ServerKeySignIn = cfg.OrganizationID, false }); err != nil {
 		t.Fatal(err)
 	}
-	got, err := testApp.relayDeps().Resolver(cfg)(claim.Claim{ProjectID: "team"})
+	got, err := testApp.relayDeps().Resolver(cfg)(claim.Claim{ProjectID: "project"})
 	if err != nil {
 		t.Fatal(err)
 	}

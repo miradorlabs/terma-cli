@@ -34,10 +34,10 @@ import (
 
 type e2eIngest struct {
 	*httptest.Server
-	mu          sync.Mutex
-	seen        []e2eDelivery
-	refuseTeams map[string]bool
-	refused     map[string]int
+	mu             sync.Mutex
+	seen           []e2eDelivery
+	refuseProjects map[string]bool
+	refused        map[string]int
 }
 
 type e2eDelivery struct {
@@ -49,13 +49,13 @@ type e2eDelivery struct {
 
 func newE2EIngest(t *testing.T) *e2eIngest {
 	t.Helper()
-	in := &e2eIngest{refuseTeams: map[string]bool{}, refused: map[string]int{}}
+	in := &e2eIngest{refuseProjects: map[string]bool{}, refused: map[string]int{}}
 	in.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		proj := r.Header.Get("X-Mirador-Project")
 		in.mu.Lock()
-		refused := in.refuseTeams[proj]
+		refused := in.refuseProjects[proj]
 		if refused {
 			in.refused[proj]++
 		} else {
@@ -78,18 +78,18 @@ func newE2EIngest(t *testing.T) *e2eIngest {
 	return in
 }
 
-func (in *e2eIngest) setRefused(teamIDs ...string) {
+func (in *e2eIngest) setRefused(projectIDs ...string) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
-	for _, id := range teamIDs {
-		in.refuseTeams[id] = true
+	for _, id := range projectIDs {
+		in.refuseProjects[id] = true
 	}
 }
 
-func (in *e2eIngest) refusedCount(teamID string) int {
+func (in *e2eIngest) refusedCount(projectID string) int {
 	in.mu.Lock()
 	defer in.mu.Unlock()
-	return in.refused[teamID]
+	return in.refused[projectID]
 }
 
 func (in *e2eIngest) matches(marker string) []e2eDelivery {
@@ -298,19 +298,19 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	f.projects = map[string][]project{
 		orgA().ID:        projectsIn(orgA().ID),
 		orgB().ID:        projectsIn(orgB().ID),
-		orgPersonal().ID: {{ID: teamsPersonalTeam, Name: "Personal", OrganizationID: orgPersonal().ID}},
+		orgPersonal().ID: {{ID: projectsPersonalProject, Name: "Personal", OrganizationID: orgPersonal().ID}},
 	}
 	f.policyBodies = map[string]string{
-		teamsAcmeWeb:      policyBody("github.com/acme/web"),
-		acmeAPI:           policyBody("github.com/acme/api"),
-		betaCore:          policyBody("github.com/beta/core"),
-		teamsPersonalTeam: globalBody,
+		projectsAcmeWeb:         policyBody("github.com/acme/web"),
+		acmeAPI:                 policyBody("github.com/acme/api"),
+		betaCore:                policyBody("github.com/beta/core"),
+		projectsPersonalProject: globalBody,
 	}
 	f.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
 		if !acmeRevoked.Load() {
 			return false
 		}
-		if team := r.URL.Query().Get("project_id"); team == acmeAPI || team == teamsAcmeWeb {
+		if project := r.URL.Query().Get("project_id"); project == acmeAPI || project == projectsAcmeWeb {
 			orgNotAccessible(w)
 			return true
 		}
@@ -329,7 +329,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 		t.Fatalf("alice setup: %v\nstdout:\n%s\nstderr:\n%s", err, stdout, stderr)
 	}
 	if out, err := runTerma(t, "projects", "--select", "Acme Web", "--select", "Beta Core", "--select", "Personal"); err != nil {
-		t.Fatalf("teams --select: %v\n%s", err, out)
+		t.Fatalf("projects --select: %v\n%s", err, out)
 	}
 	if f.exchanges.Load() != 1 {
 		t.Fatalf("token exchanges = %d, want 1 (single user token across all orgs)", f.exchanges.Load())
@@ -376,7 +376,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	}{
 		{"e2e-acme-1", "marker-acme-1", acmeAPI},
 		{"e2e-beta-1", "marker-beta-1", betaCore},
-		{"e2e-personal-1", "marker-personal-1", teamsPersonalTeam},
+		{"e2e-personal-1", "marker-personal-1", projectsPersonalProject},
 	} {
 		d := ingest.await(t, want.marker, func(d e2eDelivery) bool {
 			return strings.Contains(d.body, "claude_code.user_prompt")
@@ -431,7 +431,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 
 	policiesBefore := f.policies.Load()
 	acmeRevoked.Store(true)
-	ingest.setRefused(acmeAPI, teamsAcmeWeb)
+	ingest.setRefused(acmeAPI, projectsAcmeWeb)
 	runAgentSession(t, bin, acmeRepo, "e2e-acme-revoked", "marker-acme-revoked", addr, relayToken)
 
 	var st routing.State
@@ -442,7 +442,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 			now := time.Now()
 			acmeRefused := 0
 			otherActive := 0
-			for _, tm := range st.Teams {
+			for _, tm := range st.Projects {
 				switch tm.OrganizationID {
 				case orgA().ID:
 					if tm.StateAt(now) == routing.Refused && tm.LastError == routing.OrgAccessLost {
@@ -459,7 +459,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for both Acme enrollments to be Refused(OrgAccessLost): %+v (err=%v)", st.Teams, err)
+			t.Fatalf("timed out waiting for both Acme enrollments to be Refused(OrgAccessLost): %+v (err=%v)", st.Projects, err)
 		}
 	}
 	if ingest.refusedCount(acmeAPI) == 0 {
@@ -488,7 +488,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	if d := ingest.await(t, "marker-beta-2", nil); d.project != betaCore || d.token != aliceToken {
 		t.Fatalf("Beta delivery after Acme 403 = %+v", d)
 	}
-	if d := ingest.await(t, "marker-personal-2", nil); d.project != teamsPersonalTeam || d.token != aliceToken {
+	if d := ingest.await(t, "marker-personal-2", nil); d.project != projectsPersonalProject || d.token != aliceToken {
 		t.Fatalf("Personal delivery after Acme 403 = %+v", d)
 	}
 
@@ -505,7 +505,7 @@ func TestMultiOrgSingleTokenEndToEnd(t *testing.T) {
 	}
 	bobAcct := auth.AccountKey(f.srv.URL, bobID)
 	bobSt, ok, err := routing.Load(stateDir, config.DefaultProfile)
-	if err != nil || !ok || bobSt.Account != bobAcct || len(bobSt.Teams) != 1 || bobSt.Teams[0].TeamID != betaCore {
+	if err != nil || !ok || bobSt.Account != bobAcct || len(bobSt.Projects) != 1 || bobSt.Projects[0].ProjectID != betaCore {
 		t.Fatalf("bob routing.State = %+v (ok=%v, err=%v)", bobSt, ok, err)
 	}
 	if revoked := f.revokedTokens(); len(revoked) == 0 {

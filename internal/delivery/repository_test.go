@@ -31,10 +31,10 @@ func TestEveryEventLeavesNamingItsRepository(t *testing.T) {
 	if err := keystore.Set(m.config, "p1", testKey, keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
-	tm := orgTeam("org-a", "p1")
+	tm := orgProject("org-a", "p1")
 	tm.Personal = true
 	tm.Policy.Mode, tm.Policy.DefaultProjectID = config.ModeGlobal, "p1"
-	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Team{tm}, nil)
+	enr := m.createState(config.DefaultProfile, sendas.NoPersonLane, []routing.Project{tm}, nil)
 	m.spool.BindNoPerson()
 	const own = "https://github.com/acme/app"
 	attrs := func(extra ...string) map[string]any {
@@ -61,7 +61,7 @@ func TestEveryEventLeavesNamingItsRepository(t *testing.T) {
 	r := m.router(nil)
 	r.OTLPPinned = true
 	r.Consent = func(string, hookrun.Consent) bool { return true }
-	if res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Team: "p1"}, true, 0); res.Sent != 8 || res.Err != nil {
+	if res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, ServerKeyAuthURL: routedAuth, OTLPURL: srv.URL, ServerKeySignIn: true, Project: "p1"}, true, 0); res.Sent != 8 || res.Err != nil {
 		t.Fatalf("Flush = %+v", res)
 	}
 	var payload struct {

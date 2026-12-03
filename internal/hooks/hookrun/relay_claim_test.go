@@ -22,7 +22,7 @@ func TestHooksClaimSessionsForTheRelay(t *testing.T) {
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	claimed := 0
 	env := func(stdin string) Env {
-		return Env{StateDir: stateDir, Now: time.Now(), Cwd: t.TempDir(), Stdin: strings.NewReader(stdin), Spool: sp, Policy: hookruntest.Admitting(root), Team: "project-a", OnClaim: func(got string) {
+		return Env{StateDir: stateDir, Now: time.Now(), Cwd: t.TempDir(), Stdin: strings.NewReader(stdin), Spool: sp, Policy: hookruntest.Admitting(root), Project: "project-a", OnClaim: func(got string) {
 			if claimed++; got != root {
 				t.Errorf("OnClaim(%q), want the checkout %q", got, root)
 			}
@@ -54,10 +54,10 @@ func TestAnExpiredPolicyStillClaims(t *testing.T) {
 	t.Parallel()
 	configDir, stateDir := t.TempDir(), t.TempDir()
 	root := hookruntest.InitRepo(t)
-	expired := config.Policy{Mode: config.ModeRepo, Repositories: hookruntest.Admitting(root).Repositories, TeamID: "project-a", Revision: 1, FetchedAt: time.Now().Add(-config.MaxPolicyAge - time.Hour)}
+	expired := config.Policy{Mode: config.ModeRepo, Repositories: hookruntest.Admitting(root).Repositories, ProjectID: "project-a", Revision: 1, FetchedAt: time.Now().Add(-config.MaxPolicyAge - time.Hour)}
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	claimed := false
-	env := Env{ConfigDir: configDir, StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Policy: expired, Team: "project-a", OnClaim: func(string) { claimed = true },
+	env := Env{ConfigDir: configDir, StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Policy: expired, Project: "project-a", OnClaim: func(string) { claimed = true },
 		Stdin: strings.NewReader(`{"session_id":"expired-session","cwd":"` + hookruntest.InJSON(root) + `","model":"m"}`)}
 	if err := startSession(context.Background(), env); err != nil {
 		t.Fatal(err)
@@ -67,42 +67,42 @@ func TestAnExpiredPolicyStillClaims(t *testing.T) {
 	}
 	for _, e := range hookruntest.Spooled(t, sp) {
 		if e.Attrs[AttrProjectID] != "project-a" {
-			t.Fatalf("%s spooled without the team: %v", e.Name, e.Attrs)
+			t.Fatalf("%s spooled without the project: %v", e.Name, e.Attrs)
 		}
 	}
 }
 
-func TestEachDeveloperClaimsForTheirOwnTeam(t *testing.T) {
+func TestEachDeveloperClaimsForTheirOwnProject(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	root := hookruntest.InitRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
-	for sid, team := range map[string]string{"backend-session": "team-backend", "billing-session": "team-billing"} {
-		env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Team: team, Policy: hookruntest.Admitting(root),
+	for sid, project := range map[string]string{"backend-session": "project-backend", "billing-session": "project-billing"} {
+		env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Project: project, Policy: hookruntest.Admitting(root),
 			Stdin: strings.NewReader(`{"session_id":"` + sid + `","cwd":"` + hookruntest.InJSON(root) + `","model":"m"}`)}
 		if err := startSession(context.Background(), env); err != nil {
 			t.Fatal(err)
 		}
-		if c, ok := claim.Read(stateDir, sid, time.Now()); !ok || c.ProjectID != team {
-			t.Errorf("%s claim = %+v, %v; want %s", sid, c, ok, team)
+		if c, ok := claim.Read(stateDir, sid, time.Now()); !ok || c.ProjectID != project {
+			t.Errorf("%s claim = %+v, %v; want %s", sid, c, ok, project)
 		}
 	}
 	for _, e := range hookruntest.Spooled(t, sp) {
-		want := map[string]string{"backend-session": "team-backend", "billing-session": "team-billing"}[e.SessionID]
+		want := map[string]string{"backend-session": "project-backend", "billing-session": "project-billing"}[e.SessionID]
 		if e.Attrs[AttrProjectID] != want {
 			t.Errorf("%s from %s: project %v, want %s", e.Name, e.SessionID, e.Attrs[AttrProjectID], want)
 		}
 	}
 }
 
-func TestNoClaimWithoutATeam(t *testing.T) {
+func TestNoClaimWithoutAProject(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	root := hookruntest.InitRepo(t)
 	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Stdin: strings.NewReader(`{"session_id":"s1","cwd":"` + hookruntest.InJSON(root) + `"}`)}
 	_ = startSession(context.Background(), env)
 	if _, ok := claim.Read(stateDir, "s1", time.Now()); ok {
-		t.Fatal("a developer without a team claimed a session")
+		t.Fatal("a developer without a project claimed a session")
 	}
 }
 
@@ -155,12 +155,12 @@ func TestTheClaimNamesTheDirectoryTheHookRanIn(t *testing.T) {
 	root, _ := filepath.EvalSymlinks(repo)
 	dir, _ := filepath.EvalSymlinks(sub)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
-	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: sub, Policy: hookruntest.Admitting(repo), Spool: sp, Version: "test", Team: "proj",
+	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: sub, Policy: hookruntest.Admitting(repo), Spool: sp, Version: "test", Project: "proj",
 		Stdin: strings.NewReader(`{"session_id":"sess-sub","cwd":"` + hookruntest.InJSON(sub) + `","hook_event_name":"SessionStart"}`)}
 	if err := startSession(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
-	payloadEnv := Env{StateDir: stateDir, Now: time.Now(), Cwd: sub, Policy: hookruntest.Admitting(repo), Team: "proj", Account: hookruntest.Account}
+	payloadEnv := Env{StateDir: stateDir, Now: time.Now(), Cwd: sub, Policy: hookruntest.Admitting(repo), Project: "proj", Account: hookruntest.Account}
 	ClaimFromPayload(context.Background(), payloadEnv, PayloadSession{ID: "sess-payload", Cwd: sub}, "codex")
 	for _, sid := range []string{"sess-sub", "sess-payload"} {
 		if c, ok := claim.Read(stateDir, sid, time.Now()); !ok || c.Root != root || c.Cwd != dir {
@@ -191,7 +191,7 @@ func TestCommitHooksKeepTheAgentsDirectory(t *testing.T) {
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := func(cwd, stdin string, args ...string) Env {
 		return Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: listing("github.com/o/r"), Args: args,
-			Stdin: strings.NewReader(stdin), Spool: sp, Version: "test", Team: "proj_test"}
+			Stdin: strings.NewReader(stdin), Spool: sp, Version: "test", Project: "proj_test"}
 	}
 	if err := startSession(ctx, env(sub, `{"session_id":"sess-sub","cwd":"`+hookruntest.InJSON(sub)+`","hook_event_name":"SessionStart"}`)); err != nil {
 		t.Fatal(err)

@@ -17,11 +17,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-func seedProfileWithTeam(t *testing.T, dir, stateDir, account string, serverKey bool) {
+func seedProfileWithProject(t *testing.T, dir, stateDir, account string, serverKey bool) {
 	t.Helper()
 	now := time.Now().UTC()
 	p := &config.Profile{
-		Team:            "legacy_team",
+		Project:         "legacy_project",
 		Account:         account,
 		ServerKeySignIn: serverKey,
 		AuthURL:         "https://api.example.com",
@@ -32,10 +32,10 @@ func seedProfileWithTeam(t *testing.T, dir, stateDir, account string, serverKey 
 	}
 	pol := config.Policy{
 		Mode: config.ModeRepo, Repositories: []string{"github.com/acme/repo"},
-		TeamID: "legacy_team", OrganizationID: "org_legacy", AuthURL: "https://api.example.com",
+		ProjectID: "legacy_project", OrganizationID: "org_legacy", AuthURL: "https://api.example.com",
 		Revision: 1, FetchedAt: now,
 	}
-	if err := config.WriteJSON(filepath.Join(stateDir, "policies", "legacy_team.json"), pol, 0o600); err != nil {
+	if err := config.WriteJSON(filepath.Join(stateDir, "policies", "legacy_project.json"), pol, 0o600); err != nil {
 		t.Fatalf("write policy: %v", err)
 	}
 	if !serverKey && account != "" {
@@ -52,11 +52,11 @@ func seedRoutingState(t *testing.T, stateDir, account string) {
 	t.Helper()
 	now := time.Now().UTC()
 	_, err := routing.Create(stateDir, "default", account, func(s *routing.State) error {
-		_, err := s.Select(routing.Team{
-			OrganizationID: "orgA", AuthURL: "https://api.example.com", TeamID: "team_a",
+		_, err := s.Select(routing.Project{
+			OrganizationID: "orgA", AuthURL: "https://api.example.com", ProjectID: "project_a",
 			Policy: config.Policy{
 				Mode: config.ModeRepo, Repositories: []string{"github.com/acme/repo"},
-				TeamID: "team_a", OrganizationID: "orgA", AuthURL: "https://api.example.com",
+				ProjectID: "project_a", OrganizationID: "orgA", AuthURL: "https://api.example.com",
 				Revision: 1, FetchedAt: now,
 			},
 		})
@@ -71,9 +71,9 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 	acctA := auth.AccountKey("https://api.example.com", "user-a")
 	acctB := auth.AccountKey("https://api.example.com", "user-b")
 
-	t.Run("missing routing state fails closed with zero fallback to Profile.Team", func(t *testing.T) {
+	t.Run("missing routing state fails closed with zero fallback to Profile.Project", func(t *testing.T) {
 		dir, stateDir := t.TempDir(), t.TempDir()
-		seedProfileWithTeam(t, dir, stateDir, "", true)
+		seedProfileWithProject(t, dir, stateDir, "", true)
 		app := &App{dir: dir, stateDir: stateDir, version: "0.5.0"}
 		p := app.hookProfile()
 		if p.Routing == nil || p.Routing.Usable() {
@@ -86,7 +86,7 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 
 	t.Run("matching routing state activates routing", func(t *testing.T) {
 		dir, stateDir := t.TempDir(), t.TempDir()
-		seedProfileWithTeam(t, dir, stateDir, "user-a", false)
+		seedProfileWithProject(t, dir, stateDir, "user-a", false)
 		seedRoutingState(t, stateDir, acctA)
 		app := &App{dir: dir, stateDir: stateDir, version: "0.5.0"}
 		p := app.hookProfile()
@@ -98,9 +98,9 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 		}
 	})
 
-	t.Run("State.Account != lane fails closed and never falls back to Profile.Team", func(t *testing.T) {
+	t.Run("State.Account != lane fails closed and never falls back to Profile.Project", func(t *testing.T) {
 		dir, stateDir := t.TempDir(), t.TempDir()
-		seedProfileWithTeam(t, dir, stateDir, "user-a", false)
+		seedProfileWithProject(t, dir, stateDir, "user-a", false)
 		seedRoutingState(t, stateDir, acctB)
 		app := &App{dir: dir, stateDir: stateDir, version: "0.5.0"}
 		p := app.hookProfile()
@@ -112,9 +112,9 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 		}
 	})
 
-	t.Run("corrupt routing state fails closed and never falls back to Profile.Team", func(t *testing.T) {
+	t.Run("corrupt routing state fails closed and never falls back to Profile.Project", func(t *testing.T) {
 		dir, stateDir := t.TempDir(), t.TempDir()
-		seedProfileWithTeam(t, dir, stateDir, "", true)
+		seedProfileWithProject(t, dir, stateDir, "", true)
 		rpath, err := routing.StatePath(stateDir, "default")
 		if err != nil {
 			t.Fatal(err)
@@ -137,7 +137,7 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 
 	t.Run("mid-read mutation of routing state fails closed", func(t *testing.T) {
 		dir, stateDir := t.TempDir(), t.TempDir()
-		seedProfileWithTeam(t, dir, stateDir, "user-a", false)
+		seedProfileWithProject(t, dir, stateDir, "user-a", false)
 		seedRoutingState(t, stateDir, acctA)
 		rpath, _ := routing.StatePath(stateDir, "default")
 		app := &App{
@@ -159,7 +159,7 @@ func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing
 
 func TestHookProfileRelayVersionSkewSupersedesAndWithholdsPlacements(t *testing.T) {
 	dir, stateDir := t.TempDir(), t.TempDir()
-	seedProfileWithTeam(t, dir, stateDir, "", true)
+	seedProfileWithProject(t, dir, stateDir, "", true)
 	seedRoutingState(t, stateDir, sendas.NoPersonLane)
 
 	relayDir := claim.Dir(stateDir)

@@ -92,7 +92,7 @@ func grokHistorySegments(t *testing.T) (string, []agents.HistorySegment) {
 	return repo, segs
 }
 
-func TestGrokHistoryFollowsTheTeamsContentPolicy(t *testing.T) {
+func TestGrokHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 	repo, segs := grokHistorySegments(t)
 	stamp := relay.StampOptions{ProjectID: "p1", Version: "test", Checkout: relay.CheckoutInfo{Origin: "github.com/org-a/repo-a", Remote: "https://github.com/org-a/repo-a.git", Root: repo, Cwd: repo}}
 	filter := relay.NewContentFilter(builtin.Agents("").With[shape.Capturer]())

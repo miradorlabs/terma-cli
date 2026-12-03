@@ -27,7 +27,7 @@ func TestNoHandlerSpoolsAnUnsafeSessionID(t *testing.T) {
 				"cwd": root, "workspacePaths": []string{root}, "reason": "exit",
 				"file_path": root + "/a.go", "file": root + "/a.go", "tool_name": "Write",
 			})
-			env := hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Stdin: strings.NewReader(string(payload)), Spool: sp, Version: "test", Team: hookruntest.Team}
+			env := hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Stdin: strings.NewReader(string(payload)), Spool: sp, Version: "test", Project: hookruntest.ProjectID}
 			if err := handle(context.Background(), env); err != nil {
 				t.Errorf("%s: a hook must never fail: %v", event, err)
 			}

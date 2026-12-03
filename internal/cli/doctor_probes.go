@@ -110,7 +110,7 @@ func (app *App) signInFix(cfg *config.Config) string {
 }
 
 func (app *App) serverKeyCredential(cfg *config.Config) (doctor.Credential, error) {
-	key, err := keystore.Get(app.dir, cfg.Team)
+	key, err := keystore.Get(app.dir, cfg.Project)
 	switch {
 	case secret.IsUnavailable(err):
 		return doctor.Credential{Locked: true}, nil

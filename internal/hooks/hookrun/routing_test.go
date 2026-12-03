@@ -23,10 +23,10 @@ import (
 const testAccountA = "1111111111111111"
 const testAccountB = "2222222222222222"
 
-func routedState(t *testing.T, stateDir, account string, teams []routing.Team) *Routing {
+func routedState(t *testing.T, stateDir, account string, projects []routing.Project) *Routing {
 	t.Helper()
 	st, err := routing.Create(stateDir, "default", account, func(s *routing.State) error {
-		for _, tm := range teams {
+		for _, tm := range projects {
 			if _, err := s.Select(tm); err != nil {
 				return err
 			}
@@ -39,13 +39,13 @@ func routedState(t *testing.T, stateDir, account string, teams []routing.Team) *
 	return NewRouting("default", &st)
 }
 
-func makeTeam(org, teamID string, repos []string, gitHooks bool) routing.Team {
-	return routing.Team{
-		OrganizationID: org, AuthURL: "https://api.example.com", TeamID: teamID,
+func makeProject(org, projectID string, repos []string, gitHooks bool) routing.Project {
+	return routing.Project{
+		OrganizationID: org, AuthURL: "https://api.example.com", ProjectID: projectID,
 		Policy: config.Policy{
 			Mode: config.ModeRepo, Repositories: repos, GitHooks: gitHooks,
 			IncludePrompts: true, IncludeToolContent: true, Revision: 1,
-			FetchedAt: time.Now().UTC(), TeamID: teamID, OrganizationID: org, AuthURL: "https://api.example.com",
+			FetchedAt: time.Now().UTC(), ProjectID: projectID, OrganizationID: org, AuthURL: "https://api.example.com",
 		},
 	}
 }
@@ -73,8 +73,8 @@ func gitRun(t *testing.T, dir string, args ...string) {
 func TestRoutedWithholdPlacements(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{
-		makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true),
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{
+		makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true),
 	})
 	rt.WithholdPlacements = true
 	env, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
@@ -103,8 +103,8 @@ func TestRoutedOwnerAccountConflictPreserved(t *testing.T) {
 	if err := os.WriteFile(fileA, []byte("package a\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rtA := routedState(t, stateDir, testAccountA, []routing.Team{
-		makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true),
+	rtA := routedState(t, stateDir, testAccountA, []routing.Project{
+		makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true),
 	})
 	envA, _, spoolDir := routedEnv(t, stateDir, repoA, testAccountA, rtA)
 	ctx := context.Background()
@@ -115,9 +115,9 @@ func TestRoutedOwnerAccountConflictPreserved(t *testing.T) {
 	}
 	envA.Touch(rA, session.Session{ID: sid, Tool: "claude_code"}, "Edit", []string{fileA}, nil)
 
-	stB := routing.State{Profile: "default", Account: testAccountB, Teams: []routing.Team{
-		func() routing.Team {
-			tm := makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true)
+	stB := routing.State{Profile: "default", Account: testAccountB, Projects: []routing.Project{
+		func() routing.Project {
+			tm := makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true)
 			tm.EnrollmentID = "enr_b"
 			return tm
 		}(),
@@ -139,9 +139,9 @@ func TestRoutedSandboxedGitHooksAndNoDestinationLosses(t *testing.T) {
 	stateDir := t.TempDir()
 	repoOn := namedRepo(t, "on", "git@github.com:orgA/on.git")
 	repoOff := namedRepo(t, "off", "git@github.com:orgB/off.git")
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{
-		makeTeam("orgA", "team-a", []string{"github.com/orgA/on"}, true),
-		makeTeam("orgB", "team-b", []string{"github.com/orgB/off"}, false),
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{
+		makeProject("orgA", "project-a", []string{"github.com/orgA/on"}, true),
+		makeProject("orgB", "project-b", []string{"github.com/orgB/off"}, false),
 	})
 
 	if !rt.GitHooks(filepath.Join(repoOn, ".git"), time.Now()) {
@@ -207,9 +207,9 @@ func TestRoutedTurns(t *testing.T) {
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
 	repoB := namedRepo(t, "beta", "git@github.com:orgB/beta.git")
 	repoUn := namedRepo(t, "uncollected", "git@github.com:other/uncollected.git")
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{
-		makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true),
-		makeTeam("orgB", "team-b", []string{"github.com/orgB/beta"}, true),
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{
+		makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true),
+		makeProject("orgB", "project-b", []string{"github.com/orgB/beta"}, true),
 	})
 	env, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
 	ctx := context.Background()
@@ -236,8 +236,8 @@ func TestRoutedHookLatencyBudget(t *testing.T) {
 	if err := os.WriteFile(fileA, []byte("package a\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{
-		makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true),
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{
+		makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true),
 	})
 	env, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
 	ctx := context.Background()
@@ -290,9 +290,9 @@ func TestRoutedGitCommitKeepsTheActiveClaimInAnotherOrg(t *testing.T) {
 	if err := os.WriteFile(fA, []byte("from A\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{
-		makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true),
-		makeTeam("orgB", "team-b", []string{"github.com/orgB/beta"}, true),
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{
+		makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true),
+		makeProject("orgB", "project-b", []string{"github.com/orgB/beta"}, true),
 	})
 	ctx := context.Background()
 	sid := "018f3a2c-0007-7000-8000-000000000001"
@@ -340,9 +340,9 @@ func TestSpoolTitleWithholdsAfterRouteChange(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
 	repoB := namedRepo(t, "beta", "git@github.com:orgB/beta.git")
-	teamA := makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true)
-	teamB := makeTeam("orgB", "team-b", []string{"github.com/orgB/beta"}, true)
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{teamA, teamB})
+	projectA := makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true)
+	projectB := makeProject("orgB", "project-b", []string{"github.com/orgB/beta"}, true)
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{projectA, projectB})
 	ctx := context.Background()
 	sid := "018f3a2c-0009-7000-8000-000000000001"
 	envA, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
@@ -367,8 +367,8 @@ func TestSpoolTitleWithholdsAfterRouteChange(t *testing.T) {
 func TestUnparkEventsAndPushesPreserveIdempotency(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
-	teamA := makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true)
-	rt := routedState(t, stateDir, testAccountA, []routing.Team{teamA})
+	projectA := makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true)
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{projectA})
 	env, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
 	r, err := env.Repo(context.Background())
 	if err != nil {

@@ -28,7 +28,7 @@ func runHeldFamilyCase(t *testing.T, tc heldFamilyCase, planFirst bool) {
 	t.Helper()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	src := &parentProbeSource{present: map[string]bool{}}
 	src.source = "agentx"
 	src.files = tc.files
@@ -40,7 +40,7 @@ func runHeldFamilyCase(t *testing.T, tc heldFamilyCase, planFirst bool) {
 	}
 	stateDir := t.TempDir()
 	if len(tc.done)+len(tc.resuming)+len(tc.failed) > 0 {
-		rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
+		rs := NewRouteState("acc1", "default", "enr-project-a", "project-a")
 		for _, id := range tc.done {
 			rs.MarkDone("agentx", id, now.Add(-time.Hour), 1, 10)
 		}
@@ -70,7 +70,7 @@ func runHeldFamilyCase(t *testing.T, tc heldFamilyCase, planFirst bool) {
 	opts := uploadOpts(stateDir, st, srv, now, src)
 	opts.PlanFirst, opts.ConsentFor, opts.RetryFailed = planFirst, selectedAgents("agentx"), tc.retry
 	opts.Since = now.Add(-48 * time.Hour)
-	opts.Holdings = stubHoldings{heldByTeam: map[string]HeldSet{"team-a": held}, mu: &mu, calls: &asked}
+	opts.Holdings = stubHoldings{heldByProject: map[string]HeldSet{"project-a": held}, mu: &mu, calls: &asked}
 	sum, err := Upload(context.Background(), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -83,8 +83,8 @@ func runHeldFamilyCase(t *testing.T, tc heldFamilyCase, planFirst bool) {
 		t.Errorf("plan first %v: the resumed child did not see its parent as present", planFirst)
 	}
 	for _, id := range tc.wantAsked {
-		if !slices.Contains(asked["team-a"], id) {
-			t.Errorf("plan first %v: holdings asked %v, want %s among them", planFirst, asked["team-a"], id)
+		if !slices.Contains(asked["project-a"], id) {
+			t.Errorf("plan first %v: holdings asked %v, want %s among them", planFirst, asked["project-a"], id)
 		}
 	}
 }

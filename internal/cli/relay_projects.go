@@ -19,12 +19,12 @@ import (
 
 const heartbeatOrgNotAccessible = "ORG_NOT_ACCESSIBLE"
 
-func (app *App) selectedTeamUser(cfg *config.Config, team routing.Team, endpoint string) string {
-	if cfg.ServerKeySignIn || team.AuthURL != cfg.AuthURL || !sameHost(endpoint, cfg.OTLPURL) {
+func (app *App) selectedProjectUser(cfg *config.Config, project routing.Project, endpoint string) string {
+	if cfg.ServerKeySignIn || project.AuthURL != cfg.AuthURL || !sameHost(endpoint, cfg.OTLPURL) {
 		return ""
 	}
 	cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName)
-	if err != nil || cred.CheckEnvironment(team.AuthURL) != nil {
+	if err != nil || cred.CheckEnvironment(project.AuthURL) != nil {
 		return ""
 	}
 	return cred.UserID
@@ -44,7 +44,7 @@ func (app *App) loadProfileConfig(name string) (*config.Config, error) {
 	return config.Load(app.dir, app.stateDir, overrides)
 }
 
-func (app *App) teamHeartbeatSend(ctx context.Context, src *signInSource, cfg *config.Config, lane string, beat *logspb.LogsData) error {
+func (app *App) projectHeartbeatSend(ctx context.Context, src *signInSource, cfg *config.Config, lane string, beat *logspb.LogsData) error {
 	if app.stateDir == "" || cfg.ProfileName == "" {
 		return relay.ErrNoKey
 	}
@@ -55,12 +55,12 @@ func (app *App) teamHeartbeatSend(ctx context.Context, src *signInSource, cfg *c
 	if !found || lane == "" || lane == sendas.AccountUnreadable || st.Account != lane {
 		return relay.ErrNoKey
 	}
-	order := make([]routing.Team, 0, len(st.Teams))
-	if n := len(st.Teams); n > 0 && st.Teams[n-1].Personal {
-		order = append(order, st.Teams[n-1])
-		order = append(order, st.Teams[:n-1]...)
+	order := make([]routing.Project, 0, len(st.Projects))
+	if n := len(st.Projects); n > 0 && st.Projects[n-1].Personal {
+		order = append(order, st.Projects[n-1])
+		order = append(order, st.Projects[:n-1]...)
 	} else {
-		order = append(order, st.Teams...)
+		order = append(order, st.Projects...)
 	}
 	var token string
 	var tokenLoaded bool
@@ -70,13 +70,13 @@ func (app *App) teamHeartbeatSend(ctx context.Context, src *signInSource, cfg *c
 		if t.StateAt(now) != routing.Active || t.AuthURL != cfg.AuthURL {
 			continue
 		}
-		endpoint := app.delivery().Endpoint(cfg, t.TeamID)
+		endpoint := app.delivery().Endpoint(cfg, t.ProjectID)
 		b := proto.CloneOf(beat)
 		if lane == sendas.NoPersonLane {
-			if !cfg.ServerKeySignIn || t.TeamID != cfg.Team || cfg.AuthURL != cfg.ServerKeyAuthURL {
+			if !cfg.ServerKeySignIn || t.ProjectID != cfg.Project || cfg.AuthURL != cfg.ServerKeyAuthURL {
 				continue
 			}
-			key, kerr := keystore.Get(app.dir, t.TeamID)
+			key, kerr := keystore.Get(app.dir, t.ProjectID)
 			if kerr != nil {
 				return kerr
 			}
@@ -98,10 +98,10 @@ func (app *App) teamHeartbeatSend(ctx context.Context, src *signInSource, cfg *c
 			}
 			token, tokenLoaded = tok, true
 		}
-		if u := app.selectedTeamUser(cfg, t, endpoint); u != "" && auth.AccountKey(cfg.AuthURL, u) == lane {
+		if u := app.selectedProjectUser(cfg, t, endpoint); u != "" && auth.AccountKey(cfg.AuthURL, u) == lane {
 			relay.NameHeartbeatUser(b, u)
 		}
-		serr := sendHeartbeat(ctx, endpoint, token, t.TeamID, b)
+		serr := sendHeartbeat(ctx, endpoint, token, t.ProjectID, b)
 		if serr == nil {
 			return nil
 		}

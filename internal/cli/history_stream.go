@@ -24,7 +24,7 @@ const (
 	historyLineSessionDone    = "session_done"
 	historyLineSessionFailed  = "session_failed"
 	historyLineSessionSkipped = "session_skipped"
-	historyLineTeamBlocked    = "team_blocked"
+	historyLineProjectBlocked = "project_blocked"
 	historyLineSummary        = "summary"
 	historyLineError          = "error"
 )
@@ -50,15 +50,15 @@ type historyStreamDiscover struct {
 	SkippedSessions map[string]int `json:"skipped_sessions"`
 }
 
-type historyStreamTeam struct {
+type historyStreamProject struct {
 	EnrollmentID string `json:"enrollment_id"`
-	TeamID       string `json:"team_id"`
-	TeamLabel    string `json:"team_label"`
+	ProjectID    string `json:"project_id"`
+	ProjectLabel string `json:"project_label"`
 }
 
 type historyStreamHoldings struct {
 	Type string `json:"type"`
-	historyStreamTeam
+	historyStreamProject
 	Sessions int `json:"sessions"`
 }
 
@@ -71,7 +71,7 @@ type historyStreamSession struct {
 	Type  string `json:"type"`
 	Index int    `json:"index"`
 	Total int    `json:"total"`
-	historyStreamTeam
+	historyStreamProject
 	SourceSystem string `json:"source_system"`
 	SessionID    string `json:"session_id"`
 	SourceBytes  int64  `json:"source_bytes"`
@@ -80,9 +80,9 @@ type historyStreamSession struct {
 	Reason       string `json:"reason,omitempty"`
 }
 
-type historyStreamTeamBlocked struct {
+type historyStreamProjectBlocked struct {
 	Type string `json:"type"`
-	historyStreamTeam
+	historyStreamProject
 	Phase      string `json:"phase"`
 	ReasonCode string `json:"reason_code"`
 	Reason     string `json:"reason"`
@@ -315,16 +315,16 @@ func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Du
 }
 
 func (s *historyStream) progress(ev history.ProgressEvent) {
-	team := historyStreamTeam{EnrollmentID: ev.EnrollmentID, TeamID: ev.TeamID, TeamLabel: ev.RouteLabel}
+	project := historyStreamProject{EnrollmentID: ev.EnrollmentID, ProjectID: ev.ProjectID, ProjectLabel: ev.RouteLabel}
 	session := func(kind string) historyStreamSession {
 		return historyStreamSession{
-			Type:              kind,
-			Index:             ev.Overall,
-			Total:             ev.OverallTotal,
-			historyStreamTeam: team,
-			SourceSystem:      ev.SourceSystem,
-			SessionID:         ev.SessionID,
-			SourceBytes:       ev.SourceBytes,
+			Type:                 kind,
+			Index:                ev.Overall,
+			Total:                ev.OverallTotal,
+			historyStreamProject: project,
+			SourceSystem:         ev.SourceSystem,
+			SessionID:            ev.SessionID,
+			SourceBytes:          ev.SourceBytes,
 		}
 	}
 	switch ev.Kind {
@@ -335,7 +335,7 @@ func (s *historyStream) progress(ev history.ProgressEvent) {
 		}
 		s.write(historyStreamDiscover{Type: historyLineDiscover, Files: ev.Total, SkippedSessions: skips}, false)
 	case history.ProgressHoldings:
-		s.write(historyStreamHoldings{Type: historyLineHoldings, historyStreamTeam: team, Sessions: ev.Total}, false)
+		s.write(historyStreamHoldings{Type: historyLineHoldings, historyStreamProject: project, Sessions: ev.Total}, false)
 	case history.ProgressPlan:
 		if ev.Plan != nil {
 			s.write(historyStreamPlan{Type: historyLinePlan, UploadPlan: *ev.Plan}, false)
@@ -355,7 +355,7 @@ func (s *historyStream) progress(ev history.ProgressEvent) {
 		line.Reason = ev.SkipReason
 		s.write(line, false)
 	case history.ProgressRouteBlocked:
-		s.write(historyStreamTeamBlocked{Type: historyLineTeamBlocked, historyStreamTeam: team, Phase: ev.Phase, ReasonCode: ev.SkipReason, Reason: ev.Reason, Skipped: ev.Skipped}, false)
+		s.write(historyStreamProjectBlocked{Type: historyLineProjectBlocked, historyStreamProject: project, Phase: ev.Phase, ReasonCode: ev.SkipReason, Reason: ev.Reason, Skipped: ev.Skipped}, false)
 	}
 }
 

@@ -18,7 +18,7 @@ type grouped[T any] struct {
 
 func (r *Relay) pieces(key string, p *part) []*part {
 	r.unfencedIndex(p)
-	if !r.teams() {
+	if !r.projects() {
 		return []*part{p}
 	}
 	session, _ := r.sessionOfIn(p.idx, key, p.pid)

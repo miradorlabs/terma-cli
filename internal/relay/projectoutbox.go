@@ -18,36 +18,36 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/project"
 )
 
-const teamsDir, maxHeader = ".teams", 64 << 10
+const projectsDir, maxHeader = ".projects", 64 << 10
 
 var errCorruptHeader = errors.New("corrupt project header")
 
-type teamRoute struct{ account, enrollment, tool string }
+type projectRoute struct{ account, enrollment, tool string }
 
-func (rt teamRoute) toolLabel() string { return strings.TrimPrefix(rt.tool, noTool) }
-func (rt teamRoute) String() string {
-	return teamsDir + "/" + accountPrefix + rt.account + "/" + rt.enrollment + "/" + rt.tool
+func (rt projectRoute) toolLabel() string { return strings.TrimPrefix(rt.tool, noTool) }
+func (rt projectRoute) String() string {
+	return projectsDir + "/" + accountPrefix + rt.account + "/" + rt.enrollment + "/" + rt.tool
 }
-func validTeamRoute(rt teamRoute) bool {
+func validProjectRoute(rt projectRoute) bool {
 	return rt.account != "" && validAccount(rt.account) && project.ValidID(rt.enrollment) && (rt.tool == noTool || project.ValidID(rt.tool))
 }
-func (o outbox) teamDir(rt teamRoute) string {
-	return filepath.Join(o.dir, teamsDir, accountPrefix+rt.account, rt.enrollment, rt.tool)
+func (o outbox) projectDir(rt projectRoute) string {
+	return filepath.Join(o.dir, projectsDir, accountPrefix+rt.account, rt.enrollment, rt.tool)
 }
-func (o outbox) putTeam(rt teamRoute, q Queued, e entry, body []byte) error {
-	if o.dir == "" || !validTeamRoute(rt) {
+func (o outbox) putProject(rt projectRoute, q Queued, e entry, body []byte) error {
+	if o.dir == "" || !validProjectRoute(rt) {
 		return fmt.Errorf("unusable route %q", rt)
 	}
 	header, err := json.Marshal(q)
 	if err == nil {
-		err = os.MkdirAll(o.teamDir(rt), 0o700)
+		err = os.MkdirAll(o.projectDir(rt), 0o700)
 	}
 	if err != nil {
 		return err
 	}
-	return config.WriteFileAtomicNoSync(filepath.Join(o.teamDir(rt), e.name), append(append(header, '\n'), body...), 0o600)
+	return config.WriteFileAtomicNoSync(filepath.Join(o.projectDir(rt), e.name), append(append(header, '\n'), body...), 0o600)
 }
-func readTeamHeader(path, account string) (Queued, error) {
+func readProjectHeader(path, account string) (Queued, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return Queued{}, err
@@ -64,12 +64,12 @@ func readTeamHeader(path, account string) (Queued, error) {
 	q.Account = cmp.Or(q.Account, account)
 	return q, nil
 }
-func (o outbox) listTeam(rt teamRoute) ([]entry, error) {
-	des, err := readSubdirs(o.teamDir(rt))
+func (o outbox) listProject(rt projectRoute) ([]entry, error) {
+	des, err := readSubdirs(o.projectDir(rt))
 	var out []entry
 	for _, de := range des {
 		if e, ok := parseEntry(de.Name()); ok && de.Type().IsRegular() {
-			switch q, rerr := readTeamHeader(filepath.Join(o.teamDir(rt), e.name), rt.account); {
+			switch q, rerr := readProjectHeader(filepath.Join(o.projectDir(rt), e.name), rt.account); {
 			case errors.Is(rerr, fs.ErrNotExist):
 				continue
 			case errors.Is(rerr, errCorruptHeader):
@@ -92,10 +92,10 @@ func readSubdirs(dir string) ([]os.DirEntry, error) {
 	}
 	return nil, nil
 }
-func (o outbox) teamRoutes() ([]teamRoute, error) {
-	root := filepath.Join(o.dir, teamsDir)
+func (o outbox) projectRoutes() ([]projectRoute, error) {
+	root := filepath.Join(o.dir, projectsDir)
 	accounts, err := readSubdirs(root)
-	var out []teamRoute
+	var out []projectRoute
 	for _, a := range accounts {
 		if account, ok := strings.CutPrefix(a.Name(), accountPrefix); ok && a.IsDir() && validAccount(account) && account != "" {
 			enrollments, eerr := readSubdirs(filepath.Join(root, a.Name()))
@@ -105,7 +105,7 @@ func (o outbox) teamRoutes() ([]teamRoute, error) {
 					tools, terr := readSubdirs(filepath.Join(root, a.Name(), en.Name()))
 					err = errors.Join(err, terr)
 					for _, t := range tools {
-						if rt := (teamRoute{account, en.Name(), t.Name()}); t.IsDir() && validTeamRoute(rt) {
+						if rt := (projectRoute{account, en.Name(), t.Name()}); t.IsDir() && validProjectRoute(rt) {
 							out = append(out, rt)
 						}
 					}

@@ -93,7 +93,7 @@ func (r *Relay) arrivalLane(ctx context.Context) (observed, string) {
 }
 
 func (r *Relay) lostLane() observed {
-	if r.teams() {
+	if r.projects() {
 		return observed{}
 	}
 	r.mu.Lock()

@@ -134,8 +134,8 @@ func TestDiscoverOrganizationsWithOneSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("discover all: %v", err)
 	}
-	if len(disc.orgs) != 2 || len(disc.teams) != 3 {
-		t.Fatalf("discovered %d orgs and %d teams, want 2 orgs and 3 teams", len(disc.orgs), len(disc.teams))
+	if len(disc.orgs) != 2 || len(disc.projects) != 3 {
+		t.Fatalf("discovered %d orgs and %d projects, want 2 orgs and 3 projects", len(disc.orgs), len(disc.projects))
 	}
 	for _, step := range []struct {
 		ref  string
@@ -162,7 +162,7 @@ func TestDiscoverOrganizationsKeepsTheChoiceWhenUnavailable(t *testing.T) {
 	}
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
 		p.SelectOrganization(orgA().ID, "Acme")
-		p.Team = projectsIn(orgA().ID)[0].ID
+		p.Project = projectsIn(orgA().ID)[0].ID
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestDiscoverOrganizationsKeepsTheChoiceWhenUnavailable(t *testing.T) {
 	if _, err := discoverHere(t, orgRef{}); err == nil {
 		t.Fatal("an unavailable organization list must be an error")
 	}
-	if p := mustProfile(t); p.OrganizationID != orgA().ID || p.Team == "" {
+	if p := mustProfile(t); p.OrganizationID != orgA().ID || p.Project == "" {
 		t.Fatalf("a retryable answer dropped the choice: %+v", p)
 	}
 }
@@ -244,12 +244,12 @@ func TestStoreLoginRetiresAnOlderTermasSignIns(t *testing.T) {
 		t.Fatal(err)
 	}
 	minted, kept := projectsIn(orgA().ID)[0].ID, projectsIn(orgB().ID)[0].ID
-	for _, team := range []string{minted, kept} {
-		if err := keystore.Set(testApp.dir, team, testServerKey, keystore.Hosts{}); err != nil {
+	for _, project := range []string{minted, kept} {
+		if err := keystore.Set(testApp.dir, project, testServerKey, keystore.Hosts{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := config.UpdateProfile(testApp.dir, "headless", func(p *config.Profile) { p.ServerKeySignIn, p.Team = true, kept }); err != nil {
+	if err := config.UpdateProfile(testApp.dir, "headless", func(p *config.Profile) { p.ServerKeySignIn, p.Project = true, kept }); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := testApp.loadConfig()
@@ -270,7 +270,7 @@ func TestStoreLoginRetiresAnOlderTermasSignIns(t *testing.T) {
 		t.Fatal("the older sign-ins should be deleted")
 	}
 	if key, _ := keystore.Get(testApp.dir, minted); key != "" {
-		t.Fatal("a team key an older terma minted should be deleted")
+		t.Fatal("a project key an older terma minted should be deleted")
 	}
 	if key, _ := keystore.Get(testApp.dir, kept); key == "" {
 		t.Fatal("a server key a profile signed in with should stay")

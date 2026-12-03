@@ -7,16 +7,16 @@ import (
 
 func TestPolicyValidated(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
-	fetched := Policy{TeamID: "t", FetchedAt: time.Now()}
+	fetched := Policy{ProjectID: "t", FetchedAt: time.Now()}
 	if !fetched.Validated() {
-		t.Fatal("a fetched team policy is not validated")
+		t.Fatal("a fetched project policy is not validated")
 	}
-	if (Policy{TeamID: "t"}).Validated() || (Policy{FetchedAt: time.Now()}).Validated() {
-		t.Fatal("an unfetched or teamless policy was validated")
+	if (Policy{ProjectID: "t"}).Validated() || (Policy{FetchedAt: time.Now()}).Validated() {
+		t.Fatal("an unfetched or projectless policy was validated")
 	}
 	t.Setenv("TERMA_POLICY_STUB", `{"mode":"repo"}`)
 	if !(Policy{FetchedAt: time.Now()}).Validated() || (Policy{}).Validated() {
-		t.Fatal("the stub must stand in for the team only")
+		t.Fatal("the stub must stand in for the project only")
 	}
 }
 
@@ -42,7 +42,7 @@ func TestPolicyExpires(t *testing.T) {
 	}
 }
 
-func TestContentIsTheTeamPolicys(t *testing.T) {
+func TestContentIsTheProjectPolicys(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name          string
@@ -63,7 +63,7 @@ func TestContentIsTheTeamPolicys(t *testing.T) {
 
 func TestPolicyInForceAndAdmitsNone(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
-	fetched := Policy{Mode: ModeRepo, Repositories: []string{"github.com/acme/app"}, TeamID: "t", FetchedAt: time.Now()}
+	fetched := Policy{Mode: ModeRepo, Repositories: []string{"github.com/acme/app"}, ProjectID: "t", FetchedAt: time.Now()}
 	if got := fetched.InForce("org", "a"); got.CollectsNothing || got.AdmitsNone() {
 		t.Fatalf("a validated policy was not in force: %+v", got)
 	}
@@ -72,7 +72,7 @@ func TestPolicyInForceAndAdmitsNone(t *testing.T) {
 	}
 	blank := fetched
 	blank.Repositories = []string{" ", "/", "app", "github.com/acme"}
-	global := Policy{Mode: ModeGlobal, TeamID: "t", FetchedAt: time.Now()}
+	global := Policy{Mode: ModeGlobal, ProjectID: "t", FetchedAt: time.Now()}
 	if !blank.AdmitsNone() || global.AdmitsNone() {
 		t.Fatal("AdmitsNone misjudged a blank list or global mode")
 	}
@@ -101,10 +101,10 @@ func TestPolicyInForceAndAdmitsNone(t *testing.T) {
 func TestPolicyStale(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	now := time.Now()
-	if (Policy{TeamID: "t", FetchedAt: now.Add(-PolicyStaleAfter + time.Second)}).Stale(now) {
+	if (Policy{ProjectID: "t", FetchedAt: now.Add(-PolicyStaleAfter + time.Second)}).Stale(now) {
 		t.Fatal("stale before PolicyStaleAfter")
 	}
-	if !(Policy{TeamID: "t", FetchedAt: now.Add(-PolicyStaleAfter - time.Second)}).Stale(now) {
+	if !(Policy{ProjectID: "t", FetchedAt: now.Add(-PolicyStaleAfter - time.Second)}).Stale(now) {
 		t.Fatal("fresh after PolicyStaleAfter")
 	}
 	if (Policy{FetchedAt: now.Add(-time.Hour)}).Stale(now) {
@@ -112,18 +112,18 @@ func TestPolicyStale(t *testing.T) {
 	}
 }
 
-func TestPolicyTeam(t *testing.T) {
+func TestPolicyProject(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		p    Policy
 		want string
 	}{
-		{Policy{TeamID: "t", Mode: ModeGlobal, DefaultProjectID: "d"}, "t"},
+		{Policy{ProjectID: "t", Mode: ModeGlobal, DefaultProjectID: "d"}, "t"},
 		{Policy{Mode: ModeGlobal, DefaultProjectID: "d"}, "d"},
 		{Policy{Mode: ModeRepo, DefaultProjectID: "d"}, ""},
 	} {
-		if got := c.p.Team(); got != c.want {
-			t.Errorf("%+v.Team() = %q, want %q", c.p, got, c.want)
+		if got := c.p.Project(); got != c.want {
+			t.Errorf("%+v.Project() = %q, want %q", c.p, got, c.want)
 		}
 	}
 }

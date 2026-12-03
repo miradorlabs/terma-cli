@@ -16,17 +16,17 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-type discoveredTeam struct {
-	team        routing.Team
+type discoveredProject struct {
+	project     routing.Project
 	orgName     string
-	teamName    string
+	projectName string
 	description string
 }
 
 type setupDiscovery struct {
 	orgs             []organization
-	teams            []discoveredTeam
-	names            teamNames
+	projects         []discoveredProject
+	names            projectNames
 	inaccessibleOrgs []string
 	warnings         []string
 	scoped           bool
@@ -35,7 +35,7 @@ type setupDiscovery struct {
 	untick           map[string]bool
 }
 
-func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *config.Config, cred *auth.Credential, wantOrg orgRef, wantTeam string) (*setupDiscovery, error) {
+func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *config.Config, cred *auth.Credential, wantOrg orgRef, wantProject string) (*setupDiscovery, error) {
 	baseline := app.loadSetupBaseline(cfg.ProfileName, cfg.Account)
 	client, err := api.New(cfg, api.Options{Version: app.version, Credential: cred})
 	if err != nil {
@@ -57,7 +57,7 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		return cmp.Compare(organizationRank(a), organizationRank(b))
 	})
 
-	scoped := !wantOrg.empty() || wantTeam != ""
+	scoped := !wantOrg.empty() || wantProject != ""
 	targetOrgs := orgs
 	if !wantOrg.empty() {
 		org, err := matchOrganization(orgs, wantOrg.String())
@@ -70,7 +70,7 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		targetOrgs = []organization{*org}
 	}
 
-	names := loadTeamNames(app.stateDir, cfg.ProfileName)
+	names := loadProjectNames(app.stateDir, cfg.ProfileName)
 	for _, o := range orgs {
 		names.org(o.ID, o.Name)
 	}
@@ -91,7 +91,7 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 	}
 
 	sp.Start("Fetching projects…")
-	listed := app.fetchTeams(ctx, client, cfg.AuthURL, targetOrgs)
+	listed := app.fetchProjects(ctx, client, cfg.AuthURL, targetOrgs)
 
 	disc := &setupDiscovery{
 		orgs:     targetOrgs,
@@ -121,9 +121,9 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 			continue
 		}
 		personal := strings.EqualFold(o.Type, "personal")
-		for _, p := range lo.teams {
-			disc.names.team(p.ID, p.Name)
-			if teamNotFound(p.err) {
+		for _, p := range lo.projects {
+			disc.names.project(p.ID, p.Name)
+			if projectNotFound(p.err) {
 				continue
 			}
 			switch {
@@ -131,30 +131,30 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 				markInaccessible(o)
 				continue
 			case p.err != nil:
-				disc.warnings = append(disc.warnings, fmt.Sprintf("%s: policy could not be read (%v)", orgTeamLabel(o.Name, cmp.Or(p.Name, p.ID)), p.err))
+				disc.warnings = append(disc.warnings, fmt.Sprintf("%s: policy could not be read (%v)", orgProjectLabel(o.Name, cmp.Or(p.Name, p.ID)), p.err))
 				continue
 			}
 			pol := p.policy
 			if !personal && pol.Global() {
 				pol.Mode, pol.Repositories = config.ModeRepo, nil
 			}
-			disc.teams = append(disc.teams, discoveredTeam{
-				team: routing.Team{
+			disc.projects = append(disc.projects, discoveredProject{
+				project: routing.Project{
 					OrganizationID: o.ID,
 					AuthURL:        cfg.AuthURL,
-					TeamID:         p.ID,
+					ProjectID:      p.ID,
 					Personal:       personal,
 					Policy:         pol,
 				},
 				orgName:     o.Name,
-				teamName:    cmp.Or(p.Name, p.ID),
+				projectName: cmp.Or(p.Name, p.ID),
 				description: p.Description,
 			})
 		}
 	}
 	disc.names.save(app.stateDir, cfg.ProfileName)
 
-	if len(disc.teams) == 0 {
+	if len(disc.projects) == 0 {
 		if len(disc.inaccessibleOrgs) > 0 && baseline.sameAccount {
 			app.commitInaccessibleOrgs(ctx, cfg, cfg.Account, baseline, disc.inaccessibleOrgs)
 		}
@@ -167,23 +167,23 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 		return nil, errors.New("no projects in your organizations yet — create one in the Terma app")
 	}
 
-	if wantTeam != "" {
-		projects := make([]project, 0, len(disc.teams))
-		for _, dt := range disc.teams {
+	if wantProject != "" {
+		projects := make([]project, 0, len(disc.projects))
+		for _, dt := range disc.projects {
 			projects = append(projects, project{
-				ID:             dt.team.TeamID,
-				Name:           dt.teamName,
-				OrganizationID: dt.team.OrganizationID,
+				ID:             dt.project.ProjectID,
+				Name:           dt.projectName,
+				OrganizationID: dt.project.OrganizationID,
 			})
 		}
-		matched, err := matchProject(projects, wantTeam)
+		matched, err := matchProject(projects, wantProject)
 		if err != nil {
 			return nil, err
 		}
-		idx := slices.IndexFunc(disc.teams, func(dt discoveredTeam) bool {
-			return dt.team.TeamID == matched.ID && dt.team.OrganizationID == matched.OrganizationID
+		idx := slices.IndexFunc(disc.projects, func(dt discoveredProject) bool {
+			return dt.project.ProjectID == matched.ID && dt.project.OrganizationID == matched.OrganizationID
 		})
-		disc.teams = []discoveredTeam{disc.teams[idx]}
+		disc.projects = []discoveredProject{disc.projects[idx]}
 		if oi := slices.IndexFunc(disc.orgs, func(o organization) bool { return o.ID == matched.OrganizationID }); oi >= 0 {
 			disc.orgs = []organization{disc.orgs[oi]}
 		}

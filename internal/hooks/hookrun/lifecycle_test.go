@@ -24,7 +24,7 @@ func TestTouchReportsEachFileUnderItsOwnRepository(t *testing.T) {
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	var claimed []string
 	env := Env{
-		StateDir: stateDir, Now: time.Now(), Cwd: own, Spool: sp, Team: hookruntest.Team,
+		StateDir: stateDir, Now: time.Now(), Cwd: own, Spool: sp, Project: hookruntest.ProjectID,
 		Policy:  listing("github.com/acme/"+filepath.Base(own), "github.com/acme/"+filepath.Base(other)),
 		OnClaim: func(root string) { claimed = append(claimed, root) },
 	}
@@ -53,7 +53,7 @@ func TestTouchReportsEachFileUnderItsOwnRepository(t *testing.T) {
 		if ev.Name != semconv.TermaFilesTouchedEvent || hookruntest.Joined(ev.Attrs[semconv.TermaFilesPathsKey]) != want.files {
 			t.Errorf("event %d = %+v, want %s's %s", i, ev, name, want.files)
 		}
-		if ev.Repository.Origin != "github.com/acme/"+name || ev.Attrs[AttrProjectID] != hookruntest.Team {
+		if ev.Repository.Origin != "github.com/acme/"+name || ev.Attrs[AttrProjectID] != hookruntest.ProjectID {
 			t.Errorf("event %d is delivered as %q for %v, want %s's", i, ev.Repository.Origin, ev.Attrs[AttrProjectID], name)
 		}
 		for k, v := range map[string]string{
@@ -116,7 +116,7 @@ func TestTouchOutsideCollectedRepositoriesSpoolsNothing(t *testing.T) {
 	t.Parallel()
 	root, stateDir, sp := hookruntest.Project(t)
 	denied := hookruntest.InitRepo(t)
-	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Team: hookruntest.Team, Policy: hookruntest.Admitting(root)}
+	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Project: hookruntest.ProjectID, Policy: hookruntest.Admitting(root)}
 	r, err := env.Repo(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +147,7 @@ func TestTouchNamesEachCheckoutByIDAndReportNone(t *testing.T) {
 	own, other := hookruntest.InitRepo(t), hookruntest.InitRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := Env{
-		StateDir: t.TempDir(), Now: time.Now(), Cwd: own, Spool: sp, Team: hookruntest.Team,
+		StateDir: t.TempDir(), Now: time.Now(), Cwd: own, Spool: sp, Project: hookruntest.ProjectID,
 		Policy: listing("github.com/acme/"+filepath.Base(own), "github.com/acme/"+filepath.Base(other)),
 	}
 	r, err := env.Repo(context.Background())

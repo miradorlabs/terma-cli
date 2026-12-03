@@ -91,29 +91,29 @@ func routeProject(t *testing.T, projectID, key, endpoint string) {
 		t.Fatal(err)
 	}
 	profile := config.DefaultProfile
-	if cfg.Team != "" && cfg.Team != projectID {
+	if cfg.Project != "" && cfg.Project != projectID {
 		profile = "srv-" + projectID
 	}
 	if err := config.UpdateProfile(testApp.dir, profile, func(p *config.Profile) {
-		p.OTLPURL, p.ServerKeySignIn, p.ServerKeyAuthURL, p.Team = cfg.OTLPURL, true, cfg.AuthURL, projectID
+		p.OTLPURL, p.ServerKeySignIn, p.ServerKeyAuthURL, p.Project = cfg.OTLPURL, true, cfg.AuthURL, projectID
 	}); err != nil {
 		t.Fatal(err)
 	}
 	orgID := "org-" + projectID
 	repo := "github.com/acme/" + projectID
-	tm := routing.Team{
+	tm := routing.Project{
 		OrganizationID: orgID,
 		AuthURL:        cfg.AuthURL,
-		TeamID:         projectID,
+		ProjectID:      projectID,
 		Policy: config.Policy{
 			Mode: config.ModeRepo, Repositories: []string{repo},
-			TeamID: projectID, OrganizationID: orgID, AuthURL: cfg.AuthURL,
+			ProjectID: projectID, OrganizationID: orgID, AuthURL: cfg.AuthURL,
 			Revision: 1, FetchedAt: time.Now(),
 		},
 	}
 	add := func(s *routing.State) error {
-		for _, cur := range s.Teams {
-			if cur.TeamID == projectID {
+		for _, cur := range s.Projects {
+			if cur.ProjectID == projectID {
 				s.Deselect(cur.EnrollmentID)
 				break
 			}
@@ -246,11 +246,11 @@ func TestSpoolFlushARefusedProjectWaitsAlone(t *testing.T) {
 	if queued := queuedProjects(t); len(queued) != 1 || queued[0] != routeDevProject {
 		t.Fatalf("queue = %v, want the refused project's event only", queued)
 	}
-	_, devTeam, ok := findEnrolledTeam(routeDevProject)
+	_, devProject, ok := findEnrolledProject(routeDevProject)
 	if !ok {
 		t.Fatalf("missing enrolled project for %s", routeDevProject)
 	}
-	devEnr := "enrollment/" + devTeam.EnrollmentID
+	devEnr := "enrollment/" + devProject.EnrollmentID
 	if windows := testApp.openSpool().RetryWindows(time.Now()); len(windows) != 1 || windows[devEnr].IsZero() {
 		t.Fatalf("retry windows = %v, want only %s's (%s)", windows, routeDevProject, devEnr)
 	}

@@ -38,7 +38,7 @@ func sandboxedHook(t *testing.T, p *pushRepo) Env {
 	}
 	sp.Bind(sendas.AccountUnreadable)
 	readOnly(t, dir, state)
-	return Env{StateDir: state, Now: time.Now(), Cwd: p.root, Spool: sp, Team: p.team, Policy: hookruntest.Admitting(p.root),
+	return Env{StateDir: state, Now: time.Now(), Cwd: p.root, Spool: sp, Project: p.project, Policy: hookruntest.Admitting(p.root),
 		Account: sendas.AccountUnreadable, AwaitPush: func(string) {}}
 }
 
@@ -78,7 +78,7 @@ func signedIn(t *testing.T, p *pushRepo, account string) (Env, string) {
 		t.Fatal(err)
 	}
 	sp.Bind(account)
-	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: sp, Team: p.team, Policy: hookruntest.Admitting(p.root), Account: account}
+	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: sp, Project: p.project, Policy: hookruntest.Admitting(p.root), Account: account}
 	env.AwaitPush = func(path string) { AwaitPush(context.Background(), env, path) }
 	return env, dir
 }

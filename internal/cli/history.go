@@ -61,7 +61,7 @@ resumes unfinished sessions first.
 --json-stream prints one JSON object per line on stdout as the upload goes,
 each with a "type": start, discover, holdings, plan (what is left to send, in
 all and per project, before the first session is sent), session_start,
-session_done, session_failed, session_skipped, team_blocked, summary (the
+session_done, session_failed, session_skipped, project_blocked, summary (the
 summary -o json prints), and error. The last line is always summary or error;
 if error is present it is last, and fatal errors before work begins emit no
 summary. Error codes and exit codes: upload_running 4, not_set_up 5,
@@ -150,15 +150,15 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	sources := historySources(app.agents)
 	capturers := app.agents.With[shape.Capturer]()
 	filter := relay.NewContentFilter(capturers)
-	names := loadTeamNames(app.stateDir, cfg.ProfileName)
+	names := loadProjectNames(app.stateDir, cfg.ProfileName)
 	deliv := app.delivery()
 	signIn := app.signInSource(cfg)
 	_, laneGen := signIn.Lane()
 
 	holdings := &history.APIHoldingsChecker{
-		ClientFor: func(teamID string) (*api.Client, error) {
+		ClientFor: func(projectID string) (*api.Client, error) {
 			if serverKey {
-				key, err := keystore.Get(app.dir, teamID)
+				key, err := keystore.Get(app.dir, projectID)
 				if err != nil {
 					return nil, err
 				}
@@ -171,7 +171,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 			}
 			plain := *cfg
 			plain.APIKey = ""
-			return api.New(&plain, api.Options{Version: app.version, ProjectID: teamID})
+			return api.New(&plain, api.Options{Version: app.version, ProjectID: projectID})
 		},
 	}
 
@@ -208,7 +208,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		Profile:          cfg.ProfileName,
 		Account:          lane,
 		ServerKey:        serverKey,
-		ServerKeyTeam:    cfg.Team,
+		ServerKeyProject: cfg.Project,
 		ServerKeyAuthURL: cfg.ServerKeyAuthURL,
 		AuthURL:          cfg.AuthURL,
 		Version:          app.version,
@@ -232,16 +232,16 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		Filter:       filter,
 		Holdings:     holdings,
 		Transport:    transport,
-		EndpointFor:  func(teamID string) string { return deliv.Endpoint(cfg, teamID) },
-		ServerKeyFor: func(teamID string) (string, error) { return keystore.Get(app.dir, teamID) },
-		UserIDFor: func(team routing.Team, endpoint string) string {
-			u := app.selectedTeamUser(cfg, team, endpoint)
+		EndpointFor:  func(projectID string) string { return deliv.Endpoint(cfg, projectID) },
+		ServerKeyFor: func(projectID string) (string, error) { return keystore.Get(app.dir, projectID) },
+		UserIDFor: func(project routing.Project, endpoint string) string {
+			u := app.selectedProjectUser(cfg, project, endpoint)
 			if u != "" && auth.AccountKey(cfg.AuthURL, u) == lane {
 				return u
 			}
 			return ""
 		},
-		TeamLabel:        func(team routing.Team) string { return teamLabel(names, team) },
+		ProjectLabel:     func(project routing.Project) string { return projectLabel(names, project) },
 		Since:            since,
 		ActiveWindow:     &activeWindow,
 		DryRun:           dryRun,
@@ -319,7 +319,7 @@ func (app *App) reloadHistoryState(profile, lane string, laneGen uint64, failOnS
 }
 
 func hasNewHistoryFailures(sum history.Summary) bool {
-	if len(sum.TeamIssues) > 0 {
+	if len(sum.ProjectIssues) > 0 {
 		return true
 	}
 	for _, f := range sum.Failed {
@@ -363,7 +363,7 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 					resumeNote = fmt.Sprintf(", %d resuming", p.ResumeSessions)
 				}
 				fmt.Fprintf(w, "  %-32s %d session(s)%s, %d records, ~%s\n",
-					p.TeamLabel, p.Sessions, resumeNote, p.Records, formatBytes(p.EstimatedBytes))
+					p.ProjectLabel, p.Sessions, resumeNote, p.Records, formatBytes(p.EstimatedBytes))
 			}
 			fmt.Fprintf(w, "Total: %d session(s), %d records, ~%s\n", totalSessions, totalRecords, formatBytes(totalBytes))
 		}
@@ -391,10 +391,10 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 	if len(sum.Unreadable) > 0 {
 		fmt.Fprintf(w, "Could not read: %s (sessions that may depend on them were skipped)\n", strings.Join(sum.Unreadable, ", "))
 	}
-	if len(sum.TeamIssues) > 0 {
+	if len(sum.ProjectIssues) > 0 {
 		fmt.Fprintln(w, "Project issues:")
-		for _, issue := range sum.TeamIssues {
-			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.TeamLabel, issue.Skipped, issue.Reason)
+		for _, issue := range sum.ProjectIssues {
+			fmt.Fprintf(w, "  - %s (%d skipped): %s\n", issue.ProjectLabel, issue.Skipped, issue.Reason)
 		}
 	}
 	if len(sum.Failed) > 0 {
@@ -404,7 +404,7 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 			if f.Previously {
 				prev = " [previous run]"
 			}
-			fmt.Fprintf(w, "  - %s %s:%s%s: %s\n", f.TeamLabel, f.SourceSystem, f.SessionID, prev, f.Reason)
+			fmt.Fprintf(w, "  - %s %s:%s%s: %s\n", f.ProjectLabel, f.SourceSystem, f.SessionID, prev, f.Reason)
 		}
 	}
 	if len(sum.Failed) > 0 || sum.SkippedSessions[history.SkipFailedPreviously] > 0 {

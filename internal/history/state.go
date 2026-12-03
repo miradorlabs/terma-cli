@@ -27,7 +27,7 @@ type RouteState struct {
 	Account    string                   `json:"account"`
 	Profile    string                   `json:"profile"`
 	Enrollment string                   `json:"enrollment"`
-	TeamID     string                   `json:"team_id"`
+	ProjectID  string                   `json:"project_id"`
 	InProgress map[string]SessionRecord `json:"in_progress,omitempty"`
 	Done       map[string]SessionRecord `json:"done,omitempty"`
 	Failed     map[string]FailedRecord  `json:"failed,omitempty"`
@@ -54,13 +54,13 @@ func SessionKey(sourceSystem, sessionID string) string {
 	return sourceSystem + ":" + sessionID
 }
 
-func NewRouteState(account, profile, enrollment, teamID string) RouteState {
+func NewRouteState(account, profile, enrollment, projectID string) RouteState {
 	return RouteState{
 		Version:    stateSchemaVersion,
 		Account:    account,
 		Profile:    profile,
 		Enrollment: enrollment,
-		TeamID:     teamID,
+		ProjectID:  projectID,
 		InProgress: map[string]SessionRecord{},
 		Done:       map[string]SessionRecord{},
 		Failed:     map[string]FailedRecord{},
@@ -113,14 +113,14 @@ func validPathSegment(seg string) bool {
 		!strings.ContainsAny(seg, `/\`)
 }
 
-func LoadState(stateDir, account, profile, enrollment, teamID string) (RouteState, bool, error) {
+func LoadState(stateDir, account, profile, enrollment, projectID string) (RouteState, bool, error) {
 	path, err := StatePath(stateDir, account, profile, enrollment)
 	if err != nil {
 		return RouteState{}, false, err
 	}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return NewRouteState(account, profile, enrollment, teamID), false, nil
+		return NewRouteState(account, profile, enrollment, projectID), false, nil
 	}
 	if err != nil {
 		return RouteState{}, false, err
@@ -141,8 +141,8 @@ func LoadState(stateDir, account, profile, enrollment, teamID string) (RouteStat
 	if st.Failed == nil {
 		st.Failed = map[string]FailedRecord{}
 	}
-	if st.TeamID == "" {
-		st.TeamID = teamID
+	if st.ProjectID == "" {
+		st.ProjectID = projectID
 	}
 	return st, true, nil
 }
@@ -236,8 +236,8 @@ func preloadStates(opts Options) (map[string]RouteState, map[string]map[string]b
 	existing := map[string]RouteState{}
 	byRoute := map[string]map[string]bool{}
 	resumable := map[string]bool{}
-	for _, t := range opts.State.Teams {
-		st, _, err := LoadState(opts.StateDir, opts.Account, opts.Profile, t.EnrollmentID, t.TeamID)
+	for _, t := range opts.State.Projects {
+		st, _, err := LoadState(opts.StateDir, opts.Account, opts.Profile, t.EnrollmentID, t.ProjectID)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -260,12 +260,12 @@ func preloadStates(opts Options) (map[string]RouteState, map[string]map[string]b
 	return existing, byRoute, resumable, nil
 }
 
-func appendAgedOutFailures(teams []routing.Team, existing map[string]RouteState, labelFor func(routing.Team) string, sum *Summary) {
+func appendAgedOutFailures(projects []routing.Project, existing map[string]RouteState, labelFor func(routing.Project) string, sum *Summary) {
 	seen := make(map[string]bool, len(sum.Failed))
 	for _, f := range sum.Failed {
 		seen[f.EnrollmentID+"\x00"+SessionKey(f.SourceSystem, f.SessionID)] = true
 	}
-	for _, t := range teams {
+	for _, t := range projects {
 		st, ok := existing[t.EnrollmentID]
 		if !ok || len(st.Failed) == 0 {
 			continue
@@ -283,8 +283,8 @@ func appendAgedOutFailures(teams []routing.Team, existing map[string]RouteState,
 			frec := st.Failed[k]
 			sum.Failed = append(sum.Failed, FailedSession{
 				EnrollmentID:    t.EnrollmentID,
-				TeamID:          t.TeamID,
-				TeamLabel:       label,
+				ProjectID:       t.ProjectID,
+				ProjectLabel:    label,
 				SourceSystem:    frec.SourceSystem,
 				SessionID:       frec.SessionID,
 				Reason:          frec.Reason,

@@ -15,7 +15,7 @@ const OrderChanges = "policies can change at any time: the most recently updated
 
 const orderNote = "Projects are tried in order. The newest policy wins a shared repository."
 
-func PolicyAge(t routing.Team) string {
+func PolicyAge(t routing.Project) string {
 	switch {
 	case t.Personal:
 		return "last, collects what no organization does"
@@ -25,7 +25,7 @@ func PolicyAge(t routing.Team) string {
 	return "policy updated " + t.Policy.UpdatedAt.Local().Format("2 Jan 2006 15:04")
 }
 
-func policyDate(t routing.Team, now time.Time) string {
+func policyDate(t routing.Project, now time.Time) string {
 	at := t.Policy.UpdatedAt.Local()
 	switch {
 	case t.Personal:
@@ -38,9 +38,9 @@ func policyDate(t routing.Team, now time.Time) string {
 	return "updated " + at.Format("2 Jan 2006")
 }
 
-func TeamRows(r Routing, now time.Time) []Row {
+func ProjectRows(r Routing, now time.Time) []Row {
 	var rows []Row
-	for _, s := range r.teamSections(now) {
+	for _, s := range r.projectSections(now) {
 		label := s.Title
 		for _, l := range s.Lines {
 			v := strings.Repeat("  ", l.Depth) + l.Text
@@ -54,33 +54,33 @@ func TeamRows(r Routing, now time.Time) []Row {
 	return rows
 }
 
-func (r Routing) teamSections(now time.Time) []Section {
-	teams := Section{Title: "Where your data goes"}
-	if r.unusable() || len(r.State.Teams) == 0 {
-		c := TeamsCheck(r, now)
-		teams.Lines = []Line{{Mark: markOf(c.Status), Text: c.Detail}}
-		return []Section{teams}
+func (r Routing) projectSections(now time.Time) []Section {
+	projects := Section{Title: "Where your data goes"}
+	if r.unusable() || len(r.State.Projects) == 0 {
+		c := ProjectsCheck(r, now)
+		projects.Lines = []Line{{Mark: markOf(c.Status), Text: c.Detail}}
+		return []Section{projects}
 	}
 	order := routing.Order(r.State)
 	collected := r.collected(order)
 	numbered := len(order) > 1
 	for i, t := range order {
-		teams.Lines = append(teams.Lines, r.teamLine(t, pick(numbered, fmt.Sprintf("%d. ", i+1), ""), now))
-		teams.Lines = append(teams.Lines, capEntries(collected[t.EnrollmentID], maxListed)...)
+		projects.Lines = append(projects.Lines, r.projectLine(t, pick(numbered, fmt.Sprintf("%d. ", i+1), ""), now))
+		projects.Lines = append(projects.Lines, capEntries(collected[t.EnrollmentID], maxListed)...)
 	}
-	for _, t := range r.State.Teams {
-		if !slices.ContainsFunc(order, func(o routing.Team) bool { return o.EnrollmentID == t.EnrollmentID }) {
-			teams.Lines = append(teams.Lines, r.teamLine(t, "", now))
+	for _, t := range r.State.Projects {
+		if !slices.ContainsFunc(order, func(o routing.Project) bool { return o.EnrollmentID == t.EnrollmentID }) {
+			projects.Lines = append(projects.Lines, r.projectLine(t, "", now))
 		}
 	}
-	teams.Lines = append(teams.Lines, r.blockedLines()...)
+	projects.Lines = append(projects.Lines, r.blockedLines()...)
 	if orgs := len(order) - pick(len(order) > 0 && order[len(order)-1].Personal, 1, 0); orgs > 1 {
-		teams.Footnote = orderNote
+		projects.Footnote = orderNote
 	}
-	return []Section{teams}
+	return []Section{projects}
 }
 
-func (r Routing) teamLine(t routing.Team, number string, now time.Time) Line {
+func (r Routing) projectLine(t routing.Project, number string, now time.Time) Line {
 	l := Line{Mark: MarkOK, Text: number + r.label(t), Note: policyDate(t, now)}
 	switch t.StateAt(now) {
 	case routing.Expired:
@@ -112,12 +112,12 @@ func refusedNote(c routing.ErrorClass) string {
 	return "refused, skipped"
 }
 
-func (r Routing) collected(order []routing.Team) map[string][]Line {
+func (r Routing) collected(order []routing.Project) map[string][]Line {
 	out := map[string][]Line{}
 	for i, t := range order {
 		for _, e := range policyEntries(t) {
 			first := func(covers func(routing.Entry) bool) int {
-				return slices.IndexFunc(order[:i], func(o routing.Team) bool { return slices.ContainsFunc(policyEntries(o), covers) })
+				return slices.IndexFunc(order[:i], func(o routing.Project) bool { return slices.ContainsFunc(policyEntries(o), covers) })
 			}
 			l := Line{Depth: 1, Text: e.Raw}
 			if at := first(func(oe routing.Entry) bool { return oe.Contains(e) }); at >= 0 {
@@ -153,9 +153,9 @@ func (r Routing) blockedLines() []Line {
 	for _, k := range slices.Sorted(maps.Keys(r.Blocked)) {
 		n := r.Blocked[k]
 		what := fmt.Sprintf("%d %s", n, pick(n == 1, "record", "records"))
-		if kind, name, _ := strings.Cut(k, ":"); kind == "team" {
+		if kind, name, _ := strings.Cut(k, ":"); kind == "project" {
 			what += " for a project no longer ticked"
-			if t, ok := r.State.Team(name); ok {
+			if t, ok := r.State.Project(name); ok {
 				what = fmt.Sprintf("%d %s for %s", n, pick(n == 1, "record", "records"), r.label(t))
 			}
 		}
@@ -164,7 +164,7 @@ func (r Routing) blockedLines() []Line {
 	return out
 }
 
-func policyEntries(t routing.Team) []routing.Entry {
+func policyEntries(t routing.Project) []routing.Entry {
 	if t.Policy.Global() || t.Policy.Unset {
 		return nil
 	}
@@ -184,14 +184,14 @@ func pick[T any](cond bool, a, b T) T {
 	return b
 }
 
-func (r Routing) short(t routing.Team) string {
+func (r Routing) short(t routing.Project) string {
 	full := r.label(t)
-	name := cmp.Or(r.Teams[t.TeamID], t.TeamID)
+	name := cmp.Or(r.Projects[t.ProjectID], t.ProjectID)
 	if t.Personal || !strings.HasSuffix(full, name) {
 		return full
 	}
-	for _, o := range r.State.Teams {
-		if o.EnrollmentID != t.EnrollmentID && !o.Personal && cmp.Or(r.Teams[o.TeamID], o.TeamID) == name {
+	for _, o := range r.State.Projects {
+		if o.EnrollmentID != t.EnrollmentID && !o.Personal && cmp.Or(r.Projects[o.ProjectID], o.ProjectID) == name {
 			return full
 		}
 	}

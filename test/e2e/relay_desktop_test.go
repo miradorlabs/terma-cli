@@ -68,7 +68,7 @@ func TestRelayClaudeDesktop(t *testing.T) {
 		c := sb.RelayStats()
 		noteRelayStats(t, c)
 		failUnclassified(t, c)
-		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_team") == 0 {
+		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_project") == 0 {
 			t.Errorf("the personal session was never received and dropped, so the control proves nothing: %v", c)
 		}
 	})

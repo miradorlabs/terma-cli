@@ -42,10 +42,10 @@ const (
 
 func testAccount(user string) string { return auth.AccountKey(testAuthURL, user) }
 
-func activeTeam(enrollment, teamID, orgID string, personal bool, now time.Time, repos ...string) routing.Team {
+func activeProject(enrollment, projectID, orgID string, personal bool, now time.Time, repos ...string) routing.Project {
 	pol := config.Policy{
 		Mode:           config.ModeRepo,
-		TeamID:         teamID,
+		ProjectID:      projectID,
 		OrganizationID: orgID,
 		AuthURL:        testAuthURL,
 		Revision:       1,
@@ -54,11 +54,11 @@ func activeTeam(enrollment, teamID, orgID string, personal bool, now time.Time, 
 	pol.Repositories = append(pol.Repositories, repos...)
 	if personal {
 		pol.Mode = config.ModeGlobal
-		pol.DefaultProjectID = teamID
+		pol.DefaultProjectID = projectID
 	}
-	return routing.Team{
+	return routing.Project{
 		EnrollmentID:   enrollment,
-		TeamID:         teamID,
+		ProjectID:      projectID,
 		OrganizationID: orgID,
 		AuthURL:        testAuthURL,
 		Personal:       personal,
@@ -70,7 +70,7 @@ func activeTeam(enrollment, teamID, orgID string, personal bool, now time.Time, 
 func writeRoutingState(t *testing.T, stateDir string, st routing.State) routing.State {
 	t.Helper()
 	saved, err := routing.Replace(stateDir, st.Profile, nil, st.Account, func(s *routing.State) error {
-		s.Teams = st.Teams
+		s.Projects = st.Projects
 		return nil
 	})
 	if err != nil {
@@ -127,7 +127,7 @@ func TestRunInfoRecordsRouting(t *testing.T) {
 	}
 }
 
-func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
+func TestProjectRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	cfgDir := t.TempDir()
@@ -135,10 +135,10 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	alice := testAccount("alice")
 	bob := testAccount("bob")
 
-	t1 := activeTeam("e1", "team-1", testOrgA, false, now.Add(-2*time.Minute), "github.com/a/r1")
-	t2 := activeTeam("e2", "team-2", testOrgA, false, now.Add(-2*time.Minute), "github.com/a/r2")
-	t3 := activeTeam("e3", "team-3", testOrgB, false, now.Add(-2*time.Minute), "github.com/b/r3")
-	tRef := activeTeam("e-ref", "team-ref", testOrgB, false, now.Add(-time.Hour), "github.com/b/ref")
+	t1 := activeProject("e1", "project-1", testOrgA, false, now.Add(-2*time.Minute), "github.com/a/r1")
+	t2 := activeProject("e2", "project-2", testOrgA, false, now.Add(-2*time.Minute), "github.com/a/r2")
+	t3 := activeProject("e3", "project-3", testOrgB, false, now.Add(-2*time.Minute), "github.com/b/r3")
+	tRef := activeProject("e-ref", "project-ref", testOrgB, false, now.Add(-time.Hour), "github.com/b/ref")
 	tRef.Refusals = 2
 	tRef.RefusedAt = now.Add(-3 * time.Hour)
 
@@ -146,38 +146,38 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		Profile:    "default",
 		Account:    alice,
 		Generation: 1,
-		Teams:      []routing.Team{t1, t2, t3, tRef},
+		Projects:   []routing.Project{t1, t2, t3, tRef},
 	})
 
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, Account: bob}
 	var fetched atomic.Int32
 	var changed []string
 	var changeMu sync.Mutex
-	var fetchFn func(context.Context, *config.Config, string, routing.Team) (routing.Refresh, error)
+	var fetchFn func(context.Context, *config.Config, string, routing.Project) (routing.Refresh, error)
 
 	d := Deps{
 		LoadConfig: func() (*config.Config, error) { return cfg, nil },
-		RefreshTeam: func(ctx context.Context, c *config.Config, acct string, tm routing.Team) (routing.Refresh, error) {
+		RefreshProject: func(ctx context.Context, c *config.Config, acct string, tm routing.Project) (routing.Refresh, error) {
 			fetched.Add(1)
 			return fetchFn(ctx, c, acct, tm)
 		},
 	}
-	ref := d.TeamRefresher(func(ids ...string) {
+	ref := d.ProjectRefresher(func(ids ...string) {
 		changeMu.Lock()
 		changed = append(changed, ids...)
 		changeMu.Unlock()
 	})
 
-	if got := ref.Teams(); len(got) != 0 {
-		t.Fatalf("Teams on account mismatch = %v, want empty", got)
+	if got := ref.Projects(); len(got) != 0 {
+		t.Fatalf("Projects on account mismatch = %v, want empty", got)
 	}
 	if err := ref.Refresh(t.Context(), "e1"); err != nil || fetched.Load() != 0 {
 		t.Fatalf("Refresh on account mismatch called fetch (%d, %v)", fetched.Load(), err)
 	}
 
 	cfg.Account = alice
-	if got := ref.Teams(); !slices.Equal(got, []string{"e1", "e2", "e3", "e-ref"}) {
-		t.Fatalf("Teams = %v", got)
+	if got := ref.Projects(); !slices.Equal(got, []string{"e1", "e2", "e3", "e-ref"}) {
+		t.Fatalf("Projects = %v", got)
 	}
 	if got := ref.Every("e1"); got != PolicyRefreshInterval {
 		t.Fatalf("Every(active) = %v, want %v", got, PolicyRefreshInterval)
@@ -189,7 +189,7 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		t.Fatalf("Fetched(refused) = %v, want %v", ref.Fetched("e-ref"), tRef.RefusedAt)
 	}
 
-	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
+	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Project) (routing.Refresh, error) {
 		return routing.Refresh{
 			EnrollmentID: tm.EnrollmentID, Epoch: tm.Epoch,
 			Failure: routing.Transient, At: now,
@@ -199,7 +199,7 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		t.Fatalf("other-env err = %v, want ErrOtherEnvironment", err)
 	}
 	st, _, _ := routing.Load(stateDir, "default")
-	got1, _ := st.Team("e1")
+	got1, _ := st.Project("e1")
 	if got1.LastError != routing.Transient || got1.Epoch != 1 || got1.StateAt(now) != routing.Active {
 		t.Fatalf("after other-env transient: %+v", got1)
 	}
@@ -210,7 +210,7 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	stalePol := got1.Policy
 	stalePol.Revision = 99
 	stalePol.FetchedAt = now.Add(time.Minute)
-	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
+	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Project) (routing.Refresh, error) {
 		_, uerr := routing.Update(stateDir, "default", routing.Expect{Account: alice}, func(s *routing.State) error {
 			p := tm.Policy
 			p.Revision = 2
@@ -226,14 +226,14 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	if err := ref.Refresh(t.Context(), "e1"); err != nil {
 		t.Fatalf("stale-epoch refresh err: %v", err)
 	}
-	if _, ok, _ := config.ReadPolicy(stateDir, "team-1"); ok {
-		t.Fatal("StoreTeamPolicy wrote policy file despite stale-epoch CAS rejection")
+	if _, ok, _ := config.ReadPolicy(stateDir, "project-1"); ok {
+		t.Fatal("StoreProjectPolicy wrote policy file despite stale-epoch CAS rejection")
 	}
 	if len(changed) != 0 {
 		t.Fatalf("stale-epoch refresh fired onChange: %v", changed)
 	}
 
-	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
+	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Project) (routing.Refresh, error) {
 		p := tm.Policy
 		p.Revision = 3
 		p.FetchedAt = now.Add(2 * time.Minute)
@@ -242,7 +242,7 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	if err := ref.Refresh(t.Context(), "e1"); err != nil {
 		t.Fatalf("clean refresh err: %v", err)
 	}
-	stored, ok, err := config.ReadPolicy(stateDir, "team-1")
+	stored, ok, err := config.ReadPolicy(stateDir, "project-1")
 	if err != nil || !ok || stored.Revision != 3 {
 		t.Fatalf("stored policy = %+v, ok=%v, err=%v; want Revision=3", stored, ok, err)
 	}
@@ -251,9 +251,9 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	}
 	changed = nil
 
-	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
+	fetchFn = func(_ context.Context, _ *config.Config, _ string, tm routing.Project) (routing.Refresh, error) {
 		_, uerr := routing.Update(stateDir, "default", routing.Expect{Account: alice}, func(s *routing.State) error {
-			e2, _ := s.Team("e2")
+			e2, _ := s.Project("e2")
 			p := e2.Policy
 			p.Revision = 5
 			p.FetchedAt = now.Add(3 * time.Minute)
@@ -269,9 +269,9 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 		t.Fatalf("org access lost refresh err: %v", err)
 	}
 	st, _, _ = routing.Load(stateDir, "default")
-	got1, _ = st.Team("e1")
-	got2, _ := st.Team("e2")
-	got3, _ := st.Team("e3")
+	got1, _ = st.Project("e1")
+	got2, _ := st.Project("e2")
+	got3, _ := st.Project("e3")
 	if got1.StateAt(now) != routing.Refused || got1.LastError != routing.OrgAccessLost {
 		t.Fatalf("e1 = %+v; want Refused(OrgAccessLost)", got1)
 	}
@@ -286,14 +286,14 @@ func TestTeamRefresherAccountIntervalsCASAndOrgAccessLost(t *testing.T) {
 	}
 }
 
-func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
+func TestBindProjectsNudgeCoalescesAndInvalidates(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	cfgDir := t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
 	alice := testAccount("alice")
-	t1 := activeTeam("e1", "team-1", testOrgA, false, now, "github.com/a/r1")
-	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Generation: 1, Teams: []routing.Team{t1}})
+	t1 := activeProject("e1", "project-1", testOrgA, false, now, "github.com/a/r1")
+	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Generation: 1, Projects: []routing.Project{t1}})
 
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, Account: alice}
 	firstStarted := make(chan struct{})
@@ -303,7 +303,7 @@ func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
 
 	d := Deps{
 		LoadConfig: func() (*config.Config, error) { return cfg, nil },
-		RefreshTeam: func(_ context.Context, _ *config.Config, _ string, tm routing.Team) (routing.Refresh, error) {
+		RefreshProject: func(_ context.Context, _ *config.Config, _ string, tm routing.Project) (routing.Refresh, error) {
 			n := calls.Add(1)
 			if n == 1 {
 				close(firstStarted)
@@ -319,9 +319,9 @@ func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
 		},
 	}
 	var opts relay.Options
-	worker, _ := BindTeams(d, cfg, &opts)
+	worker, _ := BindProjects(d, cfg, &opts)
 	if opts.Router == nil || opts.NudgeRefresh == nil {
-		t.Fatal("BindTeams did not wire Router and NudgeRefresh")
+		t.Fatal("BindProjects did not wire Router and NudgeRefresh")
 	}
 	if got := opts.Router.Recheck("e1", alice).Generation(); got != 1 {
 		t.Fatalf("initial generation = %d, want 1", got)
@@ -365,7 +365,7 @@ func TestBindTeamsNudgeCoalescesAndInvalidates(t *testing.T) {
 	}
 }
 
-func TestTeamsActiveRouteAndResolve(t *testing.T) {
+func TestProjectsActiveRouteAndResolve(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	cfgDir := t.TempDir()
@@ -377,18 +377,18 @@ func TestTeamsActiveRouteAndResolve(t *testing.T) {
 		Dir: cfgDir, StateDir: stateDir, ProfileName: "default",
 		AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: alice,
 	}
-	teams := NewTeams(cfg, TeamsDeps{
+	projects := NewProjects(cfg, ProjectsDeps{
 		Now:       func() time.Time { return now },
 		AgentName: func(tool string) string { return tool },
-		User: func(_ *config.Config, _ routing.Team, _ string) string {
+		User: func(_ *config.Config, _ routing.Project, _ string) string {
 			return "alice"
 		},
 	})
 
-	if !teams.Active() {
+	if !projects.Active() {
 		t.Fatal("Active() = false without routing file; must fail closed")
 	}
-	if got := teams.Route(relay.Record{Account: alice}); got.Outcome != relay.Hold || got.Why != relay.WhyNoState {
+	if got := projects.Route(relay.Record{Account: alice}); got.Outcome != relay.Hold || got.Why != relay.WhyNoState {
 		t.Fatalf("Route on missing file = %+v, want Hold(WhyNoState)", got)
 	}
 
@@ -402,27 +402,27 @@ func TestTeamsActiveRouteAndResolve(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{corrupt"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	teams.Invalidate()
-	if !teams.Active() {
+	projects.Invalidate()
+	if !projects.Active() {
 		t.Fatal("Active() = false on corrupt routing file; must fail closed")
 	}
-	if got := teams.Route(relay.Record{Account: alice}); got.Outcome != relay.Hold || got.Why != relay.WhyNoState {
+	if got := projects.Route(relay.Record{Account: alice}); got.Outcome != relay.Hold || got.Why != relay.WhyNoState {
 		t.Fatalf("Route on corrupt file = %+v, want Hold(WhyNoState)", got)
 	}
 
-	tm := activeTeam("e1", "team-1", testOrgA, false, now, "github.com/a/r1")
-	saved := writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Teams: []routing.Team{tm}})
-	teams.Invalidate()
+	tm := activeProject("e1", "project-1", testOrgA, false, now, "github.com/a/r1")
+	saved := writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Projects: []routing.Project{tm}})
+	projects.Invalidate()
 	rec := relay.Record{
 		Session: "sess-1", Account: alice, Placed: true,
 		Placement: claim.Claim{Profile: "default", Account: alice, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
 		At:        now.Add(-3 * time.Minute), EndAt: now.Add(-time.Minute),
 	}
-	routed := teams.Route(rec)
+	routed := projects.Route(rec)
 	if routed.Outcome != relay.Send || routed.Queued.Enrollment != "e1" || routed.Queued.Account != alice {
 		t.Fatalf("Route = %+v, want Send(e1, alice)", routed)
 	}
-	rc := teams.Recheck("e1", alice)
+	rc := projects.Recheck("e1", alice)
 	if rc.Generation() != saved.Generation {
 		t.Fatalf("Recheck.Generation = %d, want %d", rc.Generation(), saved.Generation)
 	}
@@ -431,48 +431,48 @@ func TestTeamsActiveRouteAndResolve(t *testing.T) {
 	}
 	stale := rec
 	stale.Placement.Kind, stale.Placement.Repository = "mixed", config.Repository{}
-	if got := teams.Route(stale); got.Outcome != relay.Hold {
+	if got := projects.Route(stale); got.Outcome != relay.Hold {
 		t.Fatalf("Route of a stale mixed claim = %+v, want Hold", got)
 	}
 	poisoned := rec
 	poisoned.Placement.Kind = "mixed"
 	poisoned.Placement.Remote = "https://github.com/a/r1"
-	if got := teams.Route(poisoned); got.Outcome != relay.Hold {
+	if got := projects.Route(poisoned); got.Outcome != relay.Hold {
 		t.Fatalf("Route of a poisoned legacy mixed claim = %+v, want Hold", got)
 	}
 	legacy := rec
 	legacy.Placement.Kind = ""
-	if got := teams.Route(legacy); got.Outcome != relay.Send || got.Queued.Enrollment != "e1" {
+	if got := projects.Route(legacy); got.Outcome != relay.Send || got.Queued.Enrollment != "e1" {
 		t.Fatalf("Route of a legacy kindless claim = %+v, want Send(e1)", got)
 	}
 
-	pol, err := teams.Resolve("e1", "claude", alice)
+	pol, err := projects.Resolve("e1", "claude", alice)
 	if err != nil {
 		t.Fatalf("user Resolve: %v", err)
 	}
 	if pol.Key != "" || pol.User != "alice" || pol.UserAccount != alice || pol.Account != alice {
 		t.Fatalf("user Resolve policy = %+v", pol)
 	}
-	if _, err := teams.Resolve("e1", "claude", testAccount("bob")); err == nil {
+	if _, err := projects.Resolve("e1", "claude", testAccount("bob")); err == nil {
 		t.Fatal("Resolve succeeded for wrong account")
 	}
 
 	srvDir := t.TempDir()
 	srvState := t.TempDir()
 	setupProfileDir(t, srvDir, "default", []string{"claude"})
-	if err := keystore.Set(srvDir, "team-srv", mintedKey, keystore.Hosts{OTLP: testOTLPURL, API: testAuthURL}); err != nil {
+	if err := keystore.Set(srvDir, "project-srv", mintedKey, keystore.Hosts{OTLP: testOTLPURL, API: testAuthURL}); err != nil {
 		t.Fatal(err)
 	}
-	srvTeam := activeTeam("e-srv", "team-srv", testOrgA, false, now, "github.com/a/r1")
-	writeRoutingState(t, srvState, routing.State{Profile: "default", Account: sendas.NoPersonLane, Generation: 1, Teams: []routing.Team{srvTeam}})
+	srvProject := activeProject("e-srv", "project-srv", testOrgA, false, now, "github.com/a/r1")
+	writeRoutingState(t, srvState, routing.State{Profile: "default", Account: sendas.NoPersonLane, Generation: 1, Projects: []routing.Project{srvProject}})
 
 	srvCfg := &config.Config{
 		Dir: srvDir, StateDir: srvState, ProfileName: "default",
 		AuthURL: testAuthURL, OTLPURL: testOTLPURL,
-		ServerKeySignIn: true, Team: "team-srv", ServerKeyAuthURL: testAuthURL,
+		ServerKeySignIn: true, Project: "project-srv", ServerKeyAuthURL: testAuthURL,
 	}
-	srvTeams := NewTeams(srvCfg, TeamsDeps{Now: func() time.Time { return now }, AgentName: func(s string) string { return s }})
-	srvPol, err := srvTeams.Resolve("e-srv", "claude", sendas.NoPersonLane)
+	srvProjects := NewProjects(srvCfg, ProjectsDeps{Now: func() time.Time { return now }, AgentName: func(s string) string { return s }})
+	srvPol, err := srvProjects.Resolve("e-srv", "claude", sendas.NoPersonLane)
 	if err != nil {
 		t.Fatalf("server-key Resolve: %v", err)
 	}
@@ -481,15 +481,15 @@ func TestTeamsActiveRouteAndResolve(t *testing.T) {
 	}
 	badAuthCfg := *srvCfg
 	badAuthCfg.ServerKeyAuthURL = "https://other.example"
-	badAuthTeams := NewTeams(&badAuthCfg, TeamsDeps{Now: func() time.Time { return now }})
-	if _, err := badAuthTeams.Resolve("e-srv", "claude", sendas.NoPersonLane); err == nil {
+	badAuthProjects := NewProjects(&badAuthCfg, ProjectsDeps{Now: func() time.Time { return now }})
+	if _, err := badAuthProjects.Resolve("e-srv", "claude", sendas.NoPersonLane); err == nil {
 		t.Fatal("server-key Resolve succeeded with mismatched ServerKeyAuthURL")
 	}
-	badTeamCfg := *srvCfg
-	badTeamCfg.Team = "team-other"
-	badTeamTeams := NewTeams(&badTeamCfg, TeamsDeps{Now: func() time.Time { return now }})
-	if _, err := badTeamTeams.Resolve("e-srv", "claude", sendas.NoPersonLane); err == nil {
-		t.Fatal("server-key Resolve succeeded with mismatched cfg.Team")
+	badProjectCfg := *srvCfg
+	badProjectCfg.Project = "project-other"
+	badProjectProjects := NewProjects(&badProjectCfg, ProjectsDeps{Now: func() time.Time { return now }})
+	if _, err := badProjectProjects.Resolve("e-srv", "claude", sendas.NoPersonLane); err == nil {
+		t.Fatal("server-key Resolve succeeded with mismatched cfg.Project")
 	}
 }
 
@@ -538,24 +538,24 @@ func sessionLogBytes(t *testing.T, session, body string, at time.Time) []byte {
 	return b
 }
 
-func TestTeamsRouteRejectsForeignPlacementAccount(t *testing.T) {
+func TestProjectsRouteRejectsForeignPlacementAccount(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir := t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
 	alice, bob := testAccount("alice"), testAccount("bob")
 	setupProfileDir(t, cfgDir, "default", []string{"claude"})
 
-	tm := activeTeam("e-bob", "team-bob", testOrgA, false, now, "github.com/a/r1")
+	tm := activeProject("e-bob", "project-bob", testOrgA, false, now, "github.com/a/r1")
 	writeRoutingState(t, stateDir, routing.State{
-		Profile: "default",
-		Account: bob,
-		Teams:   []routing.Team{tm},
+		Profile:  "default",
+		Account:  bob,
+		Projects: []routing.Project{tm},
 	})
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: bob}
-	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }})
+	projects := NewProjects(cfg, ProjectsDeps{Now: func() time.Time { return now }})
 
 	for name, claimAcct := range map[string]string{"foreign_alice": alice, "empty_account": ""} {
-		got := teams.Route(relay.Record{
+		got := projects.Route(relay.Record{
 			Session: "s1", Account: bob, Placed: true, At: now, EndAt: now,
 			Placement: claim.Claim{Profile: "default", Account: claimAcct, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
 		})
@@ -563,7 +563,7 @@ func TestTeamsRouteRejectsForeignPlacementAccount(t *testing.T) {
 			t.Fatalf("%s: Route = %+v, want Hold(WhyNoState)", name, got)
 		}
 	}
-	ok := teams.Route(relay.Record{
+	ok := projects.Route(relay.Record{
 		Session: "s1", Account: bob, Placed: true, At: now, EndAt: now,
 		Placement: claim.Claim{Profile: "default", Account: bob, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
 	})
@@ -572,7 +572,7 @@ func TestTeamsRouteRejectsForeignPlacementAccount(t *testing.T) {
 	}
 }
 
-func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
+func TestProjectsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir, outboxDir := t.TempDir(), t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -586,14 +586,14 @@ func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 	}))
 	defer up.Close()
 
-	tm := activeTeam("e1", "team-1", testOrgA, false, now, "github.com/a/r1")
+	tm := activeProject("e1", "project-1", testOrgA, false, now, "github.com/a/r1")
 	writeRoutingState(t, stateDir, routing.State{
-		Profile: "default",
-		Account: alice,
-		Teams:   []routing.Team{tm},
+		Profile:  "default",
+		Account:  alice,
+		Projects: []routing.Project{tm},
 	})
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: up.URL, Account: alice}
-	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }, AgentName: func(s string) string { return s }})
+	projects := NewProjects(cfg, ProjectsDeps{Now: func() time.Time { return now }, AgentName: func(s string) string { return s }})
 
 	tokEntered := make(chan struct{})
 	tokRelease := make(chan struct{})
@@ -608,7 +608,7 @@ func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 	}
 
 	r := relay.New(relay.Options{
-		Dir: outboxDir, Token: "relay-tok", SignIn: si, Router: teams,
+		Dir: outboxDir, Token: "relay-tok", SignIn: si, Router: projects,
 		Correlators: []shape.Correlator{sessionCorrelator{}},
 		Now:         func() time.Time { return now },
 		Lookup: func(session string, _ time.Time) (claim.Claim, bool) {
@@ -635,7 +635,7 @@ func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 	select {
 	case <-tokEntered:
 	case <-time.After(3 * time.Second):
-		t.Fatal("timed out waiting for teamSender to enter Token()")
+		t.Fatal("timed out waiting for projectSender to enter Token()")
 	}
 	if _, err := routing.Update(stateDir, "default", routing.Expect{Account: alice}, func(s *routing.State) error {
 		s.Deselect("e1")
@@ -646,14 +646,14 @@ func TestTeamsSendFenceReadsFreshStateWithoutInvalidate(t *testing.T) {
 	close(tokRelease)
 
 	deadline := time.Now().Add(3 * time.Second)
-	for r.Stats().Snapshot().Counters["dropped.team_deselected.logs"] < 1 && time.Now().Before(deadline) {
+	for r.Stats().Snapshot().Counters["dropped.project_deselected.logs"] < 1 && time.Now().Before(deadline) {
 		time.Sleep(15 * time.Millisecond)
 	}
 	if posts.Load() != 0 {
 		t.Fatalf("upstream received %d POSTs after concurrent CAS deselect, want 0", posts.Load())
 	}
-	if got := r.Stats().Snapshot().Counters["dropped.team_deselected.logs"]; got != 1 {
-		t.Fatalf("dropped.team_deselected.logs = %d, want 1", got)
+	if got := r.Stats().Snapshot().Counters["dropped.project_deselected.logs"]; got != 1 {
+		t.Fatalf("dropped.project_deselected.logs = %d, want 1", got)
 	}
 }
 
@@ -674,19 +674,19 @@ func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 		Discover: time.Second,
 		Now:      getNow,
 		After:    func(time.Duration) <-chan time.Time { return tickCh },
-		Teams:    func() []string { return []string{"e-sib"} },
-		Every: func(team string) time.Duration {
+		Projects: func() []string { return []string{"e-sib"} },
+		Every: func(project string) time.Duration {
 			mu.Lock()
 			defer mu.Unlock()
-			return everyMap[team]
+			return everyMap[project]
 		},
-		Fetched: func(team string) time.Time {
+		Fetched: func(project string) time.Time {
 			mu.Lock()
 			defer mu.Unlock()
-			return fetchedMap[team]
+			return fetchedMap[project]
 		},
-		Refresh: func(_ context.Context, team string) error {
-			refreshes <- team
+		Refresh: func(_ context.Context, project string) error {
+			refreshes <- project
 			return errors.New("transient")
 		},
 	}
@@ -718,7 +718,7 @@ func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 	select {
 	case <-refreshes:
 	case <-time.After(2 * time.Second):
-		t.Fatal("externally recovered Active team did not recalculate past 24h deadline")
+		t.Fatal("externally recovered Active project did not recalculate past 24h deadline")
 	}
 
 	time.Sleep(30 * time.Millisecond)
@@ -730,7 +730,7 @@ func TestPolicyRefresherRecalculatesDeadlinesOnStateTransitions(t *testing.T) {
 	}
 }
 
-func TestTeamsUserCacheScopedByAccount(t *testing.T) {
+func TestProjectsUserCacheScopedByAccount(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir := t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -740,7 +740,7 @@ func TestTeamsUserCacheScopedByAccount(t *testing.T) {
 	var mu sync.Mutex
 	curAcct, curUser := alice, "alice"
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: alice}
-	teams := NewTeams(cfg, TeamsDeps{
+	projects := NewProjects(cfg, ProjectsDeps{
 		Now: func() time.Time { return now },
 		Profile: func(string) (*config.Config, error) {
 			mu.Lock()
@@ -749,16 +749,16 @@ func TestTeamsUserCacheScopedByAccount(t *testing.T) {
 			c.Account = curAcct
 			return &c, nil
 		},
-		User: func(_ *config.Config, _ routing.Team, _ string) string {
+		User: func(_ *config.Config, _ routing.Project, _ string) string {
 			mu.Lock()
 			defer mu.Unlock()
 			return curUser
 		},
 	})
 
-	tAlice := activeTeam("e-a", "team-1", testOrgA, false, now, "github.com/a/r1")
-	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Teams: []routing.Team{tAlice}})
-	polA, err := teams.Resolve("e-a", "claude", alice)
+	tAlice := activeProject("e-a", "project-1", testOrgA, false, now, "github.com/a/r1")
+	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: alice, Projects: []routing.Project{tAlice}})
+	polA, err := projects.Resolve("e-a", "claude", alice)
 	if err != nil || polA.User != "alice" || polA.UserAccount != alice {
 		t.Fatalf("alice Resolve = %+v, %v", polA, err)
 	}
@@ -766,15 +766,15 @@ func TestTeamsUserCacheScopedByAccount(t *testing.T) {
 	mu.Lock()
 	curAcct, curUser = bob, "bob"
 	mu.Unlock()
-	tBob := activeTeam("e-b", "team-1", testOrgA, false, now, "github.com/a/r1")
-	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: bob, Teams: []routing.Team{tBob}})
-	polB, err := teams.Resolve("e-b", "claude", bob)
+	tBob := activeProject("e-b", "project-1", testOrgA, false, now, "github.com/a/r1")
+	writeRoutingState(t, stateDir, routing.State{Profile: "default", Account: bob, Projects: []routing.Project{tBob}})
+	polB, err := projects.Resolve("e-b", "claude", bob)
 	if err != nil || polB.User != "bob" || polB.UserAccount != bob {
 		t.Fatalf("bob Resolve reused stale cache: %+v, %v", polB, err)
 	}
 }
 
-func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
+func TestBindProjects403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir, outboxDir := t.TempDir(), t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -788,11 +788,11 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 	}))
 	defer up.Close()
 
-	tm := activeTeam("e-403", "team-403", testOrgA, false, now, "github.com/a/r1")
+	tm := activeProject("e-403", "project-403", testOrgA, false, now, "github.com/a/r1")
 	writeRoutingState(t, stateDir, routing.State{
-		Profile: "default",
-		Account: alice,
-		Teams:   []routing.Team{tm},
+		Profile:  "default",
+		Account:  alice,
+		Projects: []routing.Project{tm},
 	})
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: up.URL, Account: alice}
 
@@ -800,10 +800,10 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 	d := Deps{
 		LoadConfig: func() (*config.Config, error) { return cfg, nil },
 		AgentName:  func(s string) string { return s },
-		RefreshTeam: func(_ context.Context, _ *config.Config, _ string, team routing.Team) (routing.Refresh, error) {
+		RefreshProject: func(_ context.Context, _ *config.Config, _ string, project routing.Project) (routing.Refresh, error) {
 			refreshed.Add(1)
 			return routing.Refresh{
-				EnrollmentID: team.EnrollmentID, Epoch: team.Epoch,
+				EnrollmentID: project.EnrollmentID, Epoch: project.Epoch,
 				Failure: routing.OrgAccessLost, At: time.Now().UTC(),
 			}, nil
 		},
@@ -820,7 +820,7 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 			return claim.Claim{Profile: "default", Account: alice, Kind: claim.KindRepository, Tool: "claude", Repository: config.Repository{Origin: "github.com/a/r1"}}, true
 		},
 	}
-	worker, onRelay := BindTeams(d, cfg, &opts)
+	worker, onRelay := BindProjects(d, cfg, &opts)
 	r := relay.New(opts)
 	onRelay(r)
 
@@ -840,11 +840,11 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 	}
 
 	deadline := time.Now().Add(5 * time.Second)
-	for r.Stats().Snapshot().Counters["dropped.team_blocked.logs"] < 1 && time.Now().Before(deadline) {
+	for r.Stats().Snapshot().Counters["dropped.project_blocked.logs"] < 1 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if got := r.Stats().Snapshot().Counters["dropped.team_blocked.logs"]; got != 1 {
-		t.Fatalf("dropped.team_blocked.logs = %d (refreshed=%d, counters=%v), want 1", got, refreshed.Load(), r.Stats().Snapshot().Counters)
+	if got := r.Stats().Snapshot().Counters["dropped.project_blocked.logs"]; got != 1 {
+		t.Fatalf("dropped.project_blocked.logs = %d (refreshed=%d, counters=%v), want 1", got, refreshed.Load(), r.Stats().Snapshot().Counters)
 	}
 	if si.refused.Load() != 0 || si.retired.Load() != 0 {
 		t.Fatalf("403 ORG_NOT_ACCESSIBLE mutated sign-in: refused=%d retired=%d", si.refused.Load(), si.retired.Load())
@@ -853,12 +853,12 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("routing.Load: %v, %v", ok, err)
 	}
-	gotTeam, _ := st.Team("e-403")
-	if gotTeam.StateAt(time.Now().UTC()) != routing.Refused || gotTeam.LastError != routing.OrgAccessLost {
-		t.Fatalf("team state = %+v, want Refused(OrgAccessLost)", gotTeam)
+	gotProject, _ := st.Project("e-403")
+	if gotProject.StateAt(time.Now().UTC()) != routing.Refused || gotProject.LastError != routing.OrgAccessLost {
+		t.Fatalf("project state = %+v, want Refused(OrgAccessLost)", gotProject)
 	}
 	var queued []string
-	_ = filepath.WalkDir(filepath.Join(outboxDir, ".teams"), func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(outboxDir, ".projects"), func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && !strings.HasSuffix(p, ".lock") {
 			queued = append(queued, p)
 		}
@@ -869,7 +869,7 @@ func TestBindTeams403RefreshesCommitsRefusedAndPurgesQueue(t *testing.T) {
 	}
 }
 
-func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
+func TestProjectRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir := t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -890,17 +890,17 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 		}
 	}
 
-	tWork := activeTeam("e-work", "team-work", testOrgA, false, now.Add(-2*time.Minute), "github.com/a/r1")
-	tWorkRef := activeTeam("e-work-ref", "team-work-ref", testOrgA, false, now.Add(-time.Hour), "github.com/a/r2")
+	tWork := activeProject("e-work", "project-work", testOrgA, false, now.Add(-2*time.Minute), "github.com/a/r1")
+	tWorkRef := activeProject("e-work-ref", "project-work-ref", testOrgA, false, now.Add(-time.Hour), "github.com/a/r2")
 	tWorkRef.Refusals = 2
 	tWorkRef.RefusedAt = now.Add(-3 * time.Hour)
-	writeRoutingState(t, stateDir, routing.State{Profile: "work", Account: alice, Teams: []routing.Team{tWork, tWorkRef}})
+	writeRoutingState(t, stateDir, routing.State{Profile: "work", Account: alice, Projects: []routing.Project{tWork, tWorkRef}})
 
-	tHome := activeTeam("e-home", "team-home", testOrgB, false, now.Add(-2*time.Minute), "github.com/b/r1")
-	writeRoutingState(t, stateDir, routing.State{Profile: "home", Account: alice, Teams: []routing.Team{tHome}})
+	tHome := activeProject("e-home", "project-home", testOrgB, false, now.Add(-2*time.Minute), "github.com/b/r1")
+	writeRoutingState(t, stateDir, routing.State{Profile: "home", Account: alice, Projects: []routing.Project{tHome}})
 
-	tBad := activeTeam("e-mismatch", "team-bad", testOrgB, false, now.Add(-2*time.Minute), "github.com/b/bad")
-	writeRoutingState(t, stateDir, routing.State{Profile: "mismatched", Account: alice, Teams: []routing.Team{tBad}})
+	tBad := activeProject("e-mismatch", "project-bad", testOrgB, false, now.Add(-2*time.Minute), "github.com/b/bad")
+	writeRoutingState(t, stateDir, routing.State{Profile: "mismatched", Account: alice, Projects: []routing.Project{tBad}})
 
 	activeName := "home"
 	var mu sync.Mutex
@@ -916,7 +916,7 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 		LoadProfile: func(name string) (*config.Config, error) {
 			return config.Load(cfgDir, stateDir, config.Overrides{Profile: name})
 		},
-		RefreshTeam: func(_ context.Context, cfg *config.Config, acct string, tm routing.Team) (routing.Refresh, error) {
+		RefreshProject: func(_ context.Context, cfg *config.Config, acct string, tm routing.Project) (routing.Refresh, error) {
 			mu.Lock()
 			refreshedProfiles = append(refreshedProfiles, cfg.ProfileName+":"+tm.EnrollmentID+":"+acct)
 			mu.Unlock()
@@ -926,14 +926,14 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 			return routing.Refresh{EnrollmentID: tm.EnrollmentID, Epoch: tm.Epoch, Policy: &p, At: now}, nil
 		},
 	}
-	ref := d.TeamRefresher(func(ids ...string) {
+	ref := d.ProjectRefresher(func(ids ...string) {
 		mu.Lock()
 		changed = append(changed, ids...)
 		mu.Unlock()
 	})
 
-	if got := ref.Teams(); !slices.Equal(got, []string{"e-home", "e-work", "e-work-ref"}) {
-		t.Fatalf("Teams() = %v, want [e-home e-work e-work-ref]", got)
+	if got := ref.Projects(); !slices.Equal(got, []string{"e-home", "e-work", "e-work-ref"}) {
+		t.Fatalf("Projects() = %v, want [e-home e-work e-work-ref]", got)
 	}
 	if got := ref.Every("e-work-ref"); got != RefusedRecheck {
 		t.Fatalf("Every(e-work-ref) = %v, want %v", got, RefusedRecheck)
@@ -962,23 +962,23 @@ func TestTeamRefresherRefreshesNonActiveProfileAfterSwitch(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("routing.Load(work): ok=%v err=%v", ok, err)
 	}
-	gotWork, _ := workState.Team("e-work")
+	gotWork, _ := workState.Project("e-work")
 	if gotWork.Policy.Revision != 2 || !gotWork.Policy.FetchedAt.Equal(now) {
-		t.Fatalf("updated work team = %+v, want Revision=2 FetchedAt=%v", gotWork.Policy, now)
+		t.Fatalf("updated work project = %+v, want Revision=2 FetchedAt=%v", gotWork.Policy, now)
 	}
-	if pol, ok, err := config.ReadPolicy(stateDir, "team-work"); err != nil || !ok || pol.Revision != 2 {
-		t.Fatalf("stored policy for team-work: ok=%v err=%v rev=%d", ok, err, pol.Revision)
+	if pol, ok, err := config.ReadPolicy(stateDir, "project-work"); err != nil || !ok || pol.Revision != 2 {
+		t.Fatalf("stored policy for project-work: ok=%v err=%v rev=%d", ok, err, pol.Revision)
 	}
 
 	mu.Lock()
 	activeName = "fresh"
 	mu.Unlock()
-	if got := ref.Teams(); !slices.Equal(got, []string{"e-home", "e-work", "e-work-ref"}) {
-		t.Fatalf("Teams() with fresh active profile = %v, want [e-home e-work e-work-ref]", got)
+	if got := ref.Projects(); !slices.Equal(got, []string{"e-home", "e-work", "e-work-ref"}) {
+		t.Fatalf("Projects() with fresh active profile = %v, want [e-home e-work e-work-ref]", got)
 	}
 }
 
-func TestTeamsRouteForwardsTheSameAccountsSessionFromAnotherProfile(t *testing.T) {
+func TestProjectsRouteForwardsTheSameAccountsSessionFromAnotherProfile(t *testing.T) {
 	t.Parallel()
 	stateDir, cfgDir := t.TempDir(), t.TempDir()
 	now := time.Now().UTC().Truncate(time.Second)
@@ -987,14 +987,14 @@ func TestTeamsRouteForwardsTheSameAccountsSessionFromAnotherProfile(t *testing.T
 	setupProfileDir(t, cfgDir, "other", []string{"claude"})
 	for _, profile := range []string{"default", "other"} {
 		writeRoutingState(t, stateDir, routing.State{
-			Profile: profile,
-			Account: bob,
-			Teams:   []routing.Team{activeTeam("e-"+profile, "team-"+profile, testOrgA, false, now, "github.com/a/r1")},
+			Profile:  profile,
+			Account:  bob,
+			Projects: []routing.Project{activeProject("e-"+profile, "project-"+profile, testOrgA, false, now, "github.com/a/r1")},
 		})
 	}
 	cfg := &config.Config{Dir: cfgDir, StateDir: stateDir, ProfileName: "default", AuthURL: testAuthURL, OTLPURL: testOTLPURL, Account: bob}
-	teams := NewTeams(cfg, TeamsDeps{Now: func() time.Time { return now }})
-	got := teams.Route(relay.Record{
+	projects := NewProjects(cfg, ProjectsDeps{Now: func() time.Time { return now }})
+	got := projects.Route(relay.Record{
 		Session: "s1", Account: bob, Placed: true, At: now, EndAt: now,
 		Placement: claim.Claim{Profile: "other", Account: bob, Kind: claim.KindRepository, Repository: config.Repository{Origin: "github.com/a/r1"}},
 	})

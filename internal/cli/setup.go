@@ -151,7 +151,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	ui := newSetupUI(out, f.verbose)
 	ui.title, ui.warnTitle = "Setup complete", "Almost done. Finish the steps marked !"
 	recorded := false
-	team := ""
+	project := ""
 	var chosenOrg *organization
 	var disc *setupDiscovery
 	sp := app.startSpinner(cmd.ErrOrStderr())
@@ -195,11 +195,11 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			}
 			return cfg, err
 		},
-		ChooseTeams: func(context.Context) error {
+		ChooseProjects: func(context.Context) error {
 			if disc == nil || disc.stub {
 				return nil
 			}
-			return app.chooseSetupTeams(cmd, disc, f.assumeYes)
+			return app.chooseSetupProjects(cmd, disc, f.assumeYes)
 		},
 		ChooseAgents: func(ctx context.Context, _ *config.Config) ([]string, error) {
 			names, err := app.chooseHarnesses(cmd, f)
@@ -221,9 +221,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				ui.Summary("Agents", strings.Join(app.adapterDisplayNames(names), ", "))
 			}
 		},
-		SetupTeams: func(_ context.Context, cfg *config.Config) (config.Policy, error) {
-			pol, name, err := app.setupTeams(cmd, cfg, chosenOrg, disc, f, ui)
-			team = name
+		SetupProjects: func(_ context.Context, cfg *config.Config) (config.Policy, error) {
+			pol, name, err := app.setupProjects(cmd, cfg, chosenOrg, disc, f, ui)
+			project = name
 			return pol, err
 		},
 		ConnectRelay: func(ctx context.Context, names []string) error {
@@ -278,14 +278,14 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 	}
 	if cfg.APIKey != "" {
-		app.useServerKey(&steps, ui, parseOrgRef(f.org), &team, f.insecureStorage)
+		app.useServerKey(&steps, ui, parseOrgRef(f.org), &project, f.insecureStorage)
 	}
 	res, err := setup.Run(cmd.Context(), cfg, steps)
 	sp.Stop()
 	if errors.Is(err, errCancelled) {
 		switch {
-		case team != "":
-			fmt.Fprintf(out, "Cancelled; your chosen agents and initial project (%s) stay recorded. Run `terma setup` again to finish.\n", team)
+		case project != "":
+			fmt.Fprintf(out, "Cancelled; your chosen agents and initial project (%s) stay recorded. Run `terma setup` again to finish.\n", project)
 		case recorded:
 			fmt.Fprintln(out, "Cancelled before a project was selected; the agents above stay recorded.")
 		default:

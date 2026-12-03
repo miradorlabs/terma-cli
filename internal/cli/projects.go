@@ -17,19 +17,19 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-type teamsFlags struct {
+type projectsFlags struct {
 	selects, deselects, releases []string
 	json                         bool
 }
 
-func (f teamsFlags) changes() bool {
+func (f projectsFlags) changes() bool {
 	return len(f.selects)+len(f.deselects)+len(f.releases) > 0
 }
 
-var errServerKeyTeams = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: sign in as yourself with `terma setup` to choose projects")
+var errServerKeyProjects = errors.New("this machine signs in with a project server key (TERMA_API_KEY), which stays on its one project: sign in as yourself with `terma setup` to choose projects")
 
 func (app *App) newProjectsCommand() *cobra.Command {
-	var f teamsFlags
+	var f projectsFlags
 	cmd := &cobra.Command{
 		Use:   "projects",
 		Short: "Choose which projects this machine sends telemetry to",
@@ -39,7 +39,7 @@ decides which repositories it collects. Where two projects' policies list the sa
 repository, the most recently updated policy collects it; Personal collects what no
 ticked project does.`,
 		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error { return app.runTeams(cmd, f) },
+		RunE: func(cmd *cobra.Command, _ []string) error { return app.runProjects(cmd, f) },
 	}
 	fl := cmd.Flags()
 	fl.StringArrayVar(&f.selects, "select", nil, "tick a project, by name or id")
@@ -49,7 +49,7 @@ ticked project does.`,
 	return cmd
 }
 
-func (app *App) runTeams(cmd *cobra.Command, f teamsFlags) error {
+func (app *App) runProjects(cmd *cobra.Command, f projectsFlags) error {
 	if app.flags.output != "" {
 		switch format, err := app.resolveFormat(); {
 		case err != nil:
@@ -65,26 +65,26 @@ func (app *App) runTeams(cmd *cobra.Command, f teamsFlags) error {
 		return err
 	}
 	if cfg.APIKey != "" || cfg.ServerKeySignIn {
-		return errServerKeyTeams
+		return errServerKeyProjects
 	}
 	st, err := loadRoutingState(app.stateDir, cfg.ProfileName)
 	if err != nil {
 		return err
 	}
 	if st.Account == sendas.NoPersonLane {
-		return errServerKeyTeams
+		return errServerKeyProjects
 	}
-	if err := verifyTeamsAccount(app.dir, cfg, st); err != nil {
+	if err := verifyProjectsAccount(app.dir, cfg, st); err != nil {
 		return err
 	}
-	var v teamsView
+	var v projectsView
 	switch {
 	case f.changes():
-		v, err = app.applyTeamsWithView(cmd, cfg, st, teamsView{}, false, f)
+		v, err = app.applyProjectsWithView(cmd, cfg, st, projectsView{}, false, f)
 	case !f.json && app.canAsk():
-		v, err = app.runTeamsChecklist(cmd, cfg, st, app.listTeams(cmd.Context(), cfg, st), f)
+		v, err = app.runProjectsChecklist(cmd, cfg, st, app.listProjects(cmd.Context(), cfg, st), f)
 	default:
-		v = app.listTeams(cmd.Context(), cfg, st)
+		v = app.listProjects(cmd.Context(), cfg, st)
 	}
 	switch {
 	case errors.Is(err, errCancelled):
@@ -98,11 +98,11 @@ func (app *App) runTeams(cmd *cobra.Command, f teamsFlags) error {
 	if v.state.Profile == "" {
 		v.state = st
 	}
-	renderTeams(cmd.OutOrStdout(), v)
+	renderProjects(cmd.OutOrStdout(), v)
 	return nil
 }
 
-func verifyTeamsAccount(dir string, cfg *config.Config, st routing.State) error {
+func verifyProjectsAccount(dir string, cfg *config.Config, st routing.State) error {
 	if cfg.Account != "" && cfg.Account != st.Account {
 		return fmt.Errorf("%w: this profile's routing state belongs to another account — run `terma setup` to choose your projects", routing.ErrAccountMismatch)
 	}
@@ -123,22 +123,22 @@ func loadRoutingState(stateDir, profile string) (routing.State, error) {
 	}
 }
 
-func renderTeams(w io.Writer, v teamsView) {
-	names := teamNames{Teams: map[string]string{}, Orgs: map[string]string{}}
+func renderProjects(w io.Writer, v projectsView) {
+	names := projectNames{Projects: map[string]string{}, Orgs: map[string]string{}}
 	for _, o := range v.Organizations {
 		names.Orgs[o.ID] = orgTitle(o)
-		for _, t := range o.Teams {
-			names.Teams[t.ID] = cmp.Or(t.Name, t.ID)
+		for _, t := range o.Projects {
+			names.Projects[t.ID] = cmp.Or(t.Name, t.ID)
 		}
 	}
 	u := newSetupUI(w, false)
-	var dests []orgTeam
+	var dests []orgProject
 	now := time.Now()
-	for _, t := range v.state.Teams {
+	for _, t := range v.state.Projects {
 		if t.StateAt(now) == routing.Refused {
 			continue
 		}
-		dests = append(dests, orgTeam{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Teams[t.TeamID], t.TeamID), t.Personal})
+		dests = append(dests, orgProject{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Projects[t.ProjectID], t.ProjectID), t.Personal})
 	}
 	if len(dests) == 0 {
 		u.Warn("Sending to", "Nowhere. Nothing is sent.")
@@ -146,10 +146,10 @@ func renderTeams(w io.Writer, v teamsView) {
 		u.Summary("Sending to", sendingTo(dests))
 	}
 	for _, o := range v.Organizations {
-		for _, t := range o.Teams {
+		for _, t := range o.Projects {
 			if t.Selected {
-				if label, action := teamAttention(t); label != "" {
-					u.Warn(label, teamLabel(names, routing.Team{TeamID: t.ID, OrganizationID: o.ID, Personal: o.Type == "personal"})+". "+action)
+				if label, action := projectAttention(t); label != "" {
+					u.Warn(label, projectLabel(names, routing.Project{ProjectID: t.ID, OrganizationID: o.ID, Personal: o.Type == "personal"})+". "+action)
 				}
 			}
 		}
@@ -178,7 +178,7 @@ func renderTeams(w io.Writer, v teamsView) {
 	}
 }
 
-func teamAttention(t teamRow) (label, action string) {
+func projectAttention(t projectRow) (label, action string) {
 	switch {
 	case t.Unreadable != "":
 		return "Unreadable", "Its policy could not be read."
@@ -194,7 +194,7 @@ func teamAttention(t teamRow) (label, action string) {
 
 func orgTitle(o orgRow) string { return cmp.Or(o.Name, o.ID) }
 
-func teamStateNote(t teamRow) string {
+func projectStateNote(t projectRow) string {
 	switch {
 	case t.Unreadable != "":
 		return "  (" + t.Unreadable + ")"

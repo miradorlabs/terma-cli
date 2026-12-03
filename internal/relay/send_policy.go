@@ -25,8 +25,8 @@ func (r *Relay) withholdQueued(sig Signal, body []byte, pol Policy) ([]byte, sen
 	return r.filterQueued(sig, body, pol, nil)
 }
 
-func (r *Relay) filterQueued(sig Signal, body []byte, pol Policy, team *teamRoute) ([]byte, sendTally) {
-	restamp := team != nil
+func (r *Relay) filterQueued(sig Signal, body []byte, pol Policy, project *projectRoute) ([]byte, sendTally) {
+	restamp := project != nil
 	if !restamp && pol.IncludePrompts && pol.IncludeToolContent && !pol.RequireClaim {
 		return body, sendTally{}
 	}
@@ -51,7 +51,7 @@ func (r *Relay) filterQueued(sig Signal, body []byte, pol Policy, team *teamRout
 		tl.withheld = r.rules.withhold(p, pol.IncludePrompts, pol.IncludeToolContent, tl.unclassified)
 	}
 	if restamp {
-		p.account = team.account
+		p.account = project.account
 		nameUser(p, pol)
 	}
 	if !restamp && tl.withheld == 0 && len(tl.unclassified) == 0 {

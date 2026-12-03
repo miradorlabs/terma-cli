@@ -15,13 +15,13 @@ import (
 )
 
 const (
-	desktopTeam = "55555555-5555-4555-8555-555555555555"
-	anotherUser = "99999999-9999-4999-8999-999999999999"
+	desktopProject = "55555555-5555-4555-8555-555555555555"
+	anotherUser    = "99999999-9999-4999-8999-999999999999"
 )
 
 func TestDesktopGrant(t *testing.T) {
 	track(t)
-	sb := New(t, Isolated, WithProject(desktopTeam))
+	sb := New(t, Isolated, WithProject(desktopProject))
 	credsPath := filepath.Join(sb.TermaConfig, "user-credentials.json")
 	if err := os.Remove(credsPath); err != nil {
 		t.Fatal(err)
@@ -75,8 +75,8 @@ func TestDesktopGrant(t *testing.T) {
 	if len(beats) == 0 {
 		t.Fatal("setup's check-in reached no ingest")
 	}
-	if b := beats[0]; b.Authorization != personBearer() || b.Project != desktopTeam || b.Resource["terma.installation.id"] != accountInstallation {
-		t.Errorf("setup's check-in went with %q naming team %q, resource %v", b.Authorization, b.Project, b.Resource)
+	if b := beats[0]; b.Authorization != personBearer() || b.Project != desktopProject || b.Resource["terma.installation.id"] != accountInstallation {
+		t.Errorf("setup's check-in went with %q naming project %q, resource %v", b.Authorization, b.Project, b.Resource)
 	}
 	if _, ok := first["challenge"]; !ok || sb.account.delegations.Load() != 2 {
 		t.Fatalf("first line = %v after %d delegations", first, sb.account.delegations.Load())

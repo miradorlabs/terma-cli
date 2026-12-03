@@ -25,8 +25,8 @@ func (s Source) Fetch(ctx context.Context, cfg *config.Config) (config.Policy, e
 	case config.PolicyStub() != "":
 		return s.fetch(ctx, cfg, api.NewAnonymous(cfg.AuthURL, s.Version))
 	case cfg.ServerKeySignIn:
-		if cfg.ProjectID != cfg.Team {
-			return config.Policy{}, fmt.Errorf("this machine is set up with project %s's server key, which fetches only that project's policy, not project %s's", cfg.Team, cfg.ProjectID)
+		if cfg.ProjectID != cfg.Project {
+			return config.Policy{}, fmt.Errorf("this machine is set up with project %s's server key, which fetches only that project's policy, not project %s's", cfg.Project, cfg.ProjectID)
 		}
 		if cfg.AuthURL != cfg.ServerKeyAuthURL {
 			return config.Policy{}, fmt.Errorf("this machine's server key was set up against %s, not %s — run `terma setup` with TERMA_API_KEY set", cfg.ServerKeyAuthURL, cfg.AuthURL)
@@ -72,7 +72,7 @@ func (s Source) fetch(ctx context.Context, cfg *config.Config, client *api.Clien
 		return config.Policy{}, fmt.Errorf("fetch the organization's collection policy: %w", err)
 	}
 	pol.OrganizationID, pol.AuthURL = cfg.OrganizationID, cfg.AuthURL
-	pol.TeamID = cmp.Or(cfg.ProjectID, pol.DefaultProjectID)
+	pol.ProjectID = cmp.Or(cfg.ProjectID, pol.DefaultProjectID)
 	if pol.Global() && config.PolicyStub() == "" {
 		pol.DefaultProjectID = cfg.ProjectID
 	}
@@ -93,13 +93,13 @@ func (s Source) Refresh(ctx context.Context, cfg *config.Config) error {
 	return nil
 }
 
-func (s Source) Current(ctx context.Context, cfg *config.Config, team string) (config.Policy, error) {
-	cached, ok := routing.ValidatedPolicy(cfg, team)
+func (s Source) Current(ctx context.Context, cfg *config.Config, project string) (config.Policy, error) {
+	cached, ok := routing.ValidatedPolicy(cfg, project)
 	if ok && time.Since(cached.FetchedAt) < RefreshInterval {
 		return cached, nil
 	}
 	scoped := *cfg
-	scoped.ProjectID = team
+	scoped.ProjectID = project
 	if err := s.Refresh(ctx, &scoped); err != nil {
 		if ok && !cached.Expired(time.Now()) {
 			return cached, nil

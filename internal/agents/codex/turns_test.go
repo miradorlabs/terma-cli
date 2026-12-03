@@ -177,7 +177,7 @@ func TestCodexTitleWaitsForAWholeRollout(t *testing.T) {
 	}
 	appendRollout(t, path, tail[len(tail)-10:])
 	if n := titles(); n != 0 {
-		t.Fatalf("the name left once a turn ran where the team does not collect: %d", n)
+		t.Fatalf("the name left once a turn ran where the project does not collect: %d", n)
 	}
 }
 

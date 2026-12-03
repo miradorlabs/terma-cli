@@ -23,22 +23,22 @@ import (
 )
 
 func twoOrgState(now time.Time, personal bool) routing.State {
-	team := func(eid, teamID, org string, pol config.Policy) routing.Team {
+	project := func(eid, projectID, org string, pol config.Policy) routing.Project {
 		pol.IncludePrompts, pol.IncludeToolContent = true, true
-		pol.OrganizationID, pol.TeamID, pol.AuthURL, pol.FetchedAt = org, teamID, "https://auth.example.com", now
-		return routing.Team{EnrollmentID: eid, TeamID: teamID, OrganizationID: org, AuthURL: "https://auth.example.com", Policy: pol}
+		pol.OrganizationID, pol.ProjectID, pol.AuthURL, pol.FetchedAt = org, projectID, "https://auth.example.com", now
+		return routing.Project{EnrollmentID: eid, ProjectID: projectID, OrganizationID: org, AuthURL: "https://auth.example.com", Policy: pol}
 	}
 	st := routing.State{
 		StateID: "st-1", Generation: 1, ConsentGeneration: 1, Account: "acc1",
-		Teams: []routing.Team{
-			team("enr-a", "team-a", "org-a", config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/app"}}),
-			team("enr-b", "team-b", "org-b", config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/secret"}}),
+		Projects: []routing.Project{
+			project("enr-a", "project-a", "org-a", config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/app"}}),
+			project("enr-b", "project-b", "org-b", config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/secret"}}),
 		},
 	}
 	if personal {
-		p := team("enr-p", "team-p", "org-p", config.Policy{Mode: config.ModeGlobal})
+		p := project("enr-p", "project-p", "org-p", config.Policy{Mode: config.ModeGlobal})
 		p.Personal = true
-		st.Teams = append(st.Teams, p)
+		st.Projects = append(st.Projects, p)
 	}
 	return st
 }
@@ -46,11 +46,11 @@ func twoOrgState(now time.Time, personal bool) routing.State {
 func captureServer(t *testing.T) (*httptest.Server, func() map[string]string) {
 	t.Helper()
 	var mu sync.Mutex
-	byTeam := map[string][]string{}
+	byProject := map[string][]string{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		mu.Lock()
-		byTeam[r.Header.Get(sendas.ProjectHeader)] = append(byTeam[r.Header.Get(sendas.ProjectHeader)], string(body))
+		byProject[r.Header.Get(sendas.ProjectHeader)] = append(byProject[r.Header.Get(sendas.ProjectHeader)], string(body))
 		mu.Unlock()
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -59,7 +59,7 @@ func captureServer(t *testing.T) (*httptest.Server, func() map[string]string) {
 		mu.Lock()
 		defer mu.Unlock()
 		out := map[string]string{}
-		for k, v := range byTeam {
+		for k, v := range byProject {
 			out[k] = strings.Join(v, "\n")
 		}
 		return out
@@ -138,7 +138,7 @@ func TestWatchDirCompanionNotDiscoveredOrUnstatableSkipsSession(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkSent(t, got()["team-a"], nil, []string{"WATCH_DIR_LEAK"})
+		checkSent(t, got()["project-a"], nil, []string{"WATCH_DIR_LEAK"})
 		return sum
 	}
 
@@ -169,8 +169,8 @@ func TestHoldingsPageMismatchOrEmptyMiddlePageFailsClosed(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	for name, body := range map[string]string{
-		"page_mismatch":     `{"project_id":"team-a","sessions":[],"pagination":{"page":2,"per_page":200,"total":0,"total_pages":1}}`,
-		"empty_middle_page": `{"project_id":"team-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":300,"total_pages":2}}`,
+		"page_mismatch":     `{"project_id":"project-a","sessions":[],"pagination":{"page":2,"per_page":200,"total":0,"total_pages":1}}`,
+		"empty_middle_page": `{"project_id":"project-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":300,"total_pages":2}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -179,12 +179,12 @@ func TestHoldingsPageMismatchOrEmptyMiddlePageFailsClosed(t *testing.T) {
 			}))
 			defer srv.Close()
 			checker := &APIHoldingsChecker{
-				ClientFor: func(teamID string) (*api.Client, error) {
+				ClientFor: func(projectID string) (*api.Client, error) {
 					cfg := &config.Config{APIURL: srv.URL, AuthURL: "https://auth.example.com", Dir: t.TempDir(), ProfileName: "default"}
-					return api.New(cfg, api.Options{Version: "test", ProjectID: teamID, Credential: newTestUserCred("https://auth.example.com", now)})
+					return api.New(cfg, api.Options{Version: "test", ProjectID: projectID, Credential: newTestUserCred("https://auth.example.com", now)})
 				},
 			}
-			if _, err := checker.Check(context.Background(), routing.Team{TeamID: "team-a"}, []string{"sess-1"}); err == nil {
+			if _, err := checker.Check(context.Background(), routing.Project{ProjectID: "project-a"}, []string{"sess-1"}); err == nil {
 				t.Fatal("expected fail-closed error, got nil")
 			}
 		})
@@ -214,15 +214,15 @@ func TestDryRunLeavesOutSessionWithRecordOverRequestLimit(t *testing.T) {
 
 func refusedOverlapState(now time.Time, refusals int) routing.State {
 	st := twoOrgState(now, false)
-	st.Teams[0].Policy.Repositories = []string{"github.com/org-a/app", "github.com/org-x/shared"}
-	st.Teams[0].Policy.UpdatedAt = now.Add(-2 * time.Hour)
-	st.Teams[1].Policy.Repositories = []string{"github.com/org-x/shared", "github.com/org-b/secret"}
-	st.Teams[1].Policy.UpdatedAt = now.Add(-time.Hour)
-	st.Teams[1].Refusals = refusals
+	st.Projects[0].Policy.Repositories = []string{"github.com/org-a/app", "github.com/org-x/shared"}
+	st.Projects[0].Policy.UpdatedAt = now.Add(-2 * time.Hour)
+	st.Projects[1].Policy.Repositories = []string{"github.com/org-x/shared", "github.com/org-b/secret"}
+	st.Projects[1].Policy.UpdatedAt = now.Add(-time.Hour)
+	st.Projects[1].Refusals = refusals
 	return st
 }
 
-func TestRefusedTeamIsPassedOverAndSuspendedTeamStillHolds(t *testing.T) {
+func TestRefusedProjectIsPassedOverAndSuspendedProjectStillHolds(t *testing.T) {
 	t.Parallel()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
 	shared := initTestGitRepo(t, "https://github.com/org-x/shared.git")
@@ -249,12 +249,12 @@ func TestRefusedTeamIsPassedOverAndSuspendedTeamStillHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := got()
-	checkSent(t, sent["team-a"], []string{"IN_APP", "IN_SHARED"}, []string{"IN_SECRET"})
-	if sent["team-b"] != "" {
-		t.Errorf("a Refused team was sent to: %q", sent["team-b"])
+	checkSent(t, sent["project-a"], []string{"IN_APP", "IN_SHARED"}, []string{"IN_SECRET"})
+	if sent["project-b"] != "" {
+		t.Errorf("a Refused project was sent to: %q", sent["project-b"])
 	}
-	if sum.SkippedSegments[SkipNotCollected] != 1 || sum.SkippedSegments[SkipTeamBlockedPrefix+string(routing.Refused)] != 0 {
-		t.Errorf("Refused team-b: want only s-secret not collected, got %+v", sum.SkippedSegments)
+	if sum.SkippedSegments[SkipNotCollected] != 1 || sum.SkippedSegments[SkipProjectBlockedPrefix+string(routing.Refused)] != 0 {
+		t.Errorf("Refused project-b: want only s-secret not collected, got %+v", sum.SkippedSegments)
 	}
 
 	srv, got = captureServer(t)
@@ -263,30 +263,30 @@ func TestRefusedTeamIsPassedOverAndSuspendedTeamStillHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent = got()
-	checkSent(t, sent["team-a"], []string{"IN_APP"}, []string{"IN_SHARED", "IN_SECRET"})
-	if sent["team-b"] != "" {
-		t.Errorf("a Suspended team was sent to: %q", sent["team-b"])
+	checkSent(t, sent["project-a"], []string{"IN_APP"}, []string{"IN_SHARED", "IN_SECRET"})
+	if sent["project-b"] != "" {
+		t.Errorf("a Suspended project was sent to: %q", sent["project-b"])
 	}
-	if sum.SkippedSegments[SkipTeamBlockedPrefix+string(routing.Suspended)] != 2 {
-		t.Errorf("Suspended team-b: want s-shared and s-secret held, got %+v", sum.SkippedSegments)
+	if sum.SkippedSegments[SkipProjectBlockedPrefix+string(routing.Suspended)] != 2 {
+		t.Errorf("Suspended project-b: want s-shared and s-secret held, got %+v", sum.SkippedSegments)
 	}
 }
 
-func TestRepositoryListedByTwoTeamsGoesToTheNewerPolicy(t *testing.T) {
+func TestRepositoryListedByTwoProjectsGoesToTheNewerPolicy(t *testing.T) {
 	t.Parallel()
 	shared := initTestGitRepo(t, "https://github.com/org-x/shared.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	for _, newer := range []int{0, 1} {
 		st := twoOrgState(now, false)
-		for i := range st.Teams {
-			st.Teams[i].Policy.Repositories = append(st.Teams[i].Policy.Repositories, "github.com/org-x/shared")
-			st.Teams[i].Policy.UpdatedAt = now.Add(-2 * time.Hour)
+		for i := range st.Projects {
+			st.Projects[i].Policy.Repositories = append(st.Projects[i].Policy.Repositories, "github.com/org-x/shared")
+			st.Projects[i].Policy.UpdatedAt = now.Add(-2 * time.Hour)
 		}
-		st.Teams[newer].Policy.UpdatedAt = now.Add(-time.Hour)
+		st.Projects[newer].Policy.UpdatedAt = now.Add(-time.Hour)
 		r := newCwdResolver(st, "https://auth.example.com", false, "", "", now)
 		target, ok, reason := r.resolve(context.Background(), shared, "", "")
-		if !ok || target.Team.TeamID != st.Teams[newer].TeamID {
-			t.Errorf("newer policy %s: routed to %q (%v, %q)", st.Teams[newer].TeamID, target.Team.TeamID, ok, reason)
+		if !ok || target.Project.ProjectID != st.Projects[newer].ProjectID {
+			t.Errorf("newer policy %s: routed to %q (%v, %q)", st.Projects[newer].ProjectID, target.Project.ProjectID, ok, reason)
 		}
 	}
 }
@@ -295,18 +295,18 @@ func TestRoutingPoliciesMatchComparesUpdatedAtNotFetchedAt(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	a := twoOrgState(now, false)
-	for i := range a.Teams {
-		a.Teams[i].Policy.UpdatedAt = now.Add(-time.Hour)
+	for i := range a.Projects {
+		a.Projects[i].Policy.UpdatedAt = now.Add(-time.Hour)
 	}
 	b := twoOrgState(now, false)
-	b.Teams = slices.Clone(a.Teams)
+	b.Projects = slices.Clone(a.Projects)
 	b.Generation++
-	b.Teams[1].Policy.FetchedAt = now.Add(time.Minute)
+	b.Projects[1].Policy.FetchedAt = now.Add(time.Minute)
 	if !routingPoliciesMatch(a, b, now) {
 		t.Error("a FetchedAt and Generation tick reads as a routing change")
 	}
-	b.Teams[1].Policy.UpdatedAt = now
+	b.Projects[1].Policy.UpdatedAt = now
 	if routingPoliciesMatch(a, b, now) {
-		t.Error("a new UpdatedAt on one team reads as no routing change")
+		t.Error("a new UpdatedAt on one project reads as no routing change")
 	}
 }

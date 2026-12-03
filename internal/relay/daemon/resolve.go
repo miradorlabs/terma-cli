@@ -28,7 +28,7 @@ func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Polic
 	var mu sync.Mutex
 	var lockedUntil time.Time
 	var lockedErr error
-	teamKey := func(c claim.Claim) (string, error) {
+	projectKey := func(c claim.Claim) (string, error) {
 		mu.Lock()
 		if time.Now().Before(lockedUntil) {
 			err := lockedErr
@@ -67,7 +67,7 @@ func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Polic
 			if p.Account != cfg.Account {
 				return relay.Policy{}, errors.New("signed in as someone else; restart the relay")
 			}
-			if stored, ok, err := config.ReadPolicy(cfg.StateDir, p.Team); err != nil || !ok || !stored.AppliesTo(cfg.OrganizationID, cfg.AuthURL) {
+			if stored, ok, err := config.ReadPolicy(cfg.StateDir, p.Project); err != nil || !ok || !stored.AppliesTo(cfg.OrganizationID, cfg.AuthURL) {
 				org = config.NoPolicy(cfg.OrganizationID, cfg.AuthURL)
 			} else {
 				org = stored
@@ -83,11 +83,11 @@ func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Polic
 		key := ""
 		if serverKey {
 			var err error
-			if key, err = teamKey(c); err != nil {
+			if key, err = projectKey(c); err != nil {
 				return relay.Policy{}, err
 			}
 		}
-		globalPrimary := org.Global() && (org.TeamID == "" || org.TeamID == c.ProjectID)
+		globalPrimary := org.Global() && (org.ProjectID == "" || org.ProjectID == c.ProjectID)
 		org = routing.EffectivePolicy(cfg.StateDir, org, c.ProjectID)
 		if cfg.ProfileName != "" && org.FetchedAt.IsZero() && config.PolicyStub() == "" {
 			return relay.Policy{}, errors.New("no validated collection policy for this project")

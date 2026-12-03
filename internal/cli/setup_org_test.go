@@ -36,11 +36,11 @@ func TestSetupAutomaticallyEnrollsAllOrganizations(t *testing.T) {
 		t.Fatalf("routing.Load = %v, found=%v", err, found)
 	}
 	var ids []string
-	for _, tm := range st.Teams {
-		ids = append(ids, tm.TeamID)
+	for _, tm := range st.Projects {
+		ids = append(ids, tm.ProjectID)
 	}
 	if !slices.Contains(ids, projectsIn(orgA().ID)[0].ID) || !slices.Contains(ids, projectsIn(orgB().ID)[0].ID) {
-		t.Fatalf("enrolled teams = %v, want both orgs' teams", ids)
+		t.Fatalf("enrolled projects = %v, want both orgs' projects", ids)
 	}
 }
 
@@ -64,8 +64,8 @@ func TestSetupOrgFlagScopesDiscovery(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("routing.Load = %v, found=%v", err, found)
 	}
-	if len(st.Teams) != 1 || st.Teams[0].OrganizationID != orgB().ID {
-		t.Fatalf("teams = %+v, want only Beta Labs", st.Teams)
+	if len(st.Projects) != 1 || st.Projects[0].OrganizationID != orgB().ID {
+		t.Fatalf("projects = %+v, want only Beta Labs", st.Projects)
 	}
 	if org, _, _ := selected(t); org != orgB().ID {
 		t.Fatalf("Beta Labs should be recorded on profile: %s", org)

@@ -367,7 +367,7 @@ func (app *App) loadProjectConfig() (*config.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg.ProjectID = cmp.Or(cfg.ProjectID, cfg.Policy.TeamID)
+	cfg.ProjectID = cmp.Or(cfg.ProjectID, cfg.Policy.ProjectID)
 	return cfg, nil
 }
 

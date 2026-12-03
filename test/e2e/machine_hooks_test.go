@@ -287,7 +287,7 @@ func codexResumedAcross(t *testing.T, b Binary, listedFirst bool) {
 	if len(leakedFieldsOf(e, "TERMA_LISTED_REPLY")) == 0 {
 		t.Errorf("the listed run's reply never reached the project; delivered: %+v", sb.Delivered("terma.assistant.message", first.ThreadID, 0))
 	}
-	if leaked := leakedFieldsOf(e, "TERMA_UNLISTED_WORK", "TERMA_UNLISTED_REPLY"); len(leaked) > 0 || sum(stats, "dropped.no_team.") == 0 {
-		t.Errorf("want the unlisted run's records dropped as no_team, none leaked (%v): %v", leaked, stats)
+	if leaked := leakedFieldsOf(e, "TERMA_UNLISTED_WORK", "TERMA_UNLISTED_REPLY"); len(leaked) > 0 || sum(stats, "dropped.no_project.") == 0 {
+		t.Errorf("want the unlisted run's records dropped as no_project, none leaked (%v): %v", leaked, stats)
 	}
 }

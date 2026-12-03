@@ -41,16 +41,16 @@ func makeRoutedCodexEnv(t *testing.T, stateDir, configDir, cwd string) (hookrun.
 	now := time.Now().UTC()
 	enrollments := map[string]string{}
 	st, err := routing.Create(stateDir, "default", acct, func(s *routing.State) error {
-		for _, spec := range []struct{ org, team, repo string }{
-			{"orgA", "teamA", "github.com/orgA/alpha"},
-			{"orgB", "teamB", "github.com/orgB/beta"},
+		for _, spec := range []struct{ org, project, repo string }{
+			{"orgA", "projectA", "github.com/orgA/alpha"},
+			{"orgB", "projectB", "github.com/orgB/beta"},
 		} {
-			enr, err := s.Select(routing.Team{
-				OrganizationID: spec.org, AuthURL: "https://api.example.com", TeamID: spec.team,
+			enr, err := s.Select(routing.Project{
+				OrganizationID: spec.org, AuthURL: "https://api.example.com", ProjectID: spec.project,
 				Policy: config.Policy{
 					Mode: config.ModeRepo, Repositories: []string{spec.repo},
 					IncludePrompts: true, IncludeToolContent: true, Revision: 1,
-					FetchedAt: now, TeamID: spec.team, OrganizationID: spec.org, AuthURL: "https://api.example.com",
+					FetchedAt: now, ProjectID: spec.project, OrganizationID: spec.org, AuthURL: "https://api.example.com",
 				},
 			})
 			if err != nil {

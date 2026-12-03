@@ -214,7 +214,7 @@ func (r *Relay) sweep() {
 					hp.awaitingPolicy = now
 				}
 				pin = append(pin, hp)
-			case !r.teams() && why == whyNoKey && now.Sub(h.awaitingPolicy) < policyHold:
+			case !r.projects() && why == whyNoKey && now.Sub(h.awaitingPolicy) < policyHold:
 				keep = append(keep, h)
 			case why == whyNoKey || why == whyWidened || why == whyNotCollected || v.final || now.Sub(h.at) >= limit:
 				if why == whyNoKey {
@@ -299,8 +299,8 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 				continue
 			}
 			pn := h.pin
-			if !r.teams() || !r.laneActive(h.p.account) {
-				if r.teams() && now.Sub(h.at) < hold {
+			if !r.projects() || !r.laneActive(h.p.account) {
+				if r.projects() && now.Sub(h.at) < hold {
 					retain(h)
 				} else {
 					if !h.awaitingPolicy.IsZero() {
@@ -314,7 +314,7 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 			if rcs[rk] == nil {
 				rcs[rk] = r.opts.Router.Recheck(rk[0], rk[1])
 			}
-			res, waits := rcs[rk].TeamWaits()
+			res, waits := rcs[rk].ProjectWaits()
 			if !waits {
 				res = rcs[rk].Entry(pn.q)
 			}
@@ -326,7 +326,7 @@ func (r *Relay) sweepPinned(keys []string, now time.Time, lost *int) {
 				tk := [3]string{pn.q.Enrollment, pn.c.Tool, h.p.account}
 				tr, cached := ready[tk]
 				if !cached {
-					tr.pol, tr.ok = r.teamReady(tk[0], tk[1], tk[2], true)
+					tr.pol, tr.ok = r.projectReady(tk[0], tk[1], tk[2], true)
 					ready[tk] = tr
 				}
 				if tr.ok {

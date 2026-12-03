@@ -23,24 +23,24 @@ const (
 )
 
 var (
-	errNoTeam           = errors.New("project is no longer selected")
+	errNoProject        = errors.New("project is no longer selected")
 	errOtherEnvironment = errors.New("project was selected in another environment")
 	errWrongAccount     = errors.New("project belongs to another account")
 )
 
-type TeamsDeps struct {
+type ProjectsDeps struct {
 	AgentName    func(tool string) string
 	RelayTargets func(selected []string) []string
 	Endpoint     func(cfg *config.Config, projectID string) string
-	User         func(cfg *config.Config, team routing.Team, endpoint string) string
+	User         func(cfg *config.Config, project routing.Project, endpoint string) string
 	Now          func() time.Time
 	Active       func() string
 	Profile      func(name string) (*config.Config, error)
 }
 
-type Teams struct {
+type Projects struct {
 	cfg  *config.Config
-	deps TeamsDeps
+	deps ProjectsDeps
 
 	mu       sync.Mutex
 	active   string
@@ -62,25 +62,25 @@ type cachedUser struct {
 	at time.Time
 }
 
-func NewTeams(cfg *config.Config, deps TeamsDeps) *Teams {
+func NewProjects(cfg *config.Config, deps ProjectsDeps) *Projects {
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
-	return &Teams{
+	return &Projects{
 		cfg: cfg, deps: deps,
 		profiles: map[string]*profileRoute{}, owners: map[string]string{}, ttl: stateTTL,
 		users: map[string]cachedUser{},
 	}
 }
 
-var _ relay.Router = (*Teams)(nil)
+var _ relay.Router = (*Projects)(nil)
 
-func (t *Teams) UnknownToPersonal() bool {
+func (t *Projects) UnknownToPersonal() bool {
 	pr := t.route("", false)
 	return pr.ok && routing.UnknownToPersonal(pr.st, t.deps.Now())
 }
 
-func (t *Teams) Route(rec relay.Record) relay.Routed {
+func (t *Projects) Route(rec relay.Record) relay.Routed {
 	profile := ""
 	if rec.Placed {
 		profile = rec.Placement.Profile
@@ -94,34 +94,34 @@ func (t *Teams) Route(rec relay.Record) relay.Routed {
 	}
 	loc := location(rec)
 	d := pr.router.Route(loc, t.deps.Now())
-	queuedFor := func(tm routing.Team) relay.Queued {
+	queuedFor := func(tm routing.Project) relay.Queued {
 		return relay.Queued{
-			Profile: pr.st.Profile, Enrollment: tm.EnrollmentID, Project: tm.TeamID, Account: pr.st.Account,
+			Profile: pr.st.Profile, Enrollment: tm.EnrollmentID, Project: tm.ProjectID, Account: pr.st.Account,
 			Kind: string(loc.Kind), Repository: loc.Repository, Narrow: loc.Narrow,
 			Session: rec.Session, At: rec.At, EndAt: rec.EndAt,
 		}
 	}
 	switch d.Outcome {
 	case routing.Send:
-		tm, ok := pr.st.Team(d.EnrollmentID)
+		tm, ok := pr.st.Project(d.EnrollmentID)
 		if !ok {
-			return relay.Routed{Outcome: relay.Drop, Why: relay.WhyNoTeam}
+			return relay.Routed{Outcome: relay.Drop, Why: relay.WhyNoProject}
 		}
 		return relay.Routed{Outcome: relay.Send, Queued: queuedFor(tm)}
 	case routing.Hold:
 		why, blocker := held(d)
 		res := relay.Routed{Outcome: relay.Hold, Why: why, Blocker: blocker}
 		if d.EnrollmentID != "" {
-			if tm, ok := pr.st.Team(d.EnrollmentID); ok {
+			if tm, ok := pr.st.Project(d.EnrollmentID); ok {
 				res.Queued = queuedFor(tm)
 			}
 		}
 		return res
 	}
-	return relay.Routed{Outcome: relay.Drop, Why: relay.WhyNoTeam}
+	return relay.Routed{Outcome: relay.Drop, Why: relay.WhyNoProject}
 }
 
-func (t *Teams) Recheck(enrollment, account string) relay.Rechecker {
+func (t *Projects) Recheck(enrollment, account string) relay.Rechecker {
 	pr, found, waits := t.owner(enrollment, account, true)
 	return &recheck{
 		enrollment: enrollment, st: pr.st, router: pr.router,
@@ -151,11 +151,11 @@ func (p *recheck) Generation() int64 {
 	return p.st.Generation
 }
 
-func (p *recheck) TeamWaits() (relay.Rechecked, bool) {
+func (p *recheck) ProjectWaits() (relay.Rechecked, bool) {
 	if !p.ok {
 		return relay.Rechecked{Verdict: relay.Wait, Why: relay.WhyNoState}, true
 	}
-	tm, ok := p.st.Team(p.enrollment)
+	tm, ok := p.st.Project(p.enrollment)
 	if !ok {
 		return relay.Rechecked{}, false
 	}
@@ -163,7 +163,7 @@ func (p *recheck) TeamWaits() (relay.Rechecked, bool) {
 	case routing.Active, routing.Refused:
 		return relay.Rechecked{}, false
 	}
-	return relay.Rechecked{Verdict: relay.Wait, Why: relay.WhyBlocked, Blocker: "team:" + p.enrollment}, true
+	return relay.Rechecked{Verdict: relay.Wait, Why: relay.WhyBlocked, Blocker: "project:" + p.enrollment}, true
 }
 
 func (p *recheck) Entry(q relay.Queued) relay.Rechecked {
@@ -186,24 +186,24 @@ func (p *recheck) Entry(q relay.Queued) relay.Rechecked {
 	case !p.st.Selected(q.Enrollment):
 		return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyDeselected}
 	case d.EnrollmentID == q.Enrollment && d.Reason == routing.ReasonBlocked:
-		return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyBlocked, Blocker: "team:" + q.Enrollment}
+		return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyBlocked, Blocker: "project:" + q.Enrollment}
 	}
-	return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyNoTeam}
+	return relay.Rechecked{Verdict: relay.Discard, Why: relay.WhyNoProject}
 }
 
-func (t *Teams) Selected(enrollment, account string) bool {
+func (t *Projects) Selected(enrollment, account string) bool {
 	_, found, waits := t.owner(enrollment, account, true)
 	return found || waits
 }
 
-func (t *Teams) Resolve(enrollment, tool, account string) (relay.Policy, error) {
+func (t *Projects) Resolve(enrollment, tool, account string) (relay.Policy, error) {
 	pr, found, _ := t.owner(enrollment, account, true)
 	if !found {
-		return relay.Policy{}, errNoTeam
+		return relay.Policy{}, errNoProject
 	}
-	tm, ok := pr.st.Team(enrollment)
+	tm, ok := pr.st.Project(enrollment)
 	if !ok {
-		return relay.Policy{}, errNoTeam
+		return relay.Policy{}, errNoProject
 	}
 	cfg := pr.cfg
 	if tm.AuthURL != cfg.AuthURL {
@@ -215,14 +215,14 @@ func (t *Teams) Resolve(enrollment, tool, account string) (relay.Policy, error) 
 	endpoint := cfg.OTLPURL
 	if t.deps.Endpoint != nil {
 		live := *cfg
-		endpoint = t.deps.Endpoint(&live, tm.TeamID)
+		endpoint = t.deps.Endpoint(&live, tm.ProjectID)
 	}
 	pol := relay.Policy{Endpoint: endpoint, Account: pr.st.Account, RequireClaim: !tm.Personal || !tm.Policy.Global()}
 	if cfg.ServerKeySignIn {
-		if pr.st.Account != sendas.NoPersonLane || tm.TeamID != cfg.Team || cfg.AuthURL != cfg.ServerKeyAuthURL {
+		if pr.st.Account != sendas.NoPersonLane || tm.ProjectID != cfg.Project || cfg.AuthURL != cfg.ServerKeyAuthURL {
 			return relay.Policy{}, errWrongAccount
 		}
-		key, err := t.serverKey(cfg.Dir, tm.TeamID)
+		key, err := t.serverKey(cfg.Dir, tm.ProjectID)
 		if err != nil {
 			return relay.Policy{}, err
 		}
@@ -272,7 +272,7 @@ func profileHarnesses(dir string, cfg *config.Config) ([]string, error) {
 	return cfg.Harnesses, nil
 }
 
-func (t *Teams) serverKey(dir, teamID string) (string, error) {
+func (t *Projects) serverKey(dir, projectID string) (string, error) {
 	t.keyMu.Lock()
 	if t.deps.Now().Before(t.lockedUntil) {
 		err := t.lockedErr
@@ -280,7 +280,7 @@ func (t *Teams) serverKey(dir, teamID string) (string, error) {
 		return "", err
 	}
 	t.keyMu.Unlock()
-	key, err := keystore.Get(dir, teamID)
+	key, err := keystore.Get(dir, projectID)
 	if err != nil && secret.IsUnavailable(err) {
 		t.keyMu.Lock()
 		t.lockedUntil, t.lockedErr = t.deps.Now().Add(keychainRetry), err
@@ -289,7 +289,7 @@ func (t *Teams) serverKey(dir, teamID string) (string, error) {
 	return key, err
 }
 
-func (t *Teams) user(cfg *config.Config, account string, tm routing.Team, endpoint string) string {
+func (t *Projects) user(cfg *config.Config, account string, tm routing.Project, endpoint string) string {
 	if t.deps.User == nil {
 		return ""
 	}
@@ -308,7 +308,7 @@ func (t *Teams) user(cfg *config.Config, account string, tm routing.Team, endpoi
 func held(d routing.Decision) (relay.Why, string) {
 	switch d.Reason {
 	case routing.ReasonBlocked:
-		return relay.WhyBlocked, "team:" + d.EnrollmentID
+		return relay.WhyBlocked, "project:" + d.EnrollmentID
 	}
 	return relay.WhyUnknown, ""
 }

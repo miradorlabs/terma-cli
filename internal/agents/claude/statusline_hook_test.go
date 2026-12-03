@@ -24,7 +24,7 @@ func statusEnv(t *testing.T, stdin string) (hookrun.Env, *bytes.Buffer, *spool.S
 	cwd := newRepo(t)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	var out bytes.Buffer
-	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: hookruntest.Admitting(cwd), Team: hookruntest.Team, Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: os.Stderr, Spool: sp, Version: "test"}, &out, sp
+	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: hookruntest.Admitting(cwd), Project: hookruntest.ProjectID, Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: os.Stderr, Spool: sp, Version: "test"}, &out, sp
 }
 
 func TestStatusLinePassesBytesThroughUnchanged(t *testing.T) {
@@ -189,7 +189,7 @@ func TestStatusLineStampsProjectFromRepository(t *testing.T) {
 		return strings.Replace(quotaPayload, `"cwd":""`, `"cwd":`+string(mustJSON(dir)), 1)
 	}
 	env, _, sp := statusEnv(t, in(cwd))
-	env.Team, env.Policy = "proj_sl", hookruntest.Admitting(root)
+	env.Project, env.Policy = "proj_sl", hookruntest.Admitting(root)
 	statusLine(context.Background(), env, statusLineOptions{CaptureOnly: true})
 	evs := hookruntest.Spooled(t, sp)
 	if len(evs) != 1 || evs[0].Attrs[hookrun.AttrProjectID] != "proj_sl" {
@@ -413,7 +413,7 @@ func TestClaudeQuotaOrganizationSwitchEmitsNewObservation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	login("org-team")
+	login("org-project")
 	var p statusLinePayload
 	if err := json.Unmarshal([]byte(quotaPayload), &p); err != nil {
 		t.Fatal(err)
@@ -431,7 +431,7 @@ func TestClaudeQuotaOrganizationSwitchEmitsNewObservation(t *testing.T) {
 		t.Fatal("organization switch not captured")
 	}
 	evs := hookruntest.Spooled(t, sp)
-	if len(evs) != 2 || evs[0].Attrs[semconv.TermaAccountOrganizationIDKey] != "org-team" || evs[1].Attrs[semconv.TermaAccountOrganizationIDKey] != "org-personal" ||
+	if len(evs) != 2 || evs[0].Attrs[semconv.TermaAccountOrganizationIDKey] != "org-project" || evs[1].Attrs[semconv.TermaAccountOrganizationIDKey] != "org-personal" ||
 		evs[1].Attrs[semconv.TermaAccountIDKey] != "account-1" {
 		t.Fatalf("organization switch observations: %+v", evs)
 	}

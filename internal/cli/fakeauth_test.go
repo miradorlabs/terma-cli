@@ -39,8 +39,8 @@ type fakeAuth struct {
 	orgGone             string
 	orgGonePolicyOnly   string
 	projects            map[string][]project
-	goneTeams           map[string]bool
-	forbiddenTeams      map[string]bool
+	goneProjects        map[string]bool
+	forbiddenProjects   map[string]bool
 	slow                func(*http.Request)
 	serverKeys          map[string]string
 	keyPolicies         atomic.Int32
@@ -168,36 +168,36 @@ func (f *fakeAuth) serve(w http.ResponseWriter, r *http.Request) {
 		if f.onPolicy != nil && f.onPolicy(w, r) {
 			return
 		}
-		team := r.URL.Query().Get("project_id")
-		if team == "" {
+		projectID := r.URL.Query().Get("project_id")
+		if projectID == "" {
 			http.Error(w, "missing project_id", http.StatusBadRequest)
 			return
 		}
-		if f.goneTeams[team] {
+		if f.goneProjects[projectID] {
 			w.WriteHeader(http.StatusForbidden)
-			fmt.Fprint(w, `{"error":{"code":"PERMISSION_DENIED","reason":"PROJECT_NOT_FOUND","message":"team not found"}}`)
+			fmt.Fprint(w, `{"error":{"code":"PERMISSION_DENIED","reason":"PROJECT_NOT_FOUND","message":"project not found"}}`)
 			return
 		}
-		if f.forbiddenTeams[team] {
+		if f.forbiddenProjects[projectID] {
 			w.WriteHeader(http.StatusForbidden)
 			fmt.Fprint(w, `{"error":{"code":"PERMISSION_DENIED","message":"forbidden"}}`)
 			return
 		}
-		if f.orgGone != "" && slices.ContainsFunc(projectsOf(f.orgGone), func(p project) bool { return p.ID == team }) {
+		if f.orgGone != "" && slices.ContainsFunc(projectsOf(f.orgGone), func(p project) bool { return p.ID == projectID }) {
 			orgNotAccessible(w)
 			return
 		}
-		if f.orgGonePolicyOnly != "" && slices.ContainsFunc(projectsOf(f.orgGonePolicyOnly), func(p project) bool { return p.ID == team }) {
+		if f.orgGonePolicyOnly != "" && slices.ContainsFunc(projectsOf(f.orgGonePolicyOnly), func(p project) bool { return p.ID == projectID }) {
 			orgNotAccessible(w)
 			return
 		}
 		if f.scopedPolicies && !slices.ContainsFunc(orgs, func(o organization) bool {
-			return slices.ContainsFunc(projectsOf(o.ID), func(p project) bool { return p.ID == team })
+			return slices.ContainsFunc(projectsOf(o.ID), func(p project) bool { return p.ID == projectID })
 		}) {
 			unavailable(w)
 			return
 		}
-		if body, ok := f.policyBodies[team]; ok {
+		if body, ok := f.policyBodies[projectID]; ok {
 			fmt.Fprint(w, body)
 		} else if f.policyBody != "" {
 			fmt.Fprint(w, f.policyBody)

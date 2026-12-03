@@ -19,7 +19,7 @@ func (r *Router) Recheck(d Destination, now time.Time) (Verdict, Decision) {
 	if d.EnrollmentID == "" {
 		return Discard, Decision{Outcome: Drop}
 	}
-	t := r.s.team(d.EnrollmentID)
+	t := r.s.project(d.EnrollmentID)
 	if t == nil {
 		return Discard, Decision{Outcome: Drop}
 	}
@@ -29,7 +29,7 @@ func (r *Router) Recheck(d Destination, now time.Time) (Verdict, Decision) {
 	}
 	got := r.Route(d.Location, now)
 	if got.Outcome == Hold && got.Reason == ReasonUnknown && !d.Location.Narrow &&
-		r.s.unknownToPersonalEligible() && r.s.Teams[0].EnrollmentID == d.EnrollmentID {
+		r.s.unknownToPersonalEligible() && r.s.Projects[0].EnrollmentID == d.EnrollmentID {
 		got = Decision{Outcome: Hold, EnrollmentID: d.EnrollmentID, Reason: ReasonBlocked, Blocked: st}
 	}
 	switch {

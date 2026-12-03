@@ -1,6 +1,6 @@
 #!/bin/sh
 # Times the prepare-commit-msg script a claimed agent session installs into a repository's
-# own hooks directory, end to end (sh + terma), in a scratch repository the team policy
+# own hooks directory, end to end (sh + terma), in a scratch repository the project policy
 # lists and in a linked worktree of it (which shares the one install in the common git
 # directory), and fails when either median exceeds the budget. The first execution of a
 # freshly written script pays a one-time OS cost (macOS's exec policy check) that no
@@ -30,9 +30,9 @@ git -C "$repo" worktree add -q "$tmp/wt"
 # repository, from the same code.
 export TERMA_POLICY_STUB='{"mode":"repo","repositories":["github.com/acme/repo"],"git_hooks":true}'
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-printf '{"active_profile":"default","profiles":{"default":{"team":"proj_bench","server_key_sign_in":true}}}' > "$TERMA_CONFIG_DIR/config.json"
+printf '{"active_profile":"default","profiles":{"default":{"project":"proj_bench","server_key_sign_in":true}}}' > "$TERMA_CONFIG_DIR/config.json"
 mkdir -p "$TERMA_STATE_DIR/policies"
-printf '{"mode":"repo","repositories":["github.com/acme/repo"],"git_hooks":true,"include_prompts":true,"include_tool_content":true,"revision":1,"updated_at":"%s","team_id":"proj_bench","fetched_at":"%s"}' "$now" "$now" > "$TERMA_STATE_DIR/policies/proj_bench.json"
+printf '{"mode":"repo","repositories":["github.com/acme/repo"],"git_hooks":true,"include_prompts":true,"include_tool_content":true,"revision":1,"updated_at":"%s","project_id":"proj_bench","fetched_at":"%s"}' "$now" "$now" > "$TERMA_STATE_DIR/policies/proj_bench.json"
 (cd "$ROOT" && go run ./scripts/benchhooks -routed "$BIN" "$repo")
 # One install in the common git directory serves the checkout and its worktree.
 hook="$repo/.git/hooks/prepare-commit-msg"

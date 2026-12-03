@@ -38,7 +38,7 @@ func listing(entries ...string) config.Policy {
 }
 
 func fetched(p config.Policy) config.Policy {
-	p.TeamID, p.FetchedAt = "t1", time.Now()
+	p.ProjectID, p.FetchedAt = "t1", time.Now()
 	return p
 }
 
@@ -78,7 +78,7 @@ func TestAdmissionByOrigin(t *testing.T) {
 		{"mirador-platform", "/srv/git/miradorlabs/mirador-platform.git", false},
 	} {
 		root := namedRepo(t, tc.folder, tc.remote)
-		_, err := Env{StateDir: stateDir, Cwd: root, Policy: pol, Team: "t1"}.Repo(t.Context())
+		_, err := Env{StateDir: stateDir, Cwd: root, Policy: pol, Project: "t1"}.Repo(t.Context())
 		if got := err == nil; got != tc.want {
 			t.Errorf("%s (%s): admitted %v, err %v", tc.folder, tc.remote, got, err)
 		}
@@ -93,7 +93,7 @@ func TestAdmissionOutsideGit(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (Env{StateDir: stateDir, Cwd: dir, Policy: listing("github.com/miradorlabs/mirador-platform"), Team: "t1"}).Repo(t.Context()); err == nil {
+	if _, err := (Env{StateDir: stateDir, Cwd: dir, Policy: listing("github.com/miradorlabs/mirador-platform"), Project: "t1"}).Repo(t.Context()); err == nil {
 		t.Fatal("a folder outside git was admitted")
 	}
 }
@@ -104,7 +104,7 @@ func TestAHookOutsideTheListOnlyMarksTheSession(t *testing.T) {
 	root := namedRepo(t, "personal", "git@github.com:me/personal.git")
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := func(stdin string, args ...string) Env {
-		return Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Team: "t1", Policy: fetched(listing("github.com/acme/work"))}
+		return Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Project: "t1", Policy: fetched(listing("github.com/acme/work"))}
 	}
 	ctx := t.Context()
 	if err := startSession(ctx, env(`{"session_id":"s1","cwd":"`+hookruntest.InJSON(root)+`"}`)); err != nil {
@@ -166,7 +166,7 @@ func TestASubdirectorySessionIsItsCheckouts(t *testing.T) {
 			t.Fatal(err)
 		}
 		sid := []string{"from-subdir", "from-worktree"}[i]
-		env := Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Team: "t1", Account: hookruntest.Account, Policy: listing("github.com/miradorlabs/mirador-platform"),
+		env := Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Project: "t1", Account: hookruntest.Account, Policy: listing("github.com/miradorlabs/mirador-platform"),
 			Stdin: strings.NewReader(`{"session_id":"` + sid + `","cwd":"` + hookruntest.InJSON(cwd) + `"}`)}
 		if err := startSession(ctx, env); err != nil {
 			t.Fatal(err)
@@ -186,10 +186,10 @@ func TestATurnInAnUnlistedRepositoryMarksTheClaim(t *testing.T) {
 	pol := listing("github.com/acme/work")
 	ctx := t.Context()
 	at := time.Now()
-	if !ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at, Cwd: work, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: work}, "codex") {
+	if !ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at, Cwd: work, Project: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: work}, "codex") {
 		t.Fatal("the admitted turn was not claimed")
 	}
-	if ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at.Add(time.Minute), Cwd: personal, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: personal}, "codex") {
+	if ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at.Add(time.Minute), Cwd: personal, Project: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: personal}, "codex") {
 		t.Fatal("the unlisted turn claimed")
 	}
 	c, ok := claim.Read(stateDir, "thread", at.Add(time.Minute))
@@ -209,11 +209,11 @@ func TestAMarkedSessionIsClaimedInAListedRepository(t *testing.T) {
 	pol := fetched(listing("github.com/acme/work"))
 	ctx := t.Context()
 	at := time.Now()
-	if ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at, Cwd: personal, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: personal}, "codex") {
+	if ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at, Cwd: personal, Project: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: personal}, "codex") {
 		t.Fatal("the unlisted turn reported a claim")
 	}
 	markOf(t, stateDir, "thread")
-	if !ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at.Add(time.Minute), Cwd: work, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: work}, "codex") {
+	if !ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at.Add(time.Minute), Cwd: work, Project: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: work}, "codex") {
 		t.Fatal("the listed turn was not claimed")
 	}
 	c, ok := claim.Read(stateDir, "thread", at.Add(time.Minute))
@@ -230,7 +230,7 @@ func TestWhereAHookMarks(t *testing.T) {
 	ctx := t.Context()
 	listed := fetched(listing("github.com/acme/work"))
 	mark := func(dir, sid, agent string, pol config.Policy) {
-		ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: time.Now(), Cwd: dir, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: sid, AgentID: agent, Cwd: dir}, "claude-code")
+		ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: time.Now(), Cwd: dir, Project: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: sid, AgentID: agent, Cwd: dir}, "claude-code")
 	}
 	mark(outside, "outside", "", listed)
 	markOf(t, stateDir, "outside")
@@ -264,7 +264,7 @@ func BenchmarkClaimFromPayloadUnlisted(b *testing.B) {
 	if err := os.WriteFile(tok, []byte("local"), 0o600); err != nil {
 		b.Fatal(err)
 	}
-	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Team: "t1", Account: hookruntest.Account, Policy: fetched(listing("github.com/acme/work"))}
+	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Project: "t1", Account: hookruntest.Account, Policy: fetched(listing("github.com/acme/work"))}
 	s := PayloadSession{ID: "bench", Cwd: root}
 	ClaimFromPayload(b.Context(), env, s, "claude-code")
 	for b.Loop() {

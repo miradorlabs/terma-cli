@@ -183,7 +183,7 @@ jobs:
       # TestRelay* is the local relay: the same harnesses exporting globally through
       # `terma relay run`, and nothing but the claimed session reaching the receiver.
       # TestMachineHooks* is where setup's machine-wide hooks record: beside a
-      # repository's own, in the repositories the team admits. TestDesktopGrant is Terma
+      # repository's own, in the repositories the project admits. TestDesktopGrant is Terma
       # Desktop signing the CLI in over its stdin.
       E2E_TESTS: '^(TestClaudeTelemetry|TestCodexTelemetry|TestClaudeStopFailureDelivery|TestRelay.*|TestMachineHooks.*|TestPi.*|TestOmp.*|TestOpenCode.*|TestGrok.*|TestGemini.*|TestDsh.*|TestHermes.*|TestCopilot.*|TestDesktopGrant)$'
       TERMA_ENV: dev

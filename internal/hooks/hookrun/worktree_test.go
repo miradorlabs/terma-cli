@@ -37,7 +37,7 @@ func TestWorktreeEventsReportTheMainRepositoryAndProject(t *testing.T) {
 	pol := hookruntest.Admitting(main)
 	run := func(cwd, payload string, hook func(context.Context, Env) error) {
 		t.Helper()
-		if err := hook(ctx, Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: pol, Stdin: strings.NewReader(payload), Spool: sp, Version: "test", Team: "proj-main"}); err != nil {
+		if err := hook(ctx, Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: pol, Stdin: strings.NewReader(payload), Spool: sp, Version: "test", Project: "proj-main"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -78,7 +78,7 @@ func TestTheWorkingTreeIsSymlinkResolved(t *testing.T) {
 	}
 	want, _ := filepath.EvalSymlinks(repo)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
-	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: link, Policy: hookruntest.Admitting(repo), Spool: sp, Version: "test", Team: "proj",
+	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: link, Policy: hookruntest.Admitting(repo), Spool: sp, Version: "test", Project: "proj",
 		Stdin: strings.NewReader(`{"session_id":"sess-link","cwd":"` + hookruntest.InJSON(link) + `","hook_event_name":"SessionStart"}`)}
 	if err := startSession(context.Background(), env); err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestAWorktreeCommitIsStampedForASessionInTheMainCheckout(t *testing.T) {
 	}
 	pol := hookruntest.Admitting(main)
 	env := func(cwd, stdin string, args ...string) Env {
-		return Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: pol, Args: args, Stdin: strings.NewReader(stdin), Version: "test", Team: "proj-main", Account: hookruntest.Account}
+		return Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: pol, Args: args, Stdin: strings.NewReader(stdin), Version: "test", Project: "proj-main", Account: hookruntest.Account}
 	}
 	if err := startSession(ctx, env(main, `{"session_id":"sess-main","cwd":"`+hookruntest.InJSON(main)+`","hook_event_name":"SessionStart","source":"startup"}`)); err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestAFileNamedThroughASymlinkIsTheSessionsOwn(t *testing.T) {
 	}
 	resolvedRoot, _ := filepath.EvalSymlinks(repo)
 	sp, _ := hookruntest.OpenSpool(t.TempDir())
-	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: resolvedRoot, Policy: hookruntest.Admitting(repo), Spool: sp, Version: "test", Team: "proj"}
+	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: resolvedRoot, Policy: hookruntest.Admitting(repo), Spool: sp, Version: "test", Project: "proj"}
 	r, err := env.Repo(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestAMirroredWorktreeManifestExpires(t *testing.T) {
 	pol := hookruntest.Admitting(main)
 	now := time.Now()
 	env := func(at time.Time, cwd, stdin string, args ...string) Env {
-		return Env{StateDir: stateDir, Now: at, Cwd: cwd, Policy: pol, Args: args, Stdin: strings.NewReader(stdin), Version: "test", Team: "proj-main"}
+		return Env{StateDir: stateDir, Now: at, Cwd: cwd, Policy: pol, Args: args, Stdin: strings.NewReader(stdin), Version: "test", Project: "proj-main"}
 	}
 	edit := func(at time.Time, sess, rel string) {
 		t.Helper()
@@ -233,7 +233,7 @@ func TestAnExpiredMirroredManifestStampsNothing(t *testing.T) {
 	now := time.Now()
 	old := now.Add(-ManifestRetention - time.Hour)
 	env := func(at time.Time, cwd, stdin string, args ...string) Env {
-		return Env{StateDir: stateDir, Now: at, Cwd: cwd, Policy: pol, Args: args, Stdin: strings.NewReader(stdin), Version: "test", Team: "proj-main"}
+		return Env{StateDir: stateDir, Now: at, Cwd: cwd, Policy: pol, Args: args, Stdin: strings.NewReader(stdin), Version: "test", Project: "proj-main"}
 	}
 	hookruntest.WriteFile(t, wt, "src/w.go", "package src\n")
 	in := `{"session_id":"sess-old","cwd":"` + hookruntest.InJSON(main) + `"`
@@ -273,7 +273,7 @@ func TestAPredictionIsNotMirroredIntoAWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := func(cwd string, args ...string) Env {
-		return Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: hookruntest.Admitting(main), Args: args, Version: "test", Team: "proj-main"}
+		return Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: hookruntest.Admitting(main), Args: args, Version: "test", Project: "proj-main"}
 	}
 	r, err := env(main).resolve(ctx)
 	if err != nil {

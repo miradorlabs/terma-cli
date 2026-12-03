@@ -19,21 +19,21 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-func (r *Relay) teamSender(rt teamRoute) *sender {
+func (r *Relay) projectSender(rt projectRoute) *sender {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if s := r.teamSenders[rt]; s != nil {
+	if s := r.projectSenders[rt]; s != nil {
 		return s
 	}
-	s := &sender{r: r, team: &rt, dir: r.outbox.teamDir(rt), name: rt.String(), queue: map[Signal][]entry{}, wake: make(chan struct{}, 1), stateChange: make(chan struct{}, 1)}
-	r.teamSenders[rt] = s
+	s := &sender{r: r, project: &rt, dir: r.outbox.projectDir(rt), name: rt.String(), queue: map[Signal][]entry{}, wake: make(chan struct{}, 1), stateChange: make(chan struct{}, 1)}
+	r.projectSenders[rt] = s
 	r.wg.Add(1)
 	go s.loop()
 	return s
 }
-func (r *Relay) enqueueTeam(q Queued, tool string, p *part) {
+func (r *Relay) enqueueProject(q Queued, tool string, p *part) {
 	q.Account = cmp.Or(q.Account, p.account)
-	rt := teamRoute{q.Account, q.Enrollment, cmp.Or(tool, noTool)}
+	rt := projectRoute{q.Account, q.Enrollment, cmp.Or(tool, noTool)}
 	body, err := proto.Marshal(p.msg)
 	if err != nil {
 		r.stats.dropped(p.signal, "encode_failed", p.records)
@@ -41,12 +41,12 @@ func (r *Relay) enqueueTeam(q Queued, tool string, p *part) {
 	}
 	e := newEntry(nonZeroTime(p.arrived, r.opts.Now()), p.signal, p.records)
 	e.q = q
-	if err := r.outbox.putTeam(rt, q, e, body); err != nil {
+	if err := r.outbox.putProject(rt, q, e, body); err != nil {
 		r.stats.dropped(p.signal, "outbox_write_failed", p.records)
 		r.warnf("outbox %s: %v; dropped %d %s", rt, err, p.records, p.signal)
 		return
 	}
-	s := r.teamSender(rt)
+	s := r.projectSender(rt)
 	s.push(e)
 	s.mu.Lock()
 	blocked := s.blocked
@@ -58,7 +58,7 @@ func (r *Relay) enqueueTeam(q Queued, tool string, p *part) {
 }
 func (s *sender) readFile(e entry) ([]byte, error) {
 	data, err := os.ReadFile(filepath.Join(s.dir, e.name))
-	if err != nil || s.team == nil {
+	if err != nil || s.project == nil {
 		return data, err
 	}
 	if _, body, ok := bytes.Cut(data, []byte("\n")); ok {
@@ -105,8 +105,8 @@ func (s *sender) checkEntry(rc Rechecker, e entry) Verdict {
 	}
 	return v.Verdict
 }
-func (s *sender) checkTeamWaits(rc Rechecker) (discarded, waited bool) {
-	tw, waits := rc.TeamWaits()
+func (s *sender) checkProjectWaits(rc Rechecker) (discarded, waited bool) {
+	tw, waits := rc.ProjectWaits()
 	if waits && tw.Verdict == Discard {
 		s.dropMatching(func(entry) bool { return true }, tw.Why.reason(), tw.Blocker)
 		return true, false
@@ -136,7 +136,7 @@ func (s *sender) nextAfter(after map[Signal]string, only Signal) (best entry, fo
 	return best, found
 }
 func (s *sender) resolveUnread(e *entry) (ready, wait bool) {
-	switch q, err := readTeamHeader(filepath.Join(s.dir, e.name), s.team.account); {
+	switch q, err := readProjectHeader(filepath.Join(s.dir, e.name), s.project.account); {
 	case errors.Is(err, os.ErrNotExist):
 		s.forget([]entry{*e})
 	case errors.Is(err, errCorruptHeader):
@@ -156,7 +156,7 @@ func (s *sender) resolveUnread(e *entry) (ready, wait bool) {
 	return false, false
 }
 func (s *sender) nextBatch(limit int) ([]entry, time.Duration) {
-	if s.team == nil {
+	if s.project == nil {
 		return s.next(limit), idleWait
 	}
 	if _, has := s.nextAfter(nil, ""); !has {
@@ -165,13 +165,13 @@ func (s *sender) nextBatch(limit int) ([]entry, time.Duration) {
 		s.scanWait = false
 		return nil, idleWait
 	}
-	if !s.r.teams() || !s.r.laneActive(s.team.account) {
+	if !s.r.projects() || !s.r.laneActive(s.project.account) {
 		s.setKeyless(true)
 		return nil, keylessRetry
 	}
-	rc := s.r.opts.Router.Recheck(s.team.enrollment, s.team.account)
+	rc := s.r.opts.Router.Recheck(s.project.enrollment, s.project.account)
 	s.stateID, s.gen = rc.StateID(), rc.Generation()
-	if discarded, waited := s.checkTeamWaits(rc); discarded || waited {
+	if discarded, waited := s.checkProjectWaits(rc); discarded || waited {
 		s.setKeyless(waited)
 		if waited {
 			return nil, keylessRetry
@@ -237,22 +237,22 @@ func (s *sender) nextBatch(limit int) ([]entry, time.Duration) {
 	return entries, idleWait
 }
 func (s *sender) resolveBatchPolicy(c claim.Claim) (Policy, bool) {
-	if s.team == nil {
+	if s.project == nil {
 		pol, ok := s.r.resolve(c, s.route.account)
 		return pol, ok && s.r.mayLeave(s.route, pol.Key != "")
 	}
-	return s.r.teamReady(s.team.enrollment, s.team.toolLabel(), s.team.account, true)
+	return s.r.projectReady(s.project.enrollment, s.project.toolLabel(), s.project.account, true)
 }
 func (s *sender) postBatch(ctx context.Context, pol Policy, batch []entry, body []byte) (outcome, time.Duration, string, int64) {
-	if s.team == nil {
+	if s.project == nil {
 		return s.send(ctx, pol, batch[0], body, nil)
 	}
 	return s.send(ctx, pol, batch[0], body, func() (outcome, time.Duration, string) {
-		if !s.r.laneActive(s.team.account) || !s.r.mayLeaveAccount(s.team.account, pol.Key != "") {
+		if !s.r.laneActive(s.project.account) || !s.r.mayLeaveAccount(s.project.account, pol.Key != "") {
 			return keyless, keylessRetry, "lane changed before send"
 		}
-		rc := s.r.opts.Router.Recheck(s.team.enrollment, s.team.account)
-		if discarded, waited := s.checkTeamWaits(rc); discarded {
+		rc := s.r.opts.Router.Recheck(s.project.enrollment, s.project.account)
+		if discarded, waited := s.checkProjectWaits(rc); discarded {
 			return aborted, 0, ""
 		} else if waited {
 			return keyless, keylessRetry, "project waiting before send"
@@ -265,7 +265,7 @@ func (s *sender) postBatch(ctx context.Context, pol Policy, batch []entry, body 
 		}
 		if genChanged := rc.Generation() != s.gen || rc.StateID() != s.stateID; discarded || genChanged {
 			if genChanged {
-				s.r.invalidateTeamPolicy(s.team.enrollment)
+				s.r.invalidateProjectPolicy(s.project.enrollment)
 			}
 			return aborted, 0, ""
 		}
@@ -277,9 +277,9 @@ func (s *sender) postBatch(ctx context.Context, pol Policy, batch []entry, body 
 }
 
 func (r *Relay) dropDeselected() {
-	if active := r.account(); r.teams() && active != "" && active != sendas.AccountUnreadable {
-		for _, s := range r.allTeamSenders() {
-			if s.team.account == active && !r.opts.Router.Selected(s.team.enrollment, s.team.account) {
+	if active := r.account(); r.projects() && active != "" && active != sendas.AccountUnreadable {
+		for _, s := range r.allProjectSenders() {
+			if s.project.account == active && !r.opts.Router.Selected(s.project.enrollment, s.project.account) {
 				s.dropMatching(func(entry) bool { return true }, string(WhyDeselected), "")
 			}
 		}

@@ -30,9 +30,9 @@ func expectedAccount(cfg *config.Config) string {
 	return cfg.Account
 }
 
-func (t *Teams) Active() bool { return true }
+func (t *Projects) Active() bool { return true }
 
-func (t *Teams) Invalidate() {
+func (t *Projects) Invalidate() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.activeAt = time.Time{}
@@ -41,7 +41,7 @@ func (t *Teams) Invalidate() {
 	}
 }
 
-func (t *Teams) activeProfile(fresh bool) string {
+func (t *Projects) activeProfile(fresh bool) string {
 	now := t.deps.Now()
 	if !fresh {
 		t.mu.Lock()
@@ -61,7 +61,7 @@ func (t *Teams) activeProfile(fresh bool) string {
 	return name
 }
 
-func (t *Teams) route(profile string, fresh bool) profileRoute {
+func (t *Projects) route(profile string, fresh bool) profileRoute {
 	if profile == "" {
 		profile = t.cfg.ProfileName
 	}
@@ -97,7 +97,7 @@ func (t *Teams) route(profile string, fresh bool) profileRoute {
 	return *pr
 }
 
-func (t *Teams) profileConfig(name string) *config.Config {
+func (t *Projects) profileConfig(name string) *config.Config {
 	if t.deps.Profile == nil {
 		c := *t.cfg
 		c.ProfileName = name
@@ -110,7 +110,7 @@ func (t *Teams) profileConfig(name string) *config.Config {
 	return c
 }
 
-func (t *Teams) owner(enrollment, account string, fresh bool) (pr profileRoute, found, waits bool) {
+func (t *Projects) owner(enrollment, account string, fresh bool) (pr profileRoute, found, waits bool) {
 	t.mu.Lock()
 	last := t.owners[enrollment]
 	read := slices.Collect(maps.Keys(t.profiles))
@@ -131,7 +131,7 @@ func (t *Teams) owner(enrollment, account string, fresh bool) (pr profileRoute, 
 				waits = true
 				continue
 			}
-			if _, has := pr.st.Team(enrollment); has {
+			if _, has := pr.st.Project(enrollment); has {
 				t.mu.Lock()
 				t.owners[enrollment] = name
 				t.mu.Unlock()

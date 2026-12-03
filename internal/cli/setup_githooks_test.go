@@ -17,7 +17,7 @@ func TestSetupRecommendsCommitHooksWhenThePolicyHasThemOff(t *testing.T) {
 			authSandbox(t, gateway)
 			sandboxMachine(t)
 			t.Setenv("CODEX_HOME", t.TempDir())
-			t.Setenv("TERMA_POLICY_STUB", `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"git_hooks":`+tc.gitHooks+`,"default_project_id":"team"}`)
+			t.Setenv("TERMA_POLICY_STUB", `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"git_hooks":`+tc.gitHooks+`,"default_project_id":"project"}`)
 			signInTo(t, gateway, orgA())
 			out, err := runTerma(t, "setup", "--harness", "codex")
 			if err != nil {

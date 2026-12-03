@@ -107,7 +107,7 @@ func TestCodexRepliesNeedTheConsentPromptsTravelUnder(t *testing.T) {
 	}{
 		{"the developer did not choose Codex", func(*testing.T, *hookrun.Env) {}, false, 0},
 		{"Codex chosen at setup", routeCodex, false, 2},
-		{"Codex chosen, the team withholds prompts", routeCodex, true, 0},
+		{"Codex chosen, the project withholds prompts", routeCodex, true, 0},
 		{"Codex chosen, whatever its own exporter's syntax", func(t *testing.T, env *hookrun.Env) {
 			routeCodex(t, env)
 			hookruntest.WriteFile(t, os.Getenv("CODEX_HOME"), "config.toml", "[otel\ninvalid\n")

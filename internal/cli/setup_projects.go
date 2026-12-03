@@ -40,7 +40,7 @@ type preFetchEntry struct {
 	hadPre bool
 }
 
-func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organization, disc *setupDiscovery, f setupFlags, ui *setupUI) (config.Policy, string, error) {
+func (app *App) setupProjects(cmd *cobra.Command, cfg *config.Config, org *organization, disc *setupDiscovery, f setupFlags, ui *setupUI) (config.Policy, string, error) {
 	ctx := cmd.Context()
 	if err := app.gateRoutingActivation(); err != nil {
 		return config.Policy{}, "", err
@@ -50,7 +50,7 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 		return config.Policy{}, "", fmt.Errorf("invalid account %q for routing state", account)
 	}
 	if disc != nil && !disc.stub {
-		return app.commitDiscoveredTeams(ctx, cfg, account, disc, ui)
+		return app.commitDiscoveredProjects(ctx, cfg, account, disc, ui)
 	}
 	baseline := app.loadSetupBaseline(cfg.ProfileName, account)
 	if disc != nil {
@@ -60,9 +60,9 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 			org = &o
 		}
 	}
-	target, teamName, err := app.fetchSetupTarget(cmd, cfg, org, account, f.desktopGrant)
+	target, projectName, err := app.fetchSetupTarget(cmd, cfg, org, account, f.desktopGrant)
 	if err != nil {
-		if baseline.sameAccount && target.TeamID != "" && policy.Classify(err) == routing.OrgAccessLost {
+		if baseline.sameAccount && target.ProjectID != "" && policy.Classify(err) == routing.OrgAccessLost {
 			app.commitTargetOrgAccessLost(ctx, cfg, account, baseline, target)
 		}
 		return config.Policy{}, "", err
@@ -74,13 +74,13 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 
 	var refreshes []setupRefresh
 	if baseline.sameAccount {
-		refreshes = app.refreshExistingTeams(ctx, cfg, account, baseline.state.Teams, map[string]bool{target.TeamID: true}, nil)
+		refreshes = app.refreshExistingProjects(ctx, cfg, account, baseline.state.Projects, map[string]bool{target.ProjectID: true}, nil)
 	}
 	var committed routing.State
 	var accountSwitched bool
 	err = daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
 		var cerr error
-		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, baseline, []routing.Team{target}, nil, refreshes, false)
+		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, baseline, []routing.Project{target}, nil, refreshes, false)
 		return cerr
 	})
 	if err != nil {
@@ -88,12 +88,12 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 	}
 	primary := committedPrimary(committed, target)
 	if primary.Personal {
-		teamName = personalLabel
+		projectName = personalLabel
 	}
 	if err := app.persistCommittedPolicies(committed); err != nil {
 		return config.Policy{}, "", err
 	}
-	if err := app.recordSetupTeam(cfg, account, primary.OrganizationID, orgLabel, primary.TeamID, teamName); err != nil {
+	if err := app.recordSetupProject(cfg, account, primary.OrganizationID, orgLabel, primary.ProjectID, projectName); err != nil {
 		return config.Policy{}, "", err
 	}
 	if accountSwitched || cfg.Policy.OrganizationID != primary.OrganizationID || cfg.Policy.AuthURL != primary.AuthURL {
@@ -101,19 +101,19 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 			daemon.Stop(dir)
 		}
 	}
-	ui.policyFetched(teamName, primary.Policy)
-	ui.reportConflicts(committed, loadTeamNames(app.stateDir, cfg.ProfileName))
-	return primary.Policy, teamName, nil
+	ui.policyFetched(projectName, primary.Policy)
+	ui.reportConflicts(committed, loadProjectNames(app.stateDir, cfg.ProfileName))
+	return primary.Policy, projectName, nil
 }
 
-func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, account string, disc *setupDiscovery, ui *setupUI) (config.Policy, string, error) {
+func (app *App) commitDiscoveredProjects(ctx context.Context, cfg *config.Config, account string, disc *setupDiscovery, ui *setupUI) (config.Policy, string, error) {
 	baseline := disc.baseline
 
-	targetTeams := make([]routing.Team, 0, len(disc.teams))
-	skipTeams := make(map[string]bool, len(disc.teams))
-	for _, dt := range disc.teams {
-		targetTeams = append(targetTeams, dt.team)
-		skipTeams[dt.team.TeamID] = true
+	targetProjects := make([]routing.Project, 0, len(disc.projects))
+	skipProjects := make(map[string]bool, len(disc.projects))
+	for _, dt := range disc.projects {
+		targetProjects = append(targetProjects, dt.project)
+		skipProjects[dt.project.ProjectID] = true
 	}
 
 	var refreshes []setupRefresh
@@ -122,7 +122,7 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 		inaccessibleSet := map[string]bool{}
 		for _, orgID := range disc.inaccessibleOrgs {
 			inaccessibleSet[orgID] = true
-			if epochs := orgEpochSnapshot(baseline.state.Teams, orgID, cfg.AuthURL); len(epochs) > 0 {
+			if epochs := orgEpochSnapshot(baseline.state.Projects, orgID, cfg.AuthURL); len(epochs) > 0 {
 				refreshes = append(refreshes, setupRefresh{
 					refresh:   routing.Refresh{Failure: routing.OrgAccessLost, At: now},
 					orgID:     orgID,
@@ -131,14 +131,14 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 				})
 			}
 		}
-		refreshes = append(refreshes, app.refreshExistingTeams(ctx, cfg, account, baseline.state.Teams, skipTeams, inaccessibleSet)...)
+		refreshes = append(refreshes, app.refreshExistingProjects(ctx, cfg, account, baseline.state.Projects, skipProjects, inaccessibleSet)...)
 	}
 
 	var committed routing.State
 	var accountSwitched bool
 	err := daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
 		var cerr error
-		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, baseline, targetTeams, disc.untick, refreshes, false)
+		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, baseline, targetProjects, disc.untick, refreshes, false)
 		return cerr
 	})
 	if err != nil {
@@ -148,20 +148,20 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 		return config.Policy{}, "", err
 	}
 
-	primaryDisc := disc.teams[0]
-	if cfg.Team != "" {
-		for _, dt := range disc.teams {
-			if dt.team.TeamID == cfg.Team {
+	primaryDisc := disc.projects[0]
+	if cfg.Project != "" {
+		for _, dt := range disc.projects {
+			if dt.project.ProjectID == cfg.Project {
 				primaryDisc = dt
 				break
 			}
 		}
 	}
-	primary := committedPrimary(committed, primaryDisc.team)
+	primary := committedPrimary(committed, primaryDisc.project)
 	if primary.Personal {
-		primaryDisc.teamName = personalLabel
+		primaryDisc.projectName = personalLabel
 	}
-	if err := app.recordSetupTeam(cfg, account, primary.OrganizationID, primaryDisc.orgName, primary.TeamID, primaryDisc.teamName); err != nil {
+	if err := app.recordSetupProject(cfg, account, primary.OrganizationID, primaryDisc.orgName, primary.ProjectID, primaryDisc.projectName); err != nil {
 		return config.Policy{}, "", err
 	}
 	if accountSwitched || cfg.Policy.OrganizationID != primary.OrganizationID || cfg.Policy.AuthURL != primary.AuthURL {
@@ -170,16 +170,16 @@ func (app *App) commitDiscoveredTeams(ctx context.Context, cfg *config.Config, a
 		}
 	}
 
-	if len(committed.Teams) == 1 && len(disc.orgs) == 1 {
-		ui.policyFetched(primaryDisc.teamName, primary.Policy)
+	if len(committed.Projects) == 1 && len(disc.orgs) == 1 {
+		ui.policyFetched(primaryDisc.projectName, primary.Policy)
 	} else {
-		ui.teamsConfigured(disc.orgs, committed, disc.names)
+		ui.projectsConfigured(disc.orgs, committed, disc.names)
 	}
 	for _, w := range disc.warnings {
 		ui.Caution("Projects", w)
 	}
 	ui.reportConflicts(committed, disc.names)
-	return primary.Policy, primaryDisc.teamName, nil
+	return primary.Policy, primaryDisc.projectName, nil
 }
 
 func (app *App) gateRoutingActivation() error {
@@ -203,11 +203,11 @@ func (app *App) loadSetupBaseline(profile, account string) setupBaseline {
 	return b
 }
 
-func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *organization, account string, desktopGrant bool) (routing.Team, string, error) {
+func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *organization, account string, desktopGrant bool) (routing.Project, string, error) {
 	ctx := cmd.Context()
 	personal := org != nil && strings.EqualFold(org.Type, "personal")
 	if desktopGrant && personal {
-		return routing.Team{}, "", &auth.GrantError{
+		return routing.Project{}, "", &auth.GrantError{
 			Code:    auth.GrantBadInput,
 			Message: "Personal cannot be enabled via --desktop-grant; run `terma setup` interactively",
 		}
@@ -215,9 +215,9 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 	if config.PolicyStub() != "" {
 		pol, err := app.policies().Fetch(ctx, cfg)
 		if err != nil {
-			return routing.Team{}, "", err
+			return routing.Project{}, "", err
 		}
-		teamID := cmp.Or(cfg.ProjectID, cfg.Team, pol.TeamID, pol.DefaultProjectID, "stub")
+		projectID := cmp.Or(cfg.ProjectID, cfg.Project, pol.ProjectID, pol.DefaultProjectID, "stub")
 		orgID := cmp.Or(cfg.OrganizationID, pol.OrganizationID, "org_stub")
 		authURL := cmp.Or(cfg.AuthURL, pol.AuthURL)
 		if pol.Global() && !personal {
@@ -228,39 +228,39 @@ func (app *App) fetchSetupTarget(cmd *cobra.Command, cfg *config.Config, org *or
 				orgID = "org_personal_stub"
 			}
 		}
-		pol.TeamID, pol.OrganizationID, pol.AuthURL = teamID, orgID, authURL
-		return routing.Team{
+		pol.ProjectID, pol.OrganizationID, pol.AuthURL = projectID, orgID, authURL
+		return routing.Project{
 			OrganizationID: orgID,
 			AuthURL:        authURL,
-			TeamID:         teamID,
+			ProjectID:      projectID,
 			Personal:       personal,
 			Policy:         pol,
 		}, "", nil
 	}
-	teamName, err := app.selectPolicyTeam(cmd, cfg, false)
+	projectName, err := app.selectPolicyProject(cmd, cfg, false)
 	if err != nil {
-		return routing.Team{}, "", err
+		return routing.Project{}, "", err
 	}
-	target := routing.Team{
+	target := routing.Project{
 		OrganizationID: cfg.OrganizationID,
 		AuthURL:        cfg.AuthURL,
-		TeamID:         cfg.ProjectID,
+		ProjectID:      cfg.ProjectID,
 		Personal:       personal,
 	}
-	pol, err := app.policies().FetchTeam(ctx, cfg, account, target)
+	pol, err := app.policies().FetchProject(ctx, cfg, account, target)
 	if err != nil {
-		return target, teamName, err
+		return target, projectName, err
 	}
 	if !personal && pol.Global() {
 		pol.Mode, pol.Repositories = config.ModeRepo, nil
 	}
 	target.Policy = pol
-	return target, teamName, nil
+	return target, projectName, nil
 }
 
-func orgEpochSnapshot(teams []routing.Team, orgID, authURL string) map[string]int64 {
+func orgEpochSnapshot(projects []routing.Project, orgID, authURL string) map[string]int64 {
 	epochs := make(map[string]int64)
-	for _, sib := range teams {
+	for _, sib := range projects {
 		if sib.OrganizationID == orgID && sib.AuthURL == authURL {
 			epochs[sib.EnrollmentID] = sib.Epoch
 		}
@@ -268,14 +268,14 @@ func orgEpochSnapshot(teams []routing.Team, orgID, authURL string) map[string]in
 	return epochs
 }
 
-func (app *App) refreshExistingTeams(ctx context.Context, cfg *config.Config, account string, teams []routing.Team, skipTeams, skipOrgs map[string]bool) []setupRefresh {
+func (app *App) refreshExistingProjects(ctx context.Context, cfg *config.Config, account string, projects []routing.Project, skipProjects, skipOrgs map[string]bool) []setupRefresh {
 	var out []setupRefresh
-	for _, t := range teams {
-		if skipTeams[t.TeamID] || skipOrgs[t.OrganizationID] || t.AuthURL != cfg.AuthURL {
+	for _, t := range projects {
+		if skipProjects[t.ProjectID] || skipOrgs[t.OrganizationID] || t.AuthURL != cfg.AuthURL {
 			continue
 		}
-		orgEpochs := orgEpochSnapshot(teams, t.OrganizationID, t.AuthURL)
-		ref, _ := app.policies().RefreshTeam(ctx, cfg, account, t)
+		orgEpochs := orgEpochSnapshot(projects, t.OrganizationID, t.AuthURL)
+		ref, _ := app.policies().RefreshProject(ctx, cfg, account, t)
 		out = append(out, setupRefresh{
 			refresh:   ref,
 			orgID:     t.OrganizationID,
@@ -299,7 +299,7 @@ func applySetupRefreshes(s *routing.State, refreshes []setupRefresh) error {
 	return nil
 }
 
-func (app *App) commitTargetOrgAccessLost(ctx context.Context, cfg *config.Config, account string, b setupBaseline, target routing.Team) {
+func (app *App) commitTargetOrgAccessLost(ctx context.Context, cfg *config.Config, account string, b setupBaseline, target routing.Project) {
 	app.commitInaccessibleOrgs(ctx, cfg, account, b, []string{target.OrganizationID})
 }
 
@@ -309,7 +309,7 @@ func (app *App) commitInaccessibleOrgs(ctx context.Context, cfg *config.Config, 
 	var refreshes []setupRefresh
 	for _, orgID := range orgIDs {
 		skipOrgs[orgID] = true
-		if epochs := orgEpochSnapshot(b.state.Teams, orgID, cfg.AuthURL); len(epochs) > 0 {
+		if epochs := orgEpochSnapshot(b.state.Projects, orgID, cfg.AuthURL); len(epochs) > 0 {
 			refreshes = append(refreshes, setupRefresh{
 				refresh:   routing.Refresh{Failure: routing.OrgAccessLost, At: now},
 				orgID:     orgID,
@@ -318,7 +318,7 @@ func (app *App) commitInaccessibleOrgs(ctx context.Context, cfg *config.Config, 
 			})
 		}
 	}
-	refreshes = append(refreshes, app.refreshExistingTeams(ctx, cfg, account, b.state.Teams, nil, skipOrgs)...)
+	refreshes = append(refreshes, app.refreshExistingProjects(ctx, cfg, account, b.state.Projects, nil, skipOrgs)...)
 	if len(refreshes) == 0 {
 		return
 	}

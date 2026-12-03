@@ -490,7 +490,7 @@ func TestRelayPiAcrossOrganizations(t *testing.T) {
 		}
 		for _, r := range e.requests {
 			if r.Path == "/v1/traces" && r.Project != sb.ProjectID {
-				t.Errorf("a trace export named team %q, want %s", r.Project, sb.ProjectID)
+				t.Errorf("a trace export named project %q, want %s", r.Project, sb.ProjectID)
 			}
 		}
 		for key, sid := range sessions {

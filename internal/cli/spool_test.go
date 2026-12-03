@@ -52,7 +52,7 @@ func appendEvent(t *testing.T, s *spool.Spool, projectID string, at time.Time) {
 	}
 	if projectID != "" {
 		e.Attrs = map[string]any{hookrun.AttrProjectID: projectID}
-		if profile, tm, ok := findEnrolledTeam(projectID); ok {
+		if profile, tm, ok := findEnrolledProject(projectID); ok {
 			e.Profile, e.Enrollment = profile, tm.EnrollmentID
 			if len(tm.Policy.Repositories) > 0 {
 				e.Repository = config.Repository{Origin: tm.Policy.Repositories[0]}
@@ -66,18 +66,18 @@ func appendEvent(t *testing.T, s *spool.Spool, projectID string, at time.Time) {
 	}
 }
 
-func findEnrolledTeam(projectID string) (string, routing.Team, bool) {
-	check := func(profile string) (routing.Team, bool) {
+func findEnrolledProject(projectID string) (string, routing.Project, bool) {
+	check := func(profile string) (routing.Project, bool) {
 		st, found, err := routing.Load(testApp.stateDir, profile)
 		if err != nil || !found {
-			return routing.Team{}, false
+			return routing.Project{}, false
 		}
-		for _, tm := range st.Teams {
-			if tm.TeamID == projectID {
+		for _, tm := range st.Projects {
+			if tm.ProjectID == projectID {
 				return tm, true
 			}
 		}
-		return routing.Team{}, false
+		return routing.Project{}, false
 	}
 	if tm, ok := check(config.DefaultProfile); ok {
 		return config.DefaultProfile, tm, true
@@ -92,7 +92,7 @@ func findEnrolledTeam(projectID string) (string, routing.Team, bool) {
 			}
 		}
 	}
-	return "", routing.Team{}, false
+	return "", routing.Project{}, false
 }
 
 func TestFlushSpoolSeparatesUnroutableFromExpired(t *testing.T) {

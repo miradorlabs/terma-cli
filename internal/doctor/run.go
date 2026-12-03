@@ -190,7 +190,7 @@ type run struct {
 	nonGit    bool
 	admitted  bool
 	projectID string
-	team      *routing.Team
+	project   *routing.Project
 }
 
 func unlessCaptureOff(pol config.Policy, c Check) Check {

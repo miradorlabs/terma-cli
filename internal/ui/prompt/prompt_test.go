@@ -283,7 +283,7 @@ func renderPlain(f *Form) []string {
 	return strings.Split(strings.TrimSuffix(strings.ReplaceAll(buf.String(), clearLine, ""), "\r\n"), "\r\n")
 }
 
-func teamPicker(width int) *Form {
+func projectPicker(width int) *Form {
 	return &Form{
 		Title:     "Where do you want to send your session data?",
 		termWidth: width,
@@ -299,7 +299,7 @@ func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 	t.Parallel()
 	for _, width := range []int{100, 60} {
 		var sim string
-		for _, l := range renderPlain(teamPicker(width))[2:] {
+		for _, l := range renderPlain(projectPicker(width))[2:] {
 			if strings.Contains(l, "Sim") {
 				sim = l
 			}
@@ -311,7 +311,7 @@ func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 			t.Errorf("width %d: long description not cut with an ellipsis: %q", width, sim)
 		}
 	}
-	for _, l := range renderPlain(teamPicker(0))[2:] {
+	for _, l := range renderPlain(projectPicker(0))[2:] {
 		if utf8.RuneCountInString(l) >= fallbackWidth {
 			t.Errorf("unknown width: line of %d columns: %q", utf8.RuneCountInString(l), l)
 		}
@@ -320,7 +320,7 @@ func TestRenderTruncatesDetailsToTheTerminalWidth(t *testing.T) {
 
 func TestRenderAlignsDetailsToTheLongestLabel(t *testing.T) {
 	t.Parallel()
-	lines := renderPlain(teamPicker(200))
+	lines := renderPlain(projectPicker(200))
 	want := []string{
 		"❯ [x] Personal",
 		"  Terma Demo",

@@ -121,15 +121,15 @@ func routingPoliciesMatch(a, b routing.State, now time.Time) bool {
 	if a.StateID != b.StateID || a.Account != b.Account || a.ConsentGeneration != b.ConsentGeneration {
 		return false
 	}
-	if len(a.Teams) != len(b.Teams) {
+	if len(a.Projects) != len(b.Projects) {
 		return false
 	}
-	for _, ta := range a.Teams {
-		tb, ok := b.Team(ta.EnrollmentID)
+	for _, ta := range a.Projects {
+		tb, ok := b.Project(ta.EnrollmentID)
 		if !ok {
 			return false
 		}
-		if ta.OrganizationID != tb.OrganizationID || ta.TeamID != tb.TeamID ||
+		if ta.OrganizationID != tb.OrganizationID || ta.ProjectID != tb.ProjectID ||
 			ta.Personal != tb.Personal || ta.AuthURL != tb.AuthURL ||
 			ta.StateAt(now) != tb.StateAt(now) || !policyContentMatches(ta.Policy, tb.Policy) {
 			return false
@@ -138,49 +138,49 @@ func routingPoliciesMatch(a, b routing.State, now time.Time) bool {
 	return true
 }
 
-func recheckRouteTeam(opts Options, enrollmentID string, now time.Time) (routing.State, routing.Team, string, string, bool, error) {
+func recheckRouteProject(opts Options, enrollmentID string, now time.Time) (routing.State, routing.Project, string, string, bool, error) {
 	st := opts.State
 	if opts.ReloadState != nil {
 		fresh, err := opts.ReloadState()
 		if err != nil {
 			if fatal := signInGoneError(err); opts.FailOnSignInLost && fatal != nil {
-				return routing.State{}, routing.Team{}, "", "", false, fatal
+				return routing.State{}, routing.Project{}, "", "", false, fatal
 			}
-			return routing.State{}, routing.Team{}, SkipDeselected, err.Error(), false, nil
+			return routing.State{}, routing.Project{}, SkipDeselected, err.Error(), false, nil
 		}
 		st = fresh
 	}
 	if st.Account != opts.Account {
-		return routing.State{}, routing.Team{}, SkipDeselected, "active sign-in account changed during upload", false, nil
+		return routing.State{}, routing.Project{}, SkipDeselected, "active sign-in account changed during upload", false, nil
 	}
-	team, ok := st.Team(enrollmentID)
+	project, ok := st.Project(enrollmentID)
 	if !ok {
-		return routing.State{}, routing.Team{}, SkipDeselected, "project is no longer selected", false, nil
+		return routing.State{}, routing.Project{}, SkipDeselected, "project is no longer selected", false, nil
 	}
-	if state := team.StateAt(now); state != routing.Active {
+	if state := project.StateAt(now); state != routing.Active {
 		reason := string(state)
-		return routing.State{}, routing.Team{}, SkipTeamBlockedPrefix + reason, "project is currently blocked (" + reason + ")", false, nil
+		return routing.State{}, routing.Project{}, SkipProjectBlockedPrefix + reason, "project is currently blocked (" + reason + ")", false, nil
 	}
-	if team.Policy.CollectsNothing || team.Policy.Unset {
-		return routing.State{}, routing.Team{}, SkipNotCollected, "project policy no longer collects telemetry", false, nil
+	if project.Policy.CollectsNothing || project.Policy.Unset {
+		return routing.State{}, routing.Project{}, SkipNotCollected, "project policy no longer collects telemetry", false, nil
 	}
-	if opts.AuthURL != "" && team.AuthURL != "" && !sameHost(team.AuthURL, opts.AuthURL) {
-		return routing.State{}, routing.Team{}, SkipWrongEnvironment, "project belongs to another environment", false, nil
+	if opts.AuthURL != "" && project.AuthURL != "" && !sameHost(project.AuthURL, opts.AuthURL) {
+		return routing.State{}, routing.Project{}, SkipWrongEnvironment, "project belongs to another environment", false, nil
 	}
 	if opts.ServerKey {
 		if opts.AuthURL != "" && !sameHost(opts.ServerKeyAuthURL, opts.AuthURL) {
-			return routing.State{}, routing.Team{}, SkipWrongEnvironment, "server key belongs to another environment", false, nil
+			return routing.State{}, routing.Project{}, SkipWrongEnvironment, "server key belongs to another environment", false, nil
 		}
-		if opts.ServerKeyTeam == "" || team.TeamID != opts.ServerKeyTeam {
-			return routing.State{}, routing.Team{}, SkipNotCollected, "project does not match configured server-key project", false, nil
+		if opts.ServerKeyProject == "" || project.ProjectID != opts.ServerKeyProject {
+			return routing.State{}, routing.Project{}, SkipNotCollected, "project does not match configured server-key project", false, nil
 		}
 	}
-	return st, team, "", "", true, nil
+	return st, project, "", "", true, nil
 }
 
-func orgEpochSnapshot(teams []routing.Team, orgID, authURL string) map[string]int64 {
+func orgEpochSnapshot(projects []routing.Project, orgID, authURL string) map[string]int64 {
 	out := map[string]int64{}
-	for _, t := range teams {
+	for _, t := range projects {
 		if t.OrganizationID == orgID && t.AuthURL == authURL {
 			out[t.EnrollmentID] = t.Epoch
 		}
@@ -188,17 +188,17 @@ func orgEpochSnapshot(teams []routing.Team, orgID, authURL string) map[string]in
 	return out
 }
 
-func buildStampOptions(opts Options, target RouteTarget, userIDFor func(routing.Team, string) string) relay.StampOptions {
+func buildStampOptions(opts Options, target RouteTarget, userIDFor func(routing.Project, string) string) relay.StampOptions {
 	endpoint := ""
 	if opts.EndpointFor != nil {
-		endpoint = opts.EndpointFor(target.Team.TeamID)
+		endpoint = opts.EndpointFor(target.Project.ProjectID)
 	}
 	userID := ""
 	if userIDFor != nil {
-		userID = userIDFor(target.Team, endpoint)
+		userID = userIDFor(target.Project, endpoint)
 	}
 	return relay.StampOptions{
-		ProjectID: target.Team.TeamID,
+		ProjectID: target.Project.ProjectID,
 		Version:   opts.Version,
 		UserID:    userID,
 		Checkout:  target.Checkout,
@@ -217,7 +217,7 @@ func sortedPlans(m map[string]*routeSessionPlan) []*routeSessionPlan {
 }
 
 type dryRunRouteEst struct {
-	team    routing.Team
+	project routing.Project
 	records int
 	bytes   int64
 }
@@ -231,7 +231,7 @@ func measureDryRunSession(
 	resolver *cwdResolver,
 	existingStates map[string]RouteState,
 	resumableByRoute map[string]map[string]bool,
-	userIDFor func(routing.Team, string) string,
+	userIDFor func(routing.Project, string) string,
 	sum *Summary,
 ) (map[string]dryRunRouteEst, error) {
 	byRoute := map[string]dryRunRouteEst{}
@@ -270,10 +270,10 @@ func measureDryRunSession(
 			return nil
 		}
 		target, ok, _ := resolver.resolve(ctx, seg.Cwd, seg.FallbackRepoURL, seg.FallbackBranch)
-		if !ok || !consented(target.Team.Policy.Global()) {
+		if !ok || !consented(target.Project.Policy.Global()) {
 			return nil
 		}
-		eid := target.Team.EnrollmentID
+		eid := target.Project.EnrollmentID
 		if f.OutsideSince && !resumableByRoute[eid][key] {
 			return nil
 		}
@@ -281,7 +281,7 @@ func measureDryRunSession(
 		_, prevFailed := st.IsFailed(key)
 		if hasState && (st.IsDone(key) || prevFailed && !opts.RetryFailed) {
 			cur := byRoute[eid]
-			cur.team = target.Team
+			cur.project = target.Project
 			cur.records += seg.RecordCount
 			byRoute[eid] = cur
 			return nil
@@ -290,13 +290,13 @@ func measureDryRunSession(
 		if prev, ok := st.InProgress[key]; ok && !prev.SourceModTime.IsZero() && f.ModTime.After(prev.SourceModTime) {
 			resumeMax = prev.SourceModTime
 		}
-		prepared, n := prepareSegmentForUpload(seg, opts.Filter, target.Team.Policy, buildStampOptions(opts, target, userIDFor), resumeMax)
+		prepared, n := prepareSegmentForUpload(seg, opts.Filter, target.Project.Policy, buildStampOptions(opts, target, userIDFor), resumeMax)
 		if n == 0 || prepared.Empty() {
 			sum.addSkippedSegment(SkipEmptyAfterFilter, 1)
 			return nil
 		}
 		cur := byRoute[eid]
-		cur.team = target.Team
+		cur.project = target.Project
 		cur.records += n
 		byRoute[eid] = cur
 		if tooLarge[eid] {

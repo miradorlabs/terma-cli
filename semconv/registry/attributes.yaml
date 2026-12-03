@@ -55,7 +55,7 @@ attributes:
     type: string
     stability: development
     brief: The name the agent gave the session.
-    note: Content; sent only while the team's policy collects prompts.
+    note: Content; sent only while the project's policy collects prompts.
     annotations:
       content: prompts
   - key: terma.turn.id
@@ -108,7 +108,7 @@ attributes:
     type: string
     stability: development
     brief: The agent's description of what an approval request asks to do.
-    note: Tool content; withheld unless the team's policy collects it.
+    note: Tool content; withheld unless the project's policy collects it.
     annotations:
       content: tool
   - key: terma.approval.permission_mode
@@ -207,7 +207,7 @@ attributes:
     type: string
     stability: development
     brief: What the message said.
-    note: Content; sent only while the team's policy collects prompts.
+    note: Content; sent only while the project's policy collects prompts.
     annotations:
       content: prompts
   - key: terma.message.phase
@@ -358,7 +358,7 @@ attributes:
     brief: An opaque id for one person's seat in a shared account.
     note: >
       The hex SHA-256 of the account scope, a NUL byte and user.email; it stands in for an
-      email the team's policy withholds. Antigravity names no account, so its scope is
+      email the project's policy withholds. Antigravity names no account, so its scope is
       google.
   - key: terma.account.status
     type: string
@@ -681,7 +681,7 @@ attributes:
     brief: The absolute path of the working tree the session or the git operation ran in.
     note: >
       A linked worktree's own root, not its main checkout's. A local path, so it leaves only
-      while the team's policy collects tool content, as the paths in an agent's tool input do.
+      while the project's policy collects tool content, as the paths in an agent's tool input do.
       On agent telemetry it is a resource attribute the relay stamps from the session's claim:
       the checkout the session's hooks last ran in, so a command that changes directory
       itself names a better one.
@@ -698,7 +698,7 @@ attributes:
       better one. Git hooks, which git runs at the checkout's root, never name it, so after a
       commit in another linked worktree of the same repository the two can name different
       checkouts until the next agent hook: do not assume the directory lies under the root.
-      A local path, so it leaves only while the team's policy collects tool content. On
+      A local path, so it leaves only while the project's policy collects tool content. On
       agent telemetry it is a resource attribute the relay stamps from the session's claim.
     annotations:
       content: tool
@@ -712,7 +712,7 @@ attributes:
       of an agent that writes the home directory as `~` in the paths it exports (grok, by its
       instrumentation scope), which are read against it, so a path under the home directory
       names a real file; no other agent's records carry it. A local path, so it leaves only
-      while the team's policy collects tool content.
+      while the project's policy collects tool content.
     examples: ["/home/dev"]
     annotations:
       content: tool
@@ -730,7 +730,7 @@ attributes:
     brief: Git's name for the linked worktree the session's hooks last ran in.
     note: >
       Its directory under the repository's .git/worktrees, which an agent harness often names
-      after the task, so it leaves only while the team's policy collects tool content. The
+      after the task, so it leaves only while the project's policy collects tool content. The
       branch, often the same slug, leaves under any policy, as commit events send it: a branch
       is what a developer pushes to the remote, a worktree's directory is this machine's alone.
       Omitted in a main checkout. On agent telemetry it is a resource attribute the relay
@@ -935,7 +935,7 @@ attributes:
       content policy, and terma's to set, so whatever an agent sent under the key on the
       resource goes first. Left out when terma is signed out, signed in for another organization
       or environment than its profile's, or set up with a server key, and on anything that goes
-      with any key but that of the team whose validated policy the login fetched, to any ingest
+      with any key but that of the project whose validated policy the login fetched, to any ingest
       but the profile's own, or with a key filed with another deployment's API host: such a key
       may belong to another organization or environment. Terma sets it, so the platform shows it
       and never authorizes with it.

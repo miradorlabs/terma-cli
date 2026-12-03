@@ -28,13 +28,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/prompt"
 )
 
-func TestSetupAfterTeardownReusesTheSelectedTeam(t *testing.T) {
+func TestSetupAfterTeardownReusesTheSelectedProject(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	signInTo(t, gateway, orgA())
 	selected := projectsIn(orgA().ID)[1]
-	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.OrganizationID, p.Team = orgA().ID, selected.ID }); err != nil {
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.OrganizationID, p.Project = orgA().ID, selected.ID }); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := testApp.loadConfig()
@@ -44,12 +44,12 @@ func TestSetupAfterTeardownReusesTheSelectedTeam(t *testing.T) {
 	cmd := &cobra.Command{}
 	cmd.SetIn(strings.NewReader(""))
 	cmd.SetContext(t.Context())
-	if name, err := testApp.selectPolicyTeam(cmd, cfg, false); err != nil || name != selected.Name || cfg.ProjectID != selected.ID {
-		t.Fatalf("selectPolicyTeam = %q, %v; project %q, want %s", name, err, cfg.ProjectID, selected.ID)
+	if name, err := testApp.selectPolicyProject(cmd, cfg, false); err != nil || name != selected.Name || cfg.ProjectID != selected.ID {
+		t.Fatalf("selectPolicyProject = %q, %v; project %q, want %s", name, err, cfg.ProjectID, selected.ID)
 	}
 }
 
-func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
+func TestSetupOffersTheSavedProjectAsTheDefault(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -61,11 +61,11 @@ func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
 		ask      bool
 		asks     bool
 	}{
-		{"several teams, saved", orgA(), false, false, true, true},
-		{"several teams, --project", orgA(), true, false, true, false},
-		{"one team, saved", orgB(), false, false, true, false},
-		{"one team, saved team deleted", orgB(), false, true, false, false},
-		{"several teams, saved team deleted, cannot ask", orgA(), false, true, false, false},
+		{"several projects, saved", orgA(), false, false, true, true},
+		{"several projects, --project", orgA(), true, false, true, false},
+		{"one project, saved", orgB(), false, false, true, false},
+		{"one project, saved project deleted", orgB(), false, true, false, false},
+		{"several projects, saved project deleted, cannot ask", orgA(), false, true, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			signInTo(t, gateway, c.org)
@@ -74,7 +74,7 @@ func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
 			if c.gone {
 				savedID = "dddddddd-0000-4000-8000-000000000009"
 			}
-			if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.OrganizationID, p.Team = c.org.ID, savedID }); err != nil {
+			if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.OrganizationID, p.Project = c.org.ID, savedID }); err != nil {
 				t.Fatal(err)
 			}
 			cfg, err := testApp.loadConfig()
@@ -87,18 +87,18 @@ func TestSetupOffersTheSavedTeamAsTheDefault(t *testing.T) {
 			cmd := &cobra.Command{}
 			cmd.SetIn(strings.NewReader(""))
 			cmd.SetContext(t.Context())
-			name, err := testApp.selectPolicyTeam(cmd, cfg, c.ask)
+			name, err := testApp.selectPolicyProject(cmd, cfg, c.ask)
 			if asked := err != nil && strings.Contains(err.Error(), "no terminal to prompt on"); asked != c.asks {
-				t.Fatalf("selectPolicyTeam = %q, %v; asked %v, want %v", name, err, asked, c.asks)
+				t.Fatalf("selectPolicyProject = %q, %v; asked %v, want %v", name, err, asked, c.asks)
 			}
 			if c.gone && len(projectsIn(c.org.ID)) > 1 {
 				if err == nil || !strings.Contains(err.Error(), "no longer in this organization") {
-					t.Fatalf("selectPolicyTeam = %q, %v; want the deleted team refused by name", name, err)
+					t.Fatalf("selectPolicyProject = %q, %v; want the deleted project refused by name", name, err)
 				}
 				return
 			}
 			if !c.asks && (err != nil || name != saved.Name || cfg.ProjectID != saved.ID) {
-				t.Fatalf("selectPolicyTeam = %q, %v; project %q, want %s", name, err, cfg.ProjectID, saved.ID)
+				t.Fatalf("selectPolicyProject = %q, %v; project %q, want %s", name, err, cfg.ProjectID, saved.ID)
 			}
 		})
 	}
@@ -120,7 +120,7 @@ func TestSetupFetchesThePolicyAndPointsAgentsAtTheRelay(t *testing.T) {
 		t.Fatalf("policy not recorded: %+v", p)
 	}
 	if strings.Contains(out, "Collects") {
-		t.Fatalf("setup listed what the team collects:\n%s", out)
+		t.Fatalf("setup listed what the project collects:\n%s", out)
 	}
 	if strings.Contains(out, "Updates") {
 		t.Fatalf("setup reported updates for a development build:\n%s", out)
@@ -138,12 +138,12 @@ func TestSetupFetchesThePolicyAndPointsAgentsAtTheRelay(t *testing.T) {
 	}
 }
 
-func TestSetupWarnsWhenTheTeamListsNoRepositories(t *testing.T) {
+func TestSetupWarnsWhenTheProjectListsNoRepositories(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	sandboxMachine(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
-	t.Setenv("TERMA_POLICY_STUB", `{"mode":"repo","repositories":[],"include_prompts":true,"include_tool_content":true,"default_project_id":"team"}`)
+	t.Setenv("TERMA_POLICY_STUB", `{"mode":"repo","repositories":[],"include_prompts":true,"include_tool_content":true,"default_project_id":"project"}`)
 	signInTo(t, gateway, orgA())
 	out, err := runTerma(t, "setup", "--harness", "codex")
 	if err != nil {
@@ -159,7 +159,7 @@ func TestSetupWarnsWhenTheTeamListsNoRepositories(t *testing.T) {
 	}
 }
 
-func TestSetupAndDoctorSayWhenTheTeamHasNoPolicy(t *testing.T) {
+func TestSetupAndDoctorSayWhenTheProjectHasNoPolicy(t *testing.T) {
 	gateway := newFakeAuth(t)
 	gateway.orgs = []organization{orgB()}
 	gateway.policyBody = `{}`
@@ -746,25 +746,25 @@ func (h *recordingIngest) take() []otlpRequest {
 	return got
 }
 
-func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
+func TestDesktopGrantCutoverKeepsInFlightWorkWithItsProject(t *testing.T) {
 	gateway := grantSandbox(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
 	gateway.scopedPolicies = true
-	teamA, personal := teamOrgTeam(), personalTeam()
+	projectA, personal := projectOrgProject(), personalProject()
 	gateway.policyBodies = map[string]string{
-		teamA:    `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":true,"exclude_tool_content":true}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
+		projectA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":true,"exclude_tool_content":true}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 		personal: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/side"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
 	}
 	ingest := newRecordingIngest(t)
 	t.Setenv("TERMA_OTLP_URL", ingest.URL)
-	gateway.grant("to-team", deskUser)
-	setupFor := func(org organization, team, code string) {
+	gateway.grant("to-project", deskUser)
+	setupFor := func(org organization, project, code string) {
 		t.Helper()
 		stdin := identityLine(deskUser, org.ID)
 		if code != "" {
 			stdin += `{"code":"` + code + `"}` + "\n"
 		}
-		if stdout, stderr, err := desktopSetup(t, stdin, org.ID, team); err != nil {
+		if stdout, stderr, err := desktopSetup(t, stdin, org.ID, project); err != nil {
 			t.Fatalf("setup for %s: %v\n%s%s", org.Name, err, stdout, stderr)
 		}
 		ingest.take()
@@ -789,33 +789,33 @@ func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 		return ingest.take()
 	}
 	token := "Bearer " + fakeUserToken(deskUser)
-	checkTeams := func(sent []otlpRequest) {
+	checkProjects := func(sent []otlpRequest) {
 		t.Helper()
 		for _, r := range sent {
 			if r.auth != token {
 				t.Fatalf("a request went with %q, not the sign-in's token", r.auth)
 			}
-			for _, team := range []string{teamA, personal} {
-				if bytes.Contains(r.body, []byte(team)) != (r.project == team) {
-					t.Fatalf("a request naming team %s carried team %s's events: %v", r.project, team, bytes.Contains(r.body, []byte(team)))
+			for _, project := range []string{projectA, personal} {
+				if bytes.Contains(r.body, []byte(project)) != (r.project == project) {
+					t.Fatalf("a request naming project %s carried project %s's events: %v", r.project, project, bytes.Contains(r.body, []byte(project)))
 				}
 			}
 		}
 	}
 
-	setupFor(orgA(), teamA, "to-team")
+	setupFor(orgA(), projectA, "to-project")
 	s := spoolForTest(t)
-	appendEvent(t, s, teamA, time.Now())
-	appendEvent(t, s, teamA, time.Now())
+	appendEvent(t, s, projectA, time.Now())
+	appendEvent(t, s, projectA, time.Now())
 	signedIn, err := testApp.loadConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !claim.Write(testApp.stateDir, "in-flight", claim.Claim{ProjectID: teamA, Tool: "codex", Repository: appRepo, Account: signedIn.Account}, time.Now()) {
+	if !claim.Write(testApp.stateDir, "in-flight", claim.Claim{ProjectID: projectA, Tool: "codex", Repository: appRepo, Account: signedIn.Account}, time.Now()) {
 		t.Fatal("could not claim the session")
 	}
 	if pol, err := resolve("in-flight"); err != nil || pol.Key != "" || pol.IncludePrompts || pol.IncludeToolContent {
-		t.Fatalf("before the switch the claim resolves to %+v, %v; want team A's policy and no key", pol, err)
+		t.Fatalf("before the switch the claim resolves to %+v, %v; want project A's policy and no key", pol, err)
 	}
 
 	setupFor(personalOrg(), personal, "")
@@ -824,25 +824,25 @@ func TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam(t *testing.T) {
 	if !slices.ContainsFunc(sent, func(r otlpRequest) bool { return r.project == personal }) {
 		t.Fatal("Personal's own event was not delivered: the pass proves nothing")
 	}
-	checkTeams(sent)
+	checkProjects(sent)
 	if pol, err := resolve("in-flight"); err == nil && (pol.IncludePrompts || pol.IncludeToolContent || pol.Unadmitted) {
-		t.Fatalf("on Personal the claim for team A resolves to %+v", pol)
+		t.Fatalf("on Personal the claim for project A resolves to %+v", pol)
 	}
 
-	setupFor(orgA(), teamA, "")
+	setupFor(orgA(), projectA, "")
 	if gateway.exchanges.Load() != 1 {
 		t.Fatalf("the switches exchanged %d codes; the one sign-in serves both organizations", gateway.exchanges.Load())
 	}
 	pol, err := resolve("in-flight")
 	if err != nil || pol.Key != "" || pol.IncludePrompts || pol.IncludeToolContent || pol.Unadmitted || pol.Signals != nil {
-		t.Fatalf("back on the SHARED organization the claim resolves to %+v, %v; want team A's restrictions", pol, err)
+		t.Fatalf("back on the SHARED organization the claim resolves to %+v, %v; want project A's restrictions", pol, err)
 	}
-	appendEvent(t, s, teamA, time.Now())
+	appendEvent(t, s, projectA, time.Now())
 	sent = flush()
-	if !slices.ContainsFunc(sent, func(r otlpRequest) bool { return r.project == teamA }) {
-		t.Fatal("team A's events were not delivered after the switch back")
+	if !slices.ContainsFunc(sent, func(r otlpRequest) bool { return r.project == projectA }) {
+		t.Fatal("project A's events were not delivered after the switch back")
 	}
-	checkTeams(sent)
+	checkProjects(sent)
 	if queued := queuedProjects(t); len(queued) != 0 {
 		t.Fatalf("queue = %v after the switch back", queued)
 	}

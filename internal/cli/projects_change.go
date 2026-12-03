@@ -16,26 +16,26 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-type teamsChange struct {
-	untick            []routing.Team
+type projectsChange struct {
+	untick            []routing.Project
 	released          map[string]bool
 	ticks             []*tick
 	changes, warnings []string
 }
 
-func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st routing.State, v teamsView, listed bool, f teamsFlags) (teamsView, error) {
+func (app *App) applyProjectsWithView(cmd *cobra.Command, cfg *config.Config, st routing.State, v projectsView, listed bool, f projectsFlags) (projectsView, error) {
 	ctx := cmd.Context()
-	names := loadTeamNames(app.stateDir, cfg.ProfileName)
-	ch := &teamsChange{released: map[string]bool{}}
+	names := loadProjectNames(app.stateDir, cfg.ProfileName)
+	ch := &projectsChange{released: map[string]bool{}}
 
 	getClient := sync.OnceValues(func() (*api.Client, error) {
-		return app.teamsAPIClient(cfg, st.Account)
+		return app.projectsAPIClient(cfg, st.Account)
 	})
-	list := func() teamsView {
+	list := func() projectsView {
 		if !listed {
 			c, cerr := getClient()
-			v, listed = app.listTeamsWithClient(ctx, cfg, st, c, cerr), true
-			names = loadTeamNames(app.stateDir, cfg.ProfileName)
+			v, listed = app.listProjectsWithClient(ctx, cfg, st, c, cerr), true
+			names = loadProjectNames(app.stateDir, cfg.ProfileName)
 		}
 		return v
 	}
@@ -45,14 +45,14 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 		rel  bool
 	}{{f.deselects, false}, {f.releases, true}} {
 		for _, ref := range g.refs {
-			t, err := selectedTeam(st, ref, names, list)
+			t, err := selectedProject(st, ref, names, list)
 			if err != nil {
-				return teamsView{}, err
+				return projectsView{}, err
 			}
 			if state := t.StateAt(time.Now()); g.rel && state != routing.Suspended && state != routing.Refused {
-				return teamsView{}, fmt.Errorf("%s is %s, not suspended or refused: `terma projects --deselect %s` unticks it", teamLabel(names, t), strings.ReplaceAll(string(state), "_", " "), quoteArg(ref))
+				return projectsView{}, fmt.Errorf("%s is %s, not suspended or refused: `terma projects --deselect %s` unticks it", projectLabel(names, t), strings.ReplaceAll(string(state), "_", " "), quoteArg(ref))
 			}
-			if !slices.ContainsFunc(ch.untick, func(u routing.Team) bool { return u.EnrollmentID == t.EnrollmentID }) {
+			if !slices.ContainsFunc(ch.untick, func(u routing.Project) bool { return u.EnrollmentID == t.EnrollmentID }) {
 				ch.untick, ch.released[t.EnrollmentID] = append(ch.untick, t), g.rel
 			}
 		}
@@ -60,19 +60,19 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 	if len(f.selects) > 0 {
 		c, err := getClient()
 		if err != nil {
-			return teamsView{}, err
+			return projectsView{}, err
 		}
 		for _, ref := range f.selects {
-			o, t, err := unselectedTeam(list(), ref)
+			o, t, err := unselectedProject(list(), ref)
 			if err != nil {
-				return teamsView{}, err
+				return projectsView{}, err
 			}
-			if slices.ContainsFunc(ch.ticks, func(tk *tick) bool { return tk.team.TeamID == t.ID }) {
+			if slices.ContainsFunc(ch.ticks, func(tk *tick) bool { return tk.project.ProjectID == t.ID }) {
 				continue
 			}
 			tk, err := prepareTick(ctx, c, cfg.AuthURL, o, t)
 			if err != nil {
-				return teamsView{}, err
+				return projectsView{}, err
 			}
 			ch.ticks = append(ch.ticks, tk)
 		}
@@ -82,27 +82,27 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 		return ch.write(s, time.Now())
 	})
 	if err != nil {
-		return teamsView{}, formatCASConflict(err)
+		return projectsView{}, formatCASConflict(err)
 	}
 	for _, tk := range ch.ticks {
-		if committed, ok := next.Team(tk.enrollment); ok {
-			if err := routing.StoreTeamPolicy(app.stateDir, committed); err != nil {
-				return teamsView{}, fmt.Errorf("save policy for %s: %w", orgTeamLabel(tk.orgName, tk.teamName), err)
+		if committed, ok := next.Project(tk.enrollment); ok {
+			if err := routing.StoreProjectPolicy(app.stateDir, committed); err != nil {
+				return projectsView{}, fmt.Errorf("save policy for %s: %w", orgProjectLabel(tk.orgName, tk.projectName), err)
 			}
-			if r := v.findTeam(committed.OrganizationID, committed.TeamID); r != nil {
+			if r := v.findProject(committed.OrganizationID, committed.ProjectID); r != nil {
 				r.Entries, r.Collects, r.GitHooks, r.Unreadable = committed.Policy.Repositories, collectsSummary(committed.Policy, committed.Personal), committed.Policy.GitHooks, ""
 			}
 		}
-		ch.changes = append(ch.changes, "ticked "+orgTeamLabel(tk.orgName, tk.teamName))
+		ch.changes = append(ch.changes, "ticked "+orgProjectLabel(tk.orgName, tk.projectName))
 		ch.warnings = append(ch.warnings, tk.notes...)
 	}
 	if listed {
-		v.mergeState(next, loadTeamNames(app.stateDir, cfg.ProfileName), time.Now())
+		v.mergeState(next, loadProjectNames(app.stateDir, cfg.ProfileName), time.Now())
 	} else {
 		c, cerr := getClient()
-		v = app.listTeamsWithClient(ctx, cfg, next, c, cerr)
+		v = app.listProjectsWithClient(ctx, cfg, next, c, cerr)
 	}
-	app.finishUnticks(ch, loadTeamNames(app.stateDir, cfg.ProfileName))
+	app.finishUnticks(ch, loadProjectNames(app.stateDir, cfg.ProfileName))
 	v.Changes, v.Warnings, v.state = append(v.Changes, ch.changes...), append(v.Warnings, ch.warnings...), next
 	return v, nil
 }
@@ -117,31 +117,31 @@ func formatCASConflict(err error) error {
 	return err
 }
 
-func (ch *teamsChange) write(s *routing.State, now time.Time) error {
+func (ch *projectsChange) write(s *routing.State, now time.Time) error {
 	for _, t := range ch.untick {
-		if live, ok := s.Team(t.EnrollmentID); !ok {
-			return fmt.Errorf("project %s was unticked meanwhile", t.TeamID)
+		if live, ok := s.Project(t.EnrollmentID); !ok {
+			return fmt.Errorf("project %s was unticked meanwhile", t.ProjectID)
 		} else if state := live.StateAt(now); ch.released[t.EnrollmentID] && state != routing.Suspended && state != routing.Refused {
-			return fmt.Errorf("project %s is now %s, not suspended or refused: `terma projects --deselect %s` unticks it", t.TeamID, strings.ReplaceAll(string(state), "_", " "), quoteArg(t.TeamID))
+			return fmt.Errorf("project %s is now %s, not suspended or refused: `terma projects --deselect %s` unticks it", t.ProjectID, strings.ReplaceAll(string(state), "_", " "), quoteArg(t.ProjectID))
 		}
 		s.Deselect(t.EnrollmentID)
 	}
 	for _, tk := range ch.ticks {
 		var err error
-		if tk.enrollment, err = s.Select(tk.team); err != nil {
+		if tk.enrollment, err = s.Select(tk.project); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (app *App) finishUnticks(ch *teamsChange, names teamNames) {
+func (app *App) finishUnticks(ch *projectsChange, names projectNames) {
 	for _, t := range ch.untick {
 		verb := "unticked "
 		if ch.released[t.EnrollmentID] {
 			verb = "released "
 		}
-		ch.changes = append(ch.changes, verb+teamLabel(names, t)+": what was queued for it will be discarded")
+		ch.changes = append(ch.changes, verb+projectLabel(names, t)+": what was queued for it will be discarded")
 	}
 }
 
@@ -166,45 +166,45 @@ func matchUniqueRef[T any](k matchKind[T], items []T, ref string, label func(T) 
 	return k.index(items, q)
 }
 
-func selectedTeam(st routing.State, ref string, names teamNames, list func() teamsView) (routing.Team, error) {
-	for _, t := range st.Teams {
-		if t.TeamID == ref || t.EnrollmentID == ref {
+func selectedProject(st routing.State, ref string, names projectNames, list func() projectsView) (routing.Project, error) {
+	for _, t := range st.Projects {
+		if t.ProjectID == ref || t.EnrollmentID == ref {
 			return t, nil
 		}
 	}
-	if len(st.Teams) == 0 {
-		return routing.Team{}, fmt.Errorf("no ticked project matches %q: none is ticked", ref)
+	if len(st.Projects) == 0 {
+		return routing.Project{}, fmt.Errorf("no ticked project matches %q: none is ticked", ref)
 	}
-	live, candidates := list(), make([]project, 0, len(st.Teams))
-	for _, t := range st.Teams {
-		name := names.Teams[t.TeamID]
-		if r := live.findTeam(t.OrganizationID, t.TeamID); r != nil && r.Name != "" {
+	live, candidates := list(), make([]project, 0, len(st.Projects))
+	for _, t := range st.Projects {
+		name := names.Projects[t.ProjectID]
+		if r := live.findProject(t.OrganizationID, t.ProjectID); r != nil && r.Name != "" {
 			name = r.Name
 		}
-		candidates = append(candidates, project{ID: t.TeamID, Name: name})
+		candidates = append(candidates, project{ID: t.ProjectID, Name: name})
 	}
 	k := matchKind[project]{noun: "ticked project", id: projectKind.id, name: projectKind.name}
 	idx, err := matchUniqueRef(k, candidates, ref, func(p project) string { return fmt.Sprintf("%s (%s)", cmp.Or(p.Name, p.ID), p.ID) })
 	if err != nil {
-		return routing.Team{}, err
+		return routing.Project{}, err
 	}
-	return st.Teams[idx], nil
+	return st.Projects[idx], nil
 }
 
-func unselectedTeam(v teamsView, ref string) (orgRow, teamRow, error) {
+func unselectedProject(v projectsView, ref string) (orgRow, projectRow, error) {
 	type candidate struct {
-		org  orgRow
-		team teamRow
+		org     orgRow
+		project projectRow
 	}
 	var all []candidate
 	for _, o := range v.Organizations {
-		for _, t := range o.Teams {
+		for _, t := range o.Projects {
 			all = append(all, candidate{o, t})
 		}
 	}
-	k := matchKind[candidate]{noun: "project", id: func(c candidate) string { return c.team.ID }, name: func(c candidate) string { return c.team.Name }}
+	k := matchKind[candidate]{noun: "project", id: func(c candidate) string { return c.project.ID }, name: func(c candidate) string { return c.project.Name }}
 	idx, err := matchUniqueRef(k, all, ref, func(c candidate) string {
-		return fmt.Sprintf("%s (%s)", orgTeamLabel(orgTitle(c.org), cmp.Or(c.team.Name, c.team.ID)), c.team.ID)
+		return fmt.Sprintf("%s (%s)", orgProjectLabel(orgTitle(c.org), cmp.Or(c.project.Name, c.project.ID)), c.project.ID)
 	})
 	if err != nil {
 		var inaccessible []string
@@ -216,16 +216,16 @@ func unselectedTeam(v teamsView, ref string) (orgRow, teamRow, error) {
 		if len(inaccessible) > 0 {
 			err = fmt.Errorf("%w (inaccessible organizations not listed: %s)", err, strings.Join(inaccessible, ", "))
 		}
-		return orgRow{}, teamRow{}, err
+		return orgRow{}, projectRow{}, err
 	}
-	o, t := all[idx].org, all[idx].team
+	o, t := all[idx].org, all[idx].project
 	switch {
 	case o.Inaccessible:
-		return orgRow{}, teamRow{}, fmt.Errorf("you no longer have access to %s, so %s cannot be ticked", orgTitle(o), cmp.Or(t.Name, t.ID))
+		return orgRow{}, projectRow{}, fmt.Errorf("you no longer have access to %s, so %s cannot be ticked", orgTitle(o), cmp.Or(t.Name, t.ID))
 	case t.Selected:
-		return orgRow{}, teamRow{}, fmt.Errorf("%s %s is already ticked", orgTitle(o), cmp.Or(t.Name, t.ID))
+		return orgRow{}, projectRow{}, fmt.Errorf("%s %s is already ticked", orgTitle(o), cmp.Or(t.Name, t.ID))
 	case t.Unreadable != "":
-		return orgRow{}, teamRow{}, fmt.Errorf("%s's policy could not be read (%s), so it cannot be ticked", cmp.Or(t.Name, t.ID), t.Unreadable)
+		return orgRow{}, projectRow{}, fmt.Errorf("%s's policy could not be read (%s), so it cannot be ticked", cmp.Or(t.Name, t.ID), t.Unreadable)
 	}
 	return o, t, nil
 }

@@ -81,29 +81,29 @@ func (u *setupUI) Then(step string) {
 	}
 }
 
-func (u *setupUI) policyFetched(team string, pol config.Policy) {
-	if team != "" {
-		u.Summary("Project", team)
+func (u *setupUI) policyFetched(project string, pol config.Policy) {
+	if project != "" {
+		u.Summary("Project", project)
 	}
 	u.policyNextSteps(pol, !pol.AdmitsNone(), doctor.GitHooksOff(pol, time.Now()))
 }
 
-func (u *setupUI) teamsConfigured(orgs []organization, st routing.State, names teamNames) {
+func (u *setupUI) projectsConfigured(orgs []organization, st routing.State, names projectNames) {
 	if len(orgs) > 1 {
 		u.Summary("Organizations", strings.Join(orgNamesList(orgs), ", "))
 	}
-	dests := make([]orgTeam, 0, len(st.Teams))
+	dests := make([]orgProject, 0, len(st.Projects))
 	anyAdmits, gitHooksOff := false, false
 	now := time.Now()
-	for _, t := range st.Teams {
-		dests = append(dests, orgTeam{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Teams[t.TeamID], t.TeamID), t.Personal})
+	for _, t := range st.Projects {
+		dests = append(dests, orgProject{cmp.Or(names.Orgs[t.OrganizationID], t.OrganizationID), cmp.Or(names.Projects[t.ProjectID], t.ProjectID), t.Personal})
 		if pol := t.Policy; !pol.AdmitsNone() {
 			anyAdmits = true
 			gitHooksOff = gitHooksOff || doctor.GitHooksOff(pol, now)
 		}
 	}
 	u.Summary("Sending to", sendingTo(dests))
-	u.policyNextSteps(st.Teams[0].Policy, anyAdmits, gitHooksOff)
+	u.policyNextSteps(st.Projects[0].Policy, anyAdmits, gitHooksOff)
 }
 
 func (u *setupUI) policyNextSteps(pol config.Policy, admits, gitHooksOff bool) {
@@ -116,7 +116,7 @@ func (u *setupUI) policyNextSteps(pol config.Policy, admits, gitHooksOff bool) {
 	}
 }
 
-func (u *setupUI) reportConflicts(st routing.State, names teamNames) {
+func (u *setupUI) reportConflicts(st routing.State, names projectNames) {
 	if line := conflictLine(st, names); line != "" {
 		u.Caution("Conflict", line)
 	}
@@ -126,15 +126,15 @@ const doctorStep = "Run `terma doctor` to check everything and see which project
 
 const conflictStep = "Run `terma doctor` to see which project collects each repository."
 
-func conflictLine(st routing.State, names teamNames) string {
+func conflictLine(st routing.State, names projectNames) string {
 	var ids, labels []string
 	for _, o := range routing.Overlaps(st) {
-		for _, t := range []routing.Team{o.Winner, o.Other} {
+		for _, t := range []routing.Project{o.Winner, o.Other} {
 			if slices.Contains(ids, t.EnrollmentID) {
 				continue
 			}
 			ids = append(ids, t.EnrollmentID)
-			if l := "'" + teamLabel(names, t) + "'"; !slices.Contains(labels, l) {
+			if l := "'" + projectLabel(names, t) + "'"; !slices.Contains(labels, l) {
 				labels = append(labels, l)
 			}
 		}

@@ -13,18 +13,18 @@ import (
 
 const PoliciesDir = "policies"
 
-func PolicyPath(stateDir, team string) (string, error) {
-	if team == "" || team != filepath.Base(team) || strings.HasPrefix(team, ".") {
+func PolicyPath(stateDir, project string) (string, error) {
+	if project == "" || project != filepath.Base(project) || strings.HasPrefix(project, ".") {
 		return "", errors.New("invalid policy project ID")
 	}
-	return filepath.Join(stateDir, PoliciesDir, team+".json"), nil
+	return filepath.Join(stateDir, PoliciesDir, project+".json"), nil
 }
 
-func ReadPolicy(stateDir, team string) (Policy, bool, error) {
-	if stateDir == "" || team == "" {
+func ReadPolicy(stateDir, project string) (Policy, bool, error) {
+	if stateDir == "" || project == "" {
 		return Policy{}, false, nil
 	}
-	path, err := PolicyPath(stateDir, team)
+	path, err := PolicyPath(stateDir, project)
 	if err != nil {
 		return Policy{}, false, err
 	}
@@ -39,14 +39,14 @@ func ReadPolicy(stateDir, team string) (Policy, bool, error) {
 	if err := json.Unmarshal(b, &p); err != nil {
 		return Policy{}, false, fmt.Errorf("parse %s: %w", path, err)
 	}
-	if p.TeamID != team || p.FetchedAt.IsZero() || p.Mode != ModeRepo && p.Mode != ModeGlobal {
+	if p.ProjectID != project || p.FetchedAt.IsZero() || p.Mode != ModeRepo && p.Mode != ModeGlobal {
 		return Policy{}, false, fmt.Errorf("invalid collection policy in %s", path)
 	}
 	return p, true, nil
 }
 
 func WritePolicy(stateDir string, p Policy) error {
-	path, err := PolicyPath(stateDir, p.TeamID)
+	path, err := PolicyPath(stateDir, p.ProjectID)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ type Policy struct {
 	Revision           int64     `json:"revision"`
 	UpdatedAt          time.Time `json:"updated_at"`
 	OrganizationID     string    `json:"organization_id,omitempty"`
-	TeamID             string    `json:"team_id,omitempty"`
+	ProjectID          string    `json:"project_id,omitempty"`
 	AuthURL            string    `json:"auth_url,omitempty"`
 	DefaultProjectID   string    `json:"default_project_id,omitempty"`
 	FetchedAt          time.Time `json:"fetched_at"`
@@ -95,11 +95,11 @@ func (p Policy) Stale(now time.Time) bool {
 	return p.Validated() && now.Sub(p.FetchedAt) > PolicyStaleAfter
 }
 
-func (p Policy) Team() string {
-	if p.TeamID == "" && p.Global() {
+func (p Policy) Project() string {
+	if p.ProjectID == "" && p.Global() {
 		return p.DefaultProjectID
 	}
-	return p.TeamID
+	return p.ProjectID
 }
 
 func DefaultPolicy() Policy {
@@ -134,5 +134,5 @@ func (p Policy) InForce(organizationID, authURL string) Policy {
 }
 
 func (p Policy) Validated() bool {
-	return !p.FetchedAt.IsZero() && (p.TeamID != "" || PolicyStub() != "")
+	return !p.FetchedAt.IsZero() && (p.ProjectID != "" || PolicyStub() != "")
 }

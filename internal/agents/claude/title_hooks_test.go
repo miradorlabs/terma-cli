@@ -79,7 +79,7 @@ func TestClaudeStopSpoolsTheDesktopTitle(t *testing.T) {
 	got := titles[0]
 	for k, want := range map[string]any{
 		semconv.GenAIMainAgentNameKey: claudeTool, semconv.TermaSessionTitleKey: "Test session",
-		semconv.TermaEvidenceSourceKey: sourceClaudeTranscript, hookrun.AttrProjectID: hookruntest.Team,
+		semconv.TermaEvidenceSourceKey: sourceClaudeTranscript, hookrun.AttrProjectID: hookruntest.ProjectID,
 	} {
 		if got.Attrs[k] != want {
 			t.Errorf("attrs[%q] = %v (%T), want %v", k, got.Attrs[k], got.Attrs[k], want)
@@ -167,7 +167,7 @@ func TestClaudeTitleNeedsTheConsentPromptsTravelUnder(t *testing.T) {
 		want     int
 	}{
 		{"the developer did not choose Claude Code", newFundingEnv, false, 0},
-		{"Claude Code chosen, the team withholds prompts", titleEnv, true, 0},
+		{"Claude Code chosen, the project withholds prompts", titleEnv, true, 0},
 		{"Claude Code chosen at setup", titleEnv, false, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -177,7 +177,7 @@ func TestClaudeTitleNeedsTheConsentPromptsTravelUnder(t *testing.T) {
 			r := delivery.Router{ConfigDir: env.ConfigDir, Consent: func(_ string, c hookrun.Consent) bool { return Agent{}.ContentConsented(c) }}
 			var sent int
 			for _, e := range titles {
-				if _, ok := r.Outgoing(env.Policy, hookruntest.Team, e); ok {
+				if _, ok := r.Outgoing(env.Policy, hookruntest.ProjectID, e); ok {
 					sent++
 				}
 			}

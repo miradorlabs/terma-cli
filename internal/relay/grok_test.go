@@ -219,8 +219,8 @@ func TestDressAndFilterQueuedCarryTheHomeStamp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, team := range map[string]*teamRoute{"one team's outbox": nil, "a routed team's outbox": {account: "a", enrollment: "e", tool: "grok"}} {
-		out, _ := r.filterQueued(Logs, body, withheld, team)
+	for name, project := range map[string]*projectRoute{"one project's outbox": nil, "a routed project's outbox": {account: "a", enrollment: "e", tool: "grok"}} {
+		out, _ := r.filterQueued(Logs, body, withheld, project)
 		var sent logspb.LogsData
 		if err := proto.Unmarshal(out, &sent); err != nil || len(sent.ResourceLogs) != 1 {
 			t.Fatalf("%s: the queued body did not come back: %v", name, err)
@@ -251,13 +251,13 @@ func TestRoutedGrokPartCarriesItsStamps(t *testing.T) {
 			router := &stubRouter{
 				active: true,
 				routeFn: func(rec Record) Routed {
-					return Routed{Outcome: Send, Queued: Queued{Enrollment: "enr_1", Project: "proj_1", Account: accountA, Kind: "team", Session: rec.Session, At: rec.At, EndAt: rec.EndAt}}
+					return Routed{Outcome: Send, Queued: Queued{Enrollment: "enr_1", Project: "proj_1", Account: accountA, Kind: "project", Session: rec.Session, At: rec.At, EndAt: rec.EndAt}}
 				},
 				resolveFn: func(_, _, account string) (Policy, error) {
 					return Policy{Endpoint: u.srv.URL, Account: account, User: "usr_a", UserAccount: account, IncludePrompts: true, IncludeToolContent: content}, nil
 				},
 			}
-			_, srv := startTeamRelay(t, Options{
+			_, srv := startProjectRelay(t, Options{
 				SignIn: &testSignIn{account: accountA}, Router: router, HomeDir: grokHome,
 				Lookup: func(string, time.Time) (claim.Claim, bool) {
 					return claim.Claim{ProjectID: "proj_1", Tool: "grok", Parent: grokParent, Root: "/work/repo-child", Cwd: "/work/repo-child", Worktree: "subagent"}, true

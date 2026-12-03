@@ -101,8 +101,8 @@ type verdict struct {
 
 func (r *Relay) judge(key string, p *part) verdict {
 	r.unfencedIndex(p)
-	if r.teams() {
-		return r.decideTeams(key, p)
+	if r.projects() {
+		return r.decideProjects(key, p)
 	}
 	c, pol, why, ok, how := r.decide(p.idx, key, p.pid, p.at, p.narrow, p.claimed, p.account)
 	return verdict{c: c, pol: pol, why: why, ok: ok, how: how}
@@ -116,7 +116,7 @@ func (r *Relay) unfencedIndex(p *part) {
 func (r *Relay) route(p *part) {
 	r.deliverMu.Lock()
 	defer r.deliverMu.Unlock()
-	if r.teams() && p.lost != "" {
+	if r.projects() && p.lost != "" {
 		r.lose(p)
 		return
 	}
@@ -129,7 +129,7 @@ func (r *Relay) route(p *part) {
 	}
 }
 func (r *Relay) routePiece(p *part) {
-	if r.teams() && p.lost != "" {
+	if r.projects() && p.lost != "" {
 		r.lose(p)
 		return
 	}
@@ -168,7 +168,7 @@ func (r *Relay) deliver(v verdict, p *part) {
 	if v.q == nil {
 		r.deliverAttributed(v.c, v.pol, p, v.how)
 	} else if r.dress(v.pol, p, v.q.Project, v.c, v.how) {
-		r.enqueueTeam(*v.q, v.c.Tool, p)
+		r.enqueueProject(*v.q, v.c.Tool, p)
 	}
 }
 
@@ -245,7 +245,7 @@ func (r *Relay) ranIn(c claim.Claim, p *part, how attribution) claim.Claim {
 }
 
 func (r *Relay) catchAll() (claim.Claim, bool) {
-	if r.opts.CatchAll == nil || r.teams() {
+	if r.opts.CatchAll == nil || r.projects() {
 		return claim.Claim{}, false
 	}
 	return r.opts.CatchAll()

@@ -406,7 +406,7 @@ func TestRelayNegativeControls(t *testing.T) {
 				}
 				sb.WorkDir = dir
 				run(t, sb)
-				expectNothing(t, sb, "no_team")
+				expectNothing(t, sb, "no_project")
 				if c := sb.RelayStats(); sum(c, "dropped.unclaimed_expired") != 0 {
 					t.Errorf("a marked session's records were held to expiry: %v", c)
 				}
@@ -525,7 +525,7 @@ func reached(r *Receiver) map[string]map[string]bool {
 						a := flatten(lr.Attributes)
 						s := a["session.id"] + a["conversation.id"]
 						note(s, "key "+req.Authorization)
-						note(s, "team "+req.Project)
+						note(s, "project "+req.Project)
 						note(s, "project "+res["mirador.project.id"])
 					}
 				}
@@ -537,7 +537,7 @@ func reached(r *Receiver) map[string]map[string]bool {
 					for _, sp := range ss.Spans {
 						a := flatten(sp.Attributes)
 						note(a["session.id"], "key "+req.Authorization)
-						note(a["session.id"], "team "+req.Project)
+						note(a["session.id"], "project "+req.Project)
 						note(a["session.id"], "project "+res["mirador.project.id"])
 					}
 				}
@@ -547,21 +547,21 @@ func reached(r *Receiver) map[string]map[string]bool {
 	return out
 }
 
-func (sb *Sandbox) checkSentAsPerson(t *testing.T, team string) {
+func (sb *Sandbox) checkSentAsPerson(t *testing.T, project string) {
 	t.Helper()
 	reqs := sb.Receiver.Requests()
 	if len(reqs) == 0 {
 		t.Error("nothing reached the ingest")
 	}
 	for _, r := range reqs {
-		if r.Authorization != personBearer() || r.Project != team {
-			t.Errorf("%s reached the ingest with %q naming team %q, want the person's sign-in naming %s", r.Path, r.Authorization, r.Project, team)
+		if r.Authorization != personBearer() || r.Project != project {
+			t.Errorf("%s reached the ingest with %q naming project %q, want the person's sign-in naming %s", r.Path, r.Authorization, r.Project, project)
 		}
 	}
 }
 
-func asPerson(team string) map[string]bool {
-	return map[string]bool{"key " + personBearer(): true, "team " + team: true, "project " + team: true}
+func asPerson(project string) map[string]bool {
+	return map[string]bool{"key " + personBearer(): true, "project " + project: true}
 }
 
 func TestRelayConcurrentProjects(t *testing.T) {

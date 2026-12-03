@@ -28,13 +28,13 @@ func TestWrapStep(t *testing.T) {
 	}
 }
 
-func TestConflictLineNamesTeamsSharingALabel(t *testing.T) {
-	team := func(id, org string) routing.Team {
-		return routing.Team{EnrollmentID: id, OrganizationID: org, TeamID: id,
+func TestConflictLineNamesProjectsSharingALabel(t *testing.T) {
+	project := func(id, org string) routing.Project {
+		return routing.Project{EnrollmentID: id, OrganizationID: org, ProjectID: id,
 			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/api"}}}
 	}
-	names := teamNames{Orgs: map[string]string{"acme": "Acme"}, Teams: map[string]string{"t1": "Engineering", "t2": "Engineering"}}
-	st := routing.State{Teams: []routing.Team{team("t1", "acme"), team("t2", "acme")}}
+	names := projectNames{Orgs: map[string]string{"acme": "Acme"}, Projects: map[string]string{"t1": "Engineering", "t2": "Engineering"}}
+	st := routing.State{Projects: []routing.Project{project("t1", "acme"), project("t2", "acme")}}
 	if got, want := conflictLine(st, names), "Two projects named 'Acme › Engineering' list the same repository."; got != want {
 		t.Fatalf("conflictLine = %q, want %q", got, want)
 	}

@@ -56,7 +56,7 @@ func TestHistoryUploadNeverEvictsLiveOutbox(t *testing.T) {
 		Capturers:   reg.With[shape.Capturer](),
 		Lookup: func(sessionID string, _ time.Time) (claim.Claim, bool) {
 			if sessionID == "live-sess-1" {
-				return claim.Claim{ProjectID: "team-a", Tool: "test", Account: "no_person"}, true
+				return claim.Claim{ProjectID: "project-a", Tool: "test", Account: "no_person"}, true
 			}
 			return claim.Claim{}, false
 		},
@@ -118,7 +118,7 @@ func TestHistoryUploadNeverEvictsLiveOutbox(t *testing.T) {
 	defer histUpstream.Close()
 
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	bigText := strings.Repeat("H", 200<<10)
 	src := &stubHistorySource{
 		source: "claude",
@@ -181,12 +181,12 @@ func countFiles(t *testing.T, dir string) int {
 	return n
 }
 
-func singleTeamRoutingState(now time.Time, account, orgID, teamID, repo string, includePrompts, includeTool bool) routing.State {
+func singleProjectRoutingState(now time.Time, account, orgID, projectID, repo string, includePrompts, includeTool bool) routing.State {
 	return routing.State{
 		Account: account,
-		Teams: []routing.Team{{
-			EnrollmentID:   "enr-" + teamID,
-			TeamID:         teamID,
+		Projects: []routing.Project{{
+			EnrollmentID:   "enr-" + projectID,
+			ProjectID:      projectID,
 			OrganizationID: orgID,
 			AuthURL:        "https://auth.example.com",
 			Policy: config.Policy{
@@ -195,7 +195,7 @@ func singleTeamRoutingState(now time.Time, account, orgID, teamID, repo string, 
 				IncludePrompts:     includePrompts,
 				IncludeToolContent: includeTool,
 				OrganizationID:     orgID,
-				TeamID:             teamID,
+				ProjectID:          projectID,
 				AuthURL:            "https://auth.example.com",
 				FetchedAt:          now,
 			},
