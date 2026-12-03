@@ -160,8 +160,8 @@ func TestSignOutOfAServerKey(t *testing.T) {
 			if err != nil || !strings.Contains(out, "revoke it in the Terma web app") || strings.Contains(out, "Already signed out") {
 				t.Fatalf("teardown --sign-out: %v\n%s", err, out)
 			}
-			if statusOut, _ := runTerma(t, "status"); !strings.Contains(statusOut, "not signed in") {
-				t.Errorf("status after signing out of the key:\n%s", statusOut)
+			if statusOut, err := runTerma(t, "status"); err == nil || err.Error() != errTornDown.Error() {
+				t.Errorf("status after signing out of the key: %v\n%s", err, statusOut)
 			}
 			if doctorOut, _ := runTerma(t, "doctor"); !regexp.MustCompile(`(?m)signed in.*no credential`).MatchString(doctorOut) {
 				t.Errorf("doctor after signing out of the key:\n%s", doctorOut)

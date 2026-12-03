@@ -158,6 +158,7 @@ func Run(ctx context.Context, env Env, progress Progress) Report {
 	if env.Probes.StateReady != nil {
 		if ready, old := env.Probes.StateReady(); !ready {
 			timed(KeyStateFormat, "set up for this version", func() Check { return StateFormatCheck(old) })
+			return Build(checks)
 		}
 	}
 

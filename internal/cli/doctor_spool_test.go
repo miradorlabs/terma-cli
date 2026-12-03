@@ -11,6 +11,7 @@ import (
 
 func TestDoctorFailsWhenTheSpoolCannotBeWritten(t *testing.T) {
 	userSandbox(t)
+	markReady(t, testApp.stateDir)
 	spoolDir := filepath.Join(testApp.stateDir, spool.Dir)
 	if err := os.MkdirAll(spoolDir, 0o700); err != nil {
 		t.Fatal(err)

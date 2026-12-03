@@ -79,6 +79,8 @@ func TestWithoutTheFormatMarkerNothingRunsOrSends(t *testing.T) {
 	}
 	if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "not set up for this version of terma") || !strings.Contains(out, "terma setup") {
 		t.Errorf("doctor does not fail the missing format marker with `terma setup`:\n%s", out)
+	} else if strings.Contains(out, "event spool") || strings.Contains(out, "projects") {
+		t.Errorf("doctor probed the previous terma's state:\n%s", out)
 	}
 	if _, err := runTerma(t, "spool", "flush"); err == nil || !strings.Contains(err.Error(), "run `terma setup`") {
 		t.Errorf("spool flush = %v; want it to say run `terma setup`", err)
@@ -92,7 +94,7 @@ func TestWithoutTheFormatMarkerNothingRunsOrSends(t *testing.T) {
 	if out, err := runTerma(t, "relay", "auth-header"); err != nil || out != "{}\n" {
 		t.Errorf("relay auth-header = %q, %v; want {} without the format marker", out, err)
 	}
-	for _, args := range [][]string{{"route", "explain", testApp.stateDir}, {"relay", "setup", "--no-start"}, {"update", "--refresh"}} {
+	for _, args := range [][]string{{"route", "explain", testApp.stateDir}, {"status"}, {"relay", "setup", "--no-start"}, {"update", "--refresh"}} {
 		if _, err := runTerma(t, args...); err == nil || err.Error() != errTornDown.Error() {
 			t.Errorf("%v = %v; want %q", args, err, errTornDown)
 		}
