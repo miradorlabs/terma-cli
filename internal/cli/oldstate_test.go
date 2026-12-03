@@ -102,7 +102,22 @@ func TestWithoutTheFormatMarkerNothingRunsOrSends(t *testing.T) {
 	if _, err := runTerma(t, "relay", "run", "--service", "--idle", "0", "--quiet"); err != nil {
 		t.Errorf("relay run --service = %v; want a clean exit so the service manager does not restart it", err)
 	}
-	_, _ = runTerma(t, "hook", "codex", "Stop")
+	before := treeOf(t, testApp.dir, testApp.stateDir)
+	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "c0c0c0c0-0000-4000-8000-0000000000aa")
+	for _, event := range [][]string{{"codex", "Stop"}, {"statusline"}, {"antigravity-statusline"}, {"antigravity-stop"}, {"post-commit"}} {
+		_, _ = runTerma(t, append([]string{"hook"}, event...)...)
+	}
+	after := treeOf(t, testApp.dir, testApp.stateDir)
+	for path, body := range after {
+		if before[path] != body {
+			t.Errorf("a hook without the format marker wrote %s", path)
+		}
+	}
+	for path := range before {
+		if _, ok := after[path]; !ok {
+			t.Errorf("a hook without the format marker removed %s", path)
+		}
+	}
 	_, _ = runTerma(t, "spool", "await-push", filepath.Join(testApp.stateDir, "pushes", "p1.json"))
 	if n := sent.Load(); n != 0 {
 		t.Errorf("%d requests were sent from a machine without the format marker", n)
