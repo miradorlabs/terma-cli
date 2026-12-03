@@ -115,15 +115,14 @@ func TestAntigravityRoutedWorkspacesShareOnlyTheSameProject(t *testing.T) {
 	g := newTranscriptRig(t, turnsConversation, "transcript_turns.jsonl")
 	other := hookruntest.InitRepo(t)
 	now := time.Now().UTC()
-	updated := map[string]time.Time{"project-a": now.Add(-time.Hour), "project-b": now}
 	pol := func(org, project string, repos ...string) config.Policy {
 		return config.Policy{Mode: config.ModeRepo, Repositories: repos, IncludePrompts: true, IncludeToolContent: true,
-			Revision: 1, FetchedAt: now, UpdatedAt: updated[project], ProjectID: project, OrganizationID: org, AuthURL: "https://api.example.com"}
+			Revision: 1, FetchedAt: now, UpdatedAt: now, ProjectID: project, OrganizationID: org, AuthURL: "https://api.example.com"}
 	}
 	mine, theirs := "github.com/acme/"+filepath.Base(g.root), "github.com/acme/"+filepath.Base(other)
 	st, err := routing.Create(t.TempDir(), "default", routedAccount, func(s *routing.State) error {
 		for _, project := range []routing.Project{
-			{OrganizationID: "orgA", AuthURL: "https://api.example.com", ProjectID: "project-a", Policy: pol("orgA", "project-a", mine, theirs)},
+			{OrganizationID: "orgA", AuthURL: "https://api.example.com", ProjectID: "project-a", Policy: pol("orgA", "project-a", mine)},
 			{OrganizationID: "orgB", AuthURL: "https://api.example.com", ProjectID: "project-b", Policy: pol("orgB", "project-b", theirs)},
 		} {
 			if _, err := s.Select(project); err != nil {

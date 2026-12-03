@@ -2,7 +2,6 @@ package e2e
 
 import (
 	"fmt"
-	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	"maps"
 	"net/http/httptest"
 	"os"
@@ -11,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 )
 
 func codexDesktopSandbox(t *testing.T, b Binary) (*Sandbox, *AppServer, string) {

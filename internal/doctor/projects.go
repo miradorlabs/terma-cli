@@ -51,13 +51,6 @@ func (r Routing) setupFix() string {
 	return "terma setup"
 }
 
-func (r Routing) projectsFix() string {
-	if r.ServerKey {
-		return r.setupFix()
-	}
-	return "terma projects"
-}
-
 func (r Routing) unusable() bool {
 	return r.Err != nil || r.Missing || r.ActiveAccount == "" || r.ActiveAccount == sendas.AccountUnreadable || r.State.Account != r.ActiveAccount
 }
@@ -75,7 +68,7 @@ func ProjectsCheck(r Routing, now time.Time) Check {
 	case r.State.Account != r.ActiveAccount:
 		return Check{Status: Fail, Detail: "this profile's routing state belongs to another account, so nothing is sent", Fix: r.setupFix()}
 	case len(r.State.Projects) == 0:
-		return Check{Status: Warn, Detail: "no project is ticked, so nothing is collected", Fix: r.projectsFix()}
+		return Check{Status: Warn, Detail: "no project is set up, so nothing is collected", Fix: r.setupFix()}
 	}
 	var parts, failing, warning []string
 	var signInFix, failFix, warnFix string
@@ -85,11 +78,7 @@ func ProjectsCheck(r Routing, now time.Time) Check {
 		switch st {
 		case routing.Suspended, routing.Refused:
 			failing = append(failing, r.label(t)+" is "+words(string(st))+" ("+refusalWords(t.LastError)+"), and "+pick(st == routing.Refused, "is skipped", "blocks what it lists"))
-			if r.ServerKey {
-				failFix = cmp.Or(failFix, r.setupFix())
-			} else {
-				failFix = cmp.Or(failFix, "terma projects --release "+quoteWord(cmp.Or(r.Projects[t.ProjectID], t.ProjectID))+" (or wait for its policy to come back)")
-			}
+			failFix = r.setupFix()
 		case routing.SignInNeeded:
 			warning = append(warning, r.label(t)+" needs you to sign in again, and blocks what it lists")
 			signInFix = r.setupFix()
@@ -109,15 +98,6 @@ func ProjectsCheck(r Routing, now time.Time) Check {
 }
 
 func words(s string) string { return strings.ReplaceAll(s, "_", " ") }
-
-func quoteWord(s string) string {
-	if s == "" || strings.ContainsFunc(s, func(r rune) bool {
-		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && !strings.ContainsRune("._/@:=-", r)
-	}) {
-		return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
-	}
-	return s
-}
 
 func refusalWords(c routing.ErrorClass) string {
 	switch c {
@@ -152,13 +132,13 @@ func RoutedRepository(r Routing, gitDir string, repoErr error, now time.Time) (C
 	case hasProject && d.Blocked == routing.SignInNeeded:
 		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but needs you to sign in again", Fix: r.setupFix()}, nil
 	case hasProject && (d.Blocked == routing.Suspended || d.Blocked == routing.Refused):
-		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but is " + words(string(d.Blocked)) + " (" + refusalWords(project.LastError) + ")", Fix: r.projectsFix()}, nil
+		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but is " + words(string(d.Blocked)) + " (" + refusalWords(project.LastError) + ")", Fix: r.setupFix()}, nil
 	case hasProject:
-		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but is " + words(string(d.Blocked)), Fix: r.projectsFix()}, nil
+		return Check{Status: Warn, Detail: where + " is held: " + r.label(project) + " would collect it, but is " + words(string(d.Blocked)), Fix: r.setupFix()}, nil
 	case len(r.State.Projects) == 1 && r.State.Projects[0].Policy.Unset:
 		return Check{Status: Warn, Detail: cmp.Or(r.SingleProjectLabel, r.label(r.State.Projects[0])) + " has no collection policy", Fix: NoPolicyStep}, nil
 	}
-	return Check{Status: Warn, Detail: where + ": no ticked project collects it, so nothing here is collected"}, nil
+	return Check{Status: Warn, Detail: where + ": your project does not collect it, so nothing here is collected"}, nil
 }
 
 func routedProjectID(r Routing, project *routing.Project, now time.Time) string {

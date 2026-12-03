@@ -35,7 +35,7 @@ func seedProfileWithProject(t *testing.T, dir, stateDir, account string, serverK
 		ProjectID: "legacy_project", OrganizationID: "org_legacy", AuthURL: "https://api.example.com",
 		Revision: 1, FetchedAt: now,
 	}
-	if err := config.WriteJSON(filepath.Join(stateDir, "policies", "legacy_project.json"), pol, 0o600); err != nil {
+	if err := config.WriteJSON(filepath.Join(stateDir, config.PoliciesDir, "legacy_project.json"), pol, 0o600); err != nil {
 		t.Fatalf("write policy: %v", err)
 	}
 	if !serverKey && account != "" {

@@ -36,7 +36,7 @@ func (app *App) checkDesktopGrant(f setupFlags) error {
 	return nil
 }
 
-func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID string) (*config.Config, *organization, error) {
+func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID string) (*config.Config, *auth.Credential, workspace, error) {
 	ctx := cmd.Context()
 	in, out := cmd.InOrStdin(), cmd.OutOrStdout()
 	if f, ok := in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
@@ -44,94 +44,73 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 	}
 	desktop, err := auth.ReadGrantIdentity(ctx, in, 0)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, workspace{}, err
 	}
 	if desktop.OrgID != "" && !strings.EqualFold(desktop.OrgID, orgID) {
-		return nil, nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "org_id does not match --org"}
+		return nil, nil, workspace{}, &auth.GrantError{Code: auth.GrantBadInput, Message: "org_id does not match --org"}
 	}
-	var chosen *organization
+	var ws workspace
 	sameDesktop := func(verified *auth.Credential, whoami identityResponse) (bool, error) {
 		if !strings.EqualFold(cmp.Or(whoami.UserID, verified.UserID), desktop.UserID) {
 			return false, nil
 		}
-		client, err := api.New(cfg, api.Options{Version: app.version, Credential: verified})
-		if err != nil {
-			return false, err
-		}
-		orgs, err := fetchOrganizations(ctx, client)
-		chosen, err = grantOrganization(orgs, err, orgID)
+		var err error
+		_, ws, err = app.checkGrantWorkspace(ctx, cfg, verified, orgID)
 		return err == nil, err
 	}
 	signedIn, reused, err := app.reuseStoredSession(ctx, cfg, sameDesktop, nil)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, workspace{}, err
 	}
 	if !reused {
 		installation, err := config.InstallationID(app.dir)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, workspace{}, err
 		}
 		client := api.NewSignIn(cfg.AuthURL, app.version, installation)
 		cred, err := auth.LoginWithGrant(ctx, client, auth.GrantOptions{Label: auth.DesktopLabel(), In: in, Out: out})
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, workspace{}, err
 		}
 		if !strings.EqualFold(cred.UserID, desktop.UserID) {
 			_ = app.revokeSession(ctx, cfg, cred)
-			return nil, nil, &auth.GrantError{Code: auth.GrantIdentityMismatch,
+			return nil, nil, workspace{}, &auth.GrantError{Code: auth.GrantIdentityMismatch,
 				Message: "the code signed in another user than Terma Desktop's"}
 		}
 		cred.Label = auth.DesktopLabel()
-		if cred, chosen, err = app.checkGrantOrganization(ctx, cfg, cred, orgID); err != nil {
+		if cred, ws, err = app.checkGrantWorkspace(ctx, cfg, cred, orgID); err != nil {
 			if _, refused := errors.AsType[*auth.GrantError](err); refused {
 				_ = app.revokeSession(ctx, cfg, cred)
 			}
-			return nil, nil, err
+			return nil, nil, workspace{}, err
 		}
 		if err := app.storeLogin(ctx, cfg, cred, nil); err != nil {
-			return nil, nil, err
+			return nil, nil, workspace{}, err
 		}
 		signedIn = cred
 	}
-	if err := recordOrganization(app.dir, cfg.ProfileName, signedIn, chosen); err != nil {
-		return nil, nil, err
-	}
 	if reused {
 		if err := auth.WriteGrantReused(out); err != nil {
-			return nil, nil, err
+			return nil, nil, workspace{}, err
 		}
 	}
 	cfg, err = app.loadConfig()
-	return cfg, chosen, err
+	return cfg, signedIn, ws, err
 }
 
-func (app *App) checkGrantOrganization(ctx context.Context, cfg *config.Config, cred *auth.Credential, orgID string) (*auth.Credential, *organization, error) {
-	unstored := *cfg
-	unstored.ProfileName = ""
-	client, err := api.New(&unstored, api.Options{Version: app.version, Credential: cred})
-	if err != nil {
-		return cred, nil, err
-	}
-	orgs, err := fetchOrganizations(ctx, client)
-	org, err := grantOrganization(orgs, err, orgID)
-	return client.Credential(), org, err
-}
-
-func grantOrganization(orgs []organization, err error, orgID string) (*organization, error) {
+func (app *App) checkGrantWorkspace(ctx context.Context, cfg *config.Config, cred *auth.Credential, orgID string) (*auth.Credential, workspace, error) {
+	cred, ws, err := app.checkWorkspace(ctx, cfg, cred)
 	switch {
+	case errors.As(err, new(*incompatibleError)):
+		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: err.Error()}
 	case err != nil:
-		return nil, err
-	case len(orgs) == 0:
-		return nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "the signed-in user belongs to no Terma organization yet"}
+		return cred, ws, err
+	case !strings.EqualFold(ws.org.ID, orgID):
+		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--org is not the signed-in user's personal organization"}
+	case !strings.EqualFold(ws.project.ID, app.flags.projectID):
+		return cred, ws, &auth.GrantError{Code: auth.GrantBadInput, Message: "--project is not the signed-in user's default project"}
 	}
-	org, err := matchOrganization(orgs, orgID)
-	if errors.As(err, new(noMatchError)) {
-		return nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "--org is not an organization the signed-in user belongs to", Err: err}
-	}
-	if err == nil && org != nil && strings.EqualFold(org.Type, "personal") {
-		return nil, &auth.GrantError{Code: auth.GrantBadInput, Message: "Personal cannot be enabled via --desktop-grant; run `terma setup` interactively"}
-	}
-	return org, err
+	return cred, ws, nil
 }
 
 func writeGrantFailure(stdout, stderr io.Writer, failure *auth.GrantError) error {

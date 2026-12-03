@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,6 +34,7 @@ func TestParseOrgRef(t *testing.T) {
 }
 
 func TestMatchOrganization(t *testing.T) {
+	fakeOrgs := []organization{orgA(), orgB()}
 	if o, err := matchOrganization(fakeOrgs, orgB().ID); err != nil || o.Name != "Beta Labs" {
 		t.Fatalf("by id: %+v, %v", o, err)
 	}
@@ -83,25 +83,8 @@ func signInHere(t *testing.T, opts signInOptions, wait time.Duration) (*auth.Cre
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
 	cmd.SetIn(strings.NewReader(""))
-	cred, err := testApp.signIn(cmd, cfg, opts)
+	cred, _, err := testApp.signIn(cmd, cfg, opts)
 	return cred, out.String(), err
-}
-
-func discoverHere(t *testing.T, want orgRef) (*setupDiscovery, error) {
-	t.Helper()
-	cfg, err := testApp.loadConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cred, err := auth.LoadCredential(testApp.dir, config.DefaultProfile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := &cobra.Command{}
-	cmd.SetContext(context.Background())
-	cmd.SetOut(io.Discard)
-	cmd.SetErr(io.Discard)
-	return testApp.discoverSetup(context.Background(), cmd, cfg, cred, want, "")
 }
 
 func TestSignInReusesAWorkingSession(t *testing.T) {
@@ -123,67 +106,6 @@ func TestSignInReusesAWorkingSession(t *testing.T) {
 	}
 }
 
-func TestDiscoverOrganizationsWithOneSignIn(t *testing.T) {
-	f := newFakeAuth(t)
-	authSandbox(t, f)
-	t.Setenv("TERMA_POLICY_STUB", "")
-	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
-		t.Fatal(err)
-	}
-	disc, err := discoverHere(t, orgRef{})
-	if err != nil {
-		t.Fatalf("discover all: %v", err)
-	}
-	if len(disc.orgs) != 2 || len(disc.projects) != 3 {
-		t.Fatalf("discovered %d orgs and %d projects, want 2 orgs and 3 projects", len(disc.orgs), len(disc.projects))
-	}
-	for _, step := range []struct {
-		ref  string
-		want organization
-	}{{"beta labs", orgB()}, {"beta", orgB()}, {orgA().ID, orgA()}} {
-		scoped, err := discoverHere(t, parseOrgRef(step.ref))
-		if err != nil {
-			t.Fatalf("--org %s: %v", step.ref, err)
-		}
-		if len(scoped.orgs) != 1 || scoped.orgs[0].ID != step.want.ID {
-			t.Fatalf("--org %s: orgs = %+v, want %s", step.ref, scoped.orgs, step.want.ID)
-		}
-	}
-	if f.exchanges.Load() != 0 || f.revokes.Load() != 0 {
-		t.Fatalf("discovering organizations signed in again: %d exchanges, %d revokes", f.exchanges.Load(), f.revokes.Load())
-	}
-}
-
-func TestDiscoverOrganizationsKeepsTheChoiceWhenUnavailable(t *testing.T) {
-	f := newFakeAuth(t)
-	authSandbox(t, f)
-	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
-		t.Fatal(err)
-	}
-	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-		p.SelectOrganization(orgA().ID, "Acme")
-		p.Project = projectsIn(orgA().ID)[0].ID
-	}); err != nil {
-		t.Fatal(err)
-	}
-	f.orgsDown = true
-	if _, err := discoverHere(t, orgRef{}); err == nil {
-		t.Fatal("an unavailable organization list must be an error")
-	}
-	if p := mustProfile(t); p.OrganizationID != orgA().ID || p.Project == "" {
-		t.Fatalf("a retryable answer dropped the choice: %+v", p)
-	}
-}
-
-func mustProfile(t *testing.T) *config.Profile {
-	t.Helper()
-	file, err := config.LoadFile(testApp.dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return file.Profiles[config.DefaultProfile]
-}
-
 func TestSignInDropsADeadSession(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -192,7 +114,7 @@ func TestSignInDropsADeadSession(t *testing.T) {
 	}
 	f.deadToken = fakeUserToken("u-1")
 
-	_, out, err := signInHere(t, signInOptions{org: parseOrgRef("Beta Labs"), noBrowser: true}, 2*time.Second)
+	_, out, err := signInHere(t, signInOptions{noBrowser: true}, 2*time.Second)
 	if err == nil {
 		t.Fatalf("a dead session should fall through to the browser, which the deadline cuts short:\n%s", out)
 	}

@@ -16,10 +16,8 @@ import (
 
 const deskUser = "33333333-3333-4333-8333-333333333333"
 
-func personalOrg() organization { return orgB() }
-func personalProject() string   { return projectsIn(orgB().ID)[0].ID }
-func projectOrgProject() string { return projectsIn(orgA().ID)[0].ID }
-
+func personalOrg() organization { return orgA() }
+func personalProject() string   { return projectsIn(orgA().ID)[0].ID }
 func grantSandbox(t *testing.T) *fakeAuth {
 	t.Helper()
 	gateway := newFakeAuth(t)
@@ -131,7 +129,7 @@ func desktopLines(t *testing.T) map[string]string {
 
 func TestDesktopGrantIdentityForAnotherOrganizationIsBadInput(t *testing.T) {
 	gateway := grantSandbox(t)
-	stdout, _, err := desktopSetup(t, identityLine(deskUser, orgA().ID), personalOrg().ID, personalProject())
+	stdout, _, err := desktopSetup(t, identityLine(deskUser, orgB().ID), personalOrg().ID, personalProject())
 	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput {
 		t.Fatalf("code = %s, want %s", code, auth.GrantBadInput)
 	}
@@ -171,7 +169,7 @@ func TestDesktopGrantSignsInAndSetsUp(t *testing.T) {
 	if probed, err := testApp.doctorProbes(cfg).Credential(); err != nil || !probed.ViaDesktop {
 		t.Fatalf("doctor's credential = %+v, %v; want it signed in through Terma Desktop", probed, err)
 	}
-	for _, want := range []string{"Signed in     dev@example.com (Beta Labs)", "Agents", "Machine"} {
+	for _, want := range []string{"Signed in     dev@example.com (Acme)", "Agents", "Machine"} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("setup's own output does not say %q:\n%s", want, stdout)
 		}
@@ -207,7 +205,7 @@ func TestDesktopGrantReusesTheSameUsersSignIn(t *testing.T) {
 }
 
 func TestDesktopGrantChecksTheOrganizationBeforeAnnouncingReuse(t *testing.T) {
-	for name, orgs := range map[string][]organization{"someone else's": {orgA()}, "none": {}} {
+	for name, orgs := range map[string][]organization{"shared only": {orgB()}, "none": {}} {
 		t.Run(name, func(t *testing.T) {
 			gateway := grantSandbox(t)
 			gateway.orgs = orgs
@@ -225,7 +223,7 @@ func TestDesktopGrantChecksTheOrganizationBeforeAnnouncingReuse(t *testing.T) {
 
 func TestARefusedReuseLeavesTheProfileAlone(t *testing.T) {
 	gateway := grantSandbox(t)
-	gateway.orgs = []organization{orgA()}
+	gateway.orgs = []organization{orgB()}
 	storeSignIn(t, gateway, deskUser)
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
 		p.ServerKeySignIn, p.ServerKeyAuthURL = true, gateway.srv.URL
@@ -322,7 +320,7 @@ func TestDesktopGrantTakesAnIdentityWithoutAnOrganization(t *testing.T) {
 
 func TestDesktopGrantRefusesAnOrganizationOfSomeoneElse(t *testing.T) {
 	gateway := grantSandbox(t)
-	gateway.orgs = []organization{orgA()}
+	gateway.orgs = []organization{asPersonal(orgB())}
 	gateway.grant("c1", deskUser)
 	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalProject())
 	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput {
@@ -379,39 +377,6 @@ func TestDesktopGrantFailures(t *testing.T) {
 				t.Fatalf("%d sign-ins stored after a failed grant", n)
 			}
 		})
-	}
-}
-
-func TestDesktopGrantSwitchesOrganizationsAndBack(t *testing.T) {
-	gateway := grantSandbox(t)
-	gateway.grant("to-project", deskUser)
-	for _, step := range []struct {
-		org           organization
-		project, code string
-		wantReused    bool
-	}{
-		{orgA(), projectOrgProject(), "to-project", false},
-		{personalOrg(), personalProject(), "", true},
-		{orgA(), projectOrgProject(), "", true},
-	} {
-		stdin := identityLine(deskUser, step.org.ID)
-		if step.code != "" {
-			stdin += `{"code":"` + step.code + `"}` + "\n"
-		}
-		stdout, stderr, err := desktopSetup(t, stdin, step.org.ID, step.project)
-		if err != nil {
-			t.Fatalf("setup for %s: %v\n%s%s", step.org.Name, err, stdout, stderr)
-		}
-		if reused := firstLine(t, stdout)["reused"] == true; reused != step.wantReused {
-			t.Fatalf("setup for %s: reused = %v, want %v\n%s", step.org.Name, reused, step.wantReused, stdout)
-		}
-		org, project, n := selected(t)
-		if org != step.org.ID || project != step.project || n != 1 || gateway.exchanges.Load() != 1 {
-			t.Fatalf("after %s: org %s project %s, %d sign-ins, %d exchanges", step.org.Name, org, project, n, gateway.exchanges.Load())
-		}
-	}
-	if gateway.revokes.Load() != 0 {
-		t.Fatalf("switching ended %d sign-ins; the one sign-in serves every organization", gateway.revokes.Load())
 	}
 }
 

@@ -250,7 +250,7 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 
 const NoRepositoriesStep = "List repositories, or collect every session, for the project in the Terma web app; until then, nothing is collected."
 
-const NoPolicyStep = "Set up your project's collection policy in the Terma web app, or, if it was set up on another project, run `terma setup` for that project; until then, nothing is collected."
+const NoPolicyStep = "Set up your project's collection policy in the Terma web app; until then, nothing is collected."
 
 func ProjectLabel(cfg *config.Config) string {
 	id := cfg.Policy.Project()

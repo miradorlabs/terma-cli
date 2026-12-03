@@ -156,14 +156,14 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	listed, err := fetchProjects(ctx, client, cfg.OrganizationID)
 	if apiErr, ok := errors.AsType[*api.Error](err); ok && apiErr.OrgNotAccessible() {
 		return nil, &tokenFailure{Code: tokenNoProject,
-			Message: "you no longer have access to the organization chosen at setup: run `terma setup` to choose another", cause: err}
+			Message: "you no longer have access to the organization chosen at setup: run `terma setup` again", cause: err}
 	}
 	if failure := tokenFailureOf(err, true); failure != nil {
 		return nil, failure
 	}
 	if !slices.ContainsFunc(listed, func(p project) bool { return p.ID == projectID }) {
 		return nil, &tokenFailure{Code: tokenNoProject,
-			Message: fmt.Sprintf("project %s, chosen at setup, is not in this organization: run `terma setup` to choose another", projectID)}
+			Message: fmt.Sprintf("project %s, chosen at setup, is not in this organization: run `terma setup` again", projectID)}
 	}
 	projects := make([]tokenProject, 0, len(listed))
 	for _, p := range listed {

@@ -35,11 +35,9 @@ type delegatedCode struct {
 }
 
 const (
-	accountOrg      = "11111111-1111-4111-8111-111111111111"
-	accountUser     = "22222222-2222-4222-8222-222222222222"
-	otherOrg        = "33333333-3333-4333-8333-333333333333"
-	otherOrgProject = "proj_other_org"
-	desktopSession  = "33333333-3333-4333-8333-333333333333"
+	accountOrg     = "11111111-1111-4111-8111-111111111111"
+	accountUser    = "22222222-2222-4222-8222-222222222222"
+	desktopSession = "33333333-3333-4333-8333-333333333333"
 )
 
 var (
@@ -88,34 +86,22 @@ func (sb *Sandbox) StartAccount() *Account {
 		case "/v1/whoami":
 			_ = json.NewEncoder(w).Encode(map[string]any{"organization_id": "", "auth_type": "user_token", "user_id": accountUser, "email": "live@terma.test"})
 		case "/v1/organizations":
-			orgs := []map[string]any{{"id": accountOrg, "name": "Live", "role": "admin", "type": "shared"}}
-			if len(sb.OtherOrganization) > 0 {
-				orgs = append(orgs, map[string]any{"id": otherOrg, "name": "Elsewhere", "role": "member", "type": "shared"})
-			}
+			orgs := []map[string]any{{"id": accountOrg, "name": "Live", "role": "admin", "type": "personal"}}
 			_ = json.NewEncoder(w).Encode(map[string]any{"organizations": orgs})
 		case "/v1/projects":
-			if org := r.URL.Query().Get("organization_id"); org == otherOrg && len(sb.OtherOrganization) > 0 {
-				_ = json.NewEncoder(w).Encode(map[string]any{"projects": []map[string]any{{"id": otherOrgProject, "name": "Elsewhere", "organization_id": otherOrg}}})
-				return
-			}
 			if r.URL.Query().Get("organization_id") != accountOrg {
 				writeAuthError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "", "organization_id is required with a user token")
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"projects": []map[string]any{
-				{"id": sb.ProjectID, "name": "Live", "organization_id": accountOrg},
-				{"id": "proj_other", "name": "Other", "organization_id": accountOrg},
+				{"id": sb.ProjectID, "name": "Live", "organization_id": accountOrg, "is_default": true},
 			}})
 		case "/v1/policy":
 			if r.URL.Query().Get("project_id") == "" {
 				http.Error(w, "missing policy project_id", http.StatusBadRequest)
 				return
 			}
-			list := sb.Repositories
-			if r.URL.Query().Get("project_id") == otherOrgProject {
-				list = sb.OtherOrganization
-			}
-			repos, _ := json.Marshal(append([]string{}, list...))
+			repos, _ := json.Marshal(append([]string{}, sb.Repositories...))
 			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, a.withholdPrompts.Load(), a.withholdTools.Load())
 		default:
 			http.NotFound(w, r)

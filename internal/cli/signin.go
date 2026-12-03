@@ -45,31 +45,36 @@ func (r orgRef) empty() bool { return r.ID == "" && r.Name == "" }
 func (r orgRef) String() string { return cmp.Or(r.Name, r.ID) }
 
 type signInOptions struct {
-	org                orgRef
 	noBrowser          bool
 	pauseBeforeBrowser bool
 	keychainOut        io.Writer
 }
 
-func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOptions) (*auth.Credential, error) {
+func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOptions) (*auth.Credential, workspace, error) {
 	if cfg.APIKey != "" {
-		return nil, errors.New("TERMA_API_KEY is set — unset it to sign in as a user, or keep using the server key")
+		return nil, workspace{}, errors.New("TERMA_API_KEY is set — unset it to sign in as a user, or keep using the server key")
 	}
 	ctx := cmd.Context()
-	if cred, ok, err := app.reuseStoredSession(ctx, cfg, nil, opts.keychainOut); err != nil {
-		return nil, err
+	var ws workspace
+	compatible := func(verified *auth.Credential, _ identityResponse) (bool, error) {
+		var err error
+		_, ws, err = app.checkWorkspace(ctx, cfg, verified)
+		return err == nil, err
+	}
+	if cred, ok, err := app.reuseStoredSession(ctx, cfg, compatible, opts.keychainOut); err != nil {
+		return nil, workspace{}, err
 	} else if ok {
-		return cred, nil
+		return cred, ws, nil
 	}
 
 	if opts.pauseBeforeBrowser && !opts.noBrowser && canPrompt() {
 		if err := waitForBrowserEnter(cmd); err != nil {
-			return nil, err
+			return nil, workspace{}, err
 		}
 	}
 	installation, err := config.InstallationID(app.dir)
 	if err != nil {
-		return nil, err
+		return nil, workspace{}, err
 	}
 	client := api.NewSignIn(cfg.AuthURL, app.version, installation)
 	cred, err := auth.Login(ctx, client, auth.LoginOptions{
@@ -79,12 +84,29 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 		Out:       cmd.ErrOrStderr(),
 	})
 	if err != nil {
-		return nil, err
+		return nil, workspace{}, err
+	}
+	if cred, ws, err = app.checkWorkspace(ctx, cfg, cred); err != nil {
+		if _, refused := errors.AsType[*incompatibleError](err); refused {
+			_ = app.revokeSession(ctx, cfg, cred)
+		}
+		return nil, workspace{}, err
 	}
 	if err := app.storeLogin(ctx, cfg, cred, opts.keychainOut); err != nil {
-		return nil, err
+		return nil, workspace{}, err
 	}
-	return cred, nil
+	return cred, ws, nil
+}
+
+func (app *App) checkWorkspace(ctx context.Context, cfg *config.Config, cred *auth.Credential) (*auth.Credential, workspace, error) {
+	unstored := *cfg
+	unstored.ProfileName = ""
+	client, err := api.New(&unstored, api.Options{Version: app.version, Credential: cred})
+	if err != nil {
+		return cred, workspace{}, err
+	}
+	ws, err := fetchWorkspace(ctx, client)
+	return client.Credential(), ws, err
 }
 
 func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential, keychainOut io.Writer) error {
@@ -213,8 +235,6 @@ func (app *App) verifyCredential(ctx context.Context, cfg *config.Config, cred *
 	}
 	return client.Credential(), identity, nil
 }
-
-var errNoOrganization = errors.New("you belong to no Terma organization yet: create or join one in the Terma app, then run `terma setup` again")
 
 var errNotYourOrganization = errors.New("not one of your organizations")
 
@@ -345,22 +365,6 @@ func signedInAs(cfg *config.Config) string {
 	}
 	if org := cmp.Or(cfg.OrganizationName, cfg.OrganizationID); org != "" {
 		who += " (" + org + ")"
-	}
-	return who
-}
-
-func signedInSummary(cfg *config.Config, disc *setupDiscovery) string {
-	if disc == nil {
-		return signedInAs(cfg)
-	}
-	who := "signed in"
-	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
-		who = cred.UserEmail
-	}
-	if len(disc.orgs) == 1 {
-		if org := cmp.Or(disc.orgs[0].Name, disc.orgs[0].ID); org != "" {
-			who += " (" + org + ")"
-		}
 	}
 	return who
 }

@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,25 +25,24 @@ const (
 )
 
 type Sandbox struct {
-	account           *Account
-	T                 *testing.T
-	Mode              Mode
-	Dir               string
-	Home              string
-	TermaConfig       string
-	ClaudeConfig      string
-	CodexHome         string
-	Repo              string
-	Terma             string
-	Receiver          *Receiver
-	ProjectID         string
-	Repositories      []string
-	OtherOrganization []string
-	RendererMarker    string
-	Claude            Binary
-	Codex             Binary
-	ClaudeBaseURL     string
-	ExcludeContent    bool
+	account        *Account
+	T              *testing.T
+	Mode           Mode
+	Dir            string
+	Home           string
+	TermaConfig    string
+	ClaudeConfig   string
+	CodexHome      string
+	Repo           string
+	Terma          string
+	Receiver       *Receiver
+	ProjectID      string
+	Repositories   []string
+	RendererMarker string
+	Claude         Binary
+	Codex          Binary
+	ClaudeBaseURL  string
+	ExcludeContent bool
 
 	claudeDirect, codexDirect bool
 	WorkDir                   string
@@ -80,10 +78,6 @@ func WithProject(id string) Option { return func(sb *Sandbox) { sb.ProjectID = i
 
 func WithRepositories(repos ...string) Option {
 	return func(sb *Sandbox) { sb.Repositories = repos }
-}
-
-func WithOtherOrganization(repos ...string) Option {
-	return func(sb *Sandbox) { sb.OtherOrganization = repos }
 }
 
 const setupHarnesses = "claude,codex"
@@ -208,9 +202,6 @@ func (sb *Sandbox) trySetup(env []string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	base := []string{"setup", "--yes", "--no-browser", "--insecure-storage", "--relay-service", "off", "--relay-addr", sb.relayAddr}
-	if len(sb.OtherOrganization) > 0 && !slices.Contains(args, "--org") {
-		base = append(base, "--org", accountOrg)
-	}
 	cmd := exec.CommandContext(ctx, shim, append(base, args...)...)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = sb.Repo

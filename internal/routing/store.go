@@ -16,7 +16,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-const StatesDir = "routing"
+const StatesDir = "routing-v2"
 
 const lockWait = 5 * time.Second
 

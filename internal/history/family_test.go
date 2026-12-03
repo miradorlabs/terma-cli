@@ -212,85 +212,6 @@ func TestDryRunLeavesOutSessionWithRecordOverRequestLimit(t *testing.T) {
 	}
 }
 
-func refusedOverlapState(now time.Time, refusals int) routing.State {
-	st := twoOrgState(now, false)
-	st.Projects[0].Policy.Repositories = []string{"github.com/org-a/app", "github.com/org-x/shared"}
-	st.Projects[0].Policy.UpdatedAt = now.Add(-2 * time.Hour)
-	st.Projects[1].Policy.Repositories = []string{"github.com/org-x/shared", "github.com/org-b/secret"}
-	st.Projects[1].Policy.UpdatedAt = now.Add(-time.Hour)
-	st.Projects[1].Refusals = refusals
-	return st
-}
-
-func TestRefusedProjectIsPassedOverAndSuspendedProjectStillHolds(t *testing.T) {
-	t.Parallel()
-	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
-	shared := initTestGitRepo(t, "https://github.com/org-x/shared.git")
-	repoB := initTestGitRepo(t, "https://github.com/org-b/secret.git")
-	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	t0 := now.Add(-4 * time.Hour)
-	src := &stubHistorySource{
-		source: "claude",
-		files: []agents.HistoryFile{
-			{SourceSystem: "claude", SessionID: "s-app", ModTime: now.Add(-3 * time.Hour)},
-			{SourceSystem: "claude", SessionID: "s-shared", ModTime: now.Add(-3 * time.Hour)},
-			{SourceSystem: "claude", SessionID: "s-secret", ModTime: now.Add(-3 * time.Hour)},
-		},
-		segments: map[string][]agents.HistorySegment{
-			"s-app":    {makeNativeSegment("claude", "s-app", repoA, "IN_APP", t0)},
-			"s-shared": {makeNativeSegment("claude", "s-shared", shared, "IN_SHARED", t0)},
-			"s-secret": {makeNativeSegment("claude", "s-secret", repoB, "IN_SECRET", t0)},
-		},
-	}
-
-	srv, got := captureServer(t)
-	sum, err := Upload(context.Background(), uploadOpts(t.TempDir(), refusedOverlapState(now, 2), srv, now, src))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sent := got()
-	checkSent(t, sent["project-a"], []string{"IN_APP", "IN_SHARED"}, []string{"IN_SECRET"})
-	if sent["project-b"] != "" {
-		t.Errorf("a Refused project was sent to: %q", sent["project-b"])
-	}
-	if sum.SkippedSegments[SkipNotCollected] != 1 || sum.SkippedSegments[SkipProjectBlockedPrefix+string(routing.Refused)] != 0 {
-		t.Errorf("Refused project-b: want only s-secret not collected, got %+v", sum.SkippedSegments)
-	}
-
-	srv, got = captureServer(t)
-	sum, err = Upload(context.Background(), uploadOpts(t.TempDir(), refusedOverlapState(now, 1), srv, now, src))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sent = got()
-	checkSent(t, sent["project-a"], []string{"IN_APP"}, []string{"IN_SHARED", "IN_SECRET"})
-	if sent["project-b"] != "" {
-		t.Errorf("a Suspended project was sent to: %q", sent["project-b"])
-	}
-	if sum.SkippedSegments[SkipProjectBlockedPrefix+string(routing.Suspended)] != 2 {
-		t.Errorf("Suspended project-b: want s-shared and s-secret held, got %+v", sum.SkippedSegments)
-	}
-}
-
-func TestRepositoryListedByTwoProjectsGoesToTheNewerPolicy(t *testing.T) {
-	t.Parallel()
-	shared := initTestGitRepo(t, "https://github.com/org-x/shared.git")
-	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	for _, newer := range []int{0, 1} {
-		st := twoOrgState(now, false)
-		for i := range st.Projects {
-			st.Projects[i].Policy.Repositories = append(st.Projects[i].Policy.Repositories, "github.com/org-x/shared")
-			st.Projects[i].Policy.UpdatedAt = now.Add(-2 * time.Hour)
-		}
-		st.Projects[newer].Policy.UpdatedAt = now.Add(-time.Hour)
-		r := newCwdResolver(st, "https://auth.example.com", false, "", "", now)
-		target, ok, reason := r.resolve(context.Background(), shared, "", "")
-		if !ok || target.Project.ProjectID != st.Projects[newer].ProjectID {
-			t.Errorf("newer policy %s: routed to %q (%v, %q)", st.Projects[newer].ProjectID, target.Project.ProjectID, ok, reason)
-		}
-	}
-}
-
 func TestRoutingPoliciesMatchComparesUpdatedAtNotFetchedAt(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
@@ -308,5 +229,53 @@ func TestRoutingPoliciesMatchComparesUpdatedAtNotFetchedAt(t *testing.T) {
 	b.Projects[1].Policy.UpdatedAt = now
 	if routingPoliciesMatch(a, b, now) {
 		t.Error("a new UpdatedAt on one project reads as no routing change")
+	}
+}
+
+func blockedProjectState(now time.Time, refusals int) routing.State {
+	st := twoOrgState(now, false)
+	st.Projects[0].Policy.Repositories = []string{"github.com/org-a/app"}
+	st.Projects[1].Policy.Repositories = []string{"github.com/org-b/secret"}
+	st.Projects[1].Refusals = refusals
+	return st
+}
+
+func TestRefusedProjectIsSkippedAndSuspendedProjectHolds(t *testing.T) {
+	t.Parallel()
+	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
+	repoB := initTestGitRepo(t, "https://github.com/org-b/secret.git")
+	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	t0 := now.Add(-4 * time.Hour)
+	src := &stubHistorySource{
+		source: "claude",
+		files: []agents.HistoryFile{
+			{SourceSystem: "claude", SessionID: "s-app", ModTime: now.Add(-3 * time.Hour)},
+			{SourceSystem: "claude", SessionID: "s-secret", ModTime: now.Add(-3 * time.Hour)},
+		},
+		segments: map[string][]agents.HistorySegment{
+			"s-app":    {makeNativeSegment("claude", "s-app", repoA, "IN_APP", t0)},
+			"s-secret": {makeNativeSegment("claude", "s-secret", repoB, "IN_SECRET", t0)},
+		},
+	}
+	for _, tc := range []struct {
+		refusals int
+		skip     string
+	}{
+		{2, SkipNotCollected},
+		{1, SkipProjectBlockedPrefix + string(routing.Suspended)},
+	} {
+		srv, got := captureServer(t)
+		sum, err := Upload(context.Background(), uploadOpts(t.TempDir(), blockedProjectState(now, tc.refusals), srv, now, src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sent := got()
+		checkSent(t, sent["project-a"], []string{"IN_APP"}, []string{"IN_SECRET"})
+		if sent["project-b"] != "" {
+			t.Errorf("refusals=%d: a blocked project was sent to: %q", tc.refusals, sent["project-b"])
+		}
+		if sum.SkippedSegments[tc.skip] != 1 {
+			t.Errorf("refusals=%d: want s-secret skipped as %s, got %+v", tc.refusals, tc.skip, sum.SkippedSegments)
+		}
 	}
 }

@@ -120,9 +120,8 @@ func (r *Router) repository(repo string, now time.Time) Decision {
 		if !ok {
 			continue
 		}
-		if best < 0 || newer(t.Policy, r.s.Projects[best].Policy) {
-			best, bestEntry = i, e
-		}
+		best, bestEntry = i, e
+		break
 	}
 	if best < 0 {
 		return r.personal(repo, now)
@@ -133,16 +132,6 @@ func (r *Router) repository(repo string, now time.Time) Decision {
 		d.Outcome, d.Reason, d.Blocked = Hold, ReasonBlocked, st
 	}
 	return d
-}
-
-func newer(a, b config.Policy) bool {
-	switch {
-	case a.UpdatedAt.IsZero():
-		return false
-	case b.UpdatedAt.IsZero():
-		return true
-	}
-	return a.UpdatedAt.After(b.UpdatedAt)
 }
 
 func (r *Router) personal(repo string, now time.Time) Decision {

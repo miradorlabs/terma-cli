@@ -67,7 +67,7 @@ func (f *fakeAuth) serveServerKey(w http.ResponseWriter, r *http.Request, key st
 func keySandbox(t *testing.T) (*fakeAuth, string) {
 	t.Helper()
 	gateway := newFakeAuth(t)
-	project := projectsIn(orgA().ID)[1].ID
+	project := "aaaaaaaa-0000-4000-8000-000000000002"
 	gateway.serverKeys = map[string]string{testServerKey: project, rotatedKey: project}
 	gateway.policyBody = keyPolicy
 	authSandbox(t, gateway)
@@ -184,7 +184,7 @@ func TestSetupWithAServerKeyRefuses(t *testing.T) {
 		noIngest    = "ter_srv_bbbbbbbbbbbbbbbb"
 		bare        = "ter_srv_cccccccccccccccc"
 	)
-	project := projectsIn(orgA().ID)[1].ID
+	project := "aaaaaaaa-0000-4000-8000-000000000002"
 	other := projectsIn(orgA().ID)[0].ID
 	for _, tc := range []struct {
 		name, key string
@@ -432,14 +432,15 @@ func TestServerKeySetupAndSignInTakeTurns(t *testing.T) {
 		t.Fatal("a profile set up with a server key refreshed its policy with the login")
 	}
 
-	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--project", project); err != nil {
+	personal := projectsIn(orgA().ID)[0].ID
+	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--project", personal); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	if cfg, err := testApp.loadConfig(); err != nil || cfg.ServerKeySignIn || cfg.Project != project {
+	if cfg, err := testApp.loadConfig(); err != nil || cfg.ServerKeySignIn || cfg.Project != personal {
 		t.Fatalf("after signing in as a person: %+v, %v", cfg, err)
 	}
 	logins, keyed = gateway.policies.Load(), gateway.keyPolicies.Load()
-	refreshAsTheRelay(t, project)
+	refreshAsTheRelay(t, personal)
 	if gateway.policies.Load() != logins+1 || gateway.keyPolicies.Load() != keyed {
 		t.Fatal("a signed-in profile refreshed its policy with the server key")
 	}

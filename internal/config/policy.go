@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const PoliciesDir = "policies"
+const PoliciesDir = "policies-v2"
 
 func PolicyPath(stateDir, project string) (string, error) {
 	if project == "" || project != filepath.Base(project) || strings.HasPrefix(project, ".") {

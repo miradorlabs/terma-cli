@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
@@ -23,12 +22,8 @@ import (
 )
 
 type projectsView struct {
-	Organizations []orgRow     `json:"organizations"`
-	Unlisted      string       `json:"unlisted,omitempty"`
-	Overlaps      []overlapRow `json:"overlaps"`
-	Order         []string     `json:"order,omitempty"`
-	Changes       []string     `json:"changes,omitempty"`
-	Warnings      []string     `json:"warnings,omitempty"`
+	Organizations []orgRow `json:"organizations"`
+	Unlisted      string   `json:"unlisted,omitempty"`
 	state         routing.State
 }
 
@@ -55,15 +50,10 @@ type projectRow struct {
 	Unreadable   string               `json:"unreadable,omitempty"`
 }
 
-type overlapRow struct {
-	Entry   string `json:"entry"`
-	Project string `json:"project"`
-	Other   string `json:"other"`
-}
+const personalLabel = "Personal"
 
 const (
-	listLimit           = 4
-	personalCollects    = "everything no ticked organization collects"
+	personalCollects    = "everything"
 	orgInaccessibleNote = "you no longer have access to this organization"
 )
 
@@ -85,91 +75,28 @@ func (app *App) listProjects(ctx context.Context, cfg *config.Config, st routing
 func (app *App) listProjectsWithClient(ctx context.Context, cfg *config.Config, st routing.State, client *api.Client, clientErr error) projectsView {
 	var v projectsView
 	names := loadProjectNames(app.stateDir, cfg.ProfileName)
-	var orgs []organization
+	var ws workspace
 	if clientErr == nil {
-		orgs, clientErr = fetchOrganizations(ctx, client)
+		ws, clientErr = fetchWorkspace(ctx, client)
 	}
 	if clientErr != nil {
 		v.Unlisted = clientErr.Error()
-	}
-	for i, listed := range app.fetchProjects(ctx, client, cfg.AuthURL, orgs) {
-		o := orgs[i]
-		row := orgRow{ID: o.ID, Name: o.Name, Type: o.Type}
+	} else {
+		o, p := ws.org, ws.project
 		names.org(o.ID, o.Name)
-		switch {
-		case orgNotAccessibleErr(listed.err):
-			row.Inaccessible, row.Note = true, orgInaccessibleNote
-		case listed.err != nil:
-			row.Note = "its projects could not be listed: " + listed.err.Error()
+		names.project(p.ID, p.Name)
+		row := projectRow{ID: p.ID, Name: p.Name, Description: p.Description}
+		switch pol, err := fetchProjectPolicy(ctx, client, cfg.AuthURL, o.ID, p.ID); {
+		case err != nil:
+			row.Unreadable, row.Collects = err.Error(), "its policy could not be read"
+		default:
+			row.Entries, row.Collects, row.GitHooks = pol.Repositories, collectsSummary(pol, true), pol.GitHooks
 		}
-		for _, p := range listed.projects {
-			names.project(p.ID, p.Name)
-			if projectNotFound(p.err) {
-				continue
-			}
-			t := projectRow{ID: p.ID, Name: p.Name, Description: p.Description}
-			switch {
-			case orgNotAccessibleErr(p.err):
-				row.Inaccessible, row.Note, t.Unreadable, t.Collects = true, orgInaccessibleNote, orgInaccessibleNote, "its policy could not be read"
-			case p.err != nil:
-				t.Unreadable, t.Collects = p.err.Error(), "its policy could not be read"
-			default:
-				t.Entries, t.Collects, t.GitHooks = p.policy.Repositories, collectsSummary(p.policy, o.Type == "personal"), p.policy.GitHooks
-			}
-			row.Projects = append(row.Projects, t)
-		}
-		v.Organizations = append(v.Organizations, row)
+		v.Organizations = []orgRow{{ID: o.ID, Name: o.Name, Type: o.Type, Projects: []projectRow{row}}}
 	}
 	names.save(app.stateDir, cfg.ProfileName)
 	v.mergeState(st, names, time.Now())
 	return v
-}
-
-type listedOrg struct {
-	err      error
-	projects []listedProject
-}
-type listedProject struct {
-	project
-	policy config.Policy
-	err    error
-}
-
-func (app *App) fetchProjects(ctx context.Context, client *api.Client, authURL string, orgs []organization) []listedOrg {
-	out := make([]listedOrg, len(orgs))
-	slots := make(chan struct{}, listLimit)
-	run := func(fn func() error) error {
-		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
-			return fn()
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	var wg sync.WaitGroup
-	for i, o := range orgs {
-		org := &out[i]
-		wg.Go(func() {
-			var projects []project
-			if org.err = run(func() (err error) { projects, err = fetchProjects(ctx, client, o.ID); return err }); org.err != nil {
-				return
-			}
-			org.projects = make([]listedProject, len(projects))
-			for j, p := range projects {
-				project := &org.projects[j]
-				project.project = p
-				wg.Go(func() {
-					project.err = run(func() (err error) {
-						project.policy, err = fetchProjectPolicy(ctx, client, authURL, o.ID, p.ID)
-						return err
-					})
-				})
-			}
-		})
-	}
-	wg.Wait()
-	return out
 }
 
 func (app *App) projectsAPIClient(cfg *config.Config, account string) (*api.Client, error) {
@@ -220,19 +147,6 @@ func (v *projectsView) mergeState(st routing.State, names projectNames, now time
 			org.Type = "personal"
 		}
 	}
-	v.Overlaps, v.Order = overlapRows(st, names), nil
-	if len(v.Overlaps) > 0 {
-		for _, t := range routing.Order(st) {
-			v.Order = append(v.Order, projectLabel(names, t)+" — "+doctor.PolicyAge(t))
-		}
-	}
-	orgRank := func(o orgRow) int {
-		if o.Type == "personal" {
-			return 1
-		}
-		return 0
-	}
-	slices.SortStableFunc(v.Organizations, func(a, b orgRow) int { return cmp.Compare(orgRank(a), orgRank(b)) })
 }
 
 func (v *projectsView) org(id string, names projectNames) *orgRow {
@@ -241,32 +155,6 @@ func (v *projectsView) org(id string, names projectNames) *orgRow {
 	}
 	v.Organizations = append(v.Organizations, orgRow{ID: id, Name: names.Orgs[id], Note: "not listed for you now"})
 	return &v.Organizations[len(v.Organizations)-1]
-}
-
-func overlapRows(st routing.State, names projectNames) []overlapRow {
-	var out []overlapRow
-	for _, o := range routing.Overlaps(st) {
-		out = append(out, overlapRow{Entry: o.Entry, Project: projectLabel(names, o.Winner), Other: projectLabel(names, o.Other)})
-	}
-	return out
-}
-
-func (v *projectsView) findProject(orgID, projectID string) *projectRow {
-	if oi := slices.IndexFunc(v.Organizations, func(o orgRow) bool { return o.ID == orgID }); oi >= 0 {
-		if ti := slices.IndexFunc(v.Organizations[oi].Projects, func(r projectRow) bool { return r.ID == projectID }); ti >= 0 {
-			return &v.Organizations[oi].Projects[ti]
-		}
-	}
-	return nil
-}
-
-func projectNotFound(err error) bool {
-	e, ok := errors.AsType[*api.Error](err)
-	return ok && e.ProjectNotFound()
-}
-func orgNotAccessibleErr(err error) bool {
-	e, ok := errors.AsType[*api.Error](err)
-	return ok && e.OrgNotAccessible()
 }
 
 func projectLabel(names projectNames, t routing.Project) string {

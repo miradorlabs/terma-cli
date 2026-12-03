@@ -130,7 +130,7 @@ func TestProjectsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 	r.State.Projects[0].LastError = routing.OrgAccessLost
 	c := ProjectsCheck(r, now)
 	if c.Status != Fail || !strings.Contains(c.Detail, "and is skipped") || strings.Contains(c.Detail, "blocks") || !strings.Contains(c.Detail, "refused (you no longer have access to its organization)") ||
-		!strings.Contains(c.Fix, "terma projects --release Platform") {
+		c.Fix != "terma setup" {
 		t.Fatalf("OrgAccessLost check = %+v", c)
 	}
 
@@ -200,7 +200,7 @@ func TestProjectsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 				r.State.Projects[1].LastError = routing.OrgAccessLost
 			},
 			status: Fail,
-			fix:    "terma projects --release Personal (or wait for its policy to come back)",
+			fix:    "terma setup",
 		},
 		{
 			name: "shell_metachars_release",
@@ -210,7 +210,7 @@ func TestProjectsCheckEnrollmentHealthAndSingleSignInRemediation(t *testing.T) {
 				r.State.Projects[0].LastError = routing.OrgAccessLost
 			},
 			status: Fail,
-			fix:    "terma projects --release 'R&D' (or wait for its policy to come back)",
+			fix:    "terma setup",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -260,44 +260,37 @@ func TestProjectSectionsShowWhatEachProjectCollects(t *testing.T) {
 	now := time.Date(2026, 11, 26, 9, 30, 0, 0, time.Local)
 	r := collectsFixture(t, now)
 	want := `Where your data goes
-  ✓ 1. Acme › Platform  updated 26 Nov 09:30
+  ✓ Acme › Platform  updated 26 Nov 09:30
        github.com/acme/one
        github.com/shared/tool
-  ✓ 2. Beta Labs › Core  updated 26 Nov 08:30
-     ! github.com/acme/*  partly collected by Platform
-     ! github.com/shared/tool  collected by Platform
+  ✓ Beta Labs › Core  updated 26 Nov 08:30
+       github.com/acme/*
+       github.com/shared/tool
        github.com/beta/core
-  ✓ 3. Personal  always last
-       everything else
   ✗ Gamma › Ops  no access to this organization, skipped
-    Projects are tried in order. The newest policy wins a shared repository.
+       github.com/gamma/*
+       github.com/beta/core
+  ✓ Personal  update date unknown
+       everything
 `
 	if got := render(r.projectSections(now), 80); got != want {
 		t.Errorf("sections =\n%s\nwant\n%s", got, want)
 	}
 
 	r.State.Projects[0].SignInNeeded = true
-	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ! 1. Acme › Platform  sign in again to send\n       github.com/acme/one\n") {
-		t.Errorf("held winner:\n%s", got)
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ! Acme › Platform  sign in again to send\n       github.com/acme/one\n") {
+		t.Errorf("held project:\n%s", got)
 	}
 
 	r.State.Projects[0].SignInNeeded = false
 	own := &r.State.Projects[len(r.State.Projects)-1]
-	own.Policy.Mode, own.Policy.Repositories = config.ModeRepo, []string{"github.com/me/dotfiles", "github.com/acme/one"}
-	got := render(r.projectSections(now), 80)
-	for _, w := range []string{
-		"  ✓ 3. Personal  always last\n       github.com/me/dotfiles\n     ! github.com/acme/one  collected by Platform\n  ✗ Gamma",
-	} {
-		if !strings.Contains(got, w) {
-			t.Errorf("sections lack %q:\n%s", w, got)
-		}
-	}
-	if strings.Contains(got, "everything else") || strings.Contains(got, "gamma") {
-		t.Errorf("sections collect everything else or a refused project's list:\n%s", got)
+	own.Policy.Mode, own.Policy.Repositories = config.ModeRepo, []string{"github.com/me/dotfiles"}
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ Personal  update date unknown\n       github.com/me/dotfiles\n") || strings.Contains(got, "everything") {
+		t.Errorf("personal repo list:\n%s", got)
 	}
 
 	r.State.Projects[0].Policy.Repositories = nil
-	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ 1. Acme › Platform  no repositories yet\n  ✓ 2.") {
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ Acme › Platform  no repositories yet\n  ✓ Beta") {
 		t.Errorf("empty list:\n%s", got)
 	}
 }
@@ -375,7 +368,7 @@ func TestRoutedRepositoryAndDoctorWithOutboxLosses(t *testing.T) {
 	}
 	joined := strings.Join(rowText, "\n")
 	for _, want := range []string{
-		"Where your data goes|1. Acme › Platform (",
+		"Where your data goes|Acme › Platform (",
 		"Repository|github.com/acme/one goes to Acme › Platform",
 		"Records lost|terma dropped records it could not send",
 		"5 with no routed destination",
@@ -398,13 +391,8 @@ func TestProjectSectionsCapLongLists(t *testing.T) {
 		many[i] = fmt.Sprintf("github.com/beta/repo%02d", i)
 	}
 	core := &r.State.Projects[1]
-	core.Policy.Repositories = append(many, "github.com/shared/tool")
-	got := render(r.projectSections(now), 80)
-	if !strings.Contains(got, "       github.com/beta/repo04\n     ! + 46 more\n  ✓ 3.") || strings.Contains(got, "repo05") {
-		t.Errorf("long list not capped at five with its hidden conflict marked:\n%s", got)
-	}
 	core.Policy.Repositories = many
-	if got := render(r.projectSections(now), 80); !strings.Contains(got, "       github.com/beta/repo04\n       + 45 more\n") {
-		t.Errorf("overflow without a conflict is marked:\n%s", got)
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "       github.com/beta/repo04\n       + 45 more\n") || strings.Contains(got, "repo05") {
+		t.Errorf("long list not capped at five:\n%s", got)
 	}
 }

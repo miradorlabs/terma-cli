@@ -3,12 +3,7 @@ package cli
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
-	"slices"
-	"strings"
-
-	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
@@ -16,194 +11,58 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-type discoveredProject struct {
-	project     routing.Project
-	orgName     string
-	projectName string
-	description string
-}
-
 type setupDiscovery struct {
-	orgs             []organization
-	projects         []discoveredProject
-	names            projectNames
-	inaccessibleOrgs []string
-	warnings         []string
-	scoped           bool
-	stub             bool
-	baseline         setupBaseline
-	untick           map[string]bool
+	org         organization
+	project     routing.Project
+	projectName string
+	baseline    setupBaseline
 }
 
-func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *config.Config, cred *auth.Credential, wantOrg orgRef, wantProject string) (*setupDiscovery, error) {
-	baseline := app.loadSetupBaseline(cfg.ProfileName, cfg.Account)
-	client, err := api.New(cfg, api.Options{Version: app.version, Credential: cred})
-	if err != nil {
-		return nil, err
-	}
-
-	sp := app.startSpinner(cmd.ErrOrStderr())
-	defer sp.Stop()
-	sp.Start("Fetching organizations…")
-
-	orgs, err := fetchOrganizations(ctx, client)
-	if err != nil {
-		return nil, fmt.Errorf("list your organizations: %w", err)
-	}
-	if len(orgs) == 0 {
-		return nil, errNoOrganization
-	}
-	slices.SortStableFunc(orgs, func(a, b organization) int {
-		return cmp.Compare(organizationRank(a), organizationRank(b))
-	})
-
-	scoped := !wantOrg.empty() || wantProject != ""
-	targetOrgs := orgs
+func (app *App) discoverSetup(ctx context.Context, cfg *config.Config, cred *auth.Credential, ws workspace, wantOrg orgRef) (*setupDiscovery, error) {
 	if !wantOrg.empty() {
-		org, err := matchOrganization(orgs, wantOrg.String())
-		if errors.As(err, new(noMatchError)) {
+		if _, err := matchOrganization([]organization{ws.org}, wantOrg.String()); err != nil {
 			return nil, fmt.Errorf("%w: %w", errNotYourOrganization, err)
 		}
-		if err != nil {
-			return nil, err
-		}
-		targetOrgs = []organization{*org}
 	}
-
+	if cfg.ProjectID != "" && cfg.ProjectID != ws.project.ID {
+		return nil, fmt.Errorf("project %s is not your personal workspace's project (%s)", cfg.ProjectID, ws.project.ID)
+	}
+	if err := recordOrganization(app.dir, cfg.ProfileName, cred, &ws.org); err != nil {
+		return nil, err
+	}
 	names := loadProjectNames(app.stateDir, cfg.ProfileName)
-	for _, o := range orgs {
-		names.org(o.ID, o.Name)
-	}
-
-	if config.PolicyStub() != "" {
-		names.save(app.stateDir, cfg.ProfileName)
-		chosen := pickStubOrganization(targetOrgs, cfg.OrganizationID, !wantOrg.empty())
-		if err := recordOrganization(app.dir, cfg.ProfileName, cred, &chosen); err != nil {
-			return nil, err
-		}
-		return &setupDiscovery{
-			orgs:     []organization{chosen},
-			names:    names,
-			scoped:   scoped,
-			stub:     true,
-			baseline: baseline,
-		}, nil
-	}
-
-	sp.Start("Fetching projects…")
-	listed := app.fetchProjects(ctx, client, cfg.AuthURL, targetOrgs)
+	names.org(ws.org.ID, ws.org.Name)
+	names.project(ws.project.ID, ws.project.Name)
+	names.save(app.stateDir, cfg.ProfileName)
 
 	disc := &setupDiscovery{
-		orgs:     targetOrgs,
-		names:    names,
-		scoped:   scoped,
-		baseline: baseline,
+		org:         ws.org,
+		projectName: cmp.Or(ws.project.Name, ws.project.ID),
+		baseline:    app.loadSetupBaseline(cfg.ProfileName, cfg.Account),
 	}
-	inaccessible := map[string]bool{}
-	markInaccessible := func(o organization) {
-		if inaccessible[o.ID] {
-			return
-		}
-		inaccessible[o.ID] = true
-		disc.inaccessibleOrgs = append(disc.inaccessibleOrgs, o.ID)
-		disc.warnings = append(disc.warnings, fmt.Sprintf("%s: %s", cmp.Or(o.Name, o.ID), orgInaccessibleNote))
+	pol, err := app.fetchSetupPolicy(ctx, cfg, cred, ws)
+	if err != nil {
+		return nil, fmt.Errorf("read your project's collection policy: %w", err)
 	}
-
-	for i, lo := range listed {
-		o := targetOrgs[i]
-		orgLabel := cmp.Or(o.Name, o.ID)
-		switch {
-		case orgNotAccessibleErr(lo.err):
-			markInaccessible(o)
-			continue
-		case lo.err != nil:
-			disc.warnings = append(disc.warnings, fmt.Sprintf("%s: projects could not be listed (%v)", orgLabel, lo.err))
-			continue
-		}
-		personal := strings.EqualFold(o.Type, "personal")
-		for _, p := range lo.projects {
-			disc.names.project(p.ID, p.Name)
-			if projectNotFound(p.err) {
-				continue
-			}
-			switch {
-			case orgNotAccessibleErr(p.err):
-				markInaccessible(o)
-				continue
-			case p.err != nil:
-				disc.warnings = append(disc.warnings, fmt.Sprintf("%s: policy could not be read (%v)", orgProjectLabel(o.Name, cmp.Or(p.Name, p.ID)), p.err))
-				continue
-			}
-			pol := p.policy
-			if !personal && pol.Global() {
-				pol.Mode, pol.Repositories = config.ModeRepo, nil
-			}
-			disc.projects = append(disc.projects, discoveredProject{
-				project: routing.Project{
-					OrganizationID: o.ID,
-					AuthURL:        cfg.AuthURL,
-					ProjectID:      p.ID,
-					Personal:       personal,
-					Policy:         pol,
-				},
-				orgName:     o.Name,
-				projectName: cmp.Or(p.Name, p.ID),
-				description: p.Description,
-			})
-		}
+	disc.project = routing.Project{
+		OrganizationID: ws.org.ID,
+		AuthURL:        cfg.AuthURL,
+		ProjectID:      ws.project.ID,
+		Personal:       true,
+		Policy:         pol,
 	}
-	disc.names.save(app.stateDir, cfg.ProfileName)
-
-	if len(disc.projects) == 0 {
-		if len(disc.inaccessibleOrgs) > 0 && baseline.sameAccount {
-			app.commitInaccessibleOrgs(ctx, cfg, cfg.Account, baseline, disc.inaccessibleOrgs)
-		}
-		if len(disc.warnings) > 0 {
-			return nil, fmt.Errorf("could not load projects: %s", strings.Join(disc.warnings, "; "))
-		}
-		if len(targetOrgs) == 1 {
-			return nil, errNoProjects
-		}
-		return nil, errors.New("no projects in your organizations yet — create one in the Terma app")
-	}
-
-	if wantProject != "" {
-		projects := make([]project, 0, len(disc.projects))
-		for _, dt := range disc.projects {
-			projects = append(projects, project{
-				ID:             dt.project.ProjectID,
-				Name:           dt.projectName,
-				OrganizationID: dt.project.OrganizationID,
-			})
-		}
-		matched, err := matchProject(projects, wantProject)
-		if err != nil {
-			return nil, err
-		}
-		idx := slices.IndexFunc(disc.projects, func(dt discoveredProject) bool {
-			return dt.project.ProjectID == matched.ID && dt.project.OrganizationID == matched.OrganizationID
-		})
-		disc.projects = []discoveredProject{disc.projects[idx]}
-		if oi := slices.IndexFunc(disc.orgs, func(o organization) bool { return o.ID == matched.OrganizationID }); oi >= 0 {
-			disc.orgs = []organization{disc.orgs[oi]}
-		}
-	}
-
 	return disc, nil
 }
 
-func organizationRank(o organization) int {
-	if strings.EqualFold(o.Type, "personal") {
-		return 1
+func (app *App) fetchSetupPolicy(ctx context.Context, cfg *config.Config, cred *auth.Credential, ws workspace) (config.Policy, error) {
+	if config.PolicyStub() != "" {
+		pol, err := app.policies().Fetch(ctx, cfg)
+		pol.ProjectID, pol.OrganizationID, pol.AuthURL = ws.project.ID, ws.org.ID, cfg.AuthURL
+		return pol, err
 	}
-	return 0
-}
-
-func pickStubOrganization(orgs []organization, currentID string, forced bool) organization {
-	if !forced && currentID != "" {
-		if i := slices.IndexFunc(orgs, func(o organization) bool { return o.ID == currentID }); i >= 0 {
-			return orgs[i]
-		}
+	client, err := api.New(cfg, api.Options{Version: app.version, Credential: cred})
+	if err != nil {
+		return config.Policy{}, err
 	}
-	return orgs[0]
+	return fetchProjectPolicy(ctx, client, cfg.AuthURL, ws.org.ID, ws.project.ID)
 }

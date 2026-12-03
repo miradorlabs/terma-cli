@@ -1,13 +1,11 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -30,7 +28,6 @@ type routeExplainView struct {
 	LastError         routing.ErrorClass   `json:"last_error,omitempty"`
 	Entry             string               `json:"entry,omitempty"`
 	Project           *routeProjectView    `json:"project,omitempty"`
-	Notes             []string             `json:"notes,omitempty"`
 	Unknown           string               `json:"unknown,omitempty"`
 	UnknownToPersonal bool                 `json:"unknown_to_personal,omitempty"`
 	ServerKey         bool                 `json:"server_key,omitempty"`
@@ -64,8 +61,8 @@ func (app *App) newRouteCommand() *cobra.Command {
 	explain := &cobra.Command{
 		Use:   "explain [path]",
 		Short: "Explain which project a session started in path would go to",
-		Long: `Says which ticked project a session started in path (default: here) would go to: the
-policy entry that matched, the projects passed over and why, and whether a record whose location is unknown may go to personal.`,
+		Long: `Says whether a session started in path (default: here) would go to your project: the
+policy entry that matched, and whether a record whose location is unknown may go to it.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path := "."
@@ -185,7 +182,6 @@ func buildRouteExplain(path string, st routing.State, names projectNames, loc ro
 		Reason:            string(d.Reason),
 		Blocked:           d.Blocked,
 		Entry:             d.Entry,
-		Notes:             routeReasons(st, names, loc, d, now),
 		Unknown:           unknownRule(st, now),
 		UnknownToPersonal: routing.UnknownToPersonal(st, now),
 		ServerKey:         serverKey,
@@ -216,7 +212,7 @@ func routeHoldFix(d routing.Decision, t routing.Project, names projectNames, ser
 	case routing.SignInNeeded:
 		return "terma setup"
 	case routing.Suspended, routing.Refused:
-		return "terma projects --release " + quoteArg(cmp.Or(names.Projects[t.ProjectID], t.ProjectID)) + " (or wait for its policy to come back)"
+		return "terma setup (or wait for its policy to come back)"
 	case routing.Expired:
 		return "check the network; the relay refreshes it every minute"
 	}
@@ -250,9 +246,6 @@ func renderRouteExplain(w io.Writer, v routeExplainView) {
 	if v.ServerKey {
 		fmt.Fprintln(w, "Profile:   server key (one project)")
 	}
-	for _, why := range v.Notes {
-		fmt.Fprintf(w, "  - %s\n", why)
-	}
 	if v.Fix != "" {
 		fmt.Fprintf(w, "Fix:       %s\n", v.Fix)
 	}
@@ -269,48 +262,15 @@ func routeRefusalWords(c routing.ErrorClass) string {
 	return "its refreshes were refused"
 }
 
-func routeReasons(st routing.State, names projectNames, loc routing.Location, d routing.Decision, now time.Time) []string {
-	repo := routing.Normalize(loc.Repository)
-	if loc.Kind != routing.Repository || routing.Owner(repo) == "" {
-		return nil
-	}
-	var winner routing.Project
-	if i := slices.IndexFunc(st.Projects, func(t routing.Project) bool { return t.EnrollmentID == d.EnrollmentID }); i >= 0 {
-		winner = st.Projects[i]
-	}
-	var out []string
-	for _, t := range st.Projects {
-		if t.Personal || t.EnrollmentID == d.EnrollmentID || t.Policy.Global() {
-			continue
-		}
-		for _, raw := range t.Policy.Repositories {
-			if e, ok := routing.ParseEntry(raw, t.Policy.Wildcards); ok && e.Matches(repo) {
-				why := ", but a more recently updated policy collects it"
-				if !winner.Policy.UpdatedAt.After(t.Policy.UpdatedAt) {
-					why = ", but its policy is no newer, so the project ticked first collects it"
-				}
-				if t.StateAt(now) == routing.Refused {
-					why = ", but it is refused (" + routeRefusalWords(t.LastError) + "), so it is passed over"
-				}
-				out = append(out, projectLabel(names, t)+" lists "+raw+why)
-				break
-			}
-		}
-	}
-	return out
-}
-
 func unknownRule(st routing.State, now time.Time) string {
 	if routing.UnknownToPersonal(st, now) {
-		return "a record whose location is unknown goes to personal, the only ticked project, which collects everything"
+		return "a record whose location is unknown goes to personal, which collects everything"
 	}
 	const held = "a record whose location is unknown is held, then dropped: "
 	n := len(st.Projects)
 	switch {
 	case n == 0 || !st.Projects[n-1].Personal:
-		return held + "personal is not ticked"
-	case n > 1:
-		return held + "personal is not the only ticked project"
+		return held + "personal is not set up"
 	case !st.Projects[0].Policy.Global():
 		return held + "personal collects only the repositories it lists"
 	case st.Projects[0].StateAt(now) != routing.Active:

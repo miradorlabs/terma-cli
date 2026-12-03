@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -142,55 +141,6 @@ func TestRoutingStateFailClosedAcrossHooksRelayAndDelivery(t *testing.T) {
 	}
 }
 
-func TestDesktopGrantTicksOnlyRequestedProjectPreservesExistingAndNeverEnablesPersonal(t *testing.T) {
-	gateway := grantSandbox(t)
-	personalOrgEntry := organization{ID: "33333333-3333-4333-8333-333333333333", Name: "Personal", Role: "owner", Type: "personal"}
-	gateway.orgs = []organization{orgA(), orgB(), personalOrgEntry}
-	t.Setenv("TERMA_POLICY_STUB", "")
-	projectA := projectsIn(orgA().ID)[0].ID
-	projectB := projectsIn(orgB().ID)[0].ID
-	gateway.policyBodies = map[string]string{
-		projectA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		projectB: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-	}
-	gateway.grant("grant-1", deskUser)
-
-	stdin1 := identityLine(deskUser, orgA().ID) + `{"code":"grant-1"}` + "\n"
-	if out, stderr, err := desktopSetup(t, stdin1, orgA().ID, projectA); err != nil {
-		t.Fatalf("desktop setup 1: %v\n%s%s", err, out, stderr)
-	}
-	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found {
-		t.Fatalf("routing.Load 1: found=%v err=%v", found, err)
-	}
-	wantAcct := auth.AccountKey(gateway.srv.URL, deskUser)
-	if st.Account != wantAcct {
-		t.Fatalf("Account = %q, want %q", st.Account, wantAcct)
-	}
-	if len(st.Projects) != 1 || st.Projects[0].ProjectID != projectA || st.Projects[0].Personal {
-		t.Fatalf("Projects after grant 1 = %+v, want only [%s] (non-personal)", st.Projects, projectA)
-	}
-
-	stdin2 := identityLine(deskUser, orgB().ID)
-	if out, stderr, err := desktopSetup(t, stdin2, orgB().ID, projectB); err != nil {
-		t.Fatalf("desktop setup 2: %v\n%s%s", err, out, stderr)
-	}
-	st2, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found {
-		t.Fatalf("routing.Load 2: found=%v err=%v", found, err)
-	}
-	var ids []string
-	for _, tm := range st2.Projects {
-		if tm.Personal {
-			t.Fatalf("Personal project was unexpectedly enabled: %+v", tm)
-		}
-		ids = append(ids, tm.ProjectID)
-	}
-	if !slices.Equal(ids, []string{projectA, projectB}) {
-		t.Fatalf("Projects after grant 2 = %v, want [%s %s]", ids, projectA, projectB)
-	}
-}
-
 func TestServerKeySetupWritesNoPersonRoutingStateAndOmitsProjectHeader(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
@@ -317,6 +267,7 @@ func TestAccountSwitchCASReplaceRejectsStaleAliceWriter(t *testing.T) {
 	)
 	gateway.grant("alice-code", alice)
 	gateway.grant("bob-code", bob)
+	gateway.userOrgs = map[string][]organization{bob: {asPersonal(orgB())}}
 
 	if out, stderr, err := desktopSetup(t, identityLine(alice, orgA().ID)+`{"code":"alice-code"}`+"\n", orgA().ID, projectA); err != nil {
 		t.Fatalf("alice setup: %v\n%s%s", err, out, stderr)
@@ -411,52 +362,6 @@ func TestPreActivationDestinationlessSpoolAndOldOutboxDroppedAndCounted(t *testi
 	}
 }
 
-func TestSignInRecoveryRefreshesAllEnrollments(t *testing.T) {
-	gateway := grantSandbox(t)
-	t.Setenv("TERMA_POLICY_STUB", "")
-	projectA := projectsIn(orgA().ID)[0].ID
-	projectB := projectsIn(orgB().ID)[0].ID
-	gateway.policyBodies = map[string]string{
-		projectA: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":2,"updated_at":"2026-11-01T00:00:00Z"}`,
-		projectB: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":2,"updated_at":"2026-11-01T00:00:00Z"}`,
-	}
-	gateway.grant("init-code", deskUser)
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"init-code"}`+"\n", orgA().ID, projectA); err != nil {
-		t.Fatalf("setup projectA: %v\n%s%s", err, out, stderr)
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, projectB); err != nil {
-		t.Fatalf("setup projectB: %v\n%s%s", err, out, stderr)
-	}
-
-	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(st.Projects) != 2 {
-		t.Fatalf("pre-recovery state: found=%v len=%d err=%v", found, len(st.Projects), err)
-	}
-	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, st.Expect(), func(s *routing.State) error {
-		for _, tm := range s.Projects {
-			if _, err := s.ApplyRefresh(routing.Refresh{EnrollmentID: tm.EnrollmentID, Epoch: tm.Epoch, Failure: routing.SignIn, At: time.Now()}); err != nil {
-				return err
-			}
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, projectA); err != nil {
-		t.Fatalf("recovery setup: %v\n%s%s", err, out, stderr)
-	}
-	recovered, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(recovered.Projects) != 2 {
-		t.Fatalf("post-recovery state: found=%v len=%d err=%v", found, len(recovered.Projects), err)
-	}
-	for _, tm := range recovered.Projects {
-		if tm.SignInNeeded || tm.StateAt(time.Now()) != routing.Active {
-			t.Fatalf("project %s still blocked after sign-in recovery: SignInNeeded=%v State=%s", tm.ProjectID, tm.SignInNeeded, tm.StateAt(time.Now()))
-		}
-	}
-}
-
 func TestTeardownRemovesRoutingStateAndStateDirs(t *testing.T) {
 	f, _ := pairingSandbox(t)
 	_ = f
@@ -534,6 +439,7 @@ func TestStaleAliceSetupCannotOverwriteBobRoutingState(t *testing.T) {
 	)
 	gateway.grant("alice-race", alice)
 	gateway.grant("bob-race", bob)
+	gateway.userOrgs = map[string][]organization{bob: {asPersonal(orgB())}}
 
 	aliceEntered := make(chan struct{})
 	releaseAlice := make(chan struct{})
@@ -636,85 +542,6 @@ func TestSetupTargetFetchFencedByPreFetchEpoch(t *testing.T) {
 	}
 }
 
-func TestDesktopGrantRejectsPersonalOrganization(t *testing.T) {
-	gateway := grantSandbox(t)
-	pers := organization{ID: "33333333-3333-4333-8333-333333333333", Name: "Personal", Role: "owner", Type: "personal"}
-	gateway.orgs = []organization{orgA(), pers}
-	t.Setenv("TERMA_POLICY_STUB", "")
-	gateway.grant("pers-code", deskUser)
-
-	stdin := identityLine(deskUser, pers.ID) + `{"code":"pers-code"}` + "\n"
-	out, _, err := desktopSetup(t, stdin, pers.ID, "44444444-4444-4444-8444-444444444444")
-	if err == nil {
-		t.Fatalf("desktopSetup accepted personal org, output:\n%s", out)
-	}
-	if !strings.Contains(out, `"code":"`+auth.GrantBadInput+`"`) {
-		t.Fatalf("stdout = %q, want GrantBadInput JSON", out)
-	}
-	if _, lerr := auth.LoadIdentity(testApp.dir, config.DefaultProfile); !errors.Is(lerr, auth.ErrNotLoggedIn) {
-		t.Fatalf("rejected personal grant stored a sign-in: err=%v", lerr)
-	}
-	if _, found, lerr := routing.Load(testApp.stateDir, config.DefaultProfile); lerr != nil || found {
-		t.Fatalf("rejected personal grant wrote routing.State: found=%v err=%v", found, lerr)
-	}
-}
-
-func TestSetupRecoveryAppliesOrgAccessLostToAllSiblings(t *testing.T) {
-	gateway := grantSandbox(t)
-	t.Setenv("TERMA_POLICY_STUB", "")
-	projectA1 := projectsIn(orgA().ID)[0].ID
-	projectA2 := projectsIn(orgA().ID)[1].ID
-	projectB := projectsIn(orgB().ID)[0].ID
-	gateway.policyBodies = map[string]string{
-		projectA1: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		projectA2: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/api"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		projectB:  `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/core"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-	}
-	gateway.grant("sib-init", deskUser)
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"sib-init"}`+"\n", orgA().ID, projectA1); err != nil {
-		t.Fatalf("setup projectA1: %v\n%s%s", err, out, stderr)
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, projectA2); err != nil {
-		t.Fatalf("setup projectA2: %v\n%s%s", err, out, stderr)
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, projectB); err != nil {
-		t.Fatalf("setup projectB: %v\n%s%s", err, out, stderr)
-	}
-
-	gateway.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
-		switch r.URL.Query().Get("project_id") {
-		case projectA1:
-			orgNotAccessible(w)
-			return true
-		case projectA2:
-			unavailable(w)
-			return true
-		}
-		return false
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, projectB); err != nil {
-		t.Fatalf("recovery setup projectB: %v\n%s%s", err, out, stderr)
-	}
-
-	after, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(after.Projects) != 3 {
-		t.Fatalf("after routing.Load: found=%v len=%d err=%v", found, len(after.Projects), err)
-	}
-	now := time.Now()
-	for _, tm := range after.Projects {
-		switch tm.ProjectID {
-		case projectB:
-			if tm.StateAt(now) != routing.Active {
-				t.Fatalf("projectB state = %s, want Active", tm.StateAt(now))
-			}
-		case projectA1, projectA2:
-			if tm.StateAt(now) != routing.Refused || tm.LastError != routing.OrgAccessLost {
-				t.Fatalf("orgA sibling %s state=%s lastError=%q, want Refused / OrgAccessLost", tm.ProjectID, tm.StateAt(now), tm.LastError)
-			}
-		}
-	}
-}
-
 func TestActivationGateBlocksPreRoutingRelayStartedInFlight(t *testing.T) {
 	origWait := daemon.GateStopWait
 	daemon.GateStopWait = 120 * time.Millisecond
@@ -790,77 +617,6 @@ func TestServerKeyProjectSwitchReplacesTheProject(t *testing.T) {
 	}
 	if stB.Account != sendas.NoPersonLane || len(stB.Projects) != 1 || stB.Projects[0].ProjectID != projectB {
 		t.Fatalf("projects after keyB = %+v, want only %s", stB.Projects, projectB)
-	}
-}
-
-func TestSetupTargetOrgAccessLostRefusesAllOrgSiblingsAndRecoversOthers(t *testing.T) {
-	gateway := grantSandbox(t)
-	t.Setenv("TERMA_POLICY_STUB", "")
-	projectA1 := projectsIn(orgA().ID)[0].ID
-	projectA2 := projectsIn(orgA().ID)[1].ID
-	projectB := projectsIn(orgB().ID)[0].ID
-	gateway.policyBodies = map[string]string{
-		projectA1: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/web"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		projectA2: `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/api"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-		projectB:  `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/beta/core"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`,
-	}
-	gateway.grant("target403-init", deskUser)
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"target403-init"}`+"\n", orgA().ID, projectA1); err != nil {
-		t.Fatalf("setup projectA1: %v\n%s%s", err, out, stderr)
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, projectA2); err != nil {
-		t.Fatalf("setup projectA2: %v\n%s%s", err, out, stderr)
-	}
-	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgB().ID), orgB().ID, projectB); err != nil {
-		t.Fatalf("setup projectB: %v\n%s%s", err, out, stderr)
-	}
-	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found {
-		t.Fatalf("routing.Load: found=%v err=%v", found, err)
-	}
-	if _, err := routing.Update(testApp.stateDir, config.DefaultProfile, st.Expect(), func(s *routing.State) error {
-		for _, tm := range s.Projects {
-			if tm.ProjectID == projectB {
-				_, err := s.ApplyRefresh(routing.Refresh{EnrollmentID: tm.EnrollmentID, Epoch: tm.Epoch, Failure: routing.SignIn, At: time.Now()})
-				return err
-			}
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	gateway.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
-		switch r.URL.Query().Get("project_id") {
-		case projectA1:
-			orgNotAccessible(w)
-			return true
-		case projectA2:
-			unavailable(w)
-			return true
-		}
-		return false
-	}
-	if _, _, err := desktopSetup(t, identityLine(deskUser, orgA().ID), orgA().ID, projectA1); err == nil {
-		t.Fatal("setup targeting 403 ORG_NOT_ACCESSIBLE project succeeded, want error")
-	}
-
-	after, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(after.Projects) != 3 {
-		t.Fatalf("after routing.Load: found=%v len=%d err=%v", found, len(after.Projects), err)
-	}
-	now := time.Now()
-	for _, tm := range after.Projects {
-		switch tm.ProjectID {
-		case projectA1, projectA2:
-			if tm.StateAt(now) != routing.Refused || tm.LastError != routing.OrgAccessLost {
-				t.Fatalf("orgA project %s state=%s lastError=%q, want Refused/OrgAccessLost", tm.ProjectID, tm.StateAt(now), tm.LastError)
-			}
-		case projectB:
-			if tm.SignInNeeded || tm.StateAt(now) != routing.Active {
-				t.Fatalf("orgB projectB SignInNeeded=%v state=%s, want false/Active", tm.SignInNeeded, tm.StateAt(now))
-			}
-		}
 	}
 }
 
@@ -945,6 +701,7 @@ func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 		bob   = "22222222-2222-4222-8222-bbbbbbbbbbbb"
 	)
 	gateway.grant("bob-first", bob)
+	gateway.userOrgs = map[string][]organization{bob: {asPersonal(orgB())}}
 	if out, stderr, err := desktopSetup(t, identityLine(bob, orgB().ID)+`{"code":"bob-first"}`+"\n", orgB().ID, projectB); err != nil {
 		t.Fatalf("bob initial setup: %v\n%s%s", err, out, stderr)
 	}
@@ -979,7 +736,7 @@ func TestLiveAccountCheckUnderRoutingLockPreventsStaleReplace(t *testing.T) {
 	}
 	aliceDone := make(chan error, 1)
 	go func() {
-		_, _, cerr := cloneTestApp().commitRoutingStateLocked(config.DefaultProfile, aliceAcct, baseline, []routing.Project{target}, nil, nil, false)
+		_, _, cerr := cloneTestApp().commitRoutingStateLocked(config.DefaultProfile, aliceAcct, baseline, target)
 		aliceDone <- cerr
 	}()
 

@@ -4,29 +4,18 @@ import (
 	"cmp"
 	"fmt"
 	"strings"
-
-	"github.com/spf13/cobra"
 )
 
 type matchKind[T any] struct {
-	noun  string
-	title string
-	id    func(T) string
-	name  func(T) string
-}
-
-var projectKind = matchKind[project]{
-	noun:  "project",
-	title: "Select a project:",
-	id:    func(p project) string { return p.ID },
-	name:  func(p project) string { return p.Name },
+	noun string
+	id   func(T) string
+	name func(T) string
 }
 
 var organizationKind = matchKind[organization]{
-	noun:  "organization",
-	title: "Select an organization:",
-	id:    func(o organization) string { return o.ID },
-	name:  func(o organization) string { return o.Name },
+	noun: "organization",
+	id:   func(o organization) string { return o.ID },
+	name: func(o organization) string { return o.Name },
 }
 
 func (k matchKind[T]) labels(items []T) map[string]string {
@@ -99,20 +88,6 @@ func (e noMatchError) Error() string { return string(e) }
 
 func (k matchKind[T]) match(items []T, query string) (*T, error) {
 	i, err := k.index(items, query)
-	if err != nil {
-		return nil, err
-	}
-	return &items[i], nil
-}
-
-func (k matchKind[T]) pick(cmd *cobra.Command, items []T, row func(T) pickRow) (*T, error) {
-	rows := make([]pickRow, 0, len(items))
-	for _, item := range items {
-		rows = append(rows, row(item))
-	}
-	i, err := pick(cmd, k.title, rows, func(answer string) (int, error) {
-		return k.index(items, answer)
-	})
 	if err != nil {
 		return nil, err
 	}

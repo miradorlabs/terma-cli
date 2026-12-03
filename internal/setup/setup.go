@@ -8,15 +8,14 @@ import (
 )
 
 type Steps struct {
-	SignIn         func(ctx context.Context, cfg *config.Config) (*config.Config, error)
-	ChooseProjects func(ctx context.Context) error
-	ChooseAgents   func(ctx context.Context, cfg *config.Config) ([]string, error)
-	Recorded       func(names []string)
-	SetupProjects  func(ctx context.Context, cfg *config.Config) (config.Policy, error)
-	SpoolKey       func(ctx context.Context, cfg *config.Config)
-	ConnectRelay   func(ctx context.Context, names []string) error
-	MachineHooks   func(ctx context.Context, names []string) error
-	CheckIn        func(ctx context.Context)
+	SignIn        func(ctx context.Context, cfg *config.Config) (*config.Config, error)
+	ChooseAgents  func(ctx context.Context, cfg *config.Config) ([]string, error)
+	Recorded      func(names []string)
+	SetupProjects func(ctx context.Context, cfg *config.Config) (config.Policy, error)
+	SpoolKey      func(ctx context.Context, cfg *config.Config)
+	ConnectRelay  func(ctx context.Context, names []string) error
+	MachineHooks  func(ctx context.Context, names []string) error
+	CheckIn       func(ctx context.Context)
 }
 
 type Result struct {
@@ -31,11 +30,6 @@ func Run(ctx context.Context, cfg *config.Config, s Steps) (Result, error) {
 	cfg, err := s.SignIn(ctx, cfg)
 	if err != nil {
 		return Result{}, err
-	}
-	if s.ChooseProjects != nil {
-		if err := s.ChooseProjects(ctx); err != nil {
-			return Result{}, err
-		}
 	}
 	names, err := s.ChooseAgents(ctx, cfg)
 	if err != nil {

@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -20,7 +19,7 @@ func (app *App) verifyActiveLane(account string) error {
 	return nil
 }
 
-func (app *App) checkSetupBaseline(profile, account string, b setupBaseline, singleProjectOnly bool) error {
+func (app *App) checkSetupBaseline(profile, account string, b setupBaseline) error {
 	existing, found, loadErr := routing.Load(app.stateDir, profile)
 	if loadErr != nil {
 		if b.loadErr != nil {
@@ -40,29 +39,21 @@ func (app *App) checkSetupBaseline(profile, account string, b setupBaseline, sin
 		}
 		return fmt.Errorf("%w: on disk %s, expected %s", routing.ErrAccountMismatch, existing.Account, account)
 	}
-	if singleProjectOnly && (b.expectPrev == nil || existing.StateID != b.expectPrev.StateID) {
+	if b.expectPrev == nil || existing.StateID != b.expectPrev.StateID {
 		return routing.ErrStaleGeneration
 	}
 	return nil
 }
 
-func (app *App) commitRoutingStateLocked(profile, account string, b setupBaseline, targets []routing.Project, untick map[string]bool, refreshes []setupRefresh, singleProjectOnly bool) (routing.State, bool, error) {
+func (app *App) commitRoutingStateLocked(profile, account string, b setupBaseline, target routing.Project) (routing.State, bool, error) {
 	now := time.Now().UTC()
-	pre := make([]preFetchEntry, len(targets))
-	for i, target := range targets {
-		enrID, epoch, hadPre := preFetchTarget(b, target)
-		pre[i] = preFetchEntry{enrID: enrID, epoch: epoch, hadPre: hadPre}
-	}
+	preEnrID, preEpoch, hadPre := preFetchTarget(b, target)
 	applyFresh := func(s *routing.State) error {
 		if err := app.verifyActiveLane(account); err != nil {
 			return err
 		}
-		for _, target := range targets {
-			if _, err := s.Select(target); err != nil {
-				return err
-			}
-		}
-		return nil
+		_, err := s.Select(target)
+		return err
 	}
 	for range 3 {
 		if err := app.verifyActiveLane(account); err != nil {
@@ -94,10 +85,9 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			}
 			st, err := routing.Replace(app.stateDir, profile, b.expectPrev, account, applyFresh)
 			return st, true, err
-		case singleProjectOnly && len(targets) == 1 && !sameSingleProject(existing, targets[0]):
-			if b.expectPrev == nil || existing.StateID != b.expectPrev.StateID {
-				return routing.State{}, false, routing.ErrStaleGeneration
-			}
+		case b.expectPrev == nil || existing.StateID != b.expectPrev.StateID:
+			return routing.State{}, false, routing.ErrStaleGeneration
+		case !sameSingleProject(existing, target):
 			expectPrev := existing.Expect()
 			st, err := routing.Replace(app.stateDir, profile, &expectPrev, account, applyFresh)
 			if errors.Is(err, routing.ErrStaleGeneration) {
@@ -105,24 +95,11 @@ func (app *App) commitRoutingStateLocked(profile, account string, b setupBaselin
 			}
 			return st, false, err
 		default:
-			if singleProjectOnly && (b.expectPrev == nil || existing.StateID != b.expectPrev.StateID) {
-				return routing.State{}, false, routing.ErrStaleGeneration
-			}
 			st, err := routing.Update(app.stateDir, profile, existing.ExpectConsent(), func(s *routing.State) error {
 				if err := app.verifyActiveLane(account); err != nil {
 					return err
 				}
-				for i, target := range targets {
-					if err := upsertProject(s, target, pre[i].enrID, pre[i].epoch, pre[i].hadPre, now); err != nil {
-						return err
-					}
-				}
-				for _, t := range slices.Clone(s.Projects) {
-					if untick[t.ProjectID] {
-						s.Deselect(t.EnrollmentID)
-					}
-				}
-				return applySetupRefreshes(s, refreshes)
+				return upsertProject(s, target, preEnrID, preEpoch, hadPre, now)
 			})
 			if errors.Is(err, routing.ErrStaleGeneration) {
 				continue

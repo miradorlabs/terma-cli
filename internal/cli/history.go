@@ -48,7 +48,7 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "upload",
-		Short: "Send past local sessions that your projects do not already hold",
+		Short: "Send past local sessions that your project does not already hold",
 		Long: `Discovers past local coding agent sessions, splits each session by its
 recorded working directory, routes each part through your selected projects'
 policies, skips sessions each destination project already holds, and uploads the

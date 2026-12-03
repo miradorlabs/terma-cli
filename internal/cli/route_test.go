@@ -83,34 +83,12 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	out, _ = explainText(st, names, "")
 	wantRouteLines(t, out, "Location:  outside any repository", "Goes to:   Personal\n")
 
-	overlapSt, _ := routePlanState(t)
-	overlapSt.Projects[1].Policy.Repositories = []string{"github.com/acme/api"}
-	overlapSt.Projects[0].Policy.UpdatedAt = time.Now().Add(-48 * time.Hour)
-	overlapSt.Projects[1].Policy.UpdatedAt = time.Now().Add(-time.Hour)
-	out, v = explainText(overlapSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "Goes to:   Beta Labs › Contractors", "Acme › Platform lists github.com/acme/*, but a more recently updated policy collects it")
-	if v.Outcome != routing.Send || v.Project == nil || v.Project.ProjectID != betaCore {
-		t.Fatalf("overlap view = %+v", v)
-	}
-	overlapSt.Projects[0].Policy.UpdatedAt, overlapSt.Projects[1].Policy.UpdatedAt = time.Time{}, time.Time{}
-	out, _ = explainText(overlapSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "Goes to:   Acme › Platform", "Beta Labs › Contractors lists github.com/acme/api, but its policy is no newer, so the project ticked first collects it")
-
 	signInSt, _ := routePlanState(t)
 	signInSt.Projects[0].SignInNeeded = true
 	out, v = explainText(signInSt, names, "github.com/acme/api")
 	wantRouteLines(t, out, "needs you to sign in again", "Fix:       terma setup")
 	if v.Outcome != routing.Hold || v.Blocked != routing.SignInNeeded || v.Fix != "terma setup" {
 		t.Fatalf("sign_in_needed view = %+v", v)
-	}
-
-	orgLostSt, _ := routePlanState(t)
-	orgLostSt.Projects[0].Refusals = 2
-	orgLostSt.Projects[0].LastError = routing.OrgAccessLost
-	out, v = explainText(orgLostSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "Goes to:   Personal", "Acme › Platform lists github.com/acme/*, but it is refused ("+orgInaccessibleNote+"), so it is passed over")
-	if v.Outcome != routing.Send || v.Project == nil || !v.Project.Personal {
-		t.Fatalf("org_access_lost view = %+v", v)
 	}
 
 	suspSt, _ := routePlanState(t)
@@ -133,8 +111,6 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 
 func TestRouteExplainUnknownRule(t *testing.T) {
 	st, names := routePlanState(t)
-	out, _ := explainText(st, names, "")
-	wantRouteLines(t, out, "Unknown:   a record whose location is unknown is held, then dropped: personal is not the only ticked project")
 	st.Deselect(st.Projects[0].EnrollmentID)
 	st.Deselect(st.Projects[0].EnrollmentID)
 	out, v := explainText(st, names, "")

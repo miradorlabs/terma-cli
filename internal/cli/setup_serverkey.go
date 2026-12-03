@@ -63,14 +63,14 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, project *s
 		var committed routing.State
 		var switched bool
 		err = daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
-			if err := app.checkSetupBaseline(cfg.ProfileName, sendas.NoPersonLane, baseline, true); err != nil {
+			if err := app.checkSetupBaseline(cfg.ProfileName, sendas.NoPersonLane, baseline); err != nil {
 				return err
 			}
 			if err := app.keepServerKey(cfg, insecure); err != nil {
 				return err
 			}
 			var cerr error
-			committed, switched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, sendas.NoPersonLane, baseline, []routing.Project{target}, nil, nil, true)
+			committed, switched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, sendas.NoPersonLane, baseline, target)
 			return cerr
 		})
 		if err != nil {

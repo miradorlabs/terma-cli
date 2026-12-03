@@ -26,7 +26,6 @@ var Capabilities = []Capability{
 	{"relay.cold_start", "Relay not running when the session starts"},
 	{"relay.replaced_mid_turn", "Relay replaced by a newer terma mid-turn: the session still arrives whole"},
 	{"relay.late_claim", "Session claimed after its first export"},
-	{"relay.concurrent_projects", "Two repositories' sessions at once, each to its own project"},
 	{"relay.resumed_elsewhere", "A session resumed outside the repository stays out"},
 	{"relay.subagents", "Subagents' work attributed to their session"},
 	{"relay.tools_no_token", "Tools the agent runs never inherit the relay's token"},

@@ -43,11 +43,6 @@ func TestRecheckNeverReroutes(t *testing.T) {
 		"deselected_and_personal_collects": func(st *State) {
 			st.Deselect(enrollment(t, st, "acme-platform"))
 		},
-		"a_newer_policy_claims_it": func(st *State) {
-			st.Projects[1].Policy.Repositories = []string{"github.com/acme/*"}
-			st.Projects[1].Policy.UpdatedAt = now.Add(-time.Hour)
-			st.Projects[0].Policy.UpdatedAt = now.Add(-48 * time.Hour)
-		},
 		"policy_dropped_repo": func(st *State) {
 			st.Projects[0].Policy.Repositories = []string{"github.com/acme/other"}
 		},

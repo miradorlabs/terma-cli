@@ -34,6 +34,7 @@ type fakeAuth struct {
 	policies            atomic.Int32
 	orgLists            atomic.Int32
 	orgs                []organization
+	userOrgs            map[string][]organization
 	orgsDown            bool
 	projectsUnavailable bool
 	orgGone             string
@@ -65,12 +66,18 @@ type fakeGrant struct {
 }
 
 var fakeOrgs = []organization{
-	{ID: "11111111-1111-4111-8111-111111111111", Name: "Acme", Role: "admin"},
-	{ID: "22222222-2222-4222-8222-222222222222", Name: "Beta Labs", Role: "member"},
+	{ID: "11111111-1111-4111-8111-111111111111", Name: "Acme", Role: "admin", Type: "personal"},
 }
 
 func orgA() organization { return fakeOrgs[0] }
-func orgB() organization { return fakeOrgs[1] }
+func asPersonal(o organization) organization {
+	o.Type = "personal"
+	return o
+}
+
+func orgB() organization {
+	return organization{ID: "22222222-2222-4222-8222-222222222222", Name: "Beta Labs", Role: "member", Type: "shared"}
+}
 
 func newFakeAuth(t *testing.T) *fakeAuth {
 	t.Helper()
@@ -121,6 +128,9 @@ func (f *fakeAuth) serve(w http.ResponseWriter, r *http.Request) {
 	orgs := f.orgs
 	if orgs == nil {
 		orgs = fakeOrgs
+	}
+	if own, ok := f.userOrgs[user]; ok {
+		orgs = own
 	}
 	member := func(org string) bool {
 		return slices.ContainsFunc(orgs, func(o organization) bool { return o.ID == org })
@@ -293,11 +303,10 @@ func projectsIn(org string) []project {
 	switch org {
 	case orgA().ID:
 		return []project{
-			{ID: "aaaaaaaa-0000-4000-8000-000000000001", Name: "Acme Web", OrganizationID: org},
-			{ID: "aaaaaaaa-0000-4000-8000-000000000002", Name: "Acme API", OrganizationID: org},
+			{ID: "aaaaaaaa-0000-4000-8000-000000000001", Name: "Acme Web", OrganizationID: org, IsDefault: true},
 		}
 	case orgB().ID:
-		return []project{{ID: "bbbbbbbb-0000-4000-8000-000000000001", Name: "Beta Core", OrganizationID: org}}
+		return []project{{ID: "bbbbbbbb-0000-4000-8000-000000000001", Name: "Beta Core", OrganizationID: org, IsDefault: true}}
 	}
 	return nil
 }
