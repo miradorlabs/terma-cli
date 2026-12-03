@@ -138,6 +138,43 @@ func TestHistoryUploadSignInSwapAfterStart(t *testing.T) {
 			t.Errorf("requests were sent after the sign-in changed: %v", got)
 		}
 	})
+
+	t.Run("sign-in swap after session_start stays fatal during chunk preflight", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		bearers := logBearers(fx)
+		var swapped atomic.Bool
+		w := &hookWriter{}
+		w.fn = func(p []byte) (int, error) {
+			if strings.Contains(string(p), `"type":"session_start"`) && swapped.CompareAndSwap(false, true) {
+				signInAs(t, fx, "u-2")
+			}
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return w.buf.Write(p)
+		}
+		_, err := execWith(t, context.Background(), w, "history", "upload", "--json-stream", "--expect-user", "u-1")
+		out := w.String()
+		if !swapped.Load() {
+			t.Fatalf("session_start was never emitted\n%s", out)
+		}
+		if code, ok := exitCodeOf(err); !ok || code != ExitAccountMismatch {
+			t.Fatalf("exit = %v, want %d\n%s", err, ExitAccountMismatch, out)
+		}
+		if code, _ := lastError(t, out); code != historyErrAccountMismatch {
+			t.Errorf("code = %q, want %q\n%s", code, historyErrAccountMismatch, out)
+		}
+		if got := streamTypes(streamLines(t, out)); !strings.HasSuffix(got, "session_start summary error") {
+			t.Errorf("lines = %q, want run to stop fatally right after session_start", got)
+		}
+		if got := bearers.carrying(fakeUserToken("u-2")); len(got) != 0 {
+			t.Errorf("requests carried the new sign-in's token: %v", got)
+		}
+		fx.mu.Lock()
+		defer fx.mu.Unlock()
+		if len(fx.received) != 0 {
+			t.Errorf("sessions were uploaded after the sign-in changed: %v", fx.received)
+		}
+	})
 }
 
 func TestHistoryUploadHoldingsWithoutExpectUserNeverUseAnotherAccount(t *testing.T) {

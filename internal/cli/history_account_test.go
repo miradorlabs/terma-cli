@@ -157,6 +157,27 @@ func TestHistoryUploadExpectUserMismatchStopsBeforeAnyRequest(t *testing.T) {
 		})
 	}
 
+	t.Run("text mode stops before any request with a plain error", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		calls := countHTTP(fx)
+		_, _, err := termaRun{env: map[string]string{"TERMA_ENV": config.EnvDev}}.exec(t, "history", "upload", "--expect-user", contractOtherUser)
+		if err == nil {
+			t.Fatal("text mode did not fail on account mismatch")
+		}
+		if _, coded := exitCodeOf(err); coded {
+			t.Errorf("text mode ended with an exit code of its own: %v", err)
+		}
+		if !strings.Contains(err.Error(), contractOtherUser) {
+			t.Errorf("err = %q, want it to name %s", err.Error(), contractOtherUser)
+		}
+		if n := calls.Load(); n != 0 {
+			t.Errorf("made %d HTTP request(s) before refusing, want 0", n)
+		}
+		if _, err := os.Stat(filepath.Join(fx.stateDir, "history")); !os.IsNotExist(err) {
+			t.Errorf("history state was touched before refusing: %v", err)
+		}
+	})
+
 	t.Run("sign-in from another environment is a mismatch", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		calls := countHTTP(fx)

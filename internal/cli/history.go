@@ -64,9 +64,9 @@ if error is present it is last, and fatal errors before work begins emit no
 summary. Error codes and exit codes: upload_running 4, not_set_up 5,
 signed_out 6, account_mismatch 7, and failed 1.
 
---expect-user <user_id> stops before any network call, with account_mismatch
-(exit 7), when terma is signed in as anyone else. The start line carries the
-signed-in account as {"user_id", "env"}.`,
+--expect-user <user_id> stops before any network call when terma is signed in
+as anyone else (in --json-stream: account_mismatch, exit 7). In --json-stream,
+the start line carries the signed-in account as {"user_id", "env"}.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.NoArgs(cmd, args); err != nil {
 				return historyUsageError(cmd, jsonStream, err)

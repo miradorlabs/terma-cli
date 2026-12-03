@@ -196,6 +196,9 @@ func uploadOneSession(
 			}
 			return stopRouteWithIssue(b, remaining, preStop.skipReason, preStop.reason, BlockPhaseUpload, report, sum), nil
 		}
+		if changed, ok := errors.AsType[*AccountChangedError](streamErr); ok {
+			return true, changed
+		}
 		if retired, ok := errors.AsType[*SignInRetiredError](streamErr); ok {
 			return true, retired
 		}
