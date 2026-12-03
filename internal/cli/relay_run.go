@@ -46,6 +46,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 			deps := app.relayDeps()
 			log := daemon.NewLog(dir)
 			defer log.Close()
+			deps.Logf = log.Printf
 			engine := deps.Engine(ctx, app.stateDir, cfg, daemon.SettingsFromEnv(), cmd.ErrOrStderr())
 			teamWorker, onRelay := daemon.BindTeams(deps, cfg, &engine)
 			engine.Warnf = log.Printf

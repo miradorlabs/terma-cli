@@ -13,7 +13,7 @@ import (
 
 type Router interface {
 	Active() bool
-	TakesUnplaced() bool
+	UnknownToPersonal() bool
 	Route(rec Record) Routed
 	Recheck(enrollment, account string) Rechecker
 	Resolve(enrollment, tool, account string) (Policy, error)
@@ -107,7 +107,7 @@ func nonZeroTime(a, b time.Time) time.Time {
 func (r *Relay) teams() bool { return r.opts.Router != nil && r.opts.Router.Active() }
 func (r *Relay) takesUnplaced() bool {
 	if r.teams() {
-		return r.opts.Router.TakesUnplaced()
+		return r.opts.Router.UnknownToPersonal()
 	}
 	_, global := r.catchAll()
 	return global
@@ -149,11 +149,7 @@ func crossedPlacement(raw claim.Claim, pid int, c claim.Claim, start, end time.T
 	return ""
 }
 func (r *Relay) decideTeams(key string, p *part) verdict {
-	ppid, ok := procOf(key)
-	if !ok && strings.HasPrefix(key, tracePrefix) && p.pid != 0 && r.sessionForIn(p.idx, key) == "" {
-		ppid, ok = p.pid, true
-	}
-	if ok && r.collectsNoneIn(p.idx, ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNoneIn(p.idx, ppid, p.endAt)) {
+	if ppid, ok := procOf(key); ok && r.collectsNoneIn(p.idx, ppid, p.startAt) && (p.endAt.IsZero() || p.endAt.Equal(p.startAt) || r.collectsNoneIn(p.idx, ppid, p.endAt)) {
 		return verdict{why: whyNotCollected, final: true}
 	}
 	session, held := r.sessionOfIn(p.idx, key, p.pid)

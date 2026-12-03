@@ -100,15 +100,14 @@ func (app *App) listTeamsWithClient(ctx context.Context, cfg *config.Config, st 
 			if teamNotFound(p.err) {
 				continue
 			}
-			personal := p.IsDefault || p.policy.Default
-			t := teamRow{ID: p.ID, Name: p.Name, Description: p.Description, Default: personal}
+			t := teamRow{ID: p.ID, Name: p.Name, Description: p.Description, Default: p.IsDefault}
 			switch {
 			case orgNotAccessibleErr(p.err):
 				t.Unreadable, t.Collects = orgInaccessibleNote, "its policy could not be read"
 			case p.err != nil:
 				t.Unreadable, t.Collects = p.err.Error(), "its policy could not be read"
 			default:
-				t.Entries, t.Collects, t.GitHooks = p.policy.Repositories, collectsSummary(p.policy, personal), p.policy.GitHooks
+				t.Entries, t.Collects, t.GitHooks = p.policy.Repositories, collectsSummary(p.policy, p.IsDefault), p.policy.GitHooks
 			}
 			v.Projects = append(v.Projects, t)
 		}

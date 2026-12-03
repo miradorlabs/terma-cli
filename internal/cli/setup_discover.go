@@ -64,8 +64,14 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 	}
 
 	listed := app.fetchTeams(ctx, client, cfg.AuthURL, org.ID)
-	if slices.ContainsFunc(listed.teams, func(p listedTeam) bool { return p.err == nil && p.IsDefault != p.policy.Default }) {
-		return nil, routing.ErrDefaultContradiction
+	var obs []defaultObservation
+	for _, p := range listed.teams {
+		if p.err == nil {
+			obs = append(obs, defaultObservation{teamID: p.ID, listed: &p.IsDefault, policy: p.policy})
+		}
+	}
+	if err := app.observeDefaults(cfg.ProfileName, cfg.Account, obs); err != nil {
+		return nil, err
 	}
 	disc.teams, disc.warnings = discoveredTeams(listed, &disc.names, cfg.AuthURL, org.ID)
 	if orgNotAccessibleErr(listed.err) || slices.ContainsFunc(listed.teams, func(p listedTeam) bool { return orgNotAccessibleErr(p.err) }) {

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
-	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
@@ -144,43 +143,15 @@ func TestAnEarlyTraceSpanFollowsItsSessionToTheRepositoryProject(t *testing.T) {
 	c.delivered("forwarded.traces", 2, "team-repo")
 }
 
-func TestATraceOnlyLogFollowsALaterSpanToTheRepositoryProject(t *testing.T) {
-	t.Parallel()
-	c := newClaimRig(t, 5*time.Second)
-	now := time.Now().UTC()
-	c.post("/v1/logs", traceLogBytes(t, traceID, "early log", now))
-	time.Sleep(time.Second)
-	if got := c.ingest.seen(); len(got) != 0 {
-		t.Fatalf("sent %v before the log's trace was tied to a session", got)
-	}
-	c.post("/v1/traces", spanBytes(t, traceID, "s-trace", "session_loop", now))
-	c.delivered("forwarded.logs", 1, "team-repo")
-}
-
 func TestAnUnclaimedLogGoesToTheDefaultWhenItsHoldExpires(t *testing.T) {
 	t.Parallel()
 	c := newClaimRig(t, 1500*time.Millisecond)
-	c.post("/v1/logs", traceLogBytes(t, []byte{9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9}, "unclaimed log", time.Now().UTC()))
+	c.post("/v1/logs", sessionLogBytes(t, "s-unclaimed", "unclaimed log", time.Now().UTC()))
 	time.Sleep(500 * time.Millisecond)
 	if got := c.ingest.seen(); len(got) != 0 {
 		t.Fatalf("sent %v to a default before the hold expired", got)
 	}
 	c.delivered("forwarded.logs", 1, "team-default")
-}
-
-func traceLogBytes(t *testing.T, traceID []byte, body string, at time.Time) []byte {
-	t.Helper()
-	b, err := proto.Marshal(&logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
-		Resource: &resourcepb.Resource{},
-		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{
-			TimeUnixNano: uint64(at.UnixNano()), TraceId: traceID,
-			Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: body}},
-		}}}},
-	}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
 }
 
 func spanBytes(t *testing.T, traceID []byte, session, name string, at time.Time) []byte {

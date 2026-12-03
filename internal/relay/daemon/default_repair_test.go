@@ -262,8 +262,8 @@ func TestRepairDefaultConfirmsAReleasedCLIDefaultOnlyFromItsPolicy(t *testing.T)
 	if _, err := d.RepairDefault(t.Context(), cfg); !errors.Is(err, routing.ErrDefaultContradiction) {
 		t.Fatalf("RepairDefault with a policy that does not say is_default = %v, want a contradiction", err)
 	}
-	if st, _, _ := routing.Load(cfg.StateDir, "default"); st.Generation != before.Generation {
-		t.Fatalf("state = %+v, want nothing written", st)
+	if st, _, _ := routing.Load(cfg.StateDir, "default"); st.Teams[0].Contradicted == "" || st.Teams[0].Policy.Default || st.ConsentGeneration != before.ConsentGeneration {
+		t.Fatalf("state = %+v, want only the blocked mark written", st)
 	}
 	lookup = fetchedDefault(now)
 	if id, err := d.RepairDefault(t.Context(), cfg); id != "e-def" || err != nil {
@@ -278,26 +278,63 @@ func TestRepairDefaultConfirmsAReleasedCLIDefaultOnlyFromItsPolicy(t *testing.T)
 	}
 }
 
-func TestARemovedFormerDefaultLetsTheRepairRunAgain(t *testing.T) {
+func TestRepairNamingAnotherProjectOverARefusedConfirmedDefaultOnlyMarksIt(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	gone := activeTeam("e-gone", "team-gone", personalOrgID, true, now)
-	gone.Refusals, gone.LastError = 2, routing.Terminal
-	cfg, _, alice := repairRig(t, gone)
-	var lookups atomic.Int32
+	gone := activeTeam("e-def", "team-default", personalOrgID, true, now)
+	gone.Refusals, gone.LastError = 2, routing.OrgAccessLost
+	cfg, before, alice := repairRig(t, gone)
+	other := fetchedDefault(now)
+	other.TeamID, other.Policy.TeamID = "team-other", "team-other"
 	d := Deps{
 		LiveAccount: func(*config.Config) string { return alice },
-		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) {
-			lookups.Add(1)
-			return fetchedDefault(now), nil
-		},
+		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) { return other, nil },
 	}
-	id, err := d.RepairDefault(t.Context(), cfg)
-	if err != nil || id == "" || lookups.Load() != 1 {
-		t.Fatalf("RepairDefault with a refused former default = %q, %v after %d lookups; want one lookup and the server's default added", id, err, lookups.Load())
+	if _, err := d.RepairDefault(t.Context(), cfg); !errors.Is(err, routing.ErrDefaultContradiction) {
+		t.Fatalf("RepairDefault naming another project = %v, want a contradiction", err)
 	}
 	st, _, _ := routing.Load(cfg.StateDir, "default")
-	if def, ok := st.Default(); !ok || def.EnrollmentID != id || st.Teams[0].EnrollmentID != "e-gone" || st.Teams[0].Personal {
-		t.Fatalf("state = %+v, want team-gone demoted under e-gone and team-default the default", st.Teams)
+	got := st.Teams[0]
+	if len(st.Teams) != 1 || got.Contradicted == "" || !got.Personal || got.Refusals != 2 || got.Epoch != before.Teams[0].Epoch || st.ConsentGeneration != before.ConsentGeneration {
+		t.Fatalf("state = %+v, want only the blocked mark", st.Teams)
+	}
+	v, _ := routing.NewRouter(st).Recheck(routing.Destination{EnrollmentID: "e-def", Location: routing.Location{Kind: routing.OutsideGit}}, time.Now())
+	if v != routing.Wait {
+		t.Fatalf("a record queued for the marked default = %s, want wait so the file stays", v)
+	}
+}
+
+func TestOneRepairOfTheSameDefaultClearsAWorkspaceLossOnceAccessIsBack(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	lost := activeTeam("e-def", "team-default", personalOrgID, true, now)
+	lost.Refusals, lost.LastError, lost.RefusedAt = 2, routing.OrgAccessLost, now
+	cfg, _, alice := repairRig(t, lost)
+	d := Deps{
+		LiveAccount: func(*config.Config) string { return alice },
+		DefaultTeam: func(context.Context, *config.Config, string) (routing.Team, error) { return fetchedDefault(now), nil },
+	}
+	if id, err := d.RepairDefault(t.Context(), cfg); err != nil || id != "e-def" {
+		t.Fatalf("RepairDefault of the same project = %q, %v", id, err)
+	}
+	st, _, _ := routing.Load(cfg.StateDir, "default")
+	if def, ok := st.Default(); !ok || def.EnrollmentID != "e-def" || def.Refusals != 0 {
+		t.Fatalf("Default() = %+v, %v after one repair; want e-def back without waiting for the 24h refresh", def, ok)
+	}
+}
+
+func TestAMarkedRefusedTeamKeepsTheDailyRefreshSchedule(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	refused := activeTeam("e-def", "team-default", personalOrgID, true, now)
+	refused.Refusals, refused.LastError, refused.RefusedAt, refused.Contradicted = 2, routing.OrgAccessLost, now.Add(-time.Hour), "team-other"
+	cfg, _, _ := repairRig(t, refused)
+	d := Deps{LoadConfig: func() (*config.Config, error) { return cfg, nil }}
+	ref := d.TeamRefresher(nil)
+	if got := ref.Every("e-def"); got != RefusedRecheck {
+		t.Fatalf("Every(refused and marked) = %v, want %v", got, RefusedRecheck)
+	}
+	if !ref.Fetched("e-def").Equal(refused.RefusedAt) {
+		t.Fatalf("Fetched(refused and marked) = %v, want %v", ref.Fetched("e-def"), refused.RefusedAt)
 	}
 }

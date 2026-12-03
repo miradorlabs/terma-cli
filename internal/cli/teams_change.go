@@ -70,6 +70,9 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 		for _, ref := range f.selects {
 			lv := list()
 			t, err := unselectedTeam(lv, ref)
+			if err == nil && hasDefault && t.ID == def.TeamID {
+				err = fmt.Errorf("%s is already ticked", cmp.Or(t.Name, t.ID))
+			}
 			if err != nil {
 				return teamsView{}, err
 			}
@@ -101,6 +104,13 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 		ch.ticks = append(ch.ticks, tk)
 	}
 	ch.personalOrg = v.organizationID
+	obs := make([]defaultObservation, 0, len(ch.ticks))
+	for _, tk := range ch.ticks {
+		obs = append(obs, defaultObservation{teamID: tk.team.TeamID, listed: &tk.listed, policy: tk.team.Policy})
+	}
+	if err := app.observeDefaults(cfg.ProfileName, st.Account, obs); err != nil {
+		return teamsView{}, err
+	}
 	next, err := routing.UpdateSelection(app.stateDir, cfg.ProfileName, st.ExpectConsent(), func(s *routing.State) error {
 		return ch.write(s, time.Now())
 	})
@@ -235,7 +245,7 @@ func unselectedTeam(v teamsView, ref string) (teamRow, error) {
 	}
 	t := v.Projects[idx]
 	switch {
-	case t.Selected:
+	case t.Selected && !t.Default:
 		return teamRow{}, fmt.Errorf("%s is already ticked", cmp.Or(t.Name, t.ID))
 	case t.Unreadable != "":
 		return teamRow{}, fmt.Errorf("%s's policy could not be read (%s), so it cannot be ticked", cmp.Or(t.Name, t.ID), t.Unreadable)

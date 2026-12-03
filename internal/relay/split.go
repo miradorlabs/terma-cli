@@ -66,7 +66,7 @@ func numeric(s string) bool {
 	return s != ""
 }
 
-func (ru *rules) splitLogs(req *logspb.LogsData, learn func(traceID, session string, claimed bool), known func(traceID string) (string, bool)) map[string]*part {
+func (ru *rules) splitLogs(req *logspb.LogsData, learn func(traceID, session string, claimed bool)) map[string]*part {
 	out := map[string]*part{}
 	for _, rl := range req.GetResourceLogs() {
 		res := rl.GetResource().GetAttributes()
@@ -76,14 +76,8 @@ func (ru *rules) splitLogs(req *logspb.LogsData, learn func(traceID, session str
 			var order []string
 			for _, lr := range sl.GetLogRecords() {
 				s, c := ru.sessionOf(sl.GetScope().GetName(), lr.GetAttributes(), res)
-				switch {
-				case s != "" && len(lr.GetTraceId()) > 0:
+				if s != "" && len(lr.GetTraceId()) > 0 {
 					learn(hex.EncodeToString(lr.GetTraceId()), s, c)
-				case s == "" && len(lr.GetTraceId()) > 0:
-					id := hex.EncodeToString(lr.GetTraceId())
-					if s, c = known(id); s == "" {
-						s = tracePrefix + id
-					}
 				}
 				if _, seen := bySession[s]; !seen {
 					order = append(order, s)

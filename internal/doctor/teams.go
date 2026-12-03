@@ -70,6 +70,9 @@ func TeamsCheck(r Routing, now time.Time) Check {
 		st := t.StateAt(now)
 		parts = append(parts, r.label(t)+" ("+words(string(st))+")")
 		switch st {
+		case routing.Contradicted:
+			failing = append(failing, r.label(t)+" is held: "+contradictionNote)
+			failFix = cmp.Or(failFix, "contact Terma support")
 		case routing.Suspended, routing.Refused:
 			failing = append(failing, r.label(t)+" is "+words(string(st))+" ("+refusalWords(t.LastError)+"), and "+pick(st == routing.Refused, "is skipped", "blocks what it lists"))
 			if r.ServerKey {
@@ -199,3 +202,5 @@ func (d *run) judgeCommitHooks(now time.Time) CommitHooks {
 	}
 	return JudgeCommitHooks(d.env.GitDir, d.pol, now)
 }
+
+const contradictionNote = "the server and this machine disagree about your default project, so its sessions are held"

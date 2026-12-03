@@ -58,6 +58,7 @@ type Team struct {
 	RefusedAt      time.Time     `json:"refused_at,omitzero"`
 	SignInNeeded   bool          `json:"sign_in_needed,omitempty"`
 	LastError      ErrorClass    `json:"last_error,omitempty"`
+	Contradicted   string        `json:"default_contradiction,omitempty"`
 }
 
 type TeamState string
@@ -68,10 +69,13 @@ const (
 	SignInNeeded TeamState = "sign_in_needed"
 	Suspended    TeamState = "suspended"
 	Refused      TeamState = "refused"
+	Contradicted TeamState = "default_contradiction"
 )
 
 func (t Team) StateAt(now time.Time) TeamState {
 	switch {
+	case t.Contradicted != "":
+		return Contradicted
 	case t.Refusals >= 2:
 		return Refused
 	case t.SignInNeeded:
@@ -130,12 +134,12 @@ func (s *State) ApplyRefresh(r Refresh) (bool, error) {
 		if !t.owns(*r.Policy) || r.Policy.Revision < t.Policy.Revision {
 			return false, errors.New("the refreshed policy is another project's, organization's or environment's, or an older revision")
 		}
+		if err := s.ObserveDefault(t.TeamID, nil, r.Policy.Default, r.Policy.DefaultKnown); err != nil {
+			return true, err
+		}
 		pol := sanitizeTeamPolicy(*r.Policy, t.Personal)
-		switch {
-		case !pol.DefaultKnown:
+		if !pol.DefaultKnown {
 			pol.Default, pol.DefaultKnown = t.Policy.Default, t.Policy.DefaultKnown
-		case t.Policy.DefaultKnown && pol.Default != t.Policy.Default:
-			return false, ErrDefaultContradiction
 		}
 		t.Policy, t.Refusals, t.RefusedAt, t.SignInNeeded, t.LastError = pol, 0, time.Time{}, false, ""
 		t.Epoch++
@@ -268,6 +272,58 @@ func (s State) CheckSelection() error {
 
 var ErrDefaultContradiction = errors.New("the server and this machine disagree about your default project, so nothing was changed and sessions for it are held: contact Terma support")
 
+func (t Team) confirmedDefault() bool { return t.Policy.Default && t.Policy.DefaultKnown }
+
+const (
+	causeList = "list"
+	causeSelf = "self"
+)
+
+func (s *State) ObserveDefault(teamID string, listed *bool, policy, known bool) error {
+	if !s.PersonLane() {
+		return nil
+	}
+	at := slices.IndexFunc(s.Teams, func(t Team) bool { return t.TeamID == teamID })
+	var why []string
+	mark := func(i int, cause string) {
+		if i >= 0 {
+			s.Teams[i].Contradicted = cause
+		}
+	}
+	if listed != nil && known && *listed != policy {
+		why = append(why, fmt.Sprintf("the project list and the policy of project %s disagree about whether it is your default project", teamID))
+		mark(at, causeList)
+	}
+	if known && at >= 0 && s.Teams[at].Policy.DefaultKnown && s.Teams[at].Policy.Default != policy {
+		why = append(why, fmt.Sprintf("the server now reports that project %s %s your default project", teamID, map[bool]string{true: "is", false: "is not"}[policy]))
+		mark(at, causeSelf)
+	}
+	if known && policy {
+		for i, t := range s.Teams {
+			if i != at && t.confirmedDefault() {
+				why = append(why, fmt.Sprintf("the server names project %s as your default project, but %s already is", teamID, t.TeamID))
+				mark(i, teamID)
+				mark(at, causeSelf)
+			}
+		}
+	}
+	switch {
+	case len(why) > 0:
+		return fmt.Errorf("%w: %s", ErrDefaultContradiction, strings.Join(why, "; "))
+	case !known:
+		return nil
+	}
+	if at >= 0 && (s.Teams[at].Contradicted == causeSelf || s.Teams[at].Contradicted == causeList && listed != nil) {
+		s.Teams[at].Contradicted = ""
+	}
+	for i := range s.Teams {
+		if s.Teams[i].Contradicted == teamID {
+			s.Teams[i].Contradicted = ""
+		}
+	}
+	return nil
+}
+
 func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool, error) {
 	switch {
 	case !s.PersonLane():
@@ -294,15 +350,14 @@ func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool
 			return "", false, ErrDefaultContradiction
 		case have.TeamID == t.TeamID:
 			at = i
-		case have.Policy.Default && !have.refused():
+		case have.confirmedDefault():
 			return "", false, ErrDefaultContradiction
 		}
 	}
 	for i := range s.Teams {
-		if i != at && (s.Teams[i].Personal || s.Teams[i].Policy.Default) {
+		if i != at && s.Teams[i].Personal {
 			s.Teams[i].Personal = false
 			s.Teams[i].Policy = sanitizeTeamPolicy(s.Teams[i].Policy, false)
-			s.Teams[i].Policy.Default = false
 		}
 	}
 	if at < 0 {
@@ -317,6 +372,7 @@ func (s *State) EnsureDefault(personalOrg, authURL string, t Team) (string, bool
 		have.Policy.Mode, have.Policy.Repositories = t.Policy.Mode, t.Policy.Repositories
 	}
 	have.Policy.Default, have.Policy.DefaultKnown = true, true
+	have.Refusals, have.RefusedAt, have.LastError, have.Contradicted = 0, time.Time{}, "", ""
 	have.Epoch++
 	s.Teams = append(slices.Delete(slices.Clone(s.Teams), at, at+1), have)
 	return have.EnrollmentID, true, nil

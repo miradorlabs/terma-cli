@@ -2,6 +2,7 @@ package routing
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/sendas"
@@ -201,20 +202,98 @@ func TestEnsureDefaultConfirmsOrPromotesAReleasedCLIStateInPlace(t *testing.T) {
 	}
 }
 
-func TestATerminallyRefusedDefaultIsDemotedInPlaceWhenTheServersDefaultIsAdded(t *testing.T) {
+func TestARefusedConfirmedDefaultIsNeverDemotedForAnotherProject(t *testing.T) {
 	t.Parallel()
 	s := fixture(t, namedDefault("proj-x"))
 	s.Teams[0].Refusals, s.Teams[0].LastError = 2, Terminal
-	xID := s.Teams[0].EnrollmentID
-	id, changed, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-y"))
-	if err != nil || !changed || id == xID {
-		t.Fatalf("EnsureDefault over a refused default = %q, %v, %v", id, changed, err)
+	before := s.Teams[0]
+	listed := true
+	if err := s.ObserveDefault("proj-y", &listed, true, true); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("ObserveDefault naming proj-y over a refused confirmed proj-x = %v, want a contradiction", err)
 	}
-	if s.Teams[0].EnrollmentID != xID || s.Teams[0].Personal || s.Teams[0].Policy.Default {
-		t.Fatalf("teams = %+v, want the refused proj-x demoted under its enrollment", s.Teams)
+	after := s.Teams[0]
+	after.Contradicted = ""
+	if len(s.Teams) != 1 || s.Teams[0].Contradicted == "" || !reflect.DeepEqual(after, before) {
+		t.Fatalf("teams = %+v, want only the blocked mark on proj-x", s.Teams)
 	}
-	if d, ok := s.Default(); !ok || d.TeamID != "proj-y" {
-		t.Fatalf("Default() = %+v, %v; want proj-y", d, ok)
+	if v, d := NewRouter(*s).Recheck(Destination{EnrollmentID: before.EnrollmentID, Location: Location{Kind: OutsideGit}}, now); v != Wait {
+		t.Fatalf("queued for the marked default = %s (%+v), want wait", v, d)
+	}
+	if _, _, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-y")); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("EnsureDefault of proj-y over a refused confirmed default = %v, want a contradiction", err)
+	}
+}
+
+func TestASuccessfulLookupOfTheSameDefaultClearsItsRefusal(t *testing.T) {
+	t.Parallel()
+	s := fixture(t, namedDefault("proj-x"))
+	s.Teams[0].Refusals, s.Teams[0].LastError, s.Teams[0].RefusedAt = 2, OrgAccessLost, now
+	id := s.Teams[0].EnrollmentID
+	if _, ok := s.Default(); ok {
+		t.Fatal("a refused default counts as the default")
+	}
+	listed := true
+	if err := s.ObserveDefault("proj-x", &listed, true, true); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := s.EnsureDefault("personal-p", authURL, namedDefault("proj-x")); err != nil || got != id {
+		t.Fatalf("EnsureDefault of the same project = %q, %v", got, err)
+	}
+	if d, ok := s.Default(); !ok || d.EnrollmentID != id || d.Refusals != 0 || d.LastError != "" || !d.RefusedAt.IsZero() {
+		t.Fatalf("Default() = %+v, %v; want proj-x back, unrefused, under its enrollment", d, ok)
+	}
+}
+
+func TestAContradictingRefreshOnlyBlocksTheDefault(t *testing.T) {
+	t.Parallel()
+	s := fixture(t, namedDefault("proj-x"))
+	s.Teams[0].Policy.IncludePrompts = true
+	x := s.Teams[0]
+	contradicting := x.Policy
+	contradicting.Revision, contradicting.IncludePrompts, contradicting.Default = x.Policy.Revision+1, false, false
+	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: x.EnrollmentID, Epoch: x.Epoch, Policy: &contradicting, At: now}); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("a refresh saying the confirmed default is not the default = %v, want a contradiction", err)
+	}
+	if got := s.Teams[0]; got.Contradicted == "" || got.Policy.Revision != x.Policy.Revision || !got.Policy.IncludePrompts || got.Epoch != x.Epoch {
+		t.Fatalf("proj-x = %+v, want only the blocked mark, with its stored policy", got)
+	}
+	if v, d := NewRouter(*s).Recheck(Destination{EnrollmentID: x.EnrollmentID, Location: Location{Kind: OutsideGit}}, now); v != Wait {
+		t.Fatalf("queued for the blocked default = %s (%+v), want wait, not send", v, d)
+	}
+	if d := NewRouter(*s).Route(Location{Kind: OutsideGit}, now); d.Outcome != Hold {
+		t.Fatalf("an outside-git record = %+v, want it held", d)
+	}
+	consistent := x.Policy
+	consistent.Revision = x.Policy.Revision + 2
+	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: x.EnrollmentID, Epoch: x.Epoch, Policy: &consistent, At: now}); err != nil || s.Teams[0].Contradicted != "" {
+		t.Fatalf("a consistent refresh = %v, contradicted = %q; want the mark cleared", err, s.Teams[0].Contradicted)
+	}
+}
+
+func TestASecondPositiveFlagBlocksBothProjects(t *testing.T) {
+	t.Parallel()
+	s := fixture(t, team("personal-p", "proj-l", "github.com/acme/l"), namedDefault("proj-x"))
+	l, x := s.Teams[0], s.Teams[1]
+	saysDefault := l.Policy
+	saysDefault.Default, saysDefault.DefaultKnown = true, true
+	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: l.EnrollmentID, Epoch: l.Epoch, Policy: &saysDefault, At: now}); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("a second project reporting is_default = %v, want a contradiction", err)
+	}
+	if s.Teams[0].Contradicted == "" || s.Teams[1].Contradicted == "" || s.Teams[0].Policy.Default {
+		t.Fatalf("teams = %+v, want both blocked and no flag changed", s.Teams)
+	}
+	r := NewRouter(*s)
+	for _, d := range []Destination{{EnrollmentID: l.EnrollmentID, Location: repo("github.com/acme/l")}, {EnrollmentID: x.EnrollmentID, Location: Location{Kind: OutsideGit}}} {
+		if v, _ := r.Recheck(d, now); v != Wait {
+			t.Errorf("queued for %s = %s, want wait", d.EnrollmentID, v)
+		}
+	}
+	if got := r.Route(repo("github.com/acme/l"), now); got.Outcome != Hold {
+		t.Fatalf("a record for proj-l = %+v, want it held", got)
+	}
+	s.Teams[0].Refusals = 2
+	if v, d := NewRouter(*s).Recheck(Destination{EnrollmentID: l.EnrollmentID, Location: repo("github.com/acme/l")}, now); v != Wait {
+		t.Fatalf("queued for a marked project that is also refused = %s (%+v), want wait, never discard", v, d)
 	}
 }
 
@@ -274,5 +353,41 @@ func TestARefreshNeverFlipsAStoredDefaultAndKeepsItWhenUnreported(t *testing.T) 
 	}
 	if d, ok := s.Default(); !ok || d.EnrollmentID != x.EnrollmentID {
 		t.Fatalf("Default() = %+v, %v; want proj-x still confirmed", d, ok)
+	}
+}
+
+func TestAMarkFromASecondDefaultLastsUntilThatProjectIsConsistent(t *testing.T) {
+	t.Parallel()
+	b := team("personal-p", "proj-b", "github.com/acme/b")
+	b.Policy.DefaultKnown = true
+	s := fixture(t, b, namedDefault("proj-a"))
+	if err := s.ObserveDefault("proj-b", nil, true, true); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatalf("proj-b reporting is_default over a stored false while proj-a is confirmed = %v", err)
+	}
+	if s.Teams[0].Contradicted == "" || s.Teams[1].Contradicted == "" {
+		t.Fatalf("teams = %+v, want both proj-b and the confirmed proj-a marked", s.Teams)
+	}
+	if err := s.ObserveDefault("proj-b", nil, false, false); err != nil || s.Teams[0].Contradicted == "" || s.Teams[1].Contradicted == "" {
+		t.Fatalf("an observation of proj-b that does not report is_default = %v, teams = %+v; want both marks kept", err, s.Teams)
+	}
+	if err := s.ObserveDefault("proj-a", nil, true, true); err != nil || s.Teams[1].Contradicted == "" {
+		t.Fatalf("proj-a's own consistent refresh = %v and cleared its mark %q; want the mark kept while proj-b contradicts it", err, s.Teams[1].Contradicted)
+	}
+	if err := s.ObserveDefault("proj-b", nil, false, true); err != nil || s.Teams[0].Contradicted != "" || s.Teams[1].Contradicted != "" {
+		t.Fatalf("proj-b consistent again = %v, teams = %+v; want both marks cleared", err, s.Teams)
+	}
+	listed := true
+	notDefault := team("personal-p", "proj-c", "github.com/acme/c")
+	notDefault.Policy.DefaultKnown = true
+	c := fixture(t, notDefault, namedDefault("proj-a"))
+	if err := c.ObserveDefault("proj-c", &listed, false, true); !errors.Is(err, ErrDefaultContradiction) {
+		t.Fatal(err)
+	}
+	listed = false
+	if err := c.ObserveDefault("proj-c", nil, false, true); err != nil || c.Teams[0].Contradicted == "" {
+		t.Fatalf("a refresh with no list = %v, mark %q; want a list contradiction cleared only by an observation that has the list", err, c.Teams[0].Contradicted)
+	}
+	if err := c.ObserveDefault("proj-c", &listed, false, true); err != nil || c.Teams[0].Contradicted != "" {
+		t.Fatalf("a consistent listed observation = %v, mark %q; want it cleared", err, c.Teams[0].Contradicted)
 	}
 }

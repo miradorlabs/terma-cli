@@ -74,14 +74,22 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 		orgLabel = org.Name
 	}
 	targets := []routing.Team{target}
-	if !target.Personal {
+	if stub := config.PolicyStub() != ""; !target.Personal || !stub {
 		def, err := app.setupDefaultTeam(ctx, cfg, account, target)
 		if err != nil {
 			return config.Policy{}, "", err
 		}
-		if def.TeamID == target.TeamID {
+		isDefault, listed := def.TeamID == target.TeamID, true
+		if !stub {
+			if err := app.observeDefaults(cfg.ProfileName, account, []defaultObservation{{target.TeamID, &isDefault, target.Policy}, {def.TeamID, &listed, def.Policy}}); err != nil {
+				return config.Policy{}, "", err
+			}
+		}
+		switch {
+		case target.Personal:
+		case isDefault:
 			targets = []routing.Team{def}
-		} else {
+		default:
 			targets = append(targets, def)
 		}
 	}
@@ -302,9 +310,6 @@ func (app *App) setupDefaultTeam(ctx context.Context, cfg *config.Config, accoun
 	def := routing.Team{OrganizationID: target.OrganizationID, AuthURL: target.AuthURL, TeamID: projects[i].ID, Personal: true}
 	if def.Policy, err = app.policies().FetchTeam(ctx, cfg, account, def); err != nil {
 		return routing.Team{}, err
-	}
-	if !def.Policy.Default {
-		return routing.Team{}, routing.ErrDefaultContradiction
 	}
 	return def, nil
 }

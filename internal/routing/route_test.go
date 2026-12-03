@@ -130,9 +130,6 @@ func TestRouteScenarios(t *testing.T) {
 		s.Account = sendas.NoPersonLane
 		expect(t, s, repo("github.com/dawson/side"), Drop, "")
 		expect(t, s, Location{Kind: OutsideGit}, Drop, "")
-		if TakesUnplaced(*s) {
-			t.Fatal("a server key's state with no default takes unplaced records")
-		}
 	})
 	t.Run("an organization's collect-everything policy collects nothing", func(t *testing.T) {
 		s := fixture(t)
@@ -263,9 +260,6 @@ func TestUnknownIsHeldWhenTheDefaultProjectIsUnavailable(t *testing.T) {
 	noDefault := fixture(t, team("acme", "acme-platform", "github.com/acme/*"), team("clientco", "clientco-contractors", "github.com/clientco/app"))
 	expect(t, noDefault, unknown, Hold, "")
 	expect(t, noDefault, outside, Hold, "")
-	if !TakesUnplaced(*noDefault) {
-		t.Fatal("a person's state with no default must hold unplaced records, not drop them")
-	}
 
 	listing := fixture(t, team("acme", "acme-platform", "github.com/acme/*"), personal("github.com/me/*"))
 	expect(t, listing, unknown, Hold, "")

@@ -51,7 +51,7 @@ func (r *Relay) decode(s Signal, body []byte, isJSON bool, cutoff time.Time, idx
 			return nil, 0, err
 		}
 		n := dropBeforeLane(&m, cutoff)
-		return r.rules.splitLogs(&m, learn, known), n, nil
+		return r.rules.splitLogs(&m, learn), n, nil
 	case Traces:
 		var m tracepb.TracesData
 		if err := unmarshal(body, &m); err != nil {

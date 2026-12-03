@@ -78,16 +78,29 @@ func (d Deps) RepairDefault(ctx context.Context, cfg *config.Config) (string, er
 	}
 	gen := st.Generation
 	var id string
-	committed, err := routing.UpdateSelection(cfg.StateDir, cfg.ProfileName, routing.Expect{Account: st.Account, StateID: st.StateID, Generation: &gen}, func(s *routing.State) error {
+	var contradiction error
+	listed := true
+	committed, err := routing.Update(cfg.StateDir, cfg.ProfileName, routing.Expect{Account: st.Account, StateID: st.StateID, Generation: &gen}, func(s *routing.State) error {
 		if d.LiveAccount(cfg) != s.Account {
 			return fmt.Errorf("%w: %w", routing.ErrAccountMismatch, errDefaultLaneChanged)
 		}
+		if contradiction = s.ObserveDefault(def.TeamID, &listed, def.Policy.Default, def.Policy.DefaultKnown); contradiction != nil {
+			return nil
+		}
 		var err error
-		id, _, err = s.EnsureDefault(def.OrganizationID, cfg.AuthURL, def)
+		if id, _, err = s.EnsureDefault(def.OrganizationID, cfg.AuthURL, def); err == nil {
+			err = s.CheckSelection()
+		}
 		return err
 	})
-	if err != nil {
+	switch {
+	case err != nil:
 		return "", err
+	case contradiction != nil:
+		if d.Logf != nil {
+			d.Logf("profile %s: %v", cfg.ProfileName, contradiction)
+		}
+		return "", contradiction
 	}
 	if t, ok := committed.Team(id); ok {
 		_ = routing.StoreTeamPolicy(cfg.StateDir, t)

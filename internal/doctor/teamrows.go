@@ -91,6 +91,8 @@ func (r Routing) teamLine(t routing.Team, number string, now time.Time) Line {
 		l.Mark, l.Note = MarkFail, "refused once, its repositories wait"
 	case routing.Refused:
 		l.Mark, l.Note = MarkFail, refusedNote(t.LastError)
+	case routing.Contradicted:
+		l.Mark, l.Note = MarkFail, contradictionNote
 	default:
 		switch {
 		case t.Policy.Unset:

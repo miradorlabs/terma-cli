@@ -174,11 +174,6 @@ func (r *Router) personal(repo string, now time.Time) Decision {
 	return d
 }
 
-func TakesUnplaced(s State) bool {
-	_, ok := s.unknownTarget()
-	return ok || s.PersonLane()
-}
-
 func (s State) Default() (Team, bool) {
 	last := len(s.Teams) - 1
 	if !s.PersonLane() {

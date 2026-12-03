@@ -24,6 +24,9 @@ func (r *Router) Recheck(d Destination, now time.Time) (Verdict, Decision) {
 		return Discard, Decision{Outcome: Drop}
 	}
 	st := t.StateAt(now)
+	if st == Contradicted {
+		return Wait, Decision{Outcome: Hold, EnrollmentID: d.EnrollmentID, Reason: ReasonBlocked, Blocked: st}
+	}
 	if st == Refused && !t.Personal {
 		return Discard, Decision{Outcome: Hold, EnrollmentID: d.EnrollmentID, Reason: ReasonBlocked, Blocked: st}
 	}

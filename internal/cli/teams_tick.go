@@ -14,6 +14,7 @@ type tick struct {
 	team                 routing.Team
 	teamName, enrollment string
 	notes                []string
+	listed               bool
 }
 
 func prepareTick(ctx context.Context, client *api.Client, authURL, orgID string, t teamRow) (*tick, error) {
@@ -26,11 +27,8 @@ func prepareTick(ctx context.Context, client *api.Client, authURL, orgID string,
 	case err != nil:
 		return nil, fmt.Errorf("fetch %s's policy: %w", cmp.Or(t.Name, t.ID), err)
 	}
-	if t.Default != pol.Default {
-		return nil, routing.ErrDefaultContradiction
-	}
 	personal := pol.Default
-	tk := &tick{teamName: cmp.Or(t.Name, t.ID)}
+	tk := &tick{teamName: cmp.Or(t.Name, t.ID), listed: t.Default}
 	if pol.Global() && !personal {
 		pol.Mode, pol.Repositories = config.ModeRepo, nil
 	}

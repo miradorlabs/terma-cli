@@ -41,6 +41,7 @@ type Deps struct {
 	ActiveProfile  func() string
 	LoadProfile    func(name string) (*config.Config, error)
 	Bind           func(opts *relay.Options, cfg *config.Config)
+	Logf           func(format string, args ...any)
 }
 
 type Settings struct {

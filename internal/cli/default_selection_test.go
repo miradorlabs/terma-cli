@@ -249,3 +249,53 @@ func TestDeselectingTheServersDefaultIsRefusedWhileNoDefaultIsConfirmed(t *testi
 		t.Fatalf("a refused deselect wrote the state: %v", teamIDs(after))
 	}
 }
+
+const otherSaysDefaultBody = `{"is_default":true,"policy":{"version":"1.1","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":false},"git_hooks":true,"global":{}}},"revision":2,"updated_at":"2026-11-01T00:00:00Z"}`
+
+func TestListAndPolicyNamingDifferentDefaultsCommitsNothing(t *testing.T) {
+	t.Run("terma projects --select", func(t *testing.T) {
+		f, _ := signedInRoutedMachine(t, func(f *fakeAuth, s *routing.State) error {
+			_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
+			return err
+		})
+		f.policyBodies[acmeAPI] = otherSaysDefaultBody
+		before := loadState(t)
+		if _, _, err := teamsJSON(t, "--select", acmeAPI); !errors.Is(err, routing.ErrDefaultContradiction) {
+			t.Fatalf("selecting a project whose policy says default while the list names another = %v, want a contradiction", err)
+		}
+		if after := loadState(t); !slices.Equal(teamIDs(after), teamIDs(before)) || after.ConsentGeneration != before.ConsentGeneration {
+			t.Fatalf("state went from %v to %v, want nothing committed", teamIDs(before), teamIDs(after))
+		}
+	})
+	t.Run("setup --desktop-grant --project", func(t *testing.T) {
+		gateway := grantSandbox(t)
+		t.Setenv("TERMA_POLICY_STUB", "")
+		gateway.projects = workspace(defaultProject())
+		gateway.policyBodies = map[string]string{teamsPersonalTeam: defaultGlobalBody, acmeAPI: otherSaysDefaultBody}
+		gateway.grant("other-default", deskUser)
+		out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"other-default"}`+"\n", acmeAPI)
+		if err == nil || !strings.Contains(out+stderr+err.Error(), "disagree") {
+			t.Fatalf("desktop setup of a project whose policy says default while the list names another = %v, want a contradiction\n%s%s", err, out, stderr)
+		}
+		if st, found, _ := routing.Load(testApp.stateDir, config.DefaultProfile); found && len(st.Teams) > 0 {
+			t.Fatalf("desktop setup committed %v", teamIDs(st))
+		}
+	})
+}
+
+func TestSelectingTheDefaultSelectedAsAnOrdinaryProjectPromotesIt(t *testing.T) {
+	var enr string
+	signedInRoutedMachine(t, func(f *fakeAuth, s *routing.State) error {
+		ordinary := stateTeam(f, orgA().ID, teamsPersonalTeam, false, "github.com/acme/default")
+		ordinary.Policy.DefaultKnown = false
+		var err error
+		enr, err = s.Select(ordinary)
+		return err
+	})
+	if _, out, err := teamsJSON(t, "--select", teamsPersonalTeam); err != nil {
+		t.Fatalf("selecting the default that is ticked as an ordinary project: %v\n%s", err, out)
+	}
+	if def, ok := loadState(t).Default(); !ok || def.EnrollmentID != enr {
+		t.Fatalf("Default() = %+v, %v; want the default promoted under its enrollment %s", def, ok, enr)
+	}
+}

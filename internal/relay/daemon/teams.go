@@ -75,9 +75,9 @@ func NewTeams(cfg *config.Config, deps TeamsDeps) *Teams {
 
 var _ relay.Router = (*Teams)(nil)
 
-func (t *Teams) TakesUnplaced() bool {
+func (t *Teams) UnknownToPersonal() bool {
 	pr := t.route("", false)
-	return pr.ok && routing.TakesUnplaced(pr.st)
+	return pr.ok && len(pr.st.Teams) == 1 && routing.UnknownToPersonal(pr.st, t.deps.Now())
 }
 
 func (t *Teams) Route(rec relay.Record) relay.Routed {
