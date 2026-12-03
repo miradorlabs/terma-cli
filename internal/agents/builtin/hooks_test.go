@@ -150,6 +150,7 @@ func TestUserHooksInstallIdempotentlyAndRemoveCleanly(t *testing.T) {
 		"copilot":     `{"version":1,"hooks":{"Stop":[{"type":"command","bash":"say done"}]}}`,
 		"antigravity": `{"notify":{"Stop":[{"type":"command","command":"say done"}]}}`,
 		"grok":        `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
+		"muse":        `{"schema_version":1,"tui":{"theme":"dark"},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
 	}
 	for _, a := range reg.With[agents.UserHooks]() {
 		t.Run(a.Name(), func(t *testing.T) {

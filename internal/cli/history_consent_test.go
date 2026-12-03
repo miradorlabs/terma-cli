@@ -29,6 +29,8 @@ const (
 	grokSecretB     = "GROK_PROMPT_SECRET_B"
 	copilotSecretA  = "COPILOT_PROMPT_SECRET_A"
 	copilotSecretB  = "COPILOT_PROMPT_SECRET_B"
+	museSecretA     = "MUSE_PROMPT_SECRET_A"
+	museSecretB     = "MUSE_PROMPT_SECRET_B"
 	opencodeSecretA = "OPENCODE_PROMPT_SECRET_A"
 	opencodeSecretB = "OPENCODE_PROMPT_SECRET_B"
 )
@@ -96,6 +98,23 @@ func agentContentSessions(t *testing.T, fx *historyFixture) {
 	copilotSession(t, home, fx.repoA, "acme/repo-a", "c0c0c0c0-0000-4000-8000-00000000000a", copilotSecretA, old)
 	copilotSession(t, home, fx.repoB, "beta/repo-b", "c0c0c0c0-0000-4000-8000-00000000000b", copilotSecretB, old)
 	opencodeSessions(t, filepath.Join(home, ".local", "share", "opencode"), fx.repoA, fx.repoB, old)
+	museSession(t, home, fx.repoA, "01a20a89-0000-7000-8000-0000000000ca", museSecretA, old)
+	museSession(t, home, fx.repoB, "01a20a89-0000-7000-8000-0000000000cb", museSecretB, old)
+}
+
+func museSession(t *testing.T, home, cwd, id, secret string, old time.Time) {
+	t.Helper()
+	at := strconv.FormatInt(old.UnixMicro(), 10)
+	line := func(seq int, ptype, payload string) string {
+		return `{"schema_version":1,"id":"` + id[:24] + strconv.Itoa(100000000000+seq) + `","stream":{"kind":"session","id":"` + id + `"},"sequence":` + strconv.Itoa(seq) +
+			`,"recorded_at":` + at + `,"payload_type":"` + ptype + `","payload_schema_version":1,"payload":` + payload + `}`
+	}
+	day := old.Local()
+	path := filepath.Join(home, ".local", "share", "muse", "sessions", day.Format("2006"), day.Format("01"), day.Format("02"), id, "session.jsonl")
+	writeAged(t, path, old,
+		line(1, "runtime.session.metadata", `{"kind":"metadata","record":{"build":{"semver":"1.4.25"},"model_id":"muse-spark-1.3","provider_id":"meta","workspace_root":`+jsonQuote(cwd)+`}}`),
+		line(2, "runtime.session", `{"kind":"run","run_id":"r1","event":{"kind":"started","prompt":"`+secret+`"}}`),
+		line(3, "runtime.session", `{"kind":"run","run_id":"r1","event":{"kind":"model_completed","model":"muse-spark-1.3","duration_ms":5,"usage":{"input_tokens":3,"cached_tokens":0,"output_tokens":1,"reasoning_tokens":0}}}`))
 }
 
 func copilotSession(t *testing.T, home, cwd, repo, id, secret string, old time.Time) {
@@ -157,8 +176,8 @@ func (f *historyFixture) sentText() string {
 }
 
 func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T) {
-	everyone := []string{"antigravity", "claude", "codex", "copilot", "grok", "omp", "opencode"}
-	all := []string{agySecret, codexSecret, ompSecret, ompNativeSecret, claudeNative, codexNative, grokSecretA, grokSecretB, copilotSecretA, copilotSecretB}
+	everyone := []string{"antigravity", "claude", "codex", "copilot", "grok", "omp", "opencode", "muse"}
+	all := []string{agySecret, codexSecret, ompSecret, ompNativeSecret, claudeNative, codexNative, grokSecretA, grokSecretB, copilotSecretA, copilotSecretB, museSecretA, museSecretB}
 	all = append(all, opencodeSecrets()...)
 	for _, tc := range []struct {
 		name     string
@@ -169,9 +188,9 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 		want     []string
 	}{
 		{"nothing selected", []string{}, nil, false, 0, nil},
-		{"selected at setup", everyone, nil, false, 8 + len(opencodeSecrets()), all},
+		{"selected at setup", everyone, nil, false, 10 + len(opencodeSecrets()), all},
 		{"selected only in the active profile, not the one uploading", []string{}, everyone, false, 0, nil},
-		{"nothing selected, global project", []string{}, nil, true, 3 + len(opencodeSecrets())/2, append([]string{codexSecret, codexNative, grokSecretB, copilotSecretB}, opencodeSecrets()[min(1, len(opencodeSecrets())):]...)},
+		{"nothing selected, global project", []string{}, nil, true, 4 + len(opencodeSecrets())/2, append([]string{codexSecret, codexNative, grokSecretB, copilotSecretB, museSecretB}, opencodeSecrets()[min(1, len(opencodeSecrets())):]...)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := newHistoryFixture(t)
@@ -207,7 +226,7 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 			if !strings.Contains(out, `"sent_sessions": `+strconv.Itoa(tc.sent)+`,`) {
 				t.Fatalf("want %d sessions sent, summary:\n%s", tc.sent, out)
 			}
-			if tc.sent < 8+len(opencodeSecrets()) && !strings.Contains(out, `"not_selected"`) {
+			if tc.sent < 10+len(opencodeSecrets()) && !strings.Contains(out, `"not_selected"`) {
 				t.Errorf("no not_selected skip in:\n%s", out)
 			}
 			sent := fx.sentText()
@@ -228,7 +247,7 @@ func TestHistoryReadsOnlyAgentsSupportedHere(t *testing.T) {
 		}
 		return out
 	}
-	for _, agent := range []string{"antigravity", "grok", "opencode"} {
+	for _, agent := range []string{"antigravity", "grok", "opencode", "muse"} {
 		if slices.Contains(names("windows"), agent) {
 			t.Errorf("windows reads %v", names("windows"))
 		}

@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -40,6 +42,8 @@ type Deps struct {
 	ClaimedRouted       func(cwd string, routing *hookrun.Routing)
 	Flush               func()
 	AwaitPush           func(path string)
+	Detach              func(dir string, args ...string)
+	HistoryDone         func(account, profile, enrollment, source, sessionID string) (map[string]int64, bool)
 }
 
 type Profile struct {
@@ -89,6 +93,12 @@ func Run(ctx context.Context, d Deps, r Request) int {
 		fmt.Fprintf(r.Stderr, "terma hook: unknown event %q (ignored)\n", r.Event)
 		return 0
 	}
+	if args, detach := d.Agents.EarlyDetach(r.Event, r.Getenv); detach {
+		if home, err := os.UserHomeDir(); err == nil && d.Detach != nil && len(args) > 0 {
+			d.Detach(home, args...)
+		}
+		return 0
+	}
 	return run(ctx, d, r, e.Handler, e.Flush, agents.Tool(e.Agent))
 }
 
@@ -113,6 +123,8 @@ func run(ctx context.Context, d Deps, r Request, handler agents.Handler, flush b
 		OnClaim:   func(root string) { claimed, claimedIn = true, root },
 		Flush:     func() { flushed = true; d.Flush() },
 		AwaitPush: d.AwaitPush,
+		Getenv:    r.Getenv,
+		Detach:    d.Detach,
 		Stdout:    r.Stdout,
 		Stderr:    r.Stderr,
 		ConfigDir: d.ConfigDir,
@@ -126,7 +138,20 @@ func run(ctx context.Context, d Deps, r Request, handler agents.Handler, flush b
 		Account:   p.Account,
 		ServerKey: p.ServerKey,
 	}
-	ctx, cancel := context.WithTimeout(ctx, handlerTimeout)
+	if d.HistoryDone != nil {
+		account := p.Account
+		if p.ServerKey {
+			account = sendas.NoPersonLane
+		}
+		env.HistoryDone = func(enrollment, source, sessionID string) (map[string]int64, bool) {
+			return d.HistoryDone(account, p.Routing.Profile, enrollment, source, sessionID)
+		}
+	}
+	timeout := handlerTimeout
+	if d.Agents != nil {
+		timeout = cmp.Or(d.Agents.TimeoutFor(r.Event), handlerTimeout)
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if err := handler(ctx, env); errors.Is(err, hookrun.ErrPlacementFailed) {
 		return 1

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -157,6 +158,26 @@ func (r *Registry) PayloadSession(event string, payload []byte) (hookrun.Payload
 		}
 	}
 	return hookrun.ReadPayloadSession(payload)
+}
+
+func (r *Registry) EarlyDetach(event string, getenv func(string) string) ([]string, bool) {
+	e, ok := r.Event(event)
+	if !ok || getenv == nil {
+		return nil, false
+	}
+	if d, ok := e.Agent.(EarlyDetacher); ok {
+		return d.EarlyDetach(event, getenv)
+	}
+	return nil, false
+}
+
+func (r *Registry) TimeoutFor(event string) time.Duration {
+	if e, ok := r.Event(event); ok {
+		if t, ok := e.Agent.(TimeoutProvider); ok {
+			return t.TimeoutFor(event)
+		}
+	}
+	return 0
 }
 
 func (r *Registry) NameForTool(label string) string {

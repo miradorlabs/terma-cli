@@ -13,7 +13,9 @@ import (
 )
 
 type Refresher struct {
+	ConfigDir    string
 	StateDir     string
+	Getenv       func(string) string
 	Agents       *agents.Registry
 	Version      string
 	RelayService func(ctx context.Context) (path string, changed bool, err error)
@@ -67,13 +69,13 @@ func (r Refresher) Machine() (changed []string, readOnly []*config.ReadOnlyError
 		if refreshed[a.Name()] || !r.Agents.IsSupported(a.Name()) {
 			continue
 		}
-		path, ok, err := refreshUserHooks(a)
+		path, ok, err := r.refreshUserHooks(a)
 		note(a.Name(), path, ok, err)
 	}
 	return changed, readOnly, errors.Join(errs...)
 }
 
-func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
+func (r Refresher) refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 	path, err := a.UserHooksPath()
 	if err != nil || path == "" {
 		return "", false, err
@@ -87,7 +89,8 @@ func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
 		return path, false, nil
 	}
 	dir := filepath.Dir(path)
-	cmd := hookmgr.UserHookCommand(termas[0])
+	env := hookmgr.PreservedHookEnv(hookmgr.TermaHookEnv(data), hookmgr.HookEnv(r.ConfigDir, r.StateDir, r.Getenv))
+	cmd := agents.HookCommand(a, termas[0], env)
 	plan, err := a.PlanUserHooks(dir, cmd, true)
 	if err != nil {
 		return path, false, err

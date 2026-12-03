@@ -2,6 +2,7 @@ package hookrun
 
 import (
 	"context"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -187,4 +188,64 @@ func manifestFiles(t *testing.T, root, sid string) string {
 	}
 	slices.Sort(files)
 	return strings.Join(files, ",")
+}
+
+func TestTouchAtBackdatesTheRecordAndOnlyTouchAtAttributes(t *testing.T) {
+	t.Parallel()
+	own := hookruntest.InitRepo(t)
+	stateDir := t.TempDir()
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
+	now := time.Now()
+	env := Env{StateDir: stateDir, Now: now, Cwd: own, Spool: sp, Project: hookruntest.ProjectID,
+		Policy: listing("github.com/acme/" + filepath.Base(own))}
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := now.Add(-20 * 24 * time.Hour)
+	sess := session.Session{ID: "sess-touch-at", Tool: "muse"}
+	if !env.TouchTelemetryAt(r, sess, at, "write_file", []string{filepath.Join(own, "old.go")}, nil) {
+		t.Fatal("telemetry-only touch failed")
+	}
+	if !env.TouchAt(r, sess, at, "write_file", []string{filepath.Join(own, "new.go")}, nil) {
+		t.Fatal("touch failed")
+	}
+	events := hookruntest.Spooled(t, sp)
+	if len(events) != 2 {
+		t.Fatalf("events %s", hookruntest.Names(events))
+	}
+	for _, e := range events {
+		if !e.Time.Equal(at) || !e.EnqueuedAt.Equal(now) {
+			t.Errorf("%v: time %v enqueued %v", e.Attrs[semconv.TermaFilesPathsKey], e.Time, e.EnqueuedAt)
+		}
+	}
+	ms, _ := r.Store.Manifests()
+	if len(ms) != 1 || len(ms[0].Files) != 1 || ms[0].Files["new.go"].IsZero() || !ms[0].Files["new.go"].Equal(now) {
+		t.Fatalf("manifests %+v, want only new.go, touched now", ms)
+	}
+}
+
+func TestEmitSpooledNeverParks(t *testing.T) {
+	t.Parallel()
+	own := hookruntest.InitRepo(t)
+	env := Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: own, Project: hookruntest.ProjectID, Account: hookruntest.Account,
+		Policy: listing("github.com/acme/" + filepath.Base(own))}
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env.EmitSpooled(r, spool.Event{Name: "x", SessionID: "s"}) {
+		t.Fatal("emitted without a spool")
+	}
+	if env.EmitFor(r, spool.Event{Name: "y", SessionID: "s"}) != true {
+		t.Fatal("EmitFor did not park")
+	}
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
+	env.Spool = sp
+	if !env.Unpark(r) {
+		t.Fatal("unpark failed")
+	}
+	if got := hookruntest.Names(hookruntest.Spooled(t, sp)); got != "y" {
+		t.Fatalf("spooled %s, want only the parked event", got)
+	}
 }

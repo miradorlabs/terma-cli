@@ -28,7 +28,7 @@ const (
 
 // Enum values.
 const (
-{% for a in ctx.attributes if a.type is mapping %}
+{% for a in ctx.attributes if a.type is mapping and a.key is not startingwith("gen_ai.") %}
 {% for m in a.type.members if not m.deprecated %}
 	// {{ goname(a.key) }}{{ goname(m.id) }} is {{ a.key }} {{ m.value }}{% if m.brief %}: {{ brief(m.brief) }}{% endif %}
 

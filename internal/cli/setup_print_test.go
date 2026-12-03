@@ -32,7 +32,7 @@ func TestSetupPrintConfig(t *testing.T) {
 	for _, c := range all {
 		names = append(names, c.Agent)
 	}
-	if strings.Join(names, ",") != "claude,codex,copilot,omp,pi,antigravity,grok" {
+	if strings.Join(names, ",") != "claude,codex,copilot,omp,pi,antigravity,grok,muse" {
 		t.Fatalf("agents %v", names)
 	}
 	one := printed(t, "--harness", "pi")
@@ -217,6 +217,7 @@ func TestPrintConfigShapeForNixTerma(t *testing.T) {
 		{"antigravity", "~/.gemini/config/hooks.json", "json", true},
 		{"antigravity", "~/.gemini/antigravity-cli/settings.json", "json", true},
 		{"grok", "~/.grok/hooks/terma.json", "json", false},
+		{"muse", "~/.config/muse/settings.json", "json", true},
 	}
 	for _, render := range [][]agents.DeclarativeConfig{path, bare} {
 		var got []file

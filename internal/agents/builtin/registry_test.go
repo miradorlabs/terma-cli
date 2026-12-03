@@ -72,6 +72,7 @@ func TestEventNamesAreStable(t *testing.T) {
 		"grok-post-tool-use", "grok-session-end", "grok-session-start", "grok-stop", "grok-subagent-start",
 		"grok-user-prompt-submit",
 		"hermes-file-edit", "hermes-prompt", "hermes-session-end", "hermes-session-start", "hermes-tool-reach",
+		"muse-drain", "muse-interrupt", "muse-post-tool-batch", "muse-post-tool-use", "muse-session-end", "muse-session-start", "muse-stop",
 		"omp-file-edit", "omp-prompt", "omp-session-end", "omp-session-start", "omp-title", "omp-tool-reach",
 		"opencode-file-edit", "opencode-idle", "opencode-prompt", "opencode-session-end", "opencode-session-start", "opencode-tool-reach",
 		"pi-file-edit", "pi-prompt", "pi-session-end", "pi-session-start", "pi-tool-reach",
@@ -82,7 +83,7 @@ func TestEventNamesAreStable(t *testing.T) {
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("event names changed:\n got %v\nwant %v", got, want)
 	}
-	for _, event := range []string{"stop", "cursor-stop", "codex-stop", "copilot-stop", "antigravity-stop", "session-end", "opencode-idle", "opencode-session-end"} {
+	for _, event := range []string{"stop", "cursor-stop", "codex-stop", "copilot-stop", "antigravity-stop", "session-end", "opencode-idle", "opencode-session-end", "muse-stop", "muse-interrupt", "muse-drain"} {
 		if !reg.FlushesAfter(event) {
 			t.Errorf("%s should flush the spool", event)
 		}
@@ -177,7 +178,7 @@ func TestAntigravityIsComingSoonOnWindows(t *testing.T) {
 	t.Parallel()
 	for goos, want := range map[string]bool{"linux": true, "darwin": true, "windows": false} {
 		r := AgentsOn("", goos)
-		for _, name := range []string{"antigravity", "grok", "pi"} {
+		for _, name := range []string{"antigravity", "grok", "pi", "muse"} {
 			if got := r.IsSupported(name); got != want {
 				t.Errorf("%s: %s supported = %v, want %v", goos, name, got, want)
 			}

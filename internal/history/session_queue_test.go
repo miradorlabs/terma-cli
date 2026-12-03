@@ -275,7 +275,7 @@ func TestLedgerSavesDoneSessionsInBatchesAndFlushes(t *testing.T) {
 	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	for i := range doneSaveBatch - 1 {
 		sp := &routeSessionPlan{key: SessionKey("claude", fmt.Sprint(i)), file: agents.HistoryFile{SourceSystem: "claude", SessionID: fmt.Sprint(i)}}
-		if err := l.done(sp, i+1, 40, 1, 1, at); err != nil {
+		if err := l.done(sp, i+1, 40, 1, 1, nil, at); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -283,14 +283,14 @@ func TestLedgerSavesDoneSessionsInBatchesAndFlushes(t *testing.T) {
 		t.Fatalf("%d done sessions on disk after %d, want none before the batch fills", n, doneSaveBatch-1)
 	}
 	sp := &routeSessionPlan{key: SessionKey("claude", "last"), file: agents.HistoryFile{SourceSystem: "claude", SessionID: "last"}}
-	if err := l.done(sp, doneSaveBatch, 40, 1, 1, at); err != nil {
+	if err := l.done(sp, doneSaveBatch, 40, 1, 1, nil, at); err != nil {
 		t.Fatal(err)
 	}
 	if n := onDisk(); n != doneSaveBatch {
 		t.Fatalf("%d done sessions on disk, want %d once the batch fills", n, doneSaveBatch)
 	}
 	extra := &routeSessionPlan{key: SessionKey("claude", "extra"), file: agents.HistoryFile{SourceSystem: "claude", SessionID: "extra"}}
-	if err := l.done(extra, doneSaveBatch+1, 40, 1, 1, at); err != nil {
+	if err := l.done(extra, doneSaveBatch+1, 40, 1, 1, nil, at); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.flush(); err != nil {

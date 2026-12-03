@@ -1,0 +1,14 @@
+{
+  "agent": "muse",
+  "files": [
+    {
+      "target": "~/.config/muse/settings.json",
+      "format": "json",
+      "merge": true,
+      "content": ""
+    }
+  ],
+  "notes": [
+    "Muse Code runs hooks without your environment, so add TERMA_CONFIG_DIR, TERMA_STATE_DIR and XDG_DATA_HOME to each hook command when you move them"
+  ]
+}

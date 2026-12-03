@@ -13,6 +13,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -52,6 +53,19 @@ func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyP
 		serverKeyAuthURL: serverKeyAuthURL,
 		now:              now,
 		cache:            map[string]cachedCwd{},
+	}
+}
+
+func (r *cwdResolver) admitPath(enrollment string) func(cwd, target string, isDir bool) bool {
+	return func(cwd, target string, isDir bool) bool {
+		return hookrun.AdmitTarget(cwd, target, isDir, func(gitDir, origin string) bool {
+			loc := routing.Location{Kind: routing.OutsideGit}
+			if gitDir != "" && routing.Owner(origin) != "" {
+				loc = routing.Location{Kind: routing.Repository, Repository: origin}
+			}
+			d := r.router.Route(loc, r.now)
+			return (d.Outcome == routing.Send || d.Outcome == routing.Hold) && d.EnrollmentID == enrollment
+		})
 	}
 }
 

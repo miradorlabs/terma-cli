@@ -122,3 +122,38 @@ func TestAgentHooksCheckEveryFile(t *testing.T) {
 		t.Fatalf("every file with the hooks: %+v, %v", c, ok)
 	}
 }
+
+func TestAgentHooksCheckForACleanEnvironmentAgent(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	clean := agentstest.CleanHooked{UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "clean"}, Path: path}}
+	reg := agents.New(clean).Support(clean)
+	exe := binary(t, filepath.Join(t.TempDir(), "bin", "terma"))
+	env := map[string]string{"TERMA_CONFIG_DIR": "/c", "TERMA_STATE_DIR": "/s"}
+	install := func(terma string, env map[string]string) {
+		t.Helper()
+		plan, err := clean.PlanUserHooks(dir, hookmgr.UserHookCommandIn(terma, env), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := hookmgr.Apply(dir, plan); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		terma  string
+		env    map[string]string
+		status Status
+	}{
+		{"this terma", exe, env, Pass},
+		{"another terma", binary(t, filepath.Join(t.TempDir(), "other", "terma")), env, Warn},
+		{"other directories", exe, map[string]string{"TERMA_CONFIG_DIR": "/elsewhere"}, Fail},
+	} {
+		install(tc.terma, tc.env)
+		if c, ok := AgentHooksCheckIn(ctx, reg, []string{"clean"}, exe, env); !ok || c.Status != tc.status {
+			t.Errorf("%s: %+v", tc.name, c)
+		}
+	}
+}

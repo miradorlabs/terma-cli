@@ -181,3 +181,29 @@ func TestMachineWideHooksReportANoteWithNoChange(t *testing.T) {
 		t.Errorf("hooks file written: %v", err)
 	}
 }
+
+func TestCleanEnvHooksNameTermasDirectories(t *testing.T) {
+	m, _ := sandbox(t)
+	hooks := filepath.Join(t.TempDir(), "settings.json")
+	m.StateDir = filepath.Join(t.TempDir(), "it's state")
+	m.Getenv = func(k string) string { return map[string]string{"XDG_DATA_HOME": "/data", "PATH": "/evil"}[k] }
+	clean := agentstest.CleanHooked{UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "clean"}, Path: hooks}}
+	m.Agents = agents.New(clean).Support(clean)
+	if _, err := m.ApplyUserHooks([]string{"clean"}, true); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(hooks)
+	want := "TERMA_CONFIG_DIR='" + m.ConfigDir + "' TERMA_STATE_DIR='" + strings.ReplaceAll(m.StateDir, "'", `'\\''`) + "' XDG_DATA_HOME='/data' '/opt/terma/bin/terma' hook --user clean-stop"
+	if !strings.Contains(string(data), want) || strings.Contains(string(data), "PATH=") {
+		t.Fatalf("hooks file:\n%s\nwant %s", data, want)
+	}
+	if changed, err := m.ApplyUserHooks([]string{"clean"}, true); err != nil || len(changed) != 0 {
+		t.Fatalf("reinstall changed %v, %v", changed, err)
+	}
+	if _, err := m.ApplyUserHooks([]string{"clean"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(hooks); strings.Contains(string(data), "hook --user") {
+		t.Fatalf("machine-wide hooks left:\n%s", data)
+	}
+}

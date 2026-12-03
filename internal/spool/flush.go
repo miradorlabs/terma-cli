@@ -2,6 +2,7 @@ package spool
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -203,7 +204,7 @@ func (s *Spool) readBatch(n int, limit int64, now time.Time) (batch, error) {
 			b.Dropped++
 			continue
 		}
-		if !now.IsZero() && !e.Time.IsZero() && now.Sub(e.Time) > MaxAge {
+		if ageAt := cmp.Or(e.EnqueuedAt, e.Time); !now.IsZero() && !ageAt.IsZero() && now.Sub(ageAt) > MaxAge {
 			b.Expired++
 			continue
 		}
