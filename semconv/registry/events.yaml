@@ -368,6 +368,10 @@ events:
       - ref: terma.account.seat.id
       - ref: user.email
         note: Only when the cached login is the session's credential; withheld whenever the team's policy withholds prompts or tool content.
+      - ref: terma.serving.backend
+        note: Claude Code only, from its settings and environment; sent whatever the team's content policy.
+      - ref: terma.auth.kind
+        note: Claude Code only.
 
   - name: terma.session.limit
     stability: development
@@ -715,6 +719,8 @@ events:
           conditionally_required: When the agent recorded the count.
       - ref: terma.response.service_tier
       - ref: terma.response.inference_geo
+      - ref: terma.serving.backend
+      - ref: terma.auth.kind
 
   - name: terma.model_call
     stability: development

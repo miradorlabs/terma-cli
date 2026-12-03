@@ -89,6 +89,8 @@ const (
 	TermaApprovalPermissionModeKey = "terma.approval.permission_mode"
 	// TermaApprovalReasonKey is terma.approval.reason: The agent's description of what an approval request asks to do.
 	TermaApprovalReasonKey = "terma.approval.reason"
+	// TermaAuthKindKey is terma.auth.kind: How the session's model calls were paid for, from the credential the agent was configured with.
+	TermaAuthKindKey = "terma.auth.kind"
 	// TermaCaptureGapKey is terma.capture.gap: Why an observation stream lost its ordering boundary.
 	TermaCaptureGapKey = "terma.capture.gap"
 	// TermaCaptureSurfaceKey is terma.capture.surface: The capture path the record came from.
@@ -277,6 +279,8 @@ const (
 	TermaResponseServiceTierKey = "terma.response.service_tier"
 	// TermaSchemaVersionKey is terma.schema.version: The version of this registry the record follows.
 	TermaSchemaVersionKey = "terma.schema.version"
+	// TermaServingBackendKey is terma.serving.backend: Who served the session's model calls, from the route the agent was configured with.
+	TermaServingBackendKey = "terma.serving.backend"
 	// TermaSessionHistoricalKey is terma.session.historical: Whether the record was uploaded from a session's history rather than collected live.
 	TermaSessionHistoricalKey = "terma.session.historical"
 	// TermaSessionParentIDKey is terma.session.parent.id: The session that opened this one for a subagent.
@@ -391,6 +395,10 @@ const (
 const (
 	// ErrorTypeOther is error.type _OTHER: A fallback error value to be used when the instrumentation doesn't define a custom value.
 	ErrorTypeOther = "_OTHER"
+	// TermaAuthKindApiKey is terma.auth.kind api-key: An API key the developer's own account is billed for.
+	TermaAuthKindApiKey = "api-key"
+	// TermaAuthKindCloud is terma.auth.kind cloud: A cloud provider's credentials, billed through that cloud account.
+	TermaAuthKindCloud = "cloud"
 	// TermaCaptureGapInvalidCheckpoint is terma.capture.gap invalid_checkpoint: The ordering checkpoint was unreadable, so a new stream began.
 	TermaCaptureGapInvalidCheckpoint = "invalid_checkpoint"
 	// TermaCaptureSurfaceDesktop is terma.capture.surface desktop: Records only terma reports for the agent, sent from every surface.
@@ -457,6 +465,24 @@ const (
 	TermaRelayLaunchHook = "hook"
 	// TermaRelayLaunchManual is terma.relay.launch manual: A developer started it from the command line.
 	TermaRelayLaunchManual = "manual"
+	// TermaServingBackendAnthropic is terma.serving.backend anthropic: Anthropic's own API.
+	TermaServingBackendAnthropic = "anthropic"
+	// TermaServingBackendAwsBedrock is terma.serving.backend aws-bedrock: Amazon Bedrock.
+	TermaServingBackendAwsBedrock = "aws-bedrock"
+	// TermaServingBackendGoogleVertex is terma.serving.backend google-vertex: Google Cloud Vertex AI.
+	TermaServingBackendGoogleVertex = "google-vertex"
+	// TermaServingBackendAzureFoundry is terma.serving.backend azure-foundry: Microsoft Foundry.
+	TermaServingBackendAzureFoundry = "azure-foundry"
+	// TermaServingBackendOpenai is terma.serving.backend openai: OpenAI's own API.
+	TermaServingBackendOpenai = "openai"
+	// TermaServingBackendAzureOpenai is terma.serving.backend azure-openai: Azure OpenAI.
+	TermaServingBackendAzureOpenai = "azure-openai"
+	// TermaServingBackendAnthropicAws is terma.serving.backend anthropic-aws: Anthropic's platform, sold and run on AWS.
+	TermaServingBackendAnthropicAws = "anthropic-aws"
+	// TermaServingBackendAnthropicGoogleCloud is terma.serving.backend anthropic-google-cloud: Anthropic's platform, sold and run on Google Cloud.
+	TermaServingBackendAnthropicGoogleCloud = "anthropic-google-cloud"
+	// TermaServingBackendPrivate is terma.serving.backend private: An endpoint that is not a recognised public provider: a custom base URL's host, or a custom, self-hosted or local provider.
+	TermaServingBackendPrivate = "private"
 	// TermaUpdateAutoOn is terma.update.auto on: The relay installs each new release by itself.
 	TermaUpdateAutoOn = "on"
 	// TermaUpdateAutoOff is terma.update.auto off: It could, but automatic updates are off (`terma update --auto off`, or CI or TERMA_NO_UPDATE_CHECK=1 in the relay's environment).
