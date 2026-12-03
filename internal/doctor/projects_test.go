@@ -268,8 +268,6 @@ func TestProjectSectionsShowWhatEachProjectCollects(t *testing.T) {
        github.com/shared/tool
        github.com/beta/core
   ✗ Gamma › Ops  no access to this organization, skipped
-       github.com/gamma/*
-       github.com/beta/core
   ✓ Personal  update date unknown
        everything
 `
@@ -285,7 +283,7 @@ func TestProjectSectionsShowWhatEachProjectCollects(t *testing.T) {
 	r.State.Projects[0].SignInNeeded = false
 	own := &r.State.Projects[len(r.State.Projects)-1]
 	own.Policy.Mode, own.Policy.Repositories = config.ModeRepo, []string{"github.com/me/dotfiles"}
-	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ Personal  update date unknown\n       github.com/me/dotfiles\n") || strings.Contains(got, "everything") {
+	if got := render(r.projectSections(now), 80); !strings.Contains(got, "  ✓ Personal  update date unknown\n       github.com/me/dotfiles\n") || strings.Contains(got, "everything") || strings.Contains(got, "gamma") {
 		t.Errorf("personal repo list:\n%s", got)
 	}
 

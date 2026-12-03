@@ -46,7 +46,9 @@ func (r Routing) projectSections(now time.Time) []Section {
 	}
 	for _, t := range r.State.Projects {
 		projects.Lines = append(projects.Lines, r.projectLine(t, now))
-		projects.Lines = append(projects.Lines, capEntries(collectedLines(t), maxListed)...)
+		if t.StateAt(now) != routing.Refused {
+			projects.Lines = append(projects.Lines, capEntries(collectedLines(t), maxListed)...)
+		}
 	}
 	projects.Lines = append(projects.Lines, r.blockedLines()...)
 	return []Section{projects}
@@ -101,11 +103,7 @@ func capEntries(lines []Line, n int) []Line {
 	if len(lines) <= n {
 		return lines
 	}
-	more := Line{Depth: 1, Text: fmt.Sprintf("+ %d more", len(lines)-n), Quiet: true}
-	if slices.ContainsFunc(lines[n:], func(l Line) bool { return l.Mark == MarkWarn }) {
-		more.Mark = MarkWarn
-	}
-	return append(lines[:n:n], more)
+	return append(lines[:n:n], Line{Depth: 1, Text: fmt.Sprintf("+ %d more", len(lines)-n), Quiet: true})
 }
 
 func (r Routing) blockedLines() []Line {

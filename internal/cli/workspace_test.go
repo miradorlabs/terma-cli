@@ -11,7 +11,7 @@ func TestPersonalOrganization(t *testing.T) {
 	shared := organization{ID: "o2", Name: "Acme", Type: "shared"}
 	untyped := organization{ID: "o3", Name: "Old"}
 	twoOrgs := "this account is not compatible with this version of Terma CLI: it belongs to 2 organizations. " +
-		soloOnly + " " + sharedUseOlder + " " + nothingSetUp
+		soloOnly + " " + sharedUseOlder
 	for _, tc := range []struct {
 		name string
 		orgs []organization
@@ -42,7 +42,7 @@ func TestDefaultProject(t *testing.T) {
 	def := project{ID: "p1", Name: "Default", IsDefault: true}
 	other := project{ID: "p2", Name: "Other"}
 	twoProjects := "this account is not compatible with this version of Terma CLI: its personal workspace has 2 projects. " +
-		soloOnly + " " + sharedUseOlder + " " + nothingSetUp
+		soloOnly + " " + sharedUseOlder
 	for _, tc := range []struct {
 		name     string
 		projects []project

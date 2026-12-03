@@ -99,7 +99,7 @@ func TestRouteScenarios(t *testing.T) {
 			expect(t, s, repo("github.com/acme/api"), Hold, "acme-platform")
 		}
 	})
-	t.Run("unticking a project hands its repositories to personal", func(t *testing.T) {
+	t.Run("ending a project hands its repositories to personal", func(t *testing.T) {
 		s := fixture(t)
 		s.Deselect(enrollment(t, s, "acme-platform"))
 		expect(t, s, repo("github.com/acme/api"), Send, "personal")
@@ -110,7 +110,7 @@ func TestRouteScenarios(t *testing.T) {
 		expect(t, s, repo("github.com/dawson/terma"), Send, "personal")
 		expect(t, s, Location{Kind: OutsideGit}, Drop, "")
 	})
-	t.Run("nothing ticked matches", func(t *testing.T) {
+	t.Run("no project matches", func(t *testing.T) {
 		s := fixture(t, project("acme", "acme-platform", "github.com/acme/*"))
 		expect(t, s, repo("github.com/dawson/side"), Drop, "")
 		expect(t, s, Location{Kind: OutsideGit}, Drop, "")

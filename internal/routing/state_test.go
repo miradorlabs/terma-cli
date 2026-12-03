@@ -135,7 +135,7 @@ func TestApplyRefreshKeepsRefusalsInOrder(t *testing.T) {
 	again, err := s.Select(project("acme", "acme-platform", "github.com/acme/*"))
 	must(t, err)
 	if apply(Refresh{EnrollmentID: id, Epoch: 0, Failure: Terminal}) || s.project(again).StateAt(now) != Active {
-		t.Fatal("an ended enrollment's refresh reached the project ticked again")
+		t.Fatal("an ended enrollment's refresh reached the project set up again")
 	}
 }
 
@@ -245,7 +245,7 @@ func TestUpdate(t *testing.T) {
 	for i := range 20 {
 		wg.Go(func() {
 			_, err := Update(dir, "default", exp, func(s *State) error {
-				return tick(s, "acme", fmt.Sprintf("project%d", i))
+				return enroll(s, "acme", fmt.Sprintf("project%d", i))
 			})
 			if err != nil {
 				t.Error(err)
@@ -331,7 +331,7 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 	}
 
 	alice1, err := Create(dir, "default", testAccount, func(s *State) error {
-		return tick(s, "acme", "acme")
+		return enroll(s, "acme", "acme")
 	})
 	must(t, err)
 	if alice1.Generation != 1 || alice1.Account != testAccount || alice1.StateID == "" {
@@ -339,7 +339,7 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 	}
 
 	if _, err := Update(dir, "default", Expect{Account: bobAccount}, func(s *State) error {
-		return tick(s, "bob", "bob")
+		return enroll(s, "bob", "bob")
 	}); !errors.Is(err, ErrAccountMismatch) {
 		t.Fatalf("Bob Update on Alice state: got %v, want ErrAccountMismatch", err)
 	}
@@ -348,7 +348,7 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 	}
 
 	alice2, err := Update(dir, "default", alice1.Expect(), func(s *State) error {
-		return tick(s, "clientco", "clientco")
+		return enroll(s, "clientco", "clientco")
 	})
 	must(t, err)
 	if alice2.Generation != 2 || alice2.StateID != alice1.StateID {
@@ -356,7 +356,7 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 	}
 
 	if _, err := Update(dir, "default", alice1.Expect(), func(s *State) error {
-		return tick(s, "acme", "stale")
+		return enroll(s, "acme", "stale")
 	}); !errors.Is(err, ErrStaleGeneration) {
 		t.Fatalf("stale generation Update: got %v, want ErrStaleGeneration", err)
 	}
@@ -387,7 +387,7 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 
 	alice2Exp := alice2.Expect()
 	bob1, err := Replace(dir, "default", &alice2Exp, bobAccount, func(s *State) error {
-		return tick(s, "bobco", "bobco")
+		return enroll(s, "bobco", "bobco")
 	})
 	must(t, err)
 	if bob1.Account != bobAccount || bob1.Generation != 3 || bob1.StateID == alice2.StateID || len(bob1.Projects) != 1 || bob1.Projects[0].OrganizationID != "bobco" {
@@ -398,7 +398,7 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 	}
 
 	if _, err := Update(dir, "default", Expect{Account: testAccount}, func(s *State) error {
-		return tick(s, "acme", "alice-late")
+		return enroll(s, "acme", "alice-late")
 	}); !errors.Is(err, ErrAccountMismatch) {
 		t.Fatalf("Alice late Update after Bob Replace: got %v, want ErrAccountMismatch", err)
 	}
@@ -433,7 +433,7 @@ func TestStoreCASRejectsWrongAccountAndStaleGeneration(t *testing.T) {
 		t.Fatal("SameGeneration matched states across Delete+Create")
 	}
 	if _, err := Update(dir, "default", recovered.Expect(), func(s *State) error {
-		return tick(s, "bobco", "aba")
+		return enroll(s, "bobco", "aba")
 	}); !errors.Is(err, ErrStaleGeneration) {
 		t.Fatalf("stale Expect after Delete+Create: got %v, want ErrStaleGeneration", err)
 	}
@@ -578,12 +578,12 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 	}
 
 	if _, err := Update(dir, "default", st.Expect(), func(s *State) error {
-		return tick(s, "acme", "acme-api")
+		return enroll(s, "acme", "acme-api")
 	}); !errors.Is(err, ErrStaleGeneration) {
 		t.Fatalf("stale exact Expect: got %v, want ErrStaleGeneration", err)
 	}
 	bound, err := Update(dir, "default", st.ExpectConsent(), func(s *State) error {
-		return tick(s, "acme", "acme-api")
+		return enroll(s, "acme", "acme-api")
 	})
 	must(t, err)
 	if bound.Generation != 3 || bound.ConsentGeneration != 2 {
@@ -591,7 +591,7 @@ func TestConsentGenerationAndExpectConsent(t *testing.T) {
 	}
 
 	if _, err := Update(dir, "default", st.ExpectConsent(), func(s *State) error {
-		return tick(s, "acme", "acme-other")
+		return enroll(s, "acme", "acme-other")
 	}); !errors.Is(err, ErrStaleGeneration) {
 		t.Fatalf("stale ExpectConsent after Select: got %v, want ErrStaleGeneration", err)
 	}
@@ -658,7 +658,7 @@ func TestDeleteCorruptAndReplaceCorruptUnderLock(t *testing.T) {
 	}
 
 	st, err := Create(dir, "default", testAccount, func(s *State) error {
-		return tick(s, "acme", "acme-api")
+		return enroll(s, "acme", "acme-api")
 	})
 	must(t, err)
 	if err := DeleteCorrupt(dir, "default"); !errors.Is(err, ErrStaleGeneration) {
@@ -676,7 +676,7 @@ func TestDeleteCorruptAndReplaceCorruptUnderLock(t *testing.T) {
 	must(t, err)
 	must(t, os.WriteFile(path, []byte("{corrupt"), 0o600))
 	repaired, err := ReplaceCorrupt(dir, "default", bobAccount, func(s *State) error {
-		return tick(s, "bobco", "bob-app")
+		return enroll(s, "bobco", "bob-app")
 	})
 	must(t, err)
 	if repaired.Account != bobAccount || repaired.Generation != 1 || len(repaired.Projects) != 1 || repaired.Projects[0].OrganizationID != "bobco" {
@@ -690,7 +690,7 @@ func TestDeleteCorruptAndReplaceCorruptUnderLock(t *testing.T) {
 	}
 }
 
-func tick(s *State, org, id string) error {
+func enroll(s *State, org, id string) error {
 	_, err := s.Select(project(org, id))
 	return err
 }

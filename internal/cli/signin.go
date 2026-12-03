@@ -106,7 +106,7 @@ func (app *App) checkWorkspace(ctx context.Context, cfg *config.Config, cred *au
 		return cred, workspace{}, err
 	}
 	ws, err := fetchWorkspace(ctx, client)
-	return client.Credential(), ws, err
+	return client.Credential(), ws, nothingWasSetUp(err)
 }
 
 func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential, keychainOut io.Writer) error {

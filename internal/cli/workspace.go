@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -23,15 +24,21 @@ type incompatibleError struct{ msg string }
 
 func (e *incompatibleError) Error() string { return e.msg }
 
+func nothingWasSetUp(err error) error {
+	if e, ok := errors.AsType[*incompatibleError](err); ok {
+		return &incompatibleError{e.msg + " " + nothingSetUp}
+	}
+	return err
+}
+
 var (
 	errNoPersonalWorkspace = &incompatibleError{"this account has no personal workspace yet: sign in to Terma on the web to create it, then run `terma setup` again. " +
-		nothingSetUp + " " + soloOnly + " " + sharedUseOlder}
-	errNoDefaultProject = &incompatibleError{"your personal workspace has no default project yet: sign in to Terma on the web to finish creating it, then run `terma setup` again. " +
-		nothingSetUp}
+		soloOnly + " " + sharedUseOlder}
+	errNoDefaultProject = &incompatibleError{"your personal workspace has no default project yet: sign in to Terma on the web to finish creating it, then run `terma setup` again."}
 )
 
 func incompatible(what string) error {
-	return &incompatibleError{fmt.Sprintf("this account is not compatible with this version of Terma CLI: %s. %s %s %s", what, soloOnly, sharedUseOlder, nothingSetUp)}
+	return &incompatibleError{fmt.Sprintf("this account is not compatible with this version of Terma CLI: %s. %s %s", what, soloOnly, sharedUseOlder)}
 }
 
 func personalOrganization(orgs []organization) (organization, error) {

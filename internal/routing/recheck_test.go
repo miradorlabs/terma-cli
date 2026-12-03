@@ -104,7 +104,7 @@ func TestRecheckPersonalUnknownAndOutsideGit(t *testing.T) {
 	_, err := s2.Select(project("acme", "acme-platform", "github.com/acme/*"))
 	must(t, err)
 	if v, _ := NewRouter(*s2).Recheck(Destination{EnrollmentID: id2, Location: Location{Kind: Unknown}}, now); v != Discard {
-		t.Fatalf("unknown after second project ticked: got %s, want drop", v)
+		t.Fatalf("unknown after a second project was set up: got %s, want drop", v)
 	}
 	sNarrow, idNarrow := onlyPersonal()
 	sNarrow.Projects[0].SignInNeeded = true

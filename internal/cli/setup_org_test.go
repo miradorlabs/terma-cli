@@ -28,7 +28,7 @@ func TestSetupEnrollsThePersonalWorkspacesDefaultProject(t *testing.T) {
 	}
 }
 
-func TestSetupRefusesAnIncompatibleAccountAndWritesNothing(t *testing.T) {
+func TestSetupRefusesAnIncompatibleStoredSignInAndWritesNothing(t *testing.T) {
 	acme := projectsIn(orgA().ID)[0]
 	notDefault := acme
 	notDefault.IsDefault = false
@@ -63,6 +63,9 @@ func TestSetupRefusesAnIncompatibleAccountAndWritesNothing(t *testing.T) {
 			}
 			if gateway.policies.Load() != 0 {
 				t.Fatalf("fetched %d policies for an incompatible account", gateway.policies.Load())
+			}
+			if cred, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != nil || cred.RefreshToken == "" || gateway.revokes.Load() != 0 || gateway.exchanges.Load() != 0 {
+				t.Fatalf("stored sign-in after refusal: %v (err %v), %d revokes, %d logins; want it kept, unrevoked, and no new login", cred, err, gateway.revokes.Load(), gateway.exchanges.Load())
 			}
 		})
 	}
