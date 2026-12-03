@@ -22203,7 +22203,7 @@
         "read": false
       },
       "CLAUDE_CODE_AUTO_COMPACT_WINDOW": {
-        "description": "Set the auto-compact window, which is how full the context gets before compaction, to a token count of `100000` or more. Suffixed values such as `200k` require v2.1.304 or later. For precedence over the other ways to set the window and the effect on the status line's `used_percentage`, see Set the auto-compact window",
+        "description": "Set the auto-compact window, which is how full the context gets before compaction, to a token count of `100000` or more. Suffixed values such as `200k` require v2.1.304 or later. For precedence over the other ways to set the window, see Set the auto-compact window",
         "read": true
       },
       "CLAUDE_CODE_AUTO_CONNECT_IDE": {
@@ -23579,7 +23579,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-03T19:05:29.60973932Z",
+    "fetched_at": "2026-12-03T22:23:52.09223176Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",
