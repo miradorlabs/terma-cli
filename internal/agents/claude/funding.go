@@ -30,10 +30,11 @@ type claudeFunding struct {
 }
 
 type claudeRoute struct {
-	envs         []map[string]json.RawMessage
-	rejectedKeys []string
-	helper       bool
-	unreadable   bool
+	envs          []map[string]json.RawMessage
+	rejectedKeys  []string
+	keysUnchecked bool
+	helper        bool
+	unreadable    bool
 }
 
 func readFunding(repoRoot string) claudeFunding {
@@ -80,7 +81,14 @@ func readFunding(repoRoot string) claudeFunding {
 	var responses struct {
 		Rejected []string `json:"rejected"`
 	}
-	if json.Unmarshal(doc["customApiKeyResponses"], &responses) == nil {
+	raw, ok := doc["customApiKeyResponses"]
+	switch {
+	case status != hookrun.StatusPresent && status != "missing":
+		route.keysUnchecked = true
+	case !ok:
+	case json.Unmarshal(raw, &responses) != nil:
+		route.keysUnchecked = true
+	default:
 		route.rejectedKeys = responses.Rejected
 	}
 	f := claudeFunding{FundingEvidence: e, route: route, oauthEffective: oauthAccountIsEffective(route), storedLogin: e.Status == hookrun.StatusPresent}
@@ -119,8 +127,10 @@ func readClaudeRoute(repoRoot, configPath string) claudeRoute {
 		sources = append(sources, settingsSource{claudeManagedSettingsPath(), true})
 	}
 	if repoRoot != "" {
-		sources = append(sources, settingsSource{filepath.Join(repoRoot, ".claude", "settings.local.json"), false},
-			settingsSource{filepath.Join(repoRoot, ".claude", "settings.json"), false})
+		sources = append(sources, settingsSource{filepath.Join(repoRoot, ".claude", "settings.local.json"), false})
+		if project := filepath.Join(repoRoot, ".claude", "settings.json"); project != filepath.Clean(configPath) {
+			sources = append(sources, settingsSource{project, false})
+		}
 	}
 	sources = append(sources, settingsSource{configPath, true})
 	var r claudeRoute

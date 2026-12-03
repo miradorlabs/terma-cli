@@ -33,7 +33,7 @@ func (f claudeFunding) authKind(backend string) string {
 		return semconv.TermaAuthKindCloud
 	case backend == semconv.TermaServingBackendAnthropic &&
 		f.route.lookup("ANTHROPIC_AUTH_TOKEN") == "" && f.route.lookup("CLAUDE_CODE_OAUTH_TOKEN") == "" &&
-		(f.route.helper || f.route.lookup("ANTHROPIC_API_KEY") != ""):
+		(f.route.helper || !f.route.keysUnchecked && f.route.lookup("ANTHROPIC_API_KEY") != ""):
 		return semconv.TermaAuthKindApiKey
 	}
 	return ""

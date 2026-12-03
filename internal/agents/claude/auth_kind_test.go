@@ -271,3 +271,39 @@ func TestRestoredPinDoesNotSupplyTheBackend(t *testing.T) {
 		t.Fatalf("signed out elsewhere: %+v", evs)
 	}
 }
+
+func TestUncheckedKeyResponsesWithholdAPIKey(t *testing.T) {
+	env := newFundingEnv(t)
+	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-api03-never-export-unchecked-0123")
+	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
+	for _, doc := range []string{`{`, `{"customApiKeyResponses":{"rejected":"not-a-list"}}`} {
+		hookruntest.WriteFile(t, configDir, ".claude.json", doc)
+		if got := routeOf(t, env.Cwd); got[semconv.TermaServingBackendKey] != semconv.TermaServingBackendAnthropic || got[semconv.TermaAuthKindKey] != nil {
+			t.Fatalf("key responses unreadable (%s): %v", doc, got)
+		}
+	}
+	hookruntest.WriteFile(t, filepath.Join(env.Cwd, ".claude"), "settings.json", `{"apiKeyHelper":"/usr/local/bin/get-key"}`)
+	if got := routeOf(t, env.Cwd); got[semconv.TermaAuthKindKey] != semconv.TermaAuthKindApiKey {
+		t.Fatalf("helper with unreadable key responses: %v", got)
+	}
+}
+
+func TestHomeAsRepositoryReadsUserSettingsOnce(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need privileges on Windows")
+	}
+	env := newFundingEnv(t)
+	userDir := filepath.Join(env.Cwd, ".claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", userDir)
+	store := t.TempDir()
+	hookruntest.WriteFile(t, store, "settings.json", `{"env":{"CLAUDE_CODE_USE_BEDROCK":"1"}}`)
+	if err := os.MkdirAll(userDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(store, "settings.json"), filepath.Join(userDir, "settings.json")); err != nil {
+		t.Fatal(err)
+	}
+	if got := routeOf(t, env.Cwd); got[semconv.TermaServingBackendKey] != semconv.TermaServingBackendAwsBedrock || got[semconv.TermaAuthKindKey] != semconv.TermaAuthKindCloud {
+		t.Fatalf("symlinked user settings in a repository at home: %v", got)
+	}
+}
