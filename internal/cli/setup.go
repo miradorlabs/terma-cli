@@ -138,13 +138,6 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			return err
 		}
 	}
-	wasInsecure := config.InsecureStorage(app.dir)
-	if cfg.APIKey == "" && wasInsecure != f.insecureStorage {
-		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = f.insecureStorage }); err != nil {
-			return err
-		}
-	}
-
 	ui := newSetupUI(out, f.verbose)
 	ui.title, ui.warnTitle = "Setup complete", "Almost done. Finish the steps marked !"
 	recorded := false
@@ -152,6 +145,11 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	var disc *setupDiscovery
 	sp := app.startSpinner(cmd.ErrOrStderr())
 	defer sp.Stop()
+	storage := setupStorage{insecure: f.insecureStorage}
+	if !f.desktopGrant {
+		storage.keychainOut = stopFirst{sp, cmd.ErrOrStderr()}
+	}
+	wantOrg := parseOrgRef(f.org)
 	phase := func(text string) {
 		if !f.verbose && !f.desktopGrant {
 			sp.Start(text)
@@ -165,31 +163,27 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				ws   workspace
 			)
 			if f.desktopGrant {
-				cfg, cred, ws, err = app.signInWithGrant(cmd, cfg, parseOrgRef(f.org).ID)
+				cfg, cred, ws, err = app.signInWithGrant(cmd, cfg, wantOrg.ID, &storage)
+				if err == nil {
+					err = matchSetupWorkspace(ws, wantOrg, cfg.ProjectID)
+				}
 			} else {
-				opts := signInOptions{noBrowser: f.noBrowser, pauseBeforeBrowser: !f.assumeYes, keychainOut: stopFirst{sp, cmd.ErrOrStderr()}}
+				opts := signInOptions{noBrowser: f.noBrowser, pauseBeforeBrowser: !f.assumeYes, org: wantOrg, storage: &storage}
 				cred, ws, err = app.signIn(cmd, cfg, opts)
 				if err == nil {
 					cfg, err = app.loadConfig()
 				}
 			}
 			if err == nil {
-				disc, err = app.discoverSetup(ctx, cfg, cred, ws, parseOrgRef(f.org))
-			}
-			if err == nil {
-				cfg, err = app.loadConfig()
+				disc, err = app.discoverSetup(ctx, cfg, cred, ws)
 			}
 			if err == nil {
 				fmt.Fprintln(out)
-				ui.Summary("Signed in", signedInAs(cfg))
+				ui.Summary("Signed in", signedInAs(cfg, ws.org))
 				reportCredentialStore(ui, cfg, f.insecureStorage)
-				var keychainOut io.Writer = stopFirst{sp, cmd.ErrOrStderr()}
-				if f.desktopGrant {
-					keychainOut = nil
-				}
-				app.settleSecrets(ui, cfg, f.insecureStorage, keychainOut)
-			} else if wasInsecure != f.insecureStorage {
-				_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = wasInsecure })
+				app.settleSecrets(ui, cfg, f.insecureStorage, storage.keychainOut)
+			} else if storage.changed {
+				_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = !storage.insecure })
 				_ = auth.Relocate(app.dir)
 			}
 			return cfg, err
@@ -271,7 +265,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 	}
 	if cfg.APIKey != "" {
-		app.useServerKey(&steps, ui, parseOrgRef(f.org), &project, f.insecureStorage)
+		app.useServerKey(&steps, ui, wantOrg, &project, f.insecureStorage)
 	}
 	res, err := setup.Run(cmd.Context(), cfg, steps)
 	sp.Stop()

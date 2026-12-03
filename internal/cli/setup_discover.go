@@ -12,29 +12,25 @@ import (
 )
 
 type setupDiscovery struct {
-	org      organization
-	project  routing.Project
-	baseline setupBaseline
+	workspace workspace
+	project   routing.Project
+	baseline  setupBaseline
 }
 
-func (app *App) discoverSetup(ctx context.Context, cfg *config.Config, cred *auth.Credential, ws workspace, wantOrg orgRef) (*setupDiscovery, error) {
+func matchSetupWorkspace(ws workspace, wantOrg orgRef, wantProject string) error {
 	if !wantOrg.empty() && !wantOrg.names(ws.org) {
-		return nil, fmt.Errorf("--org %s is not your personal organization (%s)", wantOrg, cmp.Or(ws.org.Name, ws.org.ID))
+		return fmt.Errorf("--org %s is not your personal organization (%s)", wantOrg, cmp.Or(ws.org.Name, ws.org.ID))
 	}
-	if cfg.ProjectID != "" && cfg.ProjectID != ws.project.ID {
-		return nil, fmt.Errorf("project %s is not your personal workspace's project (%s)", cfg.ProjectID, ws.project.ID)
+	if wantProject != "" && wantProject != ws.project.ID {
+		return fmt.Errorf("project %s is not your personal workspace's project (%s)", wantProject, ws.project.ID)
 	}
-	if err := recordOrganization(app.dir, cfg.ProfileName, cred, &ws.org); err != nil {
-		return nil, err
-	}
-	names := loadProjectNames(app.stateDir, cfg.ProfileName)
-	names.org(ws.org.ID, ws.org.Name)
-	names.project(ws.project.ID, ws.project.Name)
-	names.save(app.stateDir, cfg.ProfileName)
+	return nil
+}
 
+func (app *App) discoverSetup(ctx context.Context, cfg *config.Config, cred *auth.Credential, ws workspace) (*setupDiscovery, error) {
 	disc := &setupDiscovery{
-		org:      ws.org,
-		baseline: app.loadSetupBaseline(cfg.ProfileName, cfg.Account),
+		workspace: ws,
+		baseline:  app.loadSetupBaseline(cfg.ProfileName, cfg.Account),
 	}
 	pol, err := app.fetchSetupPolicy(ctx, cfg, cred, ws)
 	if err != nil {

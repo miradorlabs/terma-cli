@@ -29,24 +29,28 @@ func (app *App) setupProjects(cfg *config.Config, disc *setupDiscovery, ui *setu
 		return config.Policy{}, "", fmt.Errorf("invalid account %q for routing state", account)
 	}
 	target := disc.project
-	var committed routing.State
+	var primary routing.Project
 	var accountSwitched bool
 	err := app.withSetupGate(func() error {
-		var cerr error
-		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, disc.baseline, target)
-		return cerr
+		committed, switched, err := app.commitRoutingStateLocked(cfg.ProfileName, account, disc.baseline, target)
+		if err != nil {
+			return err
+		}
+		if err := app.persistCommittedPolicies(committed); err != nil {
+			return err
+		}
+		primary, accountSwitched = committedPrimary(committed, target), switched
+		ws := disc.workspace
+		if err := app.recordSetupProject(cfg, account, primary.OrganizationID, ws.org.Name, primary.ProjectID, personalLabel); err != nil {
+			return err
+		}
+		names := loadProjectNames(app.stateDir, cfg.ProfileName)
+		names.org(ws.org.ID, ws.org.Name)
+		names.project(ws.project.ID, ws.project.Name)
+		names.save(app.stateDir, cfg.ProfileName)
+		return config.MarkStateReady(app.stateDir)
 	})
 	if err != nil {
-		return config.Policy{}, "", err
-	}
-	if err := app.persistCommittedPolicies(committed); err != nil {
-		return config.Policy{}, "", err
-	}
-	primary := committedPrimary(committed, target)
-	if err := app.recordSetupProject(cfg, account, primary.OrganizationID, disc.org.Name, primary.ProjectID, personalLabel); err != nil {
-		return config.Policy{}, "", err
-	}
-	if err := config.MarkStateReady(app.stateDir); err != nil {
 		return config.Policy{}, "", err
 	}
 	if accountSwitched || cfg.Policy.OrganizationID != primary.OrganizationID || cfg.Policy.AuthURL != primary.AuthURL {

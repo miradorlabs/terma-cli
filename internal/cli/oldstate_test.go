@@ -120,25 +120,48 @@ func stillSeeded(t *testing.T, files map[string]string) {
 }
 
 func TestRefusedSetupLeavesTerma03Intact(t *testing.T) {
-	gateway := newFakeAuth(t)
-	gateway.orgs = []organization{orgA(), orgB()}
-	setupMachine(t, gateway)
-	seeded := seedV03State(t, gateway)
-	before := treeOf(t, testApp.dir, testApp.stateDir)
-	if _, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err == nil || !strings.Contains(err.Error(), "Nothing was set up. "+olderLeftAsIs) {
-		t.Fatalf("setup = %v, want the incompatible refusal saying the previous setup was left as it was", err)
-	}
-	stillSeeded(t, seeded)
-	after := treeOf(t, testApp.dir, testApp.stateDir)
-	for path, body := range after {
-		if before[path] != body {
-			t.Errorf("a refused setup wrote %s", path)
-		}
-	}
-	for path := range before {
-		if _, ok := after[path]; !ok {
-			t.Errorf("a refused setup removed %s", path)
-		}
+	for _, tc := range []struct {
+		name             string
+		previousInsecure bool
+		requestInsecure  bool
+	}{
+		{name: "keep storage"},
+		{name: "request file storage", requestInsecure: true},
+		{name: "request keychain storage", previousInsecure: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gateway := newFakeAuth(t)
+			gateway.orgs = []organization{orgA(), orgB()}
+			setupMachine(t, gateway)
+			seeded := seedV03State(t, gateway)
+			if tc.previousInsecure {
+				path := config.Path(testApp.dir)
+				seeded[path] = strings.Replace(seeded[path], "{", `{"insecure_storage":true,`, 1)
+				if err := os.WriteFile(path, []byte(seeded[path]), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := treeOf(t, testApp.dir, testApp.stateDir)
+			args := []string{"setup", "--harness", "codex", "--yes", "--no-browser"}
+			if tc.requestInsecure {
+				args = append(args, "--insecure-storage")
+			}
+			if _, err := runTerma(t, args...); err == nil || !strings.Contains(err.Error(), "Nothing was set up. "+olderLeftAsIs) {
+				t.Fatalf("setup = %v, want the incompatible refusal saying the previous setup was left as it was", err)
+			}
+			stillSeeded(t, seeded)
+			after := treeOf(t, testApp.dir, testApp.stateDir)
+			for path, body := range after {
+				if before[path] != body {
+					t.Errorf("a refused setup wrote %s", path)
+				}
+			}
+			for path := range before {
+				if _, ok := after[path]; !ok {
+					t.Errorf("a refused setup removed %s", path)
+				}
+			}
+		})
 	}
 }
 
@@ -164,8 +187,14 @@ func TestSetupOverTerma03RemovesItsStateAndWritesOnlyTheNew(t *testing.T) {
 	if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "a previous terma's files are still here") {
 		t.Fatalf("doctor does not name the previous terma's files:\n%s", out)
 	}
-	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err != nil {
+	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--no-browser"); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	org := orgA()
+	project := projectsIn(org.ID)[0]
+	names := loadProjectNames(testApp.stateDir, config.DefaultProfile)
+	if names.Orgs[org.ID] != org.Name || names.Projects[project.ID] != project.Name {
+		t.Errorf("setup cached org %q and project %q, want %q and %q", names.Orgs[org.ID], names.Projects[project.ID], org.Name, project.Name)
 	}
 	for path := range seeded {
 		switch filepath.Base(path) {

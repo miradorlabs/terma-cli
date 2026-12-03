@@ -54,7 +54,37 @@ func (r orgRef) names(o organization) bool {
 type signInOptions struct {
 	noBrowser          bool
 	pauseBeforeBrowser bool
-	keychainOut        io.Writer
+	org                orgRef
+	storage            *setupStorage
+}
+
+type setupStorage struct {
+	insecure    bool
+	changed     bool
+	keychainOut io.Writer
+}
+
+func (s *setupStorage) wantsFile(dir string) bool {
+	if s == nil {
+		return config.InsecureStorage(dir)
+	}
+	return s.insecure
+}
+
+func (s *setupStorage) hint() io.Writer {
+	if s == nil || s.insecure {
+		return nil
+	}
+	return s.keychainOut
+}
+
+func (s *setupStorage) apply(dir string) error {
+	if s == nil || s.insecure == config.InsecureStorage(dir) {
+		return nil
+	}
+	err := config.UpdateFile(dir, func(file *config.File) { file.InsecureStorage = s.insecure })
+	s.changed = err == nil
+	return err
 }
 
 func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOptions) (*auth.Credential, workspace, error) {
@@ -66,9 +96,12 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 	compatible := func(verified *auth.Credential, _ identityResponse) (bool, error) {
 		var err error
 		_, ws, err = app.checkWorkspace(ctx, cfg, verified)
+		if err == nil {
+			err = matchSetupWorkspace(ws, opts.org, cfg.ProjectID)
+		}
 		return err == nil, err
 	}
-	if cred, ok, err := app.reuseStoredSession(ctx, cfg, compatible, opts.keychainOut); err != nil {
+	if cred, ok, err := app.reuseStoredSession(ctx, cfg, compatible, opts.storage); err != nil {
 		return nil, workspace{}, err
 	} else if ok {
 		return cred, ws, nil
@@ -99,11 +132,15 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 		}
 		return nil, workspace{}, err
 	}
+	if err := matchSetupWorkspace(ws, opts.org, cfg.ProjectID); err != nil {
+		_ = app.revokeSession(ctx, cfg, cred)
+		return nil, workspace{}, err
+	}
 	if err := config.KeepInstallationID(app.dir, installation); err != nil {
 		_ = app.revokeSession(ctx, cfg, cred)
 		return nil, workspace{}, err
 	}
-	if err := app.storeLogin(ctx, cfg, cred, opts.keychainOut); err != nil {
+	if err := app.storeLogin(ctx, cfg, cred, opts.storage); err != nil {
 		return nil, workspace{}, err
 	}
 	return cred, ws, nil
@@ -120,9 +157,13 @@ func (app *App) checkWorkspace(ctx context.Context, cfg *config.Config, cred *au
 	return client.Credential(), ws, app.nothingWasSetUp(err)
 }
 
-func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential, keychainOut io.Writer) error {
+func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential, storage *setupStorage) error {
+	if err := storage.apply(app.dir); err != nil {
+		_ = app.revokeSession(ctx, cfg, cred)
+		return err
+	}
 	var replaced *auth.Credential
-	err := app.withKeychainHint(keychainOut, func() error {
+	err := app.withKeychainHint(storage.hint(), func() error {
 		var err error
 		replaced, err = auth.SaveCredential(app.dir, cfg.ProfileName, cred)
 		return err
@@ -182,14 +223,14 @@ type sessionCheck func(verified *auth.Credential, whoami identityResponse) (bool
 
 var errKeychainLocked = errors.New("the system keychain holding your sign-in is locked or unavailable: unlock it (on macOS over SSH, `security unlock-keychain`) and run `terma setup` again, or pass --insecure-storage to keep credentials in a file")
 
-func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, accept sessionCheck, keychainOut io.Writer) (*auth.Credential, bool, error) {
+func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, accept sessionCheck, storage *setupStorage) (*auth.Credential, bool, error) {
 	var cred *auth.Credential
-	err := app.withKeychainHint(keychainOut, func() error {
+	err := app.withKeychainHint(storage.hint(), func() error {
 		var err error
 		cred, err = auth.LoadCredential(app.dir, cfg.ProfileName)
 		return err
 	})
-	if secret.IsUnavailable(err) && !config.InsecureStorage(app.dir) {
+	if secret.IsUnavailable(err) && !storage.wantsFile(app.dir) {
 		return nil, false, errKeychainLocked
 	}
 	if err != nil || cred.CheckEnvironment(cfg.AuthURL) != nil || cred.RefreshToken == "" {
@@ -208,8 +249,11 @@ func (app *App) reuseStoredSession(ctx context.Context, cfg *config.Config, acce
 			return nil, false, err
 		}
 	}
+	if err := storage.apply(app.dir); err != nil {
+		return nil, false, err
+	}
 	var stored *auth.Credential
-	err = app.withKeychainHint(keychainOut, func() error {
+	err = app.withKeychainHint(storage.hint(), func() error {
 		if err := auth.Relocate(app.dir); err != nil {
 			return err
 		}
@@ -363,13 +407,10 @@ func (app *App) withKeychainHint(errOut io.Writer, fn func() error) error {
 	return err
 }
 
-func signedInAs(cfg *config.Config) string {
+func signedInAs(cfg *config.Config, org organization) string {
 	who := "signed in"
 	if cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName); err == nil && cred.UserEmail != "" {
 		who = cred.UserEmail
 	}
-	if org := cmp.Or(cfg.OrganizationName, cfg.OrganizationID); org != "" {
-		who += " (" + org + ")"
-	}
-	return who
+	return who + " (" + cmp.Or(org.Name, org.ID) + ")"
 }

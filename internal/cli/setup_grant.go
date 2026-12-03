@@ -36,7 +36,7 @@ func (app *App) checkDesktopGrant(f setupFlags) error {
 	return nil
 }
 
-func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID string) (*config.Config, *auth.Credential, workspace, error) {
+func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID string, storage *setupStorage) (*config.Config, *auth.Credential, workspace, error) {
 	ctx := cmd.Context()
 	in, out := cmd.InOrStdin(), cmd.OutOrStdout()
 	if f, ok := in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
@@ -58,7 +58,7 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 		_, ws, err = app.checkGrantWorkspace(ctx, cfg, verified, orgID)
 		return err == nil, err
 	}
-	signedIn, reused, err := app.reuseStoredSession(ctx, cfg, sameDesktop, nil)
+	signedIn, reused, err := app.reuseStoredSession(ctx, cfg, sameDesktop, storage)
 	if err != nil {
 		return nil, nil, workspace{}, err
 	}
@@ -88,7 +88,7 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 			_ = app.revokeSession(ctx, cfg, cred)
 			return nil, nil, workspace{}, err
 		}
-		if err := app.storeLogin(ctx, cfg, cred, nil); err != nil {
+		if err := app.storeLogin(ctx, cfg, cred, storage); err != nil {
 			return nil, nil, workspace{}, err
 		}
 		signedIn = cred
