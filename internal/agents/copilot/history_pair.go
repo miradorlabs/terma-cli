@@ -44,6 +44,7 @@ type cpUsageRec struct {
 	scope string
 	inter *cpInteraction
 	seq   int
+	turn  int
 	at    time.Time
 	byok  string
 	group *cpGroup
@@ -58,6 +59,7 @@ type cpGroup struct {
 	content     string
 	output      int64
 	seq         int
+	turn        int
 	at          time.Time
 	byok        string
 	usage       *cpUsageRec
@@ -123,7 +125,7 @@ func (r *cpReplay) assistant(ev cpEnvelope) {
 		return
 	}
 	g := &cpGroup{scope: scope, inter: in, apiCallID: d.APICallID, originating: d.OriginatingMessageID, model: cmp.Or(d.Model, r.model),
-		content: capUTF8(d.Content, maxMessageBytes), output: d.OutputTokens, seq: r.seq, at: r.now, byok: r.byokProvider}
+		content: capUTF8(d.Content, maxMessageBytes), output: d.OutputTokens, seq: r.seq, turn: r.openSeq, at: r.now, byok: r.byokProvider}
 	r.groups = append(r.groups, g)
 	r.lastGroup[scope] = g
 }
@@ -159,7 +161,7 @@ func (r *cpReplay) usage(ev cpEnvelope) {
 	if key == "" && d.APICallIDFromUsageID {
 		key = acc.UsageID
 	}
-	rec := &cpUsageRec{usage: u, key: key, scope: scope, inter: r.rootOfScope(scope), seq: r.seq, at: r.now, byok: r.byokProvider}
+	rec := &cpUsageRec{usage: u, key: key, scope: scope, inter: r.rootOfScope(scope), seq: r.seq, turn: r.openSeq, at: r.now, byok: r.byokProvider}
 	r.usages = append(r.usages, rec)
 }
 
@@ -181,7 +183,9 @@ func (r *cpReplay) pairCalls() []*cpCall {
 		if u.key == "" {
 			continue
 		}
-		if i := slices.IndexFunc(byKey[u.scope+"\x00"+u.key], func(g *cpGroup) bool { return g.usage == nil && g.seq > u.seq }); i >= 0 {
+		if i := slices.IndexFunc(byKey[u.scope+"\x00"+u.key], func(g *cpGroup) bool {
+			return g.usage == nil && g.seq > u.seq && (g.inter == u.inter || g.turn == u.turn)
+		}); i >= 0 {
 			link(u, byKey[u.scope+"\x00"+u.key][i])
 		}
 	}

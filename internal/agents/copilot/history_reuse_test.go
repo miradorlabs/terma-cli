@@ -176,3 +176,26 @@ func TestCopilotHistoryReusedLaunchIDKeepsTheSubagentOnItsTurn(t *testing.T) {
 		t.Errorf("subagent chats under the run on turn A = %d, want 1", subChats)
 	}
 }
+
+func TestCopilotHistoryReusedAPICallIDKeepsUsageOnItsTurn(t *testing.T) {
+	home := fxHome(t)
+	cwd, other := t.TempDir(), t.TempDir()
+	j := fxBasic(cwd).usage(fxSession, 2, "call_X", "user", 50, 1)
+	fxTurnB(j, other)
+	j.usage(fxSession, 3, "call_X", "user", 70, 1).reply("i2", "p2", "call_X", "B-REPLY", nil)
+	fxWrite(t, home, fxSession, j, map[string]any{"id": fxSession, "cwd": cwd})
+	segs, err := fxRead(t, fxSession)
+	if err != nil || len(segs) != 2 {
+		t.Fatalf("segments %d (%v)", len(segs), err)
+	}
+	for i, want := range [][]int64{{50, 100}, {70}} {
+		var got []int64
+		for _, c := range fxNamed(fxSpans(segs[i]), "chat") {
+			v, _ := fxAttr(c.GetAttributes(), "gen_ai.usage.input_tokens")
+			got = append(got, v.GetIntValue())
+		}
+		if slices.Sort(got); !slices.Equal(got, want) {
+			t.Errorf("turn %d chat input tokens = %v, want %v", i+1, got, want)
+		}
+	}
+}

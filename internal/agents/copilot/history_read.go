@@ -80,7 +80,8 @@ func readCopilotHistory(ctx context.Context, rootPath string, file agents.Histor
 	for _, s := range segs {
 		hs := agents.HistorySegment{SourceSystem: name, SessionID: file.SessionID, Cwd: s.inter.ctx.cwd, FallbackBranch: s.inter.ctx.branch,
 			ExpectedOutsideGit: s.inter.ctx.outsideGit, RecordCount: len(s.spans) + len(s.logs)}
-		hs.FallbackRepoURL, hs.UnverifiedRepo = copilotFallbackRepo(s.inter.ctx.repo, s.inter.ctx.hostType, s.inter.ctx.repoHost)
+		fallback, unverified := copilotFallbackRepo(s.inter.ctx.repo, s.inter.ctx.hostType, s.inter.ctx.repoHost)
+		hs.FallbackRepoURL, hs.UnverifiedRepo = fallback, unverified || s.inter.ctx.pending
 		if opts.IncludeSupplemental {
 			hs.NativeTraces = r.traces(s.spans)
 			if len(s.logs) > 0 {

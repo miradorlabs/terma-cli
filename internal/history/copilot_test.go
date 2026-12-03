@@ -229,7 +229,13 @@ func TestCopilotHistoryTwoOrgUploadRoutingHoldingsAndResume(t *testing.T) {
 	gitlab := filepath.Join(home, "gitlab")
 	copilotGitInit(t, gitlab, "https://gitlab.com/org-a/lab.git")
 	session("14", copilotStart(id("14"), gitlab).ev("session.context_changed", map[string]any{"cwd": gitlab, "gitRoot": gitlab, "branch": "main"}).turn(id("14"), "gl", "GITLAB-TURN", "r"), map[string]any{})
+	unsettled := filepath.Join(home, "unsettled")
+	if err := os.MkdirAll(unsettled, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	session("15", copilotStart(id("15"), unsettled).ev("session.context_changed", map[string]any{"cwd": unsettled, "pendingGitContext": true}).turn(id("15"), "u", "SECRET-UNSETTLED", "r"), map[string]any{})
 	copilotGitInit(t, scratch, "https://github.com/org-a/app.git")
+	copilotGitInit(t, unsettled, "https://github.com/org-a/app.git")
 
 	for _, planFirst := range []bool{false, true} {
 		srv, sent := captureServer(t)
@@ -247,11 +253,11 @@ func TestCopilotHistoryTwoOrgUploadRoutingHoldingsAndResume(t *testing.T) {
 		}
 		got := sent()
 		checkSent(t, got["team-a"], []string{"SECRET-A", "TITLE-A", "SECRET-ADO", "MULTI-A", "FORK-OWN", "GITLAB-TURN"},
-			[]string{"SECRET-B", "SECRET-GONE", "SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET-HELD", "MULTI-B", "MULTI-TITLE", "FORK-PRE", "FORK-TITLE"})
-		checkSent(t, got["team-b"], []string{"SECRET-B", "SECRET-GONE", "MULTI-B"}, []string{"SECRET-A", "SECRET-LEGACY", "MULTI-A", "MULTI-TITLE", "SECRET-SCRATCH"})
+			[]string{"SECRET-B", "SECRET-GONE", "SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET-UNSETTLED", "SECRET-HELD", "MULTI-B", "MULTI-TITLE", "FORK-PRE", "FORK-TITLE"})
+		checkSent(t, got["team-b"], []string{"SECRET-B", "SECRET-GONE", "MULTI-B"}, []string{"SECRET-A", "SECRET-LEGACY", "MULTI-A", "MULTI-TITLE", "SECRET-SCRATCH", "SECRET-UNSETTLED"})
 		checkSent(t, got["team-p"], nil, []string{"SECRET-LEGACY", "SECRET-REUSE", "SECRET-SCRATCH", "SECRET"})
-		if n := sum.SkippedSegments[SkipOriginMismatch] + sum.SkippedSessions[SkipOriginMismatch]; n != 3 {
-			t.Errorf("plan first %v: origin mismatches = %d (%+v %+v), want legacy, reuse and scratch", planFirst, n, sum.SkippedSessions, sum.SkippedSegments)
+		if n := sum.SkippedSegments[SkipOriginMismatch] + sum.SkippedSessions[SkipOriginMismatch]; n != 4 {
+			t.Errorf("plan first %v: origin mismatches = %d (%+v %+v), want legacy, reuse, scratch and unsettled", planFirst, n, sum.SkippedSessions, sum.SkippedSegments)
 		}
 		if sum.SkippedSessions[SkipAlreadyHeld] != 1 {
 			t.Errorf("plan first %v: already held = %+v", planFirst, sum.SkippedSessions)
@@ -331,18 +337,19 @@ func TestTraceChunkerInteractionAtomicity(t *testing.T) {
 		{"two scopes that fit together", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 30, 8000), copilotScope("b", 30, 8000)}, 1, false},
 		{"two scopes that do not fit together", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 40, 8000), copilotScope("b", 40, 8000)}, 2, false},
 		{"request limit below the target", 300 << 10, []*tracepb.ScopeSpans{copilotScope("a", 20, 8000), copilotScope("b", 20, 8000)}, 2, false},
-		{"one oversized scope", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 5, 1000), copilotScope("big", 150, 8000)}, 4, true},
+		{"one scope above the target that fits a request", MaxRequestBytes, []*tracepb.ScopeSpans{copilotScope("a", 5, 1000), copilotScope("big", 75, 8000), copilotScope("c", 5, 1000)}, 3, false},
+		{"one scope above the request limit", 1 << 20, []*tracepb.ScopeSpans{copilotScope("a", 5, 1000), copilotScope("big", 150, 8000)}, 4, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			target := min(TargetChunkBytes, tc.maxBytes)
 			var got []*tracepb.TracesData
 			c := newTraceChunker(tc.maxBytes, target, func(ch Chunk) error {
-				if len(ch.Body) > target {
-					t.Errorf("chunk of %d bytes passes the %d target", len(ch.Body), target)
-				}
 				var td tracepb.TracesData
 				if err := proto.Unmarshal(ch.Body, &td); err != nil {
 					t.Fatal(err)
+				}
+				if len(ch.Body) > tc.maxBytes || len(ch.Body) > target && len(td.GetResourceSpans()) > 1 {
+					t.Errorf("chunk of %d bytes with %d scopes passes the %d target or the %d limit", len(ch.Body), len(td.GetResourceSpans()), target, tc.maxBytes)
 				}
 				got = append(got, &td)
 				return nil

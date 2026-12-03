@@ -175,7 +175,7 @@ func (c *traceChunker) add(batch *tracepb.TracesData) error {
 					return err
 				}
 			}
-			if scopeWire <= c.target {
+			if scopeWire <= c.maxBytes {
 				c.cur.ResourceSpans = append(c.cur.ResourceSpans, &tracepb.ResourceSpans{
 					Resource:   proto.CloneOf(rs.Resource),
 					ScopeSpans: []*tracepb.ScopeSpans{proto.CloneOf(ss)},

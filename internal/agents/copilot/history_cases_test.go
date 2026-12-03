@@ -413,8 +413,8 @@ func TestCopilotHistoryGitContextSettlement(t *testing.T) {
 	if segs[1].Cwd != scratch || !segs[1].ExpectedOutsideGit || segs[1].FallbackRepoURL != "" || segs[1].FallbackBranch != "" {
 		t.Errorf("scratch turn: %+v", segs[1])
 	}
-	if segs[2].Cwd != cwd || segs[2].FallbackRepoURL != "" || segs[2].UnverifiedRepo || segs[2].ExpectedOutsideGit || segs[2].FallbackBranch != "" {
-		t.Errorf("workspace.yaml seeded more than the folder: %+v", segs[2])
+	if segs[2].Cwd != cwd || segs[2].FallbackRepoURL != "" || !segs[2].UnverifiedRepo || segs[2].ExpectedOutsideGit || segs[2].FallbackBranch != "" {
+		t.Errorf("a turn whose Git context never settled is not held back from routing: %+v", segs[2])
 	}
 }
 
