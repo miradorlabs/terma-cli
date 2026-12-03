@@ -31,8 +31,8 @@ func (app *App) newHistoryCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "history",
 		Short: "Upload past coding agent sessions to Terma",
-		Long: `Upload past local coding agent sessions to Terma, routed through each
-selected project's collection and content policy.`,
+		Long: `Upload past local coding agent sessions to Terma, routed through your
+project's collection and content policy.`,
 	}
 	cmd.AddCommand(app.newHistoryUploadCommand())
 	return cmd
@@ -50,9 +50,9 @@ func (app *App) newHistoryUploadCommand() *cobra.Command {
 		Use:   "upload",
 		Short: "Send past local sessions that your project does not already hold",
 		Long: `Discovers past local coding agent sessions, splits each session by its
-recorded working directory, routes each part through your selected projects'
-policies, skips sessions each destination project already holds, and uploads the
-rest tagged as historical.
+recorded working directory, routes each part through your project's policy,
+skips sessions the project already holds, and uploads the rest tagged as
+historical.
 
 Sessions modified within the last hour (--active-window) are skipped as
 still in progress. Press Ctrl-C to stop safely; running the command again

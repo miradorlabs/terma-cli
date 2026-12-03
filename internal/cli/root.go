@@ -47,14 +47,13 @@ func (app *App) NewRootCommand() *cobra.Command {
 		Short: "Attribute AI coding spend to the sessions, files, and commits that produced it",
 		Long: `terma connects your coding agents to Terma and stamps the commits they produce.
 
-  terma setup      once per developer: signs you in, loads your organizations and
-                   projects, chooses your coding agents, and writes machine-wide hooks.
-                   Your projects' policies list the repositories they collect; nothing
-                   is written into a repository's files.
+  terma setup      once per developer: signs you in, connects your personal
+                   workspace's project, chooses your coding agents, and writes
+                   machine-wide hooks. Your project's policy lists the repositories
+                   it collects; nothing is written into a repository's files.
                    Run it again to repair the machine.
-  terma projects   chooses the projects this machine sends telemetry to, across all
-                   your organizations.
-  terma history    uploads past coding agent sessions to your selected projects.
+  terma projects   shows your project and what it collects.
+  terma history    uploads past coding agent sessions to your project.
   terma doctor     verifies the whole chain end to end; every failure names its fix.
   terma update     installs the latest release and refreshes what terma installed.
   terma teardown   undoes setup on this machine (--sign-out also signs out).
