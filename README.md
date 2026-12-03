@@ -66,6 +66,28 @@ npm install -g @miradorlabs/terma
 terma setup
 ```
 
+**Nix and Home Manager** (NixOS, Linux and macOS). The
+[miradorlabs/nix-terma](https://github.com/miradorlabs/nix-terma) flake packages each
+release. Its Home Manager module installs terma and writes the hooks and extensions that
+hold no secrets, for the agents you turn on:
+
+```nix
+# flake.nix: inputs.nix-terma.url = "github:miradorlabs/nix-terma";
+# home.nix, with nix-terma.homeManagerModules.default imported:
+programs.terma = {
+  enable = true;
+  agents.claude.enable = true;
+  agents.codex.enable = true;
+};
+```
+
+After `home-manager switch`, run `terma setup` once. It signs in, starts the local relay
+and writes the files that hold the relay's token, which Home Manager leaves writable. The
+files Home Manager made read-only are left as they are. Without Home Manager,
+`nix profile install github:miradorlabs/nix-terma` installs terma alone. To manage agent
+configs with another tool, `terma setup --print-config` prints them. The flake's README
+lists the rest of its options.
+
 **Direct download or source**. Binaries are on
 [Releases](https://github.com/miradorlabs/terma-cli/releases), with checksums; on macOS and
 Linux, terma keeps a downloaded release up to date by itself. From a clone of this
@@ -180,6 +202,11 @@ arrives as it stops is answered "try again", and the agent sends it to the new r
 relay that a hook started, rather than the background service, starts its successor
 itself. While it waits to restart it goes on looking, so a release published meanwhile is
 installed too, and every hook and command runs the latest.
+
+A terma installed through Nix never replaces itself: `terma doctor` says it updates
+through Nix, and `terma update` tells you to update it through your Nix configuration. The
+nix-terma flake picks up each release when it is published, so
+`nix flake update nix-terma` and a rebuild bring it in.
 
 A patch release (1.4.2 → 1.4.3) installs as soon as it is found, within 10 minutes of
 its build finishing on a machine whose relay runs. A new minor or major

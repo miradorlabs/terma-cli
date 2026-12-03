@@ -91,6 +91,81 @@ jobs:
           npm version "$version" --no-git-tag-version
           npm publish --access public --provenance
 
+  nix:
+    needs: goreleaser
+    if: "!contains(github.ref_name, '-') && !contains(github.ref_name, '+')"
+    runs-on: ubuntu-latest
+    environment: nix
+    concurrency:
+      group: nix-terma-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: miradorlabs/nix-terma
+          ref: main
+          path: nix-terma
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Download release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" -D release-assets \
+            -p checksums.txt -p checksums.txt.sig -p 'terma_Linux_*.tar.gz' -p 'terma_Darwin_*.tar.gz'
+      - name: Verify signature
+        run: go run ./scripts/releasesign verify "$GITHUB_REF_NAME" release-assets/checksums.txt release-assets/checksums.txt.sig
+      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a # v3.24.3
+      - name: Prepare sources.json
+        id: prepare
+        run: |
+          go run ./scripts/nixsources -tag "$GITHUB_REF_NAME" -checksums release-assets/checksums.txt \
+            -dist release-assets -existing nix-terma/sources.json -skip-older -out nix-terma/sources.json
+          if [ "$(jq -r .tag nix-terma/sources.json)" != "$GITHUB_REF_NAME" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Commit and check the flake
+        if: steps.prepare.outputs.publish == 'true'
+        run: |
+          tar -xzf release-assets/terma_Linux_x86_64.tar.gz -C "$RUNNER_TEMP" terma
+          ./nix-terma/scripts/generate-configs.sh "$RUNNER_TEMP/terma" nix-terma/configs.json
+          git -C nix-terma add sources.json configs.json
+          if ! git -C nix-terma diff --cached --quiet; then
+            git -C nix-terma -c user.name=mirador-bot -c user.email=engineering@terma.ai \
+              commit -m "terma: $GITHUB_REF_NAME"
+          fi
+          flake="git+file://${PWD}/nix-terma"
+          nix flake check "$flake" --option allow-import-from-derivation false
+          nix flake check "${flake}?dir=tests" --override-input nix-terma "$flake" \
+            --no-write-lock-file --option allow-import-from-derivation false
+          for sys in x86_64-linux aarch64-linux aarch64-darwin x86_64-darwin; do
+            nix eval "${flake}#packages.${sys}.default.drvPath" --option allow-import-from-derivation false
+          done
+      - name: Push to nix-terma
+        if: steps.prepare.outputs.publish == 'true'
+        env:
+          NIX_FLAKE_TOKEN: ${{ secrets.NIX_FLAKE_TOKEN }}
+        run: |
+          if [ "$(git -C nix-terma rev-parse HEAD)" = "$(git -C nix-terma rev-parse origin/main)" ]; then
+            echo "nix-terma already has $GITHUB_REF_NAME"
+            exit 0
+          fi
+          askpass="$(mktemp)"
+          trap 'rm -f "$askpass"' EXIT
+          printf '#!/bin/sh\ncase "$1" in Username*) echo x-access-token ;; *) echo "$NIX_FLAKE_TOKEN" ;; esac\n' > "$askpass"
+          chmod 700 "$askpass"
+          GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 git -C nix-terma push origin HEAD:refs/heads/main
+
   # A release is done when it installs the way the README says. The published
   # install.sh (the asset https://terma.ai/install.sh redirects to) on both
   # platforms, and on macOS the cask GoReleaser just pushed to the tap.
