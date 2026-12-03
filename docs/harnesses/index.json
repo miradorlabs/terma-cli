@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T16:04:55.902651568Z",
+  "generated_at": "2026-12-03T18:03:36.264224957Z",
   "harnesses": [
     {
       "id": "claude",
@@ -35,26 +35,27 @@
       "vendor": "Anthropic",
       "homepage": "https://claude.ai/download",
       "source": null,
-      "latest": "18.19841.1",
+      "latest": "18.35363.0",
       "support": "supported",
-      "versions_tracked": 13,
+      "versions_tracked": 14,
       "first_tracked": "2026-11-03",
       "last_change": {
-        "from": "18.19841.0",
-        "to": "18.19841.1",
-        "at": "2026-12-01T21:52:44.936468617Z",
-        "released_at": "2026-12-01T20:48:35.035Z",
-        "changes": 37,
+        "from": "18.19841.1",
+        "to": "18.35363.0",
+        "at": "2026-12-03T18:03:36.264224957Z",
+        "released_at": "2026-12-03T07:23:00.135Z",
+        "changes": 96,
         "categories": {
           "binary": 3,
-          "cli": 6,
-          "config": 12,
-          "model": 4,
-          "network": 3,
-          "prompt": 2,
+          "cli": 10,
+          "config": 8,
+          "hooks": 1,
+          "model": 50,
+          "network": 4,
+          "prompt": 3,
           "request": 1,
-          "side_requests": 5,
-          "tools": 1
+          "side_requests": 6,
+          "tools": 10
         }
       }
     },

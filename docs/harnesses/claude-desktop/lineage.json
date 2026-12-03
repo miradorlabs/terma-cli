@@ -3,8 +3,8 @@
   "harness": "claude-desktop",
   "window": {
     "oldest": "4.16336.0",
-    "newest": "18.19841.1",
-    "builds": 13
+    "newest": "18.35363.0",
+    "builds": 14
   },
   "items": {
     "cli.commands.claude agents": {
@@ -6486,6 +6486,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_DISABLE_IN_PROCESS_SHELL_READS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "18.35363.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_DISABLE_LAUNCHER_SIGN_IN": {
       "kind": "env_var",
       "ranges": [
@@ -7761,6 +7772,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.CLAUDE_CODE_EVAL_MOCKED_TOOLS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "18.35363.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS": {
       "kind": "env_var",
@@ -9098,6 +9120,17 @@
       "ranges": [
         {
           "since": "6.28899.2",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_LAUNCH_FOLDER_PLUGINS_TRUSTED": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "18.35363.0",
           "until": null,
           "removed": null
         }
@@ -10539,8 +10572,8 @@
       "ranges": [
         {
           "since": "5.11492.5",
-          "until": null,
-          "removed": null
+          "until": "18.19841.1",
+          "removed": "18.35363.0"
         }
       ],
       "since_bounded": true
@@ -11006,6 +11039,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.CLAUDE_CODE_REMOTE_TOOLS_MCP_ONLY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "18.35363.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.CLAUDE_CODE_REMOTE_TOOLS_PIN_STORED_LOGIN": {
       "kind": "env_var",
@@ -17684,6 +17728,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.USER_TYPE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "18.35363.0",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.UnsupportedTarget": {
       "kind": "env_var",
       "ranges": [
@@ -20752,6 +20807,17 @@
       "ranges": [
         {
           "since": "6.28899.6",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.disableLocalMcpServers": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "18.35363.0",
           "until": null,
           "removed": null
         }

@@ -11962,7 +11962,8 @@
           }
         },
         "unobserved": [
-          "tengu_attachment_compute_duration"
+          "tengu_attachment_compute_duration",
+          "tengu_headless_latency"
         ]
       },
       "POST claude.ai/api/event_logging/v2/batch": {

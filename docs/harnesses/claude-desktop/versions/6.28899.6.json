@@ -11542,7 +11542,10 @@
               "user_type"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "tengu_headless_latency"
+        ]
       },
       "POST claude.ai/api/event_logging/v2/batch": {
         "events": {

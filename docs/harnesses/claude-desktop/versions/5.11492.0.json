@@ -11775,6 +11775,7 @@
           }
         },
         "unobserved": [
+          "tengu_headless_latency",
           "tengu_sdk_schema_violation"
         ]
       },

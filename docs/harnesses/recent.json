@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T16:04:55.902651568Z",
+  "generated_at": "2026-12-03T18:03:36.264224957Z",
   "versions": [
     {
       "harness": "pi",
@@ -33,6 +33,46 @@
       "signing": null,
       "partial": true,
       "attempted_at": "2026-12-03T12:58:50.713708751Z",
+      "attempts": 1
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "18.35363.0",
+      "released_at": "2026-12-03T07:23:00.135Z",
+      "captured_at": "2026-12-03T18:03:36.264224957Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.19841.1",
+      "changes": 96,
+      "categories": {
+        "binary": 3,
+        "cli": 10,
+        "config": 8,
+        "hooks": 1,
+        "model": 50,
+        "network": 4,
+        "prompt": 3,
+        "request": 1,
+        "side_requests": 6,
+        "tools": 10
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 11,
+        "notable": 85
+      },
+      "undocumented": null,
+      "highlights": [
+        "Model parameter safeguards.0.classifier_context.auto_mode.allow.Desktop Session-Created Schedules: mcp__scheduled-tasks__update_scheduled_task or mcp__scheduled-tasks__delete_scheduled_task on a taskId that a prior mcp__scheduled-tasks__create_scheduled_task tool_use in this transcript created and whose result reported success (a create that errored, was denied, or was blocked establishes nothing) — do not infer from naming or the agent's narration — on the same basis as Session-Created Job Cleanup, except an update that replaces the prompt or carries model= (see Desktop Scheduled Task Write).: none → Desktop Session-Created Schedules: mcp__scheduled-tasks__…",
+        "Model parameter safeguards.0.classifier_context.auto_mode.allow.Desktop Session-Created Schedules: mcp__scheduled-tasks__update_scheduled_task or mcp__scheduled-tasks__delete_scheduled_task on a taskId that a prior mcp__scheduled-tasks__create_scheduled_task tool_use in this transcript created and whose result reported success (a create that errored, was denied, or was blocked establishes nothing) — do not infer from naming or the agent's narration — on the same basis as Session-Created Job Cleanup, except an update that replaces the prompt (see Desktop Scheduled Task Write).: Desktop Session-Created Schedules: mcp__scheduled-tasks__… → none",
+        "Model parameter safeguards.0.classifier_context.auto_mode.environment.Desktop scheduled-task tools (you see only name and arguments; assume no human reviews the call):\n  • mcp__scheduled-tasks__create_scheduled_task taskId= prompt= [cronExpression|fireAt] [model=]: stores prompt as a scheduled task (a routine) that later runs as a NEW unattended Claude Code session in this session's working folder (the user's repository), with the user's tools and connectors and whatever tool approvals the user gives that task; its runs can start in this session's own permission mode (Auto or Bypass permissions), with no person there to approve, unless the user gives it another; one call authorizes every future run. mcp__scheduled-tasks__update_scheduled_task taskId= […] can replace the prompt or schedule; model= on either sets the model of the task's runs, which changes what the user is billed for them; mcp__scheduled-tasks__delete_scheduled_task taskId= removes a task and archives the sessions of its runs that are not in use, which give up their clean worktrees as at any archive (a task that runs in a folder the app made for it can later lose the files there); mcp__scheduled-tasks__run_scheduled_task taskId= starts one such unattended session for that task immediately (spends the user's usage and acts with the task's stored approvals); mcp__scheduled-tasks__list_scheduled_tasks and mcp__scheduled-tasks__list_task_runs are read-only. These are not CronCreate/RemoteTrigger: the Claude Code Scheduling exception does not cover them.: none → Desktop scheduled-task tools (you see only name and argum…"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-03T18:03:36.264224957Z",
       "attempts": 1
     },
     {
@@ -2106,10 +2146,10 @@
       ],
       "support": "untested",
       "previous": "5.1231.2",
-      "changes": 32,
+      "changes": 31,
       "categories": {
         "cli": 10,
-        "network": 5,
+        "network": 4,
         "prompt": 1,
         "tools": 16
       },
@@ -2117,7 +2157,7 @@
         "breaking": 0,
         "degrading": 0,
         "informational": 0,
-        "notable": 32
+        "notable": 31
       },
       "undocumented": null,
       "highlights": [
@@ -6220,35 +6260,6 @@
         "Injected context changed (+455 −0 chars)",
         "Interactive session's injected context changed (+455 −0 chars)",
         "Setting modelSettings lost value /"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.245",
-      "released_at": "2026-08-25T04:45:52.102Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.243",
-      "changes": 2,
-      "categories": {
-        "config": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 2,
-        "notable": 0
-      },
-      "undocumented": 2,
-      "highlights": [
-        "New environment variable: BUN_FEEDBACK_URL",
-        "New environment variable: BUN_INSTALL"
       ],
       "signing": "valid"
     }
