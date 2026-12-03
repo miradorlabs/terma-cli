@@ -3,37 +3,36 @@
   "harness": "copilot",
   "version": "1.0.119",
   "platform": "darwin/arm64",
-  "captured_at": "2026-12-02T19:08:17.204355855Z",
+  "captured_at": "2026-12-03T01:21:02.901080457Z",
   "capture": {
     "command": [
       "copilot",
       "-p"
     ],
-    "partial": true,
+    "partial": false,
     "notes": [
       "Model requests were answered by a local fixture provider, not the vendor's API; nothing was sent to a model.",
-      "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live.",
-      "Part of this build's capture did not finish; the frequent check tries it again, up to four attempts."
+      "The first turn ran behind a local proxy that answers every other request empty: the build used the feature flags it ships with. What live flags changed is under live."
     ],
     "sections": {
-      "behavior": "2026-12-02T19:08:17.204355855Z",
-      "binary": "2026-12-02T19:08:17.204355855Z",
+      "behavior": "2026-12-03T01:21:02.901080457Z",
+      "binary": "2026-12-03T01:21:02.901080457Z",
       "caching": "2026-12-02T19:08:17.204355855Z",
       "cli": "2026-12-02T19:08:17.204355855Z",
       "config": "2026-12-02T19:08:17.204355855Z",
-      "hooks": "2026-12-02T19:08:17.204355855Z",
+      "hooks": "2026-12-03T01:21:02.901080457Z",
       "model": "2026-12-02T19:08:17.204355855Z",
       "network": "2026-12-02T19:08:17.204355855Z",
       "prompt": "2026-12-02T19:08:17.204355855Z",
       "request": "2026-12-02T19:08:17.204355855Z",
       "side_requests": "2026-12-02T19:08:17.204355855Z",
-      "storage": "2026-12-02T19:08:17.204355855Z",
+      "storage": "2026-12-03T01:21:02.901080457Z",
       "support": "2026-12-02T19:08:17.204355855Z",
       "telemetry": "2026-12-02T19:08:17.204355855Z",
       "tools": "2026-12-02T19:08:17.204355855Z"
     },
-    "attempted_at": "2026-12-02T19:08:17.204355855Z",
-    "attempts": 2,
+    "attempted_at": "2026-12-03T01:21:02.901080457Z",
+    "attempts": 3,
     "announced_at": "2026-12-02T12:55:17.825852619Z"
   },
   "model": {
@@ -920,9 +919,9 @@
         "429": {
           "attempts": 4,
           "backoff_ms": [
-            2318,
-            2361,
-            2264
+            2036,
+            2035,
+            2069
           ],
           "failed": 3,
           "failed_first": 3,
@@ -934,9 +933,9 @@
         "529": {
           "attempts": 4,
           "backoff_ms": [
-            2112,
-            2176,
-            2188
+            2223,
+            2023,
+            2348
           ],
           "failed": 3,
           "failed_first": 3,
@@ -1232,7 +1231,7 @@
           "sessionId": "<uuid>",
           "stopReason": "end_turn",
           "stop_hook_active": false,
-          "timestamp": 1796238187157,
+          "timestamp": 1796260543672,
           "transcriptPath": "<home>/.copilot/session-state/<uuid>/events.jsonl"
         },
         "fired": true,
@@ -1295,7 +1294,7 @@
           "hookName": "permissionRequest",
           "permissionSuggestions": [],
           "sessionId": "<uuid>",
-          "timestamp": 1796238187065,
+          "timestamp": 1796260543523,
           "toolInput": {
             "command": "printf hooks-ok"
           },
@@ -1363,7 +1362,7 @@
         "example": {
           "cwd": "<repo>",
           "sessionId": "<uuid>",
-          "timestamp": 1796238187085,
+          "timestamp": 1796260543568,
           "toolArgs": {
             "command": "printf hooks-ok",
             "description": "Print a marker"
@@ -1444,7 +1443,7 @@
           "cwd": "<repo>",
           "error": "Path does not exist",
           "sessionId": "<uuid>",
-          "timestamp": 1796238187119,
+          "timestamp": 1796260543638,
           "toolArgs": {
             "path": "<repo>/missing.txt"
           },
@@ -1513,7 +1512,7 @@
         "example": {
           "cwd": "<repo>",
           "sessionId": "<uuid>",
-          "timestamp": 1796238187029,
+          "timestamp": 1796260543473,
           "toolArgs": {
             "command": "printf hooks-ok",
             "description": "Print a marker"
@@ -1586,7 +1585,7 @@
           "cwd": "<repo>",
           "reason": "complete",
           "sessionId": "<uuid>",
-          "timestamp": 1796238187174
+          "timestamp": 1796260543693
         },
         "fired": true,
         "keys": [
@@ -1644,7 +1643,7 @@
           "initialPrompt": "<prompt>",
           "sessionId": "<uuid>",
           "source": "new",
-          "timestamp": 1796238186950
+          "timestamp": 1796260543375
         },
         "fired": true,
         "keys": [
@@ -1703,7 +1702,7 @@
           "cwd": "<repo>",
           "prompt": "<prompt>",
           "sessionId": "<uuid>",
-          "timestamp": 1796238186968
+          "timestamp": 1796260543400
         },
         "fired": true,
         "keys": [
@@ -1760,7 +1759,7 @@
           "cwd": "<repo>",
           "prompt": "<prompt>",
           "sessionId": "<uuid>",
-          "timestamp": 1796238186984,
+          "timestamp": 1796260543416,
           "transformedPrompt": "<current_datetime><timestamp></current_datetime>\n\n<prompt>"
         },
         "fired": true,
@@ -5217,7 +5216,7 @@
     "logs": {
       "files": 1,
       "format": "text",
-      "path": "<home>/.copilot/logs/process-<n>-5191.log"
+      "path": "<home>/.copilot/logs/process-<n>-4800.log"
     },
     "session-store": {
       "files": 1,
@@ -5508,7 +5507,7 @@
         "sha256": "0ceff8812d4d172f7f565c34522f7c44975f8e42dcb1329d29a153c5cb250a67",
         "subject": "Developer ID Application: GitHub (VEKTX9H2N7)"
       },
-      "checked_at": "2026-12-02T19:05:24.354245Z",
+      "checked_at": "2026-12-03T01:18:06.327684Z",
       "format": "developer-id",
       "hardened_runtime": true,
       "identifier": "copilot",
