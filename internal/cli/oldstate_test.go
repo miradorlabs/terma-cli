@@ -1,14 +1,19 @@
 package cli
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 func seedV03State(t *testing.T, f *fakeAuth) map[string]string {
@@ -30,6 +35,7 @@ func seedV03State(t *testing.T, f *fakeAuth) map[string]string {
 		filepath.Join(testApp.stateDir, "pushes", "p1.json"):                 `{"id":"p1","refs":[],"event":{"name":"terma.git.push"}}`,
 		filepath.Join(testApp.stateDir, "relay", "outbox", "part.bin"):       "old relay part",
 		filepath.Join(testApp.stateDir, "relay", "outbox-v2", ".teams", "x"): "old team route",
+		filepath.Join(testApp.stateDir, "relay", "claims", "s1.json"):        `{"project_id":"proj_old","tool":"claude","claimed_at":"` + now + `"}`,
 		filepath.Join(testApp.dir, "keys.json"):                              `{"keys":{}}`,
 	}
 	for path, body := range files {
@@ -43,39 +49,46 @@ func seedV03State(t *testing.T, f *fakeAuth) map[string]string {
 	return files
 }
 
-func TestStateFromTerma03IsNotSetUp(t *testing.T) {
+func countingOTLP(t *testing.T) *atomic.Int32 {
+	t.Helper()
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+	t.Setenv("TERMA_OTLP_URL", srv.URL)
+	return &n
+}
+
+func TestWithoutTheFormatMarkerNothingRunsOrSends(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
 	sandboxMachine(t)
+	sent := countingOTLP(t)
 	seeded := seedV03State(t, f)
 
-	cfg, err := testApp.loadConfig()
-	if err != nil || cfg.Project != "" || cfg.Policy.Validated() {
-		t.Fatalf("config = project %q policy %+v, %v; want nothing set up", cfg.Project, cfg.Policy, err)
-	}
-	if p := testApp.hookProfile(); p.Routing == nil || p.Routing.Usable() {
-		t.Fatalf("hook routing = %+v; want it unusable, so hooks send nothing", p.Routing)
-	}
 	if _, _, err := projectsJSON(t); err == nil || !strings.Contains(err.Error(), "run `terma setup`") {
-		t.Fatalf("projects = %v; want it to say run `terma setup`", err)
+		t.Errorf("projects = %v; want it to say run `terma setup`", err)
 	}
-	out, _ := runTerma(t, "doctor")
-	if !strings.Contains(out, "no routing state") || !strings.Contains(out, "terma setup") {
-		t.Fatalf("doctor does not say to run `terma setup`:\n%s", out)
+	if _, err := runTerma(t, "history", "upload", "--dry-run"); err == nil || !strings.Contains(err.Error(), "run `terma setup`") {
+		t.Errorf("history upload = %v; want it to say run `terma setup`", err)
 	}
-	if out, err := runTerma(t, "status"); err != nil && !strings.Contains(out+err.Error(), "terma setup") {
-		t.Fatalf("status = %v\n%s", err, out)
+	if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "not set up for this version of terma") || !strings.Contains(out, "terma setup") {
+		t.Errorf("doctor does not fail the missing format marker with `terma setup`:\n%s", out)
 	}
-	if _, err := runTerma(t, "spool", "flush"); err == nil || !strings.Contains(err.Error(), "terma setup") {
+	if _, err := runTerma(t, "spool", "flush"); err == nil || !strings.Contains(err.Error(), "run `terma setup`") {
 		t.Errorf("spool flush = %v; want it to say run `terma setup`", err)
+	}
+	if _, err := runTerma(t, "relay", "run", "--idle", "0", "--quiet"); err == nil || !strings.Contains(err.Error(), "run `terma setup`") {
+		t.Errorf("relay run = %v; want it to refuse with run `terma setup`", err)
 	}
 	_, _ = runTerma(t, "hook", "codex", "Stop")
 	_, _ = runTerma(t, "spool", "await-push", filepath.Join(testApp.stateDir, "pushes", "p1.json"))
-	for path, body := range seeded {
-		if got, err := os.ReadFile(path); err != nil || string(got) != body {
-			t.Errorf("%s changed while the machine was not set up: %v", path, err)
-		}
+	if n := sent.Load(); n != 0 {
+		t.Errorf("%d requests were sent from a machine without the format marker", n)
 	}
+	stillSeeded(t, seeded)
 }
 
 func stillSeeded(t *testing.T, files map[string]string) {
@@ -92,21 +105,45 @@ func TestRefusedSetupLeavesTerma03Intact(t *testing.T) {
 	gateway.orgs = []organization{orgA(), orgB()}
 	setupMachine(t, gateway)
 	seeded := seedV03State(t, gateway)
-	if _, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err == nil || !strings.Contains(err.Error(), "Nothing was set up.") {
-		t.Fatalf("setup = %v, want the incompatible refusal", err)
+	before := treeOf(t, testApp.dir, testApp.stateDir)
+	if _, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err == nil || !strings.Contains(err.Error(), "Nothing was set up. "+olderLeftAsIs) {
+		t.Fatalf("setup = %v, want the incompatible refusal saying the previous setup was left as it was", err)
 	}
 	stillSeeded(t, seeded)
-	if config.StateCurrent(testApp.stateDir) {
-		t.Fatal("a refused setup marked the machine as set up")
+	after := treeOf(t, testApp.dir, testApp.stateDir)
+	for path, body := range after {
+		if before[path] != body {
+			t.Errorf("a refused setup wrote %s", path)
+		}
 	}
+	for path := range before {
+		if _, ok := after[path]; !ok {
+			t.Errorf("a refused setup removed %s", path)
+		}
+	}
+}
+
+func treeOf(t *testing.T, dirs ...string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, dir := range dirs {
+		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				b, _ := os.ReadFile(p)
+				out[p] = string(b)
+			}
+			return nil
+		})
+	}
+	return out
 }
 
 func TestSetupOverTerma03RemovesItsStateAndWritesOnlyTheNew(t *testing.T) {
 	gateway := newFakeAuth(t)
 	setupMachine(t, gateway)
 	seeded := seedV03State(t, gateway)
-	if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "a previous terma left files") {
-		t.Fatalf("doctor does not flag the previous terma's files:\n%s", out)
+	if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "a previous terma's files are still here") {
+		t.Fatalf("doctor does not name the previous terma's files:\n%s", out)
 	}
 	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
@@ -127,32 +164,81 @@ func TestSetupOverTerma03RemovesItsStateAndWritesOnlyTheNew(t *testing.T) {
 			t.Errorf("%s is still there after setup", path)
 		}
 	}
-	if b, err := os.ReadFile(filepath.Join(testApp.dir, "keys.json")); err != nil || strings.Join(strings.Fields(string(b)), "") != `{"keys":{}}` {
-		t.Errorf("keys.json after setup = %s, %v; want its keys kept", b, err)
-	}
 	if b, _ := os.ReadFile(filepath.Join(testApp.dir, "config.json")); strings.Contains(string(b), `"team`) {
 		t.Errorf("config.json keeps 0.3.x keys: %s", b)
 	}
-	if !config.StateCurrent(testApp.stateDir) || len(loadState(t).Projects) != 1 {
+	if b, err := os.ReadFile(filepath.Join(testApp.stateDir, config.StateFormatFile)); err != nil || string(b) != "1\n" {
+		t.Fatalf("format marker = %q, %v; want 1", b, err)
+	}
+	if len(loadState(t).Projects) != 1 {
 		t.Fatal("setup did not write the new state")
 	}
-	if out, _ := runTerma(t, "doctor"); strings.Contains(out, "a previous terma left files") {
-		t.Fatalf("doctor still flags leftovers after setup:\n%s", out)
+	if out, _ := runTerma(t, "doctor"); strings.Contains(out, "not set up for this version") {
+		t.Fatalf("doctor still fails the format after setup:\n%s", out)
 	}
-	queued := filepath.Join(testApp.stateDir, "spool", "events.jsonl")
-	if err := os.WriteFile(queued, []byte(`{"name":"queued"}`+"\n"), 0o600); err != nil {
+	if _, err := runTerma(t, "teardown", "--yes"); err != nil {
+		t.Fatal(err)
+	}
+	if left := testApp.stateEntries(daemon.RetiredTokenFile); len(left) > 0 {
+		t.Errorf("teardown left %v in the state dir", left)
+	}
+}
+
+func TestSetupAgainKeepsAndDeliversWhatIsQueued(t *testing.T) {
+	gateway := newFakeAuth(t)
+	gateway.orgs = []organization{orgPersonal()}
+	gateway.projects = map[string][]project{projectsPersonalOrg: {{ID: projectsPersonalProject, Name: "Personal", OrganizationID: projectsPersonalOrg, IsDefault: true}}}
+	gateway.policyBodies = map[string]string{projectsPersonalProject: globalBody}
+	setupMachine(t, gateway)
+	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	s, err := spool.Open(filepath.Join(testApp.stateDir, spool.Dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendEvent(t, s, enrolledProjects(t)[0], time.Now())
+	push := filepath.Join(testApp.stateDir, "pushes", "p2.json")
+	if err := os.MkdirAll(filepath.Dir(push), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(push, []byte(`{"id":"p2"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err != nil {
 		t.Fatalf("setup again: %v\n%s", err, out)
 	}
-	stillSeeded(t, map[string]string{queued: `{"name":"queued"}` + "\n"})
-	if _, err := runTerma(t, "teardown", "--yes"); err != nil {
+	stillSeeded(t, map[string]string{push: `{"id":"p2"}`})
+	sent := countingOTLP(t)
+	if out, err := runTerma(t, "spool", "flush", "--force"); err != nil || !strings.Contains(out, "Flushed 1 event") {
+		t.Fatalf("flush after setup again: %v\n%s", err, out)
+	}
+	if sent.Load() == 0 {
+		t.Fatal("the event queued between the setups was not delivered")
+	}
+}
+
+func TestSetupInterruptedBeforeTheMarkerWipesAgain(t *testing.T) {
+	gateway := newFakeAuth(t)
+	setupMachine(t, gateway)
+	seedV03State(t, gateway)
+	partial := filepath.Join(testApp.stateDir, "spool", "events.jsonl")
+	if err := os.WriteFile(partial, []byte(`{"name":"from the interrupted setup"}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, rel := range append(append([]string{config.StateFormatFile, projectNamesDir}, sharedStatePaths...), retiredStatePaths...) {
-		if _, err := os.Stat(filepath.Join(testApp.stateDir, rel)); err == nil {
-			t.Errorf("teardown left %s", rel)
-		}
+	if config.StateReady(testApp.stateDir) {
+		t.Fatal("the interrupted setup must have left no marker")
+	}
+	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(partial); err == nil {
+		t.Error("the rerun kept what the interrupted setup queued")
+	}
+	if _, err := os.Stat(filepath.Join(testApp.stateDir, "team-names")); err == nil {
+		t.Error("the rerun kept the previous terma's state")
+	}
+	if !config.StateReady(testApp.stateDir) || len(loadState(t).Projects) != 1 {
+		t.Fatal("the rerun did not complete")
 	}
 }

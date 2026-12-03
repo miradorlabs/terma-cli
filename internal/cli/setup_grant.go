@@ -63,7 +63,7 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 		return nil, nil, workspace{}, err
 	}
 	if !reused {
-		installation, err := config.InstallationID(app.dir)
+		installation, err := config.PendingInstallationID(app.dir)
 		if err != nil {
 			return nil, nil, workspace{}, err
 		}
@@ -82,6 +82,10 @@ func (app *App) signInWithGrant(cmd *cobra.Command, cfg *config.Config, orgID st
 			if _, refused := errors.AsType[*auth.GrantError](err); refused {
 				_ = app.revokeSession(ctx, cfg, cred)
 			}
+			return nil, nil, workspace{}, err
+		}
+		if err := config.KeepInstallationID(app.dir, installation); err != nil {
+			_ = app.revokeSession(ctx, cfg, cred)
 			return nil, nil, workspace{}, err
 		}
 		if err := app.storeLogin(ctx, cfg, cred, nil); err != nil {

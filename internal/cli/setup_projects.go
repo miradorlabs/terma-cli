@@ -31,7 +31,7 @@ func (app *App) setupProjects(cfg *config.Config, disc *setupDiscovery, ui *setu
 	target := disc.project
 	var committed routing.State
 	var accountSwitched bool
-	err := daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
+	err := app.withSetupGate(func() error {
 		var cerr error
 		committed, accountSwitched, cerr = app.commitRoutingStateLocked(cfg.ProfileName, account, disc.baseline, target)
 		return cerr
@@ -44,6 +44,9 @@ func (app *App) setupProjects(cfg *config.Config, disc *setupDiscovery, ui *setu
 	}
 	primary := committedPrimary(committed, target)
 	if err := app.recordSetupProject(cfg, account, primary.OrganizationID, disc.org.Name, primary.ProjectID, personalLabel); err != nil {
+		return config.Policy{}, "", err
+	}
+	if err := config.MarkStateReady(app.stateDir); err != nil {
 		return config.Policy{}, "", err
 	}
 	if accountSwitched || cfg.Policy.OrganizationID != primary.OrganizationID || cfg.Policy.AuthURL != primary.AuthURL {
@@ -65,7 +68,19 @@ func (app *App) gateRoutingActivation() error {
 	return nil
 }
 
+func (app *App) withSetupGate(fn func() error) error {
+	return daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
+		if err := app.replaceOldState(); err != nil {
+			return err
+		}
+		return fn()
+	})
+}
+
 func (app *App) loadSetupBaseline(profile, account string) setupBaseline {
+	if !app.stateReady() {
+		return setupBaseline{}
+	}
 	st, found, err := routing.Load(app.stateDir, profile)
 	b := setupBaseline{found: found, loadErr: err}
 	if found && err == nil {

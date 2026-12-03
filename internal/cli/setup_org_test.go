@@ -52,7 +52,8 @@ func TestSetupRefusesAnIncompatibleStoredSignInAndWritesNothing(t *testing.T) {
 			}
 			setupMachine(t, gateway)
 			out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
-			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "Nothing was set up.") {
+			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "Nothing was set up.") ||
+				strings.Contains(err.Error(), olderLeftAsIs) {
 				t.Fatalf("setup = %v, want %q\n%s", err, tc.want, out)
 			}
 			if _, found, err := routing.Load(testApp.stateDir, config.DefaultProfile); found || err != nil {

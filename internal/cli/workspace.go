@@ -18,17 +18,23 @@ const (
 	soloOnly       = "This version of Terma CLI supports only a single personal workspace: one personal organization with its one default project."
 	sharedUseOlder = "Accounts in shared organizations should use Terma CLI 0.3.x."
 	nothingSetUp   = "Nothing was set up."
+	olderLeftAsIs  = "The previous terma's setup on this machine was left as it was, but this version does not record with it until `terma setup` succeeds."
 )
 
 type incompatibleError struct{ msg string }
 
 func (e *incompatibleError) Error() string { return e.msg }
 
-func nothingWasSetUp(err error) error {
-	if e, ok := errors.AsType[*incompatibleError](err); ok {
-		return &incompatibleError{e.msg + " " + nothingSetUp}
+func (app *App) nothingWasSetUp(err error) error {
+	e, ok := errors.AsType[*incompatibleError](err)
+	if !ok {
+		return err
 	}
-	return err
+	msg := e.msg + " " + nothingSetUp
+	if len(app.oldStateLeftovers()) > 0 {
+		msg += " " + olderLeftAsIs
+	}
+	return &incompatibleError{msg}
 }
 
 var (

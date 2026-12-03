@@ -79,7 +79,7 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 			return nil, workspace{}, err
 		}
 	}
-	installation, err := config.InstallationID(app.dir)
+	installation, err := config.PendingInstallationID(app.dir)
 	if err != nil {
 		return nil, workspace{}, err
 	}
@@ -99,6 +99,10 @@ func (app *App) signIn(cmd *cobra.Command, cfg *config.Config, opts signInOption
 		}
 		return nil, workspace{}, err
 	}
+	if err := config.KeepInstallationID(app.dir, installation); err != nil {
+		_ = app.revokeSession(ctx, cfg, cred)
+		return nil, workspace{}, err
+	}
 	if err := app.storeLogin(ctx, cfg, cred, opts.keychainOut); err != nil {
 		return nil, workspace{}, err
 	}
@@ -113,7 +117,7 @@ func (app *App) checkWorkspace(ctx context.Context, cfg *config.Config, cred *au
 		return cred, workspace{}, err
 	}
 	ws, err := fetchWorkspace(ctx, client)
-	return client.Credential(), ws, nothingWasSetUp(err)
+	return client.Credential(), ws, app.nothingWasSetUp(err)
 }
 
 func (app *App) storeLogin(ctx context.Context, cfg *config.Config, cred *auth.Credential, keychainOut io.Writer) error {

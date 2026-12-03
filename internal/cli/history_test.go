@@ -283,6 +283,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, stateDir)
 
 	oldTime := now.Add(-4 * time.Hour)
 	ccPath := filepath.Join(claudeDir, "projects", "-acme-repo-a", "11111111-1111-1111-1111-111111111111.jsonl")
@@ -450,6 +451,7 @@ func TestHistoryUploadExitsNonZeroOnHoldingsFailure(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, stateDir)
 
 	oldTime := now.Add(-3 * time.Hour)
 	clPath := filepath.Join(claudeDir, "projects", "-repo-a", "sess-503.jsonl")

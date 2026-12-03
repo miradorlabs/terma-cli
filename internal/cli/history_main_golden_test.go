@@ -201,6 +201,7 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, stateDir)
 
 	oldTime := now.Add(-4 * time.Hour)
 	ccDir := filepath.Join(claudeDir, "projects", "-acme-repo-a")

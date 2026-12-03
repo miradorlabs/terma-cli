@@ -60,6 +60,7 @@ func routedMachine(t *testing.T, user string, seed func(*fakeAuth, *routing.Stat
 	}); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, testApp.stateDir)
 	return f, account
 }
 
@@ -181,6 +182,7 @@ func TestProjectsRefusesServerKeyProfiles(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+		markReady(t, testApp.stateDir)
 		if _, _, err := projectsJSON(t); err == nil || !strings.Contains(err.Error(), "server key") {
 			t.Fatalf("err = %v, want server key refusal", err)
 		}
@@ -214,6 +216,7 @@ func TestProjectsSignInNeededMessageAndInvalidStateFailure(t *testing.T) {
 		if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 			t.Fatal(err)
 		}
+		markReady(t, testApp.stateDir)
 		if _, _, err := projectsJSON(t); err == nil || !strings.Contains(err.Error(), "no routing state") {
 			t.Fatalf("err = %v, want missing routing state error", err)
 		}

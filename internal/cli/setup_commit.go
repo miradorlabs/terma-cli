@@ -46,9 +46,6 @@ func (app *App) checkSetupBaseline(profile, account string, b setupBaseline) err
 }
 
 func (app *App) commitRoutingStateLocked(profile, account string, b setupBaseline, target routing.Project) (routing.State, bool, error) {
-	if err := app.clearOldState(); err != nil {
-		return routing.State{}, false, fmt.Errorf("remove the previous terma's state: %w", err)
-	}
 	now := time.Now().UTC()
 	preEnrID, preEpoch, hadPre := preFetchTarget(b, target)
 	applyFresh := func(s *routing.State) error {

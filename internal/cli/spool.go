@@ -42,7 +42,7 @@ func (app *App) newSpoolAwaitPushCommand() *cobra.Command {
 		Hidden: true,
 		Args:   cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if !app.stateCurrent() {
+			if !app.stateReady() {
 				return nil
 			}
 			hookrun.AwaitPush(cmd.Context(), app.pushEnv(), args[0])
@@ -202,7 +202,7 @@ func (app *App) delivery() delivery.Router {
 }
 
 func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Duration) (delivery.Result, error) {
-	if !claim.Enabled(app.stateDir) || !app.stateCurrent() {
+	if !claim.Enabled(app.stateDir) || !app.stateReady() {
 		return delivery.Result{}, errTornDown
 	}
 	s := app.openSpool()

@@ -475,6 +475,7 @@ func TestHistoryUploadJSONStreamErrorCodes(t *testing.T) {
 		if _, err := routing.Replace(stateDir, config.DefaultProfile, nil, account, func(*routing.State) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
+		markReady(t, stateDir)
 		check(t, "signed_out", 6)
 	})
 	t.Run("upload running", func(t *testing.T) {

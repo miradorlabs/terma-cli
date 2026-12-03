@@ -27,6 +27,7 @@ type Account struct {
 	issued                         map[string]bool
 	revoked                        []string
 	refuseDelegation               string
+	front                          func(http.ResponseWriter, *http.Request) bool
 }
 
 type delegatedCode struct {
@@ -63,9 +64,18 @@ func (sb *Sandbox) StartAccount() *Account {
 	if sb.account != nil {
 		return sb.account
 	}
-	a := &Account{token: accountToken, desktopRefresh: secretLike(userRefreshPrefix, 0xde5c0),
+	sb.startAccountServer(nil)
+	sb.SignIn("default")
+	return sb.account
+}
+
+func (sb *Sandbox) startAccountServer(front func(http.ResponseWriter, *http.Request) bool) *Account {
+	a := &Account{front: front, token: accountToken, desktopRefresh: secretLike(userRefreshPrefix, 0xde5c0),
 		delegated: map[string]delegatedCode{}, issued: map[string]bool{}}
 	a.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if a.front != nil && a.front(w, r) {
+			return
+		}
 		switch r.URL.Path {
 		case "/v1/auth/user/delegate":
 			a.serveDelegate(w, r)
@@ -110,7 +120,6 @@ func (sb *Sandbox) StartAccount() *Account {
 	sb.T.Cleanup(a.srv.Close)
 	sb.ExtraEnv = append(sb.ExtraEnv, "TERMA_AUTH_URL="+a.srv.URL, "TERMA_API_URL="+a.srv.URL, "TERMA_APP_URL="+a.srv.URL)
 	sb.account = a
-	sb.SignIn("default")
 	return a
 }
 

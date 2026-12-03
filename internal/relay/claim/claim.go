@@ -18,7 +18,7 @@ import (
 const DirName = "relay"
 
 const (
-	claimsDir = "claims"
+	ClaimsDir = "claims"
 	tokenFile = "token"
 )
 
@@ -115,7 +115,7 @@ func path(dir, sessionID string) (string, bool) {
 	if !session.ValidID(sessionID) {
 		return "", false
 	}
-	return filepath.Join(Dir(dir), claimsDir, sessionID+".json"), true
+	return filepath.Join(Dir(dir), ClaimsDir, sessionID+".json"), true
 }
 
 var lockWait = 250 * time.Millisecond
@@ -257,7 +257,7 @@ func read(p string) (Claim, bool) {
 }
 
 func Prune(dir string, now time.Time) {
-	claims := filepath.Join(Dir(dir), claimsDir)
+	claims := filepath.Join(Dir(dir), ClaimsDir)
 	entries, err := os.ReadDir(claims)
 	if err != nil {
 		return

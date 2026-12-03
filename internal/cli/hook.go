@@ -37,7 +37,7 @@ func (app *App) newHookCommand() *cobra.Command {
 			status := dispatch.Run(cmd.Context(), app.hookDeps(), dispatch.Request{
 				Event: args[0], Args: args[1:],
 				Stdin: cmd.InOrStdin(), Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr(),
-				Version: app.version, Debug: os.Getenv("TERMA_DEBUG") != "", HooksOff: HooksDisabled() || !app.stateCurrent(), Cwd: cwd,
+				Version: app.version, Debug: os.Getenv("TERMA_DEBUG") != "", HooksOff: HooksDisabled() || !app.stateReady(), Cwd: cwd,
 				Getenv: os.Getenv,
 			})
 			if status != 0 {
@@ -148,10 +148,6 @@ func (app *App) hookPolicy() config.Policy {
 		return config.NoPolicy(cfg.OrganizationID, cfg.AuthURL)
 	}
 	return cfg.Policy
-}
-
-func (app *App) stateCurrent() bool {
-	return app.stateDir == "" || config.StateCurrent(app.stateDir)
 }
 
 func (app *App) openSpool() *spool.Spool {

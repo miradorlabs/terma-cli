@@ -32,7 +32,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 		Short: "Run the relay in the foreground until it has been idle for --idle",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !app.stateCurrent() {
+			if !app.stateReady() {
 				return errTornDown
 			}
 			dir, err := daemon.Dir(app.stateDir)

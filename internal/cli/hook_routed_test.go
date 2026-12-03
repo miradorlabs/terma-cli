@@ -65,6 +65,7 @@ func seedRoutingState(t *testing.T, stateDir, account string) {
 	if err != nil {
 		t.Fatalf("routing.Create: %v", err)
 	}
+	markReady(t, stateDir)
 }
 
 func TestHookProfileFailsClosedOnAccountMismatchCorruptAndMidReadRace(t *testing.T) {

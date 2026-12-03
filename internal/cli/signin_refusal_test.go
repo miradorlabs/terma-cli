@@ -76,4 +76,7 @@ func TestBrowserSignInToAnIncompatibleAccountIsRevokedAndNotKept(t *testing.T) {
 	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
 		t.Fatalf("a refused sign-in was kept: %v", err)
 	}
+	if sent := f.installationsSent(); len(sent) != 1 || config.StoredInstallationID(testApp.dir) != "" {
+		t.Fatalf("a refused sign-in stored the installation id it sent (%v)", sent)
+	}
 }

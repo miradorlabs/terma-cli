@@ -62,7 +62,7 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, project *s
 		}
 		var committed routing.State
 		var switched bool
-		err = daemon.WithRoutingRelayGate(app.stateDir, app.version, func() error {
+		err = app.withSetupGate(func() error {
 			if err := app.checkSetupBaseline(cfg.ProfileName, sendas.NoPersonLane, baseline); err != nil {
 				return err
 			}
@@ -78,6 +78,9 @@ func (app *App) useServerKey(s *setup.Steps, ui *setupUI, org orgRef, project *s
 		}
 		primary := committedPrimary(committed, target)
 		if err := app.persistCommittedPolicies(committed); err != nil {
+			return config.Policy{}, err
+		}
+		if err := config.MarkStateReady(app.stateDir); err != nil {
 			return config.Policy{}, err
 		}
 		if switched || cfg.Policy.OrganizationID != primary.OrganizationID || cfg.Policy.AuthURL != primary.AuthURL || cfg.Policy.ProjectID != primary.ProjectID {

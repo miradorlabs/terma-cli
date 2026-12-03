@@ -3,20 +3,21 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 )
 
-const StateFormatFile = "state-format"
+const StateFormatFile = "format"
 
-const stateFormat = "solo-1\n"
+const stateFormat = "1"
 
-func StateCurrent(stateDir string) bool {
+func StateReady(stateDir string) bool {
 	b, err := os.ReadFile(filepath.Join(stateDir, StateFormatFile))
-	return err == nil && string(b) == stateFormat
+	return err == nil && strings.TrimSpace(string(b)) == stateFormat
 }
 
-func MarkStateCurrent(stateDir string) error {
+func MarkStateReady(stateDir string) error {
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return err
 	}
-	return WriteFileAtomic(filepath.Join(stateDir, StateFormatFile), []byte(stateFormat), 0o600)
+	return WriteFileAtomic(filepath.Join(stateDir, StateFormatFile), []byte(stateFormat+"\n"), 0o600)
 }

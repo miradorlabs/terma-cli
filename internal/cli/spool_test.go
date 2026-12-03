@@ -26,7 +26,7 @@ const spoolTestProject = "770e8400-e29b-41d4-a716-446655440000"
 func spoolForTest(t *testing.T) *spool.Spool {
 	t.Helper()
 	hookruntest.RelayOn(t, testApp.stateDir)
-	if err := config.MarkStateCurrent(testApp.stateDir); err != nil {
+	if err := config.MarkStateReady(testApp.stateDir); err != nil {
 		t.Fatal(err)
 	}
 	s, err := spool.Open(filepath.Join(testApp.stateDir, spool.Dir))
@@ -146,7 +146,7 @@ func TestFlushSpoolHoldsEventsAndReportsIncomplete(t *testing.T) {
 func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	hookruntest.RelayOn(t, testApp.stateDir)
-	if err := config.MarkStateCurrent(testApp.stateDir); err != nil {
+	if err := config.MarkStateReady(testApp.stateDir); err != nil {
 		t.Fatal(err)
 	}
 	acceptingOTLP(t)

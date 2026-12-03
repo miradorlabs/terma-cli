@@ -115,6 +115,14 @@ func selectPolicy(t *testing.T, pol config.Policy) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, testApp.stateDir)
+}
+
+func markReady(t *testing.T, stateDir string) {
+	t.Helper()
+	if err := config.MarkStateReady(stateDir); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func admitHere(t *testing.T, root, project string) {

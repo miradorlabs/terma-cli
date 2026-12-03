@@ -33,6 +33,9 @@ its policy collects; --json prints it as JSON.`,
 }
 
 func (app *App) runProjects(cmd *cobra.Command, asJSON bool) error {
+	if !app.stateReady() {
+		return errTornDown
+	}
 	if app.flags.output != "" {
 		switch format, err := app.resolveFormat(); {
 		case err != nil:

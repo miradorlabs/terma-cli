@@ -52,7 +52,7 @@ func TestReadRejectsStaleAndUnsafe(t *testing.T) {
 	dir := enable(t)
 	now := time.Now()
 	Write(dir, "sess-1", Claim{ProjectID: "p1", Account: testAccount}, now)
-	p := filepath.Join(dir, DirName, claimsDir, "sess-1.json")
+	p := filepath.Join(dir, DirName, ClaimsDir, "sess-1.json")
 	old := now.Add(-TTL - time.Minute)
 	if err := os.Chtimes(p, old, old); err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestPruneKeepsAHeldLock(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
 	now := time.Now()
-	lock := filepath.Join(dir, DirName, claimsDir, "sess-1.json.lock")
+	lock := filepath.Join(dir, DirName, ClaimsDir, "sess-1.json.lock")
 	if err := os.MkdirAll(filepath.Dir(lock), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestPruneRemovesLegacyMixedFolders(t *testing.T) {
 	t.Parallel()
 	dir := enable(t)
 	now := time.Now()
-	claims := filepath.Join(dir, DirName, claimsDir)
+	claims := filepath.Join(dir, DirName, ClaimsDir)
 	old, fresh := filepath.Join(claims, "old.json.mixed"), filepath.Join(claims, "fresh.json.mixed")
 	for _, d := range []string{old, fresh} {
 		if err := os.MkdirAll(d, 0o700); err != nil {

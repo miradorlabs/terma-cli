@@ -124,6 +124,9 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		}
 	}
 
+	if !app.stateReady() {
+		return &historyError{code: historyErrNotSetUp, exit: ExitNotSetUp, err: errTornDown}
+	}
 	cfg, err := app.loadConfig()
 	if err != nil {
 		return err

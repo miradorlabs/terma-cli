@@ -51,6 +51,7 @@ type Sandbox struct {
 	SetupAgents               []string
 	RelayAgents               []string
 	cleanRoom                 bool
+	beforeSetup               bool
 	relayed                   bool
 	serviceRelay              bool
 	stopService               func()
@@ -66,6 +67,8 @@ func WithClaude(b Binary) Option { return func(sb *Sandbox) { sb.Claude = b } }
 func WithCodex(b Binary) Option { return func(sb *Sandbox) { sb.Codex = b } }
 
 func CleanRoom() Option { return func(sb *Sandbox) { sb.cleanRoom = true } }
+
+func BeforeSetup() Option { return func(sb *Sandbox) { sb.beforeSetup = true } }
 
 func cleanRoomShell() string {
 	if runtime.GOOS == "darwin" {
@@ -161,8 +164,6 @@ func New(t *testing.T, mode Mode, opts ...Option) *Sandbox {
 		return sb
 	}
 
-	sb.terma(sb.Repo, "config", "set", "--otlp-url", sb.Receiver.URL())
-	sb.StartAccount()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -170,6 +171,11 @@ func New(t *testing.T, mode Mode, opts ...Option) *Sandbox {
 	sb.relayAddr = ln.Addr().String()
 	_ = ln.Close()
 	t.Cleanup(sb.StopRelay)
+	if sb.beforeSetup {
+		return sb
+	}
+	sb.terma(sb.Repo, "config", "set", "--otlp-url", sb.Receiver.URL())
+	sb.StartAccount()
 	sb.Setup(nil, "--project", sb.ProjectID, "--harness", setupHarnesses)
 	sb.Receiver.Reset()
 	return sb
