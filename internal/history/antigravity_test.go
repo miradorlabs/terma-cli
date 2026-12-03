@@ -362,7 +362,7 @@ func TestAntigravityHistoryTwoOrgUploadRoutingAndParentIsolation(t *testing.T) {
 		for team, ids := range map[string][]string{
 			"team-a": {antigravitySessA, antigravityParentA, antigravityChildA, antigravityChildCross},
 			"team-b": {antigravitySessB, antigravityParentB},
-			"team-p": {antigravityNowhere},
+			"team-p": {},
 		} {
 			for _, id := range []string{antigravityNowhere, antigravitySessA, antigravitySessB, antigravitySessMulti, antigravityParentA, antigravityChildA, antigravityParentB, antigravityChildCross} {
 				if got := len(antigravityOf(r.logs[team], id)) > 0; got != slices.Contains(ids, id) {

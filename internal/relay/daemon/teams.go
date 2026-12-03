@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -80,6 +81,14 @@ func (t *Teams) UnknownToPersonal() bool {
 	return pr.ok && len(pr.st.Teams) == 1 && routing.UnknownToPersonal(pr.st, t.deps.Now())
 }
 
+func (t *Teams) PendingDefault() string {
+	pr := t.route("", false)
+	if !pr.ok || !pr.st.PersonLane() || len(pr.st.Teams) != 1 || !pr.st.Teams[0].Personal || pr.st.Teams[0].Policy.DefaultKnown {
+		return ""
+	}
+	return pr.st.StateID + "/" + pr.st.Teams[0].EnrollmentID
+}
+
 func (t *Teams) Route(rec relay.Record) relay.Routed {
 	profile := ""
 	if rec.Placed {
@@ -94,6 +103,14 @@ func (t *Teams) Route(rec relay.Record) relay.Routed {
 	}
 	loc := location(rec)
 	d := pr.router.Route(loc, t.deps.Now())
+	if rec.AwaitDefault != "" {
+		switch {
+		case !strings.HasPrefix(rec.AwaitDefault, pr.st.StateID+"/"):
+			return relay.Routed{Outcome: relay.Drop, Why: relay.WhyNoTeam}
+		case d.Outcome != routing.Send || rec.AwaitDefault != pr.st.StateID+"/"+d.EnrollmentID || !routing.UnknownToPersonal(pr.st, t.deps.Now()) || len(pr.st.Teams) != 1:
+			return relay.Routed{Outcome: relay.Hold, Why: relay.WhyNoState}
+		}
+	}
 	queuedFor := func(tm routing.Team) relay.Queued {
 		return relay.Queued{
 			Profile: pr.st.Profile, Enrollment: tm.EnrollmentID, Project: tm.TeamID, Account: pr.st.Account,

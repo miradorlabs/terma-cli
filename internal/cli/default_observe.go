@@ -9,25 +9,14 @@ import (
 
 type defaultObservation struct {
 	teamID string
-	listed *bool
+	listed bool
 	policy config.Policy
 }
 
-func (app *App) observeDefaults(profile, account string, obs []defaultObservation) error {
-	var contradiction error
-	observe := func(s *routing.State) error {
-		contradiction = nil
-		for _, o := range obs {
-			contradiction = errors.Join(contradiction, s.ObserveDefault(o.teamID, o.listed, o.policy.Default, o.policy.DefaultKnown))
-		}
-		return nil
+func listConflicts(obs []defaultObservation) error {
+	var err error
+	for _, o := range obs {
+		err = errors.Join(err, routing.ListConflict(o.teamID, o.listed, o.policy))
 	}
-	_, err := routing.Update(app.stateDir, profile, routing.Expect{Account: account}, observe)
-	switch {
-	case errors.Is(err, routing.ErrNoState), errors.Is(err, routing.ErrAccountMismatch):
-		_ = observe(&routing.State{Account: account})
-	case err != nil:
-		return err
-	}
-	return contradiction
+	return err
 }

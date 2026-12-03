@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -78,29 +79,22 @@ func (d Deps) RepairDefault(ctx context.Context, cfg *config.Config) (string, er
 	}
 	gen := st.Generation
 	var id string
-	var contradiction error
-	listed := true
-	committed, err := routing.Update(cfg.StateDir, cfg.ProfileName, routing.Expect{Account: st.Account, StateID: st.StateID, Generation: &gen}, func(s *routing.State) error {
+	committed, err := routing.UpdateSelection(cfg.StateDir, cfg.ProfileName, routing.Expect{Account: st.Account, StateID: st.StateID, Generation: &gen}, func(s *routing.State) error {
 		if d.LiveAccount(cfg) != s.Account {
 			return fmt.Errorf("%w: %w", routing.ErrAccountMismatch, errDefaultLaneChanged)
 		}
-		if contradiction = s.ObserveDefault(def.TeamID, &listed, def.Policy.Default, def.Policy.DefaultKnown); contradiction != nil {
-			return nil
+		if err := cmp.Or(routing.ListConflict(def.TeamID, true, def.Policy), s.DefaultConflict(def.TeamID, def.Policy.Default, def.Policy.DefaultKnown)); err != nil {
+			return err
 		}
 		var err error
-		if id, _, err = s.EnsureDefault(def.OrganizationID, cfg.AuthURL, def); err == nil {
-			err = s.CheckSelection()
-		}
+		id, _, err = s.EnsureDefault(def.OrganizationID, cfg.AuthURL, def)
 		return err
 	})
-	switch {
-	case err != nil:
-		return "", err
-	case contradiction != nil:
-		if d.Logf != nil {
-			d.Logf("profile %s: %v", cfg.ProfileName, contradiction)
+	if err != nil {
+		if errors.Is(err, routing.ErrDefaultContradiction) && d.Logf != nil {
+			d.Logf("profile %s: the default project was not changed: %v", cfg.ProfileName, err)
 		}
-		return "", contradiction
+		return "", err
 	}
 	if t, ok := committed.Team(id); ok {
 		_ = routing.StoreTeamPolicy(cfg.StateDir, t)

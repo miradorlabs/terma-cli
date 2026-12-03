@@ -287,8 +287,10 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 	for _, p := range parts {
 		if p.session == "" {
 			if pid == 0 && !r.takesUnplaced() {
-				r.stats.dropped(s, "no_session_id", p.records)
-				continue
+				if p.awaitDefault = r.pendingDefault(); p.awaitDefault == "" {
+					r.stats.dropped(s, "no_session_id", p.records)
+					continue
+				}
 			}
 			p.session = procKey(pid)
 		}

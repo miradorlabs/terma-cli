@@ -79,9 +79,9 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 		if err != nil {
 			return config.Policy{}, "", err
 		}
-		isDefault, listed := def.TeamID == target.TeamID, true
+		isDefault := def.TeamID == target.TeamID
 		if !stub {
-			if err := app.observeDefaults(cfg.ProfileName, account, []defaultObservation{{target.TeamID, &isDefault, target.Policy}, {def.TeamID, &listed, def.Policy}}); err != nil {
+			if err := listConflicts([]defaultObservation{{target.TeamID, isDefault, target.Policy}, {def.TeamID, true, def.Policy}}); err != nil {
 				return config.Policy{}, "", err
 			}
 		}

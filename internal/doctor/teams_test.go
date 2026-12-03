@@ -387,13 +387,3 @@ func TestTeamSectionsCapLongLists(t *testing.T) {
 		t.Errorf("overflow without a conflict is marked:\n%s", got)
 	}
 }
-
-func TestTeamsCheckReportsADefaultContradiction(t *testing.T) {
-	t.Parallel()
-	r := routedFixture(t)
-	r.State.Teams[0].Contradicted = "self"
-	c := TeamsCheck(r, time.Now())
-	if c.Status != Fail || !strings.Contains(c.Detail, "disagree about your default project") || !strings.Contains(c.Fix, "contact Terma support") {
-		t.Fatalf("contradiction check = %+v, want a failure that names it", c)
-	}
-}

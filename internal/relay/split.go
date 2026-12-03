@@ -37,6 +37,7 @@ type part struct {
 	arrived       time.Time
 	gen           uint64
 	idx           *laneIndex
+	awaitDefault  string
 }
 
 func (ru *rules) sessionOf(scope string, attrs, resource []*commonpb.KeyValue) (string, bool) {

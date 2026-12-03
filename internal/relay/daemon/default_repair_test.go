@@ -262,8 +262,8 @@ func TestRepairDefaultConfirmsAReleasedCLIDefaultOnlyFromItsPolicy(t *testing.T)
 	if _, err := d.RepairDefault(t.Context(), cfg); !errors.Is(err, routing.ErrDefaultContradiction) {
 		t.Fatalf("RepairDefault with a policy that does not say is_default = %v, want a contradiction", err)
 	}
-	if st, _, _ := routing.Load(cfg.StateDir, "default"); st.Teams[0].Contradicted == "" || st.Teams[0].Policy.Default || st.ConsentGeneration != before.ConsentGeneration {
-		t.Fatalf("state = %+v, want only the blocked mark written", st)
+	if st, _, _ := routing.Load(cfg.StateDir, "default"); st.Generation != before.Generation {
+		t.Fatalf("state = %+v, want nothing written", st)
 	}
 	lookup = fetchedDefault(now)
 	if id, err := d.RepairDefault(t.Context(), cfg); id != "e-def" || err != nil {
@@ -278,7 +278,7 @@ func TestRepairDefaultConfirmsAReleasedCLIDefaultOnlyFromItsPolicy(t *testing.T)
 	}
 }
 
-func TestRepairNamingAnotherProjectOverARefusedConfirmedDefaultOnlyMarksIt(t *testing.T) {
+func TestRepairNamingAnotherProjectOverARefusedConfirmedDefaultWritesNothing(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
 	gone := activeTeam("e-def", "team-default", personalOrgID, true, now)
@@ -294,9 +294,8 @@ func TestRepairNamingAnotherProjectOverARefusedConfirmedDefaultOnlyMarksIt(t *te
 		t.Fatalf("RepairDefault naming another project = %v, want a contradiction", err)
 	}
 	st, _, _ := routing.Load(cfg.StateDir, "default")
-	got := st.Teams[0]
-	if len(st.Teams) != 1 || got.Contradicted == "" || !got.Personal || got.Refusals != 2 || got.Epoch != before.Teams[0].Epoch || st.ConsentGeneration != before.ConsentGeneration {
-		t.Fatalf("state = %+v, want only the blocked mark", st.Teams)
+	if st.Generation != before.Generation {
+		t.Fatalf("state = %+v, want nothing written", st.Teams)
 	}
 	v, _ := routing.NewRouter(st).Recheck(routing.Destination{EnrollmentID: "e-def", Location: routing.Location{Kind: routing.OutsideGit}}, time.Now())
 	if v != routing.Wait {
@@ -320,21 +319,5 @@ func TestOneRepairOfTheSameDefaultClearsAWorkspaceLossOnceAccessIsBack(t *testin
 	st, _, _ := routing.Load(cfg.StateDir, "default")
 	if def, ok := st.Default(); !ok || def.EnrollmentID != "e-def" || def.Refusals != 0 {
 		t.Fatalf("Default() = %+v, %v after one repair; want e-def back without waiting for the 24h refresh", def, ok)
-	}
-}
-
-func TestAMarkedRefusedTeamKeepsTheDailyRefreshSchedule(t *testing.T) {
-	t.Parallel()
-	now := time.Now().UTC()
-	refused := activeTeam("e-def", "team-default", personalOrgID, true, now)
-	refused.Refusals, refused.LastError, refused.RefusedAt, refused.Contradicted = 2, routing.OrgAccessLost, now.Add(-time.Hour), "team-other"
-	cfg, _, _ := repairRig(t, refused)
-	d := Deps{LoadConfig: func() (*config.Config, error) { return cfg, nil }}
-	ref := d.TeamRefresher(nil)
-	if got := ref.Every("e-def"); got != RefusedRecheck {
-		t.Fatalf("Every(refused and marked) = %v, want %v", got, RefusedRecheck)
-	}
-	if !ref.Fetched("e-def").Equal(refused.RefusedAt) {
-		t.Fatalf("Fetched(refused and marked) = %v, want %v", ref.Fetched("e-def"), refused.RefusedAt)
 	}
 }

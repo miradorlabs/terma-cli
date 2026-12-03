@@ -42,6 +42,7 @@ type stubRouter struct {
 
 func (r *stubRouter) Active() bool            { r.mu.Lock(); defer r.mu.Unlock(); return r.active }
 func (r *stubRouter) UnknownToPersonal() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.unknownPers }
+func (r *stubRouter) PendingDefault() string  { return "" }
 func (r *stubRouter) Route(rec Record) Routed {
 	r.mu.Lock()
 	r.routeCalls++

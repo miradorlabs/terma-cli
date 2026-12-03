@@ -67,10 +67,10 @@ func (app *App) discoverSetup(ctx context.Context, cmd *cobra.Command, cfg *conf
 	var obs []defaultObservation
 	for _, p := range listed.teams {
 		if p.err == nil {
-			obs = append(obs, defaultObservation{teamID: p.ID, listed: &p.IsDefault, policy: p.policy})
+			obs = append(obs, defaultObservation{teamID: p.ID, listed: p.IsDefault, policy: p.policy})
 		}
 	}
-	if err := app.observeDefaults(cfg.ProfileName, cfg.Account, obs); err != nil {
+	if err := listConflicts(obs); err != nil {
 		return nil, err
 	}
 	disc.teams, disc.warnings = discoveredTeams(listed, &disc.names, cfg.AuthURL, org.ID)

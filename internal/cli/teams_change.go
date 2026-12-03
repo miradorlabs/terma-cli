@@ -106,9 +106,9 @@ func (app *App) applyTeamsWithView(cmd *cobra.Command, cfg *config.Config, st ro
 	ch.personalOrg = v.organizationID
 	obs := make([]defaultObservation, 0, len(ch.ticks))
 	for _, tk := range ch.ticks {
-		obs = append(obs, defaultObservation{teamID: tk.team.TeamID, listed: &tk.listed, policy: tk.team.Policy})
+		obs = append(obs, defaultObservation{teamID: tk.team.TeamID, listed: tk.listed, policy: tk.team.Policy})
 	}
-	if err := app.observeDefaults(cfg.ProfileName, st.Account, obs); err != nil {
+	if err := listConflicts(obs); err != nil {
 		return teamsView{}, err
 	}
 	next, err := routing.UpdateSelection(app.stateDir, cfg.ProfileName, st.ExpectConsent(), func(s *routing.State) error {

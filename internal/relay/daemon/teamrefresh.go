@@ -39,6 +39,12 @@ func BindTeams(d Deps, cfg *config.Config, opts *relay.Options) (worker func(con
 
 func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresher {
 	var ref *PolicyRefresher
+	clock := func() time.Time {
+		if ref != nil && ref.Now != nil {
+			return ref.Now()
+		}
+		return time.Now()
+	}
 	var ownerMu sync.Mutex
 	owners := map[string]string{}
 	find := func(enrollment string) (committedProfile, routing.Team, bool) {
@@ -82,13 +88,13 @@ func (d Deps) TeamRefresher(onChange func(enrollments ...string)) *PolicyRefresh
 			if !ok {
 				return time.Time{}
 			}
-			if t.Refusals >= 2 {
+			if t.StateAt(clock()) == routing.Refused {
 				return t.RefusedAt
 			}
 			return t.Policy.FetchedAt
 		},
 		Every: func(enrollment string) time.Duration {
-			if _, t, ok := find(enrollment); ok && t.Refusals >= 2 {
+			if _, t, ok := find(enrollment); ok && t.StateAt(clock()) == routing.Refused {
 				return RefusedRecheck
 			}
 			return PolicyRefreshInterval
@@ -209,7 +215,7 @@ func (d Deps) refreshTeam(ctx context.Context, cp committedProfile, t routing.Te
 	r, fetchErr := d.RefreshTeam(ctx, cfg, st.Account, t)
 	var applied bool
 	var changed []string
-	var contradiction error
+	var ignored error
 	committed, err := routing.Update(cfg.StateDir, cfg.ProfileName, routing.Expect{Account: st.Account}, func(s *routing.State) error {
 		changed = nil
 		if r.Failure == routing.OrgAccessLost && t.OrganizationID != "" && t.AuthURL != "" {
@@ -226,12 +232,11 @@ func (d Deps) refreshTeam(ctx context.Context, cp committedProfile, t routing.Te
 			}
 			return nil
 		}
+		if ignored = nil; r.Policy != nil {
+			ignored = s.DefaultConflict(t.TeamID, r.Policy.Default, r.Policy.DefaultKnown)
+		}
 		var uerr error
 		applied, uerr = s.ApplyRefresh(r)
-		if contradiction = nil; errors.Is(uerr, routing.ErrDefaultContradiction) {
-			contradiction, changed = uerr, []string{}
-			return nil
-		}
 		if uerr != nil {
 			return uerr
 		}
@@ -240,10 +245,10 @@ func (d Deps) refreshTeam(ctx context.Context, cp committedProfile, t routing.Te
 		}
 		return nil
 	})
-	if contradiction != nil && d.Logf != nil {
-		d.Logf("profile %s: %v", cfg.ProfileName, contradiction)
+	if ignored != nil && err == nil && applied && d.Logf != nil {
+		d.Logf("profile %s: the default flag of this refresh was ignored: %v", cfg.ProfileName, ignored)
 	}
-	if err == nil && applied && contradiction == nil {
+	if err == nil && applied {
 		if r.Policy != nil {
 			if tm, has := committed.Team(enrollment); has {
 				_ = routing.StoreTeamPolicy(cfg.StateDir, tm)
@@ -253,8 +258,5 @@ func (d Deps) refreshTeam(ctx context.Context, cp committedProfile, t routing.Te
 			onChange(changed...)
 		}
 	}
-	if err == nil && contradiction != nil && onChange != nil {
-		onChange()
-	}
-	return errors.Join(fetchErr, err, contradiction)
+	return errors.Join(fetchErr, err)
 }

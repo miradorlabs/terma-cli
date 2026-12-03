@@ -16,6 +16,8 @@ const (
 	SkipSendFailed        = "send_failed"
 	SkipDeselected        = "deselected"
 	SkipPolicyChanged     = "policy_changed"
+	SkipNoCwd             = "no_cwd"
+	SkipMissingCwd        = "missing_cwd"
 	SkipOriginMismatch    = "origin_mismatch"
 	SkipConflictingPlace  = "conflicting_workspace"
 	SkipMissingFile       = "missing_file"

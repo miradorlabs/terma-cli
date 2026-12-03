@@ -54,6 +54,9 @@ func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyT
 
 func (r *cwdResolver) resolve(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (RouteTarget, bool, string) {
 	cwd = strings.TrimSpace(cwd)
+	if cwd == "" {
+		return RouteTarget{}, false, SkipNoCwd
+	}
 	cacheKey := cwd + "\x00" + fallbackRepoURL + "\x00" + fallbackBranch
 	if hit, ok := r.cache[cacheKey]; ok {
 		return hit.target, hit.ok, hit.skipReason
@@ -115,19 +118,18 @@ func (r *cwdResolver) resolveUncached(ctx context.Context, cwd, fallbackRepoURL,
 }
 
 func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBranch string) (routing.Location, relay.CheckoutInfo, string) {
+	abs := filepath.Clean(cwd)
+	if !filepath.IsAbs(abs) {
+		return routing.Location{}, relay.CheckoutInfo{}, SkipMissingCwd
+	}
 	recordedOrigin := ""
 	if fallbackRepoURL != "" {
 		if id := gitx.RepositoryID(fallbackRepoURL); routing.Owner(id) != "" {
 			recordedOrigin = id
 		}
 	}
-	abs, present := "", false
-	if cwd != "" && filepath.IsAbs(filepath.Clean(cwd)) {
-		abs = filepath.Clean(cwd)
-		info, statErr := os.Stat(abs)
-		present = statErr == nil && info.IsDir()
-	}
-	if !present {
+	info, statErr := os.Stat(abs)
+	if statErr != nil || !info.IsDir() {
 		if recordedOrigin != "" {
 			return routing.Location{Kind: routing.Repository, Repository: recordedOrigin}, relay.CheckoutInfo{
 				Remote: gitx.NormalizeRemote(fallbackRepoURL),

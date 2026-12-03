@@ -14,6 +14,7 @@ import (
 type Router interface {
 	Active() bool
 	UnknownToPersonal() bool
+	PendingDefault() string
 	Route(rec Record) Routed
 	Recheck(enrollment, account string) Rechecker
 	Resolve(enrollment, tool, account string) (Policy, error)
@@ -36,6 +37,7 @@ type (
 		Placement               claim.Claim
 		At, EndAt               time.Time
 		Placed, Narrow, Claimed bool
+		AwaitDefault            string
 	}
 	Routed struct {
 		Outcome Outcome
@@ -105,6 +107,13 @@ func nonZeroTime(a, b time.Time) time.Time {
 	return b
 }
 func (r *Relay) teams() bool { return r.opts.Router != nil && r.opts.Router.Active() }
+func (r *Relay) pendingDefault() string {
+	if !r.teams() {
+		return ""
+	}
+	return r.opts.Router.PendingDefault()
+}
+
 func (r *Relay) takesUnplaced() bool {
 	if r.teams() {
 		return r.opts.Router.UnknownToPersonal()
@@ -154,12 +163,13 @@ func (r *Relay) decideTeams(key string, p *part) verdict {
 	}
 	session, held := r.sessionOfIn(p.idx, key, p.pid)
 	rec := Record{
-		Session: session,
-		Account: p.account,
-		At:      p.startAt,
-		EndAt:   p.endAt,
-		Narrow:  p.narrow,
-		Claimed: p.claimed,
+		Session:      session,
+		Account:      p.account,
+		At:           p.startAt,
+		EndAt:        p.endAt,
+		Narrow:       p.narrow,
+		Claimed:      p.claimed,
+		AwaitDefault: p.awaitDefault,
 	}
 	var how attribution
 	if rec.Session != "" {

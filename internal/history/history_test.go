@@ -161,7 +161,7 @@ func TestDryRunListsTeamsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 	}
 }
 
-func TestCrossRepoRoutingIsolatesTwoTeamsAndSendsMissingOrDeletedCwdToTheDefault(t *testing.T) {
+func TestCrossRepoRoutingIsolatesTwoTeamsSkipsNoCwdAndSendsADeletedCwdToTheDefault(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
@@ -231,14 +231,14 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSendsMissingOrDeletedCwdToTheDefault
 	if sum.SentSessions != 3 {
 		t.Fatalf("sent sessions = %d, want 3 (one per destination project, the default among them)", sum.SentSessions)
 	}
-	if len(sum.SkippedSegments) != 0 {
-		t.Errorf("skipped segments = %v, want none", sum.SkippedSegments)
+	if sum.SkippedSegments[SkipNoCwd] != 2 || len(sum.SkippedSegments) != 1 {
+		t.Errorf("skipped segments = %v, want the two with no working directory skipped as on main", sum.SkippedSegments)
 	}
 	teamABody := strings.Join(received["team-a"], "\n")
 	teamBBody := strings.Join(received["team-b"], "\n")
 	personalBody := strings.Join(received["team-personal"], "\n")
-	if !strings.Contains(teamABody, "DISTINGUISHABLE_RECORDED_ORG_A_WORK") || strings.Contains(personalBody, "DISTINGUISHABLE_RECORDED_ORG_A_WORK") {
-		t.Errorf("a segment with no working directory but a recorded repository must go to the project that lists it")
+	if strings.Contains(teamABody+personalBody, "DISTINGUISHABLE_RECORDED_ORG_A_WORK") {
+		t.Errorf("a segment with no working directory was uploaded")
 	}
 	if !strings.Contains(teamABody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(teamABody, "DISTINGUISHABLE_ORG_B_WORK") || strings.Contains(teamABody, "NO_CWD") {
 		t.Errorf("team-a payload contamination or missing content")
@@ -246,9 +246,9 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSendsMissingOrDeletedCwdToTheDefault
 	if !strings.Contains(teamBBody, "DISTINGUISHABLE_ORG_B_WORK") || strings.Contains(teamBBody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(teamBBody, "NO_CWD") {
 		t.Errorf("team-b payload contamination or missing content")
 	}
-	if !strings.Contains(personalBody, "DISTINGUISHABLE_NO_CWD_WORK") || !strings.Contains(personalBody, "DISTINGUISHABLE_DELETED_DIR_WORK") ||
+	if strings.Contains(personalBody, "DISTINGUISHABLE_NO_CWD_WORK") || !strings.Contains(personalBody, "DISTINGUISHABLE_DELETED_DIR_WORK") ||
 		strings.Contains(personalBody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(personalBody, "DISTINGUISHABLE_ORG_B_WORK") {
-		t.Errorf("the default project should get exactly the segments with no or a deleted working directory:\n%s", personalBody)
+		t.Errorf("the default project should get exactly the segment with a deleted working directory:\n%s", personalBody)
 	}
 }
 
