@@ -40,11 +40,8 @@ selected project's collection and content policy.`,
 
 func (app *App) newHistoryUploadCommand() *cobra.Command {
 	var (
-		sinceSpec        string
-		activeWindowSpec string
-		dryRun           bool
-		retryFailed      bool
-		jsonStream       bool
+		args       historyUploadArgs
+		jsonStream bool
 	)
 	cmd := &cobra.Command{
 		Use:   "upload",
@@ -65,7 +62,11 @@ session_done, session_failed, session_skipped, team_blocked, summary (the
 summary -o json prints), and error. The last line is always summary or error;
 if error is present it is last, and fatal errors before work begins emit no
 summary. Error codes and exit codes: upload_running 4, not_set_up 5,
-signed_out 6, and failed 1.`,
+signed_out 6, account_mismatch 7, and failed 1.
+
+--expect-user <user_id> stops before any network call, with account_mismatch
+(exit 7), when terma is signed in as anyone else. The start line carries the
+signed-in account as {"user_id", "env"}.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.NoArgs(cmd, args); err != nil {
 				return historyUsageError(cmd, jsonStream, err)
@@ -74,34 +75,40 @@ signed_out 6, and failed 1.`,
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !jsonStream {
-				return app.runHistoryUpload(cmd, cmd.Context(), sinceSpec, activeWindowSpec, dryRun, retryFailed, nil)
+				return app.runHistoryUpload(cmd, cmd.Context(), args, nil)
 			}
-			return app.runHistoryUploadStream(cmd, sinceSpec, activeWindowSpec, dryRun, retryFailed)
+			return app.runHistoryUploadStream(cmd, args)
 		},
 	}
-	cmd.Flags().StringVar(&sinceSpec, "since", defaultHistorySince, "include sessions modified within this window (e.g. 90d, 48h, or 2026-08-01)")
-	cmd.Flags().StringVar(&activeWindowSpec, "active-window", defaultHistoryActiveWindow, "skip sessions modified within this window as still in progress (whole units without decimals, e.g. 1h, 90m, 2d, or 0 for none)")
+	cmd.Flags().StringVar(&args.since, "since", defaultHistorySince, "include sessions modified within this window (e.g. 90d, 48h, or 2026-08-01)")
+	cmd.Flags().StringVar(&args.activeWindow, "active-window", defaultHistoryActiveWindow, "skip sessions modified within this window as still in progress (whole units without decimals, e.g. 1h, 90m, 2d, or 0 for none)")
 	cmd.Flags().BoolVar(&jsonStream, "json-stream", false, "print progress as JSON lines on stdout, ending with the summary or an error")
 	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		return historyUsageError(cmd, jsonStream, err)
 	})
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "list what would be uploaded, to which project, and its estimated size without sending or writing state")
-	cmd.Flags().BoolVar(&retryFailed, "retry-failed", false, "try again the sessions a project rejected in an earlier run")
+	cmd.Flags().BoolVar(&args.dryRun, "dry-run", false, "list what would be uploaded, to which project, and its estimated size without sending or writing state")
+	cmd.Flags().BoolVar(&args.retryFailed, "retry-failed", false, "try again the sessions a project rejected in an earlier run")
+	cmd.Flags().StringVar(&args.expectUser, "expect-user", "", "stop before sending anything unless terma is signed in as this user id")
 	return cmd
 }
 
-func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool, stream *historyStream) error {
+func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, args historyUploadArgs, stream *historyStream) error {
+	dryRun, retryFailed := args.dryRun, args.retryFailed
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"} {
 		if os.Getenv(name) != "" {
 			return fmt.Errorf("%s is set, so every folder would read as that repository; unset it and run `terma history upload` again", name)
 		}
 	}
 	now := time.Now()
-	since, err := parseHistorySince(sinceSpec, now)
+	since, err := parseHistorySince(args.since, now)
 	if err != nil {
 		return err
 	}
-	activeWindow, err := parseHistoryActiveWindow(activeWindowSpec)
+	activeWindow, err := parseHistoryActiveWindow(args.activeWindow)
+	if err != nil {
+		return err
+	}
+	expectUser, err := expectedUserFlag(cmd, args.expectUser)
 	if err != nil {
 		return err
 	}
@@ -130,6 +137,9 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 	}
 	lane := app.profileLane(cfg)
 	serverKey := cfg.ServerKeySignIn || lane == sendas.NoPersonLane
+	if err := checkExpectedUser(lane, cfg.AuthURL, cfg.Environment, expectUser); err != nil {
+		return err
+	}
 	st, found, loadErr := routing.Load(app.stateDir, cfg.ProfileName)
 	if stateReason, detail := routingStateProblem(st, found, loadErr, lane); stateReason != "" {
 		err := fmt.Errorf("%s — run `%s`", detail, routeSetupFix(serverKey))
@@ -189,9 +199,10 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 
 	var progress func(history.ProgressEvent)
 	if stream != nil {
+		account := streamAccount(cfg, lane)
 		progress = func(ev history.ProgressEvent) {
 			if ev.Kind == history.ProgressStart {
-				stream.start(dryRun, since, activeWindow, app.agents)
+				stream.start(dryRun, since, activeWindow, account, app.agents)
 				return
 			}
 			stream.progress(ev)
