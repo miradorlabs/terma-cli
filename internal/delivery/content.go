@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -12,19 +13,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// hookContent is where each hook event kind carries a tool's input: the one list delivery
-// withholds by. Hooks spool events whole and know no policy; the team's policy when an
-// event leaves decides what of it does, as the relay decides for exports. A reply or a
-// thread's name is what was said through and through, so Allowed sends it or not, whole.
 var hookContent = map[string][]string{
 	semconv.TermaToolCallEvent:          {semconv.GenAIToolCallArgumentsKey},
 	semconv.TermaApprovalRequestedEvent: {semconv.TermaApprovalReasonKey},
 }
 
-// contentFree are the event kinds that carry no content, or (a reply, a thread's name) that
-// Allowed sends or withholds whole; terma.repository.root, which some of them name, Outgoing
-// withholds with tool content. A kind in neither list is withheld whenever the
-// policy withholds any content, so a new kind leaks nothing until it is classified.
 var contentFree = map[string]bool{
 	semconv.TermaSessionStartEvent: true, semconv.TermaSessionEndEvent: true,
 	semconv.TermaCompactionEvent: true, semconv.TermaFilesTouchedEvent: true,
@@ -33,42 +26,78 @@ var contentFree = map[string]bool{
 	semconv.TermaSessionCaptureEvent: true, semconv.TermaSubagentStartEvent: true, semconv.TermaSubagentEndEvent: true,
 	semconv.TermaSubagentCallEvent: true, semconv.TermaSessionObservationEvent: true,
 	semconv.TermaAssistantMessageEvent: true, semconv.TermaSessionTitleEvent: true,
-	semconv.TermaModelCallResponseEvent: true,
+	semconv.TermaModelCallResponseEvent: true, semconv.TermaModelCallEvent: true,
+	semconv.TermaToolResultEvent: true,
 }
 
-// Outgoing is e as it may leave for projectID under org, the team's policy now, without
-// the content that policy withholds (config.Policy.Content, the relay's rule); false when
-// none of it may leave. A policy withholding either kind of content withholds user.email
-// too, as the relay does; an agent that keys a seat on it sends terma.account.seat.id beside it.
+var promptContent = map[string][]string{
+	semconv.TermaUserMessageEvent: {semconv.TermaMessageTextKey, semconv.TermaMessageTruncatedKey},
+}
+
 func (r Router) Outgoing(org config.Policy, projectID string, e spool.Event) (spool.Event, bool) {
-	if !r.Allowed(org, projectID, e) {
+	org = routing.EffectivePolicy(r.StateDir, org, projectID)
+	if !org.Admits(e.Repository) {
 		return spool.Event{}, false
 	}
-	prompts, toolContent := routing.EffectivePolicy(r.StateDir, org, projectID).Content()
-	if prompts && toolContent {
-		return e, true
+	return r.admit(org, e)
+}
+
+type EventContentRule struct {
+	Keep      bool
+	StripKeys []string
+}
+
+func ClassifyEventContent(eventName string, prompts, toolContent bool, consented func() bool) EventContentRule {
+	var rule EventContentRule
+	switch {
+	case promptContent[eventName] != nil:
+		rule.Keep = true
+		if !prompts || !consented() {
+			rule.StripKeys = append(rule.StripKeys, promptContent[eventName]...)
+		}
+	case hookContent[eventName] != nil:
+		rule.Keep = true
+		if !toolContent || !consented() {
+			rule.StripKeys = append(rule.StripKeys, hookContent[eventName]...)
+		}
+	case eventName == semconv.TermaAssistantMessageEvent, eventName == semconv.TermaSessionTitleEvent:
+		rule.Keep = prompts && consented()
+	case eventName == semconv.TermaToolResultEvent:
+		rule.Keep = toolContent && consented()
+	case contentFree[eventName]:
+		rule.Keep = true
+	default:
+		rule.Keep = prompts && toolContent
 	}
-	toolKeys, ok := hookContent[e.Name]
-	if !ok && !contentFree[e.Name] {
-		return spool.Event{}, false
+	if !rule.Keep || prompts && toolContent {
+		return rule
 	}
-	e.Attrs = maps.Clone(e.Attrs)
-	delete(e.Attrs, semconv.UserEmailKey)
+	rule.StripKeys = append(rule.StripKeys, semconv.UserEmailKey)
 	if !toolContent {
-		for _, k := range toolKeys {
+		rule.StripKeys = append(rule.StripKeys, semconv.TermaRepositoryRootKey)
+	}
+	return rule
+}
+
+func (r Router) admit(pol config.Policy, e spool.Event) (spool.Event, bool) {
+	if pol.CollectsNothing || e.Global && !pol.Global() {
+		return spool.Event{}, false
+	}
+	prompts, toolContent := pol.Content()
+	consented := sync.OnceValue(func() bool { return r.consented(e, pol.Global()) })
+	rule := ClassifyEventContent(e.Name, prompts, toolContent, consented)
+	if !rule.Keep {
+		return spool.Event{}, false
+	}
+	if len(rule.StripKeys) > 0 {
+		e.Attrs = maps.Clone(e.Attrs)
+		for _, k := range rule.StripKeys {
 			delete(e.Attrs, k)
 		}
-		// A local path, on whichever event names its checkout: withheld as the relay withholds it.
-		delete(e.Attrs, semconv.TermaRepositoryRootKey)
 	}
 	return e, true
 }
 
-// wire is a batch as it is sent: the project leaves as the resource's mirador.project.id,
-// so the routing key each event is queued under stays behind. Each event names the
-// repository it was admitted under as vcs.repository.url.full, unless it names its own (a
-// touch, commit or push), so the server keys every record as the policy admitted it, those
-// queued before terma stamped it too.
 func wire(batch []spool.Event) []spool.Event {
 	out := make([]spool.Event, len(batch))
 	for i, e := range batch {
@@ -87,9 +116,6 @@ func wire(batch []spool.Event) []spool.Event {
 	return out
 }
 
-// repositoryURL is the https URL of the repository admitted as r, `host/path`, that the
-// server keys back to r exactly: it drops one `.git`, as gitx.NormalizeRemote did before
-// RepositoryID dropped another, so a key still ending in `.git` gets one back. "" outside git.
 func repositoryURL(r config.Repository) string {
 	host, path, ok := strings.Cut(r.Origin, "/")
 	if !ok || host == "" || path == "" {
@@ -98,7 +124,7 @@ func repositoryURL(r config.Repository) string {
 	if strings.HasSuffix(path, ".git") {
 		path += ".git"
 	}
-	if strings.Contains(host, ":") { // an IPv6 literal; the key has no port
+	if strings.Contains(host, ":") {
 		host = "[" + host + "]"
 	}
 	return (&url.URL{Scheme: "https", Host: host, Path: "/" + path}).String()

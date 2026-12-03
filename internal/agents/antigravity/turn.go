@@ -1,52 +1,64 @@
 package antigravity
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/session"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
-
-// agy names no turn: `invocationNum` restarts each turn, `initialNumSteps` moves each
-// invocation, and Stop's `executionNum` is per process. `initialNumSteps` at invocation 0
-// only grows, so it names the turn; PreInvocation records it and the turn's later hooks
-// read it back.
 
 type antigravityTurn struct {
 	TurnID string    `json:"turn_id"`
 	At     time.Time `json:"at"`
+	Where  string    `json:"where"`
 }
 
-func antigravityTurnPath(dir, sessionID, root string) string {
-	return filepath.Join(dir, antigravityTurnDir, hookrun.EvidenceID(sessionID+"\x00"+root)+".json")
+func antigravityTurnPath(dir, sessionID string) string {
+	return filepath.Join(dir, antigravityTurnDir, hookrun.EvidenceID(sessionID)+".json")
 }
 
-// beginAntigravityTurn records the turn that starts at invocation 0 and returns its id;
-// without `initialNumSteps` it removes the previous turn's record rather than reuse it.
+func antigravityWhere(e hookrun.Env, r *hookrun.Repo) string {
+	l := spool.LaneOf(e.Account, e.ServerKey)
+	if e.Spool != nil {
+		l = e.Spool.Lane()
+	}
+	lane := "@" + l.Account
+	if l.NoPerson {
+		lane = "no_person"
+	}
+	return hookrun.EvidenceID(r.Root + "\x00" + r.Repository.Origin + "\x00" + r.ProjectID + "\x00" + lane)
+}
+
 func beginAntigravityTurn(e hookrun.Env, r *hookrun.Repo, in *antigravityHookInput) string {
-	path := antigravityTurnPath(e.StateDir, in.id(), r.Root)
+	path := antigravityTurnPath(e.StateDir, in.id())
 	steps, _, ok := hookrun.JSONNumber(in.InitialNumSteps, true)
-	if !ok {
+	if r == nil || !ok {
 		_ = os.Remove(path)
 		return ""
 	}
-	turn := antigravityTurn{TurnID: "turn-" + strconv.FormatUint(uint64(steps), 10), At: e.Time()}
+	turn := antigravityTurn{TurnID: "turn-" + strconv.FormatUint(uint64(steps), 10), At: e.Time(), Where: antigravityWhere(e, r)}
 	b, err := json.Marshal(turn)
 	if err != nil {
+		_ = os.Remove(path)
 		return ""
 	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		e.Logf("antigravity turn: %v", err)
+		_ = os.Remove(path)
 		return ""
 	}
 	_, statErr := os.Stat(path)
 	if err := hookrun.WriteState(path, b); err != nil {
 		e.Logf("antigravity turn: %v", err)
+		_ = os.Remove(path)
 		return ""
 	}
 	if os.IsNotExist(statErr) {
@@ -55,15 +67,59 @@ func beginAntigravityTurn(e hookrun.Env, r *hookrun.Repo, in *antigravityHookInp
 	return turn.TurnID
 }
 
-// antigravityTurnID is the turn the conversation is in, or "" when terma did not see it begin.
+func endAntigravityTurn(e hookrun.Env, sessionID string) {
+	if err := os.Remove(antigravityTurnPath(e.StateDir, sessionID)); err != nil && !os.IsNotExist(err) {
+		e.Logf("antigravity turn: %v", err)
+	}
+}
+
+func endAntigravityTurnInEnvironment(e hookrun.Env) {
+	if id := os.Getenv(antigravityConversationEnv); session.ValidID(id) {
+		endAntigravityTurn(e, id)
+	}
+}
+
+func antigravityTurnBegun(e hookrun.Env, sessionID string) []byte {
+	b, _ := os.ReadFile(antigravityTurnPath(e.StateDir, sessionID))
+	return b
+}
+
+func endAntigravityTurnBegun(e hookrun.Env, sessionID string, begun []byte) {
+	if begun != nil && bytes.Equal(antigravityTurnBegun(e, sessionID), begun) {
+		endAntigravityTurn(e, sessionID)
+	}
+}
+
+func endAntigravityTurnUnlessBegunAt(e hookrun.Env, sessionID string, steps int64) {
+	b := antigravityTurnBegun(e, sessionID)
+	if b == nil {
+		return
+	}
+	var turn antigravityTurn
+	if json.Unmarshal(b, &turn) != nil || antigravityTurnNumber(turn.TurnID) != steps {
+		endAntigravityTurn(e, sessionID)
+	}
+}
+
 func antigravityTurnID(e hookrun.Env, r *hookrun.Repo, sessionID string) string {
-	b, err := os.ReadFile(antigravityTurnPath(e.StateDir, sessionID, r.Root))
+	if r == nil {
+		return ""
+	}
+	b, err := os.ReadFile(antigravityTurnPath(e.StateDir, sessionID))
 	if err != nil || len(b) > 4<<10 {
 		return ""
 	}
 	var turn antigravityTurn
-	if json.Unmarshal(b, &turn) != nil || !hookrun.ShortLabel(turn.TurnID) {
+	if json.Unmarshal(b, &turn) != nil || !hookrun.ShortLabel(turn.TurnID) || turn.Where != antigravityWhere(e, r) {
 		return ""
 	}
 	return turn.TurnID
+}
+
+func antigravityTurnNumber(turn string) int64 {
+	n, err := strconv.ParseInt(strings.TrimPrefix(turn, "turn-"), 10, 64)
+	if err != nil || !strings.HasPrefix(turn, "turn-") {
+		return -1
+	}
+	return n
 }

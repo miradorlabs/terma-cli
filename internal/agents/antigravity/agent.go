@@ -1,4 +1,3 @@
-// Package antigravity integrates Antigravity CLI (agy).
 package antigravity
 
 import (
@@ -9,15 +8,24 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
-// Agent is Google's Antigravity CLI (`agy`), with hooks in .agents/hooks.json, wired by
-// default where the repository already carries one of agy's customization directories.
-type Agent struct{}
+type Agent struct{ ConfigDir string }
 
 func (Agent) Name() string        { return "antigravity" }
 func (Agent) DisplayName() string { return "Antigravity" }
-func (Agent) Installed(ctx context.Context) bool {
-	return detect(ctx).Found
+
+func (a Agent) Surfaces() []agents.Surface {
+	return []agents.Surface{{Name: a.Name(), DisplayName: a.DisplayName() + " " + minimumVersion + "+ (beta)", Installed: a.Installed}}
 }
+
+func (Agent) Installed(ctx context.Context) bool {
+	if _, old := tooOld(ctx); !old && detect(ctx).Found {
+		return true
+	}
+	clients, _ := clientHomes()
+	return len(clients) > 0
+}
+
+func (Agent) DetectedVersion(ctx context.Context) string { return detect(ctx).Version }
 
 func (Agent) Events() map[string]agents.Handler {
 	return map[string]agents.Handler{
@@ -30,35 +38,59 @@ func (Agent) Events() map[string]agents.Handler {
 
 func (Agent) FlushAfter() []string { return []string{"antigravity-stop"} }
 
-// PayloadSession reads agy's protojson payload; the workspace comes from it, since the
-// hook runs in <repo>/.agents.
-func (Agent) PayloadSession(payload []byte) (hookrun.PayloadSession, bool) {
-	var in struct {
-		ConversationID string   `json:"conversationId"`
-		WorkspacePaths []string `json:"workspacePaths"`
+func (a Agent) WhenHooksOff() map[string]agents.Handler {
+	off := map[string]agents.Handler{}
+	for event := range a.Events() {
+		off[event] = func(_ context.Context, env hookrun.Env) error {
+			antigravityAck(env)
+			endAntigravityTurnInEnvironment(env)
+			return nil
+		}
 	}
-	if json.Unmarshal(payload, &in) != nil || in.ConversationID == "" {
+	return off
+}
+
+func (Agent) Renders() map[string]agents.RenderHandler {
+	return map[string]agents.RenderHandler{antigravityStatusLineEvent: func(ctx context.Context, env hookrun.Env) int {
+		renderer, err := statusLineRenderer(env.ConfigDir)
+		if err != nil {
+			env.Logf("status line record: %v", err)
+		}
+		return antigravityStatusLine(ctx, env, renderer, "")
+	}}
+}
+
+func (Agent) PayloadSession(payload []byte) (hookrun.PayloadSession, bool) {
+	var in antigravityHookInput
+	if json.Unmarshal(payload, &in) != nil || in.id() == "" {
 		return hookrun.PayloadSession{}, false
 	}
-	s := hookrun.PayloadSession{ID: in.ConversationID}
-	if len(in.WorkspacePaths) > 0 {
-		s.Cwd = in.WorkspacePaths[0]
-	}
-	return s, true
+	return hookrun.PayloadSession{ID: in.id(), Cwd: in.cwd("")}, true
 }
 
-// Coverage is how completely terma supports the agent.
 func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
-	return agents.CapabilitySupport{Level: agents.SupportFull},
-		agents.CapabilitySupport{Level: agents.SupportPartial, Note: "hooks only: model, turns, every tool step and termination; no token counts, plan, quota, cost or tool durations — agy has no OTLP export; backend mapping of tool calls pending"}
+	return agents.CapabilitySupport{Level: agents.SupportPartial, Note: "files its file tools write; a file a shell command writes is not recorded"},
+		agents.CapabilitySupport{Level: agents.SupportPartial, Note: "hooks and its transcript, no OTLP export: each model call's tokens (thinking not counted apart), every turn and tool step; under the project's content policy, each prompt, reply, tool call's arguments and tool's result, cut at 16 KiB, and the session's title; no thinking; plan, quota and account from the status line, interactive agy sessions only, so none from T3 Code threads; the version of the running agy or of T3 Code's own copy, none when terma cannot tell or on Windows; no cost or tool durations"}
 }
+
+func (Agent) ContentConsented(c hookrun.Consent) bool { return contentConsented(c) }
 
 var (
-	_ agents.Covered       = Agent{}
-	_ agents.StateKeeper   = Agent{}
-	_ agents.Agent         = Agent{}
-	_ agents.PayloadReader = Agent{}
+	_ agents.Covered          = Agent{}
+	_ agents.StateKeeper      = Agent{}
+	_ agents.Agent            = Agent{}
+	_ agents.PayloadReader    = Agent{}
+	_ agents.UserHooks        = Agent{}
+	_ agents.UserHooksFiles   = Agent{}
+	_ agents.Surfaced         = Agent{}
+	_ agents.OffSwitched      = Agent{}
+	_ agents.VersionReporter  = Agent{}
+	_ agents.MachineRefresher = Agent{}
+	_ agents.StatusLiner      = Agent{}
+	_ agents.Renderer         = Agent{}
+	_ agents.ContentConsent   = Agent{}
 )
 
-// StateDirs are the directories its hooks keep state in.
-func (Agent) StateDirs() []string { return []string{antigravityObservationDir, antigravityTurnDir} }
+func (Agent) StateDirs() []string {
+	return []string{antigravityObservationDir, antigravityTurnDir, antigravityCallDir, antigravityStatusLineDir, antigravityVersionDir, antigravityTitleDir}
+}

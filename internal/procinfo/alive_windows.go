@@ -4,7 +4,6 @@ package procinfo
 
 import "golang.org/x/sys/windows"
 
-// Access denied means the process exists under another user.
 func processAlive(pid int) bool {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
 	if err != nil {
@@ -15,5 +14,5 @@ func processAlive(pid int) bool {
 	if windows.GetExitCodeProcess(h, &code) != nil {
 		return false
 	}
-	return code == 259 // STILL_ACTIVE
+	return code == 259
 }

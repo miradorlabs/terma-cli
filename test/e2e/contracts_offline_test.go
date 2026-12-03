@@ -38,8 +38,6 @@ func TestContractNumbers(t *testing.T) {
 	}
 }
 
-// Synthetic completed-call evidence: cache-only input is valid, as is a zero
-// quota percentage. These are contracts, not claimed provider observations.
 func claudeContractFixture(t *testing.T) (Event, []LogRecord) {
 	t.Helper()
 	var q Event
@@ -60,10 +58,8 @@ func TestClaudeValueContracts(t *testing.T) {
 	q, reqs := claudeContractFixture(t)
 	checkClaudeRequests(t, reqs)
 	checkClaudeQuota(t, q, reqs)
-	q.Attrs["terma.rate_limit.five_hour.used_percent"] = 107.0 // Live-observed over-limit usage; retain it.
+	q.Attrs["terma.rate_limit.five_hour.used_percent"] = 107.0
 	checkClaudeQuota(t, q, reqs)
-	// OTLP strings and JSON numbers must mean the same thing. An unrelated
-	// first request must not break a join to a later request in this session.
 	for k, v := range q.Attrs {
 		q.Attrs[k] = fmt.Sprint(v)
 	}
@@ -129,7 +125,7 @@ func TestCodexValueContracts(t *testing.T) {
 			_, completed := fixture()
 			completed[0].Attrs[field] = "0"
 			if field == "cached_token_count" {
-				completed[0].Attrs[field] = "11" // Cached input cannot exceed total input.
+				completed[0].Attrs[field] = "11"
 			}
 			var failures contractFailures
 			checkCodexCompleted(&failures, completed)
@@ -144,7 +140,6 @@ func TestQuotaTimestampSurvivesDelivery(t *testing.T) {
 	q, reqs := claudeContractFixture(t)
 	q.Name = "terma.session.quota"
 	r := &Receiver{}
-	// Exercise OTLP decoding without a listener or provider credential.
 	body := fmt.Sprintf(`{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"terma-cli"}}]},"scopeLogs":[{"logRecords":[{"timeUnixNano":"%d","eventName":"terma.session.quota","traceId":"ae2a5e6f8e0168ae5ec2efa2c8772b02","attributes":[
 		{"key":"session.id","value":{"stringValue":"session-a"}},
 		{"key":"terma.files.paths","value":{"arrayValue":{"values":[{"stringValue":"a.go"}]}}}
@@ -156,7 +151,6 @@ func TestQuotaTimestampSurvivesDelivery(t *testing.T) {
 	if response.Code != 200 || len(r.Logs()) != 1 {
 		t.Fatalf("OTLP decode: %d %s", response.Code, response.Body.String())
 	}
-	// OTLP/JSON's hex trace id and a list decode as sent.
 	if l := r.Logs()[0]; l.TraceID != "ae2a5e6f8e0168ae5ec2efa2c8772b02" || l.EventName != q.Name || len(listAttr(l.Attrs["terma.files.paths"])) != 1 {
 		t.Fatalf("decoded record: %+v", l)
 	}
@@ -165,21 +159,18 @@ func TestQuotaTimestampSurvivesDelivery(t *testing.T) {
 		r.logs[0].Attrs[k] = fmt.Sprint(v)
 	}
 	sb := &Sandbox{TermaConfig: t.TempDir(), Receiver: r}
-	// A newer snapshot is still queued while an older one has been delivered.
 	newer := q
 	newer.Time = q.Time.Add(time.Minute)
 	data, _ := json.Marshal(newer)
 	if err := os.MkdirAll(filepath.Join(sb.TermaConfig, "spool"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(sb.TermaConfig, "spool", "events.jsonl"), data, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(sb.TermaConfig, "spool", "events-v2.jsonl"), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	events := sb.Events(q.Name, q.SessionID)
 	if len(events) != 2 || !events[0].Time.Equal(q.Time) || !events[1].Time.Equal(newer.Time) {
 		t.Fatalf("lost observation times or ordering: %+v", events)
 	}
-	// The fixed fixture's reset may be past by test time; delivery delay must
-	// not invalidate a window that was in the future when observed.
 	checkClaudeQuota(t, events[0], reqs)
 }

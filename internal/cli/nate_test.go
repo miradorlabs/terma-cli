@@ -89,7 +89,6 @@ func TestNateRemovesMachineStateAndBinaryButNotTheRepository(t *testing.T) {
 			t.Errorf("%s survived nate: %v", path, err)
 		}
 	}
-	// nate must not touch the repository it ran in.
 	if _, err := os.Stat(filepath.Join(workspace, ".terma", "settings.json")); err != nil {
 		t.Errorf("nate removed a file in the repository: %v", err)
 	}

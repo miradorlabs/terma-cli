@@ -3,6 +3,7 @@ package e2e
 import (
 	"fmt"
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
+	"maps"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -12,8 +13,6 @@ import (
 	"time"
 )
 
-// codexDesktopSandbox is a sandbox with a Desktop-shaped app-server on a relay, and a
-// personal directory beside the admitted repository.
 func codexDesktopSandbox(t *testing.T, b Binary) (*Sandbox, *AppServer, string) {
 	t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
 	sb := New(t, Isolated, WithCodex(b))
@@ -28,19 +27,11 @@ func codexDesktopSandbox(t *testing.T, b Binary) (*Sandbox, *AppServer, string) 
 	return sb, sb.StartAppServer(b, "Codex Desktop", provider.URL), personal
 }
 
-// codexThreadReached reports whether anything of thread reached upstream, and whether
-// all of it came with the project and its key.
 func codexThreadReached(sb *Sandbox, thread string) (any, ok bool) {
 	r := reached(sb.Receiver)[thread]
-	return len(r) > 0, r["project "+sb.ProjectID] && r["key Bearer "+liveKey] && len(r) == 2
+	return len(r) > 0, maps.Equal(r, asPerson(sb.ProjectID))
 }
 
-// Codex Desktop through the relay: one app-server process runs a thread in the bound
-// repository and a personal one side by side, the first turn a while after the thread
-// opened. The repository's thread reaches its
-// project; the personal thread reaches nothing; and the process's metrics, which name
-// no thread, are withheld — the process works for a personal thread too, and a
-// counter cannot be split.
 func TestRelayCodexDesktop(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		Proves(t, "codex-desktop", b.Version, "relay.desktop")
@@ -48,8 +39,6 @@ func TestRelayCodexDesktop(t *testing.T) {
 		sb, app, personal := codexDesktopSandbox(t, b)
 		work := app.ThreadStart(sb.Repo, true)
 		mine := app.ThreadStart(personal, false)
-		// The developer opens the thread and types later: its start is exported at
-		// thread/start, its first hook fires with the first turn, past the hold.
 		time.Sleep(8 * time.Second)
 		app.Turn(work, "Reply. TERMA_REPO_WORK")
 		app.Turn(mine, "Reply. TERMA_PERSONAL_WORK")
@@ -85,20 +74,17 @@ func TestRelayCodexDesktop(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if sum(c, "received.metrics") == sum(c, "dropped.no_session_process.metrics") {
-			// Only the TUI clients' own few; the app-server exported none (0.158, even on a
-			// clean stop), so the metrics check above had nothing of the daemon's to judge.
 			Note(t.Name(), "the app-server exported no metrics")
 		}
-		if sum(c, "dropped.unclaimed")+sum(c, "dropped.not_collected") == 0 {
+		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_team") == 0 {
 			t.Errorf("the personal thread was never received and dropped: %v", c)
 		}
 	})
 }
 
-// metricNewest is the latest data point time of m.
 func metricNewest(m *metricspb.Metric) uint64 {
 	var newest uint64
 	note := func(t uint64) { newest = max(newest, t) }
@@ -114,10 +100,6 @@ func metricNewest(m *metricspb.Metric) uint64 {
 	return newest
 }
 
-// A Desktop thread started in the admitted repository, then — after Desktop (or the
-// daemon) restarted, which unloads every thread — resumed from a personal directory
-// (thread/resume takes a cwd; a thread still loaded keeps its own). What the resumed
-// turn does must reach nothing.
 func TestRelayCodexDesktopResumedElsewhere(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		Proves(t, "codex-desktop", b.Version, "relay.resumed_elsewhere")
@@ -128,7 +110,7 @@ func TestRelayCodexDesktopResumedElsewhere(t *testing.T) {
 		work := app.ThreadStart(sb.Repo, true)
 		app.Turn(work, "Reply. TERMA_REPO_WORK")
 		app.Close()
-		time.Sleep(3 * time.Second) // the first turn's records leave before the resume
+		time.Sleep(3 * time.Second)
 		again := sb.StartAppServer(b, "Codex Desktop", provider.URL)
 		if got := again.ThreadResume(work, personal, false); got != personal {
 			t.Logf("the resumed thread runs in %q, not the personal directory", got)
@@ -152,14 +134,11 @@ func TestRelayCodexDesktopResumedElsewhere(t *testing.T) {
 		Note(t.Name(), fmt.Sprintf("conversation_starts forwarded for the thread: %d", starts))
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 	})
 }
 
-// titleOf finds the title conversation among what reached upstream: its start has
-// Codex's internal policies. It returns the conversation and the thread the relay
-// attributed it to.
 func titleOf(e telemetryEvidence) (title, thread, attribution string) {
 	for _, r := range e.logs {
 		if r.Attrs["event.name"] == "codex.conversation_starts" && r.Attrs["approval_policy"] == "never" && r.Attrs["sandbox_policy"] == "read-only" {
@@ -169,12 +148,6 @@ func titleOf(e telemetryEvidence) (title, thread, attribution string) {
 	return "", "", ""
 }
 
-// The interactive TUI attached to Codex's daemon — what a bare `codex` does since
-// 0.157 when a daemon runs. The daemon, not the TUI, runs the thread, its hooks and
-// its export. A thread in the admitted repository reaches its project, and nothing else
-// does: not its title conversation (unclaimed, and nothing proves it is Codex's own),
-// and not a thread in a personal directory in the same daemon — neither its prompt
-// nor its own title.
 func TestRelayCodexDaemonTUI(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.daemon")
@@ -200,7 +173,6 @@ func TestRelayCodexDaemonTUI(t *testing.T) {
 		}
 		probe.Close()
 		sb.UseCodexConfigFile(provider.URL)
-		// The developer trusts the folders they work in; the personal one has no hooks.
 		cfg := filepath.Join(sb.CodexHome, "config.toml")
 		existing, _ := os.ReadFile(cfg)
 		if err := os.WriteFile(cfg, append(existing, []byte("\n[projects."+tomlQuote(personal)+"]\ntrust_level = \"trusted\"\n")...), 0o600); err != nil {
@@ -232,8 +204,8 @@ func TestRelayCodexDaemonTUI(t *testing.T) {
 
 		personalStart := time.Now()
 		sb.CodexDaemonTUI(b, personal, "Reply. TERMA_PERSONAL_WORK")
-		daemon.Stop()                // its exporters flush on the way out
-		time.Sleep(15 * time.Second) // past the hold
+		daemon.Stop()
+		time.Sleep(15 * time.Second)
 		e = sb.Receiver.evidence()
 		if leaked := leakedFieldsOf(e, "TERMA_PERSONAL_WORK"); len(leaked) > 0 {
 			t.Errorf("the personal daemon thread reached upstream in: %v", leaked)
@@ -243,8 +215,6 @@ func TestRelayCodexDaemonTUI(t *testing.T) {
 				t.Errorf("a record reached upstream without the project: %v", r.Attrs)
 			}
 		}
-		// Once the daemon also works for the personal thread, a counter it exports is
-		// partly personal: none may be attributed to the project by process.
 		late := 0
 		for _, m := range e.metrics {
 			if metricNewest(m.Proto) > uint64(personalStart.Add(2*time.Second).UnixNano()) {
@@ -256,9 +226,9 @@ func TestRelayCodexDaemonTUI(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
-		if sum(c, "dropped.unclaimed")+sum(c, "dropped.not_collected") == 0 {
+		if sum(c, "dropped.unclaimed")+sum(c, "dropped.no_team") == 0 {
 			t.Errorf("the personal thread was never received and dropped: %v", c)
 		}
 	})

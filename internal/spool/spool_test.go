@@ -13,7 +13,7 @@ import (
 
 func TestAppendAndFlush(t *testing.T) {
 	t.Parallel()
-	s, err := Open(t.TempDir())
+	s, err := openBound(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestAppendAndFlush(t *testing.T) {
 
 func TestFlushKeepsEventsOnFailureAndBacksOff(t *testing.T) {
 	t.Parallel()
-	s, _ := Open(t.TempDir())
+	s, _ := openBound(t.TempDir())
 	_ = s.Append(Event{Name: "a"})
 	_ = s.Append(Event{Name: "b"})
 	now := time.Date(2026, 9, 7, 12, 0, 0, 0, time.UTC)
@@ -67,14 +67,12 @@ func TestFlushKeepsEventsOnFailureAndBacksOff(t *testing.T) {
 		t.Fatalf("first backoff should be 30s, got %s", next.Sub(now))
 	}
 
-	// Within the window: skipped without calling the sender.
 	called := false
 	res = s.Flush(context.Background(), SenderFunc(func(context.Context, []Event) ([]Event, error) { called = true; return nil, nil }),
 		FlushOptions{Now: now.Add(10 * time.Second)})
 	if !res.Skipped || called {
 		t.Fatalf("expected a skipped flush inside the backoff window: %+v called=%v", res, called)
 	}
-	// Force ignores the window.
 	res = s.Flush(context.Background(), SenderFunc(func(context.Context, []Event) ([]Event, error) { return nil, nil }),
 		FlushOptions{Now: now.Add(10 * time.Second), Force: true})
 	if res.Err != nil || res.Sent != 2 {
@@ -87,12 +85,12 @@ func TestFlushKeepsEventsOnFailureAndBacksOff(t *testing.T) {
 
 func TestBackoffDoubles(t *testing.T) {
 	t.Parallel()
-	s, _ := Open(t.TempDir())
+	s, _ := openBound(t.TempDir())
 	_ = s.Append(Event{Name: "a"})
 	now := time.Date(2026, 9, 7, 12, 0, 0, 0, time.UTC)
 	fail := SenderFunc(func(context.Context, []Event) ([]Event, error) { return nil, errors.New("no") })
-	s.Flush(context.Background(), fail, FlushOptions{Now: now})                                    // 30s
-	s.Flush(context.Background(), fail, FlushOptions{Now: now.Add(31 * time.Second), Force: true}) // 60s
+	s.Flush(context.Background(), fail, FlushOptions{Now: now})
+	s.Flush(context.Background(), fail, FlushOptions{Now: now.Add(31 * time.Second), Force: true})
 	if got := s.NextAttempt().Sub(now.Add(31 * time.Second)); got != 60*time.Second {
 		t.Fatalf("second backoff %s, want 60s", got)
 	}
@@ -101,16 +99,14 @@ func TestBackoffDoubles(t *testing.T) {
 func TestFlushSkipsTornLinesAndKeepsConcurrentAppends(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	s, _ := Open(dir)
+	s, _ := openBound(dir)
 	_ = s.Append(Event{Name: "ok"})
-	// A hook killed mid-write leaves garbage; the flusher must step over it.
-	f, _ := os.OpenFile(filepath.Join(dir, eventsFile), os.O_APPEND|os.O_WRONLY, 0o600)
+	f, _ := os.OpenFile(filepath.Join(dir, EventsFile), os.O_APPEND|os.O_WRONLY, 0o600)
 	_, _ = f.WriteString("{not json\n")
 	f.Close()
 	_ = s.Append(Event{Name: "ok2"})
 
 	sender := SenderFunc(func(_ context.Context, events []Event) ([]Event, error) {
-		// Simulate a hook appending while the batch is in flight.
 		return nil, s.Append(Event{Name: "late"})
 	})
 	res := s.Flush(context.Background(), sender, FlushOptions{Batch: 10})
@@ -122,10 +118,9 @@ func TestFlushSkipsTornLinesAndKeepsConcurrentAppends(t *testing.T) {
 	}
 }
 
-// Held events requeue at the tail, are not re-sent in the same pass, and return next flush.
 func TestHeldEventsRequeueWithoutLooping(t *testing.T) {
 	t.Parallel()
-	s, err := Open(t.TempDir())
+	s, err := openBound(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,11 +170,9 @@ func TestHeldEventsRequeueWithoutLooping(t *testing.T) {
 	}
 }
 
-// One refused destination does not keep another's events queued: the pass acknowledges
-// what went out and ends as a failure without opening the spool-wide backoff.
 func TestPartialDeliveryAcknowledgesWhatWentOutAndCarriesOn(t *testing.T) {
 	t.Parallel()
-	s, err := Open(t.TempDir())
+	s, err := openBound(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +198,6 @@ func TestPartialDeliveryAcknowledgesWhatWentOutAndCarriesOn(t *testing.T) {
 		if len(undelivered) == 0 {
 			return held, nil
 		}
-		// Like the router: the refusal is reported once, later batches only defer.
 		partial := &PartialDelivery{Undelivered: undelivered}
 		if !reported {
 			partial.Err, reported = boom, true
@@ -248,10 +240,9 @@ func TestPartialDeliveryAcknowledgesWhatWentOutAndCarriesOn(t *testing.T) {
 	}
 }
 
-// A deferral leaves events queued and counted, with no error and no window.
 func TestPartialDeliveryThatOnlyDefersIsNotAFailure(t *testing.T) {
 	t.Parallel()
-	s, err := Open(t.TempDir())
+	s, err := openBound(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,10 +262,9 @@ func TestPartialDeliveryThatOnlyDefersIsNotAFailure(t *testing.T) {
 	}
 }
 
-// A pass that reaches every destination clears a spool-wide window.
 func TestPartialDeliveryClearsAStaleSpoolWideWindow(t *testing.T) {
 	t.Parallel()
-	s, err := Open(t.TempDir())
+	s, err := openBound(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,10 +281,9 @@ func TestPartialDeliveryClearsAStaleSpoolWideWindow(t *testing.T) {
 	}
 }
 
-// Each destination backs off on its own: 30 seconds doubling to an hour, reset by a delivery.
 func TestDestinationRetryWindows(t *testing.T) {
 	t.Parallel()
-	s, err := Open(t.TempDir())
+	s, err := openBound(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +318,6 @@ func TestDestinationRetryWindows(t *testing.T) {
 		t.Fatal("a destination's window is not the spool's")
 	}
 
-	// A window closed for longer than any event can wait is forgotten.
 	s.DestinationFailed("c", now.Add(MaxAge+2*time.Hour))
 	if got := s.loadRetryWindows(); len(got) != 1 {
 		t.Fatalf("windows closed past MaxAge were kept: %v", got)
@@ -338,10 +326,11 @@ func TestDestinationRetryWindows(t *testing.T) {
 
 func TestFlushDropsEventsOlderThanMaxAge(t *testing.T) {
 	t.Parallel()
-	s, err := Open(t.TempDir())
+	s, err := openBound(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.Bind("account-a")
 	now := time.Now()
 	if err := s.Append(Event{Time: now.Add(-MaxAge - time.Hour), Name: "stale", SessionID: "old"}); err != nil {
 		t.Fatal(err)
@@ -364,7 +353,7 @@ func TestFlushDropsEventsOlderThanMaxAge(t *testing.T) {
 
 func TestFlushMinIntervalSkipsARecentFlush(t *testing.T) {
 	t.Parallel()
-	s, err := Open(t.TempDir())
+	s, err := openBound(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,24 +379,23 @@ func TestFlushMinIntervalSkipsARecentFlush(t *testing.T) {
 	}
 }
 
-// Writable's probe never reaches a sender, changes the count, or reorders the queue.
 func TestWritableLeavesTheQueueExactlyAsItWas(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	s, _ := Open(dir)
+	s, _ := openBound(dir)
 	for _, name := range []string{"a", "b", "c"} {
 		if err := s.Append(Event{Name: name}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	before, err := os.ReadFile(filepath.Join(dir, eventsFile))
+	before, err := os.ReadFile(filepath.Join(dir, EventsFile))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Writable(); err != nil {
 		t.Fatalf("a writable spool must report writable: %v", err)
 	}
-	after, err := os.ReadFile(filepath.Join(dir, eventsFile))
+	after, err := os.ReadFile(filepath.Join(dir, EventsFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,7 +414,6 @@ func TestWritableLeavesTheQueueExactlyAsItWas(t *testing.T) {
 			t.Fatalf("order changed: %v", got)
 		}
 	}
-	// And the probe is not something a flusher could ever be handed.
 	var sent []Event
 	res := s.Flush(context.Background(), SenderFunc(func(_ context.Context, evs []Event) ([]Event, error) {
 		sent = append(sent, evs...)
@@ -442,16 +429,68 @@ func TestWritableLeavesTheQueueExactlyAsItWas(t *testing.T) {
 	}
 }
 
-// A spool that exists but cannot be appended to fails Writable.
 func TestWritableReportsAnUnwritableSpool(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	s, _ := Open(dir)
-	// A directory where the queue file belongs: open succeeds, writing fails.
-	if err := os.Mkdir(filepath.Join(dir, eventsFile), 0o700); err != nil {
+	s, _ := openBound(dir)
+	if err := os.Mkdir(filepath.Join(dir, EventsFile), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Writable(); err == nil {
 		t.Fatal("a spool whose queue cannot be written must report an error")
 	}
+}
+
+func TestBindStampsTheAccount(t *testing.T) {
+	t.Parallel()
+	s, err := openBound(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Bind("aaaaaaaaaaaaaaaa")
+	if err := s.Append(Event{Name: "bound"}, Event{Name: "own", Account: "bbbbbbbbbbbbbbbb"}); err != nil {
+		t.Fatal(err)
+	}
+	var got []Event
+	s.Flush(t.Context(), SenderFunc(func(_ context.Context, events []Event) ([]Event, error) {
+		got = append(got, events...)
+		return nil, nil
+	}), FlushOptions{Force: true})
+	if len(got) != 2 || got[0].Account != "aaaaaaaaaaaaaaaa" || got[1].Account != "bbbbbbbbbbbbbbbb" {
+		t.Fatalf("events = %+v", got)
+	}
+}
+
+func TestASpoolBoundToNoPersonMarksItsEvents(t *testing.T) {
+	t.Parallel()
+	s, err := openBound(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.BindNoPerson()
+	if err := s.Append(Event{Name: "server-key"}, Event{Name: "a-persons", Account: "account-a"}); err != nil {
+		t.Fatal(err)
+	}
+	s.Bind("account-b")
+	evs, err := s.Peek(10)
+	if err != nil || len(evs) != 2 {
+		t.Fatalf("peek = %v, %v", evs, err)
+	}
+	if evs[0].Account != "" || !evs[0].NoPerson || evs[1].Account != "account-a" || evs[1].NoPerson {
+		t.Fatalf("events = %+v", evs)
+	}
+	if err := s.Append(evs[0]); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := s.Peek(10); again[2].Account != "" {
+		t.Fatalf("a no-person event was bound later: %+v", again[2])
+	}
+}
+
+func openBound(dir string) (*Spool, error) {
+	s, err := Open(dir)
+	if err == nil {
+		s.Bind("aaaaaaaaaaaaaaaa")
+	}
+	return s, err
 }

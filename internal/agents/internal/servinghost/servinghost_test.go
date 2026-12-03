@@ -2,8 +2,6 @@ package servinghost
 
 import "testing"
 
-// Each provider's own hosts, its private-endpoint and sovereign ones included, are told
-// apart; a look-alike or any other host is Other, and a URL with no host has no kind.
 func TestOf(t *testing.T) {
 	t.Parallel()
 	for raw, want := range map[string]Kind{

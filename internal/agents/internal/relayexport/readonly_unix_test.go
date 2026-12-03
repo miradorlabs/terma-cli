@@ -1,0 +1,57 @@
+//go:build unix
+
+package relayexport
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/config"
+)
+
+func TestOwnFilesKeepTheirSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "dotfiles", "terma.ts")
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "agent", "extensions", "terma.ts")
+	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteOwn(link, []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("WriteOwn replaced the symlink")
+	}
+	if data, _ := os.ReadFile(target); string(data) != "new" {
+		t.Fatalf("target holds %q", data)
+	}
+	if err := os.Chmod(target, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RemoveOwn(link); !config.IsReadOnly(err) {
+		t.Fatalf("RemoveOwn of a link to a read-only file = %v", err)
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatal("RemoveOwn removed a managed symlink")
+	}
+	extDir := filepath.Join(dir, "ext")
+	if err := os.MkdirAll(filepath.Join(extDir, "hooks"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := RemoveOwn(extDir); err != nil || len(res.Paths) != 1 {
+		t.Fatalf("RemoveOwn of a real directory = %+v, %v", res, err)
+	}
+	if _, err := os.Stat(extDir); !os.IsNotExist(err) {
+		t.Fatal("the directory survived")
+	}
+}

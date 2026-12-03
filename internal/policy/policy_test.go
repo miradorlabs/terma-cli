@@ -20,7 +20,6 @@ const (
 	org     = "org_a"
 	authURL = "https://auth.example"
 	team    = "t1"
-	// refused stands in for a fetch that fails: the stub's mode is invalid.
 	refused = `{"mode":"bogus"}`
 )
 
@@ -35,8 +34,6 @@ func cache(cfg *config.Config, fetched time.Time) config.Policy {
 	return cfg.Policy
 }
 
-// A fetched policy is stamped with the login and team it was fetched for, and stored in
-// the state directory; refreshing it leaves the developer's config.json alone.
 func TestRefreshStoresThePolicyForItsTeam(t *testing.T) {
 	cfg := setUp(t, `{"mode":"repo","include_prompts":true}`)
 	if err := config.UpdateProfile(cfg.Dir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.Team = org, team }); err != nil {
@@ -60,8 +57,6 @@ func TestRefreshStoresThePolicyForItsTeam(t *testing.T) {
 	}
 }
 
-// A fresh policy is used as it is; a stale one whose refresh fails is kept until it
-// expires; a team never validated gets nothing.
 func TestCurrentKeepsTheLastValidatedPolicy(t *testing.T) {
 	cfg := setUp(t, refused)
 	fresh := cache(cfg, time.Now())
@@ -87,14 +82,10 @@ func TestCurrentKeepsTheLastValidatedPolicy(t *testing.T) {
 	}
 }
 
-// A profile set up with a server key refreshes its team's policy with that team's key from
-// the keystore, TERMA_API_KEY unset and a login on file; a login profile fetches with the
-// login, even with TERMA_API_KEY set.
 func TestFetchUsesTheProfilesCredential(t *testing.T) {
 	var bearer string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		bearer = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		// A server key names no team; a login names the one it reads.
 		named := r.URL.Query().Get("project_id")
 		if r.URL.Path != "/v1/policy" || strings.HasPrefix(bearer, "ter_srv_") != (named == "") || named != "" && named != team {
 			http.NotFound(w, r)
@@ -105,7 +96,7 @@ func TestFetchUsesTheProfilesCredential(t *testing.T) {
 	defer srv.Close()
 	cfg := setUp(t, "")
 	cfg.AuthURL = srv.URL
-	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, &auth.Credential{AccessToken: "ter_cli_login", AuthURL: srv.URL, OrganizationID: org, ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, &auth.Credential{AccessToken: "ter_cli_login", AuthURL: srv.URL, SessionID: "s-1", UserID: "u-1", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := keystore.Set(cfg.Dir, team, "ter_srv_team", keystore.Hosts{}); err != nil {
@@ -120,7 +111,6 @@ func TestFetchUsesTheProfilesCredential(t *testing.T) {
 		t.Fatalf("stored %+v, %v, %v", stored, ok, err)
 	}
 
-	// Pointed at another auth host, the profile refuses rather than send the key there.
 	var disclosed atomic.Bool
 	elsewhere := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		disclosed.Store(r.Header.Get("Authorization") != "")
@@ -139,12 +129,10 @@ func TestFetchUsesTheProfilesCredential(t *testing.T) {
 	}
 }
 
-// A profile set up with a server key whose key is gone says how to store it again, and
-// never falls back to the login.
 func TestFetchWithoutTheServerKeyNamesSetup(t *testing.T) {
 	cfg := setUp(t, "")
 	cfg.ServerKeySignIn, cfg.ServerKeyAuthURL, cfg.Team = true, cfg.AuthURL, team
-	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, &auth.Credential{AccessToken: "a", AuthURL: authURL, OrganizationID: org, ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, &auth.Credential{AccessToken: "a", AuthURL: authURL, SessionID: "s-1", UserID: "u-1", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := (Source{}).Fetch(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "no server key") || !strings.Contains(err.Error(), "terma setup") {
@@ -152,8 +140,6 @@ func TestFetchWithoutTheServerKeyNamesSetup(t *testing.T) {
 	}
 }
 
-// A profile set up with team B's server key fetches no other team's policy, not even with
-// a key kept here for team A of another organization, which it would stamp with B's.
 func TestFetchWithAServerKeyRefusesAnotherTeam(t *testing.T) {
 	var asked int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -176,13 +162,13 @@ func TestFetchWithAServerKeyRefusesAnotherTeam(t *testing.T) {
 	}
 }
 
-// A login from another organization fetches nothing for this one.
-func TestFetchRefusesAnotherOrganizationsLogin(t *testing.T) {
+func TestFetchNeedsAnOrganization(t *testing.T) {
 	cfg := setUp(t, "")
-	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, &auth.Credential{AccessToken: "a", AuthURL: authURL, OrganizationID: "org_b", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+	cfg.OrganizationID = ""
+	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, &auth.Credential{AccessToken: "a", AuthURL: authURL, SessionID: "s-1", UserID: "u-1", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (Source{}).Fetch(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "another organization") {
+	if _, err := (Source{}).Fetch(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "terma setup") {
 		t.Fatalf("Fetch = %v", err)
 	}
 }

@@ -14,9 +14,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// drainBodies is one small part of each signal, as an agent's exports interleave them.
 func drainBodies(tb testing.TB) map[Signal][]byte {
 	tb.Helper()
 	msgs := map[Signal]proto.Message{
@@ -38,8 +38,6 @@ func drainBodies(tb testing.TB) map[Signal][]byte {
 	return out
 }
 
-// drainOutbox queues n one-record parts on one route, the signals interleaved as global mode
-// files them, then times a relay delivering them all to a host that answers at once.
 func drainOutbox(b *testing.B, n int) time.Duration {
 	b.Helper()
 	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +47,7 @@ func drainOutbox(b *testing.B, n int) time.Duration {
 	dir := b.TempDir()
 	o := outbox{dir: dir}
 	bodies := drainBodies(b)
-	rt := routeOf(claim.Claim{ProjectID: "p1"})
+	rt := routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p1"})
 	signals := []Signal{Logs, Traces, Metrics}
 	start := time.Now()
 	for i := range n {
@@ -78,8 +76,6 @@ func drainOutbox(b *testing.B, n int) time.Duration {
 	return took
 }
 
-// BenchmarkOutboxDrain is how fast a backed-up route drains: it should stay roughly flat as
-// the queue grows, not fall with it.
 func BenchmarkOutboxDrain(b *testing.B) {
 	for _, n := range []int{1_000, 10_000, 50_000} {
 		b.Run(fmt.Sprintf("parts=%d", n), func(b *testing.B) {

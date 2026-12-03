@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/refresh"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/relay/service"
@@ -12,37 +13,42 @@ import (
 )
 
 func (app *App) refresher() refresh.Refresher {
-	return refresh.Refresher{StateDir: app.stateDir, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService}
+	return refresh.Refresher{StateDir: app.stateDir, Agents: app.agents, Version: app.version, RelayService: app.refreshRelayService, Migrate: app.migrateServerKeyRouting}
 }
 
-// refreshRelayService rewrites a relay service an earlier terma (or another binary) wrote,
-// in the environment install recorded, never the caller's: an update can run from any shell.
-// A relay of an earlier release is then asked to make way, so the upgrade takes it over now
-// rather than at the next agent hook.
 func (app *App) refreshRelayService(ctx context.Context) (path string, changed bool, err error) {
 	if realTerma() && service.Supported() {
 		path, changed, err = daemon.RefreshService(ctx, app.stateDir)
 	}
 	daemon.Supersede(app.stateDir, app.version)
+	if gerr := daemon.EnsureRoutingRelay(app.stateDir, app.version); gerr != nil && err == nil {
+		err = gerr
+	}
 	return path, changed, err
 }
 
-// runRefresh is `terma update --refresh`.
 func (app *App) runRefresh(ctx context.Context, out io.Writer) error {
 	out = style.Highlight(out)
-	changed, err := app.refresher().Run(ctx)
-	if len(changed) == 0 {
-		fmt.Fprintf(out, "Nothing to refresh: what terma installed already matches %s.\n", app.version)
-	} else {
+	res, err := app.refresher().Run(ctx)
+	switch {
+	case len(res.Changed) > 0:
 		fmt.Fprintf(out, "Refreshed for terma %s:\n", app.version)
-		for _, p := range changed {
+		for _, p := range res.Changed {
 			fmt.Fprintf(out, "  updated %s\n", p)
 		}
+	case len(res.ReadOnly) == 0:
+		fmt.Fprintf(out, "Nothing to refresh: what terma installed already matches %s.\n", app.version)
 	}
+	printReadOnlyRefresh(out, res.ReadOnly)
 	return err
 }
 
-// refreshAfterUpgrade says what the first command under a newer release refreshed.
+func printReadOnlyRefresh(out io.Writer, readOnly []*config.ReadOnlyError) {
+	for _, ro := range readOnly {
+		fmt.Fprintf(out, "  ! %s\n", readOnlySetupHint(ro.Path))
+	}
+}
+
 func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	out = style.Highlight(out)
 	up, err := app.refresher().AfterUpgrade(ctx)
@@ -52,6 +58,7 @@ func (app *App) refreshAfterUpgrade(ctx context.Context, out io.Writer) {
 	if len(up.Changed) > 0 {
 		fmt.Fprintf(out, "terma %s refreshed %d file(s) an earlier version installed.\n", app.version, len(up.Changed))
 	}
+	printReadOnlyRefresh(out, up.ReadOnly)
 	if err != nil {
 		fmt.Fprintf(out, "terma %s could not refresh what an earlier version installed (%v). Run `terma update` to retry.\n", app.version, err)
 	}

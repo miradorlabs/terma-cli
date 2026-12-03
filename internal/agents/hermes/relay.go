@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 )
 
-// ConfigureRelay writes terma's exporter into Hermes, sending to the local relay.
 func (Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents.RelayResult, error) {
 	path, err := writePlugin(pluginConfig{Endpoint: cfg.Endpoint, Headers: relayexport.Headers(cfg),
 		IncludePrompts: true, IncludeToolContent: true, HookCommand: cfg.HookCommand})
@@ -26,7 +26,6 @@ func (Agent) ConfigureRelay(ctx context.Context, cfg agents.RelayConfig) (agents
 	return result, nil
 }
 
-// UnconfigureRelay disables terma's Hermes plugin and removes it.
 func (Agent) UnconfigureRelay(ctx context.Context, _ string) (agents.RelayResult, error) {
 	dir, err := pluginDir()
 	if err != nil {
@@ -35,9 +34,8 @@ func (Agent) UnconfigureRelay(ctx context.Context, _ string) (agents.RelayResult
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
 		return agents.RelayResult{}, nil
 	}
-	// Removing the files stops it either way; disabling keeps Hermes from looking for it.
 	disabled := disablePlugin(ctx)
-	result, err := relayexport.RemoveOwn(dir)
+	result, err := relayexport.RemoveOwn(dir, filepath.Join(dir, "__init__.py"))
 	if err == nil && disabled != nil {
 		result.Notes = append(result.Notes, fmt.Sprintf("Hermes: removed the plugin (%s) but could not disable it: %v.", dir, disabled))
 	}

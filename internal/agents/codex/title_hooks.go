@@ -14,20 +14,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// codexTitleMaxText bounds a title: Codex generates at most 36 characters, a rename has
-// no limit.
 const codexTitleMaxText = 256
 
-// codexTitleState keeps an unchanged name from being sent at every turn's end.
 type codexTitleState struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// captureCodexTitle spools the thread's name when new or renamed; it restates the first
-// prompt, so it travels under repliesConsented, and only once captureCodexReplies reports
-// every turn collected: any turn may have named it.
 func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput, collected bool) {
-	if !collected || e.Spool == nil || !session.ValidID(in.SessionID) || !repliesConsented(e.Consent()) {
+	if !collected || e.Spool == nil || !session.ValidID(in.SessionID) || !repliesConsented(e.Consent(r)) {
 		return
 	}
 	dir := filepath.Join(e.StateDir, codexTitleStateDir)
@@ -63,7 +57,7 @@ func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *
 	if !title.UpdatedAt.IsZero() && !title.UpdatedAt.After(at) {
 		at = title.UpdatedAt
 	}
-	if err := e.Spool.Append(spool.Event{Time: at, Name: semconv.TermaSessionTitleEvent, SessionID: in.SessionID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs}); err != nil {
+	if err := e.Spool.Append(e.Routed(r, spool.Event{Time: at, Name: semconv.TermaSessionTitleEvent, SessionID: in.SessionID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs})); err != nil {
 		e.Logf("codex title: %v", err)
 		return
 	}

@@ -15,34 +15,26 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// Journal records what a connect changed, so a disconnect restores exactly that: a key is
-// Terma's only while it holds what Terma wrote. It can hold a previous credential (0600).
 type Journal struct {
 	Harness    string `json:"harness"`
 	ConfigPath string `json:"config_path"`
 
-	Installed map[string]string `json:"installed"`
-	// Previous is what each key held before; nil means absent, which restores differently from empty.
-	Previous map[string]*string `json:"previous"`
-	// Cleared holds conflicting settings --force removed, so disconnect can put them back.
-	Cleared map[string]string `json:"cleared,omitempty"`
-	// ClearedSettings is Cleared for top-level settings, which restored inside env would be invalid.
-	ClearedSettings map[string]string `json:"cleared_settings,omitempty"`
-	// InstalledSettings and PreviousSettings mirror Installed and Previous for top-level settings.
+	Installed         map[string]string  `json:"installed"`
+	Previous          map[string]*string `json:"previous"`
+	Cleared           map[string]string  `json:"cleared,omitempty"`
+	ClearedSettings   map[string]string  `json:"cleared_settings,omitempty"`
 	InstalledSettings map[string]string  `json:"installed_settings,omitempty"`
 	PreviousSettings  map[string]*string `json:"previous_settings,omitempty"`
 	ProjectID         string             `json:"project_id,omitempty"`
+	ConfigMode        *fs.FileMode       `json:"config_mode,omitempty"`
 }
 
-// JournalPath is the record under the config directory dir, keyed by a hash of the config
-// path so a sandboxed config and the real one beside it never overwrite each other's record.
 func JournalPath(dir, harness, configPath string) string {
 	sum := sha256.Sum256([]byte(configPath))
 	name := fmt.Sprintf("%s-%s.json", harness, hex.EncodeToString(sum[:])[:12])
 	return filepath.Join(dir, config.SetupDir, name)
 }
 
-// LoadJournal returns nil, not an error, when there is no record.
 func LoadJournal(dir, harness, configPath string) (*Journal, error) {
 	path := JournalPath(dir, harness, configPath)
 	data, err := os.ReadFile(path)
@@ -55,11 +47,9 @@ func LoadJournal(dir, harness, configPath string) (*Journal, error) {
 
 	var j Journal
 	if err := json.Unmarshal(data, &j); err != nil {
-		// Corruption is not absence: treating it as absent would let disconnect delete a user's edits.
 		return nil, fmt.Errorf("parse %s: %w (repair or remove it explicitly, then retry)", path, err)
 	}
 	if j.ConfigPath != configPath {
-		// A hash collision or a file moved by hand: not this config's record.
 		return nil, nil
 	}
 	if j.Harness != harness || j.ConfigPath == "" || j.Installed == nil || j.Previous == nil {
@@ -84,23 +74,19 @@ func LoadJournal(dir, harness, configPath string) (*Journal, error) {
 	return &j, nil
 }
 
-// Save writes the journal under dir, private to this user: it can hold a previous credential.
 func (j *Journal) Save(dir string) error {
 	return config.WriteJSON(JournalPath(dir, j.Harness, j.ConfigPath), j, SettingsMode)
 }
 
-// DeleteJournal removes the journal of the config at configPath.
 func DeleteJournal(dir, harness, configPath string) error {
 	path := JournalPath(dir, harness, configPath)
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	_ = os.Remove(filepath.Dir(path)) // once the last journal is gone
+	_ = os.Remove(filepath.Dir(path))
 	return nil
 }
 
-// NewJournal captures the state before a connect; on a reconnect, unchanged keys keep
-// their pre-Terma value and keys edited since become the value to restore.
 func NewJournal(
 	harnessName, configPath string,
 	existing, installing map[string]string,
@@ -118,7 +104,6 @@ func NewJournal(
 		PreviousSettings:  map[string]*string{},
 	}
 
-	// A conditional key this connect omits is still owned while it stays unchanged.
 	if previous != nil {
 		for key, installed := range previous.Installed {
 			if _, overwritten := installing[key]; overwritten {
@@ -144,7 +129,6 @@ func NewJournal(
 					j.Previous[key] = CloneString(previous.Previous[key])
 					continue
 				}
-				// Edited since the earlier connect: restore the edit, not stale pre-history.
 				if present {
 					current := current
 					j.Previous[key] = &current
@@ -166,7 +150,6 @@ func NewJournal(
 	return j
 }
 
-// CloneString copies what value points at; nil stays nil.
 func CloneString(value *string) *string {
 	if value == nil {
 		return nil
@@ -175,12 +158,12 @@ func CloneString(value *string) *string {
 	return &cloned
 }
 
-// Apply undoes the connect against env, touching only keys that still hold what Terma installed.
 func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 	var result DisconnectResult
 	remaining := &Journal{
 		Harness:           j.Harness,
 		ConfigPath:        j.ConfigPath,
+		ConfigMode:        j.ConfigMode,
 		Installed:         map[string]string{},
 		Previous:          map[string]*string{},
 		Cleared:           map[string]string{},
@@ -207,7 +190,6 @@ func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 		}
 	}
 
-	// Conflicts --force took away go back only if nothing has claimed the key since.
 	for key, value := range j.Cleared {
 		if _, taken := env[key]; !taken {
 			env[key] = value
@@ -220,13 +202,11 @@ func (j *Journal) Apply(env map[string]string) (DisconnectResult, *Journal) {
 	return result, remaining
 }
 
-// Empty reports whether the journal records nothing terma owns.
 func (j *Journal) Empty() bool {
 	return len(j.Installed) == 0 && len(j.Cleared) == 0 && len(j.ClearedSettings) == 0 &&
 		len(j.InstalledSettings) == 0
 }
 
-// PruneJournals removes, best-effort, records whose config file no longer exists.
 func PruneJournals(dir string) {
 	entries, err := os.ReadDir(filepath.Join(dir, config.SetupDir))
 	if err != nil {
@@ -245,7 +225,6 @@ func PruneJournals(dir string) {
 			ConfigPath string `json:"config_path"`
 		}
 		if json.Unmarshal(data, &record) != nil || record.ConfigPath == "" {
-			// Deleting what cannot be read could lose a live config's ownership record.
 			continue
 		}
 		if _, err := os.Stat(record.ConfigPath); errors.Is(err, fs.ErrNotExist) {

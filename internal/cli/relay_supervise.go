@@ -28,7 +28,7 @@ func (app *App) newRelaySuperviseCommand() *cobra.Command {
 			}
 			unlock, err := flock.TryLock(filepath.Join(dir, service.SuperviseLock))
 			if flock.IsBusy(err) {
-				return nil // another supervisor runs this relay
+				return nil
 			}
 			if err != nil {
 				return err
@@ -42,7 +42,6 @@ func (app *App) newRelaySuperviseCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// An install that rewrites the definition retires this supervisor.
 			want, err := os.ReadFile(definition)
 			if err != nil {
 				return fmt.Errorf("the relay service is not installed: %w", err)

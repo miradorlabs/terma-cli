@@ -3,6 +3,8 @@ package daemon
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -14,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// A relay started before any policy was fetched captures nothing until one is.
 func TestARelayCapturesNothingBeforeTheFirstFetch(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	configDir := t.TempDir()
@@ -35,7 +36,6 @@ func TestARelayCapturesNothingBeforeTheFirstFetch(t *testing.T) {
 	}
 }
 
-// The environment only ever shortens the relay's timings.
 func TestSettingsComeFromTheEnvironment(t *testing.T) {
 	t.Setenv("TERMA_RELAY_HOLD", "3s")
 	t.Setenv("TERMA_RELAY_HEARTBEAT", "-1s")
@@ -50,21 +50,15 @@ func TestSettingsComeFromTheEnvironment(t *testing.T) {
 	}
 }
 
-// Assembling the relay reaches nothing: no key is minted and no policy fetched until the
-// relay runs and a claim asks.
 func TestTheEngineStartsNothing(t *testing.T) {
 	t.Parallel()
 	d := Deps{
-		CreateKey: func(context.Context, *config.Config, string) (string, error) {
-			t.Fatal("minted while assembling")
-			return "", nil
-		},
 		RefreshPolicy: func(context.Context, *config.Config) error { t.Fatal("fetched while assembling"); return nil },
 		HookPolicy:    func() config.Policy { return config.Policy{} },
 	}
 	var log bytes.Buffer
 	opts := d.Engine(t.Context(), t.TempDir(), &config.Config{}, Settings{Hold: time.Second, Heartbeat: time.Minute}, &log)
-	if opts.Hold != time.Second || opts.HeartbeatEvery != time.Minute || opts.Resolve == nil || opts.CatchAll == nil || opts.Logf != nil {
+	if opts.Hold != time.Second || opts.HeartbeatEvery != time.Minute || opts.Resolve != nil || opts.CatchAll != nil || opts.Logf != nil {
 		t.Fatalf("Engine = %+v", opts)
 	}
 	if opts := d.Engine(t.Context(), t.TempDir(), &config.Config{}, Settings{Debug: true}, &log); opts.Logf == nil {
@@ -72,8 +66,23 @@ func TestTheEngineStartsNothing(t *testing.T) {
 	}
 }
 
-// The refresher keeps the profile's selected team fresh even with no key for it, and
-// refreshes each team under that team's own project.
+func TestTheEngineNamesTheHomeDirectory(t *testing.T) {
+	target := t.TempDir()
+	link := filepath.Join(t.TempDir(), "home")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip(err)
+	}
+	resolved, _ := filepath.EvalSymlinks(target)
+	for home, want := range map[string]string{link: resolved, link + "/": resolved, target + "//": resolved, "relative/home": "", "/": ""} {
+		t.Setenv("HOME", home)
+		t.Setenv("USERPROFILE", home)
+		got := (Deps{HookPolicy: func() config.Policy { return config.Policy{} }}).Engine(t.Context(), t.TempDir(), &config.Config{}, Settings{}, nil).HomeDir
+		if got != want {
+			t.Errorf("HOME=%q: HomeDir = %q, want %q", home, got, want)
+		}
+	}
+}
+
 func TestTheRefresherKeepsTheSelectedTeamFresh(t *testing.T) {
 	t.Parallel()
 	configDir := t.TempDir()
@@ -99,8 +108,17 @@ func TestTheRefresherKeepsTheSelectedTeamFresh(t *testing.T) {
 	}
 }
 
-// A team with its key on file and no policy fetched is held, never granted; the relay's refresher finds it at once by its key, and once that fetch is
-// stored the team's records follow its policy.
+func TestTheRefresherFindsASelectedTeamWithNoPolicyStored(t *testing.T) {
+	t.Parallel()
+	configDir := t.TempDir()
+	d := Deps{LoadConfig: func() (*config.Config, error) {
+		return &config.Config{Dir: configDir, Team: "t1", Policy: config.NoPolicy("", "")}, nil
+	}}
+	if teams := d.Refresher().Teams(); !slices.Equal(teams, []string{"t1"}) {
+		t.Fatalf("Teams = %v; want the profile's selected team", teams)
+	}
+}
+
 func TestAFreshBindingIsHeldUntilTheRelayFetchesItsPolicy(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -113,7 +131,7 @@ func TestAFreshBindingIsHeldUntilTheRelayFetchesItsPolicy(t *testing.T) {
 	if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {
 		t.Fatal(err)
 	}
-	resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "claude" }, Endpoint: func(string) string { return "https://otel.example" },
+	resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "claude" }, Endpoint: func(string, bool) string { return "https://otel.example" },
 		RelayTargets: func(s []string) []string { return s }})
 	c := claim.Claim{ProjectID: "p1", Tool: "claude"}
 	if pol, err := resolve(c); err == nil {
@@ -143,8 +161,6 @@ func TestAFreshBindingIsHeldUntilTheRelayFetchesItsPolicy(t *testing.T) {
 	}
 }
 
-// A running relay refreshes well inside config.PolicyStaleAfter, so hooks never take its
-// policy for one nothing refreshes.
 func TestARunningRelayKeepsThePolicyFresh(t *testing.T) {
 	t.Parallel()
 	r := Deps{}.Refresher()

@@ -5,46 +5,35 @@ import (
 	"sync"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/account/keystore"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// keychainRetry is how long a relay waits before asking a locked keychain again.
 const keychainRetry = 30 * time.Second
 
-// ResolverDeps is what a Resolver asks of the CLI.
 type ResolverDeps struct {
-	// Mint asks for a claimed project's missing key; nil when none may be minted.
-	Mint func(projectID string)
-	// AgentName names the agent behind a tool label, which its key is kept under.
-	AgentName func(tool string) string
-	// RelayTargets names the agents among the developer's choices that send through the relay.
+	AgentName    func(tool string) string
 	RelayTargets func(selected []string) []string
-	// Endpoint is the ingest host a project's telemetry goes to.
-	Endpoint func(projectID string) string
-	// User is who parts sent to projectID at endpoint name, by Mirador user id; "" names no one.
-	User func(projectID, endpoint string) string
+	Endpoint     func(projectID string, serverKey bool) string
+	User         func(projectID, endpoint string) string
 }
 
-// Resolver turns a claim into a Policy: the project's ingest host, the claiming agent's key
-// (else the spool key, else a background mint while the parts wait), and relay.CapturePolicy.
 func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Policy, error) {
-	mint := r.Mint
 	var mu sync.Mutex
 	var lockedUntil time.Time
 	var lockedErr error
-	return func(c claim.Claim) (relay.Policy, error) {
-		// A locked keychain is asked again only after a while: on Linux every ask can raise
-		// an unlock prompt, and the relay resolves far more often than a person can answer.
+	teamKey := func(c claim.Claim) (string, error) {
 		mu.Lock()
 		if time.Now().Before(lockedUntil) {
 			err := lockedErr
 			mu.Unlock()
-			return relay.Policy{}, err
+			return "", err
 		}
 		mu.Unlock()
 		key, err := keystore.GetFor(cfg.Dir, r.AgentName(c.Tool), c.ProjectID)
@@ -57,26 +46,26 @@ func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Polic
 				lockedUntil, lockedErr = time.Now().Add(keychainRetry), err
 				mu.Unlock()
 			}
-			// Not ErrNoKey: a key the keychain will not give up now is not minted again.
-			return relay.Policy{}, err
+			return "", err
 		}
 		if key == "" {
-			if mint != nil {
-				mint(c.ProjectID)
-			}
-			return relay.Policy{}, relay.ErrNoKey
+			return "", relay.ErrNoKey
 		}
-		org, chosen := cfg.Policy, cfg.Harnesses
-		// Reread the profile's team and its policy so a refreshed policy also governs queued exports.
+		return key, nil
+	}
+	return func(c claim.Claim) (relay.Policy, error) {
+		org, chosen, serverKey := cfg.Policy, cfg.Harnesses, cfg.ServerKeySignIn
 		if file, err := config.LoadFile(cfg.Dir); err != nil {
 			return relay.Policy{}, err
 		} else if p := file.Profiles[cfg.ProfileName]; p == nil && cfg.ProfileName != "" {
-			// The startup policy would outlive a sign-out or a removed profile.
 			return relay.Policy{}, errors.New("profile removed; restart the relay")
 		} else if p != nil {
-			chosen = p.Harnesses
+			chosen, serverKey = p.Harnesses, p.ServerKeySignIn
 			if p.OrganizationID != cfg.OrganizationID {
 				return relay.Policy{}, errors.New("organization changed; restart the relay")
+			}
+			if p.Account != cfg.Account {
+				return relay.Policy{}, errors.New("signed in as someone else; restart the relay")
 			}
 			if stored, ok, err := config.ReadPolicy(cfg.StateDir, p.Team); err != nil || !ok || !stored.AppliesTo(cfg.OrganizationID, cfg.AuthURL) {
 				org = config.NoPolicy(cfg.OrganizationID, cfg.AuthURL)
@@ -84,28 +73,41 @@ func Resolver(cfg *config.Config, r ResolverDeps) func(claim.Claim) (relay.Polic
 				org = stored
 			}
 		}
+		want := cfg.Account
+		if serverKey {
+			want = sendas.NoPersonLane
+		}
+		if !c.CatchAll && c.Account != want {
+			return relay.Policy{}, errors.New("the session was claimed under another sign-in")
+		}
+		key := ""
+		if serverKey {
+			var err error
+			if key, err = teamKey(c); err != nil {
+				return relay.Policy{}, err
+			}
+		}
 		globalPrimary := org.Global() && (org.TeamID == "" || org.TeamID == c.ProjectID)
 		org = routing.EffectivePolicy(cfg.StateDir, org, c.ProjectID)
 		if cfg.ProfileName != "" && org.FetchedAt.IsZero() && config.PolicyStub() == "" {
-			// Unknown policy must neither grant nor drop: a new team's exports wait for its fetch.
-			return relay.Policy{}, errors.New("no validated collection policy for this team")
+			return relay.Policy{}, errors.New("no validated collection policy for this project")
 		}
 		in := Capture{Org: org, Primary: globalPrimary, Agents: r.RelayTargets(chosen), Repository: c.Repository}
 		if c.Tool != "" {
 			in.Harness = r.AgentName(c.Tool)
 		}
 		pol := CapturePolicy(in)
-		pol.Endpoint, pol.Key = r.Endpoint(c.ProjectID), key
+		pol.Endpoint, pol.Key, pol.Account = r.Endpoint(c.ProjectID, serverKey), key, cfg.Account
 		if r.User != nil {
 			pol.User = r.User(c.ProjectID, pol.Endpoint)
+			if pol.User != "" {
+				pol.UserAccount = auth.AccountKey(cfg.AuthURL, pol.User)
+			}
 		}
 		return pol, nil
 	}
 }
 
-// CatchAll is where global mode files what nothing placed, rereading the policy every
-// second, as the relay caches its policies, so a mode switch reaches a running relay before
-// exports pile up held behind parts that arrived under the old mode.
 func CatchAll(policy func() config.Policy) func() (claim.Claim, bool) {
 	var mu sync.Mutex
 	var at time.Time
@@ -119,6 +121,6 @@ func CatchAll(policy func() config.Policy) func() (claim.Claim, bool) {
 		if !cached.Global() || cached.DefaultProjectID == "" {
 			return claim.Claim{}, false
 		}
-		return claim.Claim{ProjectID: cached.DefaultProjectID}, true
+		return claim.Claim{ProjectID: cached.DefaultProjectID, CatchAll: true}, true
 	}
 }

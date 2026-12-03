@@ -50,7 +50,6 @@ func TestFailedCheckRetriesAfter15Minutes(t *testing.T) {
 			defer srv.Close()
 			c := &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0"}
 			dir := t.TempDir()
-			// A failed refresh must retry even when an earlier successful result exists.
 			SaveCache(dir, Cache{CheckedAt: time.Now().Add(-25 * time.Hour), Latest: "1.0.0"})
 			_ = noticeOf(c, context.Background(), dir, c.Version)
 			cache := LoadCache(dir)
@@ -82,14 +81,11 @@ func TestFailedCheckRetriesAfter15Minutes(t *testing.T) {
 	}
 }
 
-// Automatic updates are on unless turned off: "auto" saves no preference at all.
 func TestMaintainUpdatesByDefaultAndVerifiesUpdates(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("in-place updates are Unix-only")
 	}
-	// "soaking" is a major release published just now, which waits; "patch" is a patch
-	// release published just now, which does not.
 	for _, mode := range []string{"notify", "auto", "tampered", "locked", "managed", "soaking", "patch"} {
 		t.Run(mode, func(t *testing.T) {
 			tag, published := "v2.0.0", time.Now().Add(-SoakTime-time.Hour)
@@ -172,14 +168,12 @@ func TestMaintainUpdatesByDefaultAndVerifiesUpdates(t *testing.T) {
 			if mode == "tampered" && (downloads != 1 || !strings.Contains(out.String(), "checksum mismatch")) {
 				t.Fatalf("failed update not reported/throttled: %d, %s", downloads, &out)
 			}
-			// The opt-in is a setting; the check's record is state.
 			if checked := !LoadCache(stateDir).CheckedAt.IsZero(); checked == (mode == "locked") || !LoadCache(configDir).CheckedAt.IsZero() {
 				t.Fatalf("check recorded in the state directory: %v, in the config directory: %v", checked, !LoadCache(configDir).CheckedAt.IsZero())
 			}
 			if mode == "locked" && lookups != 0 {
 				t.Fatal("contended updater still made requests")
 			}
-			// The notice names `terma update` for a managed installation too; nothing is downloaded.
 			if mode == "managed" && (downloads != 0 || !strings.Contains(out.String(), "Run `terma update`")) {
 				t.Fatalf("managed installation: %s", &out)
 			}
@@ -200,13 +194,12 @@ func TestManualCacheTimestampIsReusable(t *testing.T) {
 	}
 }
 
-// noticeOf is the update notice c's cached check gives for current.
 func noticeOf(c *Client, ctx context.Context, dir, current string) string {
 	if !IsRelease(current) {
 		return ""
 	}
 	cache, _ := c.cachedCheck(ctx, dir, current, CommandCheckInterval)
-	return notice(cache, current)
+	return notice(cache, current, "")
 }
 
 func TestPreferencesDefaultOnAndRecordOnlyTheOptOut(t *testing.T) {
@@ -251,7 +244,6 @@ func TestOnlyMinorAndMajorReleasesSoak(t *testing.T) {
 		{"1.2.3", "2.0.0", fresh, true},
 		{"1.2.3", "1.3.0", soaked, false},
 		{"1.2.3", "2.0.0", soaked, false},
-		// A check recorded before releases' dates were waits for the next one.
 		{"1.2.3", "1.3.0", time.Time{}, true},
 		{"v1.2.3", "v1.3.0-rc.1", fresh, true},
 	} {
@@ -261,9 +253,6 @@ func TestOnlyMinorAndMajorReleasesSoak(t *testing.T) {
 	}
 }
 
-// fakeReleases serves tag as the latest release, published long enough ago to have soaked,
-// with a downloadable archive of binary; downloads counts the archive's fetches, and the
-// first failLookups lookups fail.
 func fakeReleases(t *testing.T, tag string, binary []byte, downloads *int, failLookups int) *httptest.Server {
 	t.Helper()
 	archive := archiveWith(t, "terma", binary)
@@ -293,7 +282,6 @@ func fakeReleases(t *testing.T, tag string, binary []byte, downloads *int, failL
 	return srv
 }
 
-// oldBinary is an installed terma, and the executable as a process of it started from it.
 func oldBinary(t *testing.T) (string, os.FileInfo) {
 	t.Helper()
 	exe := filepath.Join(t.TempDir(), "terma")
@@ -307,8 +295,6 @@ func oldBinary(t *testing.T) (string, os.FileInfo) {
 	return exe, started
 }
 
-// A release the last check found but that has since been pulled is not installed: the
-// install looks the latest release up again, and the check then names that one.
 func TestAPulledReleaseIsNeverInstalled(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -329,8 +315,6 @@ func TestAPulledReleaseIsNeverInstalled(t *testing.T) {
 	}
 }
 
-// A release whose install failed waits a day before it is tried again, but a newer release,
-// such as the patch that fixes it, is tried at once.
 func TestAFailedInstallHoldsBackOnlyThatRelease(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -352,7 +336,6 @@ func TestAFailedInstallHoldsBackOnlyThatRelease(t *testing.T) {
 			if installed := o.Installed == "2.0.1"; installed != tc.installs || installed != (downloads == 1) {
 				t.Fatalf("Auto = %+v after %d downloads, with %s attempted today", o, downloads, tc.attempted)
 			}
-			// An install is recorded as the new version's check, which its first pass reuses.
 			if cache := LoadCache(stateDir); tc.installs && cache.Current != "2.0.1" {
 				t.Fatalf("after installing 2.0.1 the check records %q as current", cache.Current)
 			}
@@ -360,7 +343,6 @@ func TestAFailedInstallHoldsBackOnlyThatRelease(t *testing.T) {
 	}
 }
 
-// Failed lookups in a row space out: 15 minutes, doubling up to an hour.
 func TestFailedLookupsBackOff(t *testing.T) {
 	t.Parallel()
 	for failures, want := range []time.Duration{RetryInterval, RetryInterval, 30 * time.Minute, time.Hour, time.Hour, time.Hour} {
@@ -370,10 +352,6 @@ func TestFailedLookupsBackOff(t *testing.T) {
 	}
 }
 
-// The frequent check asks the latest-release page for its tag, and looks the release up in
-// the rate-limited API only when that tag has moved, the page names no release, or the last
-// check left no publish time to soak a release by. A page that refuses is a failed look,
-// which backs off rather than falling through to the API.
 func TestACheckLooksTheReleaseUpOnlyWhenTheTagMoved(t *testing.T) {
 	t.Parallel()
 	published := time.Now().Add(-2 * SoakTime)
@@ -399,7 +377,6 @@ func TestACheckLooksTheReleaseUpOnlyWhenTheTagMoved(t *testing.T) {
 				switch r.URL.Path {
 				case "/" + Repo + "/releases/latest":
 					if tc.tag != "" {
-						// GitHub answers with an absolute URL.
 						w.Header().Set("Location", "https://github.com/"+Repo+"/releases/tag/"+tc.tag)
 					}
 					w.WriteHeader(tc.page)
@@ -427,9 +404,6 @@ func TestACheckLooksTheReleaseUpOnlyWhenTheTagMoved(t *testing.T) {
 	}
 }
 
-// The relay looks on every pass, however recent the last look, so a pass never waits out
-// another process's look on top of its own wait; an interactive command, after it has
-// finished, only every CommandCheckInterval, so a command seldom waits on the network.
 func TestCommandsLookLessOftenThanTheRelay(t *testing.T) {
 	t.Parallel()
 	requests := 0
@@ -451,9 +425,6 @@ func TestCommandsLookLessOftenThanTheRelay(t *testing.T) {
 	}
 }
 
-// A lookup that fails just before an install, as after an interactive command whose last look
-// is still fresh, is retried as a failed check is, in 15 minutes, not held back a day as a
-// failed install would be.
 func TestAFailedLookupBeforeAnInstallIsRetriedSoon(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -472,7 +443,6 @@ func TestAFailedLookupBeforeAnInstallIsRetriedSoon(t *testing.T) {
 	if cache.Attempted != "" || !cache.Failed || cache.Failures != 1 {
 		t.Fatalf("after a failed lookup the check records %+v, want a failed check and no attempt", cache)
 	}
-	// Within the backoff, no lookup at all: one would succeed here, and install.
 	if o := c.auto(context.Background(), CommandCheckInterval, t.TempDir(), stateDir, exe, nil); o.Installed != "" || o.Err != nil || downloads != 0 {
 		t.Fatalf("Auto = %+v after %d downloads within the backoff, want no lookup", o, downloads)
 	}
@@ -483,10 +453,6 @@ func TestAFailedLookupBeforeAnInstallIsRetriedSoon(t *testing.T) {
 	}
 }
 
-// A terma whose binary another install has since replaced is no longer what is installed:
-// it installs nothing over it, even a release later than its own, which may be earlier than
-// the one now in place. Nor does a process that does not know what it started from, however
-// it is called: Maintain after an interactive command as much as the relay's Auto.
 func TestAStaleProcessNeverReplacesTheInstalledBinary(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -503,12 +469,10 @@ func TestAStaleProcessNeverReplacesTheInstalledBinary(t *testing.T) {
 			newer, older := 0, 0
 			latest := fakeReleases(t, "v1.0.3", []byte("1.0.3"), &newer, 0)
 			withdrawn := fakeReleases(t, "v1.0.2", []byte("1.0.2"), &older, 0)
-			// The relay installs 1.0.3 while a command of 1.0.1 is still running.
 			relay := &Client{ReleaseKeys: testKeys(), BaseURL: latest.URL, HTTP: latest.Client(), Version: "1.0.1", Binary: started}
 			if o := relay.Auto(context.Background(), configDir, stateDir, exe, nil); o.Installed != "1.0.3" || newer != 1 {
 				t.Fatalf("the relay's install = %+v after %d downloads", o, newer)
 			}
-			// 1.0.3 is then pulled, and that command's updater runs: it must not put 1.0.2 in place.
 			stale := &Client{ReleaseKeys: testKeys(), BaseURL: withdrawn.URL, HTTP: withdrawn.Client(), Version: "1.0.1"}
 			if tc.knows {
 				stale.Binary = started
@@ -528,8 +492,6 @@ func TestAStaleProcessNeverReplacesTheInstalledBinary(t *testing.T) {
 	}
 }
 
-// A release that another install, one taking no lock, put in place while the download ran
-// is left there: the executable is checked again just before it would be replaced.
 func TestAnInstallRefusesABinaryReplacedDuringTheDownload(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -550,7 +512,6 @@ func TestAnInstallRefusesABinaryReplacedDuringTheDownload(t *testing.T) {
 		case "/sig":
 			_, _ = w.Write(testSign("v1.0.2", sums))
 		case "/archive":
-			// install.sh puts 1.0.3 in place while the archive is on its way.
 			next := exe + ".next"
 			if err := os.WriteFile(next, []byte("1.0.3"), 0o755); err == nil {
 				_ = os.Rename(next, exe)
@@ -565,7 +526,6 @@ func TestAnInstallRefusesABinaryReplacedDuringTheDownload(t *testing.T) {
 	if got, _ := os.ReadFile(exe); !o.Replaced || o.Installed != "" || o.Err != nil || string(got) != "1.0.3" {
 		t.Fatalf("Auto = %+v, binary now %q; want Replaced and 1.0.3 left in place", o, got)
 	}
-	// The release was not tried on the binary now in place, whose process may try it at once.
 	if cache := LoadCache(stateDir); cache.Attempted != "" || !cache.AttemptAt.IsZero() {
 		t.Fatalf("an install that lost to another installer left an attempt behind: %+v", cache)
 	}

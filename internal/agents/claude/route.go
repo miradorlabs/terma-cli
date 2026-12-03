@@ -10,17 +10,12 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// WriteRouteSettings writes a route's headers-helper script and a settings document naming it, both
-// in terma's directory and passed as `claude --settings <path>`: that outranks a machine-wide `env`
-// block and otelHeadersHelper, which beat the process environment, and keeps the key out of every
-// tool subprocess's environment.
 func (exporter) WriteRouteSettings(settingsPath, helperPath string, e harness.Exporter) error {
 	if err := harness.WriteHelper(helperPath, e.APIKey); err != nil {
 		return err
 	}
 	e.HelperPath = helperPath
 	env := exporter{}.render(e)
-	// A route owns its destination, signal overrides included; empty headers let the helper supply the key.
 	env[harness.EnvOTLPHeaders] = ""
 	for _, override := range perSignalOverrides {
 		env[override.endpoint] = e.SignalEndpoint(override.signal)

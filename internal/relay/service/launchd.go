@@ -1,15 +1,18 @@
-// Package service is the relay's per-user service: the definitions (Launchd, Systemd,
-// Windows) and the Manager that installs, removes and finds them.
 package service
 
 import (
 	"html"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
-// Launchd renders a relay agent that restarts only after an unsuccessful exit.
+const StopWindow = 3 * time.Minute
+
+const RestartWait = StopWindow + 5*time.Second
+
 func Launchd(label, exe, logPath string, env map[string]string) string {
 	esc := html.EscapeString
 	var b strings.Builder
@@ -32,6 +35,7 @@ func Launchd(label, exe, logPath string, env map[string]string) string {
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>ThrottleInterval</key><integer>5</integer>
+  <key>ExitTimeOut</key><integer>` + strconv.Itoa(int(StopWindow/time.Second)) + `</integer>
   <key>ProcessType</key><string>Background</string>
   <key>StandardOutPath</key><string>` + esc(logPath) + `</string>
   <key>StandardErrorPath</key><string>` + esc(logPath) + `</string>

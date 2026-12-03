@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 )
 
-// threadSpawn is session_meta.payload.source.subagent.thread_spawn, the parent link
-// of a spawned thread; root and review threads have none.
 type threadSpawn struct {
 	ParentThreadID string
 	Depth          int
@@ -15,8 +13,6 @@ type threadSpawn struct {
 	AgentPath      string
 }
 
-// rolloutSpawn reads the rollout's first line through the confined open. Status is
-// "present", "root" when not spawned, or the open failure.
 func rolloutSpawn(ctx context.Context, sessionID, transcript string) (threadSpawn, string) {
 	f, status := openCodexRollout(ctx, sessionID, transcript)
 	if f == nil {

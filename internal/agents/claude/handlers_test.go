@@ -19,7 +19,7 @@ func TestClaudeSessionStampsOnlyItsOwnFiles(t *testing.T) {
 	stateDir := t.TempDir()
 	root := newRepo(t)
 	ctx := context.Background()
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	now := time.Now()
 	env := func(stdin string, args ...string) hookrun.Env {
 		return hookrun.Env{StateDir: stateDir, Now: now, Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Version: "test"}
@@ -72,7 +72,6 @@ func TestClaudeSessionStampsOnlyItsOwnFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The committed file is consumed: a later unrelated commit is clean though the session is active.
 	hookruntest.WriteFile(t, root, "notes/again.md", "more\n")
 	_, _ = gitx.Git(ctx, root, "add", "notes/again.md")
 	_ = os.WriteFile(msgPath, []byte("more notes\n"), 0o644)

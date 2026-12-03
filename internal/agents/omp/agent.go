@@ -1,52 +1,64 @@
-// Package omp integrates omp.
 package omp
 
 import (
 	"context"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
 const (
 	name        = "omp"
-	displayName = "Omp"
+	displayName = "OMP"
 )
 
-// Agent is Omp: telemetry through a user-scope extension.
 type Agent struct {
-	relayexport.Own
-	// ConfigDir is terma's config directory, which holds the helper scripts.
 	ConfigDir string
 }
 
-// Name is the agent's token.
 func (Agent) Name() string { return name }
 
-// DisplayName is how prose names the agent.
 func (Agent) DisplayName() string { return displayName }
 
-func (Agent) Installed(ctx context.Context) bool { return exporter{}.Detect(ctx).Found }
+func (Agent) Installed(ctx context.Context) bool {
+	if _, old := tooOld(ctx); old {
+		return false
+	}
+	return exporter{}.Detect(ctx).Found
+}
+
+func (a Agent) Surfaces() []agents.Surface {
+	return []agents.Surface{{Name: name, DisplayName: displayName + " " + minimumVersion + "+ (beta)", Installed: a.Installed}}
+}
 
 func (Agent) Events() map[string]agents.Handler {
-	return hookrun.Extension{Tool: "omp"}.Events("omp")
+	events := hookrun.Extension{Tool: name, ClaimParent: true}.Events(name)
+	events["omp-title"] = title
+	return events
 }
 
-func (Agent) FlushAfter() []string { return []string{"omp-session-end"} }
+func (Agent) FlushAfter() []string { return []string{"omp-session-end", "omp-title"} }
 
-// Harness is how terma configures the agent's exporter.
 func (a Agent) Harness() harness.Harness { return exporter{dir: a.ConfigDir} }
 
-// Coverage is how completely terma supports the agent.
 func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 	return agents.CapabilitySupport{Level: agents.SupportFull},
-		agents.CapabilitySupport{Level: agents.SupportFull, Note: "tokens, effort, service tier and latency ride omp's native OTLP spans; estimated cost is posted as a companion record the server joins by session"}
+		agents.CapabilitySupport{Level: agents.SupportFull, Note: "tokens, estimated cost, tool calls and subagents ride OMP's native OTLP spans to the local relay; terma's extension exports nothing and reports sessions, edit and write tool changes, subagent parents and an interactive session's name"}
 }
 
+func (Agent) StateDirs() []string { return []string{ompTitleStateDir} }
+
+func (Agent) ContentConsented(c hookrun.Consent) bool { return titleConsented(c) }
+
+func (Agent) RefreshMachine() (string, bool, error) { return refreshExtension() }
+
 var (
-	_ agents.Covered   = Agent{}
-	_ agents.Exporting = Agent{}
-	_ agents.Agent     = Agent{}
+	_ agents.Covered          = Agent{}
+	_ agents.Exporting        = Agent{}
+	_ agents.Agent            = Agent{}
+	_ agents.Surfaced         = Agent{}
+	_ agents.StateKeeper      = Agent{}
+	_ agents.ContentConsent   = Agent{}
+	_ agents.MachineRefresher = Agent{}
 )

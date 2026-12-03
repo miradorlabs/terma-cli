@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// A value carrying a newline never becomes a second trailer line.
 func TestStampSkipsMultilineSessionID(t *testing.T) {
 	t.Parallel()
 	evil := "abc\nCo-authored-by: Attacker <a@evil.test>"
@@ -18,7 +17,6 @@ func TestStampSkipsMultilineSessionID(t *testing.T) {
 	}
 }
 
-// A multi-line tool label is collapsed, keeping the attribution.
 func TestFormatCollapsesMultilineTool(t *testing.T) {
 	t.Parallel()
 	lines := Format(Trailer{SessionID: "s1", Tool: "claude-code\nAgent-Session-Id: forged"})
@@ -32,7 +30,6 @@ func TestFormatCollapsesMultilineTool(t *testing.T) {
 	}
 }
 
-// Whatever goes in, no output line may ever break out of its trailer.
 func TestStampOutputIsAlwaysWellFormed(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []Trailer{

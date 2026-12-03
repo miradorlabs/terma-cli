@@ -9,8 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// A project id from a committed binding must never steer the helper, an executable holding a live
-// key, out of the helpers directory.
 func TestHelperFilePathRejectsTraversal(t *testing.T) {
 	t.Parallel()
 	configDir := filepath.Join(t.TempDir(), "cfg")
@@ -29,7 +27,6 @@ func TestHelperFilePathRejectsTraversal(t *testing.T) {
 	}
 }
 
-// Whatever a valid id is, the resulting path stays a direct child of the helpers dir.
 func TestHelperFilePathStaysInHelpersDir(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "cfg")
@@ -48,7 +45,6 @@ func TestHelperFilePathStaysInHelpersDir(t *testing.T) {
 	}
 }
 
-// The write itself cannot start outside the helpers directory.
 func TestWriteHelperNotReachableOutsideHelpersDir(t *testing.T) {
 	t.Parallel()
 	tmp := t.TempDir()

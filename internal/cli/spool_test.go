@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -11,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/account/keystore"
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/delivery"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 const spoolTestProject = "770e8400-e29b-41d4-a716-446655440000"
 
-// spoolForTest opens the queue the command will use, under testApp's state directory, on
-// a machine set up.
 func spoolForTest(t *testing.T) *spool.Spool {
 	t.Helper()
 	hookruntest.RelayOn(t, testApp.stateDir)
@@ -32,7 +33,6 @@ func spoolForTest(t *testing.T) *spool.Spool {
 	return s
 }
 
-// acceptingOTLP stands in for an ingest host that accepts every request.
 func acceptingOTLP(t *testing.T) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -44,22 +44,67 @@ func acceptingOTLP(t *testing.T) {
 
 func appendEvent(t *testing.T, s *spool.Spool, projectID string, at time.Time) {
 	t.Helper()
-	e := spool.Event{Name: "terma.commit", Time: at, Repository: appRepo}
+	e := spool.Event{Name: "terma.commit", Time: at, Repository: appRepo, Account: "aaaaaaaaaaaaaaaa"}
+	if cfg, err := testApp.loadConfig(); err == nil && cfg.ServerKeySignIn {
+		e.Account, e.NoPerson = "", true
+	} else if err == nil {
+		e.Account = cmp.Or(auth.Account(cfg.Dir, cfg.ProfileName, cfg.AuthURL), e.Account)
+	}
 	if projectID != "" {
 		e.Attrs = map[string]any{hookrun.AttrProjectID: projectID}
+		if profile, tm, ok := findEnrolledTeam(projectID); ok {
+			e.Profile, e.Enrollment = profile, tm.EnrollmentID
+			if len(tm.Policy.Repositories) > 0 {
+				e.Repository = config.Repository{Origin: tm.Policy.Repositories[0]}
+			} else if tm.Personal {
+				e.Repository = config.Repository{Origin: "github.com/personal/side"}
+			}
+		}
 	}
 	if err := s.Append(e); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// An event with no team id is counted as unroutable, apart from one that aged out.
+func findEnrolledTeam(projectID string) (string, routing.Team, bool) {
+	check := func(profile string) (routing.Team, bool) {
+		st, found, err := routing.Load(testApp.stateDir, profile)
+		if err != nil || !found {
+			return routing.Team{}, false
+		}
+		for _, tm := range st.Teams {
+			if tm.TeamID == projectID {
+				return tm, true
+			}
+		}
+		return routing.Team{}, false
+	}
+	if tm, ok := check(config.DefaultProfile); ok {
+		return config.DefaultProfile, tm, true
+	}
+	if file, err := config.LoadFile(testApp.dir); err == nil {
+		for name := range file.Profiles {
+			if name == "" || name == config.DefaultProfile {
+				continue
+			}
+			if tm, ok := check(name); ok {
+				return name, tm, true
+			}
+		}
+	}
+	return "", routing.Team{}, false
+}
+
 func TestFlushSpoolSeparatesUnroutableFromExpired(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	acceptingOTLP(t)
+	acct := signInHereAs(t, "u-spool")
 	s := spoolForTest(t)
 	appendEvent(t, s, "", time.Now())
-	appendEvent(t, s, spoolTestProject, time.Now().Add(-2*spool.MaxAge))
+	if err := s.Append(spool.Event{Name: "terma.commit", Time: time.Now().Add(-2 * spool.MaxAge), Repository: appRepo, Account: acct,
+		Attrs: map[string]any{hookrun.AttrProjectID: spoolTestProject}}); err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := testApp.flushSpool(context.Background(), true, 0)
 	if err != nil {
@@ -76,7 +121,6 @@ func TestFlushSpoolSeparatesUnroutableFromExpired(t *testing.T) {
 	}
 }
 
-// An event for a project with no key is held, and the pass reports itself incomplete.
 func TestFlushSpoolHoldsEventsAndReportsIncomplete(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	acceptingOTLP(t)
@@ -88,7 +132,7 @@ func TestFlushSpoolHoldsEventsAndReportsIncomplete(t *testing.T) {
 	if !ok || code != ExitIncomplete {
 		t.Fatalf("held events should report incomplete: err=%v code=%d ok=%v\n%s", err, code, ok, out)
 	}
-	if !strings.Contains(out, "holding 1 for a team key") {
+	if !strings.Contains(out, "holding 1 for a sign-in that may send them") {
 		t.Fatalf("the report should name what is held:\n%s", out)
 	}
 	if n, _, _ := s.Pending(); n != 1 {
@@ -96,7 +140,6 @@ func TestFlushSpoolHoldsEventsAndReportsIncomplete(t *testing.T) {
 	}
 }
 
-// A flush declined by its retry window has its own exit code, and --force overrides it.
 func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	hookruntest.RelayOn(t, testApp.stateDir)
@@ -107,7 +150,7 @@ func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	}
 	next := time.Now().Add(time.Minute)
 	attempt := strconv.FormatInt(next.Unix(), 10) + " 30"
-	if err := os.WriteFile(filepath.Join(spoolDir, "next-attempt"), []byte(attempt), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(spoolDir, "next-attempt-v2"), []byte(attempt), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -125,13 +168,11 @@ func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	}
 }
 
-// The throttle is not a failure: a hook asks for a flush every turn.
 func TestSpoolFlushThrottleIsNotAnError(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	acceptingOTLP(t)
-	if err := keystore.Set(testApp.dir, spoolTestProject, "ter_srv_test", keystore.Hosts{}); err != nil {
-		t.Fatal(err)
-	}
+	serverKeyProfile(t)
+	routeProject(t, spoolTestProject, "ter_srv_test", "")
 	s := spoolForTest(t)
 	appendEvent(t, s, spoolTestProject, time.Now())
 
@@ -148,7 +189,6 @@ func TestSpoolFlushThrottleIsNotAnError(t *testing.T) {
 	}
 }
 
-// Every queued event reaches the backend under the project's key, and the command exits 0.
 func TestSpoolFlushDeliversUnderTheProjectKey(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	auth := make(chan string, 4)
@@ -158,9 +198,8 @@ func TestSpoolFlushDeliversUnderTheProjectKey(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	t.Setenv("TERMA_OTLP_URL", srv.URL)
-	if err := keystore.Set(testApp.dir, spoolTestProject, "ter_srv_test", keystore.Hosts{}); err != nil {
-		t.Fatal(err)
-	}
+	serverKeyProfile(t)
+	routeProject(t, spoolTestProject, "ter_srv_test", "")
 	s := spoolForTest(t)
 	appendEvent(t, s, spoolTestProject, time.Now())
 	appendEvent(t, s, spoolTestProject, time.Now())
@@ -180,22 +219,21 @@ func TestSpoolFlushDeliversUnderTheProjectKey(t *testing.T) {
 	}
 }
 
-// describeFlush gives one clause per reason, in a fixed order, and none for a quiet pass.
 func TestDescribeFlushNamesEveryReasonOnce(t *testing.T) {
-	delivered, undelivered := describeFlush(delivery.Result{Sent: 1})
+	delivered, undelivered := describeFlush(delivery.Result{Sent: 1}, "terma setup")
 	if delivered != "1 event" || len(undelivered) != 0 {
 		t.Fatalf("a clean pass = %q, %q", delivered, undelivered)
 	}
 
-	delivered, undelivered = describeFlush(delivery.Result{Sent: 2, Held: 3, Expired: 4, Pruned: 5, Unroutable: 6, Dropped: 7})
+	delivered, undelivered = describeFlush(delivery.Result{Sent: 2, Held: 3, Expired: 4, Pruned: 5, Unroutable: 6, Dropped: 7}, "terma setup")
 	if delivered != "2 events" {
 		t.Errorf("delivered = %q", delivered)
 	}
 	want := []string{
-		"holding 3 for a team key (run `terma setup`)",
+		"holding 3 for a sign-in that may send them (run `terma setup`)",
 		"expired 4 past the spool's age limit",
 		"pruned 5 to stay under the size limit",
-		"dropped 6 with no team id",
+		"dropped 6 with no project id",
 		"dropped 7 unreadable",
 	}
 	if strings.Join(undelivered, "|") != strings.Join(want, "|") {

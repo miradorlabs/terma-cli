@@ -20,24 +20,18 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// `notify` is a top-level key, which TOML requires before any table header, so it is
-// spliced line by line rather than through the [otel] merge.
-
 const (
 	codexNotifyKey   = "notify"
 	codexNotifyState = "codex-notify.json"
 )
 
-// notifyCommand is the argv Codex runs; the JSON payload is appended.
 var notifyCommand = []string{"terma", "hook", "codex-notify"}
 
-// notifyStatus reports whether config.toml routes notify to terma.
 type notifyStatus struct {
 	ConfigPath string
 	Terma      bool
 }
 
-// notifySetting inspects the notify setting.
 func (c exporter) notifySetting() (notifyStatus, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -51,7 +45,6 @@ func (c exporter) notifySetting() (notifyStatus, error) {
 	if err != nil {
 		return st, err
 	}
-	// Parsed whole: a multiline notify array would line-scan as a bare `[`.
 	var doc struct {
 		Notify []string `toml:"notify"`
 	}
@@ -62,16 +55,12 @@ func (c exporter) notifySetting() (notifyStatus, error) {
 	return st, nil
 }
 
-// RemoveNotifier restores the notifier that preceded Terma's turn capture.
 func (c exporter) RemoveNotifier() (bool, error) { return c.removeNotify() }
 
-// codexNotifyRecord keeps one displaced notifier per Codex config file, so a second
-// CODEX_HOME cannot overwrite the first's.
 type codexNotifyRecord struct {
 	Chains map[string][]string `json:"chains,omitempty"`
 }
 
-// codexNotifyStatePath is the record under terma's config directory dir.
 func codexNotifyStatePath(dir string) string {
 	return filepath.Join(dir, config.SetupDir, codexNotifyState)
 }
@@ -105,8 +94,6 @@ func (rec *codexNotifyRecord) save(path string) error {
 	return config.WriteJSON(path, rec, harness.SettingsMode)
 }
 
-// updateCodexNotifyRecord is the one way the record changes, under a lock: it is one file
-// for every Codex config, and unlocked concurrent teardowns would lose each other's change.
 func updateCodexNotifyRecord(dir string, edit func(*codexNotifyRecord)) error {
 	path := codexNotifyStatePath(dir)
 	return flock.Locked(path, harness.RecordLockWait, func() error {
@@ -125,8 +112,6 @@ func clearCodexNotifyChain(dir, configPath string) error {
 	})
 }
 
-// writeCodexConfig writes spliced config only if it still parses, and where and as
-// tomlFile writes: through a symlinked config.toml, keeping a mode tighter than 0600.
 func writeCodexConfig(path string, out []byte) error {
 	var probe map[string]any
 	if err := toml.Unmarshal(out, &probe); err != nil {
@@ -140,10 +125,7 @@ func writeCodexConfig(path string, out []byte) error {
 	if info, err := os.Stat(writePath); err == nil && info.Mode().Perm()&0o077 == 0 {
 		mode = info.Mode().Perm()
 	}
-	if err := os.MkdirAll(filepath.Dir(writePath), 0o700); err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Dir(writePath), err)
-	}
-	return config.WriteFileAtomic(writePath, out, mode)
+	return config.WriteExternalFile(path, writePath, out, mode)
 }
 
 func loadCodexNotifyChain(dir string) ([]string, error) {
@@ -162,7 +144,6 @@ func loadCodexNotifyChainFor(dir, configPath string) ([]string, error) {
 	return rec.Chains[configPath], nil
 }
 
-// runPreviousNotify forwards the payload to the notifier preserved under dir, best effort.
 func runPreviousNotify(ctx context.Context, dir, payload string) error {
 	previous, err := loadCodexNotifyChain(dir)
 	if err != nil || len(previous) == 0 {
@@ -176,7 +157,6 @@ func runPreviousNotify(ctx context.Context, dir, payload string) error {
 	return cmd.Run()
 }
 
-// removeNotify removes terma's notify entry and restores the notifier it displaced.
 func (c exporter) removeNotify() (changed bool, err error) {
 	st, err := c.notifySetting()
 	if err != nil || !st.Terma {
@@ -201,7 +181,6 @@ func (c exporter) removeNotify() (changed bool, err error) {
 	return true, nil
 }
 
-// isTermaNotify matches the exact argv prefix, not any path containing these words.
 func isTermaNotify(argv []string) bool {
 	return len(argv) >= len(notifyCommand) && slices.Equal(argv[:len(notifyCommand)], notifyCommand)
 }
@@ -223,8 +202,6 @@ func tomlAssignment(line string) (key, value string, ok bool) {
 	return key, value, true
 }
 
-// replaceTopLevel sets or, given an empty line, removes a top-level key, keeping every
-// other byte; a new key goes before the first table header.
 func replaceTopLevel(data []byte, key, line string) []byte {
 	lines := strings.Split(string(data), "\n")
 	var out []string
@@ -257,12 +234,10 @@ func replaceTopLevel(data []byte, key, line string) []byte {
 					out = append(out, line)
 					inserted = true
 				} else if line == "" {
-					// The separator inserted with the key goes with it, so
-					// removal restores the file byte for byte.
 					dropInsertedBlank = true
 				}
 				dropArrayDepth = bracketDelta(v)
-				continue // drop the old assignment (and its marker comment)
+				continue
 			}
 		}
 		out = append(out, l)
@@ -280,7 +255,6 @@ func replaceTopLevel(data []byte, key, line string) []byte {
 	return []byte(result)
 }
 
-// bracketDelta ignores brackets inside strings and trailing comments.
 func bracketDelta(s string) int {
 	depth := 0
 	var quote byte
@@ -288,7 +262,7 @@ func bracketDelta(s string) int {
 		c := s[i]
 		if quote != 0 {
 			if c == '\\' && quote == '"' {
-				i++ // skip the escaped byte in a basic string
+				i++
 				continue
 			}
 			if c == quote {
@@ -300,7 +274,7 @@ func bracketDelta(s string) int {
 		case '"', '\'':
 			quote = c
 		case '#':
-			return depth // the rest of the line is a comment
+			return depth
 		case '[':
 			depth++
 		case ']':

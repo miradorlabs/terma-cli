@@ -13,32 +13,22 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// codexOpenAIProvider is the id of Codex's built-in OpenAI provider, which config.toml's
-// model_providers cannot redefine: only openai_base_url moves it.
 const codexOpenAIProvider = "openai"
 
-// codexLocalProviders are Codex's built-in providers that run on the developer's machine.
 var codexLocalProviders = []string{"ollama", "lmstudio", "oss"}
 
-// codexCloudProviders are Codex's built-in cloud providers and their backends; config.toml can
-// move one only by setting its base_url.
 var codexCloudProviders = map[string]string{
 	"amazon-bedrock":         semconv.TermaServingBackendAwsBedrock,
 	"amazon-bedrock-runtime": semconv.TermaServingBackendAwsBedrock,
 	"gcp":                    semconv.TermaServingBackendGoogleVertex,
 }
 
-// codexRoutes is what config.toml says about where each provider sends its calls. It is
-// today's file, not the session's: a base_url passed with -c, a profile file or a managed
-// layer is not seen, and a provider it does not define maps to nothing.
 type codexRoutes struct {
-	// readable is false when config.toml exists but cannot be read or parsed.
 	readable      bool
 	openAIBaseURL string
 	baseURLs      map[string]string
 }
 
-// readCodexRoutes reads the model providers' base URLs from $CODEX_HOME/config.toml.
 func readCodexRoutes() codexRoutes {
 	path, err := (exporter{}).ConfigPath()
 	if err != nil {
@@ -67,9 +57,6 @@ func readCodexRoutes() codexRoutes {
 	return routes
 }
 
-// backend maps the session's model provider id to terma.serving.backend's value, "" when
-// nothing says where its calls go. The id is the developer's own name for a custom provider,
-// so only where it sends calls decides.
 func (c codexRoutes) backend(provider string) string {
 	if slices.Contains(codexLocalProviders, provider) {
 		return semconv.TermaServingBackendPrivate
@@ -78,7 +65,6 @@ func (c codexRoutes) backend(provider string) string {
 		return ""
 	}
 	if provider == codexOpenAIProvider {
-		// Codex reads only openai_base_url for its built-in provider, never OPENAI_BASE_URL.
 		if c.openAIBaseURL == "" {
 			return semconv.TermaServingBackendOpenai
 		}
@@ -89,7 +75,6 @@ func (c codexRoutes) backend(provider string) string {
 		if base == "" {
 			return cloud
 		}
-		// Another provider's host is as foreign to this one as a gateway's.
 		if b := codexBaseURLBackend(base); b == "" || b == cloud {
 			return b
 		}
@@ -98,19 +83,14 @@ func (c codexRoutes) backend(provider string) string {
 	return codexBaseURLBackend(c.baseURLs[provider])
 }
 
-// codexHostBackends are the backends serving Codex's providers from each kind of host.
 var codexHostBackends = map[servinghost.Kind]string{
-	servinghost.OpenAI:  semconv.TermaServingBackendOpenai,
-	servinghost.Azure:   semconv.TermaServingBackendAzureOpenai,
-	servinghost.Bedrock: semconv.TermaServingBackendAwsBedrock,
-	servinghost.Vertex:  semconv.TermaServingBackendGoogleVertex,
-	// A Private Service Connect endpoint serves Codex's gcp provider from Vertex AI.
+	servinghost.OpenAI:    semconv.TermaServingBackendOpenai,
+	servinghost.Azure:     semconv.TermaServingBackendAzureOpenai,
+	servinghost.Bedrock:   semconv.TermaServingBackendAwsBedrock,
+	servinghost.Vertex:    semconv.TermaServingBackendGoogleVertex,
 	servinghost.GooglePSC: semconv.TermaServingBackendGoogleVertex,
 }
 
-// codexBaseURLBackend is the backend serving raw's host; any other host (a gateway, Azure
-// API Management, a proxy, a local server) is private, and a URL with no host, or none at
-// all, is "".
 func codexBaseURLBackend(raw string) string {
 	kind, ok := servinghost.Of(raw)
 	if !ok {
@@ -119,7 +99,6 @@ func codexBaseURLBackend(raw string) string {
 	return cmp.Or(codexHostBackends[kind], semconv.TermaServingBackendPrivate)
 }
 
-// codexSessionProvider is the model provider a rollout's session_meta line names.
 func codexSessionProvider(line []byte) string {
 	var meta struct {
 		Payload struct {

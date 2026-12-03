@@ -1,56 +1,41 @@
-// Package setup is `terma setup`: sign in, record the developer's agents, fetch the
-// selected team's collection policy, point the agents at the relay, and write the
-// machine-wide hooks.
 package setup
 
 import (
 	"context"
 	"errors"
 
-	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// Steps are what setup reaches through the command line: sign-in, prompts, the network
-// and the relay. SignIn, ChooseAgents, SelectTeam and FetchPolicy are required; the rest
-// do nothing when nil.
 type Steps struct {
 	SignIn       func(ctx context.Context, cfg *config.Config) (*config.Config, error)
+	ChooseTeams  func(ctx context.Context) error
 	ChooseAgents func(ctx context.Context, cfg *config.Config) ([]string, error)
-	SelectTeam   func(ctx context.Context, cfg *config.Config) error
-	FetchPolicy  func(ctx context.Context, cfg *config.Config) (config.Policy, error)
-	// Recorded says which agents were recorded, before the policy is fetched.
-	Recorded func(names []string)
-	// StopRelay stops a running relay whose login or scope the new policy changed; a
-	// relay fixes both at startup.
-	StopRelay func()
-	// Fetched says which policy is now in force.
-	Fetched func(config.Policy)
-	// SpoolKey makes sure the team's key for hook events is on this machine.
+	Recorded     func(names []string)
+	SetupTeams   func(ctx context.Context, cfg *config.Config) (config.Policy, error)
 	SpoolKey     func(ctx context.Context, cfg *config.Config)
 	ConnectRelay func(ctx context.Context, names []string) error
-	// MachineHooks writes the agents' machine-wide hooks and git's global hooks path.
 	MachineHooks func(ctx context.Context, names []string) error
-	// CheckIn asks the relay for a heartbeat, once an agent reports through it.
-	CheckIn func(ctx context.Context)
+	CheckIn      func(ctx context.Context)
 }
 
-// Result is what a setup recorded.
 type Result struct {
 	Agents []string
 	Policy config.Policy
 }
 
-// Run sets the machine up for cfg's profile. The agents are recorded before the policy
-// is fetched, and the policy is stored before anything is pointed at the relay.
-func Run(ctx context.Context, reg *agents.Registry, cfg *config.Config, s Steps) (Result, error) {
-	if s.SignIn == nil || s.ChooseAgents == nil || s.SelectTeam == nil || s.FetchPolicy == nil {
-		return Result{}, errors.New("setup: sign-in, the agent choice, the team and the policy fetch are required")
+func Run(ctx context.Context, cfg *config.Config, s Steps) (Result, error) {
+	if s.SignIn == nil || s.ChooseAgents == nil || s.SetupTeams == nil {
+		return Result{}, errors.New("setup: sign-in, the agent choice and project setup are required")
 	}
 	cfg, err := s.SignIn(ctx, cfg)
 	if err != nil {
 		return Result{}, err
+	}
+	if s.ChooseTeams != nil {
+		if err := s.ChooseTeams(ctx); err != nil {
+			return Result{}, err
+		}
 	}
 	names, err := s.ChooseAgents(ctx, cfg)
 	if err != nil {
@@ -61,25 +46,11 @@ func Run(ctx context.Context, reg *agents.Registry, cfg *config.Config, s Steps)
 	}
 	call(s.Recorded, names)
 
-	// Kept in the state directory: hooks and the relay read policy there, never the network.
-	if err := s.SelectTeam(ctx, cfg); err != nil {
-		return Result{}, err
-	}
-	pol, err := s.FetchPolicy(ctx, cfg)
+	pol, err := s.SetupTeams(ctx, cfg)
 	if err != nil {
 		return Result{}, err
 	}
-	previous := cfg.Policy
 	cfg.Policy = pol
-	if err := routing.StorePolicy(cfg, &pol); err != nil {
-		return Result{}, err
-	}
-	if previous.OrganizationID != pol.OrganizationID || previous.AuthURL != pol.AuthURL || previous.TeamID != pol.TeamID {
-		if s.StopRelay != nil {
-			s.StopRelay()
-		}
-	}
-	call(s.Fetched, pol)
 	if s.SpoolKey != nil {
 		s.SpoolKey(ctx, cfg)
 	}
@@ -94,7 +65,7 @@ func Run(ctx context.Context, reg *agents.Registry, cfg *config.Config, s Steps)
 			return Result{}, err
 		}
 	}
-	if len(reg.RelayTargets(names)) > 0 && s.CheckIn != nil {
+	if len(names) > 0 && s.CheckIn != nil {
 		s.CheckIn(ctx)
 	}
 	return Result{Agents: names, Policy: pol}, nil

@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
-// A claimed session whose repository the team policy no longer lists sends nothing more.
 func TestAnUnadmittedClaimDropsItsRecords(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)

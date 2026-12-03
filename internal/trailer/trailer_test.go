@@ -112,8 +112,6 @@ func TestParsePairsToolWithSession(t *testing.T) {
 	}
 }
 
-// A session is one agent's id: a new version of the agent is the same session, and another
-// agent's session with the same id is a second one. The id is a real Codex thread's.
 func TestStampKeysSessionsByAgentAndID(t *testing.T) {
 	t.Parallel()
 	const id = "01a11fd5-7d48-7843-b64c-2cf93f9b39b5"

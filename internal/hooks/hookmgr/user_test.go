@@ -1,6 +1,7 @@
 package hookmgr
 
 import (
+	"encoding/json"
 	"testing"
 )
 
@@ -18,8 +19,6 @@ func TestUserHookCommandShape(t *testing.T) {
 	}
 }
 
-// The managed files an organization deploys hold every one of terma's hooks, each
-// calling terma through $HOME, and parse as the agents read them.
 func TestManagedConfig(t *testing.T) {
 	t.Parallel()
 	cmd := ManagedHookCommand("$HOME/.local/bin/terma")
@@ -56,7 +55,6 @@ func TestWindowsHookCommandShape(t *testing.T) {
 			t.Fatalf("a Windows command made from %q", other)
 		}
 	}
-	// Only an unquoted absolute interpreter leads the line.
 	for _, bad := range []string{`C:\Program Files\cmd.exe`, `C:\W%x%\cmd.exe`, `C:\Jo's\cmd.exe`, `C:\{w}\cmd.exe`, `cmd.exe`, `\\srv\share\cmd.exe`} {
 		if _, ok := WindowsHookCommand(bad, UserHookCommand(terma)("codex-stop")); ok {
 			t.Fatalf("a Windows command led by %q", bad)
@@ -73,4 +71,25 @@ func TestSystemCmd(t *testing.T) {
 	if got := SystemCmd(); got != `C:\Windows\System32\cmd.exe` {
 		t.Fatalf("SystemCmd() without SystemRoot = %q", got)
 	}
+}
+
+func TestTermaPaths(t *testing.T) {
+	t.Parallel()
+	odd := "/opt/it's terma/bin/terma"
+	data := []byte(`// hooks
+{"a": {"Stop": [{"command": ` + jsonString(UserHookCommand(odd)("x-stop")) + `}]},
+ "b": [{"hooks": [{"command": ` + jsonString(UserHookCommand("/usr/local/bin/terma")("y")) + `}]}, {"command": "terma hook --user z"}],
+ "c": {"command": ` + jsonString(UserHookCommand(odd)("x-start")) + `},}`)
+	got := TermaPaths(data)
+	if len(got) != 2 || got[0] != odd || got[1] != "/usr/local/bin/terma" {
+		t.Fatalf("TermaPaths = %q", got)
+	}
+	if TermaPaths([]byte("{")) != nil {
+		t.Fatal("a file that does not parse named a terma")
+	}
+}
+
+func jsonString(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

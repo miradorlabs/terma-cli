@@ -14,9 +14,6 @@ import (
 	"time"
 )
 
-// This exercises the actual CLI hook loader, two turns in one conversation, file
-// attribution and detached OTLP delivery. It needs an explicitly supplied Cursor
-// CLI key; it never reads the developer's browser cookies or IDE credentials.
 func TestCursorCLITurnObservations(t *testing.T) {
 	cursorSession(t, false, false)
 }
@@ -25,14 +22,10 @@ func TestCursorInteractiveTurnObservations(t *testing.T) {
 	cursorSession(t, false, true)
 }
 
-// This validates conversation-level billing joins even when a headless Cursor
-// release emits only lifecycle hooks. Turn-hook parity is tested separately.
 func TestCursorBillingSession(t *testing.T) {
 	cursorSession(t, true, false)
 }
 
-// cursorHooksUnavailable skips a Cursor scenario: `terma setup` offers Cursor as Coming
-// Soon and writes no Cursor hooks, so there are none to drive.
 func cursorHooksUnavailable(t *testing.T) {
 	t.Helper()
 	Record(t.Name(), "not run", "terma setup writes no Cursor hooks (Coming Soon)")
@@ -67,8 +60,6 @@ func cursorSession(t *testing.T, billingOnly, interactive bool) {
 		validationKind = "interactive_turn_hooks"
 	}
 	sb := New(t, Isolated)
-	// Opt-in private artifact for the standalone billing-import validation.
-	// Export only delivered observation fields; never raw hook payloads.
 	t.Cleanup(func() {
 		path := os.Getenv("TERMA_E2E_CURSOR_CAPTURE")
 		if path == "" {
@@ -100,12 +91,6 @@ func cursorSession(t *testing.T, billingOnly, interactive bool) {
 			t.Errorf("write Cursor validation capture: %v", err)
 		}
 	})
-	// No local Cursor exporter exists to connect. Give only the sandbox spool
-	// the loopback receiver's dummy project key.
-	keys, _ := json.Marshal(map[string]any{"keys": map[string]string{sb.ProjectID: liveKey}})
-	if err = os.WriteFile(filepath.Join(sb.TermaConfig, "keys.json"), keys, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	invocation := 0
 	var terminal *Terminal
 	t.Cleanup(func() {
@@ -163,7 +148,6 @@ func cursorSession(t *testing.T, billingOnly, interactive bool) {
 		err := cmd.Run()
 		invocation++
 		if capture := os.Getenv("TERMA_E2E_CURSOR_CAPTURE"); capture != "" {
-			// Only this test's synthetic responses, in the private capture directory.
 			path := filepath.Join(filepath.Dir(capture), fmt.Sprintf("cli-response-%d.json", invocation))
 			if e := os.MkdirAll(filepath.Dir(path), 0o700); e != nil {
 				t.Fatal(e)
@@ -198,13 +182,9 @@ func cursorSession(t *testing.T, billingOnly, interactive bool) {
 		t.Fatal("Cursor resume changed conversation ID")
 	}
 	checkFile("second turn")
-	// Force a final pass too, to make failures distinguishable from flush timing.
 	sb.terma(sb.Repo, "spool", "flush", "--quiet")
 	delivered := sb.Delivered("terma.session.observation", conversation, 10*time.Second)
 	if !billingOnly {
-		// The recording shim writes the payload before Terma processes it. A
-		// first received observation does not mean the second Stop's detached
-		// flush has finished; wait for both generations before asserting.
 		deadline := time.Now().Add(10 * time.Second)
 		for time.Now().Before(deadline) {
 			stops := map[string]bool{}
@@ -236,9 +216,6 @@ func cursorSession(t *testing.T, billingOnly, interactive bool) {
 				ends++
 			}
 		}
-		// Conversation-level attribution needs an observed identity, not a new
-		// lifecycle pair per resume. Both CLI results and file edits are checked
-		// above; this does not establish per-turn hook coverage.
 		if starts < 1 || ends < 1 {
 			t.Fatalf("missing conversation lifecycle delivery; starts=%d ends=%d", starts, ends)
 		}
@@ -283,8 +260,6 @@ func cursorSession(t *testing.T, billingOnly, interactive bool) {
 			}
 		}
 	}
-	// Compare raw optional values with delivered snapshots; do not infer absent
-	// usage or add response and stop snapshots together.
 	for _, p := range sb.HookPayloads("cursor-stop") {
 		if p["conversation_id"] != conversation {
 			continue
@@ -323,16 +298,10 @@ func cursorSession(t *testing.T, billingOnly, interactive bool) {
 	}
 }
 
-// Synthetic payloads through the installed shims and real binary. This verifies
-// delivery without provider credentials; it does not verify Cursor itself.
 func TestCursorHookDelivery(t *testing.T) {
 	track(t)
 	cursorHooksUnavailable(t)
 	sb := New(t, Isolated)
-	keys, _ := json.Marshal(map[string]any{"keys": map[string]string{sb.ProjectID: liveKey}})
-	if err := os.WriteFile(filepath.Join(sb.TermaConfig, "keys.json"), keys, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	raw, err := os.ReadFile(filepath.Join(sb.Home, ".cursor", "hooks.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -352,7 +321,6 @@ func TestCursorHookDelivery(t *testing.T) {
 			t.Fatalf("missing installed %s", hook)
 		}
 		payload, _ := json.Marshal(map[string]any{"conversation_id": "synthetic-cursor", "generation_id": turn, "workspace_roots": []string{sb.Repo}, "hook_event_name": hook, "model": "synthetic-model", "status": "completed", "input_tokens": 10, "output_tokens": 2, "cache_read_tokens": 0, "cache_write_tokens": 0, "prompt": "private-prompt", "text": "private-response",
-			// postToolUse fields; the other hooks ignore them, and the output must never leave the machine.
 			"tool_name": "Shell", "tool_use_id": "call-" + turn, "duration": 5432, "tool_input": map[string]any{"command": "private-command"}, "tool_output": "private-output"})
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -375,6 +343,11 @@ func TestCursorHookDelivery(t *testing.T) {
 		run("stop", turn, false)
 	}
 	run("stop", "disabled-turn", true)
+	for _, e := range sb.Spool() {
+		if e.Account != sb.account.accountKey() {
+			t.Fatalf("spooled %s bound to account %q, want the sign-in's %s", e.Name, e.Account, sb.account.accountKey())
+		}
+	}
 	sb.terma(sb.Repo, "spool", "flush", "--quiet")
 	calls := sb.Delivered("terma.tool.call", "synthetic-cursor", 10*time.Second)
 	if len(calls) != 2 {
@@ -413,6 +386,7 @@ func TestCursorHookDelivery(t *testing.T) {
 	if len(ids) != 6 {
 		t.Fatalf("delivered %d unique observations, want 6", len(ids))
 	}
+	sb.checkSentAsPerson(t, sb.ProjectID)
 	for i := 1; i <= 6; i++ {
 		if !sequences[strconv.Itoa(i)] {
 			t.Fatalf("missing sequence %d", i)

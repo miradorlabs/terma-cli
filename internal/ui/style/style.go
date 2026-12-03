@@ -1,5 +1,3 @@
-// Package style decides whether and how the CLI colours output: only a terminal a
-// person watches gets colour, never a pipe, a buffer, an agent, NO_COLOR or TERM=dumb.
 package style
 
 import (
@@ -12,14 +10,13 @@ import (
 	"golang.org/x/term"
 )
 
-// Palette wraps text in the CLI's colours, or leaves it alone when disabled.
 type Palette struct {
-	enabled bool
-	// brand is terma's purple at the terminal's colour depth.
-	brand string
+	enabled     bool
+	brand       string
+	brandBright string
+	brandMuted  string
 }
 
-// For returns the palette for w: coloured only when w is a terminal a person is reading.
 func For(w io.Writer) Palette {
 	if h, ok := w.(highlighter); ok {
 		return h.p
@@ -28,14 +25,12 @@ func For(w io.Writer) Palette {
 	if !ok || !enabled(f) {
 		return Palette{}
 	}
-	return Palette{enabled: true, brand: brandSequence()}
+	b, hi, muted := brandPalette()
+	return Palette{enabled: true, brand: b, brandBright: hi, brandMuted: muted}
 }
 
-// Plain is the palette that colours nothing, for callers that already know.
 func Plain() Palette { return Palette{} }
 
-// Terminal reports whether w is a terminal a person is watching, for progress that
-// redraws in place; NO_COLOR asks for no colour, not no feedback.
 func Terminal(w io.Writer) bool {
 	if h, ok := w.(highlighter); ok {
 		w = h.w
@@ -47,7 +42,6 @@ func Terminal(w io.Writer) bool {
 	return term.IsTerminal(int(f.Fd()))
 }
 
-// Enabled reports whether this palette colours anything.
 func (p Palette) Enabled() bool { return p.enabled }
 
 func enabled(f *os.File) bool {
@@ -60,8 +54,6 @@ func enabled(f *os.File) bool {
 	return term.IsTerminal(int(f.Fd()))
 }
 
-// agentEnvVars are set by coding agents that run CLIs; any of them means the reader is a
-// model, to which escape sequences are noise.
 var agentEnvVars = []string{
 	"CLAUDECODE",
 	"CLAUDE_CODE",
@@ -71,7 +63,6 @@ var agentEnvVars = []string{
 	"AIDER_MODEL",
 }
 
-// AgentMode reports whether the CLI is being driven by a coding agent.
 func AgentMode() bool {
 	for _, key := range agentEnvVars {
 		if os.Getenv(key) != "" {
@@ -81,15 +72,20 @@ func AgentMode() bool {
 	return false
 }
 
-// Light purple, #a78bfa, keeps terminal text readable on dark backgrounds.
 const (
-	brandTrueColor = "\x1b[38;2;167;139;250m"
+	brandTrueColor       = "\x1b[38;2;167;139;250m"
+	brandBrightTrueColor = "\x1b[38;2;196;181;253m"
+	brandMutedTrueColor  = "\x1b[38;2;88;72;138m"
+
 	brand256       = "\x1b[38;5;141m"
-	brandBasic     = "\x1b[95m"
+	brandBright256 = "\x1b[38;5;183m"
+	brandMuted256  = "\x1b[38;5;60m"
+
+	brandBasic       = "\x1b[95m"
+	brandBrightBasic = "\x1b[1;95m"
+	brandMutedBasic  = "\x1b[2;35m"
 )
 
-// BrandSequence is the raw brand escape for output another program draws from a pipe,
-// such as an agent's status line; it honours NO_COLOR.
 func BrandSequence() string {
 	if os.Getenv("NO_COLOR") != "" {
 		return ""
@@ -97,20 +93,23 @@ func BrandSequence() string {
 	return brandSequence()
 }
 
-// Reset is the escape that ends a coloured run.
 const Reset = reset
 
-// brandSequence picks the closest rendering the terminal can show.
 func brandSequence() string {
+	b, _, _ := brandPalette()
+	return b
+}
+
+func brandPalette() (base, bright, muted string) {
 	switch strings.ToLower(os.Getenv("COLORTERM")) {
 	case "truecolor", "24bit":
-		return brandTrueColor
+		return brandTrueColor, brandBrightTrueColor, brandMutedTrueColor
 	}
 	termName := os.Getenv("TERM")
 	if strings.Contains(termName, "256color") || strings.Contains(termName, "direct") || os.Getenv("COLORTERM") != "" {
-		return brand256
+		return brand256, brandBright256, brandMuted256
 	}
-	return brandBasic
+	return brandBasic, brandBrightBasic, brandMutedBasic
 }
 
 const (
@@ -129,32 +128,26 @@ func (p Palette) wrap(seq, s string) string {
 	return seq + s + reset
 }
 
-// Brand is terma's purple: the mark, a cursor, a highlighted choice.
 func (p Palette) Brand(s string) string { return p.wrap(p.brand, s) }
 
-// Bold is for titles and the one line a reader must not miss.
+func (p Palette) BrandBright(s string) string { return p.wrap(p.brandBright, s) }
+
+func (p Palette) BrandMuted(s string) string { return p.wrap(p.brandMuted, s) }
+
 func (p Palette) Bold(s string) string { return p.wrap(bold, s) }
 
-// Dim is for the explanatory text beside a choice, and for what was skipped.
 func (p Palette) Dim(s string) string { return p.wrap(dim, s) }
 
-// OK colours a status word for something that passed.
 func (p Palette) OK(s string) string { return p.wrap(green, s) }
 
-// Warn colours a status word for something that works but wants attention.
 func (p Palette) Warn(s string) string { return p.wrap(yellow, s) }
 
-// Fail colours a status word for something that does not work, bold for themes where red is faint.
 func (p Palette) Fail(s string) string { return p.wrap(red+bold, s) }
 
-// Command is something the reader is meant to run or paste, bold in terma's purple.
 func (p Palette) Command(s string) string { return p.wrap(bold+p.brand, s) }
 
-// quoted is a command as every message names one: in backticks, on one line.
 var quoted = regexp.MustCompile("`([^`\n]+)`")
 
-// Commands draws every quoted command in s as a Command without its backticks, so a copy
-// is the command alone; plain text keeps them.
 func (p Palette) Commands(s string) string {
 	if !p.enabled {
 		return s
@@ -162,8 +155,6 @@ func (p Palette) Commands(s string) string {
 	return quoted.ReplaceAllStringFunc(s, func(m string) string { return p.Command(m[1 : len(m)-1]) })
 }
 
-// Highlight is w with its quoted commands drawn as Commands; each write is styled on its
-// own, so a quoted command must not span two.
 func Highlight(w io.Writer) io.Writer {
 	p := For(w)
 	if !p.enabled {
@@ -184,8 +175,6 @@ func (h highlighter) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// logoLines renders the logo's four rounded squares; a cell is twice as tall as wide,
-// so each six-column tile takes three rows.
 func logoLines(p Palette) (lines []string, width int) {
 	tile := []string{"▄████▄", "██████", "▀████▀"}
 	const gap = "  "
@@ -200,7 +189,6 @@ func logoLines(p Palette) (lines []string, width int) {
 	return lines, width
 }
 
-// Header draws the logo with info centred to its right, or beneath it on a narrow terminal.
 func Header(p Palette, info []string) string {
 	lines, w := logoLines(p)
 	widest := 0
@@ -243,15 +231,12 @@ func Header(p Palette, info []string) string {
 	return b.String()
 }
 
-// ansiSGR matches the colour escapes the palette emits.
 var ansiSGR = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
-// visibleWidth is the column count a string occupies, ignoring colour escapes.
 func visibleWidth(s string) int {
 	return utf8.RuneCountInString(ansiSGR.ReplaceAllString(s, ""))
 }
 
-// terminalCols is the width of stdout when it is a terminal, else 0.
 func terminalCols() int {
 	if w, _, err := term.GetSize(int(os.Stdout.Fd())); err == nil && w > 0 {
 		return w

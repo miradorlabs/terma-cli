@@ -21,12 +21,11 @@ func fundingEnv(t *testing.T) hookrun.Env {
 	stateDir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	t.Setenv("CODEX_HOME", t.TempDir())
-	// A test launched from routed Codex must not inherit its parent's consent mode.
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
 	t.Setenv("OPENAI_BASE_URL", "")
-	sp, err := spool.Open(t.TempDir())
+	sp, err := hookruntest.OpenSpool(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,9 +90,8 @@ func TestCodexSequenceCheckpointAfterSpooling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// An unsuccessful append must leave quota observations available for retry.
 	dir := filepath.Join(t.TempDir(), "spool")
-	sp, err := spool.Open(dir)
+	sp, err := hookruntest.OpenSpool(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

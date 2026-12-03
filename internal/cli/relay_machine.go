@@ -14,26 +14,22 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
-	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// relayReport is how the machine-level relay setup reports to setup or install: ok and
-// warn per step, then for a developer's step, detail for the long form.
 type relayReport struct {
-	ok     func(label, what string)
-	warn   func(label, what string)
-	then   func(step string)
-	detail io.Writer
+	ok       func(label, what string)
+	warn     func(label, what string)
+	then     func(step string)
+	detail   io.Writer
+	teardown bool
 }
 
-// connectMachineRelay is the machine half of the relay: the token, each agent's user-level
-// exporter pointed at it, and the relay itself; claims decide per repository what leaves.
 func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayService string, r relayReport) error {
 	targets := app.agents.RelayTargets(agents)
 	if err := app.releaseDeselected(ctx, targets, r); err != nil {
 		return err
 	}
-	if len(targets) == 0 {
+	if len(agents) == 0 {
 		return nil
 	}
 	dir, err := daemon.Dir(app.stateDir)
@@ -47,7 +43,7 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	addr := daemon.Addr(dir)
 	err = app.pointAgentsAtRelay(ctx, targets, addr, token, func(agent, detail string) {
 		r.ok(agent, "sends to the local relay"+detail)
-	}, r.then)
+	}, r.then, r.warn)
 	if err != nil {
 		return err
 	}
@@ -65,23 +61,27 @@ func (app *App) connectMachineRelay(ctx context.Context, agents []string, relayS
 	return nil
 }
 
-// releaseDeselected undoes the relay exporter of every agent not in targets: global mode's catch-all would forward it.
 func (app *App) releaseDeselected(ctx context.Context, targets []string, r relayReport) error {
 	token, _ := daemon.Token(app.stateDir)
+	if token == "" {
+		token = daemon.RetiredToken(app.stateDir)
+	}
 	for _, e := range app.agents.With[agents.RelayExporter]() {
 		if slices.Contains(targets, e.Name()) {
 			continue
 		}
 		result, err := e.UnconfigureRelay(ctx, token)
-		if err != nil {
+		ros, readOnly := config.ReadOnlyErrors(err)
+		if err != nil && (!readOnly || r.warn == nil) {
 			return fmt.Errorf("%s: stop sending to the relay: %w", e.DisplayName(), err)
 		}
-		if len(result.Paths) > 0 {
-			paths := make([]string, 0, len(result.Paths))
-			for _, path := range result.Paths {
-				paths = append(paths, output.TildePath(path))
-			}
-			r.ok(e.DisplayName(), "no longer sends to the local relay ("+strings.Join(paths, ", ")+")")
+		removed := nonEmpty(result.Paths)
+		for _, ro := range ros {
+			removed = slices.DeleteFunc(removed, func(p string) bool { return p == ro.Path })
+			r.warn(e.DisplayName(), readOnlyRemoveHint(ro.Path, r.teardown))
+		}
+		if len(removed) > 0 {
+			r.ok(e.DisplayName(), "no longer sends to the local relay ("+strings.Join(tildePaths(removed), ", ")+")")
 		}
 		for _, note := range result.Notes {
 			r.then(note)
@@ -90,8 +90,6 @@ func (app *App) releaseDeselected(ctx context.Context, targets []string, r relay
 	return nil
 }
 
-// checkRelayAddr accepts a loopback host:port: the agents send to it and the relay takes
-// telemetry from local senders only.
 func checkRelayAddr(addr string) error {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -106,8 +104,6 @@ func checkRelayAddr(addr string) error {
 	return nil
 }
 
-// moveRelay records addr as where the relay listens and stops one running elsewhere; the
-// relay step that follows points the agents there and starts it again.
 func (app *App) moveRelay(addr string) error {
 	if err := checkRelayAddr(addr); err != nil {
 		return err
@@ -120,7 +116,6 @@ func (app *App) moveRelay(addr string) error {
 		return err
 	}
 	daemon.Stop(dir)
-	// The failure to listen on the old address would hold back the next start for a while.
 	_ = os.Remove(filepath.Join(dir, daemon.ErrorFile))
 	return nil
 }

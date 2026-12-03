@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,28 +20,19 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// SuperviseLock is the lock `terma relay supervise` holds while it runs, under the relay's directory.
 const SuperviseLock = "supervisor.lock"
 
-// DaemonLogFile is the file under the relay's directory that takes the service's relay's stdout and stderr.
 const DaemonLogFile = "daemon.log"
 
-// Manager installs, removes and finds the relay's per-user service for one state directory;
-// the service is restarted only when it exits nonzero.
 type Manager struct {
-	Name string
-	// Exe is the terma the service runs; only Install needs it.
-	Exe string
-	// RelayDir is the relay's directory, which keeps the service's log and Windows launcher.
-	RelayDir string
-	Env      map[string]string
-	// StopRelay stops a hook-started relay so the service can take its port and lock.
-	StopRelay func()
-	// StartSupervisor starts `terma relay supervise` now, detached (Windows).
+	Name            string
+	Exe             string
+	RelayDir        string
+	Env             map[string]string
+	StopRelay       func()
 	StartSupervisor func() error
 }
 
-// Label is the service's name, one per state directory so a sandbox never collides with the real one.
 func Label(stateDir, defaultDir string) string {
 	name := "ai.terma.relay"
 	if defaultDir == "" || filepath.Clean(stateDir) != filepath.Clean(defaultDir) {
@@ -50,7 +42,6 @@ func Label(stateDir, defaultDir string) string {
 	return name
 }
 
-// Supported reports whether this platform can run the relay as a per-user service.
 func Supported() bool {
 	switch runtime.GOOS {
 	case "darwin", "linux", "windows":
@@ -63,7 +54,6 @@ func errUnsupported() error {
 	return fmt.Errorf("a relay service is not supported on %s; hooks start the relay on demand", runtime.GOOS)
 }
 
-// Path is where the service definition lives.
 func (m Manager) Path() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -84,7 +74,6 @@ func (m Manager) Path() (string, error) {
 	return "", errUnsupported()
 }
 
-// Installed reports whether the service definition exists, and where, not whether the relay runs.
 func (m Manager) Installed() (string, bool) {
 	path, err := m.Path()
 	if err != nil {
@@ -94,7 +83,6 @@ func (m Manager) Installed() (string, bool) {
 	return path, err == nil
 }
 
-// Definition is the service definition Install writes for m, byte for byte.
 func (m Manager) Definition() (string, error) {
 	switch runtime.GOOS {
 	case "darwin":
@@ -107,11 +95,6 @@ func (m Manager) Definition() (string, error) {
 	return "", errUnsupported()
 }
 
-// Current reports whether the installed definition is the one Install would write now. One
-// an earlier terma wrote, or for another binary or environment, is not: the system may run
-// a command this terma no longer has, or a relay that talks to another backend. One that
-// reaches this same binary by another path (a symlink, ./bin/terma) is: rewriting it would
-// restart the relay for nothing, and an agent never resends what a restarting relay refused.
 func (m Manager) Current() bool {
 	path, err := m.Path()
 	if err != nil {
@@ -132,8 +115,6 @@ func (m Manager) Current() bool {
 	return ok && sameFile(exe, m.Exe)
 }
 
-// installedExe is the binary an installed definition runs, when it is the definition Install
-// would write for that binary: everything but the path must match.
 func (m Manager) installedExe(have string) (string, bool) {
 	const mark = "TERMAEXEPLACEHOLDER"
 	o := m
@@ -150,9 +131,6 @@ func (m Manager) installedExe(have string) (string, bool) {
 	if match == nil {
 		return "", false
 	}
-	// The renderers escape the path (XML, a Go-quoted string, VBScript quotes); the one
-	// candidate that renders the installed bytes again is the path. Re-rendering also keeps
-	// this right should a renderer ever write the path twice: every occurrence must match.
 	raw := match[1]
 	unquoted, _ := strconv.Unquote(`"` + raw + `"`)
 	for _, exe := range []string{raw, html.UnescapeString(raw), unquoted, strings.ReplaceAll(raw, `""`, `"`)} {
@@ -176,7 +154,6 @@ func sameFile(a, b string) bool {
 	return err == nil && os.SameFile(ia, ib)
 }
 
-// Install writes the service definition and starts it, and returns where the definition is.
 func (m Manager) Install(ctx context.Context) (string, error) {
 	if !Supported() {
 		return "", errUnsupported()
@@ -185,7 +162,6 @@ func (m Manager) Install(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// A relay a hook started holds the port and the lock: the service takes over.
 	if m.StopRelay != nil {
 		m.StopRelay()
 	}
@@ -203,9 +179,8 @@ func (m Manager) Install(ctx context.Context) (string, error) {
 		}
 		var lastErr error
 		for _, domain := range launchdDomains() {
-			// Only a job bootout unloaded can still be exiting.
 			wait := time.Duration(0)
-			if _, err := run(ctx, "launchctl", "bootout", domain+"/"+m.Name); err == nil {
+			if _, err := runFor(ctx, stopTimeout, "launchctl", "bootout", domain+"/"+m.Name); err == nil {
 				wait = bootoutWait
 			}
 			out, err := bootstrap(ctx, domain, path, wait)
@@ -219,14 +194,13 @@ func (m Manager) Install(ctx context.Context) (string, error) {
 		if err := config.WriteFileAtomic(path, []byte(def), 0o644); err != nil {
 			return "", err
 		}
-		if out, err := run(ctx, "systemctl", "--user", "daemon-reload"); err != nil {
+		if out, err := systemctl(ctx, "daemon-reload"); err != nil {
 			return "", fmt.Errorf("systemctl --user daemon-reload: %w: %s", err, out)
 		}
-		if out, err := run(ctx, "systemctl", "--user", "enable", m.Name+".service"); err != nil {
+		if out, err := systemctl(ctx, "enable", m.Name+".service"); err != nil {
 			return "", fmt.Errorf("systemctl --user enable: %w: %s", err, out)
 		}
-		// Not start: a relay StopRelay just stopped would wait out RestartSec.
-		if out, err := run(ctx, "systemctl", "--user", "restart", m.Name+".service"); err != nil {
+		if out, err := systemctl(ctx, "restart", m.Name+".service"); err != nil {
 			return "", fmt.Errorf("systemctl --user restart: %w: %s", err, out)
 		}
 		return path, nil
@@ -239,13 +213,8 @@ func (m Manager) Install(ctx context.Context) (string, error) {
 	return "", errors.New("unsupported")
 }
 
-// Start starts the installed service's relay as it is defined, without rewriting it: one
-// already running is left alone, and one that exited 0 or was unloaded runs again.
 func (m Manager) Start(ctx context.Context) error { return m.start(ctx, false) }
 
-// Restart is Start for a relay Stop has just stopped. On Linux its unit is restarted even
-// while it still reads as active: the relay may not have exited yet, and once it has, a
-// unit left to itself waits out RestartSec.
 func (m Manager) Restart(ctx context.Context) error { return m.start(ctx, true) }
 
 func (m Manager) start(ctx context.Context, stopped bool) error {
@@ -261,7 +230,6 @@ func (m Manager) start(ctx context.Context, stopped bool) error {
 				return nil
 			}
 		}
-		// Not loaded: kickstart knows only loaded jobs.
 		for _, domain := range launchdDomains() {
 			out, err := run(ctx, "launchctl", "bootstrap", domain, path)
 			if err == nil {
@@ -271,11 +239,10 @@ func (m Manager) start(ctx context.Context, stopped bool) error {
 		}
 		return lastErr
 	case "linux":
-		if _, err := run(ctx, "systemctl", "--user", "is-active", "--quiet", m.Name+".service"); err == nil && !stopped {
+		if _, err := systemctl(ctx, "is-active", "--quiet", m.Name+".service"); err == nil && !stopped {
 			return nil
 		}
-		// Not start: a unit whose relay exited waits out RestartSec.
-		if out, err := run(ctx, "systemctl", "--user", "restart", m.Name+".service"); err != nil {
+		if out, err := systemctl(ctx, "restart", m.Name+".service"); err != nil {
 			return fmt.Errorf("systemctl --user restart: %w: %s", err, out)
 		}
 		return nil
@@ -285,7 +252,6 @@ func (m Manager) start(ctx context.Context, stopped bool) error {
 	return errUnsupported()
 }
 
-// Remove stops the service and removes its definition, reporting whether there was one.
 func (m Manager) Remove(ctx context.Context) (bool, error) {
 	path, err := m.Path()
 	if err != nil {
@@ -297,10 +263,10 @@ func (m Manager) Remove(ctx context.Context) (bool, error) {
 	switch runtime.GOOS {
 	case "darwin":
 		for _, domain := range launchdDomains() {
-			_, _ = run(ctx, "launchctl", "bootout", domain+"/"+m.Name)
+			_, _ = runFor(ctx, stopTimeout, "launchctl", "bootout", domain+"/"+m.Name)
 		}
 	case "linux":
-		_, _ = run(ctx, "systemctl", "--user", "disable", "--now", m.Name+".service")
+		_, _ = systemctl(ctx, "disable", "--now", m.Name+".service")
 	case "windows":
 		return true, m.removeWindows(path)
 	}
@@ -308,24 +274,41 @@ func (m Manager) Remove(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	if runtime.GOOS == "linux" {
-		_, _ = run(ctx, "systemctl", "--user", "daemon-reload")
+		_, _ = systemctl(ctx, "daemon-reload")
 	}
 	return true, nil
 }
 
-func run(ctx context.Context, name string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
+const (
+	commandTimeout = 20 * time.Second
+	stopTimeout    = RestartWait
+)
+
+var command = func(ctx context.Context, name string, args ...string) (string, error) {
 	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 
-// bootoutWait outlasts launchd's 20 s exit timeout, after which it kills the relay bootout stopped.
-const bootoutWait = 25 * time.Second
+func run(ctx context.Context, name string, args ...string) (string, error) {
+	return runFor(ctx, commandTimeout, name, args...)
+}
 
-// bootstrap loads the agent in domain, retrying for up to wait while it fails with an I/O
-// error (5): bootout returns before the relay it stopped has exited, and until then the job
-// cannot be loaded again.
+func runFor(ctx context.Context, timeout time.Duration, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return command(ctx, name, args...)
+}
+
+func systemctl(ctx context.Context, args ...string) (string, error) {
+	timeout := commandTimeout
+	if slices.Contains(args, "restart") || slices.Contains(args, "stop") || slices.Contains(args, "--now") {
+		timeout = stopTimeout
+	}
+	return runFor(ctx, timeout, "systemctl", append([]string{"--user"}, args...)...)
+}
+
+const bootoutWait = RestartWait
+
 func bootstrap(ctx context.Context, domain, path string, wait time.Duration) (string, error) {
 	deadline := time.Now().Add(wait)
 	for {
@@ -338,7 +321,6 @@ func bootstrap(ctx context.Context, domain, path string, wait time.Duration) (st
 	}
 }
 
-// launchdDomains end with the user's background domain for a machine nobody is logged in to, such as CI.
 func launchdDomains() []string {
 	uid := strconv.Itoa(os.Getuid())
 	return []string{"gui/" + uid, "user/" + uid}

@@ -16,32 +16,23 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// The heartbeat is one log record naming the machine, with terma's version, what started
-// the relay and how terma was installed on its resource, and whether terma installs new
-// releases by itself on the record, asked at each beat. Timestamped when sent, it goes
-// through HeartbeatSend, never the outbox, and a failed beat is not kept. Its
-// terma.relay.heartbeat.reason says why it was sent. Every beat carries the counters since
-// the previous one as terma.relay.heartbeat.counter.<name> ints, and a failed beat hands its
-// counters to the next. The last, sent as a relay a hook or a developer started stops, also
-// says why; the service's relay sends none (daemon.Result.LastBeatDue). So a relay's beats
-// sum to what it counted up to its last delivered beat; what came after stays in its
-// stats.json.
-
 const (
-	// HeartbeatService is the heartbeat's service.name.
-	HeartbeatService = "terma-relay"
-	// DefaultHeartbeatEvery is the heartbeat period when Options.HeartbeatEvery is 0.
+	HeartbeatService      = "terma-relay"
 	DefaultHeartbeatEvery = 15 * time.Minute
 )
 
 var errNoHeartbeat = errors.New("this relay sends no heartbeat")
 
-// heartbeat sends one beat, with the counters since the last beat that carried them and
-// exit, when set, as terma.relay.exit.reason. The counters are taken as it leaves, so two
-// beats in flight never report the same ones, and handed back if it fails, for the next.
 func (r *Relay) heartbeat(ctx context.Context, reason, exit string) error {
 	if r.opts.HeartbeatSend == nil {
 		return errNoHeartbeat
+	}
+	if r.opts.HookLosses != nil {
+		r.hookLossesMu.Lock()
+		for reason, n := range r.opts.HookLosses() {
+			r.stats.dropped(hooksSignal, reason, n)
+		}
+		r.hookLossesMu.Unlock()
 	}
 	delta := r.stats.takeSinceBeat()
 	var attrs []*commonpb.KeyValue
@@ -50,8 +41,6 @@ func (r *Relay) heartbeat(ctx context.Context, reason, exit string) error {
 	}
 	unclassified := 0
 	for _, name := range slices.Sorted(maps.Keys(delta)) {
-		// What the content policy met unclassified is counted under the attribute's name,
-		// which the exporter chose: only the total leaves the machine.
 		if strings.HasPrefix(name, unclassifiedPrefix) {
 			unclassified += delta[name]
 			continue
@@ -61,8 +50,6 @@ func (r *Relay) heartbeat(ctx context.Context, reason, exit string) error {
 	if unclassified != 0 {
 		attrs = append(attrs, counterAttr(unclassifiedPrefix, unclassified))
 	}
-	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
-	defer cancel()
 	if err := r.opts.HeartbeatSend(ctx, r.heartbeatData(reason, attrs)); err != nil {
 		r.stats.untake(delta)
 		r.stats.add("heartbeats_failed", 1)
@@ -73,7 +60,8 @@ func (r *Relay) heartbeat(ctx context.Context, reason, exit string) error {
 	return nil
 }
 
-// unclassifiedPrefix starts the counters named after an attribute (Stats.unclassified).
+const hooksSignal Signal = "hooks"
+
 const unclassifiedPrefix = "unclassified"
 
 func counterAttr(name string, n int) *commonpb.KeyValue {
@@ -81,14 +69,10 @@ func counterAttr(name string, n int) *commonpb.KeyValue {
 		Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: int64(n)}}}
 }
 
-// StopHeartbeat is the relay's last beat, sent as it stops: reason exit, exit as
-// terma.relay.exit.reason, and the counters since the previous beat. A failed one is lost.
 func (r *Relay) StopHeartbeat(ctx context.Context, exit string) error {
 	return r.heartbeat(ctx, semconv.TermaRelayHeartbeatReasonExit, exit)
 }
 
-// NameHeartbeatUser names user, the Mirador user terma is signed in as, on beat's record as
-// terma.user.id; "" names no one.
 func NameHeartbeatUser(beat *logspb.LogsData, user string) {
 	if user == "" {
 		return
@@ -131,6 +115,11 @@ func (r *Relay) heartbeatData(reason string, attrs []*commonpb.KeyValue) *logspb
 	}
 	if r.opts.InstallMethod != "" {
 		res.Attributes = append(res.Attributes, &commonpb.KeyValue{Key: semconv.TermaInstallMethodKey, Value: strValue(r.opts.InstallMethod)})
+	}
+	if r.opts.Installation != nil {
+		if id := r.opts.Installation(); id != "" {
+			res.Attributes = append(res.Attributes, &commonpb.KeyValue{Key: semconv.TermaInstallationIDKey, Value: strValue(id)})
+		}
 	}
 	return &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{Resource: res,
 		ScopeLogs: []*logspb.ScopeLogs{{Scope: &commonpb.InstrumentationScope{Name: HeartbeatService, Version: r.opts.Version}, LogRecords: []*logspb.LogRecord{rec}}}}}}

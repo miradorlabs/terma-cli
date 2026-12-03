@@ -9,19 +9,15 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
-	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// namedRepo is a git repository in a folder called name, with remote origin when given.
 func namedRepo(t *testing.T, name, remote string) string {
 	t.Helper()
 	parent, _ := filepath.EvalSymlinks(t.TempDir())
 	root := filepath.Join(parent, name)
-	// Its own hooks path keeps a developer's global one out, as hookruntest.InitRepo's does.
 	args := [][]string{{"init", "-q", "-b", "main", root}, {"-C", root, "config", "core.hooksPath", t.TempDir()},
 		{"-C", root, "config", "user.email", "dev@example.com"}, {"-C", root, "config", "user.name", "Dev"}}
 	if remote != "" {
@@ -41,13 +37,11 @@ func listing(entries ...string) config.Policy {
 	return p
 }
 
-// fetched is p as a team's validated policy.
 func fetched(p config.Policy) config.Policy {
 	p.TeamID, p.FetchedAt = "t1", time.Now()
 	return p
 }
 
-// markOf is sessionID's claim file when it holds only a mark: no project, no repository.
 func markOf(t *testing.T, stateDir, sessionID string) (claim.Claim, string) {
 	t.Helper()
 	c, ok := claim.Read(stateDir, sessionID, time.Now())
@@ -67,7 +61,6 @@ func markOf(t *testing.T, stateDir, sessionID string) (claim.Claim, string) {
 	return c, string(data)
 }
 
-// A checkout is admitted by origin alone, in any of git's URL forms, whatever its folder.
 func TestAdmissionByOrigin(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -92,7 +85,6 @@ func TestAdmissionByOrigin(t *testing.T) {
 	}
 }
 
-// Outside git nothing is admitted, whatever the folder is called.
 func TestAdmissionOutsideGit(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -106,14 +98,11 @@ func TestAdmissionOutsideGit(t *testing.T) {
 	}
 }
 
-// A hook in a repository the list does not name records nothing: no spool line, no claim,
-// no session state, no trailer. It only marks the session not collected, naming neither
-// the team nor the repository, so the relay drops its telemetry at once.
 func TestAHookOutsideTheListOnlyMarksTheSession(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	root := namedRepo(t, "personal", "git@github.com:me/personal.git")
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := func(stdin string, args ...string) Env {
 		return Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Team: "t1", Policy: fetched(listing("github.com/acme/work"))}
 	}
@@ -160,8 +149,6 @@ func TestAHookOutsideTheListOnlyMarksTheSession(t *testing.T) {
 	}
 }
 
-// A session started in a subdirectory, or in a linked worktree whose .git is a file, is
-// its checkout's, admitted by the origin the worktree reads from its main repository.
 func TestASubdirectorySessionIsItsCheckouts(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -179,7 +166,7 @@ func TestASubdirectorySessionIsItsCheckouts(t *testing.T) {
 			t.Fatal(err)
 		}
 		sid := []string{"from-subdir", "from-worktree"}[i]
-		env := Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Team: "t1", Policy: listing("github.com/miradorlabs/mirador-platform"),
+		env := Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Team: "t1", Account: hookruntest.Account, Policy: listing("github.com/miradorlabs/mirador-platform"),
 			Stdin: strings.NewReader(`{"session_id":"` + sid + `","cwd":"` + hookruntest.InJSON(cwd) + `"}`)}
 		if err := startSession(ctx, env); err != nil {
 			t.Fatal(err)
@@ -191,9 +178,6 @@ func TestASubdirectorySessionIsItsCheckouts(t *testing.T) {
 	}
 }
 
-// A session whose next turn runs in a repository the list does not name is marked there:
-// its claim's latest placement names no project and no repository, which the relay drops,
-// while the earlier one stays.
 func TestATurnInAnUnlistedRepositoryMarksTheClaim(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -202,10 +186,10 @@ func TestATurnInAnUnlistedRepositoryMarksTheClaim(t *testing.T) {
 	pol := listing("github.com/acme/work")
 	ctx := t.Context()
 	at := time.Now()
-	if !ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at, Cwd: work, Team: "t1", Policy: pol}, PayloadSession{ID: "thread", Cwd: work}, "codex") {
+	if !ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at, Cwd: work, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: work}, "codex") {
 		t.Fatal("the admitted turn was not claimed")
 	}
-	if ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at.Add(time.Minute), Cwd: personal, Team: "t1", Policy: pol}, PayloadSession{ID: "thread", Cwd: personal}, "codex") {
+	if ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at.Add(time.Minute), Cwd: personal, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: personal}, "codex") {
 		t.Fatal("the unlisted turn claimed")
 	}
 	c, ok := claim.Read(stateDir, "thread", at.Add(time.Minute))
@@ -217,8 +201,6 @@ func TestATurnInAnUnlistedRepositoryMarksTheClaim(t *testing.T) {
 	}
 }
 
-// A session marked in an unlisted repository is claimed once a turn runs in a listed one:
-// the mark stays first, so what it sent before stays dropped.
 func TestAMarkedSessionIsClaimedInAListedRepository(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -227,11 +209,11 @@ func TestAMarkedSessionIsClaimedInAListedRepository(t *testing.T) {
 	pol := fetched(listing("github.com/acme/work"))
 	ctx := t.Context()
 	at := time.Now()
-	if ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at, Cwd: personal, Team: "t1", Policy: pol}, PayloadSession{ID: "thread", Cwd: personal}, "codex") {
+	if ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at, Cwd: personal, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: personal}, "codex") {
 		t.Fatal("the unlisted turn reported a claim")
 	}
 	markOf(t, stateDir, "thread")
-	if !ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at.Add(time.Minute), Cwd: work, Team: "t1", Policy: pol}, PayloadSession{ID: "thread", Cwd: work}, "codex") {
+	if !ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: at.Add(time.Minute), Cwd: work, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: "thread", Cwd: work}, "codex") {
 		t.Fatal("the listed turn was not claimed")
 	}
 	c, ok := claim.Read(stateDir, "thread", at.Add(time.Minute))
@@ -240,8 +222,6 @@ func TestAMarkedSessionIsClaimedInAListedRepository(t *testing.T) {
 	}
 }
 
-// Every working copy the validated policy does not admit is marked, outside git and a
-// subagent's own id included; a policy not yet validated, or global mode, marks nothing.
 func TestWhereAHookMarks(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -250,7 +230,7 @@ func TestWhereAHookMarks(t *testing.T) {
 	ctx := t.Context()
 	listed := fetched(listing("github.com/acme/work"))
 	mark := func(dir, sid, agent string, pol config.Policy) {
-		ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: time.Now(), Cwd: dir, Team: "t1", Policy: pol}, PayloadSession{ID: sid, AgentID: agent, Cwd: dir}, "claude-code")
+		ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: time.Now(), Cwd: dir, Team: "t1", Account: hookruntest.Account, Policy: pol}, PayloadSession{ID: sid, AgentID: agent, Cwd: dir}, "claude-code")
 	}
 	mark(outside, "outside", "", listed)
 	markOf(t, stateDir, "outside")
@@ -268,61 +248,6 @@ func TestWhereAHookMarks(t *testing.T) {
 	}
 }
 
-// A policy the relay has stopped refreshing may not list a repository the team now
-// collects: a hook outside the list still marks its session and starts a refresh, at most
-// once a minute per team, so the next hook under the refreshed policy claims the session.
-func TestAStalePolicyStartsARefresh(t *testing.T) {
-	t.Parallel()
-	stateDir := t.TempDir()
-	personal := namedRepo(t, "personal", "git@github.com:me/personal.git")
-	ctx := t.Context()
-	at := time.Now()
-	stale := fetched(listing("github.com/acme/work"))
-	stale.FetchedAt = at.Add(-10 * time.Minute)
-	otherTeam := stale
-	otherTeam.TeamID = "t2"
-	flushes := 0
-	hook := func(sid string, pol config.Policy, now time.Time) bool {
-		return ClaimFromPayload(ctx, Env{StateDir: stateDir, Now: now, Cwd: personal, Team: "t1", Policy: pol, Flush: func() { flushes++ }}, PayloadSession{ID: sid, Cwd: personal}, "claude-code")
-	}
-	hook("s1", stale, at)
-	markOf(t, stateDir, "s1")
-	hook("s1", stale, at.Add(30*time.Second))
-	if flushes != 1 {
-		t.Fatalf("%d refreshes in a minute, want 1", flushes)
-	}
-	hook("s2", otherTeam, at.Add(30*time.Second))
-	if flushes != 2 {
-		t.Fatalf("another team's refresh waited on this one's: %d refreshes", flushes)
-	}
-	hook("s1", stale, at.Add(2*time.Minute))
-	if flushes != 3 {
-		t.Fatalf("%d refreshes after a minute, want 3", flushes)
-	}
-	unlock, err := flock.TryLock(filepath.Join(stateDir, config.PoliciesDir, refreshedDir, "t1.lock"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	hook("s1", stale, at.Add(5*time.Minute))
-	unlock()
-	if flushes != 3 {
-		t.Fatal("a hook started a refresh while another held the stamp")
-	}
-	hook("fresh", fetched(listing("github.com/acme/work")), at)
-	markOf(t, stateDir, "fresh")
-	if flushes != 3 {
-		t.Fatal("a fresh policy started a refresh")
-	}
-	if !hook("s1", fetched(listing("github.com/acme/work", "github.com/me/personal")), at.Add(3*time.Minute)) {
-		t.Fatal("the refreshed listing did not claim the session")
-	}
-	if c, _ := claim.Read(stateDir, "s1", at.Add(3*time.Minute)); c.ProjectID != "t1" || len(c.Placements) != 2 {
-		t.Fatalf("claim %+v: want the mark, then the listed placement", c)
-	}
-}
-
-// BenchmarkClaimFromPayloadUnlisted is an agent hook in an unlisted repository once its
-// session is marked: admission, then the mark's fast path.
 func BenchmarkClaimFromPayloadUnlisted(b *testing.B) {
 	stateDir := b.TempDir()
 	parent, _ := filepath.EvalSymlinks(b.TempDir())
@@ -339,7 +264,7 @@ func BenchmarkClaimFromPayloadUnlisted(b *testing.B) {
 	if err := os.WriteFile(tok, []byte("local"), 0o600); err != nil {
 		b.Fatal(err)
 	}
-	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Team: "t1", Policy: fetched(listing("github.com/acme/work"))}
+	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Team: "t1", Account: hookruntest.Account, Policy: fetched(listing("github.com/acme/work"))}
 	s := PayloadSession{ID: "bench", Cwd: root}
 	ClaimFromPayload(b.Context(), env, s, "claude-code")
 	for b.Loop() {
@@ -347,7 +272,6 @@ func BenchmarkClaimFromPayloadUnlisted(b *testing.B) {
 	}
 }
 
-// Admits judges another directory as Repo judges the current one, wherever the hook runs.
 func TestAdmitsJudgesTheDirectoryItIsGiven(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()

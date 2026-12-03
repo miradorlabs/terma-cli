@@ -13,29 +13,11 @@ import (
 	"time"
 )
 
-// Codex is driven through `codex exec`, its non-interactive mode: it runs the
-// same hooks, exports the same telemetry and writes the same rollout as the
-// TUI, and prints its events as JSONL. Hook trust is a per-developer act made
-// inside the TUI, so automation passes --dangerously-bypass-hook-trust, the
-// flag Codex provides for exactly this; the interactive trust flow is a
-// separate contract for later.
-//
-// Routes: the ChatGPT login is a file, $CODEX_HOME/auth.json, so the
-// subscription route copies the developer's own into the scratch home (with
-// their agreement: a refresh there rotates tokens the real file also holds);
-// the API route logs in with the supplied key over stdin into scratch file
-// storage. OPENAI_API_KEY alone does not authenticate the built-in provider.
-
-// CodexCreds is what the environment offers for Codex.
 type CodexCreds struct {
-	APIKey string // OPENAI_API_KEY
-	// AuthFile is the developer's ChatGPT login to copy for the subscription route.
+	APIKey   string
 	AuthFile string
 }
 
-// CodexCredentials reads the credential environment. TERMA_E2E_CODEX_AUTH
-// names an auth.json to copy; the default is the developer's own when
-// TERMA_E2E_REAL_LOGIN=1.
 func CodexCredentials() CodexCreds {
 	c := CodexCreds{APIKey: os.Getenv("OPENAI_API_KEY"), AuthFile: os.Getenv("TERMA_E2E_CODEX_AUTH")}
 	if c.AuthFile == "" && os.Getenv("TERMA_E2E_REAL_LOGIN") == "1" {
@@ -47,7 +29,6 @@ func CodexCredentials() CodexCreds {
 	return c
 }
 
-// tomlQuote is a basic TOML string for a table key.
 func tomlQuote(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
@@ -57,7 +38,6 @@ func fileExists(p string) bool {
 	return err == nil
 }
 
-// CodexRun is one finished `codex exec`.
 type CodexRun struct {
 	ThreadID string
 	Route    Route
@@ -67,17 +47,13 @@ type CodexRun struct {
 }
 
 func (sb *Sandbox) codexEnv(route Route) []string {
-	env := append(sb.baseEnv(), "TERMA_CONFIG_DIR="+sb.TermaConfig, "CODEX_HOME="+sb.CodexHome)
+	env := append(append(sb.baseEnv(), sb.termaConfigEnv()...), "CODEX_HOME="+sb.CodexHome)
 	if route == RouteAPIKey {
 		env = append(env, "OPENAI_API_KEY="+CodexCredentials().APIKey)
 	}
 	return env
 }
 
-// prepareCodex trusts the sandbox repository, points Codex at the receiver
-// and installs the route's login. Trust first: an untrusted project skips its
-// .codex/ layer, hooks included, and the record is what a developer's own
-// approval writes into config.toml.
 func (sb *Sandbox) prepareCodex(route Route) {
 	t := sb.T
 	t.Helper()
@@ -93,10 +69,10 @@ func (sb *Sandbox) prepareCodex(route Route) {
 			t.Fatal(err)
 		}
 	}
-	sb.directCodex()
+	if !sb.cleanRoom {
+		sb.directCodex()
+	}
 	if route == RouteAPIKey {
-		// Use Codex's login flow, scoped to the scratch CODEX_HOME. Keep the
-		// key off command arguments and force file storage to avoid Keychain.
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, sb.Codex.Path, "login", "--with-api-key", "-c", `cli_auth_credentials_store="file"`, "-c", "features.plugins=false", "-c", "features.remote_plugin=false")
@@ -122,9 +98,6 @@ func (sb *Sandbox) prepareCodex(route Route) {
 	}
 }
 
-// directCodex points Codex's user-level exporter straight at the receiver, once, unless
-// the scenario uses the relay: the [otel] table a developer's config.toml held before
-// the relay was the only route, in place of the relay's that setup wrote.
 func (sb *Sandbox) directCodex() {
 	t := sb.T
 	t.Helper()
@@ -143,10 +116,8 @@ func (sb *Sandbox) directCodex() {
 	if err := os.WriteFile(cfg, []byte(withoutTable(string(existing), "[otel]")+"\n"+otel), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sb.useLiveKey()
 }
 
-// withoutTable is TOML text with one table, header to the next header, removed.
 func withoutTable(config, header string) string {
 	var out []string
 	dropping := false
@@ -161,10 +132,6 @@ func withoutTable(config, header string) string {
 	return strings.Join(out, "")
 }
 
-// withdrawCodexHookTrust removes every approval of terma's machine-wide Codex hooks from
-// config.toml, counting them in codexTrustWithdrawn: `terma setup` approves its own, so
-// a developer whose Codex does not trust them is one whose approvals are gone (reset, or
-// never written).
 func (sb *Sandbox) withdrawCodexHookTrust() {
 	t := sb.T
 	t.Helper()
@@ -199,7 +166,6 @@ func (sb *Sandbox) withdrawCodexHookTrust() {
 	}
 }
 
-// CodexExec runs one non-interactive turn in the sandbox repository.
 func (sb *Sandbox) CodexExec(route Route, prompt string, extra ...string) *CodexRun {
 	t := sb.T
 	t.Helper()
@@ -209,21 +175,16 @@ func (sb *Sandbox) CodexExec(route Route, prompt string, extra ...string) *Codex
 	}
 	args := []string{"exec", "--json", "--skip-git-repo-check"}
 	if !sb.CodexHooksUntrusted {
-		// Otherwise the first run of a real developer's Codex: the project's hooks exist
-		// but nobody has trusted them, so Codex runs none.
 		args = append(args, "--dangerously-bypass-hook-trust")
 	}
 	args = append(append(args,
 		"-C", sb.workDir(), "-c", `cli_auth_credentials_store="file"`,
-		// Plugin catalog clones can outlive Codex and race TempDir cleanup.
-		// These contracts exercise hooks/telemetry, not plugin installation.
 		"-c", "features.plugins=false", "-c", "features.remote_plugin=false",
 		"-c", `model_reasoning_effort="low"`), extra...)
 	args = append(args, prompt)
 	cmd := exec.Command(sb.Codex.Path, args...)
 	cmd.Dir = sb.workDir()
 	cmd.Env = sb.codexEnv(route)
-	// Opt-in native diagnostics for intermittent harness lifecycle failures.
 	if filter := os.Getenv("TERMA_E2E_CODEX_RUST_LOG"); filter != "" {
 		cmd.Env = append(cmd.Env, "RUST_LOG="+filter)
 	}
@@ -266,13 +227,8 @@ func (sb *Sandbox) CodexExec(route Route, prompt string, extra ...string) *Codex
 	return run
 }
 
-// CodexLogs are the receiver's Codex records for a thread: the conversation
-// start and every completed response.
 func (sb *Sandbox) CodexLogs(threadID string, timeout time.Duration) (starts, completed []LogRecord) {
 	all := sb.Receiver.WaitLogs(timeout, func(l LogRecord) bool {
-		// Timing-only stream observations share the same event kind; they
-		// are not usage records. A partially populated usage record still
-		// reaches the value contracts and fails there.
 		_, input := l.Attrs["input_token_count"]
 		_, output := l.Attrs["output_token_count"]
 		_, cached := l.Attrs["cached_token_count"]

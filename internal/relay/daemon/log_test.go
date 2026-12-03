@@ -9,8 +9,6 @@ import (
 	"time"
 )
 
-// A relay logs its start and its exit with the counters, and its exit counters no longer
-// replace the previous relay's: they move to stats-prev.json.
 func TestARelayLogsItsRunAndKeepsThePreviousCounters(t *testing.T) {
 	t.Parallel()
 	stateDir, dir, _ := setUpRelay(t)
@@ -35,7 +33,6 @@ func TestARelayLogsItsRunAndKeepsThePreviousCounters(t *testing.T) {
 	}
 }
 
-// A relay that cannot listen says so in its log, not only in last-error.
 func TestARelayLogsWhyItCouldNotListen(t *testing.T) {
 	t.Parallel()
 	stateDir, dir, _ := setUpRelay(t)
@@ -56,7 +53,6 @@ func TestARelayLogsWhyItCouldNotListen(t *testing.T) {
 	}
 }
 
-// The log stays bounded: past maxLog it moves to activity.log.1, replacing the older one.
 func TestTheRelayLogIsBounded(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

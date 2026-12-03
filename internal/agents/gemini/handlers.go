@@ -3,21 +3,17 @@ package gemini
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// geminiHookInput is a hook's stdin; session_id is the session.id its telemetry carries.
 type geminiHookInput struct {
-	SessionID string `json:"session_id"`
-	Cwd       string `json:"cwd"`
-	ToolName  string `json:"tool_name"`
-	ToolInput struct {
-		FilePath     string `json:"file_path"`
-		Path         string `json:"path"`
-		AbsolutePath string `json:"absolute_path"`
-	} `json:"tool_input"`
+	SessionID string          `json:"session_id"`
+	Cwd       string          `json:"cwd"`
+	ToolName  string          `json:"tool_name"`
+	ToolInput json.RawMessage `json:"tool_input"`
 }
 
 const geminiTool = "gemini"
@@ -51,7 +47,6 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// prompt is BeforeAgent: the caller claims the session from the payload; nothing is recorded.
 func prompt(_ context.Context, env hookrun.Env) error {
 	_, _ = readGeminiInput(env)
 	return nil
@@ -59,10 +54,19 @@ func prompt(_ context.Context, env hookrun.Env) error {
 
 func afterTool(ctx context.Context, env hookrun.Env) error {
 	in, ok := readGeminiInput(env)
-	if !ok || !geminiEditTools[in.ToolName] {
+	if !ok {
 		return nil
 	}
-	file := cmp.Or(in.ToolInput.FilePath, in.ToolInput.AbsolutePath, in.ToolInput.Path)
+	if !geminiEditTools[in.ToolName] {
+		return nil
+	}
+	var input struct {
+		FilePath     string `json:"file_path"`
+		Path         string `json:"path"`
+		AbsolutePath string `json:"absolute_path"`
+	}
+	_ = json.Unmarshal(in.ToolInput, &input)
+	file := cmp.Or(input.FilePath, input.AbsolutePath, input.Path)
 	if file == "" {
 		return nil
 	}
@@ -75,7 +79,6 @@ func afterTool(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// sessionEnd clears the active session; manifests stay for the commit to come.
 func sessionEnd(ctx context.Context, env hookrun.Env) error {
 	in, ok := readGeminiInput(env)
 	if !ok {

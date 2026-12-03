@@ -13,6 +13,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 const (
@@ -20,7 +22,6 @@ const (
 	routeDevProject  = "bbbbbbbb-0000-4000-8000-00000000000b"
 )
 
-// ingestHost stands in for one environment's ingest host, accepting only its own key.
 type ingestHost struct {
 	*httptest.Server
 	mu   sync.Mutex
@@ -52,21 +53,82 @@ func (h *ingestHost) keysSeen() []string {
 	return append([]string(nil), h.auth...)
 }
 
-// routingSandbox gives a test its own config dir and a profile host no one listens on, so
-// ignoring a key's own host fails fast.
 func routingSandbox(t *testing.T) {
 	t.Helper()
 	useConfigDir(t, t.TempDir())
 	t.Setenv("TERMA_OTLP_URL", "")
-	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.OTLPURL = "http://127.0.0.1:1" }); err != nil {
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
+		p.OTLPURL, p.ServerKeySignIn, p.ServerKeyAuthURL = "http://127.0.0.1:1", true, cfg.AuthURL
+	}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// routeProject stores a project's key with the host it belongs to.
+func serverKeyProfile(t *testing.T) {
+	t.Helper()
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
+		p.SetServerKeySignIn(true, cfg.AuthURL)
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func routeProject(t *testing.T, projectID, key, endpoint string) {
 	t.Helper()
 	if err := keystore.Set(testApp.dir, projectID, key, keystore.Hosts{OTLP: endpoint}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := config.DefaultProfile
+	if cfg.Team != "" && cfg.Team != projectID {
+		profile = "srv-" + projectID
+	}
+	if err := config.UpdateProfile(testApp.dir, profile, func(p *config.Profile) {
+		p.OTLPURL, p.ServerKeySignIn, p.ServerKeyAuthURL, p.Team = cfg.OTLPURL, true, cfg.AuthURL, projectID
+	}); err != nil {
+		t.Fatal(err)
+	}
+	orgID := "org-" + projectID
+	repo := "github.com/acme/" + projectID
+	tm := routing.Team{
+		OrganizationID: orgID,
+		AuthURL:        cfg.AuthURL,
+		TeamID:         projectID,
+		Policy: config.Policy{
+			Mode: config.ModeRepo, Repositories: []string{repo},
+			TeamID: projectID, OrganizationID: orgID, AuthURL: cfg.AuthURL,
+			Revision: 1, FetchedAt: time.Now(),
+		},
+	}
+	add := func(s *routing.State) error {
+		for _, cur := range s.Teams {
+			if cur.TeamID == projectID {
+				s.Deselect(cur.EnrollmentID)
+				break
+			}
+		}
+		_, err := s.Select(tm)
+		return err
+	}
+	st, found, err := routing.Load(testApp.stateDir, profile)
+	switch {
+	case err != nil || !found || st.Account != sendas.NoPersonLane:
+		_, err = routing.Replace(testApp.stateDir, profile, nil, sendas.NoPersonLane, add)
+	default:
+		_, err = routing.Update(testApp.stateDir, profile, st.ExpectConsent(), add)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 }
@@ -85,8 +147,6 @@ func queuedProjects(t *testing.T) []string {
 	return ids
 }
 
-// Each project's events go to the host its key was stored with, and no key is shown to
-// another host.
 func TestSpoolFlushSendsEachProjectToItsOwnHost(t *testing.T) {
 	routingSandbox(t)
 	prod := newIngestHost(t, "ter_srv_prod")
@@ -121,7 +181,6 @@ func TestSpoolFlushSendsEachProjectToItsOwnHost(t *testing.T) {
 	}
 }
 
-// A refused project is named with its host and its events stay queued; the other's leave.
 func TestSpoolFlushOneRefusedProjectDoesNotHoldUpAnother(t *testing.T) {
 	routingSandbox(t)
 	prod := newIngestHost(t, "ter_srv_prod")
@@ -129,7 +188,6 @@ func TestSpoolFlushOneRefusedProjectDoesNotHoldUpAnother(t *testing.T) {
 	routeProject(t, routeProdProject, "ter_srv_prod", prod.URL)
 	routeProject(t, routeDevProject, "ter_srv_revoked", dev.URL)
 	s := spoolForTest(t)
-	// The refused project first.
 	for _, id := range []string{routeDevProject, routeDevProject, routeProdProject} {
 		appendEvent(t, s, id, time.Now())
 	}
@@ -138,9 +196,8 @@ func TestSpoolFlushOneRefusedProjectDoesNotHoldUpAnother(t *testing.T) {
 	if err == nil {
 		t.Fatalf("a refused project must fail the flush:\n%s", out)
 	}
-	// The report is printed; the error is what `terma` prints after "Error:".
 	said := out + err.Error()
-	for _, want := range []string{"Flushed 1 event", "keeping 2 queued after a failed delivery", "retrying team " + routeDevProject + " after", dev.URL, "403"} {
+	for _, want := range []string{"Flushed 1 event", "keeping 2 queued after a failed delivery", "retrying project " + routeDevProject + " after", dev.URL, "403"} {
 		if !strings.Contains(said, want) {
 			t.Fatalf("flush does not say %q:\n%s", want, said)
 		}
@@ -154,8 +211,6 @@ func TestSpoolFlushOneRefusedProjectDoesNotHoldUpAnother(t *testing.T) {
 	}
 }
 
-// A refused project backs off alone: the next flush delivers the others without asking
-// it again, and --force (doctor) asks at once.
 func TestSpoolFlushARefusedProjectWaitsAlone(t *testing.T) {
 	routingSandbox(t)
 	prod := newIngestHost(t, "ter_srv_prod")
@@ -172,13 +227,12 @@ func TestSpoolFlushARefusedProjectWaitsAlone(t *testing.T) {
 		t.Fatalf("one project's refusal opened the spool-wide window until %s", next)
 	}
 
-	// The next commit, flushed the way a hook flushes it.
 	appendEvent(t, s, routeProdProject, time.Now())
 	out, err := runTerma(t, "spool", "flush")
 	if code, ok := exitCodeOf(err); !ok || code != ExitIncomplete {
 		t.Fatalf("a pass that only waited on a project must exit %d (left work), got %v:\n%s", ExitIncomplete, err, out)
 	}
-	for _, want := range []string{"Flushed 1 event", "keeping 1 queued after a failed delivery", "retrying team " + routeDevProject + " after"} {
+	for _, want := range []string{"Flushed 1 event", "keeping 1 queued after a failed delivery", "retrying project " + routeDevProject + " after"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("flush does not say %q:\n%s", want, out)
 		}
@@ -192,9 +246,13 @@ func TestSpoolFlushARefusedProjectWaitsAlone(t *testing.T) {
 	if queued := queuedProjects(t); len(queued) != 1 || queued[0] != routeDevProject {
 		t.Fatalf("queue = %v, want the refused project's event only", queued)
 	}
-	// Only the refused project waits out a retry window (doctor reports it as failing delivery).
-	if windows := testApp.openSpool().RetryWindows(time.Now()); len(windows) != 1 || windows[routeDevProject].IsZero() {
-		t.Fatalf("retry windows = %v, want only %s's", windows, routeDevProject)
+	_, devTeam, ok := findEnrolledTeam(routeDevProject)
+	if !ok {
+		t.Fatalf("missing enrolled project for %s", routeDevProject)
+	}
+	devEnr := "enrollment/" + devTeam.EnrollmentID
+	if windows := testApp.openSpool().RetryWindows(time.Now()); len(windows) != 1 || windows[devEnr].IsZero() {
+		t.Fatalf("retry windows = %v, want only %s's (%s)", windows, routeDevProject, devEnr)
 	}
 
 	if _, err := runTerma(t, "spool", "flush", "--force"); err == nil {
@@ -205,11 +263,11 @@ func TestSpoolFlushARefusedProjectWaitsAlone(t *testing.T) {
 	}
 }
 
-// --otlp-url and TERMA_OTLP_URL still decide over the key's own host.
 func TestSpoolFlushOverrideWinsOverTheKeysHost(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	override := newIngestHost(t, "ter_srv_prod")
 	t.Setenv("TERMA_OTLP_URL", override.URL)
+	serverKeyProfile(t)
 	routeProject(t, routeProdProject, "ter_srv_prod", "http://127.0.0.1:1")
 	appendEvent(t, spoolForTest(t), routeProdProject, time.Now())
 
@@ -221,7 +279,6 @@ func TestSpoolFlushOverrideWinsOverTheKeysHost(t *testing.T) {
 	}
 }
 
-// Another project's refusal is a doctor warning naming that project and its host.
 func TestDoctorBackendWarnsForAnotherProjectsRefusal(t *testing.T) {
 	routingSandbox(t)
 	prod := newIngestHost(t, "ter_srv_prod")
@@ -240,7 +297,7 @@ func TestDoctorBackendWarnsForAnotherProjectsRefusal(t *testing.T) {
 	if check.Status == doctor.Fail {
 		t.Fatalf("another project's refusal must not fail this repository's check: %+v", check)
 	}
-	for _, want := range []string{"flushed 1 event to " + prod.URL, "another team's events were not delivered", routeDevProject, dev.URL} {
+	for _, want := range []string{"flushed 1 event to " + prod.URL, "another project's events were not delivered", routeDevProject, dev.URL} {
 		if !strings.Contains(check.Detail, want) {
 			t.Fatalf("detail does not say %q: %s", want, check.Detail)
 		}
@@ -261,10 +318,10 @@ func TestDoctorBackendFailsOnThisProjectsRefusal(t *testing.T) {
 	}
 
 	check := doctor.BackendCheck(context.Background(), testApp.doctorProbes(cfg), routeDevProject)
-	if check.Status != doctor.Fail || !strings.Contains(check.Detail, "this team's events were not delivered: refused by "+dev.URL) {
+	if check.Status != doctor.Fail || !strings.Contains(check.Detail, "this project's events were not delivered: refused by "+dev.URL) {
 		t.Fatalf("this project's refusal must fail, naming the host: %+v", check)
 	}
-	if !strings.Contains(check.Fix, "team "+routeDevProject+" was refused by "+dev.URL) {
+	if !strings.Contains(check.Fix, "project "+routeDevProject+" was refused by "+dev.URL) {
 		t.Fatalf("fix = %q", check.Fix)
 	}
 }

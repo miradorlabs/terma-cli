@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/delivery"
@@ -16,6 +17,8 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/routing"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -32,8 +35,6 @@ or on demand here. A backend outage costs nothing at commit time.`,
 	return cmd
 }
 
-// newSpoolAwaitPushCommand is the detached half of the pre-push hook: it waits for git push
-// to exit, then spools the push the hook recorded.
 func (app *App) newSpoolAwaitPushCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:    "await-push <record>",
@@ -47,10 +48,24 @@ func (app *App) newSpoolAwaitPushCommand() *cobra.Command {
 	}
 }
 
-// pushEnv is what reporting a push needs: the spool, and a flush once it is spooled.
 func (app *App) pushEnv() hookrun.Env {
-	return hookrun.Env{StateDir: app.stateDir, ConfigDir: app.dir, Spool: app.openSpool(), Flush: spawnFlush,
-		Stderr: os.Stderr, Debug: os.Getenv("TERMA_DEBUG") != ""}
+	_, lane, rt := app.routedSnapshot(app.loadConfig)
+	env := hookrun.Env{
+		StateDir: app.stateDir, ConfigDir: app.dir, Spool: app.openSpool(), Flush: spawnFlush,
+		Stderr: os.Stderr, Debug: os.Getenv("TERMA_DEBUG") != "", Routing: rt,
+	}
+	if lane == sendas.NoPersonLane {
+		env.ServerKey = true
+		if env.Spool != nil {
+			env.Spool.BindNoPerson()
+		}
+	} else {
+		env.Account = lane
+		if env.Spool != nil {
+			env.Spool.Bind(env.Account)
+		}
+	}
+	return env
 }
 
 func (app *App) newSpoolFlushCommand() *cobra.Command {
@@ -59,17 +74,20 @@ func (app *App) newSpoolFlushCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "flush",
 		Short: "Deliver queued events to Terma now",
-		Long: `Deliver everything queued, one request per team.
+		Long: `Deliver everything queued, one request per project.
 
 The exit status distinguishes the outcomes a script needs apart:
 
   0  everything queued was delivered (including "nothing was queued")
-  1  delivery failed for at least one team; its events stay queued and that
-     team backs off on its own, while every other team's are delivered
+  1  delivery failed for at least one project; its events stay queued and that
+     project backs off on its own, while every other project's are delivered
   2  nothing was attempted: an earlier failure's retry window is open (--force overrides)
-  3  the pass ran but left work: events held for a team key or waiting out
-     their team's retry window (--force overrides), or given up on for age,
-     disk pressure, or being unreadable`,
+  3  the pass ran but left work: events held for a sign-in, key, or until their
+     project can send, or waiting out their project's retry window (--force overrides),
+     or given up on for age, disk pressure, no destination, or being unreadable
+
+Events dropped by policy are reported but are not a failure: those a project's
+policy withholds or no longer collects.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			res, err := app.flushSpool(cmd.Context(), force, minInterval)
 			if quiet {
@@ -87,12 +105,15 @@ The exit status distinguishes the outcomes a script needs apart:
 				fmt.Fprintf(out, "Skipped: backing off until %s after an earlier failure (use --force to retry now).\n", res.NextAttempt.Local().Format(time.Kitchen))
 				return exitWith(ExitBackoff)
 			}
-			delivered, undelivered := describeFlush(res)
+			fix := "terma setup"
+			if cfg, err := app.loadConfig(); err == nil {
+				fix = app.signInFix(cfg)
+			}
+			delivered, undelivered := describeFlush(res, fix)
 			fmt.Fprintf(out, "Flushed %s.\n", strings.Join(append([]string{delivered}, undelivered...), ", "))
 			if res.Err != nil {
 				return res.Err
 			}
-			// Held and waiting events are unfinished work, and every other counter is a loss.
 			if res.Held > 0 || res.Failed > 0 || res.Lost() {
 				return exitWith(ExitIncomplete)
 			}
@@ -105,23 +126,27 @@ The exit status distinguishes the outcomes a script needs apart:
 	return cmd
 }
 
-// describeFlush words a flush pass: what was delivered, then one clause per reason an
-// event was not; `terma spool flush` and doctor share it so they agree on the terms.
-func describeFlush(res delivery.Result) (delivered string, undelivered []string) {
+func describeFlush(res delivery.Result, signInFix string) (delivered string, undelivered []string) {
 	delivered = fmt.Sprintf("%d event%s", res.Sent, plural(res.Sent))
-	if res.Held > 0 {
-		undelivered = append(undelivered, fmt.Sprintf("holding %d for a team key (run `terma setup`)", res.Held))
+	if forSignIn := res.Held - res.Blocked - res.Unrouted; forSignIn > 0 {
+		undelivered = append(undelivered, fmt.Sprintf("holding %d for a sign-in that may send them (run `%s`)", forSignIn, signInFix))
+	}
+	if res.Blocked > 0 {
+		undelivered = append(undelivered, fmt.Sprintf("holding %d until their project can send again (run `terma doctor`)", res.Blocked))
+	}
+	if res.Unrouted > 0 {
+		undelivered = append(undelivered, fmt.Sprintf("holding %d until this machine's routing state can be read (run `terma doctor`)", res.Unrouted))
 	}
 	if res.Failed > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("keeping %d queued after a failed delivery", res.Failed))
 	}
 	for _, f := range res.Failures {
 		if !f.RetryAt.IsZero() {
-			undelivered = append(undelivered, fmt.Sprintf("retrying team %s after %s", f.ProjectID, f.RetryAt.Local().Format(time.Kitchen)))
+			undelivered = append(undelivered, fmt.Sprintf("retrying project %s after %s", f.ProjectID, f.RetryAt.Local().Format(time.Kitchen)))
 		}
 	}
 	for _, w := range res.Waiting {
-		undelivered = append(undelivered, fmt.Sprintf("retrying team %s after %s", w.ProjectID, w.RetryAt.Local().Format(time.Kitchen)))
+		undelivered = append(undelivered, fmt.Sprintf("retrying project %s after %s", w.ProjectID, w.RetryAt.Local().Format(time.Kitchen)))
 	}
 	if res.Expired > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("expired %d past the spool's age limit", res.Expired))
@@ -130,13 +155,20 @@ func describeFlush(res delivery.Result) (delivered string, undelivered []string)
 		undelivered = append(undelivered, fmt.Sprintf("pruned %d to stay under the size limit", res.Pruned))
 	}
 	if res.Unroutable > 0 {
-		undelivered = append(undelivered, fmt.Sprintf("dropped %d with no team id", res.Unroutable))
+		if res.Routed {
+			undelivered = append(undelivered, fmt.Sprintf("dropped %d with no destination", res.Unroutable))
+		} else {
+			undelivered = append(undelivered, fmt.Sprintf("dropped %d with no project id", res.Unroutable))
+		}
 	}
 	if res.Dropped > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("dropped %d unreadable", res.Dropped))
 	}
 	if res.Withheld > 0 {
 		undelivered = append(undelivered, fmt.Sprintf("withheld %d by capture policy", res.Withheld))
+	}
+	if res.Discarded > 0 {
+		undelivered = append(undelivered, fmt.Sprintf("dropped %d their project no longer collects", res.Discarded))
 	}
 	return delivered, undelivered
 }
@@ -148,15 +180,13 @@ func plural(n int) string {
 	return "s"
 }
 
-// delivery is how this build sends the spool.
 func (app *App) delivery() delivery.Router {
 	return delivery.Router{
-		ConfigDir:  app.dir,
-		StateDir:   app.stateDir,
-		Version:    app.version,
-		OTLPPinned: app.flags.otlpURL != "" || os.Getenv("TERMA_OTLP_URL") != "",
-		Policy:     app.policies().Current,
-		User:       app.teamUser,
+		ConfigDir:    app.dir,
+		StateDir:     app.stateDir,
+		Version:      app.version,
+		OTLPPinned:   app.flags.otlpURL != "" || os.Getenv("TERMA_OTLP_URL") != "",
+		EnrolledUser: app.enrolledUser,
 		Consent: func(tool string, c hookrun.Consent) bool {
 			a, ok := app.agents.ForTool(tool)
 			if !ok {
@@ -168,9 +198,7 @@ func (app *App) delivery() delivery.Router {
 	}
 }
 
-// flushSpool delivers everything queued.
 func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Duration) (delivery.Result, error) {
-	// Teardown retires the relay's token; a flush started across it sends nothing.
 	if !claim.Enabled(app.stateDir) {
 		return delivery.Result{}, errTornDown
 	}
@@ -178,7 +206,6 @@ func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Dur
 	if s == nil {
 		return delivery.Result{}, errors.New("cannot open the spool directory")
 	}
-	// A push whose detached reporter never finished is reported here, and sent now.
 	env := app.pushEnv()
 	env.Flush = nil
 	hookrun.SweepPushes(ctx, env)
@@ -187,25 +214,28 @@ func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Dur
 		return delivery.Result{}, err
 	}
 	r := app.delivery()
-	// A hook that found the policy stale started this flush to refresh it (hookrun refreshPolicy).
-	if cfg.Policy.Stale(time.Now()) {
-		r.Policy = refreshOnce(ctx, cfg, cfg.Policy.Team(), r.Policy)
-	}
+	r.SignIn = app.signInSource(cfg)
 	return r.Flush(ctx, s, cfg, force, minInterval), nil
 }
 
-var errTornDown = errors.New("terma is not set up on this machine; run `terma setup`")
-
-type policyFunc = func(context.Context, *config.Config, string) (config.Policy, error)
-
-// refreshOnce refreshes team's policy now, even with nothing queued for it (a hook outside
-// the list queues nothing), and answers delivery's lookups for team with that result.
-func refreshOnce(ctx context.Context, cfg *config.Config, team string, current policyFunc) policyFunc {
-	pol, err := current(ctx, cfg, team)
-	return func(ctx context.Context, cfg *config.Config, t string) (config.Policy, error) {
-		if t == team {
-			return pol, err
-		}
-		return current(ctx, cfg, t)
+func (app *App) enrolledUser(profile string, team routing.Team, endpoint, account string) string {
+	if account == "" || account == sendas.NoPersonLane {
+		return ""
 	}
+	o := app.configOverrides()
+	o.Profile = profile
+	cfg, err := config.Load(app.dir, app.stateDir, o)
+	if err != nil || cfg.ServerKeySignIn || !sameHost(endpoint, cfg.OTLPURL) {
+		return ""
+	}
+	cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName)
+	if err != nil || cred.CheckEnvironment(cfg.AuthURL) != nil || cred.CheckEnvironment(team.AuthURL) != nil {
+		return ""
+	}
+	if auth.AccountKey(cred.AuthURL, cred.UserID) != account {
+		return ""
+	}
+	return cred.UserID
 }
+
+var errTornDown = errors.New("terma is not set up on this machine; run `terma setup`")

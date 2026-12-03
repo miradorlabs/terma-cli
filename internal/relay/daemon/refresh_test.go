@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// clock is a PolicyRefresher's time, advanced by the test.
 type clock struct {
 	mu      sync.Mutex
 	now     time.Time
@@ -99,7 +98,6 @@ func contains(s []string, v string) bool {
 
 func none(string) time.Time { return time.Time{} }
 
-// A team with no validated policy is fetched at once, then once per Interval.
 func TestRefresherFetchesEachTeamOncePerInterval(t *testing.T) {
 	t.Parallel()
 	r := startRefresher(t, func() []string { return []string{"a"} }, none, func(context.Context, string) error { return nil })
@@ -112,7 +110,6 @@ func TestRefresherFetchesEachTeamOncePerInterval(t *testing.T) {
 	r.fetched(t, "a")
 }
 
-// A cached policy is not fetched again before it is Interval old.
 func TestRefresherWaitsForACachedPolicyToAge(t *testing.T) {
 	t.Parallel()
 	fetchedAt := newClock().Now().Add(-30 * time.Second)
@@ -125,7 +122,6 @@ func TestRefresherWaitsForACachedPolicyToAge(t *testing.T) {
 	r.fetched(t, "a")
 }
 
-// A refused fetch is not retried at every discovery: the next attempt waits Interval.
 func TestRefresherThrottlesARefusedFetch(t *testing.T) {
 	t.Parallel()
 	r := startRefresher(t, func() []string { return []string{"a"} }, none, func(context.Context, string) error { return errors.New("refused") })
@@ -138,7 +134,6 @@ func TestRefresherThrottlesARefusedFetch(t *testing.T) {
 	r.fetched(t, "a")
 }
 
-// A team connected while another's fetch hangs is fetched at once; the hanging one is not fetched twice.
 func TestRefresherDiscoversATeamWhileAFetchHangs(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex

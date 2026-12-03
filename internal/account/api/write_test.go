@@ -9,8 +9,6 @@ import (
 	"testing"
 )
 
-// TestPut_SendsExactlyOnePrecondition proves every PUT carries exactly one of If-None-Match
-// and If-Match.
 func TestPut_SendsExactlyOnePrecondition(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -74,7 +72,6 @@ func TestPut_SendsExactlyOnePrecondition(t *testing.T) {
 	}
 }
 
-// TestPut_CreatedIsDistinguishedFromReplaced tells a 201 from a 200.
 func TestPut_CreatedIsDistinguishedFromReplaced(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int{http.StatusOK, http.StatusCreated} {
@@ -96,7 +93,6 @@ func TestPut_CreatedIsDistinguishedFromReplaced(t *testing.T) {
 	}
 }
 
-// TestDelete_RefusesWithoutAnETag refuses an unconditional delete.
 func TestDelete_RefusesWithoutAnETag(t *testing.T) {
 	t.Parallel()
 	var called bool
@@ -130,7 +126,6 @@ func TestDelete_SendsIfMatch(t *testing.T) {
 	}
 }
 
-// A 404 is "not found" and nothing near it is.
 func TestErrorClassifiers(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

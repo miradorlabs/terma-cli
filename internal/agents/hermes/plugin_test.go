@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The spliced configuration must come out of Python exactly as it went in: the token,
-// the command, and any character a path or a header can hold.
 func TestRenderHermesPluginIsValidPython(t *testing.T) {
 	t.Parallel()
 	python, err := exec.LookPath("python3")
@@ -35,7 +33,6 @@ func TestRenderHermesPluginIsValidPython(t *testing.T) {
 			t.Errorf("CONFIG lacks %s:\n%s", want, out)
 		}
 	}
-	// The raw template is inert.
 	if err := os.WriteFile(filepath.Join(dir, "raw.py"), []byte(hermesPluginTemplate), 0o600); err != nil {
 		t.Fatal(err)
 	}

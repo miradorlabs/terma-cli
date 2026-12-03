@@ -12,8 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// permissionRequest records an approval request; Codex reports no decision to
-// repository hooks, so it is neither an approval nor a denial.
 func permissionRequest(ctx context.Context, env hookrun.Env) error {
 	in, err := readCodexHookInput(env.Stdin)
 	if err != nil || !session.ValidID(in.SessionID) {
@@ -27,7 +25,6 @@ func permissionRequest(ctx context.Context, env hookrun.Env) error {
 	if !codexDesktopRoute(env, r) {
 		return nil
 	}
-	// The hook input names only the turn; the backend groups a turn's events by trace id (#100).
 	cursor := captureCodexDesktopActivity(ctx, env, r, in)
 	at := env.Time()
 	attrs := hookrun.EvidenceAttrs(codexTool, sourceCodexHook, "PermissionRequest")

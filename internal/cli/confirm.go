@@ -15,11 +15,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-// errCancelled is printed as "Cancelled" and returned as nil, like a declined confirm.
 var errCancelled = errors.New("cancelled")
 
-// canPrompt needs both halves: output.Interactive covers stdout and agent detection,
-// prompt.Interactive stdin, so piped input falls through to the line-based confirm.
 func canPrompt() bool {
 	return output.Interactive() && prompt.Interactive()
 }
@@ -35,7 +32,6 @@ func confirmDefault(cmd *cobra.Command, question string, def bool) (bool, error)
 func confirmExplained(cmd *cobra.Command, question string, detail []string, def bool) (bool, error) {
 	in := cmd.InOrStdin()
 	interactive := false
-	// /dev/null (including go test's stdin) is not an explicit piped answer.
 	if f, ok := in.(*os.File); ok && !term.IsTerminal(int(f.Fd())) {
 		if info, err := f.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
 			return false, fmt.Errorf("%s — no input to confirm with; pass --yes or pipe an answer", question)
@@ -89,7 +85,6 @@ func confirmPrompt(p style.Palette, question string, detail []string, def bool) 
 	return b.String()
 }
 
-// yesAnswer treats anything but y, yes or nothing as no, so a typo never agrees to something.
 func yesAnswer(line string, def bool) bool {
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":

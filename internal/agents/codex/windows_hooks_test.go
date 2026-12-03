@@ -6,17 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-// TestMain starts every test off Windows, whatever the OS: the package's fixtures name
-// POSIX paths no Windows command can be made from, and the tests below opt in.
 func TestMain(m *testing.M) {
 	onWindows = false
 	os.Exit(m.Run())
 }
 
-// runningOnWindows makes this package write and hash entries as it does on Windows, or not.
 func runningOnWindows(t *testing.T, on bool) {
 	t.Helper()
 	was := onWindows
@@ -24,7 +22,6 @@ func runningOnWindows(t *testing.T, on bool) {
 	t.Cleanup(func() { onWindows = was })
 }
 
-// handlers are the handlers in the hooks file setup writes with command.
 func handlers(t *testing.T, command func(string) string) []map[string]any {
 	t.Helper()
 	_, hooksFile := userHookedWith(t, command)
@@ -45,8 +42,6 @@ func handlers(t *testing.T, command func(string) string) []map[string]any {
 	return out
 }
 
-// On Windows every entry also carries the cmd line Codex runs there; elsewhere the entries
-// are byte for byte what they were, so approvals Codex already recorded still hold.
 func TestUserHooksCarryCommandWindowsOnlyOnWindows(t *testing.T) {
 	terma := `C:\Users\Jo O'Neil\AppData\Local\terma\terma.exe`
 	command := hookmgr.UserHookCommand(terma)
@@ -73,8 +68,6 @@ func TestUserHooksCarryCommandWindowsOnlyOnWindows(t *testing.T) {
 	}
 }
 
-// Codex hashes the command it runs: on Windows commandWindows stands in for command and is
-// not hashed itself; elsewhere it is ignored.
 func TestCodexEntryHashUsesTheCommandCodexRuns(t *testing.T) {
 	entry := Entry{Event: "Stop"}
 	hash := func(raw string) string {
@@ -96,13 +89,12 @@ func TestCodexEntryHashUsesTheCommandCodexRuns(t *testing.T) {
 	}
 }
 
-// Setup's approvals cover the Windows entries, so doctor reads them as trusted.
 func TestWindowsEntriesAreApprovedAndTrusted(t *testing.T) {
 	runningOnWindows(t, true)
 	command := hookmgr.UserHookCommand(`C:\Program Files\terma\terma.exe`)
 	configDir := t.TempDir()
 	_, hooksFile := userHookedWith(t, command)
-	done, err := Agent{ConfigDir: configDir}.SyncHookTrust(hooksFile, command)
+	done, err := Agent{ConfigDir: configDir}.SyncHookTrust(hooksFile, command, agents.TrustInstall)
 	if err != nil || done.Approved != len(codexHooks) {
 		t.Fatalf("approved %+v, %v", done, err)
 	}
@@ -111,8 +103,6 @@ func TestWindowsEntriesAreApprovedAndTrusted(t *testing.T) {
 	}
 }
 
-// Setup refuses a terma path with no Windows form rather than write entries Codex cannot
-// run, while teardown still removes what an earlier setup wrote.
 func TestWindowsEntriesNeedAWindowsForm(t *testing.T) {
 	runningOnWindows(t, true)
 	unsafe := hookmgr.UserHookCommand(`C:\Users\$mith\terma.exe`)

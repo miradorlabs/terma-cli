@@ -1,7 +1,8 @@
-// Package builtin registers the coding agents this build of terma knows and supports.
 package builtin
 
 import (
+	"runtime"
+
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/antigravity"
 	"github.com/miradorlabs/terma-cli/internal/agents/claude"
@@ -10,28 +11,35 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/cursor"
 	"github.com/miradorlabs/terma-cli/internal/agents/dsh"
 	"github.com/miradorlabs/terma-cli/internal/agents/gemini"
+	"github.com/miradorlabs/terma-cli/internal/agents/grok"
 	"github.com/miradorlabs/terma-cli/internal/agents/hermes"
 	"github.com/miradorlabs/terma-cli/internal/agents/omp"
 	"github.com/miradorlabs/terma-cli/internal/agents/opencode"
 	"github.com/miradorlabs/terma-cli/internal/agents/pi"
 )
 
-// Agents is every agent terma knows in install order, and the supported ones; those that
-// keep records do so under terma's config directory configDir.
-func Agents(configDir string) *agents.Registry {
+func Agents(configDir string) *agents.Registry { return AgentsOn(configDir, runtime.GOOS) }
+
+func AgentsOn(configDir, goos string) *agents.Registry {
 	claudeCode, codexCLI := claude.Agent{ConfigDir: configDir}, codex.Agent{ConfigDir: configDir}
-	githubCopilot := copilot.Agent{ConfigDir: configDir}
+	githubCopilot, ompAgent, agy := copilot.Agent{ConfigDir: configDir}, omp.Agent{ConfigDir: configDir}, antigravity.Agent{ConfigDir: configDir}
+	grokBuild, openCode, piAgent := grok.Agent{ConfigDir: configDir}, opencode.Agent{ConfigDir: configDir}, pi.Agent{}
+	supported := []agents.Agent{claudeCode, codexCLI, githubCopilot, ompAgent}
+	if goos != "windows" {
+		supported = append(supported, agy, grokBuild, openCode, piAgent)
+	}
 	return agents.New(
 		claudeCode,
 		cursor.Agent{},
 		codexCLI,
 		githubCopilot,
-		opencode.Agent{ConfigDir: configDir},
-		omp.Agent{ConfigDir: configDir},
-		pi.Agent{},
+		openCode,
+		ompAgent,
+		piAgent,
 		hermes.Agent{},
 		gemini.Agent{},
 		dsh.Agent{},
-		antigravity.Agent{},
-	).Support(claudeCode, codexCLI, githubCopilot)
+		agy,
+		grokBuild,
+	).Support(supported...)
 }

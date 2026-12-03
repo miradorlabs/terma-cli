@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// unixLayouts skips on Windows, where terma does not tell npm's layouts apart.
 func unixLayouts(t *testing.T) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -26,9 +25,6 @@ func executable(t *testing.T, path string) {
 	}
 }
 
-// npmGlobal lays out npm's global install of terma in prefix, as `npm install -g` does: the
-// package, its launcher and vendor binary, and prefix's bin/terma linked to the launcher. It
-// returns the vendor binary.
 func npmGlobal(t *testing.T, prefix string) string {
 	t.Helper()
 	pkg := filepath.Join(prefix, "lib", "node_modules", "@miradorlabs", "terma")
@@ -55,7 +51,6 @@ func TestManagedByUsesThePackageManagerThatOwnsTheBinary(t *testing.T) {
 	npm := filepath.Join(root, "node")
 	executable(t, filepath.Join(npm, "bin", "npm"))
 	global, custom := npmGlobal(t, npm), npmGlobal(t, filepath.Join(root, "custom"))
-	// A project's dependency in a folder named lib: its parent's bin/terma is no link to it.
 	libProject := filepath.Join(root, "src", "lib", "node_modules", "@miradorlabs", "terma", "vendor", "terma")
 	executable(t, libProject)
 	executable(t, filepath.Join(root, "src", "bin", "terma"))
@@ -76,11 +71,9 @@ func TestManagedByUsesThePackageManagerThatOwnsTheBinary(t *testing.T) {
 		{"npm global", global, "npm",
 			[]string{filepath.Join(npm, "bin", "npm"), "install", "--global", "--prefix", npm, "@miradorlabs/terma@latest"},
 			global, "", ""},
-		// A custom prefix keeps no npm of its own, and PATH has none here either.
 		{"npm prefix without npm", custom, "npm", nil, custom, "", ""},
 		{"npm project in a folder named lib", libProject, "npm", nil, libProject,
 			"npm install @miradorlabs/terma@latest", filepath.Join(root, "src", "lib")},
-		// A project's own dependency is upgraded in that project.
 		{"npm project", filepath.Join(root, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"), "npm", nil,
 			filepath.Join(root, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"),
 			"npm install @miradorlabs/terma@latest", filepath.Join(root, "app")},
@@ -103,7 +96,6 @@ func TestManagedByUsesThePackageManagerThatOwnsTheBinary(t *testing.T) {
 	}
 }
 
-// The npm on PATH is used only when the prefix has none, and always with that prefix.
 func TestManagedByFallsBackToNpmOnPathForItsPrefix(t *testing.T) {
 	unixLayouts(t)
 	root, err := filepath.EvalSymlinks(t.TempDir())

@@ -1,6 +1,3 @@
-// Package routing keeps each team's collection policy in the state directory
-// (config.PoliciesDir), the one copy hooks, doctor, the relay and delivery read; a
-// profile records only which team it selected.
 package routing
 
 import (
@@ -12,9 +9,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-// EffectivePolicy is team's stored policy, else an unscoped or same-team fallback, else
-// collect nothing; it never borrows another team's grant, and an expired one grants
-// nothing.
 func EffectivePolicy(stateDir string, fallback config.Policy, team string) config.Policy {
 	p, ok, err := config.ReadPolicy(stateDir, team)
 	switch {
@@ -30,10 +24,6 @@ func EffectivePolicy(stateDir string, fallback config.Policy, team string) confi
 	return p
 }
 
-// StorePolicy records a freshly fetched policy as its team's, and as the profile's team
-// when the profile has none or chose it (setup). It refuses a policy fetched under
-// another login's organization or environment, or whose revision moved backwards; every
-// fetcher stores through it.
 func StorePolicy(cfg *config.Config, pol *config.Policy) error {
 	if !pol.AppliesTo(cfg.OrganizationID, cfg.AuthURL) {
 		return errors.New("the collection policy fetched belongs to another organization or environment")
@@ -53,23 +43,19 @@ func StorePolicy(cfg *config.Config, pol *config.Policy) error {
 	if profile.OrganizationID != "" && profile.OrganizationID != cfg.OrganizationID {
 		return errors.New("organization changed while fetching collection policy")
 	}
-	err = flock.Locked(path, 5*time.Second, func() error {
-		prev, ok, _ := config.ReadPolicy(cfg.StateDir, pol.TeamID)
-		if ok && prev.OrganizationID == pol.OrganizationID && prev.AuthURL == pol.AuthURL && prev.Revision > pol.Revision {
-			return errors.New("collection policy revision moved backwards")
-		}
-		return config.WritePolicy(cfg.StateDir, *pol)
-	})
-	if err != nil {
+	if err := writePolicyFile(cfg.StateDir, path, pol); err != nil {
 		return err
 	}
-	// Only a profile that records something new is rewritten: refreshes leave config.json alone.
 	selects := profile.Team != pol.TeamID && (profile.Team == "" || cfg.Policy.TeamID == pol.TeamID)
 	if profile.OrganizationID != "" && !selects {
 		return nil
 	}
 	var rejected error
 	err = config.UpdateProfile(cfg.Dir, cfg.ProfileName, func(p *config.Profile) {
+		if p.Account != cfg.Account {
+			rejected = errSignedInSince
+			return
+		}
 		if p.OrganizationID == "" && cfg.OrganizationID != "" {
 			p.SelectOrganization(cfg.OrganizationID, "")
 		}
@@ -89,8 +75,31 @@ func StorePolicy(cfg *config.Config, pol *config.Policy) error {
 	return rejected
 }
 
-// ValidatedPolicy is team's last validated policy for cfg's organization and
-// environment; an unreadable one grants nothing.
+func StoreTeamPolicy(stateDir string, t Team) error {
+	pol := t.Policy
+	if !t.owns(pol) {
+		return errors.New("a project's collection policy is stored only with its project, organization and environment")
+	}
+	pol = sanitizeTeamPolicy(pol, t.Personal)
+	path, err := config.PolicyPath(stateDir, pol.TeamID)
+	if err != nil {
+		return err
+	}
+	return writePolicyFile(stateDir, path, &pol)
+}
+
+func writePolicyFile(stateDir, path string, pol *config.Policy) error {
+	return flock.Locked(path, 5*time.Second, func() error {
+		prev, ok, _ := config.ReadPolicy(stateDir, pol.TeamID)
+		if ok && prev.OrganizationID == pol.OrganizationID && prev.AuthURL == pol.AuthURL && prev.Revision > pol.Revision {
+			return errors.New("collection policy revision moved backwards")
+		}
+		return config.WritePolicy(stateDir, *pol)
+	})
+}
+
+var errSignedInSince = errors.New("signed in as someone else while fetching collection policy")
+
 func ValidatedPolicy(cfg *config.Config, team string) (config.Policy, bool) {
 	cached, ok, err := config.ReadPolicy(cfg.StateDir, team)
 	if err != nil {

@@ -18,10 +18,8 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the snapshots from the current build")
 
-// terma is the absolute path a machine-wide hook entry names.
 const terma = "/usr/local/bin/terma"
 
-// TestUserHookFiles pins the machine-wide hooks files setup writes.
 func TestUserHookFiles(t *testing.T) {
 	t.Parallel()
 	for _, a := range builtin.Agents("").With[agents.UserHooks]() {
@@ -43,8 +41,6 @@ func TestUserHookFiles(t *testing.T) {
 	}
 }
 
-// TestManagedConfiguration pins the files an organization deploys with `terma setup
-// --managed-config`.
 func TestManagedConfiguration(t *testing.T) {
 	t.Parallel()
 	command := hookmgr.ManagedHookCommand("$HOME/.local/bin/terma")
@@ -59,25 +55,24 @@ func TestManagedConfiguration(t *testing.T) {
 	check(t, "managed", files, "")
 }
 
-// TestRelayExporterFiles pins what pointing each agent at the local relay writes into
-// its user-level configuration.
 func TestRelayExporterFiles(t *testing.T) {
 	for _, a := range builtin.Agents("").With[agents.RelayExporter]() {
 		t.Run(a.Name(), func(t *testing.T) {
+			if runtime.GOOS == "windows" && a.Name() == "claude" {
+				t.Skip("the snapshot is the otelHeadersHelper written off Windows; Windows keeps the inline header")
+			}
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv("SHELL", "/bin/sh")
-			t.Setenv("PATH", "") // Hermes's activation is then left to the developer.
+			t.Setenv("PATH", "")
 			e, _ := builtin.Agents(filepath.Join(home, ".terma-state")).Find[agents.RelayExporter](a.Name())
 			for key, dir := range map[string]string{
 				"CLAUDE_CONFIG_DIR": "claude", "CODEX_HOME": "codex", "XDG_CONFIG_HOME": "xdg",
-				"PI_CODING_AGENT_DIR": "pi", "OMP_DIR": "omp", "HERMES_HOME": "hermes",
+				"PI_CODING_AGENT_DIR": "pi", "HERMES_HOME": "hermes",
 				"GEMINI_CLI_HOME": "gemini", "DSH_HOME": "dsh", "COPILOT_HOME": "copilot", "VSCODE_APPDATA": "vscode",
 			} {
 				t.Setenv(key, filepath.Join(home, dir))
 			}
-			// An editor Copilot has run in here: one it never has gets no settings. Nor does
-			// one in a shell that exports an endpoint of the developer's own.
 			t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
 			t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
 			if err := os.MkdirAll(filepath.Join(home, "vscode", "Code", "User", "globalStorage", "github.copilot-chat"), 0o700); err != nil {
@@ -102,7 +97,7 @@ func TestRelayExporterFiles(t *testing.T) {
 				rel, _ := filepath.Rel(home, path)
 				if d.IsDir() {
 					if rel == ".terma-state" {
-						return filepath.SkipDir // terma's own state: journals and timestamps
+						return filepath.SkipDir
 					}
 					return nil
 				}
@@ -118,8 +113,6 @@ func TestRelayExporterFiles(t *testing.T) {
 	}
 }
 
-// check compares files with the snapshot under testdata/dir, the temporary root
-// replaced by a fixed name.
 func check(t *testing.T, dir string, files map[string][]byte, root string) {
 	t.Helper()
 	if len(files) == 0 {

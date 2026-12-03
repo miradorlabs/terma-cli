@@ -1,21 +1,20 @@
 package daemon
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
-// A stopping relay closes its listener before it shuts its server down, and lets what it
-// already accepted send its request first: net/http drops, unanswered, a request it reads
-// once Shutdown has begun, and the agent never resends it.
-
-// newRequestWait bounds how long a stopping relay waits for accepted connections to send
-// their request: an exporter writes it as soon as it connects.
 const newRequestWait = time.Second
 
-// fresh counts the connections that have not yet sent a request (http.StateNew).
+type connKey struct{}
+
+var onFreshNew atomic.Pointer[func(net.Conn)]
+
 type fresh struct {
 	mu    sync.Mutex
 	conns map[net.Conn]bool
@@ -23,18 +22,43 @@ type fresh struct {
 
 func (f *fresh) track(c net.Conn, s http.ConnState) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	if f.conns == nil {
 		f.conns = map[net.Conn]bool{}
 	}
-	if s == http.StateNew {
+	switch s {
+	case http.StateNew:
 		f.conns[c] = true
-	} else {
+	case http.StateIdle, http.StateClosed, http.StateHijacked:
 		delete(f.conns, c)
+	}
+	f.mu.Unlock()
+	if s == http.StateNew {
+		if fn := onFreshNew.Load(); fn != nil {
+			(*fn)(c)
+		}
 	}
 }
 
-// await waits up to wait for every fresh connection to send its request.
+func (f *fresh) connContext(next func(context.Context, net.Conn) context.Context) func(context.Context, net.Conn) context.Context {
+	return func(ctx context.Context, c net.Conn) context.Context {
+		if next != nil {
+			ctx = next(ctx, c)
+		}
+		return context.WithValue(ctx, connKey{}, c)
+	}
+}
+
+func (f *fresh) handler(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, ok := r.Context().Value(connKey{}).(net.Conn); ok {
+			f.mu.Lock()
+			delete(f.conns, c)
+			f.mu.Unlock()
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (f *fresh) await(wait time.Duration) {
 	for deadline := time.Now().Add(wait); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		f.mu.Lock()

@@ -14,11 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// testdata/codex_desktop_voice_rollout.jsonl is the start of a real Codex Desktop
-// 0.155.0-alpha.16.3 voice chat, its text redacted: one turn, still running, with 40
-// replies among realtime transcript and delegated-task records. In production that turn ran
-// for hours with no Stop; the one capture at its end read a single batch of 32 replies, so
-// the name Codex gave the thread never left.
 const (
 	voiceThread = "01a116c1-c3b9-7e01-b3aa-7a3111ff2050"
 	voiceTitle  = `{"id":"01a116c1-c3b9-7e01-b3aa-7a3111ff2050","thread_name":"New voice chat","updated_at":"2026-10-07T14:26:01.351202Z"}`
@@ -49,8 +44,6 @@ func runVoiceHook(t *testing.T, env hookrun.Env, handler func(context.Context, h
 	return hookruntest.Named(all, semconv.TermaAssistantMessageEvent), hookruntest.Named(all, semconv.TermaSessionTitleEvent)
 }
 
-// One capture reads the whole backlog, so the thread is named at its first hook however
-// many replies came before it.
 func TestCodexDesktopVoiceThreadIsNamedAtItsFirstCapture(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -64,7 +57,6 @@ func TestCodexDesktopVoiceThreadIsNamedAtItsFirstCapture(t *testing.T) {
 	}
 }
 
-// A voice turn has no Stop for hours; its tool calls name the thread meanwhile.
 func TestCodexDesktopVoiceThreadIsNamedBeforeItsTurnEnds(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -73,14 +65,11 @@ func TestCodexDesktopVoiceThreadIsNamedBeforeItsTurnEnds(t *testing.T) {
 	if len(replies) != 40 || len(titles) != 1 {
 		t.Fatalf("PostToolUse spooled %d replies and %d titles, want 40 and 1", len(replies), len(titles))
 	}
-	// The Stop that follows sends neither again.
 	if replies, titles = runVoiceHook(t, env, stop, path); len(replies) != 0 || len(titles) != 0 {
 		t.Fatalf("Stop sent %d replies and %d titles again", len(replies), len(titles))
 	}
 }
 
-// The thread keeps its name home once a turn ran where the team does not collect, however
-// far into the backlog that turn is.
 func TestCodexDesktopVoiceThreadUnlistedTurnKeepsTheName(t *testing.T) {
 	other := hookruntest.InitRepo(t)
 	env := fundingEnv(t)

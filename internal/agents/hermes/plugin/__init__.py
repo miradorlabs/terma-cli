@@ -1,32 +1,10 @@
-"""Terma plugin for Hermes (Nous Research).
-
-Written into $HERMES_HOME/plugins/terma/ by `terma relay setup --harness hermes`; do not
-edit — the next setup rewrites it. CONFIG_JSON below is the only part that differs per
-machine (the raw template ships None and is inert).
-
-Hermes has no OpenTelemetry export terma can use (its NeMo Relay exporter names no
-session, drops usage on streamed calls and carries the whole system prompt), so this
-plugin is its exporter, following the GenAI semantic conventions: one `chat {model}`
-span per provider call with its usage and Hermes's own cost estimate, one
-`execute_tool {tool}` span per tool call, and a `hermes.user_prompt` and a
-`hermes.assistant_response` log per turn. Every record names its session as
-`session.id`, Hermes's own id. Session lifecycle, prompts and file edits are handed to
-`terma hook hermes-*`, which claims the session for the local relay and records commit
-attribution. The relay decides what leaves the machine and withholds content per
-project; this plugin sends prompt and tool content only as CONFIG allows.
-
-Plugin hooks, unlike Hermes's shell hooks, run in every front end (the CLI, the TUI's
-backend). They run synchronously in the agent's thread, so nothing here blocks: records
-are batched and sent by a background thread, and `terma hook` is started, not waited
-for. Standard library only.
-"""
-
 from __future__ import annotations
 
 import atexit
 import hashlib
 import json
 import os
+import queue
 import secrets
 import subprocess
 import threading
@@ -40,8 +18,6 @@ CONFIG = json.loads(CONFIG_JSON) if CONFIG_JSON else None
 MAX_TEXT = 64 * 1024
 MAX_TOOL_TEXT = 16 * 1024
 FLUSH_SECONDS = 1.0
-
-# --- attributes -------------------------------------------------------------------------
 
 
 def _value(v):
@@ -68,14 +44,12 @@ def _text(v, limit):
 
 
 def _trace_id(session):
-    # Stable per session, so a session's spans form one trace.
     return hashlib.sha256(("hermes:" + session).encode()).hexdigest()[:32]
 
 
 RESOURCE = {"attributes": _attrs({"service.name": "hermes", "telemetry.sdk.name": "terma-hermes"})}
 SCOPE = {"name": "terma-hermes", "version": "1"}
 
-# --- export -----------------------------------------------------------------------------
 
 _lock = threading.Lock()
 _spans = []
@@ -93,7 +67,7 @@ def _post(path, body):
         )
         urllib.request.urlopen(req, timeout=10).close()
     except Exception:
-        pass  # A telemetry failure must never surface in the agent.
+        pass
 
 
 def _flush():
@@ -142,12 +116,7 @@ def _log(session, event, body, attrs):
         })
 
 
-# --- terma hook -------------------------------------------------------------------------
-
-
 def _cwd():
-    # The session's workspace: in the TUI the process's own cwd is where its backend
-    # started, not where the session works.
     try:
         from agent.runtime_cwd import resolve_agent_cwd
 
@@ -156,31 +125,78 @@ def _cwd():
         return os.getcwd()
 
 
-def _reap(proc):
+_hook_queue = queue.Queue(maxsize=128)
+_hook_worker_lock = threading.Lock()
+_hook_worker_started = False
+
+
+def _reap_proc(proc):
+    while proc.poll() is None:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=0.5)
+            return
+        except (ChildProcessError, ProcessLookupError):
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        except Exception:
+            time.sleep(0.05)
+
+
+def _hook_worker():
+    while True:
+        event, payload, done, result = _hook_queue.get()
+        ok = False
+        proc = None
+        try:
+            proc = subprocess.Popen(
+                [*CONFIG["hookCommand"], event],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                proc.communicate(json.dumps(payload).encode(), timeout=2.0)
+                ok = proc.returncode == 0
+            except Exception:
+                ok = False
+        except Exception:
+            ok = False
+        result[0] = ok
+        done.set()
+        try:
+            if proc is not None and proc.poll() is None:
+                _reap_proc(proc)
+        finally:
+            _hook_queue.task_done()
+
+
+def _ensure_hook_worker():
+    global _hook_worker_started
+    if _hook_worker_started:
+        return
+    with _hook_worker_lock:
+        if not _hook_worker_started:
+            threading.Thread(target=_hook_worker, name="terma-hook", daemon=True).start()
+            _hook_worker_started = True
+
+
+def _terma_hook(event, payload, wait=False):
     try:
-        proc.wait(timeout=30)
+        _ensure_hook_worker()
+        done = threading.Event()
+        result = [False]
+        _hook_queue.put_nowait((event, payload, done, result))
+        if not wait:
+            return True
+        return done.wait(timeout=2.0) and result[0]
     except Exception:
-        pass
+        return False
 
-
-def _terma_hook(event, payload):
-    """Hands an event to `terma hook`, detached from the agent's thread. The hook runs
-    as this process's child, which is what lets its claim name this process."""
-    try:
-        proc = subprocess.Popen(
-            [*CONFIG["hookCommand"], event],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        proc.stdin.write(json.dumps(payload).encode())
-        proc.stdin.close()
-        threading.Thread(target=_reap, args=(proc,), daemon=True).start()
-    except Exception:
-        pass
-
-
-# --- hooks ------------------------------------------------------------------------------
 
 EDIT_TOOLS = {"write_file", "patch"}
 
@@ -197,8 +213,6 @@ def _usage_of(usage):
 
 
 def _cost(model, usage, provider, base_url):
-    """Hermes's own estimate (agent.usage_pricing), as its Langfuse plugin makes it.
-    None when the route is included in a subscription, or unpriced."""
     try:
         from agent.usage_pricing import CanonicalUsage, estimate_usage_cost
 
@@ -219,8 +233,9 @@ def _cost(model, usage, provider, base_url):
 
 
 def _on_session_start(session_id="", model="", **_):
-    if session_id:
-        _terma_hook("hermes-session-start", {"session_id": session_id, "cwd": _cwd(), "model": model})
+    if not session_id:
+        return
+    _terma_hook("hermes-session-start", {"session_id": session_id, "cwd": _cwd(), "model": model})
 
 
 def _on_pre_llm_call(session_id="", user_message="", model="", turn_id="", **_):
@@ -229,8 +244,6 @@ def _on_pre_llm_call(session_id="", user_message="", model="", turn_id="", **_):
     prompt = user_message if isinstance(user_message, str) else ""
     _log(session_id, "hermes.user_prompt", _text(prompt, MAX_TEXT) if CONFIG["includePrompts"] else "",
          {"prompt_length": len(prompt), "hermes.turn_id": turn_id})
-    # Every turn claims too: a session whose start the plugin missed, or a relay that
-    # stopped between turns, is covered before the turn exports.
     _terma_hook("hermes-prompt", {"session_id": session_id, "cwd": _cwd(), "model": model})
 
 
@@ -292,13 +305,12 @@ def _on_post_tool_call(session_id="", tool_name="", args=None, result=None, tool
 
 
 def _on_session_end(**_):
-    # Hermes calls this once per run or turn: the turn's records leave now.
     _wake.set()
 
 
 def _on_session_finalize(session_id="", **_):
     if session_id:
-        _terma_hook("hermes-session-end", {"session_id": session_id, "cwd": _cwd()})
+        _terma_hook("hermes-session-end", {"session_id": session_id, "cwd": _cwd()}, wait=True)
     _flush()
 
 

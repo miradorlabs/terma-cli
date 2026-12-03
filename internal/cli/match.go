@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// matchKind says how to resolve one kind of named thing and how to word a failed match.
 type matchKind[T any] struct {
 	noun  string
 	title string
@@ -17,8 +16,8 @@ type matchKind[T any] struct {
 }
 
 var projectKind = matchKind[project]{
-	noun:  "team",
-	title: "Select a team:",
+	noun:  "project",
+	title: "Select a project:",
 	id:    func(p project) string { return p.ID },
 	name:  func(p project) string { return p.Name },
 }
@@ -30,7 +29,6 @@ var organizationKind = matchKind[organization]{
 	name:  func(o organization) string { return o.Name },
 }
 
-// labels omits redundant IDs while keeping identically named choices distinct.
 func (k matchKind[T]) labels(items []T) map[string]string {
 	counts := map[string]int{}
 	for _, item := range items {
@@ -48,11 +46,8 @@ func (k matchKind[T]) labels(items []T) map[string]string {
 	return labels
 }
 
-// maxListedChoices bounds the candidates a "no match" error names.
 const maxListedChoices = 10
 
-// index resolves query by id, then exact name, then unique case-insensitive prefix; an
-// ambiguous prefix is an error rather than a guess.
 func (k matchKind[T]) index(items []T, query string) (int, error) {
 	query = strings.TrimSpace(query)
 	for i := range items {
@@ -77,7 +72,6 @@ func (k matchKind[T]) index(items []T, query string) (int, error) {
 	case 1:
 		return matches[0], nil
 	case 0:
-		// The candidates themselves, so no listing command is needed to find the right one.
 		labels := k.labels(items)
 		names := make([]string, 0, len(items))
 		for _, item := range items {
@@ -87,9 +81,9 @@ func (k matchKind[T]) index(items []T, query string) (int, error) {
 			names = append(names[:maxListedChoices], fmt.Sprintf("and %d more", len(items)-maxListedChoices))
 		}
 		if len(names) == 0 {
-			return -1, fmt.Errorf("no %s matches %q, and you have none", k.noun, query)
+			return -1, noMatchError(fmt.Sprintf("no %s matches %q, and you have none", k.noun, query))
 		}
-		return -1, fmt.Errorf("no %s matches %q — yours: %s", k.noun, query, strings.Join(names, ", "))
+		return -1, noMatchError(fmt.Sprintf("no %s matches %q — yours: %s", k.noun, query, strings.Join(names, ", ")))
 	default:
 		names := make([]string, len(matches))
 		for i, m := range matches {
@@ -99,6 +93,10 @@ func (k matchKind[T]) index(items []T, query string) (int, error) {
 	}
 }
 
+type noMatchError string
+
+func (e noMatchError) Error() string { return string(e) }
+
 func (k matchKind[T]) match(items []T, query string) (*T, error) {
 	i, err := k.index(items, query)
 	if err != nil {
@@ -107,7 +105,6 @@ func (k matchKind[T]) match(items []T, query string) (*T, error) {
 	return &items[i], nil
 }
 
-// pick prompts for one of items, resolving a typed name exactly as the argument would.
 func (k matchKind[T]) pick(cmd *cobra.Command, items []T, row func(T) pickRow) (*T, error) {
 	rows := make([]pickRow, 0, len(items))
 	for _, item := range items {

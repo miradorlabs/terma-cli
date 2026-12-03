@@ -13,8 +13,6 @@ import (
 
 const cli = "internal/cli"
 
-// TestTheCLIKeepsNoState holds the command tree to one package with no subdirectories,
-// whose package-level variables are never assigned or addressed: state lives in the app.
 func TestTheCLIKeepsNoState(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(repoRoot(t), cli)
@@ -94,7 +92,6 @@ func TestTheCLIKeepsNoState(t *testing.T) {
 	}
 }
 
-// root is the variable an assignment target starts from: x in x.f.g, x[i] and (*x).
 func root(e ast.Expr) string {
 	for {
 		switch x := e.(type) {
@@ -114,7 +111,6 @@ func root(e ast.Expr) string {
 	}
 }
 
-// locals are the names a function declares itself, which shadow the package's.
 func locals(fn *ast.FuncDecl) map[string]bool {
 	out := map[string]bool{}
 	add := func(fl *ast.FieldList) {

@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// `terma relay classify` answers as the relay's content policy treats each key, with the
-// agents this terma knows: the e2e field census classifies every key it saw with it.
 func TestRelayClassify(t *testing.T) {
 	c := testApp.newRelayCommand()
 	var out bytes.Buffer

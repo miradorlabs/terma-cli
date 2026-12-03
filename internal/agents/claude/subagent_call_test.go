@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// The payloads below are reduced live payloads whose description, prompt and reply are sentinels,
-// so a test can say none of it reaches the spool.
 const (
 	sentinelDescription = "NEVER-EXPORT-DESCRIPTION"
 	sentinelPrompt      = "NEVER-EXPORT-PROMPT"
@@ -46,10 +44,9 @@ func runPostToolUse(t *testing.T, root string, sp *spool.Spool, payload string) 
 	}
 }
 
-// A waited-for subagent's Agent tool response names its model and how the run went.
 func TestClaudeSubagentCallCarriesTheModelAndTheRollUp(t *testing.T) {
 	root := newRepo(t)
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	runPostToolUse(t, root, sp, agentToolPayload(root, "Agent", completedAgentResponse, ""))
 
 	events := hookruntest.Lifecycle(hookruntest.Spooled(t, sp))
@@ -72,7 +69,6 @@ func TestClaudeSubagentCallCarriesTheModelAndTheRollUp(t *testing.T) {
 	if got := hookruntest.Num(ev.Attrs[semconv.TermaOperationDurationMsKey]); got != 6311 {
 		t.Errorf("duration = %v, want 6311", got)
 	}
-	// The run's roll-up and the last request's usage are never sent.
 	for _, key := range []string{"service_tier", "speed", "final_context_tokens", "tool_call_count", "edit_file_count", "lines_added", "lines_removed", "read_count", "total_tokens", "input_tokens", "output_tokens", "is_async"} {
 		if got, ok := ev.Attrs[key]; ok {
 			t.Errorf("%s = %v is sent", key, got)
@@ -86,10 +82,9 @@ func TestClaudeSubagentCallCarriesTheModelAndTheRollUp(t *testing.T) {
 	}
 }
 
-// A background launch has no totals, and they stay absent: a zero would read as nothing used.
 func TestClaudeSubagentCallLaunchedInTheBackgroundHasNoTotals(t *testing.T) {
 	root := newRepo(t)
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	runPostToolUse(t, root, sp, agentToolPayload(root, "Agent", launchedAgentResponse, ""))
 
 	events := hookruntest.Lifecycle(hookruntest.Spooled(t, sp))
@@ -107,11 +102,10 @@ func TestClaudeSubagentCallLaunchedInTheBackgroundHasNoTotals(t *testing.T) {
 	}
 }
 
-// No field of claudeAgentResult decodes the task's prompt or the reply.
 func TestClaudeSubagentCallNeverCarriesWhatWasSaid(t *testing.T) {
 	root := newRepo(t)
 	for _, response := range []string{completedAgentResponse, launchedAgentResponse} {
-		sp, _ := spool.Open(t.TempDir())
+		sp, _ := hookruntest.OpenSpool(t.TempDir())
 		runPostToolUse(t, root, sp, agentToolPayload(root, "Agent", response, ""))
 		raw, err := json.Marshal(hookruntest.Spooled(t, sp))
 		if err != nil {
@@ -173,17 +167,16 @@ func TestClaudeSubagentCallVariants(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			sp, _ := spool.Open(t.TempDir())
+			sp, _ := hookruntest.OpenSpool(t.TempDir())
 			runPostToolUse(t, root, sp, agentToolPayload(root, tc.tool, tc.response, tc.extra))
 			tc.check(t, hookruntest.Lifecycle(hookruntest.Spooled(t, sp)))
 		})
 	}
 }
 
-// An edit names its tool call, so the platform can fold it into Claude's own record of that call.
 func TestEditNamesItsToolCall(t *testing.T) {
 	root := newRepo(t)
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	hookruntest.WriteFile(t, root, "src/main.go", "package src\n")
 	runPostToolUse(t, root, sp, `{"session_id":"sess-edit-1","cwd":`+jsonString(root)+`,"hook_event_name":"PostToolUse","tool_name":"Edit","tool_use_id":"toolu_01","tool_input":{"file_path":"src/main.go"}}`)
 
@@ -196,10 +189,9 @@ func TestEditNamesItsToolCall(t *testing.T) {
 	}
 }
 
-// `claude --agent <name>` stamps agent_type on every hook; without agent_id it is not a subagent.
 func TestAgentTypeWithoutAnAgentIDIsNotASubagent(t *testing.T) {
 	root := newRepo(t)
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	hookruntest.WriteFile(t, root, "src/main.go", "package src\n")
 	runPostToolUse(t, root, sp, `{"session_id":"sess-agent-2","cwd":`+jsonString(root)+`,"agent_type":"reviewer","hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"src/main.go"}}`)
 

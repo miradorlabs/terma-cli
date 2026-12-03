@@ -9,14 +9,13 @@ import (
 	"testing"
 )
 
-// Asset URLs from the release payload must come from GitHub: the checksum shares their payload.
 func TestGetRefusesNonGitHubOrigin(t *testing.T) {
 	t.Parallel()
 	c := &Client{Version: "1.0.0"}
 	for _, target := range []string{
 		"https://evil.test/terma_Darwin_arm64.tar.gz",
-		"http://github.com/terma.tar.gz",            // cleartext
-		"https://github.com.evil.test/terma.tar.gz", // suffix trick
+		"http://github.com/terma.tar.gz",
+		"https://github.com.evil.test/terma.tar.gz",
 		"https://notgithub.com/terma.tar.gz",
 		"file:///etc/passwd",
 	} {
@@ -45,7 +44,6 @@ func TestDownloadOriginAllowsGitHub(t *testing.T) {
 	}
 }
 
-// An explicitly configured base is a trusted origin too.
 func TestDownloadOriginAllowsConfiguredBase(t *testing.T) {
 	t.Parallel()
 	c := &Client{Version: "1.0.0", BaseURL: "http://127.0.0.1:8080"}

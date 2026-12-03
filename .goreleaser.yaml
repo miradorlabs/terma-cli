@@ -44,6 +44,9 @@ archives:
     files:
       - README.md
       - LICENSE*
+      # The sign-in page embeds the Outfit font (internal/account/auth/resultpage), so its license ships too.
+      - src: internal/account/auth/resultpage/OFL.txt
+        dst: OFL-Outfit.txt
 
 checksum:
   name_template: "checksums.txt"
@@ -67,8 +70,9 @@ release:
     # The installer travels with the release it installs. https://terma.ai/install.sh
     # redirects to releases/latest/download/install.sh, so the script people pipe into
     # a shell is the one that was tested against these exact archives and is covered
-    # by the same provenance attestation.
+    # by the same provenance attestation. install.ps1 is Windows' (https://terma.ai/install.ps1).
     - glob: ./install.sh
+    - glob: ./install.ps1
 
 snapshot:
   version_template: "{{ incpatch .Version }}-next"

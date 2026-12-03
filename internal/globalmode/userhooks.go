@@ -10,14 +10,10 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-// `terma setup` writes machine-wide hooks into each agent's user-level hooks file.
-
-// TrustSteps are what the developer must do before machine-wide hooks run: one per agent
-// that does not yet run all of terma's entries as written. A file setup left unchanged can
-// still be one, trusted before an earlier setup rewrote it.
 func (m Machine) TrustSteps(selected []string) []string {
 	var steps []string
 	for _, name := range m.userHookAgents(selected) {
@@ -25,7 +21,6 @@ func (m Machine) TrustSteps(selected []string) []string {
 		if !ok || m.ManagedDeployed(name) {
 			continue
 		}
-		// Unreadable trust is not trusted: the step is the way to find out.
 		if present, trusted, err := a.UserHooksTrusted(); err != nil || present && !trusted {
 			steps = append(steps, a.UserHooksTrustStep())
 		}
@@ -46,14 +41,13 @@ func (m Machine) userHookAgents(selected []string) []string {
 	return out
 }
 
-// syncUserHookTrust keeps each agent's approvals of terma's machine-wide entries in step
-// with the hooks file as ApplyUserHooks left it: approved while there, withdrawn once gone.
-// A failure leaves TrustSteps to say what the developer does instead.
-func (m Machine) syncUserHookTrust(approved, then func(string)) {
+func (m Machine) syncUserHookTrust(selected []string, install bool, approved, then func(string)) ([]ReadOnlyHook, error) {
 	terma, err := m.Terma()
 	if err != nil {
-		return
+		return nil, nil
 	}
+	covered := m.userHookAgents(selected)
+	var ro []ReadOnlyHook
 	for _, a := range m.Agents.With[agents.UserHooks]() {
 		t, ok := a.(agents.HookTrusting)
 		if !ok {
@@ -63,7 +57,18 @@ func (m Machine) syncUserHookTrust(approved, then func(string)) {
 		if err != nil {
 			continue
 		}
-		done, err := t.SyncHookTrust(path, hookmgr.UserHookCommand(terma))
+		mode := agents.TrustWithdraw
+		if install && slices.Contains(covered, a.Name()) && !m.ManagedDeployed(a.Name()) {
+			mode = agents.TrustInstall
+		}
+		done, err := t.SyncHookTrust(path, hookmgr.UserHookCommand(terma), mode)
+		if errors.Is(err, config.ErrStateWrite) {
+			return ro, err
+		}
+		if ros, ok := config.ReadOnlyErrors(err); ok {
+			ro = append(ro, readOnlyHooks(a, ros, mode == agents.TrustWithdraw)...)
+			continue
+		}
 		switch {
 		case err != nil:
 			then("Terma could not approve its " + a.DisplayName() + " hooks itself (" + err.Error() + ").")
@@ -71,49 +76,89 @@ func (m Machine) syncUserHookTrust(approved, then func(string)) {
 			approved(fmt.Sprintf("%s: approved Terma's %d machine-wide hooks (review them with /hooks)", a.DisplayName(), done.Approved))
 		}
 	}
+	return ro, nil
 }
 
-// ApplyUserHooks writes terma's entries into each covered agent's machine-wide hooks file,
-// or removes them.
+type ReadOnlyHook struct {
+	Display, Path string
+	Removing      bool
+	Err           *config.ReadOnlyError
+}
+
+func readOnlyHooks(a agents.Agent, ros []*config.ReadOnlyError, removing bool) []ReadOnlyHook {
+	out := make([]ReadOnlyHook, 0, len(ros))
+	for _, r := range ros {
+		out = append(out, ReadOnlyHook{Display: a.DisplayName(), Path: r.Path, Removing: removing, Err: r})
+	}
+	return out
+}
+
 func (m Machine) ApplyUserHooks(selected []string, install bool) ([]string, error) {
+	changed, _, ro, err := m.applyUserHooks(selected, install)
+	for _, r := range ro {
+		err = errors.Join(err, r.Err)
+	}
+	return changed, err
+}
+
+func (m Machine) applyUserHooks(selected []string, install bool) (changed, notes []string, ro []ReadOnlyHook, _ error) {
 	terma, err := m.Terma()
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	covered := m.userHookAgents(selected)
-	var changed []string
 	for _, a := range m.Agents.With[agents.UserHooks]() {
-		// Not where the organization's managed hooks run: both would fire.
-		want := install && slices.Contains(covered, a.Name()) && !m.ManagedDeployed(a.Name())
-		path, err := a.UserHooksPath()
-		dir, file := filepath.Dir(path), filepath.Base(path)
-		if err != nil {
-			return changed, err
-		}
-		if !want {
-			if _, err := os.Stat(filepath.Join(dir, file)); errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-		}
-		plan, err := a.PlanUserHooks(dir, hookmgr.UserHookCommand(terma), want)
-		if err != nil {
-			return changed, err
-		}
-		if plan.Empty() {
+		if !m.Agents.IsSupported(a.Name()) {
 			continue
 		}
-		if want {
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				return changed, err
+		want := install && slices.Contains(covered, a.Name()) && !m.ManagedDeployed(a.Name())
+		paths, err := agents.UserHooksPaths(a)
+		if err != nil {
+			return changed, notes, ro, err
+		}
+		for _, path := range paths {
+			done, err := m.applyAgentHooks(a, path, terma, want, &notes)
+			if ros, ok := config.ReadOnlyErrors(err); ok {
+				ro = append(ro, readOnlyHooks(a, ros, !want)...)
+				continue
+			}
+			if err != nil {
+				return changed, notes, ro, err
+			}
+			if done {
+				changed = append(changed, path)
 			}
 		}
-		// Often a dotfiles link: written through, as the exporter step does.
-		if err := hookmgr.ApplyThroughLinks(dir, plan); err != nil {
-			return changed, err
-		}
-		changed = append(changed, filepath.Join(dir, file))
 	}
-	return changed, nil
+	return changed, notes, ro, nil
+}
+
+func (m Machine) applyAgentHooks(a agents.UserHooks, path, terma string, want bool, notes *[]string) (bool, error) {
+	dir := filepath.Dir(path)
+	if !want {
+		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+	}
+	plan, err := a.PlanUserHooks(dir, hookmgr.UserHookCommand(terma), want)
+	if err != nil {
+		return false, err
+	}
+	for _, note := range plan.Notes {
+		*notes = append(*notes, a.DisplayName()+": "+note)
+	}
+	if plan.Empty() {
+		return false, nil
+	}
+	if want {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return false, config.WrapReadOnly(path, err)
+		}
+	}
+	if err := hookmgr.ApplyThroughLinks(dir, plan); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (m Machine) managedHookFiles(agent string) []string {
@@ -128,8 +173,6 @@ func (m Machine) managedHookFiles(agent string) []string {
 	return managed.ManagedHookFiles(m.ManagedRoot)
 }
 
-// ManagedDeployed reports whether the organization's managed hooks run agent's sessions
-// here.
 func (m Machine) ManagedDeployed(agent string) bool {
 	for _, f := range m.managedHookFiles(agent) {
 		if data, err := os.ReadFile(f); err == nil && strings.Contains(string(data), " hook --user ") {

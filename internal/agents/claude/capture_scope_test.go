@@ -25,7 +25,6 @@ func findConflict(conflicts []harness.Conflict, key string) *harness.Conflict {
 	return nil
 }
 
-// A shell export of a capture key as off is reported: terma always means to capture.
 func TestCaptureConflictsReportsShellOverride(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv(otelLogUserPrompts, "false")
@@ -53,7 +52,6 @@ func TestCaptureConflictsIgnoresAgreeingValue(t *testing.T) {
 	}
 }
 
-// A project settings file that turns capture off outranks the user file terma writes.
 func TestCaptureConflictsReportsProjectOverride(t *testing.T) {
 	configDir := t.TempDir()
 	repo := t.TempDir()
@@ -79,7 +77,6 @@ func TestCaptureConflictsReportsProjectOverride(t *testing.T) {
 	}
 }
 
-// A capture override is reported, never blocking.
 func TestCaptureConflictsNeverBlock(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv(otelLogUserPrompts, "0")
@@ -91,8 +88,6 @@ func TestCaptureConflictsNeverBlock(t *testing.T) {
 	}
 }
 
-// render writes every capture key on: content always goes to the relay, which withholds
-// it per the team's policy, so an earlier exclusion never survives the next connect.
 func TestRenderAlwaysCapturesContent(t *testing.T) {
 	t.Parallel()
 	on := exporter{}.render(captureExporter())

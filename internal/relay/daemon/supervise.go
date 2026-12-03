@@ -4,25 +4,18 @@ import (
 	"context"
 	"os/exec"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/relay/service"
 )
 
-// Windows' Run key starts a program once, at logon, so `terma relay supervise` restarts the
-// relay on a nonzero exit, as launchd's KeepAlive and systemd's Restart=on-failure do.
-
-// Supervisor is what Supervise needs, so a test can drive it without a relay.
 type Supervisor struct {
-	// Start returns the relay's command afresh each time, so a replaced binary is the one started next.
-	Start func() *exec.Cmd
-	// Installed reports whether the service is still wanted.
-	Installed func() bool
-	Stop      func()
-	Logf      func(string, ...any)
-	// MinPause doubles to MaxPause while the relay keeps dying, and resets once it has
-	// run for Healthy; Poll is how often Installed is asked.
+	Start                             func() *exec.Cmd
+	Installed                         func() bool
+	Stop                              func()
+	Logf                              func(string, ...any)
 	MinPause, MaxPause, Healthy, Poll time.Duration
 }
 
-// Supervise runs the relay until ctx ends, the service is removed, or the relay exits 0.
 func Supervise(ctx context.Context, sv Supervisor) {
 	pause := sv.MinPause
 	for ctx.Err() == nil && sv.Installed() {
@@ -52,8 +45,6 @@ func Supervise(ctx context.Context, sv Supervisor) {
 	}
 }
 
-// watch reports true when the relay exited on its own; otherwise it asks the relay to stop,
-// so it delivers what it accepted, and kills it only if it will not go.
 func (sv Supervisor) watch(ctx context.Context, cmd *exec.Cmd, done <-chan error) (bool, error) {
 	tick := time.NewTicker(sv.Poll)
 	defer tick.Stop()
@@ -71,7 +62,7 @@ func (sv Supervisor) watch(ctx context.Context, cmd *exec.Cmd, done <-chan error
 		sv.Stop()
 		select {
 		case <-done:
-		case <-time.After(15 * time.Second):
+		case <-time.After(service.StopWindow):
 			_ = cmd.Process.Kill()
 			<-done
 		}

@@ -13,13 +13,9 @@ import (
 	"time"
 )
 
-// terma's hooks are the agents' user-level ones and git's global hooks path, so they run
-// beside a repository's own, from any folder; the team policy's repository list decides
-// where they record anything. Real agent builds with loopback providers: no credentials.
-
-// claimFile is the relay claim terma's hooks write for a session.
 type claimFile struct {
 	ProjectID  string           `json:"project_id"`
+	Kind       string           `json:"kind"`
 	Repository claimRepository  `json:"repository"`
 	Placements []claimPlacement `json:"placements"`
 }
@@ -30,16 +26,15 @@ type claimRepository struct {
 
 type claimPlacement struct {
 	ProjectID  string          `json:"project_id"`
+	Kind       string          `json:"kind"`
 	Repository claimRepository `json:"repository"`
 }
 
-// claimOf is the claim for session, nil when no hook wrote one.
 func (sb *Sandbox) claimOf(session string) *claimFile {
 	c, _ := sb.claimFileOf(session)
 	return c
 }
 
-// claimFileOf is claimOf and the file's bytes.
 func (sb *Sandbox) claimFileOf(session string) (*claimFile, string) {
 	data, err := os.ReadFile(filepath.Join(sb.TermaConfig, "relay", "claims", session+".json"))
 	if err != nil {
@@ -52,20 +47,18 @@ func (sb *Sandbox) claimFileOf(session string) (*claimFile, string) {
 	return &c, string(data)
 }
 
-// marked reports whether c is a mark alone: every placement names no project and no repository.
-func (c *claimFile) marked() bool {
-	if c == nil || c.ProjectID != "" || len(c.Placements) == 0 {
+func (c *claimFile) routedUncollected(admittedOrigin string) bool {
+	if c == nil || c.ProjectID != "" || c.Kind == "" || len(c.Placements) == 0 {
 		return false
 	}
 	for _, p := range c.Placements {
-		if p.ProjectID != "" || p.Repository.Origin != "" {
+		if p.ProjectID != "" || p.Kind == "" || strings.EqualFold(p.Repository.Origin, admittedOrigin) {
 			return false
 		}
 	}
 	return true
 }
 
-// hookEventsOf counts what terma's hooks recorded for session: spooled, or delivered.
 func (sb *Sandbox) hookEventsOf(session string) int {
 	n := 0
 	for _, e := range sb.Spool() {
@@ -81,8 +74,6 @@ func (sb *Sandbox) hookEventsOf(session string) int {
 	return n
 }
 
-// claudeWrites runs a headless Claude session in dir that writes file there, through a
-// scripted loopback provider, and returns its session id.
 func (sb *Sandbox) claudeWrites(dir, file string) string {
 	sb.T.Helper()
 	var calls atomic.Int32
@@ -95,10 +86,6 @@ func (sb *Sandbox) claudeWrites(dir, file string) string {
 	return sid
 }
 
-// A repository's own Claude Code hooks run beside terma's machine-wide ones, and the git
-// hook the repository already had is chained to, not replaced: terma's install moves it to
-// prepare-commit-msg.pre-terma and runs it first, so it still fires and the commit is
-// still stamped.
 func TestMachineHooksBesideRepositoryHooks(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -135,7 +122,6 @@ func TestMachineHooksBesideRepositoryHooks(t *testing.T) {
 	})
 }
 
-// A repository's own .codex/hooks.json runs beside terma's machine-wide Codex hooks.
 func TestMachineHooksBesideRepositoryHooksCodex(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -156,11 +142,6 @@ func TestMachineHooksBesideRepositoryHooksCodex(t *testing.T) {
 	})
 }
 
-// Which working copies the team admits, wherever the agent starts: the listed repository
-// by its origin from any folder, subdirectory or linked worktree and in any URL form, and
-// nothing in a same-named folder with another origin, a fork, a repository with no origin,
-// or a folder outside git, beyond a mark that the session is not collected, which names
-// neither the team nor the place.
 func TestMachineHooksAdmission(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
@@ -203,15 +184,13 @@ func TestMachineHooksAdmission(t *testing.T) {
 					if !ran {
 						t.Fatal("terma's SessionStart hook never ran, so the control proves nothing")
 					}
-					time.Sleep(2 * time.Second) // any flush the hooks started
+					time.Sleep(2 * time.Second)
 					c, raw := sb.claimFileOf(sid)
-					if !c.marked() {
-						t.Errorf("an unlisted working copy's session was not marked, or was claimed: %+v\n%s", c, raw)
+					if !c.routedUncollected("github.com/acme/repo") {
+						t.Errorf("an unlisted working copy's session claim carried a project or admitted origin: %+v\n%s", c, raw)
 					}
-					for _, leak := range []string{sb.ProjectID, filepath.Base(place.dir), filepath.ToSlash(place.dir), "github.com"} {
-						if strings.Contains(raw, leak) {
-							t.Errorf("the mark holds %q: %s", leak, raw)
-						}
+					if strings.Contains(raw, sb.ProjectID) {
+						t.Errorf("an unlisted claim named %q: %s", sb.ProjectID, raw)
 					}
 					if n := sb.hookEventsOf(sid); n != 0 {
 						t.Errorf("hooks recorded %d events for an unlisted working copy's session", n)
@@ -225,8 +204,8 @@ func TestMachineHooksAdmission(t *testing.T) {
 					return
 				}
 				c := sb.claimOf(sid)
-				if c == nil || c.ProjectID != sb.ProjectID || !strings.EqualFold(c.Repository.Origin, "github.com/acme/repo") {
-					t.Errorf("claim = %+v, want project %s with origin github.com/acme/repo", c, sb.ProjectID)
+				if c == nil || c.ProjectID != "" || c.Kind != "repository" || !strings.EqualFold(c.Repository.Origin, "github.com/acme/repo") {
+					t.Errorf("claim = %+v, want routed repository claim with origin github.com/acme/repo", c)
 				}
 				if len(sb.Delivered("terma.session.start", sid, 30*time.Second)) == 0 || len(sb.Delivered("terma.files.touched", sid, 30*time.Second)) == 0 {
 					t.Errorf("the session's hook events were not delivered; spool: %+v", sb.Spool())
@@ -239,10 +218,6 @@ func TestMachineHooksAdmission(t *testing.T) {
 	})
 }
 
-// A Codex thread resumed between an admitted repository and an unlisted one, either way:
-// the unlisted run is marked, a placement with no project and no origin, and the relay
-// drops what it exports; the admitted run is collected, from the move on. The admitted
-// run's hooks read the whole rollout, and send none of the unlisted run's replies.
 func TestMachineHooksCodexResumedUnlisted(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		for _, listedFirst := range []bool{true, false} {
@@ -294,17 +269,17 @@ func codexResumedAcross(t *testing.T, b Binary, listedFirst bool) {
 	if !listedFirst {
 		mark, claimed = claimed, mark
 	}
-	if mark.ProjectID != "" || mark.Repository.Origin != "" || claimed.ProjectID != sb.ProjectID || claimed.Repository.Origin != "github.com/acme/repo" {
-		t.Errorf("placements = %+v, want the repository's and a mark with no project or origin", c.Placements)
+	if mark.ProjectID != "" || mark.Kind != "outside_git" || mark.Repository.Origin != "" || claimed.ProjectID != "" || claimed.Kind != "repository" || claimed.Repository.Origin != "github.com/acme/repo" {
+		t.Errorf("placements = %+v, want a routed repository placement and an outside_git placement with no project or origin", c.Placements)
 	}
 	deadline := time.Now().Add(30 * time.Second)
 	for (len(leakedFieldsOf(sb.Receiver.evidence(), "TERMA_LISTED_WORK")) == 0 || len(sb.Delivered("terma.assistant.message", first.ThreadID, 0)) == 0) && time.Now().Before(deadline) {
 		time.Sleep(time.Second)
 	}
-	time.Sleep(6 * time.Second) // past the hold
+	time.Sleep(6 * time.Second)
 	sb.StopRelay()
 	stats := sb.RelayStats()
-	noteRelayStats(t.Name(), stats)
+	noteRelayStats(t, stats)
 	e := sb.Receiver.evidence()
 	if len(leakedFieldsOf(e, "TERMA_LISTED_WORK")) == 0 {
 		t.Errorf("the listed run's prompt never reached the project: %v", stats)
@@ -312,7 +287,7 @@ func codexResumedAcross(t *testing.T, b Binary, listedFirst bool) {
 	if len(leakedFieldsOf(e, "TERMA_LISTED_REPLY")) == 0 {
 		t.Errorf("the listed run's reply never reached the project; delivered: %+v", sb.Delivered("terma.assistant.message", first.ThreadID, 0))
 	}
-	if leaked := leakedFieldsOf(e, "TERMA_UNLISTED_WORK", "TERMA_UNLISTED_REPLY"); len(leaked) > 0 || sum(stats, "dropped.not_collected.") == 0 {
-		t.Errorf("want the unlisted run's records dropped as not_collected, none leaked (%v): %v", leaked, stats)
+	if leaked := leakedFieldsOf(e, "TERMA_UNLISTED_WORK", "TERMA_UNLISTED_REPLY"); len(leaked) > 0 || sum(stats, "dropped.no_team.") == 0 {
+		t.Errorf("want the unlisted run's records dropped as no_team, none leaked (%v): %v", leaked, stats)
 	}
 }

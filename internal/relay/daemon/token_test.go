@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -12,8 +13,6 @@ import (
 
 const authURL = "https://auth.example"
 
-// A teardown and setup under the same sign-in leave the token as it was, so an agent
-// still running with it is accepted by the relay that setup starts.
 func TestARetiredTokenIsRevivedForTheSameSignIn(t *testing.T) {
 	stateDir, _, _ := setUpRelay(t)
 	if err := RetireToken(stateDir, "org-a", authURL); err != nil {
@@ -30,7 +29,6 @@ func TestARetiredTokenIsRevivedForTheSameSignIn(t *testing.T) {
 		t.Fatalf("the relay's token after revival = %q, %v", now, err)
 	}
 
-	// The agent launched before teardown still presents "tok".
 	addr := freeAddr(t)
 	c := runConfig(stateDir, 0, nil)
 	c.Addr = addr
@@ -48,8 +46,6 @@ func TestARetiredTokenIsRevivedForTheSameSignIn(t *testing.T) {
 	}
 }
 
-// A token kept for one sign-in is never restored for another organization or
-// environment, and is discarded rather than kept for later.
 func TestARetiredTokenIsNotRevivedForAnotherSignIn(t *testing.T) {
 	t.Parallel()
 	for _, other := range []struct{ org, authURL string }{{"org-b", authURL}, {"org-a", "https://auth.other"}, {"", authURL}} {
@@ -69,7 +65,6 @@ func TestARetiredTokenIsNotRevivedForAnotherSignIn(t *testing.T) {
 	}
 }
 
-// Without a sign-in to keep it for, or once discarded, the token is only removed.
 func TestARetiredTokenNeedsASignIn(t *testing.T) {
 	t.Parallel()
 	stateDir, _, token := setUpRelay(t)
@@ -95,5 +90,19 @@ func TestARetiredTokenNeedsASignIn(t *testing.T) {
 	}
 	if err := RetireToken(stateDir, "org-a", authURL); err != nil {
 		t.Fatalf("retiring with no token: %v", err)
+	}
+}
+
+func TestAnEarlierTermasRetiredTokenIsRevivedForItsServerKey(t *testing.T) {
+	stateDir, _, _ := setUpRelay(t)
+	if err := RetireToken(stateDir, "org-a", authURL); err != nil {
+		t.Fatal(err)
+	}
+	earlier := []byte(`{"token":"tok","organization_id":"org-1","auth_url":"` + authURL + `","retired_at":"2026-11-01T00:00:00Z"}` + "\n")
+	if err := os.WriteFile(filepath.Join(stateDir, RetiredTokenFile), earlier, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if token, ok := ReviveToken(stateDir, "organization:org-1", authURL); !ok || token != "tok" {
+		t.Fatalf("ReviveToken = %q, %v; want the earlier terma's token", token, ok)
 	}
 }

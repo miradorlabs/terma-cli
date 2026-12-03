@@ -28,17 +28,18 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
-// sandboxMachine keeps a refresh away from the developer's real home-directory files.
 func sandboxMachine(t *testing.T) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("T3CODE_HOME", filepath.Join(home, ".t3"))
 	t.Setenv("SHELL", "/bin/zsh")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
-	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig")) // no setting of the developer's own
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
 }
 
-// Outside a repository a refresh still updates the machine's files.
 func TestRefreshOutsideARepositoryRefreshesTheMachine(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	sandboxMachine(t)
@@ -64,7 +65,6 @@ func TestRefreshIsExclusiveWithTheOtherModes(t *testing.T) {
 	}
 }
 
-// recordSteps replaces the programs an update runs, recording each and failing fail.
 func recordSteps(t *testing.T, fail string) *[][]string {
 	t.Helper()
 	var steps [][]string
@@ -80,8 +80,6 @@ func recordSteps(t *testing.T, fail string) *[][]string {
 	return &steps
 }
 
-// latestRelease is a client whose latest release is tag, with its files all there: one
-// without them is still being built, and no update is tried on it.
 func latestRelease(t *testing.T, tag string) *selfupdate.Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -92,7 +90,6 @@ func latestRelease(t *testing.T, tag string) *selfupdate.Client {
 	return &selfupdate.Client{BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0"}
 }
 
-// A Homebrew installation is upgraded by its brew, then the upgraded binary finishes.
 func TestUpdateUpgradesThroughThePackageManager(t *testing.T) {
 	prefix, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -119,14 +116,12 @@ func TestUpdateUpgradesThroughThePackageManager(t *testing.T) {
 		t.Fatalf("ran %q, want %q", *steps, want)
 	}
 
-	// A failed upgrade names the command, and nothing refreshes.
 	steps = recordSteps(t, "brew")
 	_, err = testApp.runUpdate(context.Background(), latestRelease(t, "v2.0.0"), t.TempDir(), exe, &out, false, false)
 	if err == nil || !strings.Contains(err.Error(), "brew upgrade terma") || len(*steps) != 1 {
 		t.Fatalf("failed upgrade: %v, ran %q", err, *steps)
 	}
 
-	// Without its brew, the developer is told what to run and nothing runs.
 	if err := os.Remove(brew); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +132,6 @@ func TestUpdateUpgradesThroughThePackageManager(t *testing.T) {
 	}
 }
 
-// A project's own npm dependency is never upgraded from here; the developer is sent there.
 func TestUpdateSendsAProjectDependencyToItsProject(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
@@ -159,7 +153,6 @@ func TestUpdateSendsAProjectDependencyToItsProject(t *testing.T) {
 	}
 }
 
-// The old binary hands the refresh to the new one; a failed refresh says how to retry.
 func TestUpdateRefreshesWithTheReplacedBinary(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no self-update on windows")
@@ -223,7 +216,6 @@ func tarGzWith(t *testing.T, name string, body []byte) []byte {
 	return buf.Bytes()
 }
 
-// The first interactive command under a newer release refreshes the machine once.
 func TestRefreshAfterUpgradeRunsOncePerRelease(t *testing.T) {
 	gitRepo(t)
 	sandboxMachine(t)
@@ -246,7 +238,6 @@ func TestRefreshAfterUpgradeRunsOncePerRelease(t *testing.T) {
 	}
 }
 
-// plantStaleStatusLine writes an earlier build's status-line wrap and returns its file.
 func plantStaleStatusLine(t *testing.T) string {
 	t.Helper()
 	c := claudeHarness(t)
@@ -270,8 +261,6 @@ func requireRefreshed(t *testing.T, path string) {
 	}
 }
 
-// The refresh a newer release runs after an upgrade takes over the relay an earlier release
-// runs at once, rather than at the next agent hook.
 func TestARefreshTakesOverARelayOfAnEarlierRelease(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	sandboxMachine(t)

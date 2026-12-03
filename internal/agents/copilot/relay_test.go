@@ -12,9 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// With the CLI installed, setup defines the function that starts it through terma, in the
-// shell's startup file and holding nothing of the relay's; the kill switch and the undo
-// each take it out again.
 func TestSetupStartsTheCLIThroughTerma(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no shell startup files on Windows")
@@ -35,7 +32,6 @@ func TestSetupStartsTheCLIThroughTerma(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	// Not installed: nothing to start, so nothing is written, and nothing is wrong.
 	t.Setenv("SHELL", "/bin/zsh")
 	if _, err := a.ConfigureRelay(ctx, relay); err != nil || holds() {
 		t.Fatalf("configure without the CLI: %v", err)
@@ -64,8 +60,6 @@ func TestSetupStartsTheCLIThroughTerma(t *testing.T) {
 		!slices.Contains(unset, "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") || !slices.Contains(unset, "COPILOT_OTEL_ENDPOINT") {
 		t.Fatalf("LaunchEnv = %v, %v", set, unset)
 	}
-	// Copilot's TLS settings, as `copilot help monitoring` lists them: a name dropped from
-	// tlsVariables fails here, not in an export that stops.
 	for _, name := range []string{
 		"OTEL_EXPORTER_OTLP_CERTIFICATE", "OTEL_EXPORTER_OTLP_TRACES_CERTIFICATE", "OTEL_EXPORTER_OTLP_METRICS_CERTIFICATE",
 		"OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE", "OTEL_EXPORTER_OTLP_TRACES_CLIENT_CERTIFICATE", "OTEL_EXPORTER_OTLP_METRICS_CLIENT_CERTIFICATE",
@@ -100,7 +94,6 @@ func TestSetupStartsTheCLIThroughTerma(t *testing.T) {
 	}
 }
 
-// A startup file terma cannot write is said, and stops neither setup nor VS Code's half.
 func TestSetupGoesOnPastAStartupFileItCannotWrite(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no shell startup files on Windows")
@@ -113,7 +106,6 @@ func TestSetupGoesOnPastAStartupFileItCannotWrite(t *testing.T) {
 	}
 	t.Setenv("PATH", bin)
 	t.Setenv("SHELL", "/bin/zsh")
-	// A directory where the startup file belongs: it can be neither read nor replaced.
 	if err := os.Mkdir(filepath.Join(home, ".zshrc"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +115,6 @@ func TestSetupGoesOnPastAStartupFileItCannotWrite(t *testing.T) {
 	}
 }
 
-// A shell terma writes no function for is said, since the CLI then exports nothing.
 func TestSetupSaysWhenItCannotStartTheCLI(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no shell startup files on Windows")

@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// hermesSandbox is an admitted repository whose Hermes is asked for one call of tool.
 func hermesSandbox(tool string, args map[string]any) func(t *testing.T) *Sandbox {
 	return func(t *testing.T) *Sandbox {
 		sb := New(t, Isolated)
@@ -24,7 +23,6 @@ func hermesSandbox(tool string, args map[string]any) func(t *testing.T) *Sandbox
 	}
 }
 
-// hermesSession is the session Hermes announced through terma's plugin.
 func hermesSession(t *testing.T, sb *Sandbox) string {
 	t.Helper()
 	starts := sb.WaitEvents("terma.session.start", "", 10*time.Second)
@@ -34,8 +32,6 @@ func hermesSession(t *testing.T, sb *Sandbox) string {
 	return starts[0].SessionID
 }
 
-// Hermes through the relay: terma's plugin exports the same spans and logs as it does
-// pointed straight at the receiver, and the relay drops none of an opted-in session's.
 func TestRelayWorkloadsHermes(t *testing.T) {
 	forEachHermes(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.equivalent")
@@ -58,9 +54,6 @@ func TestRelayWorkloadsHermes(t *testing.T) {
 	})
 }
 
-// Hermes's session through the relay, content allowed and withheld: everything the
-// plugin exports reaches upstream under the project, and with content off neither the
-// prompt, the reply nor the tool's arguments and result do.
 func TestRelayHermes(t *testing.T) {
 	forEachHermes(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.telemetry")
@@ -82,7 +75,7 @@ func TestRelayHermes(t *testing.T) {
 					t.Fatalf("nothing of the opted-in Hermes session reached upstream: %v", sb.RelayStats())
 				}
 				var failures contractFailures
-				checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+				checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 				checkExportRequests(&failures, e, "/v1/logs", "/v1/traces")
 				for _, f := range failures {
 					t.Error(f)
@@ -108,7 +101,7 @@ func TestRelayHermes(t *testing.T) {
 				}
 				sb.StopRelay()
 				c := sb.RelayStats()
-				noteRelayStats(t.Name(), c)
+				noteRelayStats(t, c)
 				failUnclassified(t, c)
 				if n := sum(c, "dropped."); n > 0 {
 					t.Errorf("the relay dropped %d records of an opted-in session: %v", n, c)
@@ -118,8 +111,6 @@ func TestRelayHermes(t *testing.T) {
 	})
 }
 
-// Hermes outside any admitted repository: its plugin exports to the relay, the relay holds
-// the unclaimed session and drops it, and nothing reaches upstream.
 func TestRelayHermesOutsideARepository(t *testing.T) {
 	forEachHermes(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.only_opted_in")
@@ -134,7 +125,7 @@ func TestRelayHermesOutsideARepository(t *testing.T) {
 		time.Sleep(8 * time.Second)
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if n := agentRecords(sb.Receiver.evidence()); n != 0 {
 			t.Errorf("Hermes outside a repository reached upstream: %d records, relay %v", n, c)
@@ -145,8 +136,6 @@ func TestRelayHermesOutsideARepository(t *testing.T) {
 	})
 }
 
-// A file Hermes writes is attributed: the plugin's hermes-file-edit lands in the
-// session's manifest, and the commit of it is stamped with Hermes's session.
 func TestHermesAttribution(t *testing.T) {
 	forEachHermes(t, func(t *testing.T, b Binary) {
 		track(t)

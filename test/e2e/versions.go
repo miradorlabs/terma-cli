@@ -6,44 +6,31 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/e2e/refdiff"
 )
 
-// Versions under test. A harness changes weekly, and a collection surface that
-// works on this week's build is a claim about that build only. The suite runs
-// the same scenarios against the last few releases, fetched as the official
-// installers fetch them: Claude Code from its download service, checksum from
-// its per-version manifest; Codex from its GitHub release tarballs. Homebrew
-// ships only the current build, so the brew-installed binary is the
-// "installed" entry and the rest come from the distributions directly.
-//
-// TERMA_E2E_CLAUDE_VERSIONS / TERMA_E2E_CODEX_VERSIONS (and each harness's own):
-// "installed", "lastN", "checked", or a comma list of versions; default
-// "installed,last3". "checked" is the newest build the history at TERMA_E2E_CHECKED
-// has a result of on this platform and every release since, as the nightly runs them
-// (sinceChecked); it applies to harnesses that ship releases, not prereleases alone.
-// Downloads are cached under test/e2e/versions/ (ignored by git).
-
-// Binary is one harness build to test.
 type Binary struct {
-	Harness string
-	Version string
-	Path    string
-	// Installed marks the binary found on the PATH rather than a download.
+	Harness   string
+	Version   string
+	Path      string
 	Installed bool
 }
 
-// Label names the build in a subtest.
 func (b Binary) Label() string {
 	if b.Installed {
 		return "installed-" + b.Version
@@ -58,20 +45,55 @@ func versionsDir() string {
 	return "versions"
 }
 
-// ClaudeBinaries resolves the Claude Code builds to test.
 func ClaudeBinaries(t *testing.T) []Binary {
 	t.Helper()
 	return resolve(t, "claude", os.Getenv("TERMA_E2E_CLAUDE_VERSIONS"), claudeVersionList, ensureClaude)
 }
 
-// CodexBinaries resolves the Codex builds to test.
 func CodexBinaries(t *testing.T) []Binary {
 	t.Helper()
 	return resolve(t, "codex", os.Getenv("TERMA_E2E_CODEX_VERSIONS"), codexVersionList, ensureCodex)
 }
 
+func selected(harness string) bool {
+	only := os.Getenv("TERMA_E2E_ONLY")
+	return only == "" || listed(only, harness) || listed(only, agentOf(harness))
+}
+
+func skipUnlessSelected(t *testing.T, harness string) {
+	t.Helper()
+	if !selected(harness) {
+		t.Skipf("%s is not among TERMA_E2E_ONLY (%s)", harness, os.Getenv("TERMA_E2E_ONLY"))
+	}
+}
+
+func unrestricted(t *testing.T) {
+	t.Setenv("TERMA_E2E_ONLY", "")
+}
+
+func installEnv() []string {
+	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		name = strings.ToUpper(name)
+		return strings.Contains(name, "PASSWORD") || slices.ContainsFunc([]string{"_KEY", "_TOKEN", "_SECRET", "_AUTH"},
+			func(suffix string) bool { return strings.HasSuffix(name, suffix) })
+	})
+}
+
+func listed(list, harness string) bool {
+	for h := range strings.SplitSeq(list, ",") {
+		if strings.TrimSpace(h) == harness {
+			return true
+		}
+	}
+	return false
+}
+
 func resolve(t *testing.T, harness, spec string, list func() ([]string, error), ensure func(string) (string, error)) []Binary {
 	t.Helper()
+	if h := harnessOf(t); h == "" || h == harness {
+		skipUnlessSelected(t, harness)
+	}
 	if spec == "" {
 		spec = "installed,last3"
 	}
@@ -114,7 +136,7 @@ func resolve(t *testing.T, harness, spec string, list func() ([]string, error), 
 			}
 			for _, v := range versions {
 				if seen[v] {
-					continue // the installed build already covers this version
+					continue
 				}
 				path, err := ensure(v)
 				if err != nil {
@@ -130,15 +152,12 @@ func resolve(t *testing.T, harness, spec string, list func() ([]string, error), 
 			add(Binary{Harness: harness, Version: part, Path: path})
 		}
 	}
-	// Oldest first, so a regression reads as "broke between X and Y".
 	sort.Slice(out, func(i, j int) bool { return versionLess(out[i].Version, out[j].Version) })
 	return out
 }
 
-// numberOf pulls the x.y.z out of a --version line.
 func numberOf(line string) string {
 	for f := range strings.FieldsSeq(line) {
-		// "omp/18.3.0" names itself before the version.
 		if _, after, ok := strings.Cut(f, "/"); ok {
 			f = after
 		}
@@ -150,7 +169,6 @@ func numberOf(line string) string {
 	return ""
 }
 
-// isRelease accepts x.y.z with no prerelease suffix.
 func isRelease(v string) bool {
 	parts := strings.Split(v, ".")
 	if len(parts) != 3 {
@@ -164,38 +182,51 @@ func isRelease(v string) bool {
 	return true
 }
 
-func versionLess(a, b string) bool {
-	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < 3 && i < len(pa) && i < len(pb); i++ {
-		x, _ := strconv.Atoi(pa[i])
-		y, _ := strconv.Atoi(pb[i])
-		if x != y {
-			return x < y
-		}
-	}
-	return a < b
-}
+func versionLess(a, b string) bool { return refdiff.VersionLess(a, b) }
 
 var httpClient = &http.Client{Timeout: 5 * time.Minute}
 
+var (
+	fetchAttempts = 5
+	fetchBackoff  = 3 * time.Second
+)
+
+var errNotFound = errors.New("HTTP 404")
+
 func fetch(url string) ([]byte, error) {
-	resp, err := httpClient.Get(url)
-	if err != nil {
-		return nil, err
+	var err error
+	for attempt := range fetchAttempts {
+		if attempt > 0 {
+			time.Sleep(fetchBackoff << (attempt - 1))
+		}
+		var body []byte
+		var retry bool
+		body, retry, err = fetchOnce(url)
+		if err == nil || !retry {
+			return body, err
+		}
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, 512<<20))
+	return nil, err
 }
 
-// --- Claude Code -------------------------------------------------------------
+func fetchOnce(url string) (body []byte, retry bool, err error) {
+	resp, err := httpClient.Get(url)
+	if err != nil {
+		return nil, true, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, false, fmt.Errorf("%s: %w", url, errNotFound)
+	}
+	if resp.StatusCode != 200 {
+		return nil, resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
+	}
+	body, err = io.ReadAll(io.LimitReader(resp.Body, 512<<20))
+	return body, err != nil, err
+}
 
 const claudeDownloadBase = "https://downloads.claude.ai/claude-code-releases"
 
-// claudeVersionList is every release, oldest first, from the npm registry,
-// which carries the same version numbers as the native distribution.
 func claudeVersionList() ([]string, error) { return npmReleases("@anthropic-ai/claude-code") }
 
 func claudePlatform() string {
@@ -206,8 +237,6 @@ func claudePlatform() string {
 	return runtime.GOOS + "-" + arch
 }
 
-// ensureClaude downloads and verifies one Claude Code build the way install.sh
-// does: the manifest's checksum for this platform, then the binary.
 func ensureClaude(version string) (string, error) {
 	dir := filepath.Join(versionsDir(), "claude", version)
 	path := filepath.Join(dir, "claude")
@@ -239,26 +268,16 @@ func ensureClaude(version string) (string, error) {
 	if hex.EncodeToString(sum[:]) != want {
 		return "", fmt.Errorf("claude %s: checksum mismatch", version)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(path, bin, 0o755); err != nil {
+	if err := writeBuild(path, bin); err != nil {
 		return "", err
 	}
 	return abs(path), nil
 }
 
-// --- Codex -------------------------------------------------------------------
-
-// codexVersionList is every stable release, oldest first. The list comes from
-// the npm registry, which carries the same version numbers as the GitHub
-// releases the binaries are fetched from and does not rate-limit anonymous
-// reads the way the GitHub API does.
 func codexVersionList() ([]string, error) {
 	return npmReleases("@openai/codex")
 }
 
-// npmReleases lists a package's x.y.z versions, oldest first.
 func npmReleases(pkg string) ([]string, error) {
 	data, err := fetch("https://registry.npmjs.org/" + pkg)
 	if err != nil {
@@ -290,8 +309,6 @@ func codexTriple() string {
 	}
 }
 
-// ensureCodex installs the CLI and its companion host. A main binary alone can
-// answer prompts but silently lacks the tool execution needed by edit scenarios.
 func ensureCodex(version string) (string, error) {
 	path, err := ensureCodexExecutable(version, "codex")
 	if err != nil {
@@ -300,6 +317,11 @@ func ensureCodex(version string) (string, error) {
 	if !versionLess(version, "0.153.3") {
 		if _, err := ensureCodexExecutable(version, "codex-code-mode-host"); err != nil {
 			return "", err
+		}
+	}
+	if runtime.GOOS == "linux" {
+		if _, err := ensureCodexExecutable(version, "bwrap"); err != nil && !errors.Is(err, errNotFound) {
+			return "", fmt.Errorf("codex %s bwrap: %w", version, err)
 		}
 	}
 	return path, nil
@@ -338,10 +360,7 @@ func ensureCodexExecutable(version, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return "", err
-		}
-		if err := os.WriteFile(path, bin, 0o755); err != nil {
+		if err := writeBuild(path, bin); err != nil {
 			return "", err
 		}
 		return abs(path), nil
@@ -356,18 +375,10 @@ func abs(p string) string {
 	return a
 }
 
-// fallbackLast is how many releases "checked" tests where no history says what was checked.
 const fallbackLast = 3
 
-// maxSinceChecked bounds the releases "checked" tests after the newest checked build: a burst
-// of releases is tested whole up to it; beyond it, its newest are, and the older ones of the
-// burst are never tested, the next night starting from the newest.
 const maxSinceChecked = 5
 
-// checkedBuilds is the "checked" spec for harness among its releases, oldest first: the
-// builds sinceChecked picks by the history at TERMA_E2E_CHECKED, of this platform alone,
-// since another (the Linux machine job, which tests the newest release every night) says
-// nothing of what this one checked. why says why there are none, "" where there are.
 func checkedBuilds(harness string, releases []string) (builds []string, why string) {
 	return checkedBuildsOn(runtime.GOOS+"/"+runtime.GOARCH, harness, releases)
 }
@@ -387,7 +398,6 @@ func checkedBuildsOn(platform, harness string, releases []string) (builds []stri
 	}
 	var checked []string
 	for _, e := range history {
-		// A build whose every check was skipped was not checked.
 		if e.Harness == harness && e.Platform == platform && (e.Result == "pass" || e.Result == "fail") {
 			checked = append(checked, e.Version)
 		}
@@ -399,10 +409,6 @@ func checkedBuildsOn(platform, harness string, releases []string) (builds []stri
 	return builds, ""
 }
 
-// sinceChecked picks from releases, oldest first: the newest checked build, which is the
-// baseline what is new tonight is judged against and keeps terma tested on the build people
-// run, and every release after it, the newest max of them. A checked build no longer
-// released is no baseline; the releases after it still are. None where nothing was checked.
 func sinceChecked(releases, checked []string, max int) []string {
 	newest := ""
 	for _, v := range checked {
@@ -431,4 +437,13 @@ func sinceChecked(releases, checked []string, max int) []string {
 		}
 	}
 	return append(out, after...)
+}
+
+var pathNameRE = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+_-]*$`)
+
+func CheckPathName(kind, name string) error {
+	if !pathNameRE.MatchString(name) || strings.Contains(name, "..") {
+		return fmt.Errorf("refusing %s %q to name a file: want a letter or digit, then letters, digits and . + _ -, and no \"..\"", kind, name)
+	}
+	return nil
 }

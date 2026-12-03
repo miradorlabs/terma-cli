@@ -27,7 +27,6 @@ func TestMatchProject(t *testing.T) {
 	})
 
 	t.Run("prefers an exact name over a prefix", func(t *testing.T) {
-		// "payments" is also a prefix of "payments-staging"; the exact hit wins.
 		got, err := matchProject(projects, "payments")
 		if err != nil {
 			t.Fatalf("matchProject: %v", err)
@@ -58,7 +57,6 @@ func TestMatchProject(t *testing.T) {
 	})
 
 	t.Run("rejects an ambiguous prefix rather than guessing", func(t *testing.T) {
-		// Silently picking one would point every later read at a project nobody chose.
 		_, err := matchProject(projects, "pay")
 		if err == nil {
 			t.Fatal("expected an ambiguity error")
@@ -75,9 +73,9 @@ func TestMatchProject(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected an error")
 		}
-		for _, want := range []string{"no team matches", "payments"} {
+		for _, want := range []string{"no project matches", "payments"} {
 			if !strings.Contains(err.Error(), want) {
-				t.Errorf("error should name the teams there are, got %v", err)
+				t.Errorf("error should name the projects there are, got %v", err)
 			}
 		}
 	})

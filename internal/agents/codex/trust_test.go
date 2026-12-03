@@ -10,17 +10,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-// userHooked is a Codex home holding terma's machine-wide hooks and no trust records yet;
-// it returns the hooks file.
 func userHooked(t *testing.T) (codexHome, hooksFile string) {
 	t.Helper()
 	return userHookedWith(t, testCommand)
 }
 
-// userHookedWith is userHooked with setup's entries running command.
 func userHookedWith(t *testing.T, command func(string) string) (codexHome, hooksFile string) {
 	t.Helper()
-	codexHome, _ = filepath.EvalSymlinks(t.TempDir()) // one spelling, as in Codex's records
+	codexHome, _ = filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("CODEX_HOME", codexHome)
 	plan, err := planUserHooks(codexHome, command, true)
 	if err != nil {
@@ -32,8 +29,6 @@ func userHookedWith(t *testing.T, command func(string) string) (codexHome, hooks
 	return codexHome, filepath.Join(codexHome, "hooks.json")
 }
 
-// Machine-wide hooks are present once setup writes them,
-// trusted only while every entry's hash is the one Codex recorded.
 func TestUserHooksTrustedFollowsTheRecordedHashes(t *testing.T) {
 	codexHome := t.TempDir()
 	t.Setenv("CODEX_HOME", codexHome)
@@ -70,7 +65,6 @@ func TestUserHooksTrustedFollowsTheRecordedHashes(t *testing.T) {
 		t.Fatalf("every entry trusted: %v, %v", trusted, err)
 	}
 	trustedConfig := config.String()
-	// A hook of the developer's switched off leaves terma's running; one of terma's does not.
 	for _, c := range []struct {
 		key  string
 		want bool
@@ -90,14 +84,12 @@ func TestUserHooksTrustedFollowsTheRecordedHashes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(codexHome, "config.toml"), []byte(trustedConfig), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// A setup from another terma path rewrites every entry, and Codex skips them all.
 	write("/usr/local/bin/terma")
 	if _, trusted, err := (Agent{}).UserHooksTrusted(); err != nil || trusted {
 		t.Fatalf("rewritten hooks still trusted: %v, %v", trusted, err)
 	}
 }
 
-// Without its PostToolUse entry Codex reports no file edits, however trusted the rest.
 func TestUserHooksTrustedNeedsEveryEntry(t *testing.T) {
 	codexHome, hooksFile := userHooked(t)
 	entries, err := termaEntriesIn(hooksFile)

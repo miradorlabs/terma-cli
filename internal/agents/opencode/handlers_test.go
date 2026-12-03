@@ -12,23 +12,19 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
-	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// The agent's hooks, as its events name them.
 var (
 	sessionStart = Agent{}.Events()["opencode-session-start"]
 	sessionEnd   = Agent{}.Events()["opencode-session-end"]
 	fileEdit     = Agent{}.Events()["opencode-file-edit"]
 )
 
-// The OpenCode plugin announces the session, names the files it edits, and the commit
-// that follows carries the session and the tool.
 func TestOpenCodeSessionIsStampedOnItsCommit(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
 	ctx := context.Background()
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := func(stdin string, args ...string) hookrun.Env {
 		return hookrun.Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Version: "test"}
 	}
@@ -38,7 +34,6 @@ func TestOpenCodeSessionIsStampedOnItsCommit(t *testing.T) {
 	}
 	hookruntest.WriteFile(t, root, "src/a.go", "package src\n")
 	hookruntest.WriteFile(t, root, "src/b.go", "package src\n")
-	// One absolute path, one relative to the working directory the plugin reported.
 	if err := fileEdit(ctx, env(`{"session_id":"ses_abc123","cwd":"`+root+`","file":"`+filepath.Join(root, "src", "a.go")+`","tool":"edit"}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +63,6 @@ func TestOpenCodeSessionIsStampedOnItsCommit(t *testing.T) {
 	}
 }
 
-// Anything the handlers cannot use is ignored, never an error: a hook that fails would
-// surface inside the agent.
 func TestOpenCodeHandlersIgnoreBadInput(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -87,12 +80,11 @@ func TestOpenCodeHandlersIgnoreBadInput(t *testing.T) {
 	}
 }
 
-// An OpenCode session the task tool opened names the session that opened it.
 func TestOpenCodeChildSessionNamesItsParent(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
 	ctx := context.Background()
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := func(stdin string) hookrun.Env {
 		return hookrun.Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Stdin: strings.NewReader(stdin), Spool: sp, Version: "test"}
 	}
@@ -116,12 +108,11 @@ func TestOpenCodeChildSessionNamesItsParent(t *testing.T) {
 	}
 }
 
-// A subagent's session never displaces the active one, which claims hand-written commits.
 func TestOpenCodeChildSessionNeverBecomesTheActiveOne(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
 	ctx := context.Background()
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := func(stdin string, args ...string) hookrun.Env {
 		return hookrun.Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Version: "test"}
 	}
@@ -135,7 +126,6 @@ func TestOpenCodeChildSessionNeverBecomesTheActiveOne(t *testing.T) {
 	if active == nil || active.ID != "ses_person" {
 		t.Fatalf("active session = %+v, want the person's", active)
 	}
-	// The child is still announced, with its parent.
 	events := hookruntest.Lifecycle(hookruntest.Spooled(t, sp))
 	if len(events) != 2 || events[1].SessionID != "ses_child" || events[1].Attrs[semconv.TermaSessionParentIDKey] != "ses_person" {
 		t.Fatalf("events: %+v", events)

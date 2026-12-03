@@ -7,22 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 )
-
-// Global mode — the organization collects every session and commit on the machine —
-// set up the way a developer's machine gets it: the real `terma setup`, signed in to an
-// account whose policy is global, which writes the agents' machine-wide hooks and git's
-// global hooks path. Then real agents in four places, each of which must reach its
-// configured global destination: the sandbox repository, another repository with a
-// known remote, an unknown one, and a directory outside any repository. Commits in the repositories carry
-// their session. Nothing is installed per repository.
-//
-// The sandbox's HOME, agent config and git global config are all its own, so this is
-// safe on a developer's machine; `make machines` runs it on a fresh Linux one too.
 
 const (
 	globalDefault = "p-default"
@@ -37,8 +27,6 @@ func globalPolicy() string {
 	return string(data)
 }
 
-// UseGlobalSetup runs `terma setup` in global mode for agents, signed in to a fake
-// account, with the relay on a port of the sandbox's own (started, logged).
 func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 	t := sb.T
 	t.Helper()
@@ -52,11 +40,10 @@ func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 	sb.relayed = true
 	sb.ExtraEnv = append(sb.ExtraEnv, "TERMA_POLICY_STUB="+globalPolicy())
 	out := sb.Setup(nil, "--harness", agents)
-	if !strings.Contains(out, "every session on this machine") {
+	if !setupSaysGlobal(out) {
 		t.Fatalf("setup did not enter global mode:\n%s", out)
 	}
-	// Setup ends with the machine's check-in, which the ingest received.
-	if !strings.Contains(out, "this machine reported to your organization") {
+	if !strings.Contains(oneLine(out), "this machine reported to your organization") {
 		t.Errorf("setup did not report its check-in:\n%s", out)
 	}
 	checkedIn := len(sb.Receiver.WaitLogs(time.Second, func(l LogRecord) bool {
@@ -65,15 +52,18 @@ func (sb *Sandbox) UseGlobalSetup(agents string) *Account {
 	if !checkedIn {
 		t.Error("the ingest received no setup check-in")
 	}
-	// A relay that logs what it drops, in place of the one setup started.
 	sb.StopRelay()
 	sb.StartRelay()
 	t.Cleanup(sb.StopRelay)
 	return acct
 }
 
-// newRepo makes another repository with the given origin remote, trusted
-// by the sandbox's Claude.
+var globalSummary = regexp.MustCompile(`(?i)\bcollects every session\b[^.]*\bon this machine\b`)
+
+func setupSaysGlobal(out string) bool { return globalSummary.MatchString(oneLine(out)) }
+
+func oneLine(out string) string { return strings.Join(strings.Fields(out), " ") }
+
 func (sb *Sandbox) newRepo(name, remote string) string {
 	dir := filepath.Join(sb.Dir, name)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -89,9 +79,6 @@ func (sb *Sandbox) newRepo(name, remote string) string {
 	return dir
 }
 
-// commitByHand commits the file the agent wrote in dir the way the developer's git would:
-// with the sandbox's git config, through the hooks terma installed in the repository, and
-// returns the message.
 func (sb *Sandbox) commitByHand(dir, file string) string {
 	t := sb.T
 	t.Helper()
@@ -113,15 +100,13 @@ func (sb *Sandbox) commitByHand(dir, file string) string {
 	return run("log", "-1", "--format=%B")
 }
 
-// projectOfSession waits for the receiver to have the session's records and reports the
-// projects they were filed under.
 func projectOfSession(sb *Sandbox, sid string) map[string]int {
 	projects := map[string]int{}
 	agent := func(l LogRecord) bool {
 		return l.Attrs["session.id"] == sid && l.Resource["service.name"] != "terma-cli"
 	}
 	sb.Receiver.WaitLogs(60*time.Second, agent)
-	time.Sleep(2 * time.Second) // the rest of the session's export
+	time.Sleep(2 * time.Second)
 	for _, l := range sb.Receiver.Logs() {
 		if agent(l) {
 			projects[l.Resource["mirador.project.id"]]++
@@ -135,8 +120,8 @@ func TestGlobalModeClaude(t *testing.T) {
 		ProvesAll(t, b, "global.placement", "global.commits")
 		track(t)
 		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithClaude(b))
-		acct := sb.UseGlobalSetup("claude")
+		sb := New(t, Isolated, WithClaude(b), WithProject(globalDefault))
+		sb.UseGlobalSetup("claude")
 
 		known := sb.newRepo("known", "git@github.com:org/known.git")
 		unknown := sb.newRepo("unknown", "https://gitlab.example/me/side.git")
@@ -153,8 +138,6 @@ func TestGlobalModeClaude(t *testing.T) {
 			{"outside-any-repository", scratch, globalDefault, false},
 		} {
 			t.Run(place.name, func(t *testing.T) {
-				// The agent writes the file the commit then carries: a commit is stamped
-				// with the session whose edits it contains.
 				file := place.name + ".txt"
 				var calls atomic.Int32
 				provider := httptest.NewServer(claudeScriptedProvider(&calls, []map[string]any{
@@ -173,7 +156,6 @@ func TestGlobalModeClaude(t *testing.T) {
 						t.Errorf("the commit in %s is not stamped with its session %s:\n%s", place.name, sid, msg)
 					}
 				}
-				// Recorded once: only the machine-wide hooks ran.
 				if starts := sb.Delivered("terma.session.start", sid, 30*time.Second); len(starts) != 1 {
 					t.Errorf("session %s in %s was announced %d times, want once", sid, place.name, len(starts))
 				} else if got := starts[0].Resource["mirador.project.id"] + starts[0].Attrs["mirador.project.id"]; !strings.Contains(got, place.want) {
@@ -181,31 +163,22 @@ func TestGlobalModeClaude(t *testing.T) {
 				}
 			})
 		}
-		// All global records went with the selected team's key.
-		for _, p := range []string{globalDefault} {
-			if acct.KeyFor(p) == "" {
-				t.Errorf("no key was minted for %s", p)
-			}
-		}
+		sb.checkSentAsPerson(t, globalDefault)
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		if n := sum(c, "dropped.unclaimed"); n > 0 {
 			t.Errorf("global mode dropped %d unclaimed records: %v", n, c)
 		}
 	})
 }
 
-// Codex in global mode, outside any repository and in an unknown one: its machine-wide
-// hooks claim each thread for the default project, and what names no thread (its
-// metrics) reaches that project too — attributed by its process, or caught by the
-// default — instead of being dropped.
 func TestGlobalModeCodex(t *testing.T) {
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "global.placement")
 		track(t)
 		t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithCodex(b))
+		sb := New(t, Isolated, WithCodex(b), WithProject(globalDefault))
 		sb.UseGlobalSetup("codex")
 		unknown := sb.newRepo("unknown", "https://gitlab.example/me/side.git")
 		scratch := filepath.Join(sb.Dir, "scratch")
@@ -233,7 +206,7 @@ func TestGlobalModeCodex(t *testing.T) {
 		}
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		for _, k := range []string{"dropped.unclaimed_expired.metrics", "dropped.no_session_id.metrics", "dropped.no_session_process.metrics"} {
 			if c[k] > 0 {
 				t.Errorf("global mode dropped Codex metrics (%s): %v", k, c)
@@ -245,8 +218,6 @@ func TestGlobalModeCodex(t *testing.T) {
 	})
 }
 
-// machineOnly skips a scenario that writes the machine's own configuration (/etc):
-// it runs only on the throwaway machine `make machines` starts.
 func machineOnly(t *testing.T) {
 	t.Helper()
 	if os.Getenv("TERMA_MACHINE") != "1" {
@@ -254,9 +225,6 @@ func machineOnly(t *testing.T) {
 	}
 }
 
-// deployManaged puts the files `terma setup --managed-config` writes where an
-// organization's deployment would: Codex's system requirements and Claude Code's managed
-// settings.
 func (sb *Sandbox) deployManaged() {
 	t := sb.T
 	t.Helper()
@@ -277,16 +245,13 @@ func (sb *Sandbox) deployManaged() {
 	}
 }
 
-// Global mode deployed by the organization as managed configuration: setup writes no
-// per-user hooks for Claude Code or Codex, and the managed ones claim every session —
-// Codex's without anyone trusting them (its hook trust is not bypassed here).
 func TestGlobalModeManagedConfig(t *testing.T) {
 	machineOnly(t)
 	forEachCodex(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "global.managed")
 		track(t)
 		t.Setenv("OPENAI_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithCodex(b))
+		sb := New(t, Isolated, WithCodex(b), WithProject(globalDefault))
 		sb.deployManaged()
 		sb.UseGlobalSetup("claude,codex")
 		for _, f := range []string{filepath.Join(sb.CodexHome, "hooks.json"), filepath.Join(sb.ClaudeConfig, "settings.json")} {

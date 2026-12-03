@@ -15,8 +15,6 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// Validate every matching record, not just the first arrival. Each check can
-// also run on malformed offline evidence without launching a harness.
 type telemetryEvidence struct {
 	logs     []LogRecord
 	spans    []Span
@@ -66,12 +64,22 @@ func (e telemetryEvidence) logsFor(t contractReporter, event, sessionKey, sid st
 	return out
 }
 
+func exportAuthorized(r ExportRequest) bool {
+	switch r.Authorization {
+	case "Bearer " + liveKey:
+		return r.Project == ""
+	case personBearer():
+		return r.Project != ""
+	}
+	return false
+}
+
 func checkExportRequests(t contractReporter, e telemetryEvidence, paths ...string) {
 	t.Helper()
 	seen := map[string]bool{}
 	for _, r := range e.requests {
 		seen[r.Path] = true
-		if r.Authorization != "Bearer "+liveKey {
+		if !exportAuthorized(r) {
 			t.Errorf("%s: export used wrong/missing authorization", r.Path)
 		}
 		if r.DecodeError != nil {
@@ -126,7 +134,6 @@ func checkSpans(t contractReporter, e telemetryEvidence, sessionKey, sid, projec
 			t.Errorf("missing span %s for %s", name, sid)
 		}
 	}
-	// Every non-root span in our single isolated turn must join an exported parent.
 	for _, s := range ids {
 		p := s.Proto
 		if len(p.ParentSpanId) > 0 && !bytes.Equal(p.ParentSpanId, make([]byte, 8)) {
@@ -189,7 +196,6 @@ func checkClaudeTelemetry(t contractReporter, e telemetryEvidence, sid, project 
 			checkNumber(t, "tool_result."+k, r.Attrs[k], 0, math.Inf(1), true)
 		}
 	}
-	// Claude is routed by its project key; it does not stamp Terma resource attributes.
 	spans := checkSpans(t, e, "session.id", sid, "", "claude_code.interaction", "claude_code.llm_request", "claude_code.tool", "claude_code.tool.execution", "claude_code.tool.blocked_on_user")
 	checkClaudeLogTraceJoins(t, e, sid)
 	for _, s := range spans["claude_code.llm_request"] {
@@ -212,7 +218,6 @@ func checkClaudeTelemetry(t contractReporter, e telemetryEvidence, sid, project 
 	if !exclude && !output {
 		t.Errorf("tool.execution: missing tool.output content")
 	}
-	// Exact usage totals also catch dropped second requests and cache double counting.
 	for kind, want := range map[string]float64{"input": 24, "output": 8, "cacheRead": 6, "cacheCreation": 4} {
 		checkSumMetric(t, e, "claude_code.token.usage", map[string]string{"session.id": sid, "type": kind}, want, "")
 	}
@@ -234,7 +239,6 @@ func checkSumMetric(t contractReporter, e telemetryEvidence, name string, filter
 	t.Helper()
 	total := 0.0
 	count := 0
-	// Claude exports delta sums by default. Do not silently sum cumulative snapshots.
 	for _, m := range e.metrics {
 		if m.Proto.GetName() != name {
 			continue
@@ -277,8 +281,6 @@ func checkSumMetric(t contractReporter, e telemetryEvidence, name string, filter
 	}
 }
 
-// Wait for the entire contract, never just the first matching log. The harness
-// has exited; this also waits for detached Terma hook delivery.
 func awaitTelemetry(t *testing.T, sb *Sandbox, check func(contractReporter, telemetryEvidence)) {
 	t.Helper()
 	deadline := time.Now().Add(45 * time.Second)
@@ -308,11 +310,6 @@ func awaitTelemetry(t *testing.T, sb *Sandbox, check func(contractReporter, tele
 	}
 }
 
-// checkCodexTelemetry checks one Codex session's export. relayed is the local relay's
-// contract: Codex's metrics name no session and arrive
-// attributed by process — the project, the inferred session and the attribution on
-// their resource — and a project that withholds tool content loses the tool call's
-// arguments too, stricter than Codex's own switch, which only drops the output.
 func checkCodexTelemetry(t contractReporter, e telemetryEvidence, sid, project string, exclude, relayed bool) {
 	t.Helper()
 	if relayed {
@@ -330,7 +327,6 @@ func checkCodexTelemetry(t contractReporter, e telemetryEvidence, sid, project s
 			if r.EventName == "terma.assistant.message" && r.Attrs["session.id"] == sid && r.Attrs["terma.message.text"] == "TERMA_TELEMETRY_REPLY" {
 				found = true
 				requireFields(t, "terma.assistant.message", r.Attrs, "terma.message.id", "terma.turn.id", "terma.evidence.source")
-				// The turn's trace id rides in the record's own TraceId field.
 				if r.TraceID == "" {
 					t.Errorf("terma.assistant.message carries no TraceId")
 				}
@@ -353,8 +349,6 @@ func checkCodexTelemetry(t contractReporter, e telemetryEvidence, sid, project s
 	}
 	completed := []LogRecord{}
 	for _, r := range e.logsFor(t, "codex.sse_event", "conversation.id", sid, 1, append(common, "event.kind")...) {
-		// A stream timing record and a usage record share response.completed.
-		// Require both shapes; do not mistake a timing-only record for zero usage.
 		if r.Attrs["event.kind"] != "response.completed" {
 			continue
 		}
@@ -397,8 +391,6 @@ func checkCodexTelemetry(t contractReporter, e telemetryEvidence, sid, project s
 		}
 		checkNumber(t, "codex.tool_result.duration_ms", r.Attrs["duration_ms"], 0, math.Inf(1), false)
 	}
-	// Codex puts the session on the turn span; child spans inherit its trace,
-	// not its attributes. Validate the graph using the native IDs.
 	var turn *Span
 	for i := range e.spans {
 		s := &e.spans[i]
@@ -440,8 +432,6 @@ func checkCodexTelemetry(t contractReporter, e telemetryEvidence, sid, project s
 		}
 	}
 	if relayed {
-		// Codex's metrics name no session; the relay attributes them by the process that
-		// sent them, and says so on the resource.
 		for _, m := range e.metrics {
 			if !strings.HasPrefix(m.Proto.GetName(), "codex.") {
 				continue
@@ -451,8 +441,6 @@ func checkCodexTelemetry(t contractReporter, e telemetryEvidence, sid, project s
 			equalField(t, m.Proto.GetName(), m.Resource, "terma.relay.session.id", sid)
 		}
 	}
-	// Codex metrics intentionally have no session/project dimensions. Each
-	// sandbox has its own receiver, so counts cannot be satisfied by another run.
 	for _, name := range []string{"codex.api_request.duration_ms", "codex.sse_event.duration_ms", "codex.tool.call.duration_ms", "codex.turn.e2e_duration_ms", "codex.turn.ttft.duration_ms"} {
 		checkCodexHistogram(t, e, name, nil, -1)
 	}
@@ -510,21 +498,12 @@ func checkCodexHistogram(t contractReporter, e telemetryEvidence, name string, f
 	}
 }
 
-// upstreamCodexSessionEnd is Codex exiting without running its synchronous SessionEnd
-// hook — intermittent in 0.158.0, reproduced without Terma (TestCodexSessionEndProbe).
 const upstreamCodexSessionEnd = "codex-session-end"
 
-// knownUpstream reports whether this run tolerates a documented upstream failure,
-// named in TERMA_E2E_KNOWN_UPSTREAM (comma-separated). Pull-request CI and the nightly
-// set it, so an upstream race does not turn a run red at random; `make run` leaves it
-// unset and stays strict.
 func knownUpstream(name string) bool {
 	return slices.Contains(strings.Split(os.Getenv("TERMA_E2E_KNOWN_UPSTREAM"), ","), name)
 }
 
-// checkHookLifecycle requires the session's start and end, delivered by Terma's hooks.
-// endOptional drops the end from the contract, for a run that tolerates the upstream
-// failure above; the scenario says whether it arrived.
 func checkHookLifecycle(t contractReporter, e telemetryEvidence, sid, project string, endOptional bool) {
 	for _, name := range []string{"terma.session.start", "terma.session.end"} {
 		if name == "terma.session.end" && endOptional {
@@ -556,7 +535,6 @@ func checkRedaction(t contractReporter, e telemetryEvidence, harness string) {
 			continue
 		}
 		markers := []string{telemetryPrompt, "TERMA_TELEMETRY_REPLY"}
-		// Codex always exports tool arguments; its exclusion flag controls output.
 		if harness == "claude" {
 			markers = append(markers, "TERMA_TELEMETRY_TOOL")
 		}

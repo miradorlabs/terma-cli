@@ -12,11 +12,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// claudeHookInput is the subset of a hook's stdin JSON that terma reads.
 type claudeHookInput struct {
-	SessionID      string `json:"session_id"`
-	TranscriptPath string `json:"transcript_path"`
-	// AgentTranscriptPath is a subagent's own transcript, on SubagentStop.
+	SessionID           string `json:"session_id"`
+	TranscriptPath      string `json:"transcript_path"`
 	AgentTranscriptPath string `json:"agent_transcript_path"`
 	Cwd                 string `json:"cwd"`
 	Event               string `json:"hook_event_name"`
@@ -34,11 +32,8 @@ type claudeHookInput struct {
 		Edits        []struct {
 			FilePath string `json:"file_path"`
 		} `json:"edits"`
-		// SubagentType is the Agent tool's; the task's description and prompt beside it are not decoded.
 		SubagentType string `json:"subagent_type"`
 	} `json:"tool_input"`
-	// ToolResponse is opened only for the Agent tool, into claudeAgentResult: for an edit it holds
-	// file content.
 	ToolResponse json.RawMessage `json:"tool_response"`
 }
 
@@ -71,7 +66,6 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// sessionEnd clears the active session and spools the end; manifests stay for uncommitted work.
 func sessionEnd(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
 	if err != nil {
@@ -83,17 +77,12 @@ func sessionEnd(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	limitFromTranscript(env, r, in)
-	// A turn's last response can reach the transcript after its Stop read it, and an interrupted
-	// turn has no Stop.
 	captureClaudeCallResponses(env, r, in.SessionID, in.TranscriptPath)
 	env.EndSession(r, in.SessionID, claudeTool)
-	// A /rename after the last turn ends no turn.
-	captureClaudeTitle(env, r, in)
+	captureClaudeTitle(ctx, env, r, in)
 	return nil
 }
 
-// stop refreshes account evidence, the session's title and its calls' responses before the
-// dispatcher starts delivery.
 func stop(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
 	if err != nil {
@@ -106,10 +95,12 @@ func stop(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	captureClaudeAccount(env, r, in)
-	captureClaudeTitle(env, r, in)
+	captureClaudeTitle(ctx, env, r, in)
 	captureClaudeCallResponses(env, r, in.SessionID, in.TranscriptPath)
 	return nil
 }
+
+func preToolUse(context.Context, hookrun.Env) error { return nil }
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
@@ -117,10 +108,12 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if !session.ValidID(in.SessionID) {
+	if !session.ValidID(in.SessionID) || claudeReadTools[in.ToolName] {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	sess := session.Session{ID: in.SessionID, Tool: claudeTool, Model: in.Model}
+	attrs := hookrun.AgentAttrs(map[string]any{}, in.AgentID, in.AgentType)
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil
@@ -129,16 +122,15 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		claudeSubagentCall(env, r, in)
 		return nil
 	}
-	paths := append([]string{in.ToolInput.FilePath, in.ToolInput.NotebookPath}, editPaths(in)...)
-	// Inside a subagent the manifest stays the session's; the event names the agent.
-	attrs := hookrun.AgentAttrs(map[string]any{}, in.AgentID, in.AgentType)
 	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, in.ToolUseID)
-	env.Touch(r, session.Session{ID: in.SessionID, Tool: claudeTool, Model: in.Model}, in.ToolName, paths, attrs)
+	env.Touch(r, sess, in.ToolName, editedPaths(in), attrs)
 	return nil
 }
 
-func editPaths(in *claudeHookInput) []string {
-	var out []string
+var claudeReadTools = map[string]bool{"Read": true, "Grep": true, "Glob": true, "NotebookRead": true, "LS": true, "Bash": true}
+
+func editedPaths(in *claudeHookInput) []string {
+	out := []string{in.ToolInput.FilePath, in.ToolInput.NotebookPath}
 	for _, e := range in.ToolInput.Edits {
 		out = append(out, e.FilePath)
 	}

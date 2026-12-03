@@ -13,13 +13,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// evidenceState holds only a hash, never credential or provider file contents.
 type evidenceState struct {
 	Hash string    `json:"hash"`
 	At   time.Time `json:"at"`
 }
 
-// CaptureFunding spools funding evidence for the session unless the same evidence was spooled within the heartbeat.
 func (e Env) CaptureFunding(r *Repo, id, tool, name string, evidence FundingEvidence) {
 	if e.Spool == nil || !session.ValidID(id) {
 		return
@@ -33,13 +31,12 @@ func (e Env) CaptureFunding(r *Repo, id, tool, name string, evidence FundingEvid
 	if !evidence.SourceTime.IsZero() {
 		attrs[semconv.TermaObservationTimeKey] = evidence.SourceTime.UTC().Format(time.RFC3339Nano)
 	}
-	// Include project routing in the hash: a resumed session may move projects.
 	attrs[AttrProjectID] = r.ProjectID
 	raw, err := json.Marshal(attrs)
 	if err != nil {
 		return
 	}
-	hash := sha256.Sum256(raw)
+	hash := sha256.Sum256(append(append(raw, "\x00"+laneName(e.lane())...), r.routeSalt()...))
 	key := sha256.Sum256([]byte(tool + "\x00" + name + "\x00" + id))
 	dir := filepath.Join(e.StateDir, fundingStateDir)
 	if os.MkdirAll(dir, 0o700) != nil {
@@ -62,10 +59,10 @@ func (e Env) CaptureFunding(r *Repo, id, tool, name string, evidence FundingEvid
 	if prev.Hash == next.Hash && !next.At.Before(prev.At) && next.At.Sub(prev.At) < QuotaHeartbeat {
 		return
 	}
-	ev := spool.Event{Time: e.Time(), Name: name, SessionID: id, Repository: r.Repository, Attrs: attrs}
+	ev := e.Routed(r, spool.Event{Time: e.Time(), Name: name, SessionID: id, Repository: r.Repository, Attrs: attrs})
 	if e.Spool.Append(ev) != nil {
 		return
-	} // Retry a failed append at the next hook.
+	}
 	data, _ := json.Marshal(next)
 	_ = WriteState(path, data)
 	if fresh {

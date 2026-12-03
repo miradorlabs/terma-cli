@@ -34,17 +34,14 @@ func TestClaudeFundingSnapshotAndHints(t *testing.T) {
 	if e.Status != "present" || e.Attrs[semconv.TermaAccountIDKey] != "account-a" || e.Attrs[semconv.TermaAccountExtraUsageEnabledKey] != false || e.oauthEffective {
 		t.Fatalf("snapshot: %+v", e)
 	}
-	// The tier, not the plan, sets what a percent buys: this Team seat runs on Max 5x limits.
 	if e.Attrs[semconv.TermaAccountRateLimitTierKey] != "default_claude_max_5x" || e.Attrs[semconv.TermaAccountOrganizationRateLimitTierKey] != "default_raven" {
 		t.Fatalf("rate limit tiers: %+v", e.Attrs)
 	}
-	// The credential hints decide the gate and never leave.
 	for _, k := range []string{"api_key_helper_state", "api_key_present", "bedrock_enabled", "oauth_token_visibility", "hint_scope", "extra_usage_disabled_reason"} {
 		if _, ok := e.Attrs[k]; ok {
 			t.Fatalf("%s is spooled: %+v", k, e.Attrs)
 		}
 	}
-	// Competing credentials keep account_id as raw evidence but withhold the cached login's email.
 	if _, ok := e.Attrs[semconv.UserEmailKey]; ok {
 		t.Fatalf("account_email attributed to a session using a different credential: %+v", e)
 	}
@@ -54,7 +51,6 @@ func TestClaudeFundingSnapshotAndHints(t *testing.T) {
 			t.Fatalf("captured forbidden content: %s", raw)
 		}
 	}
-	// Missing fields remain absent, not false; an account switch is read afresh.
 	writeEvidenceFile(t, filepath.Join(dir, ".claude.json"), `{"oauthAccount":{"accountUuid":"account-b","billingType":"prepaid"}}`)
 	e = readFunding(repo)
 	if e.Attrs[semconv.TermaAccountIDKey] != "account-b" {
@@ -70,8 +66,6 @@ func TestClaudeFundingSnapshotAndHints(t *testing.T) {
 	}
 }
 
-// account_email is captured for a genuine OAuth session and withheld once a competing
-// credential appears, the same gate as account_id attribution.
 func TestClaudeFundingEmailGatedByEffectiveCredential(t *testing.T) {
 	dir, repo := t.TempDir(), t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
@@ -100,8 +94,6 @@ func TestClaudeFundingEmailGatedByEffectiveCredential(t *testing.T) {
 		t.Fatalf("a Bedrock (Mantle) session does not use the cached login: %+v", e)
 	}
 	t.Setenv("CLAUDE_CODE_USE_MANTLE", "")
-	// Claude Code strips CLAUDE_CODE_OAUTH_TOKEN from hooks, so a settings file is where it shows,
-	// even under an empty one in the environment.
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	writeEvidenceFile(t, filepath.Join(repo, ".claude", "settings.local.json"), `{"env":{"CLAUDE_CODE_OAUTH_TOKEN":"never-export-token"}}`)
 	if e = readFunding(repo); e.oauthEffective {

@@ -13,14 +13,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-// userCommand is a machine-wide hook entry's command, run by the full path setup wrote.
 var userCommand = hookmgr.UserHookCommand("/nonexistent/terma")
 
-// hookCommand finds the event a hook entry runs: `hook --user <event>` is the one text
-// every machine-wide hooks file shares.
 var hookCommand = regexp.MustCompile(`hook --user ([a-z][a-z-]*)`)
 
-// userPlan is what setup writes into an empty machine-wide hooks directory for a.
 func userPlan(t *testing.T, a agents.UserHooks) hookmgr.Plan {
 	t.Helper()
 	plan, err := a.PlanUserHooks(t.TempDir(), userCommand, true)
@@ -30,8 +26,6 @@ func userPlan(t *testing.T, a agents.UserHooks) hookmgr.Plan {
 	return plan
 }
 
-// Every event a machine-wide hooks file names has a handler in its own adapter; a missing
-// one fails silently on every machine that ran setup.
 func TestEveryMachineWideHookHasAHandler(t *testing.T) {
 	t.Parallel()
 	handlers := reg.Handlers()
@@ -55,7 +49,6 @@ func TestEveryMachineWideHookHasAHandler(t *testing.T) {
 	}
 }
 
-// The support catalog lists exactly the registry's supported agents, by the same names.
 func TestSupportCatalogMatchesTheRegistry(t *testing.T) {
 	t.Parallel()
 	listed := map[string]string{}
@@ -106,8 +99,6 @@ func userCommands(t *testing.T, a agents.UserHooks) []string {
 	return out
 }
 
-// Every machine-wide hook entry is silent on both streams and exits 0 once terma is gone:
-// an agent may hand a hook's output to the model.
 func TestMachineWideHookCommandsAreInertWithoutTerma(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("sh"); err != nil {
@@ -133,8 +124,6 @@ func TestMachineWideHookCommandsAreInertWithoutTerma(t *testing.T) {
 	}
 }
 
-// An unreadable hooks file is an error, never a create that Apply would rename over the
-// developer's file.
 func TestPlannersRefuseAFileTheyCannotRead(t *testing.T) {
 	t.Parallel()
 	for _, a := range reg.With[agents.UserHooks]() {
@@ -152,15 +141,15 @@ func TestPlannersRefuseAFileTheyCannotRead(t *testing.T) {
 	}
 }
 
-// Machine-wide hooks are written by absolute path beside the developer's own, idempotent,
-// replaced in place when terma moves, and removed leaving the developer's own.
 func TestUserHooksInstallIdempotentlyAndRemoveCleanly(t *testing.T) {
 	t.Parallel()
 	mine := map[string]string{
-		"claude":  `{"env":{"A":"1"},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
-		"codex":   `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
-		"cursor":  `{"version":1,"hooks":{"stop":[{"command":"say done"}]}}`,
-		"copilot": `{"version":1,"hooks":{"Stop":[{"type":"command","bash":"say done"}]}}`,
+		"claude":      `{"env":{"A":"1"},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
+		"codex":       `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
+		"cursor":      `{"version":1,"hooks":{"stop":[{"command":"say done"}]}}`,
+		"copilot":     `{"version":1,"hooks":{"Stop":[{"type":"command","bash":"say done"}]}}`,
+		"antigravity": `{"notify":{"Stop":[{"type":"command","command":"say done"}]}}`,
+		"grok":        `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
 	}
 	for _, a := range reg.With[agents.UserHooks]() {
 		t.Run(a.Name(), func(t *testing.T) {

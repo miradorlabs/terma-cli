@@ -4,25 +4,17 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// Claude Code applies managed settings, `--settings`, `.claude/settings.local.json` and
-// `.claude/settings.json` over the user file terma writes, and a shell export may win too, so a
-// redirect there gets terma's key; those are conflicts --force cannot clear. The scan covers only
-// the directory the CLI runs from.
-
-// claudeLayer is the file a value writes, seen from conflict detection: its scope label, its
-// name in prose, and the project files that outrank it.
 type claudeLayer struct {
 	scope      string
 	over       string
 	outranking []string
 }
 
-// scopeRepositorySettings labels a conflict in the repository's own .claude/settings.json,
-// which is clearable because terma is writing that file.
 const scopeRepositorySettings = "repository settings"
 
 func (c exporter) layer() claudeLayer {
@@ -35,15 +27,29 @@ func (c exporter) layer() claudeLayer {
 			},
 		}
 	}
+	outranking := projectFilesAbove()
+	if user, err := c.ConfigPath(); err == nil {
+		outranking = slices.DeleteFunc(outranking, func(p string) bool { return sameFile(p, user) })
+	}
 	return claudeLayer{
 		scope:      harness.ScopeUserSettings,
 		over:       "your user settings",
-		outranking: projectFilesAbove(),
+		outranking: outranking,
 	}
 }
 
-// projectFilesAbove lists both project settings files at each level up to the repository root,
-// local before shared as Claude Code applies them.
+func sameFile(a, b string) bool {
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	ai, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	bi, err := os.Stat(b)
+	return err == nil && os.SameFile(ai, bi)
+}
+
 func projectFilesAbove() []string {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -55,11 +61,11 @@ func projectFilesAbove() []string {
 			out = append(out, filepath.Join(dir, ".claude", name))
 		}
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			break // repository root
+			break
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			break // filesystem root
+			break
 		}
 		dir = parent
 	}
@@ -74,8 +80,6 @@ func redirectKeys() []string {
 	return keys
 }
 
-// environmentConflicts reports redirect settings exported in the shell. Whether a settings `env`
-// entry beats a shell variable is undocumented, so any disagreeing export is reported.
 func environmentConflicts(e harness.Exporter) []harness.Conflict {
 	var out []harness.Conflict
 	for _, key := range redirectKeys() {
@@ -119,7 +123,6 @@ func conflictsInProjectFile(path string, e harness.Exporter, l claudeLayer) []ha
 		OtelHeadersHelper string            `json:"otelHeadersHelper"`
 	}
 	if json.Unmarshal(data, &doc) != nil {
-		// Claude Code reports its own parse error.
 		return nil
 	}
 
@@ -154,8 +157,6 @@ func conflictsInProjectFile(path string, e harness.Exporter, l claudeLayer) []ha
 	return out
 }
 
-// captureKeys cannot redirect, but an outranking "off" silently empties every content view while
-// status reports connected, so they are scanned there too.
 var captureKeys = []string{
 	otelLogUserPrompts,
 	otelLogAssistantResponse,
@@ -163,9 +164,6 @@ var captureKeys = []string{
 	otelLogToolContent,
 }
 
-// captureConflictsIn reports content capture an outranking scope turns off: terma always
-// asks for it, since the team's policy decides what leaves. Advisory: it never blocks a
-// connect, it only says why a dashboard stays empty.
 func captureConflictsIn(dir string, l claudeLayer) []harness.Conflict {
 	var out []harness.Conflict
 	for _, key := range captureKeys {
@@ -184,9 +182,6 @@ func captureConflictsIn(dir string, l claudeLayer) []harness.Conflict {
 	return out
 }
 
-// captureConflictsInProjectFiles is captureConflictsIn for project files; a value an
-// earlier terma's local connect wrote, by its records under dir, is named as such, with the
-// install that removes it.
 func captureConflictsInProjectFiles(dir string, l claudeLayer) []harness.Conflict {
 	var out []harness.Conflict
 	for _, path := range l.outranking {
@@ -223,8 +218,6 @@ func captureConflictsInProjectFiles(dir string, l claudeLayer) []harness.Conflic
 	return out
 }
 
-// termaOwnedKeys reports which env keys still hold what this machine's journal under dir
-// says terma installed; a colleague's committed layer reads as unowned.
 func termaOwnedKeys(dir, path string, env map[string]string) map[string]bool {
 	j, err := harness.LoadJournal(dir, exporter{}.Name(), path)
 	if err != nil || j == nil {
@@ -239,7 +232,6 @@ func termaOwnedKeys(dir, path string, env map[string]string) map[string]bool {
 	return owned
 }
 
-// relevantToExporter drops keys for signals terma is not exporting.
 func relevantToExporter(key string, e harness.Exporter) bool {
 	for _, o := range perSignalOverrides {
 		if key == o.endpoint || key == o.headers || key == o.protocol {
@@ -280,7 +272,6 @@ func isRedirect(key string) bool {
 	return false
 }
 
-// redactIfHeader keeps a header bag, which may hold someone's credential, out of output.
 func redactIfHeader(key, value string) string {
 	if key == harness.EnvOTLPHeaders {
 		return ""

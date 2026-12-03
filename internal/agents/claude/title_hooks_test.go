@@ -25,14 +25,12 @@ func titleRecord(kind, title string) string {
 	return string(b)
 }
 
-// transcript writes a transcript of lines and returns its path.
 func transcript(t *testing.T, dir string, lines ...string) string {
 	t.Helper()
 	hookruntest.WriteFile(t, dir, titleSession+".jsonl", strings.Join(lines, "\n")+"\n")
 	return filepath.Join(dir, titleSession+".jsonl")
 }
 
-// titleEnv is a Claude hook whose developer chose Claude Code at setup, with the relay set up.
 func titleEnv(t *testing.T) hookrun.Env {
 	t.Helper()
 	env := newFundingEnv(t)
@@ -67,7 +65,6 @@ func stopClaudeTitles(t *testing.T, env hookrun.Env, path string) []spool.Event 
 	return titles
 }
 
-// The desktop app's name, a custom-title, is spooled once for the session it names.
 func TestClaudeStopSpoolsTheDesktopTitle(t *testing.T) {
 	env := titleEnv(t)
 	path := transcript(t, t.TempDir(),
@@ -91,13 +88,11 @@ func TestClaudeStopSpoolsTheDesktopTitle(t *testing.T) {
 	if got.SessionID != titleSession {
 		t.Errorf("session %q, want the session the title names", got.SessionID)
 	}
-	// Claude Code writes the record again every turn; an unchanged name is not sent again.
 	if again := stopClaudeTitles(t, env, path); len(again) != 0 {
 		t.Fatalf("title spooled twice: %+v", again)
 	}
 }
 
-// A /rename after the last turn ends no turn: the session's end sends it.
 func TestClaudeSessionEndSpoolsALastRename(t *testing.T) {
 	env := titleEnv(t)
 	path := transcript(t, t.TempDir(), titleRecord("ai-title", "Integration tests"), titleRecord("custom-title", "Renamed"))
@@ -117,7 +112,6 @@ func TestClaudeSessionEndSpoolsALastRename(t *testing.T) {
 	}
 }
 
-// A rename outranks the generated title and is a new event; an emptied one falls back to it.
 func TestClaudeRenameSpoolsTheNewName(t *testing.T) {
 	env := titleEnv(t)
 	dir := t.TempDir()
@@ -136,8 +130,6 @@ func TestClaudeRenameSpoolsTheNewName(t *testing.T) {
 	}
 }
 
-// Before a title is written nothing is spooled or remembered; another session's, a blank or a
-// broken line is no title.
 func TestClaudeTitleNotYetWritten(t *testing.T) {
 	env := titleEnv(t)
 	dir := t.TempDir()
@@ -157,8 +149,6 @@ func TestClaudeTitleNotYetWritten(t *testing.T) {
 	}
 }
 
-// Only the transcript's tail is read: the title Claude Code wrote again near the end is found
-// past a large transcript, one starting mid-record included.
 func TestClaudeTitleReadsTheTail(t *testing.T) {
 	dir := t.TempDir()
 	big := `{"type":"user","sessionId":"` + titleSession + `","message":{"content":"` + strings.Repeat("x", claudeTitleTail) + `"}}`
@@ -169,7 +159,6 @@ func TestClaudeTitleReadsTheTail(t *testing.T) {
 	}
 }
 
-// The name restates the first prompt: it travels under the consent prompts do.
 func TestClaudeTitleNeedsTheConsentPromptsTravelUnder(t *testing.T) {
 	for _, c := range []struct {
 		name     string
@@ -199,7 +188,6 @@ func TestClaudeTitleNeedsTheConsentPromptsTravelUnder(t *testing.T) {
 	}
 }
 
-// A rename has no length limit of its own; the title is cut on a rune boundary.
 func TestClaudeTitleIsBounded(t *testing.T) {
 	env := titleEnv(t)
 	long := strings.Repeat("é", hookrun.TitleMaxBytes)

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,7 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// beatReasons lists every record's heartbeat reason, in order.
 func beatReasons(beats []*logspb.LogsData) []string {
 	reasons := []string{}
 	for _, b := range beats {
@@ -30,8 +30,6 @@ func beatReasons(beats []*logspb.LogsData) []string {
 	return reasons
 }
 
-// beatCounters is the record's terma.relay.heartbeat.counter.<name> attributes by name,
-// nil when it carries none.
 func beatCounters(rec *logspb.LogRecord) map[string]int64 {
 	var out map[string]int64
 	for _, kv := range rec.Attributes {
@@ -51,8 +49,6 @@ func beatCounters(rec *logspb.LogRecord) map[string]int64 {
 	return out
 }
 
-// Interval beats carry the counters accrued since the last one that did, and the resource
-// says what started the relay.
 func TestHeartbeatCarriesCountersAndLaunch(t *testing.T) {
 	t.Parallel()
 	f := newFixture()
@@ -67,14 +63,13 @@ func TestHeartbeatCarriesCountersAndLaunch(t *testing.T) {
 			return nil
 		}})
 	runRelay(t, r)
-	time.Sleep(20 * time.Millisecond) // Run takes its start time before the clock moves
+	time.Sleep(20 * time.Millisecond)
 
 	f.mu.Lock()
 	f.now = f.now.Add(61 * time.Second)
 	f.mu.Unlock()
 	waitFor(t, func() bool { return len(beatReasons(snapshot(t, &mu, &beats))) >= 1 })
 
-	// Drop something between the first and second beat, so the second has something to say.
 	r.stats.dropped("logs", "unclaimed", 3)
 
 	f.mu.Lock()
@@ -89,7 +84,6 @@ func TestHeartbeatCarriesCountersAndLaunch(t *testing.T) {
 	if got := beatCounters(first); got != nil {
 		t.Errorf("the first beat already carried counters: %v", got)
 	}
-	// The first beat's own send is counted after it left, so the second reports it.
 	want := map[string]int64{"dropped.unclaimed.logs": 3, "heartbeats_sent": 1}
 	if got := beatCounters(second); !maps.Equal(got, want) {
 		t.Errorf("the second beat's counters = %v, want %v", got, want)
@@ -100,8 +94,6 @@ func TestHeartbeatCarriesCountersAndLaunch(t *testing.T) {
 	if attr(res, semconv.TermaRelayLaunchKey) != semconv.TermaRelayLaunchHook {
 		t.Errorf("terma.relay.launch = %q, want %q", attr(res, semconv.TermaRelayLaunchKey), semconv.TermaRelayLaunchHook)
 	}
-	// The counters are deltas: the next beat, with nothing else accrued, reports only the
-	// second beat having been sent.
 	f.mu.Lock()
 	f.now = f.now.Add(time.Minute)
 	f.mu.Unlock()
@@ -114,7 +106,6 @@ func TestHeartbeatCarriesCountersAndLaunch(t *testing.T) {
 	}
 }
 
-// A stopping relay's last beat says why, with everything it counted since the last one.
 func TestStopHeartbeat(t *testing.T) {
 	t.Parallel()
 	f := newFixture()
@@ -152,7 +143,6 @@ func TestStopHeartbeat(t *testing.T) {
 	}
 }
 
-// A relay that sends no heartbeat refuses the exit beat too, and counts nothing.
 func TestStopHeartbeatWithoutAHeartbeat(t *testing.T) {
 	t.Parallel()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token})
@@ -161,7 +151,6 @@ func TestStopHeartbeatWithoutAHeartbeat(t *testing.T) {
 	}
 }
 
-// Counters ride the beat, not the record's body or a second record.
 func TestHeartbeatCountersAreOneRecord(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -193,8 +182,6 @@ func TestHeartbeatCountersAreOneRecord(t *testing.T) {
 	}
 }
 
-// What is counted while a beat is on its way goes in the next beat, not in that one and not
-// nowhere; and a second beat sent meanwhile does not report the first's counters again.
 func TestHeartbeatCountersWhileABeatIsInFlight(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -218,7 +205,7 @@ func TestHeartbeatCountersWhileABeatIsInFlight(t *testing.T) {
 		done <- r.heartbeat(context.Background(), semconv.TermaRelayHeartbeatReasonInterval, "")
 	}()
 	<-inFlight
-	r.stats.received("logs", 5) // while the first beat is on its way
+	r.stats.received("logs", 5)
 	if err := r.StopHeartbeat(context.Background(), semconv.TermaRelayExitReasonAsked); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +223,6 @@ func TestHeartbeatCountersWhileABeatIsInFlight(t *testing.T) {
 	}
 }
 
-// A beat that fails hands its counters to the next, which reports them with the failure.
 func TestHeartbeatCountersSurviveAFailedBeat(t *testing.T) {
 	t.Parallel()
 	var beats []*logspb.LogsData
@@ -270,8 +256,6 @@ func snapshot(t *testing.T, mu *sync.Mutex, beats *[]*logspb.LogsData) []*logspb
 	return *beats
 }
 
-// What the content policy met unclassified is counted under each attribute's name, which an
-// exporter chose; only the total leaves on the beat.
 func TestHeartbeatSendsUnclassifiedNamesOnlyAsATotal(t *testing.T) {
 	t.Parallel()
 	var beats []*logspb.LogsData
@@ -294,27 +278,22 @@ func TestHeartbeatSendsUnclassifiedNamesOnlyAsATotal(t *testing.T) {
 	}
 }
 
-// Beats in flight together each hand back only their own counters when they fail: a failed
-// earlier beat after a later one succeeded leaves the later beat's counters reported once,
-// and its own for the next beat.
 func TestAFailedBeatHandsBackOnlyItsOwnCounters(t *testing.T) {
 	t.Parallel()
 	s := newStats()
 	s.add("forwarded", 3)
-	a := s.takeSinceBeat() // beat A: 3, in flight
+	a := s.takeSinceBeat()
 	s.add("forwarded", 5)
-	if b := s.takeSinceBeat(); b["forwarded"] != 5 { // beat B: 5, sent
+	if b := s.takeSinceBeat(); b["forwarded"] != 5 {
 		t.Fatalf("beat B took %v", b)
 	}
-	s.untake(a) // beat A failed
+	s.untake(a)
 	s.add("forwarded", 1)
 	if next := s.takeSinceBeat(); next["forwarded"] != 4 {
 		t.Errorf("next beat took %v, want A's 3 and the new 1, not B's 5 again", next)
 	}
 }
 
-// NameHeartbeatUser puts terma.user.id on the beat's record, never its resource, and "" names
-// no one.
 func TestNameHeartbeatUserNamesTheRecord(t *testing.T) {
 	t.Parallel()
 	for _, user := range []string{"", "user-a"} {
@@ -348,9 +327,6 @@ func TestNameHeartbeatUserNamesTheRecord(t *testing.T) {
 	}
 }
 
-// How terma was installed rides the resource, as it was when the relay started; whether it
-// updates itself rides each record, asked again at every beat, since the developer can turn
-// automatic updates on or off while the relay runs.
 func TestHeartbeatCarriesInstallMethodAndAskedUpdateAutoEachBeat(t *testing.T) {
 	t.Parallel()
 	var beats []*logspb.LogsData
@@ -388,7 +364,6 @@ func TestHeartbeatCarriesInstallMethodAndAskedUpdateAutoEachBeat(t *testing.T) {
 			t.Errorf("beat %d put an attribute in the other's place: resource %v, record %v", i, res, rec)
 		}
 	}
-	// A relay told neither, as in tests, sends neither.
 	var bare *logspb.LogsData
 	r = newRelay(Options{Dir: t.TempDir(), Token: token,
 		HeartbeatSend: func(_ context.Context, b *logspb.LogsData) error { bare = b; return nil }})
@@ -398,5 +373,69 @@ func TestHeartbeatCarriesInstallMethodAndAskedUpdateAutoEachBeat(t *testing.T) {
 	if attr(bare.ResourceLogs[0].Resource.Attributes, semconv.TermaInstallMethodKey) != "" ||
 		attr(bare.ResourceLogs[0].ScopeLogs[0].LogRecords[0].Attributes, semconv.TermaUpdateAutoKey) != "" {
 		t.Errorf("a relay told neither sent one: %v", bare)
+	}
+}
+
+func TestHeartbeatCarriesWhatHooksLost(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	var beats []*logspb.LogsData
+	losses := map[string]int{"ambiguous_push": 2}
+	r := newRelay(Options{Dir: t.TempDir(), Token: token, Lookup: f.lookup, Now: f.clock,
+		HookLosses: func() map[string]int { l := losses; losses = nil; return l },
+		HeartbeatSend: func(_ context.Context, b *logspb.LogsData) error {
+			beats = append(beats, b)
+			return nil
+		}})
+	for range 2 {
+		if err := r.heartbeat(context.Background(), semconv.TermaRelayHeartbeatReasonInterval, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, want := range []int64{2, 0} {
+		got := beatCounters(beats[i].ResourceLogs[0].ScopeLogs[0].LogRecords[0])["dropped.ambiguous_push.hooks"]
+		if got != want {
+			t.Errorf("beat %d carried %d hook losses; want %d", i, got, want)
+		}
+	}
+}
+
+func TestOverlappingBeatsTakeHookLossesOneAtATime(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	var in, overlapped atomic.Int32
+	r := newRelay(Options{Dir: t.TempDir(), Token: token, Lookup: f.lookup, Now: f.clock,
+		HookLosses: func() map[string]int {
+			if in.Add(1) > 1 {
+				overlapped.Store(1)
+			}
+			time.Sleep(50 * time.Millisecond)
+			in.Add(-1)
+			return nil
+		},
+		HeartbeatSend: func(context.Context, *logspb.LogsData) error { return nil }})
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Go(func() { _ = r.heartbeat(context.Background(), semconv.TermaRelayHeartbeatReasonInterval, "") })
+	}
+	wg.Wait()
+	if overlapped.Load() != 0 {
+		t.Fatal("two beats took hook losses at once")
+	}
+}
+
+func TestHeartbeatSendGetsTheCallersContext(t *testing.T) {
+	t.Parallel()
+	bounded := true
+	r := newRelay(Options{Dir: t.TempDir(), Token: token, HeartbeatEvery: time.Hour,
+		HeartbeatSend: func(ctx context.Context, _ *logspb.LogsData) error {
+			_, bounded = ctx.Deadline()
+			return nil
+		}})
+	if err := r.StopHeartbeat(context.Background(), semconv.TermaRelayExitReasonAsked); err != nil {
+		t.Fatal(err)
+	}
+	if bounded {
+		t.Fatal("HeartbeatSend was given sendTimeout's deadline; want the caller's ctx")
 	}
 }

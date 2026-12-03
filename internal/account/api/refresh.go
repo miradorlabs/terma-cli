@@ -1,0 +1,192 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
+)
+
+func (c *Client) redeem(ctx context.Context, held, current *auth.Credential, redeem redeemFunc, tx *auth.Tx) error {
+	if !redeem(held, current) {
+		return nil
+	}
+	if !current.RetiredAt.IsZero() {
+		return fmt.Errorf("%w: %w", auth.ErrSignInRetired, auth.ErrNotLoggedIn)
+	}
+	if c.wasRefused(current.RefreshToken) {
+		if tx != nil {
+			_ = tx.DeleteIf(c.profile, current.RefreshToken)
+		}
+		return errSessionExpired
+	}
+	first := current.RefreshInDoubtSince
+	if !first.IsZero() && !withinBudget(first, 0) {
+		return c.endSignIn(tx, current)
+	}
+	clean := first.IsZero()
+	if clean {
+		first = time.Now().Round(0)
+	}
+	superseded := false
+	if err := ctx.Err(); err != nil {
+		return c.settle(tx, current, clean, err)
+	}
+	exchange := context.WithoutCancel(ctx)
+	for {
+		if !clean && !withinBudget(first, 0) {
+			return c.endSignIn(tx, current)
+		}
+		marked, err := c.markInDoubt(tx, current, first)
+		if err != nil {
+			return err
+		}
+		current = marked
+		attempt, cancel := context.WithDeadline(exchange, first.Add(refreshAttemptBudget))
+		inBudget := func() bool { return withinBudget(first, 0) }
+		resp, err := c.postToken(attempt, inBudget, tokenRequest{GrantType: "refresh_token", RefreshToken: current.RefreshToken})
+		cancel()
+		switch kind, wait := classifyRefresh(err); kind {
+		case refreshRotated:
+			return c.keepRotation(tx, current, c.credentialFrom(resp))
+		case refreshRetired:
+			c.retireHeld()
+			if tx != nil {
+				_ = tx.MarkRetired(c.profile, current.SessionID)
+			}
+			return c.settle(tx, current, clean, err)
+		case refreshOver:
+			c.refuse(current.RefreshToken)
+			if tx != nil {
+				_ = tx.DeleteIf(c.profile, current.RefreshToken)
+			}
+			return fmt.Errorf("%w: session expired, run `terma setup`", err)
+		case refreshSuperseded:
+			clean = false
+			if tx != nil {
+				if stored, loadErr := tx.Load(c.profile); loadErr == nil && stored.SessionID == current.SessionID &&
+					stored.RefreshToken != current.RefreshToken {
+					c.replace(stored)
+					return nil
+				}
+			}
+			if superseded || !withinBudget(first, 0) {
+				return c.endSignIn(tx, current)
+			}
+			superseded = true
+		case refreshInDoubt:
+			clean = false
+			wait, ok := retryWait(first, wait)
+			if !ok {
+				return c.endSignIn(tx, current)
+			}
+			time.Sleep(wait)
+		default:
+			if !clean && errors.Is(err, errPastBudget) {
+				return c.endSignIn(tx, current)
+			}
+			if !clean && retryable(err) {
+				if wait, ok := retryWait(first, cmp.Or(retryAfterOf(err), defaultRetryAfter)); ok {
+					time.Sleep(wait)
+					continue
+				}
+			}
+			return c.settle(tx, current, clean, err)
+		}
+	}
+}
+
+func withinBudget(first time.Time, wait time.Duration) bool {
+	elapsed := time.Since(first)
+	return elapsed >= 0 && elapsed+wait <= refreshAttemptBudget
+}
+
+func retryWait(first time.Time, wait time.Duration) (time.Duration, bool) {
+	margin := refreshAttemptBudget / 10
+	elapsed := time.Since(first)
+	left := refreshAttemptBudget - margin - elapsed
+	if elapsed < 0 || left <= 0 {
+		return 0, false
+	}
+	return min(wait, left), true
+}
+
+func retryable(err error) bool {
+	apiErr, isAPI := errors.AsType[*Error](err)
+	return notSent(err) || errors.As(err, new(bare401Error)) || isAPI && apiErr.StatusCode == http.StatusTooManyRequests
+}
+
+func retryAfterOf(err error) time.Duration {
+	if apiErr, ok := errors.AsType[*Error](err); ok {
+		return apiErr.RetryAfter
+	}
+	return 0
+}
+
+const (
+	refreshRotated = iota
+	refreshOver
+	refreshRetired
+	refreshSuperseded
+	refreshInDoubt
+	refreshUnspent
+)
+
+func classifyRefresh(err error) (kind int, wait time.Duration) {
+	apiErr, isAPI := errors.AsType[*Error](err)
+	switch {
+	case err == nil:
+		return refreshRotated, 0
+	case errors.Is(err, auth.ErrSignInRetired):
+		return refreshRetired, 0
+	case errors.Is(err, auth.ErrNotLoggedIn):
+		return refreshOver, 0
+	case isAPI && apiErr.Superseded():
+		return refreshSuperseded, 0
+	case isAPI && (apiErr.StatusCode >= 500 || apiErr.StatusCode == http.StatusRequestTimeout):
+		return refreshInDoubt, cmp.Or(apiErr.RetryAfter, defaultRetryAfter)
+	case errors.Is(err, errPastBudget):
+		return refreshUnspent, 0
+	case errors.As(err, new(bare401Error)):
+		return refreshUnspent, 0
+	case !isAPI && !notSent(err):
+		return refreshInDoubt, defaultRetryAfter
+	default:
+		return refreshUnspent, 0
+	}
+}
+
+func (c *Client) settle(tx *auth.Tx, current *auth.Credential, clean bool, err error) error {
+	if clean {
+		_, _ = c.markInDoubt(tx, current, time.Time{})
+	}
+	return err
+}
+
+func notSent(err error) bool {
+	if _, ok := errors.AsType[notConnectedError](err); ok {
+		return true
+	}
+	if _, ok := errors.AsType[*net.DNSError](err); ok {
+		return true
+	}
+	opErr, ok := errors.AsType[*net.OpError](err)
+	return ok && opErr.Op == "dial"
+}
+
+func (c *Client) markInDoubt(tx *auth.Tx, current *auth.Credential, since time.Time) (*auth.Credential, error) {
+	if tx == nil || current.RefreshInDoubtSince.Equal(since) {
+		return current, nil
+	}
+	if err := tx.MarkRefreshInDoubt(c.profile, current.SessionID, current.RefreshToken, since); err != nil {
+		return current, fmt.Errorf("record the refresh before sending it: %w", err)
+	}
+	marked := *current
+	marked.RefreshInDoubtSince = since
+	return &marked, nil
+}

@@ -14,9 +14,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 )
 
-// A service relay (--service) that finds a hook's relay running waits and takes over.
 func TestServiceRelayTakesOverFromAHooksRelay(t *testing.T) {
-	bin := termaBinary(t) // built before the sandbox moves HOME, and Go's caches with it
+	bin := termaBinary(t)
 	dir := relaySandbox(t)
 	addr := freeAddr(t)
 	if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr, "--harness", "codex"); err != nil {
@@ -46,8 +45,6 @@ func TestServiceRelayTakesOverFromAHooksRelay(t *testing.T) {
 	}
 }
 
-// A stopped service relay closes its port and exits ExitRestart to be restarted; with its
-// setup gone it exits 0.
 func TestServiceRelayExitCodes(t *testing.T) {
 	bin := termaBinary(t)
 	dir := relaySandbox(t)
@@ -75,7 +72,6 @@ func TestServiceRelayExitCodes(t *testing.T) {
 	if code := run(func(*exec.Cmd) { daemon.Stop(dir) }); code != ExitRestart {
 		t.Fatalf("stopped: exit %d, want %d", code, ExitRestart)
 	}
-	// Nothing listens until the service manager starts the relay again.
 	if daemon.Running(dir) || daemon.Squatted(addr) {
 		t.Fatal("a relay still listens after the service's relay was stopped")
 	}
@@ -84,7 +80,6 @@ func TestServiceRelayExitCodes(t *testing.T) {
 	}
 }
 
-// A service relay the service manager did not stop is stopped by `relay daemon remove`.
 func TestDaemonRemoveStopsAServiceRelayLeftRunning(t *testing.T) {
 	bin := termaBinary(t)
 	dir := relaySandbox(t)

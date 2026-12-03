@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-// PrepareCommitMsg stamps a trailer for every session whose manifest meets the staged
-// files; local state only, under 50 ms.
 func PrepareCommitMsg(ctx context.Context, env Env) error {
 	if len(env.Args) == 0 {
 		return nil
@@ -32,24 +30,24 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 	if err != nil || r.GitDir == "" {
 		return nil
 	}
-	env.Cwd = "" // git runs its hooks at the checkout's root, not where the agent works: keep its directory
+	if env.Routing != nil && !env.Routing.stampsCommits(r.dest.d) {
+		return nil
+	}
+	env.Cwd = ""
 	manifests, err := r.Store.Manifests()
 	if err != nil {
 		env.Logf("manifests: %v", err)
 	}
-	// A store is pruned only when a session starts in its checkout or mirrors a touch into it, so an expired
-	// manifest can outlive its retention here.
 	cutoff := env.Time().Add(-ManifestRetention)
 	manifests = slices.DeleteFunc(manifests, func(m session.Manifest) bool { return m.UpdatedAt.Before(cutoff) })
 	if len(manifests) == 0 {
-		return nil // nothing could be attributed; skip the git call entirely
+		return nil
 	}
 	staged, err := gitx.StagedFiles(ctx, r.Root)
 	if err != nil {
 		env.Logf("staged files: %v", err)
 		return nil
 	}
-	// A rename touches both its paths: a session that edited the file before moving it wrote it.
 	paths := make([]string, 0, len(staged))
 	for _, f := range staged {
 		paths = append(paths, f.Path)
@@ -87,51 +85,46 @@ func PrepareCommitMsg(ctx context.Context, env Env) error {
 		attrs[semconv.TermaCommitMessageSourceKey] = source
 	}
 	vcsAttrs(attrs, r)
-	env.EmitFor(r, spool.Event{Name: semconv.TermaCommitStampedEvent, SessionID: ids[0], Attrs: attrs})
+	accounts := make([]string, 0, len(attributions))
+	for _, a := range attributions {
+		accounts = append(accounts, a.Account)
+	}
+	env.emitRecord(r, spool.Event{Name: semconv.TermaCommitStampedEvent, SessionID: ids[0], Attrs: attrs}, accounts)
 	return nil
 }
 
-// MaxCommitFileStats bounds per-file detail so one sweeping commit cannot push the 16 MiB
-// spool's oldest events out; terma.commit.file.count stays the true total.
 const MaxCommitFileStats = 50
 
-// PostCommit records the commit against its stamped sessions and retires its files from
-// their manifests; an unstamped commit gets a count-only event.
 func PostCommit(ctx context.Context, env Env) error {
 	r, err := env.Repo(ctx)
-	if err != nil || r.GitDir == "" {
+	if err != nil {
+		r = env.sandboxedGitRepo(ctx)
+	}
+	if r == nil || r.GitDir == "" {
 		return nil
 	}
-	env.Cwd = "" // git runs its hooks at the checkout's root, not where the agent works: keep its directory
+	env.Cwd = ""
 	head, err := gitx.LastCommit(ctx, r.Root)
 	if err != nil || head.SHA == "" {
 		return nil
 	}
 	stamped := uniqueSessions(trailer.Parse(head.Message, gitx.CommentCharFS(r.GitDir)))
 	if len(stamped) == 0 {
-		emitUnattributedCommit(env, r, head) // human-only commit: no manifest to retire
+		emitUnattributedCommit(env, r, head)
 		return nil
 	}
-	// A rename retires the old path too, which is where the session recorded its edit.
 	files := head.Paths()
 	for _, f := range head.Files {
 		if f.OldPath != "" {
 			files = append(files, f.OldPath)
 		}
 	}
-	keys := make([]session.Key, 0, len(stamped))
-	for _, t := range stamped {
-		agent, _ := t.Agent()
-		if agent == "" {
-			// Not terma's stamp, which always names the agent: no manifest of it to retire.
-			env.Logf("session %s stamped with no %s", t.SessionID, trailer.KeyTool)
-			continue
-		}
-		keys = append(keys, session.Key{Tool: agent, ID: t.SessionID})
+	keys := sessionKeys(stamped)
+	if len(keys) < len(stamped) {
+		env.Logf("a session stamped with no %s", trailer.KeyTool)
 	}
-	// Read before Consume empties the manifests. A single stamped session still names its
-	// files, since its commit can carry a hand edit too.
 	owners := fileOwners(env, r.Store, keys)
+	accounts := accountsOf(r.Store, stamped)
 	for _, k := range keys {
 		if err := r.Store.Consume(k, files); err != nil {
 			env.Logf("consume manifest: %v", err)
@@ -145,12 +138,29 @@ func PostCommit(ctx context.Context, env Env) error {
 		attrs[semconv.GenAIMainAgentNameKey] = agent
 	}
 	addFileStats(attrs, head.Files, owners)
-	env.EmitFor(r, spool.Event{Name: semconv.TermaCommitEvent, SessionID: stamped[0].SessionID, Attrs: attrs})
+	env.emitRecord(r, spool.Event{Name: semconv.TermaCommitEvent, SessionID: stamped[0].SessionID, Attrs: attrs}, accounts)
 	return nil
 }
 
-// uniqueSessions is each agent's session once, in stamping order: an id names a session
-// only with its agent, and a version change is no new session.
+func accountsOf(store *session.Store, stamped []trailer.Trailer) []string {
+	keys := make([]session.Key, 0, len(stamped))
+	for _, t := range stamped {
+		agent, _ := t.Agent()
+		keys = append(keys, session.Key{Tool: agent, ID: t.SessionID})
+	}
+	return store.Accounts(keys)
+}
+
+func sessionKeys(stamped []trailer.Trailer) []session.Key {
+	keys := make([]session.Key, 0, len(stamped))
+	for _, t := range stamped {
+		if agent, _ := t.Agent(); agent != "" {
+			keys = append(keys, session.Key{Tool: agent, ID: t.SessionID})
+		}
+	}
+	return keys
+}
+
 func uniqueSessions(stamped []trailer.Trailer) []trailer.Trailer {
 	type key struct{ agent, id string }
 	seen := map[key]bool{}
@@ -165,7 +175,6 @@ func uniqueSessions(stamped []trailer.Trailer) []trailer.Trailer {
 	return out
 }
 
-// sessionIDs are the sessions' ids, each once, as the session.ids attributes list them.
 func sessionIDs(sessions []trailer.Trailer) []string {
 	ids := make([]string, 0, len(sessions))
 	for _, t := range sessions {
@@ -176,8 +185,6 @@ func sessionIDs(sessions []trailer.Trailer) []string {
 	return ids
 }
 
-// sessionsAttr is the sessions as terma.commit.sessions and terma.push.sessions list them:
-// a session with no agent has no agent key, never a stand-in. Never nil, like the registry's array.
 func sessionsAttr(sessions []trailer.Trailer) []map[string]any {
 	out := make([]map[string]any, 0, len(sessions))
 	for _, t := range sessions {
@@ -193,7 +200,6 @@ func sessionsAttr(sessions []trailer.Trailer) []map[string]any {
 	return out
 }
 
-// soleAgent is the agent of every session, when they share one: a mixed commit has none.
 func soleAgent(sessions []trailer.Trailer) (string, bool) {
 	agent, _ := sessions[0].Agent()
 	for _, t := range sessions[1:] {
@@ -204,20 +210,15 @@ func soleAgent(sessions []trailer.Trailer) (string, bool) {
 	return agent, agent != ""
 }
 
-// emitUnattributedCommit spools the coverage denominator: a commit's identity and size,
-// never its file paths, since terma had no part in it. Merges and squashes are skipped
-// as prepare-commit-msg skips them.
 func emitUnattributedCommit(env Env, r *Repo, head gitx.Commit) {
 	if head.IsMerge() || head.IsSquash() {
 		return
 	}
-	env.EmitFor(r, spool.Event{Name: semconv.TermaCommitUnattributedEvent, Attrs: commitAttrs(r, head)})
+	env.emitRecord(r, spool.Event{Name: semconv.TermaCommitUnattributedEvent, Attrs: commitAttrs(r, head)}, nil)
 }
 
-// commitAttrs is a commit's identity and size, with no second git subprocess and no file names.
 func commitAttrs(r *Repo, head gitx.Commit) map[string]any {
 	attrs := map[string]any{semconv.VCSRefHeadRevisionKey: head.SHA, semconv.TermaCommitFileCountKey: len(head.Files)}
-	// No diff means no totals, rather than zeros.
 	if len(head.Files) > 0 {
 		attrs[semconv.TermaCommitLinesAddedKey], attrs[semconv.TermaCommitLinesDeletedKey] = lineTotals(head.Files)
 	}
@@ -227,7 +228,6 @@ func commitAttrs(r *Repo, head gitx.Commit) map[string]any {
 	if head.Branch != "" {
 		attrs[semconv.VCSRefHeadNameKey], attrs[semconv.VCSRefHeadTypeKey] = head.Branch, semconv.VCSRefHeadTypeBranch
 	}
-	// The working tree is how the platform names a checkout (delivery withholds it with tool content).
 	if root := r.workTree(); root != "" {
 		attrs[semconv.TermaRepositoryRootKey] = root
 	}
@@ -235,7 +235,6 @@ func commitAttrs(r *Repo, head gitx.Commit) map[string]any {
 	return attrs
 }
 
-// vcsAttrs names the repository from its origin as admission read it, with no file read.
 func vcsAttrs(attrs map[string]any, r *Repo) {
 	o, ok := gitx.ParseOrigin(r.Repository.Origin)
 	if !ok {
@@ -255,8 +254,6 @@ func lineTotals(stats []gitx.FileStat) (added, deleted int) {
 	return added, deleted
 }
 
-// addFileStats attaches the commit's numstat delta, an upper bound on what an agent wrote;
-// a binary file has no line counts, so it is never reported as zero lines changed.
 func addFileStats(attrs map[string]any, stats []gitx.FileStat, owners map[string]session.Key) {
 	if len(stats) == 0 {
 		return
@@ -268,7 +265,6 @@ func addFileStats(attrs map[string]any, stats []gitx.FileStat, owners map[string
 	entries := make([]map[string]any, 0, len(reported))
 	for _, f := range reported {
 		e := map[string]any{"path": f.Path}
-		// The stamped session whose manifest names the file; a hand edit beside an agent's has none.
 		k, ok := owners[session.Normalize(f.Path)]
 		if !ok && f.OldPath != "" {
 			k, ok = owners[session.Normalize(f.OldPath)]
@@ -286,7 +282,6 @@ func addFileStats(attrs map[string]any, stats []gitx.FileStat, owners map[string
 	attrs[semconv.TermaCommitFileStatsTruncatedKey] = len(entries) < len(stats)
 }
 
-// fileOwners maps each path to the stamped session that touched it last.
 func fileOwners(env Env, store *session.Store, keys []session.Key) map[string]session.Key {
 	manifests, err := store.Manifests()
 	if err != nil {
@@ -300,7 +295,6 @@ func fileOwners(env Env, store *session.Store, keys []session.Key) map[string]se
 			continue
 		}
 		for f, at := range m.Files {
-			// Manifests is oldest first, so a tie keeps the earlier session deterministically.
 			if prev, seen := touchedAt[f]; seen && !at.After(prev) {
 				continue
 			}

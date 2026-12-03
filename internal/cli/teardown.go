@@ -1,13 +1,13 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -20,6 +20,7 @@ import (
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -38,7 +39,7 @@ func (app *App) newTeardownCommand() *cobra.Command {
      (its address and any telemetry not yet delivered). Its token is set aside, so
      the hooks of agents still running start nothing and send nothing.
   3. Deletes what the hooks kept on this machine: session records, cursors and any
-     events not yet delivered, and the teams' collection policies, which the next
+     events not yet delivered, and the projects' collection policies, which the next
      setup fetches again.
 
 Your sign-in is kept, so ` + "`terma setup`" + ` sets this machine up again in seconds,
@@ -48,7 +49,6 @@ machine set up with a server key, it stops the key being this machine's sign-in;
 key itself is revoked in the Terma web app.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			// Refused before anything changes, so teardown never stops halfway.
 			if signOut {
 				cfg, err := app.loadConfig()
 				if err != nil {
@@ -90,40 +90,62 @@ key itself is revoked in the Terma web app.`,
 	return cmd
 }
 
-// undoSetup restores everything setup changed outside terma's own state and stops the
-// relay for good; it leaves the sign-in, keys and repositories alone. keepToken keeps the
-// relay's token aside for a setup under the same sign-in (daemon.RetireToken).
 func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) error {
-	// Before the journals and the relay's token, which recognise what terma wrote, go.
+	warned := map[string]bool{}
+	warn := func(label, what string) {
+		if !warned[what] {
+			warned[what] = true
+			fmt.Fprintf(out, "! %s: %s\n", label, what)
+		}
+	}
+	readOnly := func(label string, err error) bool {
+		ros, ok := config.ReadOnlyErrors(err)
+		for _, ro := range ros {
+			warn(label, readOnlyRemoveHint(ro.Path, true))
+		}
+		return ok
+	}
 	if err := app.releaseDeselected(ctx, nil, relayReport{
-		ok:   func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
-		then: func(step string) { fmt.Fprintln(out, step) },
+		ok:       func(label, what string) { fmt.Fprintf(out, "%s %s.\n", label, what) },
+		warn:     warn,
+		then:     func(step string) { fmt.Fprintln(out, step) },
+		teardown: true,
 	}); err != nil {
 		return err
 	}
 	for _, s := range app.agents.With[agents.StatusLiner]() {
-		if restored, err := s.RemoveStatusLine(); err != nil {
+		restored, err := s.RemoveStatusLine()
+		switch {
+		case readOnly(s.DisplayName()+" status line", err):
+		case err != nil:
 			return fmt.Errorf("restore %s status line: %w", s.DisplayName(), err)
-		} else if restored {
+		case restored:
 			fmt.Fprintf(out, "Restored the %s status line.\n", s.DisplayName())
 		}
 	}
 	for _, n := range app.agents.With[agents.Notifier]() {
-		if restored, err := n.RemoveNotifier(); err != nil {
+		restored, err := n.RemoveNotifier()
+		switch {
+		case readOnly(n.DisplayName()+" notifier", err):
+		case err != nil:
 			return fmt.Errorf("restore %s notifier: %w", n.DisplayName(), err)
-		} else if restored {
+		case restored:
 			fmt.Fprintf(out, "Restored the %s notifier.\n", n.DisplayName())
 		}
 	}
 
-	// The machine-wide hooks point into the config directory, the relay service into the state directory, and both at this binary.
 	say := func(what string) { fmt.Fprintln(out, strings.TrimSpace(what)) }
-	if err := app.globalMode().Remove(say); err != nil {
+	ro, err := app.globalMode().Remove(say)
+	for _, h := range ro {
+		warn(h.Display, readOnlyRemoveHint(h.Path, true))
+	}
+	if err != nil {
 		return fmt.Errorf("restore machine-wide hooks: %w", err)
 	}
-	_ = os.Remove(filepath.Join(app.dir, config.SetupDir)) // only once every record has gone
-	// Without its token the relay refuses to run and hooks write no claims, so no hook can
-	// start it again. It goes first, so nothing restarts the relay stopped below.
+	if len(warned) > 0 {
+		defer fmt.Fprintf(out, "%d read-only file(s) still hold terma's settings; the steps marked ! say how to remove them.\n", len(warned))
+	}
+	_ = os.Remove(filepath.Join(app.dir, config.SetupDir))
 	if err := app.retireRelayToken(keepToken); err != nil {
 		return fmt.Errorf("remove the relay's token: %w", err)
 	}
@@ -140,18 +162,93 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 		}
 		fmt.Fprintln(out, "Stopped the relay and removed its state.")
 	}
-	// Only a warning: everything that had to happen in order has, and --sign-out still should.
+	if err := app.removeRoutingState(); err != nil {
+		return fmt.Errorf("remove routing state: %w", err)
+	}
 	if err := app.removeHookState(); err != nil {
 		fmt.Fprintf(out, "Warning: %v; run `terma teardown` again to finish.\n", err)
 	}
 	return nil
 }
 
-// removeHookState removes what hooks kept per session, which only they would prune, and
-// the policies they ran under.
+func (app *App) removeRoutingState() error {
+	profiles, err := app.routingProfilesToRemove()
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, profile := range profiles {
+		if derr := app.removeProfileRoutingState(profile); derr != nil {
+			errs = append(errs, fmt.Errorf("profile %q: %w", profile, derr))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	_ = os.Remove(filepath.Join(app.stateDir, routing.StatesDir))
+	return nil
+}
+
+func (app *App) routingProfilesToRemove() ([]string, error) {
+	seen := map[string]struct{}{}
+	add := func(name string) {
+		if _, err := routing.StatePath(app.stateDir, name); err == nil {
+			seen[name] = struct{}{}
+		}
+	}
+	add(config.DefaultProfile)
+	if cfg, err := app.loadConfig(); err == nil {
+		add(cfg.ProfileName)
+	}
+	if file, err := config.LoadFile(app.dir); err == nil && file != nil {
+		add(file.ActiveProfile)
+		for name := range file.Profiles {
+			add(name)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join(app.stateDir, routing.StatesDir))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		add(strings.TrimSuffix(name, ".json"))
+	}
+	profiles := make([]string, 0, len(seen))
+	for profile := range seen {
+		profiles = append(profiles, profile)
+	}
+	slices.Sort(profiles)
+	return profiles, nil
+}
+
+func (app *App) removeProfileRoutingState(profile string) error {
+	for range 3 {
+		st, found, err := routing.Load(app.stateDir, profile)
+		if err != nil {
+			err = routing.DeleteCorrupt(app.stateDir, profile)
+		} else if !found {
+			err = routing.ErrNoState
+		} else {
+			err = routing.Delete(app.stateDir, profile, st.Expect())
+		}
+		if err == nil || errors.Is(err, routing.ErrNoState) {
+			return nil
+		}
+		if errors.Is(err, routing.ErrStaleGeneration) {
+			continue
+		}
+		return err
+	}
+	return routing.ErrStaleGeneration
+}
+
 func (app *App) removeHookState() error {
 	var errs []error
-	for _, name := range append(app.hookStateDirs(), hookrun.AgentsDir, termaproject.WorkspacesDir, spool.Dir, config.PoliciesDir) {
+	for _, name := range append(app.hookStateDirs(), hookrun.AgentsDir, hookrun.PushesDir, termaproject.WorkspacesDir, spool.Dir, config.PoliciesDir) {
 		errs = append(errs, os.RemoveAll(filepath.Join(app.stateDir, name)))
 	}
 	if err := errors.Join(errs...); err != nil {
@@ -160,25 +257,20 @@ func (app *App) removeHookState() error {
 	return nil
 }
 
-// retireRelayToken removes the relay's token, keeping it for this sign-in when keep.
 func (app *App) retireRelayToken(keep bool) error {
-	org, authURL := "", ""
+	account, authURL := "", ""
 	if !keep {
 		if err := daemon.DiscardRetiredToken(app.stateDir); err != nil {
 			return err
 		}
 	} else if cfg, err := app.loadConfig(); err == nil {
-		org, authURL = daemon.Identity(cfg)
+		account, authURL = daemon.Identity(cfg)
 	}
-	return daemon.RetireToken(app.stateDir, org, authURL)
+	return daemon.RetireToken(app.stateDir, account, authURL)
 }
 
 var errNoSessionWithAPIKey = errors.New("TERMA_API_KEY is set — there is no session to sign out of; unset it to use the stored credential")
 
-// signOut revokes every session this profile holds server-side and deletes the local
-// credentials, one per organization signed into. A failed revoke still clears the local
-// file: the developer asked to be signed out. A profile set up with a server key stops
-// counting it as its sign-in; the key itself is revoked only in the Terma web app.
 func (app *App) signOut(cmd *cobra.Command) error {
 	out := cmd.OutOrStdout()
 	cfg, err := app.loadConfig()
@@ -189,39 +281,54 @@ func (app *App) signOut(cmd *cobra.Command) error {
 		return errNoSessionWithAPIKey
 	}
 	if cfg.ServerKeySignIn {
-		if err := config.UpdateProfile(app.dir, cfg.ProfileName, func(p *config.Profile) { p.ServerKeySignIn, p.ServerKeyAuthURL = false, "" }); err != nil {
+		if err := config.UpdateProfile(app.dir, cfg.ProfileName, func(p *config.Profile) { p.SetServerKeySignIn(false, "") }); err != nil {
 			return err
 		}
-		fmt.Fprintln(out, "Signed out of the team's server key; it keeps working until you revoke it in the Terma web app.")
+		fmt.Fprintln(out, "Signed out of the project's server key; it keeps working until you revoke it in the Terma web app.")
 	}
-	creds, err := auth.Credentials(app.dir, cfg.ProfileName)
-	switch {
-	case secret.IsUnavailable(err):
-		// Signed out all the same: only the server-side revoke needs the tokens.
-		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read the sessions to revoke them server-side (%v).\n", err)
-	case err != nil:
+	var cred *auth.Credential
+	err = auth.Locked(cmd.Context(), app.dir, func(tx *auth.Tx) error {
+		var err error
+		if cred, err = tx.Load(cfg.ProfileName); err != nil {
+			cred = nil
+			return err
+		}
+		err = tx.SignOutIf(cfg.ProfileName, cred.RefreshToken)
+		if still, lerr := auth.LoadIdentity(app.dir, cfg.ProfileName); (lerr == nil && still.SessionID == cred.SessionID) ||
+			(lerr != nil && !errors.Is(lerr, auth.ErrNotLoggedIn)) {
+			cred = nil
+		}
 		return err
-	case len(creds) == 0:
+	})
+	if cred != nil {
+		if err := app.revokeSession(cmd.Context(), cfg, cred); err != nil {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke the session server-side (%v).\n", err)
+		}
+	}
+	legacy := auth.HasLegacySignIns(app.dir)
+	switch {
+	case err == nil:
+	case cred != nil && secret.IsUnavailable(err):
+		return fmt.Errorf("signed out, but %w: delete the keychain items of the service %s by hand", err, secret.Service(app.dir))
+	case cred != nil:
+		return err
+	case errors.Is(err, auth.ErrNotLoggedIn) && !legacy:
 		if !cfg.ServerKeySignIn {
 			fmt.Fprintln(out, "Already signed out.")
 		}
 		return nil
-	}
-	for _, cred := range creds {
-		if err := app.revokeSession(cmd.Context(), cfg, cred); err != nil {
-			fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not revoke the session for %s server-side (%v).\n",
-				cmp.Or(cred.OrganizationID, "this organization"), err)
+	case errors.Is(err, auth.ErrNotLoggedIn):
+	case secret.IsUnavailable(err) || errors.Is(err, auth.ErrTokensUnreadable):
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not read the session to revoke it server-side (%v).\n", err)
+		if err := auth.DeleteCredential(app.dir, cfg.ProfileName); secret.IsUnavailable(err) {
+			return fmt.Errorf("signed out, but %w: delete the keychain items of the service %s by hand", err, secret.Service(app.dir))
+		} else if err != nil {
+			return err
 		}
-	}
-	if err := auth.DeleteCredential(app.dir, cfg.ProfileName); secret.IsUnavailable(err) {
-		return fmt.Errorf("signed out, but %w: delete the keychain items of the service %s by hand", err, secret.Service(app.dir))
-	} else if err != nil {
+	default:
 		return err
 	}
-	if len(creds) > 1 {
-		fmt.Fprintf(out, "Signed out of %d organizations.\n", len(creds))
-	} else {
-		fmt.Fprintln(out, "Signed out.")
-	}
+	app.retireLegacySessions(cmd.Context(), cfg.AuthURL)
+	fmt.Fprintln(out, "Signed out.")
 	return nil
 }

@@ -3,13 +3,25 @@ package procinfo
 import (
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
-// AbsExecutable is the absolute path terma was started as, not its resolved target, which
-// a package manager's upgrade removes: a symlink Homebrew repoints names the new build,
-// where Linux's os.Executable names the old one's keg.
+func IsNixStorePath(p string) bool {
+	return IsNixStorePathFor(runtime.GOOS, p)
+}
+
+func IsNixStorePathFor(goos, p string) bool {
+	if goos == "windows" || p == "" {
+		return false
+	}
+	clean := path.Clean(filepath.ToSlash(p))
+	rest, ok := strings.CutPrefix(clean, "/nix/store/")
+	return ok && rest != "" && !strings.HasPrefix(rest, "/")
+}
+
 func AbsExecutable() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -21,7 +33,6 @@ func AbsExecutable() (string, error) {
 	return filepath.Abs(exe)
 }
 
-// startedAs is os.Args[0] as an absolute path, looked up on PATH when it is a bare name.
 func startedAs() string {
 	arg := os.Args[0]
 	if !strings.ContainsAny(arg, `/\`) {
@@ -44,4 +55,16 @@ func sameFile(a, b string) bool {
 	}
 	bi, err := os.Stat(b)
 	return err == nil && os.SameFile(ai, bi)
+}
+
+type Executable struct {
+	Path string
+	Run  string
+}
+
+func ExecutableOf(pid int) (Executable, bool) {
+	if pid <= 0 {
+		return Executable{}, false
+	}
+	return executableOf(pid)
 }

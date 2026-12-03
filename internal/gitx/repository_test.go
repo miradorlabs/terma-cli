@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// A checkout is named by origin alone, read from a CRLF config too; another remote or a
-// local origin names nothing.
 func TestRepositoryFS(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, config, want string }{
@@ -39,8 +37,6 @@ func TestRepositoryFS(t *testing.T) {
 	}
 }
 
-// A linked worktree reads origin from the repository its commondir names, in either
-// separator, a bare repository's included.
 func TestRepositoryFSLinkedWorktree(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, commondir string }{
@@ -74,8 +70,6 @@ func TestRepositoryFSLinkedWorktree(t *testing.T) {
 	}
 }
 
-// An origin splits into the vcs attributes: a GitLab group path is the owner, and only a
-// host that names its provider gives one.
 func TestParseOrigin(t *testing.T) {
 	t.Parallel()
 	for id, want := range map[string]Origin{

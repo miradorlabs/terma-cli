@@ -4,163 +4,23 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/account/auth"
-	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/spf13/cobra"
+
+	"github.com/miradorlabs/terma-cli/internal/account/auth"
+	"github.com/miradorlabs/terma-cli/internal/account/keystore"
+	"github.com/miradorlabs/terma-cli/internal/config"
 )
-
-// fakeAuth is an auth host with two organizations and one user; `ter_cli_<org>` is a live
-// token for that organization, and it counts what the CLI does.
-type fakeAuth struct {
-	srv        *httptest.Server
-	revokes    atomic.Int32
-	whoamis    atomic.Int32
-	keysMint   atomic.Int32
-	deadToken  string
-	policyBody string
-	policies   atomic.Int32
-	orgLists   atomic.Int32
-	// orgs is what /v1/organizations lists, fakeOrgs when nil.
-	orgs []organization
-	// orgsDown fails /v1/organizations.
-	orgsDown bool
-	// serverKeys are live team server keys, each to its team (serveServerKey).
-	serverKeys map[string]string
-	// keyPolicies counts the policies read with a server key.
-	keyPolicies atomic.Int32
-	// keyPermissions are what whoami says a server key may do: Ingest alone for a key not
-	// listed, nothing at all for one listed as nil.
-	keyPermissions map[string]map[string]bool
-}
-
-var fakeOrgs = []organization{
-	{ID: "11111111-1111-4111-8111-111111111111", Name: "Acme", Role: "admin"},
-	{ID: "22222222-2222-4222-8222-222222222222", Name: "Beta Labs", Role: "member"},
-}
-
-func orgA() organization { return fakeOrgs[0] }
-func orgB() organization { return fakeOrgs[1] }
-
-func newFakeAuth(t *testing.T) *fakeAuth {
-	t.Helper()
-	f := &fakeAuth{}
-	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if _, ok := f.serverKeys[token]; ok {
-			f.serveServerKey(w, r, token)
-			return
-		}
-		org := ""
-		for _, o := range fakeOrgs {
-			if token == "ter_cli_"+o.ID {
-				org = o.ID
-			}
-		}
-		if org == "" || token == f.deadToken {
-			w.WriteHeader(http.StatusUnauthorized)
-			fmt.Fprint(w, `{"code":"UNAUTHENTICATED","message":"invalid token"}`)
-			return
-		}
-		switch r.URL.Path {
-		case "/v1/whoami":
-			f.whoamis.Add(1)
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"organization_id": org, "auth_type": "cli_token", "user_id": "u-1", "email": "dev@example.com",
-			})
-		case "/v1/organizations":
-			f.orgLists.Add(1)
-			if f.orgsDown {
-				http.Error(w, "unavailable", http.StatusServiceUnavailable)
-				return
-			}
-			orgs := f.orgs
-			if orgs == nil {
-				orgs = fakeOrgs
-			}
-			_ = json.NewEncoder(w).Encode(listOrganizationsResponse{Organizations: orgs})
-		case "/v1/projects":
-			_ = json.NewEncoder(w).Encode(listProjectsResponse{Projects: projectsIn(org)})
-		case "/v1/policy":
-			f.policies.Add(1)
-			if r.URL.Query().Get("project_id") == "" {
-				http.Error(w, "missing project_id", http.StatusBadRequest)
-				return
-			}
-			if f.policyBody != "" {
-				fmt.Fprint(w, f.policyBody)
-			} else {
-				fmt.Fprint(w, `{"policy":null}`)
-			}
-		case "/v1/auth/cli/revoke":
-			f.revokes.Add(1)
-			fmt.Fprint(w, `{}`)
-		case "/v1/api-keys/server":
-			f.keysMint.Add(1)
-			var body createServerKeyRequestShape
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"key":        "ter_srv_" + strings.ReplaceAll(body.ProjectID, "-", "")[:24],
-				"server_key": map[string]any{"id": "k-1", "project_id": body.ProjectID, "name": body.Name, "key_prefix": "ter_srv_"},
-			})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(f.srv.Close)
-	return f
-}
-
-type createServerKeyRequestShape struct {
-	ProjectID string `json:"project_id"`
-	Name      string `json:"name"`
-}
-
-// Acme has two projects, so a picker would be needed; Beta Labs one.
-func projectsIn(org string) []project {
-	switch org {
-	case orgA().ID:
-		return []project{
-			{ID: "aaaaaaaa-0000-4000-8000-000000000001", Name: "Acme Web", OrganizationID: org},
-			{ID: "aaaaaaaa-0000-4000-8000-000000000002", Name: "Acme API", OrganizationID: org},
-		}
-	case orgB().ID:
-		return []project{{ID: "bbbbbbbb-0000-4000-8000-000000000001", Name: "Beta Core", OrganizationID: org}}
-	}
-	return nil
-}
-
-func authSandbox(t *testing.T, f *fakeAuth) {
-	t.Helper()
-	useConfigDir(t, t.TempDir())
-	t.Setenv("TERMA_API_URL", f.srv.URL)
-	t.Setenv("TERMA_AUTH_URL", f.srv.URL)
-	t.Setenv("TERMA_APP_URL", f.srv.URL)
-	t.Setenv("TERMA_OTLP_URL", f.srv.URL)
-	t.Setenv("TERMA_API_KEY", "")
-	t.Setenv("TERMA_ENV", "")
-	t.Setenv("TERMA_PROFILE", "")
-	t.Chdir(t.TempDir())
-}
-
-func storedSession(f *fakeAuth, org organization) *auth.Credential {
-	return &auth.Credential{
-		AccessToken:    "ter_cli_" + org.ID,
-		RefreshToken:   "ter_clr_" + org.ID,
-		ExpiresAt:      time.Now().Add(time.Hour),
-		SessionID:      "s-" + org.ID[:8],
-		AuthURL:        f.srv.URL,
-		OrganizationID: org.ID,
-		UserEmail:      "dev@example.com",
-	}
-}
 
 func TestParseOrgRef(t *testing.T) {
 	if ref := parseOrgRef(orgA().ID); ref.ID != orgA().ID || ref.Name != "" {
@@ -168,9 +28,6 @@ func TestParseOrgRef(t *testing.T) {
 	}
 	if ref := parseOrgRef("  Acme "); ref.Name != "Acme" || ref.ID != "" {
 		t.Fatalf("anything else is a name: %+v", ref)
-	}
-	if !parseOrgRef("acme").matches(orgA().ID, "Acme") || parseOrgRef("acme").matches(orgB().ID, "Beta Labs") {
-		t.Fatal("names match case-insensitively and nothing else")
 	}
 	if !parseOrgRef("").empty() {
 		t.Fatal("blank is empty")
@@ -196,9 +53,23 @@ func TestMatchOrganization(t *testing.T) {
 	}
 }
 
-// signInHere runs the sign-in `terma setup` starts with, under a deadline that cuts a
-// browser handoff short; it returns what it printed.
-func signInHere(t *testing.T, opts signInOptions, wait time.Duration) (*signInResult, string, error) {
+func TestOrganizationTypeNamesThePersonalWorkspace(t *testing.T) {
+	var list listOrganizationsResponse
+	body := `{"organizations":[{"id":"s","name":"Personal","role":"admin","type":"shared"},` +
+		`{"id":"p","name":"Personal","role":"admin","type":"personal"},{"id":"o","name":"Old","role":"member"}]}`
+	if err := json.Unmarshal([]byte(body), &list); err != nil {
+		t.Fatal(err)
+	}
+	var notes []string
+	for _, o := range list.Organizations {
+		notes = append(notes, o.note())
+	}
+	if got := strings.Join(notes, ","); got != "admin,personal,member" {
+		t.Fatalf("notes = %s, want admin,personal,member", got)
+	}
+}
+
+func signInHere(t *testing.T, opts signInOptions, wait time.Duration) (*auth.Credential, string, error) {
 	t.Helper()
 	cfg, err := testApp.loadConfig()
 	if err != nil {
@@ -212,117 +83,264 @@ func signInHere(t *testing.T, opts signInOptions, wait time.Duration) (*signInRe
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
 	cmd.SetIn(strings.NewReader(""))
-	res, err := testApp.signIn(cmd, cfg, opts)
-	return res, out.String(), err
+	cred, err := testApp.signIn(cmd, cfg, opts)
+	return cred, out.String(), err
 }
 
-// A working stored session is verified and reused; no browser opens.
+func discoverHere(t *testing.T, want orgRef) (*setupDiscovery, error) {
+	t.Helper()
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cred, err := auth.LoadCredential(testApp.dir, config.DefaultProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := &cobra.Command{}
+	cmd.SetContext(context.Background())
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	return testApp.discoverSetup(context.Background(), cmd, cfg, cred, want, "")
+}
+
 func TestSignInReusesAWorkingSession(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
-	if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(f, orgA())); err != nil {
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 		t.Fatal(err)
 	}
 
-	res, out, err := signInHere(t, signInOptions{noBrowser: true}, 10*time.Second)
+	cred, out, err := signInHere(t, signInOptions{noBrowser: true}, 10*time.Second)
 	if err != nil {
 		t.Fatalf("sign-in: %v\n%s", err, out)
 	}
-	if !res.reused || strings.Contains(out, "Open this URL") {
+	if cred.UserID != "u-1" || strings.Contains(out, "Open this URL") {
 		t.Fatalf("sign-in should reuse the stored session without a browser:\n%s", out)
 	}
 	if f.whoamis.Load() != 1 {
 		t.Fatalf("the session should be verified exactly once, got %d whoami calls", f.whoamis.Load())
 	}
-	file, _ := config.LoadFile(testApp.dir)
-	if p := file.Profiles[config.DefaultProfile]; p == nil || p.OrganizationID != orgA().ID {
-		t.Fatalf("profile should record the organization: %+v", file.Profiles)
-	}
-	// A session stored before the user's id was kept gains it from whoami.
-	if cred, err := auth.LoadIdentity(testApp.dir, config.DefaultProfile); err != nil || cred.UserID != "u-1" {
-		t.Fatalf("the reused session's user id = %v, %v; want whoami's u-1", cred, err)
-	}
 }
 
-// `terma setup --org` switches between stored sessions by name or id without a browser,
-// and selects no team.
-func TestSignInWithOrgSwitchesBetweenStoredSessions(t *testing.T) {
+func TestDiscoverOrganizationsWithOneSignIn(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
-	for _, o := range fakeOrgs {
-		if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(f, o)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(f, orgA())); err != nil {
+	t.Setenv("TERMA_POLICY_STUB", "")
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 		t.Fatal(err)
 	}
-	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
-		p.SelectOrganization(orgA().ID, "Acme")
-	}); err != nil {
-		t.Fatal(err)
+	disc, err := discoverHere(t, orgRef{})
+	if err != nil {
+		t.Fatalf("discover all: %v", err)
 	}
-
+	if len(disc.orgs) != 2 || len(disc.teams) != 3 {
+		t.Fatalf("discovered %d orgs and %d teams, want 2 orgs and 3 teams", len(disc.orgs), len(disc.teams))
+	}
 	for _, step := range []struct {
 		ref  string
 		want organization
 	}{{"beta labs", orgB()}, {"beta", orgB()}, {orgA().ID, orgA()}} {
-		res, out, err := signInHere(t, signInOptions{org: parseOrgRef(step.ref), noBrowser: true}, 10*time.Second)
+		scoped, err := discoverHere(t, parseOrgRef(step.ref))
 		if err != nil {
-			t.Fatalf("--org %s: %v\n%s", step.ref, err, out)
+			t.Fatalf("--org %s: %v", step.ref, err)
 		}
-		if !res.reused || strings.Contains(out, "Open this URL") {
-			t.Fatalf("--org %s should reuse the stored session:\n%s", step.ref, out)
+		if len(scoped.orgs) != 1 || scoped.orgs[0].ID != step.want.ID {
+			t.Fatalf("--org %s: orgs = %+v, want %s", step.ref, scoped.orgs, step.want.ID)
 		}
-		active, err := auth.LoadCredential(testApp.dir, config.DefaultProfile)
-		if err != nil || active.OrganizationID != step.want.ID {
-			t.Fatalf("--org %s: active credential %+v, %v; want %s", step.ref, active, err, step.want.Name)
-		}
-		file, _ := config.LoadFile(testApp.dir)
-		if p := file.Profiles[config.DefaultProfile]; p.OrganizationID != step.want.ID {
-			t.Fatalf("--org %s: profile %+v", step.ref, p)
-		}
+	}
+	if f.exchanges.Load() != 0 || f.revokes.Load() != 0 {
+		t.Fatalf("discovering organizations signed in again: %d exchanges, %d revokes", f.exchanges.Load(), f.revokes.Load())
 	}
 }
 
-// A session the server no longer honours is dropped and the switch falls through to the
-// browser; the other organization's session is untouched.
+func TestDiscoverOrganizationsKeepsTheChoiceWhenUnavailable(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
+		p.SelectOrganization(orgA().ID, "Acme")
+		p.Team = projectsIn(orgA().ID)[0].ID
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.orgsDown = true
+	if _, err := discoverHere(t, orgRef{}); err == nil {
+		t.Fatal("an unavailable organization list must be an error")
+	}
+	if p := mustProfile(t); p.OrganizationID != orgA().ID || p.Team == "" {
+		t.Fatalf("a retryable answer dropped the choice: %+v", p)
+	}
+}
+
+func mustProfile(t *testing.T) *config.Profile {
+	t.Helper()
+	file, err := config.LoadFile(testApp.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file.Profiles[config.DefaultProfile]
+}
+
 func TestSignInDropsADeadSession(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
-	for _, o := range fakeOrgs {
-		if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(f, o)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(f, orgA())); err != nil {
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 		t.Fatal(err)
 	}
-	f.deadToken = "ter_cli_" + orgB().ID
+	f.deadToken = fakeUserToken("u-1")
 
 	_, out, err := signInHere(t, signInOptions{org: parseOrgRef("Beta Labs"), noBrowser: true}, 2*time.Second)
 	if err == nil {
 		t.Fatalf("a dead session should fall through to the browser, which the deadline cuts short:\n%s", out)
 	}
-	if !strings.Contains(out, "Open this URL") {
-		t.Fatalf("the browser handoff should have started:\n%s", out)
+	if !strings.Contains(out, "Open this URL") || !strings.Contains(out, "protocol=user") || strings.Contains(out, "org=") {
+		t.Fatalf("the browser handoff should have started for a user session:\n%s", out)
 	}
-	if _, err := auth.LoadCredentialFor(testApp.dir, config.DefaultProfile, orgB().ID); err != auth.ErrNotLoggedIn {
-		t.Fatalf("the dead Beta Labs session should be forgotten, got %v", err)
-	}
-	if active, _ := auth.LoadCredential(testApp.dir, config.DefaultProfile); active == nil || active.OrganizationID != orgA().ID {
-		t.Fatalf("Acme should still be active: %+v", active)
+	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+		t.Fatalf("the dead session should be forgotten, got %v", err)
 	}
 }
 
-// `terma teardown --sign-out` revokes every stored session server-side.
-func TestSignOutRevokesEveryStoredSession(t *testing.T) {
+func TestStoreLoginEndsTheReplacedSessionAfterStoring(t *testing.T) {
 	f := newFakeAuth(t)
 	authSandbox(t, f)
-	for _, o := range fakeOrgs {
-		if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(f, o)); err != nil {
+	old := storedSession(f)
+	if err := saveSignIn(testApp.dir, old); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh := storedSession(f)
+	fresh.RefreshToken, fresh.SessionID = refreshTokenPrefix+"fresh", "s-fresh"
+	if err := testApp.storeLogin(context.Background(), cfg, fresh, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.revokedTokens(); len(got) != 1 || got[0] != old.RefreshToken {
+		t.Fatalf("revoked %d tokens, want the replaced session's refresh token alone", len(got))
+	}
+	if stored, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != nil || stored.SessionID != "s-fresh" {
+		t.Fatalf("stored %+v, %v; want the new sign-in", stored, err)
+	}
+}
+
+func TestStoreLoginRetiresAnOlderTermasSignIns(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	if err := config.UpdateFile(testApp.dir, func(file *config.File) { file.InsecureStorage = true }); err != nil {
+		t.Fatal(err)
+	}
+	legacyA, legacyB := legacyTokenPrefix+orgA().ID, legacyTokenPrefix+orgB().ID
+	legacy := map[string]any{"default": map[string]any{"active": orgA().ID, "organizations": map[string]any{
+		orgA().ID: map[string]any{"access_token": legacyA, "session_id": "old-a", "auth_url": f.srv.URL, "organization_id": orgA().ID},
+		orgB().ID: map[string]any{"access_token": legacyB, "session_id": "old-b", "auth_url": f.srv.URL, "organization_id": orgB().ID},
+	}}}
+	data, _ := json.Marshal(legacy)
+	if err := os.WriteFile(config.LegacyCredentialsPath(testApp.dir), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	minted, kept := projectsIn(orgA().ID)[0].ID, projectsIn(orgB().ID)[0].ID
+	for _, team := range []string{minted, kept} {
+		if err := keystore.Set(testApp.dir, team, testServerKey, keystore.Hosts{}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := config.UpdateProfile(testApp.dir, "headless", func(p *config.Profile) { p.ServerKeySignIn, p.Team = true, kept }); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := testApp.storeLogin(context.Background(), cfg, storedSession(f), nil); err != nil {
+		t.Fatal(err)
+	}
+	got := f.legacyRevokedTokens()
+	slices.Sort(got)
+	want := []string{legacyA, legacyB}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("revoked %d older sessions, want both, each with its own token", len(got))
+	}
+	if auth.HasLegacySignIns(testApp.dir) {
+		t.Fatal("the older sign-ins should be deleted")
+	}
+	if key, _ := keystore.Get(testApp.dir, minted); key != "" {
+		t.Fatal("a team key an older terma minted should be deleted")
+	}
+	if key, _ := keystore.Get(testApp.dir, kept); key == "" {
+		t.Fatal("a server key a profile signed in with should stay")
+	}
+}
+
+func TestRevokeSendsTheTokenOnlyToTheConfiguredHost(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	var elsewhere atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		elsewhere.Add(1)
+		w.Write([]byte(`{"enforcement":"ENFORCED"}`))
+	}))
+	t.Cleanup(other.Close)
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cred := storedSession(f)
+	cred.AuthURL = other.URL
+	if err := testApp.revokeSession(context.Background(), cfg, cred); err == nil {
+		t.Fatal("a session from another host was revoked")
+	}
+	if n := elsewhere.Load(); n != 0 {
+		t.Fatalf("the refresh token went to another host %d times", n)
+	}
+	if err := testApp.revokeSession(context.Background(), cfg, storedSession(f)); err != nil {
+		t.Fatalf("revoke at the configured host: %v", err)
+	}
+	if got := f.revokedTokens(); len(got) != 1 {
+		t.Fatalf("revoked %d at the configured host, want 1", len(got))
+	}
+}
+
+func TestAnUpdatedMachineIsToldToSignIn(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	if err := os.WriteFile(config.LegacyCredentialsPath(testApp.dir), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	notice := func(name string) string {
+		var out bytes.Buffer
+		cmd := &cobra.Command{Use: name}
+		cmd.SetErr(&out)
+		testApp.tellSignInAfterUpdate(cmd, true)
+		return out.String()
+	}
+	if got := notice("status"); !strings.Contains(got, "terma was updated") {
+		t.Fatalf("notice = %q, want it to say the update needs a sign-in", got)
+	}
+	if got := notice("setup"); got != "" {
+		t.Fatalf("setup repeated the notice: %q", got)
+	}
+	if got := testApp.notSignedIn(); !strings.Contains(got, "terma was updated") {
+		t.Fatalf("not signed in = %q, want it to say the update needs a sign-in", got)
+	}
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	if got := notice("status"); got != "" {
+		t.Fatalf("a signed-in machine was told to sign in: %q", got)
+	}
+}
+
+func TestSignOutRevokesTheSession(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
 	}
 	var out bytes.Buffer
 	cmd := &cobra.Command{}
@@ -332,13 +350,111 @@ func TestSignOutRevokesEveryStoredSession(t *testing.T) {
 	if err := testApp.signOut(cmd); err != nil {
 		t.Fatalf("sign out: %v\n%s", err, &out)
 	}
-	if !strings.Contains(out.String(), "Signed out of 2 organizations") {
-		t.Fatalf("sign-out should say how many sessions it ended:\n%s", &out)
+	if !strings.Contains(out.String(), "Signed out.") {
+		t.Fatalf("sign-out should say so:\n%s", &out)
 	}
-	if got := f.revokes.Load(); got != 2 {
-		t.Fatalf("every stored session must be revoked server-side, got %d revokes", got)
+	if got := f.revokedTokens(); len(got) != 1 || got[0] != storedSession(f).RefreshToken {
+		t.Fatalf("the session must be revoked server-side with its refresh token, got %d revokes", len(got))
 	}
-	if creds, _ := auth.Credentials(testApp.dir, config.DefaultProfile); len(creds) != 0 {
-		t.Fatalf("credentials should be gone: %+v", creds)
+	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+		t.Fatalf("the sign-in should be gone: %v", err)
+	}
+}
+
+func TestSignOutNeverPresentsATokenInDoubt(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	cred := storedSession(f)
+	cred.RefreshInDoubtSince = time.Now()
+	if err := saveSignIn(testApp.dir, cred); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetContext(context.Background())
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	if err := testApp.signOut(cmd); err != nil {
+		t.Fatalf("sign out: %v\n%s", err, &out)
+	}
+	if f.revokes.Load() != 0 || !strings.Contains(out.String(), "left to expire") {
+		t.Fatalf("%d revokes; output:\n%s", f.revokes.Load(), &out)
+	}
+	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+		t.Fatalf("the sign-in should be gone: %v", err)
+	}
+}
+
+func TestReusingASignInRetiresWhatIsLeftOfAnOlderTerma(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	if err := config.UpdateFile(testApp.dir, func(file *config.File) { file.InsecureStorage = true }); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	here, elsewhere := legacyTokenPrefix+"here", legacyTokenPrefix+"elsewhere"
+	legacy := map[string]any{"default": map[string]any{"organizations": map[string]any{
+		orgA().ID: map[string]any{"access_token": here, "session_id": "old-a", "auth_url": f.srv.URL, "organization_id": orgA().ID},
+		orgB().ID: map[string]any{"access_token": elsewhere, "session_id": "old-b", "auth_url": "https://auth.elsewhere.example", "organization_id": orgB().ID},
+	}}}
+	data, _ := json.Marshal(legacy)
+	if err := os.WriteFile(config.LegacyCredentialsPath(testApp.dir), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, err := signInHere(t, signInOptions{noBrowser: true}, 10*time.Second); err != nil {
+		t.Fatalf("sign-in: %v\n%s", err, out)
+	}
+	if got := f.legacyRevokedTokens(); !slices.Equal(got, []string{here}) {
+		t.Fatalf("revoked %d older sessions, want only the configured host's", len(got))
+	}
+	if auth.HasLegacySignIns(testApp.dir) {
+		t.Fatal("the older sign-ins should be deleted")
+	}
+}
+
+func TestReuseForgetsARetiredSignIn(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	retired := storedSession(f)
+	retired.RetiredAt = time.Now().UTC()
+	if err := saveSignIn(testApp.dir, retired); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cred, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); ok || err != nil || cred != nil {
+		t.Fatalf("reuse = %v, %v; want the browser opened", ok, err)
+	}
+	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
+		t.Fatalf("the retired sign-in is still stored (%v)", err)
+	}
+}
+
+func TestReuseRefusesASessionReplacedMeanwhile(t *testing.T) {
+	f := newFakeAuth(t)
+	authSandbox(t, f)
+	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
+		t.Fatal(err)
+	}
+	inner := f.srv.Config.Handler
+	f.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/whoami" {
+			other := storedSessionOf(f, "u-2")
+			if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, other); err != nil {
+				t.Error(err)
+			}
+		}
+		inner.ServeHTTP(w, r)
+	})
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); ok || err == nil || !strings.Contains(err.Error(), "signed in again") {
+		t.Fatalf("reuse = %v, %v; want it refused", ok, err)
 	}
 }

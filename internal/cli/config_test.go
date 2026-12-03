@@ -8,7 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// TestConfigView_NeverCarriesTheAPIKey proves `config show -o json` never prints TERMA_API_KEY.
 func TestConfigView_NeverCarriesTheAPIKey(t *testing.T) {
 	view := configView{
 		Profile: "default",
@@ -27,8 +26,6 @@ func TestConfigView_NeverCarriesTheAPIKey(t *testing.T) {
 	}
 }
 
-// Profiles live in a map; enough of them that an unsorted range would have to be lucky
-// to come out in order.
 func TestConfigProfilesAreListedByName(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	names := []string{"staging", "alpha", "work", "default", "beta", "personal", "zeta", "client"}
@@ -55,7 +52,6 @@ func TestConfigProfilesAreListedByName(t *testing.T) {
 	}
 }
 
-// TestConfig_APIKeyIsNotSerializable proves config.Config itself never serializes the key.
 func TestConfig_APIKeyIsNotSerializable(t *testing.T) {
 	encoded, err := json.Marshal(&config.Config{
 		ProfileName: "default",

@@ -6,19 +6,12 @@ import (
 	"strings"
 )
 
-// The digest as a Slack incoming webhook's payload (report/slack.json).
-
-// A Slack message holds at most 50 blocks, and a section's text at most 3000 characters.
-// sectionLimit keeps each section under that, and slackBudget the sections' text in all, so
-// the payload of a night that changed everything stays a message Slack takes.
 const (
 	sectionLimit = 2900
 	maxBlocks    = 50
 	slackBudget  = 30000
 )
 
-// clip cuts s, escaped for Slack, to at most limit bytes at the end of a line, so neither a
-// character, a code span nor an escape is split, and says so.
 func clip(s string, limit int) string {
 	if len(s) <= limit {
 		return s
@@ -29,8 +22,6 @@ func clip(s string, limit int) string {
 		for cut > 0 && s[cut]&0xC0 == 0x80 {
 			cut--
 		}
-		// Every "&" in escaped text begins an escape and every "<" a link: one not closed
-		// before the cut is cut off.
 		if amp := strings.LastIndexByte(s[:cut], '&'); amp >= 0 && !strings.Contains(s[amp:cut], ";") {
 			cut = amp
 		}
@@ -41,16 +32,10 @@ func clip(s string, limit int) string {
 	return s[:cut] + "\n…"
 }
 
-// slackEscape escapes what Slack's mrkdwn reads as markup in text that came from a harness:
-// a key or surface with "<" in it would otherwise be a link.
 func slackEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 
-// Slack colours no text, so what came and what went sit in attachments whose bar is green
-// and red. Slack shows a message's attachments after its blocks, so the digest is a summary
-// in blocks, then below a divider each harness's changes in attachments; the bar of one that
-// is neither is Slack's own.
 const (
 	addedColour   = "#2EB67D"
 	removedColour = "#E01E5A"
@@ -62,24 +47,17 @@ type block = map[string]any
 
 func mrkdwn(s string) block { return block{"type": "mrkdwn", "text": s} }
 
-// slackText is s escaped for Slack, its links written as Slack writes them.
 func slackText(s string) string { return renderLinks(slackEscape(s), true) }
 
-// slackSection is s as a section block, cut to what one section holds.
 func slackSection(s string) block {
 	return block{"type": "section", "text": mrkdwn(clip(slackText(s), sectionLimit))}
 }
 
-// attachment is one bar of a harness's changes: its colour, "" for Slack's own, and its texts,
-// a section each, so lists that share a bar never share a section's limit.
 type attachment struct {
 	colour string
 	texts  []string
 }
 
-// slack is the digest as a Slack incoming webhook's payload: as blocks a summary (slackSummary),
-// then, under a divider, each harness's changes as attachments (slackChanges), as many whole
-// harnesses as one message holds.
 func (d Drift) slack() map[string]any {
 	summary := d.summary()
 	blocks := d.slackSummary()
@@ -123,16 +101,11 @@ func (d Drift) slack() map[string]any {
 	return payload
 }
 
-// slackSummary is the digest's summary as blocks: a header, the alarms, each harness's
-// verdict, then what is to note: new fields, what is still withheld, compatibility, and a
-// link to the run.
 func (d Drift) slackSummary() []block {
 	blocks := []block{{"type": "header", "text": block{"type": "plain_text", "text": "Harness drift — " + d.GeneratedAt.Format("2006-01-02")}}}
 	for _, a := range d.alarms() {
 		blocks = append(blocks, slackSection(":warning: *"+a+"*"))
 	}
-	// The verdicts, as many sections as they need: red first, so none is cut, and a long night
-	// is split rather than clipped.
 	title := "*Does each harness send all the telemetry terma expects?*"
 	if len(d.Status) == 0 {
 		blocks = append(blocks, slackSection(title+"\n_No harness was tested tonight._"))
@@ -176,11 +149,6 @@ func (d Drift) slackSummary() []block {
 	return blocks
 }
 
-// slackChanges are h's changes as attachments: its headline, with what neither came nor went
-// (the newly withheld), on Slack's own bar, for a colour says only what came and what went,
-// never how the build did; then what came on a green bar and what went on a red. One source
-// link a finding, or none where the links would push a bar past what a section holds and cut
-// its findings (drift.md has them all).
 func (h HarnessDrift) slackChanges() []attachment {
 	said := func(level detail) []attachment {
 		out := []attachment{{"", []string{"*" + h.headline() + "*"}}}
@@ -193,7 +161,6 @@ func (h HarnessDrift) slackChanges() []attachment {
 				bullet = ""
 			}
 			list := "_" + sec.title + "_\n" + bullet + strings.Join(sec.lines, "\n"+bullet)
-			// An unsigned list has no colour (colours has no ""), so it joins the headline's bar.
 			i := slices.IndexFunc(out, func(a attachment) bool { return a.colour == colours[sec.sign] })
 			if i < 0 {
 				out = append(out, attachment{colours[sec.sign], []string{list}})
@@ -212,10 +179,6 @@ func (h HarnessDrift) slackChanges() []attachment {
 	return out
 }
 
-// fitHarnesses are the first of harnesses, whole, that fit one message after blocks: at most
-// maxBlocks blocks, an attachment's sections each counted, one kept for the line saying what
-// was left out, and their text within the budget. A harness is kept or left out whole, never its headline without
-// what went.
 func fitHarnesses(blocks []block, harnesses [][]attachment) [][]attachment {
 	n, size := len(blocks), 0
 	for _, b := range blocks {

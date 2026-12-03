@@ -11,9 +11,11 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// A policy from another organization or environment, or none validated yet, grants nothing.
+var mintedKey = "ter_srv_" + "minted0123456789abcdefghijklmnopqrstuv"
+
 func TestResolverGrantsOnlyAValidatedPolicyOfThisLogin(t *testing.T) {
 	const org, auth = "org_a", "https://auth.example"
 	fetched := time.Now()
@@ -47,10 +49,10 @@ func TestResolverGrantsOnlyAValidatedPolicyOfThisLogin(t *testing.T) {
 			if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {
 				t.Fatal(err)
 			}
-			resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "" }, Endpoint: func(string) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
+			resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "" }, Endpoint: func(string, bool) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
 			pol, err := resolve(claim.Claim{ProjectID: "p1"})
 			if tc.ok {
-				if err != nil || !pol.IncludePrompts || pol.Key != mintedKey {
+				if err != nil || !pol.IncludePrompts || pol.Key != "" {
 					t.Fatalf("a validated policy was not applied: %+v, %v", pol, err)
 				}
 				return
@@ -62,8 +64,6 @@ func TestResolverGrantsOnlyAValidatedPolicyOfThisLogin(t *testing.T) {
 	}
 }
 
-// A profile removed while the relay runs grants nothing: the policy it started with is
-// not evidence of the one in force.
 func TestResolverGrantsNothingOnceTheProfileIsGone(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -72,49 +72,49 @@ func TestResolverGrantsNothingOnceTheProfileIsGone(t *testing.T) {
 	if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {
 		t.Fatal(err)
 	}
-	resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "" }, Endpoint: func(string) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
-	if pol, err := resolve(claim.Claim{ProjectID: "p1"}); err == nil {
+	resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "" }, Endpoint: func(string, bool) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
+	if pol, err := resolve(claim.Claim{ProjectID: "p1", Account: sendas.NoPersonLane}); err == nil {
 		t.Fatalf("granted %+v with no profile on file", pol)
 	}
 }
 
-// A key the keychain will not give up now holds its parts back without minting another.
-func TestResolverMintsNothingWhileTheKeychainIsLocked(t *testing.T) {
+func TestResolverTellsALockedKeychainFromAMissingKey(t *testing.T) {
 	configDir := t.TempDir()
-	cfg := &config.Config{Dir: configDir, ProfileName: "default"}
+	cfg := &config.Config{Dir: configDir, ProfileName: "default", ServerKeySignIn: true}
+	if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.ServerKeySignIn, p.Team = true, "p1" }); err != nil {
+		t.Fatal(err)
+	}
 	if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {
 		t.Fatal(err)
 	}
 	secret.FailForTest(t, configDir)
-	minted := false
-	resolve := Resolver(cfg, ResolverDeps{Mint: func(string) { minted = true }, AgentName: func(string) string { return "" }, Endpoint: func(string) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
-	_, err := resolve(claim.Claim{ProjectID: "p1"})
-	if !secret.IsUnavailable(err) || errors.Is(err, relay.ErrNoKey) || minted {
-		t.Fatalf("resolve = %v, minted %v; want the keychain unavailable and no mint", err, minted)
+	resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "" }, Endpoint: func(string, bool) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
+	_, err := resolve(claim.Claim{ProjectID: "p1", Account: sendas.NoPersonLane})
+	if !secret.IsUnavailable(err) || errors.Is(err, relay.ErrNoKey) {
+		t.Fatalf("resolve = %v; want the keychain unavailable, which is no missing key", err)
 	}
 }
 
-// A locked keychain is not asked again at every resolve: on Linux each ask can raise an
-// unlock prompt. Unlocked meanwhile, it is still answered from the last refusal.
 func TestResolverWaitsBeforeAskingALockedKeychainAgain(t *testing.T) {
 	configDir := t.TempDir()
-	cfg := &config.Config{Dir: configDir, ProfileName: "default"}
+	cfg := &config.Config{Dir: configDir, ProfileName: "default", ServerKeySignIn: true}
+	if err := config.UpdateProfile(configDir, cfg.ProfileName, func(p *config.Profile) { p.ServerKeySignIn, p.Team = true, "p1" }); err != nil {
+		t.Fatal(err)
+	}
 	if err := keystore.Set(configDir, "p1", mintedKey, keystore.HostsOf(cfg)); err != nil {
 		t.Fatal(err)
 	}
 	unlock := secret.FailForTest(t, configDir)
-	resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "" }, Endpoint: func(string) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
-	if _, err := resolve(claim.Claim{ProjectID: "p1"}); !secret.IsUnavailable(err) {
+	resolve := Resolver(cfg, ResolverDeps{AgentName: func(string) string { return "" }, Endpoint: func(string, bool) string { return "https://otel.example" }, RelayTargets: func(s []string) []string { return s }})
+	if _, err := resolve(claim.Claim{ProjectID: "p1", Account: sendas.NoPersonLane}); !secret.IsUnavailable(err) {
 		t.Fatalf("first resolve = %v", err)
 	}
 	unlock()
-	if _, err := resolve(claim.Claim{ProjectID: "p1"}); !secret.IsUnavailable(err) {
+	if _, err := resolve(claim.Claim{ProjectID: "p1", Account: sendas.NoPersonLane}); !secret.IsUnavailable(err) {
 		t.Fatalf("a resolve inside %s asked the keychain again: %v", keychainRetry, err)
 	}
 }
 
-// Every claim's policy names the user its parts go to, whichever agent claimed it, asked for the
-// ingest the policy sends them to.
 func TestResolverNamesTheUserForEveryClaim(t *testing.T) {
 	configDir := t.TempDir()
 	t.Setenv("TERMA_POLICY_STUB", "")
@@ -130,7 +130,7 @@ func TestResolverNamesTheUserForEveryClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 	var asked []string
-	resolve := Resolver(cfg, ResolverDeps{AgentName: func(tool string) string { return tool }, Endpoint: func(string) string { return "https://otel.example" },
+	resolve := Resolver(cfg, ResolverDeps{AgentName: func(tool string) string { return tool }, Endpoint: func(string, bool) string { return "https://otel.example" },
 		RelayTargets: func(s []string) []string { return s },
 		User: func(projectID, endpoint string) string {
 			asked = append(asked, projectID+"@"+endpoint)

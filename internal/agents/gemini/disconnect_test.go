@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// Undoing the relay takes out only terma's telemetry settings, and none the developer pointed elsewhere since.
 func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
 	settings, err := settingsPath()
@@ -47,7 +46,6 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 		t.Fatal("terma's extension is still there")
 	}
 
-	// Pointed elsewhere by the developer since: not terma's to remove.
 	if _, _, err := connectRelay("http://127.0.0.1:43180/tok", []string{"terma", "hook"}); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +63,6 @@ func TestDisconnectRelayKeepsTheDevelopersSettings(t *testing.T) {
 	}
 }
 
-// Settings terma never pointed at the relay are not terma's to parse, so ones that are not JSON stay as they are.
 func TestDisconnectRelayLeavesSettingsWithoutTheToken(t *testing.T) {
 	t.Setenv("GEMINI_CLI_HOME", t.TempDir())
 	settings, err := settingsPath()

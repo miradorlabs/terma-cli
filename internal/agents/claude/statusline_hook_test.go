@@ -16,14 +16,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// quotaPayload's empty cwd leaves the hook in statusEnv's repository.
 const quotaPayload = `{"session_id":"sess-q","prompt_id":"p1","version":"2.1.272","cwd":"","model":{"id":"claude-haiku-4-5","display_name":"Haiku 4.5"},"fast_mode":false,"cost":{"total_cost_usd":0.0123},"context_window":{"used_percentage":12.5},"rate_limits":{"five_hour":{"used_percentage":3,"resets_at":1789483200},"seven_day":{"used_percentage":38,"resets_at":1789585200}}}`
 
 func statusEnv(t *testing.T, stdin string) (hookrun.Env, *bytes.Buffer, *spool.Spool) {
 	stateDir := t.TempDir()
 	t.Helper()
 	cwd := newRepo(t)
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	var out bytes.Buffer
 	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: hookruntest.Admitting(cwd), Team: hookruntest.Team, Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: os.Stderr, Spool: sp, Version: "test"}, &out, sp
 }
@@ -139,7 +138,7 @@ func TestStatusLineWithoutWindowsCapturesNothingButStillRenders(t *testing.T) {
 }
 
 func TestStatusLineIndicatorPrefixesTheFirstLineOnly(t *testing.T) {
-	t.Setenv("NO_COLOR", "1") // the mark without colour: "t "
+	t.Setenv("NO_COLOR", "1")
 	in := "\x1b[32mone\x1b[0m\ntwo"
 	env, out, _ := statusEnv(t, in)
 	statusLine(context.Background(), env, statusLineOptions{Renderer: "cat", Indicator: true})
@@ -180,8 +179,6 @@ func TestStatusLineWithoutRendererIsSilentButCaptures(t *testing.T) {
 	}
 }
 
-// A status line in an admitted repository, from a subdirectory too, stamps the developer's
-// team; one in a repository the list does not name, or outside git, records nothing.
 func TestStatusLineStampsProjectFromRepository(t *testing.T) {
 	root := newRepo(t)
 	cwd := filepath.Join(root, "nested")
@@ -214,8 +211,6 @@ func mustJSON(v any) []byte {
 	return b
 }
 
-// A rollover changes what is sent, so it is captured; a new prompt or a running cost is
-// not sent, so it captures nothing new.
 func TestStatusLineCapturesResetChangesOnly(t *testing.T) {
 	for _, change := range []struct {
 		name, from, to string
@@ -250,7 +245,6 @@ func TestStatusLineDeliveryCallbackOnlyAfterCapture(t *testing.T) {
 			t.Fatal("delivery started before append")
 		}
 	}}
-	// Disabled capture must not update the dedup state either.
 	disabled := env
 	disabled.Spool = nil
 	statusLine(context.Background(), disabled, opts)
@@ -275,7 +269,6 @@ func TestClaudeQuotaSequenceAndUnavailableTransition(t *testing.T) {
 	if captureQuota(env, &p) {
 		t.Fatal("duplicate redraw captured")
 	}
-	// Two changes within one prompt are both kept, even with identical observation times.
 	w := p.RateLimits["five_hour"]
 	pct := 100.0
 	w.UsedPercentage = &pct
@@ -336,7 +329,6 @@ func TestClaudeQuotaCarriesAccountID(t *testing.T) {
 	}
 }
 
-// The quota record names the organization: a Team seat is funded by it, not the account.
 func TestClaudeQuotaCarriesOrganizationID(t *testing.T) {
 	env, _, sp := statusEnv(t, quotaPayload)
 	claudeConfigDir(t, "unused")
@@ -354,7 +346,6 @@ func TestClaudeQuotaCarriesOrganizationID(t *testing.T) {
 	}
 }
 
-// Under an override credential neither the OAuth account nor its organization is stamped.
 func TestClaudeQuotaOmitsAccountIDUnderOverrideCredential(t *testing.T) {
 	for _, override := range []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"} {
 		t.Run(override, func(t *testing.T) {
@@ -382,8 +373,6 @@ func TestClaudeQuotaOmitsAccountIDUnderOverrideCredential(t *testing.T) {
 	}
 }
 
-// Another session's /login leaves this session's account alone; its own /login switches it
-// with an otherwise identical payload, as a fresh observation.
 func TestClaudeQuotaAccountSwitchEmitsNewObservation(t *testing.T) {
 	env, _, sp := statusEnv(t, quotaPayload)
 	claudeConfigDir(t, "account-1")
@@ -414,7 +403,6 @@ func TestClaudeQuotaAccountSwitchEmitsNewObservation(t *testing.T) {
 	}
 }
 
-// An organization switch keeps the account id and still emits a fresh observation.
 func TestClaudeQuotaOrganizationSwitchEmitsNewObservation(t *testing.T) {
 	env, _, sp := statusEnv(t, quotaPayload)
 	claudeConfigDir(t, "unused")

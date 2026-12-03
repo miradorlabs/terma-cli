@@ -5,22 +5,18 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
-// maxLines is where a source file has usually grown a second job.
 const maxLines = 450
 
-// longFiles hold one job that reads best whole.
 var longFiles = map[string]string{
-	"internal/session/session.go":   "the store: every writer under one lock, read together",
-	"internal/agents/codex/toml.go": "the [otel] splice, verified before it is written, reviewed as one",
-	"internal/semconv/semconv.go":   "rendered whole from the Weaver registry, never edited by hand",
+	"internal/session/session.go": "the store: every writer under one lock, read together",
+	"internal/semconv/semconv.go": "rendered whole from the Weaver registry, never edited by hand",
 }
 
-// No source file outgrows its job: split one past maxLines by responsibility, or say here
-// why it is one.
 func TestNoSourceFileOutgrowsItsJob(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
@@ -48,5 +44,31 @@ func TestNoSourceFileOutgrowsItsJob(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+var templates = []string{"html/template", "text/template"}
+
+func TestNoTemplateEngine(t *testing.T) {
+	t.Parallel()
+	binary := false
+	for _, p := range listPackages(t) {
+		if !within(p.ImportPath, "cmd") && !within(p.ImportPath, "internal") {
+			continue
+		}
+		for _, imp := range p.Imports {
+			if slices.Contains(templates, imp) {
+				t.Errorf("%s imports %s: it keeps every method in the binary; fill the page with strings.Replacer", p.ImportPath, imp)
+			}
+		}
+		if p.ImportPath == module+"/cmd/terma" {
+			binary = true
+			if slices.Contains(p.Deps, "html/template") {
+				t.Errorf("terma links html/template: it keeps every method in the binary; find what brings it with go mod why html/template")
+			}
+		}
+	}
+	if !binary {
+		t.Fatal("cmd/terma was not listed: point this test at the binary's package")
 	}
 }

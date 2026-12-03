@@ -15,25 +15,17 @@ import (
 	"github.com/hinshun/vt10x"
 )
 
-// Terminal drives an interactive harness the way a person does: a real
-// pseudo-terminal, keystrokes in, screen output out. Interactive is the mode
-// that matters: the status line only runs there, and so do the trust and
-// permission dialogs a real session meets.
 type Terminal struct {
-	cmd  *exec.Cmd
-	f    *os.File
-	mu   sync.Mutex
-	raw  strings.Builder
-	done chan error
-	// consumed is the raw offset up to which output has been dealt with. A
-	// dialog answered once must not keep matching, and a prompt just typed must
-	// not pass for the reply, so Expect looks only past this point.
+	cmd            *exec.Cmd
+	f              *os.File
+	mu             sync.Mutex
+	raw            strings.Builder
+	done           chan error
 	consumed       int
 	screen         vt10x.Terminal
 	consumedScreen string
 }
 
-// Start spawns command in dir with env on a pty of the given size.
 func Start(dir string, env []string, rows, cols uint16, name string, args ...string) (*Terminal, error) {
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
@@ -63,15 +55,10 @@ func Start(dir string, env []string, rows, cols uint16, name string, args ...str
 }
 
 var (
-	// cursorRightRE is the one movement worth keeping: a TUI positions words with
-	// it instead of spaces, so dropping it would glue words together.
 	cursorRightRE = regexp.MustCompile(`\x1b\[(\d*)C`)
 	ansiRE        = regexp.MustCompile(`\x1b\[[0-9;?<>=]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Za-z0-9]|\x1b[=>78]|\r`)
 )
 
-// Text is everything the program has drawn so far, with escape sequences
-// removed and cursor-right movements turned into spaces. Redraws repeat
-// content; contracts look for markers, not layout.
 func (t *Terminal) Text() string {
 	t.mu.Lock()
 	raw := t.raw.String()
@@ -86,7 +73,6 @@ func (t *Terminal) Text() string {
 	return Strip(raw)
 }
 
-// Strip removes terminal escapes from s the way Text does.
 func Strip(s string) string {
 	s = cursorRightRE.ReplaceAllStringFunc(s, func(m string) string {
 		n := 1
@@ -101,7 +87,6 @@ func Strip(s string) string {
 	return ansiRE.ReplaceAllString(s, "")
 }
 
-// TextSince is the stripped output that arrived after the last Consume.
 func (t *Terminal) TextSince() string {
 	t.mu.Lock()
 	raw := t.raw.String()[t.consumed:]
@@ -109,7 +94,6 @@ func (t *Terminal) TextSince() string {
 	return Strip(raw)
 }
 
-// Consume marks everything drawn so far as dealt with.
 func (t *Terminal) Consume() {
 	t.mu.Lock()
 	t.consumed = t.raw.Len()
@@ -119,14 +103,25 @@ func (t *Terminal) Consume() {
 	t.mu.Unlock()
 }
 
-// Raw is the unstripped output, for contracts about colour.
+func (t *Terminal) Screen() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.screen == nil {
+		return ""
+	}
+	lines := strings.Split(t.screen.String(), "\n")
+	for i := range lines {
+		lines[i] = strings.TrimRight(lines[i], " ")
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (t *Terminal) Raw() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.raw.String()
 }
 
-// Expect waits until output since the last Consume matches re.
 func (t *Terminal) Expect(re *regexp.Regexp, timeout time.Duration) (string, error) {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -149,9 +144,6 @@ func (t *Terminal) Expect(re *regexp.Regexp, timeout time.Duration) (string, err
 	}
 }
 
-// Incremental redraws reuse letters already on screen: stripping CSI commands
-// alone can turn TERMA_OK into ERMA_OK. Count screen matches against Consume's
-// snapshot so a previous turn's identical response cannot satisfy this turn.
 func (t *Terminal) matchSince(re *regexp.Regexp) string {
 	if m := re.FindString(t.TextSince()); m != "" {
 		return m
@@ -169,8 +161,6 @@ func (t *Terminal) matchSince(re *regexp.Regexp) string {
 	return ""
 }
 
-// ExpectAny waits for the first of several patterns in output since the last
-// Consume and says which one, earlier patterns taking precedence.
 func (t *Terminal) ExpectAny(timeout time.Duration, res ...*regexp.Regexp) (int, error) {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -192,13 +182,11 @@ func (t *Terminal) ExpectAny(timeout time.Duration, res ...*regexp.Regexp) (int,
 	}
 }
 
-// Send types text. A trailing "\r" is Enter.
 func (t *Terminal) Send(s string) error {
 	_, err := io.WriteString(t.f, s)
 	return err
 }
 
-// Type sends text slowly enough for a TUI to take it as keystrokes, then Enter.
 func (t *Terminal) Type(s string) error {
 	for _, r := range s {
 		if err := t.Send(string(r)); err != nil {
@@ -210,7 +198,6 @@ func (t *Terminal) Type(s string) error {
 	return t.Send("\r")
 }
 
-// Close asks the program to exit and waits, killing it after the grace period.
 func (t *Terminal) Close(exitCommand string, grace time.Duration) error {
 	if exitCommand != "" {
 		_ = t.Type(exitCommand)

@@ -48,6 +48,7 @@ attribute_groups:
           conditionally_required: When terma names the signed-in user for the team the part goes to.
       - ref: terma.repository.root
       - ref: terma.working_directory
+      - ref: terma.home_directory
       - ref: terma.repository.worktree.linked
       - ref: terma.repository.worktree.name
       - ref: vcs.repository.url.full
@@ -62,6 +63,32 @@ attribute_groups:
           still name it.
       - ref: vcs.ref.head.type
         note: branch, omitted on a detached HEAD.
+  - id: terma.history.stamp
+    visibility: public
+    stability: development
+    brief: What `terma history upload` adds to the resource and records of historical sessions it uploads.
+    attributes:
+      - ref: terma.session.historical
+        requirement_level: required
+        note: Always true on uploaded historical records and resources; stripped by the live relay.
+      - ref: mirador.project.id
+        requirement_level: required
+      - ref: terma.version
+        requirement_level: required
+      - ref: terma.user.id
+        requirement_level:
+          conditionally_required: When terma names the signed-in user for the team the session goes to.
+      - ref: terma.repository.root
+      - ref: terma.working_directory
+      - ref: terma.repository.worktree.linked
+      - ref: terma.repository.worktree.name
+      - ref: vcs.repository.url.full
+        note: The segment's origin, without credentials; omitted where origin is a local path.
+      - ref: vcs.repository.name
+      - ref: vcs.owner.name
+      - ref: vcs.provider.name
+      - ref: vcs.ref.head.name
+      - ref: vcs.ref.head.type
   - id: terma.relay.withheld
     visibility: public
     stability: development
@@ -87,6 +114,9 @@ attribute_groups:
       - ref: terma.install.method
         requirement_level:
           conditionally_required: Unless the relay cannot find its own binary.
+      - ref: terma.installation.id
+        requirement_level:
+          conditionally_required: Once this installation has made its id, at its first sign-in.
 
 events:
   - name: terma.session.start
@@ -100,9 +130,12 @@ events:
         requirement_level: required
       - ref: gen_ai.request.model
       - ref: terma.session.parent.id
+      - ref: gen_ai.agent.name
+        note: The subagent's kind, on the start of a session an agent opened for a subagent.
       - ref: terma.agent.nickname
       - ref: terma.agent.path
       - ref: terma.capture.surface
+      - ref: terma.main_agent.version
 
   - name: terma.session.end
     stability: development
@@ -308,6 +341,7 @@ events:
       - ref: terma.credits.present
       - ref: terma.credits.unlimited
       - ref: terma.credits.balance
+      - ref: terma.rate_limit.buckets
       - ref: terma.serving.backend
         note: Codex only, from the session's model provider.
 
@@ -332,6 +366,8 @@ events:
       - ref: terma.account.organization.rate_limit_tier
       - ref: terma.account.billing_type
       - ref: terma.account.extra_usage.enabled
+      - ref: terma.account.plan_type
+      - ref: terma.account.seat.id
       - ref: user.email
         note: Only when the cached login is the session's credential; withheld whenever the team's policy withholds prompts or tool content.
 
@@ -587,9 +623,64 @@ events:
         requirement_level: required
       - ref: terma.message.phase
       - ref: terma.turn.id
+      - ref: terma.step.index
       - ref: gen_ai.request.model
       - ref: terma.agent.id
       - ref: gen_ai.agent.name
+
+  - name: terma.user.message
+    stability: development
+    requirement_level: recommended
+    brief: One prompt to an agent whose export may lose its prompts, from the agent's prompt hook.
+    note: >
+      Sent for every prompt, with its text only while the team's policy collects prompts and
+      the developer chose the agent; a withheld prompt still counts as one. One from a prompt
+      hook names no turn: nothing joins the hook's prompt id to the turn the agent's export
+      names. An agent whose transcript names the turn (Antigravity) sends the prompt from the
+      transcript, with terma.turn.id, terma.step.index and terma.evidence.source. A subagent's
+      prompt names the subagent's kind in gen_ai.agent.name: the parent agent wrote it, not
+      the person.
+    attributes:
+      - ref: session.id
+        requirement_level: required
+      - ref: gen_ai.main_agent.name
+        requirement_level: required
+      - ref: terma.message.id
+        requirement_level: required
+      - ref: terma.message.text
+      - ref: terma.message.truncated
+      - ref: gen_ai.agent.name
+      - ref: terma.turn.id
+      - ref: terma.step.index
+      - ref: terma.evidence.source
+
+  - name: terma.tool.result
+    stability: development
+    requirement_level: recommended
+    brief: One tool call's result, read apart from the call; it joins the call's own record by its call id.
+    note: >
+      Sent by an agent that learns a call's result from another source than the call, later
+      (Antigravity's transcript). It names no tool: the result's source does not. Tool content
+      through and through: delivery sends it whole while the team's policy collects tool
+      content and the developer chose the agent, and drops it otherwise.
+    attributes:
+      - ref: session.id
+        requirement_level: required
+      - ref: gen_ai.main_agent.name
+        requirement_level: required
+      - ref: terma.evidence.source
+        requirement_level: required
+      - ref: gen_ai.tool.call.id
+        requirement_level: required
+      - ref: gen_ai.tool.call.result
+        requirement_level: required
+        note: >
+          The result's text, cut at terma's bound with the characters dropped named at its
+          end. Tool content, withheld unless the team's policy collects it.
+        annotations:
+          content: tool
+      - ref: terma.step.index
+      - ref: terma.turn.id
 
   - name: terma.session.title
     stability: development
@@ -627,6 +718,39 @@ events:
       - ref: terma.response.service_tier
       - ref: terma.response.inference_geo
       - ref: terma.serving.backend
+
+  - name: terma.model_call
+    stability: development
+    requirement_level: recommended
+    brief: One model call of an agent without an export, as its transcript recorded it, keyed on its call id.
+    note: >
+      Its counts are the call's own, never a snapshot, and gen_ai.usage.input_tokens
+      includes the cache reads gen_ai.usage.cache_read.input_tokens names, as OpenTelemetry
+      counts them. An agent that does not count thinking apart from output sends no
+      gen_ai.usage.reasoning.output_tokens, and terma.usage.status partial, rather than a
+      zero.
+    attributes:
+      - ref: session.id
+        requirement_level: required
+      - ref: gen_ai.main_agent.name
+        requirement_level: required
+      - ref: terma.evidence.source
+        requirement_level: required
+      - ref: terma.model_call.id
+        requirement_level: required
+      - ref: terma.usage.status
+        requirement_level: required
+      - ref: terma.step.index
+      - ref: terma.turn.id
+      - ref: gen_ai.request.model
+        note: The model the agent recorded for the call, its effort suffix included.
+      - ref: gen_ai.usage.input_tokens
+        note: Every input token, the cache reads included.
+      - ref: gen_ai.usage.cache_read.input_tokens
+      - ref: gen_ai.usage.output_tokens
+        note: Thinking included, where the agent does not count it apart.
+      - ref: terma.operation.status
+        note: completed or error.
 
   - name: terma.relay.heartbeat
     stability: development

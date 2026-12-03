@@ -2,12 +2,12 @@ package cli
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
-	"slices"
 	"strings"
+	"time"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	"google.golang.org/protobuf/proto"
@@ -20,9 +20,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// relayDeps are what the relay reaches through the command line.
 func (app *App) relayDeps() daemon.Deps {
 	pols := app.policies()
 	return daemon.Deps{
@@ -33,70 +33,51 @@ func (app *App) relayDeps() daemon.Deps {
 		RelayTargets:  app.agents.RelayTargets,
 		Endpoint:      app.delivery().Endpoint,
 		User:          app.relayUser,
-		CreateKey:     app.createProjectKey,
-		SendHeartbeat: app.relayHeartbeatSend,
 		HookPolicy:    app.hookPolicy,
 		LoadConfig:    app.loadConfig,
 		RefreshPolicy: pols.Refresh,
+		RefreshTeam:   pols.RefreshTeam,
+		TeamUser:      app.selectedTeamUser,
+		ActiveProfile: app.activeProfileName,
+		LoadProfile:   app.loadProfileConfig,
+		Bind:          app.bindRelay,
 	}
 }
 
-// policies fetch collection policies as this build.
 func (app *App) policies() policy.Source {
 	return policy.Source{Version: app.version}
 }
 
-// globalMode is this machine as setup writes it.
 func (app *App) globalMode() globalmode.Machine {
 	return globalmode.Machine{ConfigDir: app.dir, Agents: app.agents, Terma: app.hookExecutable, ManagedRoot: app.managedRoot}
 }
 
-func (app *App) createProjectKey(ctx context.Context, cfg *config.Config, projectID string) (string, error) {
-	scoped := *cfg
-	scoped.ProjectID = projectID
-	client, err := app.newClient(&scoped)
-	if err != nil {
-		return "", err
+func (app *App) relayHeartbeat(src *signInSource) func(context.Context, *logspb.LogsData) error {
+	return func(ctx context.Context, beat *logspb.LogsData) error {
+		return app.relayHeartbeatSend(ctx, src, beat)
 	}
-	key, _, err := client.CreateServerKey(ctx, projectID, "terma-relay@"+hostname(),
-		"Created by the terma relay, for a repository connected in Terma")
-	return key, err
 }
 
-// relayHeartbeatSend delivers a heartbeat to a project's ingest with that project's key: the
-// selected team's, minted if missing, else any project's held here; with none, nothing is sent.
-// It sends once, so the user teamUser names never rides on to another key.
-func (app *App) relayHeartbeatSend(ctx context.Context, beat *logspb.LogsData) error {
-	cfg, err := config.Load(app.dir, app.stateDir, config.Overrides{})
-	if err != nil {
-		return err
+func (app *App) relayHeartbeatSend(ctx context.Context, src *signInSource, beat *logspb.LogsData) error {
+	overrides := app.configOverrides()
+	if src != nil && src.cfg != nil && src.cfg.ProfileName != "" {
+		overrides.Profile = src.cfg.ProfileName
 	}
-	selected := cmp.Or(cfg.Policy.TeamID, cfg.Policy.DefaultProjectID, cfg.ProjectID)
-	if key, err := keystore.Get(app.dir, selected); selected != "" && key == "" && err == nil && cfg.APIKey == "" {
-		if key, err := app.createProjectKey(ctx, cfg, selected); err == nil && key != "" {
-			_ = keystore.Set(app.dir, selected, key, keystore.HostsOf(cfg))
+	var cfg *config.Config
+	var loadErr error
+	lane, _ := readLaneAsOne(app.dir, func() string {
+		cfg, loadErr = config.Load(app.dir, app.stateDir, overrides)
+		if loadErr != nil {
+			return sendas.AccountUnreadable
 		}
+		return app.profileLane(cfg)
+	})
+	if loadErr != nil {
+		return loadErr
 	}
-	others := keystore.CollectionProjects(app.dir)
-	slices.Sort(others)
-	for _, projectID := range append([]string{selected}, others...) {
-		key, err := keystore.Get(app.dir, projectID)
-		if err != nil {
-			return err // every key sits in the one keychain: asking for the next would wait as long
-		}
-		if projectID != "" && key != "" {
-			endpoint := app.delivery().Endpoint(cfg, projectID)
-			relay.NameHeartbeatUser(beat, app.teamUser(cfg, projectID, endpoint))
-			return sendHeartbeat(ctx, endpoint, key, beat)
-		}
-	}
-	return relay.ErrNoKey
+	return app.teamHeartbeatSend(ctx, src, cfg, lane, beat)
 }
 
-// relayUser is who the relay's parts sent to projectID at endpoint name: teamUser, under the
-// relay's own profile (relay) as its configuration is now, since the developer can sign in,
-// out or switch while the relay runs. It is asked as the relay accepts a part, as delivery
-// asks as it flushes a hook event: who is signed in when terma hands on what it holds.
 func (app *App) relayUser(relay *config.Config, projectID, endpoint string) string {
 	cfg, err := config.Load(app.dir, app.stateDir, config.Overrides{Profile: relay.ProfileName})
 	if err != nil {
@@ -105,12 +86,6 @@ func (app *App) relayUser(relay *config.Config, projectID, endpoint string) stri
 	return app.teamUser(cfg, projectID, endpoint)
 }
 
-// teamUser is who what terma sends with projectID's key to endpoint names (a heartbeat, a
-// relayed part, a hook event), by Mirador user id: the signed-in user, only for the key of the
-// team whose validated policy this login fetched, going to this profile's own ingest and filed,
-// if with hosts at all, with this profile's API host. Any other key held here, TERMA_TEAM_ID's
-// included, or one filed with another deployment's hosts may be another organization's or
-// environment's, so what it sends names no one.
 func (app *App) teamUser(cfg *config.Config, projectID, endpoint string) string {
 	if projectID != cfg.Policy.Team() || !cfg.Policy.Validated() || !sameHost(endpoint, cfg.OTLPURL) {
 		return ""
@@ -121,23 +96,35 @@ func (app *App) teamUser(cfg *config.Config, projectID, endpoint string) string 
 	return signedInUser(cfg)
 }
 
+func (app *App) accountUser(cfg *config.Config, projectID, endpoint, account string) string {
+	user := app.teamUser(cfg, projectID, endpoint)
+	if auth.AccountKey(cfg.AuthURL, user) != account {
+		return ""
+	}
+	return user
+}
+
 func sameHost(a, b string) bool { return strings.TrimRight(a, "/") == strings.TrimRight(b, "/") }
 
-// signedInUser is the Mirador user cfg's profile is signed in as, from credentials.json alone,
-// never the keychain: "" when it is signed out, signed in for another organization or
-// environment, or set up with a server key, which is no one's.
 func signedInUser(cfg *config.Config) string {
 	if cfg.ServerKeySignIn {
 		return ""
 	}
 	cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName)
-	if err != nil || cred.CheckEnvironment(cfg.AuthURL) != nil || cred.OrganizationID != cfg.OrganizationID {
+	if err != nil || cred.CheckEnvironment(cfg.AuthURL) != nil {
 		return ""
 	}
 	return cred.UserID
 }
 
-func sendHeartbeat(ctx context.Context, endpoint, key string, beat *logspb.LogsData) error {
+type heartbeatError struct {
+	status int
+	reason string
+}
+
+func (e *heartbeatError) Error() string { return fmt.Sprintf("the ingest answered HTTP %d", e.status) }
+
+func sendHeartbeat(ctx context.Context, endpoint, bearer, team string, beat *logspb.LogsData) error {
 	body, err := proto.Marshal(beat)
 	if err != nil {
 		return err
@@ -147,14 +134,25 @@ func sendHeartbeat(ctx context.Context, endpoint, key string, beat *logspb.LogsD
 		return err
 	}
 	req.Header.Set("Content-Type", "application/x-protobuf")
-	req.Header.Set("Authorization", "Bearer "+key)
-	resp, err := http.DefaultClient.Do(req)
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	if team != "" {
+		req.Header.Set(relay.ProjectHeader, team)
+	}
+	resp, err := heartbeatClient.Do(req)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("the ingest answered HTTP %d", resp.StatusCode)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		return &heartbeatError{status: resp.StatusCode, reason: sendas.Reason(body)}
 	}
 	return nil
+}
+
+var heartbeatClient = &http.Client{
+	Timeout: 15 * time.Second,
+	CheckRedirect: func(req *http.Request, _ []*http.Request) error {
+		return fmt.Errorf("refusing to follow redirect to %s: the OTLP endpoint does not redirect heartbeats", req.URL.Redacted())
+	},
 }

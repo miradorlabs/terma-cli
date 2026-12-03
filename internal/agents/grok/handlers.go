@@ -1,0 +1,135 @@
+package grok
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/session"
+)
+
+type grokHookInput struct {
+	SessionID string `json:"session_id"`
+	Cwd       string `json:"cwd"`
+	Source    string `json:"source"`
+	Prompt    string `json:"prompt"`
+	PromptID  string `json:"promptId"`
+	ToolName  string `json:"tool_name"`
+	ToolUseID string `json:"tool_use_id"`
+	ToolInput struct {
+		FilePath string `json:"file_path"`
+	} `json:"tool_input"`
+	ToolResponse   json.RawMessage `json:"tool_response"`
+	SubagentID     string          `json:"subagentId"`
+	SubagentType   string          `json:"subagentType"`
+	TranscriptPath string          `json:"transcript_path"`
+}
+
+func (in *grokHookInput) child() bool { return in.SubagentType != "" }
+
+func readInput(r io.Reader) (*grokHookInput, error) {
+	in, err := hookrun.ReadInput[grokHookInput](r)
+	if err != nil {
+		return nil, err
+	}
+	if in.SessionID == "" {
+		return nil, errors.New("hook input has no session_id")
+	}
+	return in, nil
+}
+
+func sessionStart(ctx context.Context, env hookrun.Env) error {
+	in, err := readInput(env.Stdin)
+	if err != nil {
+		env.Logf("%v", err)
+		return nil
+	}
+	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
+	if !ok {
+		return nil
+	}
+	sess := env.NewSession(r, in.SessionID, name, "")
+	if in.child() {
+		env.PruneManifests(r, sess.UpdatedAt)
+		env.EmitStart(r, sess, nil)
+		return nil
+	}
+	env.Announce(r, sess, nil)
+	env.PruneSubagents(subagentDir)
+	return nil
+}
+
+func sessionEnd(ctx context.Context, env hookrun.Env) error {
+	in, err := readInput(env.Stdin)
+	if err != nil {
+		env.Logf("%v", err)
+		return nil
+	}
+	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
+	if !ok {
+		return nil
+	}
+	captureTitle(env, r, in)
+	env.EndSession(r, in.SessionID, name)
+	return nil
+}
+
+func stop(ctx context.Context, env hookrun.Env) error {
+	in, err := readInput(env.Stdin)
+	if err != nil {
+		env.Logf("%v", err)
+		return nil
+	}
+	if !titled(in) {
+		return nil
+	}
+	if r, ok := env.Open(ctx, in.SessionID, in.Cwd); ok {
+		captureTitle(env, r, in)
+	}
+	return nil
+}
+
+func postToolUse(ctx context.Context, env hookrun.Env) error {
+	in, err := readInput(env.Stdin)
+	if err != nil {
+		env.Logf("%v", err)
+		return nil
+	}
+	switch in.ToolName {
+	case toolSpawnSubagent, toolTaskOutput, toolKillTask:
+		subagentTool(ctx, env, in)
+		return nil
+	}
+	if !session.ValidID(in.SessionID) || in.ToolInput.FilePath == "" || !editsApplied(in.ToolResponse) {
+		return nil
+	}
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	r, err := env.Repo(ctx)
+	if err != nil {
+		return nil
+	}
+	attrs := map[string]any{}
+	if in.child() {
+		attrs = hookrun.AgentAttrs(attrs, in.SessionID, in.SubagentType)
+	}
+	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, in.ToolUseID)
+	env.Touch(r, session.Session{ID: in.SessionID, Tool: name}, in.ToolName, []string{in.ToolInput.FilePath}, attrs)
+	return nil
+}
+
+func editsApplied(raw json.RawMessage) bool {
+	var result struct {
+		Type         string          `json:"type"`
+		EditsApplied json.RawMessage `json:"EditsApplied"`
+	}
+	if json.Unmarshal(raw, &result) != nil || result.Type != "SearchReplace" {
+		return false
+	}
+	applied := bytes.TrimSpace(result.EditsApplied)
+	return len(applied) > 0 && applied[0] == '{'
+}

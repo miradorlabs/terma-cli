@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 )
 
-// TestClient_RefusesToFollowRedirects makes a redirect a hard error, since following it
-// would replay tokens to the new location.
 func TestClient_RefusesToFollowRedirects(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -34,8 +32,6 @@ func TestClient_RefusesToFollowRedirects(t *testing.T) {
 	}
 }
 
-// TestClient_ConcurrentExpiredRequestsRefreshOnce proves goroutines sharing an expired token
-// redeem the single-use refresh token exactly once.
 func TestClient_ConcurrentExpiredRequestsRefreshOnce(t *testing.T) {
 	t.Parallel()
 	var refreshes atomic.Int32
@@ -47,7 +43,7 @@ func TestClient_ConcurrentExpiredRequestsRefreshOnce(t *testing.T) {
 				"refresh_token": "mir_clr_rotated",
 				"token_type":    "Bearer",
 				"expires_in":    3600,
-				"organization":  map[string]string{"id": "org-1"},
+				"session_id":    "session-test",
 			})
 			return
 		}
@@ -83,7 +79,6 @@ func TestClient_ConcurrentExpiredRequestsRefreshOnce(t *testing.T) {
 	}
 }
 
-// TestClient_Concurrent401sRefreshOnce collapses simultaneous 401s into one refresh.
 func TestClient_Concurrent401sRefreshOnce(t *testing.T) {
 	t.Parallel()
 	var refreshes atomic.Int32
@@ -95,7 +90,7 @@ func TestClient_Concurrent401sRefreshOnce(t *testing.T) {
 				"refresh_token": "mir_clr_rotated",
 				"token_type":    "Bearer",
 				"expires_in":    3600,
-				"organization":  map[string]string{"id": "org-1"},
+				"session_id":    "session-test",
 			})
 			return
 		}

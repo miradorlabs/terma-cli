@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,24 +17,30 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/delivery"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
+	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/relay/service"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 func (app *App) doctorEnv(ctx context.Context) doctor.Env {
 	exe, _ := os.Executable()
 	env := doctor.Env{ConfigDir: app.dir, StateDir: app.stateDir, Agents: app.agents, Exe: exe, BinDirs: app.binDirs(), Updates: app.updateRows(exe)}
+	if terma, err := app.hookExecutable(); err == nil {
+		env.HookExecutable = terma
+	}
 	env.Config, env.ConfigErr = app.loadConfig()
 	env.Root, env.GitDir, env.RepoErr = workspaceHere(ctx)
 	if env.Config != nil {
 		env.Probes = app.doctorProbes(env.Config)
+		env.Routing = app.routingFacts(env.Config)
 	}
 	return env
 }
 
-// doctorProbes reach the event spool and the platform's APIs for doctor.
 func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 	return doctor.Probes{
 		Spool: func() doctor.SpoolState {
@@ -49,11 +57,9 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 				return doctor.Delivery{}, err
 			}
 			d := doctor.Delivery{Sent: res.Sent, Err: res.Err, Endpoints: res.Endpoints}
-			d.Delivered, d.Undelivered = describeFlush(res)
+			d.Delivered, d.Undelivered = describeFlush(res, app.signInFix(cfg))
 			for _, f := range res.Failures {
-				ingest, refused := errors.AsType[*delivery.IngestError](f.Err)
-				d.Failures = append(d.Failures, doctor.Failure{ProjectID: f.ProjectID, Endpoint: f.Endpoint, Err: f.Err,
-					Refused: refused, KeyRefused: refused && ingest.KeyRefused()})
+				d.Failures = append(d.Failures, doctorFailure(f, cfg.ServerKeySignIn))
 			}
 			return d, nil
 		},
@@ -67,18 +73,42 @@ func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 			if secret.IsUnavailable(err) {
 				return doctor.Credential{Locked: true}, nil
 			}
+			if errors.Is(err, auth.ErrNotLoggedIn) && auth.HasLegacySignIns(app.dir) {
+				return doctor.Credential{SignInAfterUpdate: true}, nil
+			}
 			if err != nil {
 				return doctor.Credential{}, err
 			}
-			return doctor.Credential{Email: cred.UserEmail, OrganizationID: cred.OrganizationID,
-				OtherEnvironment: cred.CheckEnvironment(cfg.AuthURL) != nil, InFile: auth.StoredInFile(app.dir, cfg.ProfileName)}, nil
+			return doctor.Credential{Email: cred.UserEmail, OrganizationID: cfg.OrganizationID,
+				OtherEnvironment: cred.CheckEnvironment(cfg.AuthURL) != nil, InFile: auth.StoredInFile(app.dir, cfg.ProfileName),
+				ViaDesktop: cred.ViaDesktop(), Retired: !cred.RetiredAt.IsZero()}, nil
 		},
-		Keys: app.storedKeys,
+		Keys:      app.deliveryCredential(cfg),
+		SignInFix: app.signInFix(cfg),
 	}
 }
 
-// serverKeyCredential is what a profile set up with a server key signs in with: its team's
-// key in the keystore.
+func (app *App) deliveryCredential(cfg *config.Config) doctor.Keys {
+	if cfg.ServerKeySignIn {
+		return app.storedKeys
+	}
+	return func(string, string) string {
+		ident, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName)
+		if err != nil || ident.CheckEnvironment(cfg.AuthURL) != nil || !ident.RetiredAt.IsZero() ||
+			ident.Account() == "" || ident.Account() != cfg.Account {
+			return ""
+		}
+		return "your sign-in"
+	}
+}
+
+func (app *App) signInFix(cfg *config.Config) string {
+	if !cfg.ServerKeySignIn && auth.Retired(cfg.Dir, cfg.ProfileName) {
+		return doctor.RetiredFix
+	}
+	return "terma setup"
+}
+
 func (app *App) serverKeyCredential(cfg *config.Config) (doctor.Credential, error) {
 	key, err := keystore.Get(app.dir, cfg.Team)
 	switch {
@@ -87,13 +117,11 @@ func (app *App) serverKeyCredential(cfg *config.Config) (doctor.Credential, erro
 	case err != nil:
 		return doctor.Credential{}, err
 	case key == "":
-		return doctor.Credential{}, errors.New("no server key for the team on this machine")
+		return doctor.Credential{}, errors.New("no server key for the project on this machine")
 	}
-	// The key goes only to the auth host it was set up against (policy.Source.Fetch).
 	return doctor.Credential{ServerKey: keystore.Mask(key), OrganizationID: cfg.OrganizationID, OtherEnvironment: cfg.AuthURL != cfg.ServerKeyAuthURL}, nil
 }
 
-// relayFacts are the local relay's state for doctor and status.
 func (app *App) relayFacts() doctor.Relay {
 	dir := claim.Dir(app.stateDir)
 	r := doctor.Relay{Addr: daemon.Addr(dir), Running: daemon.Running(dir)}
@@ -105,6 +133,20 @@ func (app *App) relayFacts() doctor.Relay {
 		r.Environment, r.HookStarted = info.Environment, info.Launch != daemon.LaunchService
 		r.Version, r.Earlier = info.Version, selfupdate.Newer(info.Version, app.version)
 	}
+	r.OutboxLosses = map[string]int{}
+	if losses, err := relay.ReadOutboxLosses(filepath.Join(dir, relay.OutboxDir)); err == nil && time.Since(losses.Last) < doctor.OutboxLossWindow {
+		maps.Copy(r.OutboxLosses, losses.Counts)
+		r.OutboxLossAt = losses.Last
+	}
+	if losses, err := spool.ReadLosses(filepath.Join(app.stateDir, spool.Dir), time.Now()); err == nil {
+		for reason, n := range losses.Counts {
+			r.OutboxLosses[reason] += n
+		}
+		if losses.Last.After(r.OutboxLossAt) {
+			r.OutboxLossAt = losses.Last
+		}
+	}
+	r.Token, _ = daemon.Token(app.stateDir)
 	if service.Supported() {
 		state := daemon.CheckService(app.stateDir)
 		r.ServiceInstalled, r.ServiceCurrent = state.Installed, state.Current
@@ -112,7 +154,6 @@ func (app *App) relayFacts() doctor.Relay {
 	return r
 }
 
-// storedKeys are the delivery keys in this machine's keystore, masked.
 func (app *App) storedKeys(agent, projectID string) string {
 	key, err := keystore.Get(app.dir, projectID)
 	if agent != "" {
@@ -127,16 +168,16 @@ func (app *App) storedKeys(agent, projectID string) string {
 	return keystore.Mask(key)
 }
 
-// updateRows are doctor's rows on updates: how this terma gets new releases, the last it
-// installed by itself, which the relay only logs, and why the last automatic install of a
-// newer release failed, until it is tried again.
 func (app *App) updateRows(exe string) []doctor.Row {
 	p, err := selfupdate.LoadPreferences(app.dir)
 	if err != nil {
 		return nil
 	}
 	const when = "2006-01-02 15:04"
-	rows := []doctor.Row{{Label: "Updates", Value: updatesSummary(selfupdate.InstallOf(exe, app.version), p.Auto)}}
+	var rows []doctor.Row
+	if install := selfupdate.InstallOf(exe, app.version); install.Method != semconv.TermaInstallMethodSource {
+		rows = append(rows, doctor.Row{Label: "Updates", Value: updatesSummary(install, p.Auto)})
+	}
 	if u, ok := selfupdate.LoadUpdated(app.stateDir); ok {
 		rows = append(rows, doctor.Row{Label: "Last update", Value: fmt.Sprintf("%s → %s automatically (%s), %s", u.From, u.To, u.How(), u.At.Local().Format(when))})
 	}
@@ -145,4 +186,14 @@ func (app *App) updateRows(exe string) []doctor.Row {
 			c.Attempted, c.AttemptAt.Local().Format(when), c.Failure, c.Retry().Local().Format(when))})
 	}
 	return rows
+}
+
+func doctorFailure(f delivery.Failure, serverKey bool) doctor.Failure {
+	ingest, refused := errors.AsType[*delivery.IngestError](f.Err)
+	retired := refused && ingest.Retired()
+	credRefused := refused && ingest.KeyRefused() && !retired
+	signIn := credRefused && !serverKey
+	return doctor.Failure{ProjectID: f.ProjectID, Endpoint: f.Endpoint, Err: f.Err, Refused: refused,
+		KeyRefused: credRefused && serverKey, Retired: retired,
+		SignInRefused: signIn && ingest.Status == http.StatusForbidden, TokenRefused: signIn && ingest.Status == http.StatusUnauthorized}
 }

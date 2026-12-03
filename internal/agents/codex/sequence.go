@@ -16,8 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// quotaCursor holds no transcript text: an offset past acknowledged records, an anchor
-// that detects a rewritten file, and the turn carried across bounded reads.
 type quotaCursor struct {
 	SeenQuota bool   `json:"seen_quota,omitempty"`
 	Identity  string `json:"identity"`
@@ -26,8 +24,7 @@ type quotaCursor struct {
 	Anchor    string `json:"anchor"`
 	TurnID    string `json:"turn_id,omitempty"`
 	Skipping  bool   `json:"skipping,omitempty"`
-	// Provider is the thread's model provider id, which stays on this machine.
-	Provider string `json:"provider,omitempty"`
+	Provider  string `json:"provider,omitempty"`
 	turnState
 }
 
@@ -45,8 +42,6 @@ func cursorAnchor(f *os.File, offset int64) string {
 	return fundingHash(string(b))
 }
 
-// readFunding emits each newly observed quota, unchanged and null ones included, at
-// most 1 MiB and 256 records per call; the caller spools before persisting the cursor.
 func readFunding(ctx context.Context, sessionID, transcript string, cursor quotaCursor, admits func(cwd string) bool, emit func(hookrun.FundingEvidence) error) (quotaCursor, string, error) {
 	f, status := openCodexRollout(ctx, sessionID, transcript)
 	if f == nil {
@@ -70,8 +65,6 @@ func readFunding(ctx context.Context, sessionID, transcript string, cursor quota
 	if cursor.Identity == "" || reset {
 		cursor = quotaCursor{Identity: identity, Stream: fundingHash(identity + old.Stream + fmt.Sprint(old.Offset))}
 	}
-	// Only a read from the start knows the provider: a cursor written before it was tracked may be past a move to
-	// another, so it sends none until the next move.
 	if cursor.Provider == "" && cursor.Offset == 0 {
 		cursor.Provider = codexSessionProvider(first)
 	}
@@ -83,19 +76,17 @@ func readFunding(ctx context.Context, sessionID, transcript string, cursor quota
 		e.Attrs[semconv.TermaObservationStreamKey] = cursor.Stream
 		e.Attrs[semconv.TermaObservationIDKey] = fundingHash(sessionID + cursor.Stream + fmt.Sprint(offset) + e.Status)
 		hookrun.BoundedAttr(e.Attrs, semconv.TermaServingBackendKey, routes().backend(cursor.Provider))
-		// A gap in a withheld turn leaves, but not which turn it was.
 		if cursor.TurnID != "" && cursor.Admitted {
 			e.Attrs[semconv.TermaTurnIDKey] = cursor.TurnID
+		}
+		if cursor.Admitted {
+			e.Cwd = cursor.Cwd
 		}
 		return emit(e)
 	}
 	gap := func(offset int64) error {
 		return send(hookrun.FundingEvidence{Source: sourceCodexRollout, Status: "gap"}, offset)
 	}
-	// skip reports a record it cannot read as a gap. That record may have moved the thread to
-	// another turn or provider.
-	// Accepted risk: the backend is then unknown, and not sent, until the thread's next provider
-	// move; reading the provider out of an oversized or unparseable record would keep it.
 	skip := func(offset int64) error {
 		cursor.Provider = ""
 		if err := gap(offset); err != nil {
@@ -133,7 +124,6 @@ func readFunding(ctx context.Context, sessionID, transcript string, cursor quota
 				cursor.Offset += int64(len(data))
 				return checkpoint("backlog", nil)
 			}
-			// The end of a read chunk is not an oversized line: retry from its start next time.
 			if len(data) < codexTailLimit {
 				if cursor.Offset+int64(len(data)) < st.Size() {
 					return checkpoint("backlog", nil)
@@ -169,7 +159,6 @@ func readFunding(ctx context.Context, sessionID, transcript string, cursor quota
 				cursor.track(admits, rec.Type, rec.Payload.Type, rec.Payload.turnFields)
 				switch {
 				case rec.Type == "event_msg" && rec.Payload.Type == "thread_settings_applied" && rec.Payload.ThreadSettings.ModelProviderID != "":
-					// A resume can move the thread to another provider.
 					cursor.Provider = rec.Payload.ThreadSettings.ModelProviderID
 				case rec.Type == "turn_context" || (rec.Type == "event_msg" && (rec.Payload.Type == "task_started" || rec.Payload.Type == "turn_started")):
 					cursor.TurnID = ""

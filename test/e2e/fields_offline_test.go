@@ -32,9 +32,6 @@ func res(service string) *resourcepb.Resource {
 	return &resourcepb.Resource{Attributes: []*commonpb.KeyValue{str("service.name", service), str("host.arch", "arm64")}}
 }
 
-// The census names each key's surface, a GenAI span's by its operation, and the kinds of
-// value it carried, a number sent as a string a number; terma's own records are not the
-// harness's.
 func TestObserveFields(t *testing.T) {
 	fieldsMu.Lock()
 	clear(fieldSeen)
@@ -47,8 +44,7 @@ func TestObserveFields(t *testing.T) {
 		{Payload: &collogspb.ExportLogsServiceRequest{ResourceLogs: []*logspb.ResourceLogs{
 			{Resource: res("opencode"), ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{
 				{Attributes: []*commonpb.KeyValue{str("event.name", "tool_result"), str("duration_ms", "12"), str("tool_name", "bash")}},
-				{Attributes: []*commonpb.KeyValue{str("duration_ms", "slow")}}, // no event: named by its scope
-				// Codex: the callsite in EventName, the event's name in its attribute.
+				{Attributes: []*commonpb.KeyValue{str("duration_ms", "slow")}},
 				{EventName: "event otel/src/events/session_telemetry.rs:785", Attributes: []*commonpb.KeyValue{str("event.name", "codex.api_request"), num("attempt", 1)}},
 				{EventName: "event otel/src/other.rs:12", Attributes: []*commonpb.KeyValue{str("model", "gpt")}},
 			}}}},
@@ -61,7 +57,6 @@ func TestObserveFields(t *testing.T) {
 				Links: []*tracepb.Span_Link{{Attributes: []*commonpb.KeyValue{str("link.kind", "parent")}}},
 				Events: []*tracepb.Span_Event{{Name: "tool.output", Attributes: []*commonpb.KeyValue{str("content", "out")}},
 					{Name: "event otel/src/tool_result.rs:54", Attributes: []*commonpb.KeyValue{str("auth_mode", "ApiKey")}}}},
-				// A span whose name reads like a span event's surface is still a span.
 				{Name: "GET /v1/events/x", Attributes: []*commonpb.KeyValue{str("http.method", "GET")}}}}}}}}},
 		{Payload: &colmetricspb.ExportMetricsServiceRequest{ResourceMetrics: []*metricspb.ResourceMetrics{{Resource: res("opencode"),
 			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{metric}}}}}}},
@@ -95,7 +90,6 @@ func TestObserveFields(t *testing.T) {
 		"metrics/tokens/exemplars trace.note":                                 {KindText},
 		"traces/GET /v1/events/x http.method":                                 {KindText},
 	}
-	// Where each key sits, as the relay is asked about it.
 	for surfaceKey, want := range map[string]classQuery{
 		"resource service.name":                                               {Site: "resource", Key: "service.name"},
 		"logs/tool_result tool_name":                                          {Site: "record", Key: "tool_name"},
@@ -123,8 +117,6 @@ func TestObserveFields(t *testing.T) {
 	}
 }
 
-// The census counts a string as a number as the relay's numericOrBool does, or the digest
-// would miss a key the relay withholds: a long digit string is text to it.
 func TestKindOfMatchesTheRelay(t *testing.T) {
 	sv := func(s string) *commonpb.AnyValue {
 		return &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: s}}
@@ -132,7 +124,7 @@ func TestKindOfMatchesTheRelay(t *testing.T) {
 	for s, want := range map[string]string{
 		"3": KindNumber, "-12.5": KindNumber, "true": KindBool, "": KindText, "3 files": KindText,
 		"0x1f": KindText, "NaN": KindText, "Inf": KindText, "1_000": KindText, "1p3": KindText,
-		"123456789012345678901234567890123": KindText, // 33 digits: past the relay's cap
+		"123456789012345678901234567890123": KindText,
 	} {
 		if got := kindOf(sv(s)); got != want {
 			t.Errorf("kindOf(%q) = %s, want %s", s, got, want)
@@ -140,8 +132,6 @@ func TestKindOfMatchesTheRelay(t *testing.T) {
 	}
 }
 
-// A census the terma under test cannot classify is not written, and takes the earlier run's
-// with it, so `make drift` never reads an old census as this run's.
 func TestAnUnclassifiedCensusLeavesNoEarlierOne(t *testing.T) {
 	fieldsMu.Lock()
 	clear(fieldSeen)
@@ -161,9 +151,6 @@ func TestAnUnclassifiedCensusLeavesNoEarlierOne(t *testing.T) {
 	}
 }
 
-// The census takes each key's class, and the kinds of value it keeps, from `terma relay
-// classify`, asked where the key sits: a number on a resource is withheld when the relay keeps
-// no kind of value there.
 func TestCensusTakesWithholdingFromTheRelay(t *testing.T) {
 	fieldsMu.Lock()
 	clear(fieldSeen)
@@ -171,7 +158,6 @@ func TestCensusTakesWithholdingFromTheRelay(t *testing.T) {
 	fieldsMu.Unlock()
 	t.Cleanup(func() { fieldsMu.Lock(); clear(fieldSeen); fieldsMu.Unlock() })
 	dir := t.TempDir()
-	// A terma that checks the one query it is asked, and keeps nothing of it.
 	terma := filepath.Join(dir, "terma")
 	script := `#!/bin/sh
 [ "$1" = --version ] && { echo "terma 9.9.9"; exit 0; }
@@ -198,8 +184,6 @@ echo '[{"class": "unclassified", "kept": []}]'
 	}
 }
 
-// What the census scenarios ran is written beside the census, whatever became of it: a
-// scenario that ran is a run, a skipped one is not.
 func TestCensusRunsAreWrittenBesideTheCensus(t *testing.T) {
 	fieldsMu.Lock()
 	clear(fieldSeen)
@@ -212,7 +196,6 @@ func TestCensusRunsAreWrittenBesideTheCensus(t *testing.T) {
 		t.Skip("not installed")
 	})
 	dir := t.TempDir()
-	// No census reached: the runs are written all the same, and no fields.json.
 	if err := WriteFields(dir, filepath.Join(dir, "no-terma")); err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 )
 
-// Each check is reported in order the moment it finishes, not after the slowest.
 func TestDoctorReportsEachCheckAsItFinishes(t *testing.T) {
 	userSandbox(t)
 	var started, finished []string

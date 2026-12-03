@@ -16,7 +16,6 @@ func parentOf(pid int) (int, bool) {
 	if err != nil {
 		return 0, false
 	}
-	// comm may hold spaces and parentheses, so read after the last ')'.
 	s := string(data)
 	i := strings.LastIndexByte(s, ')')
 	if i < 0 {
@@ -30,10 +29,8 @@ func parentOf(pid int) (int, bool) {
 	return ppid, err == nil
 }
 
-// Supported is true: /proc answers both questions.
 const Supported = true
 
-// ownsConn reports whether pid holds c's client end.
 func ownsConn(pid int, c conn) bool {
 	inodes := map[string]bool{}
 	for _, table := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
@@ -42,7 +39,7 @@ func ownsConn(pid int, c conn) bool {
 			continue
 		}
 		sc := bufio.NewScanner(f)
-		sc.Scan() // header
+		sc.Scan()
 		for sc.Scan() {
 			fields := strings.Fields(sc.Text())
 			if len(fields) <= 9 {
@@ -72,7 +69,6 @@ func ownsConn(pid int, c conn) bool {
 	return false
 }
 
-// allPIDs lists the processes in /proc.
 func allPIDs() []int {
 	entries, _ := os.ReadDir("/proc")
 	var out []int
@@ -84,8 +80,6 @@ func allPIDs() []int {
 	return out
 }
 
-// procAddr reads /proc/net/tcp's ADDR:PORT: the port in hex, the address as hex 32-bit words
-// each printed in the host's byte order (four for tcp6, one for tcp).
 func procAddr(s string) (netip.AddrPort, bool) {
 	hexAddr, hexPort, ok := strings.Cut(s, ":")
 	raw, err := hex.DecodeString(hexAddr)
@@ -98,4 +92,22 @@ func procAddr(s string) (netip.AddrPort, bool) {
 	}
 	addr, _ := netip.AddrFromSlice(raw)
 	return netip.AddrPortFrom(addr, uint16(port)), true
+}
+
+const deletedSuffix = " (deleted)"
+
+func executableOf(pid int) (Executable, bool) {
+	exe := filepath.Join("/proc", strconv.Itoa(pid), "exe")
+	link, err := os.Readlink(exe)
+	if err != nil {
+		return Executable{}, false
+	}
+	path, deleted := strings.CutSuffix(link, deletedSuffix)
+	if !filepath.IsAbs(path) {
+		return Executable{}, false
+	}
+	if deleted {
+		return Executable{Path: path, Run: exe}, true
+	}
+	return Executable{Path: path, Run: path}, true
 }

@@ -10,19 +10,12 @@ import (
 	"testing"
 )
 
-// The semantic contracts validate values and joins; these key sets catch a
-// disappearing field we have not yet given a value assertion. Each baseline
-// contains fields present on EVERY record of a controlled surface. Optional
-// additions are reported; disappearance on even one record fails.
 func checkTelemetrySchema(t *testing.T, e telemetryEvidence, harness string, exclude, newest bool) {
 	t.Helper()
 	mode := map[bool]string{false: "content", true: "redacted"}[exclude]
 	checkTelemetrySchemaAt(t, e, harness, harness+"/telemetry-"+mode, newest)
 }
 
-// checkTelemetrySchemaAt compares a run's telemetry with the golden at name, relative
-// to the golden directory. The relay's runs keep their own (relay/<harness>-<mode>): what
-// reaches Terma through it differs from the harness's own export by design.
 func checkTelemetrySchemaAt(t *testing.T, e telemetryEvidence, harness, name string, newest bool) {
 	t.Helper()
 	shapes := map[string][]map[string]string{}

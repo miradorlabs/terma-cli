@@ -14,19 +14,13 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-// pickRow is one line of a picker: a label and an optional note beside it.
 type pickRow struct {
-	Label string
-	Note  string
-	// Current marks the row already selected.
+	Label   string
+	Note    string
 	Current bool
-	// Default is the row a bare Enter selects; without one, Enter selects nothing.
 	Default bool
 }
 
-// pick prompts for one of rows and returns its index: arrow keys on a terminal, else a
-// numbered list answered by number or by name (match). Without a terminal it refuses
-// rather than hang a pipeline on stdin.
 func pick(cmd *cobra.Command, title string, rows []pickRow, match func(string) (int, error)) (int, error) {
 	if canPrompt() {
 		items := make([]prompt.Item, len(rows))
@@ -82,8 +76,6 @@ func pick(cmd *cobra.Command, title string, rows []pickRow, match func(string) (
 	return pickAnswer(strings.TrimSpace(line), len(rows), def, match)
 }
 
-// pickAnswer reads what was typed at a picker of n rows: nothing takes the default row
-// (def, or -1 for none), a number is a row, and anything else is a name for match.
 func pickAnswer(answer string, n, def int, match func(string) (int, error)) (int, error) {
 	if answer == "" {
 		if def >= 0 {

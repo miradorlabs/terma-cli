@@ -1,5 +1,3 @@
-// Package cli is terma's command line: the command tree, run by an App that holds the
-// agents this build registers, its version and its flags.
 package cli
 
 import (
@@ -12,6 +10,7 @@ import (
 	"os/signal"
 	"slices"
 	"syscall"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
@@ -26,6 +25,8 @@ import (
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
+	"github.com/miradorlabs/terma-cli/internal/ui/prompt"
+	"github.com/miradorlabs/terma-cli/internal/ui/spinner"
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
@@ -40,20 +41,20 @@ type globalFlags struct {
 	output    string
 }
 
-// NewRootCommand builds a fresh command tree, so every test gets its own flags and streams.
 func (app *App) NewRootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "terma",
 		Short: "Attribute AI coding spend to the sessions, files, and commits that produced it",
 		Long: `terma connects your coding agents to Terma and stamps the commits they produce.
 
-  terma setup      once per developer: signs you in, chooses your team and coding
-                   agents, and writes machine-wide hooks. Your team's policy lists
-                   the repositories it collects; nothing is written into a
-                   repository's files.
+  terma setup      once per developer: signs you in, loads your organizations and
+                   projects, chooses your coding agents, and writes machine-wide hooks.
+                   Your projects' policies list the repositories they collect; nothing
+                   is written into a repository's files.
                    Run it again to repair the machine.
-  terma switch     signs out and runs setup again: another account, organization
-                   or team.
+  terma projects   chooses the projects this machine sends telemetry to, across all
+                   your organizations.
+  terma history    uploads past coding agent sessions to your selected projects.
   terma doctor     verifies the whole chain end to end; every failure names its fix.
   terma update     installs the latest release and refreshes what terma installed.
   terma teardown   undoes setup on this machine (--sign-out also signs out).
@@ -63,16 +64,15 @@ Every command is safe to run again.`,
 		SilenceErrors: true,
 		Version:       app.version,
 		PersistentPostRun: func(cmd *cobra.Command, _ []string) {
+			app.tellSignInAfterUpdate(cmd, canPrompt())
 			app.printUpdateNotice(cmd)
 		},
 	}
 
-	// Hidden, not removed: the Homebrew cask runs `terma completion <shell>` during install.
 	root.CompletionOptions.HiddenDefaultCmd = true
 
 	pf := root.PersistentFlags()
 	pf.StringVar(&app.flags.profile, "profile", "", "configuration profile to use")
-	// Environment and endpoint overrides are for Terma's own engineers.
 	pf.StringVar(&app.flags.env, "env", "", "built-in environment: prod, dev, local")
 	pf.StringVar(&app.flags.apiURL, "api-url", "", "Terma data API base URL")
 	pf.StringVar(&app.flags.authURL, "auth-url", "", "Terma auth API base URL")
@@ -81,28 +81,25 @@ Every command is safe to run again.`,
 	for _, name := range []string{"env", "api-url", "auth-url", "app-url", "otlp-url"} {
 		_ = pf.MarkHidden(name)
 	}
-	pf.StringVarP(&app.flags.projectID, "team", "t", "", "team override for this command (default: the team chosen at setup)")
+	pf.StringVarP(&app.flags.projectID, "project", "p", "", "project override for this command (default: the project chosen at setup)")
 	pf.StringVarP(&app.flags.output, "output", "o", "", "output format: table, json, yaml, csv")
 
 	root.AddCommand(
 		app.newSetupCommand(),
-		app.newSwitchCommand(),
+		app.newProjectsCommand(),
+		app.newHistoryCommand(),
 		app.newDoctorCommand(),
 		app.newUpdateCommand(),
 		app.newTeardownCommand(),
-		// Hidden. Other programs run these: agents and git run hook, the relay service runs
-		// relay, hooks run spool, the Homebrew cask runs completion and install.sh version,
-		// the shell functions setup writes run launch, and the terma-mcp bridge runs auth.
 		app.newAuthCommand(),
 		app.newHookCommand(),
 		app.newLaunchCommand(),
 		app.newRelayCommand(),
+		app.newRouteCommand(),
 		app.newSpoolCommand(),
 		app.newVersionCommand(),
-		// Hidden, for Terma's engineers: config switches deployments, nate wipes a machine.
 		app.newConfigCommand(),
 		app.newNateCommand(),
-		// Hidden until the e2e suites stop calling it (MIR-80); setup and doctor do its job.
 		app.newStatusCommand(),
 	)
 	return root
@@ -125,9 +122,27 @@ func (app *App) newVersionCommand() *cobra.Command {
 	}
 }
 
-// printUpdateNotice runs update maintenance after interactive commands, never from a
-// hook or a spool flush, which must stay silent and fast. It first says, once, what the
-// relay, which prints nothing, installed in the background since the last one.
+func (app *App) notSignedIn() string {
+	if auth.HasLegacySignIns(app.dir) {
+		return signInAfterUpdate + "."
+	}
+	return "not signed in. Run `terma setup`."
+}
+
+func (app *App) tellSignInAfterUpdate(cmd *cobra.Command, interactive bool) {
+	if !app.humanFacing(cmd, interactive) || slices.Contains([]string{"setup", "teardown", "doctor"}, cmd.Name()) ||
+		!auth.HasLegacySignIns(app.dir) {
+		return
+	}
+	cfg, err := app.loadConfig()
+	if err != nil || cfg.ServerKeySignIn {
+		return
+	}
+	if _, err := auth.LoadIdentity(app.dir, cfg.ProfileName); errors.Is(err, auth.ErrNotLoggedIn) {
+		fmt.Fprintln(cmd.ErrOrStderr(), "Note: "+signInAfterUpdate+".")
+	}
+}
+
 func (app *App) printUpdateNotice(cmd *cobra.Command) {
 	if !app.automaticUpdatesAllowed(cmd, canPrompt()) {
 		return
@@ -144,62 +159,63 @@ func (app *App) printUpdateNotice(cmd *cobra.Command) {
 }
 
 func (app *App) automaticUpdatesAllowed(cmd *cobra.Command, interactive bool) bool {
-	if !interactive || (app.flags.output != "" && app.flags.output != "table") || selfupdate.OptedOut(os.Getenv) {
+	return app.humanFacing(cmd, interactive) && !selfupdate.OptedOut(os.Getenv)
+}
+
+func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
+	if !interactive || (app.flags.output != "" && app.flags.output != "table") {
+		return false
+	}
+	if f := cmd.Flags().Lookup("dry-run"); f != nil && f.Value.String() == "true" {
 		return false
 	}
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		// nate removes the updater's state and the executable; its post-run must not recreate them.
-		// auth's stdout is read by the terma-mcp bridge, which waits on it.
-		case "auth", "hook", "launch", "spool", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
+		case "auth", "auth-header", "hook", "launch", "spool", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
 			return false
 		}
 	}
 	return true
 }
 
-// quietCommand reports whether args run a hook or a spool flush, which print nothing.
 func quietCommand(args []string) bool {
 	return len(args) > 0 && slices.Contains([]string{"hook", "spool"}, args[0])
 }
 
-// App is terma's command line: what every command reads, held for one run.
+type progressSpinner interface {
+	Start(text string)
+	Stop()
+}
+
 type App struct {
-	// dir is terma's config directory and stateDir its state directory, resolved once by
-	// Execute and handed to all below.
-	dir, stateDir string
-	agentsFor     func(configDir string) *agents.Registry
-	agents        *agents.Registry
-	version       string
-	flags         globalFlags
-	binDirs       func() []string
-	// hookExecutable is the terma machine-wide and global git hooks call, by its start path.
+	dir, stateDir        string
+	agentsFor            func(configDir string) *agents.Registry
+	agents               *agents.Registry
+	version              string
+	flags                globalFlags
+	binDirs              func() []string
 	hookExecutable       func() (string, error)
 	managedRoot          string
 	runUpdateStep        func(ctx context.Context, out io.Writer, argv ...string) error
 	nateBinaryCandidates func() []string
 	nateRemoveBinary     func(cmd *cobra.Command, path string) error
-	// spawnRelay starts the terma at exe (this one when "") as a relay for a state
-	// directory, detached, as a hook does.
-	spawnRelay func(exe, stateDir, version string)
-	// backgroundStep runs one update program for the relay, with no terminal and detached,
-	// its output to out.
-	backgroundStep func(ctx context.Context, out io.Writer, argv ...string) error
-	// canAsk reports whether a person is at a terminal to answer questions.
-	canAsk func() bool
-	// binary is the executable as this process started from it, for the updater: a command
-	// that ran a while, or the relay, may outlive its version, once another install
-	// replaces the binary.
-	binary os.FileInfo
+	spawnRelay           func(exe, stateDir, version string)
+	backgroundStep       func(ctx context.Context, out io.Writer, argv ...string) error
+	canAsk               func() bool
+	runForm              func(*prompt.Form) ([]prompt.Item, error)
+	pickOne              func(*cobra.Command, string, []pickRow, func(string) (int, error)) (int, error)
+	newSpinner           func(io.Writer) progressSpinner
+	binary               os.FileInfo
+	betweenProfileReads  func()
+	keychainHintDelay    time.Duration
 }
 
-// New is the command line for the agents agentsFor registers under a config directory, at
-// version.
 func New(agentsFor func(configDir string) *agents.Registry, version string) *App {
 	app := &App{agentsFor: agentsFor, version: version, binDirs: doctor.WellKnownBinDirs, hookExecutable: procinfo.AbsExecutable,
 		managedRoot: "/", runUpdateStep: runUpdateStep, nateRemoveBinary: removeNateBinary, spawnRelay: daemon.SpawnFrom,
 		backgroundStep: runBackgroundStep,
-		canAsk:         canPrompt}
+		canAsk:         canPrompt, runForm: prompt.Run, pickOne: pick,
+		newSpinner: func(w io.Writer) progressSpinner { return spinner.New(w) }, keychainHintDelay: 2 * time.Second}
 	app.nateBinaryCandidates = app.installedTermaBinaries
 	if exe, err := os.Executable(); err == nil {
 		app.binary, _ = os.Stat(exe)
@@ -207,21 +223,21 @@ func New(agentsFor func(configDir string) *agents.Registry, version string) *App
 	return app
 }
 
-// updateClient is the release updater as this process: its version, and the executable it
-// started from.
+func (app *App) startSpinner(w io.Writer) progressSpinner {
+	if app.newSpinner != nil {
+		return app.newSpinner(w)
+	}
+	return spinner.New(w)
+}
+
 func (app *App) updateClient() *selfupdate.Client {
 	return &selfupdate.Client{Version: app.version, Binary: app.binary}
 }
 
-// configure points the command line, and the agents it registers, at the config directory
-// dir and the state directory stateDir.
 func (app *App) configure(dir, stateDir string) {
 	app.dir, app.stateDir, app.agents = dir, stateDir, app.agentsFor(dir)
 }
 
-// Execute resolves the config and state directories, the one place terma reads them from
-// the environment, then runs the command line and returns the process's exit status (see
-// exitcode.go).
 func (app *App) Execute() int {
 	dir, err := config.Dir()
 	var stateDir string
@@ -229,12 +245,17 @@ func (app *App) Execute() int {
 		stateDir, err = config.StateDir()
 	}
 	if err != nil {
-		// A hook or a flush has no one to tell, and must never fail what called it.
+		if authHeaderCommand(os.Args[1:]) {
+			stateDir, err := config.StateDir()
+			if err != nil {
+				stateDir = ""
+			}
+			writeAuthHeader(os.Stdout, stateDir)
+			return 0
+		}
 		if quietCommand(os.Args[1:]) {
 			return 0
 		}
-		// The developer typed their agent's command, not terma's: it starts all the same,
-		// with nothing of terma's in its environment.
 		if !launchCommand(os.Args[1:]) {
 			fmt.Fprintf(style.Highlight(os.Stderr), "%s %v\n", style.For(os.Stderr).Fail("Error:"), err)
 			return 1
@@ -243,7 +264,6 @@ func (app *App) Execute() int {
 	}
 	app.configure(dir, stateDir)
 
-	// The first signal cancels the context; a second one force-terminates.
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(sigCh)
@@ -263,7 +283,6 @@ func (app *App) Execute() int {
 	}()
 
 	if err := app.NewRootCommand().ExecuteContext(ctx); err != nil {
-		// A command that already explained itself on stdout ends with its own code.
 		if code, ok := exitCodeOf(err); ok {
 			return code
 		}
@@ -279,8 +298,12 @@ func (app *App) Execute() int {
 		}
 		errOut := style.Highlight(os.Stderr)
 		label := style.For(os.Stderr).Fail("Error:")
+		if errors.Is(err, auth.ErrSignInRetired) {
+			fmt.Fprintf(errOut, "%s %v\n", label, auth.ErrSignInRetired)
+			return 1
+		}
 		if errors.Is(err, auth.ErrNotLoggedIn) {
-			fmt.Fprintf(errOut, "%s not signed in. Run `terma setup`.\n", label)
+			fmt.Fprintf(errOut, "%s %s\n", label, app.notSignedIn())
 			return 1
 		}
 		if wrongEnv, ok := errors.AsType[*auth.ErrWrongEnvironment](err); ok {
@@ -293,8 +316,8 @@ func (app *App) Execute() int {
 	return 0
 }
 
-func (app *App) loadConfig() (*config.Config, error) {
-	return config.Load(app.dir, app.stateDir, config.Overrides{
+func (app *App) configOverrides() config.Overrides {
+	return config.Overrides{
 		Profile:   app.flags.profile,
 		Env:       app.flags.env,
 		APIURL:    app.flags.apiURL,
@@ -302,7 +325,11 @@ func (app *App) loadConfig() (*config.Config, error) {
 		AppURL:    app.flags.appURL,
 		OTLPURL:   app.flags.otlpURL,
 		ProjectID: app.flags.projectID,
-	})
+	}
+}
+
+func (app *App) loadConfig() (*config.Config, error) {
+	return config.Load(app.dir, app.stateDir, app.configOverrides())
 }
 
 func (app *App) resolveFormat() (output.Format, error) {

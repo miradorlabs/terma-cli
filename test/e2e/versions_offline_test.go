@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -9,8 +10,6 @@ import (
 	"testing"
 )
 
-// "checked" tests the newest checked build and every release since, the newest few of a
-// burst, and nothing older: a quiet night is the one build, a busy one each new release.
 func TestSinceChecked(t *testing.T) {
 	releases := []string{"0.159.3", "0.160.0", "0.160.1", "0.161.0", "0.162.0", "0.162.1"}
 	for _, c := range []struct {
@@ -32,8 +31,6 @@ func TestSinceChecked(t *testing.T) {
 	}
 }
 
-// The history is the published compat history: a build counts as checked by a pass or a
-// failure, never by checks that were all skipped; without a history "checked" says why.
 func TestCheckedBuildsReadsTheHistory(t *testing.T) {
 	releases := []string{"0.161.0", "0.162.0", "0.162.1"}
 	path := filepath.Join(t.TempDir(), "history.json")
@@ -63,9 +60,6 @@ func TestCheckedBuildsReadsTheHistory(t *testing.T) {
 	}
 }
 
-// What another platform checked says nothing of this one: the Linux machine job tests the
-// newest release every night, and starting the macOS job from it would skip the releases
-// between.
 func TestCheckedBuildsAreThisPlatforms(t *testing.T) {
 	releases := []string{"0.161.0", "0.162.0", "0.162.1", "0.163.0"}
 	path := filepath.Join(t.TempDir(), "history.json")
@@ -84,8 +78,6 @@ func TestCheckedBuildsAreThisPlatforms(t *testing.T) {
 	}
 }
 
-// resolve with "checked": the builds it picks, each once beside the installed one, and the
-// last three, with a note saying why, where the history says nothing.
 func TestResolveChecked(t *testing.T) {
 	releases := []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"}
 	list := func() ([]string, error) { return releases, nil }
@@ -133,4 +125,96 @@ func countOf(vs []string, v string) int {
 		}
 	}
 	return n
+}
+
+func TestSkipUnlessSelected(t *testing.T) {
+	unrestricted(t)
+	for _, tc := range []struct {
+		only, harness string
+		skipped       bool
+	}{
+		{"", "gemini", false},
+		{"claude,codex", "codex", false},
+		{"claude, codex", "codex", false},
+		{"claude,codex", "gemini", true},
+		{"claude", "claude-desktop", false},
+		{"codex", "claude-desktop", true},
+	} {
+		t.Setenv("TERMA_E2E_ONLY", tc.only)
+		skipped := false
+		t.Run(tc.harness, func(t *testing.T) {
+			defer func() { skipped = t.Skipped() }()
+			skipUnlessSelected(t, tc.harness)
+		})
+		if skipped != tc.skipped {
+			t.Errorf("TERMA_E2E_ONLY=%q, %s: skipped %v, want %v", tc.only, tc.harness, skipped, tc.skipped)
+		}
+	}
+}
+
+func TestResolveForAnotherHarnessScenario(t *testing.T) {
+	unrestricted(t)
+	t.Setenv("TERMA_E2E_ONLY", "t3")
+	list := func() ([]string, error) { return []string{"1.0.0"}, nil }
+	ensure := func(v string) (string, error) { return "/bin/" + v, nil }
+	resolved := func(scenario string) (n int, skipped bool) {
+		t.Run(cmp.Or(scenario, "none"), func(t *testing.T) {
+			defer func() { skipped = t.Skipped() }()
+			if scenario != "" {
+				scenarioOf(t, scenario)
+			}
+			n = len(resolve(t, "codex", "1.0.0", list, ensure))
+		})
+		return n, skipped
+	}
+	if n, skipped := resolved("t3"); skipped || n != 1 {
+		t.Errorf("a T3 scenario resolving Codex: %d builds, skipped %v", n, skipped)
+	}
+	if _, skipped := resolved(""); !skipped {
+		t.Error("Codex's own builds were resolved in a run limited to T3")
+	}
+}
+
+func TestInstallEnvHoldsNoCredential(t *testing.T) {
+	credentials := []string{"OPENAI_API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "TERMA_E2E_CODEX_AUTH"}
+	for _, name := range credentials {
+		t.Setenv(name, "secret")
+	}
+	t.Setenv("TERMA_E2E_ONLY", "codex")
+	env := installEnv()
+	for _, kv := range env {
+		if name, _, _ := strings.Cut(kv, "="); slices.Contains(credentials, name) {
+			t.Errorf("the install environment holds %s", name)
+		}
+	}
+	if !slices.Contains(env, "TERMA_E2E_ONLY=codex") {
+		t.Error("the install environment lost a variable that is no credential")
+	}
+}
+
+func TestFailedCaptureScenarioOffline(t *testing.T) {
+	for name, capture := range map[string]bool{
+		"TestClaudeProfile": true, "TestClaudeProfileFiles": true, "TestCodexProbeHooks": true,
+		"TestHarnessProbeRetries": true, "TestOpenCodeProfileEgress": true, "TestClaudeDesktopProfile": true,
+		"TestRelayClaude": false, "TestRelayCodexDesktop": false, "TestClaudeInteractiveFields": false,
+	} {
+		if captureScenarioName.MatchString(name) != capture {
+			t.Errorf("%s: capture scenario %v, want %v", name, !capture, capture)
+		}
+	}
+	b := Binary{Harness: "zz", Version: "9.9.9"}
+	t.Run("zz", func(t *testing.T) {
+		scenarioOfBuild(t, b)
+		if harnessOf(t) != "zz" {
+			t.Errorf("scenarioOfBuild did not make t a scenario of zz")
+		}
+		t.Cleanup(func() {
+			profilesMu.Lock()
+			delete(profiles, profileID{"zz", "9.9.9", "TestFailedCaptureScenarioOffline"})
+			profilesMu.Unlock()
+		})
+		if p := failedCapture(t, b); !p.Failed || len(p.Requests) != 0 || p.unpublished {
+			t.Errorf("failed capture = %+v", p)
+		}
+	})
 }

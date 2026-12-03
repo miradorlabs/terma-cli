@@ -6,22 +6,19 @@ import (
 	"encoding/hex"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
-	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// termaHookCommand is how an extension terma writes reaches `terma hook`: by this binary's
-// absolute path, since a desktop-started agent has the system PATH.
-func termaHookCommand() []string {
-	if exe, err := procinfo.AbsExecutable(); err == nil {
+func (app *App) termaHookCommand() []string {
+	if exe, err := app.hookExecutable(); err == nil {
 		return []string{exe, "hook"}
 	}
 	return []string{"terma", "hook"}
@@ -45,6 +42,8 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 			}
 			if addr == "" {
 				addr = daemon.Addr(dir)
+			} else if err := checkRelayAddr(addr); err != nil {
+				return err
 			}
 			if err := config.WriteFileAtomic(filepath.Join(dir, daemon.AddrFile), []byte(addr+"\n"), 0o600); err != nil {
 				return err
@@ -52,17 +51,17 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 			out := cmd.OutOrStdout()
 			err = app.pointAgentsAtRelay(cmd.Context(), splitCommas(agents), addr, token, func(agent, detail string) {
 				fmt.Fprintf(out, "%s exports to the relay at %s%s.\n", agent, addr, detail)
-			}, func(note string) { fmt.Fprintln(out, note) })
+			}, func(note string) { fmt.Fprintln(out, note) }, func(agent, what string) {
+				fmt.Fprintf(out, "! %s: %s\n", agent, what)
+			})
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(out, "Hooks in the repositories your team collects claim their sessions; nothing else is forwarded.")
-			// A running relay has the old address and token: replace it.
+			fmt.Fprintln(out, "Hooks in the repositories your project collects claim their sessions; nothing else is forwarded.")
 			daemon.Stop(dir)
 			if noStart {
 				return nil
 			}
-			// The service's relay, or failing that one on demand, with the new address and token.
 			if _, ok := daemon.ServiceInstalled(app.stateDir); !ok || daemon.RestartService(cmd.Context(), app.stateDir) != nil {
 				daemon.Spawn(app.stateDir, app.version)
 			}
@@ -75,22 +74,46 @@ func (app *App) newRelaySetupCommand() *cobra.Command {
 	return cmd
 }
 
-func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr, token string, done func(agent, detail string), note func(string)) error {
-	cfg := agents.RelayConfig{Endpoint: "http://" + addr, Token: token, HookCommand: termaHookCommand()}
+func (app *App) relayRefusal(ctx context.Context, selected []string) error {
+	for _, name := range app.agents.RelayTargets(selected) {
+		r, ok := app.agents.Find[agents.RelayRefuser](name)
+		if !ok {
+			continue
+		}
+		if err := r.RelayRefusal(ctx); err != nil {
+			return fmt.Errorf("%s: %w", r.DisplayName(), err)
+		}
+	}
+	return nil
+}
+
+func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr, token string, done func(agent, detail string), note func(string), warn func(agent, what string)) error {
+	cfg := agents.RelayConfig{Endpoint: "http://" + addr, Token: token, HookCommand: app.termaHookCommand()}
 	for _, name := range selected {
 		integration, ok := app.agents.Find[agents.RelayExporter](name)
 		if !ok {
 			return fmt.Errorf("unknown relay exporter %q (choose %v)", name, app.agents.RelayTargets(app.agents.Names()))
 		}
 		result, err := integration.ConfigureRelay(ctx, cfg)
-		if err != nil {
+		ros, readOnly := config.ReadOnlyErrors(err)
+		if err != nil && (!readOnly || warn == nil) {
 			return fmt.Errorf("%s: %w", integration.DisplayName(), err)
 		}
-		if !result.Pending {
-			paths := make([]string, 0, len(result.Paths))
-			for _, path := range result.Paths {
-				paths = append(paths, output.TildePath(path))
+		written := nonEmpty(result.Paths)
+		for _, ro := range ros {
+			written = slices.DeleteFunc(written, func(p string) bool { return p == ro.Path })
+		}
+		paths := tildePaths(written)
+		switch {
+		case readOnly:
+			for i, ro := range ros {
+				what := readOnlySetupHint(ro.Path)
+				if i == 0 && len(paths) > 0 {
+					what = "updated " + strings.Join(paths, ", ") + ", but " + what
+				}
+				warn(integration.DisplayName(), what)
 			}
+		case !result.Pending:
 			detail := ""
 			if len(paths) > 0 {
 				detail = " (" + strings.Join(paths, ", ") + ")"
@@ -104,15 +127,13 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 	return nil
 }
 
-// ensureRelayToken is the relay's token: the one there is, else the one teardown kept for
-// this sign-in, which agents still running present, else a new one.
 func (app *App) ensureRelayToken() (string, error) {
 	if token, err := daemon.Token(app.stateDir); err == nil && token != "" {
 		return token, nil
 	}
 	if cfg, err := app.loadConfig(); err == nil {
-		org, authURL := daemon.Identity(cfg)
-		if token, ok := daemon.ReviveToken(app.stateDir, org, authURL); ok {
+		account, authURL := daemon.Identity(cfg)
+		if token, ok := daemon.ReviveToken(app.stateDir, account, authURL); ok {
 			return token, nil
 		}
 	}

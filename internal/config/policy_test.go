@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// A policy is validated once fetched for a team; the offline stub stands in for the team,
-// never for the fetch.
 func TestPolicyValidated(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	fetched := Policy{TeamID: "t", FetchedAt: time.Now()}
@@ -22,7 +20,6 @@ func TestPolicyValidated(t *testing.T) {
 	}
 }
 
-// Before validation nothing is collected, and the default names its login.
 func TestNoPolicyCollectsNothing(t *testing.T) {
 	t.Parallel()
 	p := NoPolicy("org", "https://auth")
@@ -31,7 +28,6 @@ func TestNoPolicyCollectsNothing(t *testing.T) {
 	}
 }
 
-// A policy expires MaxPolicyAge after it was validated; one never fetched has no age.
 func TestPolicyExpires(t *testing.T) {
 	t.Parallel()
 	now := time.Now()
@@ -46,7 +42,6 @@ func TestPolicyExpires(t *testing.T) {
 	}
 }
 
-// Content is the team's policy alone: a policy not validated withholds all of it.
 func TestContentIsTheTeamPolicys(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -66,7 +61,6 @@ func TestContentIsTheTeamPolicys(t *testing.T) {
 	}
 }
 
-// Hooks apply a policy once validated, NoPolicy before; a list of no usable entry admits none.
 func TestPolicyInForceAndAdmitsNone(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	fetched := Policy{Mode: ModeRepo, Repositories: []string{"github.com/acme/app"}, TeamID: "t", FetchedAt: time.Now()}
@@ -82,9 +76,28 @@ func TestPolicyInForceAndAdmitsNone(t *testing.T) {
 	if !blank.AdmitsNone() || global.AdmitsNone() {
 		t.Fatal("AdmitsNone misjudged a blank list or global mode")
 	}
+	wild := fetched
+	wild.Repositories, wild.Wildcards = []string{"github.com/acme/*"}, true
+	hostOnly := wild
+	hostOnly.Repositories = []string{"github.com/*"}
+	if wild.AdmitsNone() || !hostOnly.AdmitsNone() {
+		t.Fatal("AdmitsNone misjudged a 2.x wildcard list")
+	}
+	hostOnly.Wildcards = false
+	if !hostOnly.AdmitsNone() {
+		t.Fatal("AdmitsNone took a 1.x host wildcard as usable")
+	}
+	legacy := fetched
+	legacy.Repositories = []string{"github.com/acme/*", "github.com/acme/terma-*"}
+	if !legacy.AdmitsNone() {
+		t.Fatal("AdmitsNone took 1.x literals with a * as usable")
+	}
+	legacy.Wildcards = true
+	if legacy.AdmitsNone() {
+		t.Fatal("AdmitsNone refused a 2.x wildcard beside a refused entry")
+	}
 }
 
-// A validated policy is stale PolicyStaleAfter after its fetch; one never validated is not.
 func TestPolicyStale(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	now := time.Now()
@@ -99,7 +112,6 @@ func TestPolicyStale(t *testing.T) {
 	}
 }
 
-// A policy's team is its own, else global mode's default project.
 func TestPolicyTeam(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

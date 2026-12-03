@@ -1,0 +1,188 @@
+package relay
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"math/rand/v2"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"google.golang.org/protobuf/encoding/protowire"
+
+	"github.com/miradorlabs/terma-cli/internal/sendas"
+)
+
+func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte, fence func() (outcome, time.Duration, string)) (outcome, time.Duration, string, int64) {
+	sig, account, project, enrollment := first.signal, s.route.account, s.route.project, ""
+	if s.team != nil {
+		account, project, enrollment = s.team.account, first.q.Project, s.team.enrollment
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(pol.Endpoint, "/")+"/v1/"+string(sig), bytes.NewReader(body))
+	if err != nil {
+		return refused, 0, "bad_endpoint", 0
+	}
+	bearer := pol.Key
+	if bearer == "" {
+		token, err := s.r.opts.SignIn.Token(ctx, account)
+		if err != nil {
+			return keyless, keylessRetry, signInErrPrefix + err.Error(), 0
+		}
+		if token == "" {
+			return keyless, keylessRetry, "no sign-in that may send these parts now", 0
+		}
+		bearer = token
+		req.Header.Set(ProjectHeader, project)
+	}
+	req.Header.Set("Content-Type", "application/x-protobuf")
+	req.Header.Set("Authorization", "Bearer "+bearer)
+	req.Header.Set("User-Agent", "terma-relay/"+s.r.opts.Version)
+	if fence != nil {
+		if out, wait, detail := fence(); out != sent {
+			return out, wait, detail, 0
+		}
+	}
+	doCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	resp, err := s.r.opts.HTTP.Do(req.WithContext(doCtx))
+	if err != nil {
+		return retry, 0, err.Error(), 0
+	}
+	defer func() { _ = resp.Body.Close() }()
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	switch code := resp.StatusCode; {
+	case code/100 == 2:
+		return sent, 0, "", partialSuccess(answer)
+	case pol.Key == "" && sendas.Reason(answer) == sendas.ReasonSignInRetired:
+		s.r.opts.SignIn.Retired(bearer)
+		return keyless, keylessRetry, fmt.Sprintf("%sretired (HTTP %d %s)", signInErrPrefix, code, sendas.ReasonSignInRetired), 0
+	case code == http.StatusUnauthorized && pol.Key == "":
+		s.r.opts.SignIn.Refused(ctx, bearer)
+		return retry, minBackoff, "HTTP 401: the sign-in's token was refused", 0
+	case code == http.StatusForbidden && pol.Key == "":
+		reason := sendas.Reason(answer)
+		if reason == "ORG_NOT_ACCESSIBLE" && enrollment != "" {
+			s.r.nudgeRefresh(enrollment)
+		}
+		return retry, refusedBackoff, fmt.Sprintf("HTTP 403 %s: the sign-in may not send to this project", reason), 0
+	case code == http.StatusUnauthorized || code == http.StatusForbidden:
+		return retry, refusedBackoff, fmt.Sprintf("HTTP %d: the project's key was refused", code), 0
+	case code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code == http.StatusNotFound || code >= 500:
+		return retry, retryAfter(resp.Header.Get("Retry-After")), fmt.Sprintf("HTTP %d", code), 0
+	default:
+		return refused, 0, "refused_" + strconv.Itoa(code), 0
+	}
+}
+
+func (r *Relay) nudgeRefresh(enrollment string) {
+	if r.opts.NudgeRefresh == nil {
+		return
+	}
+	r.mu.Lock()
+	busy := r.nudging[enrollment]
+	r.nudging[enrollment] = true
+	r.mu.Unlock()
+	if !busy {
+		go func() {
+			defer func() { r.mu.Lock(); delete(r.nudging, enrollment); r.mu.Unlock() }()
+			r.opts.NudgeRefresh(enrollment)
+		}()
+	}
+}
+
+const signInErrPrefix = "the sign-in: "
+
+func partialSuccess(body []byte) int64 {
+	for f := range sendas.WireFields(sendas.WireBytes(body, 1)) {
+		if f.Num == 1 && f.Type == protowire.VarintType {
+			return max(0, int64(f.Varint))
+		}
+	}
+	return 0
+}
+
+func retryAfter(v string) time.Duration {
+	secs, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || secs <= 0 {
+		return 0
+	}
+	return min(time.Duration(secs)*time.Second, maxRetryAfter)
+}
+
+func nextBackoff(prev, floor time.Duration) time.Duration {
+	next := max(minBackoff, prev*2, floor)
+	limit := maxBackoff
+	if floor >= refusedBackoff {
+		limit = maxRefusedBackoff
+	}
+	return min(next, max(limit, floor))
+}
+
+func jitter(d, floor time.Duration) time.Duration {
+	if d <= 0 {
+		return d
+	}
+	spread := int64(d) * 2 / 5
+	return max(floor, d-time.Duration(spread/2)+time.Duration(rand.Int64N(spread+1)))
+}
+
+func (r *Relay) recoverOutbox() {
+	if r.teams() {
+		r.recoverTeamOutbox()
+		return
+	}
+	routes, _ := r.outbox.routes()
+	for _, rt := range routes {
+		r.recoverRoute(rt)
+	}
+	r.recoverTeamOutbox()
+}
+func (r *Relay) recoverTeamOutbox() {
+	teams, err := r.outbox.teamRoutes()
+	retry := err != nil
+	if err != nil {
+		r.warnf("outbox .teams: %v", err)
+	}
+	for _, rt := range teams {
+		r.deliverMu.Lock()
+		if !r.teamRecovered[rt] {
+			entries, lerr := r.outbox.listTeam(rt)
+			if lerr != nil {
+				r.warnf("outbox %s: %v", rt, lerr)
+				retry = true
+			}
+			if entries = slices.DeleteFunc(entries, func(e entry) bool { return e.corrupt }); len(entries) > 0 {
+				s := r.teamSender(rt)
+				for _, e := range s.recover(entries) {
+					r.stats.add("recovered_from_outbox", e.records)
+				}
+				s.poke()
+			}
+			r.teamRecovered[rt] = lerr == nil
+		}
+		r.deliverMu.Unlock()
+	}
+	r.mu.Lock()
+	r.teamDiscoverErr = retry
+	r.mu.Unlock()
+}
+
+func (r *Relay) recoverRoute(rt route) {
+	r.deliverMu.Lock()
+	defer r.deliverMu.Unlock()
+	entries, err := r.outbox.list(rt)
+	if err != nil || len(entries) == 0 {
+		return
+	}
+	s := r.sender(rt)
+	n := 0
+	for _, e := range s.recover(entries) {
+		n += e.records
+	}
+	r.stats.add("recovered_from_outbox", n)
+	s.poke()
+}

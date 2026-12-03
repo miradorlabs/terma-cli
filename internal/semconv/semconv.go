@@ -29,10 +29,18 @@ const (
 	GenAIToolCallArgumentsKey = "gen_ai.tool.call.arguments"
 	// GenAIToolCallIDKey is gen_ai.tool.call.id: The tool call identifier.
 	GenAIToolCallIDKey = "gen_ai.tool.call.id"
+	// GenAIToolCallResultKey is gen_ai.tool.call.result: The result returned by the tool call (if any and if execution was successful).
+	GenAIToolCallResultKey = "gen_ai.tool.call.result"
 	// GenAIToolNameKey is gen_ai.tool.name: Name of the tool utilized by the agent.
 	GenAIToolNameKey = "gen_ai.tool.name"
 	// GenAIToolTypeKey is gen_ai.tool.type: Type of the tool utilized by the agent
 	GenAIToolTypeKey = "gen_ai.tool.type"
+	// GenAIUsageCacheReadInputTokensKey is gen_ai.usage.cache_read.input_tokens: The number of input tokens served from a provider-managed cache.
+	GenAIUsageCacheReadInputTokensKey = "gen_ai.usage.cache_read.input_tokens"
+	// GenAIUsageInputTokensKey is gen_ai.usage.input_tokens: The number of tokens used in the GenAI input (prompt).
+	GenAIUsageInputTokensKey = "gen_ai.usage.input_tokens"
+	// GenAIUsageOutputTokensKey is gen_ai.usage.output_tokens: The number of tokens used in the GenAI response (completion).
+	GenAIUsageOutputTokensKey = "gen_ai.usage.output_tokens"
 	// GenAIUsageReasoningOutputTokensKey is gen_ai.usage.reasoning.output_tokens: The number of output tokens used for reasoning (e.g. chain-of-thought, extended thinking).
 	GenAIUsageReasoningOutputTokensKey = "gen_ai.usage.reasoning.output_tokens"
 	// HostNameKey is host.name: Name of the host. On UNIX systems, it may contain what the hostname command returns, or the fully qualified hostname, or another name specified by the user.
@@ -135,10 +143,14 @@ const (
 	TermaFilesPathsKey = "terma.files.paths"
 	// TermaFundingStatusKey is terma.funding.status: Whether the record carries who paid for the session.
 	TermaFundingStatusKey = "terma.funding.status"
+	// TermaHomeDirectoryKey is terma.home_directory: The absolute path of the home directory of the user the relay runs as, symlink-resolved.
+	TermaHomeDirectoryKey = "terma.home_directory"
 	// TermaHookEventKey is terma.hook.event: The agent hook that produced the record.
 	TermaHookEventKey = "terma.hook.event"
 	// TermaInstallMethodKey is terma.install.method: How the relay's terma was installed, which says how it gets new releases.
 	TermaInstallMethodKey = "terma.install.method"
+	// TermaInstallationIDKey is terma.installation.id: This terma installation's stable id, a random UUID kept with its configuration and sent at every sign-in.
+	TermaInstallationIDKey = "terma.installation.id"
 	// TermaInvocationInitialStepsKey is terma.invocation.initial_steps: How many steps the conversation held when the invocation began.
 	TermaInvocationInitialStepsKey = "terma.invocation.initial_steps"
 	// TermaInvocationNumberKey is terma.invocation.number: The agent's invocation counter.
@@ -213,6 +225,8 @@ const (
 	TermaPushStatusKey = "terma.push.status"
 	// TermaQuotaStatusKey is terma.quota.status: Whether the record carries the session's quota.
 	TermaQuotaStatusKey = "terma.quota.status"
+	// TermaRateLimitBucketsKey is terma.rate_limit.buckets: The provider's quota buckets, each under the provider's own id.
+	TermaRateLimitBucketsKey = "terma.rate_limit.buckets"
 	// TermaRateLimitFiveHourResetsAtKey is terma.rate_limit.five_hour.resets_at: When the five-hour window resets, in Unix seconds.
 	TermaRateLimitFiveHourResetsAtKey = "terma.rate_limit.five_hour.resets_at"
 	// TermaRateLimitFiveHourUsedPercentKey is terma.rate_limit.five_hour.used_percent: How much of the five-hour window is used, from 0 to 100.
@@ -265,6 +279,8 @@ const (
 	TermaSchemaVersionKey = "terma.schema.version"
 	// TermaServingBackendKey is terma.serving.backend: Who served the session's model calls, from the route the agent was configured with.
 	TermaServingBackendKey = "terma.serving.backend"
+	// TermaSessionHistoricalKey is terma.session.historical: Whether the record was uploaded from a session's history rather than collected live.
+	TermaSessionHistoricalKey = "terma.session.historical"
 	// TermaSessionParentIDKey is terma.session.parent.id: The session that opened this one for a subagent.
 	TermaSessionParentIDKey = "terma.session.parent.id"
 	// TermaSessionTitleKey is terma.session.title: The name the agent gave the session.
@@ -335,6 +351,8 @@ const (
 	TermaCompactionEvent = "terma.compaction"
 	// TermaFilesTouchedEvent is terma.files.touched: A session wrote files in the repository.
 	TermaFilesTouchedEvent = "terma.files.touched"
+	// TermaModelCallEvent is terma.model_call: One model call of an agent without an export, as its transcript recorded it, keyed on its call id.
+	TermaModelCallEvent = "terma.model_call"
 	// TermaModelCallResponseEvent is terma.model_call.response: What the API answered for one model call, as the agent recorded it and its telemetry does not say.
 	TermaModelCallResponseEvent = "terma.model_call.response"
 	// TermaPushEvent is terma.push: A branch was pushed, one event per branch the push updated.
@@ -365,6 +383,10 @@ const (
 	TermaSubagentStartEvent = "terma.subagent.start"
 	// TermaToolCallEvent is terma.tool.call: One tool call, keyed on its call id, which is its replay identity.
 	TermaToolCallEvent = "terma.tool.call"
+	// TermaToolResultEvent is terma.tool.result: One tool call's result, read apart from the call; it joins the call's own record by its call id.
+	TermaToolResultEvent = "terma.tool.result"
+	// TermaUserMessageEvent is terma.user.message: One prompt to an agent whose export may lose its prompts, from the agent's prompt hook.
+	TermaUserMessageEvent = "terma.user.message"
 )
 
 // Enum values.
@@ -395,6 +417,8 @@ const (
 	TermaInstallMethodNpmProject = "npm_project"
 	// TermaInstallMethodSource is terma.install.method source: A build that is not a numbered release, wherever it is installed: go build or go install, or make on a commit that is not a release tag (make on a release tag builds that release).
 	TermaInstallMethodSource = "source"
+	// TermaInstallMethodNix is terma.install.method nix: Installed via Nix (NixOS, Home Manager, or nix profile).
+	TermaInstallMethodNix = "nix"
 	// TermaOperationDurationStatusInvalid is terma.operation.duration_status invalid: The agent reported a duration that is not a non-negative integer.
 	TermaOperationDurationStatusInvalid = "invalid"
 	// TermaPushRangeUpdate is terma.push.range update: The commits in the new revision and not the old one, exactly.

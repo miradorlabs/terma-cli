@@ -11,10 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// A Codex session's hooks send only what Codex's own telemetry lacks: its model calls,
-// turns, prompts and tool calls reach the relay natively, so terma sending them too
-// counted each twice (#95). Hosted actions, compactions and approval requests stay, with
-// content as the team's policy decides.
 func TestCodexHooksSendOnlyWhatCodexDoesNotReport(t *testing.T) {
 	for _, allow := range []bool{false, true} {
 		t.Run(map[bool]string{false: "redacted", true: "content"}[allow], func(t *testing.T) {
@@ -84,8 +80,6 @@ func TestCodexHooksSendOnlyWhatCodexDoesNotReport(t *testing.T) {
 	}
 }
 
-// Codex's PermissionRequest input names only the turn, so the approval takes the trace id
-// from the rollout's current turn, under which the backend files the rest of the turn (#100).
 func TestCodexApprovalCarriesTheTurnsTraceID(t *testing.T) {
 	for _, tc := range []struct {
 		name, rollout, turn string

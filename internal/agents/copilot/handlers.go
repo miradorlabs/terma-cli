@@ -11,21 +11,16 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-// hookInput is a hook's stdin; session_id is the gen_ai.conversation.id its telemetry carries.
 type hookInput struct {
-	SessionID string          `json:"session_id"`
-	Cwd       string          `json:"cwd"`
-	ToolName  string          `json:"tool_name"`
-	ToolInput json.RawMessage `json:"tool_input"`
-	// ToolResult is the Copilot runtime's, in the CLI and in VS Code's agent host.
+	SessionID  string          `json:"session_id"`
+	Cwd        string          `json:"cwd"`
+	ToolName   string          `json:"tool_name"`
+	ToolInput  json.RawMessage `json:"tool_input"`
 	ToolResult struct {
 		ResultType string `json:"result_type"`
 	} `json:"tool_result"`
 }
 
-// editTools are the tools that write the files they name. The Copilot runtime calls its
-// own Edit and Write (seen with CLI 1.0.96, alone and inside VS Code 1.141); the rest are
-// the edit tools of VS Code's own agent, by the names its extension gives them.
 var editTools = map[string]bool{
 	"Edit": true, "Write": true, "MultiEdit": true, "NotebookEdit": true,
 	"apply_patch": true, "create_file": true, "replace_string_in_file": true, "multi_replace_string_in_file": true,
@@ -59,8 +54,6 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// prompt is UserPromptSubmit, which the CLI fires before SessionStart: the caller claims
-// the session from the payload; nothing is recorded.
 func prompt(_ context.Context, env hookrun.Env) error {
 	_, _ = readInput(env)
 	return nil
@@ -68,8 +61,13 @@ func prompt(_ context.Context, env hookrun.Env) error {
 
 func postToolUse(ctx context.Context, env hookrun.Env) error {
 	in, ok := readInput(env)
-	// A result the runtime names as anything but a success wrote nothing.
-	if !ok || !editTools[in.ToolName] || in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
+	if !ok {
+		return nil
+	}
+	if !editTools[in.ToolName] {
+		return nil
+	}
+	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
 		return nil
 	}
 	paths := editedPaths(in.ToolInput)
@@ -85,9 +83,6 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-// editedPaths are the files an edit tool's input names: a path under whichever key the
-// tool spells it, one per replacement of a multi-file edit, or the files of an apply_patch
-// envelope, which is the whole input or its "input".
 func editedPaths(raw json.RawMessage) []string {
 	var patch string
 	if json.Unmarshal(raw, &patch) == nil {
@@ -122,8 +117,6 @@ func editedPaths(raw json.RawMessage) []string {
 	return out
 }
 
-// stop is the end of a turn: the caller claims the session and flushes the spool; the
-// session's name is recorded when new or renamed.
 func stop(ctx context.Context, env hookrun.Env) error {
 	in, ok := readInput(env)
 	if !ok {
@@ -134,11 +127,10 @@ func stop(ctx context.Context, env hookrun.Env) error {
 	if err != nil {
 		return nil
 	}
-	captureTitle(env, r, in.SessionID)
+	captureTitle(ctx, env, r, in.SessionID)
 	return nil
 }
 
-// sessionEnd clears the active session; manifests stay for the commit to come.
 func sessionEnd(ctx context.Context, env hookrun.Env) error {
 	in, ok := readInput(env)
 	if !ok {
@@ -149,7 +141,7 @@ func sessionEnd(ctx context.Context, env hookrun.Env) error {
 	if err != nil {
 		return nil
 	}
-	captureTitle(env, r, in.SessionID)
+	captureTitle(ctx, env, r, in.SessionID)
 	env.EndSession(r, in.SessionID, name)
 	return nil
 }

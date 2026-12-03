@@ -8,7 +8,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// A harness wired to the right host but another project is not connected, in status as in doctor.
 func TestHarnessState(t *testing.T) {
 	const otlp = "https://otel-dev.terma.ai"
 	const project = "6796a71f-7949-40f1-bde8-b87a74071686"
@@ -32,7 +31,6 @@ func TestHarnessState(t *testing.T) {
 			want: "→ connected", ok: true, project: "",
 		},
 		{
-			// Exporting nothing of its own: connected, but only a repository policy makes it send.
 			name: "connected with every exporter off",
 			st:   harness.Status{Connected: true, Endpoint: otlp, ProjectID: project},
 			want: "→ connected; repositories decide what is sent", ok: true, project: project,
@@ -40,7 +38,7 @@ func TestHarnessState(t *testing.T) {
 		{
 			name: "exporting to another project is not connected",
 			st:   harness.Status{Connected: true, Endpoint: otlp, ProjectID: "c970664b-ba35-4cdd-b7a9-d5acadb327f6"},
-			want: "→ reporting to team c970664b-ba35-4cdd-b7a9-d5acadb327f6, not this one — run `terma setup`",
+			want: "→ reporting to project c970664b-ba35-4cdd-b7a9-d5acadb327f6, not this one — run `terma setup`",
 			ok:   false, project: project,
 		},
 		{

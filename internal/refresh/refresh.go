@@ -1,86 +1,144 @@
-// Package refresh rewrites, with this build's templates, the home-directory files an
-// earlier terma wrote: from disk alone, never creating a file, signing in, or changing a
-// choice, which `terma setup` would.
 package refresh
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
-// Refresher refreshes as one terma build.
 type Refresher struct {
-	// StateDir is terma's state directory, which records the release that last refreshed.
-	StateDir string
-	Agents   *agents.Registry
-	Version  string
-	// RelayService rewrites the relay's service when it is not what this build would
-	// install, returning its path and whether it did; nil leaves the service alone.
+	StateDir     string
+	Agents       *agents.Registry
+	Version      string
 	RelayService func(ctx context.Context) (path string, changed bool, err error)
+	Migrate      func(ctx context.Context) (wrote []string, err error)
 }
 
-// machine refreshes the agents' home-directory files, then the relay's service, which an
-// earlier build may have written to run a command this one lacks.
-func (r Refresher) machine(ctx context.Context) ([]string, error) {
-	changed, err := r.Machine()
-	if r.RelayService == nil {
-		return changed, err
-	}
-	path, ok, serviceErr := r.RelayService(ctx)
-	if serviceErr != nil {
-		serviceErr = fmt.Errorf("relay service: %w", serviceErr)
-	} else if ok {
-		changed = append(changed, path)
-	}
-	return changed, errors.Join(err, serviceErr)
-}
-
-// Machine rewrites each agent's home-directory files, carrying on past a failure.
-func (r Refresher) Machine() ([]string, error) {
-	var changed []string
-	var errs []error
-	for _, a := range r.Agents.With[agents.MachineRefresher]() {
-		if path, ok, err := a.RefreshMachine(); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", a.Name(), err))
+func (r Refresher) machine(ctx context.Context) ([]string, []*config.ReadOnlyError, error) {
+	changed, readOnly, err := r.Machine()
+	var serviceErr error
+	if r.RelayService != nil {
+		var path string
+		var ok bool
+		if path, ok, serviceErr = r.RelayService(ctx); serviceErr != nil {
+			err = errors.Join(err, fmt.Errorf("relay service: %w", serviceErr))
 		} else if ok {
 			changed = append(changed, path)
 		}
 	}
-	return changed, errors.Join(errs...)
-}
-
-// Run is `terma update --refresh`: it refreshes the machine's files and returns the paths
-// it changed. Only a refresh with no error records this build as refreshed.
-func (r Refresher) Run(ctx context.Context) ([]string, error) {
-	changed, err := r.machine(ctx)
-	if err == nil {
-		err = selfupdate.SaveRefreshed(r.StateDir, r.Version)
+	if r.Migrate != nil && serviceErr == nil {
+		wrote, migrateErr := r.Migrate(ctx)
+		changed = append(changed, wrote...)
+		if migrateErr != nil {
+			err = errors.Join(err, fmt.Errorf("state of an earlier version: %w", migrateErr))
+		}
 	}
-	return changed, err
+	return changed, readOnly, err
 }
 
-// Upgrade is what the first command under a newer release refreshed.
+func (r Refresher) Machine() (changed []string, readOnly []*config.ReadOnlyError, _ error) {
+	var errs []error
+	note := func(name, path string, ok bool, err error) {
+		if ok && path != "" {
+			changed = append(changed, path)
+		}
+		if err == nil {
+			return
+		}
+		if ros, isRO := config.ReadOnlyErrors(err); isRO {
+			readOnly = append(readOnly, ros...)
+			return
+		}
+		errs = append(errs, fmt.Errorf("%s: %w", name, err))
+	}
+	refreshed := map[string]bool{}
+	for _, a := range r.Agents.With[agents.MachineRefresher]() {
+		refreshed[a.Name()] = true
+		path, ok, err := a.RefreshMachine()
+		note(a.Name(), path, ok, err)
+	}
+	for _, a := range r.Agents.With[agents.UserHooks]() {
+		if refreshed[a.Name()] || !r.Agents.IsSupported(a.Name()) {
+			continue
+		}
+		path, ok, err := refreshUserHooks(a)
+		note(a.Name(), path, ok, err)
+	}
+	return changed, readOnly, errors.Join(errs...)
+}
+
+func refreshUserHooks(a agents.UserHooks) (string, bool, error) {
+	path, err := a.UserHooksPath()
+	if err != nil || path == "" {
+		return "", false, err
+	}
+	data, err := hookmgr.ReadFile(path)
+	if err != nil || data == nil {
+		return path, false, err
+	}
+	termas := hookmgr.TermaPaths(data)
+	if len(termas) != 1 {
+		return path, false, nil
+	}
+	dir := filepath.Dir(path)
+	cmd := hookmgr.UserHookCommand(termas[0])
+	plan, err := a.PlanUserHooks(dir, cmd, true)
+	if err != nil {
+		return path, false, err
+	}
+	changed := false
+	if !plan.Empty() {
+		if err := hookmgr.ApplyThroughLinks(dir, plan); err != nil {
+			return path, false, err
+		}
+		changed = true
+	}
+	if t, ok := a.(agents.HookTrusting); ok {
+		done, err := t.SyncHookTrust(path, cmd, agents.TrustRefresh)
+		if err != nil {
+			return path, changed, err
+		}
+		if done.Approved > 0 || done.Withdrawn > 0 {
+			changed = true
+		}
+	}
+	return path, changed, nil
+}
+
+type Result struct {
+	Changed  []string
+	ReadOnly []*config.ReadOnlyError
+}
+
+func (r Refresher) Run(ctx context.Context) (Result, error) {
+	changed, readOnly, err := r.machine(ctx)
+	res := Result{Changed: changed, ReadOnly: readOnly}
+	if err != nil {
+		return res, err
+	}
+	return res, selfupdate.SaveRefreshed(r.StateDir, r.Version)
+}
+
 type Upgrade struct {
-	// Due is false when this build has refreshed before, and nothing was done.
-	Due     bool
-	Changed []string
+	Due      bool
+	Changed  []string
+	ReadOnly []*config.ReadOnlyError
 }
 
-// AfterUpgrade runs once per newer release, however it was installed: it refreshes the
-// home-directory files.
 func (r Refresher) AfterUpgrade(ctx context.Context) (Upgrade, error) {
 	if !selfupdate.NeedsRefresh(r.StateDir, r.Version) {
 		return Upgrade{}, nil
 	}
-	up := Upgrade{Due: true}
-	changed, err := r.machine(ctx)
-	up.Changed = changed
-	if err == nil {
-		_ = selfupdate.SaveRefreshed(r.StateDir, r.Version)
+	changed, readOnly, err := r.machine(ctx)
+	up := Upgrade{Due: true, Changed: changed, ReadOnly: readOnly}
+	if err != nil {
+		return up, err
 	}
-	return up, err
+	return up, selfupdate.SaveRefreshed(r.StateDir, r.Version)
 }

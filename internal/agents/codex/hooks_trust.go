@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,17 +13,12 @@ import (
 
 	toml "github.com/pelletier/go-toml/v2"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// Codex skips a hook until the developer trusts that exact entry's hash in Codex, recorded
-// under `[hooks.state]` in the user config as `<hooks.json path>:<event>:<group>:<hook>`,
-// the event in snake_case. Terma approves, there, only the entries it writes itself, byte
-// for byte (Dawson's call, 2026-10-02: setup and install are the developer's consent), and
-// withdraws only the approvals it wrote once those entries go (syncHookTrust). Every other
-// entry stays the developer's to review in Codex.
 const (
 	codexHooksStateTable = "hooks"
 	codexHooksStateKey   = "state"
@@ -30,27 +26,17 @@ const (
 	codexHookEnabledKey  = "enabled"
 )
 
-// hookTrust is what the user's Codex config says about one hooks file.
 type hookTrust struct {
-	ConfigPath string
-	// Entries is how many hooks from this file Codex has a record for.
-	Entries int
-	// Trusted is how many of those carry a trusted hash.
-	Trusted int
-	// DisabledKeys names the entries switched off in Codex.
-	DisabledKeys map[string]bool
-	// TrustedKeys names the trusted entries ("<event>:<group>:<handler>"): an entry added to
-	// an already-trusted file has no record and is skipped without a word.
-	TrustedKeys map[string]bool
-	// TrustedHashes are Codex's recorded hashes by entry key; a changed entry no longer matches.
+	ConfigPath    string
+	Entries       int
+	Trusted       int
+	DisabledKeys  map[string]bool
+	TrustedKeys   map[string]bool
 	TrustedHashes map[string]string
 }
 
-// Reviewed reports whether Codex has any record for this file; a fresh clone has none.
 func (t hookTrust) Reviewed() bool { return t.Entries > 0 }
 
-// hookTrustFor reports what the user's Codex config records about the hooks file at
-// hooksPath; an unreadable or absent config means nothing is trusted.
 func (c exporter) hookTrustFor(hooksPath string) (hookTrust, error) {
 	path, err := c.ConfigPath()
 	if err != nil {
@@ -61,13 +47,11 @@ func (c exporter) hookTrustFor(hooksPath string) (hookTrust, error) {
 	if err != nil {
 		return trust, err
 	}
-	hooks, _ := f.doc[codexHooksStateTable].(map[string]any)
+	hooks, _ := f.Doc[codexHooksStateTable].(map[string]any)
 	state, _ := hooks[codexHooksStateKey].(map[string]any)
 	if len(state) == 0 {
 		return trust, nil
 	}
-	// Codex records the path it loaded: compare resolved, then literal, so a symlinked
-	// repository does not read as never trusted.
 	prefixes := []string{hooksPath + ":"}
 	if resolved, err := filepath.EvalSymlinks(hooksPath); err == nil && resolved != hooksPath {
 		prefixes = append(prefixes, resolved+":")
@@ -104,51 +88,49 @@ func (c exporter) hookTrustFor(hooksPath string) (hookTrust, error) {
 	return trust, nil
 }
 
-// codexTrustState records the approvals terma wrote: by Codex config, each record's key and
-// the hash terma wrote, so it withdraws only its own.
 const codexTrustState = "codex-hook-trust.json"
 
 type codexTrustRecord struct {
 	Configs map[string]map[string]string `json:"configs,omitempty"`
 }
 
-// trustSync is what syncHookTrust changed.
 type trustSync struct{ Approved, Withdrawn int }
 
-// syncHookTrust brings the Codex config at configPath in step with the hooks file at
-// hooksFile: each entry there byte for byte terma's (written with command) is approved, and
-// an approval terma wrote for an entry no longer there is withdrawn. An entry switched off
-// in Codex stays off, and an approval the developer gave stays theirs. Only those records'
-// tables change, proven before writing to read as the original with just them changed.
-func syncHookTrust(dir, configPath, hooksFile string, command func(event string) string) (trustSync, error) {
+func syncHookTrust(dir, configPath, hooksFile string, command func(event string) string, mode agents.HookTrustMode) (trustSync, error) {
 	var done trustSync
 	statePath := codexTrustStatePath(dir)
+	entered := false
 	err := flock.Locked(statePath, harness.RecordLockWait, func() error {
-		entries, err := ownEntries(hooksFile, command)
-		if err != nil {
-			return err
-		}
+		entered = true
 		paths, err := pathSpellings(hooksFile)
 		if err != nil {
 			return err
 		}
-		want := map[string]string{}
-		for _, path := range paths {
-			for _, e := range entries {
-				want[path+":"+e.Key()] = e.Hash
-			}
-		}
 		ours := func(key string) bool {
 			return slices.ContainsFunc(paths, func(p string) bool { return strings.HasPrefix(key, p+":") })
 		}
-
 		rec, err := loadCodexTrustRecord(statePath)
 		if err != nil {
-			return err
+			return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
 		}
 		wrote := rec.Configs[configPath]
+		if mode == agents.TrustRefresh && !slices.ContainsFunc(slices.Collect(maps.Keys(wrote)), ours) {
+			return nil
+		}
 		if wrote == nil {
 			wrote = map[string]string{}
+		}
+		want := map[string]string{}
+		if mode != agents.TrustWithdraw {
+			entries, err := ownEntries(hooksFile, command)
+			if err != nil {
+				return err
+			}
+			for _, path := range paths {
+				for _, e := range entries {
+					want[path+":"+e.Key()] = e.Hash
+				}
+			}
 		}
 
 		raw, err := os.ReadFile(configPath)
@@ -193,7 +175,6 @@ func syncHookTrust(dir, configPath, hooksFile string, command func(event string)
 				continue
 			}
 			delete(wrote, key)
-			// Approved again since, by the developer, for something else: theirs now.
 			record, _ := state[key].(map[string]any)
 			if record[codexTrustedHashKey] != hash {
 				continue
@@ -218,9 +199,14 @@ func syncHookTrust(dir, configPath, hooksFile string, command func(event string)
 			}
 			rec.Configs[configPath] = wrote
 		}
-		return rec.save(statePath)
+		if err := rec.save(statePath); err != nil {
+			return fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+		}
+		return nil
 	})
-	// Approvals per hooks file, not per spelling of its path.
+	if err != nil && !entered {
+		err = fmt.Errorf("%w: %w", config.ErrStateWrite, err)
+	}
 	if paths, perr := pathSpellings(hooksFile); perr == nil {
 		done.Approved /= len(paths)
 		done.Withdrawn /= len(paths)
@@ -228,8 +214,6 @@ func syncHookTrust(dir, configPath, hooksFile string, command func(event string)
 	return done, err
 }
 
-// pathSpellings are the paths Codex may record the hooks file at path under: as given, and
-// through a symlinked directory resolved. The directory, since the file may be gone.
 func pathSpellings(path string) ([]string, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -244,7 +228,6 @@ func pathSpellings(path string) ([]string, error) {
 	return paths, nil
 }
 
-// trustTable is doc's [hooks.state] table, made when absent.
 func trustTable(doc map[string]any, configPath string) (map[string]any, error) {
 	hooks, ok := doc[codexHooksStateTable].(map[string]any)
 	if _, present := doc[codexHooksStateTable]; present && !ok {
@@ -265,8 +248,6 @@ func trustTable(doc map[string]any, configPath string) (map[string]any, error) {
 	return state, nil
 }
 
-// writeTrustRecords splices the changed records' tables into raw and writes it, once the
-// result reads back as doc: nothing outside those tables may change.
 func writeTrustRecords(configPath string, raw []byte, doc, state map[string]any, keys []string) error {
 	slices.Sort(keys)
 	out, err := spliceTrustTables(raw, state, keys)
@@ -277,7 +258,6 @@ func writeTrustRecords(configPath string, raw []byte, doc, state map[string]any,
 	if err := toml.Unmarshal(out, &got); err != nil {
 		return fmt.Errorf("rewrite %s: the result does not parse (%w); nothing was written", configPath, err)
 	}
-	// An emptied [hooks.state] reads back absent; compare without the tables made for it.
 	prune(doc)
 	prune(got)
 	want, err := renderTOMLValue(doc)
@@ -294,7 +274,6 @@ func writeTrustRecords(configPath string, raw []byte, doc, state map[string]any,
 	return writeCodexConfig(configPath, out)
 }
 
-// prune drops the empty hooks tables a splice leaves no text for.
 func prune(doc map[string]any) {
 	hooks, _ := doc[codexHooksStateTable].(map[string]any)
 	if hooks == nil {
@@ -308,8 +287,6 @@ func prune(doc map[string]any) {
 	}
 }
 
-// spliceTrustTables drops each keyed `[hooks.state."<key>"]` table's text and appends the
-// ones still in state rendered again, so the rest of the file stays byte for byte.
 func spliceTrustTables(raw []byte, state map[string]any, keys []string) ([]byte, error) {
 	text := string(raw)
 	eol := "\n"
@@ -335,7 +312,6 @@ func spliceTrustTables(raw []byte, state map[string]any, keys []string) ([]byte,
 			i++
 			continue
 		}
-		// A dropped table's blank separator goes with it.
 		for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
 			out = out[:len(out)-1]
 		}
@@ -376,7 +352,6 @@ func spliceTrustTables(raw []byte, state map[string]any, keys []string) ([]byte,
 	return []byte(strings.Join(out, eol) + eol), nil
 }
 
-// codexTrustStatePath is the record under terma's config directory dir.
 func codexTrustStatePath(dir string) string {
 	return filepath.Join(dir, config.SetupDir, codexTrustState)
 }

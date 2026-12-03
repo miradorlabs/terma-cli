@@ -20,6 +20,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
 func countFiles(t *testing.T, dir string) int {
@@ -34,7 +35,6 @@ func countFiles(t *testing.T, dir string) int {
 	return n
 }
 
-// What a stopped relay could not deliver is delivered by the next relay on the same outbox.
 func TestRelayOutboxSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	var up atomic.Bool
@@ -89,12 +89,10 @@ func TestRelayOutboxSurvivesARestart(t *testing.T) {
 	waitFor(t, func() bool { return countFiles(t, dir) == 0 })
 }
 
-// Only claimed, keyed parts reach the disk; everything else waits in memory, except a
-// marked session's, which is dropped.
 func TestRelayWritesNothingUnclaimed(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
-	u.status = http.StatusServiceUnavailable // so claimed parts stay on disk to be seen
+	u.status = http.StatusServiceUnavailable
 	f := newFixture()
 	f.claim("C", marked(f.now))
 	r, srv := f.relay(t, u, allPolicies(u))
@@ -114,7 +112,7 @@ func TestRelayWritesNothingUnclaimed(t *testing.T) {
 		return nil
 	})
 	for _, want := range []string{"p1", "p2"} {
-		if _, err := os.Stat(filepath.Join(r.opts.Dir, want)); err != nil {
+		if _, err := os.Stat(filepath.Join(r.opts.Dir, accountPrefix+sendas.NoPersonLane, want)); err != nil {
 			t.Errorf("no outbox for %s: %v", want, err)
 		}
 	}
@@ -123,11 +121,10 @@ func TestRelayWritesNothingUnclaimed(t *testing.T) {
 	}
 }
 
-// A route whose key is gone waits, and keeps no relay awake: only a new key can move it.
 func TestRelayKeylessOutboxDoesNotKeepTheRelayBusy(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	rt := route{project: "p1", tool: "claude-code", repo: noRepo}
+	rt := route{account: sendas.NoPersonLane, project: "p1", tool: "claude-code", repo: noRepo}
 	e := newEntry(time.Now(), Logs, 2)
 	body, _ := proto.Marshal(logsOf("A", 2))
 	if err := (outbox{dir}).put(rt, config.Repository{}, e, body); err != nil {
@@ -142,12 +139,11 @@ func TestRelayKeylessOutboxDoesNotKeepTheRelayBusy(t *testing.T) {
 	}
 }
 
-// The janitor drops what is past its age, then the oldest past the size bound, counting each.
 func TestOutboxJanitorBounds(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	o := outbox{dir}
-	rt := route{project: "p1", tool: noTool, repo: noRepo}
+	rt := route{account: sendas.NoPersonLane, project: "p1", tool: noTool, repo: noRepo}
 	old := newEntry(time.Now(), Logs, 4)
 	body := []byte("x")
 	if err := o.put(rt, config.Repository{}, old, body); err != nil {
@@ -169,15 +165,13 @@ func TestOutboxJanitorBounds(t *testing.T) {
 	}
 }
 
-// A route with nothing left to send loses its directory and identity, and a later part
-// recreates both; a route still sending keeps them.
 func TestOutboxJanitorRemovesEmptyRoutes(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	o := outbox{dir}
 	repo := config.Repository{Origin: "github.com/acme/web"}
-	done := routeOf(claim.Claim{ProjectID: "p1", Tool: "codex", Repository: repo})
-	busy := routeOf(claim.Claim{ProjectID: "p2", Tool: "codex", Repository: repo})
+	done := routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p1", Tool: "codex", Repository: repo})
+	busy := routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p2", Tool: "codex", Repository: repo})
 	for _, rt := range []route{done, busy} {
 		if err := o.put(rt, repo, newEntry(time.Now(), Logs, 1), []byte("x")); err != nil {
 			t.Fatal(err)
@@ -185,7 +179,7 @@ func TestOutboxJanitorRemovesEmptyRoutes(t *testing.T) {
 	}
 	entries, _ := o.list(done)
 	o.remove(done, entries)
-	if err := os.WriteFile(filepath.Join(o.routeDir(done), config.TempPrefix+"1"), nil, 0o600); err != nil { // a crashed put's
+	if err := os.WriteFile(filepath.Join(o.routeDir(done), config.TempPrefix+"1"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r := newRelay(Options{Dir: dir, Token: token})
@@ -204,16 +198,15 @@ func TestOutboxJanitorRemovesEmptyRoutes(t *testing.T) {
 	}
 }
 
-// A route's directory names its repository, and the outbox finds both again.
 func TestOutboxRouteKeepsItsRepository(t *testing.T) {
 	t.Parallel()
 	o := outbox{t.TempDir()}
 	repo := config.Repository{Origin: "github.com/acme/web"}
-	rt := routeOf(claim.Claim{ProjectID: "p1", Tool: "codex", Repository: repo})
+	rt := routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p1", Tool: "codex", Repository: repo})
 	if rt.repo == noRepo || !validRoute(rt) {
 		t.Fatalf("routeOf gave %v", rt)
 	}
-	if routeOf(claim.Claim{ProjectID: "p1"}).repo != noRepo {
+	if routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "p1"}).repo != noRepo {
 		t.Fatal("no repository did not route to noRepo")
 	}
 	e := newEntry(time.Now(), Logs, 1)
@@ -244,13 +237,12 @@ func TestOutboxEntryNames(t *testing.T) {
 			t.Errorf("parseEntry accepted %q", bad)
 		}
 	}
-	if validRoute(route{project: "../x", tool: noTool, repo: noRepo}) || validRoute(route{project: "p", tool: "a/b", repo: noRepo}) ||
-		validRoute(route{project: "p", tool: noTool, repo: ".."}) || validRoute(route{project: "p", tool: noTool}) {
+	if validRoute(route{account: sendas.NoPersonLane, project: "../x", tool: noTool, repo: noRepo}) || validRoute(route{account: sendas.NoPersonLane, project: "p", tool: "a/b", repo: noRepo}) ||
+		validRoute(route{account: sendas.NoPersonLane, project: "p", tool: noTool, repo: ".."}) || validRoute(route{account: sendas.NoPersonLane, project: "p", tool: noTool}) {
 		t.Fatal("validRoute admitted a path")
 	}
 }
 
-// partialSuccess reads the rejected count out of any Export*ServiceResponse.
 func TestPartialSuccess(t *testing.T) {
 	t.Parallel()
 	inner := protowire.AppendTag(nil, 2, protowire.BytesType)
@@ -294,7 +286,6 @@ func TestBackoffAndJitter(t *testing.T) {
 	}
 }
 
-// A part queued while prompts were allowed leaves under the policy at delivery, without them.
 func TestRelayQueuedPartsFollowTheCurrentContentPolicy(t *testing.T) {
 	t.Parallel()
 	var up atomic.Bool
@@ -343,5 +334,20 @@ func TestRelayQueuedPartsFollowTheCurrentContentPolicy(t *testing.T) {
 	}
 	if c := second.Stats().Snapshot().Counters; c["withheld_at_send_records"] == 0 {
 		t.Fatalf("nothing was withheld at delivery: %v", c)
+	}
+}
+
+func TestAPartAgesOutFromWhenItArrived(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	o := outbox{dir}
+	rt := route{account: sendas.NoPersonLane, project: "p1", tool: noTool, repo: noRepo}
+	held := newEntry(time.Now().Add(-maxOutboxAge-time.Hour), Logs, 2)
+	if err := o.put(rt, config.Repository{}, held, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	r := newRelay(Options{Dir: dir, Token: token})
+	if removed := r.sweepOutbox(time.Now()); len(removed[rt]) != 1 {
+		t.Fatalf("removed %v; want the part past its time since it arrived", removed)
 	}
 }

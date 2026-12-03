@@ -12,10 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// captureCodexDesktopActivity sends the rollout's hosted Extension actions and compactions.
-// Codex's own telemetry reports its model calls, turns, prompts and tool calls through the
-// relay on every surface, so terma sending them too counted each twice (#95). It returns
-// the cursor it reached, which names the rollout's current turn.
 func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *codexHookInput) desktopCursor {
 	if e.Spool == nil || !session.ValidID(in.SessionID) {
 		return desktopCursor{}
@@ -39,7 +35,8 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 	}
 	ctx, cancel := context.WithTimeout(ctx, codexCaptureTimeout)
 	defer cancel()
-	next, status, err := readDesktopActivity(ctx, codexRolloutID(in), in.TranscriptPath, cursor, turnAdmission(ctx, e), func(a desktopActivity) error {
+	turns := e.Turns(ctx)
+	next, status, err := readDesktopActivity(ctx, codexRolloutID(in), in.TranscriptPath, cursor, turns.Admits, func(a desktopActivity) error {
 		attrs := hookrun.EvidenceAttrs(codexTool, sourceCodexRollout, "desktop")
 		attrs[semconv.TermaCaptureSurfaceKey] = semconv.TermaCaptureSurfaceDesktop
 		hookrun.BoundedAttr(attrs, semconv.TermaTurnIDKey, a.TurnID)
@@ -73,12 +70,10 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 		default:
 			return nil
 		}
-		// Spooled without Env.EmitFor, so the team is stamped here: with no project id the
-		// flush drops it as unroutable.
 		if r.ProjectID != "" {
 			attrs[hookrun.AttrProjectID] = r.ProjectID
 		}
-		return e.Spool.Append(ev)
+		return e.Spool.Append(turns.Routed(r, a.Cwd, ev))
 	})
 	if err != nil {
 		e.Logf("desktop activity (%s): %v", status, err)
@@ -91,11 +86,8 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 	return next
 }
 
-// codexHostedToolType is gen_ai.tool.type for a tool Codex ran itself.
 const codexHostedToolType = "extension"
 
-// codexToolArguments is a hosted call's input as gen_ai.tool.call.arguments: a JSON object
-// or array as structured data, anything else, a cut one included, as text.
 func codexToolArguments(input string) any {
 	bounded := boundedCodexContent(input)
 	var v any

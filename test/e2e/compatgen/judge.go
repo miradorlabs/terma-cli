@@ -7,11 +7,6 @@ import (
 	"github.com/miradorlabs/terma-cli/e2e"
 )
 
-// Judging one harness's night (fieldDrift): what is new in it (additions), which of its
-// builds are judged for what is gone (judgedBuilds), against what (chooseBaseline), and what
-// each no longer sends (judgeChain).
-
-// night is one harness's census tonight.
 type night struct {
 	harness string
 	rows    []e2e.FieldRow
@@ -21,7 +16,6 @@ type night struct {
 
 func (n night) partial(version string) bool { return n.ran.failed[n.harness+"\x00"+version] }
 
-// sending is what a build sent: its keys, by surface and key, and its surfaces.
 type sending struct {
 	keys     map[string]FieldChange
 	surfaces []string
@@ -29,7 +23,6 @@ type sending struct {
 
 func fieldID(surface, key string) string { return surface + "\x00" + key }
 
-// sends is what a build sent tonight, as its rows say.
 func (n night) sends(version string) sending {
 	keys, surfaces := map[string]FieldChange{}, map[string]bool{}
 	for _, r := range n.rows {
@@ -41,9 +34,6 @@ func (n night) sends(version string) sending {
 	return sending{keys, slices.Sorted(maps.Keys(surfaces))}
 }
 
-// seen is every key tonight, the newest build's row first: whatever the catalog has not seen
-// goes into it tonight, from a re-run's error path or a build's first whole census as much as
-// from a new build, and would never be new again.
 func (n night) seen() map[string]e2e.FieldRow {
 	builds := slices.Collect(maps.Keys(rowBuilds(n.rows)))
 	sortVersionsDesc(builds)
@@ -58,11 +48,10 @@ func (n night) seen() map[string]e2e.FieldRow {
 	return out
 }
 
-// catalogIndex is what the catalog knows of every harness, before tonight.
 type catalogIndex struct {
 	known    map[string]FieldEntry
-	surfaces map[string]map[string]bool // harness → surfaces
-	keys     map[string]map[string]bool // harness → keys, on any surface
+	surfaces map[string]map[string]bool
+	keys     map[string]map[string]bool
 }
 
 func indexCatalog(cat Catalog) catalogIndex {
@@ -78,8 +67,6 @@ func indexCatalog(cat Catalog) catalogIndex {
 	return idx
 }
 
-// additions says what is new in seen: surfaces, keys, and keys newly withheld; and of a first
-// census, its size.
 func (d *HarnessDrift) additions(idx catalogIndex, seen map[string]e2e.FieldRow) {
 	newSurfaces := map[string]*SurfaceChange{}
 	for _, id := range slices.Sorted(maps.Keys(seen)) {
@@ -128,12 +115,6 @@ func (d *HarnessDrift) additions(idx catalogIndex, seen map[string]e2e.FieldRow)
 	}
 }
 
-// judgedBuilds are the builds judged for what is gone, oldest first: every build censused whole
-// tonight for the first time, while no newer build is. A census a scenario failed before taking
-// whole is no evidence of what a build does not send (a key that comes with an error path, or
-// a scenario that did not run, would read as one gone), and nor is a re-run of a build censused
-// whole. Each build is judged, so none becomes a baseline unjudged, and a key one build adds and
-// the next drops is said gone.
 func judgedBuilds(cat Catalog, n night) []string {
 	var judged []string
 	for v := range rowBuilds(n.rows) {
@@ -145,25 +126,14 @@ func judgedBuilds(cat Catalog, n night) []string {
 	return judged
 }
 
-// baseline is what the judged builds are judged against: the build (since), what it sent
-// (base), and the builds judged against it in turn (chain).
 type baseline struct {
-	since string
-	base  sending
-	chain []string
-	// earlier is set where since was judged by its earlier nights' whole censuses, not
-	// tonight's; partial says its census tonight was partial, else it was not censused tonight.
+	since   string
+	base    sending
+	chain   []string
 	earlier string
 	partial bool
 }
 
-// chooseBaseline is the newest older build censused whole, what its whole censuses saw
-// (FieldEntry.Whole; a partial census is a failed run, where keys of an error path come). Where
-// it is censused whole tonight too, it is all it sent tonight, one night against one: what it
-// sent on some earlier night alone is not gone, and what tonight's census reached first is
-// there for the next build to drop. Otherwise it is its earlier nights, and the digest says so.
-// Where the catalog has none, but has the harness, it is the oldest build judged tonight, the
-// rest judged against it.
 func chooseBaseline(cat Catalog, n night, judged []string, first bool) (b baseline) {
 	whole, ok := cat.lastWhole(n.harness, firstOr(judged))
 	if !ok {
@@ -189,10 +159,6 @@ func chooseBaseline(cat Catalog, n night, judged []string, first bool) (b baseli
 	return b
 }
 
-// judgeChain says what each build of b's chain no longer sends that the build before it did,
-// oldest first. A removal from an earlier build says the build it went in, and the later build
-// that sends it again, if one does; one the chain drops more than once is said once, as its
-// last drop.
 func (d *HarnessDrift) judgeChain(n night, b baseline) {
 	if len(b.chain) == 0 {
 		return

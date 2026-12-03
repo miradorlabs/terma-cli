@@ -16,8 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/shellrc"
 )
 
-// launchCommand reports whether args run `terma launch`, which must start the agent's
-// command whatever else fails.
 func launchCommand(args []string) bool {
 	return len(args) > 0 && args[0] == "launch"
 }
@@ -36,7 +34,6 @@ func (app *App) newLaunchCommand() *cobra.Command {
 			name := a.LaunchCommand()
 			path, err := exec.LookPath(name)
 			if err != nil {
-				// As the shell says it, with the shell's status.
 				fmt.Fprintf(cmd.ErrOrStderr(), "%s: command not found\n", name)
 				return exitWith(127)
 			}
@@ -45,7 +42,6 @@ func (app *App) newLaunchCommand() *cobra.Command {
 				set, unset := a.LaunchEnv(cfg)
 				env = withEnv(env, set, unset)
 			}
-			// The separator the shell function writes is terma's; the rest is the command's.
 			rest := args[1:]
 			if len(rest) > 0 && rest[0] == "--" {
 				rest = rest[1:]
@@ -53,20 +49,14 @@ func (app *App) newLaunchCommand() *cobra.Command {
 			return execCommand(path, append([]string{name}, rest...), env)
 		},
 	}
-	// Everything after the agent's name is the command's own, flags included.
 	cmd.Flags().SetInterspersed(false)
 	return cmd
 }
 
-// launchRelay is where the relay listens and its token, read without creating anything,
-// for an agent setup last recorded as chosen: a shell still holding the function after
-// setup dropped the agent, or after a teardown, starts the command bare. So does one
-// under the kill switch.
 func (app *App) launchRelay(a agents.Agent) (agents.RelayConfig, bool) {
 	if app.stateDir == "" || shellrc.LaunchersOff() {
 		return agents.RelayConfig{}, false
 	}
-	// One small local read, as a hook's.
 	cfg, err := config.Load(app.dir, app.stateDir, config.Overrides{})
 	if err != nil || !slices.ContainsFunc(agents.Selections(a), func(s string) bool { return slices.Contains(cfg.Harnesses, s) }) {
 		return agents.RelayConfig{}, false
@@ -78,7 +68,6 @@ func (app *App) launchRelay(a agents.Agent) (agents.RelayConfig, bool) {
 	return agents.RelayConfig{Endpoint: "http://" + daemon.Addr(claim.Dir(app.stateDir)), Token: token}, true
 }
 
-// withEnv is env with set's variables in place of any it held and unset's gone.
 func withEnv(env []string, set map[string]string, unset []string) []string {
 	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
 		key, _, _ := strings.Cut(kv, "=")

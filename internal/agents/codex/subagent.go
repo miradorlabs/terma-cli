@@ -12,13 +12,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// subagentStart announces a thread the session spawned with the spawn record from
-// the child's rollout, when it can be read.
 func subagentStart(ctx context.Context, env hookrun.Env) error {
 	return codexSubagent(ctx, env, semconv.TermaSubagentStartEvent)
 }
 
-// subagentStop handles Codex's per-turn subagent end, told apart by its turn id.
 func subagentStop(ctx context.Context, env hookrun.Env) error {
 	return codexSubagent(ctx, env, semconv.TermaSubagentEndEvent)
 }
@@ -51,9 +48,6 @@ func codexSubagent(ctx context.Context, env hookrun.Env, name string) error {
 	return nil
 }
 
-// codexRolloutID is the thread whose rollout transcript_path names: a subagent's points at
-// the child's own rollout, which the confined open refuses as the session's. Codex names a
-// rollout file after its thread.
 func codexRolloutID(in *codexHookInput) string {
 	if session.ValidID(in.AgentID) && strings.Contains(filepath.Base(in.TranscriptPath), in.AgentID) {
 		return in.AgentID
@@ -61,8 +55,6 @@ func codexRolloutID(in *codexHookInput) string {
 	return in.SessionID
 }
 
-// codexSpawnAttrs copies the spawning thread (under parentKey) and Codex's labels for the
-// child, a random nickname and a "/root/<task>" path.
 func codexSpawnAttrs(attrs map[string]any, parentKey string, spawn threadSpawn) {
 	if !session.ValidID(spawn.ParentThreadID) {
 		return

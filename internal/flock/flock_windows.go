@@ -11,8 +11,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Windows locks the first byte with LockFileEx, polled because a blocked lock cannot be cancelled.
-
 func lockFile(f *os.File) error {
 	var ol windows.Overlapped
 	return windows.LockFileEx(windows.Handle(f.Fd()),
@@ -26,16 +24,15 @@ func unlockFile(f *os.File) {
 }
 
 func lock(ctx context.Context, path string) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	f, err := openLockFile(ctx, path)
 	if err != nil {
 		return nil, err
 	}
 	wait := pollMin
 	for {
-		if err := ctx.Err(); err != nil {
-			_ = f.Close()
-			return nil, err
-		}
 		err := lockFile(f)
 		if err == nil {
 			break
@@ -57,15 +54,8 @@ func lock(ctx context.Context, path string) (func(), error) {
 	return func() { unlockFile(f) }, nil
 }
 
-// pendingDeleteWait bounds how long openLockFile waits out a denial: a lock file being
-// deleted is gone as soon as its holder closes it, well within this, so a denial that lasts
-// longer is a real one, returned even to a caller that waits for ever.
 const pendingDeleteWait = time.Second
 
-// openLockFile opens the lock file at path, waiting out one that Remove is deleting:
-// Windows refuses to open a file pending deletion, with ERROR_ACCESS_DENIED until its last
-// handle closes, or ERROR_SHARING_VIOLATION while the deletion itself holds it open. A
-// refusal that outlasts ctx or pendingDeleteWait is returned as it is.
 func openLockFile(ctx context.Context, path string) (*os.File, error) {
 	deadline := time.Now().Add(pendingDeleteWait)
 	wait := pollMin

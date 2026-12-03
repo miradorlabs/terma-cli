@@ -2,19 +2,28 @@ package opencode
 
 import "github.com/miradorlabs/terma-cli/internal/relay/shape"
 
-// Correlation names the plugin's session on every signal.
+const scope = "terma-opencode"
+
 func (Agent) Correlation() shape.Correlation {
-	return shape.Correlation{SessionKeys: []shape.SessionKey{shape.SessionID}}
+	key := shape.SessionID
+	key.Claimed, key.Scope = true, scope
+	return shape.Correlation{SessionKeys: []shape.SessionKey{key}}
 }
 
-// CaptureRules are where the plugin's telemetry carries content: the prompt and the
-// session title that restates it ride log bodies, and local paths ride attributes.
 func (Agent) CaptureRules() shape.CaptureRules {
 	return shape.CaptureRules{
-		PromptBodyEvents: []string{"opencode.user_prompt", "opencode.session.created"},
-		// The session's directory is a local path, as a tool's file path is.
-		ToolContentFields: []string{"opencode.tool.file_path", "opencode.session.directory"},
-		SafeKeys:          []string{"opencode.version", "opencode.agent", "opencode.message.id", "opencode.parent_message.id", "opencode.project.id"},
+		PromptBodyEvents: []string{"opencode.user_prompt", "opencode.session.title", "opencode.session.created"},
+		PromptDropFields: []string{"opencode.error.message"},
+		ToolContentFields: []string{"opencode.error.message", "opencode.tool.files", "opencode.tool.title",
+			"opencode.tool.file_path", "opencode.session.directory"},
+		SafeKeys: []string{
+			"opencode.version", "opencode.agent",
+			"opencode.message.id", "opencode.parent_message.id", "opencode.parent_session.id",
+			"opencode.call.id", "opencode.tool.subagent_session.id",
+			"opencode.call.kind", "opencode.tool.status", "opencode.tool.denial", "opencode.compaction.reason",
+			"opencode.mcp.server", "opencode.mcp.tool",
+			"opencode.project.id",
+		},
 	}
 }
 

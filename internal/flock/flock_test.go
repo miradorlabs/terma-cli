@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// Every platform's lock: one holder at a time, TryLock reports busy, Lock waits and
-// can be cancelled, and a released lock can be taken again.
 func TestLockExcludesAndReleases(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
@@ -35,7 +33,28 @@ func TestLockExcludesAndReleases(t *testing.T) {
 	again()
 }
 
-// A record fn deletes leaves no lock behind; one it keeps keeps its lock.
+func TestAFreeLockIsTakenHoweverLongItsFileTookToOpen(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "x.lock")
+	unlock, err := Lock(slowOpen{path}, path)
+	if err != nil {
+		t.Fatalf("a free lock was not taken: %v", err)
+	}
+	unlock()
+}
+
+type slowOpen struct{ path string }
+
+func (slowOpen) Deadline() (time.Time, bool) { return time.Time{}, false }
+func (slowOpen) Done() <-chan struct{}       { return nil }
+func (slowOpen) Value(any) any               { return nil }
+func (c slowOpen) Err() error {
+	if _, err := os.Stat(c.path); err == nil {
+		return context.DeadlineExceeded
+	}
+	return nil
+}
+
 func TestLockedRemovesTheLockOfADeletedFile(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "record.json")
@@ -54,8 +73,6 @@ func TestLockedRemovesTheLockOfADeletedFile(t *testing.T) {
 	}
 }
 
-// Remove deletes a held lock and frees it on every platform. Windows cannot delete an open
-// file, so a Remove that deleted before it released would leave the file there.
 func TestRemoveDeletesAHeldLockAndFreesIt(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "x.lock")
@@ -74,8 +91,6 @@ func TestRemoveDeletesAHeldLockAndFreesIt(t *testing.T) {
 	again()
 }
 
-// Holders of a lock that Locked removes after each use never fail to open it: on Windows a
-// waiter that opens it while it is being deleted is told access is denied, and waits.
 func TestLockedSurvivesItsLockBeingRemovedUnderIt(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "never-written")

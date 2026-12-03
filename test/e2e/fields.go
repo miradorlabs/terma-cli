@@ -27,21 +27,6 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 )
 
-// The field census: every attribute key each harness build emits over OTLP, on each surface,
-// with the kinds of value it carried and what terma's relay does with it. Scenarios that
-// export straight to the receiver report what reached it (ObserveFields); TestMain writes the
-// run's rows to report/fields.json, classified by the terma under test (`terma relay
-// classify`), and compatgen merges them into the field catalog (docs/compat/fields.json),
-// says what changed since (report/drift.md), and renders docs/FIELDS.md.
-
-// A surface is where a key was seen: "resource", "scope" (the instrumentation scope's
-// attributes), "logs/<event>", "traces/<span>", "traces/<span>/events/<event>",
-// "traces/<span>/links", "metrics/<metric>" or "metrics/<metric>/exemplars": everywhere the
-// relay applies the content policy.
-
-// Value kinds, as `terma relay classify` names them in the kinds a key keeps. Where an
-// unclassified key keeps any, on a record, they are numbers and booleans: what cannot carry
-// what was said.
 const (
 	KindText   = "text"
 	KindNumber = "number"
@@ -51,33 +36,23 @@ const (
 	KindBytes  = "bytes"
 )
 
-// FieldRow is one key one harness build emitted on one surface, in one run.
 type FieldRow struct {
-	Harness string   `json:"harness"`
-	Version string   `json:"version"`
-	Surface string   `json:"surface"`
-	Key     string   `json:"key"`
-	Kinds   []string `json:"kinds"`
-	Class   string   `json:"class,omitempty"` // safe | prompt | tool_content | unclassified
-	// Kept are the kinds of value the relay keeps of an unclassified key where it sits, as
-	// `terma relay classify` says: on a record numbers and booleans, on a resource none.
+	Harness  string    `json:"harness"`
+	Version  string    `json:"version"`
+	Surface  string    `json:"surface"`
+	Key      string    `json:"key"`
+	Kinds    []string  `json:"kinds"`
+	Class    string    `json:"class,omitempty"`
 	Kept     []string  `json:"kept,omitempty"`
 	Platform string    `json:"platform"`
 	Terma    string    `json:"terma,omitempty"`
 	At       time.Time `json:"at"`
 }
 
-// Withheld reports an unclassified key the relay drops under a policy that withholds
-// content: one sent with a kind of value the relay does not keep where it sits.
 func Withheld(class string, kinds, kept []string) bool {
 	return class == "unclassified" && slices.ContainsFunc(kinds, func(k string) bool { return !slices.Contains(kept, k) })
 }
 
-// CensusRun is a build a scenario that takes the census (the test that calls runBoth, and
-// TestClaudeInteractiveFields) ran, and whether it failed for it. A build's census is whole
-// only if every census scenario that ran that night ran it and none failed: one a scenario
-// failed for, or did not run, is partial. A build they ran and no census reached was not
-// reached. report/census.json holds them, beside the census.
 type CensusRun struct {
 	Harness  string `json:"harness"`
 	Version  string `json:"version"`
@@ -88,8 +63,6 @@ type CensusRun struct {
 
 var censusRuns = map[[3]string]*CensusRun{}
 
-// TakesCensus records that t takes the census of b: if t fails, b's census is partial. A
-// skipped t ran nothing.
 func TakesCensus(t *testing.T, b Binary) {
 	t.Helper()
 	t.Cleanup(func() {
@@ -109,8 +82,6 @@ func TakesCensus(t *testing.T, b Binary) {
 
 type fieldID struct{ harness, version, surface, key string }
 
-// seenField is what the census saw of a key: the kinds of value it carried, and where it sits
-// as `terma relay classify` asks it.
 type seenField struct {
 	kinds map[string]bool
 	query classQuery
@@ -121,13 +92,9 @@ var (
 	fieldSeen = map[fieldID]*seenField{}
 )
 
-// ObserveFields records the keys in requests, what harness b exported straight to the
-// receiver. terma's own records (its hooks' delivery, the relay's heartbeat) are not b's.
 func ObserveFields(b Binary, requests []ExportRequest) {
 	fieldsMu.Lock()
 	defer fieldsMu.Unlock()
-	// seeAt records the keys in kvs on surface, sitting at site, on the span event named event
-	// for one there; see records a record's, or what the policy treats as one.
 	seeAt := func(site, event, surface string, kvs []*commonpb.KeyValue) {
 		for _, kv := range kvs {
 			id := fieldID{b.Harness, b.Version, surface, kv.GetKey()}
@@ -157,8 +124,6 @@ func ObserveFields(b Binary, requests []ExportRequest) {
 				for _, sl := range rl.GetScopeLogs() {
 					see("scope", sl.GetScope().GetAttributes())
 					for _, lr := range sl.GetLogRecords() {
-						// The event.name attribute is the name the platform reads; Codex puts its
-						// tracing callsite in the record's EventName ("event otel/src/...rs:785").
 						event := ""
 						for _, kv := range lr.GetAttributes() {
 							if kv.GetKey() == "event.name" {
@@ -204,7 +169,6 @@ func ObserveFields(b Binary, requests []ExportRequest) {
 					see("scope", sm.GetScope().GetAttributes())
 					for _, mt := range sm.GetMetrics() {
 						surface := "metrics/" + mt.GetName()
-						// A metric's keys are classified on it: an agent may make one safe there alone.
 						see := func(surface string, kvs []*commonpb.KeyValue) { seeAt("metric", mt.GetName(), surface, kvs) }
 						exemplars := func(es []*metricspb.Exemplar) {
 							for _, e := range es {
@@ -237,13 +201,8 @@ func ObserveFields(b Binary, requests []ExportRequest) {
 	}
 }
 
-// TermaService reports a service.name of terma's own records, not an agent's: its hooks'
-// delivery and the relay's heartbeat.
 func TermaService(name string) bool { return name == "terma-cli" || name == "terma-relay" }
 
-// SpanSurface names a span's surface: a GenAI span is named "<operation> <target>" (OpenCode's
-// "chat <model>", "execute_tool <tool>"), so its target becomes "{target}"; a name ending in a
-// source line loses it (withoutLine); other names stay.
 func SpanSurface(name string, attrs []*commonpb.KeyValue) string {
 	for _, kv := range attrs {
 		if kv.GetKey() == "gen_ai.operation.name" {
@@ -255,8 +214,6 @@ func SpanSurface(name string, attrs []*commonpb.KeyValue) string {
 	return withoutLine(name)
 }
 
-// withoutLine drops a trailing ":<line>": Codex names its span events by the source line that
-// logged them ("event otel/src/tool_result.rs:54"), which moves with every release.
 func withoutLine(name string) string {
 	i := strings.LastIndexByte(name, ':')
 	if i < 0 || i == len(name)-1 {
@@ -283,8 +240,6 @@ func kindOf(v *commonpb.AnyValue) string {
 	case *commonpb.AnyValue_BytesValue:
 		return KindBytes
 	case *commonpb.AnyValue_StringValue:
-		// The relay counts a string that is wholly a number or a boolean as one: the rule is
-		// internal/relay's numericOrBool, kept the same here.
 		s := x.StringValue
 		if s == "true" || s == "false" {
 			return KindBool
@@ -299,10 +254,6 @@ func kindOf(v *commonpb.AnyValue) string {
 	return KindText
 }
 
-// WriteFields writes this run's census to dir/fields.json, each key classified by the terma
-// at path, as its relay would treat it. A census it cannot classify is not written: the
-// nightly digest then says the census is missing, where unclassified rows would read as a
-// quiet night.
 func WriteFields(dir, terma string) error {
 	fieldsMu.Lock()
 	rows := make([]FieldRow, 0, len(fieldSeen))
@@ -321,9 +272,6 @@ func WriteFields(dir, terma string) error {
 		runs = append(runs, *r)
 	}
 	fieldsMu.Unlock()
-	// No census from an earlier run stays for `make drift` to take for this one's, whether this
-	// one took none or could not classify it. What the census scenarios ran is written either
-	// way: it says the census is missing, or partial.
 	path := filepath.Join(dir, "fields.json")
 	for _, p := range []string{path, filepath.Join(dir, "census.json")} {
 		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -374,24 +322,17 @@ func WriteFields(dir, terma string) error {
 	return os.WriteFile(path, append(data, '\n'), 0o644)
 }
 
-// classQuery is a key as `terma relay classify` takes it: where it sits, as the relay's
-// content policy tells them apart (a resource, a span event, a metric, or a record, as it
-// treats every other surface), and the span event's or the metric's name. The census records it as it sees the key, so no
-// surface's name is read back for it.
 type classQuery struct {
 	Site  string `json:"site"`
 	Event string `json:"event,omitempty"`
 	Key   string `json:"key"`
 }
 
-// verdict is what `terma relay classify` says of a key: its class, and the kinds of value it
-// keeps with all content withheld.
 type verdict struct {
 	Class string   `json:"class"`
 	Kept  []string `json:"kept"`
 }
 
-// classify asks the terma at path what its relay does with each key.
 func classify(terma string, queries []classQuery) (map[classQuery]verdict, error) {
 	in, err := json.Marshal(queries)
 	if err != nil {

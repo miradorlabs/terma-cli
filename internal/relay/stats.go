@@ -8,19 +8,26 @@ import (
 	"time"
 )
 
-// Stats counts what the relay did with every record (log record, span or data point), by reason.
-// The counters' names leave the machine on the heartbeat, as terma.relay.heartbeat.counter.<name>:
-// the platform reads them, so a name, once sent, is not renamed. Those named after an exporter's
-// attribute (unclassified) leave only as their total.
 type Stats struct {
 	mu       sync.Mutex
 	started  time.Time
 	counters map[string]int
-	// beat is the counters as of the last heartbeat that took them.
-	beat map[string]int
+	blocked  map[string]int
+	beat     map[string]int
 }
 
-func newStats() *Stats { return &Stats{started: time.Now(), counters: map[string]int{}} }
+func newStats() *Stats {
+	return &Stats{started: time.Now(), counters: map[string]int{}, blocked: map[string]int{}}
+}
+
+func (s *Stats) block(blocker string, n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.blocked[blocker]; !ok && len(s.blocked) >= 1024 {
+		blocker = "overflow"
+	}
+	s.blocked[blocker] += n
+}
 
 func (s *Stats) add(key string, n int) {
 	s.mu.Lock()
@@ -28,11 +35,8 @@ func (s *Stats) add(key string, n int) {
 	s.mu.Unlock()
 }
 
-// maxUnclassified keeps a hostile or broken exporter from growing the stats without limit.
 const maxUnclassified = 256
 
-// takeSinceBeat is what was counted since the last beat that took the counters, which
-// now covers it too.
 func (s *Stats) takeSinceBeat() map[string]int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -46,7 +50,6 @@ func (s *Stats) takeSinceBeat() map[string]int {
 	return delta
 }
 
-// untake hands back what a beat that failed took, for the next beat to report.
 func (s *Stats) untake(delta map[string]int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -79,22 +82,24 @@ func (s *Stats) dropped(sig Signal, reason string, n int) {
 	s.add("dropped."+reason+"."+string(sig), n)
 }
 
-// Snapshot is the stats as they stand.
 type Snapshot struct {
 	Since    time.Time      `json:"since"`
 	Counters map[string]int `json:"counters"`
+	Blocked  map[string]int `json:"blocked,omitempty"`
 }
 
-// Snapshot copies the counters.
 func (s *Stats) Snapshot() Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := make(map[string]int, len(s.counters))
 	maps.Copy(c, s.counters)
-	return Snapshot{Since: s.started, Counters: c}
+	var blocked map[string]int
+	if len(s.blocked) > 0 {
+		blocked = maps.Clone(s.blocked)
+	}
+	return Snapshot{Since: s.started, Counters: c, Blocked: blocked}
 }
 
-// Keys lists the counters in order, for printing.
 func (s Snapshot) Keys() []string {
 	keys := make([]string, 0, len(s.Counters))
 	for k := range s.Counters {

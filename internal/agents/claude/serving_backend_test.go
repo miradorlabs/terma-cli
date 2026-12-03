@@ -11,7 +11,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// Each route Claude Code can be configured with maps to one backend, or to none.
 func TestRouteBackend(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -73,8 +72,6 @@ func TestRouteBackend(t *testing.T) {
 	}
 }
 
-// Only the hosts a backend serves its API from are named; every other host is private, and a
-// base URL with no host says nothing.
 func TestBaseURLBackend(t *testing.T) {
 	t.Parallel()
 	for raw, want := range map[string]string{
@@ -113,8 +110,6 @@ func TestBaseURLBackend(t *testing.T) {
 	}
 }
 
-// The settings files' env blocks fill what the hook's environment leaves unset, the project's
-// local file first; an apiKeyHelper or the stored login is a first-party credential.
 func TestServingBackendReadsSettings(t *testing.T) {
 	env := newFundingEnv(t)
 	userDir := os.Getenv("CLAUDE_CONFIG_DIR")
@@ -141,7 +136,6 @@ func TestServingBackendReadsSettings(t *testing.T) {
 	if got := servingBackend(env.Cwd); got != semconv.TermaServingBackendGoogleVertex {
 		t.Fatalf("vertex switch in user settings: got %q", got)
 	}
-	// A file above it that clears the switch turns it off.
 	hookruntest.WriteFile(t, projectDir, "settings.json", `{"env":{"CLAUDE_CODE_USE_VERTEX":""}}`)
 	if got := servingBackend(env.Cwd); got != semconv.TermaServingBackendAnthropic {
 		t.Fatalf("vertex switch cleared by project settings: got %q, want anthropic", got)
@@ -165,7 +159,6 @@ func TestServingBackendReadsSettings(t *testing.T) {
 		t.Fatalf("apiKeyHelper: got %q, want anthropic", got)
 	}
 
-	// A host managing the provider has Claude Code ignore the settings files' route.
 	hookruntest.WriteFile(t, projectDir, "settings.json", `{"env":{"CLAUDE_CODE_USE_BEDROCK":"1"}}`)
 	t.Setenv("CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST", "1")
 	if got := servingBackend(env.Cwd); got != semconv.TermaServingBackendAnthropic {
@@ -173,7 +166,6 @@ func TestServingBackendReadsSettings(t *testing.T) {
 	}
 	t.Setenv("CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST", "")
 
-	// A settings file terma cannot read may hide the route: nothing is reported.
 	hookruntest.WriteFile(t, projectDir, "settings.json", `{`)
 	writeRealClaudeAccount(t)
 	if got := servingBackend(env.Cwd); got != "" {
@@ -181,8 +173,6 @@ func TestServingBackendReadsSettings(t *testing.T) {
 	}
 }
 
-// Each call's response names its backend; an unrecognised base URL is private, and its host
-// never leaves.
 func TestClaudeStopSpoolsServingBackend(t *testing.T) {
 	env := titleEnv(t)
 	t.Setenv("CLAUDE_CODE_USE_BEDROCK", "1")

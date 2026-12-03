@@ -20,23 +20,27 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-// keyPolicy is the policy the auth host serves for the key's team.
 const keyPolicy = `{"policy":{"version":"1.0","terma":{"capture":{"exclude_prompts":false,"exclude_tool_content":true},` +
 	`"per_repository":{"repositories":["github.com/acme/app"]}}},"revision":3,"updated_at":"2026-09-30T12:27:05Z"}`
 
-// rotatedKey is a second key for the same team, as a rotation mints.
 const rotatedKey = "ter_srv_fedcba9876543210"
 
-// serveServerKey answers as the auth host does key, an Acme team's server key: whoami names
-// its team and permissions, and it reads that team's policy and nothing else.
 func (f *fakeAuth) serveServerKey(w http.ResponseWriter, r *http.Request, key string) {
 	team := f.serverKeys[key]
+	orgID := orgA().ID
+	for _, p := range projectsIn(orgB().ID) {
+		if p.ID == team {
+			orgID = orgB().ID
+			break
+		}
+	}
 	switch {
 	case r.URL.Path == "/v1/whoami":
 		f.whoamis.Add(1)
-		id := map[string]any{"organization_id": orgA().ID, "project_id": team, "auth_type": "server_key"}
+		id := map[string]any{"organization_id": orgID, "project_id": team, "auth_type": "server_key"}
 		perms, listed := f.keyPermissions[key]
 		if !listed {
 			perms = map[string]bool{"read": false, "write": false, "ingest": true}
@@ -46,11 +50,13 @@ func (f *fakeAuth) serveServerKey(w http.ResponseWriter, r *http.Request, key st
 		}
 		_ = json.NewEncoder(w).Encode(id)
 	case r.URL.Path == "/v1/policy" && r.URL.Query().Has("project_id"):
-		// A key is bound to its team, so naming one is refused, as the auth host does.
 		w.WriteHeader(http.StatusBadRequest)
 		fmt.Fprint(w, `{"error":{"code":"INVALID_ARGUMENT","message":"a server key reads its own team's policy: omit project_id"}}`)
 	case r.URL.Path == "/v1/policy":
 		f.keyPolicies.Add(1)
+		if f.onPolicy != nil && f.onPolicy(w, r) {
+			return
+		}
 		fmt.Fprint(w, cmp.Or(f.policyBody, `{"policy":null}`))
 	default:
 		w.WriteHeader(http.StatusForbidden)
@@ -58,8 +64,6 @@ func (f *fakeAuth) serveServerKey(w http.ResponseWriter, r *http.Request, key st
 	}
 }
 
-// keySandbox is a machine nobody signed in on, with TERMA_API_KEY set to a key for Acme
-// API, the team it returns; the auth host also knows rotatedKey for that team.
 func keySandbox(t *testing.T) (*fakeAuth, string) {
 	t.Helper()
 	gateway := newFakeAuth(t)
@@ -81,7 +85,6 @@ func setupWithKey(t *testing.T) {
 	}
 }
 
-// refreshAsTheRelay refreshes team's policy as the running relay does, once a minute.
 func refreshAsTheRelay(t *testing.T, team string) {
 	t.Helper()
 	if err := testApp.relayDeps().Refresher().Refresh(t.Context(), team); err != nil {
@@ -89,20 +92,14 @@ func refreshAsTheRelay(t *testing.T, team string) {
 	}
 }
 
-// TERMA_API_KEY sets the machine up as a browser sign-in does, with the key: the profile
-// records the key's organization and team and the environment, the team's policy is
-// stored, and the key is kept as the team's key, with nothing minted and no
-// credentials.json. Then nothing reads TERMA_API_KEY: with it unset, the relay refreshes
-// the policy with the key, doctor, status and config show the machine signed in, and
-// teardown undoes setup.
 func TestSetupWithAServerKey(t *testing.T) {
 	gateway, team := keySandbox(t)
 	out, err := runTerma(t, "setup", "--yes", "--harness", "claude")
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "Signed in     server key "+keystore.Mask(testServerKey)) || !strings.Contains(out, "Team          "+team) || strings.Contains(out, "can also") {
-		t.Errorf("setup did not say it signed in with the Ingest-only key, for its team, uncautioned:\n%s", out)
+	if !strings.Contains(out, "Signed in     server key "+keystore.Mask(testServerKey)) || !strings.Contains(out, "Project       "+team) || strings.Contains(out, "can also") {
+		t.Errorf("setup did not say it signed in with the Ingest-only key, for its project, uncautioned:\n%s", out)
 	}
 	file, err := config.LoadFile(testApp.dir)
 	if err != nil {
@@ -112,13 +109,10 @@ func TestSetupWithAServerKey(t *testing.T) {
 		t.Fatalf("profile = %+v", p)
 	}
 	if key, err := keystore.Get(testApp.dir, team); err != nil || key != testServerKey {
-		t.Fatalf("team key = %q, %v", key, err)
+		t.Fatalf("project key = %q, %v", key, err)
 	}
 	if _, err := os.Stat(config.CredentialsPath(testApp.dir)); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("setup with a server key wrote credentials.json: %v", err)
-	}
-	if n := gateway.keysMint.Load(); n != 0 {
-		t.Fatalf("setup with a server key minted %d keys", n)
+		t.Fatalf("setup with a server key wrote user-credentials.json: %v", err)
 	}
 
 	t.Setenv("TERMA_API_KEY", "")
@@ -132,7 +126,7 @@ func TestSetupWithAServerKey(t *testing.T) {
 	fetched := gateway.keyPolicies.Load()
 	refreshAsTheRelay(t, team)
 	if gateway.keyPolicies.Load() != fetched+1 {
-		t.Fatal("the relay did not refresh the policy with the team's key")
+		t.Fatal("the relay did not refresh the policy with the project's key")
 	}
 	masked := regexp.QuoteMeta(keystore.Mask(testServerKey))
 	doctorOut, _ := runTerma(t, "doctor")
@@ -151,15 +145,12 @@ func TestSetupWithAServerKey(t *testing.T) {
 	}
 }
 
-// teardown --sign-out signs a machine set up with a server key out: doctor and status stop
-// counting the key as its sign-in, the output says the key itself is revoked in the web
-// app, and a browser login left behind the key is revoked and deleted too.
 func TestSignOutOfAServerKey(t *testing.T) {
 	for _, behindLogin := range []bool{false, true} {
 		t.Run(fmt.Sprintf("behind a login %v", behindLogin), func(t *testing.T) {
 			gateway, _ := keySandbox(t)
 			if behindLogin {
-				if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(gateway, orgA())); err != nil {
+				if err := saveSignIn(testApp.dir, storedSession(gateway)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -178,16 +169,13 @@ func TestSignOutOfAServerKey(t *testing.T) {
 			if revokes := gateway.revokes.Load(); behindLogin && revokes != 1 || !behindLogin && revokes != 0 {
 				t.Errorf("revokes = %d; want the login behind the key revoked, and nothing else", revokes)
 			}
-			if creds, err := auth.Credentials(testApp.dir, config.DefaultProfile); err != nil || len(creds) != 0 {
-				t.Errorf("credentials left after sign-out: %d, %v", len(creds), err)
+			if cred, err := auth.LoadIdentity(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+				t.Errorf("a sign-in left after sign-out: %+v, %v", cred, err)
 			}
 		})
 	}
 }
 
-// Setup refuses, saying why, before anything is written: a key the auth host does not
-// know, a credential that is no team server key, a key for no team or that cannot ingest,
-// and an --org or --team that is not the key's own id.
 func TestSetupWithAServerKeyRefuses(t *testing.T) {
 	const (
 		unknown  = "ter_srv_ffffffffffffffff"
@@ -204,15 +192,15 @@ func TestSetupWithAServerKeyRefuses(t *testing.T) {
 		want      string
 	}{
 		{"an unknown or revoked key", unknown, nil, "check the server key in TERMA_API_KEY"},
-		{"a Mirador key", mirador, nil, "not to a team server key"},
-		{"a CLI token", "ter_cli_" + orgA().ID, nil, "not to a team server key"},
-		{"a key for no team", teamless, nil, "belongs to no team"},
+		{"a Mirador key", mirador, nil, "not to a project server key"},
+		{"a CLI token", "ter_cli_" + orgA().ID, nil, "not to a project server key"},
+		{"a key for no project", teamless, nil, "belongs to no project"},
 		{"a key that cannot ingest", noIngest, nil, "with the Ingest permission"},
 		{"a key with no permissions", bare, nil, "with the Ingest permission"},
 		{"another organization's id", testServerKey, []string{"--org", orgB().ID}, "unset it to sign in to " + orgB().ID + " as a person"},
 		{"an organization by name", testServerKey, []string{"--org", "acme"}, "--org acme: under a server key, setup cannot look up an organization by name — pass its id, or leave --org out"},
-		{"another team's id", testServerKey, []string{"--team", other}, "--team " + other + ": the server key in TERMA_API_KEY is team " + team + "'s"},
-		{"a team by name", testServerKey, []string{"--team", "Acme API"}, "--team Acme API: under a server key, setup cannot look up a team by name — pass its id, or leave --team out"},
+		{"another project's id", testServerKey, []string{"--project", other}, "--project " + other + ": the server key in TERMA_API_KEY is project " + team + "'s"},
+		{"a project by name", testServerKey, []string{"--project", "Acme API"}, "--project Acme API: under a server key, setup cannot look up a project by name — pass its id, or leave --project out"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gateway, _ := keySandbox(t)
@@ -230,31 +218,27 @@ func TestSetupWithAServerKeyRefuses(t *testing.T) {
 				t.Fatal("a refused setup stored the key")
 			}
 			if !strings.HasPrefix(tc.key, "ter_srv_") && gateway.whoamis.Load() != 0 {
-				t.Fatal("a credential that is no team server key was sent to the auth host")
+				t.Fatal("a credential that is no project server key was sent to the auth host")
 			}
 		})
 	}
 }
 
-// A key that can also read or write the team's data is taken, here by its own --org and
-// --team ids, with a caution that an Ingest-only key is enough.
 func TestSetupWithAReadServerKeyCautions(t *testing.T) {
 	gateway, team := keySandbox(t)
 	gateway.keyPermissions = map[string]map[string]bool{testServerKey: {"read": true, "write": false, "ingest": true}}
-	out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--team", team)
+	out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--project", team)
 	if err != nil {
 		t.Fatalf("setup: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "it can also read the team's data, and anything on this machine can use it: an Ingest-only key is enough") {
+	if !strings.Contains(flat(out), "it can also read the project's data, and anything on this machine can use it: an Ingest-only key is enough") {
 		t.Errorf("setup did not caution about the key:\n%s", out)
 	}
 	if key, err := keystore.Get(testApp.dir, team); err != nil || key != testServerKey {
-		t.Fatalf("team key = %q, %v", key, err)
+		t.Fatalf("project key = %q, %v", key, err)
 	}
 }
 
-// The key replaces the agents' own keys for its team as well, which the relay prefers: a
-// session Claude Code reports then goes out with the server key.
 func TestSetupWithAServerKeyReplacesTheAgentsKeys(t *testing.T) {
 	_, team := keySandbox(t)
 	if err := keystore.SetFor(testApp.dir, "claude", team, rotatedKey, keystore.Hosts{}); err != nil {
@@ -265,17 +249,15 @@ func TestSetupWithAServerKeyReplacesTheAgentsKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pol, err := testApp.relayDeps().Resolver(cfg, nil)(claim.Claim{ProjectID: team, Tool: "claude-code"})
+	pol, err := testApp.relayDeps().Resolver(cfg)(claim.Claim{ProjectID: team, Tool: "claude-code", Account: sendas.NoPersonLane})
 	if err != nil || pol.Key != testServerKey {
 		t.Fatalf("the relay sends Claude Code's session with %q, %v; want the server key", pol.Key, err)
 	}
 }
 
-// A key whoami takes but whose policy fetch fails leaves the profile, a browser sign-in's
-// for another team, and the keystore exactly as they were, --insecure-storage included.
 func TestAFailedServerKeySetupChangesNothing(t *testing.T) {
 	gateway, team := keySandbox(t)
-	if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(gateway, orgA())); err != nil {
+	if err := saveSignIn(testApp.dir, storedSession(gateway)); err != nil {
 		t.Fatal(err)
 	}
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
@@ -296,13 +278,11 @@ func TestAFailedServerKeySetupChangesNothing(t *testing.T) {
 	if after := machineFiles(t); after != before {
 		t.Fatalf("a failed setup changed the machine's sign-in:\n%s\nwas\n%s", after, before)
 	}
-	// The agents are recorded before the policy is fetched, as every setup records them.
 	if file, err := config.LoadFile(testApp.dir); err != nil || !slices.Equal(file.Profiles[config.DefaultProfile].Harnesses, []string{"claude"}) {
 		t.Fatalf("recorded agents = %v, %v", file.Profiles[config.DefaultProfile].Harnesses, err)
 	}
 }
 
-// A setup that fails choosing the agents leaves where secrets are kept as it was.
 func TestAServerKeySetupFailingOnItsAgentsKeepsTheSecretStorage(t *testing.T) {
 	keySandbox(t)
 	if out, err := runTerma(t, "setup", "--yes", "--harness", "not-an-agent", "--insecure-storage"); err == nil {
@@ -313,8 +293,6 @@ func TestAServerKeySetupFailingOnItsAgentsKeepsTheSecretStorage(t *testing.T) {
 	}
 }
 
-// machineFiles is the machine's sign-in as setup leaves it: keys.json, credentials.json and
-// config.json, whose agent choice is left out.
 func machineFiles(t *testing.T) string {
 	t.Helper()
 	file, err := config.LoadFile(testApp.dir)
@@ -342,16 +320,13 @@ func machineFiles(t *testing.T) string {
 	return all
 }
 
-// Setup again without --insecure-storage moves what an earlier --insecure-storage setup kept
-// in plain text into the keychain: the key in keys.json, the rotated key with it, and a
-// browser login kept behind the key in credentials.json.
 func TestServerKeySetupMovesTheKeyWhereSecretsAreKept(t *testing.T) {
 	gateway, team := keySandbox(t)
 	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--insecure-storage"); err != nil {
 		t.Fatalf("setup --insecure-storage: %v\n%s", err, out)
 	}
-	login := storedSession(gateway, orgA())
-	if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, login); err != nil {
+	login := storedSession(gateway)
+	if err := saveSignIn(testApp.dir, login); err != nil {
 		t.Fatal(err)
 	}
 	keysFile, credentialsFile := filepath.Join(testApp.dir, "keys.json"), config.CredentialsPath(testApp.dir)
@@ -378,8 +353,6 @@ func TestServerKeySetupMovesTheKeyWhereSecretsAreKept(t *testing.T) {
 	}
 }
 
-// On a machine with no keychain to use, setup without --insecure-storage keeps the key in
-// keys.json all the same, says so, and records it, as a browser sign-in does for a login.
 func TestServerKeySetupWithNoKeychainSaysTheKeyIsInPlainText(t *testing.T) {
 	_, team := keySandbox(t)
 	secret.FailForTest(t, testApp.dir)
@@ -395,18 +368,15 @@ func TestServerKeySetupWithNoKeychainSaysTheKeyIsInPlainText(t *testing.T) {
 	}
 }
 
-// A login kept behind the key that the keychain will not take, while it takes the key, stays
-// in credentials.json: setup records that secrets are kept in files, as a browser sign-in
-// does, rather than leave the login in plain text unrecorded.
 func TestServerKeySetupRecordsALoginTheKeychainRefuses(t *testing.T) {
 	gateway, team := keySandbox(t)
 	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--insecure-storage"); err != nil {
 		t.Fatalf("setup --insecure-storage: %v\n%s", err, out)
 	}
-	if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(gateway, orgA())); err != nil {
+	if err := saveSignIn(testApp.dir, storedSession(gateway)); err != nil {
 		t.Fatal(err)
 	}
-	secret.RefuseForTest(t, testApp.dir, "credential/")
+	secret.RefuseForTest(t, testApp.dir, "user-credential/")
 	t.Setenv("TERMA_API_KEY", rotatedKey)
 	setupWithKey(t)
 	if keystore.StoredInFile(testApp.dir, team) {
@@ -417,10 +387,6 @@ func TestServerKeySetupRecordsALoginTheKeychainRefuses(t *testing.T) {
 	}
 }
 
-// A rotation while the keychain holding the team's current key will not give it up is
-// refused before anything is written: the keystore could not compare the keys, and would
-// keep the old key's hosts for the new one. Once the keychain opens, the rotation goes
-// through.
 func TestServerKeyRotationWaitsForALockedKeychain(t *testing.T) {
 	_, team := keySandbox(t)
 	setupWithKey(t)
@@ -440,7 +406,6 @@ func TestServerKeyRotationWaitsForALockedKeychain(t *testing.T) {
 	}
 }
 
-// Setup again with a rotated key replaces the old one.
 func TestSetupWithARotatedServerKeyReplacesTheOld(t *testing.T) {
 	_, team := keySandbox(t)
 	setupWithKey(t)
@@ -451,15 +416,13 @@ func TestSetupWithARotatedServerKeyReplacesTheOld(t *testing.T) {
 	}
 }
 
-// A server-key setup over a signed-in profile takes over from the login, which stays on
-// disk unused; signing in as a person again takes it back.
 func TestServerKeySetupAndSignInTakeTurns(t *testing.T) {
 	gateway, team := keySandbox(t)
-	if _, err := auth.SaveCredential(testApp.dir, config.DefaultProfile, storedSession(gateway, orgA())); err != nil {
+	if err := saveSignIn(testApp.dir, storedSession(gateway)); err != nil {
 		t.Fatal(err)
 	}
 	setupWithKey(t)
-	if cred, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != nil || cred.OrganizationID != orgA().ID {
+	if cred, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != nil || cred.UserID != "u-1" {
 		t.Fatalf("the login was not kept: %+v, %v", cred, err)
 	}
 	t.Setenv("TERMA_API_KEY", "")
@@ -469,7 +432,9 @@ func TestServerKeySetupAndSignInTakeTurns(t *testing.T) {
 		t.Fatal("a profile set up with a server key refreshed its policy with the login")
 	}
 
-	setupWithKey(t)
+	if out, err := runTerma(t, "setup", "--yes", "--harness", "claude", "--org", orgA().ID, "--project", team); err != nil {
+		t.Fatalf("setup: %v\n%s", err, out)
+	}
 	if cfg, err := testApp.loadConfig(); err != nil || cfg.ServerKeySignIn || cfg.Team != team {
 		t.Fatalf("after signing in as a person: %+v, %v", cfg, err)
 	}
@@ -480,8 +445,6 @@ func TestServerKeySetupAndSignInTakeTurns(t *testing.T) {
 	}
 }
 
-// A profile pointed at another auth host after a server-key setup is not signed in there:
-// doctor and status say so and name the key-mode setup, as the policy refresh refuses.
 func TestServerKeyProfileOnAnotherAuthHost(t *testing.T) {
 	keySandbox(t)
 	setupWithKey(t)

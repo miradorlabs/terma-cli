@@ -27,7 +27,8 @@ func (app *App) newAuthCommand() *cobra.Command {
 	return cmd
 }
 
-// The error codes `terma auth token` reports, a contract with the terma-mcp bridge.
+const signInAfterUpdate = "terma was updated and now signs in once per person: run `terma setup` to sign in again"
+
 const (
 	tokenSignedOut   = "signed_out"
 	tokenNoTeam      = "no_team"
@@ -35,8 +36,6 @@ const (
 	tokenUnavailable = "unavailable"
 )
 
-// tokenGrant is everything `terma auth token` prints on success: an allowlist, built field
-// by field, so the refresh token can never reach it.
 type tokenGrant struct {
 	AccessToken    string      `json:"access_token"`
 	ExpiresAt      string      `json:"expires_at"`
@@ -51,12 +50,10 @@ type tokenTeam struct {
 	Name string `json:"name"`
 }
 
-// tokenFailure is what it prints instead, under "error"; its message names the fix.
 type tokenFailure struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
-	// cause goes to stderr, never stdout.
-	cause error
+	cause   error
 }
 
 var sha256Hex = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
@@ -66,9 +63,9 @@ func (app *App) newAuthTokenCommand() *cobra.Command {
 	var refusedSHA256 string
 	cmd := &cobra.Command{
 		Use:   "token --json",
-		Short: "Print a fresh access token, the organization and the team, for the terma-mcp bridge",
+		Short: "Print a fresh access token, the organization and the project, for the terma-mcp bridge",
 		Long: `Prints one JSON object on stdout: a fresh access token with its expiry, the
-organization, the team chosen at setup, the organization's teams and the MCP gateway's
+organization, the project chosen at setup, the organization's projects and the MCP gateway's
 URL. Never the refresh token. On failure it exits non-zero and prints
 {"error": {"code": ..., "message": ...}}, the code one of signed_out, no_team,
 revoked or unavailable.
@@ -105,8 +102,6 @@ only while the stored token is still the one refused, named by its SHA-256 in
 	return cmd
 }
 
-// writeTokenUsage reports arguments this terma does not take as a failure the bridge can
-// read: one that calls with them expects a different terma.
 func writeTokenUsage(cmd *cobra.Command, err error) error {
 	return writeTokenFailure(cmd.OutOrStdout(), cmd.ErrOrStderr(), &tokenFailure{Code: tokenUnavailable,
 		Message: "this terma does not take the arguments the terma-mcp bridge passed: run `terma update`, or update the bridge", cause: err})
@@ -122,8 +117,6 @@ func writeTokenFailure(stdout, stderr io.Writer, failure *tokenFailure) error {
 	return exitWith(1)
 }
 
-// authToken returns the signed-in developer's fresh access token and team, refreshed
-// first when it is about to expire, or when refusedSHA256 names the stored one.
 func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGrant, *tokenFailure) {
 	cfg, err := app.loadConfig()
 	if err != nil {
@@ -138,15 +131,18 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 			Message: "TERMA_API_KEY is set, and a server key cannot be used for the MCP: unset it and run `terma setup` to sign in as yourself"}
 	case cfg.ServerKeySignIn:
 		return nil, &tokenFailure{Code: tokenSignedOut,
-			Message: "terma is signed in with a team's server key, which cannot be used for the MCP: run `terma setup` to sign in as yourself"}
+			Message: "terma is signed in with a project's server key, which cannot be used for the MCP: run `terma setup` to sign in as yourself"}
 	}
 	client, err := api.New(cfg, api.Options{Version: app.version})
+	if errors.Is(err, auth.ErrNotLoggedIn) && auth.HasLegacySignIns(app.dir) {
+		return nil, &tokenFailure{Code: tokenSignedOut, Message: signInAfterUpdate}
+	}
 	if failure := tokenFailureOf(err, false); failure != nil {
 		return nil, failure
 	}
 	teamID := cmp.Or(cfg.ProjectID, cfg.Team)
-	if teamID == "" {
-		return nil, &tokenFailure{Code: tokenNoTeam, Message: "no Terma team is chosen: run `terma setup` to choose one"}
+	if teamID == "" || cfg.OrganizationID == "" {
+		return nil, &tokenFailure{Code: tokenNoTeam, Message: "no Terma project is chosen: run `terma setup` to choose one"}
 	}
 
 	if refusedSHA256 != "" {
@@ -157,32 +153,33 @@ func (app *App) authToken(ctx context.Context, refusedSHA256 string) (*tokenGran
 	if failure := tokenFailureOf(err, true); failure != nil {
 		return nil, failure
 	}
-	projects, err := fetchProjects(ctx, client)
+	projects, err := fetchProjects(ctx, client, cfg.OrganizationID)
+	if apiErr, ok := errors.AsType[*api.Error](err); ok && apiErr.OrgNotAccessible() {
+		return nil, &tokenFailure{Code: tokenNoTeam,
+			Message: "you no longer have access to the organization chosen at setup: run `terma setup` to choose another", cause: err}
+	}
 	if failure := tokenFailureOf(err, true); failure != nil {
 		return nil, failure
 	}
 	if !slices.ContainsFunc(projects, func(p project) bool { return p.ID == teamID }) {
 		return nil, &tokenFailure{Code: tokenNoTeam,
-			Message: fmt.Sprintf("team %s, chosen at setup, is not in this organization: run `terma setup` to choose another", teamID)}
+			Message: fmt.Sprintf("project %s, chosen at setup, is not in this organization: run `terma setup` to choose another", teamID)}
 	}
 	teams := make([]tokenTeam, 0, len(projects))
 	for _, p := range projects {
 		teams = append(teams, tokenTeam{ID: p.ID, Name: p.Name})
 	}
-	// Read last: listing the teams may itself have rotated the pair.
 	cred := client.Credential()
 	return &tokenGrant{
 		AccessToken:    cred.AccessToken,
 		ExpiresAt:      cred.ExpiresAt.UTC().Format(time.RFC3339),
-		OrganizationID: cred.OrganizationID,
+		OrganizationID: cfg.OrganizationID,
 		TeamID:         teamID,
 		Teams:          teams,
 		MCPURL:         cfg.MCPURL,
 	}, nil
 }
 
-// tokenFailureOf classifies err: a missing or rejected credential is signed_out, or
-// revoked once the server has seen it (exchanged), and anything else unavailable.
 func tokenFailureOf(err error, exchanged bool) *tokenFailure {
 	if err == nil {
 		return nil
@@ -190,7 +187,9 @@ func tokenFailureOf(err error, exchanged bool) *tokenFailure {
 	if wrongEnv, ok := errors.AsType[*auth.ErrWrongEnvironment](err); ok {
 		return &tokenFailure{Code: tokenSignedOut, Message: wrongEnv.Error()}
 	}
-	// A 401 here is final: the client has already refreshed and retried once.
+	if errors.Is(err, auth.ErrSignInRetired) {
+		return &tokenFailure{Code: tokenSignedOut, Message: auth.ErrSignInRetired.Error(), cause: err}
+	}
 	apiErr, isAPIErr := errors.AsType[*api.Error](err)
 	if errors.Is(err, auth.ErrNotLoggedIn) || isAPIErr && apiErr.Unauthenticated() {
 		if exchanged {

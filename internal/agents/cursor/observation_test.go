@@ -57,9 +57,8 @@ func TestCursorOrderedTurnSnapshots(t *testing.T) {
 		cursorRun(t, env, "beforeSubmitPrompt", turn, private)
 		cursorRun(t, env, "afterAgentResponse", turn, private)
 		cursorRun(t, env, "stop", turn, private)
-		cursorRun(t, env, "stop", turn, private) // Adjacent duplicate only.
+		cursorRun(t, env, "stop", turn, private)
 	}
-	// Account/usage disappearance must replace the prior observation, not carry it forward.
 	cursorRun(t, env, "stop", "turn-b", map[string]any{"user_email": nil, "status": "aborted"})
 	evs := cursorObservations(t, env.Spool)
 	if len(evs) != 7 {
@@ -169,7 +168,6 @@ func TestCursorPendingReplayKeepsIdentity(t *testing.T) {
 	if err = json.Unmarshal(b, &state); err != nil {
 		t.Fatal(err)
 	}
-	// Simulate a crash after append but before acknowledging the checkpoint.
 	state.Pending = &original
 	b, _ = json.Marshal(state)
 	if err = os.WriteFile(path, b, 0o600); err != nil {
@@ -185,11 +183,11 @@ func TestCursorPendingReplayKeepsIdentity(t *testing.T) {
 func TestCursorFailedAppendIsRecoveredBeforeNextTurn(t *testing.T) {
 	env := testEnv(t)
 	badDir := t.TempDir()
-	badSpool, err := spool.Open(badDir)
+	badSpool, err := hookruntest.OpenSpool(badDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = os.Mkdir(filepath.Join(badDir, "events.jsonl"), 0o700); err != nil {
+	if err = os.Mkdir(filepath.Join(badDir, spool.EventsFile), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	failed := env
@@ -208,6 +206,52 @@ func TestCursorFailedAppendIsRecoveredBeforeNextTurn(t *testing.T) {
 	evs := cursorObservations(t, env.Spool)
 	if len(evs) != 2 || evs[0].Attrs[semconv.TermaTurnIDKey] != "turn-a" || evs[1].Attrs[semconv.TermaTurnIDKey] != "turn-b" {
 		t.Fatal(evs)
+	}
+}
+
+func TestCursorPendingKeepsItsAccount(t *testing.T) {
+	env := testEnv(t)
+	badDir := t.TempDir()
+	badSpool, err := hookruntest.OpenSpool(badDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(filepath.Join(badDir, spool.EventsFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	badSpool.Bind("account-a")
+	failed := env
+	failed.Spool, failed.Account = badSpool, "account-a"
+	cursorRun(t, failed, "stop", "turn-a", nil)
+	env.Account = "account-b"
+	env.Spool.Bind("account-b")
+	cursorRun(t, env, "stop", "turn-b", nil)
+	evs := cursorObservations(t, env.Spool)
+	if len(evs) != 2 || evs[0].Account != "account-a" || evs[1].Account != "account-b" {
+		t.Fatalf("accounts %q, %q; want the pending one under account-a", evs[0].Account, evs[1].Account)
+	}
+}
+
+func TestCursorPendingOfNoPersonStaysNoPersons(t *testing.T) {
+	env := testEnv(t)
+	badDir := t.TempDir()
+	badSpool, err := hookruntest.OpenSpool(badDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(filepath.Join(badDir, spool.EventsFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	badSpool.BindNoPerson()
+	failed := env
+	failed.Spool, failed.Account, failed.ServerKey = badSpool, "", true
+	cursorRun(t, failed, "stop", "turn-a", nil)
+	env.Account = "account-b"
+	env.Spool.Bind("account-b")
+	cursorRun(t, env, "stop", "turn-b", nil)
+	evs := cursorObservations(t, env.Spool)
+	if len(evs) != 2 || evs[0].Account != "" || !evs[0].NoPerson || evs[1].Account != "account-b" {
+		t.Fatalf("events %+v; want the pending one no person's", evs)
 	}
 }
 

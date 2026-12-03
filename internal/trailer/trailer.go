@@ -1,5 +1,3 @@
-// Package trailer stamps agent sessions into commit messages as git trailers, the join
-// between telemetry's session ids and a commit's sha; it is pure string manipulation.
 package trailer
 
 import (
@@ -7,41 +5,30 @@ import (
 	"strings"
 )
 
-// The trailer keys, a contract with the backend and the GitHub App that parse them.
 const (
-	// KeySessionID names the agent session that produced the commit's changes.
 	KeySessionID = "Agent-Session-Id"
-	// KeyTool names the agent, as "<agent>/<version>" when the version is known.
-	KeyTool = "Agent-Tool"
+	KeyTool      = "Agent-Tool"
 )
 
-// Trailer is one stamped session. Tool is "<agent>/<version>" and may be empty.
 type Trailer struct {
 	SessionID string
 	Tool      string
 }
 
-// Agent splits Tool into the agent, which with SessionID is the session's identity, and
-// its version, which is not.
 func (t Trailer) Agent() (agent, version string) {
 	agent, version, _ = strings.Cut(t.Tool, "/")
 	return agent, version
 }
 
-// key is the session's identity: one agent's id, whatever its version.
 func (t Trailer) key() [2]string {
 	agent, _ := t.Agent()
 	return [2]string{agent, t.SessionID}
 }
 
-// trailerLine matches "Token: value" the way git's interpret-trailers does.
 var trailerLine = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9-]*):[ \t]*(.*)$`)
 
-// scissors is git's cut line; git discards everything below it.
 const scissors = " ------------------------ >8 ------------------------"
 
-// Format renders the trailer lines for one session, stripping line breaks from values:
-// a newline would forge a trailer of the attacker's choosing.
 func Format(t Trailer) []string {
 	lines := []string{KeySessionID + ": " + oneLine(t.SessionID)}
 	if tool := oneLine(t.Tool); tool != "" {
@@ -57,8 +44,6 @@ func oneLine(v string) string {
 	return strings.TrimSpace(strings.NewReplacer("\r", "", "\n", "").Replace(v))
 }
 
-// Parse returns the sessions already stamped in message. A tool trailer is paired
-// with the session trailer immediately preceding it.
 func Parse(message, commentChar string) []Trailer {
 	body, _ := splitComments(message, commentChar)
 	var out []Trailer
@@ -78,8 +63,6 @@ func Parse(message, commentChar string) []Trailer {
 	return out
 }
 
-// Stamp appends a trailer for every session not already present, by agent and id, laid out
-// as git does, and reports false when nothing changed.
 func Stamp(message string, sessions []Trailer, commentChar string) (string, bool) {
 	present := map[[2]string]bool{}
 	for _, t := range Parse(message, commentChar) {
@@ -87,7 +70,6 @@ func Stamp(message string, sessions []Trailer, commentChar string) (string, bool
 	}
 	var lines []string
 	for _, s := range sessions {
-		// A multi-line id is no real session; an unstamped commit beats a false record.
 		if s.SessionID == "" || s.SessionID != oneLine(s.SessionID) || present[s.key()] {
 			continue
 		}
@@ -103,7 +85,6 @@ func Stamp(message string, sessions []Trailer, commentChar string) (string, bool
 
 	var b strings.Builder
 	if body == "" {
-		// An empty template: git keeps the trailers when the subject is written above.
 		b.WriteString(strings.Join(lines, "\n"))
 	} else {
 		b.WriteString(body)
@@ -121,8 +102,6 @@ func Stamp(message string, sessions []Trailer, commentChar string) (string, bool
 	return b.String(), true
 }
 
-// splitComments separates the message from its trailing comment and scissors section,
-// so trailers land above it.
 func splitComments(message, commentChar string) (body, tail string) {
 	if commentChar == "" {
 		commentChar = "#"
@@ -161,8 +140,6 @@ func lastParagraph(body string) []string {
 	return lines[start:end]
 }
 
-// isTrailerBlock is git's test for the final block, except that a lone line that looks
-// like a subject is not one.
 func isTrailerBlock(lines []string) bool {
 	if len(lines) == 0 {
 		return false
@@ -180,7 +157,6 @@ func isTrailerBlock(lines []string) bool {
 	return trailers > 0 && (len(lines) != 1 || !looksLikeSubject(lines[0]))
 }
 
-// looksLikeSubject catches "fix: handle nil": real trailer tokens are capitalized or dashed.
 func looksLikeSubject(line string) bool {
 	m := trailerLine.FindStringSubmatch(line)
 	if m == nil {

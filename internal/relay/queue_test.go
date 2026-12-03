@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -17,8 +18,6 @@ func names(es []entry) []string {
 	return out
 }
 
-// A backed-up route sends each signal's parts in arrival order, merged across the other
-// signals' parts between them, starting with the signal whose oldest part is oldest.
 func TestSenderQueueMergesEachSignalInArrivalOrder(t *testing.T) {
 	s := &sender{queue: map[Signal][]entry{}}
 	at := time.Unix(1_800_000_000, 0)
@@ -46,7 +45,6 @@ func TestSenderQueueMergesEachSignalInArrivalOrder(t *testing.T) {
 	if got := s.next(maxMergeFiles); !slices.Equal(names(got), names(traces)) {
 		t.Fatalf("after the logs left: %v, want %v", names(got), names(traces))
 	}
-	// The janitor removes parts anywhere in a queue, not only at its head.
 	s.forget(traces[1:2])
 	if got := s.next(maxMergeFiles); !slices.Equal(names(got), []string{traces[0].name, traces[2].name}) {
 		t.Fatalf("after one trace expired: %v", names(got))
@@ -57,8 +55,6 @@ func TestSenderQueueMergesEachSignalInArrivalOrder(t *testing.T) {
 	}
 }
 
-// Parts a previous relay left are queued once, in arrival order, even when a new export
-// was queued first.
 func TestSenderQueueRecoversWithoutDuplicates(t *testing.T) {
 	s := &sender{queue: map[Signal][]entry{}}
 	at := time.Unix(1_800_000_000, 0)
@@ -73,19 +69,16 @@ func TestSenderQueueRecoversWithoutDuplicates(t *testing.T) {
 	}
 }
 
-// An export arriving while a restarted relay recovers its outbox is queued once: recovery
-// waits for deliverMu, so it never lists a part enqueue has written but not yet queued.
 func TestRecoverOutboxWaitsForAnEnqueueInProgress(t *testing.T) {
 	t.Parallel()
 	r := newRelay(Options{Dir: t.TempDir(), Token: token})
 	c := claim.Claim{ProjectID: "p1"}
-	rt := routeOf(c)
+	rt := routeOf(sendas.NoPersonLane, c)
 	body, _ := proto.Marshal(logsOf("S", 1))
 	left := newEntry(time.Unix(1_800_000_000, 0), Logs, 1)
 	if err := r.outbox.put(rt, c.Repository, left, body); err != nil {
 		t.Fatal(err)
 	}
-	// enqueue's two steps, under deliverMu as route holds it: the part is on disk, not yet queued.
 	r.deliverMu.Lock()
 	fresh := newEntry(time.Unix(1_800_000_001, 0), Logs, 1)
 	if err := r.outbox.put(rt, c.Repository, fresh, body); err != nil {
@@ -93,7 +86,7 @@ func TestRecoverOutboxWaitsForAnEnqueueInProgress(t *testing.T) {
 	}
 	recovered := make(chan struct{})
 	go func() { r.recoverOutbox(); close(recovered) }()
-	time.Sleep(50 * time.Millisecond) // recovery is waiting now, or would have listed both parts
+	time.Sleep(50 * time.Millisecond)
 	r.sender(rt).push(fresh)
 	r.deliverMu.Unlock()
 	<-recovered
@@ -107,5 +100,17 @@ func TestRecoverOutboxWaitsForAnEnqueueInProgress(t *testing.T) {
 	}
 	if n := r.Stats().Snapshot().Counters["recovered_from_outbox"]; n != 1 {
 		t.Fatalf("recovered_from_outbox = %d, want only the part left behind", n)
+	}
+}
+
+func TestAReleasedPartIsQueuedInArrivalOrder(t *testing.T) {
+	s := &sender{queue: map[Signal][]entry{}}
+	at := time.Unix(1_800_000_000, 0)
+	later, earlier, latest := newEntry(at.Add(time.Second), Logs, 1), newEntry(at, Logs, 1), newEntry(at.Add(2*time.Second), Logs, 1)
+	s.push(later)
+	s.push(latest)
+	s.push(earlier)
+	if got, want := names(s.next(3)), names([]entry{earlier, later, latest}); !slices.Equal(got, want) {
+		t.Fatalf("queued %v, want %v", got, want)
 	}
 }

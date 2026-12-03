@@ -2,24 +2,22 @@ package relay
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// procPrefix keys a part that names neither session nor trace by the process that sent it.
 const procPrefix = "proc:"
 
 func procKey(pid int) string { return procPrefix + strconv.Itoa(pid) }
 
-// Past maxProcSessions a process counts as serving many sessions.
 const (
 	maxProcs        = 4096
 	maxProcSessions = 256
 )
 
-// exitGrace lets an exporter's shutdown flush still name a session before its process is attributed.
 const exitGrace = 10 * time.Second
 
 type procState struct {
@@ -29,12 +27,24 @@ type procState struct {
 	exitedAt time.Time
 }
 
-// decideExited attributes a sessionless part sent at at to the one session its exited
-// sender named, if claimed, under the placement in force at at: a process that moved
-// repositories sent its earlier parts from the earlier one.
-func (r *Relay) decideExited(pid int, at time.Time, narrow bool) (claim.Claim, Policy, string, bool, attribution) {
+func (r *Relay) decideExited(idx *laneIndex, pid int, at time.Time, narrow bool, lane string) (claim.Claim, Policy, string, bool, attribution) {
+	session, why := r.exitedSessionIn(idx, pid)
+	if session == "" {
+		return claim.Claim{}, Policy{}, why, false, attribution{}
+	}
+	c, pol, why, ok := r.decideClaimed(session, pid, at, narrow, lane)
+	if !ok {
+		return claim.Claim{}, Policy{}, why, false, attribution{}
+	}
+	return c, pol, "", true, attribution{how: semconv.TermaRelayAttributionProcess, session: session}
+}
+
+func (r *Relay) exitedSessionIn(idx *laneIndex, pid int) (string, string) {
+	if idx == nil {
+		return "", whyProcessIdle
+	}
 	r.mu.Lock()
-	st := r.procs[pid]
+	st := idx.procs[pid]
 	var sessions []string
 	var exited time.Time
 	overflow := false
@@ -47,26 +57,34 @@ func (r *Relay) decideExited(pid int, at time.Time, narrow bool) (claim.Claim, P
 	r.mu.Unlock()
 	switch {
 	case st == nil || len(sessions) == 0:
-		return claim.Claim{}, Policy{}, whyProcessIdle, false, attribution{}
+		return "", whyProcessIdle
 	case exited.IsZero() || r.opts.Now().Sub(exited) < exitGrace:
-		return claim.Claim{}, Policy{}, whyProcessRunning, false, attribution{}
+		return "", whyProcessRunning
 	case overflow || len(sessions) != 1:
-		return claim.Claim{}, Policy{}, whyAmbiguous, false, attribution{}
+		return "", whyAmbiguous
 	}
-	c, pol, why, ok := r.decideClaimed(sessions[0], pid, at, narrow)
-	if !ok {
-		return claim.Claim{}, Policy{}, why, false, attribution{}
-	}
-	return c, pol, "", true, attribution{how: semconv.TermaRelayAttributionProcess, session: sessions[0]}
+	return sessions[0], ""
 }
 
-// collectsNone reports whether every session pid has named is, at at, marked not
-// collected for it: a part naming nothing from it can then never leave, since naming
-// another session would make it ambiguous. An unnamed span may yet be named, so only
-// parts naming no trace either go by this.
+func procOf(key string) (int, bool) {
+	p, ok := strings.CutPrefix(key, procPrefix)
+	if !ok {
+		return 0, false
+	}
+	n, _ := strconv.Atoi(p)
+	return n, true
+}
+
 func (r *Relay) collectsNone(pid int, at time.Time) bool {
+	return r.collectsNoneIn(r.currentIndex(), pid, at)
+}
+
+func (r *Relay) collectsNoneIn(idx *laneIndex, pid int, at time.Time) bool {
+	if idx == nil {
+		return false
+	}
 	r.mu.Lock()
-	st := r.procs[pid]
+	st := idx.procs[pid]
 	var sessions []string
 	if st != nil && !st.overflow {
 		for s := range st.sessions {
@@ -79,7 +97,7 @@ func (r *Relay) collectsNone(pid int, at time.Time) bool {
 		if !ok {
 			return false
 		}
-		if c, ok = c.At(pid, at); !ok || c.ProjectID != "" {
+		if c, ok = c.At(pid, at); !ok || c.ProjectID != "" || c.Kind != "" {
 			return false
 		}
 	}
@@ -87,19 +105,23 @@ func (r *Relay) collectsNone(pid int, at time.Time) bool {
 }
 
 func (r *Relay) learnProcess(pid int, session string) {
-	if pid == 0 || session == "" {
+	r.learnProcessIn(r.currentIndex(), pid, session)
+}
+
+func (r *Relay) learnProcessIn(idx *laneIndex, pid int, session string) {
+	if idx == nil || pid == 0 || session == "" {
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	st := r.procs[pid]
+	st := idx.procs[pid]
 	if st == nil {
-		if len(r.procs) >= maxProcs {
+		if len(idx.procs) >= maxProcs {
 			r.stats.add("process_index_full", 1)
 			return
 		}
 		st = &procState{sessions: map[string]bool{}}
-		r.procs[pid] = st
+		idx.procs[pid] = st
 	}
 	st.lastSeen = r.opts.Now()
 	if !st.sessions[session] {
@@ -115,18 +137,16 @@ func (r *Relay) watchProcesses(now time.Time) {
 	alive := r.opts.ProcessAlive
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for pid, st := range r.procs {
+	for pid, st := range r.index.procs {
 		switch {
 		case !st.exitedAt.IsZero():
-			// Kept past the longest hold, so the sweep that drops its parts still knows why.
 			if now.Sub(st.exitedAt) > 2*r.opts.TraceHold {
-				delete(r.procs, pid)
+				delete(r.index.procs, pid)
 			}
 		case alive != nil && !alive(pid):
 			st.exitedAt = now
 		case now.Sub(st.lastSeen) > 2*r.opts.TraceHold:
-			// Never exits, or its pid was reused; either way nothing held can be its.
-			delete(r.procs, pid)
+			delete(r.index.procs, pid)
 		}
 	}
 }

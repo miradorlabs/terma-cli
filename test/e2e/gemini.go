@@ -15,16 +15,11 @@ import (
 	"testing"
 )
 
-// Gemini CLI (@google/gemini-cli) exports OTLP natively from its user settings file,
-// and runs terma's user-level Gemini extension's hooks (internal/agents/gemini).
-// Builds come from npm; the fake model speaks the Gemini API
-// (models/{m}:streamGenerateContent?alt=sse) at GOOGLE_GEMINI_BASE_URL.
+const geminiPackage = "@google/gemini-cli"
 
-// GeminiBinaries resolves the Gemini CLI builds to test (TERMA_E2E_GEMINI_VERSIONS,
-// the same spec as the others').
 func GeminiBinaries(t *testing.T) []Binary {
 	t.Helper()
-	return resolve(t, "gemini", os.Getenv("TERMA_E2E_GEMINI_VERSIONS"), func() ([]string, error) { return npmReleases("@google/gemini-cli") }, ensureGemini)
+	return resolve(t, "gemini", os.Getenv("TERMA_E2E_GEMINI_VERSIONS"), func() ([]string, error) { return npmReleases(geminiPackage) }, ensureNpmBuild("gemini", geminiPackage, "gemini"))
 }
 
 func forEachGemini(t *testing.T, run func(t *testing.T, b Binary)) {
@@ -37,29 +32,10 @@ func forEachGemini(t *testing.T, run func(t *testing.T, b Binary)) {
 		t.Skip("no Gemini CLI build to test")
 	}
 	for _, b := range builds {
-		t.Run(b.Label(), func(t *testing.T) { scenarioOf(t, b.Harness); run(t, b) })
+		t.Run(b.Label(), func(t *testing.T) { scenarioOfBuild(t, b); run(t, b) })
 	}
 }
 
-// ensureGemini installs one Gemini CLI release under the versions directory.
-func ensureGemini(version string) (string, error) {
-	dir := filepath.Join(versionsDir(), "gemini", version)
-	bin := filepath.Join(dir, "node_modules", ".bin", "gemini")
-	if _, err := os.Stat(bin); err == nil {
-		return abs(bin), nil
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), scenarioTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "npm", "install", "--silent", "--no-audit", "--no-fund", "--prefix", dir, "@google/gemini-cli@"+version)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("npm install @google/gemini-cli@%s: %v\n%s", version, err, out)
-	}
-	return abs(bin), nil
-}
-
-// UseGemini sets the sandbox's Gemini up against a fake Gemini API: its API-key login,
-// no usage statistics or updates, and the repository trusted, as the developer would
-// have it. GEMINI_CLI_HOME is the sandbox home, in every environment the sandbox builds.
 func (sb *Sandbox) UseGemini(url string, trusted ...string) {
 	sb.ExtraEnv = append(sb.ExtraEnv, "GEMINI_CLI_HOME="+sb.Home, "GEMINI_API_KEY=synthetic", "GOOGLE_GEMINI_BASE_URL="+url)
 	settings := map[string]any{
@@ -77,9 +53,6 @@ func (sb *Sandbox) UseGemini(url string, trusted ...string) {
 	sb.writeAbs(filepath.Join(sb.Home, ".gemini", "trustedFolders.json"), string(data)+"\n")
 }
 
-// UseGeminiDirect points Gemini's exporter straight at the receiver and writes terma's
-// extension, as the direct half of a comparison — what `terma relay setup --harness
-// gemini` writes, with the receiver for the relay.
 func (sb *Sandbox) UseGeminiDirect() {
 	t := sb.T
 	t.Helper()
@@ -100,8 +73,6 @@ func (sb *Sandbox) UseGeminiDirect() {
 	sb.writeAbs(filepath.Join(ext, "gemini-extension.json"), `{"name":"terma","version":"1.0.0"}`+"\n")
 }
 
-// GeminiRun runs one headless `gemini -p` in dir, tools approved, and returns the
-// session id it reports.
 func (sb *Sandbox) GeminiRun(b Binary, dir, prompt string) string {
 	t := sb.T
 	t.Helper()
@@ -123,9 +94,6 @@ func (sb *Sandbox) GeminiRun(b Binary, dir, prompt string) string {
 	return res.SessionID
 }
 
-// geminiProvider is a Gemini API endpoint the way Gemini CLI uses one: routing and
-// classifier requests (JSON-schema responses) get a JSON answer, the turn asks once for
-// tool with args (none when tool is empty) and then replies, with usage metadata.
 func geminiProvider(calls *atomic.Int32, tool string, args map[string]any) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)

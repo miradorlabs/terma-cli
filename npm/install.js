@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// Downloads the terma release that matches this package's version into
-// ./vendor/, verifying it against the release's checksums.txt. The package
-// version is set from the git tag by the release workflow, so a fresh install
-// gets the binary of its own version; after that, a global install's binary
-// updates itself in place, as the install script's does, and may be newer than
-// the package version npm records until npm installs the package again. Nothing
-// runs from the network: the archive is verified before it is extracted, and
-// only the single binary is kept.
-//
-// It never writes to stdout, nor lets a child process: a package that depends on this one
-// may be started through npx by a client that reads its stdout as a protocol (an MCP
-// server), and npm's foreground-scripts would put this script's output there.
 'use strict';
 
 const fs = require('node:fs');
@@ -23,7 +11,6 @@ const { execFileSync } = require('node:child_process');
 const pkg = require('./package.json');
 const REPO = 'miradorlabs/terma-cli';
 const VENDOR = path.join(__dirname, 'vendor');
-// A child's output goes to stderr, never stdout, and it reads nothing.
 const CHILD_STDIO = ['ignore', 2, 2];
 
 function assetName() {
@@ -83,8 +70,6 @@ async function main() {
   console.error('terma: next, run `terma setup` in a terminal.');
 }
 
-// Keep verified bytes in a private, unpredictable directory until extraction
-// finishes. Paths are data, never interpolated into PowerShell program text.
 function installArchive(archive, asset, { vendor = VENDOR, tmpRoot = os.tmpdir(), run = execFileSync } = {}) {
   const temporary = fs.mkdtempSync(path.join(tmpRoot, 'terma-install-'));
   try {
@@ -93,11 +78,9 @@ function installArchive(archive, asset, { vendor = VENDOR, tmpRoot = os.tmpdir()
     fs.mkdirSync(extracted, { mode: 0o700 });
     fs.writeFileSync(archivePath, archive, { flag: 'wx', mode: 0o600 });
     if (asset.endsWith('.zip')) {
-      // PowerShell ships with every supported Windows; no zip library needed.
-      // Expand-Archive has no single-member selector. Extract into the private
-      // directory, then validate and copy only terma.exe into the installation.
       run('powershell', ['-NoProfile', '-NonInteractive', '-Command',
-        "$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $env:TERMA_ARCHIVE_PATH -DestinationPath $env:TERMA_EXTRACT_DIR -Force"], {
+        "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+        '[System.IO.Compression.ZipFile]::ExtractToDirectory($env:TERMA_ARCHIVE_PATH, $env:TERMA_EXTRACT_DIR)'], {
         stdio: CHILD_STDIO,
         env: { ...process.env, TERMA_ARCHIVE_PATH: archivePath, TERMA_EXTRACT_DIR: extracted },
       });
@@ -108,7 +91,6 @@ function installArchive(archive, asset, { vendor = VENDOR, tmpRoot = os.tmpdir()
     const source = path.join(extracted, binary);
     if (!fs.lstatSync(source).isFile()) throw new Error('release binary is not a regular file');
     fs.mkdirSync(vendor, { recursive: true });
-    // Staged beside the binary and renamed over it, so nothing ever runs a half-written terma.
     const staged = path.join(vendor, `.${binary}.${process.pid}`);
     try {
       fs.copyFileSync(source, staged);

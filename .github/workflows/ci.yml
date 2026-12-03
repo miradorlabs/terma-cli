@@ -15,26 +15,34 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Linux jobs run on Blacksmith (Ubuntu 24.04), as mirador-platform's do: their apt mirrors
+# and network are not GitHub-hosted runners'. macOS and Windows stay on GitHub's.
 jobs:
   npm-installer:
+    # The check keeps its name (`npm-installer (ubuntu-latest)` is required): a matrix job's
+    # default name would list `runner` too.
+    name: npm-installer (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - os: ubuntu-latest
+            runner: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ${{ matrix.runner || matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 18
       - run: npm test --prefix npm
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -47,6 +55,11 @@ jobs:
           fi
 
       - run: go vet ./...
+
+      # OMP's and Pi's extension tests run them under a Node that strips TypeScript types (22.18+).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
 
       # The shell launcher tests parse their fish block with a real fish where one is installed.
       - name: Install fish
@@ -87,8 +100,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -116,14 +129,14 @@ jobs:
   # The same through the Secret Service a Linux desktop runs (GNOME Keyring), unlocked
   # in a D-Bus session of its own; macOS's Keychain is exercised by hand.
   keychain-linux:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - run: sudo apt-get install -y -q gnome-keyring dbus-x11 >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -q gnome-keyring dbus-x11 >/dev/null
       - name: Credentials in the Secret Service
         env:
           TERMA_KEYCHAIN_TEST: "1"
@@ -134,15 +147,15 @@ jobs:
 
   # The e2e suite is a separate module; its offline contracts must run in CI too.
   live-contracts:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     defaults:
       run:
         working-directory: test/e2e
     env:
       TERMA_E2E: "0"
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: test/e2e/go.mod
           cache-dependency-path: test/e2e/go.sum
@@ -165,21 +178,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [claude, codex-a, codex-b, copilot, others]
+        shard: [claude, codex-a, codex-b, copilot, opencode-1, opencode-2, others]
     env:
       # TestRelay* is the local relay: the same harnesses exporting globally through
       # `terma relay run`, and nothing but the claimed session reaching the receiver.
       # TestMachineHooks* is where setup's machine-wide hooks record: beside a
-      # repository's own, in the repositories the team admits.
-      E2E_TESTS: '^(TestClaudeTelemetry|TestCodexTelemetry|TestClaudeStopFailureDelivery|TestRelay.*|TestMachineHooks.*|TestPi.*|TestGemini.*|TestDsh.*|TestHermes.*|TestCopilot.*)$'
+      # repository's own, in the repositories the team admits. TestDesktopGrant is Terma
+      # Desktop signing the CLI in over its stdin.
+      E2E_TESTS: '^(TestClaudeTelemetry|TestCodexTelemetry|TestClaudeStopFailureDelivery|TestRelay.*|TestMachineHooks.*|TestPi.*|TestOmp.*|TestOpenCode.*|TestGrok.*|TestGemini.*|TestDsh.*|TestHermes.*|TestCopilot.*|TestDesktopGrant)$'
       TERMA_ENV: dev
       TERMA_E2E: "1"
       TERMA_E2E_CLAUDE_VERSIONS: "2.1.283"
       TERMA_E2E_CODEX_VERSIONS: "0.158.0"
-      TERMA_E2E_OPENCODE_VERSIONS: "1.18.33"
+      # OpenCode's oldest supported build of each major (internal/agents/opencode/minimum_version.go)
+      # and its latest of each: OpenCode 1's in shard opencode-1, OpenCode 2's in opencode-2.
+      TERMA_E2E_OPENCODE_VERSIONS: ${{ matrix.shard == 'opencode-2' && '2.0.0,2.4.1' || '1.16.0,1.19.6' }}
       TERMA_E2E_GEMINI_VERSIONS: "0.62.0"
       TERMA_E2E_DSH_VERSIONS: "0.2.0-rc.2"
       TERMA_E2E_COPILOT_VERSIONS: "1.0.96"
+      # OMP's oldest supported build (internal/agents/omp/minimum_version.go) and its latest.
+      TERMA_E2E_OMP_VERSIONS: "18.18.2,19.1.1"
+      # Grok Build's oldest supported build (internal/agents/grok/minimum_version.go).
+      TERMA_E2E_GROK_VERSIONS: "1.0.92"
+      # Pi's oldest supported build (internal/agents/pi/minimum_version.go) and its latest.
+      TERMA_E2E_PI_VERSIONS: "1.5.0,1.7.0"
       # Copilot CLI runs against GitHub's service on this job's token, in the copilot shard
       # alone. A fork's pull request gets a read-only one, so there the Copilot tests skip
       # rather than fail.
@@ -190,10 +212,10 @@ jobs:
       TERMA_E2E_KNOWN_UPSTREAM: codex-session-end
     steps:
       # Every shard's token may bill Copilot requests; none needs it in .git/config.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: test/e2e/go.mod
           cache-dependency-path: |
@@ -201,16 +223,20 @@ jobs:
             test/e2e/go.sum
       - name: Build Terma
         run: go build -o test/e2e/bin/terma ./cmd/terma
-      # Pi has no exporter; terma's extension is one, tested only on the installed
-      # build (test/e2e/pi.go).
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Install Pi and T3 Code
-        # Pi has no exporter (terma's extension is one); T3 Code runs Codex and Claude
-        # Code itself. Gemini CLI and DeepSeek Harness install on demand (test/e2e/gemini.go,
-        # test/e2e/dsh.go). Hermes, omp and Cursor run only where installed or credentialed.
-        run: npm install -g @earendil-works/pi-coding-agent@0.99.1 t3@0.0.42
+      - name: Install T3 Code
+        # T3 Code runs Codex and Claude Code itself. Pi, Gemini CLI, DeepSeek Harness, OMP and
+        # Grok Build install on demand (test/e2e/pi.go, test/e2e/gemini.go, test/e2e/dsh.go,
+        # test/e2e/omp.go, test/e2e/grok.go). Hermes and Cursor run only where installed or
+        # credentialed.
+        run: npm install -g t3@0.0.42
+      - name: Install ripgrep
+        # Pi's grep tool runs ripgrep, and the scenario that greps cannot download it.
+        run: brew install --quiet ripgrep
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
       - name: Assert harness telemetry (no provider credentials)
         env:
           SHARD: ${{ matrix.shard }}
@@ -225,16 +251,17 @@ jobs:
             cat test/e2e/report/latest.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # The OpenCode plugin is ~450 lines of JavaScript that writes into a user's
-  # plugin directory and ships in the release archives. `make test-plugin` skips it
-  # wherever bun is absent, so CI is where it is actually run.
+  # The OpenCode plugin is one JavaScript file for OpenCode 1 and 2,
+  # that setup writes into the user's plugins directory and that ships in the release
+  # archives. `make test-plugin` skips it wherever bun is absent, so CI is where it is
+  # actually run.
   opencode-plugin:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     defaults:
       run:
         working-directory: internal/agents/opencode/plugin
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -243,16 +270,16 @@ jobs:
   # terma setup's git hook scripts run on every developer's machine: they must be
   # POSIX sh, and they must keep working on the sh that Debian/Alpine ship.
   shim-portability:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
       - name: Git hook scripts run under dash and busybox sh
         run: |
-          sudo apt-get install -y -q dash busybox >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -q dash busybox >/dev/null
           TERMA_SHIM_SHELLS="dash,busybox sh" go test ./internal/repohooks/ -run TestGitHookScriptsRunUnderPOSIXShells -count=1 -v
 
   # Everything a release publishes, rendered with the committed GoReleaser config
@@ -261,17 +288,17 @@ jobs:
   # real release's does (a --snapshot build's would not, and `brew audit` rejects
   # it). Nothing is published. The two jobs after this one install what it built.
   release-dry-run:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
       - run: git tag v0.0.0-ci
-      - uses: goreleaser/goreleaser-action@v6
+      - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           # `before` is `go test`, which the test job already runs; `sign` needs the
@@ -280,7 +307,7 @@ jobs:
         env:
           # Read only by the cask template; the dry run pushes nothing.
           HOMEBREW_TAP_TOKEN: dry-run
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: release-dry-run
           path: |
@@ -297,10 +324,10 @@ jobs:
   # scripts/test-install.sh.
   install-script:
     needs: release-dry-run
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: release-dry-run
           path: dist
@@ -309,7 +336,7 @@ jobs:
           shellcheck -s sh install.sh
           shellcheck scripts/test-install.sh scripts/test-cask.sh
       # A real fish, to start against the conf.d file the installer writes.
-      - run: sudo apt-get install -y -q fish >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -q fish >/dev/null
       - run: ./scripts/test-install.sh dist v0.0.0-ci
 
   # The same on macOS (BSD tools, bash 3.2 as /bin/bash), where install.sh and
@@ -318,17 +345,47 @@ jobs:
     needs: release-dry-run
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: release-dry-run
           path: dist
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
       - run: go test ./internal/shellrc/
       - run: ./scripts/test-install.sh dist v0.0.0-ci
+
+  # `irm https://terma.ai/install.ps1 | iex`, as Terma Desktop runs it on Windows, against
+  # those archives served over loopback: under Windows PowerShell 5.1 and PowerShell 7, the
+  # default destination and the user PATH (never the machine's), a reinstall over a running
+  # terma, the opt-out, and the two refusals. scripts/test-install.ps1.
+  install-script-windows:
+    needs: release-dry-run
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-dry-run
+          path: dist
+      # Windows PowerShell 5.1 is what `powershell` starts on every Windows machine; the
+      # script must not use anything newer.
+      - name: Parse under Windows PowerShell 5.1 and PowerShell 7
+        shell: pwsh
+        run: |
+          foreach ($shell in 'powershell', 'pwsh') {
+            & $shell -NoProfile -Command {
+              foreach ($f in 'install.ps1', 'scripts/test-install.ps1') {
+                $errors = $null
+                [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$null, [ref]$errors)
+                if ($errors) { $errors | ForEach-Object { Write-Host "${f}: $_" }; exit 1 }
+              }
+            }
+            if ($LASTEXITCODE) { throw "install.ps1 does not parse under $shell" }
+          }
+      - run: pwsh -NoProfile -File scripts/test-install.ps1 dist v0.0.0-ci
 
   # `brew install miradorlabs/tap/terma`, with the cask the release would push:
   # `brew audit --strict`, then a real install from a throwaway local tap whose
@@ -339,8 +396,8 @@ jobs:
     needs: release-dry-run
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: release-dry-run
           path: dist

@@ -1,5 +1,3 @@
-// Package spinner animates terma's mark beside a line of text while a command waits;
-// anywhere but a terminal a person watches, every method is a no-op.
 package spinner
 
 import (
@@ -11,12 +9,32 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
-// frames is the web app's loading mark on one cell: quadrants lit two at a time, clockwise.
-var frames = []string{"▘", "▀", "▝", "▐", "▗", "▄", "▖", "▌"}
+type shade int
 
-const interval = 150 * time.Millisecond
+const (
+	shadeBright shade = iota
+	shadeBrand
+	shadeMuted
+)
 
-// Spinner animates one line of text in place. Zero value is inert; use New.
+type frame struct {
+	left, right           string
+	leftShade, rightShade shade
+}
+
+var frames = []frame{
+	{"▀", "▄", shadeBright, shadeBrand},
+	{"▀", "▀", shadeBrand, shadeBright},
+	{"▀", "▀", shadeMuted, shadeBrand},
+	{"▄", "▀", shadeMuted, shadeBright},
+	{"▄", "▀", shadeBright, shadeBrand},
+	{"▄", "▄", shadeBrand, shadeBright},
+	{"▄", "▄", shadeMuted, shadeBrand},
+	{"▀", "▄", shadeMuted, shadeBright},
+}
+
+const interval = 100 * time.Millisecond
+
 type Spinner struct {
 	w io.Writer
 	p style.Palette
@@ -25,10 +43,10 @@ type Spinner struct {
 	text   string
 	stop   chan struct{}
 	done   chan struct{}
+	redraw chan struct{}
 	active bool
 }
 
-// New returns a spinner that draws on w only when w is a terminal.
 func New(w io.Writer) *Spinner {
 	if !style.Terminal(w) {
 		return &Spinner{}
@@ -36,7 +54,6 @@ func New(w io.Writer) *Spinner {
 	return &Spinner{w: w, p: style.For(w)}
 }
 
-// Start begins animating beside text, or changes the text of a running spinner.
 func (s *Spinner) Start(text string) {
 	if s.w == nil {
 		return
@@ -45,15 +62,19 @@ func (s *Spinner) Start(text string) {
 	defer s.mu.Unlock()
 	s.text = text
 	if s.active {
+		select {
+		case s.redraw <- struct{}{}:
+		default:
+		}
 		return
 	}
 	s.active = true
 	s.stop = make(chan struct{})
 	s.done = make(chan struct{})
-	go s.run(s.stop, s.done)
+	s.redraw = make(chan struct{}, 1)
+	go s.run(s.stop, s.done, s.redraw)
 }
 
-// Stop ends the animation and clears its line, returning once the last frame is gone.
 func (s *Spinner) Stop() {
 	if s.w == nil {
 		return
@@ -71,7 +92,7 @@ func (s *Spinner) Stop() {
 	fmt.Fprint(s.w, "\r\x1b[2K")
 }
 
-func (s *Spinner) run(stop, done chan struct{}) {
+func (s *Spinner) run(stop, done, redraw chan struct{}) {
 	defer close(done)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -81,6 +102,8 @@ func (s *Spinner) run(stop, done chan struct{}) {
 		select {
 		case <-stop:
 			return
+		case <-redraw:
+			s.draw(i)
 		case <-ticker.C:
 			i++
 			s.draw(i)
@@ -92,5 +115,18 @@ func (s *Spinner) draw(i int) {
 	s.mu.Lock()
 	text := s.text
 	s.mu.Unlock()
-	fmt.Fprintf(s.w, "\r\x1b[2K%s %s", s.p.Brand(frames[i%len(frames)]), s.p.Dim(text))
+	f := frames[i%len(frames)]
+	mark := s.paint(f.left, f.leftShade) + s.paint(f.right, f.rightShade)
+	fmt.Fprintf(s.w, "\r\x1b[2K  %s  %s", mark, s.p.Dim(text))
+}
+
+func (s *Spinner) paint(glyph string, sh shade) string {
+	switch sh {
+	case shadeBright:
+		return s.p.BrandBright(glyph)
+	case shadeMuted:
+		return s.p.BrandMuted(glyph)
+	default:
+		return s.p.Brand(glyph)
+	}
 }

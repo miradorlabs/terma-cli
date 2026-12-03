@@ -20,25 +20,33 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
 )
 
-// What the agents declare between them, pinned: a change here changes what leaves a machine.
 var (
 	pinnedPromptFields     = []string{"prompt", "prompt_text", "response", "user_prompt"}
 	pinnedPromptDropFields = []string{"gen_ai.prompt", "gen_ai.completion", "gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions",
 		"gen_ai.tool.definitions",
 		"omp.gen_ai.request.messages", "omp.gen_ai.response.text",
-		"request_text", "response_text",
-		// Free text that may restate what was said, and keys too generic to vouch for.
-		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script",
-		"gen_ai.tool.description", "gen_ai.agent.description", "gen_ai.request.stop_sequences"}
+		"request_text", "response_text", "opencode.error.message",
+		"pi.error.message", "pi.compaction.summary",
+		"error", "reason", "reasoning", "routing.reasoning", "metadata", "value", "key", "from", "db", "query_script", "scope",
+		"gen_ai.tool.description", "gen_ai.agent.description", "gen_ai.request.stop_sequences",
+		"exception.message", "github.copilot.shutdown_type"}
 	pinnedResourcePromptFields = []string{"process.command_args", "process.command_line"}
-	pinnedPromptBodyEvents     = []string{"opencode.user_prompt", "opencode.session.created", "pi.user_prompt", "omp.user_prompt", "hermes.user_prompt", "hermes.assistant_response", "dsh.user_prompt", "dsh.assistant_response"}
+	pinnedPromptBodyEvents     = []string{"opencode.user_prompt", "opencode.session.title", "opencode.session.created", "pi.user_prompt", "pi.session.title", "omp.user_prompt", "hermes.user_prompt", "hermes.assistant_response", "dsh.user_prompt", "dsh.assistant_response"}
 	pinnedToolContentFields    = []string{"tool_parameters", "tool_input", "full_command", "bash_command", "arguments", "output",
 		"gen_ai.tool.call.arguments", "gen_ai.tool.call.result", "opencode.tool.file_path", "opencode.session.directory",
+		"opencode.error.message", "opencode.tool.files", "opencode.tool.title",
+		"pi.error.message", "pi.compaction.summary", "pi.tool.files",
 		"function_args", "hook_input", "hook_output", "stdout", "stderr",
 		"github.copilot.tool.parameters.command", "github.copilot.tool.parameters.file_path",
+		"github.copilot.git.repository", "github.copilot.github.org", "github.copilot.git.branch", "github.copilot.git.commit_sha",
+		"github.copilot.context.skills", "github.copilot.context.custom_agent_names",
+		"exception.message", "github.copilot.shutdown_type",
+		"omp.gen_ai.request.messages", "omp.gen_ai.response.tool_calls",
+		"tool_output", "error_message",
 		"file_path", "result", "cwd"}
+	pinnedMessageFields     = []string{"gen_ai.input.messages", "gen_ai.output.messages"}
 	pinnedToolContentEvents = []string{"tool.output", "tool.input"}
-	pinnedSessionKeys       = []string{"session.id", "conversation.id", "gen_ai.conversation.id", "thread.id", "thread_id"}
+	pinnedSessionKeys       = []string{"session.id@terma-pi", "session.id@terma-opencode", "session.id@ai.xai.grok_code", "session.id", "conversation.id", "gen_ai.conversation.id@@oh-my-pi/pi-agent-core", "gen_ai.conversation.id", "thread.id", "thread_id"}
 )
 
 func TestComposedRulesArePinned(t *testing.T) {
@@ -51,6 +59,7 @@ func TestComposedRulesArePinned(t *testing.T) {
 		{"prompt drop fields", testRules.promptDropFields, pinnedPromptDropFields},
 		{"prompt body events", testRules.promptBodyEvents, pinnedPromptBodyEvents},
 		{"resource prompt fields", testRules.resourcePromptFields, pinnedResourcePromptFields},
+		{"message fields", testRules.messageFields, pinnedMessageFields},
 		{"tool content fields", testRules.toolContentFields, pinnedToolContentFields},
 		{"tool content events", testRules.toolContentEvents, pinnedToolContentEvents},
 		{"start events", testRules.startEvents, []string{"codex.conversation_starts"}},
@@ -61,7 +70,11 @@ func TestComposedRulesArePinned(t *testing.T) {
 	}
 	var keys, numericRejected []string
 	for _, k := range testRules.sessionKeys {
-		keys = append(keys, k.Attr)
+		name := k.Attr
+		if k.Scope != "" {
+			name += "@" + k.Scope
+		}
+		keys = append(keys, name)
 		if k.RejectNumeric {
 			numericRejected = append(numericRejected, k.Attr)
 		}
@@ -74,12 +87,11 @@ func TestComposedRulesArePinned(t *testing.T) {
 	}
 }
 
-// A key one agent declares as content is never on the safe list, or another agent's record would carry it out.
 func TestNoDeclaredContentKeyIsSafe(t *testing.T) {
 	t.Parallel()
 	for _, c := range testCapturers {
 		r := c.CaptureRules()
-		for _, key := range slices.Concat(r.PromptFields, r.PromptDropFields, r.ResourcePromptFields, r.ToolContentFields) {
+		for _, key := range slices.Concat(r.PromptFields, r.PromptDropFields, r.MessageFields, r.ResourcePromptFields, r.ToolContentFields) {
 			if testRules.safeKey(key) {
 				t.Errorf("%T declares %q as content, and allow.go lists it safe", c, key)
 			}
@@ -87,7 +99,6 @@ func TestNoDeclaredContentKeyIsSafe(t *testing.T) {
 	}
 }
 
-// Every known agent's shape is composed, supported or not: its hooks still claim sessions.
 func TestEveryExportingAgentDeclaresItsShape(t *testing.T) {
 	t.Parallel()
 	reg := builtin.Agents("")
@@ -103,8 +114,6 @@ func TestEveryExportingAgentDeclaresItsShape(t *testing.T) {
 	}
 }
 
-// For every agent, mode and content policy, each declared content field leaves only when
-// the policy allows it; sentinel values show in the bytes upstream receives.
 func TestPolicyMatrixPerAgent(t *testing.T) {
 	t.Parallel()
 	for _, c := range testCapturers {
@@ -120,8 +129,16 @@ func TestPolicyMatrixPerAgent(t *testing.T) {
 					name := fmt.Sprintf("%s/global=%v/prompts=%v/tools=%v", agent, global, prompts, toolContent)
 					t.Run(name, func(t *testing.T) {
 						got := deliverThroughRelay(t, global, Policy{IncludePrompts: prompts, IncludeToolContent: toolContent}, session, rules)
+						mixed := func(key string) bool {
+							return slices.Contains(rules.ToolContentFields, key) &&
+								(slices.Contains(rules.PromptFields, key) || slices.Contains(rules.PromptDropFields, key))
+						}
 						check := func(kind string, keys []string, allowed bool) {
 							for _, key := range keys {
+								allowed := allowed
+								if mixed(key) {
+									allowed = prompts && toolContent
+								}
 								leaked := strings.Contains(got, sentinel(key))
 								if kind == "tool content event" {
 									leaked = strings.Contains(got, key)
@@ -146,7 +163,6 @@ func TestPolicyMatrixPerAgent(t *testing.T) {
 
 func sentinel(key string) string { return "SENTINEL<" + key + ">" }
 
-// deliverThroughRelay posts every content field in rules through a running relay and returns what upstream received.
 func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.SessionKey, rules shape.CaptureRules) string {
 	t.Helper()
 	u := newUpstream(t)
@@ -158,7 +174,6 @@ func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.Sessio
 	if global {
 		opts.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "team"}, true }
 		if key.Claimed {
-			// Global mode's catch-all never takes such a session: its hook's claim places it.
 			f.claims[sid] = claim.Claim{ProjectID: "team"}
 		}
 	} else {
@@ -184,7 +199,7 @@ func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.Sessio
 			Body: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: sentinel(event)}}})
 	}
 	logs := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{Resource: &resourcepb.Resource{Attributes: resAttrs},
-		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: recs}}}}}
+		ScopeLogs: []*logspb.ScopeLogs{{Scope: &commonpb.InstrumentationScope{Name: key.Scope}, LogRecords: recs}}}}}
 	sp := &tracepb.Span{TraceId: make([]byte, 16), SpanId: []byte{1, 2, 3, 4, 5, 6, 7, 8}, Name: "turn",
 		Attributes: append([]*commonpb.KeyValue{kv(sessionKey, sid)}, attrs...)}
 	sp.TraceId[0] = 1
@@ -192,7 +207,7 @@ func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.Sessio
 		sp.Events = append(sp.Events, &tracepb.Span_Event{Name: event})
 	}
 	traces := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{Resource: &resourcepb.Resource{Attributes: resAttrs},
-		ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{sp}}}}}}
+		ScopeSpans: []*tracepb.ScopeSpans{{Scope: &commonpb.InstrumentationScope{Name: key.Scope}, Spans: []*tracepb.Span{sp}}}}}}
 
 	for path, msg := range map[string]proto.Message{"/v1/logs": logs, "/v1/traces": traces} {
 		body, err := proto.Marshal(msg)
@@ -216,7 +231,6 @@ func deliverThroughRelay(t *testing.T, global bool, pol Policy, key shape.Sessio
 	return all.String()
 }
 
-// With content withheld a log body passes only when it names its own event, whole or after a declared prefix.
 func TestWithheldBodyOnlyNamesItsEvent(t *testing.T) {
 	t.Parallel()
 	for body, kept := range map[string]bool{
@@ -234,26 +248,28 @@ func TestWithheldBodyOnlyNamesItsEvent(t *testing.T) {
 	}
 }
 
-// Each record names its session by the first key in precedence order; a numeric thread
-// id is an OS thread and names none. Codex's keys are Claimed: its hooks claim every session.
 func TestSessionKeyPrecedence(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
+		scope   string
 		attrs   []*commonpb.KeyValue
 		want    string
 		claimed bool
 	}{
-		{[]*commonpb.KeyValue{kv("thread.id", "T"), kv("conversation.id", "C"), kv("session.id", "S")}, "S", false},
-		{[]*commonpb.KeyValue{kv("thread.id", "T"), kv("gen_ai.conversation.id", "G"), kv("conversation.id", "C")}, "C", true},
-		{[]*commonpb.KeyValue{kv("thread_id", "U"), kv("thread.id", "T")}, "T", true},
-		{[]*commonpb.KeyValue{kv("thread.id", "4242"), kv("thread_id", "U")}, "U", true},
-		{[]*commonpb.KeyValue{kv("thread.id", "4242")}, "", false},
+		{"", []*commonpb.KeyValue{kv("thread.id", "T"), kv("conversation.id", "C"), kv("session.id", "S")}, "S", false},
+		{"", []*commonpb.KeyValue{kv("thread.id", "T"), kv("gen_ai.conversation.id", "G"), kv("conversation.id", "C")}, "C", true},
+		{"", []*commonpb.KeyValue{kv("thread_id", "U"), kv("thread.id", "T")}, "T", true},
+		{"", []*commonpb.KeyValue{kv("thread.id", "4242"), kv("thread_id", "U")}, "U", true},
+		{"", []*commonpb.KeyValue{kv("thread.id", "4242")}, "", false},
+		{"@oh-my-pi/pi-agent-core", []*commonpb.KeyValue{kv("gen_ai.conversation.id", "G")}, "G", true},
+		{"github.copilot", []*commonpb.KeyValue{kv("gen_ai.conversation.id", "G")}, "G", false},
+		{"", []*commonpb.KeyValue{kv("gen_ai.conversation.id", "G")}, "G", false},
 	} {
-		if got, claimed := testRules.sessionOf(c.attrs, nil); got != c.want || claimed != c.claimed {
-			t.Errorf("%v: session %q claimed %v, want %q %v", c.attrs, got, claimed, c.want, c.claimed)
+		if got, claimed := testRules.sessionOf(c.scope, c.attrs, nil); got != c.want || claimed != c.claimed {
+			t.Errorf("%q %v: session %q claimed %v, want %q %v", c.scope, c.attrs, got, claimed, c.want, c.claimed)
 		}
 	}
-	if got, _ := testRules.sessionOf(nil, []*commonpb.KeyValue{kv("session.id", "R")}); got != "R" {
+	if got, _ := testRules.sessionOf("", nil, []*commonpb.KeyValue{kv("session.id", "R")}); got != "R" {
 		t.Errorf("resource session %q, want R", got)
 	}
 }

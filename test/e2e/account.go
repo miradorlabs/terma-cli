@@ -1,58 +1,107 @@
 package e2e
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 )
 
-// Account stands in for Terma's account service and API gateway where `terma setup`
-// and the relay need them: a signed-in developer (/v1/whoami) and server keys minted
-// per project (/v1/api-keys/server), each recorded so a scenario can tell which key
-// the relay sent a project's records with.
 type Account struct {
-	srv       *httptest.Server
-	token     string
-	mints     atomic.Int32
-	denyMints atomic.Bool
-	// withholdContent is the team's collection policy: no prompts, no tool content.
-	withholdContent atomic.Bool
-	mu              sync.Mutex
-	keys            map[string]string // project → minted key
+	srv                            *httptest.Server
+	token                          string
+	withholdPrompts, withholdTools atomic.Bool
+	mu                             sync.Mutex
+	desktopRefresh                 string
+	delegated                      map[string]delegatedCode
+	delegations                    atomic.Int32
+	issued                         map[string]bool
+	revoked                        []string
+	refuseDelegation               string
 }
 
-// accountOrg is the organization the fake account signs the developer in to, and
-// accountUser the developer it signs in.
+type delegatedCode struct {
+	challenge, label string
+	n                int32
+}
+
 const (
-	accountOrg  = "11111111-1111-4111-8111-111111111111"
-	accountUser = "22222222-2222-4222-8222-222222222222"
+	accountOrg      = "11111111-1111-4111-8111-111111111111"
+	accountUser     = "22222222-2222-4222-8222-222222222222"
+	otherOrg        = "33333333-3333-4333-8333-333333333333"
+	otherOrgProject = "proj_other_org"
+	desktopSession  = "33333333-3333-4333-8333-333333333333"
 )
 
-// StartAccount serves the fake account service until the test ends.
+var (
+	userAccessPrefix  = "ter" + "_usr_"
+	userRefreshPrefix = "mir" + "_urf_"
+	userCodePrefix    = "mir" + "_ucd_"
+)
+
+func secretLike(prefix string, n int32) string { return fmt.Sprintf("%s%032x", prefix, n) }
+
+var accountToken = secretLike(userAccessPrefix, 1)
+
+const accountInstallation = "44444444-4444-4444-8444-444444444444"
+
+func personBearer() string { return "Bearer " + accountToken }
+
+func (a *Account) accountKey() string {
+	sum := sha256.Sum256([]byte(a.srv.URL + "\n" + accountUser))
+	return hex.EncodeToString(sum[:])[:16]
+}
+
 func (sb *Sandbox) StartAccount() *Account {
 	if sb.account != nil {
 		return sb.account
 	}
-	a := &Account{token: "ter_cli_" + accountOrg, keys: map[string]string{}}
+	a := &Account{token: accountToken, desktopRefresh: secretLike(userRefreshPrefix, 0xde5c0),
+		delegated: map[string]delegatedCode{}, issued: map[string]bool{}}
 	a.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/auth/user/delegate":
+			a.serveDelegate(w, r)
+			return
+		case "/v1/auth/user/token":
+			if a.serveDelegatedExchange(w, r) {
+				return
+			}
+		case "/v1/auth/user/revoke":
+			a.serveRevoke(w, r)
+			return
+		}
 		if r.Header.Get("Authorization") != "Bearer "+a.token {
-			w.WriteHeader(http.StatusUnauthorized)
-			fmt.Fprint(w, `{"code":"UNAUTHENTICATED","message":"invalid token"}`)
+			writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "", "invalid token")
 			return
 		}
 		switch r.URL.Path {
 		case "/v1/whoami":
-			_ = json.NewEncoder(w).Encode(map[string]any{"organization_id": accountOrg, "auth_type": "cli_token", "user_id": accountUser, "email": "live@terma.test"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"organization_id": "", "auth_type": "user_token", "user_id": accountUser, "email": "live@terma.test"})
 		case "/v1/organizations":
-			_ = json.NewEncoder(w).Encode(map[string]any{"organizations": []map[string]any{{"id": accountOrg, "name": "Live", "role": "admin"}}})
+			orgs := []map[string]any{{"id": accountOrg, "name": "Live", "role": "admin", "type": "shared"}}
+			if len(sb.OtherOrganization) > 0 {
+				orgs = append(orgs, map[string]any{"id": otherOrg, "name": "Elsewhere", "role": "member", "type": "shared"})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"organizations": orgs})
 		case "/v1/projects":
+			if org := r.URL.Query().Get("organization_id"); org == otherOrg && len(sb.OtherOrganization) > 0 {
+				_ = json.NewEncoder(w).Encode(map[string]any{"projects": []map[string]any{{"id": otherOrgProject, "name": "Elsewhere", "organization_id": otherOrg}}})
+				return
+			}
+			if r.URL.Query().Get("organization_id") != accountOrg {
+				writeAuthError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "", "organization_id is required with a user token")
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"projects": []map[string]any{
 				{"id": sb.ProjectID, "name": "Live", "organization_id": accountOrg},
 				{"id": "proj_other", "name": "Other", "organization_id": accountOrg},
@@ -62,27 +111,12 @@ func (sb *Sandbox) StartAccount() *Account {
 				http.Error(w, "missing policy project_id", http.StatusBadRequest)
 				return
 			}
-			withhold := a.withholdContent.Load()
-			repos, _ := json.Marshal(append([]string{}, sb.Repositories...))
-			// git_hooks on: the scenarios commit by hand and expect the trailer, which only
-			// the hooks terma installs in the repository can add.
-			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, withhold, withhold)
-		case "/v1/api-keys/server":
-			if a.denyMints.Load() {
-				w.WriteHeader(http.StatusForbidden)
-				return
+			list := sb.Repositories
+			if r.URL.Query().Get("project_id") == otherOrgProject {
+				list = sb.OtherOrganization
 			}
-			var body struct {
-				ProjectID string `json:"project_id"`
-				Name      string `json:"name"`
-			}
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			n := a.mints.Add(1)
-			key := fmt.Sprintf("ter_srv_minted%04d%s", n, strings.Repeat("0", 20))
-			a.mu.Lock()
-			a.keys[body.ProjectID] = key
-			a.mu.Unlock()
-			_ = json.NewEncoder(w).Encode(map[string]any{"key": key, "server_key": map[string]any{"id": fmt.Sprint(n), "project_id": body.ProjectID, "name": body.Name, "key_prefix": "ter_srv_"}})
+			repos, _ := json.Marshal(append([]string{}, list...))
+			fmt.Fprintf(w, `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":%s},"git_hooks":true,"capture":{"exclude_prompts":%t,"exclude_tool_content":%t}}},"revision":1,"updated_at":"2026-09-30T12:27:05Z"}`, repos, a.withholdPrompts.Load(), a.withholdTools.Load())
 		default:
 			http.NotFound(w, r)
 		}
@@ -94,21 +128,21 @@ func (sb *Sandbox) StartAccount() *Account {
 	return a
 }
 
-// SignIn signs the developer in to the fake account under profile: the credential
-// `terma setup` would have stored and the organization selection login persists, with
-// the account's hosts, so launchd/systemd relays (which do not inherit ExtraEnv) load
-// the same scoped policy and login.
 func (sb *Sandbox) SignIn(profile string) {
 	a := sb.account
-	credsPath := filepath.Join(sb.TermaConfig, "credentials.json")
+	if installation := filepath.Join(sb.TermaConfig, "installation-id"); !fileExists(installation) {
+		sb.writeAbs(installation, accountInstallation+"\n")
+	}
+	credsPath := filepath.Join(sb.TermaConfig, "user-credentials.json")
 	creds := map[string]any{}
 	if data, err := os.ReadFile(credsPath); err == nil {
 		_ = json.Unmarshal(data, &creds)
 	}
-	creds[profile] = map[string]any{"active": accountOrg, "organizations": map[string]any{accountOrg: map[string]any{
-		"access_token": a.token, "refresh_token": "ter_clr_live", "expires_at": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
-		"auth_url": a.srv.URL, "organization_id": accountOrg, "user_email": "live@terma.test", "user_id": accountUser,
-	}}}
+	creds[profile] = map[string]any{
+		"access_token": a.token, "refresh_token": secretLike(userRefreshPrefix, 1), "expires_at": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339),
+		"session_id": "seeded-" + profile, "family_id": "seeded-" + profile,
+		"auth_url": a.srv.URL, "user_email": "live@terma.test", "user_id": accountUser,
+	}
 	data, _ := json.MarshalIndent(creds, "", "  ")
 	sb.writeAbs(credsPath, string(data)+"\n")
 	path := filepath.Join(sb.TermaConfig, "config.json")
@@ -132,9 +166,197 @@ func (sb *Sandbox) SignIn(profile string) {
 	sb.writeAbs(path, string(data))
 }
 
-// KeyFor is the key the account minted for a project, "" if none.
-func (a *Account) KeyFor(project string) string {
+func (sb *Sandbox) editProfile(profile string, edit func(map[string]any)) {
+	sb.T.Helper()
+	path := filepath.Join(sb.TermaConfig, "config.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		sb.T.Fatal(err)
+	}
+	var file map[string]any
+	if err := json.Unmarshal(data, &file); err != nil {
+		sb.T.Fatal(err)
+	}
+	p, ok := file["profiles"].(map[string]any)[profile].(map[string]any)
+	if !ok {
+		sb.T.Fatalf("config.json has no profile %q", profile)
+	}
+	edit(p)
+	data, _ = json.Marshal(file)
+	sb.writeAbs(path, string(data))
+}
+
+func (sb *Sandbox) profileLane(profile string) string {
+	sb.T.Helper()
+	data, err := os.ReadFile(filepath.Join(sb.TermaConfig, "config.json"))
+	if err != nil {
+		sb.T.Fatal(err)
+	}
+	var file struct {
+		Profiles map[string]struct {
+			Account         string `json:"account"`
+			ServerKeySignIn bool   `json:"server_key_sign_in"`
+		} `json:"profiles"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		sb.T.Fatal(err)
+	}
+	p := file.Profiles[profile]
+	if p.ServerKeySignIn {
+		return "no_person"
+	}
+	if p.Account == "" {
+		sb.T.Fatalf("config.json's profile %q names no account", profile)
+	}
+	return p.Account
+}
+
+func (sb *Sandbox) profileOrganization(profile string) string {
+	sb.T.Helper()
+	data, err := os.ReadFile(filepath.Join(sb.TermaConfig, "config.json"))
+	if err != nil {
+		sb.T.Fatal(err)
+	}
+	var file struct {
+		Profiles map[string]struct {
+			OrganizationID string `json:"organization_id"`
+		} `json:"profiles"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		sb.T.Fatal(err)
+	}
+	return file.Profiles[profile].OrganizationID
+}
+
+var accountUserInfo = map[string]string{"id": accountUser, "email": "live@terma.test"}
+
+func writeAuthError(w http.ResponseWriter, status int, code, reason, message string) {
+	body := map[string]string{"code": code, "message": message}
+	if reason != "" {
+		body["reason"] = reason
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": body})
+}
+
+func (a *Account) RefuseDelegation(reason string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.keys[project]
+	a.refuseDelegation = reason
+}
+
+func (a *Account) serveDelegate(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		RefreshToken  string `json:"refresh_token"`
+		CodeChallenge string `json:"code_challenge"`
+		Label         string `json:"label"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	if len(body.CodeChallenge) != 43 {
+		writeAuthError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "", "code_challenge must be 43 characters")
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if body.RefreshToken != a.desktopRefresh {
+		writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "", "invalid or expired refresh token")
+		return
+	}
+	if a.refuseDelegation != "" {
+		writeAuthError(w, http.StatusForbidden, "PERMISSION_DENIED", a.refuseDelegation, "this session cannot delegate")
+		return
+	}
+	n := a.delegations.Add(1)
+	a.desktopRefresh = secretLike(userRefreshPrefix, 0xde5c0+n)
+	code := secretLike(userCodePrefix, n)
+	a.delegated[code] = delegatedCode{challenge: body.CodeChallenge, label: body.Label, n: n}
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": secretLike(userAccessPrefix, 0xde5c0+n), "refresh_token": a.desktopRefresh,
+		"token_type": "Bearer", "expires_in": 3600, "session_id": desktopSession, "family_id": desktopSession, "user": accountUserInfo,
+		"code": code, "code_expires_in": 60})
+}
+
+func (a *Account) serveDelegatedExchange(w http.ResponseWriter, r *http.Request) bool {
+	var body struct {
+		GrantType      string `json:"grant_type"`
+		Code           string `json:"code"`
+		CodeVerifier   string `json:"code_verifier"`
+		RedirectPort   *int   `json:"redirect_port"`
+		InstallationID string `json:"installation_id"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	if body.GrantType != "authorization_code" {
+		return false
+	}
+	a.mu.Lock()
+	grant, ok := a.delegated[body.Code]
+	delete(a.delegated, body.Code)
+	a.mu.Unlock()
+	sum := sha256.Sum256([]byte(body.CodeVerifier))
+	if body.InstallationID == "" {
+		writeAuthError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "", "installation_id is required")
+		return true
+	}
+	if !ok || body.RedirectPort == nil || *body.RedirectPort != 0 ||
+		base64.RawURLEncoding.EncodeToString(sum[:]) != grant.challenge {
+		writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "", "invalid or expired credentials")
+		return true
+	}
+	n := grant.n
+	refresh := secretLike(userRefreshPrefix, 0xc11000+n)
+	a.mu.Lock()
+	a.issued[refresh] = true
+	a.mu.Unlock()
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": a.token, "refresh_token": refresh, "token_type": "Bearer",
+		"expires_in": 3600, "session_id": fmt.Sprintf("delegated-%d", n), "family_id": desktopSession, "user": accountUserInfo})
+	return true
+}
+
+func (a *Account) serveRevoke(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	a.mu.Lock()
+	a.revoked = append(a.revoked, body.RefreshToken)
+	a.mu.Unlock()
+	_ = json.NewEncoder(w).Encode(map[string]string{"enforcement": "ENFORCED"})
+}
+
+func (a *Account) RevokedDelegated() (delegated, other int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, token := range a.revoked {
+		if a.issued[token] {
+			delegated++
+		} else {
+			other++
+		}
+	}
+	return delegated, other
+}
+
+func (a *Account) Delegate(challenge, label string) (string, error) {
+	a.mu.Lock()
+	refresh := a.desktopRefresh
+	a.mu.Unlock()
+	req, _ := json.Marshal(map[string]string{"refresh_token": refresh, "code_challenge": challenge, "label": label})
+	resp, err := http.Post(a.srv.URL+"/v1/auth/user/delegate", "application/json", bytes.NewReader(req))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Code  string `json:"code"`
+		Error struct {
+			Code   string `json:"code"`
+			Reason string `json:"reason"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil || resp.StatusCode != http.StatusOK || out.Code == "" {
+		return "", fmt.Errorf("delegate: HTTP %d %s %s, %v", resp.StatusCode, out.Error.Code, out.Error.Reason, err)
+	}
+	return out.Code, nil
 }

@@ -8,23 +8,17 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// checkoutSafeKeys name the checkout a session ran in by its repository and branch, and say
-// whether it is a linked worktree: what commit events already send, so they leave under any
-// policy, on the resource the relay stamps alone (withhold).
 var checkoutSafeKeys = []string{
 	semconv.VCSRepositoryURLFullKey, semconv.VCSRepositoryNameKey, semconv.VCSOwnerNameKey, semconv.VCSProviderNameKey,
 	semconv.VCSRefHeadNameKey, semconv.VCSRefHeadTypeKey, semconv.TermaRepositoryWorktreeLinkedKey,
 }
 
-// checkoutContentKeys name it by local path, and by the worktree's name, which an agent
-// harness often takes from the task: they leave only with the tool content that names paths.
 var checkoutContentKeys = []string{
 	semconv.TermaRepositoryRootKey, semconv.TermaWorkingDirectoryKey, semconv.TermaRepositoryWorktreeNameKey,
+	semconv.TermaHomeDirectoryKey,
 }
 
-// stampCheckout names the checkout the part's session ran in, from the claim ran: the
-// relay's to name, never the agent's, so whatever the agent sent under these keys goes first.
-func stampCheckout(p *part, ran claim.Claim, toolContent bool) {
+func stampCheckout(p *part, ran claim.Claim, toolContent bool, homeDir string) {
 	for _, key := range checkoutSafeKeys {
 		unstamp(p, key)
 	}
@@ -45,7 +39,6 @@ func stampCheckout(p *part, ran claim.Claim, toolContent bool) {
 		stamp(p, semconv.VCSRefHeadNameKey, ran.Branch)
 		stamp(p, semconv.VCSRefHeadTypeKey, semconv.VCSRefHeadTypeBranch)
 	}
-	// Root is "" outside git, where a checkout is neither.
 	if ran.Root != "" {
 		stampValue(p, semconv.TermaRepositoryWorktreeLinkedKey,
 			&commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: ran.Worktree != ""}})
@@ -57,9 +50,17 @@ func stampCheckout(p *part, ran claim.Claim, toolContent bool) {
 		semconv.TermaRepositoryRootKey:         ran.Root,
 		semconv.TermaWorkingDirectoryKey:       ran.Cwd,
 		semconv.TermaRepositoryWorktreeNameKey: ran.Worktree,
+		semconv.TermaHomeDirectoryKey:          homeDir,
 	} {
 		if value != "" {
 			stamp(p, key, value)
 		}
+	}
+}
+
+func stampParent(p *part, ran claim.Claim) {
+	unstamp(p, semconv.TermaSessionParentIDKey)
+	if ran.Parent != "" {
+		stamp(p, semconv.TermaSessionParentIDKey, ran.Parent)
 	}
 }

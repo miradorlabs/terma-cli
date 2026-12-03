@@ -13,8 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// Only OpenAI's and Azure OpenAI's hosts are named; every other host is private, and a base
-// URL with no host says nothing.
 func TestCodexBaseURLBackend(t *testing.T) {
 	t.Parallel()
 	for raw, want := range map[string]string{
@@ -41,9 +39,6 @@ func TestCodexBaseURLBackend(t *testing.T) {
 	}
 }
 
-// The session's provider id maps through where config.toml sends it: the built-in openai
-// provider is OpenAI unless openai_base_url moves it (OPENAI_BASE_URL does not), a local built-in is
-// private, a custom id is what its base_url's host says, and an id nothing defines is unknown.
 func TestCodexRoutesBackend(t *testing.T) {
 	const providers = `
 [model_providers.azure]
@@ -114,8 +109,6 @@ base_url = "https://llm.corp.example/v1"
 	}
 }
 
-// providerRollout writes testdata/codex_rollout_provider.jsonl, a real codex-cli 0.164.0
-// rollout trimmed to one turn on the openai provider, and returns its path.
 func providerRollout(t *testing.T, cwd string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "codex_rollout_provider.jsonl"))
@@ -129,9 +122,6 @@ func providerRollout(t *testing.T, cwd string) string {
 	return path
 }
 
-// Every quota observation names the session's backend; a resume onto another provider moves
-// it from there on, across reads; a custom provider at an unrecognised host is private, and
-// one config.toml does not define sends no key at all.
 func TestCodexQuotaCarriesServingBackend(t *testing.T) {
 	env := fundingEnv(t)
 	hookruntest.WriteFile(t, os.Getenv("CODEX_HOME"), codexConfigFile, `
@@ -178,13 +168,11 @@ base_url = "https://llm.corp.example/v1"
 	if len(quotas) != 1 || quotas[0].Attrs[semconv.TermaServingBackendKey] != semconv.TermaServingBackendAzureOpenai {
 		t.Fatalf("resumed on azure: %+v", quotas)
 	}
-	// A later read starts past the resume and still knows the provider.
 	appendRollout(`{"timestamp":"2026-10-30T05:00:03Z","type":"event_msg","payload":{"type":"token_count","rate_limits":null}}` + "\n")
 	quotas = stopOn()
 	if len(quotas) != 1 || quotas[0].Attrs[semconv.TermaServingBackendKey] != semconv.TermaServingBackendAzureOpenai {
 		t.Fatalf("next read on azure: %+v", quotas)
 	}
-	// A cursor written before the provider was tracked may be past a move, so it sends none until the next.
 	forgetCursorProvider(t, env.StateDir)
 	appendRollout(`{"timestamp":"2026-10-30T05:00:04Z","type":"event_msg","payload":{"type":"token_count","rate_limits":null}}` + "\n")
 	quotas = stopOn()
@@ -196,7 +184,6 @@ base_url = "https://llm.corp.example/v1"
 	if quotas = stopOn(); len(quotas) != 1 || quotas[0].Attrs[semconv.TermaServingBackendKey] != semconv.TermaServingBackendAzureOpenai {
 		t.Fatalf("resumed on azure again: %+v", quotas)
 	}
-	// An unreadable record may have been a move, so what follows sends no backend until the next.
 	appendRollout(`{"timestamp":"2026-10-30T05:00:05Z","type":"event_msg","payload":{"type":"thread_settings_applied"` + "\n" +
 		`{"timestamp":"2026-10-30T05:00:06Z","type":"event_msg","payload":{"type":"token_count","rate_limits":null}}` + "\n")
 	quotas = stopOn()
@@ -219,7 +206,6 @@ base_url = "https://llm.corp.example/v1"
 	}
 }
 
-// forgetCursorProvider rewrites every funding cursor as a terma that did not track the provider wrote it.
 func forgetCursorProvider(t *testing.T, stateDir string) {
 	t.Helper()
 	paths, err := filepath.Glob(filepath.Join(stateDir, codexFundingCursorDir, "*.json"))

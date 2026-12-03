@@ -14,8 +14,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 )
 
-// Separate terma processes near expiry, and a setup run again beside them, share one
-// redemption of the refresh token: two would make the server revoke the session.
 func TestAuthToken_ConcurrentProcessesRedeemOnce(t *testing.T) {
 	terma := termaBinary(t)
 	srv := newTokenServer(t)
@@ -26,8 +24,6 @@ func TestAuthToken_ConcurrentProcessesRedeemOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := append(os.Environ(), "TERMA_CONFIG_DIR="+dir, "TERMA_STATE_DIR="+t.TempDir())
-	// A binary's first start can be slow enough (macOS checks it) that the processes would
-	// not overlap.
 	if out, err := exec.Command(terma, "version").CombinedOutput(); err != nil {
 		t.Fatalf("terma version: %v\n%s", err, out)
 	}
@@ -49,12 +45,11 @@ func TestAuthToken_ConcurrentProcessesRedeemOnce(t *testing.T) {
 	}
 	var setupErr error
 	wg.Go(func() {
-		// Setup reads the pair while the first redemption is still in flight.
 		select {
 		case <-srv.redeeming:
 		case <-time.After(10 * time.Second):
 		}
-		if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, orgRef{}); err != nil || !ok {
+		if _, ok, err := testApp.reuseStoredSession(t.Context(), cfg, nil, nil); err != nil || !ok {
 			setupErr = err
 			if err == nil {
 				setupErr = auth.ErrNotLoggedIn

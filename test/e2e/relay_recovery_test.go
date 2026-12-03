@@ -14,25 +14,10 @@ import (
 	"time"
 )
 
-// The relay stopping in the middle of a turn: killed, as by a crash, or making way for a
-// newer terma, as after an upgrade. The disruption lands at the session's second model
-// request, after the tool call and its hook, and that request then takes midTurnPause, as
-// a long generation would, so the agent's exporter sends before the session's next hook.
-//
-// Every run proves the upgrade: a hook-started relay making way is followed by the relay
-// that takes its place at once, and the session arrives whole. TERMA_E2E_RELAY_COMPARE=1
-// measures the rest: each disruption under each way the relay runs, the service managers'
-// restarts included. A kill loses what the agent exports before something starts another
-// relay, which for a hook-started relay is the session's next hook: those cells fail, and
-// what they lost is the measurement.
-
-// relayCompare runs the whole comparison rather than the upgrade alone.
 var relayCompare = os.Getenv("TERMA_E2E_RELAY_COMPARE") == "1"
 
-// midTurnPause is longer than Claude Code's 5-second log export interval.
 const midTurnPause = 8 * time.Second
 
-// relayDisruption stops the relay running as pid.
 type relayDisruption struct {
 	name string
 	stop func(t *testing.T, sb *Sandbox, pid int)
@@ -44,10 +29,6 @@ var relayDisruptions = []relayDisruption{
 			t.Errorf("kill relay %d: %v", pid, err)
 		}
 	}},
-	// What a newer terma's hook does (daemon.Supersede): it asks the relay to make way, and
-	// starts the relay that follows it, unless the service manager starts the next. Done
-	// here, since the sandbox's terma is a development build, which never supersedes a relay;
-	// the follower's command is pinned in internal/relay/daemon (TestAHookStartedRelayRunsInTheRecordedEnvironment).
 	{"replaced", func(t *testing.T, sb *Sandbox, pid int) {
 		dir := filepath.Join(sb.TermaConfig, "relay")
 		if err := os.WriteFile(filepath.Join(dir, "replace"), []byte(strconv.Itoa(pid)+"\n"), 0o600); err != nil {
@@ -75,9 +56,6 @@ var relayDisruptions = []relayDisruption{
 	}},
 }
 
-// disruptMidTurn wraps a model provider: at the second request isModel counts, it stops
-// the relay running then and answers midTurnPause later. The pid it stopped is returned
-// through the pointer, 0 until then.
 func (sb *Sandbox) disruptMidTurn(h http.Handler, isModel func(*http.Request) bool, d relayDisruption) (http.Handler, *atomic.Int64) {
 	t := sb.T
 	var requests atomic.Int32
@@ -97,9 +75,6 @@ func (sb *Sandbox) disruptMidTurn(h http.Handler, isModel func(*http.Request) bo
 	}), &stopped
 }
 
-// checkRelayAfter fails unless the relay was stopped mid-turn and one runs now. A killed
-// relay's successor is a later hook's; a relay asked to make way may still be serving,
-// since it waits out what it holds.
 func (sb *Sandbox) checkRelayAfter(stopped *atomic.Int64) {
 	t := sb.T
 	t.Helper()
@@ -111,15 +86,11 @@ func (sb *Sandbox) checkRelayAfter(stopped *atomic.Int64) {
 	}
 }
 
-// relayLaunches are the ways a developer's relay runs: started by the session's hooks, or
-// kept running by the service manager from before the session.
 var relayLaunches = []struct {
 	name string
 	opts RelayOptions
 }{{"hook", RelayOptions{}}, {"launchd", RelayOptions{Service: Launchd}}, {"systemd", RelayOptions{Service: Systemd}}}
 
-// midTurnCases are the launches and disruptions this run covers: the upgrade of a
-// hook-started relay, or with relayCompare all of them.
 func midTurnCases(t *testing.T, b Binary, run func(t *testing.T, opts RelayOptions, d relayDisruption)) {
 	for _, l := range relayLaunches {
 		for _, d := range relayDisruptions {
@@ -161,7 +132,7 @@ func TestRelayClaudeMidTurn(t *testing.T) {
 			})
 			sb.StopRelay()
 			c := sb.RelayStats()
-			noteRelayStats(t.Name(), c)
+			noteRelayStats(t, c)
 			failUnclassified(t, c)
 		})
 	})
@@ -191,7 +162,7 @@ func TestRelayCodexMidTurn(t *testing.T) {
 			})
 			sb.StopRelay()
 			c := sb.RelayStats()
-			noteRelayStats(t.Name(), c)
+			noteRelayStats(t, c)
 			failUnclassified(t, c)
 		})
 	})

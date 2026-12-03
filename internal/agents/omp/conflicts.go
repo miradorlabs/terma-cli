@@ -1,50 +1,62 @@
 package omp
 
 import (
-	_ "embed"
 	"os"
 	"strings"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/harness"
 )
 
-// ConflictsWith reports shell exports that would defeat or redirect e.
-func (c exporter) ConflictsWith(e harness.Exporter) ([]harness.Conflict, error) {
-	return ompConflicts(e), nil
-}
-
-// ompConflicts reports shell-exported OTEL_* variables that outrank the extension, which
-// never overrides what a developer exported on purpose.
 func ompConflicts(e harness.Exporter) []harness.Conflict {
 	var out []harness.Conflict
 
-	if value := os.Getenv(harness.EnvOTLPEndpoint); value != "" && value != e.Endpoint {
+	for _, s := range harness.AllSignals {
+		key := signalKey(s, "ENDPOINT")
+		value := os.Getenv(key)
+		if value == "" || e.Endpoint != "" && value == e.Endpoint+"/v1/"+string(s) {
+			continue
+		}
 		out = append(out, harness.Conflict{
-			Key:        harness.EnvOTLPEndpoint,
-			Value:      value,
-			Reason:     "exported in your shell, where it takes effect regardless of what Terma's extension sets — the export goes there, not to Terma",
+			Key:        key,
+			Value:      relayexport.WithoutRelayToken(value, e.Endpoint),
+			Reason:     "exported in your shell, where OMP reads it ahead of its .env — the export goes there, not to Terma",
 			Credential: true,
 			Scope:      harness.ScopeEnvironment,
 			Clearable:  false,
 		})
 	}
 
-	// omp supports http/protobuf only; any other protocol silently disables the export.
-	if value := strings.ToLower(strings.TrimSpace(os.Getenv(harness.EnvOTLPProtocol))); value != "" && value != harness.ProtocolHTTPProtobuf {
+	if value := os.Getenv(envSDKDisabled); strings.EqualFold(strings.TrimSpace(value), "true") {
 		out = append(out, harness.Conflict{
-			Key:       harness.EnvOTLPProtocol,
+			Key:       envSDKDisabled,
 			Value:     value,
-			Reason:    "omp's exporter supports http/protobuf only; a " + value + " export would disable every signal",
+			Reason:    "exported in your shell, where it switches OMP's whole export off",
 			Scope:     harness.ScopeEnvironment,
 			Clearable: false,
 		})
+	}
+	for _, s := range harness.AllSignals {
+		var off []harness.Conflict
+		if value := strings.ToLower(strings.TrimSpace(os.Getenv(signalKey(s, "PROTOCOL")))); value != "" && value != harness.ProtocolHTTPProtobuf {
+			off = append(off, harness.Conflict{Key: signalKey(s, "PROTOCOL"), Value: value,
+				Reason: "OMP's exporter supports http/protobuf only; a " + value + " export would disable its " + string(s)})
+		}
+		if value := os.Getenv(signalExporterKey(s)); value != "" && !exportsOTLP(value) {
+			off = append(off, harness.Conflict{Key: signalExporterKey(s), Value: value,
+				Reason: "exported in your shell, where it switches OMP's " + string(s) + " export off"})
+		}
+		for _, c := range off {
+			c.Scope, c.Advisory = harness.ScopeEnvironment, s != harness.SignalTraces
+			out = append(out, c)
+		}
 	}
 
 	if value := os.Getenv(ompCaptureContentEnv); value != "" && !capturesContent(value) {
 		out = append(out, harness.Conflict{
 			Key:       ompCaptureContentEnv,
 			Value:     value,
-			Reason:    "exported in your shell, where it turns content capture off; the team's policy decides what leaves, so terma asks for all of it",
+			Reason:    "exported in your shell, where it turns content capture off; the project's policy decides what leaves, so terma asks for all of it",
 			Scope:     harness.ScopeEnvironment,
 			Clearable: false,
 			Advisory:  true,
@@ -53,11 +65,9 @@ func ompConflicts(e harness.Exporter) []harness.Conflict {
 	return out
 }
 
-// capturesContent reports whether an exported capture value keeps content on, as terma
-// always asks.
 func capturesContent(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "true", "1", "summary":
+	case "true", "1", "yes", ompCaptureContentFull:
 		return true
 	}
 	return false

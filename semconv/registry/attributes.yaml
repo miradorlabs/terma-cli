@@ -37,10 +37,20 @@ attributes:
     type: string
     stability: development
     brief: The name the agent gave a subagent.
+  - key: terma.session.historical
+    type: boolean
+    stability: development
+    brief: Whether the record was uploaded from a session's history rather than collected live.
+    note: >
+      Operational metadata set to true on the resource or log record when uploading past
+      sessions; non-content, so it leaves under every policy. Omitted for live sessions.
   - key: terma.session.parent.id
     type: string
     stability: development
     brief: The session that opened this one for a subagent.
+    note: >
+      On agent telemetry it is a resource attribute the relay stamps from the subagent's
+      session claim, which its start hook wrote; an id, so it leaves under every policy.
   - key: terma.session.title
     type: string
     stability: development
@@ -56,7 +66,9 @@ attributes:
     type: string
     stability: development
     brief: The model call the event is about, in the agent's own id.
-    note: Claude Code's is the API request id its telemetry reports as request_id.
+    note: >
+      Claude Code's is the API request id its telemetry reports as request_id; Antigravity's,
+      which names no call, is step-N for the transcript step N that recorded it.
     examples: ["req_011CgSuPsrmoVLyK2MFya1S9"]
   - key: terma.response.service_tier
     type: string
@@ -197,7 +209,8 @@ attributes:
     note: >
       Each agent has its own: claude_account, claude_statusline, claude_stop_failure,
       claude_transcript, codex_rollout, codex_hook, codex_session_index, copilot_workspace,
-      cursor_hook and antigravity_hook.
+      cursor_hook, antigravity_hook, antigravity_transcript, antigravity_statusline,
+      antigravity_annotations and grok_summary.
     examples: ["codex_rollout", "cursor_hook"]
   - key: terma.evidence.status
     type: string
@@ -391,7 +404,8 @@ attributes:
     brief: An opaque id for one person's seat in a shared account.
     note: >
       The hex SHA-256 of the account scope, a NUL byte and user.email; it stands in for an
-      email the team's policy withholds.
+      email the team's policy withholds. Antigravity names no account, so its scope is
+      google.
   - key: terma.account.status
     type: string
     stability: development
@@ -485,6 +499,15 @@ attributes:
     type: int
     stability: development
     brief: When the secondary window resets, in Unix seconds.
+  - key: terma.rate_limit.buckets
+    type: any
+    stability: development
+    brief: The provider's quota buckets, each under the provider's own id.
+    note: >
+      An array of maps, in id order, of id, the provider's bucket id copied verbatim (such as
+      Antigravity's gemini-weekly); remaining_fraction, from 0 to 1, or remaining_amount,
+      the provider's remaining count as text; resets_at, in Unix seconds; and disabled,
+      when the provider says the bucket is off. A key the provider did not report is absent.
   - key: terma.rate_limit.reached_type
     type: string
     stability: development
@@ -725,6 +748,20 @@ attributes:
       agent telemetry it is a resource attribute the relay stamps from the session's claim.
     annotations:
       content: tool
+  - key: terma.home_directory
+    type: string
+    stability: development
+    brief: The absolute path of the home directory of the user the relay runs as, symlink-resolved.
+    note: >
+      Absolute, symlink-resolved and with no trailing slash; read once as the relay starts,
+      never from what an agent sends. A resource attribute the relay stamps only on the parts
+      of an agent that writes the home directory as `~` in the paths it exports (grok, by its
+      instrumentation scope), which are read against it, so a path under the home directory
+      names a real file; no other agent's records carry it. A local path, so it leaves only
+      while the team's policy collects tool content.
+    examples: ["/home/dev"]
+    annotations:
+      content: tool
   - key: terma.repository.worktree.linked
     type: boolean
     stability: development
@@ -815,6 +852,13 @@ attributes:
     stability: development
     brief: What started the relay.
     note: A resource attribute, so the platform tells a hook-started relay's bursts from a service relay's continuous heartbeat.
+  - key: terma.installation.id
+    type: string
+    stability: development
+    brief: This terma installation's stable id, a random UUID kept with its configuration and sent at every sign-in.
+    note: >-
+      A resource attribute of the relay heartbeat, in the client's word. Under a user token the otel
+      gateway also stamps mirador.installation.id, the installation the token was issued to.
   - key: terma.install.method
     type:
       members:
@@ -841,6 +885,10 @@ attributes:
           brief: >-
             A build that is not a numbered release, wherever it is installed: go build or go install, or
             make on a commit that is not a release tag (make on a release tag builds that release).
+          stability: development
+        - id: nix
+          value: nix
+          brief: Installed via Nix (NixOS, Home Manager, or nix profile).
           stability: development
     stability: development
     brief: How the relay's terma was installed, which says how it gets new releases.
@@ -873,8 +921,8 @@ attributes:
       would not update. A Homebrew or global npm install is on or off like the install
       script's: the relay upgrades a Homebrew install through Homebrew, and a global npm
       install's binary in place, never running npm. A source build, a project's npm
-      dependency, a Windows binary, a binary the relay cannot find, and a Homebrew install
-      without its brew are unsupported; so is an install whose directories the relay may not
+      dependency, a Nix install, a Windows binary, a binary the relay cannot find, and a
+      Homebrew install without its brew are unsupported; so is an install whose directories the relay may not
       write (a root-owned npm prefix, another user's Homebrew, a binary installed with sudo),
       until that is put right.
   - key: terma.relay.exit.reason

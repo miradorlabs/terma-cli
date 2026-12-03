@@ -11,19 +11,13 @@ import (
 	"time"
 )
 
-// Codex names a thread in a hidden side conversation whose answer is never exported; the
-// name lands only in $CODEX_HOME/session_index.jsonl, one line per name or rename.
-
 const codexSessionIndex = "session_index.jsonl"
 
-// threadTitle is the name Codex last gave a thread and when it did.
 type threadTitle struct {
 	Name      string
 	UpdatedAt time.Time
 }
 
-// readThreadTitle returns the latest name session_index.jsonl holds for threadID;
-// found is false before the side conversation answers, and the next capture picks it up.
 func readThreadTitle(ctx context.Context, threadID string) (title threadTitle, found bool, err error) {
 	home, err := codexHome()
 	if err != nil {

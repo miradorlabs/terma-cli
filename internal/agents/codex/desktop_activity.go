@@ -11,16 +11,14 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
-// desktopActivity is a hosted action or compaction from the rollout: the activity Codex's
-// own telemetry does not report, so none of it counts twice.
 type desktopActivity struct {
 	Kind, ID, TurnID, TraceID, Model, ToolName, Input string
 	DurationMs                                        int64
 	HasDuration                                       bool
 	At, StartedAt                                     time.Time
+	Cwd                                               string
 }
 
-// desktopCursor stores only position and turn metadata, never content.
 type desktopCursor struct {
 	Identity string `json:"identity"`
 	Offset   int64  `json:"offset"`
@@ -32,8 +30,6 @@ type desktopCursor struct {
 	turnState
 }
 
-// readDesktopActivity reads at most 1 MiB and 128 relevant records per hook; the
-// caller appends each activity before persisting the cursor.
 func readDesktopActivity(ctx context.Context, sessionID, transcript string, cursor desktopCursor, admits func(cwd string) bool, emit func(desktopActivity) error) (desktopCursor, string, error) {
 	f, status := openCodexRollout(ctx, sessionID, transcript)
 	if f == nil {
@@ -156,7 +152,7 @@ func codexDesktopActivityFrom(line []byte, cursor *desktopCursor, sessionID stri
 		}
 		return desktopActivity{}, false
 	}
-	a := desktopActivity{TurnID: cursor.TurnID, TraceID: cursor.TraceID, Model: cursor.Model, At: rec.Timestamp}
+	a := desktopActivity{TurnID: cursor.TurnID, TraceID: cursor.TraceID, Model: cursor.Model, At: rec.Timestamp, Cwd: cursor.Cwd}
 	switch {
 	case rec.Type == "event_msg" && rec.Payload.Type == "item_completed" && rec.Payload.Item.Type == "Extension":
 		a.Kind, a.ID = "tool", rec.Payload.Item.ID

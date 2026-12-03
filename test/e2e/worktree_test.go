@@ -8,11 +8,6 @@ import (
 	"time"
 )
 
-// TestClaudeEditInLinkedWorktree is a Claude Code session in a linked git worktree — the
-// shape `git worktree add` and Claude Code's own isolated worktrees leave. The worktree
-// reads origin from its main repository, which the team lists, so it is admitted. Its
-// events must reach the team's project, naming neither checkout's directory; a commit made
-// there runs terma's global git hooks and must be stamped and delivered on its branch.
 func TestClaudeEditInLinkedWorktree(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		track(t)
@@ -21,15 +16,12 @@ func TestClaudeEditInLinkedWorktree(t *testing.T) {
 		wt := filepath.Join(sb.Dir, "feature-wt")
 		sb.git("worktree", "add", "-q", "-b", "feature", wt)
 
-		// The session and the commit happen in the worktree.
 		sb.Repo = wt
 		run := sb.ClaudeInteractive(route,
 			"Use the Write tool to create a file named hello.txt whose entire content is the word hello. Then reply with exactly TERMA_OK.",
 			termaOK, "--allowedTools", "Write", "--tools", "Write", "--permission-mode", "acceptEdits")
 		sid := run.SessionID
 
-		// Delivered, not merely spooled: the flush drops an event with no project, so
-		// arriving at the receiver is the evidence the worktree was admitted.
 		check := func(name string, recs []LogRecord) {
 			t.Helper()
 			if len(recs) == 0 {

@@ -4,62 +4,73 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/gitx"
-	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
-// An extension's session is announced, names its edits, stamps the next commit and ends;
-// a prompt, or a missing or unsafe session id, records nothing.
-func TestExtensionSessionIsStampedOnItsCommit(t *testing.T) {
-	t.Parallel()
-	root, stateDir, sp := hookruntest.Project(t)
+func TestExtensionSubagentStartAndLegacyToolReach(t *testing.T) {
+	stateDir := t.TempDir()
+	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
+	repoB := namedRepo(t, "beta", "git@github.com:orgB/beta.git")
+	fileB := filepath.Join(repoB, "secret.go")
+	if err := os.WriteFile(fileB, []byte("package b\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rt := routedState(t, stateDir, testAccountA, []routing.Team{
+		makeTeam("orgA", "team-a", []string{"github.com/orgA/alpha"}, true),
+		makeTeam("orgB", "team-b", []string{"github.com/orgB/beta"}, true),
+	})
+	env, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
 	ctx := context.Background()
-	env := func(stdin string, args ...string) Env {
-		return Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Stdin: strings.NewReader(stdin), Spool: sp, Version: "test", Team: hookruntest.Team}
+	events := Extension{Tool: "omp", ClaimParent: true}.Events("omp")
+
+	parentID := "018f3a2c-9001-7000-8000-000000000001"
+	childID := "018f3a2c-9001-7000-8000-000000000002"
+	qA := strconv.Quote(repoA)
+
+	e1 := env
+	e1.Stdin = strings.NewReader(`{"session_id":"` + parentID + `","cwd":` + qA + `}`)
+	if err := events["omp-session-start"](ctx, e1); err != nil {
+		t.Fatalf("omp-session-start(parent): %v", err)
 	}
-	events := Extension{Tool: "ext"}.Events("ext")
-	for _, name := range []string{"ext-session-start", "ext-prompt", "ext-session-end", "ext-file-edit"} {
-		if events[name] == nil {
-			t.Fatalf("no %s handler", name)
+	e2 := env
+	e2.Stdin = strings.NewReader(`{"session_id":"` + childID + `","cwd":` + qA + `,"parent_session_id":"` + parentID + `"}`)
+	if err := events["omp-session-start"](ctx, e2); err != nil {
+		t.Fatalf("omp-session-start(child): %v", err)
+	}
+	child, ok := claim.Read(stateDir, childID, env.Time())
+	if !ok || child.Parent != parentID {
+		t.Fatalf("subagent claim = %+v (ok=%v); want Parent=%q", child, ok, parentID)
+	}
+	parent, _ := claim.Read(stateDir, parentID, env.Time())
+
+	eReach := env
+	eReach.Stdin = strings.NewReader(`{"session_id":"` + childID + `","parent_session_id":"` + parentID + `","cwd":` + qA + `,"tool":"read","paths":[` + strconv.Quote(fileB) + `]}`)
+	if err := events["omp-tool-reach"](ctx, eReach); err != nil {
+		t.Fatalf("omp-tool-reach: %v", err)
+	}
+	if c, _ := claim.Read(stateDir, childID, env.Time()); c.Repository != child.Repository || len(c.Placements) != len(child.Placements) {
+		t.Fatalf("omp-tool-reach changed the child's claim: %+v, was %+v", c, child)
+	}
+	if c, _ := claim.Read(stateDir, parentID, env.Time()); c.Repository != parent.Repository || len(c.Placements) != len(parent.Placements) {
+		t.Fatalf("omp-tool-reach changed the parent's claim: %+v, was %+v", c, parent)
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, "runs")); !os.IsNotExist(err) {
+		t.Fatalf("omp-tool-reach wrote run state: %v", err)
+	}
+}
+
+func TestExtensionToolReachIgnoresBadInput(t *testing.T) {
+	t.Parallel()
+	events := Extension{Tool: "pi"}.Events("pi")
+	for _, stdin := range []string{"", "not json", `{"cwd":"/x"}`, `{"session_id":"../etc","paths":["/x"]}`} {
+		env := Env{StateDir: t.TempDir(), Cwd: t.TempDir(), Stdin: strings.NewReader(stdin)}
+		if err := events["pi-tool-reach"](context.Background(), env); err != nil {
+			t.Errorf("tool-reach(%q) = %v; want nil", stdin, err)
 		}
-	}
-	const sid = `"session_id":"7c9e6679-7425-40de-944b-e07fc1f90ae7"`
-	for _, stdin := range []string{`{"cwd":"` + hookruntest.InJSON(root) + `"}`, `{"session_id":"../escape","cwd":"` + hookruntest.InJSON(root) + `"}`} {
-		_ = events["ext-session-start"](ctx, env(stdin))
-	}
-	if n := len(hookruntest.Spooled(t, sp)); n != 0 {
-		t.Fatalf("a payload without a safe session spooled %d events", n)
-	}
-	if err := events["ext-session-start"](ctx, env(`{`+sid+`,"cwd":"`+hookruntest.InJSON(root)+`","model":"m1"}`)); err != nil {
-		t.Fatal(err)
-	}
-	if err := events["ext-prompt"](ctx, env(`{`+sid+`}`)); err != nil {
-		t.Fatal(err)
-	}
-	hookruntest.WriteFile(t, root, "src/a.go", "package src\n")
-	if err := events["ext-file-edit"](ctx, env(`{`+sid+`,"cwd":"`+hookruntest.InJSON(root)+`","file":"`+hookruntest.InJSON(filepath.Join(root, "src", "a.go"))+`","tool":"write"}`)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := gitx.Git(ctx, root, "add", "src"); err != nil {
-		t.Fatal(err)
-	}
-	msgPath := filepath.Join(t.TempDir(), "COMMIT_EDITMSG")
-	_ = os.WriteFile(msgPath, []byte("agent work\n"), 0o644)
-	if err := PrepareCommitMsg(ctx, env("", msgPath, "message")); err != nil {
-		t.Fatal(err)
-	}
-	if data, _ := os.ReadFile(msgPath); !strings.Contains(string(data), "Agent-Session-Id: 7c9e6679-7425-40de-944b-e07fc1f90ae7") || !strings.Contains(string(data), "Agent-Tool: ext") {
-		t.Fatalf("commit not stamped for the extension's session:\n%s", data)
-	}
-	if err := events["ext-session-end"](ctx, env(`{`+sid+`,"cwd":"`+hookruntest.InJSON(root)+`"}`)); err != nil {
-		t.Fatal(err)
-	}
-	got := hookruntest.Names(hookruntest.Lifecycle(hookruntest.Spooled(t, sp)))
-	if got != "terma.session.start terma.files.touched terma.commit.stamped terma.session.end" {
-		t.Fatalf("spooled %s", got)
 	}
 }

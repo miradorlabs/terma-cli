@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// A remote leaves the machine as telemetry, so anything that could carry a secret is stripped.
 func TestNormalizeRemoteStripsCredentials(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, in, want string }{
@@ -60,7 +59,6 @@ func TestNormalizeRemoteStripsCredentials(t *testing.T) {
 	}
 }
 
-// Anything that is not a browsable remote yields "", so nothing invents a link.
 func TestNormalizeRemoteRejectsUnusable(t *testing.T) {
 	t.Parallel()
 	for _, in := range []string{
@@ -76,7 +74,6 @@ func TestNormalizeRemoteRejectsUnusable(t *testing.T) {
 	}
 }
 
-// A remote in any of git's URL forms names its repository as host/path; nothing local does.
 func TestRepositoryID(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{

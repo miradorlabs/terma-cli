@@ -31,7 +31,6 @@ func TestSetForRemembersPerHarnessAndForTheSpool(t *testing.T) {
 	}
 }
 
-// The first key creates the config directory.
 func TestSetCreatesTheConfigDirectory(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "not", "there", "yet")
@@ -61,8 +60,6 @@ func TestMiradorKeysAreNotReused(t *testing.T) {
 	}
 }
 
-// Hosts are filed with the key: re-storing it from a profile pointed elsewhere keeps them,
-// and only a new key takes the caller's.
 func TestHostsTravelWithTheKey(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -99,7 +96,6 @@ func TestHostsTravelWithTheKey(t *testing.T) {
 	}
 }
 
-// A key stored without hosts gets them the first time it is stored with some.
 func TestHostsFillInForAKeyStoredWithout(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -116,8 +112,6 @@ func TestHostsFillInForAKeyStoredWithout(t *testing.T) {
 	}
 }
 
-// A built-in environment is recorded by name and read back through the current table; a
-// customised profile is recorded as it is.
 func TestHostsOfNamesABuiltInEnvironment(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -151,5 +145,35 @@ func TestHostsOfNamesABuiltInEnvironment(t *testing.T) {
 	}
 	if got, _ := HostsFor(dir, "proj-1"); got.OTLP != "https://otel.staging.example" {
 		t.Fatalf("HostsFor = %+v, want the recorded hosts", got)
+	}
+}
+
+func TestRetainOnlyKeepsOnlyTheNamedTeams(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	minted, kept := "ter_srv_"+"minted0123456789", "ter_srv_"+"kept0123456789ab"
+	if err := SetFor(dir, "claude", "minted", minted, Hosts{OTLP: "https://otel.example"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Set(dir, "kept", kept, Hosts{OTLP: "https://otel.example"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RetainOnly(dir, []string{"kept"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Get(dir, "minted"); got != "" {
+		t.Fatalf("the minted team's key survived: %q", got)
+	}
+	if got, _ := GetFor(dir, "claude", "minted"); got != "" {
+		t.Fatalf("a harness's key survived: %q", got)
+	}
+	if _, ok := HostsFor(dir, "minted"); ok {
+		t.Fatal("the minted team's hosts survived")
+	}
+	if got, _ := Get(dir, "kept"); got != kept {
+		t.Fatalf("the named team's key = %q", got)
+	}
+	if err := RetainOnly(t.TempDir(), nil); err != nil {
+		t.Fatalf("with no keys.json: %v", err)
 	}
 }

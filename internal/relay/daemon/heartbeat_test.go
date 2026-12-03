@@ -20,8 +20,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-// setup's check-in reports the beat as sent, no team key here yet, another failure,
-// or no relay at all.
 func TestRelayCheckIn(t *testing.T) {
 	stateDir, dir, _ := setUpRelay(t)
 	free, err := net.Listen("tcp", "127.0.0.1:0")
@@ -60,7 +58,7 @@ func TestRelayCheckIn(t *testing.T) {
 			fmt.Fprint(w, tc.body)
 		})}
 		go func() { _ = srv.Serve(ln) }()
-		unlock, _ := flock.TryLock(filepath.Join(dir, LockFile)) // "running"
+		unlock, _ := flock.TryLock(filepath.Join(dir, LockFile))
 		ok, what := CheckIn(t.Context(), stateDir)
 		if unlock != nil {
 			unlock()
@@ -72,10 +70,6 @@ func TestRelayCheckIn(t *testing.T) {
 	}
 }
 
-// A stopped relay's last heartbeat names its exit reason and what started it, so even an
-// idle exit is counted upstream: the counters after the last interval beat, and the launch
-// on the record's resource, say what kind of relay went. Run leaves it to its caller
-// (ExitBeat), which sends it once the lock is free and the next relay under way.
 func TestARunSendsItsExitHeartbeat(t *testing.T) {
 	t.Parallel()
 	stateDir, dir, _ := setUpRelay(t)
@@ -137,8 +131,6 @@ func attrOf(kvs []*commonpb.KeyValue, key string) string {
 	return ""
 }
 
-// A relay whose setup is gone sends no last heartbeat: teardown took away what it would
-// report with, and sending one could mint a key the developer just removed.
 func TestARelayWhoseSetupWentSendsNoExitHeartbeat(t *testing.T) {
 	t.Parallel()
 	stateDir, _, token := setUpRelay(t)
@@ -165,9 +157,6 @@ func TestARelayWhoseSetupWentSendsNoExitHeartbeat(t *testing.T) {
 	}
 }
 
-// The caller sends the last heartbeat of a relay a hook or a developer started, whatever
-// stopped it, and never the service's: its manager starts the next relay only once the
-// process exits, and nothing listens until then.
 func TestLastBeatDue(t *testing.T) {
 	for _, tc := range []struct {
 		res  Result

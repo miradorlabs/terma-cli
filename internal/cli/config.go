@@ -13,7 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-// configView has no field for the API key, only which credential type is in play.
 type configView struct {
 	Profile          string `json:"profile"`
 	ConfigFile       string `json:"config_file"`
@@ -35,7 +34,7 @@ func (app *App) newConfigCommand() *cobra.Command {
 		Short:  "Inspect and switch configuration profiles",
 		Hidden: true,
 		Long: `Profiles keep separate selections side by side — two organizations you move
-between, or two teams you compare.
+between, or two projects you compare.
 
 Credentials are stored per profile too, so switching profiles switches identity.`,
 	}
@@ -91,7 +90,7 @@ func (app *App) newConfigShowCommand() *cobra.Command {
 				{"otlp url", cfg.OTLPURL},
 				{"mcp url", cfg.MCPURL},
 				{"organization", cmp.Or(cfg.OrganizationName, cfg.OrganizationID)},
-				{"team", cmp.Or(cfg.ProjectName, cfg.ProjectID)},
+				{"project", cmp.Or(cfg.ProjectName, cfg.ProjectID)},
 				{"auth", authMode},
 			}, view)
 		},
@@ -114,7 +113,6 @@ func (app *App) newConfigProfilesCommand() *cobra.Command {
 				return err
 			}
 
-			// By name: a map's order changes from run to run.
 			rows := make([][]string, 0, len(file.Profiles))
 			for _, name := range slices.Sorted(maps.Keys(file.Profiles)) {
 				marker := " "

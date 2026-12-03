@@ -27,9 +27,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// Receiver is the OTLP/HTTP endpoint the harness exports to. It accepts what
-// Terma's gateway accepts (protobuf or JSON over HTTP) and keeps every record
-// with their complete OTLP payloads as well as convenient flattened attributes.
 type Receiver struct {
 	srv      *http.Server
 	addr     string
@@ -41,45 +38,44 @@ type Receiver struct {
 	requests []ExportRequest
 }
 
-// LogRecord is one OTLP log record, flattened. EventName and TraceID are the record's own
-// fields (TraceID in hex); an agent's export may name its event in an event.name attribute
-// instead, which stays in Attrs.
 type LogRecord struct {
-	Proto     *logspb.LogRecord
-	Time      time.Time
-	Scope     string
-	EventName string
-	TraceID   string
-	Body      string
-	Attrs     map[string]string
-	Resource  map[string]string
+	Proto         *logspb.LogRecord
+	Time          time.Time
+	Scope         string
+	EventName     string
+	TraceID       string
+	Body          string
+	Attrs         map[string]string
+	Resource      map[string]string
+	Authorization string
+	Project       string
 }
 
-// Span is one OTLP span, flattened.
 type Span struct {
-	Proto    *tracepb.Span
-	Scope    string
-	Name     string
-	Attrs    map[string]string
-	Resource map[string]string
+	Proto        *tracepb.Span
+	Scope        string
+	ScopeVersion string
+	Name         string
+	Attrs        map[string]string
+	Resource     map[string]string
 }
 
-// Metric retains values, point attributes, temporality, buckets and exemplars.
 type Metric struct {
 	Proto    *metricspb.Metric
 	Scope    string
 	Resource map[string]string
 }
 
-// ExportRequest ties authorization to each signal, including rejected requests.
 type ExportRequest struct {
 	Path          string
 	Authorization string
+	Project       string
 	Payload       proto.Message
 	DecodeError   error
 }
 
-// StartReceiver listens on a loopback port for the test's lifetime.
+const projectHeader = "X-Mirador-Project"
+
 func StartReceiver(t *testing.T) *Receiver {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -97,7 +93,6 @@ func StartReceiver(t *testing.T) *Receiver {
 	return r
 }
 
-// URL is the OTLP base endpoint.
 func (r *Receiver) URL() string { return "http://" + r.addr }
 
 func (r *Receiver) read(req *http.Request, msg proto.Message) error {
@@ -112,7 +107,7 @@ func (r *Receiver) read(req *http.Request, msg proto.Message) error {
 	}
 	r.mu.Lock()
 	r.auth = append(r.auth, req.Header.Get("Authorization"))
-	r.requests = append(r.requests, ExportRequest{Path: req.URL.Path, Authorization: req.Header.Get("Authorization"), Payload: msg, DecodeError: err})
+	r.requests = append(r.requests, ExportRequest{Path: req.URL.Path, Authorization: req.Header.Get("Authorization"), Project: req.Header.Get(projectHeader), Payload: msg, DecodeError: err})
 	r.mu.Unlock()
 	return err
 }
@@ -137,7 +132,8 @@ func (r *Receiver) handleLogs(w http.ResponseWriter, req *http.Request) {
 					trace = hex.EncodeToString(lr.GetTraceId())
 				}
 				r.logs = append(r.logs, LogRecord{Proto: lr, Time: at, Scope: sl.GetScope().GetName(), EventName: lr.GetEventName(), TraceID: trace,
-					Body: anyString(lr.GetBody()), Attrs: flatten(lr.GetAttributes()), Resource: res})
+					Body: anyString(lr.GetBody()), Attrs: flatten(lr.GetAttributes()), Resource: res,
+					Authorization: req.Header.Get("Authorization"), Project: req.Header.Get(projectHeader)})
 			}
 		}
 	}
@@ -158,7 +154,7 @@ func (r *Receiver) handleTraces(w http.ResponseWriter, req *http.Request) {
 		res := flatten(rs.GetResource().GetAttributes())
 		for _, ss := range rs.ScopeSpans {
 			for _, sp := range ss.Spans {
-				r.span = append(r.span, Span{Proto: sp, Scope: ss.GetScope().GetName(), Name: sp.GetName(), Attrs: flatten(sp.GetAttributes()), Resource: res})
+				r.span = append(r.span, Span{Proto: sp, Scope: ss.GetScope().GetName(), ScopeVersion: ss.GetScope().GetVersion(), Name: sp.GetName(), Attrs: flatten(sp.GetAttributes()), Resource: res})
 			}
 		}
 	}
@@ -188,28 +184,24 @@ func (r *Receiver) handleMetrics(w http.ResponseWriter, req *http.Request) {
 	_, _ = w.Write(out)
 }
 
-// Reset forgets everything received so far.
 func (r *Receiver) Reset() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.logs, r.span, r.metr, r.auth, r.requests = nil, nil, nil, nil, nil
 }
 
-// Logs returns a copy of every log record so far.
 func (r *Receiver) Logs() []LogRecord {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]LogRecord(nil), r.logs...)
 }
 
-// Spans returns a copy of every span so far.
 func (r *Receiver) Spans() []Span {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]Span(nil), r.span...)
 }
 
-// MetricNames returns the distinct metric names seen.
 func (r *Receiver) MetricNames() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -226,28 +218,24 @@ func (r *Receiver) MetricNames() []string {
 	return out
 }
 
-// Metrics returns the received metrics. Payloads must be treated as read-only.
 func (r *Receiver) Metrics() []Metric {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]Metric(nil), r.metr...)
 }
 
-// Requests returns one entry per received export, rather than just the first key.
 func (r *Receiver) Requests() []ExportRequest {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]ExportRequest(nil), r.requests...)
 }
 
-// Authorizations returns the Authorization headers seen, for the key contract.
 func (r *Receiver) Authorizations() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]string(nil), r.auth...)
 }
 
-// WaitLogs polls until at least one record satisfies pred, or the timeout.
 func (r *Receiver) WaitLogs(timeout time.Duration, pred func(LogRecord) bool) []LogRecord {
 	deadline := time.Now().Add(timeout)
 	for {
@@ -272,7 +260,6 @@ func flatten(kvs []*commonpb.KeyValue) map[string]string {
 	return out
 }
 
-// anyString renders a scalar as its text, and a list or a map as JSON of its values.
 func anyString(v *commonpb.AnyValue) string {
 	switch v.GetValue().(type) {
 	case *commonpb.AnyValue_ArrayValue, *commonpb.AnyValue_KvlistValue:
@@ -295,7 +282,6 @@ func anyString(v *commonpb.AnyValue) string {
 	}
 }
 
-// anyValue is v as plain Go data: a list as []any, a map as map[string]any.
 func anyValue(v *commonpb.AnyValue) any {
 	switch x := v.GetValue().(type) {
 	case *commonpb.AnyValue_ArrayValue:
@@ -322,10 +308,7 @@ func anyValue(v *commonpb.AnyValue) any {
 	return nil
 }
 
-// otlpJSONIDs rewrites OTLP/JSON's hex traceId and spanId as the base64 protojson reads
-// bytes in, so a record's ids decode as sent.
 func otlpJSONIDs(body []byte) []byte {
-	// UseNumber: a nanosecond timestamp sent as a number must not round through float64.
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var doc any

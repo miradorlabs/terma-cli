@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// geminiSandbox is an admitted repository whose Gemini is asked for one call of tool.
 func geminiSandbox(tool string, args func(sb *Sandbox) map[string]any) func(t *testing.T) *Sandbox {
 	return func(t *testing.T) *Sandbox {
 		sb := New(t, Isolated)
@@ -32,9 +31,6 @@ func geminiWrite(content string) func(sb *Sandbox) map[string]any {
 	}
 }
 
-// Gemini CLI through the relay: its native export, with the relay's token in the
-// endpoint's path, arrives the same as pointed straight at the receiver, nothing
-// dropped.
 func TestRelayWorkloadsGemini(t *testing.T) {
 	forEachGemini(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.equivalent")
@@ -58,9 +54,6 @@ func TestRelayWorkloadsGemini(t *testing.T) {
 	})
 }
 
-// Gemini's session through the relay, content allowed and withheld: with content off,
-// neither the prompt, the reply, the file's content nor the command line that carries
-// the prompt (process.command_args) reaches upstream.
 func TestRelayGemini(t *testing.T) {
 	forEachGemini(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.telemetry")
@@ -84,7 +77,7 @@ func TestRelayGemini(t *testing.T) {
 					t.Fatalf("nothing of the opted-in Gemini session reached upstream: %v", sb.RelayStats())
 				}
 				var failures contractFailures
-				checkOnlyClaimed(&failures, e, "session.id", sid, sb.ProjectID)
+				checkOnlyClaimed(&failures, e, sid, sb.ProjectID, "session.id")
 				for _, f := range failures {
 					t.Error(f)
 				}
@@ -97,7 +90,7 @@ func TestRelayGemini(t *testing.T) {
 				}
 				sb.StopRelay()
 				c := sb.RelayStats()
-				noteRelayStats(t.Name(), c)
+				noteRelayStats(t, c)
 				failUnclassified(t, c)
 				if n := sum(c, "dropped."); n > 0 {
 					t.Errorf("the relay dropped %d records of an opted-in session: %v", n, c)
@@ -107,8 +100,6 @@ func TestRelayGemini(t *testing.T) {
 	})
 }
 
-// Gemini outside any admitted repository: it exports to the relay, the relay holds the
-// unclaimed session and drops it, and nothing reaches upstream.
 func TestRelayGeminiOutsideARepository(t *testing.T) {
 	forEachGemini(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.only_opted_in")
@@ -123,7 +114,7 @@ func TestRelayGeminiOutsideARepository(t *testing.T) {
 		time.Sleep(8 * time.Second)
 		sb.StopRelay()
 		c := sb.RelayStats()
-		noteRelayStats(t.Name(), c)
+		noteRelayStats(t, c)
 		failUnclassified(t, c)
 		if n := agentRecords(sb.Receiver.evidence()); n != 0 {
 			t.Errorf("Gemini outside a repository reached upstream: %d records, relay %v", n, c)
@@ -134,8 +125,6 @@ func TestRelayGeminiOutsideARepository(t *testing.T) {
 	})
 }
 
-// Nothing Gemini runs inherits the relay's endpoint or token: the settings file carries
-// the endpoint, the token rides its path, and no environment is set.
 func TestRelayGeminiToolsGetNoExporter(t *testing.T) {
 	forEachGemini(t, func(t *testing.T, b Binary) {
 		ProvesAll(t, b, "relay.tools_no_token")
@@ -158,8 +147,6 @@ func TestRelayGeminiToolsGetNoExporter(t *testing.T) {
 	})
 }
 
-// A file Gemini writes is attributed: terma's extension's AfterTool hook lands it in the
-// session's manifest, and the commit of it is stamped with Gemini's session.
 func TestGeminiAttribution(t *testing.T) {
 	forEachGemini(t, func(t *testing.T, b Binary) {
 		track(t)

@@ -16,6 +16,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/sendas"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
@@ -65,7 +66,7 @@ func TestQueuedExportsRespectSignalAndCoverageChanges(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rt := route{project: "team", tool: "codex", repo: noRepo}
+			rt := route{account: sendas.NoPersonLane, project: "team", tool: "codex", repo: noRepo}
 			e := newEntry(time.Now(), Logs, 1)
 			if err := r.outbox.put(rt, config.Repository{}, e, body); err != nil {
 				t.Fatal(err)
@@ -74,7 +75,6 @@ func TestQueuedExportsRespectSignalAndCoverageChanges(t *testing.T) {
 			done := make(chan struct{})
 			go func() { r.Run(ctx); close(done) }()
 			defer func() { cancel(); <-done }()
-			// The drop is counted before its file goes: wait for both.
 			waitFor(t, func() bool {
 				entries, err := r.outbox.list(rt)
 				return err == nil && len(entries) == 0 && r.Stats().Snapshot().Counters["dropped.policy_signal_or_content.logs"] == 1
@@ -83,7 +83,6 @@ func TestQueuedExportsRespectSignalAndCoverageChanges(t *testing.T) {
 	}
 }
 
-// A part queued in a repository the team policy has since dropped is dropped; one still listed is sent.
 func TestQueuedExportsRecheckTheRepository(t *testing.T) {
 	t.Parallel()
 	removed := config.Repository{Origin: "github.com/acme/removed"}
@@ -106,7 +105,7 @@ func TestQueuedExportsRecheckTheRepository(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := claim.Claim{ProjectID: "team", Tool: "codex", Repository: repo}
-		if err := r.outbox.put(routeOf(c), repo, newEntry(time.Now(), Logs, 1), body); err != nil {
+		if err := r.outbox.put(routeOf(sendas.NoPersonLane, c), repo, newEntry(time.Now(), Logs, 1), body); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -121,7 +120,7 @@ func TestQueuedExportsRecheckTheRepository(t *testing.T) {
 	if body, _ := got.Load().(string); !strings.Contains(body, "session-kept") || strings.Contains(body, "session-removed") {
 		t.Fatalf("upstream got %q, want only the kept repository's part", body)
 	}
-	if entries, _ := r.outbox.list(routeOf(claim.Claim{ProjectID: "team", Tool: "codex", Repository: removed})); len(entries) != 0 {
+	if entries, _ := r.outbox.list(routeOf(sendas.NoPersonLane, claim.Claim{ProjectID: "team", Tool: "codex", Repository: removed})); len(entries) != 0 {
 		t.Fatalf("the removed repository's part stayed queued: %v", entries)
 	}
 }
@@ -134,7 +133,6 @@ func TestQueuedCapturePolicyDropsCorruptBodies(t *testing.T) {
 	}
 }
 
-// A queued batch the upstream asks to retry is counted once, when it finally leaves.
 func TestQueuedWithholdingCountsOnceAcrossRetries(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
@@ -156,7 +154,7 @@ func TestQueuedWithholdingCountsOnceAcrossRetries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.outbox.put(route{project: "team", tool: "claude", repo: noRepo}, config.Repository{}, newEntry(time.Now(), Traces, 2), body); err != nil {
+	if err := r.outbox.put(route{account: sendas.NoPersonLane, project: "team", tool: "claude", repo: noRepo}, config.Repository{}, newEntry(time.Now(), Traces, 2), body); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

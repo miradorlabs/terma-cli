@@ -13,11 +13,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/session"
-	"github.com/miradorlabs/terma-cli/internal/spool"
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-// A linked worktree's events go to the developer's team, as the main checkout's do.
 func TestWorktreeEventsReportTheMainRepositoryAndProject(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -32,7 +30,7 @@ func TestWorktreeEventsReportTheMainRepositoryAndProject(t *testing.T) {
 	}
 	wt, _ = filepath.EvalSymlinks(wt)
 
-	sp, err := spool.Open(t.TempDir())
+	sp, err := hookruntest.OpenSpool(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,9 +55,6 @@ func TestWorktreeEventsReportTheMainRepositoryAndProject(t *testing.T) {
 			t.Fatalf("%s from %s: attrs %v", e.Name, e.SessionID, e.Attrs)
 		}
 	}
-	// Each session's claim names its own working tree, the linked worktree's and not its main
-	// checkout's, with git's name for the worktree and the branch its own HEAD is on; both share
-	// the repository's origin.
 	mainRoot, _ := filepath.EvalSymlinks(main)
 	_, remote := gitx.OriginFS(filepath.Join(main, ".git"))
 	for sid, want := range map[string]claim.Claim{
@@ -73,8 +68,6 @@ func TestWorktreeEventsReportTheMainRepositoryAndProject(t *testing.T) {
 	}
 }
 
-// A session that reached its checkout through a symlink still names the resolved working
-// tree, on its claim and on its commit's record, as the platform compares paths.
 func TestTheWorkingTreeIsSymlinkResolved(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -84,7 +77,7 @@ func TestTheWorkingTreeIsSymlinkResolved(t *testing.T) {
 		t.Skip("no symlinks here:", err)
 	}
 	want, _ := filepath.EvalSymlinks(repo)
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: link, Policy: hookruntest.Admitting(repo), Spool: sp, Version: "test", Team: "proj",
 		Stdin: strings.NewReader(`{"session_id":"sess-link","cwd":"` + hookruntest.InJSON(link) + `","hook_event_name":"SessionStart"}`)}
 	if err := startSession(context.Background(), env); err != nil {
@@ -111,9 +104,6 @@ func TestTheWorkingTreeIsSymlinkResolved(t *testing.T) {
 	}
 }
 
-// A session started in the main checkout that edits a file in a linked worktree of the same
-// repository records it in the worktree's manifest, so a commit there carries its trailer;
-// the edit does not claim the session for the worktree.
 func TestAWorktreeCommitIsStampedForASessionInTheMainCheckout(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -128,7 +118,7 @@ func TestAWorktreeCommitIsStampedForASessionInTheMainCheckout(t *testing.T) {
 	}
 	pol := hookruntest.Admitting(main)
 	env := func(cwd, stdin string, args ...string) Env {
-		return Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: pol, Args: args, Stdin: strings.NewReader(stdin), Version: "test", Team: "proj-main"}
+		return Env{StateDir: stateDir, Now: time.Now(), Cwd: cwd, Policy: pol, Args: args, Stdin: strings.NewReader(stdin), Version: "test", Team: "proj-main", Account: hookruntest.Account}
 	}
 	if err := startSession(ctx, env(main, `{"session_id":"sess-main","cwd":"`+hookruntest.InJSON(main)+`","hook_event_name":"SessionStart","source":"startup"}`)); err != nil {
 		t.Fatal(err)
@@ -158,8 +148,6 @@ func TestAWorktreeCommitIsStampedForASessionInTheMainCheckout(t *testing.T) {
 	}
 }
 
-// A session whose cwd is reported symlink-resolved, editing a file named through the link,
-// records it in its own manifest: both name one checkout.
 func TestAFileNamedThroughASymlinkIsTheSessionsOwn(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -169,7 +157,7 @@ func TestAFileNamedThroughASymlinkIsTheSessionsOwn(t *testing.T) {
 		t.Skip("no symlinks here:", err)
 	}
 	resolvedRoot, _ := filepath.EvalSymlinks(repo)
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := Env{StateDir: stateDir, Now: time.Now(), Cwd: resolvedRoot, Policy: hookruntest.Admitting(repo), Spool: sp, Version: "test", Team: "proj"}
 	r, err := env.Repo(context.Background())
 	if err != nil {
@@ -182,8 +170,6 @@ func TestAFileNamedThroughASymlinkIsTheSessionsOwn(t *testing.T) {
 	}
 }
 
-// A worktree's manifests mirrored from a main-checkout session expire like its own: a touch older than
-// ManifestRetention, never committed, does not stamp a developer's commit of the file weeks later.
 func TestAMirroredWorktreeManifestExpires(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -231,8 +217,6 @@ func TestAMirroredWorktreeManifestExpires(t *testing.T) {
 	}
 }
 
-// A mirrored worktree manifest older than ManifestRetention stamps nothing, though no later touch in the worktree
-// pruned it: a developer's commit of the file weeks later is the developer's.
 func TestAnExpiredMirroredManifestStampsNothing(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
@@ -276,9 +260,6 @@ func TestAnExpiredMirroredManifestStampsNothing(t *testing.T) {
 	}
 }
 
-// A hook's prediction before a tool call (Codex's PreToolUse) stays in the session's own checkout: a prediction
-// mirrored into a linked worktree could not be withdrawn when the call is declined or writes nothing, and would stamp
-// a developer's later commit there.
 func TestAPredictionIsNotMirroredIntoAWorktree(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()

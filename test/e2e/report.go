@@ -12,23 +12,14 @@ import (
 	"time"
 )
 
-// The report is the artefact a person reads: which harness versions ran, with
-// which credential class, which contracts passed, which were not run and why,
-// and what the run cost. Tests add to it as they go; TestMain writes it.
-
 type reportEntry struct {
 	Test   string
-	Status string // pass | fail | not run
+	Status string
 	Note   string
 }
 
-// UnclassifiedNotes are the keys the nightly's tripwire met unclassified, noted, not failed
-// (TERMA_E2E_UNCLASSIFIED=note): report/notes.json carries them to the digest, which says them
-// whichever platform met them.
 const UnclassifiedNotes = "relay/unclassified"
 
-// UnclassifiedNote is the note of key, met in a scenario of harness, "" where none says
-// which: "harness: key", so the digest weighs it against that harness's census alone.
 func UnclassifiedNote(harness, key string) string {
 	if harness == "" {
 		return key
@@ -36,8 +27,6 @@ func UnclassifiedNote(harness, key string) string {
 	return harness + ": " + key
 }
 
-// ParseUnclassifiedNote is UnclassifiedNote's harness and key. A harness is an id, lowercase
-// letters, digits and dashes: the relay's overflow, "(and more: …)", names none.
 func ParseUnclassifiedNote(note string) (harness, key string) {
 	h, k, ok := strings.Cut(note, ": ")
 	if !ok || h == "" || strings.ContainsFunc(h, func(r rune) bool { return !('a' <= r && r <= 'z' || '0' <= r && r <= '9' || r == '-') }) {
@@ -53,8 +42,6 @@ var (
 	spendUSD    float64
 )
 
-// Record notes a test's outcome for the report. One row per test: a test that
-// already explained itself keeps its explanation, and a failure overrides.
 func Record(test, status, note string) {
 	reportMu.Lock()
 	defer reportMu.Unlock()
@@ -70,7 +57,6 @@ func Record(test, status, note string) {
 	reportRows = append(reportRows, reportEntry{test, status, note})
 }
 
-// Note attaches an observation to a surface (golden drift, versions), once.
 func Note(surface, note string) {
 	reportMu.Lock()
 	defer reportMu.Unlock()
@@ -80,14 +66,12 @@ func Note(surface, note string) {
 	reportNotes[surface] = append(reportNotes[surface], note)
 }
 
-// AddSpend accumulates the harness-reported cost of a run.
 func AddSpend(usd float64) {
 	reportMu.Lock()
 	defer reportMu.Unlock()
 	spendUSD += usd
 }
 
-// WriteReport renders report/latest.md, and writes the notes, by surface, to report/notes.json.
 func WriteReport(dir string) error {
 	reportMu.Lock()
 	defer reportMu.Unlock()

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
+
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	"google.golang.org/protobuf/proto"
 
@@ -20,11 +22,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// listingApp is a repository-mode policy, content on, listing appRepo.
 var listingApp = config.Policy{Mode: config.ModeRepo, Repositories: []string{appRepo.Origin}, IncludePrompts: true, IncludeToolContent: true}
 
-// A queued reply or title leaves under the consent setup gives now: Codex among the
-// developer's agents, through the relay.
 func TestSpoolRepliesUseCurrentCodexConsent(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	reply := spool.Event{Repository: appRepo, Name: semconv.TermaAssistantMessageEvent, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "codex"}}
@@ -43,7 +42,6 @@ func TestSpoolRepliesUseCurrentCodexConsent(t *testing.T) {
 	if testApp.delivery().Allowed(listingApp, "team", spool.Event{Repository: appRepo, Name: semconv.TermaAssistantMessageEvent}) {
 		t.Fatal("a reply no agent's label vouches for was delivered")
 	}
-	// The team's policy, not the agent's config, decides whether prompts may leave.
 	withheld := listingApp
 	withheld.IncludePrompts = false
 	for _, name := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent} {
@@ -53,8 +51,6 @@ func TestSpoolRepliesUseCurrentCodexConsent(t *testing.T) {
 	}
 }
 
-// A queued Claude title is labelled claude-code, not the agent's name: delivery still finds
-// the consent Claude gives.
 func TestSpoolTitlesUseCurrentClaudeConsent(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	title := spool.Event{Repository: appRepo, Name: semconv.TermaSessionTitleEvent, Attrs: map[string]any{semconv.GenAIMainAgentNameKey: "claude-code"}}
@@ -70,8 +66,6 @@ func TestSpoolTitlesUseCurrentClaudeConsent(t *testing.T) {
 	}
 }
 
-// CatchAll and the resolver each cache the policy for a second; once the team leaves global
-// mode, neither may admit an unclaimed record: it is refused at ingress, or withheld.
 func TestRelayAdmissionStopsGlobalCoverageWithStaleCatchAll(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	arrived := make(chan struct{}, 2)
@@ -91,18 +85,18 @@ func TestRelayAdmissionStopsGlobalCoverageWithStaleCatchAll(t *testing.T) {
 	pol.Revision, pol.FetchedAt = 1, time.Now()
 	save := func() {
 		t.Helper()
-		if err := config.UpdateProfile(testApp.dir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID = cfg.OrganizationID }); err != nil {
+		if err := config.UpdateProfile(testApp.dir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.ServerKeySignIn = cfg.OrganizationID, true }); err != nil {
 			t.Fatal(err)
 		}
 		selectPolicy(t, pol)
 	}
 	save()
-	cfg.Policy = pol
+	cfg.Policy, cfg.ServerKeySignIn = pol, true
 	if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{OTLP: upstream.URL}); err != nil {
 		t.Fatal(err)
 	}
 	r := newTestRelay(relay.Options{Token: "token", Dir: t.TempDir(), Hold: 30 * time.Millisecond, TraceHold: 30 * time.Millisecond,
-		CatchAll: testApp.relayDeps().CatchAll(), Resolve: testApp.relayDeps().Resolver(cfg, nil), PolicyCacheTTL: time.Second})
+		CatchAll: testApp.relayDeps().CatchAll(), Resolve: testApp.relayDeps().Resolver(cfg), PolicyCacheTTL: time.Second})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { r.Run(ctx); close(done) }()
@@ -145,5 +139,31 @@ func TestRelayAdmissionStopsGlobalCoverageWithStaleCatchAll(t *testing.T) {
 	case <-arrived:
 		t.Fatal("new unclaimed record bypassed repository coverage through stale catch-all")
 	default:
+	}
+}
+
+func TestAPersonsTokenGoesToTheProfilesHostAfterASwitch(t *testing.T) {
+	useConfigDir(t, t.TempDir())
+	cfg, err := testApp.loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.OrganizationID, cfg.ServerKeySignIn = "org-test", true
+	pol := config.DefaultPolicy()
+	pol.TeamID, pol.OrganizationID, pol.AuthURL, pol.Revision, pol.FetchedAt = "team", cfg.OrganizationID, cfg.AuthURL, 1, time.Now()
+	selectPolicy(t, pol)
+	cfg.Policy = pol
+	if err := keystore.Set(testApp.dir, "team", policyTestKey, keystore.Hosts{OTLP: "https://otlp.filed-for-the-key"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.UpdateProfile(testApp.dir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.ServerKeySignIn = cfg.OrganizationID, false }); err != nil {
+		t.Fatal(err)
+	}
+	got, err := testApp.relayDeps().Resolver(cfg)(claim.Claim{ProjectID: "team"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Key != "" || got.Endpoint != cfg.OTLPURL {
+		t.Fatalf("policy = key %q, endpoint %q; want the sign-in to %q", got.Key, got.Endpoint, cfg.OTLPURL)
 	}
 }

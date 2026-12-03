@@ -51,15 +51,12 @@ func TestCodexRuntimeArgs(t *testing.T) {
 	if doc.Otel.Attributes[semconv.MiradorProjectIDKey] != "project-a" || doc.Otel.Attributes["user.email"] != "person@example.com" {
 		t.Fatal("dotted attribute keys were not preserved")
 	}
-	// Content goes to the relay, which withholds it per the team's policy.
 	if !doc.Otel.LogPrompt || doc.Otel.ToolResult.MaxBytes != codexContentLimit {
 		t.Fatalf("prompts logged %v, tool-output cap %d, want true and %d", doc.Otel.LogPrompt, doc.Otel.ToolResult.MaxBytes, codexContentLimit)
 	}
 	exp.Signals = []harness.Signal{harness.SignalLogs}
 	args = (exporter{}).RuntimeArgs(exp)
 	joined := strings.Join(args, " ")
-	// Unselected signals are turned off explicitly, or Codex would fall through to another
-	// project's user-level exporters.
 	for _, want := range []string{`otel.trace_exporter="none"`, `otel.metrics_exporter="none"`} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("unselected signal not turned off: want %q in\n%s", want, joined)

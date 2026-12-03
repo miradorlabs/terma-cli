@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,7 +31,6 @@ import (
 
 const token = "local-token"
 
-// upstream records what reached each project's host, by key.
 type upstream struct {
 	mu       sync.Mutex
 	srv      *httptest.Server
@@ -80,7 +80,6 @@ func (u *upstream) logs(t *testing.T) (byAuth map[string][]*logspb.LogRecord, pr
 	return byAuth, projects
 }
 
-// attr is key's value, a boolean as "true" or "false"; "" when kvs has none.
 func attr(kvs []*commonpb.KeyValue, key string) string {
 	for _, kv := range kvs {
 		if kv.Key == key {
@@ -97,13 +96,13 @@ func kv(k, v string) *commonpb.KeyValue {
 	return &commonpb.KeyValue{Key: k, Value: strValue(v)}
 }
 
-// fixture: A (p1) and B (p2) are claimed with keys, C is unclaimed, D is claimed but keyless.
 type fixture struct {
 	mu       sync.Mutex
 	claims   map[string]claim.Claim
 	now      time.Time
 	warnings []string
 	version  string
+	signIn   SignIn
 }
 
 func (f *fixture) warned() []string {
@@ -136,6 +135,7 @@ func (f *fixture) clock() time.Time {
 func (f *fixture) relay(t *testing.T, u *upstream, policies map[string]Policy) (*Relay, *httptest.Server) {
 	r := newRelay(Options{Dir: t.TempDir(),
 		Version: f.version,
+		SignIn:  f.signIn,
 		Token:   token,
 		Hold:    time.Minute,
 		Lookup:  f.lookup,
@@ -159,7 +159,6 @@ func (f *fixture) relay(t *testing.T, u *upstream, policies map[string]Policy) (
 	t.Cleanup(func() { cancel(); <-done })
 	srv := httptest.NewServer(r.Handler())
 	t.Cleanup(srv.Close)
-	// Give Run its context before the first destination starts.
 	time.Sleep(10 * time.Millisecond)
 	return r, srv
 }
@@ -228,8 +227,6 @@ func waitFor(t *testing.T, cond func() bool) {
 	}
 }
 
-// waitForCounters is waitFor on r's counters, naming them on a timeout so a count that
-// overshot (a part sent twice) tells apart from one that stalled.
 func waitForCounters(t *testing.T, r *Relay, cond func(map[string]int) bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -245,7 +242,6 @@ func waitForCounters(t *testing.T, r *Relay, cond func(map[string]int) bool) {
 	}
 }
 
-// Each session's records go to its own project with its own key, and nothing crosses over.
 func TestRelayRoutesLogsPerClaimedSession(t *testing.T) {
 	t.Parallel()
 	for _, enc := range []struct {
@@ -276,7 +272,6 @@ func TestRelayRoutesLogsPerClaimedSession(t *testing.T) {
 			if projects["Bearer key-p1"] != "p1" || projects["Bearer key-p2"] != "p2" {
 				t.Fatalf("project stamp = %v", projects)
 			}
-			// p1 lets prompts through; p2 withholds prompts and tool content.
 			if v := attr(got["Bearer key-p1"][0].Attributes, "prompt"); v != "secret A" {
 				t.Fatalf("p1 prompt = %q", v)
 			}
@@ -289,7 +284,6 @@ func TestRelayRoutesLogsPerClaimedSession(t *testing.T) {
 				}
 			}
 			c := r.Stats().Snapshot().Counters
-			// C and D wait: a claim or a key may still come.
 			if c["received.logs"] != 6 || c["dropped.no_session_id.logs"] != 1 || c["held_parts"] != 2 {
 				t.Fatalf("stats = %v", c)
 			}
@@ -298,22 +292,27 @@ func TestRelayRoutesLogsPerClaimedSession(t *testing.T) {
 			f.mu.Unlock()
 			r.sweep()
 			c = r.Stats().Snapshot().Counters
-			if c["dropped.no_key.logs"] != 1 || c["dropped.unclaimed_expired.logs"] != 1 {
+			if c["dropped.policy_timeout.logs"] != 0 || c["dropped.unclaimed_expired.logs"] != 1 {
 				t.Fatalf("after the hold: %v", c)
+			}
+			f.mu.Lock()
+			f.now = f.now.Add(policyHold)
+			f.mu.Unlock()
+			r.sweep()
+			if c = r.Stats().Snapshot().Counters; c["dropped.policy_timeout.logs"] != 1 {
+				t.Fatalf("after the policy's hold: %v", c)
 			}
 		})
 	}
 }
 
-// Every part names the terma whose relay received it, over any value the agent sent and where
-// it sent none, whether its project takes content or withholds it, logs and spans alike.
 func TestRelayStampsItsVersion(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
 	f := newFixture()
 	f.version = "1.2.3"
 	r, srv := f.relay(t, u, allPolicies(u))
-	for _, session := range []string{"A", "B"} { // p1 takes content, p2 withholds it
+	for _, session := range []string{"A", "B"} {
 		m := logsOf(session, 1)
 		m.ResourceLogs[0].Resource.Attributes = []*commonpb.KeyValue{kv(semconv.TermaVersionKey, "0.0.1")}
 		postProto(t, srv, "/v1/logs", m)
@@ -349,7 +348,6 @@ func TestRelayStampsItsVersion(t *testing.T) {
 	}
 }
 
-// An unclaimed session's records are released by a claim inside the hold, else dropped.
 func TestRelayHoldReleasesOrExpires(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -377,11 +375,16 @@ func TestRelayHoldReleasesOrExpires(t *testing.T) {
 	if c["dropped.unclaimed_expired.logs"] != 1 || c["forwarded.logs"] != 4 {
 		t.Fatalf("stats = %v", c)
 	}
-	// The sender marks itself done just after the counter moves.
+	if _, ok := r.Idle(); ok {
+		t.Fatal("a held claimed part let the relay go idle")
+	}
+	f.mu.Lock()
+	f.now = f.now.Add(policyHold)
+	f.mu.Unlock()
+	r.sweep()
 	waitFor(t, func() bool { idle, ok := r.Idle(); return ok && idle >= 0 })
 }
 
-// One metric carrying several sessions' points reaches each project with only its own.
 func TestRelaySplitsMetricPoints(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -393,7 +396,6 @@ func TestRelaySplitsMetricPoints(t *testing.T) {
 	m := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{
 		{Name: "claude_code.token.usage", Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{IsMonotonic: true, AggregationTemporality: metricspb.AggregationTemporality_AGGREGATION_TEMPORALITY_DELTA,
 			DataPoints: []*metricspb.NumberDataPoint{point("A", 10), point("B", 20), point("C", 30)}}}},
-		// Metrics naming no session are dropped.
 		{Name: "codex.turn.token_usage", Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{DataPoints: []*metricspb.HistogramDataPoint{{Count: 1}}}}},
 	}}}}}}
 	body, _ := proto.Marshal(m)
@@ -421,8 +423,6 @@ func TestRelaySplitsMetricPoints(t *testing.T) {
 	}
 }
 
-// A span naming no session belongs to its trace's: at once when the trace is known, after a
-// hold when the child arrives first.
 func TestRelaySplitsSpans(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -451,8 +451,6 @@ func TestRelaySplitsSpans(t *testing.T) {
 	waitFor(t, func() bool { return r.Stats().Snapshot().Counters["forwarded.traces"] == 5 })
 }
 
-// A root span exported last that names thread_id releases its trace's spans; a numeric
-// thread_id is an OS thread, never a session.
 func TestRelayNamesTracesBySessionLoop(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -482,7 +480,6 @@ func TestRelayNamesTracesBySessionLoop(t *testing.T) {
 	}
 }
 
-// Only exporters holding the local token can inject telemetry into a project.
 func TestRelayRefusesWithoutToken(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -499,7 +496,6 @@ func TestRelayRefusesWithoutToken(t *testing.T) {
 	}
 }
 
-// A token leading the path is accepted exactly, never as a prefix of another segment.
 func TestRelayAcceptsTheTokenInThePath(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -519,7 +515,6 @@ func TestRelayAcceptsTheTokenInThePath(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = resp.Body.Close()
-		// A refusal may be a 401 or a 404 (no such route): any 4xx is one.
 		refused := resp.StatusCode/100 == 4
 		if want == http.StatusOK && resp.StatusCode != want || want != http.StatusOK && !refused {
 			t.Errorf("%s: %d, want %d", path, resp.StatusCode, want)
@@ -530,7 +525,6 @@ func TestRelayAcceptsTheTokenInThePath(t *testing.T) {
 	}
 }
 
-// A body a host refuses for good (400) is set aside in .dead/ and never retried.
 func TestRelayUpstreamRefusalIsFinal(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -540,22 +534,18 @@ func TestRelayUpstreamRefusalIsFinal(t *testing.T) {
 	body, _ := proto.Marshal(mixedLogs())
 	post(t, srv, "/v1/logs", body, "application/x-protobuf", token, false)
 	waitFor(t, func() bool { return r.Stats().Snapshot().Counters["dropped.upstream_refused_400.logs"] == 3 })
-	// Session C is still held, waiting for a claim: the relay is not idle.
 	if _, ok := r.Idle(); ok {
 		t.Fatal("a relay holding records is not idle")
 	}
 	if c := r.Stats().Snapshot().Counters; c["upstream_retries"] != 0 {
 		t.Fatalf("a refusal was retried: %v", c)
 	}
-	// The sender counts the drop just before it sets the part aside.
 	waitFor(t, func() bool { return countFiles(t, filepath.Join(r.opts.Dir, deadDir)) > 0 })
-	// Refused records are lost for good, so the relay log says so without debug on.
 	if w := f.warned(); !slices.ContainsFunc(w, func(s string) bool { return strings.Contains(s, "refused") }) {
 		t.Fatalf("no warning for the refusal: %q", w)
 	}
 }
 
-// A part refused for its key (401, 403) stays queued and is retried slowly, never dropped.
 func TestRelayRefusedKeyIsRetriedNotDropped(t *testing.T) {
 	t.Parallel()
 	u := newUpstream(t)
@@ -571,5 +561,154 @@ func TestRelayRefusedKeyIsRetriedNotDropped(t *testing.T) {
 	}
 	if n := countFiles(t, r.opts.Dir); n != 2 {
 		t.Fatalf("outbox holds %d parts, want the two projects' 2", n)
+	}
+}
+
+func TestAPartWaitsForANeverStoredPolicyOnlyPolicyHold(t *testing.T) {
+	t.Parallel()
+	u := newUpstream(t)
+	f := newFixture()
+	dir := t.TempDir()
+	var mu sync.Mutex
+	readable := false
+	r := newRelay(Options{Dir: dir, Token: token, Hold: time.Minute, Lookup: f.lookup, Now: f.clock,
+		Resolve: func(c claim.Claim) (Policy, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			if c.ProjectID != "p3" || !readable {
+				return Policy{}, ErrNoKey
+			}
+			return Policy{Endpoint: u.srv.URL, Key: "key-p3"}, nil
+		}})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { r.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	srv := httptest.NewServer(r.Handler())
+	t.Cleanup(srv.Close)
+	advance := func(d time.Duration) {
+		f.mu.Lock()
+		f.now = f.now.Add(d)
+		f.mu.Unlock()
+		r.cache.expire(f.clock().Add(time.Hour))
+		r.sweep()
+	}
+
+	postProto(t, srv, "/v1/logs", logsOf("D", 1))
+	waitForCounters(t, r, func(c map[string]int) bool { return c["held_parts"] == 1 })
+	advance(policyHold - time.Minute)
+	if !r.Holding() {
+		t.Fatal("a part waiting for its team's policy was dropped within the hold")
+	}
+	mu.Lock()
+	readable = true
+	mu.Unlock()
+	advance(time.Second)
+	waitForCounters(t, r, func(c map[string]int) bool { return c["forwarded.logs"] == 1 })
+	if got, projects := u.logs(t); len(got["Bearer key-p3"]) != 1 || projects["Bearer key-p3"] != "p3" {
+		t.Fatalf("forwarded by key = %v, projects %v", got, projects)
+	}
+
+	mu.Lock()
+	readable = false
+	mu.Unlock()
+	r.hold(&part{signal: Logs, session: "Z", msg: logsOf("Z", 1), records: 1, start: true, at: f.clock()}, false)
+	advance(3 * time.Minute)
+	f.claim("Z", claim.Claim{ProjectID: "p3"})
+	advance(time.Second)
+	advance(policyHold - time.Minute)
+	if c := r.Stats().Snapshot().Counters; c["dropped.policy_timeout.logs"] != 0 || !r.Holding() {
+		t.Fatalf("a part was given less than policyHold for its policy: %v", c)
+	}
+	advance(time.Minute)
+	if c := r.Stats().Snapshot().Counters; c["dropped.policy_timeout.logs"] != 1 || r.Holding() {
+		t.Fatalf("a part outlived policyHold: %v, holding %v", c, r.Holding())
+	}
+	if l, err := ReadOutboxLosses(dir); err != nil || l.Counts[lostPolicyTimeout] != 1 {
+		t.Fatalf("losses = %+v, %v; want the part counted as policy_timeout", l, err)
+	}
+}
+
+func TestAnUpdateWaitsForAPolicyOnlyPolicyHold(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, Lookup: f.lookup, Now: f.clock,
+		Resolve: func(claim.Claim) (Policy, error) { return Policy{}, ErrNoKey }})
+	srv := httptest.NewServer(r.Handler())
+	t.Cleanup(srv.Close)
+	postProto(t, srv, "/v1/logs", logsOf("D", 1))
+	r.sweep()
+	if r.Quiesce(0) {
+		t.Fatal("a relay that holds a part quiesced")
+	}
+	f.mu.Lock()
+	f.now = f.now.Add(policyHold)
+	f.mu.Unlock()
+	r.sweep()
+	if !r.Quiesce(0) {
+		t.Fatal("an update still waits for a part past policyHold")
+	}
+}
+
+func TestAPolicyWaitLostToTheHoldsRoomOrAStopIsCounted(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	dir := t.TempDir()
+	r := newRelay(Options{Dir: dir, Token: token, Hold: time.Minute, Lookup: f.lookup, Now: f.clock,
+		Resolve: func(claim.Claim) (Policy, error) { return Policy{}, ErrNoKey }})
+	srv := httptest.NewServer(r.Handler())
+	t.Cleanup(srv.Close)
+	r.hold(&part{signal: Logs, session: "D", msg: logsOf("D", 1), records: maxHeld + 1}, true)
+	r.sweep()
+	if l, err := ReadOutboxLosses(dir); err != nil || l.Counts[lostPolicyTimeout] != maxHeld+1 {
+		t.Fatalf("losses = %+v, %v; want the refused part counted", l, err)
+	}
+	postProto(t, srv, "/v1/logs", logsOf("D", 1))
+	r.dropHeldAtExit()
+	if l, err := ReadOutboxLosses(dir); err != nil || l.Counts[lostPolicyTimeout] != maxHeld+2 {
+		t.Fatalf("losses = %+v, %v; want the part dropped at exit counted", l, err)
+	}
+}
+
+func TestAPolicyReadTooLateAtExitIsCounted(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	dir := t.TempDir()
+	var readable atomic.Bool
+	r := newRelay(Options{Dir: dir, Token: token, Hold: time.Minute, Lookup: f.lookup, Now: f.clock,
+		Resolve: func(claim.Claim) (Policy, error) {
+			if !readable.Load() {
+				return Policy{}, ErrNoKey
+			}
+			return Policy{Endpoint: "http://127.0.0.1:1", Key: "key-p3"}, nil
+		}})
+	srv := httptest.NewServer(r.Handler())
+	t.Cleanup(srv.Close)
+	postProto(t, srv, "/v1/logs", logsOf("D", 1))
+	readable.Store(true)
+	r.dropHeldAtExit()
+	if l, err := ReadOutboxLosses(dir); err != nil || l.Counts[lostPolicyTimeout] != 1 {
+		t.Fatalf("losses = %+v, %v; want the claimed part dropped at exit counted", l, err)
+	}
+}
+
+func TestQuiesceDroppingPolicyWaitsWaitsForEveryOtherPart(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	r := newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, Lookup: f.lookup, Now: f.clock,
+		Resolve: func(claim.Claim) (Policy, error) { return Policy{}, ErrNoKey }})
+	srv := httptest.NewServer(r.Handler())
+	t.Cleanup(srv.Close)
+	postProto(t, srv, "/v1/logs", logsOf("unclaimed", 1))
+	postProto(t, srv, "/v1/logs", logsOf("D", 1))
+	if r.Quiesce(0) || r.QuiesceDroppingPolicyWaits(0) {
+		t.Fatal("an update dropped a part that waits for its session's claim")
+	}
+	f.mu.Lock()
+	f.now = f.now.Add(2 * time.Minute)
+	f.mu.Unlock()
+	r.sweep()
+	if r.Quiesce(0) || !r.QuiesceDroppingPolicyWaits(0) {
+		t.Fatal("an update past its pause wait still waits for a part waiting for its policy")
 	}
 }

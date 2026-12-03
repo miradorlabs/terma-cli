@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// The relay's heartbeat is a log record sent to the project's ingest with the project's
-// key, every period, naming terma's version, the machine and the signed-in user.
 func TestRelayHeartbeat(t *testing.T) {
 	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
 		ProvesAll(t, b, "relay.heartbeat")
@@ -29,6 +27,12 @@ func TestRelayHeartbeat(t *testing.T) {
 			t.Fatal("no heartbeat reached the project's ingest")
 		}
 		beat := beats[0]
+		if beat.Authorization != personBearer() || beat.Project != sb.ProjectID {
+			t.Errorf("heartbeat sent with %q naming team %q, want the person's sign-in naming %s", beat.Authorization, beat.Project, sb.ProjectID)
+		}
+		if beat.Resource["terma.installation.id"] != accountInstallation {
+			t.Errorf("heartbeat resource terma.installation.id = %q, want %s: %v", beat.Resource["terma.installation.id"], accountInstallation, beat.Resource)
+		}
 		if beat.Resource["service.name"] != "terma-relay" || beat.Resource["service.version"] == "" || beat.Resource["terma.schema.version"] != "2" {
 			t.Errorf("heartbeat resource %v", beat.Resource)
 		}
@@ -37,9 +41,7 @@ func TestRelayHeartbeat(t *testing.T) {
 				t.Errorf("heartbeat has no %s: %v", k, beat.Attrs)
 			}
 		}
-		// How terma was installed is the resource's, read as the relay started; whether it
-		// updates itself is each record's.
-		if !slices.Contains([]string{"script", "homebrew", "npm", "npm_project", "source"}, beat.Resource["terma.install.method"]) {
+		if !slices.Contains([]string{"script", "homebrew", "npm", "npm_project", "source", "nix"}, beat.Resource["terma.install.method"]) {
 			t.Errorf("heartbeat resource terma.install.method = %q: %v", beat.Resource["terma.install.method"], beat.Resource)
 		}
 		if !slices.Contains([]string{"on", "off", "unsupported"}, beat.Attrs["terma.update.auto"]) {

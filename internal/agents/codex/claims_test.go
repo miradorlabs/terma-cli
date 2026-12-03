@@ -14,10 +14,8 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
-	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
-// Codex Desktop's activity, spooled without Env.EmitFor, carries the developer's team.
 func TestCodexDesktopActivityCarriesTheProject(t *testing.T) {
 	env := fundingEnv(t)
 	routeCodex(t, &env)
@@ -49,21 +47,18 @@ func TestCodexDesktopActivityCarriesTheProject(t *testing.T) {
 	}
 }
 
-// A subagent's own thread id (agent_id) is claimed too, from a spooled event or a bare
-// payload, with the working tree.
 func TestCodexSubagentThreadIsClaimed(t *testing.T) {
 	t.Parallel()
 	root := hookruntest.InitRepo(t)
 	stateDir := t.TempDir()
-	sp, _ := spool.Open(t.TempDir())
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
 	env := hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Spool: sp, Team: "project-a",
 		Stdin: strings.NewReader(`{"session_id":"root-thread","agent_id":"child-thread","agent_type":"worker","cwd":` + strconv.Quote(root) + `}`)}
 	if err := subagentStart(context.Background(), env); err != nil {
 		t.Fatal(err)
 	}
 	payload := `{"session_id":"root-thread","agent_id":"child-thread-2","cwd":` + strconv.Quote(root) + `}`
-	hookrun.ClaimFromPayload(context.Background(), hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Team: "project-a"}, payloadSession(t, payload), "codex")
-	// Either way the claim names the working tree, which the relay stamps on Codex's own records.
+	hookrun.ClaimFromPayload(context.Background(), hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Policy: hookruntest.Admitting(root), Team: "project-a", Account: hookruntest.Account}, payloadSession(t, payload), "codex")
 	tree, _ := filepath.EvalSymlinks(root)
 	for _, id := range []string{"root-thread", "child-thread", "child-thread-2"} {
 		if c, ok := claim.Read(stateDir, id, time.Now()); !ok || c.ProjectID != "project-a" || c.Root != tree || c.Cwd != tree {
