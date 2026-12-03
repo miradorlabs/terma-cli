@@ -16,7 +16,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/flock"
 )
 
-const StatesDir = "routing-v2"
+const StatesDir = "routing"
 
 const lockWait = 5 * time.Second
 
@@ -77,6 +77,9 @@ func Load(stateDir, profile string) (State, bool, error) {
 }
 
 func load(path, profile string) (State, bool, error) {
+	if !config.StateCurrent(filepath.Dir(filepath.Dir(path))) {
+		return State{}, false, nil
+	}
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return State{}, false, nil
@@ -246,6 +249,9 @@ func writeFresh(path, profile, account string, nextGen, nextConsent int64, chang
 	}
 	s.Generation = nextGen
 	s.ConsentGeneration = nextConsent
+	if err := config.MarkStateCurrent(filepath.Dir(filepath.Dir(path))); err != nil {
+		return err
+	}
 	return writeAtomic(path, s, out)
 }
 

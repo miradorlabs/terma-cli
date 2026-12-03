@@ -52,6 +52,8 @@ type projectRow struct {
 
 const personalLabel = "Personal"
 
+const projectNamesDir = "project-names"
+
 const (
 	personalCollects    = "everything"
 	orgInaccessibleNote = "you no longer have access to this organization"
@@ -205,7 +207,7 @@ func projectNamesPath(stateDir, profile string) (string, bool) {
 	if stateDir == "" || profile == "" || profile != filepath.Base(profile) {
 		return "", false
 	}
-	return filepath.Join(stateDir, "project-names", profile+".json"), true
+	return filepath.Join(stateDir, projectNamesDir, profile+".json"), true
 }
 
 func loadProjectNames(stateDir, profile string) projectNames {

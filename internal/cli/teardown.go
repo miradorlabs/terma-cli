@@ -16,6 +16,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -248,7 +249,9 @@ func (app *App) removeProfileRoutingState(profile string) error {
 
 func (app *App) removeHookState() error {
 	var errs []error
-	for _, name := range append(app.hookStateDirs(), hookrun.AgentsDir, hookrun.PushesDir, termaproject.WorkspacesDir, spool.Dir, config.PoliciesDir) {
+	names := append(app.hookStateDirs(), hookrun.AgentsDir, hookrun.PushesDir, termaproject.WorkspacesDir, spool.Dir, config.PoliciesDir,
+		routing.StatesDir, history.Dir, projectNamesDir, config.StateFormatFile)
+	for _, name := range append(names, retiredStatePaths...) {
 		errs = append(errs, os.RemoveAll(filepath.Join(app.stateDir, name)))
 	}
 	if err := errors.Join(errs...); err != nil {

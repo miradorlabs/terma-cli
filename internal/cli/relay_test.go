@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
@@ -35,6 +36,9 @@ func relaySandbox(t *testing.T) string {
 	fakeClaudeOnPath(t)
 	useConfigDir(t, t.TempDir())
 	t.Setenv("CODEX_HOME", t.TempDir())
+	if err := config.MarkStateCurrent(testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
 	return claim.Dir(testApp.stateDir)
 }
 

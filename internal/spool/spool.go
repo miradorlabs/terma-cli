@@ -65,13 +65,13 @@ func (f SenderFunc) Send(ctx context.Context, events []Event) ([]Event, error) {
 
 const Dir = "spool"
 
-const EventsFile = "events-v2.jsonl"
+const EventsFile = "events.jsonl"
 
 const (
-	backoffFile         = "next-attempt-v2"
-	lastFlushFile       = "last-flush-v2"
-	lockFile            = "flush-v2.lock"
-	deliveryLockFile    = "delivery-v2.lock"
+	backoffFile         = "next-attempt"
+	lastFlushFile       = "last-flush"
+	lockFile            = "flush.lock"
+	deliveryLockFile    = "delivery.lock"
 	probeEventName      = "terma-write-probe"
 	MaxBytes            = 16 << 20
 	MaxAge              = 14 * 24 * time.Hour

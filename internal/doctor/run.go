@@ -38,6 +38,7 @@ type Probes struct {
 	Credential func() (Credential, error)
 	Keys       Keys
 	SignInFix  string
+	Leftovers  func() []string
 }
 
 func (p Probes) signInFix() string { return cmp.Or(p.SignInFix, "terma setup") }
@@ -154,6 +155,11 @@ func Run(ctx context.Context, env Env, progress Progress) Report {
 	cfg := env.Config
 	d := &run{ctx: ctx, env: env, cfg: cfg}
 	timed(KeyAuth, "signed in", d.signedIn)
+	if env.Probes.Leftovers != nil {
+		if old := env.Probes.Leftovers(); len(old) > 0 {
+			timed(KeyLeftovers, "previous terma's files", func() Check { return LeftoversCheck(old) })
+		}
+	}
 
 	d.nonGit = env.RepoErr == nil && env.GitDir == ""
 	d.collectionChecks(timed)

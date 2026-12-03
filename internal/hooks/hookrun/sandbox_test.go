@@ -262,9 +262,6 @@ func TestAnUntaggedParkedEventIsDropped(t *testing.T) {
 	if err := parking.Park(parkedEvents, append(untagged, tagged...)); err != nil {
 		t.Fatal(err)
 	}
-	if err := parking.Park(olderParkedEvents, untagged); err != nil {
-		t.Fatal(err)
-	}
 	outside, dir := signedIn(t, p, personA)
 	if _, err := outside.Repo(context.Background()); err != nil {
 		t.Fatal(err)
@@ -275,9 +272,6 @@ func TestAnUntaggedParkedEventIsDropped(t *testing.T) {
 	}
 	if l := lossesIn(t, dir); len(l) != 0 {
 		t.Errorf("losses = %v; want none counted", l)
-	}
-	if _, err := os.Stat(filepath.Join(p.root, ".git", project.GitStoreDir, "events.jsonl")); err != nil {
-		t.Errorf("an older terma's parked events were read: %v", err)
 	}
 }
 

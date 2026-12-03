@@ -65,7 +65,7 @@ func (sb *Sandbox) UseRelay(o RelayOptions) {
 			p["server_key_auth_url"] = acct.srv.URL
 			delete(p, "account")
 		})
-		statePath := filepath.Join(sb.TermaConfig, "routing-v2", "default.json")
+		statePath := filepath.Join(sb.TermaConfig, "routing", "default.json")
 		if raw, err := os.ReadFile(statePath); err == nil {
 			var st map[string]any
 			if err := json.Unmarshal(raw, &st); err != nil {

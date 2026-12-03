@@ -26,6 +26,9 @@ const spoolTestProject = "770e8400-e29b-41d4-a716-446655440000"
 func spoolForTest(t *testing.T) *spool.Spool {
 	t.Helper()
 	hookruntest.RelayOn(t, testApp.stateDir)
+	if err := config.MarkStateCurrent(testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
 	s, err := spool.Open(filepath.Join(testApp.stateDir, spool.Dir))
 	if err != nil {
 		t.Fatal(err)
@@ -143,6 +146,9 @@ func TestFlushSpoolHoldsEventsAndReportsIncomplete(t *testing.T) {
 func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	hookruntest.RelayOn(t, testApp.stateDir)
+	if err := config.MarkStateCurrent(testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
 	acceptingOTLP(t)
 	spoolDir := filepath.Join(testApp.stateDir, spool.Dir)
 	if err := os.MkdirAll(spoolDir, 0o700); err != nil {
@@ -150,7 +156,7 @@ func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	}
 	next := time.Now().Add(time.Minute)
 	attempt := strconv.FormatInt(next.Unix(), 10) + " 30"
-	if err := os.WriteFile(filepath.Join(spoolDir, "next-attempt-v2"), []byte(attempt), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(spoolDir, "next-attempt"), []byte(attempt), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

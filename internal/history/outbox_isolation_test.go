@@ -31,7 +31,7 @@ import (
 func TestHistoryUploadNeverEvictsLiveOutbox(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
-	outboxDir := filepath.Join(stateDir, "relay", "outbox-v2")
+	outboxDir := filepath.Join(stateDir, "relay", "outbox")
 	repoDir := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 
 	var liveUpstreamBlocked atomic.Bool

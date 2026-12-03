@@ -43,6 +43,7 @@ func (app *App) doctorEnv(ctx context.Context) doctor.Env {
 
 func (app *App) doctorProbes(cfg *config.Config) doctor.Probes {
 	return doctor.Probes{
+		Leftovers: app.oldStateLeftovers,
 		Spool: func() doctor.SpoolState {
 			s := app.openSpool()
 			if s == nil {

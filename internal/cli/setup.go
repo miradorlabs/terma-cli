@@ -139,7 +139,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		}
 	}
 	wasInsecure := config.InsecureStorage(app.dir)
-	if cfg.APIKey == "" {
+	if cfg.APIKey == "" && wasInsecure != f.insecureStorage {
 		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = f.insecureStorage }); err != nil {
 			return err
 		}
@@ -188,7 +188,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 					keychainOut = nil
 				}
 				app.settleSecrets(ui, cfg, f.insecureStorage, keychainOut)
-			} else {
+			} else if wasInsecure != f.insecureStorage {
 				_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = wasInsecure })
 				_ = auth.Relocate(app.dir)
 			}

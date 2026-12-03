@@ -416,7 +416,7 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 		t.Errorf("supplemental logs missing expected records: gotStart=%v gotTouch=%v", gotStart, gotTouch)
 	}
 
-	for _, rel := range []string{filepath.Join("relay", "outbox-v2"), "spool"} {
+	for _, rel := range []string{filepath.Join("relay", "outbox"), "spool"} {
 		if _, err := os.Stat(filepath.Join(stateDir, rel)); !os.IsNotExist(err) {
 			t.Errorf("history upload created %s (must stay isolated from live queues)", rel)
 		}

@@ -31,8 +31,8 @@ git -C "$repo" worktree add -q "$tmp/wt"
 export TERMA_POLICY_STUB='{"mode":"repo","repositories":["github.com/acme/repo"],"git_hooks":true}'
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 printf '{"active_profile":"default","profiles":{"default":{"project":"proj_bench","server_key_sign_in":true}}}' > "$TERMA_CONFIG_DIR/config.json"
-mkdir -p "$TERMA_STATE_DIR/policies-v2"
-printf '{"mode":"repo","repositories":["github.com/acme/repo"],"git_hooks":true,"include_prompts":true,"include_tool_content":true,"revision":1,"updated_at":"%s","project_id":"proj_bench","fetched_at":"%s"}' "$now" "$now" > "$TERMA_STATE_DIR/policies-v2/proj_bench.json"
+mkdir -p "$TERMA_STATE_DIR/policies"
+printf '{"mode":"repo","repositories":["github.com/acme/repo"],"git_hooks":true,"include_prompts":true,"include_tool_content":true,"revision":1,"updated_at":"%s","project_id":"proj_bench","fetched_at":"%s"}' "$now" "$now" > "$TERMA_STATE_DIR/policies/proj_bench.json"
 (cd "$ROOT" && go run ./scripts/benchhooks -routed "$BIN" "$repo")
 # One install in the common git directory serves the checkout and its worktree.
 hook="$repo/.git/hooks/prepare-commit-msg"

@@ -387,4 +387,4 @@ func mergeBodies(sig Signal, bodies [][]byte) ([]byte, error) {
 	}
 }
 
-const OutboxDir = "outbox-v2"
+const OutboxDir = "outbox"

@@ -1,115 +1,37 @@
 package hookrun
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/project"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
-const (
-	olderPushesDir     = "pushes"
-	olderParkedEvents  = "events"
-	olderParkedPushes  = "pushes"
-	olderParkedFileExt = ".jsonl"
-)
-
-func TestRecordsAndParksLandOnlyUnderThisVersionsNames(t *testing.T) {
-	defer func(f func() int) { gitPushPID = f }(gitPushPID)
-	gitPushPID = func() int { return 0 }
-	p := newPushRepo(t)
-	if err := gitStore(p, personA).Touch(session.Session{ID: "sess-a", Tool: "claude-code"}, []string{"a.go"}, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	sandboxed := sandboxedHook(t, p)
-	prePush(t, p, sandboxed, commit(t, p, sandboxed, []string{"a.go"}, "sess-a"))
-	gitTerma := filepath.Join(p.root, ".git", project.GitStoreDir)
-	for _, name := range []string{parkedEvents, parkedPushes} {
-		if _, err := os.Stat(filepath.Join(gitTerma, name+olderParkedFileExt)); err != nil {
-			t.Errorf("nothing parked under %s: %v", name, err)
-		}
-	}
-	for _, name := range []string{olderParkedEvents, olderParkedPushes} {
-		if _, err := os.Stat(filepath.Join(gitTerma, name+olderParkedFileExt)); err == nil {
-			t.Errorf("parked under an older terma's %s", name)
-		}
-	}
-	outside, _ := signedIn(t, p, personA)
-	outside.AwaitPush = func(string) {}
-	prePush(t, p, outside, p.sha("HEAD"))
-	if entries, _ := os.ReadDir(filepath.Join(p.stateDir, PushesDir)); len(entries) != 2 {
-		t.Errorf("%d push records under %s, want both pushes", len(entries), PushesDir)
-	}
-	if _, err := os.Stat(filepath.Join(p.stateDir, olderPushesDir)); err == nil {
-		t.Errorf("a push was recorded under an older terma's %s", olderPushesDir)
-	}
-}
-
-func TestAnOlderTermasRecordsAndParksAreNeverRead(t *testing.T) {
-	defer func(f func() int) { gitPushPID = f }(gitPushPID)
-	gitPushPID = func() int { return 0 }
-	p := newPushRepo(t)
-	if err := gitStore(p, personA).Touch(session.Session{ID: "sess-a", Tool: "claude-code"}, []string{"a.go"}, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	recorder, _ := signedIn(t, p, personA)
-	recorder.AwaitPush = func(string) {}
-	prePush(t, p, recorder, commit(t, p, recorder, []string{"a.go"}, "sess-a"))
-	records, _ := filepath.Glob(filepath.Join(p.stateDir, PushesDir, "*.json"))
-	if len(records) != 1 {
-		t.Fatalf("push records %v, want one", records)
-	}
-	rec, err := os.ReadFile(records[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Join(p.stateDir, PushesDir)); err != nil {
-		t.Fatal(err)
-	}
-	olderRecord := filepath.Join(p.stateDir, olderPushesDir, filepath.Base(records[0]))
-	if err := os.MkdirAll(filepath.Dir(olderRecord), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(olderRecord, rec, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	abandoned := time.Now().Add(-2 * pushAbandoned)
-	if err := os.Chtimes(olderRecord, abandoned, abandoned); err != nil {
-		t.Fatal(err)
-	}
-	parking := session.Open(filepath.Join(p.root, ".git", project.GitStoreDir))
-	event := []byte(`{"name":"older","time":"2026-11-20T00:00:00Z","account":"` + personA + `","attrs":{"terma.project.id":"t"}}` + "\n")
-	if err := parking.Park(olderParkedEvents, event); err != nil {
-		t.Fatal(err)
-	}
-	var line bytes.Buffer
-	if err := json.Compact(&line, rec); err != nil {
-		t.Fatal(err)
-	}
-	if err := parking.Park(olderParkedPushes, append(line.Bytes(), '\n')); err != nil {
-		t.Fatal(err)
-	}
-
-	outside, _ := signedIn(t, p, personA)
+func TestARepositorysQueuesParkedByTerma03AreDroppedNotSent(t *testing.T) {
+	stateDir := t.TempDir()
+	repoA := namedRepo(t, "alpha", "git@github.com:orgA/alpha.git")
+	rt := routedState(t, stateDir, testAccountA, []routing.Project{makeProject("orgA", "project-a", []string{"github.com/orgA/alpha"}, true)})
+	env, _, _ := routedEnv(t, stateDir, repoA, testAccountA, rt)
 	var awaited []string
-	outside.AwaitPush = func(path string) { awaited = append(awaited, path) }
-	SweepPushes(context.Background(), outside)
-	if _, err := outside.Repo(context.Background()); err != nil {
+	env.AwaitPush = func(p string) { awaited = append(awaited, p) }
+	parking := session.Open(filepath.Join(repoA, ".git", project.GitStoreDir))
+	if err := parking.Park(parkedEvents, []byte(`{"name":"terma.git.commit","time":"2026-11-20T00:00:00Z","account":"`+testAccountA+`","attrs":{"terma.team.id":"t"}}`+"\n")); err != nil {
 		t.Fatal(err)
 	}
-	if got := lanes(t, outside.Spool); len(got) != 0 {
-		t.Errorf("queued %v from an older terma's names", got)
+	if err := parking.Park(parkedPushes, []byte(`{"id":"p-old","time":"2026-11-20T00:00:00Z","root":"`+repoA+`","git_dir":".git","refs":[{"local_ref":"refs/heads/main"}],"event":{"name":"terma.git.push","account":"`+testAccountA+`"}}`+"\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.Repo(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := hookruntest.Named(hookruntest.Spooled(t, env.Spool), "terma.git.commit"); len(got) != 0 {
+		t.Errorf("queued %+v from a 0.3.x parked queue", got)
 	}
 	if len(awaited) != 0 {
-		t.Errorf("awaited %v from an older terma's parked pushes", awaited)
-	}
-	if _, err := os.Stat(olderRecord); err != nil {
-		t.Errorf("the older push record was taken: %v", err)
+		t.Errorf("awaited %v from a 0.3.x parked push", awaited)
 	}
 }
