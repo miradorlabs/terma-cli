@@ -2,8 +2,11 @@ package cli
 
 import (
 	"errors"
+	"fmt"
+	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -297,5 +300,36 @@ func TestSelectingTheDefaultSelectedAsAnOrdinaryProjectPromotesIt(t *testing.T) 
 	}
 	if def, ok := loadState(t).Default(); !ok || def.EnrollmentID != enr {
 		t.Fatalf("Default() = %+v, %v; want the default promoted under its enrollment %s", def, ok, enr)
+	}
+}
+
+func TestADesktopGrantOfTheDefaultStoresItsNewestPolicy(t *testing.T) {
+	gateway := grantSandbox(t)
+	t.Setenv("TERMA_POLICY_STUB", "")
+	gateway.projects = workspace(defaultProject())
+	newer := strings.Replace(strings.Replace(defaultGlobalBody, `"revision":2`, `"revision":3`, 1), `"exclude_prompts":false`, `"exclude_prompts":true`, 1)
+	var mu sync.Mutex
+	fetches := 0
+	gateway.onPolicy = func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Query().Get("project_id") != teamsPersonalTeam {
+			return false
+		}
+		mu.Lock()
+		fetches++
+		body := defaultGlobalBody
+		if fetches > 1 {
+			body = newer
+		}
+		mu.Unlock()
+		fmt.Fprint(w, body)
+		return true
+	}
+	gateway.grant("newest", deskUser)
+	if out, stderr, err := desktopSetup(t, identityLine(deskUser, orgA().ID)+`{"code":"newest"}`+"\n", teamsPersonalTeam); err != nil {
+		t.Fatalf("desktop setup of the default: %v\n%s%s", err, out, stderr)
+	}
+	def, ok := loadState(t).Default()
+	if !ok || def.Policy.Revision != 3 || def.Policy.IncludePrompts {
+		t.Fatalf("Default() = %+v, %v after %d policy fetches; want the newest revision stored with prompts excluded", def.Policy, ok, fetches)
 	}
 }

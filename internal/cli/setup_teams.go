@@ -86,6 +86,8 @@ func (app *App) setupTeams(cmd *cobra.Command, cfg *config.Config, org *organiza
 			}
 		}
 		switch {
+		case target.Personal && isDefault && def.Policy.Revision > target.Policy.Revision:
+			targets = []routing.Team{def}
 		case target.Personal:
 		case isDefault:
 			targets = []routing.Team{def}

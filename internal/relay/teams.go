@@ -13,8 +13,7 @@ import (
 
 type Router interface {
 	Active() bool
-	UnknownToPersonal() bool
-	PendingDefault() string
+	Unplaced() (takes bool, await string)
 	Route(rec Record) Routed
 	Recheck(enrollment, account string) Rechecker
 	Resolve(enrollment, tool, account string) (Policy, error)
@@ -107,19 +106,17 @@ func nonZeroTime(a, b time.Time) time.Time {
 	return b
 }
 func (r *Relay) teams() bool { return r.opts.Router != nil && r.opts.Router.Active() }
-func (r *Relay) pendingDefault() string {
-	if !r.teams() {
-		return ""
+func (r *Relay) unplaced() (bool, string) {
+	if r.teams() {
+		return r.opts.Router.Unplaced()
 	}
-	return r.opts.Router.PendingDefault()
+	_, global := r.catchAll()
+	return global, ""
 }
 
 func (r *Relay) takesUnplaced() bool {
-	if r.teams() {
-		return r.opts.Router.UnknownToPersonal()
-	}
-	_, global := r.catchAll()
-	return global
+	takes, _ := r.unplaced()
+	return takes
 }
 func (r *Relay) sessionOfIn(idx *laneIndex, key string, pid int) (session, held string) {
 	if ppid, ok := procOf(key); ok {

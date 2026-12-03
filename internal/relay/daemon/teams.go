@@ -76,17 +76,17 @@ func NewTeams(cfg *config.Config, deps TeamsDeps) *Teams {
 
 var _ relay.Router = (*Teams)(nil)
 
-func (t *Teams) UnknownToPersonal() bool {
+func (t *Teams) Unplaced() (bool, string) {
 	pr := t.route("", false)
-	return pr.ok && len(pr.st.Teams) == 1 && routing.UnknownToPersonal(pr.st, t.deps.Now())
-}
-
-func (t *Teams) PendingDefault() string {
-	pr := t.route("", false)
-	if !pr.ok || !pr.st.PersonLane() || len(pr.st.Teams) != 1 || !pr.st.Teams[0].Personal || pr.st.Teams[0].Policy.DefaultKnown {
-		return ""
+	switch {
+	case !pr.ok || len(pr.st.Teams) != 1:
+		return false, ""
+	case routing.UnknownToPersonal(pr.st, t.deps.Now()):
+		return true, ""
+	case pr.st.PersonLane() && pr.st.Teams[0].Personal && !pr.st.Teams[0].Policy.DefaultKnown:
+		return false, pr.st.StateID + "/" + pr.st.Teams[0].EnrollmentID
 	}
-	return pr.st.StateID + "/" + pr.st.Teams[0].EnrollmentID
+	return false, ""
 }
 
 func (t *Teams) Route(rec relay.Record) relay.Routed {

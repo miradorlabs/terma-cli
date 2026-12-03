@@ -3,6 +3,8 @@ package history
 import (
 	"cmp"
 	"context"
+	"errors"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -137,6 +139,9 @@ func locateSegmentCheckout(ctx context.Context, cwd, fallbackRepoURL, fallbackBr
 				Branch: fallbackBranch,
 				Cwd:    abs,
 			}, ""
+		}
+		if !errors.Is(statErr, fs.ErrNotExist) {
+			return routing.Location{}, relay.CheckoutInfo{}, SkipMissingCwd
 		}
 		return routing.Location{Kind: routing.Unknown}, relay.CheckoutInfo{Cwd: abs}, ""
 	}

@@ -38,11 +38,18 @@ type stubRouter struct {
 	recheckFn   func(enrollment, account string) Rechecker
 	resolveFn   func(enrollment, tool, account string) (Policy, error)
 	selectedFn  func(enrollment, account string) bool
+	unplacedFn  func() (bool, string)
 }
 
-func (r *stubRouter) Active() bool            { r.mu.Lock(); defer r.mu.Unlock(); return r.active }
-func (r *stubRouter) UnknownToPersonal() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.unknownPers }
-func (r *stubRouter) PendingDefault() string  { return "" }
+func (r *stubRouter) Active() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.active }
+func (r *stubRouter) Unplaced() (bool, string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.unplacedFn != nil {
+		return r.unplacedFn()
+	}
+	return r.unknownPers, ""
+}
 func (r *stubRouter) Route(rec Record) Routed {
 	r.mu.Lock()
 	r.routeCalls++

@@ -284,10 +284,14 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 			p.start = r.rules.conversationStart(p)
 		}
 	}
+	takes, await := true, ""
+	if pid == 0 {
+		takes, await = r.unplaced()
+	}
 	for _, p := range parts {
 		if p.session == "" {
-			if pid == 0 && !r.takesUnplaced() {
-				if p.awaitDefault = r.pendingDefault(); p.awaitDefault == "" {
+			if !takes {
+				if p.awaitDefault = await; p.awaitDefault == "" {
 					r.stats.dropped(s, "no_session_id", p.records)
 					continue
 				}

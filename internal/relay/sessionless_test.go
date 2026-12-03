@@ -19,6 +19,7 @@ import (
 )
 
 type sessionlessRig struct {
+	router *stubRouter
 	t      *testing.T
 	f      *fixture
 	r      *Relay
@@ -45,6 +46,7 @@ func newSessionlessRig(t *testing.T) *sessionlessRig {
 			return Policy{Endpoint: up.srv.URL, Account: account, IncludePrompts: true, IncludeToolContent: true}, nil
 		},
 	}
+	rig.router = router
 	rig.r = newRelay(Options{Dir: t.TempDir(), Token: token, Hold: time.Minute, TraceHold: time.Minute, Lookup: rig.f.lookup, Now: rig.f.clock,
 		SignIn: &testSignIn{account: accountA}, Router: router,
 		PeerPID: func(netip.AddrPort, netip.AddrPort) (int, bool) { pid := int(rig.sender.Load()); return pid, pid != 0 }})
@@ -122,5 +124,23 @@ func TestASessionlessLogWithNoProcessIsDroppedWhateverItsTrace(t *testing.T) {
 	rig.send(999, "/v1/traces", spanNaming("s_other"))
 	if c := rig.expire(); c["forwarded.logs"] != 0 || c["dropped.no_session_id.logs"] != 1 {
 		t.Fatalf("stats = %v, want the log dropped as no_session_id, as main does", c)
+	}
+}
+
+func TestASessionlessRecordIsAdmittedFromOneRoutingSnapshot(t *testing.T) {
+	t.Parallel()
+	rig := newSessionlessRig(t)
+	reads := 0
+	rig.router.unplacedFn = func() (bool, string) {
+		reads++
+		if reads == 1 {
+			return false, "state-1/enr_default"
+		}
+		return true, ""
+	}
+	rig.send(0, "/v1/logs", traceOnlyLog())
+	c := rig.r.Stats().Snapshot().Counters
+	if c["dropped.no_session_id.logs"] != 0 || c["held_parts"]+c["forwarded.logs"] == 0 {
+		t.Fatalf("stats = %v after %d routing reads; want the record held or sent, never dropped", c, reads)
 	}
 }
