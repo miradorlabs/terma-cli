@@ -21,6 +21,32 @@ type fileSnapshot struct {
 	modTime time.Time
 	size    int64
 	count   int
+	token   string
+	busy    bool
+}
+
+func snapshotActive(now time.Time, snap fileSnapshot, activeWindow time.Duration) bool {
+	return changedWithin(now, snap.modTime, activeWindow) || (activeWindow > 0 && snap.busy)
+}
+
+func statSession(ctx context.Context, src agents.HistorySource, f agents.HistoryFile, companions []agents.HistoryFile) (fileSnapshot, string, error) {
+	statter, ok := src.(agents.HistorySessionStatter)
+	if !ok {
+		snap, reason := statSessionFiles(f, companions)
+		return snap, reason, nil
+	}
+	snap, err := statter.StatHistorySession(ctx, f, companions)
+	switch {
+	case err == nil:
+		return fileSnapshot{modTime: snap.ModTime, size: snap.Size, token: snap.Token, busy: snap.Busy}, "", nil
+	case errors.Is(err, context.Canceled):
+		return fileSnapshot{}, "", err
+	case ctx.Err() != nil:
+		return fileSnapshot{}, "", ctx.Err()
+	case errors.Is(err, fs.ErrNotExist):
+		return fileSnapshot{}, SkipMissingFile, nil
+	}
+	return fileSnapshot{}, SkipUnreadable, nil
 }
 
 func statHistoryFile(f agents.HistoryFile) (fileSnapshot, string) {

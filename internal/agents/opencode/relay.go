@@ -145,14 +145,22 @@ func (a Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 }
 
 func opencodeLogDir() (string, error) {
+	dir, err := opencodeDataDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "log"), nil
+}
+
+func opencodeDataDir() (string, error) {
 	if dir := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); dir != "" {
-		return filepath.Join(dir, "opencode", "log"), nil
+		return filepath.Join(dir, "opencode"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".local", "share", "opencode", "log"), nil
+	return filepath.Join(home, ".local", "share", "opencode"), nil
 }
 
 var (

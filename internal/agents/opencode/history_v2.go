@@ -1,0 +1,367 @@
+//go:build !windows
+
+package opencode
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"math"
+	"slices"
+	"strings"
+)
+
+type v2Model struct {
+	ID         string `json:"id"`
+	ModelID    string `json:"modelID"`
+	ProviderID string `json:"providerID"`
+}
+
+type v2Message struct {
+	Text       string          `json:"text"`
+	Content    json.RawMessage `json:"content"`
+	Agent      json.RawMessage `json:"agent"`
+	Mode       string          `json:"mode"`
+	Model      json.RawMessage `json:"model"`
+	ModelID    string          `json:"modelID"`
+	ProviderID string          `json:"providerID"`
+	Finish     string          `json:"finish"`
+	Cost       *float64        `json:"cost"`
+	Tokens     *ocTokens       `json:"tokens"`
+	Error      json.RawMessage `json:"error"`
+	Time       *msTime         `json:"time"`
+	Status     string          `json:"status"`
+	Reason     string          `json:"reason"`
+	Summary    json.RawMessage `json:"summary"`
+	InputID    string          `json:"inputID"`
+	Location   *struct {
+		Directory string `json:"directory"`
+	} `json:"location"`
+	Previous *struct {
+		Location *struct {
+			Directory string `json:"directory"`
+		} `json:"location"`
+	} `json:"previous"`
+}
+
+func (m *v2Message) model() (string, string) {
+	var ref v2Model
+	if json.Unmarshal(m.Model, &ref) == nil {
+		return cmp.Or(ref.ID, ref.ModelID, m.ModelID), cmp.Or(ref.ProviderID, m.ProviderID)
+	}
+	return m.ModelID, m.ProviderID
+}
+
+func (m *v2Message) failure() *ocError {
+	if len(m.Error) == 0 || string(m.Error) == "null" {
+		return nil
+	}
+	var e struct {
+		Type    string  `json:"type"`
+		Name    string  `json:"name"`
+		Message *string `json:"message"`
+		Data    *struct {
+			Message *string `json:"message"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(m.Error, &e) != nil {
+		var s string
+		if json.Unmarshal(m.Error, &s) != nil {
+			return nil
+		}
+		return &ocError{kind: "error", message: s}
+	}
+	kind := cmp.Or(e.Type, e.Name)
+	msg := kind
+	switch {
+	case e.Message != nil:
+		msg = *e.Message
+	case e.Data != nil && e.Data.Message != nil:
+		msg = *e.Data.Message
+	}
+	return &ocError{kind: kind, message: msg}
+}
+
+type v2Item struct {
+	Type   string          `json:"type"`
+	Text   string          `json:"text"`
+	ID     string          `json:"id"`
+	CallID string          `json:"callID"`
+	Name   string          `json:"name"`
+	Tool   string          `json:"tool"`
+	State  json.RawMessage `json:"state"`
+	Time   *msTime         `json:"time"`
+
+	created, updated int64
+}
+
+type v2Switch struct {
+	seq       int64
+	dir, prev string
+}
+
+type v2Read struct {
+	s        sessionRow
+	switches []v2Switch
+}
+
+func loadV2(ctx context.Context, tx *sql.Tx, schema dbSchema, id string) (sessionRow, []msgRow, map[string][]v2Item, error) {
+	var s sessionRow
+	q := `SELECT id, COALESCE(parent_id,''), COALESCE(directory,''), COALESCE(title,''), COALESCE(version,''), time_created, time_updated, ` +
+		optionalText(schema, "session_v2", "fork_session_id") + `, ` + optionalText(schema, "session_v2", "fork_boundary") +
+		` FROM session_v2 WHERE id = ?`
+	err := tx.QueryRowContext(ctx, q, id).Scan(&s.id, &s.parentID, &s.directory, &s.title, &s.version, &s.created, &s.updated, &s.forkSessionID, &s.forkBoundary)
+	if errors.Is(err, sql.ErrNoRows) {
+		return s, nil, nil, fs.ErrNotExist
+	}
+	if err != nil {
+		return s, nil, nil, err
+	}
+	seq := "0"
+	if schema.col("session_message", "seq") {
+		seq = "seq"
+	}
+	msgs, err := queryMsgs(ctx, tx, `SELECT id, type, `+seq+`, time_created, time_updated, data FROM session_message WHERE session_id = ? ORDER BY `+seq+`, time_created, id`, id)
+	if err != nil {
+		return s, nil, nil, err
+	}
+	items := map[string][]v2Item{}
+	if !schema.has("session_part") {
+		return s, msgs, items, nil
+	}
+	where := `session_id = ?`
+	if !schema.col("session_part", "session_id") {
+		where = `message_id IN (SELECT id FROM session_message WHERE session_id = ?)`
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT message_id, type, `+optionalText(schema, "session_part", "call_id")+`, time_created, time_updated, data FROM session_part WHERE `+where+` ORDER BY message_id, ordinal`, id)
+	if err != nil {
+		return s, nil, nil, err
+	}
+	for rows.Next() {
+		var (
+			msgID, kind, callID string
+			created, updated    int64
+			data                []byte
+		)
+		if err := rows.Scan(&msgID, &kind, &callID, &created, &updated, &data); err != nil {
+			_ = rows.Close()
+			return s, nil, nil, err
+		}
+		var it v2Item
+		if json.Unmarshal(data, &it) != nil {
+			continue
+		}
+		it.Type, it.ID = cmp.Or(it.Type, kind), cmp.Or(it.ID, callID)
+		it.created, it.updated = created, updated
+		items[msgID] = append(items[msgID], it)
+	}
+	return s, msgs, items, closeRows(rows)
+}
+
+func optionalText(schema dbSchema, table, column string) string {
+	if schema.col(table, column) {
+		return "COALESCE(" + column + ",'')"
+	}
+	return "''"
+}
+
+func (r *v2Read) cwdOf(m msgRow) string {
+	if len(r.switches) == 0 {
+		return r.s.directory
+	}
+	for i := len(r.switches) - 1; i >= 0; i-- {
+		if r.switches[i].seq < m.seq {
+			return r.switches[i].dir
+		}
+	}
+	for _, sw := range r.switches {
+		if sw.seq > m.seq {
+			return sw.prev
+		}
+	}
+	return ""
+}
+
+func forkBoundarySeq(s sessionRow, msgs []msgRow) (int64, bool) {
+	bound, ok := int64(math.MinInt64), false
+	var fb struct {
+		Type      string `json:"type"`
+		MessageID string `json:"messageID"`
+	}
+	_ = json.Unmarshal([]byte(s.forkBoundary), &fb)
+	for _, m := range msgs {
+		switch {
+		case m.id == "msg_fork_notice_"+s.id:
+			bound, ok = max(bound, m.seq), true
+		case fb.MessageID != "" && m.id == fb.MessageID && fb.Type == "through":
+			bound, ok = max(bound, m.seq), true
+		case fb.MessageID != "" && m.id == fb.MessageID && fb.Type == "before":
+			bound, ok = max(bound, m.seq-1), true
+		}
+	}
+	return bound, ok
+}
+
+func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string, migrated func(msgRow) bool) (*ocSession, error) {
+	s, msgs, items, err := loadV2(ctx, tx, schema, id)
+	if err != nil {
+		return nil, err
+	}
+	if migrated != nil {
+		msgs = slices.DeleteFunc(msgs, migrated)
+	}
+	r := &v2Read{s: s}
+	decoded := make([]v2Message, len(msgs))
+	for i, m := range msgs {
+		if json.Unmarshal(m.data, &decoded[i]) != nil {
+			decoded[i] = v2Message{}
+		}
+		if m.kind == "location-switched" {
+			sw := v2Switch{seq: m.seq}
+			if d := decoded[i]; d.Location != nil {
+				sw.dir = d.Location.Directory
+			}
+			if d := decoded[i]; d.Previous != nil && d.Previous.Location != nil {
+				sw.prev = d.Previous.Location.Directory
+			}
+			r.switches = append(r.switches, sw)
+		}
+	}
+	bound, bounded := forkBoundarySeq(s, msgs)
+	out := &ocSession{id: s.id, parentID: s.parentID, version: s.version, title: s.title}
+	copied, turn := 0, ""
+	for i, m := range msgs {
+		d := &decoded[i]
+		if m.kind == "location-switched" {
+			turn = ""
+			continue
+		}
+		created := minPos(m.created, d.Time.get(func(t *msTime) *float64 { return t.Created }))
+		if bounded && m.seq <= bound || created > 0 && created < s.created {
+			copied++
+			continue
+		}
+		cwd := r.cwdOf(m)
+		switch m.kind {
+		case "user":
+			turn = ""
+			if cwd != "" {
+				turn = m.id
+				out.events = append(out.events, ocEvent{kind: evPrompt, cwd: cwd, prompt: r.prompt(m, d)})
+			}
+		case "assistant":
+			if cwd == "" {
+				continue
+			}
+			content := items[m.id]
+			if len(content) == 0 {
+				_ = json.Unmarshal(d.Content, &content)
+			}
+			if c := r.assistant(m, d, content, turn); c != nil {
+				out.events = append(out.events, ocEvent{kind: evCall, cwd: cwd, call: c})
+			}
+			for _, it := range content {
+				if t := r.tool(m, it, turn, cwd); t != nil {
+					out.events = append(out.events, ocEvent{kind: evTool, cwd: cwd, tool: t})
+				}
+			}
+		case "compaction":
+			if c := r.compaction(m, d); c != nil && cwd != "" {
+				out.events = append(out.events, ocEvent{kind: evCall, cwd: cwd, call: c})
+			}
+		}
+	}
+	out.suppressTitle = copied > 0 || s.forkSessionID != "" || len(r.switches) > 0
+	return out, nil
+}
+
+func (r *v2Read) prompt(m msgRow, d *v2Message) *ocPrompt {
+	model, provider := d.model()
+	return &ocPrompt{
+		msgID: m.id, text: cmp.Or(d.Text, joinTexts(d.Content, "\n", false)),
+		agent: jsonString(d.Agent), model: model, provider: provider,
+		ms: cmp.Or(d.Time.get(func(t *msTime) *float64 { return t.Created }), m.created, r.s.created, 1),
+	}
+}
+
+func (r *v2Read) span(m msgRow, d *v2Message) (int64, int64) {
+	start := cmp.Or(d.Time.get(func(t *msTime) *float64 { return t.Created }), m.created, r.s.created, 1)
+	end := cmp.Or(d.Time.get(func(t *msTime) *float64 { return t.Completed }), m.updated, start)
+	return start, max(start, end)
+}
+
+func (r *v2Read) assistant(m msgRow, d *v2Message, content []v2Item, turn string) *ocCall {
+	failure := d.failure()
+	completed := d.Time.get(func(t *msTime) *float64 { return t.Completed })
+	if completed <= 0 && failure == nil && d.Finish == "" {
+		return nil
+	}
+	var texts []string
+	for _, it := range content {
+		if it.Type == "text" && it.Text != "" {
+			texts = append(texts, it.Text)
+		}
+	}
+	if failure == nil && len(content) == 0 && !usageAny(d.Tokens, d.Cost) {
+		return nil
+	}
+	model, provider := d.model()
+	start, end := r.span(m, d)
+	c := &ocCall{
+		id: m.id, msgID: m.id, turn: turn, model: model, provider: provider,
+		agent: cmp.Or(d.Mode, jsonString(d.Agent)), finish: d.Finish,
+		startMs: start, endMs: end, tokens: d.Tokens, cost: d.Cost, err: failure,
+	}
+	c.text = strings.Join(texts, "\n\n")
+	return c
+}
+
+func (r *v2Read) compaction(m msgRow, d *v2Message) *ocCall {
+	failure := d.failure()
+	if d.Status != "completed" && d.Status != "failed" && failure == nil {
+		return nil
+	}
+	model, provider := d.model()
+	start, end := r.span(m, d)
+	c := &ocCall{
+		id: "compaction:" + cmp.Or(d.InputID, m.id), kind: "compaction", model: model, provider: provider,
+		agent: jsonString(d.Agent), compactionReason: d.Reason,
+		startMs: start, endMs: end, tokens: d.Tokens, cost: d.Cost, err: failure,
+	}
+	if failure == nil && d.Status == "failed" {
+		c.err = &ocError{kind: "error", message: "compaction failed"}
+	}
+	if c.err == nil {
+		var summary string
+		_ = json.Unmarshal(d.Summary, &summary)
+		c.text = cmp.Or(summary, d.Text)
+	}
+	return c
+}
+
+func (r *v2Read) tool(m msgRow, it v2Item, turn, cwd string) *ocTool {
+	if it.Type != "tool" {
+		return nil
+	}
+	var st toolState
+	if json.Unmarshal(it.State, &st) != nil || st.Status != "completed" && st.Status != "error" {
+		return nil
+	}
+	callID, name := cmp.Or(it.CallID, it.ID), cmp.Or(it.Name, it.Tool)
+	if callID == "" {
+		return nil
+	}
+	end := st.Time.get(func(t *msTime) *float64 { return t.End })
+	if end > 0 && end < r.s.created {
+		return nil
+	}
+	t := buildTool(st, m.id, callID, name, turn, cwd)
+	t.startMs = cmp.Or(st.Time.get(func(t *msTime) *float64 { return t.Start }), it.Time.get(func(t *msTime) *float64 { return t.Ran }),
+		st.Time.get(func(t *msTime) *float64 { return t.Created }), it.Time.get(func(t *msTime) *float64 { return t.Created }), it.created, m.created, r.s.created, 1)
+	t.endMs = max(t.startMs, cmp.Or(end, st.Time.get(func(t *msTime) *float64 { return t.Completed }),
+		it.Time.get(func(t *msTime) *float64 { return t.Completed }), it.updated, m.updated, t.startMs))
+	return t
+}

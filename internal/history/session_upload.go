@@ -50,13 +50,17 @@ func uploadOneSession(
 		report(sessionEvent(ProgressSessionSkipped, b, sp, reason))
 	}
 
-	preSnap, statSkip := statSessionFiles(sp.file, sp.companions)
+	preSnap, statSkip, statErr := statSession(ctx, sp.source, sp.file, sp.companions)
+	if statErr != nil {
+		sum.Interrupted = true
+		return true, statErr
+	}
 	if statSkip != "" {
 		skipped(statSkip)
 		return false, nil
 	}
 	now := nowFn()
-	if changedWithin(now, preSnap.modTime, activeWindow) {
+	if snapshotActive(now, preSnap, activeWindow) {
 		skipped(SkipActive)
 		return false, nil
 	}
@@ -86,13 +90,16 @@ func uploadOneSession(
 
 	lastCheckProject := freshProject
 	lastOrgEpochs := orgEpochSnapshot(freshState.Projects, freshProject.OrganizationID, freshProject.AuthURL)
-	beforeAttempt := func(context.Context) error {
+	beforeAttempt := func(attemptCtx context.Context) error {
 		curNow := nowFn()
-		snap, statSkip := statSessionFiles(sp.file, sp.companions)
+		snap, statSkip, statErr := statSession(attemptCtx, sp.source, sp.file, sp.companions)
+		if statErr != nil {
+			return statErr
+		}
 		if statSkip != "" {
 			return &preAttemptStopError{skipReason: statSkip, reason: "session transcript changed or removed during upload", active: true}
 		}
-		if snap != preSnap || changedWithin(curNow, snap.modTime, activeWindow) {
+		if snap != preSnap || snapshotActive(curNow, snap, activeWindow) {
 			return &preAttemptStopError{skipReason: SkipActive, reason: "session transcript modified during upload", active: true}
 		}
 		checkState, checkProject, checkSkip, checkReason, ok, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, curNow)
@@ -248,12 +255,16 @@ func uploadOneSession(
 		return false, nil
 	}
 
-	postSnap, statSkip := statSessionFiles(sp.file, sp.companions)
+	postSnap, statSkip, statErr := statSession(ctx, sp.source, sp.file, sp.companions)
+	if statErr != nil {
+		sum.Interrupted = true
+		return true, statErr
+	}
 	if statSkip != "" {
 		skipped(statSkip)
 		return false, nil
 	}
-	if postSnap != preSnap || changedWithin(nowFn(), postSnap.modTime, activeWindow) {
+	if postSnap != preSnap || snapshotActive(nowFn(), postSnap, activeWindow) {
 		skipped(SkipActive)
 		return false, nil
 	}

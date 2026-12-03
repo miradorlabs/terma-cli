@@ -1,0 +1,355 @@
+//go:build !windows
+
+package opencode
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"strings"
+)
+
+type v1Message struct {
+	Role       string          `json:"role"`
+	ParentID   string          `json:"parentID"`
+	ModelID    string          `json:"modelID"`
+	ProviderID string          `json:"providerID"`
+	Mode       string          `json:"mode"`
+	Agent      json.RawMessage `json:"agent"`
+	Summary    json.RawMessage `json:"summary"`
+	Finish     string          `json:"finish"`
+	Cost       *float64        `json:"cost"`
+	Tokens     *ocTokens       `json:"tokens"`
+	Time       *msTime         `json:"time"`
+	Path       *struct {
+		Cwd string `json:"cwd"`
+	} `json:"path"`
+	Model *struct {
+		ModelID    string `json:"modelID"`
+		ProviderID string `json:"providerID"`
+		ID         string `json:"id"`
+	} `json:"model"`
+	Error *struct {
+		Name string `json:"name"`
+		Type string `json:"type"`
+		Data *struct {
+			Message *string `json:"message"`
+		} `json:"data"`
+		Message *string `json:"message"`
+	} `json:"error"`
+}
+
+func (m *v1Message) cwd() string {
+	if m.Path == nil {
+		return ""
+	}
+	return m.Path.Cwd
+}
+
+func (m *v1Message) summary() bool { return string(m.Summary) == "true" }
+
+func (m *v1Message) failure() *ocError {
+	if m.Error == nil {
+		return nil
+	}
+	kind := cmp.Or(m.Error.Name, m.Error.Type)
+	msg := kind
+	switch {
+	case m.Error.Data != nil && m.Error.Data.Message != nil:
+		msg = *m.Error.Data.Message
+	case m.Error.Message != nil:
+		msg = *m.Error.Message
+	}
+	return &ocError{kind: kind, message: msg}
+}
+
+type v1Part struct {
+	Type      string          `json:"type"`
+	Text      string          `json:"text"`
+	Synthetic bool            `json:"synthetic"`
+	Auto      bool            `json:"auto"`
+	CallID    string          `json:"callID"`
+	Tool      string          `json:"tool"`
+	State     json.RawMessage `json:"state"`
+}
+
+type sessionRow struct {
+	id, parentID, directory, title, version, forkSessionID, forkBoundary string
+	created, updated                                                     int64
+}
+
+type msgRow struct {
+	id, kind         string
+	seq              int64
+	created, updated int64
+	data             []byte
+}
+
+type partRow struct {
+	id, msgID        string
+	created, updated int64
+	data             []byte
+}
+
+func loadV1(ctx context.Context, tx *sql.Tx, id string) (sessionRow, []msgRow, map[string][]partRow, error) {
+	var s sessionRow
+	err := tx.QueryRowContext(ctx, `SELECT id, COALESCE(parent_id,''), COALESCE(directory,''), COALESCE(title,''), COALESCE(version,''), time_created, time_updated FROM session WHERE id = ?`, id).
+		Scan(&s.id, &s.parentID, &s.directory, &s.title, &s.version, &s.created, &s.updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return s, nil, nil, fs.ErrNotExist
+	}
+	if err != nil {
+		return s, nil, nil, err
+	}
+	msgs, err := queryMsgs(ctx, tx, `SELECT id, '', 0, time_created, time_updated, data FROM message WHERE session_id = ? ORDER BY time_created, id`, id)
+	if err != nil {
+		return s, nil, nil, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id, message_id, time_created, time_updated, data FROM part WHERE session_id = ? ORDER BY message_id, id`, id)
+	if err != nil {
+		return s, nil, nil, err
+	}
+	parts := map[string][]partRow{}
+	for rows.Next() {
+		var p partRow
+		if err := rows.Scan(&p.id, &p.msgID, &p.created, &p.updated, &p.data); err != nil {
+			_ = rows.Close()
+			return s, nil, nil, err
+		}
+		parts[p.msgID] = append(parts[p.msgID], p)
+	}
+	return s, msgs, parts, closeRows(rows)
+}
+
+func queryMsgs(ctx context.Context, tx *sql.Tx, q, id string) ([]msgRow, error) {
+	rows, err := tx.QueryContext(ctx, q, id)
+	if err != nil {
+		return nil, err
+	}
+	var out []msgRow
+	for rows.Next() {
+		var m msgRow
+		if err := rows.Scan(&m.id, &m.kind, &m.seq, &m.created, &m.updated, &m.data); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, closeRows(rows)
+}
+
+type v1Decoded struct {
+	row    msgRow
+	msg    v1Message
+	copied bool
+}
+
+func decodeV1(s sessionRow, msgs []msgRow) []v1Decoded {
+	out := make([]v1Decoded, 0, len(msgs))
+	for _, r := range msgs {
+		var m v1Message
+		if json.Unmarshal(r.data, &m) != nil {
+			continue
+		}
+		created := minPos(r.created, m.Time.get(func(t *msTime) *float64 { return t.Created }))
+		out = append(out, v1Decoded{row: r, msg: m, copied: created > 0 && created < s.created})
+	}
+	return out
+}
+
+func surviving(decoded []v1Decoded, survivors map[string]bool) []v1Decoded {
+	last := -1
+	for i, d := range decoded {
+		if survivors[d.row.id] {
+			last = i
+		}
+	}
+	var kept []v1Decoded
+	for i, d := range decoded {
+		if i <= last || d.msg.summary() && survivors[d.msg.ParentID] {
+			kept = append(kept, d)
+		}
+	}
+	return kept
+}
+
+func legacyMsgsOf(decoded []v1Decoded) []legacyMsg {
+	var out []legacyMsg
+	for _, d := range decoded {
+		if d.copied {
+			continue
+		}
+		out = append(out, legacyMsg{id: d.row.id, role: d.msg.Role, parentID: d.msg.ParentID, cwd: d.msg.cwd()})
+	}
+	return out
+}
+
+func readV1SessionTx(ctx context.Context, tx *sql.Tx, id string, survivors map[string]bool) (*ocSession, error) {
+	s, msgs, parts, err := loadV1(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	decoded := decodeV1(s, msgs)
+	legacy := resolveLegacyCwds(s.directory, legacyMsgsOf(decoded))
+	if survivors != nil {
+		decoded = surviving(decoded, survivors)
+	}
+	out := &ocSession{id: s.id, parentID: s.parentID, version: s.version, title: s.title}
+	copied := 0
+	prompts := map[string]bool{}
+	compactionReason := map[string]string{}
+	for i := range decoded {
+		d := &decoded[i]
+		if d.copied {
+			copied++
+			continue
+		}
+		if d.msg.Role == "user" {
+			prompts[d.row.id] = true
+			for _, p := range parts[d.row.id] {
+				var vp v1Part
+				if json.Unmarshal(p.data, &vp) == nil && vp.Type == "compaction" {
+					compactionReason[d.row.id] = map[bool]string{true: "auto", false: "manual"}[vp.Auto]
+				}
+			}
+		}
+	}
+	lastPrompt := ""
+	for i := range decoded {
+		d := &decoded[i]
+		if d.copied {
+			continue
+		}
+		cwd := legacy.cwdOf[d.row.id]
+		switch d.msg.Role {
+		case "user":
+			pr, ok := v1Prompt(s, d, parts[d.row.id])
+			if !ok || cwd == "" {
+				continue
+			}
+			lastPrompt = d.row.id
+			out.events = append(out.events, ocEvent{kind: evPrompt, cwd: cwd, prompt: pr})
+		case "assistant":
+			if cwd == "" {
+				continue
+			}
+			turn := d.msg.ParentID
+			if !prompts[turn] {
+				turn = cmp.Or(lastPrompt, turn)
+			}
+			reason := compactionReason[d.msg.ParentID]
+			if c := v1Call(s, d, parts[d.row.id], turn, reason); c != nil {
+				out.events = append(out.events, ocEvent{kind: evCall, cwd: cwd, call: c})
+			}
+			for _, p := range parts[d.row.id] {
+				if t := v1Tool(s, d, p, turn, cwd); t != nil {
+					out.events = append(out.events, ocEvent{kind: evTool, cwd: cwd, tool: t})
+				}
+			}
+		}
+	}
+	out.suppressTitle = copied > 0 || legacy.multi
+	return out, nil
+}
+
+func v1Prompt(s sessionRow, d *v1Decoded, parts []partRow) (*ocPrompt, bool) {
+	if len(parts) == 0 {
+		return nil, false
+	}
+	var texts []string
+	for _, p := range parts {
+		var vp v1Part
+		if json.Unmarshal(p.data, &vp) != nil {
+			continue
+		}
+		if vp.Type == "compaction" {
+			return nil, false
+		}
+		if vp.Type == "text" && !vp.Synthetic {
+			texts = append(texts, vp.Text)
+		}
+	}
+	pr := &ocPrompt{msgID: d.row.id, text: strings.Join(texts, "\n"), agent: jsonString(d.msg.Agent)}
+	if d.msg.Model != nil {
+		pr.model, pr.provider = cmp.Or(d.msg.Model.ModelID, d.msg.Model.ID), d.msg.Model.ProviderID
+	}
+	pr.ms = cmp.Or(d.msg.Time.get(func(t *msTime) *float64 { return t.Created }), d.row.created, s.created, 1)
+	return pr, true
+}
+
+func v1Call(s sessionRow, d *v1Decoded, parts []partRow, turn, reason string) *ocCall {
+	m := &d.msg
+	completed := m.Time.get(func(t *msTime) *float64 { return t.Completed })
+	failure := m.failure()
+	if completed <= 0 && failure == nil {
+		return nil
+	}
+	stepped := false
+	var texts []string
+	for _, p := range parts {
+		var vp v1Part
+		if json.Unmarshal(p.data, &vp) != nil {
+			continue
+		}
+		switch vp.Type {
+		case "step-start", "step-finish":
+			stepped = true
+		case "text":
+			if vp.Text != "" {
+				texts = append(texts, vp.Text)
+			}
+		}
+	}
+	if failure == nil && !stepped && !usageAny(m.Tokens, m.Cost) {
+		return nil
+	}
+	start := cmp.Or(m.Time.get(func(t *msTime) *float64 { return t.Created }), d.row.created, s.created, 1)
+	c := &ocCall{
+		id: d.row.id, msgID: d.row.id, turn: turn,
+		model: m.ModelID, provider: m.ProviderID, agent: cmp.Or(m.Mode, jsonString(m.Agent)),
+		finish: m.Finish, text: strings.Join(texts, "\n\n"),
+		startMs: start, endMs: max(start, cmp.Or(completed, d.row.updated, start)),
+		tokens: m.Tokens, cost: m.Cost, err: failure,
+	}
+	if m.summary() {
+		c.kind, c.turn, c.compactionReason = "compaction", "", reason
+	}
+	return c
+}
+
+type toolState struct {
+	Status   string          `json:"status"`
+	Input    json.RawMessage `json:"input"`
+	Output   json.RawMessage `json:"output"`
+	Content  json.RawMessage `json:"content"`
+	Error    json.RawMessage `json:"error"`
+	Title    string          `json:"title"`
+	Metadata json.RawMessage `json:"metadata"`
+	Time     *msTime         `json:"time"`
+}
+
+func v1Tool(s sessionRow, d *v1Decoded, p partRow, turn, cwd string) *ocTool {
+	var vp v1Part
+	if json.Unmarshal(p.data, &vp) != nil || vp.Type != "tool" {
+		return nil
+	}
+	var st toolState
+	if json.Unmarshal(vp.State, &st) != nil {
+		return nil
+	}
+	callID := cmp.Or(vp.CallID, p.id)
+	if callID == "" || st.Status != "completed" && st.Status != "error" {
+		return nil
+	}
+	end := st.Time.get(func(t *msTime) *float64 { return t.End })
+	if end > 0 && end < s.created {
+		return nil
+	}
+	t := buildTool(st, d.row.id, callID, vp.Tool, turn, cwd)
+	t.startMs = cmp.Or(st.Time.get(func(t *msTime) *float64 { return t.Start }), st.Time.get(func(t *msTime) *float64 { return t.Created }), p.created, d.row.created, s.created, 1)
+	t.endMs = max(t.startMs, cmp.Or(end, st.Time.get(func(t *msTime) *float64 { return t.Completed }), p.updated, d.row.updated, t.startMs))
+	return t
+}

@@ -64,6 +64,7 @@ func runIsolated(m *testing.M) int {
 		"PI_CODING_AGENT_DIR":         "",
 		"PI_CODING_AGENT_SESSION_DIR": "",
 		"PI_CONFIG_DIR":               "",
+		"OPENCODE_DB":                 "",
 		"XDG_DATA_HOME":               home + "/.local/share",
 		"TERMA_POLICY_STUB":           `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"default_project_id":"project"}`,
 	} {
