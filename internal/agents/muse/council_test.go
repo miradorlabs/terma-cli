@@ -28,10 +28,8 @@ func TestAnotherAccountNeverGetsArgumentsSavedForTheFirst(t *testing.T) {
 	g.hook(eventStop)
 	for _, e := range g.spooled() {
 		id, _ := e.Attrs[semconv.GenAIToolCallIDKey].(string)
-		if e.Name == semconv.TermaToolCallEvent && e.SessionID == fixtureRoot && strings.HasPrefix(id, "call_01a23d8404bc") {
-			if _, args := e.Attrs[semconv.GenAIToolCallArgumentsKey]; args {
-				t.Fatalf("account %s got arguments a hook saved under %s: %v", e.Account, routedAccount, e.Attrs[semconv.GenAIToolCallIDKey])
-			}
+		if e.SessionID == fixtureRoot && strings.HasPrefix(id, "call_01a23d8404bc") {
+			t.Fatalf("account %s got %s for call %s, saved under %s", e.Account, e.Name, id, routedAccount)
 		}
 	}
 }

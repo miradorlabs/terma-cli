@@ -8,14 +8,27 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/gitx"
 )
 
-func AdmitTarget(cwd, target string, isDir bool, routes func(gitDir, origin string) bool) bool {
+func absTarget(cwd, target string) (string, bool) {
 	switch {
 	case target == "" || strings.HasPrefix(target, "~"):
-		return false
+		return "", false
 	case !filepath.IsAbs(target) && cwd == "":
-		return false
+		return "", false
 	case !filepath.IsAbs(target):
-		target = cwd + string(filepath.Separator) + target
+		return cwd + string(filepath.Separator) + target, true
+	}
+	return target, true
+}
+
+func AdmitExistingTarget(cwd, target string, isDir bool, routes func(gitDir, origin string) bool) bool {
+	abs, ok := absTarget(cwd, target)
+	return ok && present(abs, isDir) && AdmitTarget(cwd, target, isDir, routes)
+}
+
+func AdmitTarget(cwd, target string, isDir bool, routes func(gitDir, origin string) bool) bool {
+	target, ok := absTarget(cwd, target)
+	if !ok {
+		return false
 	}
 	dir, ok := gitx.ResolveFolderFS(target)
 	if !ok {
@@ -32,9 +45,10 @@ func AdmitTarget(cwd, target string, isDir bool, routes func(gitDir, origin stri
 }
 
 func present(target string, isDir bool) bool {
-	if !isDir {
-		target = filepath.Dir(target)
+	if isDir {
+		_, err := os.Stat(target)
+		return err == nil
 	}
-	info, err := os.Stat(target)
+	info, err := os.Stat(filepath.Dir(target))
 	return err == nil && info.IsDir()
 }

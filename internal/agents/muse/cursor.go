@@ -119,7 +119,7 @@ func prescan(path string, wholeFile bool, deadline time.Time) prescanned {
 			out.complete = true
 			return out
 		}
-		if !bytes.Contains(line, []byte(typeMetadata)) && !bytes.Contains(line, []byte(typeBranch)) && !(wholeFile && bytes.Contains(line, []byte(typeResumed))) {
+		if !bytes.Contains(line, []byte(typeMetadata)) && !bytes.Contains(line, []byte(typeBranch)) && (!wholeFile || !bytes.Contains(line, []byte(typeResumed))) {
 			continue
 		}
 		var e envelope
@@ -150,17 +150,22 @@ type liveSink struct {
 }
 
 func (s liveSink) emit(ev spool.Event) bool {
-	*s.sent++
-	return s.env.EmitSpooled(s.r, ev)
+	return s.count(s.env.EmitSpooled(s.r, ev))
+}
+
+func (s liveSink) count(ok bool) bool {
+	if ok {
+		*s.sent++
+	}
+	return ok
 }
 
 func (s liveSink) touch(sid string, at time.Time, tool string, paths []string, extra map[string]any, telemetryOnly bool) bool {
-	*s.sent++
 	sess := session.Session{ID: sid, Tool: museTool}
 	if telemetryOnly {
-		return s.env.TouchTelemetryAt(s.r, sess, at, tool, paths, extra)
+		return s.count(s.env.TouchTelemetryAt(s.r, sess, at, tool, paths, extra))
 	}
-	return s.env.TouchAt(s.r, sess, at, tool, paths, extra)
+	return s.count(s.env.TouchAt(s.r, sess, at, tool, paths, extra))
 }
 
 type liveRun struct {
@@ -182,9 +187,7 @@ func owner(env hookrun.Env, r *hookrun.Repo) string {
 func (c *cursor) bindOwner(o string) {
 	if c.Owner != "" && c.Owner != o {
 		for _, s := range c.Streams {
-			for _, call := range s.Calls {
-				call.Args, call.Admit = "", false
-			}
+			s.Calls = map[string]*call{}
 		}
 	}
 	c.Owner = o

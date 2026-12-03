@@ -207,3 +207,21 @@ func TestCleanEnvHooksNameTermasDirectories(t *testing.T) {
 		t.Fatalf("machine-wide hooks left:\n%s", data)
 	}
 }
+
+func TestSetupRewritesHooksPinnedToAnotherEnvironment(t *testing.T) {
+	m, _ := sandbox(t)
+	hooks := filepath.Join(t.TempDir(), "settings.json")
+	clean := agentstest.CleanHooked{UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "clean"}, Path: hooks}}
+	m.Agents = agents.New(clean).Support(clean)
+	m.Getenv = func(k string) string { return map[string]string{"TERMA_ENV": "dev"}[k] }
+	if _, err := m.ApplyUserHooks([]string{"clean"}, true); err != nil {
+		t.Fatal(err)
+	}
+	m.Getenv = func(string) string { return "" }
+	if _, err := m.ApplyUserHooks([]string{"clean"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(hooks); strings.Contains(string(data), "TERMA_ENV") {
+		t.Fatalf("setup kept another environment's hooks:\n%s", data)
+	}
+}

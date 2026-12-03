@@ -141,9 +141,7 @@ func (m Machine) applyAgentHooks(a agents.UserHooks, path, terma string, want bo
 			return false, nil
 		}
 	}
-	installed, _ := hookmgr.ReadFile(path)
-	env := hookmgr.PreservedHookEnv(hookmgr.TermaHookEnv(installed), m.hookEnv())
-	plan, err := a.PlanUserHooks(dir, agents.HookCommand(a, terma, env), want)
+	plan, err := a.PlanUserHooks(dir, agents.HookCommand(a, terma, m.hookEnv()), want)
 	if err != nil {
 		return false, err
 	}

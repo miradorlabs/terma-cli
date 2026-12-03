@@ -3,6 +3,8 @@ package hookrun
 import (
 	"context"
 	"github.com/miradorlabs/terma-cli/internal/spool"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -265,5 +267,34 @@ func TestAdmitTargetFailsClosedForAFileWhoseFolderIsGone(t *testing.T) {
 	}
 	if AdmitTarget("", "rel.txt", false, never) || AdmitTarget(outside, "~/x", false, never) {
 		t.Fatal("an unresolvable path was admitted")
+	}
+}
+
+func TestHistoryAdmitsOnlyTargetsWhoseFolderIsThere(t *testing.T) {
+	t.Parallel()
+	mono := hookruntest.InitRepo(t)
+	nested := filepath.Join(mono, "secret")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", nested, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	monoOnly := func(gitDir, _ string) bool { return gitDir == filepath.Join(mono, ".git") }
+	target := filepath.Join(nested, "a.go")
+	if AdmitExistingTarget(mono, target, false, monoOnly) {
+		t.Fatal("a file in the excluded nested checkout was admitted")
+	}
+	if err := os.Rename(nested, filepath.Join(t.TempDir(), "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if !AdmitTarget(mono, target, false, monoOnly) {
+		t.Fatal("live admission should still take a new folder in the collected repository")
+	}
+	if AdmitExistingTarget(mono, target, false, monoOnly) {
+		t.Fatal("history admitted a file of the moved excluded checkout as the parent's")
+	}
+	if !AdmitExistingTarget(mono, "README.md", false, monoOnly) || !AdmitExistingTarget(mono, ".", true, monoOnly) {
+		t.Fatal("history refused a target that is there")
 	}
 }

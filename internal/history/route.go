@@ -58,7 +58,7 @@ func newCwdResolver(st routing.State, authURL string, serverKey bool, serverKeyP
 
 func (r *cwdResolver) admitPath(enrollment string) func(cwd, target string, isDir bool) bool {
 	return func(cwd, target string, isDir bool) bool {
-		return hookrun.AdmitTarget(cwd, target, isDir, func(gitDir, origin string) bool {
+		return hookrun.AdmitExistingTarget(cwd, target, isDir, func(gitDir, origin string) bool {
 			loc := routing.Location{Kind: routing.OutsideGit}
 			if gitDir != "" && routing.Owner(origin) != "" {
 				loc = routing.Location{Kind: routing.Repository, Repository: origin}
