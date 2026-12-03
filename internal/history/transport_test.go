@@ -530,20 +530,22 @@ func TestTransportThrottleHasItsOwnBudget(t *testing.T) {
 	})
 
 	t.Run("retry_after_past_budget_fails_retryable_without_waiting", func(t *testing.T) {
-		var calls atomic.Int32
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			calls.Add(1)
-			w.Header().Set("Retry-After", "3600")
-			w.WriteHeader(http.StatusTooManyRequests)
-		}))
-		defer srv.Close()
-		tr, sleeps := fakeClockTransport(srv, &fakeSignIn{account: "a", tokens: []string{"t"}})
-		err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")})
-		if _, ok := errors.AsType[*TransientError](err); !ok {
-			t.Fatalf("err = %T %v, want *TransientError", err, err)
-		}
-		if calls.Load() != 1 || len(*sleeps) != 0 {
-			t.Fatalf("calls = %d sleeps = %v, want 1 call and no wait", calls.Load(), *sleeps)
+		for _, retryAfter := range []string{"3600", "9300000000"} {
+			var calls atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				w.Header().Set("Retry-After", retryAfter)
+				w.WriteHeader(http.StatusTooManyRequests)
+			}))
+			tr, sleeps := fakeClockTransport(srv, &fakeSignIn{account: "a", tokens: []string{"t"}})
+			err := tr.NewRoutePacer().Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x")})
+			srv.Close()
+			if _, ok := errors.AsType[*TransientError](err); !ok {
+				t.Fatalf("Retry-After %s: err = %T %v, want *TransientError", retryAfter, err, err)
+			}
+			if calls.Load() != 1 || len(*sleeps) != 0 {
+				t.Fatalf("Retry-After %s: calls = %d sleeps = %v, want 1 call and no wait", retryAfter, calls.Load(), *sleeps)
+			}
 		}
 	})
 

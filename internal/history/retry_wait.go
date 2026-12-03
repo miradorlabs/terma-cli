@@ -231,7 +231,10 @@ func parseRetryAfter(v string, now time.Time, capWait time.Duration) time.Durati
 		if secs <= 0 {
 			return 0
 		}
-		return min(time.Duration(secs)*time.Second, capWait)
+		if int64(secs) >= int64(capWait/time.Second) {
+			return capWait
+		}
+		return time.Duration(secs) * time.Second
 	}
 	if at, err := http.ParseTime(v); err == nil {
 		d := at.Sub(now)
