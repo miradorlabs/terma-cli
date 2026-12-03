@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T23:31:09.566387095Z",
+  "generated_at": "2026-12-03T14:19:54.210103401Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -1438,8 +1438,8 @@
         "copilot"
       ],
       "last_change": {
-        "at": "2026-12-01T01:14:23.390782345Z",
-        "changes": 7
+        "at": "2026-12-03T14:19:54.210103401Z",
+        "changes": 1
       },
       "probed": true
     },

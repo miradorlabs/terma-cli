@@ -3,6 +3,33 @@
   "id": "claude-sonnet-4-5-20250929",
   "steps": [
     {
+      "at": "2026-12-03T14:19:54.210103401Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+92 −79 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -46,7 +46,7 @@\n \n To help identify usage of deprecated models, you can access an audit of your API usage. Follow these steps:\n \n-1. Go to the [Usage](https://platform.claude.com/usage) page in Claude Console.\n+1. Go to the [Usage](https://platform.claude.com/spending/api-usage) page in Claude Console.\n 2. Click **Export**.\n 3. Review the downloaded CSV to see usage broken down by API key and model.\n \n",
+          "stats": {
+            "added_chars": 92,
+            "removed_chars": 79
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-01T01:14:23.390782345Z",
       "event": "changed",
       "changes": [
