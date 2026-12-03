@@ -191,3 +191,96 @@ func TestReadOnlyHintsTellDeclarativeFilesFromTokenFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestPrintConfigShapeForNixTerma(t *testing.T) {
+	relaySandbox(t)
+	writeRelayToken(t, testApp.stateDir, "CANARY-RELAY-TOKEN")
+	t.Setenv("TERMA_API_KEY", "ter_srv_CANARY_PRINT_SECRET")
+	testApp.dirErr = errors.New("resolve home directory: $HOME is not defined")
+	t.Cleanup(func() { testApp.dirErr = nil })
+	const pathToken, bareToken = "/__TERMA_PATH_PLACEHOLDER__", "__TERMA_BARE_PLACEHOLDER__"
+	path := printed(t, "--terma="+pathToken, "--relay-addr=127.0.0.1:43180")
+	bare := printed(t, "--terma="+bareToken, "--relay-addr=127.0.0.1:43180")
+	type file struct {
+		agent, target, format string
+		merge                 bool
+	}
+	want := []file{
+		{"claude", "~/.claude/settings.json", "json", true},
+		{"codex", "~/.codex/hooks.json", "json", true},
+		{"copilot", "~/.copilot/hooks/terma.json", "json", false},
+		{"copilot", "~/.zshrc", "sh", true},
+		{"copilot", "~/.bashrc", "sh", true},
+		{"copilot", "~/.config/fish/conf.d/terma.fish", "fish", true},
+		{"omp", "~/.omp/agent/extensions/terma-omp.ts", "ts", false},
+		{"pi", "~/.pi/agent/extensions/terma.ts", "ts", false},
+		{"antigravity", "~/.gemini/config/hooks.json", "json", true},
+		{"antigravity", "~/.gemini/antigravity-cli/settings.json", "json", true},
+		{"grok", "~/.grok/hooks/terma.json", "json", false},
+	}
+	for _, render := range [][]agents.DeclarativeConfig{path, bare} {
+		var got []file
+		for _, c := range render {
+			for _, f := range c.Files {
+				got = append(got, file{c.Agent, f.Target, f.Format, f.Merge})
+			}
+		}
+		if len(got) != len(want) {
+			t.Fatalf("files %+v, want %+v", got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("file %d: %+v, want %+v", i, got[i], want[i])
+			}
+		}
+	}
+	content := func(render []agents.DeclarativeConfig, target string) string {
+		for _, c := range render {
+			for _, f := range c.Files {
+				if f.Target == target {
+					return f.Content
+				}
+			}
+		}
+		t.Fatalf("no %s", target)
+		return ""
+	}
+	for _, target := range []string{"~/.claude/settings.json", "~/.codex/hooks.json", "~/.gemini/config/hooks.json"} {
+		for _, c := range []struct {
+			render []agents.DeclarativeConfig
+			token  string
+		}{{path, pathToken}, {bare, bareToken}} {
+			body := content(c.render, target)
+			var parsed map[string]any
+			if err := json.Unmarshal([]byte(body), &parsed); err != nil {
+				t.Fatalf("%s is not JSON: %v", target, err)
+			}
+			quoted := "'" + c.token + "'"
+			if !strings.Contains(body, quoted) || strings.Contains(strings.ReplaceAll(body, quoted, ""), c.token) {
+				t.Errorf("%s names %s other than single-quoted:\n%s", target, c.token, body)
+			}
+			if !strings.Contains(body, "127.0.0.1:43180") && target == "~/.claude/settings.json" {
+				t.Errorf("%s lost the relay endpoint", target)
+			}
+		}
+	}
+	var claude map[string]any
+	if err := json.Unmarshal([]byte(content(path, "~/.claude/settings.json")), &claude); err != nil {
+		t.Fatal(err)
+	}
+	if claude["statusLine"] == nil || claude["otelHeadersHelper"] == nil || claude["env"] == nil || claude["hooks"] == nil {
+		t.Errorf("claude settings keys changed: %v", claude)
+	}
+	for _, target := range []string{"~/.zshrc", "~/.bashrc", "~/.config/fish/conf.d/terma.fish"} {
+		a, b := content(path, target), content(bare, target)
+		if a != b || strings.Contains(a, "PLACEHOLDER") || strings.Contains(a, "43180") || !strings.Contains(a, "terma launch copilot") {
+			t.Errorf("%s differs between renders or names a path or endpoint:\n%s\n%s", target, a, b)
+		}
+	}
+	all, _ := json.Marshal([]any{path, bare})
+	for _, secret := range []string{"CANARY-RELAY-TOKEN", "ter_srv_", "Bearer"} {
+		if strings.Contains(string(all), secret) {
+			t.Errorf("print-config printed %q", secret)
+		}
+	}
+}
