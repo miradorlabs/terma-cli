@@ -17,15 +17,15 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
 
-func upgradedServerKeyMachine(t *testing.T) (f *fakeAuth, ingest *recordingIngest, team, key string) {
+func upgradedServerKeyMachine(t *testing.T) (f *fakeAuth, ingest *recordingIngest, project, key string) {
 	t.Helper()
 	f = newFakeAuth(t)
 	authSandbox(t, f)
 	sandboxMachine(t)
 	t.Setenv("TERMA_POLICY_STUB", "")
-	team = projectsIn(orgA().ID)[0].ID
+	project = projectsIn(orgA().ID)[0].ID
 	key = "ter" + "_srv_0123456789abcdef01234567"
-	f.serverKeys = map[string]string{key: team}
+	f.serverKeys = map[string]string{key: project}
 	f.policyBody = `{"policy":{"version":"1.1","terma":{"per_repository":{"repositories":["github.com/acme/app"]},"git_hooks":false,"capture":{"exclude_prompts":false,"exclude_tool_content":false}}},"revision":1,"updated_at":"2026-11-01T00:00:00Z"}`
 	ingest = newRecordingIngest(t)
 	t.Setenv("TERMA_OTLP_URL", ingest.URL)
@@ -41,11 +41,11 @@ func upgradedServerKeyMachine(t *testing.T) (f *fakeAuth, ingest *recordingInges
 	if hp := testApp.hookProfile(); hp.Routing.Usable() || hp.Account != sendas.AccountUnreadable {
 		t.Fatalf("an upgraded server-key machine's hooks before the migration: usable %v, account %q; want failing closed", hp.Routing.Usable(), hp.Account)
 	}
-	return f, ingest, team, key
+	return f, ingest, project, key
 }
 
 func TestRefreshMigratesAnUpgradedServerKeyProfileToRoutingState(t *testing.T) {
-	f, ingest, team, key := upgradedServerKeyMachine(t)
+	f, ingest, project, key := upgradedServerKeyMachine(t)
 	statePath, err := routing.StatePath(testApp.stateDir, config.DefaultProfile)
 	if err != nil {
 		t.Fatal(err)
@@ -59,25 +59,25 @@ func TestRefreshMigratesAnUpgradedServerKeyProfileToRoutingState(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("routing.Load after the refresh: found=%v err=%v", found, err)
 	}
-	if st.Account != sendas.NoPersonLane || len(st.Teams) != 1 {
-		t.Fatalf("migrated state: account %q, teams %+v; want one team under %q", st.Account, st.Teams, sendas.NoPersonLane)
+	if st.Account != sendas.NoPersonLane || len(st.Projects) != 1 {
+		t.Fatalf("migrated state: account %q, projects %+v; want one project under %q", st.Account, st.Projects, sendas.NoPersonLane)
 	}
-	if tm := st.Teams[0]; tm.TeamID != team || tm.OrganizationID != orgA().ID || tm.AuthURL != f.srv.URL || tm.Personal ||
-		tm.Policy.TeamID != team || len(tm.Policy.Repositories) != 1 || tm.StateAt(time.Now()) != routing.Active {
-		t.Fatalf("migrated team = %+v, want the profile's team with its stored policy, active", tm)
+	if tm := st.Projects[0]; tm.ProjectID != project || tm.OrganizationID != orgA().ID || tm.AuthURL != f.srv.URL || tm.Personal ||
+		tm.Policy.ProjectID != project || len(tm.Policy.Repositories) != 1 || tm.StateAt(time.Now()) != routing.Active {
+		t.Fatalf("migrated project = %+v, want the profile's project with its stored policy, active", tm)
 	}
 
 	if hp := testApp.hookProfile(); !hp.Routing.Usable() || !hp.ServerKey || hp.Account != "" {
 		t.Fatalf("hooks after the migration: usable %v, server key %v, account %q", hp.Routing.Usable(), hp.ServerKey, hp.Account)
 	}
 	s := spoolForTest(t)
-	appendEvent(t, s, team, time.Now())
+	appendEvent(t, s, project, time.Now())
 	res, err := testApp.flushSpool(t.Context(), true, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if sent := ingest.take(); res.Sent != 1 || len(sent) != 1 || sent[0].auth != "Bearer "+key || sent[0].project != "" {
-		t.Fatalf("delivery after the migration: sent %d, requests %+v; want one with the stored server key and no team header", res.Sent, sent)
+		t.Fatalf("delivery after the migration: sent %d, requests %+v; want one with the stored server key and no project header", res.Sent, sent)
 	}
 
 	if out, err := runTerma(t, "update", "--refresh"); err != nil || strings.Contains(out, statePath) {
@@ -92,7 +92,7 @@ func TestRefreshMigratesAnUpgradedServerKeyProfileToRoutingState(t *testing.T) {
 }
 
 func TestRelayStartMigratesAnUpgradedServerKeyProfile(t *testing.T) {
-	_, _, team, _ := upgradedServerKeyMachine(t)
+	_, _, project, _ := upgradedServerKeyMachine(t)
 	done := make(chan error, 1)
 	go func() {
 		_, err := within(5*time.Second).combined(t, "relay", "run", "--idle", "0", "--quiet", "--addr", freeAddr(t))
@@ -100,7 +100,7 @@ func TestRelayStartMigratesAnUpgradedServerKeyProfile(t *testing.T) {
 	}()
 	awaitRelayRecord(t, claim.Dir(testApp.stateDir), 5*time.Second, done)
 	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || st.Account != sendas.NoPersonLane || len(st.Teams) != 1 || st.Teams[0].TeamID != team {
+	if err != nil || !found || st.Account != sendas.NoPersonLane || len(st.Projects) != 1 || st.Projects[0].ProjectID != project {
 		t.Fatalf("routing state once the relay runs: found=%v err=%v state=%+v", found, err, st)
 	}
 	<-done
@@ -109,16 +109,16 @@ func TestRelayStartMigratesAnUpgradedServerKeyProfile(t *testing.T) {
 func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		spoil   func(t *testing.T, team string)
+		spoil   func(t *testing.T, project string)
 		state   string
 		failing bool
 	}{
-		{name: "no stored key", spoil: func(t *testing.T, team string) {
+		{name: "no stored key", spoil: func(t *testing.T, project string) {
 			if err := keystore.RetainOnly(testApp.dir, nil); err != nil {
 				t.Fatal(err)
 			}
-			if key, err := keystore.Get(testApp.dir, team); err != nil || key != "" {
-				t.Fatalf("the team's key is still on file: %q, %v", key, err)
+			if key, err := keystore.Get(testApp.dir, project); err != nil || key != "" {
+				t.Fatalf("the project's key is still on file: %q, %v", key, err)
 			}
 		}},
 		{name: "a person's profile", spoil: func(t *testing.T, _ string) {
@@ -131,13 +131,13 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 				t.Fatal(err)
 			}
 		}},
-		{name: "no team", spoil: func(t *testing.T, _ string) {
-			if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Team = "" }); err != nil {
+		{name: "no project", spoil: func(t *testing.T, _ string) {
+			if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.Project = "" }); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{name: "no stored policy", spoil: func(t *testing.T, team string) {
-			path, err := config.PolicyPath(testApp.stateDir, team)
+		{name: "no stored policy", spoil: func(t *testing.T, project string) {
+			path, err := config.PolicyPath(testApp.stateDir, project)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -145,12 +145,12 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 				t.Fatal(err)
 			}
 		}},
-		{name: "a policy fetched for another organization", spoil: func(t *testing.T, team string) {
-			path, err := config.PolicyPath(testApp.stateDir, team)
+		{name: "a policy fetched for another organization", spoil: func(t *testing.T, project string) {
+			path, err := config.PolicyPath(testApp.stateDir, project)
 			if err != nil {
 				t.Fatal(err)
 			}
-			pol, ok, err := config.ReadPolicy(testApp.stateDir, team)
+			pol, ok, err := config.ReadPolicy(testApp.stateDir, project)
 			if err != nil || !ok {
 				t.Fatalf("stored policy: ok=%v err=%v", ok, err)
 			}
@@ -159,8 +159,8 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 				t.Fatal(err)
 			}
 		}},
-		{name: "an unreadable policy", spoil: func(t *testing.T, team string) {
-			path, err := config.PolicyPath(testApp.stateDir, team)
+		{name: "an unreadable policy", spoil: func(t *testing.T, project string) {
+			path, err := config.PolicyPath(testApp.stateDir, project)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -182,8 +182,8 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, _, team, _ := upgradedServerKeyMachine(t)
-			tc.spoil(t, team)
+			_, _, project, _ := upgradedServerKeyMachine(t)
+			tc.spoil(t, project)
 			wrote, err := testApp.migrateServerKeyRouting(t.Context())
 			if (err != nil) != tc.failing || len(wrote) != 0 {
 				t.Fatalf("migration wrote %v (%v), want nothing, failing %v", wrote, err, tc.failing)
@@ -202,14 +202,14 @@ func TestServerKeyMigrationLeavesWhatItCannotVouchForFailingClosed(t *testing.T)
 	}
 
 	t.Run("a routing state of a person's sign-in", func(t *testing.T) {
-		f, _, team, _ := upgradedServerKeyMachine(t)
-		pol, _, err := config.ReadPolicy(testApp.stateDir, team)
+		f, _, project, _ := upgradedServerKeyMachine(t)
+		pol, _, err := config.ReadPolicy(testApp.stateDir, project)
 		if err != nil {
 			t.Fatal(err)
 		}
 		const person = "1111111111111111"
 		before, err := routing.Create(testApp.stateDir, config.DefaultProfile, person, func(s *routing.State) error {
-			_, err := s.Select(routing.Team{OrganizationID: orgA().ID, AuthURL: f.srv.URL, TeamID: team, Policy: pol})
+			_, err := s.Select(routing.Project{OrganizationID: orgA().ID, AuthURL: f.srv.URL, ProjectID: project, Policy: pol})
 			return err
 		})
 		if err != nil {
@@ -266,12 +266,12 @@ func TestServerKeyMigrationWaitsForAPreRoutingRelayToStop(t *testing.T) {
 }
 
 func TestServerKeyMigrationHoldsAGlobalPolicyToItsRepositories(t *testing.T) {
-	_, _, team, _ := upgradedServerKeyMachine(t)
-	path, err := config.PolicyPath(testApp.stateDir, team)
+	_, _, project, _ := upgradedServerKeyMachine(t)
+	path, err := config.PolicyPath(testApp.stateDir, project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pol, _, err := config.ReadPolicy(testApp.stateDir, team)
+	pol, _, err := config.ReadPolicy(testApp.stateDir, project)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestServerKeyMigrationHoldsAGlobalPolicyToItsRepositories(t *testing.T) {
 		t.Fatalf("migration wrote %v (%v), want the routing state", wrote, err)
 	}
 	st, found, err := routing.Load(testApp.stateDir, config.DefaultProfile)
-	if err != nil || !found || len(st.Teams) != 1 || st.Teams[0].Policy.Global() || len(st.Teams[0].Policy.Repositories) != 0 {
-		t.Fatalf("migrated state: found=%v err=%v state=%+v; want one team that lists nothing", found, err, st)
+	if err != nil || !found || len(st.Projects) != 1 || st.Projects[0].Policy.Global() || len(st.Projects[0].Policy.Repositories) != 0 {
+		t.Fatalf("migrated state: found=%v err=%v state=%+v; want one project that lists nothing", found, err, st)
 	}
 }

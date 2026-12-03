@@ -38,7 +38,7 @@ func sandboxedHook(t *testing.T, p *pushRepo) Env {
 	}
 	sp.Bind(sendas.AccountUnreadable)
 	readOnly(t, dir, state)
-	return Env{StateDir: state, Now: time.Now(), Cwd: p.root, Spool: sp, Team: p.team, Policy: hookruntest.Admitting(p.root),
+	return Env{StateDir: state, Now: time.Now(), Cwd: p.root, Spool: sp, Project: p.project, Policy: hookruntest.Admitting(p.root),
 		Account: sendas.AccountUnreadable, AwaitPush: func(string) {}}
 }
 
@@ -78,7 +78,7 @@ func signedIn(t *testing.T, p *pushRepo, account string) (Env, string) {
 		t.Fatal(err)
 	}
 	sp.Bind(account)
-	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: sp, Team: p.team, Policy: hookruntest.Admitting(p.root), Account: account}
+	env := Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Spool: sp, Project: p.project, Policy: hookruntest.Admitting(p.root), Account: account}
 	env.AwaitPush = func(path string) { AwaitPush(context.Background(), env, path) }
 	return env, dir
 }
@@ -262,9 +262,6 @@ func TestAnUntaggedParkedEventIsDropped(t *testing.T) {
 	if err := parking.Park(parkedEvents, append(untagged, tagged...)); err != nil {
 		t.Fatal(err)
 	}
-	if err := parking.Park(olderParkedEvents, untagged); err != nil {
-		t.Fatal(err)
-	}
 	outside, dir := signedIn(t, p, personA)
 	if _, err := outside.Repo(context.Background()); err != nil {
 		t.Fatal(err)
@@ -275,9 +272,6 @@ func TestAnUntaggedParkedEventIsDropped(t *testing.T) {
 	}
 	if l := lossesIn(t, dir); len(l) != 0 {
 		t.Errorf("losses = %v; want none counted", l)
-	}
-	if _, err := os.Stat(filepath.Join(p.root, ".git", project.GitStoreDir, "events.jsonl")); err != nil {
-		t.Errorf("an older terma's parked events were read: %v", err)
 	}
 }
 

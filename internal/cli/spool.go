@@ -42,6 +42,9 @@ func (app *App) newSpoolAwaitPushCommand() *cobra.Command {
 		Hidden: true,
 		Args:   cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if !app.stateReady() {
+				return nil
+			}
 			hookrun.AwaitPush(cmd.Context(), app.pushEnv(), args[0])
 			return nil
 		},
@@ -199,7 +202,7 @@ func (app *App) delivery() delivery.Router {
 }
 
 func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Duration) (delivery.Result, error) {
-	if !claim.Enabled(app.stateDir) {
+	if !claim.Enabled(app.stateDir) || !app.stateReady() {
 		return delivery.Result{}, errTornDown
 	}
 	s := app.openSpool()
@@ -218,7 +221,7 @@ func (app *App) flushSpool(ctx context.Context, force bool, minInterval time.Dur
 	return r.Flush(ctx, s, cfg, force, minInterval), nil
 }
 
-func (app *App) enrolledUser(profile string, team routing.Team, endpoint, account string) string {
+func (app *App) enrolledUser(profile string, project routing.Project, endpoint, account string) string {
 	if account == "" || account == sendas.NoPersonLane {
 		return ""
 	}
@@ -229,7 +232,7 @@ func (app *App) enrolledUser(profile string, team routing.Team, endpoint, accoun
 		return ""
 	}
 	cred, err := auth.LoadIdentity(cfg.Dir, cfg.ProfileName)
-	if err != nil || cred.CheckEnvironment(cfg.AuthURL) != nil || cred.CheckEnvironment(team.AuthURL) != nil {
+	if err != nil || cred.CheckEnvironment(cfg.AuthURL) != nil || cred.CheckEnvironment(project.AuthURL) != nil {
 		return ""
 	}
 	if auth.AccountKey(cred.AuthURL, cred.UserID) != account {

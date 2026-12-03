@@ -78,7 +78,7 @@ func admits(t *testing.T, c grammarCase) {
 	t.Helper()
 	for _, wildcards := range []bool{true, false} {
 		p := config.Policy{Mode: config.ModeRepo, Repositories: []string{c.Entry}, Wildcards: wildcards,
-			TeamID: "team", FetchedAt: time.Now()}
+			ProjectID: "project", FetchedAt: time.Now()}
 		admitted := func(origin string) bool { return p.Admits(config.Repository{Origin: origin}) }
 		e, _ := ParseEntry(c.Entry, wildcards)
 		prefix := Normalize(strings.TrimSuffix(strings.TrimSpace(c.Entry), "/*"))

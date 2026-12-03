@@ -20,7 +20,7 @@ attribute_groups:
         requirement_level: required
       - ref: terma.user.id
         requirement_level:
-          conditionally_required: When terma names the signed-in user for the team the event goes to.
+          conditionally_required: When terma names the signed-in user for the project the event goes to.
   - id: terma.delivery.stamp
     visibility: public
     stability: development
@@ -45,7 +45,7 @@ attribute_groups:
       - ref: terma.relay.session.id
       - ref: terma.user.id
         requirement_level:
-          conditionally_required: When terma names the signed-in user for the team the part goes to.
+          conditionally_required: When terma names the signed-in user for the project the part goes to.
       - ref: terma.repository.root
       - ref: terma.working_directory
       - ref: terma.home_directory
@@ -77,7 +77,7 @@ attribute_groups:
         requirement_level: required
       - ref: terma.user.id
         requirement_level:
-          conditionally_required: When terma names the signed-in user for the team the session goes to.
+          conditionally_required: When terma names the signed-in user for the project the session goes to.
       - ref: terma.repository.root
       - ref: terma.working_directory
       - ref: terma.repository.worktree.linked
@@ -92,7 +92,7 @@ attribute_groups:
   - id: terma.relay.withheld
     visibility: public
     stability: development
-    brief: What the relay adds to an agent's record whose user.email the team's policy withholds.
+    brief: What the relay adds to an agent's record whose user.email the project's policy withholds.
     attributes:
       - ref: terma.account.seat.id
   - id: terma.relay.heartbeat.resource
@@ -322,7 +322,7 @@ events:
       - ref: terma.account.organization.id
       - ref: terma.account.plan_type
       - ref: user.email
-        note: Withheld whenever the team's policy withholds prompts or tool content.
+        note: Withheld whenever the project's policy withholds prompts or tool content.
       - ref: terma.account.seat.id
       - ref: terma.rate_limit.five_hour.used_percent
       - ref: terma.rate_limit.five_hour.resets_at
@@ -367,9 +367,9 @@ events:
       - ref: terma.account.plan_type
       - ref: terma.account.seat.id
       - ref: user.email
-        note: Only when the cached login is the session's credential; withheld whenever the team's policy withholds prompts or tool content.
+        note: Only when the cached login is the session's credential; withheld whenever the project's policy withholds prompts or tool content.
       - ref: terma.serving.backend
-        note: Claude Code only, from its settings and environment; sent whatever the team's content policy.
+        note: Claude Code only, from its settings and environment; sent whatever the project's content policy.
       - ref: terma.auth.kind
         note: Claude Code only.
 
@@ -503,7 +503,7 @@ events:
       - ref: terma.main_agent.version
       - ref: terma.provider.session.id
       - ref: user.email
-        note: Withheld whenever the team's policy withholds prompts or tool content.
+        note: Withheld whenever the project's policy withholds prompts or tool content.
       - ref: terma.funding.status
       - ref: terma.quota.status
       - ref: terma.account.status
@@ -546,7 +546,7 @@ events:
       - ref: gen_ai.tool.call.arguments
         note: >
           A JSON object or array as a structured value; other text as a string. Tool
-          content, withheld unless the team's policy collects it.
+          content, withheld unless the project's policy collects it.
         annotations:
           content: tool
       - ref: terma.capture.surface
@@ -635,7 +635,7 @@ events:
     requirement_level: recommended
     brief: One prompt to an agent whose export may lose its prompts, from the agent's prompt hook.
     note: >
-      Sent for every prompt, with its text only while the team's policy collects prompts and
+      Sent for every prompt, with its text only while the project's policy collects prompts and
       the developer chose the agent; a withheld prompt still counts as one. One from a prompt
       hook names no turn: nothing joins the hook's prompt id to the turn the agent's export
       names. An agent whose transcript names the turn (Antigravity) sends the prompt from the
@@ -663,7 +663,7 @@ events:
     note: >
       Sent by an agent that learns a call's result from another source than the call, later
       (Antigravity's transcript). It names no tool: the result's source does not. Tool content
-      through and through: delivery sends it whole while the team's policy collects tool
+      through and through: delivery sends it whole while the project's policy collects tool
       content and the developer chose the agent, and drops it otherwise.
     attributes:
       - ref: session.id
@@ -678,7 +678,7 @@ events:
         requirement_level: required
         note: >
           The result's text, cut at terma's bound with the characters dropped named at its
-          end. Tool content, withheld unless the team's policy collects it.
+          end. Tool content, withheld unless the project's policy collects it.
         annotations:
           content: tool
       - ref: terma.step.index
@@ -773,5 +773,5 @@ events:
         requirement_level:
           conditionally_required: >-
             When terma is signed in as a person in the profile's organization and environment,
-            and the beat goes with the key of the team whose policy that login fetched, filed
+            and the beat goes with the key of the project whose policy that login fetched, filed
             with the profile's own hosts, to the profile's own ingest.

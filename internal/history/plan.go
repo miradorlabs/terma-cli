@@ -25,11 +25,11 @@ func prepareRouteWork(
 	b *routeBucket,
 	sum *Summary,
 ) (*routeWork, []*routeSessionPlan, error) {
-	eid := b.team.EnrollmentID
+	eid := b.project.EnrollmentID
 	st, ok := existingStates[eid]
 	if !ok {
 		var err error
-		st, _, err = LoadState(opts.StateDir, opts.Account, opts.Profile, eid, b.team.TeamID)
+		st, _, err = LoadState(opts.StateDir, opts.Account, opts.Profile, eid, b.project.ProjectID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -53,8 +53,8 @@ func prepareRouteWork(
 			skipped(SkipFailedPreviously)
 			w.prevFailed = append(w.prevFailed, FailedSession{
 				EnrollmentID:    eid,
-				TeamID:          b.team.TeamID,
-				TeamLabel:       b.label,
+				ProjectID:       b.project.ProjectID,
+				ProjectLabel:    b.label,
 				SourceSystem:    frec.SourceSystem,
 				SessionID:       frec.SessionID,
 				Reason:          frec.Reason,
@@ -73,8 +73,8 @@ func prepareRouteWork(
 
 	rp := RoutePlan{
 		EnrollmentID:   eid,
-		TeamID:         b.team.TeamID,
-		TeamLabel:      b.label,
+		ProjectID:      b.project.ProjectID,
+		ProjectLabel:   b.label,
 		Sessions:       len(w.resume) + len(candidateQueue),
 		ResumeSessions: len(w.resume),
 	}
@@ -111,7 +111,7 @@ func planRoute(
 		w.upload = candidateQueue
 		return w, nil
 	}
-	if reason, blocked := orgBlocked[b.team.OrganizationID]; blocked {
+	if reason, blocked := orgBlocked[b.project.OrganizationID]; blocked {
 		stopRouteWithIssue(b, len(w.resume)+len(candidateQueue), SkipOrgAccessLost, reason, BlockPhasePlan, report, sum)
 		w.resume = nil
 		return w, nil
@@ -125,7 +125,7 @@ func planRoute(
 	if len(candidateQueue) == 0 {
 		return w, nil
 	}
-	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteTeam(opts, b.team.EnrollmentID, nowFn())
+	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, nowFn())
 	if fatalErr != nil {
 		return nil, fatalErr
 	}
@@ -156,7 +156,7 @@ func runRouteLegacy(
 	b *routeBucket,
 	activeWindow time.Duration,
 	maxReqBytes int,
-	userIDFor func(routing.Team, string) string,
+	userIDFor func(routing.Project, string) string,
 	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
@@ -170,11 +170,11 @@ func runRouteLegacy(
 	if opts.DryRun || len(w.resume)+len(candidateQueue) == 0 {
 		return nil
 	}
-	if reason, blocked := orgBlocked[b.team.OrganizationID]; blocked {
+	if reason, blocked := orgBlocked[b.project.OrganizationID]; blocked {
 		totalSkip := len(w.resume) + len(candidateQueue)
 		sum.addSkippedSession(SkipOrgAccessLost, totalSkip)
-		sum.TeamIssues = append(sum.TeamIssues, TeamIssue{
-			EnrollmentID: b.team.EnrollmentID, TeamID: b.team.TeamID, TeamLabel: b.label,
+		sum.ProjectIssues = append(sum.ProjectIssues, ProjectIssue{
+			EnrollmentID: b.project.EnrollmentID, ProjectID: b.project.ProjectID, ProjectLabel: b.label,
 			Skipped: totalSkip, Reason: reason,
 		})
 		return nil
@@ -183,7 +183,7 @@ func runRouteLegacy(
 	pacer := opts.Transport.NewRoutePacer()
 	endpoint := ""
 	if opts.EndpointFor != nil {
-		endpoint = opts.EndpointFor(b.team.TeamID)
+		endpoint = opts.EndpointFor(b.project.ProjectID)
 	}
 	serverKey, keyOK := resolveRouteServerKey(opts, b, len(w.resume)+len(candidateQueue), BlockPhaseUpload, report, sum)
 	if !keyOK {
@@ -196,7 +196,7 @@ func runRouteLegacy(
 	if len(candidateQueue) == 0 {
 		return nil
 	}
-	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteTeam(opts, b.team.EnrollmentID, nowFn())
+	freshState, _, checkSkip, checkReason, routeOK, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, nowFn())
 	if fatalErr != nil {
 		return fatalErr
 	}
@@ -221,7 +221,7 @@ func applyOrgBlocksToPlanned(works []*routeWork, orgBlocked map[string]string, r
 		if total == 0 {
 			continue
 		}
-		reason, blocked := orgBlocked[w.b.team.OrganizationID]
+		reason, blocked := orgBlocked[w.b.project.OrganizationID]
 		if !blocked {
 			continue
 		}
@@ -232,14 +232,14 @@ func applyOrgBlocksToPlanned(works []*routeWork, orgBlocked map[string]string, r
 }
 
 func buildUploadPlan(works []*routeWork, holdingsChecked bool) UploadPlan {
-	plan := UploadPlan{HoldingsChecked: holdingsChecked, Teams: []PlanTeam{}, SkippedSessions: map[string]int{}}
+	plan := UploadPlan{HoldingsChecked: holdingsChecked, Projects: []PlanProject{}, SkippedSessions: map[string]int{}}
 	seenSource := map[string]bool{}
 	for _, w := range works {
-		team := PlanTeam{EnrollmentID: w.b.team.EnrollmentID, TeamID: w.b.team.TeamID, TeamLabel: w.b.label, ResumeSessions: len(w.resume), SkippedSessions: map[string]int{}}
+		project := PlanProject{EnrollmentID: w.b.project.EnrollmentID, ProjectID: w.b.project.ProjectID, ProjectLabel: w.b.label, ResumeSessions: len(w.resume), SkippedSessions: map[string]int{}}
 		w.resume, w.upload = deferChildrenOfUploads(w.resume, w.upload)
 		for reason, n := range w.skipped {
 			if n > 0 {
-				team.SkippedSessions[reason] += n
+				project.SkippedSessions[reason] += n
 				plan.SkippedSessions[reason] += n
 			}
 		}
@@ -249,22 +249,22 @@ func buildUploadPlan(works []*routeWork, holdingsChecked bool) UploadPlan {
 			}
 			plan.Sessions++
 			sp.overall = plan.Sessions
-			team.Sessions++
-			team.Records += sp.records
-			team.SourceBytes += sp.sourceBytes
-			team.EstimatedBytes += sp.estimatedBytes
+			project.Sessions++
+			project.Records += sp.records
+			project.SourceBytes += sp.sourceBytes
+			project.EstimatedBytes += sp.estimatedBytes
 			if !seenSource[sp.key] {
 				seenSource[sp.key] = true
 				plan.SourceBytes += sp.sourceBytes
 			}
 		}
-		if team.Sessions == 0 && len(team.SkippedSessions) == 0 {
+		if project.Sessions == 0 && len(project.SkippedSessions) == 0 {
 			continue
 		}
-		plan.ResumeSessions += team.ResumeSessions
-		plan.Records += team.Records
-		plan.EstimatedBytes += team.EstimatedBytes
-		plan.Teams = append(plan.Teams, team)
+		plan.ResumeSessions += project.ResumeSessions
+		plan.Records += project.Records
+		plan.EstimatedBytes += project.EstimatedBytes
+		plan.Projects = append(plan.Projects, project)
 	}
 	return plan
 }
@@ -275,7 +275,7 @@ func uploadRoute(
 	w *routeWork,
 	activeWindow time.Duration,
 	maxReqBytes int,
-	userIDFor func(routing.Team, string) string,
+	userIDFor func(routing.Project, string) string,
 	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,
@@ -286,7 +286,7 @@ func uploadRoute(
 	if total == 0 {
 		return nil
 	}
-	if reason, blocked := orgBlocked[b.team.OrganizationID]; blocked {
+	if reason, blocked := orgBlocked[b.project.OrganizationID]; blocked {
 		stopRouteWithIssue(b, total, SkipOrgAccessLost, reason, BlockPhaseUpload, report, sum)
 		return nil
 	}
@@ -294,7 +294,7 @@ func uploadRoute(
 	pacer := opts.Transport.NewRoutePacer()
 	endpoint := ""
 	if opts.EndpointFor != nil {
-		endpoint = opts.EndpointFor(b.team.TeamID)
+		endpoint = opts.EndpointFor(b.project.ProjectID)
 	}
 	stopped, err := uploadSessionQueue(ctx, opts, &w.st, b, w.resume, pacer, endpoint, w.key, activeWindow, maxReqBytes, len(w.upload), userIDFor, nowFn, report, orgBlocked, sum, w.held)
 	if err != nil || stopped {
@@ -314,7 +314,7 @@ func uploadSessionQueue(
 	endpoint, serverKey string,
 	activeWindow time.Duration,
 	maxReqBytes, extraRemaining int,
-	userIDFor func(routing.Team, string) string,
+	userIDFor func(routing.Project, string) string,
 	nowFn func() time.Time,
 	report func(ProgressEvent),
 	orgBlocked map[string]string,

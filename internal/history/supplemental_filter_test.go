@@ -131,7 +131,7 @@ func (consentingSource) ContentConsented(c hookrun.Consent) bool {
 	return c.Global || slices.Contains(c.Agents, "agentx")
 }
 
-func TestHistorySendsNothingFromAnAgentNotSelectedForANonGlobalTeam(t *testing.T) {
+func TestHistorySendsNothingFromAnAgentNotSelectedForANonGlobalProject(t *testing.T) {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	ts := now.Add(-3 * time.Hour)
@@ -153,7 +153,7 @@ func TestHistorySendsNothingFromAnAgentNotSelectedForANonGlobalTeam(t *testing.T
 	}{
 		{"never selected", false, false, func(int) []string { return nil }, false, SkipNotSelected},
 		{"never selected, dry run", false, true, func(int) []string { return nil }, false, SkipNotSelected},
-		{"never selected, global team", true, false, func(int) []string { return nil }, true, ""},
+		{"never selected, global project", true, false, func(int) []string { return nil }, true, ""},
 		{"selected", false, false, func(int) []string { return []string{"agentx"} }, true, ""},
 		{"deselected mid-upload", false, false, func(call int) []string {
 			if call <= 2 {
@@ -163,9 +163,9 @@ func TestHistorySendsNothingFromAnAgentNotSelectedForANonGlobalTeam(t *testing.T
 		}, false, SkipPolicyChanged},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+			st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 			if tc.global {
-				st.Teams[0].Policy.Mode, st.Teams[0].Personal = config.ModeGlobal, true
+				st.Projects[0].Policy.Mode, st.Projects[0].Personal = config.ModeGlobal, true
 			}
 			var mu sync.Mutex
 			var bodies []string
@@ -277,7 +277,7 @@ func (s *parentProbeSource) ReadHistory(ctx context.Context, file agents.History
 func TestChildSeesItsParentUploadedFirstAndSkipsWithAHeldParent(t *testing.T) {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	old := now.Add(-5 * time.Hour)
 	seg := func(id string) []agents.HistorySegment {
 		s := supplementalSegment(repoA, old, supplementalRecord(semconv.TermaSessionStartEvent, old, nil))
@@ -301,7 +301,7 @@ func TestChildSeesItsParentUploadedFirstAndSkipsWithAHeldParent(t *testing.T) {
 		opts := uploadOpts(t.TempDir(), st, srv, now, src)
 		opts.ConsentFor = selectedAgents("agentx")
 		opts.PlanFirst = planFirst
-		opts.Holdings = stubHoldings{heldByTeam: map[string]HeldSet{"team-a": held}, mu: &mu, calls: &asked}
+		opts.Holdings = stubHoldings{heldByProject: map[string]HeldSet{"project-a": held}, mu: &mu, calls: &asked}
 		src.present = map[string]bool{}
 		sum, err := Upload(context.Background(), opts)
 		if err != nil {
@@ -313,8 +313,8 @@ func TestChildSeesItsParentUploadedFirstAndSkipsWithAHeldParent(t *testing.T) {
 		if _, read := src.present["orphan"]; read || sum.SkippedSessions[SkipAlreadyHeld] != 1 {
 			t.Errorf("plan first %v: a child of a held parent was read for upload (%v) or not counted held (%v)", planFirst, src.present, sum.SkippedSessions)
 		}
-		if !slices.Contains(asked["team-a"], "held-parent") {
-			t.Errorf("plan first %v: holdings asked %v", planFirst, asked["team-a"])
+		if !slices.Contains(asked["project-a"], "held-parent") {
+			t.Errorf("plan first %v: holdings asked %v", planFirst, asked["project-a"])
 		}
 	}
 }
@@ -332,9 +332,9 @@ func TestAResumableSessionOutsideSinceStillCountsAsNotSelected(t *testing.T) {
 		files:    []agents.HistoryFile{{SourceSystem: "agentx", SessionID: "s1", ModTime: ts, OutsideSince: true}},
 		segments: map[string][]agents.HistorySegment{"s1": {supplementalSegment(repoA, ts, supplementalRecord(semconv.TermaSessionStartEvent, ts, nil))}},
 	}}
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	stateDir := t.TempDir()
-	rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
+	rs := NewRouteState("acc1", "default", "enr-project-a", "project-a")
 	rs.MarkInProgress("agentx", "s1", now.Add(-time.Hour), 1, 10, ts)
 	if err := SaveState(stateDir, rs); err != nil {
 		t.Fatal(err)

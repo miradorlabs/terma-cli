@@ -6,12 +6,13 @@ import (
 )
 
 const (
-	ExitBackoff       = 2
-	ExitIncomplete    = 3
-	ExitUploadRunning = 4
-	ExitNotSetUp      = 5
-	ExitSignedOut     = 6
-	ExitRestart       = 75
+	ExitBackoff         = 2
+	ExitIncomplete      = 3
+	ExitUploadRunning   = 4
+	ExitNotSetUp        = 5
+	ExitSignedOut       = 6
+	ExitAccountMismatch = 7
+	ExitRestart         = 75
 )
 
 type exitError struct{ code int }

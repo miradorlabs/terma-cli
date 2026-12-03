@@ -281,7 +281,7 @@ func antigravityHas(records []*logspb.LogRecord, key string) bool {
 	return slices.ContainsFunc(records, func(lr *logspb.LogRecord) bool { _, ok := antigravityStr(lr, key); return ok })
 }
 
-func TestAntigravityHistoryFollowsTheTeamsContentPolicy(t *testing.T) {
+func TestAntigravityHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 	r := newAntigravityRig(t)
 	r.symlinkFixtures()
 	edits := []string{"~/notes.txt", "~other/secret.txt", "file:///etc/passwd", filepath.Join(r.repoB, "secret.go"), "kept.go", "~$report.xlsx", "~/repo-a/in_home.go"}
@@ -299,11 +299,11 @@ func TestAntigravityHistoryFollowsTheTeamsContentPolicy(t *testing.T) {
 	r.summary(antigravitySessA, "", "", antigravityTestWorkspace{r.repoA, "https://github.com/org-a/app.git"})
 	slices.Sort(want)
 	for _, tc := range []struct{ prompts, tools bool }{{true, true}, {true, false}, {false, true}, {false, false}} {
-		st := singleTeamRoutingState(r.now, "acc1", "org-a", "team-a", "github.com/org-a/app", tc.prompts, tc.tools)
+		st := singleProjectRoutingState(r.now, "acc1", "org-a", "project-a", "github.com/org-a/app", tc.prompts, tc.tools)
 		if sum := r.upload(st, true); sum.SentSessions != 1 {
 			t.Fatalf("prompts=%v tools=%v: sent %d sessions: %+v", tc.prompts, tc.tools, sum.SentSessions, sum)
 		}
-		got := antigravityOf(r.logs["team-a"], antigravitySessA)
+		got := antigravityOf(r.logs["project-a"], antigravitySessA)
 		name := map[bool]string{true: "+", false: "-"}
 		label := "prompts" + name[tc.prompts] + " tools" + name[tc.tools]
 		for what, on := range map[string]bool{
@@ -356,18 +356,18 @@ func TestAntigravityHistoryTwoOrgUploadRoutingAndParentIsolation(t *testing.T) {
 		if sum.SkippedSegments[SkipNoCwd]+sum.SkippedSessions[SkipNoCwd] != 1 {
 			t.Errorf("plan first %v: no_cwd skips = %+v %+v, want the conflicting multi-root session", planFirst, sum.SkippedSessions, sum.SkippedSegments)
 		}
-		teamA, teamB := r.logs["team-a"], r.logs["team-b"]
-		for team, ids := range map[string][]string{
-			"team-a": {antigravitySessA, antigravityParentA, antigravityChildA, antigravityChildCross},
-			"team-b": {antigravitySessB, antigravityParentB},
+		projectA, projectB := r.logs["project-a"], r.logs["project-b"]
+		for project, ids := range map[string][]string{
+			"project-a": {antigravitySessA, antigravityParentA, antigravityChildA, antigravityChildCross},
+			"project-b": {antigravitySessB, antigravityParentB},
 		} {
 			for _, id := range []string{antigravitySessA, antigravitySessB, antigravitySessMulti, antigravityParentA, antigravityChildA, antigravityParentB, antigravityChildCross} {
-				if got := len(antigravityOf(r.logs[team], id)) > 0; got != slices.Contains(ids, id) {
-					t.Errorf("plan first %v: %s got %s = %v", planFirst, team, id, got)
+				if got := len(antigravityOf(r.logs[project], id)) > 0; got != slices.Contains(ids, id) {
+					t.Errorf("plan first %v: %s got %s = %v", planFirst, project, id, got)
 				}
 			}
 		}
-		a := antigravityOf(teamA, antigravitySessA)
+		a := antigravityOf(projectA, antigravitySessA)
 		calls := antigravityNamed(a, semconv.TermaToolCallEvent)
 		if len(calls) != 7 || !slices.ContainsFunc(calls, func(lr *logspb.LogRecord) bool {
 			for _, kv := range lr.GetAttributes() {
@@ -383,14 +383,14 @@ func TestAntigravityHistoryTwoOrgUploadRoutingAndParentIsolation(t *testing.T) {
 			len(antigravityNamed(a, semconv.TermaSessionTitleEvent)) != 1 || !antigravityHas(antigravityNamed(a, semconv.TermaUserMessageEvent), semconv.TermaMessageTextKey) {
 			t.Errorf("plan first %v: session A lost content", planFirst)
 		}
-		if touched := antigravityTouched(teamA); !slices.Equal(touched, []string{"kept.go"}) {
-			t.Errorf("plan first %v: team A files touched = %q, want kept.go alone", planFirst, touched)
+		if touched := antigravityTouched(projectA); !slices.Equal(touched, []string{"kept.go"}) {
+			t.Errorf("plan first %v: project A files touched = %q, want kept.go alone", planFirst, touched)
 		}
-		if touched := antigravityTouched(teamB); !slices.Equal(touched, []string{"b.go"}) {
-			t.Errorf("plan first %v: team B files touched = %q, want b.go alone", planFirst, touched)
+		if touched := antigravityTouched(projectB); !slices.Equal(touched, []string{"b.go"}) {
+			t.Errorf("plan first %v: project B files touched = %q, want b.go alone", planFirst, touched)
 		}
 		for child, wantParent := range map[string]string{antigravityChildA: antigravityParentA, antigravityChildCross: ""} {
-			starts := antigravityNamed(antigravityOf(teamA, child), semconv.TermaSessionStartEvent)
+			starts := antigravityNamed(antigravityOf(projectA, child), semconv.TermaSessionStartEvent)
 			if len(starts) != 1 {
 				t.Fatalf("plan first %v: %s starts = %d", planFirst, child, len(starts))
 			}

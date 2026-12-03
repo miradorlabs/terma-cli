@@ -12,7 +12,7 @@ import (
 
 func TestOneNormaliserForEveryForm(t *testing.T) {
 	t.Parallel()
-	s := fixture(t, team("acme", "acme-platform", "github.com/acme/secret"), personal())
+	s := fixture(t, project("acme", "acme-platform", "github.com/acme/secret"), personal())
 	for _, form := range []string{
 		"git@github.com:acme/secret",
 		"git@github.com:Acme/Secret.git",
@@ -51,7 +51,7 @@ func TestNormalizeIsIdempotent(t *testing.T) {
 	if Normalize("github.com/a%2541/b") != "" {
 		t.Error("a percent-encoded path named a repository")
 	}
-	s := fixture(t, team("acme", "acme-platform", "github.com/acme/api.GIT"), personal())
+	s := fixture(t, project("acme", "acme-platform", "github.com/acme/api.GIT"), personal())
 	for _, origin := range []string{"https://github.com/acme/api.GIT", "git@github.com:acme/api.Git"} {
 		expect(t, s, repo(origin), Send, "acme-platform")
 	}
@@ -62,9 +62,9 @@ func TestNormalizeIsIdempotent(t *testing.T) {
 
 func TestRouteEdges(t *testing.T) {
 	t.Parallel()
-	t.Run("a blocked personal team holds what it collects", func(t *testing.T) {
+	t.Run("a blocked personal project holds what it collects", func(t *testing.T) {
 		s := fixture(t)
-		s.Teams[2].SignInNeeded = true
+		s.Projects[2].SignInNeeded = true
 		expect(t, s, repo("github.com/dawson/side"), Hold, "personal")
 		expect(t, s, Location{Kind: OutsideGit}, Hold, "personal")
 		if d := NewRouter(*s).Route(Location{Kind: OutsideGit}, now); d.Reason != ReasonBlocked || d.Blocked != SignInNeeded {
@@ -83,7 +83,7 @@ func TestRouteEdges(t *testing.T) {
 	t.Run("a router keeps its own copy of the state", func(t *testing.T) {
 		s := fixture(t)
 		r := NewRouter(*s)
-		s.Teams[0].Refusals = 2
+		s.Projects[0].Refusals = 2
 		if d := r.Route(repo("github.com/acme/api"), now); d.Outcome != Send {
 			t.Fatalf("changing the state after compiling changed the route: %+v", d)
 		}
@@ -99,13 +99,13 @@ func BenchmarkRoute(b *testing.B) {
 				entries[j] = fmt.Sprintf("github.com/org%d/repo%d", i, j)
 			}
 			entries[0] = fmt.Sprintf("github.com/org%d/*", i)
-			if _, err := s.Select(team(fmt.Sprintf("org%d", i), fmt.Sprintf("team%d", i), entries...)); err != nil {
+			if _, err := s.Select(project(fmt.Sprintf("org%d", i), fmt.Sprintf("project%d", i), entries...)); err != nil {
 				b.Fatal(err)
 			}
 		}
 		r := NewRouter(s)
 		loc := repo(fmt.Sprintf("github.com/org4/repo%d", n-1))
-		b.Run(fmt.Sprintf("%d entries per team", n), func(b *testing.B) {
+		b.Run(fmt.Sprintf("%d entries per project", n), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				if r.Route(loc, now).Outcome != Send {
@@ -135,8 +135,8 @@ func FuzzNormalize(f *testing.F) {
 func TestSelectNeedsAnOrganization(t *testing.T) {
 	t.Parallel()
 	s := &State{Profile: "default", Account: testAccount}
-	if _, err := s.Select(team("", "orphan", "github.com/acme/*")); err == nil {
-		t.Fatal("selected a team with no organization")
+	if _, err := s.Select(project("", "orphan", "github.com/acme/*")); err == nil {
+		t.Fatal("selected a project with no organization")
 	}
 }
 
@@ -151,24 +151,24 @@ func TestNoGrantFromEncodedEntriesOrForeignPolicies(t *testing.T) {
 	s := fixture(t)
 	id := enrollment(t, s, "acme-platform")
 	for _, p := range []config.Policy{
-		{Mode: config.ModeRepo, TeamID: "acme-platform", OrganizationID: "clientco", AuthURL: authURL, Revision: 5, FetchedAt: now},
-		{Mode: config.ModeRepo, TeamID: "acme-platform", OrganizationID: "acme", AuthURL: "https://auth.other", Revision: 5, FetchedAt: now},
+		{Mode: config.ModeRepo, ProjectID: "acme-platform", OrganizationID: "clientco", AuthURL: authURL, Revision: 5, FetchedAt: now},
+		{Mode: config.ModeRepo, ProjectID: "acme-platform", OrganizationID: "acme", AuthURL: "https://auth.other", Revision: 5, FetchedAt: now},
 	} {
-		if _, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Policy: &p}); err == nil {
-			t.Errorf("a policy fetched under %s/%s became the team's grant", p.OrganizationID, p.AuthURL)
+		if _, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Policy: &p}); err == nil {
+			t.Errorf("a policy fetched under %s/%s became the project's grant", p.OrganizationID, p.AuthURL)
 		}
 	}
-	other := team("acme", "acme-mobile", "github.com/acme/api")
+	other := project("acme", "acme-mobile", "github.com/acme/api")
 	other.Policy.OrganizationID = "clientco"
 	if _, err := s.Select(other); err == nil {
-		t.Error("selected a team with another organization's policy")
+		t.Error("selected a project with another organization's policy")
 	}
 
-	_, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Failure: Terminal})
+	_, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Failure: Terminal})
 	must(t, err)
-	_, err = s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Failure: SignIn})
+	_, err = s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Failure: SignIn})
 	must(t, err)
-	if st := s.team(id).StateAt(now); st != SignInNeeded {
+	if st := s.project(id).StateAt(now); st != SignInNeeded {
 		t.Fatalf("a 401 after a suspension shows %s", st)
 	}
 }
@@ -181,29 +181,29 @@ func TestOwnershipIsStrictEverywhere(t *testing.T) {
 		}
 	}
 
-	for name, blank := range map[string]func(*Team){
-		"its policy names no organization":      func(tm *Team) { tm.Policy.OrganizationID = "" },
-		"its policy names no environment":       func(tm *Team) { tm.Policy.AuthURL = "" },
-		"it and its policy name no environment": func(tm *Team) { tm.AuthURL, tm.Policy.AuthURL = "", "" },
-		"it and its policy name no team":        func(tm *Team) { tm.TeamID, tm.Policy.TeamID = "", "" },
+	for name, blank := range map[string]func(*Project){
+		"its policy names no organization":      func(tm *Project) { tm.Policy.OrganizationID = "" },
+		"its policy names no environment":       func(tm *Project) { tm.Policy.AuthURL = "" },
+		"it and its policy name no environment": func(tm *Project) { tm.AuthURL, tm.Policy.AuthURL = "", "" },
+		"it and its policy name no project":     func(tm *Project) { tm.ProjectID, tm.Policy.ProjectID = "", "" },
 	} {
-		unstamped := team("acme", "acme-platform", "github.com/acme/*")
+		unstamped := project("acme", "acme-platform", "github.com/acme/*")
 		blank(&unstamped)
 		if _, err := (&State{Profile: "default", Account: testAccount}).Select(unstamped); err == nil {
-			t.Errorf("selected a team where %s", name)
+			t.Errorf("selected a project where %s", name)
 		}
 	}
 	s := fixture(t)
 	id := enrollment(t, s, "acme-platform")
-	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.team(id).Epoch, Policy: &config.Policy{
-		Mode: config.ModeRepo, TeamID: "acme-platform", Revision: 5, FetchedAt: now,
+	if _, err := s.ApplyRefresh(Refresh{EnrollmentID: id, Epoch: s.project(id).Epoch, Policy: &config.Policy{
+		Mode: config.ModeRepo, ProjectID: "acme-platform", Revision: 5, FetchedAt: now,
 	}}); err == nil {
-		t.Error("a refresh with no organization or environment became the team's grant")
+		t.Error("a refresh with no organization or environment became the project's grant")
 	}
 
 	dir := t.TempDir()
 	_, err := Create(dir, "default", testAccount, func(st *State) error {
-		st.Teams = s.Teams
+		st.Projects = s.Projects
 		return nil
 	})
 	must(t, err)
@@ -212,11 +212,11 @@ func TestOwnershipIsStrictEverywhere(t *testing.T) {
 	must(t, err)
 	var stale State
 	must(t, json.Unmarshal(b, &stale))
-	stale.Teams[1].Policy.OrganizationID = "other"
+	stale.Projects[1].Policy.OrganizationID = "other"
 	b, err = json.Marshal(stale)
 	must(t, err)
 	must(t, os.WriteFile(path, b, 0o600))
 	if _, _, err := Load(dir, "default"); err == nil || !strings.Contains(err.Error(), "fetched for another") {
-		t.Fatalf("loaded a state whose team holds another organization's policy: %v", err)
+		t.Fatalf("loaded a state whose project holds another organization's policy: %v", err)
 	}
 }

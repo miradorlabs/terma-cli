@@ -39,7 +39,7 @@ func (pol Policy) resolvedFor(lane string) bool {
 	return pol.Key != "" || pol.Account == "" || !auth.ValidAccountKey(lane) || pol.Account == lane
 }
 
-var ErrNoKey = errors.New("no key for this team on this machine")
+var ErrNoKey = errors.New("no key for this project on this machine")
 
 type SignIn interface {
 	sendas.SignIn
@@ -66,7 +66,7 @@ type Relay struct {
 	outbox     outbox
 	senders    map[route]*sender
 	lastSeen   time.Time
-	teamState
+	projectState
 	inflight        int
 	refusing        bool
 	wg              sync.WaitGroup
@@ -116,7 +116,7 @@ func New(opts Options) *Relay {
 		cancelSend:      cancel,
 		stopping:        make(chan struct{}),
 		unreadableRetry: unreadableRetry,
-		teamState:       newTeamState(),
+		projectState:    newProjectState(),
 	}
 	r.seedLane()
 	return r
@@ -272,7 +272,7 @@ func (r *Relay) export(w http.ResponseWriter, req *http.Request, s Signal) {
 		return
 	}
 	pid := r.senderPID(req)
-	narrow := (r.teams() || r.opts.CatchAll != nil) && !r.takesUnplaced()
+	narrow := (r.projects() || r.opts.CatchAll != nil) && !r.takesUnplaced()
 	for _, p := range parts {
 		p.pid, p.narrow, p.account, p.lost, p.arrived = pid, narrow, lane.account, lost, arrived
 		p.gen, p.idx = lane.gen, idx

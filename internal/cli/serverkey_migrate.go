@@ -52,7 +52,7 @@ func (app *App) serverKeyProfilesToMigrate() ([]string, error) {
 		if found {
 			continue
 		}
-		if _, ok := app.serverKeyTeam(name); ok {
+		if _, ok := app.serverKeyProject(name); ok {
 			names = append(names, name)
 		}
 	}
@@ -74,26 +74,26 @@ func (app *App) writeServerKeyRouting(names []string) ([]string, error) {
 	return wrote, errors.Join(errs...)
 }
 
-func (app *App) serverKeyTeam(name string) (routing.Team, bool) {
+func (app *App) serverKeyProject(name string) (routing.Project, bool) {
 	cfg, err := app.loadProfileConfig(name)
-	if err != nil || !cfg.ServerKeySignIn || cfg.Team == "" || cfg.OrganizationID == "" || cfg.AuthURL == "" || cfg.AuthURL != cfg.ServerKeyAuthURL {
-		return routing.Team{}, false
+	if err != nil || !cfg.ServerKeySignIn || cfg.Project == "" || cfg.OrganizationID == "" || cfg.AuthURL == "" || cfg.AuthURL != cfg.ServerKeyAuthURL {
+		return routing.Project{}, false
 	}
-	pol, ok, err := config.ReadPolicy(app.stateDir, cfg.Team)
+	pol, ok, err := config.ReadPolicy(app.stateDir, cfg.Project)
 	if err != nil || !ok || pol.OrganizationID != cfg.OrganizationID || pol.AuthURL != cfg.AuthURL {
-		return routing.Team{}, false
+		return routing.Project{}, false
 	}
-	if key, err := keystore.Get(app.dir, cfg.Team); err != nil || !serverkey.Is(key) {
-		return routing.Team{}, false
+	if key, err := keystore.Get(app.dir, cfg.Project); err != nil || !serverkey.Is(key) {
+		return routing.Project{}, false
 	}
 	if pol.Global() {
 		pol.Mode, pol.Repositories = config.ModeRepo, nil
 	}
-	return routing.Team{OrganizationID: cfg.OrganizationID, AuthURL: cfg.AuthURL, TeamID: cfg.Team, Policy: pol}, true
+	return routing.Project{OrganizationID: cfg.OrganizationID, AuthURL: cfg.AuthURL, ProjectID: cfg.Project, Policy: pol}, true
 }
 
 func (app *App) migrateServerKeyProfile(name string) (string, bool, error) {
-	target, ok := app.serverKeyTeam(name)
+	target, ok := app.serverKeyProject(name)
 	if !ok {
 		return "", false, nil
 	}
@@ -101,7 +101,7 @@ func (app *App) migrateServerKeyProfile(name string) (string, bool, error) {
 		return "", false, nil
 	}
 	st, err := routing.Create(app.stateDir, name, sendas.NoPersonLane, func(s *routing.State) error {
-		if now, ok := app.serverKeyTeam(name); !ok || now.TeamID != target.TeamID || now.OrganizationID != target.OrganizationID || now.AuthURL != target.AuthURL {
+		if now, ok := app.serverKeyProject(name); !ok || now.ProjectID != target.ProjectID || now.OrganizationID != target.OrganizationID || now.AuthURL != target.AuthURL {
 			return errServerKeyProfileMoved
 		}
 		_, err := s.Select(target)

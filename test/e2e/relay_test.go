@@ -12,7 +12,6 @@ import (
 	"runtime"
 	"sort"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -406,7 +405,7 @@ func TestRelayNegativeControls(t *testing.T) {
 				}
 				sb.WorkDir = dir
 				run(t, sb)
-				expectNothing(t, sb, "no_team")
+				expectNothing(t, sb, "no_project")
 				if c := sb.RelayStats(); sum(c, "dropped.unclaimed_expired") != 0 {
 					t.Errorf("a marked session's records were held to expiry: %v", c)
 				}
@@ -525,7 +524,7 @@ func reached(r *Receiver) map[string]map[string]bool {
 						a := flatten(lr.Attributes)
 						s := a["session.id"] + a["conversation.id"]
 						note(s, "key "+req.Authorization)
-						note(s, "team "+req.Project)
+						note(s, "header "+req.Project)
 						note(s, "project "+res["mirador.project.id"])
 					}
 				}
@@ -537,7 +536,7 @@ func reached(r *Receiver) map[string]map[string]bool {
 					for _, sp := range ss.Spans {
 						a := flatten(sp.Attributes)
 						note(a["session.id"], "key "+req.Authorization)
-						note(a["session.id"], "team "+req.Project)
+						note(a["session.id"], "header "+req.Project)
 						note(a["session.id"], "project "+res["mirador.project.id"])
 					}
 				}
@@ -547,93 +546,21 @@ func reached(r *Receiver) map[string]map[string]bool {
 	return out
 }
 
-func (sb *Sandbox) checkSentAsPerson(t *testing.T, team string) {
+func (sb *Sandbox) checkSentAsPerson(t *testing.T, project string) {
 	t.Helper()
 	reqs := sb.Receiver.Requests()
 	if len(reqs) == 0 {
 		t.Error("nothing reached the ingest")
 	}
 	for _, r := range reqs {
-		if r.Authorization != personBearer() || r.Project != team {
-			t.Errorf("%s reached the ingest with %q naming team %q, want the person's sign-in naming %s", r.Path, r.Authorization, r.Project, team)
+		if r.Authorization != personBearer() || r.Project != project {
+			t.Errorf("%s reached the ingest with %q naming project %q, want the person's sign-in naming %s", r.Path, r.Authorization, r.Project, project)
 		}
 	}
 }
 
-func asPerson(team string) map[string]bool {
-	return map[string]bool{"key " + personBearer(): true, "team " + team: true, "project " + team: true}
-}
-
-func TestRelayConcurrentProjects(t *testing.T) {
-	forEachClaude(t, func(t *testing.T, b Binary, _ bool) {
-		ProvesAll(t, b, "relay.concurrent_projects")
-		track(t)
-		t.Setenv("ANTHROPIC_API_KEY", "synthetic-telemetry-key")
-		sb := New(t, Isolated, WithClaude(b), WithRepositories("github.com/acme/repo", "github.com/acme/other"))
-		const otherProject = "proj_other"
-		other := filepath.Join(sb.Dir, "other")
-		personal := filepath.Join(sb.Dir, "personal")
-		for _, d := range []string{other, personal} {
-			if err := os.MkdirAll(d, 0o700); err != nil {
-				t.Fatal(err)
-			}
-		}
-		for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"config", "user.email", "live@terma.test"}, {"config", "user.name", "Terma Live"}, {"remote", "add", "origin", "git@github.com:acme/other.git"}, {"commit", "-q", "--allow-empty", "-m", "init"}} {
-			sb.gitIn(other, args...)
-		}
-		sb.SignIn("other")
-		otherEnv := []string{"TERMA_PROFILE=other"}
-		sb.Setup(otherEnv, "--project", otherProject, "--harness", setupHarnesses)
-		sb.UseRelay(RelayOptions{Start: true, Hold: 5 * time.Second})
-
-		var calls atomic.Int32
-		provider := httptest.NewServer(claudeTelemetryProvider(&calls))
-		defer provider.Close()
-		sb.ClaudeBaseURL = provider.URL
-		sids := map[string]string{}
-		var mu sync.Mutex
-		var wg sync.WaitGroup
-		for name, dir := range map[string]string{"live": sb.Repo, "other": other, "personal": personal} {
-			wg.Go(func() {
-				var env []string
-				if name == "other" {
-					env = otherEnv
-				}
-				_, sid := sb.ClaudeHeadlessEnv(dir, env, RouteAPIKey, telemetryPrompt, "--max-turns", "3", "--tools", "Bash", "--allowedTools", "Bash")
-				mu.Lock()
-				sids[name] = sid
-				mu.Unlock()
-			})
-		}
-		wg.Wait()
-		want := map[string]map[string]bool{
-			sids["live"]:  asPerson(sb.ProjectID),
-			sids["other"]: asPerson(otherProject),
-		}
-		deadline := time.Now().Add(45 * time.Second)
-		var got map[string]map[string]bool
-		for {
-			got = reached(sb.Receiver)
-			if len(got[sids["live"]]) > 0 && len(got[sids["other"]]) > 0 || time.Now().After(deadline) {
-				break
-			}
-			time.Sleep(time.Second)
-		}
-		time.Sleep(7 * time.Second)
-		got = reached(sb.Receiver)
-		for sid, facts := range want {
-			if fmt.Sprint(got[sid]) != fmt.Sprint(facts) {
-				t.Errorf("session %s reached upstream as %v, want %v", sid, got[sid], facts)
-			}
-		}
-		if leaked := got[sids["personal"]]; len(leaked) > 0 {
-			t.Errorf("the personal session reached upstream: %v", leaked)
-		}
-		sb.StopRelay()
-		c := sb.RelayStats()
-		noteRelayStats(t, c)
-		failUnclassified(t, c)
-	})
+func asPerson(project string) map[string]bool {
+	return map[string]bool{"key " + personBearer(): true, "header " + project: true, "project " + project: true}
 }
 
 func TestRelayCodexColdStart(t *testing.T) {

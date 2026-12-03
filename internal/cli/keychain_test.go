@@ -59,14 +59,14 @@ func TestSetupWithoutAKeychainFallsBackToTheFile(t *testing.T) {
 	}
 }
 
-func TestSetupMovesTeamKeysToTheKeychain(t *testing.T) {
+func TestSetupMovesProjectKeysToTheKeychain(t *testing.T) {
 	gateway := newFakeAuth(t)
 	authSandbox(t, gateway)
 	sandboxMachine(t)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	signInTo(t, gateway, orgA())
 	unlock := secret.FailForTest(t, testApp.dir)
-	if err := keystore.Set(testApp.dir, "earlier-team", "ter_srv_0123456789abcdef", keystore.Hosts{}); err != nil {
+	if err := keystore.Set(testApp.dir, "earlier-project", "ter_srv_0123456789abcdef", keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
 	unlock()
@@ -75,9 +75,9 @@ func TestSetupMovesTeamKeysToTheKeychain(t *testing.T) {
 	}
 	data, err := os.ReadFile(filepath.Join(testApp.dir, "keys.json"))
 	if err != nil || strings.Contains(string(data), "ter_srv_") {
-		t.Fatalf("a team key stayed in plain text after setup: %v\n%s", err, data)
+		t.Fatalf("a project key stayed in plain text after setup: %v\n%s", err, data)
 	}
-	if key, err := keystore.Get(testApp.dir, "earlier-team"); err != nil || key != "ter_srv_0123456789abcdef" {
+	if key, err := keystore.Get(testApp.dir, "earlier-project"); err != nil || key != "ter_srv_0123456789abcdef" {
 		t.Fatalf("keystore.Get = %q, %v", key, err)
 	}
 }

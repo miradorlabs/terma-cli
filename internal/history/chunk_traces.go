@@ -169,6 +169,22 @@ func (c *traceChunker) add(batch *tracepb.TracesData) error {
 			if len(ss.GetSpans()) == 0 {
 				continue
 			}
+			scopeWire := proto.Size(&tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{Resource: rs.Resource, ScopeSpans: []*tracepb.ScopeSpans{ss}, SchemaUrl: rs.SchemaUrl}}})
+			if c.curSpans > 0 && (scopeWire > c.target || c.estBytes+scopeWire > c.target) {
+				if err := c.flush(); err != nil {
+					return err
+				}
+			}
+			if scopeWire <= c.maxBytes {
+				c.cur.ResourceSpans = append(c.cur.ResourceSpans, &tracepb.ResourceSpans{
+					Resource:   proto.CloneOf(rs.Resource),
+					ScopeSpans: []*tracepb.ScopeSpans{proto.CloneOf(ss)},
+					SchemaUrl:  rs.SchemaUrl,
+				})
+				c.curSpans += len(ss.GetSpans())
+				c.estBytes += scopeWire
+				continue
+			}
 			scopeOverhead := resOverhead + proto.Size(ss.Scope) + len(ss.SchemaUrl) + 32
 			var activeSS *tracepb.ScopeSpans
 			openScope := func() {

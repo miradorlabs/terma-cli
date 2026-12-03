@@ -18,37 +18,37 @@ import (
 
 const routeOwnOrg = "33333333-3333-4333-8333-333333333333"
 
-func routePlanState(t *testing.T) (routing.State, teamNames) {
+func routePlanState(t *testing.T) (routing.State, projectNames) {
 	t.Helper()
 	const authURL = "https://auth.example.test"
-	team := func(org, id string, personal bool, repos ...string) routing.Team {
+	project := func(org, id string, personal bool, repos ...string) routing.Project {
 		pol := config.Policy{
 			Mode: config.ModeRepo, Repositories: repos, Revision: 1, FetchedAt: time.Now().UTC(),
-			OrganizationID: org, AuthURL: authURL, TeamID: id, Wildcards: true,
+			OrganizationID: org, AuthURL: authURL, ProjectID: id, Wildcards: true,
 		}
 		if personal {
 			pol.Mode = config.ModeGlobal
 		}
-		return routing.Team{OrganizationID: org, AuthURL: authURL, TeamID: id, Personal: personal, Policy: pol}
+		return routing.Project{OrganizationID: org, AuthURL: authURL, ProjectID: id, Personal: personal, Policy: pol}
 	}
 	st := routing.State{Profile: config.DefaultProfile, Account: "0123456789abcdef"}
-	for _, tm := range []routing.Team{
-		team(orgA().ID, teamsAcmeWeb, false, "github.com/acme/*"),
-		team(orgB().ID, betaCore, false, "github.com/clientco/app"),
-		team(routeOwnOrg, teamsPersonalTeam, true),
+	for _, tm := range []routing.Project{
+		project(orgA().ID, projectsAcmeWeb, false, "github.com/acme/*"),
+		project(orgB().ID, betaCore, false, "github.com/clientco/app"),
+		project(routeOwnOrg, projectsPersonalProject, true),
 	} {
 		if _, err := st.Select(tm); err != nil {
 			t.Fatal(err)
 		}
 	}
-	names := teamNames{
-		Teams: map[string]string{teamsAcmeWeb: "Platform", betaCore: "Contractors", teamsPersonalTeam: "Personal"},
-		Orgs:  map[string]string{orgA().ID: "Acme", orgB().ID: "Beta Labs", routeOwnOrg: "Personal"},
+	names := projectNames{
+		Projects: map[string]string{projectsAcmeWeb: "Platform", betaCore: "Contractors", projectsPersonalProject: "Personal"},
+		Orgs:     map[string]string{orgA().ID: "Acme", orgB().ID: "Beta Labs", routeOwnOrg: "Personal"},
 	}
 	return st, names
 }
 
-func explainText(st routing.State, names teamNames, repo string) (string, routeExplainView) {
+func explainText(st routing.State, names projectNames, repo string) (string, routeExplainView) {
 	loc := routing.Location{Kind: routing.OutsideGit}
 	if repo != "" {
 		loc = routing.Location{Kind: routing.Repository, Repository: repo}
@@ -73,7 +73,7 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 
 	out, v := explainText(st, names, "git@github.com:Acme/api.git")
 	wantRouteLines(t, out, "Goes to:   Acme › Platform", "Entry:     github.com/acme/*")
-	if v.Outcome != routing.Send || v.Team == nil || v.Team.TeamID != teamsAcmeWeb {
+	if v.Outcome != routing.Send || v.Project == nil || v.Project.ProjectID != projectsAcmeWeb {
 		t.Fatalf("wildcard view = %+v", v)
 	}
 	out, _ = explainText(st, names, "https://github.com/clientco/app")
@@ -83,49 +83,27 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 	out, _ = explainText(st, names, "")
 	wantRouteLines(t, out, "Location:  outside any repository", "Goes to:   Personal\n")
 
-	overlapSt, _ := routePlanState(t)
-	overlapSt.Teams[1].Policy.Repositories = []string{"github.com/acme/api"}
-	overlapSt.Teams[0].Policy.UpdatedAt = time.Now().Add(-48 * time.Hour)
-	overlapSt.Teams[1].Policy.UpdatedAt = time.Now().Add(-time.Hour)
-	out, v = explainText(overlapSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "Goes to:   Beta Labs › Contractors", "Acme › Platform lists github.com/acme/*, but a more recently updated policy collects it")
-	if v.Outcome != routing.Send || v.Team == nil || v.Team.TeamID != betaCore {
-		t.Fatalf("overlap view = %+v", v)
-	}
-	overlapSt.Teams[0].Policy.UpdatedAt, overlapSt.Teams[1].Policy.UpdatedAt = time.Time{}, time.Time{}
-	out, _ = explainText(overlapSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "Goes to:   Acme › Platform", "Beta Labs › Contractors lists github.com/acme/api, but its policy is no newer, so the project ticked first collects it")
-
 	signInSt, _ := routePlanState(t)
-	signInSt.Teams[0].SignInNeeded = true
+	signInSt.Projects[0].SignInNeeded = true
 	out, v = explainText(signInSt, names, "github.com/acme/api")
 	wantRouteLines(t, out, "needs you to sign in again", "Fix:       terma setup")
 	if v.Outcome != routing.Hold || v.Blocked != routing.SignInNeeded || v.Fix != "terma setup" {
 		t.Fatalf("sign_in_needed view = %+v", v)
 	}
 
-	orgLostSt, _ := routePlanState(t)
-	orgLostSt.Teams[0].Refusals = 2
-	orgLostSt.Teams[0].LastError = routing.OrgAccessLost
-	out, v = explainText(orgLostSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "Goes to:   Personal", "Acme › Platform lists github.com/acme/*, but it is refused ("+orgInaccessibleNote+"), so it is passed over")
-	if v.Outcome != routing.Send || v.Team == nil || !v.Team.Personal {
-		t.Fatalf("org_access_lost view = %+v", v)
-	}
-
 	suspSt, _ := routePlanState(t)
-	suspSt.Teams[0].Refusals = 1
-	suspSt.Teams[0].LastError = routing.Terminal
+	suspSt.Projects[0].Refusals = 1
+	suspSt.Projects[0].LastError = routing.Terminal
 	out, v = explainText(suspSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "is suspended (its organization says the project is gone)")
+	wantRouteLines(t, out, "is suspended (its organization says the project is gone)", "Fix:       terma setup (or wait for its policy to come back)")
 	if v.Blocked != routing.Suspended {
 		t.Fatalf("suspended view = %+v", v)
 	}
 
 	expSt, _ := routePlanState(t)
-	expSt.Teams[0].Policy.FetchedAt = time.Now().Add(-config.MaxPolicyAge - time.Hour)
+	expSt.Projects[0].Policy.FetchedAt = time.Now().Add(-config.MaxPolicyAge - time.Hour)
 	out, v = explainText(expSt, names, "github.com/acme/api")
-	wantRouteLines(t, out, "is expired")
+	wantRouteLines(t, out, "is expired", "Fix:       check the network; the relay refreshes it every minute")
 	if v.Blocked != routing.Expired {
 		t.Fatalf("expired view = %+v", v)
 	}
@@ -133,10 +111,8 @@ func TestRouteExplainMatchesRouterAcrossAllCases(t *testing.T) {
 
 func TestRouteExplainUnknownRule(t *testing.T) {
 	st, names := routePlanState(t)
-	out, _ := explainText(st, names, "")
-	wantRouteLines(t, out, "Unknown:   a record whose location is unknown is held, then dropped: personal is not the only ticked project")
-	st.Deselect(st.Teams[0].EnrollmentID)
-	st.Deselect(st.Teams[0].EnrollmentID)
+	st.Deselect(st.Projects[0].EnrollmentID)
+	st.Deselect(st.Projects[0].EnrollmentID)
 	out, v := explainText(st, names, "")
 	wantRouteLines(t, out, "Unknown:   a record whose location is unknown goes to personal")
 	if !v.UnknownToPersonal {
@@ -151,7 +127,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 	}
 
 	f, _ := routedMachine(t, "alice", func(f *fakeAuth, s *routing.State) error {
-		_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
+		_, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, false, "github.com/acme/web"))
 		return err
 	})
 
@@ -159,7 +135,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("route explain: %v\n%s", err, out)
 	}
-	wantRouteLines(t, out, "Location:  github.com/acme/web (a repository)", "Goes to:   "+teamsAcmeWeb, "Entry:     github.com/acme/web")
+	wantRouteLines(t, out, "Location:  github.com/acme/web (a repository)", "Goes to:   "+projectsAcmeWeb, "Entry:     github.com/acme/web")
 
 	t.Chdir(repo)
 	for _, flags := range [][]string{{"route", "explain", "--json"}, {"route", "explain", "-o", "json"}} {
@@ -171,7 +147,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 		if err := json.Unmarshal([]byte(stdout), &v); err != nil {
 			t.Fatalf("%v non-JSON (%v):\n%s", flags, err, stdout)
 		}
-		if v.Outcome != routing.Send || v.Reason != string(routing.ReasonMatched) || v.Team == nil || v.Team.TeamID != teamsAcmeWeb {
+		if v.Outcome != routing.Send || v.Reason != string(routing.ReasonMatched) || v.Project == nil || v.Project.ProjectID != projectsAcmeWeb {
 			t.Fatalf("%v view = %+v", flags, v)
 		}
 	}
@@ -182,7 +158,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 
 	otherAcct := auth.AccountKey(f.srv.URL, "bob")
 	if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, otherAcct, func(s *routing.State) error {
-		_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
+		_, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, false, "github.com/acme/web"))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -222,13 +198,13 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(pr *config.Profile) {
 		pr.ServerKeySignIn = true
 		pr.ServerKeyAuthURL = f.srv.URL
-		pr.Team, pr.TeamName = teamsAcmeWeb, "Acme Web"
+		pr.Project, pr.ProjectName = projectsAcmeWeb, "Acme Web"
 		pr.OrganizationID, pr.OrganizationName = orgA().ID, "Acme"
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, sendas.NoPersonLane, func(s *routing.State) error {
-		_, err := s.Select(stateTeam(f, orgA().ID, teamsAcmeWeb, false, "github.com/acme/web"))
+		_, err := s.Select(stateProject(f, orgA().ID, projectsAcmeWeb, false, "github.com/acme/web"))
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -243,7 +219,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 		t.Fatalf("server-key route explain --json: %v", err)
 	}
 	var skV routeExplainView
-	if err := json.Unmarshal([]byte(stdout), &skV); err != nil || !skV.ServerKey || skV.Outcome != routing.Send || skV.Team == nil || skV.Team.TeamID != teamsAcmeWeb {
+	if err := json.Unmarshal([]byte(stdout), &skV); err != nil || !skV.ServerKey || skV.Outcome != routing.Send || skV.Project == nil || skV.Project.ProjectID != projectsAcmeWeb {
 		t.Fatalf("server-key view = %+v (err=%v)", skV, err)
 	}
 
@@ -252,7 +228,7 @@ func TestRouteExplainCLIModesAndFailClosedStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, sendas.NoPersonLane, func(s *routing.State) error {
-		tm := stateTeam(f, teamsPersonalOrg, teamsPersonalTeam, true)
+		tm := stateProject(f, projectsPersonalOrg, projectsPersonalProject, true)
 		tm.Policy.Mode = config.ModeGlobal
 		_, err := s.Select(tm)
 		return err

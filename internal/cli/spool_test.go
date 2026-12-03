@@ -26,6 +26,9 @@ const spoolTestProject = "770e8400-e29b-41d4-a716-446655440000"
 func spoolForTest(t *testing.T) *spool.Spool {
 	t.Helper()
 	hookruntest.RelayOn(t, testApp.stateDir)
+	if err := config.MarkStateReady(testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
 	s, err := spool.Open(filepath.Join(testApp.stateDir, spool.Dir))
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +55,7 @@ func appendEvent(t *testing.T, s *spool.Spool, projectID string, at time.Time) {
 	}
 	if projectID != "" {
 		e.Attrs = map[string]any{hookrun.AttrProjectID: projectID}
-		if profile, tm, ok := findEnrolledTeam(projectID); ok {
+		if profile, tm, ok := findEnrolledProject(projectID); ok {
 			e.Profile, e.Enrollment = profile, tm.EnrollmentID
 			if len(tm.Policy.Repositories) > 0 {
 				e.Repository = config.Repository{Origin: tm.Policy.Repositories[0]}
@@ -66,18 +69,18 @@ func appendEvent(t *testing.T, s *spool.Spool, projectID string, at time.Time) {
 	}
 }
 
-func findEnrolledTeam(projectID string) (string, routing.Team, bool) {
-	check := func(profile string) (routing.Team, bool) {
+func findEnrolledProject(projectID string) (string, routing.Project, bool) {
+	check := func(profile string) (routing.Project, bool) {
 		st, found, err := routing.Load(testApp.stateDir, profile)
 		if err != nil || !found {
-			return routing.Team{}, false
+			return routing.Project{}, false
 		}
-		for _, tm := range st.Teams {
-			if tm.TeamID == projectID {
+		for _, tm := range st.Projects {
+			if tm.ProjectID == projectID {
 				return tm, true
 			}
 		}
-		return routing.Team{}, false
+		return routing.Project{}, false
 	}
 	if tm, ok := check(config.DefaultProfile); ok {
 		return config.DefaultProfile, tm, true
@@ -92,7 +95,7 @@ func findEnrolledTeam(projectID string) (string, routing.Team, bool) {
 			}
 		}
 	}
-	return "", routing.Team{}, false
+	return "", routing.Project{}, false
 }
 
 func TestFlushSpoolSeparatesUnroutableFromExpired(t *testing.T) {
@@ -143,6 +146,9 @@ func TestFlushSpoolHoldsEventsAndReportsIncomplete(t *testing.T) {
 func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	useConfigDir(t, t.TempDir())
 	hookruntest.RelayOn(t, testApp.stateDir)
+	if err := config.MarkStateReady(testApp.stateDir); err != nil {
+		t.Fatal(err)
+	}
 	acceptingOTLP(t)
 	spoolDir := filepath.Join(testApp.stateDir, spool.Dir)
 	if err := os.MkdirAll(spoolDir, 0o700); err != nil {
@@ -150,7 +156,7 @@ func TestSpoolFlushReportsBackoffAsExitCode(t *testing.T) {
 	}
 	next := time.Now().Add(time.Minute)
 	attempt := strconv.FormatInt(next.Unix(), 10) + " 30"
-	if err := os.WriteFile(filepath.Join(spoolDir, "next-attempt-v2"), []byte(attempt), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(spoolDir, "next-attempt"), []byte(attempt), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

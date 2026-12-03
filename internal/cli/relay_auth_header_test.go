@@ -45,6 +45,7 @@ func writeRelayToken(t *testing.T, stateDir, token string) {
 	if err := os.WriteFile(path, []byte(token), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, stateDir)
 }
 
 func TestRelayAuthHeaderPrintsTheRelayTokenOrNothing(t *testing.T) {
@@ -87,6 +88,7 @@ func TestRelayAuthHeaderAfterTeardownAndSetup(t *testing.T) {
 	addr := freeAddr(t)
 	setUp := func() string {
 		t.Helper()
+		markReady(t, testApp.stateDir)
 		if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr, "--harness", "claude"); err != nil {
 			t.Fatalf("relay setup: %v\n%s", err, out)
 		}

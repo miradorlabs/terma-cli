@@ -19,24 +19,24 @@ import (
 const (
 	org     = "org_a"
 	authURL = "https://auth.example"
-	team    = "t1"
+	project = "t1"
 	refused = `{"mode":"bogus"}`
 )
 
 func setUp(t *testing.T, stub string) *config.Config {
 	t.Helper()
 	t.Setenv("TERMA_POLICY_STUB", stub)
-	return &config.Config{Dir: t.TempDir(), StateDir: t.TempDir(), ProfileName: config.DefaultProfile, OrganizationID: org, AuthURL: authURL, ProjectID: team}
+	return &config.Config{Dir: t.TempDir(), StateDir: t.TempDir(), ProfileName: config.DefaultProfile, OrganizationID: org, AuthURL: authURL, ProjectID: project}
 }
 
 func cache(cfg *config.Config, fetched time.Time) config.Policy {
-	cfg.Policy = config.Policy{Mode: config.ModeRepo, TeamID: team, OrganizationID: org, AuthURL: authURL, FetchedAt: fetched}
+	cfg.Policy = config.Policy{Mode: config.ModeRepo, ProjectID: project, OrganizationID: org, AuthURL: authURL, FetchedAt: fetched}
 	return cfg.Policy
 }
 
-func TestRefreshStoresThePolicyForItsTeam(t *testing.T) {
+func TestRefreshStoresThePolicyForItsProject(t *testing.T) {
 	cfg := setUp(t, `{"mode":"repo","include_prompts":true}`)
-	if err := config.UpdateProfile(cfg.Dir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.Team = org, team }); err != nil {
+	if err := config.UpdateProfile(cfg.Dir, cfg.ProfileName, func(p *config.Profile) { p.OrganizationID, p.Project = org, project }); err != nil {
 		t.Fatal(err)
 	}
 	settings, err := os.ReadFile(config.Path(cfg.Dir))
@@ -48,8 +48,8 @@ func TestRefreshStoresThePolicyForItsTeam(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	stored, ok, err := config.ReadPolicy(cfg.StateDir, team)
-	if err != nil || !ok || stored.TeamID != team || stored.OrganizationID != org || stored.AuthURL != authURL || !stored.IncludePrompts {
+	stored, ok, err := config.ReadPolicy(cfg.StateDir, project)
+	if err != nil || !ok || stored.ProjectID != project || stored.OrganizationID != org || stored.AuthURL != authURL || !stored.IncludePrompts {
 		t.Fatalf("stored %+v", stored)
 	}
 	if after, err := os.ReadFile(config.Path(cfg.Dir)); err != nil || !bytes.Equal(after, settings) {
@@ -60,24 +60,24 @@ func TestRefreshStoresThePolicyForItsTeam(t *testing.T) {
 func TestCurrentKeepsTheLastValidatedPolicy(t *testing.T) {
 	cfg := setUp(t, refused)
 	fresh := cache(cfg, time.Now())
-	if got, err := (Source{}).Current(t.Context(), cfg, team); err != nil || !got.FetchedAt.Equal(fresh.FetchedAt) {
+	if got, err := (Source{}).Current(t.Context(), cfg, project); err != nil || !got.FetchedAt.Equal(fresh.FetchedAt) {
 		t.Fatalf("fresh: %+v, %v", got, err)
 	}
 
 	cfg = setUp(t, refused)
 	stale := cache(cfg, time.Now().Add(-time.Hour))
-	if got, err := (Source{}).Current(t.Context(), cfg, team); err != nil || !got.FetchedAt.Equal(stale.FetchedAt) {
+	if got, err := (Source{}).Current(t.Context(), cfg, project); err != nil || !got.FetchedAt.Equal(stale.FetchedAt) {
 		t.Fatalf("stale with a failed refresh: %+v, %v", got, err)
 	}
 
 	cfg = setUp(t, refused)
 	cache(cfg, time.Now().Add(-config.MaxPolicyAge-time.Hour))
-	if got, err := (Source{}).Current(t.Context(), cfg, team); err == nil {
+	if got, err := (Source{}).Current(t.Context(), cfg, project); err == nil {
 		t.Fatalf("expired with a failed refresh: %+v", got)
 	}
 
 	cfg = setUp(t, refused)
-	if got, err := (Source{}).Current(t.Context(), cfg, team); err == nil {
+	if got, err := (Source{}).Current(t.Context(), cfg, project); err == nil {
 		t.Fatalf("never validated: %+v", got)
 	}
 }
@@ -87,7 +87,7 @@ func TestFetchUsesTheProfilesCredential(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		bearer = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		named := r.URL.Query().Get("project_id")
-		if r.URL.Path != "/v1/policy" || strings.HasPrefix(bearer, "ter_srv_") != (named == "") || named != "" && named != team {
+		if r.URL.Path != "/v1/policy" || strings.HasPrefix(bearer, "ter_srv_") != (named == "") || named != "" && named != project {
 			http.NotFound(w, r)
 			return
 		}
@@ -99,15 +99,15 @@ func TestFetchUsesTheProfilesCredential(t *testing.T) {
 	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, &auth.Credential{AccessToken: "ter_cli_login", AuthURL: srv.URL, SessionID: "s-1", UserID: "u-1", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := keystore.Set(cfg.Dir, team, "ter_srv_team", keystore.Hosts{}); err != nil {
+	if err := keystore.Set(cfg.Dir, project, "ter_srv_project", keystore.Hosts{}); err != nil {
 		t.Fatal(err)
 	}
 
-	cfg.ServerKeySignIn, cfg.ServerKeyAuthURL, cfg.Team = true, srv.URL, team
-	if err := (Source{}).Refresh(t.Context(), cfg); err != nil || bearer != "ter_srv_team" {
+	cfg.ServerKeySignIn, cfg.ServerKeyAuthURL, cfg.Project = true, srv.URL, project
+	if err := (Source{}).Refresh(t.Context(), cfg); err != nil || bearer != "ter_srv_project" {
 		t.Fatalf("server-key profile: %v, sent %q", err, bearer)
 	}
-	if stored, ok, err := config.ReadPolicy(cfg.StateDir, team); err != nil || !ok || stored.TeamID != team || !stored.Global() {
+	if stored, ok, err := config.ReadPolicy(cfg.StateDir, project); err != nil || !ok || stored.ProjectID != project || !stored.Global() {
 		t.Fatalf("stored %+v, %v, %v", stored, ok, err)
 	}
 
@@ -131,7 +131,7 @@ func TestFetchUsesTheProfilesCredential(t *testing.T) {
 
 func TestFetchWithoutTheServerKeyNamesSetup(t *testing.T) {
 	cfg := setUp(t, "")
-	cfg.ServerKeySignIn, cfg.ServerKeyAuthURL, cfg.Team = true, cfg.AuthURL, team
+	cfg.ServerKeySignIn, cfg.ServerKeyAuthURL, cfg.Project = true, cfg.AuthURL, project
 	if _, err := auth.SaveCredential(cfg.Dir, cfg.ProfileName, &auth.Credential{AccessToken: "a", AuthURL: authURL, SessionID: "s-1", UserID: "u-1", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestFetchWithoutTheServerKeyNamesSetup(t *testing.T) {
 	}
 }
 
-func TestFetchWithAServerKeyRefusesAnotherTeam(t *testing.T) {
+func TestFetchWithAServerKeyRefusesAnotherProject(t *testing.T) {
 	var asked int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		asked++
@@ -148,17 +148,17 @@ func TestFetchWithAServerKeyRefusesAnotherTeam(t *testing.T) {
 	}))
 	defer srv.Close()
 	cfg := setUp(t, "")
-	cfg.AuthURL, cfg.OrganizationID, cfg.Team, cfg.ServerKeySignIn = srv.URL, "org_b", "team-b", true
-	for id, key := range map[string]string{team: "ter_srv_a", "team-b": "ter_srv_b"} {
+	cfg.AuthURL, cfg.OrganizationID, cfg.Project, cfg.ServerKeySignIn = srv.URL, "org_b", "project-b", true
+	for id, key := range map[string]string{project: "ter_srv_a", "project-b": "ter_srv_b"} {
 		if err := keystore.Set(cfg.Dir, id, key, keystore.Hosts{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := (Source{}).Refresh(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "team-b") || asked != 0 {
-		t.Fatalf("Refresh of team A = %v, %d policies asked for", err, asked)
+	if err := (Source{}).Refresh(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "project-b") || asked != 0 {
+		t.Fatalf("Refresh of project A = %v, %d policies asked for", err, asked)
 	}
-	if stored, ok, err := config.ReadPolicy(cfg.StateDir, team); err != nil || ok {
-		t.Fatalf("stored for team A: %+v, %v, %v", stored, ok, err)
+	if stored, ok, err := config.ReadPolicy(cfg.StateDir, project); err != nil || ok {
+		t.Fatalf("stored for project A: %+v, %v, %v", stored, ok, err)
 	}
 }
 

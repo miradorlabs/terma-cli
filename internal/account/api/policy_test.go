@@ -22,7 +22,7 @@ func TestCollectionPolicyWireContract(t *testing.T) {
 	for _, mode := range []string{"global", "per_repository"} {
 		t.Run(mode, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/v1/policy" || r.URL.Query().Get("project_id") != "team" || r.Header.Get("Authorization") != "Bearer mir_cli_live" || r.Header.Get(projectHeader) != "" {
+				if r.URL.Path != "/v1/policy" || r.URL.Query().Get("project_id") != "project" || r.Header.Get("Authorization") != "Bearer mir_cli_live" || r.Header.Get(projectHeader) != "" {
 					t.Errorf("wrong policy authentication/URL")
 				}
 				body := "{}"
@@ -32,7 +32,7 @@ func TestCollectionPolicyWireContract(t *testing.T) {
 				fmt.Fprintf(w, `{"policy":{"version":"1.0","terma":{%s,"%s":%s}},"revision":4,"updated_at":"2026-09-30T12:27:05.490205Z"}`, testCapture, mode, body)
 			}))
 			defer srv.Close()
-			c := newSplitTestClient(t, "http://127.0.0.1:1", srv.URL, liveCredential(), "team")
+			c := newSplitTestClient(t, "http://127.0.0.1:1", srv.URL, liveCredential(), "project")
 			p, err := c.CollectionPolicy(context.Background())
 			if err != nil {
 				t.Fatal(err)
@@ -50,13 +50,13 @@ func TestCollectionPolicyWireContract(t *testing.T) {
 func TestCollectionPolicyWithAServerKey(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", "")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/policy" || r.URL.Query().Has("project_id") || r.Header.Get("Authorization") != "Bearer ter_srv_team" {
+		if r.URL.Path != "/v1/policy" || r.URL.Query().Has("project_id") || r.Header.Get("Authorization") != "Bearer ter_srv_project" {
 			t.Errorf("wrong policy authentication/URL: %s %s", r.URL, r.Header.Get("Authorization"))
 		}
 		fmt.Fprintf(w, `{"policy":{"version":"1.0","terma":{%s,"global":{}}},"revision":2,"updated_at":"2026-09-30T12:27:05Z"}`, testCapture)
 	}))
 	defer srv.Close()
-	c, err := New(&config.Config{Dir: t.TempDir(), AuthURL: srv.URL, APIURL: "http://127.0.0.1:1", APIKey: "ter_srv_team"}, Options{Version: "test", ProjectID: "team"})
+	c, err := New(&config.Config{Dir: t.TempDir(), AuthURL: srv.URL, APIURL: "http://127.0.0.1:1", APIKey: "ter_srv_project"}, Options{Version: "test", ProjectID: "project"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestCollectionPolicyDev(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(response.Projects) == 0 {
-			t.Fatal("no dev team available for policy smoke test")
+			t.Fatal("no dev project available for policy smoke test")
 		}
 		c.projectID = response.Projects[0].ID
 	}
@@ -135,7 +135,7 @@ func TestCollectionPolicyReadsMajorTwoWithWildcards(t *testing.T) {
 				fmt.Fprintf(w, `{"policy":{"version":%q,"terma":{%s,"per_repository":{"repositories":["github.com/Acme/*","gitlab.com/acme/platform/*","github.com/other/api"]}}},"revision":3,"updated_at":"2026-11-19T12:00:00Z"}`, tt.version, testCapture)
 			}))
 			defer srv.Close()
-			c := newTestClient(t, srv.URL, liveCredential(), "team")
+			c := newTestClient(t, srv.URL, liveCredential(), "project")
 			p, err := c.CollectionPolicy(context.Background())
 			if tt.refused {
 				if err == nil || !strings.Contains(err.Error(), "newer than this terma reads: update terma") {
@@ -182,7 +182,7 @@ func TestCollectionPolicyMinorVersionAndGitHooks(t *testing.T) {
 					tt.version, testCapture, tt.hooks)
 			}))
 			defer srv.Close()
-			c := newTestClient(t, srv.URL, liveCredential(), "team")
+			c := newTestClient(t, srv.URL, liveCredential(), "project")
 			p, err := c.CollectionPolicy(context.Background())
 			if err != nil {
 				t.Fatalf("version %s refused: %v", tt.version, err)
@@ -196,7 +196,7 @@ func TestCollectionPolicyMinorVersionAndGitHooks(t *testing.T) {
 
 func TestCollectionPolicyStubGitHooks(t *testing.T) {
 	t.Setenv("TERMA_POLICY_STUB", `{"mode":"repo","repositories":["github.com/acme/app"],"git_hooks":true}`)
-	c := newTestClient(t, "http://127.0.0.1:1", liveCredential(), "team")
+	c := newTestClient(t, "http://127.0.0.1:1", liveCredential(), "project")
 	p, err := c.CollectionPolicy(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +236,7 @@ func TestCollectionPolicyMissingInvalidAndUnavailable(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(tt.status); fmt.Fprint(w, tt.body) }))
 			defer srv.Close()
-			c := newTestClient(t, srv.URL, liveCredential(), "team")
+			c := newTestClient(t, srv.URL, liveCredential(), "project")
 			p, err := c.CollectionPolicy(context.Background())
 			if (err != nil) != tt.wantError {
 				t.Fatalf("policy=%+v error=%v", p, err)

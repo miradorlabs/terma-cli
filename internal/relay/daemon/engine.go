@@ -22,21 +22,21 @@ import (
 const PolicyRefreshInterval = time.Minute
 
 type Deps struct {
-	Version       string
-	Correlators   []shape.Correlator
-	Capturers     []shape.Capturer
-	AgentName     func(tool string) string
-	RelayTargets  func(selected []string) []string
-	Endpoint      func(cfg *config.Config, projectID string) string
-	User          func(cfg *config.Config, projectID, endpoint string) string
-	HookPolicy    func() config.Policy
-	LoadConfig    func() (*config.Config, error)
-	RefreshPolicy func(ctx context.Context, cfg *config.Config) error
-	RefreshTeam   func(ctx context.Context, cfg *config.Config, account string, t routing.Team) (routing.Refresh, error)
-	TeamUser      func(cfg *config.Config, team routing.Team, endpoint string) string
-	ActiveProfile func() string
-	LoadProfile   func(name string) (*config.Config, error)
-	Bind          func(opts *relay.Options, cfg *config.Config)
+	Version        string
+	Correlators    []shape.Correlator
+	Capturers      []shape.Capturer
+	AgentName      func(tool string) string
+	RelayTargets   func(selected []string) []string
+	Endpoint       func(cfg *config.Config, projectID string) string
+	User           func(cfg *config.Config, projectID, endpoint string) string
+	HookPolicy     func() config.Policy
+	LoadConfig     func() (*config.Config, error)
+	RefreshPolicy  func(ctx context.Context, cfg *config.Config) error
+	RefreshProject func(ctx context.Context, cfg *config.Config, account string, t routing.Project) (routing.Refresh, error)
+	ProjectUser    func(cfg *config.Config, project routing.Project, endpoint string) string
+	ActiveProfile  func() string
+	LoadProfile    func(name string) (*config.Config, error)
+	Bind           func(opts *relay.Options, cfg *config.Config)
 }
 
 type Settings struct {
@@ -97,10 +97,10 @@ func homeDir() string {
 	return home
 }
 
-func (d Deps) Teams(cfg *config.Config) *Teams {
-	return NewTeams(cfg, TeamsDeps{
+func (d Deps) Projects(cfg *config.Config) *Projects {
+	return NewProjects(cfg, ProjectsDeps{
 		AgentName: d.AgentName, RelayTargets: d.RelayTargets, Endpoint: d.Endpoint,
-		User: d.TeamUser, Active: d.ActiveProfile, Profile: d.LoadProfile,
+		User: d.ProjectUser, Active: d.ActiveProfile, Profile: d.LoadProfile,
 	})
 }
 
@@ -120,7 +120,7 @@ func (d Deps) Refresher() *PolicyRefresher {
 	return &PolicyRefresher{
 		Interval: PolicyRefreshInterval,
 		Discover: 5 * time.Second,
-		Teams: func() []string {
+		Projects: func() []string {
 			cfg, err := d.LoadConfig()
 			if err != nil {
 				return nil
@@ -130,30 +130,30 @@ func (d Deps) Refresher() *PolicyRefresher {
 					return nil
 				}
 			}
-			teams := keystore.CollectionProjects(cfg.Dir)
-			selected := cmp.Or(cfg.Policy.Team(), cfg.Team)
-			if selected != "" && !slices.Contains(teams, selected) {
-				teams = append(teams, selected)
+			projects := keystore.CollectionProjects(cfg.Dir)
+			selected := cmp.Or(cfg.Policy.Project(), cfg.Project)
+			if selected != "" && !slices.Contains(projects, selected) {
+				projects = append(projects, selected)
 			}
-			return teams
+			return projects
 		},
-		Fetched: func(team string) time.Time {
+		Fetched: func(project string) time.Time {
 			cfg, err := d.LoadConfig()
 			if err != nil {
 				return time.Time{}
 			}
-			if cached, ok := routing.ValidatedPolicy(cfg, team); ok {
+			if cached, ok := routing.ValidatedPolicy(cfg, project); ok {
 				return cached.FetchedAt
 			}
 			return time.Time{}
 		},
-		Refresh: func(ctx context.Context, team string) error {
+		Refresh: func(ctx context.Context, project string) error {
 			cfg, err := d.LoadConfig()
 			if err != nil {
 				return err
 			}
 			scoped := *cfg
-			scoped.ProjectID = team
+			scoped.ProjectID = project
 			return d.RefreshPolicy(ctx, &scoped)
 		},
 	}

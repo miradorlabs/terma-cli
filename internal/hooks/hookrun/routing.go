@@ -42,7 +42,7 @@ func (rt *Routing) GitHooks(gitDir string, now time.Time) bool {
 	return rt.Usable() && gitDir != "" && rt.stampsCommits(rt.router.Route(locationOf(gitDir, gitx.RepositoryFS(gitDir)), now))
 }
 func (rt *Routing) stampsCommits(d routing.Decision) bool {
-	t, ok := rt.state.Team(d.EnrollmentID)
+	t, ok := rt.state.Project(d.EnrollmentID)
 	return d.Outcome == routing.Send && ok && t.Policy.GitHooks
 }
 func (rt *Routing) route(loc routing.Location, now time.Time) *dest {
@@ -135,7 +135,7 @@ func (e Env) PolicyFor(r *Repo) config.Policy {
 		return e.Policy
 	}
 	if r != nil && r.dest.collected() && e.Routing.Usable() {
-		if t, ok := e.Routing.state.Team(r.dest.d.EnrollmentID); ok {
+		if t, ok := e.Routing.state.Project(r.dest.d.EnrollmentID); ok {
 			return t.Policy
 		}
 	}

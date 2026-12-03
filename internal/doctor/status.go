@@ -66,16 +66,16 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 	rep.Rows = append(rep.Rows, machineRows(cfg, env.Routing != nil)...)
 	now := time.Now()
 	if env.Routing != nil {
-		rep.Rows = append(rep.Rows, TeamRows(*env.Routing, now)...)
+		rep.Rows = append(rep.Rows, ProjectRows(*env.Routing, now)...)
 	}
 
 	root, gitDir, reg := env.Root, env.GitDir, env.Agents
-	projectID := cmp.Or(cfg.ProjectID, cfg.Policy.TeamID)
+	projectID := cmp.Or(cfg.ProjectID, cfg.Policy.ProjectID)
 	admission := Check{Status: Pass}
 	hooks := Check{Status: Skip}
 	pol := cfg.Policy.InForce(cfg.OrganizationID, cfg.AuthURL)
 	if env.Routing != nil {
-		c, team := RoutedRepository(*env.Routing, gitDir, env.RepoErr, now)
+		c, project := RoutedRepository(*env.Routing, gitDir, env.RepoErr, now)
 		admission = c
 		if env.RepoErr != nil {
 			add("Repository", "not inside a git repository")
@@ -84,7 +84,7 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 			if gitDir == "" {
 				add("Hooks", "Git hooks skipped (not a Git repository)")
 			} else {
-				hooks = CommitHooksCheck(judgeCommitHooks(gitDir, team != nil && team.Policy.GitHooks, team != nil))
+				hooks = CommitHooksCheck(judgeCommitHooks(gitDir, project != nil && project.Policy.GitHooks, project != nil))
 				hooks.Key = KeyHooks
 				add("Hooks", "%s", hooks.Detail)
 			}
@@ -96,18 +96,18 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 				rep.Rows = append(rep.Rows, work...)
 			}
 		}
-		if team != nil {
-			pol = team.Policy
+		if project != nil {
+			pol = project.Policy
 		} else {
 			pol = config.Policy{}
 		}
-		projectID = routedProjectID(*env.Routing, team, now)
+		projectID = routedProjectID(*env.Routing, project, now)
 	} else if env.RepoErr != nil {
 		add("Repository", "not inside a git repository")
 	} else {
 		admission.Detail = "every session, in global mode: " + GlobalDestination(cfg)
 		if !pol.Global() {
-			admission = RepositoryCheck(pol, TeamLabel(cfg), gitDir, nil)
+			admission = RepositoryCheck(pol, ProjectLabel(cfg), gitDir, nil)
 		}
 		add("Repository", "%s", admission.Detail)
 		if gitDir == "" {
@@ -187,8 +187,8 @@ func Local(ctx context.Context, env Env) (LocalReport, error) {
 		rep.Checks = append(rep.Checks, Check{Status: Fail, Fix: p.signInFix()})
 	}
 	if env.Routing != nil {
-		if tc := TeamsCheck(*env.Routing, now); tc.Status != Pass {
-			tc.Key = KeyTeams
+		if tc := ProjectsCheck(*env.Routing, now); tc.Status != Pass {
+			tc.Key = KeyProjects
 			rep.Checks = append(rep.Checks, tc)
 		}
 	}

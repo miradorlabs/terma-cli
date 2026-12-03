@@ -79,7 +79,7 @@ func sandboxedCommit(t *testing.T, workspace bool) {
 	flushes := 0
 	env := func(args ...string) Env {
 		return Env{StateDir: stateDir, Now: now, Cwd: root, Policy: hookruntest.Admitting(root), Args: args,
-			Spool: sp, Team: hookruntest.Team, Flush: func() { flushes++ }}
+			Spool: sp, Project: hookruntest.ProjectID, Flush: func() { flushes++ }}
 	}
 	store, refused := hookruntest.Store(t, root), []string{spoolDir, stateDir}
 	if workspace {
@@ -132,7 +132,7 @@ func sandboxedCommit(t *testing.T, workspace bool) {
 	}
 	commit := got[1]
 	if commit.Attrs[semconv.VCSRefHeadRevisionKey] != sha || commit.SessionID != codexSession || !commit.Time.Equal(now) ||
-		commit.Attrs[AttrProjectID] != hookruntest.Team {
+		commit.Attrs[AttrProjectID] != hookruntest.ProjectID {
 		t.Errorf("terma.commit = %+v, want %s at the commit's time", commit, sha)
 	}
 	if flushes != 1 {
@@ -145,7 +145,7 @@ func TestAMixedCommitKeepsEachSessionsAgent(t *testing.T) {
 	root, stateDir, sp := hookruntest.Project(t)
 	now := time.Now()
 	env := func(args ...string) Env {
-		return Env{StateDir: stateDir, Now: now, Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Spool: sp, Team: hookruntest.Team}
+		return Env{StateDir: stateDir, Now: now, Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Spool: sp, Project: hookruntest.ProjectID}
 	}
 	store := hookruntest.Store(t, root)
 	for _, touch := range []struct {
@@ -215,7 +215,7 @@ func TestARenamedEditIsTheSessions(t *testing.T) {
 	root, stateDir, sp := hookruntest.Project(t)
 	now := time.Now()
 	env := func(args ...string) Env {
-		return Env{StateDir: stateDir, Now: now, Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Spool: sp, Team: hookruntest.Team}
+		return Env{StateDir: stateDir, Now: now, Cwd: root, Policy: hookruntest.Admitting(root), Args: args, Spool: sp, Project: hookruntest.ProjectID}
 	}
 	const body = "one\ntwo\nthree\nfour\nfive\n"
 	hookruntest.WriteFile(t, root, "src/store.ts", body)
@@ -279,7 +279,7 @@ func TestASandboxedPushIsReportedByTheNextHook(t *testing.T) {
 	var env func(stdin string) Env
 	env = func(stdin string) Env {
 		return Env{StateDir: p.stateDir, Now: time.Now(), Cwd: p.root, Args: []string{"backup", p.remote},
-			Stdin: strings.NewReader(stdin), Spool: p.sp, Team: p.team, Policy: hookruntest.Admitting(p.root),
+			Stdin: strings.NewReader(stdin), Spool: p.sp, Project: p.project, Policy: hookruntest.Admitting(p.root),
 			AwaitPush: func(path string) { awaited++; AwaitPush(ctx, env(""), path) }}
 	}
 

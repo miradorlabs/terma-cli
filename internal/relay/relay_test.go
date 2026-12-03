@@ -598,7 +598,7 @@ func TestAPartWaitsForANeverStoredPolicyOnlyPolicyHold(t *testing.T) {
 	waitForCounters(t, r, func(c map[string]int) bool { return c["held_parts"] == 1 })
 	advance(policyHold - time.Minute)
 	if !r.Holding() {
-		t.Fatal("a part waiting for its team's policy was dropped within the hold")
+		t.Fatal("a part waiting for its project's policy was dropped within the hold")
 	}
 	mu.Lock()
 	readable = true

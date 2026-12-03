@@ -39,41 +39,41 @@ const (
 	admitSend
 )
 
-func (p *pass) admit(e spool.Event, pr *profileRoute, lane string, now time.Time) (routing.Team, spool.Event, admitAction) {
+func (p *pass) admit(e spool.Event, pr *profileRoute, lane string, now time.Time) (routing.Project, spool.Event, admitAction) {
 	res := p.res
 	if pr == nil || pr.state.Account != lane {
 		res.Unrouted++
-		return routing.Team{}, spool.Event{}, admitHold
+		return routing.Project{}, spool.Event{}, admitHold
 	}
-	team, ok := pr.state.Team(e.Enrollment)
+	project, ok := pr.state.Project(e.Enrollment)
 	v, _ := pr.router.Recheck(routing.Destination{EnrollmentID: e.Enrollment, Location: locationOf(e)}, now)
 	switch {
 	case v == routing.Discard || !ok:
 		res.Discarded++
-		return routing.Team{}, spool.Event{}, admitDrop
+		return routing.Project{}, spool.Event{}, admitDrop
 	case v == routing.Wait:
 		res.Blocked++
-		return routing.Team{}, spool.Event{}, admitHold
+		return routing.Project{}, spool.Event{}, admitHold
 	case v != routing.SendNow:
 		res.Discarded++
-		return routing.Team{}, spool.Event{}, admitDrop
+		return routing.Project{}, spool.Event{}, admitDrop
 	default:
-		out, ok := p.r.outgoingTo(team, e)
+		out, ok := p.r.outgoingTo(project, e)
 		if !ok {
 			res.Withheld++
-			return routing.Team{}, spool.Event{}, admitDrop
+			return routing.Project{}, spool.Event{}, admitDrop
 		}
-		return team, out, admitSend
+		return project, out, admitSend
 	}
 }
 
-func (p *pass) revalidate(pc *parcel, lane string) (routing.Team, []spool.Event, []spool.Event, []spool.Event) {
+func (p *pass) revalidate(pc *parcel, lane string) (routing.Project, []spool.Event, []spool.Event, []spool.Event) {
 	now := p.r.currentTime()
 	fresh := p.routes.load(p.r.StateDir, pc.profile, p.r.loadState)
-	if fresh != nil && fresh.state.Account == lane && routing.SameGeneration(pc.state, fresh.state) && pc.team.StateAt(now) == routing.Active {
-		return pc.team, pc.events, pc.raw, nil
+	if fresh != nil && fresh.state.Account == lane && routing.SameGeneration(pc.state, fresh.state) && pc.project.StateAt(now) == routing.Active {
+		return pc.project, pc.events, pc.raw, nil
 	}
-	var team routing.Team
+	var project routing.Project
 	var sendEvents, sendRaw, reheld []spool.Event
 	for _, e := range pc.raw {
 		t, out, action := p.admit(e, fresh, lane, now)
@@ -81,12 +81,12 @@ func (p *pass) revalidate(pc *parcel, lane string) (routing.Team, []spool.Event,
 		case admitHold:
 			reheld = append(reheld, e)
 		case admitSend:
-			team = t
+			project = t
 			sendEvents = append(sendEvents, out)
 			sendRaw = append(sendRaw, e)
 		}
 	}
-	return team, sendEvents, sendRaw, reheld
+	return project, sendEvents, sendRaw, reheld
 }
 
 type routeCache map[string]*profileRoute
@@ -136,8 +136,8 @@ func locationOf(e spool.Event) routing.Location {
 	return routing.Location{Kind: routing.Repository, Repository: e.Repository.Origin}
 }
 
-func (r Router) outgoingTo(team routing.Team, e spool.Event) (spool.Event, bool) {
-	return r.admit(team.Policy, e)
+func (r Router) outgoingTo(project routing.Project, e spool.Event) (spool.Event, bool) {
+	return r.admit(project.Policy, e)
 }
 
 func sameHost(a, b string) bool { return strings.TrimRight(a, "/") == strings.TrimRight(b, "/") }

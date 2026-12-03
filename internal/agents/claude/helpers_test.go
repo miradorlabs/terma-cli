@@ -43,7 +43,7 @@ func newFundingEnv(t *testing.T) hookrun.Env {
 		unsetenv(t, key)
 	}
 	root, stateDir, sp := hookruntest.Project(t)
-	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root), Team: hookruntest.Team}
+	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID}
 }
 
 func hookPayload(env hookrun.Env, event string) string {

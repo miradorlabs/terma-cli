@@ -98,7 +98,7 @@ func (e *TransientError) Unwrap() error { return e.Err }
 type SendRequest struct {
 	Endpoint         string
 	Path             string
-	TeamID           string
+	ProjectID        string
 	Account          string
 	ServerKey        string
 	Body             []byte
@@ -352,9 +352,14 @@ func (t *Transport) credential(ctx context.Context, req SendRequest) (bearer str
 		return "", false, &TransientError{Err: fmt.Errorf("read sign-in token: %w", err)}
 	}
 	if tok == "" {
-		if req.FailOnSignInLost && req.CheckSignInLost != nil {
+		if req.CheckSignInLost != nil {
 			if fatal := req.CheckSignInLost(ctx, req.Account); fatal != nil {
-				return "", false, fatal
+				if req.FailOnSignInLost {
+					return "", false, fatal
+				}
+				if _, ok := errors.AsType[*AccountChangedError](fatal); ok {
+					return "", false, fatal
+				}
 			}
 		}
 		return "", false, &TransientError{Err: errors.New("no active sign-in token for this account")}
@@ -371,8 +376,8 @@ func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendR
 	httpReq.Header.Set("Content-Type", "application/x-protobuf")
 	httpReq.Header.Set("Authorization", "Bearer "+bearer)
 	httpReq.Header.Set("User-Agent", "terma-history/"+t.Version)
-	if nameProject && req.TeamID != "" {
-		httpReq.Header.Set(sendas.ProjectHeader, req.TeamID)
+	if nameProject && req.ProjectID != "" {
+		httpReq.Header.Set(sendas.ProjectHeader, req.ProjectID)
 	}
 	resp, err := client.Do(httpReq)
 	if err != nil {

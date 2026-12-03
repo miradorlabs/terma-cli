@@ -88,7 +88,7 @@ func TestCursorHandlersIgnoreBadInput(t *testing.T) {
 
 func testEnv(t *testing.T) hookrun.Env {
 	root, stateDir, sp := hookruntest.Project(t)
-	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root), Team: hookruntest.Team}
+	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root), Project: hookruntest.ProjectID}
 }
 
 func TestReaderRefusesOversizedInput(t *testing.T) {

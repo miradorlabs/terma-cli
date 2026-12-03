@@ -55,7 +55,7 @@ func TestRouteStopsAfterConsecutiveRejections(t *testing.T) {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	stateDir := t.TempDir()
 	srv := rejectingServer(t, "")
-	opts := uploadOpts(stateDir, singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true), srv, now, numberedSessions(repoA, 8, now))
+	opts := uploadOpts(stateDir, singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), srv, now, numberedSessions(repoA, 8, now))
 	sum, err := Upload(context.Background(), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -63,10 +63,10 @@ func TestRouteStopsAfterConsecutiveRejections(t *testing.T) {
 	if got := newlyFailed(sum); len(got) != maxConsecutiveRejections {
 		t.Errorf("failed sessions = %v, want %d", got, maxConsecutiveRejections)
 	}
-	if len(sum.TeamIssues) != 1 || !strings.Contains(sum.TeamIssues[0].Reason, "--retry-failed") || !strings.Contains(sum.TeamIssues[0].Reason, "5 sessions in a row") || sum.TeamIssues[0].Skipped != 3 {
-		t.Errorf("team issues = %+v, want one naming 5 rejections and --retry-failed, 3 skipped", sum.TeamIssues)
+	if len(sum.ProjectIssues) != 1 || !strings.Contains(sum.ProjectIssues[0].Reason, "--retry-failed") || !strings.Contains(sum.ProjectIssues[0].Reason, "5 sessions in a row") || sum.ProjectIssues[0].Skipped != 3 {
+		t.Errorf("project issues = %+v, want one naming 5 rejections and --retry-failed, 3 skipped", sum.ProjectIssues)
 	}
-	st, _, err := LoadState(stateDir, "acc1", "default", "enr-team-a", "team-a")
+	st, _, err := LoadState(stateDir, "acc1", "default", "enr-project-a", "project-a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestAcceptedSessionResetsRejectionCount(t *testing.T) {
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	srv := rejectingServer(t, "PROMPT_s-03")
-	opts := uploadOpts(t.TempDir(), singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true), srv, now, numberedSessions(repoA, 9, now))
+	opts := uploadOpts(t.TempDir(), singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true), srv, now, numberedSessions(repoA, 9, now))
 	sum, err := Upload(context.Background(), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -88,8 +88,8 @@ func TestAcceptedSessionResetsRejectionCount(t *testing.T) {
 	if got := newlyFailed(sum); len(got) != 7 || sum.SentSessions != 1 {
 		t.Errorf("failed %v, sent %d; want 7 failed and 1 sent", got, sum.SentSessions)
 	}
-	if len(sum.TeamIssues) != 1 || sum.TeamIssues[0].Skipped != 1 {
-		t.Errorf("team issues = %+v, want one with s-09 skipped", sum.TeamIssues)
+	if len(sum.ProjectIssues) != 1 || sum.ProjectIssues[0].Skipped != 1 {
+		t.Errorf("project issues = %+v, want one with s-09 skipped", sum.ProjectIssues)
 	}
 }
 
@@ -99,8 +99,8 @@ func TestRetryFailedSendsPreviouslyFailedSession(t *testing.T) {
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	stateDir := t.TempDir()
 	srv, got := captureServer(t)
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
-	rs, _, err := LoadState(stateDir, "acc1", "default", "enr-team-a", "team-a")
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
+	rs, _, err := LoadState(stateDir, "acc1", "default", "enr-project-a", "project-a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,10 +130,10 @@ func TestRetryFailedSendsPreviouslyFailedSession(t *testing.T) {
 	if sum := run(true, false); sum.SentSessions != 1 || len(sum.Failed) != 0 {
 		t.Errorf("with --retry-failed: sent %d, failed %+v; want 1 sent", sum.SentSessions, sum.Failed)
 	}
-	if !strings.Contains(got()["team-a"], "PROMPT_s-01") {
+	if !strings.Contains(got()["project-a"], "PROMPT_s-01") {
 		t.Errorf("the retried session was not uploaded")
 	}
-	rs, _, err = LoadState(stateDir, "acc1", "default", "enr-team-a", "team-a")
+	rs, _, err = LoadState(stateDir, "acc1", "default", "enr-project-a", "project-a")
 	if err != nil {
 		t.Fatal(err)
 	}

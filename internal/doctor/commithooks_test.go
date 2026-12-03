@@ -47,7 +47,7 @@ func hookDir(t *testing.T, dir string, hooks ...string) string {
 
 func stamping() config.Policy {
 	return config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/repo"},
-		GitHooks: true, TeamID: "team_1", FetchedAt: time.Now()}
+		GitHooks: true, ProjectID: "project_1", FetchedAt: time.Now()}
 }
 
 func TestDoctorJudgesThisRepositorysCommitHooks(t *testing.T) {

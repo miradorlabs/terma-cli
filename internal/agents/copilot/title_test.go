@@ -20,7 +20,7 @@ func titleEnv(t *testing.T) (hookrun.Env, string) {
 	t.Setenv("COPILOT_HOME", home)
 	root, stateDir, sp := hookruntest.Project(t)
 	return hookrun.Env{StateDir: stateDir, Now: time.Now(), Cwd: root, Spool: sp, Version: "test", Policy: hookruntest.Admitting(root),
-		Team: hookruntest.Team, Agents: []string{name}}, home
+		Project: hookruntest.ProjectID, Agents: []string{name}}, home
 }
 
 func workspaceYAML(t *testing.T, home, session, nameScalar string, userNamed bool) {
@@ -62,7 +62,7 @@ func TestCopilotSpoolsTheSessionsName(t *testing.T) {
 	}
 	for k, want := range map[string]any{
 		semconv.GenAIMainAgentNameKey: name, semconv.TermaSessionTitleKey: "Create a file named note.txt, then reply with: done",
-		semconv.TermaEvidenceSourceKey: sourceCopilotWorkspace, hookrun.AttrProjectID: hookruntest.Team,
+		semconv.TermaEvidenceSourceKey: sourceCopilotWorkspace, hookrun.AttrProjectID: hookruntest.ProjectID,
 	} {
 		if titles[0].Attrs[k] != want {
 			t.Errorf("attrs[%q] = %v, want %v", k, titles[0].Attrs[k], want)

@@ -13,7 +13,7 @@ func TestCapturePolicy(t *testing.T) {
 	global := open
 	global.Mode = config.ModeGlobal
 	chosen := []string{"claude", "pi"}
-	teamOff := config.Policy{Mode: config.ModeRepo, IncludeToolContent: true}
+	projectOff := config.Policy{Mode: config.ModeRepo, IncludeToolContent: true}
 	type want struct {
 		prompts, tools, requireClaim bool
 		signals                      []string
@@ -23,9 +23,9 @@ func TestCapturePolicy(t *testing.T) {
 		in   Capture
 		want want
 	}{
-		{"a chosen agent sends every signal under the team's policy", Capture{Org: open, Agents: chosen, Harness: "claude"},
+		{"a chosen agent sends every signal under the project's policy", Capture{Org: open, Agents: chosen, Harness: "claude"},
 			want{true, true, true, nil}},
-		{"the team's policy withholds content", Capture{Org: teamOff, Agents: chosen, Harness: "claude"},
+		{"the project's policy withholds content", Capture{Org: projectOff, Agents: chosen, Harness: "claude"},
 			want{false, true, true, nil}},
 		{"an agent the developer did not choose is withheld", Capture{Org: open, Agents: chosen, Harness: "codex"},
 			want{false, false, true, []string{}}},

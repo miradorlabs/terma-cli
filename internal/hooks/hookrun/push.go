@@ -28,7 +28,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
-const PushesDir = "pushes-v2"
+const PushesDir = "pushes"
 
 const (
 	MaxPushCommits  = 500

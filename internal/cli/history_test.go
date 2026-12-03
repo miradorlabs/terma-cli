@@ -120,6 +120,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
 	t.Setenv("CODEX_HOME", codexDir)
 	t.Setenv("GROK_HOME", t.TempDir())
+	t.Setenv("COPILOT_HOME", t.TempDir())
 	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 	t.Setenv("PI_CONFIG_DIR", "")
@@ -258,31 +259,32 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 	now := time.Now().UTC()
 	rtState := routing.State{
 		Account: cred.Account(),
-		Teams: []routing.Team{
+		Projects: []routing.Project{
 			{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: srv.URL,
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: srv.URL,
 				Policy: config.Policy{
 					Mode: config.ModeRepo, Repositories: []string{"github.com/acme/repo-a"},
 					IncludePrompts: true, IncludeToolContent: true,
-					OrganizationID: "org-a", TeamID: "team-a", AuthURL: srv.URL, FetchedAt: now,
+					OrganizationID: "org-a", ProjectID: "project-a", AuthURL: srv.URL, FetchedAt: now,
 				},
 			},
 			{
-				EnrollmentID: "enr-b", TeamID: "team-b", OrganizationID: "org-b", AuthURL: srv.URL,
+				EnrollmentID: "enr-b", ProjectID: "project-b", OrganizationID: "org-b", AuthURL: srv.URL,
 				Policy: config.Policy{
 					Mode: config.ModeRepo, Repositories: []string{"github.com/beta/repo-b"},
 					IncludePrompts: true, IncludeToolContent: true,
-					OrganizationID: "org-b", TeamID: "team-b", AuthURL: srv.URL, FetchedAt: now,
+					OrganizationID: "org-b", ProjectID: "project-b", AuthURL: srv.URL, FetchedAt: now,
 				},
 			},
 		},
 	}
 	if _, err := routing.Replace(stateDir, config.DefaultProfile, nil, cred.Account(), func(s *routing.State) error {
-		s.Teams = rtState.Teams
+		s.Projects = rtState.Projects
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, stateDir)
 
 	oldTime := now.Add(-4 * time.Hour)
 	ccPath := filepath.Join(claudeDir, "projects", "-acme-repo-a", "11111111-1111-1111-1111-111111111111.jsonl")
@@ -331,7 +333,7 @@ func TestHistoryUploadCLIDryRunAndEndToEndBothHarnesses(t *testing.T) {
 	if !drySum.DryRun || len(drySum.Planned) != 2 {
 		t.Fatalf("dry-run planned = %+v, want 2 routes", drySum)
 	}
-	if fx.holdingsCalls() != 0 || fx.receivedBy("team-a")+fx.receivedBy("team-b") != 0 {
+	if fx.holdingsCalls() != 0 || fx.receivedBy("project-a")+fx.receivedBy("project-b") != 0 {
 		t.Fatalf("dry-run touched network: holdings=%d", fx.holdingsCalls())
 	}
 	if _, err := os.Stat(filepath.Join(stateDir, history.Dir)); !os.IsNotExist(err) {
@@ -346,10 +348,10 @@ func TestHistoryUploadCLIDryRunAndEndToEndBothHarnesses(t *testing.T) {
 		t.Errorf("unexpected upload summary:\n%s", out)
 	}
 	if fx.holdingsCalls() != 2 {
-		t.Errorf("holdingsCalls = %d, want 2 (once per destination team)", fx.holdingsCalls())
+		t.Errorf("holdingsCalls = %d, want 2 (once per destination project)", fx.holdingsCalls())
 	}
-	if fx.receivedBy("team-a") != 1 || fx.receivedBy("team-b") != 1 {
-		t.Fatalf("receivedByProject counts: team-a=%d team-b=%d, want 1/1", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+	if fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
+		t.Fatalf("receivedByProject counts: project-a=%d project-b=%d, want 1/1", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 	}
 	for proj, batches := range fx.received {
 		for _, b := range batches {
@@ -376,7 +378,7 @@ func TestHistoryUploadCLIDryRunAndEndToEndBothHarnesses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("repeat upload failed: %v\n%s", err, out)
 	}
-	if fx.holdingsCalls() != prevHoldings || fx.receivedBy("team-a") != 1 || fx.receivedBy("team-b") != 1 {
+	if fx.holdingsCalls() != prevHoldings || fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
 		t.Fatalf("repeat run sent unexpected requests: holdings=%d->%d", prevHoldings, fx.holdingsCalls())
 	}
 	if !strings.Contains(out, "Sent: 0 session(s)") || !strings.Contains(out, "already_done=2") {
@@ -409,6 +411,7 @@ func TestHistoryUploadExitsNonZeroOnHoldingsFailure(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", claudeDir)
 	t.Setenv("CODEX_HOME", t.TempDir())
 	t.Setenv("GROK_HOME", t.TempDir())
+	t.Setenv("COPILOT_HOME", t.TempDir())
 	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
 	t.Setenv("PI_CODING_AGENT_SESSION_DIR", "")
 	t.Setenv("PI_CONFIG_DIR", "")
@@ -442,14 +445,15 @@ func TestHistoryUploadExitsNonZeroOnHoldingsFailure(t *testing.T) {
 	}
 	now := time.Now().UTC()
 	if _, err := routing.Replace(stateDir, config.DefaultProfile, nil, cred.Account(), func(s *routing.State) error {
-		s.Teams = []routing.Team{{
-			EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: apiSrv.URL,
-			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", TeamID: "team-a", AuthURL: apiSrv.URL, FetchedAt: now},
+		s.Projects = []routing.Project{{
+			EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: apiSrv.URL,
+			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", ProjectID: "project-a", AuthURL: apiSrv.URL, FetchedAt: now},
 		}}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, stateDir)
 
 	oldTime := now.Add(-3 * time.Hour)
 	clPath := filepath.Join(claudeDir, "projects", "-repo-a", "sess-503.jsonl")
@@ -526,11 +530,11 @@ func TestReloadHistoryStateFailsWhenProfileChanges(t *testing.T) {
 	}
 	lane := testApp.profileLane(cfg)
 	_, gen := testApp.signInSource(cfg).Lane()
-	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false); err == nil || strings.Contains(err.Error(), "profile changed") {
+	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false, ""); err == nil || strings.Contains(err.Error(), "profile changed") {
 		t.Fatalf("same profile, no routing state: %v, want a routing-state error", err)
 	}
 	t.Setenv("TERMA_PROFILE", "other")
-	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false); err == nil || !strings.Contains(err.Error(), "active profile changed") {
+	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false, ""); err == nil || !strings.Contains(err.Error(), "active profile changed") {
 		t.Fatalf("after a profile switch: %v, want active profile changed", err)
 	}
 }
@@ -553,7 +557,7 @@ func TestReloadHistoryStateFailsWhenTheSignInChangedAndCameBack(t *testing.T) {
 	if _, err := routing.Replace(testApp.stateDir, cfg.ProfileName, nil, lane, func(*routing.State) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false); err != nil {
+	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false, ""); err != nil {
 		t.Fatalf("nothing changed: %v, want the routing state", err)
 	}
 	if err := saveSignIn(testApp.dir, storedSessionOf(f, "u-2")); err != nil {
@@ -568,7 +572,7 @@ func TestReloadHistoryStateFailsWhenTheSignInChangedAndCameBack(t *testing.T) {
 	if got := testApp.profileLane(cfg); got != lane {
 		t.Fatalf("after a switch and back, lane = %q, want %q", got, lane)
 	}
-	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false); err == nil || err.Error() != "active sign-in changed during upload" {
+	if _, err := testApp.reloadHistoryState(cfg.ProfileName, lane, gen, false, ""); err == nil || err.Error() != "active sign-in changed during upload" {
 		t.Fatalf("after a switch and back: %v, want active sign-in changed during upload", err)
 	}
 }
@@ -616,10 +620,10 @@ func TestHistoryUploadPiSessionsAndAnUnverifiableFork(t *testing.T) {
 		t.Errorf("sent %d, skipped %v; want Claude, Codex and pi-one sent, the fork unreadable", sum.SentSessions, sum.SkippedSessions)
 	}
 	fx.mu.Lock()
-	traces := fx.traces["team-a"]
+	traces := fx.traces["project-a"]
 	fx.mu.Unlock()
 	if traces != 1 {
-		t.Errorf("trace posts to team-a = %d, want 1 (pi-one)", traces)
+		t.Errorf("trace posts to project-a = %d, want 1 (pi-one)", traces)
 	}
 	if strings.Contains(out, "home-canary") {
 		t.Errorf("a transcript in the developer's own home was read")

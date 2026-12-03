@@ -23,12 +23,12 @@ func ValidAccount(a string) bool {
 }
 
 type State struct {
-	StateID           string `json:"state_id,omitempty"`
-	Generation        int64  `json:"generation"`
-	ConsentGeneration int64  `json:"consent_generation,omitempty"`
-	Profile           string `json:"profile"`
-	Account           string `json:"account"`
-	Teams             []Team `json:"teams"`
+	StateID           string    `json:"state_id,omitempty"`
+	Generation        int64     `json:"generation"`
+	ConsentGeneration int64     `json:"consent_generation,omitempty"`
+	Profile           string    `json:"profile"`
+	Account           string    `json:"account"`
+	Projects          []Project `json:"projects"`
 }
 
 func (s State) Expect() Expect {
@@ -43,14 +43,14 @@ func (s State) ExpectConsent() Expect {
 
 func SameGeneration(a, b State) bool {
 	return a.StateID == b.StateID && a.Generation == b.Generation && a.Account == b.Account &&
-		slices.EqualFunc(a.Teams, b.Teams, func(x, y Team) bool { return x.EnrollmentID == y.EnrollmentID })
+		slices.EqualFunc(a.Projects, b.Projects, func(x, y Project) bool { return x.EnrollmentID == y.EnrollmentID })
 }
 
-type Team struct {
+type Project struct {
 	EnrollmentID   string        `json:"enrollment_id"`
 	OrganizationID string        `json:"organization_id"`
 	AuthURL        string        `json:"auth_url"`
-	TeamID         string        `json:"team_id"`
+	ProjectID      string        `json:"project_id"`
 	Personal       bool          `json:"personal,omitempty"`
 	Epoch          int64         `json:"epoch"`
 	Policy         config.Policy `json:"policy"`
@@ -60,17 +60,17 @@ type Team struct {
 	LastError      ErrorClass    `json:"last_error,omitempty"`
 }
 
-type TeamState string
+type ProjectState string
 
 const (
-	Active       TeamState = "active"
-	Expired      TeamState = "expired"
-	SignInNeeded TeamState = "sign_in_needed"
-	Suspended    TeamState = "suspended"
-	Refused      TeamState = "refused"
+	Active       ProjectState = "active"
+	Expired      ProjectState = "expired"
+	SignInNeeded ProjectState = "sign_in_needed"
+	Suspended    ProjectState = "suspended"
+	Refused      ProjectState = "refused"
 )
 
-func (t Team) StateAt(now time.Time) TeamState {
+func (t Project) StateAt(now time.Time) ProjectState {
 	switch {
 	case t.Refusals >= 2:
 		return Refused
@@ -84,14 +84,14 @@ func (t Team) StateAt(now time.Time) TeamState {
 	return Active
 }
 
-func (t Team) refused() bool { return t.Refusals >= 2 }
+func (t Project) refused() bool { return t.Refusals >= 2 }
 
-func (t Team) owns(p config.Policy) bool {
-	return t.TeamID != "" && t.OrganizationID != "" && t.AuthURL != "" &&
-		p.TeamID == t.TeamID && p.OrganizationID == t.OrganizationID && p.AuthURL == t.AuthURL
+func (t Project) owns(p config.Policy) bool {
+	return t.ProjectID != "" && t.OrganizationID != "" && t.AuthURL != "" &&
+		p.ProjectID == t.ProjectID && p.OrganizationID == t.OrganizationID && p.AuthURL == t.AuthURL
 }
 
-func (t Team) collectsEverything() bool {
+func (t Project) collectsEverything() bool {
 	return t.Personal && t.Policy.Global()
 }
 
@@ -112,7 +112,7 @@ type Refresh struct {
 	At           time.Time
 }
 
-func sanitizeTeamPolicy(pol config.Policy, personal bool) config.Policy {
+func sanitizeProjectPolicy(pol config.Policy, personal bool) config.Policy {
 	if pol.Global() && !personal {
 		pol.Mode, pol.Repositories = config.ModeRepo, nil
 	}
@@ -120,7 +120,7 @@ func sanitizeTeamPolicy(pol config.Policy, personal bool) config.Policy {
 }
 
 func (s *State) ApplyRefresh(r Refresh) (bool, error) {
-	t := s.team(r.EnrollmentID)
+	t := s.project(r.EnrollmentID)
 	if t == nil || r.Epoch != t.Epoch {
 		return false, nil
 	}
@@ -130,7 +130,7 @@ func (s *State) ApplyRefresh(r Refresh) (bool, error) {
 		if !t.owns(*r.Policy) || r.Policy.Revision < t.Policy.Revision {
 			return false, errors.New("the refreshed policy is another project's, organization's or environment's, or an older revision")
 		}
-		pol := sanitizeTeamPolicy(*r.Policy, t.Personal)
+		pol := sanitizeProjectPolicy(*r.Policy, t.Personal)
 		t.Policy, t.Refusals, t.RefusedAt, t.SignInNeeded, t.LastError = pol, 0, time.Time{}, false, ""
 		t.Epoch++
 	case r.Failure == Terminal:
@@ -159,8 +159,8 @@ func (s *State) ApplyOrgAccessLost(organizationID, authURL string, epochs map[st
 	}
 	var changed bool
 	ts := refusedTimestamp(at)
-	for i := range s.Teams {
-		t := &s.Teams[i]
+	for i := range s.Projects {
+		t := &s.Projects[i]
 		if t.OrganizationID != organizationID || t.AuthURL != authURL {
 			continue
 		}
@@ -174,7 +174,7 @@ func (s *State) ApplyOrgAccessLost(organizationID, authURL string, epochs map[st
 	return changed
 }
 
-func (t *Team) markOrgAccessLost(ts time.Time) {
+func (t *Project) markOrgAccessLost(ts time.Time) {
 	wasRefused := t.Refusals >= 2
 	if t.Refusals < 2 {
 		t.Refusals = 2
@@ -193,35 +193,35 @@ func refusedTimestamp(at time.Time) time.Time {
 	return at.UTC()
 }
 
-func (s *State) team(id string) *Team {
-	for i := range s.Teams {
-		if s.Teams[i].EnrollmentID == id {
-			return &s.Teams[i]
+func (s *State) project(id string) *Project {
+	for i := range s.Projects {
+		if s.Projects[i].EnrollmentID == id {
+			return &s.Projects[i]
 		}
 	}
 	return nil
 }
 
-func (s State) Team(id string) (Team, bool) {
-	t := s.team(id)
+func (s State) Project(id string) (Project, bool) {
+	t := s.project(id)
 	if t == nil {
-		return Team{}, false
+		return Project{}, false
 	}
 	cp := *t
 	cp.Policy.Repositories = slices.Clone(t.Policy.Repositories)
 	return cp, true
 }
 
-func (s *State) Select(t Team) (string, error) {
+func (s *State) Select(t Project) (string, error) {
 	if t.Policy.FetchedAt.IsZero() || t.OrganizationID == "" || !t.owns(t.Policy) {
 		return "", errors.New("a project is selected only with its organization and its own validated policy")
 	}
 	if t.Policy.Global() && !t.Personal {
 		return "", errors.New("only a personal organization's policy may collect everything")
 	}
-	for _, have := range s.Teams {
-		if have.TeamID == t.TeamID {
-			return "", fmt.Errorf("project %s is already selected", t.TeamID)
+	for _, have := range s.Projects {
+		if have.ProjectID == t.ProjectID {
+			return "", fmt.Errorf("project %s is already selected", t.ProjectID)
 		}
 		if t.Personal && have.Personal {
 			return "", errors.New("only one personal project can be selected")
@@ -232,18 +232,18 @@ func (s *State) Select(t Team) (string, error) {
 		return "", err
 	}
 	t.EnrollmentID, t.Epoch, t.Refusals, t.RefusedAt, t.SignInNeeded, t.LastError = id, 0, 0, time.Time{}, false, ""
-	if t.Personal || len(s.Teams) == 0 || !s.Teams[len(s.Teams)-1].Personal {
-		s.Teams = append(s.Teams, t)
+	if t.Personal || len(s.Projects) == 0 || !s.Projects[len(s.Projects)-1].Personal {
+		s.Projects = append(s.Projects, t)
 	} else {
-		s.Teams = append(s.Teams[:len(s.Teams)-1:len(s.Teams)-1], t, s.Teams[len(s.Teams)-1])
+		s.Projects = append(s.Projects[:len(s.Projects)-1:len(s.Projects)-1], t, s.Projects[len(s.Projects)-1])
 	}
 	return id, nil
 }
 
 func (s *State) Deselect(enrollmentID string) bool {
-	for i, t := range s.Teams {
+	for i, t := range s.Projects {
 		if t.EnrollmentID == enrollmentID {
-			s.Teams = append(s.Teams[:i:i], s.Teams[i+1:]...)
+			s.Projects = append(s.Projects[:i:i], s.Projects[i+1:]...)
 			return true
 		}
 	}
@@ -251,7 +251,7 @@ func (s *State) Deselect(enrollmentID string) bool {
 }
 
 func (s State) Selected(enrollmentID string) bool {
-	return s.team(enrollmentID) != nil
+	return s.project(enrollmentID) != nil
 }
 
 func (s State) check() error {
@@ -259,16 +259,16 @@ func (s State) check() error {
 		return fmt.Errorf("invalid account %q in routing state", s.Account)
 	}
 	seen := map[string]bool{}
-	for i, t := range s.Teams {
+	for i, t := range s.Projects {
 		switch {
 		case t.EnrollmentID == "" || seen[t.EnrollmentID]:
 			return fmt.Errorf("project %d has a missing or repeated enrollment", i)
-		case t.Personal && i != len(s.Teams)-1:
+		case t.Personal && i != len(s.Projects)-1:
 			return errors.New("the personal project must be last")
 		case t.Policy.Global() && !t.Personal:
-			return fmt.Errorf("project %s collects everything but is not personal", t.TeamID)
+			return fmt.Errorf("project %s collects everything but is not personal", t.ProjectID)
 		case !t.owns(t.Policy):
-			return fmt.Errorf("project %s holds a policy fetched for another project, organization or environment", t.TeamID)
+			return fmt.Errorf("project %s holds a policy fetched for another project, organization or environment", t.ProjectID)
 		}
 		seen[t.EnrollmentID] = true
 	}

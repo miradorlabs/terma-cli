@@ -116,8 +116,8 @@ func TestAClaimedSessionInstallsTheRepositorysCommitHooks(t *testing.T) {
 	}
 	gitOut(t, root, "init", "-q")
 	gitOut(t, root, "remote", "add", "origin", "git@github.com:acme/"+filepath.Base(root)+".git")
-	admitHere(t, root, "team-hooks")
-	pol, ok, err := config.ReadPolicy(testApp.stateDir, "team-hooks")
+	admitHere(t, root, "project-hooks")
+	pol, ok, err := config.ReadPolicy(testApp.stateDir, "project-hooks")
 	if err != nil || !ok {
 		t.Fatalf("no stored policy: %v", err)
 	}

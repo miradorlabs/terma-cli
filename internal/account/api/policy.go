@@ -15,8 +15,8 @@ func (c *Client) CollectionPolicy(ctx context.Context) (config.Policy, error) {
 	return c.collectionPolicy(ctx, c.projectID)
 }
 
-func (c *Client) TeamPolicy(ctx context.Context, teamID string) (config.Policy, error) {
-	return c.collectionPolicy(ctx, teamID)
+func (c *Client) ProjectPolicy(ctx context.Context, projectID string) (config.Policy, error) {
+	return c.collectionPolicy(ctx, projectID)
 }
 
 func (c *Client) collectionPolicy(ctx context.Context, projectID string) (config.Policy, error) {

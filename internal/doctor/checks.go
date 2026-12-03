@@ -250,16 +250,16 @@ func RelayCheck(reg *agents.Registry, relay Relay, keys Keys, projectID, env str
 
 const NoRepositoriesStep = "List repositories, or collect every session, for the project in the Terma web app; until then, nothing is collected."
 
-const NoPolicyStep = "Set up your project's collection policy in the Terma web app, or, if it was set up on another project, run `terma setup` for that project; until then, nothing is collected."
+const NoPolicyStep = "Set up your project's collection policy in the Terma web app; until then, nothing is collected."
 
-func TeamLabel(cfg *config.Config) string {
-	id := cfg.Policy.Team()
+func ProjectLabel(cfg *config.Config) string {
+	id := cfg.Policy.Project()
 	if id == "" {
 		return "your project"
 	}
 	label := "project " + id
-	if cfg.TeamName != "" && cfg.Team == id {
-		label = "project " + strconv.Quote(cfg.TeamName) + " (" + id[:min(len(id), 8)] + ")"
+	if cfg.ProjectName != "" && cfg.Project == id {
+		label = "project " + strconv.Quote(cfg.ProjectName) + " (" + id[:min(len(id), 8)] + ")"
 	}
 	if org := cmp.Or(cfg.OrganizationName, cfg.OrganizationID); org != "" {
 		label += " in " + org
@@ -277,14 +277,14 @@ func NothingCollectedStep(p config.Policy) string {
 	return NoRepositoriesStep
 }
 
-func RepositoryCheck(policy config.Policy, team, gitDir string, repoErr error) Check {
+func RepositoryCheck(policy config.Policy, project, gitDir string, repoErr error) Check {
 	switch {
 	case repoErr != nil:
 		return Check{Status: Fail, Detail: repoErr.Error()}
 	case !policy.Validated():
 		return Check{Status: Warn, Detail: "no project collection policy on this machine, so nothing is collected", Fix: "terma setup"}
 	case policy.Unset:
-		return Check{Status: Warn, Detail: cmp.Or(team, "your project") + " has no collection policy", Fix: NoPolicyStep}
+		return Check{Status: Warn, Detail: cmp.Or(project, "your project") + " has no collection policy", Fix: NoPolicyStep}
 	case policy.AdmitsNone():
 		return Check{Status: Warn, Detail: "your project lists no repositories", Fix: NoRepositoriesStep}
 	case gitDir == "":

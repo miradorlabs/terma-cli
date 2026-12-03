@@ -16,12 +16,9 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/account/secret"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	termaproject "github.com/miradorlabs/terma-cli/internal/project"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/routing"
-	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 func (app *App) newTeardownCommand() *cobra.Command {
@@ -165,7 +162,7 @@ func (app *App) undoSetup(ctx context.Context, out io.Writer, keepToken bool) er
 	if err := app.removeRoutingState(); err != nil {
 		return fmt.Errorf("remove routing state: %w", err)
 	}
-	if err := app.removeHookState(); err != nil {
+	if err := app.removeHookState(keepToken); err != nil {
 		fmt.Fprintf(out, "Warning: %v; run `terma teardown` again to finish.\n", err)
 	}
 	return nil
@@ -246,13 +243,13 @@ func (app *App) removeProfileRoutingState(profile string) error {
 	return routing.ErrStaleGeneration
 }
 
-func (app *App) removeHookState() error {
-	var errs []error
-	for _, name := range append(app.hookStateDirs(), hookrun.AgentsDir, hookrun.PushesDir, termaproject.WorkspacesDir, spool.Dir, config.PoliciesDir) {
-		errs = append(errs, os.RemoveAll(filepath.Join(app.stateDir, name)))
+func (app *App) removeHookState(keepToken bool) error {
+	var keep []string
+	if keepToken {
+		keep = relayIdentity
 	}
-	if err := errors.Join(errs...); err != nil {
-		return fmt.Errorf("remove the hooks' state: %w", err)
+	if err := app.removeState(keep...); err != nil {
+		return fmt.Errorf("remove terma's state: %w", err)
 	}
 	return nil
 }

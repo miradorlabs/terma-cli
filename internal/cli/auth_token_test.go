@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	grantOrg  = "11111111-1111-4111-8111-111111111111"
-	grantTeam = "22222222-2222-4222-8222-222222222222"
+	grantOrg     = "11111111-1111-4111-8111-111111111111"
+	grantProject = "22222222-2222-4222-8222-222222222222"
 )
 
 type tokenServer struct {
@@ -63,7 +63,7 @@ func (s *tokenServer) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"projects": []map[string]string{
-			{"id": grantTeam, "name": "Platform", "organization_id": grantOrg},
+			{"id": grantProject, "name": "Platform", "organization_id": grantOrg},
 			{"id": "33333333-3333-4333-8333-333333333333", "name": "Growth", "organization_id": grantOrg},
 		}})
 	case "/v1/whoami":
@@ -121,7 +121,7 @@ func unauthorized(w http.ResponseWriter) {
 	_, _ = w.Write([]byte(`{"error":{"code":"UNAUTHENTICATED","message":"invalid or expired CLI token"}}`))
 }
 
-func signInForToken(t *testing.T, srv *tokenServer, expires time.Time, team string) (dir string) {
+func signInForToken(t *testing.T, srv *tokenServer, expires time.Time, project string) (dir string) {
 	t.Helper()
 	dir = t.TempDir()
 	useConfigDir(t, dir)
@@ -134,7 +134,7 @@ func signInForToken(t *testing.T, srv *tokenServer, expires time.Time, team stri
 		t.Fatal(err)
 	}
 	if err := config.UpdateProfile(dir, config.DefaultProfile, func(p *config.Profile) {
-		p.OrganizationID, p.Team = grantOrg, team
+		p.OrganizationID, p.Project = grantOrg, project
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -168,8 +168,8 @@ func assertTokenGrant(t *testing.T, stdout, want string) tokenGrant {
 	if _, err := time.Parse(time.RFC3339, grant.ExpiresAt); err != nil || !strings.HasSuffix(grant.ExpiresAt, "Z") {
 		t.Errorf("expires_at = %q, want RFC 3339 in UTC", grant.ExpiresAt)
 	}
-	if grant.OrganizationID != grantOrg || grant.TeamID != grantTeam || len(grant.Teams) != 2 || grant.Teams[0].Name != "Platform" {
-		t.Errorf("grant = %+v, want the organization, the chosen team and both teams", grant)
+	if grant.OrganizationID != grantOrg || grant.ProjectID != grantProject || len(grant.Projects) != 2 || grant.Projects[0].Name != "Platform" {
+		t.Errorf("grant = %+v, want the organization, the chosen project and both projects", grant)
 	}
 	return grant
 }
@@ -203,7 +203,7 @@ func assertTokenFailure(t *testing.T, stdout string, err error, code, fix string
 func TestAuthToken_PrintsTheStoredTokenWhileFresh(t *testing.T) {
 	t.Setenv("TERMA_ENV", config.EnvDev)
 	srv := newTokenServer(t)
-	signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+	signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 
 	stdout, stderr, err := termaRun{}.exec(t, "auth", "token", "--json")
 	if err != nil {
@@ -220,7 +220,7 @@ func TestAuthToken_PrintsTheStoredTokenWhileFresh(t *testing.T) {
 
 func TestAuthToken_RefreshesAnExpiringToken(t *testing.T) {
 	srv := newTokenServer(t)
-	dir := signInForToken(t, srv, time.Now().Add(30*time.Second), grantTeam)
+	dir := signInForToken(t, srv, time.Now().Add(30*time.Second), grantProject)
 
 	stdout, stderr, err := termaRun{}.exec(t, "auth", "token", "--json")
 	if err != nil {
@@ -235,7 +235,7 @@ func TestAuthToken_RefreshesAnExpiringToken(t *testing.T) {
 
 func TestAuthToken_ForceRefreshRotatesOnlyTheRefusedToken(t *testing.T) {
 	srv := newTokenServer(t)
-	signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+	signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 	refused := api.TokenSHA256("mir_cli_0")
 
 	stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json", "--force-refresh", "--refused-token-sha256="+api.TokenSHA256("mir_cli_other"))
@@ -261,7 +261,7 @@ func TestAuthToken_ForceRefreshRotatesOnlyTheRefusedToken(t *testing.T) {
 
 func TestAuthToken_RejectsMalformedFlags(t *testing.T) {
 	srv := newTokenServer(t)
-	signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+	signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 	for _, args := range [][]string{
 		{"auth", "token"},
 		{"auth", "token", "--json", "--force-refresh"},
@@ -281,7 +281,7 @@ func TestAuthToken_RejectsMalformedFlags(t *testing.T) {
 
 func TestAuthToken_RefusesACleartextMCPURL(t *testing.T) {
 	srv := newTokenServer(t)
-	signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+	signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 	t.Setenv("TERMA_MCP_URL", "http://mcp.example/mcp")
 	stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json")
 	assertTokenFailure(t, stdout, err, "unavailable", "TERMA_MCP_URL")
@@ -293,7 +293,7 @@ func TestAuthToken_RefusesACleartextMCPURL(t *testing.T) {
 func TestAuthToken_ErrorCodes(t *testing.T) {
 	t.Run("signed out", func(t *testing.T) {
 		srv := newTokenServer(t)
-		dir := signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+		dir := signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 		if err := auth.DeleteCredential(dir, config.DefaultProfile); err != nil {
 			t.Fatal(err)
 		}
@@ -302,7 +302,7 @@ func TestAuthToken_ErrorCodes(t *testing.T) {
 	})
 	t.Run("updated from per-organization sign-ins", func(t *testing.T) {
 		srv := newTokenServer(t)
-		dir := signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+		dir := signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 		if err := auth.DeleteCredential(dir, config.DefaultProfile); err != nil {
 			t.Fatal(err)
 		}
@@ -314,7 +314,7 @@ func TestAuthToken_ErrorCodes(t *testing.T) {
 	})
 	t.Run("server key", func(t *testing.T) {
 		srv := newTokenServer(t)
-		signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+		signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 		t.Setenv("TERMA_API_KEY", testServerKey)
 		stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json")
 		assertTokenError(t, stdout, err, "signed_out")
@@ -324,7 +324,7 @@ func TestAuthToken_ErrorCodes(t *testing.T) {
 	})
 	t.Run("revoked", func(t *testing.T) {
 		srv := newTokenServer(t)
-		signInForToken(t, srv, time.Now().Add(-time.Minute), grantTeam)
+		signInForToken(t, srv, time.Now().Add(-time.Minute), grantProject)
 		srv.mu.Lock()
 		srv.revoked = true
 		srv.mu.Unlock()
@@ -333,28 +333,28 @@ func TestAuthToken_ErrorCodes(t *testing.T) {
 	})
 	t.Run("rejected after a refresh", func(t *testing.T) {
 		srv := newTokenServer(t)
-		signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+		signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 		srv.mu.Lock()
 		srv.refuseProjects = true
 		srv.mu.Unlock()
 		stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json")
 		assertTokenError(t, stdout, err, "revoked")
 	})
-	t.Run("no team", func(t *testing.T) {
+	t.Run("no project", func(t *testing.T) {
 		srv := newTokenServer(t)
 		signInForToken(t, srv, time.Now().Add(time.Hour), "")
 		stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json")
-		assertTokenError(t, stdout, err, "no_team")
+		assertTokenError(t, stdout, err, "no_project")
 	})
-	t.Run("team gone", func(t *testing.T) {
+	t.Run("project gone", func(t *testing.T) {
 		srv := newTokenServer(t)
 		signInForToken(t, srv, time.Now().Add(time.Hour), "44444444-4444-4444-8444-444444444444")
 		stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json")
-		assertTokenError(t, stdout, err, "no_team")
+		assertTokenError(t, stdout, err, "no_project")
 	})
 	t.Run("unavailable", func(t *testing.T) {
 		srv := newTokenServer(t)
-		signInForToken(t, srv, time.Now().Add(-time.Minute), grantTeam)
+		signInForToken(t, srv, time.Now().Add(-time.Minute), grantProject)
 		srv.Close()
 		stdout, _, err := termaRun{}.exec(t, "auth", "token", "--json")
 		if c, ok := exitCodeOf(err); !ok || c == 0 || !strings.Contains(stdout, `"code":"unavailable"`) {
@@ -365,7 +365,7 @@ func TestAuthToken_ErrorCodes(t *testing.T) {
 
 func TestReuseStoredSessionKeepsAPairRotatedSince(t *testing.T) {
 	srv := newTokenServer(t)
-	dir := signInForToken(t, srv, time.Now().Add(time.Hour), grantTeam)
+	dir := signInForToken(t, srv, time.Now().Add(time.Hour), grantProject)
 	cfg, err := testApp.loadConfig()
 	if err != nil {
 		t.Fatal(err)

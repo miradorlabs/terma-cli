@@ -58,9 +58,9 @@ func checkStreamPlanAccounting(t *testing.T, lines []map[string]any) {
 		switch l["type"] {
 		case "session_done", "session_failed", "session_skipped":
 			accounted++
-		case "team_blocked":
+		case "project_blocked":
 			if l["phase"] != "upload" {
-				t.Errorf("post-plan team_blocked has phase %q, want %q: %v", l["phase"], "upload", l)
+				t.Errorf("post-plan project_blocked has phase %q, want %q: %v", l["phase"], "upload", l)
 			}
 			accounted += int(l["skipped"].(float64))
 		}
@@ -155,8 +155,8 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			t.Fatalf("last line = %v, want complete summary (types=%s)", last, streamTypes(lines))
 		}
 		assertSummaryInterrupted(t, w.String(), true)
-		if fx.receivedBy("team-a") != 0 {
-			t.Errorf("received team-a = %d, want 0", fx.receivedBy("team-a"))
+		if fx.receivedBy("project-a") != 0 {
+			t.Errorf("received project-a = %d, want 0", fx.receivedBy("project-a"))
 		}
 	})
 
@@ -207,7 +207,7 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		if sum.SentSessions != 1 || doneCount != 1 || float64(sum.SentBytes) != doneBytes || !sum.Interrupted {
-			t.Errorf("reconcile mismatch: doneCount=%d doneBytes=%v sum=%+v (received=%d)", doneCount, doneBytes, sum, fx.receivedBy("team-a"))
+			t.Errorf("reconcile mismatch: doneCount=%d doneBytes=%v sum=%+v (received=%d)", doneCount, doneBytes, sum, fx.receivedBy("project-a"))
 		}
 	})
 
@@ -250,7 +250,7 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 	t.Run("existing exitWith(1) does not mask signal code when cancel prevents writing summary", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
-			f.logsStatus = map[string]int{"team-a": http.StatusBadRequest}
+			f.logsStatus = map[string]int{"project-a": http.StatusBadRequest}
 		})
 		graceCh := make(chan time.Time)
 		ctx, cancel := context.WithCancel(withStreamAfterCtx(context.Background(), func(time.Duration) (<-chan time.Time, func()) {
@@ -378,7 +378,7 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
 			f.held = map[string][]map[string]any{
-				"team-b": {{"source_system": "codex", "session_id": "22222222-2222-2222-2222-222222222222"}},
+				"project-b": {{"source_system": "codex", "session_id": "22222222-2222-2222-2222-222222222222"}},
 			}
 		})
 		ctx, cancel := context.WithCancel(context.Background())
@@ -403,8 +403,8 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 			t.Fatalf("last line = %v, want summary (types=%s)", last, streamTypes(lines))
 		}
 		assertSummaryInterrupted(t, w.String(), false)
-		if fx.receivedBy("team-a") != 1 || fx.receivedBy("team-b") != 0 {
-			t.Errorf("received team-a=%d team-b=%d, want 1/0", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+		if fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 0 {
+			t.Errorf("received project-a=%d project-b=%d, want 1/0", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 		}
 	})
 
@@ -418,9 +418,9 @@ func TestHistoryUploadJSONStreamD2WriterContract(t *testing.T) {
 		if !errors.Is(err, io.ErrClosedPipe) {
 			t.Fatalf("err = %v, want io.ErrClosedPipe", err)
 		}
-		if fx.holdingsCalls() != 0 || fx.receivedBy("team-a") != 0 || fx.receivedBy("team-b") != 0 {
-			t.Errorf("upload continued after stdout write error: holdings=%d team-a=%d team-b=%d",
-				fx.holdingsCalls(), fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+		if fx.holdingsCalls() != 0 || fx.receivedBy("project-a") != 0 || fx.receivedBy("project-b") != 0 {
+			t.Errorf("upload continued after stdout write error: holdings=%d project-a=%d project-b=%d",
+				fx.holdingsCalls(), fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 		}
 	})
 
@@ -485,7 +485,7 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 		if err := os.Remove(fx.cxPath); err != nil {
 			t.Fatal(err)
 		}
-		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
+		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "project-a")
 		rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 		if err := history.SaveState(fx.stateDir, rs); err != nil {
 			t.Fatal(err)
@@ -526,19 +526,19 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 		otherAcct := cred.Account()
 		if _, err := routing.Replace(fx.stateDir, config.DefaultProfile, nil, otherAcct, func(s *routing.State) error {
 			now := time.Now().UTC()
-			s.Teams = []routing.Team{{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: fx.srv.URL,
+			s.Projects = []routing.Project{{
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: fx.srv.URL,
 				Policy: config.Policy{
 					Mode: config.ModeRepo, Repositories: []string{"github.com/acme/repo-a"},
 					IncludePrompts: true, IncludeToolContent: true,
-					OrganizationID: "org-a", TeamID: "team-a", AuthURL: fx.srv.URL, FetchedAt: now,
+					OrganizationID: "org-a", ProjectID: "project-a", AuthURL: fx.srv.URL, FetchedAt: now,
 				},
 			}}
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		rs := history.NewRouteState(otherAcct, config.DefaultProfile, "enr-a", "team-a")
+		rs := history.NewRouteState(otherAcct, config.DefaultProfile, "enr-a", "project-a")
 		rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 		if err := history.SaveState(fx.stateDir, rs); err != nil {
 			t.Fatal(err)
@@ -549,11 +549,11 @@ func TestHistoryUploadJSONStreamD3SignInUpFrontAndNoTokenAtSend(t *testing.T) {
 			t.Fatalf("exit = %v, want 1 (NOT signed_out/6)\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		if got := streamTypes(lines); got != "start discover plan session_start team_blocked summary" {
+		if got := streamTypes(lines); got != "start discover plan session_start project_blocked summary" {
 			t.Fatalf("lines = %q, want send_failed summary (not error signed_out)\n%s", got, out)
 		}
 		if b := lines[4]; b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
-			t.Errorf("team_blocked = %v, want upload send_failed skipped=1", b)
+			t.Errorf("project_blocked = %v, want upload send_failed skipped=1", b)
 		}
 	})
 }
@@ -584,15 +584,15 @@ func TestHistoryUploadJSONStreamOutsideSinceResumableBlocked(t *testing.T) {
 	if err := os.Chtimes(fx.ccPath, veryOld, veryOld); err != nil {
 		t.Fatal(err)
 	}
-	rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
+	rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "project-a")
 	rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 	if err := history.SaveState(fx.stateDir, rs); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-		for i := range s.Teams {
-			if s.Teams[i].TeamID == "team-a" {
-				s.Teams[i].Refusals = 1
+		for i := range s.Projects {
+			if s.Projects[i].ProjectID == "project-a" {
+				s.Projects[i].Refusals = 1
 			}
 		}
 		return nil
@@ -605,25 +605,25 @@ func TestHistoryUploadJSONStreamOutsideSinceResumableBlocked(t *testing.T) {
 		t.Fatalf("upload: %v\n%s", err, out)
 	}
 	lines := streamLines(t, out)
-	if got := streamTypes(lines); got != "start discover team_blocked plan summary" {
-		t.Fatalf("lines = %q, want start discover team_blocked plan summary\n%s", got, out)
+	if got := streamTypes(lines); got != "start discover project_blocked plan summary" {
+		t.Fatalf("lines = %q, want start discover project_blocked plan summary\n%s", got, out)
 	}
 	b := lines[2]
 	if b["enrollment_id"] != "enr-a" || b["phase"] != "discovery" ||
-		b["reason_code"] != "team_blocked:suspended" || b["skipped"] != float64(1) {
-		t.Errorf("team_blocked = %v, want enr-a discovery team_blocked:suspended skipped=1", b)
+		b["reason_code"] != "project_blocked:suspended" || b["skipped"] != float64(1) {
+		t.Errorf("project_blocked = %v, want enr-a discovery project_blocked:suspended skipped=1", b)
 	}
 	var sum history.Summary
 	if err := json.Unmarshal([]byte(summaryOf(t, out)), &sum); err != nil {
 		t.Fatal(err)
 	}
-	if sum.SkippedSegments["team_blocked:suspended"] != 1 || len(sum.TeamIssues) != 0 {
-		t.Errorf("summary = %+v, want skipped_segments[team_blocked:suspended]=1 and empty team_issues", sum)
+	if sum.SkippedSegments["project_blocked:suspended"] != 1 || len(sum.ProjectIssues) != 0 {
+		t.Errorf("summary = %+v, want skipped_segments[project_blocked:suspended]=1 and empty project_issues", sum)
 	}
 
 	if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-		for i := range s.Teams {
-			s.Teams[i].Refusals = 0
+		for i := range s.Projects {
+			s.Projects[i].Refusals = 0
 		}
 		return nil
 	}); err != nil {
@@ -633,8 +633,8 @@ func TestHistoryUploadJSONStreamOutsideSinceResumableBlocked(t *testing.T) {
 	if err != nil {
 		t.Fatalf("recovery upload: %v\n%s", err, out2)
 	}
-	if fx.receivedBy("team-a") != 1 {
-		t.Errorf("recovery received team-a = %d, want 1", fx.receivedBy("team-a"))
+	if fx.receivedBy("project-a") != 1 {
+		t.Errorf("recovery received project-a = %d, want 1", fx.receivedBy("project-a"))
 	}
 }
 
@@ -670,65 +670,65 @@ func TestHistoryUploadJSONStreamCancelDuringDiscovery(t *testing.T) {
 	}
 }
 
-func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
-	t.Run("send_failed stops team mid-upload", func(t *testing.T) {
+func TestHistoryUploadJSONStreamMidUploadProjectStops(t *testing.T) {
+	t.Run("send_failed stops project mid-upload", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
-			f.logsStatus = map[string]int{"team-a": http.StatusForbidden}
-			f.logsBody = map[string]string{"team-a": `{"message":"forbidden"}`}
+			f.logsStatus = map[string]int{"project-a": http.StatusForbidden}
+			f.logsBody = map[string]string{"project-a": `{"message":"forbidden"}`}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
 			t.Fatalf("exit = %v, want 1\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		const want = "start discover holdings holdings plan session_start team_blocked session_start session_done summary"
+		const want = "start discover holdings holdings plan session_start project_blocked session_start session_done summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q, want %q\n%s", got, want, out)
 		}
-		if b := lines[6]; b["team_id"] != "team-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
-			t.Errorf("team_blocked = %v, want team-a upload send_failed skipped=1", b)
+		if b := lines[6]; b["project_id"] != "project-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
+			t.Errorf("project_blocked = %v, want project-a upload send_failed skipped=1", b)
 		}
 		checkStreamPlanAccounting(t, lines)
 	})
 
-	t.Run("org_access_lost on send stops both teams and second run recovers", func(t *testing.T) {
+	t.Run("org_access_lost on send stops both projects and second run recovers", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-			for i := range s.Teams {
-				s.Teams[i].OrganizationID = "org-shared"
-				s.Teams[i].Policy.OrganizationID = "org-shared"
+			for i := range s.Projects {
+				s.Projects[i].OrganizationID = "org-shared"
+				s.Projects[i].Policy.OrganizationID = "org-shared"
 			}
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
 		fx.answer(func(f *historyFixture) {
-			f.logsStatus = map[string]int{"team-a": http.StatusForbidden}
-			f.logsBody = map[string]string{"team-a": `{"message":"org blocked","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"ORG_NOT_ACCESSIBLE"}]}`}
+			f.logsStatus = map[string]int{"project-a": http.StatusForbidden}
+			f.logsBody = map[string]string{"project-a": `{"message":"org blocked","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"ORG_NOT_ACCESSIBLE"}]}`}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
 			t.Fatalf("exit = %v, want 1\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		const want = "start discover holdings holdings plan session_start team_blocked team_blocked summary"
+		const want = "start discover holdings holdings plan session_start project_blocked project_blocked summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q, want %q\n%s", got, want, out)
 		}
-		for i, wantTeam := range []string{"team-a", "team-b"} {
+		for i, wantProject := range []string{"project-a", "project-b"} {
 			b := lines[6+i]
-			if b["team_id"] != wantTeam || b["phase"] != "upload" || b["reason_code"] != "org_access_lost" || b["skipped"] != float64(1) {
-				t.Errorf("team_blocked[%d] = %v, want %s upload org_access_lost skipped=1", i, b, wantTeam)
+			if b["project_id"] != wantProject || b["phase"] != "upload" || b["reason_code"] != "org_access_lost" || b["skipped"] != float64(1) {
+				t.Errorf("project_blocked[%d] = %v, want %s upload org_access_lost skipped=1", i, b, wantProject)
 			}
 		}
 		checkStreamPlanAccounting(t, lines)
 
 		if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-			for i := range s.Teams {
-				s.Teams[i].Refusals = 0
-				s.Teams[i].RefusedAt = time.Time{}
-				s.Teams[i].LastError = ""
+			for i := range s.Projects {
+				s.Projects[i].Refusals = 0
+				s.Projects[i].RefusedAt = time.Time{}
+				s.Projects[i].LastError = ""
 			}
 			return nil
 		}); err != nil {
@@ -742,8 +742,8 @@ func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
 		if err != nil {
 			t.Fatalf("recovery upload: %v\n%s", err, out2)
 		}
-		if fx.receivedBy("team-a") != 1 || fx.receivedBy("team-b") != 1 {
-			t.Errorf("recovery received team-a=%d team-b=%d, want 1 each", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+		if fx.receivedBy("project-a") != 1 || fx.receivedBy("project-b") != 1 {
+			t.Errorf("recovery received project-a=%d project-b=%d, want 1 each", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 		}
 	})
 
@@ -767,7 +767,7 @@ func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
 			_ = os.Chtimes(p, oldTime, oldTime)
 		}
 		fx.answer(func(f *historyFixture) {
-			f.logsStatus = map[string]int{"team-a": http.StatusBadRequest}
+			f.logsStatus = map[string]int{"project-a": http.StatusBadRequest}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
@@ -777,13 +777,13 @@ func TestHistoryUploadJSONStreamMidUploadTeamStops(t *testing.T) {
 		const want = "start discover holdings plan " +
 			"session_start session_failed session_start session_failed " +
 			"session_start session_failed session_start session_failed " +
-			"session_start session_failed team_blocked summary"
+			"session_start session_failed project_blocked summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q\nwant    %q\n%s", got, want, out)
 		}
-		b := lineOf(t, lines, "team_blocked")
-		if b["team_id"] != "team-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
-			t.Errorf("team_blocked = %v, want team-a upload send_failed skipped=1", b)
+		b := lineOf(t, lines, "project_blocked")
+		if b["project_id"] != "project-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
+			t.Errorf("project_blocked = %v, want project-a upload send_failed skipped=1", b)
 		}
 		checkStreamPlanAccounting(t, lines)
 	})
@@ -794,7 +794,7 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
 			f.onHoldings = func(proj string) {
-				if proj == "team-b" {
+				if proj == "project-b" {
 					replacement := storedSession(&fakeAuth{srv: fx.srv})
 					replacement.SessionID = "sess-replacement-mid-run"
 					replacement.AccessToken = "tok-replacement"
@@ -839,11 +839,11 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 		}
 		err := tr.NewRoutePacer().Send(context.Background(), history.SendRequest{
 			Endpoint:         fx.srv.URL,
-			TeamID:           "team-a",
+			ProjectID:        "project-a",
 			Account:          fx.account,
 			Body:             []byte("payload"),
 			FailOnSignInLost: true,
-			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL),
+			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, ""),
 		})
 		var lost *history.SignInLostError
 		var transient *history.TransientError
@@ -858,11 +858,11 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 		}
 		err = tr.NewRoutePacer().Send(context.Background(), history.SendRequest{
 			Endpoint:         fx.srv.URL,
-			TeamID:           "team-a",
+			ProjectID:        "project-a",
 			Account:          fx.account,
 			Body:             []byte("payload"),
 			FailOnSignInLost: true,
-			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL),
+			CheckSignInLost:  confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, ""),
 		})
 		if !errors.As(err, &lost) {
 			t.Fatalf("after DeleteCredential, Transport.Send = %v, want *history.SignInLostError", err)
@@ -876,7 +876,7 @@ func TestHistoryUploadJSONStreamReplacementSignInMidRun(t *testing.T) {
 		if err := saveSignIn(fx.cfgDir, replacement); err != nil {
 			t.Fatal(err)
 		}
-		check := confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL)
+		check := confirmSignInLost(fx.cfgDir, config.DefaultProfile, fx.srv.URL, "")
 		if got := check(context.Background(), fx.account); got != nil {
 			t.Errorf("confirmSignInLost = %v, want nil for valid replacement session", got)
 		}
@@ -891,11 +891,11 @@ func (s *stubEmptySignIn) Refused(context.Context, string)               {}
 func (s *stubEmptySignIn) Retired(string)                                {}
 
 func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
-	t.Run("row 1 sign-out during team B holdings", func(t *testing.T) {
+	t.Run("row 1 sign-out during project B holdings", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
 			f.onHoldings = func(proj string) {
-				if proj == "team-b" {
+				if proj == "project-b" {
 					_ = auth.DeleteCredential(fx.cfgDir, config.DefaultProfile)
 				}
 			}
@@ -911,8 +911,8 @@ func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 		if code, _ := lastError(t, out); code != "signed_out" {
 			t.Errorf("code = %q, want signed_out", code)
 		}
-		if fx.receivedBy("team-a") != 0 || fx.receivedBy("team-b") != 0 {
-			t.Errorf("sent team-a=%d team-b=%d, want 0/0 in plan-first stream mode", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+		if fx.receivedBy("project-a") != 0 || fx.receivedBy("project-b") != 0 {
+			t.Errorf("sent project-a=%d project-b=%d, want 0/0 in plan-first stream mode", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 		}
 	})
 
@@ -927,25 +927,25 @@ func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = os.Chtimes(p2, oldTime, oldTime)
-		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
+		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "project-a")
 		rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 		if err := history.SaveState(fx.stateDir, rs); err != nil {
 			t.Fatal(err)
 		}
 		fx.answer(func(f *historyFixture) {
-			f.holdingsStatus = map[string]int{"team-a": http.StatusServiceUnavailable}
+			f.holdingsStatus = map[string]int{"project-a": http.StatusServiceUnavailable}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
 			t.Fatalf("exit = %v, want 1\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		const want = "start discover holdings team_blocked plan session_start session_done summary"
+		const want = "start discover holdings project_blocked plan session_start session_done summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q, want %q\n%s", got, want, out)
 		}
 		if b := lines[3]; b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
-			t.Errorf("team_blocked = %v, want plan holdings_check_failed skipped=1", b)
+			t.Errorf("project_blocked = %v, want plan holdings_check_failed skipped=1", b)
 		}
 		if p := lines[4]; p["sessions"] != float64(1) {
 			t.Errorf("plan = %v, want 1 planned (resumed) session", p)
@@ -960,7 +960,7 @@ func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 		}
 	})
 
-	t.Run("row 3 successful two-team upload", func(t *testing.T) {
+	t.Run("row 3 successful two-project upload", func(t *testing.T) {
 		newHistoryFixture(t)
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if err != nil {
@@ -974,40 +974,40 @@ func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 		checkStreamPlanAccounting(t, lines)
 	})
 
-	t.Run("row 4 late ORG_NOT_ACCESSIBLE on team B blocks both teams in plan", func(t *testing.T) {
+	t.Run("row 4 late ORG_NOT_ACCESSIBLE on project B blocks both projects in plan", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-			for i := range s.Teams {
-				s.Teams[i].OrganizationID = "org-shared"
-				s.Teams[i].Policy.OrganizationID = "org-shared"
+			for i := range s.Projects {
+				s.Projects[i].OrganizationID = "org-shared"
+				s.Projects[i].Policy.OrganizationID = "org-shared"
 			}
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
 		fx.answer(func(f *historyFixture) {
-			f.holdingsStatus = map[string]int{"team-b": http.StatusForbidden}
-			f.holdingsBody = map[string]string{"team-b": `{"error":{"code":"PERMISSION_DENIED","reason":"ORG_NOT_ACCESSIBLE","message":"organization is not accessible"}}`}
+			f.holdingsStatus = map[string]int{"project-b": http.StatusForbidden}
+			f.holdingsBody = map[string]string{"project-b": `{"error":{"code":"PERMISSION_DENIED","reason":"ORG_NOT_ACCESSIBLE","message":"organization is not accessible"}}`}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
 			t.Fatalf("exit = %v, want 1\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		if got := streamTypes(lines); got != "start discover holdings holdings team_blocked team_blocked plan summary" {
+		if got := streamTypes(lines); got != "start discover holdings holdings project_blocked project_blocked plan summary" {
 			t.Fatalf("lines = %q\n%s", got, out)
 		}
-		if fx.receivedBy("team-a") != 0 || fx.receivedBy("team-b") != 0 {
-			t.Errorf("received team-a=%d team-b=%d, want 0/0", fx.receivedBy("team-a"), fx.receivedBy("team-b"))
+		if fx.receivedBy("project-a") != 0 || fx.receivedBy("project-b") != 0 {
+			t.Errorf("received project-a=%d project-b=%d, want 0/0", fx.receivedBy("project-a"), fx.receivedBy("project-b"))
 		}
 		checkStreamPlanAccounting(t, lines)
 	})
 
-	t.Run("row 5 team A first send returns SIGN_IN_RETIRED after planning A and B", func(t *testing.T) {
+	t.Run("row 5 project A first send returns SIGN_IN_RETIRED after planning A and B", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
-			f.logsStatus = map[string]int{"team-a": http.StatusUnauthorized}
-			f.logsBody = map[string]string{"team-a": `{"message":"sign-in retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`}
+			f.logsStatus = map[string]int{"project-a": http.StatusUnauthorized}
+			f.logsBody = map[string]string{"project-a": `{"message":"sign-in retired","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"SIGN_IN_RETIRED"}]}`}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 6 {
@@ -1036,15 +1036,15 @@ func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 		if err := os.Chtimes(fx.ccPath, veryOld, veryOld); err != nil {
 			t.Fatal(err)
 		}
-		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "team-a")
+		rs := history.NewRouteState(fx.account, config.DefaultProfile, "enr-a", "project-a")
 		rs.MarkInProgress("claude", "11111111-1111-1111-1111-111111111111", time.Now().Add(-time.Hour), 3, 100, time.Time{})
 		if err := history.SaveState(fx.stateDir, rs); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := routing.Update(fx.stateDir, config.DefaultProfile, routing.Expect{Account: fx.account}, func(s *routing.State) error {
-			for i := range s.Teams {
-				if s.Teams[i].TeamID == "team-a" {
-					s.Teams[i].Refusals = 1
+			for i := range s.Projects {
+				if s.Projects[i].ProjectID == "project-a" {
+					s.Projects[i].Refusals = 1
 				}
 			}
 			return nil
@@ -1056,15 +1056,15 @@ func TestHistoryUploadJSONStreamR1Table(t *testing.T) {
 			t.Fatalf("err = %v\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		if got := streamTypes(lines); got != "start discover team_blocked plan summary" {
+		if got := streamTypes(lines); got != "start discover project_blocked plan summary" {
 			t.Fatalf("lines = %q\n%s", got, out)
 		}
 		var sum history.Summary
 		if err := json.Unmarshal([]byte(summaryOf(t, out)), &sum); err != nil {
 			t.Fatal(err)
 		}
-		if sum.SkippedSegments["team_blocked:suspended"] != 1 {
-			t.Errorf("skipped_segments = %v, want team_blocked:suspended=1", sum.SkippedSegments)
+		if sum.SkippedSegments["project_blocked:suspended"] != 1 {
+			t.Errorf("skipped_segments = %v, want project_blocked:suspended=1", sum.SkippedSegments)
 		}
 	})
 }
@@ -1087,10 +1087,10 @@ func TestHistoryUploadJSONStreamReplacementSignInOnRetired(t *testing.T) {
 	t.Run("ingest SIGN_IN_RETIRED while replacement sign-in is stored", func(t *testing.T) {
 		fx := newHistoryFixture(t)
 		fx.answer(func(f *historyFixture) {
-			f.logsStatus = map[string]int{"team-a": http.StatusForbidden}
-			f.logsBody = map[string]string{"team-a": retiredBody}
+			f.logsStatus = map[string]int{"project-a": http.StatusForbidden}
+			f.logsBody = map[string]string{"project-a": retiredBody}
 			f.onLogs = func(proj string) {
-				if proj == "team-a" {
+				if proj == "project-a" {
 					replaceSignIn(t, fx)
 				}
 			}
@@ -1100,20 +1100,20 @@ func TestHistoryUploadJSONStreamReplacementSignInOnRetired(t *testing.T) {
 			t.Fatalf("exit = %v, want exitWith(1) (not signed_out 6)\nstdout:\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		const want = "start discover holdings holdings plan session_start team_blocked session_start session_done summary"
+		const want = "start discover holdings holdings plan session_start project_blocked session_start session_done summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, want, out)
 		}
-		if b := lines[6]; b["team_id"] != "team-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
-			t.Errorf("team-a team_blocked = %v, want upload/send_failed/skipped=1", b)
+		if b := lines[6]; b["project_id"] != "project-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
+			t.Errorf("project-a project_blocked = %v, want upload/send_failed/skipped=1", b)
 		}
-		if d := lines[8]; d["team_id"] != "team-b" || d["type"] != "session_done" {
-			t.Errorf("team-b outcome = %v, want session_done with replacement sign-in", d)
+		if d := lines[8]; d["project_id"] != "project-b" || d["type"] != "session_done" {
+			t.Errorf("project-b outcome = %v, want session_done with replacement sign-in", d)
 		}
 		checkStreamPlanAccounting(t, lines)
-		st, found, loadErr := history.LoadState(fx.stateDir, fx.account, config.DefaultProfile, "enr-a", "team-a")
+		st, found, loadErr := history.LoadState(fx.stateDir, fx.account, config.DefaultProfile, "enr-a", "project-a")
 		if loadErr != nil || !found || !st.IsInProgress(history.SessionKey("claude", "11111111-1111-1111-1111-111111111111")) {
-			t.Errorf("team-a session state = (found=%v err=%v in_progress=%v), want in_progress so next run resumes", found, loadErr, st.IsInProgress(history.SessionKey("claude", "11111111-1111-1111-1111-111111111111")))
+			t.Errorf("project-a session state = (found=%v err=%v in_progress=%v), want in_progress so next run resumes", found, loadErr, st.IsInProgress(history.SessionKey("claude", "11111111-1111-1111-1111-111111111111")))
 		}
 	})
 
@@ -1123,10 +1123,10 @@ func TestHistoryUploadJSONStreamReplacementSignInOnRetired(t *testing.T) {
 			t.Fatal(err)
 		}
 		fx.answer(func(f *historyFixture) {
-			f.holdingsStatus = map[string]int{"team-a": http.StatusForbidden}
-			f.holdingsBody = map[string]string{"team-a": retiredBody}
+			f.holdingsStatus = map[string]int{"project-a": http.StatusForbidden}
+			f.holdingsBody = map[string]string{"project-a": retiredBody}
 			f.onHoldings = func(proj string) {
-				if proj == "team-a" {
+				if proj == "project-a" {
 					replaceSignIn(t, fx)
 				}
 			}
@@ -1136,12 +1136,12 @@ func TestHistoryUploadJSONStreamReplacementSignInOnRetired(t *testing.T) {
 			t.Fatalf("exit = %v, want exitWith(1) (not signed_out 6)\nstdout:\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		const want = "start discover holdings team_blocked plan summary"
+		const want = "start discover holdings project_blocked plan summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, want, out)
 		}
-		if b := lines[3]; b["team_id"] != "team-a" || b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
-			t.Errorf("team-a team_blocked = %v, want plan/holdings_check_failed/skipped=1", b)
+		if b := lines[3]; b["project_id"] != "project-a" || b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
+			t.Errorf("project-a project_blocked = %v, want plan/holdings_check_failed/skipped=1", b)
 		}
 	})
 }
@@ -1634,23 +1634,23 @@ func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
 		if err := auth.DeleteCredential(fx.cfgDir, config.DefaultProfile); err != nil {
 			t.Fatalf("DeleteCredential: %v", err)
 		}
-		if err := keystore.Set(fx.cfgDir, "team-a", testServerKey, keystore.Hosts{}); err != nil {
+		if err := keystore.Set(fx.cfgDir, "project-a", testServerKey, keystore.Hosts{}); err != nil {
 			t.Fatalf("keystore.Set: %v", err)
 		}
 		if err := config.UpdateProfile(fx.cfgDir, config.DefaultProfile, func(p *config.Profile) {
 			p.ServerKeySignIn = true
 			p.ServerKeyAuthURL = fx.srv.URL
-			p.Team = "team-a"
+			p.Project = "project-a"
 			p.OrganizationID = "org-a"
 		}); err != nil {
 			t.Fatalf("config.UpdateProfile: %v", err)
 		}
 		now := time.Now().UTC()
 		if _, err := routing.Replace(fx.stateDir, config.DefaultProfile, nil, sendas.NoPersonLane, func(s *routing.State) error {
-			s.Teams = []routing.Team{
+			s.Projects = []routing.Project{
 				{
 					EnrollmentID:   "enr-a",
-					TeamID:         "team-a",
+					ProjectID:      "project-a",
 					OrganizationID: "org-a",
 					AuthURL:        fx.srv.URL,
 					Policy: config.Policy{
@@ -1659,7 +1659,7 @@ func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
 						IncludePrompts:     true,
 						IncludeToolContent: true,
 						OrganizationID:     "org-a",
-						TeamID:             "team-a",
+						ProjectID:          "project-a",
 						AuthURL:            fx.srv.URL,
 						FetchedAt:          now,
 					},
@@ -1674,45 +1674,45 @@ func TestHistoryUploadJSONStreamServerKeySignInRetired(t *testing.T) {
 
 	const retiredBody = `{"error":{"reason":"SIGN_IN_RETIRED","message":"sign-in retired"}}`
 
-	t.Run("holdings 403 SIGN_IN_RETIRED reports team_blocked exit 1 not signed_out", func(t *testing.T) {
+	t.Run("holdings 403 SIGN_IN_RETIRED reports project_blocked exit 1 not signed_out", func(t *testing.T) {
 		fx := setupServerKey(t)
 		fx.answer(func(f *historyFixture) {
-			f.holdingsStatus = map[string]int{"": http.StatusForbidden, "team-a": http.StatusForbidden}
-			f.holdingsBody = map[string]string{"": retiredBody, "team-a": retiredBody}
+			f.holdingsStatus = map[string]int{"": http.StatusForbidden, "project-a": http.StatusForbidden}
+			f.holdingsBody = map[string]string{"": retiredBody, "project-a": retiredBody}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
 			t.Fatalf("exit = %v, want exitWith(1) (never signed_out/6)\nstdout:\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		const want = "start discover holdings team_blocked plan summary"
+		const want = "start discover holdings project_blocked plan summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, want, out)
 		}
-		if b := lines[3]; b["team_id"] != "team-a" || b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
-			t.Errorf("team_blocked = %v, want team-a plan/holdings_check_failed/skipped=1", b)
+		if b := lines[3]; b["project_id"] != "project-a" || b["phase"] != "plan" || b["reason_code"] != "holdings_check_failed" || b["skipped"] != float64(1) {
+			t.Errorf("project_blocked = %v, want project-a plan/holdings_check_failed/skipped=1", b)
 		}
 	})
 
-	t.Run("ingest 403 SIGN_IN_RETIRED reports team_blocked exit 1 not signed_out", func(t *testing.T) {
+	t.Run("ingest 403 SIGN_IN_RETIRED reports project_blocked exit 1 not signed_out", func(t *testing.T) {
 		fx := setupServerKey(t)
 		fx.answer(func(f *historyFixture) {
 			f.holdingsStatus = map[string]int{"": http.StatusOK}
-			f.holdingsBody = map[string]string{"": `{"project_id":"team-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":0,"total_pages":1}}`}
-			f.logsStatus = map[string]int{"": http.StatusForbidden, "team-a": http.StatusForbidden}
-			f.logsBody = map[string]string{"": retiredBody, "team-a": retiredBody}
+			f.holdingsBody = map[string]string{"": `{"project_id":"project-a","sessions":[],"pagination":{"page":1,"per_page":200,"total":0,"total_pages":1}}`}
+			f.logsStatus = map[string]int{"": http.StatusForbidden, "project-a": http.StatusForbidden}
+			f.logsBody = map[string]string{"": retiredBody, "project-a": retiredBody}
 		})
 		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream")
 		if code, ok := exitCodeOf(err); !ok || code != 1 {
 			t.Fatalf("exit = %v, want exitWith(1) (never signed_out/6)\nstdout:\n%s", err, out)
 		}
 		lines := streamLines(t, out)
-		const want = "start discover holdings plan session_start team_blocked summary"
+		const want = "start discover holdings plan session_start project_blocked summary"
 		if got := streamTypes(lines); got != want {
 			t.Fatalf("lines = %q, want %q\nstdout:\n%s", got, want, out)
 		}
-		if b := lines[5]; b["team_id"] != "team-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
-			t.Errorf("team_blocked = %v, want team-a upload/send_failed/skipped=1", b)
+		if b := lines[5]; b["project_id"] != "project-a" || b["phase"] != "upload" || b["reason_code"] != "send_failed" || b["skipped"] != float64(1) {
+			t.Errorf("project_blocked = %v, want project-a upload/send_failed/skipped=1", b)
 		}
 	})
 }

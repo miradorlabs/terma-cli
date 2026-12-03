@@ -98,16 +98,6 @@ func (e Entry) matches(repo string) bool {
 	return strings.HasPrefix(repo, e.key+"/")
 }
 
-func (e Entry) Overlaps(o Entry) bool {
-	return e.key == o.key && e.wildcard == o.wildcard || e.covers(o) || o.covers(e)
-}
-
-func (e Entry) Contains(o Entry) bool {
-	return e.key == o.key && e.wildcard == o.wildcard || e.covers(o)
-}
-
-func (e Entry) covers(o Entry) bool { return e.wildcard && strings.HasPrefix(o.key, e.key+"/") }
-
 func (e Entry) Wildcard() bool { return e.wildcard }
 
 func (e Entry) Key() string {

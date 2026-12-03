@@ -45,29 +45,26 @@ func (app *App) newSetupCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "setup",
 		Aliases: []string{"login"},
-		Short:   "Sign in, load your organizations and projects, choose coding agents, and write hooks",
+		Short:   "Sign in, load your personal workspace, choose coding agents, and write hooks",
 		Long: `Gets this machine ready to use terma, once per developer:
 
   1. Signs you in (a browser handoff; --no-browser prints the URL instead).
-  2. Fetches your organizations, projects, and collection policies, and asks which of
-     your organizations' projects to send to (--org or --project narrows setup to one).
-     With only a personal organization, there is nothing to ask.
-  3. Records which coding agents you work with.
-  4. Activates your projects, and tells you of any policy conflict: where two
-     organizations' policies list the same repository, the most recently updated
-     policy collects it.
+  2. Checks that your account is a single personal workspace: one personal
+     organization with its one default project. Any other account is refused and
+     nothing is set up; accounts in shared organizations should use Terma CLI 0.3.x.
+  3. Fetches your project's collection policy.
+  4. Records which coding agents you work with.
   5. Points those agents' telemetry at terma's local relay, and runs the relay in
      the background (--relay-service off: started on demand instead).
-  6. Writes the agents' machine-wide hooks, so a session in a repository a policy
-     lists is collected for its project, and nothing anywhere else. git's
-     configuration is not touched: where a policy asks for commit stamping, the
+  6. Writes the agents' machine-wide hooks, so a session in a repository the policy
+     lists is collected for your project, and nothing anywhere else. git's
+     configuration is not touched: where the policy asks for commit stamping, the
      first agent session in such a repository installs three hooks in its own
      .git/hooks, chaining to any hook already there. Nothing is written into a
      repository's working tree or committed files.
 
-Run it again any time: it reuses a working sign-in, refreshes your organizations and
-projects, offers the projects ticked before, and --relay-addr moves the relay
-off a port another program holds.
+Run it again any time: it reuses a working sign-in, refreshes your project's policy,
+and --relay-addr moves the relay off a port another program holds.
 
 With TERMA_API_KEY set to a project server key (Ingest permission), setup signs in with
 the key instead, with no browser: it sets up the key's own project, so --org and --project
@@ -78,7 +75,7 @@ rotate it.`,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runSetup(cmd, f) },
 	}
 	cmd.Flags().StringVar(&f.harnesses, "harness", "", "comma-separated agents to record ("+strings.Join(app.availableAgentNames(), ", ")+"); default: a picker with the detected agents ticked")
-	cmd.Flags().StringVar(&f.org, "org", "", "limit setup to one organization, by name or id (default: all of your organizations)")
+	cmd.Flags().StringVar(&f.org, "org", "", "your personal organization, by name or id (setup refuses any other)")
 	cmd.Flags().BoolVar(&f.noBrowser, "no-browser", false, "print the sign-in URL instead of opening a browser")
 	cmd.Flags().BoolVarP(&f.assumeYes, "yes", "y", false, "skip the browser prompt and agent picker; record the agents detected on this machine")
 	cmd.Flags().StringVar(&f.relayService, "relay-service", "", "run the local relay as a background service: on or off (default: on, or your last choice)")
@@ -141,21 +138,18 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			return err
 		}
 	}
-	wasInsecure := config.InsecureStorage(app.dir)
-	if cfg.APIKey == "" {
-		if err := config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = f.insecureStorage }); err != nil {
-			return err
-		}
-	}
-
 	ui := newSetupUI(out, f.verbose)
 	ui.title, ui.warnTitle = "Setup complete", "Almost done. Finish the steps marked !"
 	recorded := false
-	team := ""
-	var chosenOrg *organization
+	project := ""
 	var disc *setupDiscovery
 	sp := app.startSpinner(cmd.ErrOrStderr())
 	defer sp.Stop()
+	storage := setupStorage{insecure: f.insecureStorage}
+	if !f.desktopGrant {
+		storage.keychainOut = stopFirst{sp, cmd.ErrOrStderr()}
+	}
+	wantOrg := parseOrgRef(f.org)
 	phase := func(text string) {
 		if !f.verbose && !f.desktopGrant {
 			sp.Start(text)
@@ -163,43 +157,36 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 	}
 	steps := setup.Steps{
 		SignIn: func(ctx context.Context, cfg *config.Config) (*config.Config, error) {
-			var err error
+			var (
+				err  error
+				cred *auth.Credential
+				ws   workspace
+			)
 			if f.desktopGrant {
-				cfg, chosenOrg, err = app.signInWithGrant(cmd, cfg, parseOrgRef(f.org).ID)
+				cfg, cred, ws, err = app.signInWithGrant(cmd, cfg, wantOrg.ID, &storage)
+				if err == nil {
+					err = matchSetupWorkspace(ws, wantOrg, cfg.ProjectID)
+				}
 			} else {
-				opts := signInOptions{org: parseOrgRef(f.org), noBrowser: f.noBrowser, pauseBeforeBrowser: !f.assumeYes, keychainOut: stopFirst{sp, cmd.ErrOrStderr()}}
-				var cred *auth.Credential
-				cred, err = app.signIn(cmd, cfg, opts)
-				if err == nil {
-					cfg, err = app.loadConfig()
-				}
-				if err == nil {
-					disc, err = app.discoverSetup(ctx, cmd, cfg, cred, opts.org, cfg.ProjectID)
-				}
+				opts := signInOptions{noBrowser: f.noBrowser, pauseBeforeBrowser: !f.assumeYes, org: wantOrg, storage: &storage}
+				cred, ws, err = app.signIn(cmd, cfg, opts)
 				if err == nil {
 					cfg, err = app.loadConfig()
 				}
 			}
 			if err == nil {
+				disc, err = app.discoverSetup(ctx, cfg, cred, ws)
+			}
+			if err == nil {
 				fmt.Fprintln(out)
-				ui.Summary("Signed in", signedInSummary(cfg, disc))
+				ui.Summary("Signed in", signedInAs(cfg, ws.org))
 				reportCredentialStore(ui, cfg, f.insecureStorage)
-				var keychainOut io.Writer = stopFirst{sp, cmd.ErrOrStderr()}
-				if f.desktopGrant {
-					keychainOut = nil
-				}
-				app.settleSecrets(ui, cfg, f.insecureStorage, keychainOut)
-			} else {
-				_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = wasInsecure })
+				app.settleSecrets(ui, cfg, f.insecureStorage, storage.keychainOut)
+			} else if storage.changed {
+				_ = config.UpdateFile(app.dir, func(file *config.File) { file.InsecureStorage = !storage.insecure })
 				_ = auth.Relocate(app.dir)
 			}
 			return cfg, err
-		},
-		ChooseTeams: func(context.Context) error {
-			if disc == nil || disc.stub {
-				return nil
-			}
-			return app.chooseSetupTeams(cmd, disc, f.assumeYes)
 		},
 		ChooseAgents: func(ctx context.Context, _ *config.Config) ([]string, error) {
 			names, err := app.chooseHarnesses(cmd, f)
@@ -209,7 +196,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			if err != nil {
 				return nil, err
 			}
-			phase("Applying project policies…")
+			phase("Applying your project's policy…")
 			return names, nil
 		},
 		Recorded: func(names []string) {
@@ -221,9 +208,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				ui.Summary("Agents", strings.Join(app.adapterDisplayNames(names), ", "))
 			}
 		},
-		SetupTeams: func(_ context.Context, cfg *config.Config) (config.Policy, error) {
-			pol, name, err := app.setupTeams(cmd, cfg, chosenOrg, disc, f, ui)
-			team = name
+		SetupProjects: func(_ context.Context, cfg *config.Config) (config.Policy, error) {
+			pol, name, err := app.setupProjects(cfg, disc, ui)
+			project = name
 			return pol, err
 		},
 		ConnectRelay: func(ctx context.Context, names []string) error {
@@ -278,14 +265,14 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		},
 	}
 	if cfg.APIKey != "" {
-		app.useServerKey(&steps, ui, parseOrgRef(f.org), &team, f.insecureStorage)
+		app.useServerKey(&steps, ui, wantOrg, &project, f.insecureStorage)
 	}
 	res, err := setup.Run(cmd.Context(), cfg, steps)
 	sp.Stop()
 	if errors.Is(err, errCancelled) {
 		switch {
-		case team != "":
-			fmt.Fprintf(out, "Cancelled; your chosen agents and initial project (%s) stay recorded. Run `terma setup` again to finish.\n", team)
+		case project != "":
+			fmt.Fprintf(out, "Cancelled; your chosen agents and initial project (%s) stay recorded. Run `terma setup` again to finish.\n", project)
 		case recorded:
 			fmt.Fprintln(out, "Cancelled before a project was selected; the agents above stay recorded.")
 		default:

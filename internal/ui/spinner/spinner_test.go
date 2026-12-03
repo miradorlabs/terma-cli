@@ -51,9 +51,9 @@ func TestSpinnerUpdatesTextWithoutStopping(t *testing.T) {
 		}
 		time.Sleep(2 * time.Millisecond)
 	}
-	s.Start("Fetching teams…")
+	s.Start("Fetching projects…")
 	deadline = time.Now().Add(time.Second)
-	for !strings.Contains(buf.String(), "Fetching teams…") {
+	for !strings.Contains(buf.String(), "Fetching projects…") {
 		if time.Now().After(deadline) {
 			s.Stop()
 			t.Fatalf("updated frame not drawn: %q", buf.String())

@@ -36,14 +36,14 @@ func pairingSandbox(t *testing.T) (*fakeAuth, *recordingIngest) {
 	}
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
 		p.SelectOrganization(orgA().ID, orgA().Name)
-		p.Team = acmeWeb
+		p.Project = acmeWeb
 	}); err != nil {
 		t.Fatal(err)
 	}
 	ingest := newRecordingIngest(t)
 	t.Setenv("TERMA_OTLP_URL", ingest.URL)
 	pol := config.Policy{Mode: config.ModeRepo, Repositories: []string{appRepo.Origin}, IncludePrompts: true, IncludeToolContent: true,
-		TeamID: acmeWeb, OrganizationID: orgA().ID, AuthURL: f.srv.URL, Revision: 1, FetchedAt: time.Now()}
+		ProjectID: acmeWeb, OrganizationID: orgA().ID, AuthURL: f.srv.URL, Revision: 1, FetchedAt: time.Now()}
 	selectPolicy(t, pol)
 	return f, ingest
 }
@@ -83,18 +83,18 @@ func TestHeartbeatGoesWithTheSignIn(t *testing.T) {
 	if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 		t.Fatal(err)
 	}
-	if err := keystore.Set(testApp.dir, "team", "ter_srv_team", keystore.Hosts{OTLP: srv.URL}); err != nil {
+	if err := keystore.Set(testApp.dir, "project", "ter_srv_project", keystore.Hosts{OTLP: srv.URL}); err != nil {
 		t.Fatal(err)
 	}
 	send := testHeartbeatOpts(t).HeartbeatSend
 	if err := send(context.Background(), emptyBeat()); err == nil {
-		t.Fatal("a beat with no team selected was sent")
+		t.Fatal("a beat with no project selected was sent")
 	}
-	selectPolicy(t, config.Policy{Mode: config.ModeRepo, TeamID: "team", Revision: 1, FetchedAt: time.Now()})
+	selectPolicy(t, config.Policy{Mode: config.ModeRepo, ProjectID: "project", Revision: 1, FetchedAt: time.Now()})
 	if err := send(context.Background(), emptyBeat()); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"Bearer " + fakeUserToken("u-1") + " team=u-1"}
+	want := []string{"Bearer " + fakeUserToken("u-1") + " project=u-1"}
 	if strings.Join(sent, " ") != strings.Join(want, " ") {
 		t.Fatalf("beats sent %q, want %q", sent, want)
 	}
@@ -122,14 +122,14 @@ func TestServerKeyHeartbeatNamesNoOne(t *testing.T) {
 	if err := send(context.Background(), emptyBeat()); !errors.Is(err, relay.ErrNoKey) {
 		t.Fatalf("heartbeat without routing state = %v, want ErrNoKey", err)
 	}
-	if err := keystore.Set(testApp.dir, "team", "ter_srv_team", hosts); err != nil {
+	if err := keystore.Set(testApp.dir, "project", "ter_srv_project", hosts); err != nil {
 		t.Fatal(err)
 	}
-	selectPolicy(t, config.Policy{Mode: config.ModeRepo, TeamID: "team", Revision: 1, FetchedAt: time.Now()})
+	selectPolicy(t, config.Policy{Mode: config.ModeRepo, ProjectID: "project", Revision: 1, FetchedAt: time.Now()})
 	if err := send(context.Background(), emptyBeat()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"ter_srv_team "}; strings.Join(sent, "|") != strings.Join(want, "|") {
+	if want := []string{"ter_srv_project "}; strings.Join(sent, "|") != strings.Join(want, "|") {
 		t.Fatalf("beats sent %q, want %q", sent, want)
 	}
 }
@@ -168,33 +168,33 @@ func TestRelayUserFollowsTheHeartbeatsRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	relay := &config.Config{ProfileName: config.DefaultProfile}
-	if got := testApp.relayUser(relay, "team", srv.URL); got != "" {
-		t.Fatalf("with no team policy fetched, named %q", got)
+	if got := testApp.relayUser(relay, "project", srv.URL); got != "" {
+		t.Fatalf("with no project policy fetched, named %q", got)
 	}
-	selectPolicy(t, config.Policy{Mode: config.ModeRepo, TeamID: "team", Revision: 1, FetchedAt: time.Now()})
-	if got := testApp.relayUser(relay, "team", srv.URL); got != "user-a" {
-		t.Fatalf("bound for the team, named %q, want user-a", got)
+	selectPolicy(t, config.Policy{Mode: config.ModeRepo, ProjectID: "project", Revision: 1, FetchedAt: time.Now()})
+	if got := testApp.relayUser(relay, "project", srv.URL); got != "user-a" {
+		t.Fatalf("bound for the project, named %q, want user-a", got)
 	}
 	for name, to := range map[string][2]string{
-		"another team":   {"elsewhere", srv.URL},
-		"another ingest": {"team", "https://otel.other.example"},
+		"another project": {"elsewhere", srv.URL},
+		"another ingest":  {"project", "https://otel.other.example"},
 	} {
 		if got := testApp.relayUser(relay, to[0], to[1]); got != "" {
 			t.Errorf("%s: named %q", name, got)
 		}
 	}
 	t.Setenv("TERMA_PROFILE", "other")
-	if got := testApp.relayUser(relay, "team", srv.URL); got != "user-a" {
+	if got := testApp.relayUser(relay, "project", srv.URL); got != "user-a" {
 		t.Errorf("with another profile active, named %q, want the relay's own profile's user-a", got)
 	}
-	if got := testApp.relayUser(&config.Config{ProfileName: "other"}, "team", srv.URL); got != "" {
+	if got := testApp.relayUser(&config.Config{ProfileName: "other"}, "project", srv.URL); got != "" {
 		t.Errorf("for a profile with no login, named %q", got)
 	}
 	t.Setenv("TERMA_PROFILE", "")
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.ServerKeySignIn = true }); err != nil {
 		t.Fatal(err)
 	}
-	if got := testApp.relayUser(relay, "team", srv.URL); got != "" {
+	if got := testApp.relayUser(relay, "project", srv.URL); got != "" {
 		t.Errorf("set up with a server key, named %q", got)
 	}
 }
@@ -213,7 +213,7 @@ func TestARetiredHeartbeatMarksTheSignIn(t *testing.T) {
 			if err := saveSignIn(testApp.dir, storedSession(f)); err != nil {
 				t.Fatal(err)
 			}
-			selectPolicy(t, config.Policy{Mode: config.ModeRepo, TeamID: "team", Revision: 1, FetchedAt: time.Now()})
+			selectPolicy(t, config.Policy{Mode: config.ModeRepo, ProjectID: "project", Revision: 1, FetchedAt: time.Now()})
 			send := testHeartbeatOpts(t).HeartbeatSend
 			if err := send(context.Background(), emptyBeat()); err == nil {
 				t.Fatal("a refused beat was taken")
@@ -235,7 +235,7 @@ func TestAHeartbeatFollowsNoRedirect(t *testing.T) {
 		http.Redirect(w, r, "/elsewhere", http.StatusTemporaryRedirect)
 	}))
 	t.Cleanup(srv.Close)
-	if err := sendHeartbeat(t.Context(), srv.URL, "user-token", "team", &logspb.LogsData{}); err == nil {
+	if err := sendHeartbeat(t.Context(), srv.URL, "user-token", "project", &logspb.LogsData{}); err == nil {
 		t.Fatal("a redirected heartbeat counted as sent")
 	}
 	if n := followed.Load(); n != 0 {
@@ -260,7 +260,7 @@ func TestAccountUserNamesOnlyTheTokensOwnUser(t *testing.T) {
 	if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) { p.SelectOrganization("org-a", "A") }); err != nil {
 		t.Fatal(err)
 	}
-	selectPolicy(t, config.Policy{Mode: config.ModeRepo, TeamID: "team", Revision: 1, FetchedAt: time.Now()})
+	selectPolicy(t, config.Policy{Mode: config.ModeRepo, ProjectID: "project", Revision: 1, FetchedAt: time.Now()})
 	cfg, err := testApp.loadConfig()
 	if err != nil {
 		t.Fatal(err)
@@ -270,7 +270,7 @@ func TestAccountUserNamesOnlyTheTokensOwnUser(t *testing.T) {
 		auth.AccountKey(cfg.AuthURL, "user-b"): "",
 		"":                                     "",
 	} {
-		if got := testApp.accountUser(cfg, "team", cfg.OTLPURL, account); got != want {
+		if got := testApp.accountUser(cfg, "project", cfg.OTLPURL, account); got != want {
 			t.Errorf("for account %q named %q, want %q", account, got, want)
 		}
 	}
@@ -317,7 +317,7 @@ func TestHeartbeatSharesTheRelaysSignInAndReadsTheKeychainOnce(t *testing.T) {
 	}
 }
 
-func TestHeartbeatNeverPairsAnothersTokenWithTheLastTeam(t *testing.T) {
+func TestHeartbeatNeverPairsAnothersTokenWithTheLastProject(t *testing.T) {
 	tokenB := "Bearer " + fakeUserToken("u-2")
 	betaCore := projectsIn(orgB().ID)[0].ID
 
@@ -347,10 +347,10 @@ func TestHeartbeatNeverPairsAnothersTokenWithTheLastTeam(t *testing.T) {
 			t.Fatalf("beat across account switch sent %+v; want nothing", sent)
 		}
 		if err := opts.HeartbeatSend(t.Context(), emptyBeat()); !errors.Is(err, relay.ErrNoKey) {
-			t.Fatalf("beat after switch with no team = %v, want %v", err, relay.ErrNoKey)
+			t.Fatalf("beat after switch with no project = %v, want %v", err, relay.ErrNoKey)
 		}
 		if sent := ingest.take(); len(sent) != 0 {
-			t.Fatalf("beat after switch with no team sent %+v; want nothing", sent)
+			t.Fatalf("beat after switch with no project sent %+v; want nothing", sent)
 		}
 
 		if err := config.UpdateProfile(testApp.dir, config.DefaultProfile, func(p *config.Profile) {
@@ -358,16 +358,16 @@ func TestHeartbeatNeverPairsAnothersTokenWithTheLastTeam(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		polB := config.Policy{Mode: config.ModeRepo, TeamID: betaCore, OrganizationID: orgB().ID, AuthURL: f.srv.URL, Revision: 1, FetchedAt: time.Now()}
+		polB := config.Policy{Mode: config.ModeRepo, ProjectID: betaCore, OrganizationID: orgB().ID, AuthURL: f.srv.URL, Revision: 1, FetchedAt: time.Now()}
 		selectPolicy(t, polB)
 		if _, err := routing.Replace(testApp.stateDir, config.DefaultProfile, nil, auth.AccountKey(f.srv.URL, "u-2"), func(s *routing.State) error {
-			_, err := s.Select(routing.Team{OrganizationID: orgB().ID, AuthURL: f.srv.URL, TeamID: betaCore, Policy: polB})
+			_, err := s.Select(routing.Project{OrganizationID: orgB().ID, AuthURL: f.srv.URL, ProjectID: betaCore, Policy: polB})
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
 		if err := opts.HeartbeatSend(t.Context(), emptyBeat()); err != nil {
-			t.Fatalf("beat under B's own team: %v", err)
+			t.Fatalf("beat under B's own project: %v", err)
 		}
 		sent := ingest.take()
 		if len(sent) != 1 || sent[0].auth != tokenB || sent[0].project != betaCore {

@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
-	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/internal/ui/style"
 
@@ -118,13 +117,6 @@ func KeyValues(w io.Writer, format Format, pairs [][2]string, data any) error {
 		fmt.Fprintf(tw, "%s:\t%s\n", SanitizeTerminal(p[0]), SanitizeTerminal(p[1]))
 	}
 	return tw.Flush()
-}
-
-func Truncate(s string, limit int) string {
-	if limit <= 1 || utf8.RuneCountInString(s) <= limit {
-		return s
-	}
-	return string([]rune(s)[:limit-1]) + "…"
 }
 
 func SanitizeTerminal(s string) string {

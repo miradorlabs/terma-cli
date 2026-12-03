@@ -252,7 +252,7 @@ func TestAnUpdatedRelayRestartsWhileARouteKeepsFailing(t *testing.T) {
 	c.Addr, c.Version, c.Service = freeAddr(t), "1.2.0", true
 	var ahead atomic.Int64
 	c.Engine.Now = func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) }
-	c.Engine.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "team"}, true }
+	c.Engine.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "project"}, true }
 	c.Engine.Resolve = func(claim.Claim) (relay.Policy, error) {
 		return relay.Policy{Endpoint: upstream.URL, Key: "revoked"}, nil
 	}
@@ -307,7 +307,7 @@ func TestAnUpdatedRelayRestartsWhenASendFailsAsItStops(t *testing.T) {
 	c.Addr, c.Version, c.Service = freeAddr(t), "1.2.0", true
 	var ahead atomic.Int64
 	c.Engine.Now = func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) }
-	c.Engine.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "team"}, true }
+	c.Engine.CatchAll = func() (claim.Claim, bool) { return claim.Claim{ProjectID: "project"}, true }
 	c.Engine.Resolve = func(claim.Claim) (relay.Policy, error) {
 		return relay.Policy{Endpoint: upstream.URL, Key: "revoked"}, nil
 	}

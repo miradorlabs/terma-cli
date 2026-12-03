@@ -77,6 +77,6 @@ func TestCodexDesktopVoiceThreadUnlistedTurnKeepsTheName(t *testing.T) {
 	path := voiceRollout(t, env.Cwd)
 	appendRollout(t, path, `{"type":"event_msg","payload":{"type":"task_started","turn_id":"turn-2"}}`+"\n"+turnContext("turn-2", other))
 	if _, titles := runVoiceHook(t, env, stop, path); len(titles) != 0 {
-		t.Fatalf("the name left after a turn the team does not collect: %+v", titles)
+		t.Fatalf("the name left after a turn the project does not collect: %+v", titles)
 	}
 }

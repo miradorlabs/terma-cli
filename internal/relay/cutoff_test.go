@@ -658,7 +658,7 @@ func TestASweepDropsPinnedHoldsOfAnEarlierLane(t *testing.T) {
 	signIn := &laneSignIn{}
 	signIn.to(accountA, 1)
 	router := &stubRouter{active: true, routeFn: func(rec Record) Routed {
-		return Routed{Outcome: Hold, Why: WhyBlocked, Queued: Queued{Enrollment: "e1", Project: "p1", Account: rec.Account, Kind: "team", Session: rec.Session}}
+		return Routed{Outcome: Hold, Why: WhyBlocked, Queued: Queued{Enrollment: "e1", Project: "p1", Account: rec.Account, Kind: "project", Session: rec.Session}}
 	}}
 	f := fencedRelay(t, signIn, t.TempDir(), func(o *Options) { o.Router = router })
 	post(t, f.srv, "/v1/logs", timedLog("s", "PINNED-UNDER-A", time.Now()), "application/x-protobuf", token, false)
@@ -680,7 +680,7 @@ func TestAPinnedHoldReleasedAcrossASwitchIsDropped(t *testing.T) {
 	ready := false
 	router := &stubRouter{active: true,
 		routeFn: func(rec Record) Routed {
-			return Routed{Outcome: Hold, Why: WhyBlocked, Queued: Queued{Enrollment: "e1", Project: "p1", Account: rec.Account, Kind: "team", Session: rec.Session}}
+			return Routed{Outcome: Hold, Why: WhyBlocked, Queued: Queued{Enrollment: "e1", Project: "p1", Account: rec.Account, Kind: "project", Session: rec.Session}}
 		},
 		recheckFn: func(string, string) Rechecker {
 			return stubRechecker{gen: 1, entryFn: func(Queued) Rechecked {

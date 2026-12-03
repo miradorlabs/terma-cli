@@ -159,9 +159,9 @@ func TestRunMarksWithoutClaiming(t *testing.T) {
 	st := routing.State{
 		Profile: "default",
 		Account: hookruntest.Account,
-		Teams: []routing.Team{{
-			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: "t1", Epoch: 1,
-			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/work"}, TeamID: "t1", FetchedAt: time.Now()},
+		Projects: []routing.Project{{
+			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", ProjectID: "t1", Epoch: 1,
+			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/work"}, ProjectID: "t1", FetchedAt: time.Now()},
 		}},
 	}
 	h.deps.Profile = func() Profile {
@@ -195,7 +195,7 @@ func TestRunWithoutRoutingStateFailsClosed(t *testing.T) {
 		t.Fatalf("missing routing state claimed (%d) or flushed (%d)", h.claims, h.flushes)
 	}
 	if c, ok := claim.Read(h.deps.StateDir, "s1", time.Now()); ok && c.ProjectID != "" {
-		t.Fatalf("missing routing state fell back to legacy team claim: %+v", c)
+		t.Fatalf("missing routing state fell back to legacy project claim: %+v", c)
 	}
 }
 
@@ -218,12 +218,12 @@ func TestRunHandsOnTheClaimedCheckout(t *testing.T) {
 	h.deps.ClaimedRouted = func(cwd string, rt *hookrun.Routing) { claimedIn, gotRT = cwd, rt }
 	h.deps.Agents = agents.New(reading{fake{ran: &h.ran}})
 	p := hookruntest.Admitting(root)
-	p.TeamID, p.FetchedAt = hookruntest.Team, time.Now()
+	p.ProjectID, p.FetchedAt = hookruntest.ProjectID, time.Now()
 	st := routing.State{
 		Profile: "default",
 		Account: hookruntest.Account,
-		Teams: []routing.Team{{
-			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: hookruntest.Team, Epoch: 1,
+		Projects: []routing.Project{{
+			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", ProjectID: hookruntest.ProjectID, Epoch: 1,
 			Policy: p,
 		}},
 	}
@@ -321,9 +321,9 @@ func routedProfileFor(root string) Profile {
 	st := routing.State{
 		Profile: "default",
 		Account: hookruntest.Account,
-		Teams: []routing.Team{{
-			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: hookruntest.Team, Epoch: 1,
-			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{origin}, TeamID: hookruntest.Team, FetchedAt: time.Now()},
+		Projects: []routing.Project{{
+			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", ProjectID: hookruntest.ProjectID, Epoch: 1,
+			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{origin}, ProjectID: hookruntest.ProjectID, FetchedAt: time.Now()},
 		}},
 	}
 	return Profile{Account: hookruntest.Account, Routing: hookrun.NewRouting("default", &st)}

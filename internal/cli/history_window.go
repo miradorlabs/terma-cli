@@ -174,7 +174,7 @@ func checkStreamSignIn(dir, profile string) error {
 	return nil
 }
 
-func confirmSignInLost(dir, profile, authURL string) func(context.Context, string) error {
+func confirmSignInLost(dir, profile, authURL, expectUser string) func(context.Context, string) error {
 	return func(_ context.Context, account string) error {
 		ident, err := auth.LoadIdentity(dir, profile)
 		if errors.Is(err, auth.ErrNotLoggedIn) {
@@ -187,6 +187,9 @@ func confirmSignInLost(dir, profile, authURL string) func(context.Context, strin
 			return &history.SignInLostError{Err: auth.ErrNotLoggedIn}
 		}
 		if auth.AccountKey(ident.AuthURL, ident.UserID) != account || ident.CheckEnvironment(authURL) != nil {
+			if expectUser != "" {
+				return &history.AccountChangedError{Err: accountChanged(expectUser)}
+			}
 			return nil
 		}
 		if !ident.RetiredAt.IsZero() {
@@ -213,10 +216,10 @@ func historyConsent(configDir, profile string) func(global bool) hookrun.Consent
 	}
 }
 
-func historySources(reg *agents.Registry) []agents.HistorySource {
+func historySources(reg *agents.Registry, chosen map[string]bool) []agents.HistorySource {
 	var out []agents.HistorySource
 	for _, a := range reg.Supported() {
-		if src, ok := a.(agents.HistorySource); ok {
+		if src, ok := a.(agents.HistorySource); ok && harnessSelected(chosen, a) {
 			out = append(out, src)
 		}
 	}

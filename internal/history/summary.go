@@ -6,28 +6,28 @@ import (
 )
 
 const (
-	SkipActive            = "active"
-	SkipOutsideSince      = "outside_since"
-	SkipAlreadyDone       = "already_done"
-	SkipAlreadyHeld       = "already_held"
-	SkipFailedPreviously  = "failed_previously"
-	SkipHoldingsFailed    = "holdings_check_failed"
-	SkipOrgAccessLost     = "org_access_lost"
-	SkipSendFailed        = "send_failed"
-	SkipDeselected        = "deselected"
-	SkipPolicyChanged     = "policy_changed"
-	SkipNoCwd             = "no_cwd"
-	SkipMissingCwd        = "missing_cwd"
-	SkipOriginMismatch    = "origin_mismatch"
-	SkipMissingFile       = "missing_file"
-	SkipUnreadable        = "unreadable"
-	SkipUnroutable        = "unroutable"
-	SkipNotCollected      = "not_collected"
-	SkipNotSelected       = "not_selected"
-	SkipWrongEnvironment  = "wrong_environment"
-	SkipEmptyAfterFilter  = "empty_after_filter"
-	SkipRecordTooLarge    = "record_too_large"
-	SkipTeamBlockedPrefix = "team_blocked:"
+	SkipActive               = "active"
+	SkipOutsideSince         = "outside_since"
+	SkipAlreadyDone          = "already_done"
+	SkipAlreadyHeld          = "already_held"
+	SkipFailedPreviously     = "failed_previously"
+	SkipHoldingsFailed       = "holdings_check_failed"
+	SkipOrgAccessLost        = "org_access_lost"
+	SkipSendFailed           = "send_failed"
+	SkipDeselected           = "deselected"
+	SkipPolicyChanged        = "policy_changed"
+	SkipNoCwd                = "no_cwd"
+	SkipMissingCwd           = "missing_cwd"
+	SkipOriginMismatch       = "origin_mismatch"
+	SkipMissingFile          = "missing_file"
+	SkipUnreadable           = "unreadable"
+	SkipUnroutable           = "unroutable"
+	SkipNotCollected         = "not_collected"
+	SkipNotSelected          = "not_selected"
+	SkipWrongEnvironment     = "wrong_environment"
+	SkipEmptyAfterFilter     = "empty_after_filter"
+	SkipRecordTooLarge       = "record_too_large"
+	SkipProjectBlockedPrefix = "project_blocked:"
 )
 
 const DefaultActiveWindow = time.Hour
@@ -56,7 +56,7 @@ type ProgressEvent struct {
 	Kind         ProgressKind
 	RouteLabel   string
 	EnrollmentID string
-	TeamID       string
+	ProjectID    string
 	SourceSystem string
 	SessionID    string
 	Index        int
@@ -82,13 +82,13 @@ type UploadPlan struct {
 	SourceBytes     int64          `json:"source_bytes"`
 	EstimatedBytes  int64          `json:"estimated_bytes,omitempty"`
 	SkippedSessions map[string]int `json:"skipped_sessions"`
-	Teams           []PlanTeam     `json:"teams"`
+	Projects        []PlanProject  `json:"projects"`
 }
 
-type PlanTeam struct {
+type PlanProject struct {
 	EnrollmentID    string         `json:"enrollment_id"`
-	TeamID          string         `json:"team_id"`
-	TeamLabel       string         `json:"team_label"`
+	ProjectID       string         `json:"project_id"`
+	ProjectLabel    string         `json:"project_label"`
 	Sessions        int            `json:"sessions"`
 	ResumeSessions  int            `json:"resume_sessions"`
 	Records         int            `json:"records"`
@@ -101,8 +101,8 @@ func sessionEvent(kind ProgressKind, b *routeBucket, sp *routeSessionPlan, skipR
 	return ProgressEvent{
 		Kind:         kind,
 		RouteLabel:   b.label,
-		EnrollmentID: b.team.EnrollmentID,
-		TeamID:       b.team.TeamID,
+		EnrollmentID: b.project.EnrollmentID,
+		ProjectID:    b.project.ProjectID,
 		SourceSystem: sp.file.SourceSystem,
 		SessionID:    sp.file.SessionID,
 		Overall:      sp.overall,
@@ -113,8 +113,8 @@ func sessionEvent(kind ProgressKind, b *routeBucket, sp *routeSessionPlan, skipR
 
 type RoutePlan struct {
 	EnrollmentID   string `json:"enrollment_id"`
-	TeamID         string `json:"team_id"`
-	TeamLabel      string `json:"team_label"`
+	ProjectID      string `json:"project_id"`
+	ProjectLabel   string `json:"project_label"`
 	Sessions       int    `json:"sessions"`
 	ResumeSessions int    `json:"resume_sessions,omitempty"`
 	Records        int    `json:"records"`
@@ -123,8 +123,8 @@ type RoutePlan struct {
 
 type FailedSession struct {
 	EnrollmentID    string    `json:"enrollment_id"`
-	TeamID          string    `json:"team_id"`
-	TeamLabel       string    `json:"team_label"`
+	ProjectID       string    `json:"project_id"`
+	ProjectLabel    string    `json:"project_label"`
 	SourceSystem    string    `json:"source_system"`
 	SessionID       string    `json:"session_id"`
 	Reason          string    `json:"reason"`
@@ -133,10 +133,10 @@ type FailedSession struct {
 	FailedAt        time.Time `json:"failed_at"`
 }
 
-type TeamIssue struct {
+type ProjectIssue struct {
 	EnrollmentID string `json:"enrollment_id"`
-	TeamID       string `json:"team_id"`
-	TeamLabel    string `json:"team_label"`
+	ProjectID    string `json:"project_id"`
+	ProjectLabel string `json:"project_label"`
 	Skipped      int    `json:"skipped"`
 	Reason       string `json:"reason"`
 }
@@ -152,7 +152,7 @@ type Summary struct {
 	SkippedSessions map[string]int  `json:"skipped_sessions,omitempty"`
 	SkippedSegments map[string]int  `json:"skipped_segments,omitempty"`
 	Failed          []FailedSession `json:"failed,omitempty"`
-	TeamIssues      []TeamIssue     `json:"team_issues,omitempty"`
+	ProjectIssues   []ProjectIssue  `json:"project_issues,omitempty"`
 	Unreadable      []string        `json:"unreadable,omitempty"`
 }
 

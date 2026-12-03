@@ -19,8 +19,8 @@ import (
 
 func (s *sender) send(ctx context.Context, pol Policy, first entry, body []byte, fence func() (outcome, time.Duration, string)) (outcome, time.Duration, string, int64) {
 	sig, account, project, enrollment := first.signal, s.route.account, s.route.project, ""
-	if s.team != nil {
-		account, project, enrollment = s.team.account, first.q.Project, s.team.enrollment
+	if s.project != nil {
+		account, project, enrollment = s.project.account, first.q.Project, s.project.enrollment
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(pol.Endpoint, "/")+"/v1/"+string(sig), bytes.NewReader(body))
 	if err != nil {
@@ -131,43 +131,43 @@ func jitter(d, floor time.Duration) time.Duration {
 }
 
 func (r *Relay) recoverOutbox() {
-	if r.teams() {
-		r.recoverTeamOutbox()
+	if r.projects() {
+		r.recoverProjectOutbox()
 		return
 	}
 	routes, _ := r.outbox.routes()
 	for _, rt := range routes {
 		r.recoverRoute(rt)
 	}
-	r.recoverTeamOutbox()
+	r.recoverProjectOutbox()
 }
-func (r *Relay) recoverTeamOutbox() {
-	teams, err := r.outbox.teamRoutes()
+func (r *Relay) recoverProjectOutbox() {
+	projects, err := r.outbox.projectRoutes()
 	retry := err != nil
 	if err != nil {
-		r.warnf("outbox .teams: %v", err)
+		r.warnf("outbox .projects: %v", err)
 	}
-	for _, rt := range teams {
+	for _, rt := range projects {
 		r.deliverMu.Lock()
-		if !r.teamRecovered[rt] {
-			entries, lerr := r.outbox.listTeam(rt)
+		if !r.projectRecovered[rt] {
+			entries, lerr := r.outbox.listProject(rt)
 			if lerr != nil {
 				r.warnf("outbox %s: %v", rt, lerr)
 				retry = true
 			}
 			if entries = slices.DeleteFunc(entries, func(e entry) bool { return e.corrupt }); len(entries) > 0 {
-				s := r.teamSender(rt)
+				s := r.projectSender(rt)
 				for _, e := range s.recover(entries) {
 					r.stats.add("recovered_from_outbox", e.records)
 				}
 				s.poke()
 			}
-			r.teamRecovered[rt] = lerr == nil
+			r.projectRecovered[rt] = lerr == nil
 		}
 		r.deliverMu.Unlock()
 	}
 	r.mu.Lock()
-	r.teamDiscoverErr = retry
+	r.projectDiscoverErr = retry
 	r.mu.Unlock()
 }
 

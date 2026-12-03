@@ -50,7 +50,7 @@ func TestTeardownStopsTheRelayAndKeepsTheSignIn(t *testing.T) {
 	hookState := []string{
 		filepath.Join(stateDir, termaproject.WorkspacesDir, "h", "store.lock"),
 		filepath.Join(stateDir, spool.Dir, spool.EventsFile),
-		filepath.Join(stateDir, config.PoliciesDir, "team.json"), filepath.Join(stateDir, config.PoliciesDir, "team.json.lock"),
+		filepath.Join(stateDir, config.PoliciesDir, "project.json"), filepath.Join(stateDir, config.PoliciesDir, "project.json.lock"),
 	}
 	for _, dir := range testApp.hookStateDirs() {
 		hookState = append(hookState, filepath.Join(stateDir, dir, "a.json"))
@@ -153,6 +153,7 @@ func TestTeardownThenSetupKeepsTheTokenForTheSameSignIn(t *testing.T) {
 	addr := freeAddr(t)
 	setUp := func() string {
 		t.Helper()
+		markReady(t, testApp.stateDir)
 		if out, err := runTerma(t, "relay", "setup", "--no-start", "--addr", addr, "--harness", "claude"); err != nil {
 			t.Fatalf("relay setup: %v\n%s", err, out)
 		}

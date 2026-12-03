@@ -58,22 +58,22 @@ func (s *stubHistorySource) ReadHistory(_ context.Context, file agents.HistoryFi
 }
 
 type stubHoldings struct {
-	heldByTeam map[string]HeldSet
-	errByTeam  map[string]error
-	mu         *sync.Mutex
-	calls      *map[string][]string
+	heldByProject map[string]HeldSet
+	errByProject  map[string]error
+	mu            *sync.Mutex
+	calls         *map[string][]string
 }
 
-func (h stubHoldings) Check(_ context.Context, team routing.Team, sessionIDs []string) (HeldSet, error) {
+func (h stubHoldings) Check(_ context.Context, project routing.Project, sessionIDs []string) (HeldSet, error) {
 	if h.mu != nil && h.calls != nil {
 		h.mu.Lock()
-		(*h.calls)[team.TeamID] = append((*h.calls)[team.TeamID], sessionIDs...)
+		(*h.calls)[project.ProjectID] = append((*h.calls)[project.ProjectID], sessionIDs...)
 		h.mu.Unlock()
 	}
-	if err := h.errByTeam[team.TeamID]; err != nil {
+	if err := h.errByProject[project.ProjectID]; err != nil {
 		return HeldSet{}, err
 	}
-	if hs, ok := h.heldByTeam[team.TeamID]; ok {
+	if hs, ok := h.heldByProject[project.ProjectID]; ok {
 		return hs, nil
 	}
 	return NewHeldSet(), nil
@@ -94,7 +94,7 @@ func initTestGitRepo(t *testing.T, remoteURL string) string {
 	return dir
 }
 
-func TestDryRunListsTeamsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
+func TestDryRunListsProjectsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
@@ -107,7 +107,7 @@ func TestDryRunListsTeamsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	src := &stubHistorySource{
 		source: "claude",
 		files: []agents.HistoryFile{
@@ -116,7 +116,7 @@ func TestDryRunListsTeamsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 			{SourceSystem: "claude", SessionID: "s-old", ModTime: now.Add(-120 * 24 * time.Hour), OutsideSince: true},
 		},
 		segments: map[string][]agents.HistorySegment{
-			"s-1": {makeNativeSegment("claude", "s-1", repoA, "hello team a", now.Add(-48*time.Hour))},
+			"s-1": {makeNativeSegment("claude", "s-1", repoA, "hello project a", now.Add(-48*time.Hour))},
 		},
 	}
 
@@ -135,10 +135,10 @@ func TestDryRunListsTeamsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 		Transport: &Transport{
 			Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "acc1", tokens: []string{"tok"}},
 		},
-		EndpointFor: func(string) string { return srv.URL },
-		TeamLabel:   func(tm routing.Team) string { return "OrgA " + tm.TeamID },
-		DryRun:      true,
-		Now:         func() time.Time { return now },
+		EndpointFor:  func(string) string { return srv.URL },
+		ProjectLabel: func(tm routing.Project) string { return "OrgA " + tm.ProjectID },
+		DryRun:       true,
+		Now:          func() time.Time { return now },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestDryRunListsTeamsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 		t.Fatalf("dry-run summary = %+v, want 1 planned route", sum)
 	}
 	p := sum.Planned[0]
-	if p.TeamID != "team-a" || p.TeamLabel != "OrgA team-a" || p.Sessions != 1 || p.Records != 1 || p.EstimatedBytes <= 0 {
+	if p.ProjectID != "project-a" || p.ProjectLabel != "OrgA project-a" || p.Sessions != 1 || p.Records != 1 || p.EstimatedBytes <= 0 {
 		t.Errorf("unexpected route plan: %+v", p)
 	}
 	if sum.SkippedSessions[SkipActive] != 1 || sum.SkippedSessions[SkipOutsideSince] != 1 {
@@ -161,7 +161,7 @@ func TestDryRunListsTeamsAndSizesWithoutNetworkOrStateWrites(t *testing.T) {
 	}
 }
 
-func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.T) {
+func TestCrossRepoRoutingIsolatesTwoProjectsAndSkipsMissingOrDeletedCwd(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
@@ -171,18 +171,18 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.
 
 	st := routing.State{
 		Account: "acc1",
-		Teams: []routing.Team{
+		Projects: []routing.Project{
 			{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", TeamID: "team-a", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", ProjectID: "project-a", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 			{
-				EnrollmentID: "enr-b", TeamID: "team-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/repo-b"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", TeamID: "team-b", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-b", ProjectID: "project-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/repo-b"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", ProjectID: "project-b", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 			{
-				EnrollmentID: "enr-personal", TeamID: "team-personal", OrganizationID: "org-personal", Personal: true, AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-personal", TeamID: "team-personal", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-personal", ProjectID: "project-personal", OrganizationID: "org-personal", Personal: true, AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-personal", ProjectID: "project-personal", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 		},
 	}
@@ -226,7 +226,7 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.
 		t.Fatal(err)
 	}
 	if sum.SentSessions != 2 {
-		t.Fatalf("sent sessions = %d, want 2 (one per destination team)", sum.SentSessions)
+		t.Fatalf("sent sessions = %d, want 2 (one per destination project)", sum.SentSessions)
 	}
 	if sum.SkippedSegments[SkipNoCwd] != 1 {
 		t.Errorf("skipped no_cwd = %d, want 1", sum.SkippedSegments[SkipNoCwd])
@@ -234,17 +234,17 @@ func TestCrossRepoRoutingIsolatesTwoTeamsAndSkipsMissingOrDeletedCwd(t *testing.
 	if sum.SkippedSegments[SkipMissingCwd] != 1 {
 		t.Errorf("skipped missing_cwd = %d, want 1", sum.SkippedSegments[SkipMissingCwd])
 	}
-	teamABody := strings.Join(received["team-a"], "\n")
-	teamBBody := strings.Join(received["team-b"], "\n")
-	personalBody := strings.Join(received["team-personal"], "\n")
-	if !strings.Contains(teamABody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(teamABody, "DISTINGUISHABLE_ORG_B_WORK") || strings.Contains(teamABody, "NO_CWD") {
-		t.Errorf("team-a payload contamination or missing content")
+	projectABody := strings.Join(received["project-a"], "\n")
+	projectBBody := strings.Join(received["project-b"], "\n")
+	personalBody := strings.Join(received["project-personal"], "\n")
+	if !strings.Contains(projectABody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(projectABody, "DISTINGUISHABLE_ORG_B_WORK") || strings.Contains(projectABody, "NO_CWD") {
+		t.Errorf("project-a payload contamination or missing content")
 	}
-	if !strings.Contains(teamBBody, "DISTINGUISHABLE_ORG_B_WORK") || strings.Contains(teamBBody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(teamBBody, "NO_CWD") {
-		t.Errorf("team-b payload contamination or missing content")
+	if !strings.Contains(projectBBody, "DISTINGUISHABLE_ORG_B_WORK") || strings.Contains(projectBBody, "DISTINGUISHABLE_ORG_A_WORK") || strings.Contains(projectBBody, "NO_CWD") {
+		t.Errorf("project-b payload contamination or missing content")
 	}
 	if personalBody != "" {
-		t.Errorf("deleted directory leaked into personal team!")
+		t.Errorf("deleted directory leaked into personal project!")
 	}
 }
 
@@ -275,7 +275,7 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 			return
 		}
 		proj := r.Header.Get(sendas.ProjectHeader)
-		if proj == "team-fail" {
+		if proj == "project-fail" {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"error":{"code":"UNAVAILABLE","message":"clickhouse unavailable"}}`))
 			return
@@ -285,7 +285,7 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 		mu.Unlock()
 		page := r.URL.Query().Get("page")
 		w.Header().Set("Content-Type", "application/json")
-		if proj == "team-a" {
+		if proj == "project-a" {
 			if page == "1" {
 				_ = json.NewEncoder(w).Encode(map[string]any{
 					"project_id": proj,
@@ -309,7 +309,7 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 	}))
 	defer apiSrv.Close()
 
-	var uploadedByTeam = map[string][]string{}
+	var uploadedByProject = map[string][]string{}
 	otlpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		var logs logspb.LogsData
@@ -321,7 +321,7 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 				for _, lr := range sl.LogRecords {
 					for _, kv := range lr.Attributes {
 						if kv.Key == "session.id" {
-							uploadedByTeam[proj] = append(uploadedByTeam[proj], kv.Value.GetStringValue())
+							uploadedByProject[proj] = append(uploadedByProject[proj], kv.Value.GetStringValue())
 						}
 					}
 				}
@@ -340,33 +340,33 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 
 	st := routing.State{
 		Account: "acc1",
-		Teams: []routing.Team{
+		Projects: []routing.Project{
 			{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", TeamID: "team-a", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", ProjectID: "project-a", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 			{
-				EnrollmentID: "enr-b", TeamID: "team-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/repo-b"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", TeamID: "team-b", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-b", ProjectID: "project-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/repo-b"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", ProjectID: "project-b", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 			{
-				EnrollmentID: "enr-fail", TeamID: "team-fail", OrganizationID: "org-c", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-c/repo-c"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-c", TeamID: "team-fail", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-fail", ProjectID: "project-fail", OrganizationID: "org-c", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-c/repo-c"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-c", ProjectID: "project-fail", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 		},
 	}
 
 	checker := &APIHoldingsChecker{
-		ClientFor: func(teamID string) (*api.Client, error) {
+		ClientFor: func(projectID string) (*api.Client, error) {
 			return api.New(&config.Config{
 				APIURL: apiSrv.URL, AuthURL: "https://auth.example.com", APIKey: "k",
-			}, api.Options{Version: "test", ProjectID: teamID})
+			}, api.Options{Version: "test", ProjectID: projectID})
 		},
 	}
-	checker.ClientFor = func(teamID string) (*api.Client, error) {
+	checker.ClientFor = func(projectID string) (*api.Client, error) {
 		cfg := &config.Config{APIURL: apiSrv.URL, AuthURL: "https://auth.example.com", Dir: stateDir, ProfileName: "default"}
 		cred := newTestUserCred("https://auth.example.com", now)
-		return api.New(cfg, api.Options{Version: "test", ProjectID: teamID, Credential: cred})
+		return api.New(cfg, api.Options{Version: "test", ProjectID: projectID, Credential: cred})
 	}
 
 	src := &stubHistorySource{
@@ -375,16 +375,16 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 			{SourceSystem: "claude", SessionID: "sess-old-live", ModTime: now.Add(-30 * 24 * time.Hour)},
 			{SourceSystem: "claude", SessionID: "sess-pre-feature", ModTime: now.Add(-60 * 24 * time.Hour)},
 			{SourceSystem: "claude", SessionID: "sess-new-a", ModTime: now.Add(-5 * time.Hour)},
-			{SourceSystem: "claude", SessionID: "sess-fail-team", ModTime: now.Add(-5 * time.Hour)},
+			{SourceSystem: "claude", SessionID: "sess-fail-project", ModTime: now.Add(-5 * time.Hour)},
 		},
 		segments: map[string][]agents.HistorySegment{
 			"sess-old-live": {
 				makeNativeSegment("claude", "sess-old-live", repoA, "in org a", now.Add(-30*24*time.Hour)),
 				makeNativeSegment("claude", "sess-old-live", repoB, "in org b", now.Add(-30*24*time.Hour)),
 			},
-			"sess-pre-feature": {makeNativeSegment("claude", "sess-pre-feature", repoA, "before feature", now.Add(-60*24*time.Hour))},
-			"sess-new-a":       {makeNativeSegment("claude", "sess-new-a", repoA, "new session", now.Add(-5*time.Hour))},
-			"sess-fail-team":   {makeNativeSegment("claude", "sess-fail-team", repoFail, "must not upload unchecked", now.Add(-5*time.Hour))},
+			"sess-pre-feature":  {makeNativeSegment("claude", "sess-pre-feature", repoA, "before feature", now.Add(-60*24*time.Hour))},
+			"sess-new-a":        {makeNativeSegment("claude", "sess-new-a", repoA, "new session", now.Add(-5*time.Hour))},
+			"sess-fail-project": {makeNativeSegment("claude", "sess-fail-project", repoFail, "must not upload unchecked", now.Add(-5*time.Hour))},
 		},
 	}
 
@@ -402,19 +402,19 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	if sum.SkippedSessions[SkipAlreadyHeld] != 2 {
-		t.Errorf("already_held = %d, want 2 (sess-old-live & sess-pre-feature on team-a)", sum.SkippedSessions[SkipAlreadyHeld])
+		t.Errorf("already_held = %d, want 2 (sess-old-live & sess-pre-feature on project-a)", sum.SkippedSessions[SkipAlreadyHeld])
 	}
 	if sum.SkippedSessions[SkipHoldingsFailed] != 1 {
-		t.Errorf("holdings_check_failed = %d, want 1 (team-fail skipped fail-closed)", sum.SkippedSessions[SkipHoldingsFailed])
+		t.Errorf("holdings_check_failed = %d, want 1 (project-fail skipped fail-closed)", sum.SkippedSessions[SkipHoldingsFailed])
 	}
-	if len(uploadedByTeam["team-fail"]) != 0 {
-		t.Fatalf("team-fail uploaded unchecked sessions: %v", uploadedByTeam["team-fail"])
+	if len(uploadedByProject["project-fail"]) != 0 {
+		t.Fatalf("project-fail uploaded unchecked sessions: %v", uploadedByProject["project-fail"])
 	}
-	if len(uploadedByTeam["team-a"]) != 1 || uploadedByTeam["team-a"][0] != "sess-new-a" {
-		t.Errorf("team-a uploaded = %v, want [sess-new-a]", uploadedByTeam["team-a"])
+	if len(uploadedByProject["project-a"]) != 1 || uploadedByProject["project-a"][0] != "sess-new-a" {
+		t.Errorf("project-a uploaded = %v, want [sess-new-a]", uploadedByProject["project-a"])
 	}
-	if len(uploadedByTeam["team-b"]) != 1 || uploadedByTeam["team-b"][0] != "sess-old-live" {
-		t.Errorf("team-b uploaded = %v, want [sess-old-live] (not held in org B)", uploadedByTeam["team-b"])
+	if len(uploadedByProject["project-b"]) != 1 || uploadedByProject["project-b"][0] != "sess-old-live" {
+		t.Errorf("project-b uploaded = %v, want [sess-old-live] (not held in org B)", uploadedByProject["project-b"])
 	}
 }
 
@@ -431,7 +431,7 @@ func TestRestrictivePolicyFiltersContentAndKeepsHistoricalMarker(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", false, false)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", false, false)
 	seg := makeNativeSegment("claude", "s-redacted", repoA, "SECRET_USER_PROMPT", now.Add(-3*time.Hour))
 	seg.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords[0].Attributes = append(
 		seg.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords[0].Attributes,
@@ -505,7 +505,7 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 
 	makeTwoChunkSeg := func(sid string) agents.HistorySegment {
 		seg := makeNativeSegment("claude", sid, repoA, strings.Repeat("A", 500), now.Add(-5*time.Hour))
@@ -584,7 +584,7 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 	if !errors.Is(err1, context.Canceled) || !sum1.Interrupted {
 		t.Fatalf("run 1 = (%+v, %v), want Interrupted + context.Canceled", sum1, err1)
 	}
-	loaded, found, err := LoadState(stateDir, "acc1", "default", "enr-team-a", "team-a")
+	loaded, found, err := LoadState(stateDir, "acc1", "default", "enr-project-a", "project-a")
 	if err != nil || !found || !loaded.IsInProgress(SessionKey("claude", "s-interrupted")) || loaded.IsDone(SessionKey("claude", "s-interrupted")) {
 		t.Fatalf("after interrupt state = %+v (found=%v err=%v), want s-interrupted in_progress", loaded, found, err)
 	}
@@ -597,9 +597,9 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 	heldAfterChunk1.Add("claude", "s-interrupted")
 	holdingsChecked := map[string][]string{}
 	sum2, err2 := Upload(context.Background(), makeOpts("acc1", stubHoldings{
-		heldByTeam: map[string]HeldSet{"team-a": heldAfterChunk1},
-		mu:         &mu,
-		calls:      &holdingsChecked,
+		heldByProject: map[string]HeldSet{"project-a": heldAfterChunk1},
+		mu:            &mu,
+		calls:         &holdingsChecked,
 	}))
 	if err2 != nil {
 		t.Fatal(err2)
@@ -607,7 +607,7 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 	if sum2.SentSessions != 2 {
 		t.Fatalf("run 2 sent = %d, want 2 (s-interrupted + s-good)", sum2.SentSessions)
 	}
-	for _, checkedID := range holdingsChecked["team-a"] {
+	for _, checkedID := range holdingsChecked["project-a"] {
 		if checkedID == "s-interrupted" {
 			t.Errorf("in-progress session s-interrupted must skip holdings check on resume")
 		}
@@ -637,7 +637,7 @@ func TestResumeOrderRepeatRunPartialSuccessFailureAndAccountIsolation(t *testing
 		t.Errorf("repeat run failed = %+v, want s-bad with Previously=true", sum3.Failed)
 	}
 
-	st2, found2, err := LoadState(stateDir, "acc2", "default", "enr-team-a", "team-a")
+	st2, found2, err := LoadState(stateDir, "acc2", "default", "enr-project-a", "project-a")
 	if err != nil || found2 || len(st2.Done) != 0 || len(st2.Failed) != 0 {
 		t.Fatalf("acc2 state leaked acc1 data: found=%v st=%+v err=%v", found2, st2, err)
 	}
@@ -662,14 +662,14 @@ func TestOriginMismatchFailsClosed(t *testing.T) {
 
 	st := routing.State{
 		Account: "acc1",
-		Teams: []routing.Team{
+		Projects: []routing.Project{
 			{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", TeamID: "team-a", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/repo-a"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", ProjectID: "project-a", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 			{
-				EnrollmentID: "enr-b", TeamID: "team-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/repo-b"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", TeamID: "team-b", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-b", ProjectID: "project-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/repo-b"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", ProjectID: "project-b", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 		},
 	}
@@ -713,8 +713,8 @@ func TestLivePolicyRecheckStopsBeforeSendingStaleChunks(t *testing.T) {
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
-	stOpen := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
-	stTight := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", false, false)
+	stOpen := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
+	stTight := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", false, false)
 
 	var posts int
 	var mu sync.Mutex
@@ -759,10 +759,10 @@ func TestLivePolicyRecheckStopsBeforeSendingStaleChunks(t *testing.T) {
 	if posts != 1 {
 		t.Fatalf("posts = %d, want 1 (chunk 2 must not leave after policy tightened)", posts)
 	}
-	if sum.SkippedSessions[SkipPolicyChanged] != 1 || len(sum.TeamIssues) != 1 {
-		t.Fatalf("expected policy_changed skip + TeamIssue, got %+v", sum)
+	if sum.SkippedSessions[SkipPolicyChanged] != 1 || len(sum.ProjectIssues) != 1 {
+		t.Fatalf("expected policy_changed skip + ProjectIssue, got %+v", sum)
 	}
-	loaded, _, _ := LoadState(stateDir, "acc1", "default", "enr-team-a", "team-a")
+	loaded, _, _ := LoadState(stateDir, "acc1", "default", "enr-project-a", "project-a")
 	if !loaded.IsInProgress(SessionKey("claude", "s-multi")) || loaded.IsDone(SessionKey("claude", "s-multi")) {
 		t.Fatalf("session should remain in_progress after mid-session policy change: %+v", loaded)
 	}
@@ -793,7 +793,7 @@ func TestResumedFileSkippedAndNotMarkedDoneIfModifiedMidUpload(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	src := &stubHistorySource{
 		source: "claude",
 		files: []agents.HistoryFile{
@@ -822,7 +822,7 @@ func TestResumedFileSkippedAndNotMarkedDoneIfModifiedMidUpload(t *testing.T) {
 	if sum.SentSessions != 0 || sum.SkippedSessions[SkipActive] != 2 {
 		t.Fatalf("expected sent=0 active=2, got %+v", sum)
 	}
-	loaded, _, _ := LoadState(stateDir, "acc1", "default", "enr-team-a", "team-a")
+	loaded, _, _ := LoadState(stateDir, "acc1", "default", "enr-project-a", "project-a")
 	if loaded.IsDone(SessionKey("claude", "s-modified-during")) || !loaded.IsInProgress(SessionKey("claude", "s-modified-during")) {
 		t.Fatalf("s-modified-during must remain in_progress (not done): %+v", loaded)
 	}
@@ -833,7 +833,7 @@ func TestConcurrentUploadLockAndRouteErrorResumableAndResumeQueueAccounting(t *t
 	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 
 	unlock, err := LockUpload(stateDir, "acc1", "default")
 	if err != nil {
@@ -854,7 +854,7 @@ func TestConcurrentUploadLockAndRouteErrorResumableAndResumeQueueAccounting(t *t
 	}
 	unlock()
 
-	rs := NewRouteState("acc1", "default", "enr-team-a", "team-a")
+	rs := NewRouteState("acc1", "default", "enr-project-a", "project-a")
 	rs.MarkInProgress("claude", "s-resume", now.Add(-time.Hour), 1, 100)
 	if err := SaveState(stateDir, rs); err != nil {
 		t.Fatal(err)
@@ -899,8 +899,8 @@ func TestConcurrentUploadLockAndRouteErrorResumableAndResumeQueueAccounting(t *t
 	if len(sum1.Failed) != 0 {
 		t.Fatalf("401 must not mark session failed: %+v", sum1.Failed)
 	}
-	if len(sum1.TeamIssues) != 1 || sum1.TeamIssues[0].Skipped != 3 || sum1.SkippedSessions[SkipSendFailed] != 3 {
-		t.Fatalf("expected 1 TeamIssue skipping 3 sessions, got issues=%+v skipped=%v", sum1.TeamIssues, sum1.SkippedSessions)
+	if len(sum1.ProjectIssues) != 1 || sum1.ProjectIssues[0].Skipped != 3 || sum1.SkippedSessions[SkipSendFailed] != 3 {
+		t.Fatalf("expected 1 ProjectIssue skipping 3 sessions, got issues=%+v skipped=%v", sum1.ProjectIssues, sum1.SkippedSessions)
 	}
 
 	denyAuth = false
@@ -908,7 +908,7 @@ func TestConcurrentUploadLockAndRouteErrorResumableAndResumeQueueAccounting(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sum2.SentSessions != 3 || len(sum2.TeamIssues) != 0 {
+	if sum2.SentSessions != 3 || len(sum2.ProjectIssues) != 0 {
 		t.Fatalf("recovery run = %+v, want 3 sent sessions", sum2)
 	}
 }
@@ -919,7 +919,7 @@ func TestHoldingsRetiredErrorAndServerKeyWrongEnv(t *testing.T) {
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	src := &stubHistorySource{
 		source:   "claude",
 		files:    []agents.HistoryFile{{SourceSystem: "claude", SessionID: "s-1", ModTime: now.Add(-3 * time.Hour)}},
@@ -929,7 +929,7 @@ func TestHoldingsRetiredErrorAndServerKeyWrongEnv(t *testing.T) {
 	_, err := Upload(context.Background(), Options{
 		StateDir: stateDir, Profile: "default", Account: "acc1", AuthURL: "https://auth.example.com", Version: "test",
 		State: st, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil),
-		Holdings:  stubHoldings{errByTeam: map[string]error{"team-a": auth.ErrSignInRetired}},
+		Holdings:  stubHoldings{errByProject: map[string]error{"project-a": auth.ErrSignInRetired}},
 		Transport: &Transport{Version: "test", SignIn: &fakeSignIn{account: "acc1", tokens: []string{"t"}}},
 		Now:       func() time.Time { return now },
 	})
@@ -937,11 +937,11 @@ func TestHoldingsRetiredErrorAndServerKeyWrongEnv(t *testing.T) {
 		t.Fatalf("retired holdings error = %v, want *SignInRetiredError", err)
 	}
 
-	stSK := singleTeamRoutingState(now, sendas.NoPersonLane, "org-a", "team-a", "github.com/org-a/repo-a", true, true)
-	stSK.Teams[0].AuthURL = ""
+	stSK := singleProjectRoutingState(now, sendas.NoPersonLane, "org-a", "project-a", "github.com/org-a/repo-a", true, true)
+	stSK.Projects[0].AuthURL = ""
 	sumSK, err := Upload(context.Background(), Options{
 		StateDir: stateDir, Profile: "default", Account: sendas.NoPersonLane,
-		ServerKey: true, ServerKeyTeam: "team-a", ServerKeyAuthURL: "https://prod.auth.example.com",
+		ServerKey: true, ServerKeyProject: "project-a", ServerKeyAuthURL: "https://prod.auth.example.com",
 		AuthURL: "https://dev.auth.example.com", Version: "test",
 		State: stSK, Sources: []agents.HistorySource{src}, Filter: relay.NewContentFilter(nil),
 		DryRun: true, Now: func() time.Time { return now },
@@ -964,7 +964,7 @@ func TestHoldingsEmptyEnvelopeOrWrongProjectFailsClosed(t *testing.T) {
 	}{
 		{"empty_json", http.StatusOK, `{}`},
 		{"no_content", http.StatusNoContent, ``},
-		{"wrong_project_id", http.StatusOK, `{"project_id":"team-other","sessions":[],"pagination":{"page":1,"per_page":200,"total":0,"total_pages":1}}`},
+		{"wrong_project_id", http.StatusOK, `{"project_id":"project-other","sessions":[],"pagination":{"page":1,"per_page":200,"total":0,"total_pages":1}}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -975,12 +975,12 @@ func TestHoldingsEmptyEnvelopeOrWrongProjectFailsClosed(t *testing.T) {
 			}))
 			defer srv.Close()
 			checker := &APIHoldingsChecker{
-				ClientFor: func(teamID string) (*api.Client, error) {
+				ClientFor: func(projectID string) (*api.Client, error) {
 					cfg := &config.Config{APIURL: srv.URL, AuthURL: "https://auth.example.com", Dir: t.TempDir(), ProfileName: "default"}
-					return api.New(cfg, api.Options{Version: "test", ProjectID: teamID, Credential: newTestUserCred("https://auth.example.com", now)})
+					return api.New(cfg, api.Options{Version: "test", ProjectID: projectID, Credential: newTestUserCred("https://auth.example.com", now)})
 				},
 			}
-			_, err := checker.Check(context.Background(), routing.Team{TeamID: "team-a"}, []string{"sess-1"})
+			_, err := checker.Check(context.Background(), routing.Project{ProjectID: "project-a"}, []string{"sess-1"})
 			if err == nil {
 				t.Fatalf("%s: expected fail-closed error, got nil", tc.name)
 			}
@@ -994,10 +994,10 @@ func TestPreAttemptStopsOnRebindAndOnPolicyTightenDuring429Retry(t *testing.T) {
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 
-	stOpen := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	stOpen := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	stOpen.StateID = "st-1"
 	stOpen.ConsentGeneration = 1
-	stTight := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", false, false)
+	stTight := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", false, false)
 	stTight.StateID = "st-1"
 	stTight.ConsentGeneration = 1
 
@@ -1082,7 +1082,7 @@ func TestPreAttemptStopsOnRebindAndOnPolicyTightenDuring429Retry(t *testing.T) {
 		t.Fatal(err)
 	}
 	if posts != 0 || sum2.SkippedSessions[SkipDeselected] != 1 {
-		t.Fatalf("a team selection change should abort before POST: posts=%d sum=%+v", posts, sum2)
+		t.Fatalf("a project selection change should abort before POST: posts=%d sum=%+v", posts, sum2)
 	}
 }
 
@@ -1106,9 +1106,9 @@ func TestUnreadableFileSkippedAndOutsideGitHasNoRepoRoot(t *testing.T) {
 
 	st := routing.State{
 		Account: "acc1",
-		Teams: []routing.Team{{
-			EnrollmentID: "enr-p", TeamID: "team-p", OrganizationID: "org-p", Personal: true, AuthURL: "https://auth.example.com",
-			Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-p", TeamID: "team-p", AuthURL: "https://auth.example.com", FetchedAt: now},
+		Projects: []routing.Project{{
+			EnrollmentID: "enr-p", ProjectID: "project-p", OrganizationID: "org-p", Personal: true, AuthURL: "https://auth.example.com",
+			Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-p", ProjectID: "project-p", AuthURL: "https://auth.example.com", FetchedAt: now},
 		}},
 	}
 
@@ -1164,8 +1164,8 @@ func TestAgedOutPermanentFailureStaysInSummary(t *testing.T) {
 	stateDir := t.TempDir()
 	repoA := initTestGitRepo(t, "https://github.com/org-a/repo-a.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
-	rs := NewRouteState("acc1", "default", st.Teams[0].EnrollmentID, "team-a")
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
+	rs := NewRouteState("acc1", "default", st.Projects[0].EnrollmentID, "project-a")
 	rs.MarkFailed("claude", "s-aged-out-failure", now.Add(-100*24*time.Hour), "record too large", 1)
 	if err := SaveState(stateDir, rs); err != nil {
 		t.Fatal(err)
@@ -1203,7 +1203,7 @@ func TestAgedOutPermanentFailureStaysInSummary(t *testing.T) {
 	}
 }
 
-func TestOtherTeamPolicyRefreshClaimingPersonalRepoAbortsRetry(t *testing.T) {
+func TestOtherProjectPolicyRefreshClaimingPersonalRepoAbortsRetry(t *testing.T) {
 	t.Parallel()
 	stateDir := t.TempDir()
 	repoClaimed := initTestGitRepo(t, "https://github.com/org-a/newly-claimed.git")
@@ -1211,21 +1211,21 @@ func TestOtherTeamPolicyRefreshClaimingPersonalRepoAbortsRetry(t *testing.T) {
 
 	stBefore := routing.State{
 		StateID: "st-1", Generation: 1, ConsentGeneration: 1, Account: "acc1",
-		Teams: []routing.Team{
+		Projects: []routing.Project{
 			{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/other"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", TeamID: "team-a", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/other"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", ProjectID: "project-a", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 			{
-				EnrollmentID: "enr-p", TeamID: "team-p", OrganizationID: "org-p", Personal: true, AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-p", TeamID: "team-p", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-p", ProjectID: "project-p", OrganizationID: "org-p", Personal: true, AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeGlobal, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-p", ProjectID: "project-p", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 		},
 	}
 	stAfter := stBefore
 	stAfter.Generation = 2
-	stAfter.Teams = append([]routing.Team(nil), stBefore.Teams...)
-	stAfter.Teams[0].Policy.Repositories = []string{"github.com/org-a/other", "github.com/org-a/newly-claimed"}
+	stAfter.Projects = append([]routing.Project(nil), stBefore.Projects...)
+	stAfter.Projects[0].Policy.Repositories = []string{"github.com/org-a/other", "github.com/org-a/newly-claimed"}
 
 	var mu sync.Mutex
 	curState := stBefore
@@ -1274,7 +1274,7 @@ func TestOtherTeamPolicyRefreshClaimingPersonalRepoAbortsRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if posts != 1 || sum.SentSessions != 0 || len(sum.TeamIssues) != 1 {
+	if posts != 1 || sum.SentSessions != 0 || len(sum.ProjectIssues) != 1 {
 		t.Fatalf("expected retry abort after org-a claimed repo: posts=%d sum=%+v", posts, sum)
 	}
 }
@@ -1285,7 +1285,7 @@ func TestActiveChildHoldsItsParentAndHistoricalBranch(t *testing.T) {
 	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	t0 := now.Add(-4 * time.Hour)
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/app", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/app", true, true)
 
 	var mu sync.Mutex
 	var received []string
@@ -1347,21 +1347,21 @@ func TestRoutineFetchedAtTickDoesNotAbortRoute(t *testing.T) {
 
 	stBefore := routing.State{
 		StateID: "st-1", Generation: 1, ConsentGeneration: 1, Account: "acc1",
-		Teams: []routing.Team{
+		Projects: []routing.Project{
 			{
-				EnrollmentID: "enr-a", TeamID: "team-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/app"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", TeamID: "team-a", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-a", ProjectID: "project-a", OrganizationID: "org-a", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-a/app"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-a", ProjectID: "project-a", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 			{
-				EnrollmentID: "enr-b", TeamID: "team-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
-				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/secret"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", TeamID: "team-b", AuthURL: "https://auth.example.com", FetchedAt: now},
+				EnrollmentID: "enr-b", ProjectID: "project-b", OrganizationID: "org-b", AuthURL: "https://auth.example.com",
+				Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/org-b/secret"}, IncludePrompts: true, IncludeToolContent: true, OrganizationID: "org-b", ProjectID: "project-b", AuthURL: "https://auth.example.com", FetchedAt: now},
 			},
 		},
 	}
 	stTick := stBefore
 	stTick.Generation = 2
-	stTick.Teams = append([]routing.Team(nil), stBefore.Teams...)
-	stTick.Teams[0].Policy.FetchedAt = now.Add(time.Minute)
+	stTick.Projects = append([]routing.Project(nil), stBefore.Projects...)
+	stTick.Projects[0].Policy.FetchedAt = now.Add(time.Minute)
 
 	var mu sync.Mutex
 	curState := stBefore
@@ -1416,8 +1416,8 @@ func TestRoutineFetchedAtTickDoesNotAbortRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sum.TeamIssues) != 0 {
-		t.Fatalf("routine FetchedAt-only refresh must not abort route; got TeamIssues=%+v", sum.TeamIssues)
+	if len(sum.ProjectIssues) != 0 {
+		t.Fatalf("routine FetchedAt-only refresh must not abort route; got ProjectIssues=%+v", sum.ProjectIssues)
 	}
 	if !strings.Contains(strings.Join(received, "\n"), "TICK_OK") {
 		t.Errorf("expected TICK_OK in uploaded payloads")
@@ -1430,7 +1430,7 @@ func TestCompanionReadErrorFailsClosed(t *testing.T) {
 	repoA := initTestGitRepo(t, "https://github.com/org-a/app.git")
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 	day1 := now.Add(-48 * time.Hour)
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/app", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/app", true, true)
 
 	var mu sync.Mutex
 	var received []string

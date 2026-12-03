@@ -102,12 +102,12 @@ func runGrokHooks(t *testing.T, grok bool, owners ...string) *grokRun {
 	hookruntest.RelayOn(t, stateDir)
 	run := &grokRun{root: root, stateDir: stateDir, sp: sp}
 	p := hookruntest.Admitting(root)
-	p.TeamID, p.FetchedAt = hookruntest.Team, time.Now()
+	p.ProjectID, p.FetchedAt = hookruntest.ProjectID, time.Now()
 	st := routing.State{
 		Profile: "default",
 		Account: hookruntest.Account,
-		Teams: []routing.Team{{
-			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", TeamID: hookruntest.Team, Epoch: 1,
+		Projects: []routing.Project{{
+			EnrollmentID: "enr-1", OrganizationID: "org-a", AuthURL: "https://auth.example", ProjectID: hookruntest.ProjectID, Epoch: 1,
 			Policy: p,
 		}},
 	}

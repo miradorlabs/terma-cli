@@ -46,12 +46,12 @@ type Decision struct {
 	EnrollmentID string
 	Entry        string
 	Reason       Reason
-	Blocked      TeamState
+	Blocked      ProjectState
 }
 
 type Router struct {
-	s     State
-	teams []compiled
+	s        State
+	projects []compiled
 }
 
 type compiled struct {
@@ -60,9 +60,9 @@ type compiled struct {
 }
 
 func NewRouter(s State) *Router {
-	s.Teams = slices.Clone(s.Teams)
-	r := &Router{s: s, teams: make([]compiled, len(s.Teams))}
-	for i, t := range s.Teams {
+	s.Projects = slices.Clone(s.Projects)
+	r := &Router{s: s, projects: make([]compiled, len(s.Projects))}
+	for i, t := range s.Projects {
 		c := compiled{exact: map[string]Entry{}}
 		if !t.Policy.Global() && !t.Policy.Unset {
 			for _, raw := range t.Policy.Repositories {
@@ -77,16 +77,16 @@ func NewRouter(s State) *Router {
 			}
 			slices.SortStableFunc(c.wild, func(a, b Entry) int { return cmp.Compare(b.Fixed(), a.Fixed()) })
 		}
-		r.teams[i] = c
+		r.projects[i] = c
 	}
 	return r
 }
 
 func (r *Router) match(i int, repo string) (Entry, bool) {
-	if e, ok := r.teams[i].exact[repo]; ok {
+	if e, ok := r.projects[i].exact[repo]; ok {
 		return e, true
 	}
-	for _, e := range r.teams[i].wild {
+	for _, e := range r.projects[i].wild {
 		if e.Matches(repo) {
 			return e, true
 		}
@@ -105,14 +105,14 @@ func (r *Router) Route(loc Location, now time.Time) Decision {
 		loc.Narrow = true
 	}
 	if !loc.Narrow && r.s.unknownToPersonal(now) {
-		return Decision{Outcome: Send, EnrollmentID: r.s.Teams[0].EnrollmentID, Reason: ReasonUnknownToPersonal}
+		return Decision{Outcome: Send, EnrollmentID: r.s.Projects[0].EnrollmentID, Reason: ReasonUnknownToPersonal}
 	}
 	return Decision{Outcome: Hold, Reason: ReasonUnknown}
 }
 
 func (r *Router) repository(repo string, now time.Time) Decision {
 	best, bestEntry := -1, Entry{}
-	for i, t := range r.s.Teams {
+	for i, t := range r.s.Projects {
 		if t.Personal || t.refused() {
 			continue
 		}
@@ -120,14 +120,13 @@ func (r *Router) repository(repo string, now time.Time) Decision {
 		if !ok {
 			continue
 		}
-		if best < 0 || newer(t.Policy, r.s.Teams[best].Policy) {
-			best, bestEntry = i, e
-		}
+		best, bestEntry = i, e
+		break
 	}
 	if best < 0 {
 		return r.personal(repo, now)
 	}
-	t := r.s.Teams[best]
+	t := r.s.Projects[best]
 	d := Decision{Outcome: Send, EnrollmentID: t.EnrollmentID, Entry: bestEntry.Raw, Reason: ReasonMatched}
 	if st := t.StateAt(now); st != Active {
 		d.Outcome, d.Reason, d.Blocked = Hold, ReasonBlocked, st
@@ -135,22 +134,12 @@ func (r *Router) repository(repo string, now time.Time) Decision {
 	return d
 }
 
-func newer(a, b config.Policy) bool {
-	switch {
-	case a.UpdatedAt.IsZero():
-		return false
-	case b.UpdatedAt.IsZero():
-		return true
-	}
-	return a.UpdatedAt.After(b.UpdatedAt)
-}
-
 func (r *Router) personal(repo string, now time.Time) Decision {
-	last := len(r.s.Teams) - 1
-	if last < 0 || !r.s.Teams[last].Personal {
+	last := len(r.s.Projects) - 1
+	if last < 0 || !r.s.Projects[last].Personal {
 		return Decision{Outcome: Drop, Reason: ReasonNoMatch}
 	}
-	p := r.s.Teams[last]
+	p := r.s.Projects[last]
 	d := Decision{Outcome: Send, EnrollmentID: p.EnrollmentID, Reason: ReasonPersonal}
 	if !p.collectsEverything() {
 		e, ok := r.match(last, repo)
@@ -168,9 +157,9 @@ func (r *Router) personal(repo string, now time.Time) Decision {
 func UnknownToPersonal(s State, now time.Time) bool { return s.unknownToPersonal(now) }
 
 func (s State) unknownToPersonalEligible() bool {
-	return len(s.Teams) == 1 && s.Teams[0].collectsEverything()
+	return len(s.Projects) == 1 && s.Projects[0].collectsEverything()
 }
 
 func (s State) unknownToPersonal(now time.Time) bool {
-	return s.unknownToPersonalEligible() && s.Teams[0].StateAt(now) == Active
+	return s.unknownToPersonalEligible() && s.Projects[0].StateAt(now) == Active
 }

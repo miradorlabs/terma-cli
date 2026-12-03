@@ -26,7 +26,7 @@ type Router struct {
 	Version        string
 	OTLPPinned     bool
 	Consent        func(tool string, c hookrun.Consent) bool
-	EnrolledUser   func(profile string, team routing.Team, endpoint, account string) string
+	EnrolledUser   func(profile string, project routing.Project, endpoint, account string) string
 	SignIn         SignIn
 	loadState      func(stateDir, profile string) (routing.State, bool, error)
 	now            func() time.Time

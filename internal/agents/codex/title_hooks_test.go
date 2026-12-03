@@ -113,7 +113,7 @@ func TestCodexTitleNeedsTheConsentPromptsTravelUnder(t *testing.T) {
 		want     int
 	}{
 		{"the developer did not choose Codex", func(*testing.T, *hookrun.Env) {}, false, 0},
-		{"Codex chosen, the team withholds prompts", routeCodex, true, 0},
+		{"Codex chosen, the project withholds prompts", routeCodex, true, 0},
 		{"Codex chosen at setup", routeCodex, false, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {

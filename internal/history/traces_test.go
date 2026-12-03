@@ -152,16 +152,16 @@ func TestTransportPostsTracesPathAndParsesPartialSuccess(t *testing.T) {
 		BytesPerSec: 1 << 30,
 	}
 	err := tr.NewRoutePacer().Send(context.Background(), SendRequest{
-		Endpoint: srv.URL,
-		Path:     otlpTracesPath,
-		TeamID:   "team-a",
-		Account:  "acc1",
-		Body:     []byte{0x0a, 0x00},
+		Endpoint:  srv.URL,
+		Path:      otlpTracesPath,
+		ProjectID: "project-a",
+		Account:   "acc1",
+		Body:      []byte{0x0a, 0x00},
 	})
 	if gotPath != otlpTracesPath {
 		t.Errorf("path = %q, want %q", gotPath, otlpTracesPath)
 	}
-	if gotCT != "application/x-protobuf" || gotProject != "team-a" {
+	if gotCT != "application/x-protobuf" || gotProject != "project-a" {
 		t.Errorf("headers ct=%q project=%q", gotCT, gotProject)
 	}
 	if _, ok := errors.AsType[*PermanentError](err); !ok || !strings.Contains(err.Error(), "bad span") {
@@ -226,10 +226,10 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 			`{"type":"message","id":"hsa1","timestamp":"2026-11-23T09:00:04Z","message":{"role":"assistant","model":"claude-sonnet-4-6","stopReason":"stop","timestamp":1795424404000,"usage":{"input":1,"output":1},"content":[{"type":"text","text":"sub"}]}}`+"\n",
 	)
 
-	stA := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", false, false)
-	stB := singleTeamRoutingState(now, "acc1", "org-b", "team-b", "github.com/org-b/repo-b", false, false)
+	stA := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", false, false)
+	stB := singleProjectRoutingState(now, "acc1", "org-b", "project-b", "github.com/org-b/repo-b", false, false)
 	st := stA
-	st.Teams = append(st.Teams, stB.Teams...)
+	st.Projects = append(st.Projects, stB.Projects...)
 
 	reg := builtin.Agents("")
 	var ompSrc agents.HistorySource
@@ -307,7 +307,7 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 
 	reqs = nil
 	stateDir := t.TempDir()
-	sum := run(false, stateDir, stubHoldings{heldByTeam: map[string]HeldSet{"team-a": held}})
+	sum := run(false, stateDir, stubHoldings{heldByProject: map[string]HeldSet{"project-a": held}})
 
 	var traceSpans []*tracepb.Span
 	var traceResources []*resourcepb.Resource
@@ -416,7 +416,7 @@ func TestOmpHistoryUploadEndToEndPolicyHoldingsAndOutboxIsolation(t *testing.T) 
 		t.Errorf("supplemental logs missing expected records: gotStart=%v gotTouch=%v", gotStart, gotTouch)
 	}
 
-	for _, rel := range []string{filepath.Join("relay", "outbox-v2"), "spool"} {
+	for _, rel := range []string{filepath.Join("relay", "outbox"), "spool"} {
 		if _, err := os.Stat(filepath.Join(stateDir, rel)); !os.IsNotExist(err) {
 			t.Errorf("history upload created %s (must stay isolated from live queues)", rel)
 		}
@@ -496,10 +496,10 @@ func TestOmpWorktreeAttributionAndCopiedSubagent(t *testing.T) {
 		`{"type":"session","version":3,"id":"s-wt-oldsub","timestamp":"2026-11-22T07:00:00Z","cwd":`+mustJSONTest(repoA)+`,"parentSession":"/old/parent.jsonl"}`+"\n",
 	)
 
-	stA := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
-	stB := singleTeamRoutingState(now, "acc1", "org-b", "team-b", "github.com/org-b/repo-b", true, true)
+	stA := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
+	stB := singleProjectRoutingState(now, "acc1", "org-b", "project-b", "github.com/org-b/repo-b", true, true)
 	st := stA
-	st.Teams = append(st.Teams, stB.Teams...)
+	st.Projects = append(st.Projects, stB.Projects...)
 
 	reg := builtin.Agents("")
 	var ompSrc agents.HistorySource
@@ -617,7 +617,7 @@ func TestUploadOmpWithChangesJournalSidecar(t *testing.T) {
 	writeAged("2026-11-23T08-00-00-000Z_s-incomplete-sub.jsonl", makeSess("s-incomplete-sub", "MUST-SKIP-INCOMPLETE-SUBAGENT"))
 	writeAged(filepath.Join("2026-11-23T08-00-00-000Z_s-incomplete-sub", "0-worker.jsonl"), "")
 
-	st := singleTeamRoutingState(now, "acc1", "org-a", "team-a", "github.com/org-a/repo-a", true, true)
+	st := singleProjectRoutingState(now, "acc1", "org-a", "project-a", "github.com/org-a/repo-a", true, true)
 	reg := builtin.Agents("")
 	var ompSrc agents.HistorySource
 	for _, s := range reg.With[agents.HistorySource]() {

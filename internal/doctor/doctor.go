@@ -51,7 +51,7 @@ func (r Report) Failed() bool {
 const (
 	KeyBinary        = "binary"
 	KeyAuth          = "auth"
-	KeyProject       = "team"
+	KeyProject       = "project"
 	KeyHooks         = "hooks"
 	KeyUserHooks     = "user-hooks"
 	KeyAgentHooks    = "agent-hooks"
@@ -61,6 +61,7 @@ const (
 	KeyStatusLine    = "statusline"
 	KeySpool         = "spool"
 	KeyOutbox        = "outbox"
+	KeyStateFormat   = "state-format"
 	KeyBackend       = "backend"
 	KeyGitHubApp     = "github-app"
 )

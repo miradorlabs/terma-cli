@@ -39,7 +39,7 @@ type Env struct {
 	Policy    config.Policy
 	Account   string
 	ServerKey bool
-	Team      string
+	Project   string
 	Agents    []string
 	Routing   *Routing
 	afterOwns func()
@@ -159,7 +159,7 @@ func (e Env) resolve(ctx context.Context) (*Repo, error) {
 	}
 	r := &Repo{Root: root, GitDir: gitDir, Store: e.store(storeDir), Repository: id, Remote: remote}
 	r.Name, r.Worktree = CheckoutNames(root, gitDir)
-	r.ProjectID = e.Team
+	r.ProjectID = e.Project
 	if e.Policy.Global() {
 		r.ProjectID = e.Policy.DefaultProjectID
 	}

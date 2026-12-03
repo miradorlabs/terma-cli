@@ -770,7 +770,7 @@ func TestOpenCodeBackgroundService(t *testing.T) {
 			t.Errorf("the touch names repository %q, want the second's: %v %v", got, touches[0].Resource, touches[0].Attrs)
 		}
 		if n := openCodeAgentRecords(e, third); n != 0 {
-			t.Errorf("the session in a folder no team collects reached upstream: %d records", n)
+			t.Errorf("the session in a folder no project collects reached upstream: %d records", n)
 		}
 		for _, r := range e.logs {
 			if fromTerma(r) && r.Attrs["session.id"] == third {

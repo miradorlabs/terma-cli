@@ -13,7 +13,7 @@ var now = time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 
 func collecting(mode string, repositories ...string) config.Policy {
 	return config.Policy{Mode: mode, Repositories: repositories, GitHooks: true,
-		TeamID: "team_1", FetchedAt: now.Add(-time.Minute)}
+		ProjectID: "project_1", FetchedAt: now.Add(-time.Minute)}
 }
 
 func TestSyncInstallsOnlyWhereThePolicyAsks(t *testing.T) {

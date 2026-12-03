@@ -14,16 +14,16 @@ on the existing routing by a transition test.
 ## Goal
 
 `terma setup` can be driven by a desktop app end to end with no terminal and no browser: the agents, the
-organization and the team come as flags, and the sign-in comes as a delegated authorization code the desktop obtains
-and writes to the CLI's stdin. Onboarding passes the desktop's PERSONAL organization and its one team; later the
-desktop runs the same command to switch the CLI to another organization and team the person picks. The CLI keeps
+organization and the project come as flags, and the sign-in comes as a delegated authorization code the desktop obtains
+and writes to the CLI's stdin. Onboarding passes the desktop's PERSONAL organization and its one project; later the
+desktop runs the same command to switch the CLI to another organization and project the person picks. The CLI keeps
 making its own PKCE pair, exchanging the code itself and storing its own credential, so its session is its own and
 nothing the desktop holds can replay it.
 
 ## What exists
 
 - `internal/cli/setup.go`: `newSetupCommand` with `--harness`, `--org`, `-y`, `--no-browser`, `--relay-service`,
-  `--relay-addr`, `--insecure-storage`, `--managed-config`; the team comes from the root's persistent `--team`/`-t`
+  `--relay-addr`, `--insecure-storage`, `--managed-config`; the project comes from the root's persistent `--project`/`-t`
   (`internal/cli/root.go`). `runSetup` builds `setup.Steps`; the `SignIn` step calls `app.setupSignIn`
   (`internal/cli/signin.go`).
 - `internal/cli/signin.go` `signIn`: refuses with `TERMA_API_KEY` set; `reuseStoredSession` loads the stored
@@ -35,17 +35,17 @@ nothing the desktop holds can replay it.
 - `internal/account/auth/store.go` `Credential` carries `OrganizationID` and `UserID`. A profile keeps one credential
   per organization (`profileCredentials.Organizations`); `saveReplacing` replaces, and `signIn` revokes, only the same
   organization's previous one.
-- Previous switch command (removed): revoked every organization's sign-in, forgot the organization and team,
+- Previous switch command (removed): revoked every organization's sign-in, forgot the organization and project,
   and reran setup, which asked for them (browser, then pickers).
 - `internal/account/auth/login.go` `Login`: PKCE (`pkce.go` `NewPKCE`), a loopback listener, `buildAuthorizeURL`,
   waits for the callback, calls `exchanger.ExchangeCode(ctx, code, verifier, port)` on `TokenExchanger`.
   `DefaultLabel` is there too.
 - `internal/account/api/token.go` `ExchangeCode`: `POST /v1/auth/cli/token` with `grant_type: authorization_code`,
   `code`, `code_verifier`, `redirect_port`. Its tests are `token_unix_test.go` and `client_test.go`.
-- `internal/cli/project.go` `selectPolicyTeam`: `--team` matches, else the only team (`soleOrPick`), else a picker
+- `internal/cli/project.go` `selectPolicyProject`: `--project` matches, else the only project (`soleOrPick`), else a picker
   when it can ask; `canPrompt()` (`confirm.go`) is false without a terminal, so `-y` from a desktop never blocks.
   `askOrganization` (`signin.go`) asks only when it can.
-- A team with no policy collects nothing (`config.NoPolicy`, `internal/doctor/checks.go` `NoPolicyStep`).
+- A project with no policy collects nothing (`config.NoPolicy`, `internal/doctor/checks.go` `NoPolicyStep`).
 - `internal/cli/auth.go`: the hidden `terma auth token --json` for the terma-mcp bridge. Its allowlisted output and
   its error codes are the model for anything printed to another program.
 - install.sh: `~/.local/bin`, no sudo, PATH line in the shell startup files. Windows config and state directories
@@ -63,9 +63,9 @@ Files: `internal/cli/setup.go` (`setupFlags.desktopGrant`), `internal/cli/signin
 
 With the flag, `runSetup`:
 
-- Requires `-y`, `--org` and `--team` (ids). `--no-browser` with it is an error. The organization and team prompts
-  never run: at onboarding the desktop passes its PERSONAL organization and that organization's only team, and when
-  the person switches the CLI later it passes the organization and team picked in the app.
+- Requires `-y`, `--org` and `--project` (ids). `--no-browser` with it is an error. The organization and project prompts
+  never run: at onboarding the desktop passes its PERSONAL organization and that organization's only project, and when
+  the person switches the CLI later it passes the organization and project picked in the app.
 - Refuses when `TERMA_API_KEY` is set (as `signIn` does now).
 - The `SignIn` step calls a new `app.signInWithGrant(cmd, cfg, opts)` instead of `setupSignIn`:
   1. Reads the desktop's identity from stdin, one JSON line `{"user_id":"<uuid>","org_id":"<uuid>"}`. `org_id`
@@ -83,15 +83,15 @@ With the flag, `runSetup`:
   5. Save and apply the login as `signIn` does (`auth.SaveCredential`, `applyLogin`); revoke the replaced session.
      A stored credential for the same organization but another user is replaced this way. Credentials for other
      organizations stay stored.
-- Everything after the sign-in step is unchanged: `ChooseAgents` from `--harness`, `SelectTeam` (the given team),
-  policy, relay, hooks, check-in. The PERSONAL organization's team starts on Collect All, so at onboarding the policy
+- Everything after the sign-in step is unchanged: `ChooseAgents` from `--harness`, `SelectProject` (the given project),
+  policy, relay, hooks, check-in. The PERSONAL organization's project starts on Collect All, so at onboarding the policy
   step finds a policy that collects every session.
 - The label: `auth.DefaultLabel()` plus " (via Terma Desktop)" so the session list on the web shows which sign-in
   came from the app. The desktop's own session is already labelled "Terma Desktop on <host>".
 
 ### 1a. Switching organizations from the desktop
 
-No new command. The desktop switches the CLI with the same `terma setup -y --desktop-grant --org <id> --team <id>`,
+No new command. The desktop switches the CLI with the same `terma setup -y --desktop-grant --org <id> --project <id>`,
 using its own desktop session for that organization to delegate. Because the CLI keeps one credential per
 organization:
 
@@ -107,19 +107,19 @@ to ask).
 **What happens to work already in flight when the organization changes** (organization-model council). Existing
 routing already keeps tenants apart, so this adds no mechanism; a transition test proves it.
 
-- Queued events keep their team. Each event is queued under the project it was admitted for
+- Queued events keep their project. Each event is queued under the project it was admitted for
   (`hookrun.AttrProjectID`); `delivery.Router` groups by that id, sends with that project's own ingest key
   (`keystore.Get(r.ConfigDir, id)`) and filters with that project's policy (`Router.Policy`). Nothing is retargeted
-  to the new team.
-- Claimed sessions keep their team: a relay claim carries its `ProjectID` (`internal/relay/claim/claim.go`), and the
+  to the new project.
+- Claimed sessions keep their project: a relay claim carries its `ProjectID` (`internal/relay/claim/claim.go`), and the
   relay resolves policy by the claim.
-- Nothing is widened. `routing.EffectivePolicy` applies a team's stored policy only while it belongs to the profile's
-  organization ("never borrows another team's grant"). After a move to Personal, the old team's queued events and
+- Nothing is widened. `routing.EffectivePolicy` applies a project's stored policy only while it belongs to the profile's
+  organization ("never borrows another project's grant"). After a move to Personal, the old project's queued events and
   claimed sessions meet `NoPolicy` and are withheld: never sent to Personal, never under Personal's wider policy, and
-  dropped. The desktop's notice covers this: the old team stops receiving this Mac's sessions.
+  dropped. The desktop's notice covers this: the old project stops receiving this Mac's sessions.
 - Nothing collected earlier is uploaded because the new default is global: a policy admits sessions from the moment
   it applies, and nothing re-reads past transcripts for it.
-- Transition test (`internal/cli/setup_test.go` with the delivery and relay fakes): queue events for team A in
+- Transition test (`internal/cli/setup_test.go` with the delivery and relay fakes): queue events for project A in
   organization X, hold an active claimed session for A, run the grant setup for Personal, then deliver: no event for
   A is sent with Personal's key or under Personal's policy, and none is sent for A while the profile is on Personal;
   switch back to X (`{"reused":true}`): new sessions for A collect under A's policy again.
@@ -156,7 +156,7 @@ with its own refresh token, rotates its own session, and passes only the code.
 
 ### 4. Doctor and status
 
-`internal/cli/doctor.go` and `status.go` already name the session label and the team. Add nothing except that
+`internal/cli/doctor.go` and `status.go` already name the session label and the project. Add nothing except that
 `terma doctor` says "signed in through Terma Desktop" when the label carries the suffix, so a person can tell the
 two sign-ins apart.
 
@@ -165,7 +165,7 @@ two sign-ins apart.
 Unchanged. The platform's changes force nothing here: `/cli/auth` keeps its click and its organization picker for
 any organization; a PERSONAL organization shows in the picker and in `/v1/organizations` like any other (the new
 `type` field, `personal` or `shared`, is additive; the picker reads it to say "personal" beside that one, since a
-name never classifies an organization); a PERSONAL organization has one team, so
+name never classifies an organization); a PERSONAL organization has one project, so
 `soleOrPick` takes it. A session from `/cli/auth` cannot delegate, and the CLI never delegates.
 
 ### 6. Windows install (decided: a PowerShell script first, winget after)
@@ -192,7 +192,7 @@ install.sh is bash, so the Kotlin app on Windows needs its own path. Both ship; 
 
 | Surface | Change |
 | --- | --- |
-| `terma setup` | new hidden `--desktop-grant`; requires `-y`, `--org`, `--team`; stdin line 1 the desktop's identity; stdout line 1 the grant request or `{"reused":true}`; stdin line 2 the code; used for onboarding and for switching from the desktop |
+| `terma setup` | new hidden `--desktop-grant`; requires `-y`, `--org`, `--project`; stdin line 1 the desktop's identity; stdout line 1 the grant request or `{"reused":true}`; stdin line 2 the code; used for onboarding and for switching from the desktop |
 | `POST /v1/auth/cli/token` | the CLI sends `redirect_port: 0` with a delegated code |
 | Session label | `<machine> (via Terma Desktop)` |
 | Standalone `terma setup` | unchanged |
@@ -218,7 +218,7 @@ install.sh is bash, so the Kotlin app on Windows needs its own path. Both ship; 
   second line ignored); the verifier never appears on stdout or stderr.
 - `internal/account/api/token_test.go` (new, beside `token_unix_test.go`): `ExchangeDelegatedCode` body has
   `redirect_port: 0`.
-- `internal/cli/setup_test.go`: `--desktop-grant` without `-y`, `--org` or `--team` errors; an identity line whose
+- `internal/cli/setup_test.go`: `--desktop-grant` without `-y`, `--org` or `--project` errors; an identity line whose
   `org_id` differs from `--org` fails with `grant_bad_input`; a stored credential with the same user and organization
   prints `{"reused":true}`; the same organization with another user, or another organization, asks for a grant; with a
   fake exchanger and a piped stdin the SignIn step produces a saved credential and the rest of setup runs; a returned
@@ -227,7 +227,7 @@ install.sh is bash, so the Kotlin app on Windows needs its own path. Both ship; 
 - `internal/cli/command_surface_test.go`: the flag is hidden.
 - `test/e2e` (real dev backend, `account.go` has the sign-in helpers): obtain a desktop session through the desktop
   approval route with the existing browser helper, call `/v1/auth/cli/delegate` with its refresh token from the test,
-  pipe the identity and the code into `terma setup --desktop-grant -y --harness claude --org … --team …`, and run
+  pipe the identity and the code into `terma setup --desktop-grant -y --harness claude --org … --project …`, and run
   `terma doctor`. Gated on the platform flags in dev.
 - `make check` as always.
 
@@ -268,22 +268,22 @@ install.sh is bash, so the Kotlin app on Windows needs its own path. Both ship; 
 Where the plan was ambiguous or wrong against the code, the implementation took the smallest choice that keeps every
 council invariant:
 
-- **1a, queued events are held, not dropped.** The transition test (`TestDesktopGrantCutoverKeepsInFlightWorkWithItsTeam`
+- **1a, queued events are held, not dropped.** The transition test (`TestDesktopGrantCutoverKeepsInFlightWorkWithItsProject`
   in `internal/cli/setup_test.go`) shows what the existing routing does, with no new mechanism. On Personal, a flush asks
-  for team A's policy with Personal's sign-in; the account service answers 403 for a team outside the credential's
+  for project A's policy with Personal's sign-in; the account service answers 403 for a project outside the credential's
   organization (`GET /v1/policy`), so delivery holds A's events under A (`Result.Held`). They are never sent while the
   profile is on Personal, never with Personal's key and never under Personal's policy. They stay queued until the spool's
   `MaxAge` (14 days) drops them, or until the CLI switches back to A's organization before then, when they go with A's key
   under A's policy as it stands at send time (`Router.Allowed` rechecks it). A relay started on Personal resolves the
-  claim for A to "no validated collection policy for this team": its records are withheld and dropped after the hold.
-  Every invariant holds: in-flight work keeps its team and that team's restrictions, nothing is widened or retargeted,
+  claim for A to "no validated collection policy for this project": its records are withheld and dropped after the hold.
+  Every invariant holds: in-flight work keeps its project and that project's restrictions, nothing is widened or retargeted,
   and nothing earlier is uploaded under the new policy.
 - **Identity line failures are `grant_bad_input`.** EOF, a timeout or an over-long line before the identity line reads as
   a malformed identity. `grant_no_code` stays the code line's.
 - **Every failed exchange is `grant_rejected`.** A refused code and an unreachable auth host both end the grant: the
   code is single use, so the desktop starts again either way. The message says which. The contract keeps its four codes.
 - **The header goes to stderr** under `--desktop-grant` (the "decide in the PR" choice), so stdout's first line is the
-  grant's. Flag misuse (`-y`, `--org`, `--team` ids, `--no-browser`, `--managed-config`, `TERMA_API_KEY`) is an ordinary
+  grant's. Flag misuse (`-y`, `--org`, `--project` ids, `--no-browser`, `--managed-config`, `TERMA_API_KEY`) is an ordinary
   error before anything is read or printed.
 - **A code that signs in someone else is also ended.** Besides failing with `grant_identity_mismatch` and storing
   nothing, the CLI revokes that session (best effort) so it does not linger on the web. So does any sign-in, browser or

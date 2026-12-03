@@ -75,7 +75,7 @@ func TestParseOrigin(t *testing.T) {
 	for id, want := range map[string]Origin{
 		"github.com/acme/app":            {Provider: "github", Owner: "acme", Name: "app"},
 		"gitlab.com/group/sub/app":       {Provider: "gitlab", Owner: "group/sub", Name: "app"},
-		"bitbucket.org/team/app":         {Provider: "bitbucket", Owner: "team", Name: "app"},
+		"bitbucket.org/project/app":      {Provider: "bitbucket", Owner: "project", Name: "app"},
 		"git.example.com/platform/infra": {Owner: "platform", Name: "infra"},
 	} {
 		if got, ok := ParseOrigin(id); !ok || got != want {

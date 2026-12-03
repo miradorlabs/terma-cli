@@ -24,7 +24,7 @@ const (
 	historyLineSessionDone    = "session_done"
 	historyLineSessionFailed  = "session_failed"
 	historyLineSessionSkipped = "session_skipped"
-	historyLineTeamBlocked    = "team_blocked"
+	historyLineProjectBlocked = "project_blocked"
 	historyLineSummary        = "summary"
 	historyLineError          = "error"
 )
@@ -33,6 +33,7 @@ type historyStreamAgent struct {
 	Name        string `json:"name"`
 	DisplayName string `json:"display_name"`
 	History     bool   `json:"history"`
+	Selected    bool   `json:"selected"`
 }
 
 type historyStreamStart struct {
@@ -41,6 +42,7 @@ type historyStreamStart struct {
 	DryRun              bool                 `json:"dry_run"`
 	Since               string               `json:"since"`
 	ActiveWindowSeconds int64                `json:"active_window_seconds"`
+	Account             historyStreamAccount `json:"account"`
 	Agents              []historyStreamAgent `json:"agents"`
 }
 
@@ -50,15 +52,15 @@ type historyStreamDiscover struct {
 	SkippedSessions map[string]int `json:"skipped_sessions"`
 }
 
-type historyStreamTeam struct {
+type historyStreamProject struct {
 	EnrollmentID string `json:"enrollment_id"`
-	TeamID       string `json:"team_id"`
-	TeamLabel    string `json:"team_label"`
+	ProjectID    string `json:"project_id"`
+	ProjectLabel string `json:"project_label"`
 }
 
 type historyStreamHoldings struct {
 	Type string `json:"type"`
-	historyStreamTeam
+	historyStreamProject
 	Sessions int `json:"sessions"`
 }
 
@@ -71,7 +73,7 @@ type historyStreamSession struct {
 	Type  string `json:"type"`
 	Index int    `json:"index"`
 	Total int    `json:"total"`
-	historyStreamTeam
+	historyStreamProject
 	SourceSystem string `json:"source_system"`
 	SessionID    string `json:"session_id"`
 	SourceBytes  int64  `json:"source_bytes"`
@@ -80,9 +82,9 @@ type historyStreamSession struct {
 	Reason       string `json:"reason,omitempty"`
 }
 
-type historyStreamTeamBlocked struct {
+type historyStreamProjectBlocked struct {
 	Type string `json:"type"`
-	historyStreamTeam
+	historyStreamProject
 	Phase      string `json:"phase"`
 	ReasonCode string `json:"reason_code"`
 	Reason     string `json:"reason"`
@@ -297,34 +299,35 @@ func awaitWriteOrGrace(done <-chan error, deadline <-chan time.Time) (err error,
 	}
 }
 
-func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Duration, reg *agents.Registry) {
+func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Duration, account historyStreamAccount, reg *agents.Registry, chosen map[string]bool) {
 	line := historyStreamStart{
 		Type:                historyLineStart,
 		StreamVersion:       historyStreamVersion,
 		DryRun:              dryRun,
 		Since:               since.UTC().Format(time.RFC3339Nano),
 		ActiveWindowSeconds: int64(activeWindow / time.Second),
+		Account:             account,
 		Agents:              []historyStreamAgent{},
 	}
 	for _, a := range reg.Supported() {
 		_, reads := a.(agents.HistorySource)
-		line.Agents = append(line.Agents, historyStreamAgent{Name: a.Name(), DisplayName: a.DisplayName(), History: reads})
+		line.Agents = append(line.Agents, historyStreamAgent{Name: a.Name(), DisplayName: a.DisplayName(), History: reads, Selected: harnessSelected(chosen, a)})
 	}
 	s.started = true
 	s.write(line, false)
 }
 
 func (s *historyStream) progress(ev history.ProgressEvent) {
-	team := historyStreamTeam{EnrollmentID: ev.EnrollmentID, TeamID: ev.TeamID, TeamLabel: ev.RouteLabel}
+	project := historyStreamProject{EnrollmentID: ev.EnrollmentID, ProjectID: ev.ProjectID, ProjectLabel: ev.RouteLabel}
 	session := func(kind string) historyStreamSession {
 		return historyStreamSession{
-			Type:              kind,
-			Index:             ev.Overall,
-			Total:             ev.OverallTotal,
-			historyStreamTeam: team,
-			SourceSystem:      ev.SourceSystem,
-			SessionID:         ev.SessionID,
-			SourceBytes:       ev.SourceBytes,
+			Type:                 kind,
+			Index:                ev.Overall,
+			Total:                ev.OverallTotal,
+			historyStreamProject: project,
+			SourceSystem:         ev.SourceSystem,
+			SessionID:            ev.SessionID,
+			SourceBytes:          ev.SourceBytes,
 		}
 	}
 	switch ev.Kind {
@@ -335,7 +338,7 @@ func (s *historyStream) progress(ev history.ProgressEvent) {
 		}
 		s.write(historyStreamDiscover{Type: historyLineDiscover, Files: ev.Total, SkippedSessions: skips}, false)
 	case history.ProgressHoldings:
-		s.write(historyStreamHoldings{Type: historyLineHoldings, historyStreamTeam: team, Sessions: ev.Total}, false)
+		s.write(historyStreamHoldings{Type: historyLineHoldings, historyStreamProject: project, Sessions: ev.Total}, false)
 	case history.ProgressPlan:
 		if ev.Plan != nil {
 			s.write(historyStreamPlan{Type: historyLinePlan, UploadPlan: *ev.Plan}, false)
@@ -355,7 +358,7 @@ func (s *historyStream) progress(ev history.ProgressEvent) {
 		line.Reason = ev.SkipReason
 		s.write(line, false)
 	case history.ProgressRouteBlocked:
-		s.write(historyStreamTeamBlocked{Type: historyLineTeamBlocked, historyStreamTeam: team, Phase: ev.Phase, ReasonCode: ev.SkipReason, Reason: ev.Reason, Skipped: ev.Skipped}, false)
+		s.write(historyStreamProjectBlocked{Type: historyLineProjectBlocked, historyStreamProject: project, Phase: ev.Phase, ReasonCode: ev.SkipReason, Reason: ev.Reason, Skipped: ev.Skipped}, false)
 	}
 }
 
@@ -396,12 +399,12 @@ func (s *historyStream) exitError(err error) error {
 	return err
 }
 
-func (app *App) runHistoryUploadStream(cmd *cobra.Command, sinceSpec, activeWindowSpec string, dryRun, retryFailed bool) error {
+func (app *App) runHistoryUploadStream(cmd *cobra.Command, args historyUploadArgs) error {
 	signalCtx := cmd.Context()
 	uploadCtx, cancelUpload := context.WithCancel(signalCtx)
 	defer cancelUpload()
 	stream := newHistoryStream(signalCtx, cmd.OutOrStdout(), cancelUpload)
-	err := app.runHistoryUpload(cmd, uploadCtx, sinceSpec, activeWindowSpec, dryRun, retryFailed, stream)
+	err := app.runHistoryUpload(cmd, uploadCtx, args, stream)
 	if _, coded := exitCodeOf(err); err != nil && !coded && !errors.Is(err, context.Canceled) {
 		err = stream.fail(err)
 	}

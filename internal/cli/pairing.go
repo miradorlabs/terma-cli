@@ -29,16 +29,3 @@ func (app *App) pairProfile(cfg *config.Config, account string) error {
 }
 
 var errSignedInSince = errors.New("this machine signed in as someone else while setup ran: run `terma setup` again")
-
-func recordOrganization(dir, profile string, cred *auth.Credential, org *organization) error {
-	moved := false
-	err := config.UpdateProfile(dir, profile, func(p *config.Profile) {
-		if moved = p.Account != cred.Account(); !moved {
-			p.SelectOrganization(org.ID, org.Name)
-		}
-	})
-	if err == nil && moved {
-		return errSignedInSince
-	}
-	return err
-}

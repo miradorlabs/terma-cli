@@ -249,24 +249,24 @@ func writeFresh(path, profile, account string, nextGen, nextConsent int64, chang
 	return writeAtomic(path, s, out)
 }
 
-type teamConsent struct {
+type projectConsent struct {
 	EnrollmentID   string
 	OrganizationID string
 	AuthURL        string
-	TeamID         string
+	ProjectID      string
 	Personal       bool
 }
 
-type consentState []teamConsent
+type consentState []projectConsent
 
 func consentFingerprint(s State) consentState {
-	cs := make(consentState, len(s.Teams))
-	for i, t := range s.Teams {
-		cs[i] = teamConsent{
+	cs := make(consentState, len(s.Projects))
+	for i, t := range s.Projects {
+		cs[i] = projectConsent{
 			EnrollmentID:   t.EnrollmentID,
 			OrganizationID: t.OrganizationID,
 			AuthURL:        t.AuthURL,
-			TeamID:         t.TeamID,
+			ProjectID:      t.ProjectID,
 			Personal:       t.Personal,
 		}
 	}

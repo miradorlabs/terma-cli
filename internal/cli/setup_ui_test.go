@@ -5,9 +5,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/miradorlabs/terma-cli/internal/config"
-	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
 func flat(s string) string { return strings.Join(strings.Fields(s), " ") }
@@ -25,18 +22,6 @@ func TestWrapStep(t *testing.T) {
 		if got := wrapStep(tc.step, tc.width); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: wrapStep(%q, %d) = %q, want %q", tc.name, tc.step, tc.width, got, tc.want)
 		}
-	}
-}
-
-func TestConflictLineNamesTeamsSharingALabel(t *testing.T) {
-	team := func(id, org string) routing.Team {
-		return routing.Team{EnrollmentID: id, OrganizationID: org, TeamID: id,
-			Policy: config.Policy{Mode: config.ModeRepo, Repositories: []string{"github.com/acme/api"}}}
-	}
-	names := teamNames{Orgs: map[string]string{"acme": "Acme"}, Teams: map[string]string{"t1": "Engineering", "t2": "Engineering"}}
-	st := routing.State{Teams: []routing.Team{team("t1", "acme"), team("t2", "acme")}}
-	if got, want := conflictLine(st, names), "Two projects named 'Acme › Engineering' list the same repository."; got != want {
-		t.Fatalf("conflictLine = %q, want %q", got, want)
 	}
 }
 
