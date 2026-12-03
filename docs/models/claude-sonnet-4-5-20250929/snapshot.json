@@ -259,8 +259,8 @@
       "name": "GitHub Copilot CLI",
       "role": "default",
       "first": "1.0.105",
-      "last": "1.0.119",
-      "builds": 15,
+      "last": "1.0.120",
+      "builds": 16,
       "current": true,
       "params": {
         "temperature": 1,
