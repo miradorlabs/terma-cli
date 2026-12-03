@@ -23,6 +23,7 @@ type historyUploadArgs struct {
 	dryRun       bool
 	retryFailed  bool
 	expectUser   string
+	harnesses    []string
 }
 
 type historyStreamAccount struct {

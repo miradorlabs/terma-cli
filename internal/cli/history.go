@@ -66,7 +66,13 @@ signed_out 6, account_mismatch 7, and failed 1.
 
 --expect-user <user_id> stops before any network call when terma is signed in
 as anyone else (in --json-stream: account_mismatch, exit 7). In --json-stream,
-the start line carries the signed-in account as {"user_id", "env"}.`,
+the start line carries the signed-in account as {"user_id", "env"}.
+
+--harness limits the upload to the named agents (repeat it or separate names
+with commas; the names --harness takes in terma setup). An unknown name is
+unknown_harness (exit 1) before any network call. Without it, every agent terma
+reads history for is included. Each start.agents entry says whether it was
+selected.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.NoArgs(cmd, args); err != nil {
 				return historyUsageError(cmd, jsonStream, err)
@@ -89,6 +95,7 @@ the start line carries the signed-in account as {"user_id", "env"}.`,
 	cmd.Flags().BoolVar(&args.dryRun, "dry-run", false, "list what would be uploaded, to which project, and its estimated size without sending or writing state")
 	cmd.Flags().BoolVar(&args.retryFailed, "retry-failed", false, "try again the sessions a project rejected in an earlier run")
 	cmd.Flags().StringVar(&args.expectUser, "expect-user", "", "stop before sending anything unless terma is signed in as this user id")
+	cmd.Flags().StringSliceVar(&args.harnesses, "harness", nil, "only upload these agents' history (comma-separated or repeated: "+strings.Join(app.availableAgentNames(), ", ")+"); default: all")
 	return cmd
 }
 
@@ -109,6 +116,10 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		return err
 	}
 	expectUser, err := expectedUserFlag(cmd, args.expectUser)
+	if err != nil {
+		return err
+	}
+	chosen, err := app.historyHarnesses(cmd, args.harnesses)
 	if err != nil {
 		return err
 	}
@@ -169,7 +180,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		}
 	}
 
-	sources := historySources(app.agents)
+	sources := historySources(app.agents, chosen)
 	capturers := app.agents.With[shape.Capturer]()
 	filter := relay.NewContentFilter(capturers)
 	names := loadTeamNames(app.stateDir, cfg.ProfileName)
@@ -224,7 +235,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		account := streamAccount(cfg, lane)
 		progress = func(ev history.ProgressEvent) {
 			if ev.Kind == history.ProgressStart {
-				stream.start(dryRun, since, activeWindow, account, app.agents)
+				stream.start(dryRun, since, activeWindow, account, app.agents, chosen)
 				return
 			}
 			stream.progress(ev)
@@ -261,12 +272,13 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 				_ = app.persistCommittedPolicies(committed)
 			}
 		},
-		Sources:      sources,
-		Filter:       filter,
-		Holdings:     holdings,
-		Transport:    transport,
-		EndpointFor:  func(teamID string) string { return deliv.Endpoint(cfg, teamID) },
-		ServerKeyFor: func(teamID string) (string, error) { return keystore.Get(app.dir, teamID) },
+		Sources:       sources,
+		SourcesChosen: chosen != nil,
+		Filter:        filter,
+		Holdings:      holdings,
+		Transport:     transport,
+		EndpointFor:   func(teamID string) string { return deliv.Endpoint(cfg, teamID) },
+		ServerKeyFor:  func(teamID string) (string, error) { return keystore.Get(app.dir, teamID) },
 		UserIDFor: func(team routing.Team, endpoint string) string {
 			u := app.selectedTeamUser(cfg, team, endpoint)
 			if u != "" && auth.AccountKey(cfg.AuthURL, u) == lane {

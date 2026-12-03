@@ -216,10 +216,10 @@ func historyConsent(configDir, profile string) func(global bool) hookrun.Consent
 	}
 }
 
-func historySources(reg *agents.Registry) []agents.HistorySource {
+func historySources(reg *agents.Registry, chosen map[string]bool) []agents.HistorySource {
 	var out []agents.HistorySource
 	for _, a := range reg.Supported() {
-		if src, ok := a.(agents.HistorySource); ok {
+		if src, ok := a.(agents.HistorySource); ok && harnessSelected(chosen, a) {
 			out = append(out, src)
 		}
 	}

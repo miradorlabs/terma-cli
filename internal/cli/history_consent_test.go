@@ -217,7 +217,7 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 func TestHistoryReadsOnlyAgentsSupportedHere(t *testing.T) {
 	names := func(goos string) []string {
 		var out []string
-		for _, s := range historySources(builtin.AgentsOn(t.TempDir(), goos)) {
+		for _, s := range historySources(builtin.AgentsOn(t.TempDir(), goos), nil) {
 			out = append(out, s.SourceSystem())
 		}
 		return out
