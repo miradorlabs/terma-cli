@@ -54,3 +54,14 @@ type HistorySource interface {
 	DiscoverHistory(ctx context.Context, opts HistoryDiscoverOptions) ([]HistoryFile, error)
 	ReadHistory(ctx context.Context, file HistoryFile, opts HistoryReadOptions, emit func(HistorySegment) error) error
 }
+
+type HistorySessionSnapshot struct {
+	ModTime time.Time
+	Size    int64
+	Token   string
+	Busy    bool
+}
+
+type HistorySessionStatter interface {
+	StatHistorySession(ctx context.Context, file HistoryFile, companions []HistoryFile) (HistorySessionSnapshot, error)
+}

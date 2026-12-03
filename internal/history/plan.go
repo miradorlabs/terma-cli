@@ -3,8 +3,10 @@ package history
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
 
@@ -244,8 +246,10 @@ func buildUploadPlan(works []*routeWork, holdingsChecked bool) UploadPlan {
 			}
 		}
 		for _, sp := range slices.Concat(w.resume, w.upload) {
-			if snap, reason := statHistoryFile(sp.file); reason == "" {
-				sp.sourceBytes = snap.size
+			if _, dbBacked := sp.source.(agents.HistorySessionStatter); !dbBacked {
+				if snap, reason := statHistoryFile(sp.file); reason == "" {
+					sp.sourceBytes = snap.size
+				}
 			}
 			plan.Sessions++
 			sp.overall = plan.Sessions
@@ -331,4 +335,36 @@ func uploadSessionQueue(
 		}
 	}
 	return false, nil
+}
+
+type heldRoute struct {
+	project    routing.Project
+	label      string
+	skipReason string
+	sessions   map[string]bool
+}
+
+func emitDiscoveryBlocked(held map[string]*heldRoute, report func(ProgressEvent)) {
+	if len(held) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(held))
+	for id := range held {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, eid := range ids {
+		hr := held[eid]
+		state := strings.TrimPrefix(hr.skipReason, SkipProjectBlockedPrefix)
+		report(ProgressEvent{
+			Kind:         ProgressRouteBlocked,
+			RouteLabel:   hr.label,
+			EnrollmentID: hr.project.EnrollmentID,
+			ProjectID:    hr.project.ProjectID,
+			SkipReason:   hr.skipReason,
+			Phase:        BlockPhaseDiscovery,
+			Reason:       "project is currently blocked (" + state + ")",
+			Skipped:      len(hr.sessions),
+		})
+	}
 }

@@ -2,6 +2,7 @@ package opencode
 
 import (
 	"context"
+	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/harness"
@@ -59,11 +60,18 @@ func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 		agents.CapabilitySupport{Level: agents.SupportFull, Note: "model calls with tokens and OpenCode's own cost, replies, tool calls, MCP calls, subagents, prompts and titles ride terma's plugin to the local relay; its hooks claim sessions and report edits. On OpenCode 1 the call that writes a session's title has no tokens or cost"}
 }
 
+func (Agent) ContentConsented(c hookrun.Consent) bool {
+	return c.Global || slices.Contains(c.Agents, name)
+}
+
 var (
-	_ agents.Agent            = Agent{}
-	_ agents.Covered          = Agent{}
-	_ agents.MachineRefresher = Agent{}
-	_ agents.Exporting        = Agent{}
-	_ agents.Surfaced         = Agent{}
-	_ agents.VersionReporter  = Agent{}
+	_ agents.Agent                 = Agent{}
+	_ agents.ContentConsent        = Agent{}
+	_ agents.HistorySource         = Agent{}
+	_ agents.HistorySessionStatter = Agent{}
+	_ agents.Covered               = Agent{}
+	_ agents.MachineRefresher      = Agent{}
+	_ agents.Exporting             = Agent{}
+	_ agents.Surfaced              = Agent{}
+	_ agents.VersionReporter       = Agent{}
 )

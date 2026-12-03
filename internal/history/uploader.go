@@ -247,38 +247,6 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	return sum, nil
 }
 
-type heldRoute struct {
-	project    routing.Project
-	label      string
-	skipReason string
-	sessions   map[string]bool
-}
-
-func emitDiscoveryBlocked(held map[string]*heldRoute, report func(ProgressEvent)) {
-	if len(held) == 0 {
-		return
-	}
-	ids := make([]string, 0, len(held))
-	for id := range held {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	for _, eid := range ids {
-		hr := held[eid]
-		state := strings.TrimPrefix(hr.skipReason, SkipProjectBlockedPrefix)
-		report(ProgressEvent{
-			Kind:         ProgressRouteBlocked,
-			RouteLabel:   hr.label,
-			EnrollmentID: hr.project.EnrollmentID,
-			ProjectID:    hr.project.ProjectID,
-			SkipReason:   hr.skipReason,
-			Phase:        BlockPhaseDiscovery,
-			Reason:       "project is currently blocked (" + state + ")",
-			Skipped:      len(hr.sessions),
-		})
-	}
-}
-
 func discoverAndPlan(
 	ctx context.Context,
 	opts Options,
@@ -416,7 +384,10 @@ func discoverAndPlan(
 			if !opts.DryRun || !anyRouted {
 				continue
 			}
-			if _, statSkip := statSessionFiles(f, companions); statSkip != "" {
+			if _, statSkip, serr := statSession(ctx, src, f, companions); serr != nil {
+				sum.Interrupted = true
+				return nil, nil, serr
+			} else if statSkip != "" {
 				sum.addSkippedSession(statSkip, 1)
 				continue
 			}

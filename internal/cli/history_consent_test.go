@@ -29,6 +29,8 @@ const (
 	grokSecretB     = "GROK_PROMPT_SECRET_B"
 	copilotSecretA  = "COPILOT_PROMPT_SECRET_A"
 	copilotSecretB  = "COPILOT_PROMPT_SECRET_B"
+	opencodeSecretA = "OPENCODE_PROMPT_SECRET_A"
+	opencodeSecretB = "OPENCODE_PROMPT_SECRET_B"
 )
 
 func agentContentSessions(t *testing.T, fx *historyFixture) {
@@ -39,6 +41,8 @@ func agentContentSessions(t *testing.T, fx *historyFixture) {
 	t.Setenv("T3CODE_HOME", filepath.Join(home, ".t3"))
 	t.Setenv("GROK_HOME", filepath.Join(home, ".grok"))
 	t.Setenv("COPILOT_HOME", filepath.Join(home, ".copilot"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	t.Setenv("OPENCODE_DB", "")
 	old := time.Now().UTC().Add(-4 * time.Hour)
 	stamp := old.Format(time.RFC3339)
 
@@ -91,6 +95,7 @@ func agentContentSessions(t *testing.T, fx *historyFixture) {
 	grokSession(t, home, fx.repoB, "https://github.com/beta/repo-b.git", "01a20a89-0000-7000-8000-00000000000b", grokSecretB, old)
 	copilotSession(t, home, fx.repoA, "acme/repo-a", "c0c0c0c0-0000-4000-8000-00000000000a", copilotSecretA, old)
 	copilotSession(t, home, fx.repoB, "beta/repo-b", "c0c0c0c0-0000-4000-8000-00000000000b", copilotSecretB, old)
+	opencodeSessions(t, filepath.Join(home, ".local", "share", "opencode"), fx.repoA, fx.repoB, old)
 }
 
 func copilotSession(t *testing.T, home, cwd, repo, id, secret string, old time.Time) {
@@ -152,8 +157,9 @@ func (f *historyFixture) sentText() string {
 }
 
 func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T) {
-	everyone := []string{"antigravity", "claude", "codex", "copilot", "grok", "omp"}
+	everyone := []string{"antigravity", "claude", "codex", "copilot", "grok", "omp", "opencode"}
 	all := []string{agySecret, codexSecret, ompSecret, ompNativeSecret, claudeNative, codexNative, grokSecretA, grokSecretB, copilotSecretA, copilotSecretB}
+	all = append(all, opencodeSecrets()...)
 	for _, tc := range []struct {
 		name     string
 		selected []string
@@ -163,9 +169,9 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 		want     []string
 	}{
 		{"nothing selected", []string{}, nil, false, 0, nil},
-		{"selected at setup", everyone, nil, false, 8, all},
+		{"selected at setup", everyone, nil, false, 8 + len(opencodeSecrets()), all},
 		{"selected only in the active profile, not the one uploading", []string{}, everyone, false, 0, nil},
-		{"nothing selected, global project", []string{}, nil, true, 3, []string{codexSecret, codexNative, grokSecretB, copilotSecretB}},
+		{"nothing selected, global project", []string{}, nil, true, 3 + len(opencodeSecrets())/2, append([]string{codexSecret, codexNative, grokSecretB, copilotSecretB}, opencodeSecrets()[min(1, len(opencodeSecrets())):]...)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := newHistoryFixture(t)
@@ -201,7 +207,7 @@ func TestHistoryUploadSendsNothingAnUnselectedAgentWouldNotSendLive(t *testing.T
 			if !strings.Contains(out, `"sent_sessions": `+strconv.Itoa(tc.sent)+`,`) {
 				t.Fatalf("want %d sessions sent, summary:\n%s", tc.sent, out)
 			}
-			if tc.sent < 8 && !strings.Contains(out, `"not_selected"`) {
+			if tc.sent < 8+len(opencodeSecrets()) && !strings.Contains(out, `"not_selected"`) {
 				t.Errorf("no not_selected skip in:\n%s", out)
 			}
 			sent := fx.sentText()
@@ -222,7 +228,7 @@ func TestHistoryReadsOnlyAgentsSupportedHere(t *testing.T) {
 		}
 		return out
 	}
-	for _, agent := range []string{"antigravity", "grok"} {
+	for _, agent := range []string{"antigravity", "grok", "opencode"} {
 		if slices.Contains(names("windows"), agent) {
 			t.Errorf("windows reads %v", names("windows"))
 		}
