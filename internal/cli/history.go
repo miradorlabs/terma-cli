@@ -95,7 +95,7 @@ selected.`,
 	cmd.Flags().BoolVar(&args.dryRun, "dry-run", false, "list what would be uploaded, to which project, and its estimated size without sending or writing state")
 	cmd.Flags().BoolVar(&args.retryFailed, "retry-failed", false, "try again the sessions a project rejected in an earlier run")
 	cmd.Flags().StringVar(&args.expectUser, "expect-user", "", "stop before sending anything unless terma is signed in as this user id")
-	cmd.Flags().StringSliceVar(&args.harnesses, "harness", nil, "only upload these agents' history (comma-separated or repeated: "+strings.Join(app.availableAgentNames(), ", ")+"); default: all")
+	cmd.Flags().StringArrayVar(&args.harnesses, "harness", nil, "only upload these agents' history (comma-separated, repeatable: "+strings.Join(app.availableAgentNames(), ", ")+"); default: all")
 	return cmd
 }
 

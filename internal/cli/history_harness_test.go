@@ -30,16 +30,6 @@ func selectedAgents(t *testing.T, start map[string]any) (selected, not []string)
 	return selected, not
 }
 
-func sentSources(lines []map[string]any) []string {
-	var out []string
-	for _, l := range lines {
-		if l["type"] == "session_done" {
-			out = append(out, l["source_system"].(string))
-		}
-	}
-	return out
-}
-
 func TestHistoryUploadHarnessOneAgent(t *testing.T) {
 	fx := newHistoryFixture(t)
 	out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream", "--harness", "claude")
@@ -67,6 +57,7 @@ func TestHistoryUploadHarnessOneAgent(t *testing.T) {
 func TestHistoryUploadHarnessSeveralAgents(t *testing.T) {
 	for _, args := range [][]string{
 		{"--harness", "claude,codex"},
+		{"--harness", " claude , codex "},
 		{"--harness", "codex", "--harness", "claude"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -88,7 +79,22 @@ func TestHistoryUploadHarnessSeveralAgents(t *testing.T) {
 }
 
 func TestHistoryUploadHarnessUnknownStopsBeforeAnyRequest(t *testing.T) {
-	cases := []string{"--harness=nope", "--harness=claude,nope", "--harness=", "--harness=,"}
+	cases := []string{
+		"--harness=nope",
+		"--harness=claude,nope",
+		"--harness=nope,claude",
+		"--harness=",
+		"--harness=,",
+		"--harness=claude,",
+		"--harness=claude,,codex",
+		"--harness=claude\nnope",
+		"--harness=claude\n",
+		"--harness=\"claude\"",
+		"--harness=claude,\"codex",
+		"--harness=claude'",
+		"--harness=cla\x00ude",
+		"--harness=claude\t",
+	}
 	for _, a := range testApp.agents.All() {
 		if !testApp.agents.IsSupported(a.Name()) {
 			cases = append(cases, "--harness="+a.Name())
@@ -155,7 +161,7 @@ func TestHistoryUploadHarnessLeavesOutOtherAgentsStoredWork(t *testing.T) {
 	if err := history.SaveState(fx.stateDir, rs); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream", "--retry-failed", "--harness", "claude,")
+	out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream", "--retry-failed", "--harness", "claude")
 	if err != nil {
 		t.Fatalf("exit = %v\n%s", err, out)
 	}
@@ -183,5 +189,20 @@ func TestHistoryUploadHarnessLeavesOutOtherAgentsStoredWork(t *testing.T) {
 	}
 	if !strings.Contains(all, "33333333-3333-3333-3333-333333333333") {
 		t.Errorf("without --harness the stored codex failure should still be listed:\n%s", all)
+	}
+}
+
+func TestHistoryUploadHarnessRepeatedFlagWithABadNameStops(t *testing.T) {
+	fx := newHistoryFixture(t)
+	calls := countHTTP(fx)
+	out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream", "--harness", "claude", "--harness", "codex\nnope")
+	if code, ok := exitCodeOf(err); !ok || code != 1 {
+		t.Fatalf("exit = %v, want 1\n%s", err, out)
+	}
+	if code, _ := lastError(t, out); code != historyErrUnknownHarness {
+		t.Errorf("code = %q, want %q", code, historyErrUnknownHarness)
+	}
+	if n := calls.Load(); n != 0 {
+		t.Errorf("made %d HTTP request(s), want 0", n)
 	}
 }
