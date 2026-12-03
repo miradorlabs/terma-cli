@@ -33,6 +33,7 @@ type historyStreamAgent struct {
 	Name        string `json:"name"`
 	DisplayName string `json:"display_name"`
 	History     bool   `json:"history"`
+	Selected    bool   `json:"selected"`
 }
 
 type historyStreamStart struct {
@@ -298,7 +299,7 @@ func awaitWriteOrGrace(done <-chan error, deadline <-chan time.Time) (err error,
 	}
 }
 
-func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Duration, account historyStreamAccount, reg *agents.Registry) {
+func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Duration, account historyStreamAccount, reg *agents.Registry, chosen map[string]bool) {
 	line := historyStreamStart{
 		Type:                historyLineStart,
 		StreamVersion:       historyStreamVersion,
@@ -310,7 +311,7 @@ func (s *historyStream) start(dryRun bool, since time.Time, activeWindow time.Du
 	}
 	for _, a := range reg.Supported() {
 		_, reads := a.(agents.HistorySource)
-		line.Agents = append(line.Agents, historyStreamAgent{Name: a.Name(), DisplayName: a.DisplayName(), History: reads})
+		line.Agents = append(line.Agents, historyStreamAgent{Name: a.Name(), DisplayName: a.DisplayName(), History: reads, Selected: harnessSelected(chosen, a)})
 	}
 	s.started = true
 	s.write(line, false)

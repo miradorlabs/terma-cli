@@ -29,6 +29,7 @@ type Options struct {
 	ReloadState      func() (routing.State, error)
 	OnOrgAccessLost  func(orgID, authURL string, epochs map[string]int64, at time.Time)
 	Sources          []agents.HistorySource
+	SourcesChosen    bool
 	Filter           *relay.ContentFilter
 	Holdings         HoldingsChecker
 	Transport        *Transport
@@ -183,7 +184,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 				return sum, err
 			}
 		}
-		appendAgedOutFailures(opts.State.Projects, existingStates, labelFor, &sum)
+		appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
 		return sum, nil
 	}
 
@@ -219,7 +220,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 	planTotal = plan.Sessions
 	report(ProgressEvent{Kind: ProgressPlan, Plan: &plan})
 	if opts.DryRun {
-		appendAgedOutFailures(opts.State.Projects, existingStates, labelFor, &sum)
+		appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
 		sortProjectIssues()
 		return sum, nil
 	}
@@ -241,7 +242,7 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 			return sum, err
 		}
 	}
-	appendAgedOutFailures(opts.State.Projects, existingStates, labelFor, &sum)
+	appendAgedOutFailures(opts.State.Projects, opts.chosenSources(), existingStates, labelFor, &sum)
 	sortProjectIssues()
 	return sum, nil
 }

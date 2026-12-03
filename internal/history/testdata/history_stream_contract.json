@@ -10,15 +10,16 @@
     "terma-cli checks that every line decodes into its encoder's type with no unknown fields and encodes back to the same",
     "bytes, so a renamed or reordered field fails here before the desktop sees it.",
     "helpFlags: flags `terma history upload --help` lists, which the desktop's capability probe looks for.",
+    "error.message is human-readable and illustrative here (the list of agents depends on the platform); read error.code.",
     "Synthetic ids only."
   ],
-  "helpFlags": ["--json-stream", "--expect-user"],
+  "helpFlags": ["--json-stream", "--expect-user", "--harness"],
   "streamCases": [
     {
       "name": "start_with_account_v1",
       "args": ["history", "upload", "--json-stream", "--since", "2026-08-29T12:00:00Z", "--expect-user", "00000000-0000-4000-8000-000000000001"],
       "lines": [
-        "{\"type\":\"start\",\"stream_version\":1,\"dry_run\":false,\"since\":\"2026-08-29T12:00:00Z\",\"active_window_seconds\":3600,\"account\":{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"env\":\"dev\"},\"agents\":[{\"name\":\"claude\",\"display_name\":\"Claude Code\",\"history\":true},{\"name\":\"codex\",\"display_name\":\"Codex\",\"history\":true},{\"name\":\"copilot\",\"display_name\":\"GitHub Copilot\",\"history\":true},{\"name\":\"opencode\",\"display_name\":\"OpenCode\",\"history\":false},{\"name\":\"omp\",\"display_name\":\"OMP\",\"history\":true},{\"name\":\"pi\",\"display_name\":\"Pi\",\"history\":true},{\"name\":\"antigravity\",\"display_name\":\"Antigravity\",\"history\":true},{\"name\":\"grok\",\"display_name\":\"Grok Build\",\"history\":true}]}",
+        "{\"type\":\"start\",\"stream_version\":1,\"dry_run\":false,\"since\":\"2026-08-29T12:00:00Z\",\"active_window_seconds\":3600,\"account\":{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"env\":\"dev\"},\"agents\":[{\"name\":\"claude\",\"display_name\":\"Claude Code\",\"history\":true,\"selected\":true},{\"name\":\"codex\",\"display_name\":\"Codex\",\"history\":true,\"selected\":true},{\"name\":\"copilot\",\"display_name\":\"GitHub Copilot\",\"history\":true,\"selected\":true},{\"name\":\"opencode\",\"display_name\":\"OpenCode\",\"history\":false,\"selected\":true},{\"name\":\"omp\",\"display_name\":\"OMP\",\"history\":true,\"selected\":true},{\"name\":\"pi\",\"display_name\":\"Pi\",\"history\":true,\"selected\":true},{\"name\":\"antigravity\",\"display_name\":\"Antigravity\",\"history\":true,\"selected\":true},{\"name\":\"grok\",\"display_name\":\"Grok Build\",\"history\":true,\"selected\":true}]}",
         "{\"type\":\"discover\",\"files\":0,\"skipped_sessions\":{}}",
         "{\"type\":\"plan\",\"holdings_checked\":true,\"sessions\":0,\"resume_sessions\":0,\"records\":0,\"source_bytes\":0,\"skipped_sessions\":{},\"projects\":[]}",
         "{\"type\":\"summary\",\"summary\":{\"discovered_files\":0,\"sent_sessions\":0,\"sent_records\":0,\"sent_bytes\":0}}"
@@ -32,6 +33,28 @@
         "{\"type\":\"error\",\"error\":{\"code\":\"account_mismatch\",\"message\":\"this terma profile is not signed in as user 00000000-0000-4000-8000-000000000002 on dev; sign in as that user with `terma login` and run the upload again\"}}"
       ],
       "exitCode": 7
+    },
+    {
+      "name": "harness_filtered_start_and_plan",
+      "args": ["history", "upload", "--json-stream", "--since", "2026-08-29T12:00:00Z", "--expect-user", "00000000-0000-4000-8000-000000000001", "--harness", "claude"],
+      "lines": [
+        "{\"type\":\"start\",\"stream_version\":1,\"dry_run\":false,\"since\":\"2026-08-29T12:00:00Z\",\"active_window_seconds\":3600,\"account\":{\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"env\":\"dev\"},\"agents\":[{\"name\":\"claude\",\"display_name\":\"Claude Code\",\"history\":true,\"selected\":true},{\"name\":\"codex\",\"display_name\":\"Codex\",\"history\":true,\"selected\":false},{\"name\":\"copilot\",\"display_name\":\"GitHub Copilot\",\"history\":true,\"selected\":false},{\"name\":\"opencode\",\"display_name\":\"OpenCode\",\"history\":false,\"selected\":false},{\"name\":\"omp\",\"display_name\":\"OMP\",\"history\":true,\"selected\":false},{\"name\":\"pi\",\"display_name\":\"Pi\",\"history\":true,\"selected\":false},{\"name\":\"antigravity\",\"display_name\":\"Antigravity\",\"history\":true,\"selected\":false},{\"name\":\"grok\",\"display_name\":\"Grok Build\",\"history\":true,\"selected\":false}]}",
+        "{\"type\":\"discover\",\"files\":1,\"skipped_sessions\":{}}",
+        "{\"type\":\"holdings\",\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"sessions\":1}",
+        "{\"type\":\"plan\",\"holdings_checked\":true,\"sessions\":1,\"resume_sessions\":0,\"records\":3,\"source_bytes\":1045,\"skipped_sessions\":{},\"projects\":[{\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"sessions\":1,\"resume_sessions\":0,\"records\":3,\"source_bytes\":1045,\"skipped_sessions\":{}}]}",
+        "{\"type\":\"session_start\",\"index\":1,\"total\":1,\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"source_system\":\"claude\",\"session_id\":\"11111111-1111-1111-1111-111111111111\",\"source_bytes\":1045}",
+        "{\"type\":\"session_done\",\"index\":1,\"total\":1,\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"source_system\":\"claude\",\"session_id\":\"11111111-1111-1111-1111-111111111111\",\"source_bytes\":1045,\"records\":3,\"sent_bytes\":2136}",
+        "{\"type\":\"summary\",\"summary\":{\"discovered_files\":1,\"sent_sessions\":1,\"sent_records\":3,\"sent_bytes\":2136,\"planned\":[{\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"sessions\":1,\"records\":3,\"estimated_bytes\":0}]}}"
+      ],
+      "exitCode": 0
+    },
+    {
+      "name": "unknown_harness_error_exit_1",
+      "args": ["history", "upload", "--json-stream", "--since", "2026-08-29T12:00:00Z", "--expect-user", "00000000-0000-4000-8000-000000000001", "--harness", "claude,nope"],
+      "lines": [
+        "{\"type\":\"error\",\"error\":{\"code\":\"unknown_harness\",\"message\":\"unknown agent \\\"nope\\\" for --harness (want claude, codex, copilot, opencode, omp, pi, antigravity and grok)\"}}"
+      ],
+      "exitCode": 1
     }
   ]
 }

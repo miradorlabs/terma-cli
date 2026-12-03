@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/flock"
 	"github.com/miradorlabs/terma-cli/internal/routing"
@@ -260,7 +261,21 @@ func preloadStates(opts Options) (map[string]RouteState, map[string]map[string]b
 	return existing, byRoute, resumable, nil
 }
 
-func appendAgedOutFailures(projects []routing.Project, existing map[string]RouteState, labelFor func(routing.Project) string, sum *Summary) {
+func (o Options) chosenSources() []agents.HistorySource {
+	if !o.SourcesChosen {
+		return nil
+	}
+	return append([]agents.HistorySource{}, o.Sources...)
+}
+
+func appendAgedOutFailures(projects []routing.Project, only []agents.HistorySource, existing map[string]RouteState, labelFor func(routing.Project) string, sum *Summary) {
+	var reads map[string]bool
+	if only != nil {
+		reads = make(map[string]bool, len(only))
+		for _, src := range only {
+			reads[src.SourceSystem()] = true
+		}
+	}
 	seen := make(map[string]bool, len(sum.Failed))
 	for _, f := range sum.Failed {
 		seen[f.EnrollmentID+"\x00"+SessionKey(f.SourceSystem, f.SessionID)] = true
@@ -277,10 +292,10 @@ func appendAgedOutFailures(projects []routing.Project, existing map[string]Route
 		slices.Sort(keys)
 		label := labelFor(t)
 		for _, k := range keys {
-			if seen[t.EnrollmentID+"\x00"+k] {
+			frec := st.Failed[k]
+			if seen[t.EnrollmentID+"\x00"+k] || reads != nil && !reads[frec.SourceSystem] {
 				continue
 			}
-			frec := st.Failed[k]
 			sum.Failed = append(sum.Failed, FailedSession{
 				EnrollmentID:    t.EnrollmentID,
 				ProjectID:       t.ProjectID,
