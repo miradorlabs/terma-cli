@@ -44,6 +44,13 @@ func (r orgRef) empty() bool { return r.ID == "" && r.Name == "" }
 
 func (r orgRef) String() string { return cmp.Or(r.Name, r.ID) }
 
+func (r orgRef) names(o organization) bool {
+	if r.ID != "" {
+		return r.ID == o.ID
+	}
+	return strings.EqualFold(r.Name, o.Name)
+}
+
 type signInOptions struct {
 	noBrowser          bool
 	pauseBeforeBrowser bool

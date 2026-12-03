@@ -116,16 +116,24 @@ func TestSetupStoppedAtTheOrganizationStepKeepsTheCredentialWhereItWas(t *testin
 
 func TestSetupOrgFlagMustNameThePersonalOrganization(t *testing.T) {
 	for _, tc := range []struct {
-		org  string
-		want string
+		org     string
+		unnamed bool
+		want    string
 	}{
-		{orgB().ID, "--org " + orgB().ID + " is not your personal organization (Acme)"},
-		{"Beta Labs", "--org Beta Labs is not your personal organization (Acme)"},
-		{"acme", ""},
-		{orgA().ID, ""},
+		{orgB().ID, false, "--org " + orgB().ID + " is not your personal organization (Acme)"},
+		{orgB().ID, true, "--org " + orgB().ID + " is not your personal organization (" + orgA().ID + ")"},
+		{"Beta Labs", false, "--org Beta Labs is not your personal organization (Acme)"},
+		{"acme", false, ""},
+		{orgA().ID, false, ""},
 	} {
 		t.Run(tc.org, func(t *testing.T) {
-			setupMachine(t, newFakeAuth(t))
+			gateway := newFakeAuth(t)
+			if tc.unnamed {
+				unnamed := orgA()
+				unnamed.Name = ""
+				gateway.orgs = []organization{unnamed}
+			}
+			setupMachine(t, gateway)
 			out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--org", tc.org)
 			if tc.want == "" {
 				if err != nil {
