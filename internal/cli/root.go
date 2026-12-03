@@ -227,6 +227,7 @@ type App struct {
 	binary               os.FileInfo
 	betweenProfileReads  func()
 	beforeHoldingsClient func()
+	beforeChunkToken     func()
 	keychainHintDelay    time.Duration
 	dirErr               error
 }

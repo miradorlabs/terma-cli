@@ -29,6 +29,7 @@ type signInSource struct {
 	accountFiles [2]os.FileInfo
 	accountRead  bool
 	betweenReads func()
+	beforeToken  func()
 }
 
 type sentToken struct{ token, session string }
@@ -48,7 +49,7 @@ func (s *signInSource) handedOut(token, session string) {
 }
 
 func (app *App) signInSource(cfg *config.Config) *signInSource {
-	return &signInSource{cfg: cfg, version: app.version}
+	return &signInSource{cfg: cfg, version: app.version, beforeToken: app.beforeChunkToken}
 }
 
 func (s *signInSource) Account() string {
@@ -126,6 +127,9 @@ func unchanged(was, now os.FileInfo) bool {
 }
 
 func (s *signInSource) Token(ctx context.Context, account string) (string, error) {
+	if s.beforeToken != nil {
+		s.beforeToken()
+	}
 	ident, err := auth.LoadIdentity(s.cfg.Dir, s.cfg.ProfileName)
 	switch {
 	case errors.Is(err, auth.ErrNotLoggedIn):

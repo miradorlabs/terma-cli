@@ -175,6 +175,74 @@ func TestHistoryUploadSignInSwapAfterStart(t *testing.T) {
 			t.Errorf("sessions were uploaded after the sign-in changed: %v", fx.received)
 		}
 	})
+
+	t.Run("sign-in swap between chunk preflight and token read still ends with account_mismatch", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		bearers := logBearers(fx)
+		var swapped atomic.Bool
+		testApp.beforeChunkToken = func() {
+			if swapped.CompareAndSwap(false, true) {
+				signInAs(t, fx, "u-2")
+			}
+		}
+		t.Cleanup(func() { testApp.beforeChunkToken = nil })
+
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--json-stream", "--expect-user", "u-1")
+		if !swapped.Load() {
+			t.Fatalf("chunk token lookup never ran\n%s", out)
+		}
+		if code, ok := exitCodeOf(err); !ok || code != ExitAccountMismatch {
+			t.Fatalf("exit = %v, want %d\n%s", err, ExitAccountMismatch, out)
+		}
+		if code, _ := lastError(t, out); code != historyErrAccountMismatch {
+			t.Errorf("code = %q, want %q\n%s", code, historyErrAccountMismatch, out)
+		}
+		if got := streamTypes(streamLines(t, out)); !strings.HasSuffix(got, "session_start summary error") {
+			t.Errorf("lines = %q, want run to stop fatally right after session_start", got)
+		}
+		if got := bearers.carrying(fakeUserToken("u-2")); len(got) != 0 {
+			t.Errorf("requests carried the new sign-in's token: %v", got)
+		}
+		fx.mu.Lock()
+		defer fx.mu.Unlock()
+		if len(fx.received) != 0 {
+			t.Errorf("sessions were uploaded after the sign-in changed: %v", fx.received)
+		}
+	})
+
+	t.Run("text mode --expect-user sign-in swap between chunk preflight and token read fails with the expected user error", func(t *testing.T) {
+		fx := newHistoryFixture(t)
+		bearers := logBearers(fx)
+		var swapped atomic.Bool
+		testApp.beforeChunkToken = func() {
+			if swapped.CompareAndSwap(false, true) {
+				signInAs(t, fx, "u-2")
+			}
+		}
+		t.Cleanup(func() { testApp.beforeChunkToken = nil })
+
+		out, _, err := termaRun{}.exec(t, "history", "upload", "--expect-user", "u-1")
+		if !swapped.Load() {
+			t.Fatalf("chunk token lookup never ran\n%s", out)
+		}
+		if err == nil {
+			t.Fatalf("text mode did not fail on account mismatch\n%s", out)
+		}
+		if _, coded := exitCodeOf(err); coded {
+			t.Errorf("text mode ended with an exit code of its own: %v\n%s", err, out)
+		}
+		if !strings.Contains(err.Error(), "u-1") {
+			t.Errorf("err = %q, want it to name u-1", err.Error())
+		}
+		if got := bearers.carrying(fakeUserToken("u-2")); len(got) != 0 {
+			t.Errorf("requests carried the new sign-in's token: %v", got)
+		}
+		fx.mu.Lock()
+		defer fx.mu.Unlock()
+		if len(fx.received) != 0 {
+			t.Errorf("sessions were uploaded after the sign-in changed: %v", fx.received)
+		}
+	})
 }
 
 func TestHistoryUploadHoldingsWithoutExpectUserNeverUseAnotherAccount(t *testing.T) {

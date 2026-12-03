@@ -215,8 +215,8 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		SignIn:  signIn,
 	}
 	var checkSignInLost func(context.Context, string) error
-	if stream != nil && !serverKey {
-		checkSignInLost = confirmSignInLost(cfg.Dir, cfg.ProfileName, cfg.AuthURL)
+	if (stream != nil || expectUser != "") && !serverKey {
+		checkSignInLost = confirmSignInLost(cfg.Dir, cfg.ProfileName, cfg.AuthURL, expectUser)
 	}
 
 	var progress func(history.ProgressEvent)
