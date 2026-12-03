@@ -24,6 +24,7 @@ func (Agent) SourceSystem() string { return name }
 type sessionMeta struct {
 	parent, directory, title, version        string
 	created, updated, busy, idle, compacting int64
+	suspended                                int64
 }
 
 type tableAgg struct {
@@ -41,7 +42,7 @@ type sessionStat struct {
 
 func (m sessionMeta) busyAt(now time.Time) bool {
 	recent := func(at int64) bool { return at > 0 && now.Sub(time.UnixMilli(at)) < busyCeiling }
-	return m.busy > 0 && (m.idle == 0 || m.busy > m.idle) && recent(m.busy) || recent(m.compacting)
+	return m.busy > max(m.idle, m.suspended) && recent(m.busy) || recent(m.compacting)
 }
 
 func optionalInt(schema dbSchema, table, column string) string {
@@ -54,9 +55,9 @@ func optionalInt(schema dbSchema, table, column string) string {
 func loadMeta(ctx context.Context, tx *sql.Tx, schema dbSchema, table, id string) (sessionMeta, bool, error) {
 	var m sessionMeta
 	q := `SELECT COALESCE(parent_id,''), COALESCE(directory,''), COALESCE(title,''), COALESCE(version,''), time_created, time_updated, ` +
-		optionalInt(schema, table, "time_busy") + `, ` + optionalInt(schema, table, "time_idle") + `, ` + optionalInt(schema, table, "time_compacting") +
+		optionalInt(schema, table, "time_busy") + `, ` + optionalInt(schema, table, "time_idle") + `, ` + optionalInt(schema, table, "time_compacting") + `, ` + optionalInt(schema, table, "time_suspended") +
 		` FROM ` + table + ` WHERE id = ?`
-	err := tx.QueryRowContext(ctx, q, id).Scan(&m.parent, &m.directory, &m.title, &m.version, &m.created, &m.updated, &m.busy, &m.idle, &m.compacting)
+	err := tx.QueryRowContext(ctx, q, id).Scan(&m.parent, &m.directory, &m.title, &m.version, &m.created, &m.updated, &m.busy, &m.idle, &m.compacting, &m.suspended)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, false, nil
 	}
@@ -118,7 +119,7 @@ func statSessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string, 
 	mod := int64(0)
 	add := func(m sessionMeta, aggs ...tableAgg) {
 		mod = max(mod, m.updated, m.created)
-		parts = append(parts, m.parent, m.directory, m.title, m.version, fmt.Sprint(m.created, m.updated, m.busy, m.idle, m.compacting))
+		parts = append(parts, m.parent, m.directory, m.title, m.version, fmt.Sprint(m.created, m.updated, m.busy, m.idle, m.compacting, m.suspended))
 		for _, a := range aggs {
 			mod = max(mod, a.maxUpdated)
 			parts = append(parts, fmt.Sprint(a.count, a.maxUpdated), a.maxKey)

@@ -21,6 +21,9 @@ const (
 const (
 	ruleRefusal = "The user has specified a rule which prevents"
 	askRefusal  = "The user rejected permission"
+
+	blockedRefusal  = "Permission denied:"
+	declinedRefusal = "The user declined this tool call"
 )
 
 var (

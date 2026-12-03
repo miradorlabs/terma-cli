@@ -44,9 +44,8 @@ func joinTexts(raw json.RawMessage, sep string, skipEmpty bool) string {
 	return strings.Join(texts, sep)
 }
 
-func interactiveRefusal(msg string) bool {
-	m := strings.ToLower(msg)
-	return strings.HasPrefix(msg, askRefusal) || strings.Contains(m, "ask the user") || strings.Contains(m, "user rejected") || strings.Contains(m, "user denied")
+func blockedByRule(msg string) bool {
+	return msg == "" || strings.HasPrefix(msg, blockedRefusal) || strings.HasPrefix(msg, ruleRefusal)
 }
 
 func toolOutcome(st toolState) (status, denial, output string) {
@@ -74,11 +73,11 @@ func toolOutcome(st toolState) (status, denial, output string) {
 		Message string `json:"message"`
 	}
 	_ = json.Unmarshal(st.Error, &obj)
-	if obj.Type == "permission.rejected" {
-		if interactiveRefusal(obj.Message) {
-			return "denied", "ask", obj.Message
-		}
+	switch {
+	case obj.Type == "permission.rejected" && blockedByRule(obj.Message):
 		return "denied", "rule", obj.Message
+	case obj.Type == "permission.rejected", obj.Type == "aborted" && obj.Message == declinedRefusal:
+		return "denied", "ask", obj.Message
 	}
 	return "error", "", obj.Message
 }
