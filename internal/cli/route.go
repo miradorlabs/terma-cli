@@ -78,6 +78,9 @@ policy entry that matched, and whether a record whose location is unknown may go
 }
 
 func (app *App) runRouteExplain(cmd *cobra.Command, path string, asJSON bool) error {
+	if !app.stateReady() {
+		return errTornDown
+	}
 	if app.flags.output != "" {
 		switch format, err := app.resolveFormat(); {
 		case err != nil:

@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
@@ -33,6 +34,9 @@ func writeAuthHeader(out io.Writer, stateDir string) error {
 		return exitWith(1)
 	}
 	headers := map[string]string{}
+	if !config.StateReady(stateDir) {
+		return json.NewEncoder(out).Encode(headers)
+	}
 	data, err := os.ReadFile(claim.TokenPath(stateDir))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

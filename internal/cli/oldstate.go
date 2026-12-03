@@ -18,7 +18,7 @@ import (
 var relayIdentity = []string{daemon.RetiredTokenFile, relay.LaneFileName}
 
 func (app *App) stateReady() bool {
-	return app.stateDir == "" || config.StateReady(app.stateDir)
+	return app.stateDir != "" && config.StateReady(app.stateDir)
 }
 
 func (app *App) configEntries() []string {

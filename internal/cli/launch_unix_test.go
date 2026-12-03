@@ -50,6 +50,7 @@ func TestLaunchStartsTheCommandWithItsExporter(t *testing.T) {
 	if err := os.WriteFile(claim.TokenPath(state), []byte("tok-0123456789abcdef\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	markReady(t, state)
 	choose := func(agents ...string) {
 		t.Helper()
 		if err := config.UpdateProfile(configDir, config.DefaultProfile, func(p *config.Profile) { p.Harnesses = agents }); err != nil {

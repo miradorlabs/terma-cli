@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -37,6 +38,8 @@ func seedV03State(t *testing.T, f *fakeAuth) map[string]string {
 		filepath.Join(testApp.stateDir, "relay", "outbox-v2", ".teams", "x"): "old team route",
 		filepath.Join(testApp.stateDir, "relay", "claims", "s1.json"):        `{"project_id":"proj_old","tool":"claude","claimed_at":"` + now + `"}`,
 		filepath.Join(testApp.dir, "keys.json"):                              `{"keys":{}}`,
+		filepath.Join(testApp.stateDir, daemon.RetiredTokenFile): `{"token":"tok-terma03","organization_id":"` + orgA().ID + `","auth_url":"` + f.srv.URL +
+			`","retired_at":"` + now + `"}`,
 	}
 	for path, body := range files {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -82,6 +85,12 @@ func TestWithoutTheFormatMarkerNothingRunsOrSends(t *testing.T) {
 	}
 	if _, err := runTerma(t, "relay", "run", "--idle", "0", "--quiet"); err == nil || !strings.Contains(err.Error(), "run `terma setup`") {
 		t.Errorf("relay run = %v; want it to refuse with run `terma setup`", err)
+	}
+	if err := os.WriteFile(claim.TokenPath(testApp.stateDir), []byte("tok-terma03"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runTerma(t, "relay", "auth-header"); err != nil || out != "{}\n" {
+		t.Errorf("relay auth-header = %q, %v; want {} without the format marker", out, err)
 	}
 	_, _ = runTerma(t, "hook", "codex", "Stop")
 	_, _ = runTerma(t, "spool", "await-push", filepath.Join(testApp.stateDir, "pushes", "p1.json"))
@@ -150,7 +159,7 @@ func TestSetupOverTerma03RemovesItsStateAndWritesOnlyTheNew(t *testing.T) {
 	}
 	for path := range seeded {
 		switch filepath.Base(path) {
-		case "config.json", "keys.json":
+		case "config.json", "keys.json", daemon.RetiredTokenFile:
 			continue
 		case "default.json":
 			if filepath.Base(filepath.Dir(path)) == routing.StatesDir {
@@ -169,6 +178,9 @@ func TestSetupOverTerma03RemovesItsStateAndWritesOnlyTheNew(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(testApp.stateDir, config.StateFormatFile)); err != nil || string(b) != "1\n" {
 		t.Fatalf("format marker = %q, %v; want 1", b, err)
+	}
+	if token, err := daemon.Token(testApp.stateDir); err != nil || token == "" || token == "tok-terma03" {
+		t.Errorf("relay token after setup = %q, %v; want a new one, not terma 0.3's retired token", token, err)
 	}
 	if len(loadState(t).Projects) != 1 {
 		t.Fatal("setup did not write the new state")
