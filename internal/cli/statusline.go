@@ -42,7 +42,7 @@ func (app *App) setupStatusLine(errOut io.Writer, ui *setupUI, names []string) e
 		}
 		if ros, isRO := config.ReadOnlyErrors(err); isRO {
 			for _, ro := range ros {
-				ui.Warn(label, readOnlySetupHint(ro.Path))
+				ui.Warn(label, app.readOnlyAgentHint(a, ro.Path, ""))
 			}
 			continue
 		}

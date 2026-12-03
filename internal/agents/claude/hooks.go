@@ -27,21 +27,28 @@ func planUserHooks(configDir string, command func(event string) string, install 
 }
 
 func planClaude(root, path string, command func(event string) string, install bool) (hookmgr.Plan, error) {
+	own, err := claudeEventHooks(command)
+	if err != nil {
+		return hookmgr.Plan{}, err
+	}
+	return hookmgr.MergeEventHooks(root, hookmgr.HooksFile{Path: path}, own, install)
+}
+
+func claudeEventHooks(command func(event string) string) ([]hookmgr.EventHook, error) {
 	type hookCmd struct {
 		Type    string `json:"type"`
 		Command string `json:"command"`
 		Timeout int    `json:"timeout,omitempty"`
 	}
-	own := make([]hookmgr.EventHook, 0, len(claudeHooks))
+	own := make([]hookmgr.EventHook, 0, len(claudeHooks)+1)
 	for _, h := range claudeHooks {
 		entry, err := hookmgr.Group(h.Event, h.Matcher, hookCmd{Type: "command", Command: command(h.Hook), Timeout: 10})
 		if err != nil {
-			return hookmgr.Plan{}, err
+			return nil, err
 		}
 		own = append(own, entry)
 	}
-	own = append(own, hookmgr.EventHook{Event: "PreToolUse"})
-	return hookmgr.MergeEventHooks(root, hookmgr.HooksFile{Path: path}, own, install)
+	return append(own, hookmgr.EventHook{Event: "PreToolUse"}), nil
 }
 
 func refreshUserHooks(path string) (bool, error) {

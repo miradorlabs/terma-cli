@@ -81,6 +81,7 @@ func (m Machine) syncUserHookTrust(selected []string, install bool, approved, th
 
 type ReadOnlyHook struct {
 	Display, Path string
+	Agent         agents.Agent
 	Removing      bool
 	Err           *config.ReadOnlyError
 }
@@ -88,7 +89,7 @@ type ReadOnlyHook struct {
 func readOnlyHooks(a agents.Agent, ros []*config.ReadOnlyError, removing bool) []ReadOnlyHook {
 	out := make([]ReadOnlyHook, 0, len(ros))
 	for _, r := range ros {
-		out = append(out, ReadOnlyHook{Display: a.DisplayName(), Path: r.Path, Removing: removing, Err: r})
+		out = append(out, ReadOnlyHook{Display: a.DisplayName(), Path: r.Path, Agent: a, Removing: removing, Err: r})
 	}
 	return out
 }

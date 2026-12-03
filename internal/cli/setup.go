@@ -35,6 +35,9 @@ type setupFlags struct {
 	verbose         bool
 	insecureStorage bool
 	desktopGrant    bool
+	printConfig     bool
+	terma           string
+	shell           string
 }
 
 func (app *App) newSetupCommand() *cobra.Command {
@@ -86,6 +89,7 @@ rotate it.`,
 	cmd.Flags().StringVar(&f.managedTerma, "managed-terma", "$HOME/.local/bin/terma", "with --managed-config: where terma is installed on the machines")
 	cmd.Flags().BoolVar(&f.desktopGrant, "desktop-grant", false, "sign in with a code Terma Desktop writes on stdin (with -y, --org and --project ids)")
 	_ = cmd.Flags().MarkHidden("desktop-grant")
+	addPrintConfigFlags(cmd, &f)
 	return cmd
 }
 
@@ -95,6 +99,12 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 		if err := app.checkDesktopGrant(f); err != nil {
 			return err
 		}
+	}
+	if err := checkPrintConfigFlags(cmd, f); err != nil {
+		return err
+	}
+	if f.printConfig {
+		return app.printConfig(out, f)
 	}
 	if f.managedConfig != "" {
 		files, err := globalmode.WriteManaged(app.agents, f.managedConfig, f.managedTerma)
@@ -250,7 +260,7 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				if h.Removing {
 					ui.Warn(h.Display, readOnlyRemoveHint(h.Path, false))
 				} else {
-					ui.Warn(h.Display, readOnlySetupHint(h.Path))
+					ui.Warn(h.Display, app.readOnlyAgentHint(h.Agent, h.Path, ""))
 				}
 			}
 			if err != nil {

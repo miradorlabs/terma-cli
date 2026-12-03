@@ -3,6 +3,8 @@ package claude
 import (
 	"regexp"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 const relayAuthHeaderArgs = " relay auth-header --json"
@@ -34,6 +36,15 @@ func relayHelperBinary(value string) (string, bool) {
 		return "", false
 	}
 	return bin, true
+}
+
+func sameRelayHelper(existing, want string) bool {
+	if existing == want {
+		return true
+	}
+	binExisting, okExisting := relayHelperBinary(existing)
+	binWant, okWant := relayHelperBinary(want)
+	return okExisting && okWant && !procinfo.IsNixStorePath(binExisting) && procinfo.SameBinary(binExisting, binWant)
 }
 
 func isOwnRelayHelperSyntax(value string) bool {

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -187,4 +188,9 @@ func WithoutRelayToken(value, relayEndpoint string) string {
 	}
 	segments[0] = "***"
 	return u.Scheme + "://" + u.Host + "/" + strings.Join(segments, "/")
+}
+
+func OthersCanWrite(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && runtime.GOOS != "windows" && info.Mode().Perm()&0o022 != 0
 }

@@ -3,13 +3,14 @@ package doctor
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -28,12 +29,15 @@ func AgentHooksCheck(ctx context.Context, reg *agents.Registry, mine []string, e
 		return Check{Key: KeyAgentHooks, Status: Warn, Fix: "terma setup",
 			Detail: "could not tell which terma this is, so terma's hooks were not checked for " + names(ctx, chosen)}, true
 	}
-	var ok, others, missing []string
+	var ok, others, missing, onPath []string
 	for _, a := range chosen {
 		label := name(ctx, a)
 		switch verdict, detail := judgeAgentHooks(a, exe); verdict {
 		case hooksInPlace:
 			ok = append(ok, label)
+		case hooksOnPath:
+			ok = append(ok, label)
+			onPath = append(onPath, a.DisplayName())
 		case hooksRunOther:
 			others = append(others, label+" (they run "+detail+")")
 		default:
@@ -48,7 +52,11 @@ func AgentHooksCheck(ctx context.Context, reg *agents.Registry, mine []string, e
 		return Check{Key: KeyAgentHooks, Status: Warn, Fix: "terma setup, to point them at this terma",
 			Detail: "terma's hooks run another terma for " + strings.Join(others, ", ")}, true
 	}
-	return Check{Key: KeyAgentHooks, Status: Pass, Detail: "terma's hooks run for " + strings.Join(ok, ", ")}, true
+	detail := "terma's hooks run for " + strings.Join(ok, ", ")
+	if len(onPath) > 0 {
+		detail += "; the " + strings.Join(onPath, ", ") + " hooks find terma on PATH, so start those agents where terma is on PATH, or set the hooks up with terma's full path"
+	}
+	return Check{Key: KeyAgentHooks, Status: Pass, Detail: detail}, true
 }
 
 func timeAgentHooks(ctx context.Context, env Env, mine []string, timed func(key, name string, fn func() Check)) {
@@ -63,6 +71,7 @@ const (
 	hooksMissing hooksVerdict = iota
 	hooksInPlace
 	hooksRunOther
+	hooksOnPath
 )
 
 func judgeAgentHooks(a agents.UserHooks, exe string) (hooksVerdict, string) {
@@ -77,8 +86,12 @@ func judgeAgentHooks(a agents.UserHooks, exe string) (hooksVerdict, string) {
 		case hooksMissing:
 			missing = append(missing, detail)
 		case hooksRunOther:
-			if verdict == hooksInPlace {
+			if verdict != hooksRunOther {
 				verdict, other = hooksRunOther, detail
+			}
+		case hooksOnPath:
+			if verdict == hooksInPlace {
+				verdict = hooksOnPath
 			}
 		}
 	}
@@ -94,26 +107,37 @@ func judgeHooksFile(a agents.UserHooks, path, exe string) (hooksVerdict, string)
 	if err != nil {
 		return hooksMissing, err.Error()
 	}
+	data, _ := os.ReadFile(path)
+	termas := hookmgr.TermaPaths(data)
 	if plan.Empty() {
+		if slices.ContainsFunc(termas, bare) {
+			return hooksOnPath, ""
+		}
 		return hooksInPlace, ""
 	}
-	data, _ := os.ReadFile(path)
-	for _, other := range hookmgr.TermaPaths(data) {
-		if other == exe {
+	for _, other := range termas {
+		if other == exe || procinfo.IsNixStorePath(other) {
 			continue
 		}
 		if plan, err := a.PlanUserHooks(dir, hookmgr.UserHookCommand(other), true); err != nil || !plan.Empty() {
 			continue
 		}
-		if sameFile(other, exe) {
+		switch {
+		case procinfo.SameBinary(other, exe) && bare(other):
+			return hooksOnPath, ""
+		case procinfo.SameBinary(other, exe):
 			return hooksInPlace, ""
-		}
-		if executable(other) {
+		case procinfo.Runnable(other) && bare(other):
+			found, _ := exec.LookPath(other)
+			return hooksRunOther, output.TildePath(found)
+		case procinfo.Runnable(other):
 			return hooksRunOther, output.TildePath(other)
 		}
 	}
 	return hooksMissing, output.TildePath(path)
 }
+
+func bare(p string) bool { return !strings.ContainsAny(p, `/\`) }
 
 func name(ctx context.Context, a agents.UserHooks) string {
 	if v, ok := a.(agents.VersionReporter); ok {
@@ -131,15 +155,4 @@ func names(ctx context.Context, as []agents.UserHooks) string {
 		out = append(out, name(ctx, a))
 	}
 	return strings.Join(out, ", ")
-}
-
-func sameFile(a, b string) bool {
-	x, errA := os.Stat(a)
-	y, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(x, y)
-}
-
-func executable(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0)
 }

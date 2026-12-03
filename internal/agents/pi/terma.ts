@@ -10,9 +10,10 @@ import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 type TermaConfig = {
-  version: 1
+  version: 1 | 2
   endpoint: string
-  headers: Record<string, string>
+  headers?: Record<string, string>
+  authCommand?: string[]
   includePrompts: boolean
   includeToolContent: boolean
   hookCommand: string[]
@@ -42,6 +43,12 @@ const MAX_ANCESTORS = 32
 const PS_TIMEOUT_MS = 1000
 const MAX_MCP_NAME = 256
 const MAX_HEADER = 16 * 1024
+const AUTH_TTL_MS = 5 * 60 * 1000
+const AUTH_EMPTY_TTL_MS = 30 * 1000
+const AUTH_TIMEOUT_MS = 1000
+const AUTH_ERROR_RETRIES = 1
+const AUTH_RETRY_BACKOFF_MS = 150
+const EXPORTER_VERSION = 2
 
 const AGENT = "pi"
 const SCOPE = { name: "terma-pi", version: "2" }
@@ -83,19 +90,35 @@ type Session = {
 
 type Batch = { cfg: TermaConfig; sends: [string, string][]; items: number; bytes: number }
 
+type Auth = { kind: "ok"; headers: Record<string, string> } | { kind: "empty" } | { kind: "error" }
+
+type AuthState = {
+  headers: Record<string, string>
+  at: number | null
+  emptyAt: number | null
+  key: string
+  pending: Promise<Auth> | null
+  pendingKey: string
+}
+
+type Exporter = {
+  version: number
+  spans: unknown[]
+  records: unknown[]
+  timer: any
+  batches: Batch[]
+  pendingBytes: number
+  draining: boolean
+  inflight: Promise<void>
+  prevInflight?: Promise<void>
+  dropped: number
+  auth: AuthState
+}
+
 type State = {
   config: TermaConfig | null
   version: string
-  exporter: {
-    spans: unknown[]
-    records: unknown[]
-    timer: any
-    batches: Batch[]
-    pendingBytes: number
-    draining: boolean
-    inflight: Promise<void>
-    dropped: number
-  }
+  exporter: Exporter
   hooks: { queue: Promise<void>; pending: number }
   inherited: string
   link: string | null
@@ -104,6 +127,39 @@ type State = {
 
 const KEY = Symbol.for("terma.pi.state/1")
 const st: State = ((globalThis as any)[KEY] ??= newState())
+if (st.exporter.version !== EXPORTER_VERSION) {
+  const prev = st.exporter
+  if (prev.timer) {
+    clearTimeout(prev.timer)
+    prev.timer = null
+  }
+  const next = newExporter(prev.draining ? prev.inflight : undefined)
+  next.spans = prev.spans
+  next.records = prev.records
+  prev.spans = []
+  prev.records = []
+  st.exporter = next
+  if (next.spans.length + next.records.length > 0) {
+    next.timer = setTimeout(() => void flush(), BATCH_DELAY_MS)
+    next.timer?.unref?.()
+  }
+}
+
+function newExporter(prevInflight?: Promise<void>): Exporter {
+  return {
+    version: EXPORTER_VERSION,
+    spans: [],
+    records: [],
+    timer: null,
+    batches: [],
+    pendingBytes: 0,
+    draining: false,
+    inflight: Promise.resolve(),
+    prevInflight,
+    dropped: 0,
+    auth: { headers: {}, at: null, emptyAt: null, key: "", pending: null, pendingKey: "" },
+  }
+}
 
 function newState(): State {
   let inherited = ""
@@ -113,16 +169,7 @@ function newState(): State {
   return {
     config: null,
     version: "",
-    exporter: {
-      spans: [],
-      records: [],
-      timer: null,
-      batches: [],
-      pendingBytes: 0,
-      draining: false,
-      inflight: Promise.resolve(),
-      dropped: 0,
-    },
+    exporter: newExporter(),
     hooks: { queue: Promise.resolve(), pending: 0 },
     inherited,
     link: null,
@@ -285,7 +332,7 @@ function flush(): Promise<void> {
   ex.spans = []
   ex.records = []
   const cfg = st.config
-  if ((spans.length === 0 && records.length === 0) || !cfg) return ex.inflight
+  if ((spans.length === 0 && records.length === 0) || !cfg) return allInflight(ex)
   const resource = { attributes: attrs({ "service.name": AGENT, "telemetry.sdk.name": "terma-" + AGENT }) }
   const sends: [string, string][] = []
   if (spans.length > 0) sends.push(["/v1/traces", JSON.stringify({ resourceSpans: [{ resource, scopeSpans: [{ scope: SCOPE, spans }] }] })])
@@ -302,19 +349,34 @@ function flush(): Promise<void> {
     ex.draining = true
     ex.inflight = drain()
   }
-  return ex.inflight
+  return allInflight(ex)
+}
+
+function allInflight(ex: Exporter): Promise<void> {
+  if (!ex.prevInflight) return ex.inflight
+  return Promise.all([ex.inflight, ex.prevInflight]).then(() => undefined)
 }
 
 async function drain() {
   const ex = st.exporter
   try {
     while (ex.batches.length > 0) {
-      const { cfg, sends, bytes } = ex.batches.shift()!
+      const { cfg, sends, items, bytes } = ex.batches.shift()!
       ex.pendingBytes -= bytes
+      const auth = await authFor(ex, cfg)
+      if (auth.kind !== "ok") {
+        ex.dropped += items
+        continue
+      }
       for (const [path, payload] of sends) {
+        let sent: Sent = "failed"
         try {
-          await post(cfg, path, payload)
+          sent = await post(cfg, path, payload, auth.headers)
         } catch {}
+        if (sent === "unauthorized") {
+          clearAuth(ex)
+          break
+        }
       }
     }
   } finally {
@@ -322,24 +384,172 @@ async function drain() {
   }
 }
 
-async function post(cfg: TermaConfig, path: string, payload: string) {
-  if (!cfg.endpoint) return
+type Sent = "ok" | "unauthorized" | "failed"
+
+async function post(cfg: TermaConfig, path: string, payload: string, headers: Record<string, string>): Promise<Sent> {
+  if (!cfg.endpoint) return "failed"
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
       const res = await fetch(cfg.endpoint.replace(/\/+$/, "") + path, {
         method: "POST",
-        headers: { "content-type": "application/json", ...cfg.headers },
+        headers: { "content-type": "application/json", ...headers },
         body: payload,
         signal: AbortSignal.timeout(POST_TIMEOUT_MS),
       })
       await res.arrayBuffer().catch(() => {})
-      if (res.ok) return
-      if (res.status === 401 || res.status === 403) return
-      if (res.status < 500 && res.status !== 429) return
+      if (res.ok) return "ok"
+      if (res.status === 401 || res.status === 403) return "unauthorized"
+      if (res.status < 500 && res.status !== 429) return "failed"
     } catch {
     }
     if (attempt < MAX_RETRIES) await sleep(Math.min(30000, 1000 * 2 ** attempt))
   }
+  return "failed"
+}
+
+function clearAuth(ex: Exporter) {
+  ex.auth.headers = {}
+  ex.auth.at = null
+  ex.auth.emptyAt = null
+}
+
+function fresh(at: number | null, now: number, ttl: number): boolean {
+  return at !== null && now >= at && now - at < ttl
+}
+
+function authCommandOf(cfg: TermaConfig): string[] | null {
+  const cmd = cfg.authCommand
+  if (!Array.isArray(cmd) || cmd.length === 0 || !cmd.every((a) => typeof a === "string") || cmd[0] === "") return null
+  return cmd
+}
+
+async function authFor(ex: Exporter, cfg: TermaConfig): Promise<Auth> {
+  for (let attempt = 0; ; attempt++) {
+    const auth = await resolveAuth(ex, cfg)
+    if (auth.kind !== "error" || attempt >= AUTH_ERROR_RETRIES) return auth
+    await sleep(AUTH_RETRY_BACKOFF_MS)
+  }
+}
+
+function resolveAuth(ex: Exporter, cfg: TermaConfig): Promise<Auth> {
+  if (cfg.version !== 2) return Promise.resolve({ kind: "ok", headers: cfg.headers ?? {} })
+  const cmd = authCommandOf(cfg)
+  if (!cmd) return Promise.resolve({ kind: "empty" })
+  const a = ex.auth
+  const key = JSON.stringify(cmd)
+  if (a.key !== key) {
+    clearAuth(ex)
+    a.key = key
+  }
+  const now = Date.now()
+  if (fresh(a.at, now, AUTH_TTL_MS)) return Promise.resolve({ kind: "ok", headers: a.headers })
+  if (fresh(a.emptyAt, now, AUTH_EMPTY_TTL_MS)) return Promise.resolve({ kind: "empty" })
+  if (!a.pending || a.pendingKey !== key) {
+    const pending: Promise<Auth> = runAuth(cmd)
+      .then((auth) => {
+        if (a.key === key) {
+          if (auth.kind === "ok") {
+            a.headers = auth.headers
+            a.at = Date.now()
+            a.emptyAt = null
+          } else if (auth.kind === "empty") {
+            a.headers = {}
+            a.at = null
+            a.emptyAt = Date.now()
+          }
+        }
+        return auth
+      })
+      .finally(() => {
+        if (a.pending === pending) a.pending = null
+      })
+    a.pending = pending
+    a.pendingKey = key
+  }
+  return a.pending
+}
+
+function warmAuth() {
+  const cfg = st.config
+  if (cfg && cfg.version === 2) void resolveAuth(st.exporter, cfg).catch(() => undefined)
+}
+
+function runAuth(cmd: string[]): Promise<Auth> {
+  return new Promise<Auth>((done) => {
+    let settled = false
+    let child: ReturnType<typeof spawn> | null = null
+    let killTimer: any
+    const chunks: Buffer[] = []
+    let size = 0
+    const finish = (auth: Auth) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      clearTimeout(killTimer)
+      done(auth)
+    }
+    let stopping = false
+    const stop = () => {
+      if (stopping) return
+      stopping = true
+      try {
+        child?.kill("SIGTERM")
+      } catch {}
+      killTimer = setTimeout(() => {
+        try {
+          child?.kill("SIGKILL")
+        } catch {}
+        child?.unref?.()
+        finish({ kind: "error" })
+      }, HOOK_KILL_GRACE_MS)
+      killTimer?.unref?.()
+    }
+    const timer: any = setTimeout(() => {
+      if (!child) return finish({ kind: "error" })
+      stop()
+    }, AUTH_TIMEOUT_MS)
+    timer?.unref?.()
+    try {
+      const [bin, ...args] = cmd
+      child = spawn(bin, args, { stdio: ["ignore", "pipe", "ignore"], windowsHide: true })
+      child.on("error", () => finish({ kind: "error" }))
+      child.stdout?.on("error", () => {})
+      child.stdout?.on("data", (chunk: Buffer) => {
+        size += chunk.length
+        if (size > MAX_HEADER) {
+          stop()
+          return
+        }
+        chunks.push(chunk)
+      })
+      child.on("close", (code: number | null) => {
+        if (size > MAX_HEADER || code !== 0) return finish({ kind: "error" })
+        finish(parseAuth(Buffer.concat(chunks).toString("utf8")))
+      })
+    } catch {
+      finish({ kind: "error" })
+    }
+  })
+}
+
+function parseAuth(text: string): Auth {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return { kind: "error" }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || Object.getPrototypeOf(parsed) !== Object.prototype) return { kind: "error" }
+  const entries = Object.entries(parsed as Record<string, unknown>)
+  if (entries.length === 0) return { kind: "empty" }
+  const headers: Record<string, string> = {}
+  let authorized = false
+  for (const [k, v] of entries) {
+    if (typeof v !== "string") return { kind: "error" }
+    headers[k] = v
+    if (k.toLowerCase() === "authorization" && v !== "") authorized = true
+  }
+  return authorized ? { kind: "ok", headers } : { kind: "error" }
 }
 
 function common(s: Session): Record<string, unknown> {
@@ -918,6 +1128,7 @@ export default async function (pi: any) {
     })
 
   on("session_start", (event, ctx) => {
+    warmAuth()
     const id = sessionIdOf(ctx)
     if (!id) return
     if (str(event?.reason) === "reload" && st.sessions.has(id)) {

@@ -107,7 +107,7 @@ func (app *App) pointAgentsAtRelay(ctx context.Context, selected []string, addr,
 		switch {
 		case readOnly:
 			for i, ro := range ros {
-				what := readOnlySetupHint(ro.Path)
+				what := app.readOnlyAgentHint(integration, ro.Path, addr)
 				if i == 0 && len(paths) > 0 {
 					what = "updated " + strings.Join(paths, ", ") + ", but " + what
 				}

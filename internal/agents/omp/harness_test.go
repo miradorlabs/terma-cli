@@ -3,9 +3,11 @@ package omp
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -28,8 +30,16 @@ func ompIn(t *testing.T) (Agent, string) {
 	return Agent{ConfigDir: filepath.Join(dir, "terma")}, filepath.Join(dir, "agent", ".env")
 }
 
+var testTerma = func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		panic(err)
+	}
+	return exe
+}()
+
 func relayConfig() agents.RelayConfig {
-	return agents.RelayConfig{Endpoint: "http://127.0.0.1:43180", Token: relayToken, HookCommand: []string{"/usr/local/bin/terma", "hook"}}
+	return agents.RelayConfig{Endpoint: "http://127.0.0.1:43180", Token: relayToken, HookCommand: []string{testTerma, "hook"}}
 }
 
 func write(t *testing.T, path, text string, mode os.FileMode) {
@@ -446,7 +456,11 @@ func TestConfigureRelayReplacesLegacyFiles(t *testing.T) {
 	}
 	ext := filepath.Join(dir, "extensions", "terma-omp.ts")
 	body := read(t, ext)
-	for _, want := range []string{`"hookCommand":["/usr/local/bin/terma","hook"]`} {
+	hookCommand, err := json.Marshal([]string{testTerma, "hook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"hookCommand":` + string(hookCommand)} {
 		if !strings.Contains(body, want) {
 			t.Errorf("extension lacks %s", want)
 		}
@@ -540,22 +554,37 @@ func TestRelayPointedNeedsTheCurrentExtension(t *testing.T) {
 	if _, _, problem := a.RelayProblem("127.0.0.1:43180"); problem {
 		t.Fatal("a fresh setup reports a problem")
 	}
-	other, err := renderExtension([]string{"/opt/terma/bin/terma", "hook"}, "http://127.0.0.1:43180")
+	otherTerma := filepath.Join(t.TempDir(), "terma")
+	write(t, otherTerma, "#!/bin/sh\n", 0o755)
+	other, err := renderExtension([]string{otherTerma, "hook"}, "http://127.0.0.1:43180")
 	if err != nil {
 		t.Fatal(err)
+	}
+	quoted, err := json.Marshal([]string{otherTerma, "hook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hookCommand := `"hookCommand":` + string(quoted)
+	storeDetail, storeFix := "Nix store", nixStoreFix
+	if runtime.GOOS == "windows" {
+		storeDetail, storeFix = "missing or non-executable", "terma setup"
 	}
 	for _, c := range []struct {
 		name, text string
 		pointed    bool
+		detail     string
+		fix        string
 	}{
-		{"another hook command", other, true},
-		{"an older extension", strings.Replace(other, "omp-session-start", "omp-session-begin", 1), false},
-		{"the bare template", extensionTemplate, false},
-		{"an empty hook command", strings.Replace(other, `"hookCommand":["/opt/terma/bin/terma","hook"]`, `"hookCommand":[]`, 1), false},
-		{"an empty hook executable", strings.Replace(other, `"hookCommand":["/opt/terma/bin/terma","hook"]`, `"hookCommand":[""]`, 1), false},
-		{"another relay's address", strings.Replace(other, `"relay":"http://127.0.0.1:43180"`, `"relay":"http://127.0.0.1:43181"`, 1), false},
-		{"the developer's own file", "export default function () {}\n", false},
-		{"missing", "", false},
+		{"another hook command", other, true, "", ""},
+		{"an older extension", strings.Replace(other, "omp-session-start", "omp-session-begin", 1), false, extensionPath, "terma setup"},
+		{"the bare template", extensionTemplate, false, extensionPath, "terma setup"},
+		{"an empty hook command", strings.Replace(other, hookCommand, `"hookCommand":[]`, 1), false, extensionPath, "terma setup"},
+		{"an empty hook executable", strings.Replace(other, hookCommand, `"hookCommand":[""]`, 1), false, extensionPath, "terma setup"},
+		{"a missing hook executable", strings.Replace(other, hookCommand, `"hookCommand":["/nonexistent/terma","hook"]`, 1), false, "missing or non-executable", "terma setup"},
+		{"a Nix store hook executable", strings.Replace(other, hookCommand, `"hookCommand":["/nix/store/0000-terma/bin/terma","hook"]`, 1), false, storeDetail, storeFix},
+		{"another relay's address", strings.Replace(other, `"relay":"http://127.0.0.1:43180"`, `"relay":"http://127.0.0.1:43181"`, 1), false, extensionPath, "terma setup"},
+		{"the developer's own file", "export default function () {}\n", false, extensionPath, "terma setup"},
+		{"missing", "", false, extensionPath, "terma setup"},
 	} {
 		if c.text == "" {
 			if err := os.Remove(ext); err != nil {
@@ -568,7 +597,7 @@ func TestRelayPointedNeedsTheCurrentExtension(t *testing.T) {
 			t.Errorf("%s: pointed %v, want %v", c.name, pointed, c.pointed)
 		}
 		detail, fix, problem := a.RelayProblem("127.0.0.1:43180")
-		if problem == c.pointed || !c.pointed && (!strings.Contains(detail, extensionPath) || fix != "terma setup") {
+		if problem == c.pointed || !c.pointed && (!strings.Contains(detail, c.detail) || fix != c.fix) {
 			t.Errorf("%s: problem %v %q %q", c.name, problem, detail, fix)
 		}
 	}

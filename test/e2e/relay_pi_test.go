@@ -122,6 +122,14 @@ func TestRelayPi(t *testing.T) {
 					piCall("call_b", "bash", map[string]any{"command": "printf TERMA_PI_TOOL_OUTPUT; exit 3"}),
 					piCall("call_u", "no_such_tool", map[string]any{}),
 				}})
+				ext, err := os.ReadFile(filepath.Join(sb.piAgentDir(), "extensions", "terma.ts"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if token := sb.relayToken(); token == "" || strings.Contains(string(ext), token) ||
+					!strings.Contains(string(ext), `"version":2`) || !strings.Contains(string(ext), `"authCommand":[`) {
+					t.Errorf("setup's Pi extension is not version 2 with an auth command and no relay token (token known %v)", token != "")
+				}
 				sid := sb.PiSession(b, sb.Repo, "Make the changes. TERMA_PI_PROMPT")
 				e := sb.waitPi(sid)
 				var failures contractFailures

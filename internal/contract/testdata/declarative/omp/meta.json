@@ -1,0 +1,14 @@
+{
+  "agent": "omp",
+  "files": [
+    {
+      "target": "~/.omp/agent/extensions/terma-omp.ts",
+      "format": "ts",
+      "merge": false,
+      "content": ""
+    }
+  ],
+  "notes": [
+    "~/.omp/agent/.env holds the local relay's token, so leave it writable for terma setup to manage"
+  ]
+}

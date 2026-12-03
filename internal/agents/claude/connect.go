@@ -3,6 +3,7 @@ package claude
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/harness"
@@ -34,6 +35,8 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 	if err != nil {
 		return err
 	}
+	beforeEnv := maps.Clone(s.env)
+	beforeHelper := stringSetting(s.root, claudeOtelHeadersHelper)
 
 	cleared := map[string]string{}
 	clearedSettings := map[string]string{}
@@ -101,7 +104,7 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 		j.InstalledSettings[key] = value
 		current := stringSetting(s.root, key)
 		if previousJournal != nil {
-			if priorInstalled, owned := previousJournal.InstalledSettings[key]; owned && current == priorInstalled {
+			if priorInstalled, owned := previousJournal.InstalledSettings[key]; owned && (current == priorInstalled || (key == claudeOtelHeadersHelper && sameRelayHelper(priorInstalled, current))) {
 				j.PreviousSettings[key] = harness.CloneString(previousJournal.PreviousSettings[key])
 				continue
 			}
@@ -114,15 +117,6 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 		}
 	}
 
-	if e.HelperPath != "" {
-		if err := harness.WriteHelper(e.HelperPath, e.APIKey); err != nil {
-			return err
-		}
-	}
-
-	if err := j.Save(c.dir); err != nil {
-		return err
-	}
 	s.merge(env)
 	for key, value := range settings {
 		encoded, err := hookmgr.MarshalJSON(value, "", "")
@@ -132,7 +126,26 @@ func (c exporter) Connect(e harness.Exporter, clearConflicts bool) error {
 		s.root[key] = encoded
 	}
 	_, inlineKey := env[harness.EnvOTLPHeaders]
+	afterHelper := stringSetting(s.root, claudeOtelHeadersHelper)
+	helperMatches := afterHelper == beforeHelper || (c.helperCommand != "" && sameRelayHelper(beforeHelper, afterHelper))
+	unchanged := s.existed && maps.Equal(s.env, beforeEnv) && (!inlineKey || s.mode&0o077 == 0) && helperMatches
+	if _, ok := settings[claudeOtelHeadersHelper]; ok && unchanged {
+		j.InstalledSettings[claudeOtelHeadersHelper] = beforeHelper
+	}
+
+	if e.HelperPath != "" {
+		if err := harness.WriteHelper(e.HelperPath, e.APIKey); err != nil {
+			return err
+		}
+	}
+
+	if err := j.Save(c.dir); err != nil {
+		return err
+	}
 	defer harness.PruneJournals(c.dir)
+	if unchanged {
+		return nil
+	}
 	if err := s.save(inlineKey); err != nil {
 		var rollbackErr error
 		if previousJournal != nil {

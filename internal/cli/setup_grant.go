@@ -30,6 +30,8 @@ func (app *App) checkDesktopGrant(f setupFlags) error {
 		return errors.New("--desktop-grant opens no browser: drop --no-browser")
 	case f.managedConfig != "":
 		return errors.New("--desktop-grant signs this machine in: drop --managed-config")
+	case f.printConfig:
+		return errors.New("--desktop-grant signs this machine in: drop --print-config")
 	}
 	return nil
 }

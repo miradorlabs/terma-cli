@@ -43,26 +43,11 @@ func (Agent) PlanUserHooks(dir string, command func(string) string, install bool
 }
 
 func planUserHooks(dir string, command func(event string) string, install bool) (hookmgr.Plan, error) {
-	type hookEntry struct {
-		Type       string `json:"type"`
-		Command    string `json:"command"`
-		PowerShell string `json:"powershell,omitempty"`
-		TimeoutSec int    `json:"timeoutSec"`
+	own, err := ownEntriesFor(command, runtime.GOOS == "windows")
+	if err != nil {
+		return hookmgr.Plan{}, err
 	}
-	own := make([]hookmgr.EventHook, 0, len(copilotHooks))
-	for _, h := range copilotHooks {
-		value := hookEntry{Type: "command", Command: command(h.Hook), TimeoutSec: 10}
-		if runtime.GOOS == "windows" {
-			value.PowerShell, _ = hookmgr.WindowsHookCommand(hookmgr.SystemCmd(), value.Command)
-		}
-		entry, err := hookmgr.MarshalJSON(value, "", "")
-		if err != nil {
-			return hookmgr.Plan{}, err
-		}
-		own = append(own, hookmgr.EventHook{Event: h.Event, Entry: entry})
-	}
-	defaults := map[string]json.RawMessage{"version": json.RawMessage(hooksVersion)}
-	plan, err := hookmgr.MergeEventHooks(dir, hookmgr.HooksFile{Path: hooksFile, Defaults: defaults}, own, install)
+	plan, err := hookmgr.MergeEventHooks(dir, hookmgr.HooksFile{Path: hooksFile, Defaults: hooksDefaults()}, own, install)
 	if err != nil || install {
 		return plan, err
 	}
@@ -73,6 +58,32 @@ func planUserHooks(dir string, command func(event string) string, install bool) 
 		}
 	}
 	return plan, nil
+}
+
+func ownEntriesFor(command func(event string) string, windows bool) ([]hookmgr.EventHook, error) {
+	type hookEntry struct {
+		Type       string `json:"type"`
+		Command    string `json:"command"`
+		PowerShell string `json:"powershell,omitempty"`
+		TimeoutSec int    `json:"timeoutSec"`
+	}
+	own := make([]hookmgr.EventHook, 0, len(copilotHooks))
+	for _, h := range copilotHooks {
+		value := hookEntry{Type: "command", Command: command(h.Hook), TimeoutSec: 10}
+		if windows {
+			value.PowerShell, _ = hookmgr.WindowsHookCommand(hookmgr.SystemCmd(), value.Command)
+		}
+		entry, err := hookmgr.MarshalJSON(value, "", "")
+		if err != nil {
+			return nil, err
+		}
+		own = append(own, hookmgr.EventHook{Event: h.Event, Entry: entry})
+	}
+	return own, nil
+}
+
+func hooksDefaults() map[string]json.RawMessage {
+	return map[string]json.RawMessage{"version": json.RawMessage(hooksVersion)}
 }
 
 var _ agents.UserHooks = Agent{}

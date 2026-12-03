@@ -16,10 +16,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/shellrc"
 )
 
-func launchCommand(args []string) bool {
-	return len(args) > 0 && args[0] == "launch"
-}
-
 func (app *App) newLaunchCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    "launch <agent> [-- args...]",

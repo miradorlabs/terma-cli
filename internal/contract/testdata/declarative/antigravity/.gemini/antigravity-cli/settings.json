@@ -1,0 +1,7 @@
+{
+  "statusLine": {
+    "command": "command -v terma >/dev/null 2>&1 && exec terma hook antigravity-statusline || exit 0",
+    "stack_with_default": true,
+    "type": "command"
+  }
+}

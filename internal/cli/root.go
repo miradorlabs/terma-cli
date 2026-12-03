@@ -63,6 +63,12 @@ Every command is safe to run again.`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       app.version,
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if app.dirErr == nil || worksWithoutDirs(cmd) {
+				return nil
+			}
+			return app.dirErr
+		},
 		PersistentPostRun: func(cmd *cobra.Command, _ []string) {
 			app.tellSignInAfterUpdate(cmd, canPrompt())
 			app.printUpdateNotice(cmd)
@@ -166,8 +172,10 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 	if !interactive || (app.flags.output != "" && app.flags.output != "table") {
 		return false
 	}
-	if f := cmd.Flags().Lookup("dry-run"); f != nil && f.Value.String() == "true" {
-		return false
+	for _, name := range []string{"dry-run", "print-config"} {
+		if f := cmd.Flags().Lookup(name); f != nil && f.Value.String() == "true" {
+			return false
+		}
 	}
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
@@ -176,6 +184,17 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 		}
 	}
 	return true
+}
+
+func worksWithoutDirs(cmd *cobra.Command) bool {
+	if cmd.Name() == "launch" && cmd.Parent() == cmd.Root() {
+		return true
+	}
+	if cmd.Name() != "setup" || cmd.Parent() != cmd.Root() {
+		return false
+	}
+	f := cmd.Flags().Lookup("print-config")
+	return f != nil && f.Value.String() == "true"
 }
 
 func quietCommand(args []string) bool {
@@ -208,6 +227,7 @@ type App struct {
 	binary               os.FileInfo
 	betweenProfileReads  func()
 	keychainHintDelay    time.Duration
+	dirErr               error
 }
 
 func New(agentsFor func(configDir string) *agents.Registry, version string) *App {
@@ -248,21 +268,27 @@ func (app *App) Execute() int {
 		if authHeaderCommand(os.Args[1:]) {
 			stateDir, err := config.StateDir()
 			if err != nil {
-				stateDir = ""
+				return 1
 			}
-			writeAuthHeader(os.Stdout, stateDir)
+			if code, ok := exitCodeOf(writeAuthHeader(os.Stdout, stateDir)); ok {
+				return code
+			}
 			return 0
 		}
 		if quietCommand(os.Args[1:]) {
 			return 0
 		}
-		if !launchCommand(os.Args[1:]) {
-			fmt.Fprintf(style.Highlight(os.Stderr), "%s %v\n", style.For(os.Stderr).Fail("Error:"), err)
-			return 1
-		}
+		app.dirErr = err
 		dir, stateDir = "", ""
 	}
 	app.configure(dir, stateDir)
+	root := app.NewRootCommand()
+	if app.dirErr != nil {
+		if cmd, _, err := root.Find(os.Args[1:]); err == nil && cmd == root {
+			fmt.Fprintf(style.Highlight(os.Stderr), "%s %v\n", style.For(os.Stderr).Fail("Error:"), app.dirErr)
+			return 1
+		}
+	}
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
@@ -282,7 +308,7 @@ func (app *App) Execute() int {
 		}
 	}()
 
-	if err := app.NewRootCommand().ExecuteContext(ctx); err != nil {
+	if err := root.ExecuteContext(ctx); err != nil {
 		if code, ok := exitCodeOf(err); ok {
 			return code
 		}

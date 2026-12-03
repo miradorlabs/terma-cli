@@ -51,6 +51,14 @@ func (Agent) PlanUserHooks(dir string, command func(string) string, install bool
 }
 
 func planUserHooks(dir string, command func(event string) string, install bool) (hookmgr.Plan, error) {
+	own, err := grokEventHooks(command)
+	if err != nil {
+		return hookmgr.Plan{}, err
+	}
+	return hookmgr.MergeEventHooks(dir, hookmgr.HooksFile{Path: hooksFileName}, own, install)
+}
+
+func grokEventHooks(command func(event string) string) ([]hookmgr.EventHook, error) {
 	type hookCmd struct {
 		Type    string `json:"type"`
 		Command string `json:"command"`
@@ -60,9 +68,9 @@ func planUserHooks(dir string, command func(event string) string, install bool) 
 	for _, h := range grokHooks {
 		entry, err := hookmgr.Group(h.Event, h.Matcher, hookCmd{Type: "command", Command: command(h.Hook), Timeout: 10})
 		if err != nil {
-			return hookmgr.Plan{}, err
+			return nil, err
 		}
 		own = append(own, entry)
 	}
-	return hookmgr.MergeEventHooks(dir, hookmgr.HooksFile{Path: hooksFileName}, own, install)
+	return own, nil
 }

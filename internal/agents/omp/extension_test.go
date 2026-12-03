@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,8 +69,8 @@ func TestExtensionUnderNode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info, _ := os.Stat(ext); info.Mode().Perm() != 0o600 {
-		t.Errorf("extension is %v, want 0600", info.Mode().Perm())
+	if info, _ := os.Stat(ext); runtime.GOOS != "windows" && info.Mode().Perm() != 0o644 {
+		t.Errorf("extension is %v, want 0644: it holds no secret", info.Mode().Perm())
 	}
 	for _, w := range []string{relayToken} {
 		if strings.Contains(string(data), w) {

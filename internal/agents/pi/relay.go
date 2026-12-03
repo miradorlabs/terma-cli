@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/relayexport"
 	"github.com/miradorlabs/terma-cli/internal/harness"
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -80,11 +79,21 @@ func relayProblem(d harness.Detection, addr string) (detail, fix string, problem
 		return "Pi's terma extension " + output.TildePath(path) + " is missing, not this terma's or not pointed at the local relay (Pi loads it from " +
 			output.TildePath(filepath.Dir(filepath.Dir(path))) + ", PI_CODING_AGENT_DIR else ~/.pi/agent), so no hook claims Pi's sessions and nothing of them is exported", setupFix, true
 	}
-	if terma := cfg.HookCommand[0]; !runnable(terma) {
-		return "Pi's terma extension runs " + output.TildePath(terma) + ", which is not there or cannot be run, so Pi sessions are not recorded", setupFix, true
+	commands := [][]string{cfg.HookCommand}
+	if len(cfg.AuthCommand) > 0 {
+		commands = append(commands, cfg.AuthCommand)
+	}
+	for _, cmd := range commands {
+		if terma := cmd[0]; procinfo.IsNixStorePath(terma) {
+			return "Pi's terma extension runs terma from a Nix store path that garbage collection can remove (" + output.TildePath(terma) + ")", nixStoreFix, true
+		} else if !procinfo.Runnable(terma) {
+			return "Pi's terma extension runs " + output.TildePath(terma) + ", which is not there or cannot be run, so Pi sessions are not recorded", setupFix, true
+		}
 	}
 	return "", "", false
 }
+
+const nixStoreFix = "install terma into your Nix profile or Home Manager configuration, then run terma setup"
 
 func (Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 	path, err := extensionFile()
@@ -96,7 +105,7 @@ func (Agent) RelayTokenCurrent(token string) (tokenMatches, known bool) {
 		return false, false
 	}
 	cfg, ok := readExtensionConfig(data)
-	if !ok {
+	if !ok || cfg.Version != 1 {
 		return false, false
 	}
 	bearer, ok := cfg.Headers["Authorization"]
@@ -122,22 +131,6 @@ func extensionCurrent(path string) (*extensionConfig, bool) {
 func pointedAt(cfg *extensionConfig, addr string) bool {
 	ep := strings.TrimRight(cfg.Endpoint, "/")
 	return ep == "http://"+addr || strings.HasPrefix(ep, "http://"+addr+"/")
-}
-
-func runnable(command string) bool {
-	if !strings.ContainsAny(command, `/\`) {
-		found, err := exec.LookPath(command)
-		if err != nil {
-			return false
-		}
-		command = found
-	}
-	return executable(command)
-}
-
-func executable(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0)
 }
 
 func agentDir() (string, error) {

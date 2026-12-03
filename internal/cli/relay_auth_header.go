@@ -2,14 +2,17 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/spf13/cobra"
 
-	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
+	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 )
 
 func (app *App) newRelayAuthHeaderCommand() *cobra.Command {
@@ -18,22 +21,30 @@ func (app *App) newRelayAuthHeaderCommand() *cobra.Command {
 		Short: "Print the local relay's Authorization header as JSON, or {} when the relay has no token",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			writeAuthHeader(cmd.OutOrStdout(), app.stateDir)
-			return nil
+			return writeAuthHeader(cmd.OutOrStdout(), app.stateDir)
 		},
 	}
 	cmd.Flags().Bool("json", false, "print JSON (the only format)")
 	return cmd
 }
 
-func writeAuthHeader(out io.Writer, stateDir string) {
+func writeAuthHeader(out io.Writer, stateDir string) error {
+	if stateDir == "" {
+		return exitWith(1)
+	}
 	headers := map[string]string{}
-	if stateDir != "" {
-		if token, err := daemon.Token(stateDir); err == nil && validRelayToken(token) {
+	data, err := os.ReadFile(claim.TokenPath(stateDir))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return exitWith(1)
+	default:
+		if token := strings.TrimSpace(string(data)); validRelayToken(token) {
 			headers["Authorization"] = "Bearer " + token
 		}
 	}
 	_ = json.NewEncoder(out).Encode(headers)
+	return nil
 }
 
 func validRelayToken(token string) bool {
