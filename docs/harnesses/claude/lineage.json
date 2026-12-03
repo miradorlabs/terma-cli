@@ -3,8 +3,8 @@
   "harness": "claude",
   "window": {
     "oldest": "2.1.206",
-    "newest": "2.1.335",
-    "builds": 116
+    "newest": "2.1.336",
+    "builds": 117
   },
   "items": {
     "cli.commands.claude agents": {
@@ -2953,6 +2953,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.Alloc": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.AllocUnsupportedTargetBufferTooSmallSysLexerMissingResolveDirInvalidResolveDirParseErrorAlreadyLoggedSecurityScannerConfiguredThrown": {
       "kind": "env_var",
       "ranges": [
@@ -2960,6 +2971,17 @@
           "since": "2.1.331",
           "until": "2.1.331",
           "removed": "2.1.332"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.BASH_DEFAULT_BACKGROUND_TIMEOUT_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -3783,6 +3805,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.CLAUDE_BG_RELOAD_NETWORK_RULES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.CLAUDE_BG_RENDEZVOUS_SOCK": {
       "kind": "env_var",
@@ -6160,6 +6193,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_COWORK_SAVE_CARDS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_COWORK_SHELL_CHECK": {
       "kind": "env_var",
       "ranges": [
@@ -8349,6 +8393,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_EVAL_AWAIT_SETTINGS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_EVAL_CONFINED": {
       "kind": "env_var",
       "ranges": [
@@ -8607,6 +8662,17 @@
       "ranges": [
         {
           "since": "2.1.269",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_FLAG_SURFACE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
           "until": null,
           "removed": null
         }
@@ -9509,6 +9575,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_HOST_STARTED_TO_SIGN_IN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_HOST_WORKTREE": {
       "kind": "env_var",
       "ranges": [
@@ -9740,6 +9817,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_JOYFUL_DOVE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_JUNIPER_SUNDIAL": {
       "kind": "env_var",
       "ranges": [
@@ -9761,6 +9849,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.CLAUDE_CODE_KEEP_AGENT_MEMORY": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.CLAUDE_CODE_KEEP_LAUNCH_SIGN_IN": {
       "kind": "env_var",
@@ -9861,6 +9960,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_LOOKING_GLASS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_LOOP_KEEPALIVE": {
       "kind": "env_var",
       "ranges": [
@@ -9923,6 +10033,17 @@
           "since": "2.1.215",
           "until": "2.1.223",
           "removed": "2.1.224"
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_MARL_SORREL": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -10807,6 +10928,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.CLAUDE_CODE_OWNER_TYPING_WAKE_AT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE": {
       "kind": "env_var",
       "ranges": [
@@ -11555,6 +11687,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_RELAUNCH_FOLDERS_LEFT_OUT": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_RELAUNCH_HOME_TRUST": {
       "kind": "env_var",
       "ranges": [
@@ -11653,6 +11796,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.CLAUDE_CODE_RELOAD_LOCAL_NETWORK_RULES": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.CLAUDE_CODE_REMOTE": {
       "kind": "env_var",
@@ -12219,6 +12373,17 @@
       "ranges": [
         {
           "since": "2.1.334",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_RETRY_WATCHDOG_MAX_SUBAGENT_MODEL_LIMIT_WAIT_MS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
           "until": null,
           "removed": null
         }
@@ -13149,6 +13314,17 @@
       ],
       "since_bounded": true
     },
+    "config.env_vars.CLAUDE_CODE_SPEND_TAGS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.CLAUDE_CODE_SQUISHY_NEWT": {
       "kind": "env_var",
       "ranges": [
@@ -13363,6 +13539,17 @@
       "ranges": [
         {
           "since": "2.1.257",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_SUBAGENT_NO_SMALL_MODELS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
           "until": null,
           "removed": null
         }
@@ -14089,6 +14276,17 @@
       "ranges": [
         {
           "since": "2.1.314",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.env_vars.CLAUDE_CODE_UPLOADS_KEPT_IN": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
           "until": null,
           "removed": null
         }
@@ -14952,6 +15150,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.CLAUDE_PID": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.CLAUDE_PLUGIN_DATA": {
       "kind": "env_var",
@@ -17598,8 +17807,8 @@
       "ranges": [
         {
           "since": "2.1.333",
-          "until": null,
-          "removed": null
+          "until": "2.1.335",
+          "removed": "2.1.336"
         }
       ],
       "since_bounded": true
@@ -17622,6 +17831,11 @@
           "since": "2.1.332",
           "until": "2.1.332",
           "removed": "2.1.333"
+        },
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
         }
       ],
       "since_bounded": true
@@ -19511,8 +19725,8 @@
         },
         {
           "since": "2.1.332",
-          "until": null,
-          "removed": null
+          "until": "2.1.335",
+          "removed": "2.1.336"
         }
       ],
       "since_bounded": true
@@ -20380,6 +20594,17 @@
       "ranges": [
         {
           "since": "2.1.327",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
+    "config.options.allowedAdminConsoleOrgUUIDs": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
           "until": null,
           "removed": null
         }
@@ -29230,6 +29455,17 @@
       ],
       "since_bounded": false
     },
+    "config.options.sandbox.allowManagedExcludedCommandsOnly": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
     "config.options.sandbox.allowNestedUserNamespaces": {
       "kind": "setting",
       "ranges": [
@@ -30957,6 +31193,39 @@
       ],
       "since_bounded": false
     },
+    "config.options.sandbox.filesystem.allowManagedReadPathsOnly.GIT_COMMON_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.filesystem.allowManagedReadPathsOnly.GIT_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.filesystem.allowManagedReadPathsOnly.GIT_IMPLICIT_WORK_TREE": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
     "config.options.sandbox.filesystem.allowRead": {
       "kind": "setting",
       "ranges": [
@@ -31100,6 +31369,39 @@
       ],
       "since_bounded": false
     },
+    "config.options.sandbox.filesystem.disabled.GIT_COMMON_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.filesystem.disabled.GIT_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.filesystem.disabled.GIT_IMPLICIT_WORK_TREE": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
     "config.options.sandbox.ignoreViolations": {
       "kind": "setting",
       "ranges": [
@@ -31177,11 +31479,77 @@
       ],
       "since_bounded": false
     },
+    "config.options.sandbox.network.allowAllUnixSockets.GIT_COMMON_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.allowAllUnixSockets.GIT_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.allowAllUnixSockets.GIT_IMPLICIT_WORK_TREE": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
     "config.options.sandbox.network.allowLocalBinding": {
       "kind": "setting",
       "ranges": [
         {
           "since": "2.1.206",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.allowLocalBinding.GIT_COMMON_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.allowLocalBinding.GIT_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.allowLocalBinding.GIT_IMPLICIT_WORK_TREE": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
           "until": null,
           "removed": null
         }
@@ -31226,6 +31594,39 @@
       "ranges": [
         {
           "since": "2.1.206",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.allowManagedDomainsOnly.GIT_COMMON_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.allowManagedDomainsOnly.GIT_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.allowManagedDomainsOnly.GIT_IMPLICIT_WORK_TREE": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
           "until": null,
           "removed": null
         }
@@ -31358,6 +31759,39 @@
       "ranges": [
         {
           "since": "2.1.219",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.strictAllowlist.GIT_COMMON_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.strictAllowlist.GIT_DIR": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": false
+    },
+    "config.options.sandbox.network.strictAllowlist.GIT_IMPLICIT_WORK_TREE": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "2.1.336",
           "until": null,
           "removed": null
         }

@@ -7,27 +7,58 @@
     "homepage": "https://claude.com/claude-code",
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-    "latest": "2.1.335",
+    "latest": "2.1.336",
     "support": "supported",
-    "versions_tracked": 116,
+    "versions_tracked": 117,
     "first_tracked": "2026-07-09",
     "last_change": {
-      "from": "2.1.334",
-      "to": "2.1.335",
-      "at": "2026-12-02T22:33:28.996097354Z",
-      "released_at": "2026-12-02T21:54:01.311Z",
-      "changes": 24,
+      "from": "2.1.335",
+      "to": "2.1.336",
+      "at": "2026-12-03T18:35:28.925556211Z",
+      "released_at": "2026-12-03T18:09:26.098Z",
+      "changes": 22,
       "categories": {
-        "config": 8,
-        "filesystem": 7,
+        "config": 5,
+        "filesystem": 15,
         "hooks": 1,
-        "network": 1,
-        "prompt": 2,
-        "support": 5
+        "network": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "2.1.336",
+      "released_at": "2026-12-03T18:09:26.098Z",
+      "captured_at": "2026-12-03T18:35:28.925556211Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.335",
+      "changes": 22,
+      "categories": {
+        "config": 5,
+        "filesystem": 15,
+        "hooks": 1,
+        "network": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 18,
+        "notable": 4
+      },
+      "undocumented": null,
+      "highlights": [
+        "New setting: allowedAdminConsoleOrgUUIDs",
+        "Vendor telemetry event no longer sent: tengu_slow_prompt_hook",
+        "`git log --oneline -1` now runs as the build's own doing (was part of the tool call) (linux/amd64)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-03T18:35:28.925556211Z",
+      "attempts": 1
+    },
     {
       "version": "2.1.335",
       "released_at": "2026-12-02T21:54:01.311Z",
@@ -53,7 +84,7 @@
         "informational": 15,
         "notable": 9
       },
-      "undocumented": null,
+      "undocumented": 14,
       "highlights": [
         "Injected context changed (+672 −657 chars)",
         "Interactive session's injected context changed (+672 −657 chars)",
@@ -86,7 +117,7 @@
         "informational": 17,
         "notable": 1
       },
-      "undocumented": null,
+      "undocumented": 14,
       "highlights": [
         "New command at startup: `/bin/ps -o lstart= -p <n>` (darwin/arm64)",
         "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<session>/filechanged-hook-0.sh → <claude-config>/session-env/<uuid>/filechanged-hook-0.sh",
@@ -120,7 +151,7 @@
         "informational": 32,
         "notable": 8
       },
-      "undocumented": null,
+      "undocumented": 29,
       "highlights": [
         "Bash tool description changed (+295 −0 chars)",
         "Setting no longer read: autoMode",
@@ -154,7 +185,7 @@
         "informational": 17,
         "notable": 5
       },
-      "undocumented": null,
+      "undocumented": 18,
       "highlights": [
         "Terma: Global mode: every commit carries its session now fails on darwin/arm64",
         "Terma: Global mode: every commit carries its session now fails on linux/amd64",
@@ -3311,19 +3342,19 @@
       ],
       "support": "untested",
       "previous": "2.1.211",
-      "changes": 32,
+      "changes": 31,
       "categories": {
         "caching": 4,
         "cli": 4,
         "config": 2,
-        "filesystem": 19,
+        "filesystem": 18,
         "prompt": 2,
         "tools": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 25,
+        "informational": 24,
         "notable": 7
       },
       "undocumented": 26,

@@ -13803,6 +13803,7 @@
           "<claude-config>/daemon.json",
           "<claude-config>/jobs",
           "<home>/.config/git/attributes",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/hooks/post-index-change",
           "<repo>/.git/info/attributes",
           "<repo>/.gitattributes"
@@ -16652,7 +16653,8 @@
           "<claude-config>/.claude.json.tmp.<n>.<n>",
           "<claude-config>/daemon",
           "<claude-config>/daemon.json",
-          "<claude-config>/jobs"
+          "<claude-config>/jobs",
+          "<repo>/.git/config.worktree"
         ]
       }
     }

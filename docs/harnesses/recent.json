@@ -1,7 +1,76 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T18:03:36.264224957Z",
+  "generated_at": "2026-12-03T18:35:28.925556211Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.336",
+      "released_at": "2026-12-03T18:09:26.098Z",
+      "captured_at": "2026-12-03T18:35:28.925556211Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "supported",
+      "previous": "2.1.335",
+      "changes": 22,
+      "categories": {
+        "config": 5,
+        "filesystem": 15,
+        "hooks": 1,
+        "network": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 18,
+        "notable": 4
+      },
+      "undocumented": null,
+      "highlights": [
+        "New setting: allowedAdminConsoleOrgUUIDs",
+        "Vendor telemetry event no longer sent: tengu_slow_prompt_hook",
+        "`git log --oneline -1` now runs as the build's own doing (was part of the tool call) (linux/amd64)"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-03T18:35:28.925556211Z",
+      "attempts": 1
+    },
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.120",
+      "released_at": "2026-12-03T17:57:47.164Z",
+      "captured_at": "2026-12-03T18:35:28.925556211Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.119",
+      "changes": 8,
+      "categories": {
+        "cli": 3,
+        "config": 2,
+        "storage": 1,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 2
+      },
+      "undocumented": 6,
+      "highlights": [
+        "task tool description changed (+0 −166 chars)",
+        "task tool parameter agent_type: enum.task removed",
+        "New flag `copilot --blind`"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-03T18:35:28.925556211Z",
+      "attempts": 1
+    },
     {
       "harness": "pi",
       "name": "Pi",
@@ -128,7 +197,7 @@
         "informational": 15,
         "notable": 9
       },
-      "undocumented": null,
+      "undocumented": 14,
       "highlights": [
         "Injected context changed (+672 −657 chars)",
         "Interactive session's injected context changed (+672 −657 chars)",
@@ -358,7 +427,7 @@
         "informational": 17,
         "notable": 1
       },
-      "undocumented": null,
+      "undocumented": 14,
       "highlights": [
         "New command at startup: `/bin/ps -o lstart= -p <n>` (darwin/arm64)",
         "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<session>/filechanged-hook-0.sh → <claude-config>/session-env/<uuid>/filechanged-hook-0.sh",
@@ -466,7 +535,7 @@
         "informational": 32,
         "notable": 8
       },
-      "undocumented": null,
+      "undocumented": 29,
       "highlights": [
         "Bash tool description changed (+295 −0 chars)",
         "Setting no longer read: autoMode",
@@ -687,7 +756,7 @@
         "informational": 17,
         "notable": 5
       },
-      "undocumented": null,
+      "undocumented": 18,
       "highlights": [
         "Terma: Global mode: every commit carries its session now fails on darwin/arm64",
         "Terma: Global mode: every commit carries its session now fails on linux/amd64",
@@ -6196,70 +6265,6 @@
         "collaboration/spawn_agent tool description changed (+157 −146 chars)",
         "Side request POST /analytics/codex/turn-costs added",
         "Behaviour: sandbox requests changed: 1 → 2"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.247",
-      "released_at": "2026-08-26T18:02:01.046Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.246",
-      "changes": 26,
-      "categories": {
-        "config": 12,
-        "filesystem": 14
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 19,
-        "notable": 7
-      },
-      "undocumented": 23,
-      "highlights": [
-        "Setting modelProposedGoals lost value 16",
-        "New command at startup: `git -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.askPass= -c protocol.ext.allow=never -c s …` (darwin/arm64)",
-        "New command at startup: `git -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.askPass= -c protocol.ext.allow=never -c s …` (darwin/arm64)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.246",
-      "released_at": "2026-08-25T19:17:34.421Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.245",
-      "changes": 31,
-      "categories": {
-        "binary": 2,
-        "config": 26,
-        "network": 1,
-        "prompt": 2
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 25,
-        "notable": 6
-      },
-      "undocumented": 31,
-      "highlights": [
-        "Injected context changed (+455 −0 chars)",
-        "Interactive session's injected context changed (+455 −0 chars)",
-        "Setting modelSettings lost value /"
       ],
       "signing": "valid"
     }

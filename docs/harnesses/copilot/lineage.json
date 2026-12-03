@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.119",
-    "builds": 15
+    "newest": "1.0.120",
+    "builds": 16
   },
   "items": {
     "cli.commands.copilot app": {
@@ -986,6 +986,17 @@
       ],
       "since_bounded": false
     },
+    "cli.commands.copilot.options.--blind": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "1.0.120",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "cli.commands.copilot.options.--choice": {
       "kind": "option",
       "ranges": [
@@ -1172,6 +1183,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "cli.commands.copilot.options.--extension-preload": {
+      "kind": "option",
+      "ranges": [
+        {
+          "since": "1.0.120",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "cli.commands.copilot.options.--extension-sdk-path": {
       "kind": "option",
@@ -2328,6 +2350,17 @@
       ],
       "since_bounded": false
     },
+    "config.env_vars.COPILOT_EXTENSION_PRELOADS": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.120",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
+    },
     "config.env_vars.COPILOT_EXTENSION_SANDBOXED": {
       "kind": "env_var",
       "ranges": [
@@ -3295,6 +3328,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.env_vars.COPILOT_TEST_SUBMISSION_ORDERING_CHECK_FILE": {
+      "kind": "env_var",
+      "ranges": [
+        {
+          "since": "1.0.120",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.env_vars.COPILOT_TEST_SUBMISSION_PREPARATION_GATE_FILE": {
       "kind": "env_var",

@@ -17970,7 +17970,16 @@
           }
         }
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "paths": [
+          "<home>/.config/git/attributes",
+          "<repo>/.git/config.worktree",
+          "<repo>/.git/hooks/post-index-change",
+          "<repo>/.git/info/attributes",
+          "<repo>/.gitattributes"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {
@@ -21858,7 +21867,12 @@
           }
         }
       },
-      "tracer": "strace"
+      "tracer": "strace",
+      "unobserved": {
+        "paths": [
+          "<repo>/.git/config.worktree"
+        ]
+      }
     }
   },
   "binary": {

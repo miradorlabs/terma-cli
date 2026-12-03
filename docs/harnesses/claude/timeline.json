@@ -3,6 +3,188 @@
   "harness": "claude",
   "steps": [
     {
+      "version": "2.1.336",
+      "previous": "2.1.335",
+      "changes": [
+        {
+          "id": "hooks.events.PostToolUse.keys.tool_response.adviceNotes",
+          "category": "hooks",
+          "op": "added",
+          "title": "PostToolUse hook payload field tool_response.adviceNotes added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.allowManagedMcpServersOnly.description",
+          "category": "config",
+          "op": "changed",
+          "title": "allowManagedMcpServersOnly description changed (+303 −0 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.allowedAdminConsoleOrgUUIDs",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: allowedAdminConsoleOrgUUIDs",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "config.options.allowedMcpServers.description",
+          "category": "config",
+          "op": "changed",
+          "title": "allowedMcpServers description changed (+230 −0 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.deniedMcpServers.description",
+          "category": "config",
+          "op": "changed",
+          "title": "deniedMcpServers description changed (+402 −0 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars",
+          "category": "config",
+          "op": "changed",
+          "title": "Environment variables: +20 −2",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_slow_prompt_hook",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_slow_prompt_hook",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec./bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh\n      \n      # No user config file to source\n      \n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n\n      \n\n      \n      cat >> \"$SNAPSHOT_FILE\" << 'CLAUDE_CODE_END_<id>'\n# Check for rg availability\nif ! 'hash' rg 2>/dev/null && ! 'typeset' -f rg >/dev/null 2>&1; then\n  function rg {\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=rg <install>/claude ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <install>/claude ${1+\"$@\"}\n  else\n    (exec -a rg <install>/claude ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n  else\n    (exec -a rg <home>/.local/bin/claude ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command rg ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command rg ${1+\"$@\"}; fi; fi\n}\nfi\n# Shadow find/grep with embedded bfs/ugrep\nunalias find 2>/dev/null || true\nunalias grep 2>/dev/null || true\nfunction find {\n  if [[ -x <install>/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*|-exec|-execdir|-ok|-okdir|-delete|-rm|-fprint|-fprint0|-fprintf|-fls|-print0) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; esac; done\n    _cc_word=\n    case \"${1--print}\" in -[a-z][a-z]*|'('|'!') _cc_here=1 ;; esac\n    if [[ -z $_cc_named ]]; then\n      if [[ -e <home>/Library/Containers ]]; then _cc_tell=1; set -- -exclude '(' -type d -name Containers -iname Containers -samefile <home>/Library/Containers ')' ${1+\"$@\"}; fi\n      if [[ -e '<home>/Library/Group Containers' ]]; then _cc_tell=1; set -- -exclude '(' -type d -name 'Group Containers' -iname 'Group Containers' -samefile '<home>/Library/Group Containers' ')' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'find: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*|-exec|-execdir|-ok|-okdir|-delete|-rm|-fprint|-fprint0|-fprintf|-fls|-print0) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; esac; done\n    _cc_word=\n    case \"${1--print}\" in -[a-z][a-z]*|'('|'!') _cc_here=1 ;; esac\n    if [[ -z $_cc_named ]]; then\n      if [[ -e <home>/Library/Containers ]]; then _cc_tell=1; set -- -exclude '(' -type d -name Containers -iname Containers -samefile <home>/Library/Containers ')' ${1+\"$@\"}; fi\n      if [[ -e '<home>/Library/Group Containers' ]]; then _cc_tell=1; set -- -exclude '(' -type d -name 'Group Containers' -iname 'Group Containers' -samefile '<home>/Library/Group Containers' ')' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'find: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command find ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command find ${1+\"$@\"}; fi; fi\n}\nfunction grep {\n  local _cc_a\n  for _cc_a in ${1+\"$@\"}; do\n    case \"$_cc_a\" in -*-filter*|-*-pager*|-*-view*|-*-format-open*|-*-config*|---*|-@*|-*-save-config*|-[Zz]*|-[!-]*[Zz]*|--null|--null-data) if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command grep ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command grep ${1+\"$@\"}; fi; return ;; esac\n  done\n  if [[ -x <install>/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; -[rR]*|-[!-]*[rR]*|--recursive|--dereference-recursive) _cc_tell=1 ;; -*) ;; *) _cc_bare=x${_cc_bare:+x} ;; esac; done\n    _cc_word=\n    if [[ -n $_cc_root && ( -n $_cc_here || -z $_cc_bare ) ]]; then _cc_named=1; fi\n    if [[ $_cc_bare == x ]]; then _cc_here=1; fi\n    if [[ -z $_cc_named ]]; then\n      if [[ . -ef <home>/Library ]]; then set -- --exclude-dir=/Containers '--exclude-dir=/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <home> ]]; then set -- --exclude-dir=/Library/Containers '--exclude-dir=/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox> ]]; then set -- --exclude-dir=/home/Library/Containers '--exclude-dir=/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox>/.. ]]; then set -- --exclude-dir=/<n>/home/Library/Containers '--exclude-dir=/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp> ]]; then set -- --exclude-dir=/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/.. ]]; then set -- --exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/../.. ]]; then set -- --exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var/folders ]]; then set -- --exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var ]]; then set -- --exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_root || . -ef / ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'grep: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; exec -a ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; -[rR]*|-[!-]*[rR]*|--recursive|--dereference-recursive) _cc_tell=1 ;; -*) ;; *) _cc_bare=x${_cc_bare:+x} ;; esac; done\n    _cc_word=\n    if [[ -n $_cc_root && ( -n $_cc_here || -z $_cc_bare ) ]]; then _cc_named=1; fi\n    if [[ $_cc_bare == x ]]; then _cc_here=1; fi\n    if [[ -z $_cc_named ]]; then\n      if [[ . -ef <home>/Library ]]; then set -- --exclude-dir=/Containers '--exclude-dir=/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <home> ]]; then set -- --exclude-dir=/Library/Containers '--exclude-dir=/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox> ]]; then set -- --exclude-dir=/home/Library/Containers '--exclude-dir=/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox>/.. ]]; then set -- --exclude-dir=/<n>/home/Library/Containers '--exclude-dir=/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp> ]]; then set -- --exclude-dir=/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/.. ]]; then set -- --exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/../.. ]]; then set -- --exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var/folders ]]; then set -- --exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var ]]; then set -- --exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_root || . -ef / ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'grep: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; exec -a ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command grep ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command grep ${1+\"$@\"}; fi; fi\n}\n# Shadow pkill to refuse patterns matching the CLI process\nunalias pkill 2>/dev/null || true\nfunction pkill {\n  if [ -n \"${CLAUDE_PID:-}\" ] && [ -r \"/proc/${CLAUDE_PID}/comm\" ]; then\n    local _cc_skip=\"\" _cc_a\n    local -a _cc_probe=()\n    for _cc_a in ${1+\"$@\"}; do\n      if [ -n \"$_cc_skip\" ]; then _cc_skip=\"\"; continue; fi\n      case \"$_cc_a\" in\n        --signal) _cc_skip=1 ;;\n        --signal=*|-e|--echo) ;;\n        -[0-9]*) ;;\n        -[PUGOF]?*) _cc_probe+=(\"$_cc_a\") ;;\n        -[ABCDEFGHIJKLMNOPQRSTUVWXYZ][ABCDEFGHIJKLMNOPQRSTUVWXYZ0-9]*) ;;\n        *) _cc_probe+=(\"$_cc_a\") ;;\n      esac\n    done\n    if command pgrep ${_cc_probe[@]+\"${_cc_probe[@]}\"} 2>/dev/null | command grep -qx \"${CLAUDE_PID}\"; then\n      printf 'pkill: refusing to run — this pattern matches the Claude CLI process (PID %s). Narrow the pattern, or target your own children with `pkill -P $$ ...`.\\n' \"${CLAUDE_PID}\" >&2\n      return 1\n    fi\n  fi\n  command pkill ${1+\"$@\"}\n}\nexport PATH=<path>\nCLAUDE_CODE_END_<id>\n  \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (+6 −0 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.hooksPath=/dev/null -c core.fsmonitor= config --includes -z --show-scope --list",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+12 −7 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.ignorecase=false rev-parse --is-inside-work-tree --show-cdup --absolute-git-dir",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+84 −80 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.ignorecase=false rev-parse --is-inside-work-tree --show-cdup",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "Command no longer run: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never config user.name",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "Command no longer run: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<repo>/.git/worktrees",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "No longer looks for <repo>/.git/worktrees (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.git log --oneline -1.role",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "`git log --oneline -1` now runs as the build's own doing (was part of the tool call) (linux/amd64)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.git status --short.role",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "`git status --short` now runs as the build's own doing (was part of the tool call) (linux/amd64)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./bin/bash -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh\n      \n      # No user config file to source\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/bash -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh …` (+0 −283 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; do case \"$__cc_lib_rest\" in '\"'\"''\"'\"') break;; esac; __cc_lib_size=${#__cc_lib_rest}; __cc_lib_entry=\"${__cc_lib_rest%%[:;]*}\"; __cc_lib_rest=\"${__cc_lib_rest#\"$__cc_lib_entry\"?}\"; case $((${#__cc_lib_rest} < __cc_lib_size)) in 0*) __cc_lib_drop=1; break;; esac; case \"$__cc_lib_entry\" in /*|'\"'\"'$ORIGIN'\"'\"'|'\"'\"'$ORIGIN/'\"'\"'*|'\"'\"'${ORIGIN}'\"'\"'|'\"'\"'${ORIGIN}/'\"'\"'*) …",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/bash -c { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PA …` (+515 −6 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && \\builtin shopt -u extglob 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && { 'eval' 'case \":${LD_LIBRARY_PATH:-/}:\" in *[:\\;][!/]*) __cc_lib_rest=\"${LD_LIBRARY_PATH}:\"; __cc_lib_kept=; __cc_lib_drop=; while :; …",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/bin/bash -c source <claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh 2>/dev/null || true && …` (+182 −136 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.hooksPath=/dev/null -c core.fsmonitor= config --includes -z --show-scope --list",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+12 −7 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.ignorecase=false rev-parse --is-inside-work-tree --show-cdup --absolute-git-dir",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+84 −80 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.ignorecase=false rev-parse --is-inside-work-tree --show-cdup",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "Command no longer run: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never config user.name",
+          "category": "filesystem",
+          "op": "removed",
+          "title": "Command no longer run: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "2.1.335",
       "previous": "2.1.334",
       "changes": [
@@ -12,7 +194,7 @@
           "op": "changed",
           "title": "Injected context changed (+672 −657 chars)",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "prompt.interactive.context.2.text",
@@ -20,7 +202,7 @@
           "op": "changed",
           "title": "Interactive session's injected context changed (+672 −657 chars)",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "hooks.supported.Interrupt",
@@ -28,7 +210,7 @@
           "op": "added",
           "title": "New hook event: Interrupt",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.options.disableLocalMcpServers",
@@ -36,7 +218,7 @@
           "op": "added",
           "title": "New setting: disableLocalMcpServers",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.idleCompaction.description",
@@ -44,7 +226,7 @@
           "op": "changed",
           "title": "idleCompaction description changed (+194 −113 chars)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_DISABLE_IN_PROCESS_SHELL_READS",
@@ -52,7 +234,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_DISABLE_IN_PROCESS_SHELL_READS",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_EVAL_MOCKED_TOOLS",
@@ -60,7 +242,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_EVAL_MOCKED_TOOLS",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_LAUNCH_FOLDER_PLUGINS_TRUSTED",
@@ -68,7 +250,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_LAUNCH_FOLDER_PLUGINS_TRUSTED",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_REMOTE_TOOLS_MCP_ONLY",
@@ -76,7 +258,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_REMOTE_TOOLS_MCP_ONLY",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.USER_TYPE",
@@ -84,7 +266,7 @@
           "op": "added",
           "title": "New environment variable: USER_TYPE",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_PROJECT_DOC_LOOK_TIMEOUT_MS",
@@ -92,7 +274,7 @@
           "op": "removed",
           "title": "Environment variable no longer read: CLAUDE_CODE_PROJECT_DOC_LOOK_TIMEOUT_MS",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_slow_prompt_hook",
@@ -100,7 +282,7 @@
           "op": "added",
           "title": "New vendor telemetry event: tengu_slow_prompt_hook",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin.phases.startup",
@@ -108,7 +290,7 @@
           "op": "added",
           "title": "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` now also runs at startup (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin.phases.turn",
@@ -116,7 +298,7 @@
           "op": "removed",
           "title": "`git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` no longer runs at turn (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline -n 5",
@@ -124,7 +306,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+10 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c color.status=false --no-optional-locks status --short --ignore-submodules=dirty",
@@ -132,7 +314,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+21 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.paths./etc/claude-desktop",
@@ -140,7 +322,7 @@
           "op": "added",
           "title": "Now looks for /etc/claude-desktop (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline -n 5",
@@ -148,7 +330,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+10 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c color.status=false --no-optional-locks status --short --ignore-submodules=dirty",
@@ -156,7 +338,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+21 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "support.capabilities.global.commits@darwin/arm64.result",
@@ -164,7 +346,7 @@
           "op": "changed",
           "title": "Terma: Global mode: every commit carries its session now passes on darwin/arm64",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "support.capabilities.global.commits@linux/amd64.result",
@@ -172,7 +354,7 @@
           "op": "changed",
           "title": "Terma: Global mode: every commit carries its session now passes on linux/amd64",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "support.capabilities.global.placement@darwin/arm64.result",
@@ -180,7 +362,7 @@
           "op": "changed",
           "title": "Terma: Global mode: every session placed in its project now passes on darwin/arm64",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "support.capabilities.global.placement@linux/amd64.result",
@@ -188,7 +370,7 @@
           "op": "changed",
           "title": "Terma: Global mode: every session placed in its project now passes on linux/amd64",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "support.status",
@@ -196,7 +378,7 @@
           "op": "changed",
           "title": "Terma support: degraded → supported",
           "impact": "notable",
-          "documented": null
+          "documented": false
         }
       ]
     },
@@ -210,7 +392,7 @@
           "op": "changed",
           "title": "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<session>/filechanged-hook-0.sh → <claude-config>/session-env/<uuid>/filechanged-hook-0.sh",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "cli.commands.claude gateway.options.--check",
@@ -218,7 +400,7 @@
           "op": "added",
           "title": "New flag `claude gateway --check`",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "cli.help.gateway --help",
@@ -226,7 +408,7 @@
           "op": "changed",
           "title": "Full help text of `gateway --help` changed (+230 −89 chars)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.env_vars.CLAUDE_AX_SCREEN_READER_FROM_EDITOR",
@@ -234,7 +416,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_AX_SCREEN_READER_FROM_EDITOR",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_AUTO_MODE_CLASSIFIER_TOOL_CALLS",
@@ -242,7 +424,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_AUTO_MODE_CLASSIFIER_TOOL_CALLS",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_DISABLE_REPLAYED_THINKING_PROBE",
@@ -250,7 +432,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_DISABLE_REPLAYED_THINKING_PROBE",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_EMIT_STOP_HOOK_EVENTS",
@@ -258,7 +440,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_EMIT_STOP_HOOK_EVENTS",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_HOST_NARROWS_SERVED_SETTINGS",
@@ -266,7 +448,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_HOST_NARROWS_SERVED_SETTINGS",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_KEEP_LAUNCH_SIGN_IN",
@@ -274,7 +456,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_KEEP_LAUNCH_SIGN_IN",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_PLUGIN_RULES",
@@ -282,7 +464,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_PLUGIN_RULES",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_RETRY_WATCHDOG_END_AT_ADMIN_LIMIT",
@@ -290,7 +472,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_RETRY_WATCHDOG_END_AT_ADMIN_LIMIT",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.GIT_CEILING_DIRECTORIES",
@@ -298,7 +480,7 @@
           "op": "added",
           "title": "New environment variable: GIT_CEILING_DIRECTORIES",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.GIT_DIR",
@@ -306,7 +488,7 @@
           "op": "added",
           "title": "New environment variable: GIT_DIR",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.GIT_DISCOVERY_ACROSS_FILESYSTEM",
@@ -314,7 +496,7 @@
           "op": "added",
           "title": "New environment variable: GIT_DISCOVERY_ACROSS_FILESYSTEM",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_CCR_WORKER_SOCKET",
@@ -322,7 +504,7 @@
           "op": "removed",
           "title": "Environment variable no longer read: CLAUDE_CODE_CCR_WORKER_SOCKET",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec./bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh\n      \n      # No user config file to source\n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n\n      \n\n      \n      cat >> \"$SNAPSHOT_FILE\" << 'CLAUDE_CODE_END_<id>'\n# Check for rg availability\nif ! 'hash' rg 2>/dev/null && ! 'typeset' -f rg >/dev/null 2>&1; then\n  function rg {\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=rg <install>/claude ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <install>/claude ${1+\"$@\"}\n  else\n    (exec -a rg <install>/claude ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n  else\n    (exec -a rg <home>/.local/bin/claude ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command rg ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command rg ${1+\"$@\"}; fi; fi\n}\nfi\n# Shadow find/grep with embedded bfs/ugrep\nunalias find 2>/dev/null || true\nunalias grep 2>/dev/null || true\nfunction find {\n  if [[ -x <install>/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*|-exec|-execdir|-ok|-okdir|-delete|-rm|-fprint|-fprint0|-fprintf|-fls|-print0) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; esac; done\n    _cc_word=\n    case \"${1--print}\" in -[a-z][a-z]*|'('|'!') _cc_here=1 ;; esac\n    if [[ -z $_cc_named ]]; then\n      if [[ -e <home>/Library/Containers ]]; then _cc_tell=1; set -- -exclude '(' -type d -name Containers -iname Containers -samefile <home>/Library/Containers ')' ${1+\"$@\"}; fi\n      if [[ -e '<home>/Library/Group Containers' ]]; then _cc_tell=1; set -- -exclude '(' -type d -name 'Group Containers' -iname 'Group Containers' -samefile '<home>/Library/Group Containers' ')' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'find: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*|-exec|-execdir|-ok|-okdir|-delete|-rm|-fprint|-fprint0|-fprintf|-fls|-print0) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; esac; done\n    _cc_word=\n    case \"${1--print}\" in -[a-z][a-z]*|'('|'!') _cc_here=1 ;; esac\n    if [[ -z $_cc_named ]]; then\n      if [[ -e <home>/Library/Containers ]]; then _cc_tell=1; set -- -exclude '(' -type d -name Containers -iname Containers -samefile <home>/Library/Containers ')' ${1+\"$@\"}; fi\n      if [[ -e '<home>/Library/Group Containers' ]]; then _cc_tell=1; set -- -exclude '(' -type d -name 'Group Containers' -iname 'Group Containers' -samefile '<home>/Library/Group Containers' ')' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'find: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command find ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command find ${1+\"$@\"}; fi; fi\n}\nfunction grep {\n  local _cc_a\n  for _cc_a in ${1+\"$@\"}; do\n    case \"$_cc_a\" in -*-filter*|-*-pager*|-*-view*|-*-format-open*|-*-config*|---*|-@*|-*-save-config*|-[Zz]*|-[!-]*[Zz]*|--null|--null-data) if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command grep ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command grep ${1+\"$@\"}; fi; return ;; esac\n  done\n  if [[ -x <install>/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; -[rR]*|-[!-]*[rR]*|--recursive|--dereference-recursive) _cc_tell=1 ;; -*) ;; *) _cc_bare=x${_cc_bare:+x} ;; esac; done\n    _cc_word=\n    if [[ -n $_cc_root && ( -n $_cc_here || -z $_cc_bare ) ]]; then _cc_named=1; fi\n    if [[ $_cc_bare == x ]]; then _cc_here=1; fi\n    if [[ -z $_cc_named ]]; then\n      if [[ . -ef <home>/Library ]]; then set -- --exclude-dir=/Containers '--exclude-dir=/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <home> ]]; then set -- --exclude-dir=/Library/Containers '--exclude-dir=/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox> ]]; then set -- --exclude-dir=/home/Library/Containers '--exclude-dir=/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox>/.. ]]; then set -- --exclude-dir=/<n>/home/Library/Containers '--exclude-dir=/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp> ]]; then set -- --exclude-dir=/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/.. ]]; then set -- --exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/../.. ]]; then set -- --exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var/folders ]]; then set -- --exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var ]]; then set -- --exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_root || . -ef / ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'grep: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; exec -a ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; -[rR]*|-[!-]*[rR]*|--recursive|--dereference-recursive) _cc_tell=1 ;; -*) ;; *) _cc_bare=x${_cc_bare:+x} ;; esac; done\n    _cc_word=\n    if [[ -n $_cc_root && ( -n $_cc_here || -z $_cc_bare ) ]]; then _cc_named=1; fi\n    if [[ $_cc_bare == x ]]; then _cc_here=1; fi\n    if [[ -z $_cc_named ]]; then\n      if [[ . -ef <home>/Library ]]; then set -- --exclude-dir=/Containers '--exclude-dir=/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <home> ]]; then set -- --exclude-dir=/Library/Containers '--exclude-dir=/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox> ]]; then set -- --exclude-dir=/home/Library/Containers '--exclude-dir=/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox>/.. ]]; then set -- --exclude-dir=/<n>/home/Library/Containers '--exclude-dir=/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp> ]]; then set -- --exclude-dir=/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/.. ]]; then set -- --exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/../.. ]]; then set -- --exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var/folders ]]; then set -- --exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var ]]; then set -- --exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_root || . -ef / ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'grep: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; exec -a ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command grep ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command grep ${1+\"$@\"}; fi; fi\n}\n# Shadow pkill to refuse patterns matching the CLI process\nunalias pkill 2>/dev/null || true\nfunction pkill {\n  if [ -n \"${CLAUDE_PID:-}\" ] && [ -r \"/proc/${CLAUDE_PID}/comm\" ]; then\n    local _cc_skip=\"\" _cc_a\n    local -a _cc_probe=()\n    for _cc_a in ${1+\"$@\"}; do\n      if [ -n \"$_cc_skip\" ]; then _cc_skip=\"\"; continue; fi\n      case \"$_cc_a\" in\n        --signal) _cc_skip=1 ;;\n        --signal=*|-e|--echo) ;;\n        -[0-9]*) ;;\n        -[PUGOF]?*) _cc_probe+=(\"$_cc_a\") ;;\n        -[ABCDEFGHIJKLMNOPQRSTUVWXYZ][ABCDEFGHIJKLMNOPQRSTUVWXYZ0-9]*) ;;\n        *) _cc_probe+=(\"$_cc_a\") ;;\n      esac\n    done\n    if command pgrep ${_cc_probe[@]+\"${_cc_probe[@]}\"} 2>/dev/null | command grep -qx \"${CLAUDE_PID}\"; then\n      printf 'pkill: refusing to run — this pattern matches the Claude CLI process (PID %s). Narrow the pattern, or target your own children with `pkill -P $$ ...`.\\n' \"${CLAUDE_PID}\" >&2\n      return 1\n    fi\n  fi\n  command pkill ${1+\"$@\"}\n}\nexport PATH=<path>\nCLAUDE_CODE_END_<id>\n  \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ",
@@ -330,7 +512,7 @@
           "op": "changed",
           "title": "Command changed: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (+41 −37 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec./bin/ps -o lstart= -p <n>",
@@ -338,7 +520,7 @@
           "op": "added",
           "title": "New command at startup: `/bin/ps -o lstart= -p <n>` (darwin/arm64)",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.ps -o lstart= -p <n>",
@@ -346,7 +528,7 @@
           "op": "removed",
           "title": "Command no longer run: `ps -o lstart= -p <n>` (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         }
       ]
     },
@@ -360,7 +542,7 @@
           "op": "changed",
           "title": "Bash tool description changed (+295 −0 chars)",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "hooks.events.FileChanged.env_paths.CLAUDE_ENV_FILE",
@@ -368,7 +550,7 @@
           "op": "changed",
           "title": "FileChanged hook environment variable CLAUDE_ENV_FILE: <claude-config>/session-env/<uuid>/filechanged-hook-0.sh → <claude-config>/session-env/<session>/filechanged-hook-0.sh",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "cli.commands.claude doctor.description",
@@ -376,7 +558,7 @@
           "op": "changed",
           "title": "Description of `claude doctor` changed",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "cli.help.--help",
@@ -384,7 +566,7 @@
           "op": "changed",
           "title": "Full help text of `--help` changed (+47 −157 chars)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "cli.help.doctor --help",
@@ -392,7 +574,7 @@
           "op": "changed",
           "title": "Full help text of `doctor --help` changed (+41 −111 chars)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.autoMode",
@@ -400,7 +582,7 @@
           "op": "removed",
           "title": "Setting no longer read: autoMode",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.axScreenReader",
@@ -408,7 +590,7 @@
           "op": "removed",
           "title": "Setting no longer read: axScreenReader",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.defaultView",
@@ -416,7 +598,7 @@
           "op": "removed",
           "title": "Setting no longer read: defaultView",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.disableDeepLinkRegistration",
@@ -424,7 +606,7 @@
           "op": "removed",
           "title": "Setting no longer read: disableDeepLinkRegistration",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.fileSuggestion.type.enum.command",
@@ -432,7 +614,7 @@
           "op": "added",
           "title": "Setting fileSuggestion.type gained value command",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.options.precomputeArmTokens.description",
@@ -440,7 +622,7 @@
           "op": "changed",
           "title": "precomputeArmTokens description changed (+114 −0 chars)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.options.skipAutoPermissionPrompt",
@@ -448,7 +630,7 @@
           "op": "removed",
           "title": "Setting no longer read: skipAutoPermissionPrompt",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.statusLine.type.enum.command",
@@ -456,7 +638,7 @@
           "op": "added",
           "title": "Setting statusLine.type gained value command",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.options.subagentStatusLine.type.enum.command",
@@ -464,7 +646,7 @@
           "op": "added",
           "title": "Setting subagentStatusLine.type gained value command",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.options.useAutoModeDuringPlan",
@@ -472,7 +654,7 @@
           "op": "removed",
           "title": "Setting no longer read: useAutoModeDuringPlan",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.voiceEnabled",
@@ -480,7 +662,7 @@
           "op": "removed",
           "title": "Setting no longer read: voiceEnabled",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars",
@@ -488,7 +670,7 @@
           "op": "changed",
           "title": "Environment variables: +19 −14",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec./bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh\n      \n      # No user config file to source\n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n      # which can cause unexpected behavior when functions use commands that conflict with aliases\n      echo \"# Unset all aliases to avoid conflicts with functions\" >> \"$SNAPSHOT_FILE\"\n      echo \"unalias -a 2>/dev/null || true\" >> \"$SNAPSHOT_FILE\"\n\n      \n\n      \n      cat >> \"$SNAPSHOT_FILE\" << 'CLAUDE_CODE_END_<id>'\n# Check for rg availability\nif ! hash rg 2>/dev/null && ! typeset -f rg >/dev/null 2>&1; then\n  function rg {\n  if [[ -x <install>/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=rg <install>/claude ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <install>/claude ${1+\"$@\"}\n  else\n    (exec -a rg <install>/claude ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=rg <home>/.local/bin/claude ${1+\"$@\"}\n  else\n    (exec -a rg <home>/.local/bin/claude ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command rg ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command rg ${1+\"$@\"}; fi; fi\n}\nfi\n# Shadow find/grep with embedded bfs/ugrep\nunalias find 2>/dev/null || true\nunalias grep 2>/dev/null || true\nfunction find {\n  if [[ -x <install>/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*|-exec|-execdir|-ok|-okdir|-delete|-rm|-fprint|-fprint0|-fprintf|-fls|-print0) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; esac; done\n    _cc_word=\n    case \"${1--print}\" in -[a-z][a-z]*|'('|'!') _cc_here=1 ;; esac\n    if [[ -z $_cc_named ]]; then\n      if [[ -e <home>/Library/Containers ]]; then _cc_tell=1; set -- -exclude '(' -type d -name Containers -iname Containers -samefile <home>/Library/Containers ')' ${1+\"$@\"}; fi\n      if [[ -e '<home>/Library/Group Containers' ]]; then _cc_tell=1; set -- -exclude '(' -type d -name 'Group Containers' -iname 'Group Containers' -samefile '<home>/Library/Group Containers' ')' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'find: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <install>/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*|-exec|-execdir|-ok|-okdir|-delete|-rm|-fprint|-fprint0|-fprintf|-fls|-print0) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; esac; done\n    _cc_word=\n    case \"${1--print}\" in -[a-z][a-z]*|'('|'!') _cc_here=1 ;; esac\n    if [[ -z $_cc_named ]]; then\n      if [[ -e <home>/Library/Containers ]]; then _cc_tell=1; set -- -exclude '(' -type d -name Containers -iname Containers -samefile <home>/Library/Containers ')' ${1+\"$@\"}; fi\n      if [[ -e '<home>/Library/Group Containers' ]]; then _cc_tell=1; set -- -exclude '(' -type d -name 'Group Containers' -iname 'Group Containers' -samefile '<home>/Library/Group Containers' ')' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'find: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"}\n  else\n    (exec -a bfs <home>/.local/bin/claude -S dfs -regextype findutils-default ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command find ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command find ${1+\"$@\"}; fi; fi\n}\nfunction grep {\n  local _cc_a\n  for _cc_a in ${1+\"$@\"}; do\n    case \"$_cc_a\" in -*-filter*|-*-pager*|-*-view*|-*-format-open*|-*-config*|---*|-@*|-*-save-config*|-[Zz]*|-[!-]*[Zz]*|--null|--null-data) if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command grep ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command grep ${1+\"$@\"}; fi; return ;; esac\n  done\n  if [[ -x <install>/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; -[rR]*|-[!-]*[rR]*|--recursive|--dereference-recursive) _cc_tell=1 ;; -*) ;; *) _cc_bare=x${_cc_bare:+x} ;; esac; done\n    _cc_word=\n    if [[ -n $_cc_root && ( -n $_cc_here || -z $_cc_bare ) ]]; then _cc_named=1; fi\n    if [[ $_cc_bare == x ]]; then _cc_here=1; fi\n    if [[ -z $_cc_named ]]; then\n      if [[ . -ef <home>/Library ]]; then set -- --exclude-dir=/Containers '--exclude-dir=/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <home> ]]; then set -- --exclude-dir=/Library/Containers '--exclude-dir=/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox> ]]; then set -- --exclude-dir=/home/Library/Containers '--exclude-dir=/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox>/.. ]]; then set -- --exclude-dir=/<n>/home/Library/Containers '--exclude-dir=/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp> ]]; then set -- --exclude-dir=/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/.. ]]; then set -- --exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/../.. ]]; then set -- --exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var/folders ]]; then set -- --exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var ]]; then set -- --exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_root || . -ef / ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'grep: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; exec -a ugrep <install>/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  elif [[ -x <home>/.local/bin/claude ]]; then\n    local _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    \\builtin unset _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare || return 2\n    local +i _cc_word _cc_named _cc_tell _cc_root _cc_here _cc_bare\n    _cc_named= _cc_tell= _cc_root= _cc_here= _cc_bare=\n    for _cc_word in ${1+\"$@\"}; do case \"$_cc_word\" in *Containers*|*containers*) _cc_named=1 ;; <home>/Library|<home>/Library/|<home>|<home>/|<sandbox>|<sandbox>/|<sandbox>/..|<sandbox>/../|<tmp>|<tmp>/|<tmp>/..|<tmp>/../|<tmp>/../..|<tmp>/../../|/private/var/folders|/private/var/folders/|/private/var|/private/var/|/private|/private/|/) _cc_root=1 ;; .|./) _cc_here=1 ;; -[rR]*|-[!-]*[rR]*|--recursive|--dereference-recursive) _cc_tell=1 ;; -*) ;; *) _cc_bare=x${_cc_bare:+x} ;; esac; done\n    _cc_word=\n    if [[ -n $_cc_root && ( -n $_cc_here || -z $_cc_bare ) ]]; then _cc_named=1; fi\n    if [[ $_cc_bare == x ]]; then _cc_here=1; fi\n    if [[ -z $_cc_named ]]; then\n      if [[ . -ef <home>/Library ]]; then set -- --exclude-dir=/Containers '--exclude-dir=/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <home> ]]; then set -- --exclude-dir=/Library/Containers '--exclude-dir=/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox> ]]; then set -- --exclude-dir=/home/Library/Containers '--exclude-dir=/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <sandbox>/.. ]]; then set -- --exclude-dir=/<n>/home/Library/Containers '--exclude-dir=/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp> ]]; then set -- --exclude-dir=/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/.. ]]; then set -- --exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef <tmp>/../.. ]]; then set -- --exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var/folders ]]; then set -- --exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private/var ]]; then set -- --exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Containers '--exclude-dir=/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/<id>.1.<n>/<n>/home/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ . -ef /private ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_root || . -ef / ]]; then set -- --exclude-dir=<home>/Library/Containers '--exclude-dir=<home>/Library/Group Containers' ${1+\"$@\"}; fi\n      if [[ -n $_cc_tell && ( -n $_cc_root || ( -n $_cc_here && ( . -ef <home>/Library || . -ef <home> || . -ef <sandbox> || . -ef <sandbox>/.. || . -ef <tmp> || . -ef <tmp>/.. || . -ef <tmp>/../.. || . -ef /private/var/folders || . -ef /private/var || . -ef /private || . -ef / ) ) ) ]]; then _cc_word=$(printf '%s\\n' 'grep: skips ~/Library/Containers and ~/Library/Group Containers (data from other apps). To search one, give its path.' >&2) || true; fi\n    fi\n  if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then\n    ( if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" )\n  elif [[ \"$OSTYPE\" == \"msys\" ]] || [[ \"$OSTYPE\" == \"cygwin\" ]] || [[ \"$OSTYPE\" == \"win32\" ]]; then\n    ARGV0=ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"}\n  else\n    (if local +r -x BUN_ENABLE_CRASH_REPORTING 2>/dev/null; then BUN_ENABLE_CRASH_REPORTING=0; fi; exec -a ugrep <home>/.local/bin/claude -G --ignore-files --hidden -I --encoding=UTF-8 --exclude-dir=.git --exclude-dir=.svn --exclude-dir=.hg --exclude-dir=.bzr --exclude-dir=.jj --exclude-dir=.sl ${1+\"$@\"})\n  fi\n  else if [[ -n ${ZSH_VERSION:-} || -n ${ZSH_EVAL_CONTEXT:-} ]]; then ( command grep ${1+\"$@\"} || \\builtin return \"$(( $? > 127 ? 2 : $? ))\" ); else command grep ${1+\"$@\"}; fi; fi\n}\n# Shadow pkill to refuse patterns matching the CLI process\nunalias pkill 2>/dev/null || true\nfunction pkill {\n  if [ -n \"${CLAUDE_PID:-}\" ] && [ -r \"/proc/${CLAUDE_PID}/comm\" ]; then\n    local _cc_skip=\"\" _cc_a\n    local -a _cc_probe=()\n    for _cc_a in ${1+\"$@\"}; do\n      if [ -n \"$_cc_skip\" ]; then _cc_skip=\"\"; continue; fi\n      case \"$_cc_a\" in\n        --signal) _cc_skip=1 ;;\n        --signal=*|-e|--echo) ;;\n        -[0-9]*) ;;\n        -[PUGOF]?*) _cc_probe+=(\"$_cc_a\") ;;\n        -[ABCDEFGHIJKLMNOPQRSTUVWXYZ][ABCDEFGHIJKLMNOPQRSTUVWXYZ0-9]*) ;;\n        *) _cc_probe+=(\"$_cc_a\") ;;\n      esac\n    done\n    if command pgrep ${_cc_probe[@]+\"${_cc_probe[@]}\"} 2>/dev/null | command grep -qx \"${CLAUDE_PID}\"; then\n      printf 'pkill: refusing to run — this pattern matches the Claude CLI process (PID %s). Narrow the pattern, or target your own children with `pkill -P $$ ...`.\\n' \"${CLAUDE_PID}\" >&2\n      return 1\n    fi\n  fi\n  command pkill ${1+\"$@\"}\n}\nexport PATH=<path>\nCLAUDE_CODE_END_<id>\n  \n\n      # Exit silently on success, only report errors\n      if [ ! -f \"$SNAPSHOT_FILE\" ]; then\n        echo \"Error: Snapshot file was not created at $SNAPSHOT_FILE\" >&2\n        exit 1\n      fi\n    ",
@@ -496,7 +678,7 @@
           "op": "changed",
           "title": "Command changed: `/bin/zsh -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh …` (+12172 −798 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --oneline -n 5",
@@ -504,7 +686,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+20 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks status --short --ignore-submodules=dirty",
@@ -512,7 +694,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+20 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.hooksPath=/dev/null -c core.fsmonitor= config --local --includes -z --list",
@@ -520,7 +702,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+20 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.hooksPath=/dev/null -c core.fsmonitor= config --worktree --includes -z --list",
@@ -528,7 +710,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+20 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.ignorecase=false rev-parse --is-inside-work-tree --show-cdup",
@@ -536,7 +718,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+20 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never config user.name",
@@ -544,7 +726,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+20 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin",
@@ -552,7 +734,7 @@
           "op": "changed",
           "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+20 −0 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.lookups.bash",
@@ -560,7 +742,7 @@
           "op": "removed",
           "title": "No longer looks for the program bash on the PATH (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "filesystem.linux/amd64.paths.<claude-config>/policy-limits.json.stamp.json",
@@ -568,7 +750,7 @@
           "op": "added",
           "title": "Now looks for <claude-config>/policy-limits.json.stamp.json (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.paths.<claude-config>/projects/<repo-slug>.ops.list",
@@ -576,7 +758,7 @@
           "op": "removed",
           "title": "No longer lists <claude-config>/projects/<repo-slug> (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "filesystem.linux/amd64.paths.<repo>/.git.ops.read",
@@ -584,7 +766,7 @@
           "op": "removed",
           "title": "No longer reads <repo>/.git (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "filesystem.linux/amd64.paths.<repo>/.git/index.ops.stat",
@@ -592,7 +774,7 @@
           "op": "added",
           "title": "Now checks <repo>/.git/index (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": true
         },
         {
           "id": "filesystem.linux/amd64.exec./bin/bash -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh\n      \n      # No user config file to source\n      \n      \n      \n\n      # First, create/clear the snapshot file\n      echo \"# Snapshot file\" >| \"$SNAPSHOT_FILE\"\n\n      # When this file is sourced, we first unalias to avoid conflicts\n      # This is necessary because aliases get \"frozen\" inside function definitions at definition time,\n…",
@@ -600,7 +782,7 @@
           "op": "changed",
           "title": "Command changed: `/bin/bash -c -l SNAPSHOT_FILE=<claude-config>/shell-snapshots/snapshot-bash-<n>-<id>.sh …` (+6 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --oneline -n 5",
@@ -608,7 +790,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+20 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks status --short --ignore-submodules=dirty",
@@ -616,7 +798,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+20 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.hooksPath=/dev/null -c core.fsmonitor= config --local --includes -z --list",
@@ -624,7 +806,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+20 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.hooksPath=/dev/null -c core.fsmonitor= config --worktree --includes -z --list",
@@ -632,7 +814,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+20 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.ignorecase=false rev-parse --is-inside-work-tree --show-cdup",
@@ -640,7 +822,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+20 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never config user.name",
@@ -648,7 +830,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+20 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c log.mailmap=false -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin",
@@ -656,7 +838,7 @@
           "op": "changed",
           "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+20 −0 chars) (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.exec.cat",
@@ -664,7 +846,7 @@
           "op": "removed",
           "title": "Command no longer run: `cat` (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.linux/amd64.lookups.zsh",
@@ -672,7 +854,7 @@
           "op": "removed",
           "title": "No longer looks for the program zsh on the PATH (linux/amd64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         }
       ]
     },
@@ -686,7 +868,7 @@
           "op": "removed",
           "title": "ToolSearch tool parameters removed",
           "impact": "notable",
-          "documented": null
+          "documented": false
         },
         {
           "id": "hooks.supported.PreSkillShellCommand",
@@ -694,7 +876,7 @@
           "op": "added",
           "title": "New hook event: PreSkillShellCommand",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.options.desktopMcpServersListScope.description",
@@ -702,7 +884,7 @@
           "op": "changed",
           "title": "desktopMcpServersListScope description changed (+632 −469 chars)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.options.fileSuggestion.type.enum.command",
@@ -710,7 +892,7 @@
           "op": "removed",
           "title": "Setting fileSuggestion.type lost value command",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.options.statusLine.type.enum.command",
@@ -718,7 +900,7 @@
           "op": "removed",
           "title": "Setting statusLine.type lost value command",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.options.subagentStatusLine.type.enum.command",
@@ -726,7 +908,7 @@
           "op": "removed",
           "title": "Setting subagentStatusLine.type lost value command",
           "impact": "notable",
-          "documented": null
+          "documented": true
         },
         {
           "id": "config.env_vars.AWS_CONFIG_FILE",
@@ -734,7 +916,7 @@
           "op": "added",
           "title": "New environment variable: AWS_CONFIG_FILE",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.AWS_SHARED_CREDENTIALS_FILE",
@@ -742,7 +924,7 @@
           "op": "added",
           "title": "New environment variable: AWS_SHARED_CREDENTIALS_FILE",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_DISABLE_POWERSHELL_LIBRARY_LOAD_GUARD",
@@ -750,7 +932,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_DISABLE_POWERSHELL_LIBRARY_LOAD_GUARD",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_HOST_SHORT_SCRATCHPAD",
@@ -758,7 +940,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_HOST_SHORT_SCRATCHPAD",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_INDEXED_SALAMANDER",
@@ -766,7 +948,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_INDEXED_SALAMANDER",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_RELAUNCH_SEAT_LAUNCH",
@@ -774,7 +956,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_RELAUNCH_SEAT_LAUNCH",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_SPEND_PROJECT",
@@ -782,7 +964,7 @@
           "op": "added",
           "title": "New environment variable: CLAUDE_CODE_SPEND_PROJECT",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.NODE_ENVdefaultdevelopmentnode",
@@ -790,7 +972,7 @@
           "op": "added",
           "title": "New environment variable: NODE_ENVdefaultdevelopmentnode",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.NODE_ENVexecutablePathexecutablePath",
@@ -798,7 +980,7 @@
           "op": "added",
           "title": "New environment variable: NODE_ENVexecutablePathexecutablePath",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.UnsupportedTarget",
@@ -806,7 +988,7 @@
           "op": "added",
           "title": "New environment variable: UnsupportedTarget",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.AllocUnsupportedTargetBufferTooSmallSysLexerMissingResolveDirInvalidResolveDirParseErrorAlreadyLoggedSecurityScannerConfiguredThrown",
@@ -814,7 +996,7 @@
           "op": "removed",
           "title": "Environment variable no longer read: AllocUnsupportedTargetBufferTooSmallSysLexerMissingResolveDirInvalidResolveDirParseErrorAlreadyLoggedSecurityScannerConfiguredThrown",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_CODE_MCP_SERVE_MEMORY_WALKS_DEADLINE_MS",
@@ -822,7 +1004,7 @@
           "op": "removed",
           "title": "Environment variable no longer read: CLAUDE_CODE_MCP_SERVE_MEMORY_WALKS_DEADLINE_MS",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_LOCAL_OAUTH_APPS_BASE",
@@ -830,7 +1012,7 @@
           "op": "removed",
           "title": "Environment variable no longer read: CLAUDE_LOCAL_OAUTH_APPS_BASE",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.CLAUDE_LOCAL_OAUTH_CONSOLE_BASE",
@@ -838,7 +1020,7 @@
           "op": "removed",
           "title": "Environment variable no longer read: CLAUDE_LOCAL_OAUTH_CONSOLE_BASE",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "config.env_vars.NODE_ENVexecutablePath",
@@ -846,7 +1028,7 @@
           "op": "removed",
           "title": "Environment variable no longer read: NODE_ENVexecutablePath",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "filesystem.darwin/arm64.exec./bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh 2>/dev/null || true && \\builtin setopt NO_EXTENDED_GLOB NO_BARE_GLOB_QUAL NO_BRACE_CCL NO_MAGIC_EQUAL_SUBST NO_RC_QUOTES NO_EQUALS 2>/dev/null || true && { \\builtin unalias -- 'which'; \\builtin unset -f -- 'which'; } >/dev/null 2>&1 || true && { \\builtin unalias -- 'unsetenv'; \\builtin unset -f -- 'unsetenv'; } >/dev/null 2>&1 || true && eval 'git status --short && git log --oneline -1' < /dev/null && pwd -P >| <tmp>/claude-<id>-cwd",
@@ -854,7 +1036,7 @@
           "op": "changed",
           "title": "Command changed: `/bin/zsh -c source <claude-config>/shell-snapshots/snapshot-zsh-<n>-<id>.sh 2>/dev/null || true && \\ …` (+239 −226 chars) (darwin/arm64)",
           "impact": "informational",
-          "documented": null
+          "documented": false
         },
         {
           "id": "support.capabilities.global.commits@darwin/arm64.result",
@@ -862,7 +1044,7 @@
           "op": "changed",
           "title": "Terma: Global mode: every commit carries its session now fails on darwin/arm64",
           "impact": "breaking",
-          "documented": null
+          "documented": true
         },
         {
           "id": "support.capabilities.global.commits@linux/amd64.result",
@@ -870,7 +1052,7 @@
           "op": "changed",
           "title": "Terma: Global mode: every commit carries its session now fails on linux/amd64",
           "impact": "breaking",
-          "documented": null
+          "documented": true
         },
         {
           "id": "support.capabilities.global.placement@darwin/arm64.result",
@@ -878,7 +1060,7 @@
           "op": "changed",
           "title": "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
           "impact": "breaking",
-          "documented": null
+          "documented": true
         },
         {
           "id": "support.capabilities.global.placement@linux/amd64.result",
@@ -886,7 +1068,7 @@
           "op": "changed",
           "title": "Terma: Global mode: every session placed in its project now fails on linux/amd64",
           "impact": "breaking",
-          "documented": null
+          "documented": true
         },
         {
           "id": "support.status",
@@ -894,7 +1076,7 @@
           "op": "changed",
           "title": "Terma support: supported → degraded",
           "impact": "breaking",
-          "documented": null
+          "documented": true
         }
       ]
     },
@@ -21623,14 +21805,6 @@
           "title": "No longer looks for <repo>/.claude/routines (linux/amd64)",
           "impact": "informational",
           "documented": false
-        },
-        {
-          "id": "filesystem.linux/amd64.paths.<repo>/.git/config.worktree",
-          "category": "filesystem",
-          "op": "removed",
-          "title": "No longer looks for <repo>/.git/config.worktree (linux/amd64)",
-          "impact": "informational",
-          "documented": true
         },
         {
           "id": "filesystem.linux/amd64.paths.<repo>/HEAD",

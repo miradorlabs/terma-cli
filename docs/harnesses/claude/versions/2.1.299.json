@@ -16367,6 +16367,7 @@
           "<claude-config>/daemon",
           "<claude-config>/daemon.json",
           "<claude-config>/jobs",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }
@@ -20000,6 +20001,7 @@
           "<claude-config>/daemon.json",
           "<claude-config>/jobs",
           "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }

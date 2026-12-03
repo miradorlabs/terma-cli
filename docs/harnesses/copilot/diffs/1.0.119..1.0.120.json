@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "harness": "copilot",
+  "from": "1.0.119",
+  "to": "1.0.120",
+  "generated_at": "2026-12-03T18:35:28.925556211Z",
+  "source": null,
+  "changelog": {
+    "url": "https://github.com/github/copilot-cli/blob/main/changelog.md",
+    "text": "- Add the repeatable `--extension-preload` flag to load trusted Node.js modules before extensions start in local CLI sessions.\n- Use `--blind` with `--model` to hide the selected model in the terminal during blind evaluations.\n- Approve a user-installed extension once for all repositories and folders, or only for folders under the current location's parent.\n- Prevent duplicate MCP policy warnings when a plugin reload overlaps a directory change with `/cd`.\n- Non-interactive runs with --remote now warn on stderr that remote control requires an interactive session, without changing stdout.\n- `copilot sessions import` and `copilot memories import` accept JSONL files with version 1 written as `1.0` or `1e0`.\n- After you stop Autopilot, your next message includes the exit status of background commands that finish afterward, even if they produce no output.\n- Keep messages in order when you send a follow-up before the first prompt starts. Enter steers the first prompt's turn, and Ctrl+Q queues the follow-up behind it.\n- Keep the current /search match selected and update its position in the results when rows above it expand or collapse.\n- `copilot instruction list` now shows external instruction files that sessions load even when their `excludeAgent` string contains commas or surrounding whitespace.\n- Copilot CLI automatically recovers from authorization errors caused by a plan change, so you can keep sending prompts and using /model without signing in again.\n- On Windows, stopping a Codespaces tunnel no longer opens a console window when Copilot CLI is running without a console.\n- MCP servers allowed by a recent registry policy stay available when GitHub API rate limits prevent the CLI from refreshing that policy.\n- Up and Down keep navigating shell command history after you move the cursor with Home, End, or Ctrl+A without editing the recalled command.\n- copilot -p --silent prints only the agent's response, no longer a sub-agent's reply ahead of it\n- Pressing Ctrl+C or sending SIGTERM while Copilot CLI creates its session, finds the last session for `--continue`, or resumes a session no longer reports a launch error with exit status 1.\n- Editing entries in /settings preserves other entries saved after the editor opened, such as plugins enabled in another session.\n- Prevent `copilot -p` from exiting before it delivers the final reply when a background agent finishes and the main agent resumes work.\n- On Windows, sandboxed pip commands can use package indexes configured in the machine-wide pip.ini when sandbox.allowDevToolAccess is enabled.\n- Down can return to your unsent draft after you recall a prompt and move the cursor without editing it.\n- When continuing a session in prompt mode, an unavailable organization-managed Auto tier is reported directly instead of suggesting you sign in again.\n- Restore the --remote, --no-remote, --remote-export, and --no-remote-export CLI launch flags.\n- /settings shows why repository or local settings could not be read when viewing a setting or saving a hook, without exposing internal request details.\n- Preserve pasted text in drafts refined with /refine, even if you send another prompt while refinement is running.\n- MCP commands show why a configuration file is unreadable or invalid without wrapping the error in internal SDK details.\n- Running `copilot -p` now honors MCP sampling approvals saved for the current repository or directory.\n- Identify the selected session in screen reader mode in the Sessions tab, `/session`, `/resume`, and the `copilot --resume` picker.\n- Preserve empty environment variable values and empty list items when you confirm them in /config or /settings.\n- Edits in /statusline and /settings preserve other settings when settings.json contains alternate spellings of the same key. Ignored spellings no longer block saves.\n- Updating a plugin installed directly from a directory, repository, or URL keeps it disabled if you disabled it and reports it as up to date if nothing changed.\n- Prompts blocked by a hook stay visible with their warning, even if you send another prompt while the hook is running.\n- `/move` no longer makes private files and directories readable by other local users when the move fails partway through.\n- `/env` correctly reports that no custom instructions are loaded when you start Copilot CLI with `--no-custom-instructions`.\n- Plugin and MCP commands now identify which repository settings files could not be loaded and explain why.\n- `/limits predict` suggests a session AI-credit limit after Copilot Fusion High selects a model and replies, without needing to resume the session.\n- Quitting while a resumed session's first prompt waits for extensions to start no longer records the prompt as a failed execution\n- `copilot lsp list` reports the JSON syntax error and its line and column when your LSP configuration file cannot be parsed.\n- In non-interactive mode, ask the model once for a summary if it completes tool work but returns an empty final answer.\n- Prevent failed workspace MCP servers from being launched twice after you choose Yes at the folder trust prompt, so your first request no longer waits for a second attempt.\n- Expanded shell output in the concise transcript shows only the final progress update and keeps surrounding output visible.\n- Use Ctrl+X then M to switch models when the Discover shortcut is visible beside Jump to latest.\n- Saved copilot -p sessions record the device-managed context tier when the session starts on the managed model.\n- Autopilot with Assisted Permissions continues to review unrelated tool calls after automatically denying a call before it starts.\n- Switching between sessions no longer keeps old transcript copies in memory, which ran long-lived processes out of JavaScript heap.\n- Pressing Esc in /settings waits for pending edits to finish before closing the dialog.\n- Remove the option to switch back to the classic interactive transcript. The CLI now always uses the concise transcript, even if CONCISE_TRANSCRIPT is set to false."
+  },
+  "summary": {
+    "changes": 8,
+    "categories": {
+      "cli": 3,
+      "config": 2,
+      "storage": 1,
+      "tools": 2
+    },
+    "impact": {
+      "breaking": 0,
+      "degrading": 0,
+      "informational": 6,
+      "notable": 2
+    },
+    "undocumented": 6
+  },
+  "changes": [
+    {
+      "id": "tools.task.description",
+      "category": "tools",
+      "op": "changed",
+      "path": [
+        "tools",
+        "task",
+        "description"
+      ],
+      "title": "task tool description changed (+0 −166 chars)",
+      "impact": "notable",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -3,8 +3,6 @@\n Available agent types:\n - **explore**: Read-only exploration for multiple independent research threads needing separate context. For autonomous routing, never use it for a single continuous trace; use direct search/view. (Read-only tools, fast, lightweight model)\n \n-- **task**: Runs verbose commands such as tests, builds, lints, and installs; returns concise success or full failure output. (All CLI tools, fast, lightweight model)\n-\n - **general-purpose**: Full-capability agent for self-contained implementation/debugging needing broad tools/reasoning. (All CLI tools, high-capability model)\n \n - **code-review**: Read-only review of staged/unstaged changes and branch diffs for high-confidence bugs and logic errors.\n",
+      "stats": {
+        "added_chars": 0,
+        "removed_chars": 166
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "tools.task.input_schema.properties.agent_type.enum.task",
+      "category": "tools",
+      "op": "removed",
+      "path": [
+        "tools",
+        "task",
+        "input_schema",
+        "properties",
+        "agent_type",
+        "enum",
+        "task"
+      ],
+      "title": "task tool parameter agent_type: enum.task removed",
+      "impact": "notable",
+      "before": "task",
+      "after": null,
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "cli.commands.copilot.options.--blind",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--blind"
+      ],
+      "title": "New flag `copilot --blind`",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Blind model evaluation: hide model identity and usage details for this launch (requires --model). Disables the Sessions sidebar.",
+        "names": [
+          "--blind"
+        ]
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.commands.copilot.options.--extension-preload",
+      "category": "cli",
+      "op": "added",
+      "path": [
+        "cli",
+        "commands",
+        "copilot",
+        "options",
+        "--extension-preload"
+      ],
+      "title": "New flag `copilot --extension-preload`",
+      "impact": "informational",
+      "before": null,
+      "after": {
+        "description": "Load a trusted Node.js module into every extension process before the extension. Use an absolute .cjs or .mjs file path. Repeatable in load order. Granted read-only sandbox access.",
+        "names": [
+          "--extension-preload"
+        ],
+        "value": "<file>"
+      },
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": true
+    },
+    {
+      "id": "cli.help.--help",
+      "category": "cli",
+      "op": "changed",
+      "path": [
+        "cli",
+        "help",
+        "--help"
+      ],
+      "title": "Full help text of `--help` changed (+432 −0 chars)",
+      "impact": "informational",
+      "before": null,
+      "after": null,
+      "text_diff": "@@ -100,6 +100,9 @@\n           Show the startup banner\n       --bash-env [<value>]\n           Enable BASH_ENV support for bash shells (on|off)\n+      --blind\n+          Blind model evaluation: hide model identity and usage details\n+          for this launch (requires --model). Disables the Sessions sidebar.\n   -C <directory>\n           Change working directory before doing anything else\n       --choice <value>\n@@ -152,6 +155,10 @@\n           These tools will not be available to the model\n       --experimental\n           Enable experimental features\n+      --extension-preload <file>\n+          Load a trusted Node.js module into every extension process\n+          before the extension. Use an absolute .cjs or .mjs file path.\n+          Repeatable in load order. Granted read-only sandbox access.\n       --extension-sdk-path <directory>\n           Override the bundled @microsoft/copilot-sdk injected into\n           extension subprocesses with a local `copilot-sdk/` folder.\n@@ -274,6 +281,7 @@\n \n Help Topics:\n   acp              Agent Client Protocol and foreground activity\n+  agents           Custom agents\n   billing          AI credit usage\n   commands         Interactive Mode Commands\n   config           Configuration Settings\n",
+      "stats": {
+        "added_chars": 432,
+        "removed_chars": 0
+      },
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_EXTENSION_PRELOADS",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_EXTENSION_PRELOADS"
+      ],
+      "title": "New environment variable: COPILOT_EXTENSION_PRELOADS",
+      "impact": "informational",
+      "before": null,
+      "after": "COPILOT_EXTENSION_PRELOADS",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "config.env_vars.COPILOT_TEST_SUBMISSION_ORDERING_CHECK_FILE",
+      "category": "config",
+      "op": "added",
+      "path": [
+        "config",
+        "env_vars",
+        "COPILOT_TEST_SUBMISSION_ORDERING_CHECK_FILE"
+      ],
+      "title": "New environment variable: COPILOT_TEST_SUBMISSION_ORDERING_CHECK_FILE",
+      "impact": "informational",
+      "before": null,
+      "after": "COPILOT_TEST_SUBMISSION_ORDERING_CHECK_FILE",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    },
+    {
+      "id": "storage.logs.path",
+      "category": "storage",
+      "op": "changed",
+      "path": [
+        "storage",
+        "logs",
+        "path"
+      ],
+      "title": "On-disk logs path changed",
+      "impact": "informational",
+      "before": "<home>/.copilot/logs/process-<n>-4800.log",
+      "after": "<home>/.copilot/logs/process-<n>-4405.log",
+      "text_diff": null,
+      "terma": null,
+      "source": null,
+      "documented": false
+    }
+  ]
+}

@@ -18781,7 +18781,12 @@
           }
         }
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "paths": [
+          "<repo>/.git/config.worktree"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {
@@ -22619,7 +22624,8 @@
       "unobserved": {
         "paths": [
           "<claude-config>/.claude.json.tmp.<n>.<n>",
-          "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json"
+          "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json",
+          "<repo>/.git/config.worktree"
         ]
       }
     }

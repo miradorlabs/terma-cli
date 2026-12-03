@@ -14862,6 +14862,7 @@
           "<claude-config>/daemon",
           "<claude-config>/daemon.json",
           "<claude-config>/jobs",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }
@@ -17864,6 +17865,7 @@
           "<claude-config>/daemon",
           "<claude-config>/daemon.json",
           "<claude-config>/jobs",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }

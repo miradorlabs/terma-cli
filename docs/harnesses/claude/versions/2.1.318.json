@@ -18186,6 +18186,7 @@
       "unobserved": {
         "paths": [
           "<claude-config>/.claude.json.tmp.<n>.<n>",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }
@@ -21613,6 +21614,7 @@
         "paths": [
           "<claude-config>/.claude.json.tmp.<n>.<n>",
           "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }

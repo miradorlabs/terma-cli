@@ -18841,7 +18841,8 @@
       "tracer": "eslogger",
       "unobserved": {
         "paths": [
-          "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json"
+          "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json",
+          "<repo>/.git/config.worktree"
         ]
       }
     },
@@ -22717,7 +22718,8 @@
       "tracer": "strace",
       "unobserved": {
         "paths": [
-          "<claude-config>/.claude.json.tmp.<n>.<n>"
+          "<claude-config>/.claude.json.tmp.<n>.<n>",
+          "<repo>/.git/config.worktree"
         ]
       }
     }

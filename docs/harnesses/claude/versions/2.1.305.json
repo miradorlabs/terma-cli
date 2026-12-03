@@ -15767,6 +15767,7 @@
           "/home/claude/.claude/remote/.oauth_token",
           "/home/claude/.claude/remote/.session_ingress_token",
           "<claude-config>/.claude.json.tmp.<n>.<n>",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }
@@ -19163,6 +19164,7 @@
           "/home/claude/.claude/remote/.oauth_token",
           "/home/claude/.claude/remote/.session_ingress_token",
           "<claude-config>/.claude.json.tmp.<n>.<n>",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }

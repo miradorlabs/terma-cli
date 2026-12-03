@@ -17835,7 +17835,12 @@
           }
         }
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "paths": [
+          "<repo>/.git/config.worktree"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {
@@ -21720,7 +21725,12 @@
           }
         }
       },
-      "tracer": "strace"
+      "tracer": "strace",
+      "unobserved": {
+        "paths": [
+          "<repo>/.git/config.worktree"
+        ]
+      }
     }
   },
   "binary": {

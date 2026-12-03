@@ -18860,7 +18860,12 @@
           }
         }
       },
-      "tracer": "eslogger"
+      "tracer": "eslogger",
+      "unobserved": {
+        "paths": [
+          "<repo>/.git/config.worktree"
+        ]
+      }
     },
     "linux/amd64": {
       "decoys": {
@@ -22727,7 +22732,8 @@
       "tracer": "strace",
       "unobserved": {
         "paths": [
-          "<claude-config>/.claude.json.tmp.<n>.<n>"
+          "<claude-config>/.claude.json.tmp.<n>.<n>",
+          "<repo>/.git/config.worktree"
         ]
       }
     }

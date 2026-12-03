@@ -7,24 +7,57 @@
     "homepage": "https://github.com/github/copilot-cli",
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
-    "latest": "1.0.119",
+    "latest": "1.0.120",
     "support": "supported",
-    "versions_tracked": 15,
+    "versions_tracked": 16,
     "first_tracked": "2026-10-28",
     "last_change": {
-      "from": "1.0.118",
-      "to": "1.0.119",
-      "at": "2026-12-03T01:21:02.901080457Z",
-      "released_at": "2026-12-02T12:49:54.867Z",
-      "changes": 5,
+      "from": "1.0.119",
+      "to": "1.0.120",
+      "at": "2026-12-03T18:35:28.925556211Z",
+      "released_at": "2026-12-03T17:57:47.164Z",
+      "changes": 8,
       "categories": {
-        "cli": 1,
-        "config": 3,
-        "storage": 1
+        "cli": 3,
+        "config": 2,
+        "storage": 1,
+        "tools": 2
       }
     }
   },
   "versions": [
+    {
+      "version": "1.0.120",
+      "released_at": "2026-12-03T17:57:47.164Z",
+      "captured_at": "2026-12-03T18:35:28.925556211Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.119",
+      "changes": 8,
+      "categories": {
+        "cli": 3,
+        "config": 2,
+        "storage": 1,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 2
+      },
+      "undocumented": 6,
+      "highlights": [
+        "task tool description changed (+0 −166 chars)",
+        "task tool parameter agent_type: enum.task removed",
+        "New flag `copilot --blind`"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-03T18:35:28.925556211Z",
+      "attempts": 1
+    },
     {
       "version": "1.0.119",
       "released_at": "2026-12-02T12:49:54.867Z",

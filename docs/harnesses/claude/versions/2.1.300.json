@@ -16363,6 +16363,7 @@
         ],
         "paths": [
           "<claude-config>/.claude.json.tmp.<n>.<n>",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }
@@ -20024,6 +20025,7 @@
         ],
         "paths": [
           "<claude-config>/.claude.json.tmp.<n>.<n>",
+          "<repo>/.git/config.worktree",
           "<repo>/.git/worktrees"
         ]
       }
