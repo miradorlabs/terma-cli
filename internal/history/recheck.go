@@ -143,6 +143,9 @@ func recheckRouteTeam(opts Options, enrollmentID string, now time.Time) (routing
 	if opts.ReloadState != nil {
 		fresh, err := opts.ReloadState()
 		if err != nil {
+			if changed, ok := errors.AsType[*AccountChangedError](err); ok {
+				return routing.State{}, routing.Team{}, "", "", false, changed
+			}
 			if fatal := signInGoneError(err); opts.FailOnSignInLost && fatal != nil {
 				return routing.State{}, routing.Team{}, "", "", false, fatal
 			}

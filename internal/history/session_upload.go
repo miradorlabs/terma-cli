@@ -196,6 +196,9 @@ func uploadOneSession(
 			}
 			return stopRouteWithIssue(b, remaining, preStop.skipReason, preStop.reason, BlockPhaseUpload, report, sum), nil
 		}
+		if changed, ok := errors.AsType[*AccountChangedError](streamErr); ok {
+			return true, changed
+		}
 		if retired, ok := errors.AsType[*SignInRetiredError](streamErr); ok {
 			return true, retired
 		}
@@ -370,6 +373,9 @@ func filterHeldCandidates(
 		if errors.Is(err, context.Canceled) {
 			sum.Interrupted = true
 			return nil, 0, HeldSet{}, false, err
+		}
+		if changed, ok := errors.AsType[*AccountChangedError](err); ok {
+			return nil, 0, HeldSet{}, false, changed
 		}
 		apiErr, isAPI := errors.AsType[*api.Error](err)
 		if !opts.ServerKey || !opts.PlanFirst {

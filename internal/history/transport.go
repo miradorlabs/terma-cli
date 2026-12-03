@@ -352,9 +352,14 @@ func (t *Transport) credential(ctx context.Context, req SendRequest) (bearer str
 		return "", false, &TransientError{Err: fmt.Errorf("read sign-in token: %w", err)}
 	}
 	if tok == "" {
-		if req.FailOnSignInLost && req.CheckSignInLost != nil {
+		if req.CheckSignInLost != nil {
 			if fatal := req.CheckSignInLost(ctx, req.Account); fatal != nil {
-				return "", false, fatal
+				if req.FailOnSignInLost {
+					return "", false, fatal
+				}
+				if _, ok := errors.AsType[*AccountChangedError](fatal); ok {
+					return "", false, fatal
+				}
 			}
 		}
 		return "", false, &TransientError{Err: errors.New("no active sign-in token for this account")}
