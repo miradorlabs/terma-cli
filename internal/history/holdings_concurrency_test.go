@@ -103,19 +103,59 @@ func TestHoldingsReturnTheFailingChunksErrorNotACancel(t *testing.T) {
 	}
 }
 
-func TestHoldingsWorkersWaitOutAnotherWorkers429(t *testing.T) {
+func TestHoldingsChunksWaitOutTheLongestRetryAfter(t *testing.T) {
 	t.Parallel()
-	gate := &pauseGate{}
-	gate.hold(time.Now().Add(40 * time.Second))
-	var slept time.Duration
-	if err := gate.wait(context.Background(), func(_ context.Context, d time.Duration) error {
-		slept = d
-		return nil
-	}); err != nil {
+	var mu sync.Mutex
+	var longSet time.Time
+	retries := map[string]time.Time{}
+	seen := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		filter := r.URL.Query().Get("filter")
+		chunk := "other"
+		switch {
+		case strings.Contains(filter, "sess-000"):
+			chunk = "short"
+		case strings.Contains(filter, "sess-100"):
+			chunk = "long"
+		}
+		mu.Lock()
+		seen[chunk]++
+		n := seen[chunk]
+		if n == 2 {
+			retries[chunk] = time.Now()
+		}
+		mu.Unlock()
+		if chunk == "long" && n == 1 {
+			mu.Lock()
+			longSet = time.Now()
+			mu.Unlock()
+			w.Header().Set("Retry-After", "3")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		if chunk == "short" && n == 1 {
+			time.Sleep(200 * time.Millisecond)
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"project_id": "p1", "sessions": []any{},
+			"pagination": map[string]any{"page": 1, "per_page": 200, "total": 0, "total_pages": 1},
+		})
+	}))
+	defer srv.Close()
+	var ids []string
+	for i := range 150 {
+		ids = append(ids, fmt.Sprintf("sess-%03d", i))
+	}
+	checker := &APIHoldingsChecker{ClientFor: historyAPIClient(srv), Rand: func() float64 { return 0 }}
+	if _, err := checker.Check(context.Background(), routing.Project{ProjectID: "p1"}, ids); err != nil {
 		t.Fatal(err)
 	}
-	if slept < 39*time.Second || slept > 40*time.Second {
-		t.Fatalf("slept %v, want about 40s behind the shared gate", slept)
+	if gap := retries["short"].Sub(longSet); gap < 2800*time.Millisecond {
+		t.Fatalf("the 1s chunk retried %v after the other chunk's 3s 429, want it held until the longer wait ends", gap)
 	}
 }
 

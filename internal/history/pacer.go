@@ -20,7 +20,7 @@ func (t *Transport) NewRoutePacer() *RoutePacer {
 	return &RoutePacer{t: t}
 }
 
-func (p *RoutePacer) reserve(n int) (time.Duration, time.Duration) {
+func (p *RoutePacer) reserve(n int) (time.Duration, slot) {
 	now := p.t.now()
 	pace := p.t.paceDuration(n)
 	p.mu.Lock()
@@ -33,13 +33,20 @@ func (p *RoutePacer) reserve(n int) (time.Duration, time.Duration) {
 		start = until
 	}
 	p.nextAllowed = start.Add(pace)
-	return start.Sub(now), pace
+	return start.Sub(now), slot{pace: pace, end: p.nextAllowed}
 }
 
-func (p *RoutePacer) release(pace time.Duration) {
+type slot struct {
+	pace time.Duration
+	end  time.Time
+}
+
+func (p *RoutePacer) release(s slot) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.nextAllowed = p.nextAllowed.Add(-pace)
+	if p.nextAllowed.Equal(s.end) {
+		p.nextAllowed = p.nextAllowed.Add(-s.pace)
+	}
 }
 
 type pauseGate struct {
@@ -70,10 +77,18 @@ func (g *pauseGate) passed(until time.Time) {
 }
 
 func (g *pauseGate) wait(ctx context.Context, sleep func(context.Context, time.Duration) error) error {
-	if d := time.Until(g.get()); d > 0 {
-		return sleep(ctx, d)
+	var waited time.Time
+	for {
+		until := g.get()
+		d := time.Until(until)
+		if d <= 0 || !until.After(waited) {
+			return nil
+		}
+		if err := sleep(ctx, d); err != nil {
+			return err
+		}
+		waited = until
 	}
-	return nil
 }
 
 var gzipWriters = sync.Pool{New: func() any {
@@ -88,7 +103,10 @@ func gzipBody(body []byte) ([]byte, bool) {
 	var buf bytes.Buffer
 	buf.Grow(len(body) / 4)
 	w := gzipWriters.Get().(*gzip.Writer)
-	defer gzipWriters.Put(w)
+	defer func() {
+		w.Reset(io.Discard)
+		gzipWriters.Put(w)
+	}()
 	w.Reset(&buf)
 	if _, err := w.Write(body); err != nil {
 		return body, false

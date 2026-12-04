@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -758,6 +760,36 @@ func TestHistoryUploadUsesHistoricalRoutesAndUserAgent(t *testing.T) {
 	}
 	if !slices.Contains(fx.otlpEncodings, "gzip") {
 		t.Errorf("OTLP encodings = %q, want history bodies sent gzipped", fx.otlpEncodings)
+	}
+}
+
+func TestHistoryUploadSendsSeveralSessionsAtOnce(t *testing.T) {
+	fx := newHistoryFixture(t)
+	old := time.Now().Add(-4 * time.Hour)
+	for i := range 10 {
+		sid := fmt.Sprintf("33333333-3333-4333-8333-%012d", i)
+		p := filepath.Join(fx.claudeDir, "projects", "-acme-repo-a", sid+".jsonl")
+		if err := os.WriteFile(p, []byte(makeClaudeTranscript(sid, fx.repoA, old)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Chtimes(p, old, old)
+	}
+	var inFlight, peak atomic.Int32
+	fx.answer(func(f *historyFixture) {
+		f.onLogs = func(string) {
+			cur := inFlight.Add(1)
+			defer inFlight.Add(-1)
+			for prev := peak.Load(); cur > prev && !peak.CompareAndSwap(prev, cur); prev = peak.Load() {
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
+	out, _, err := termaRun{}.exec(t, "history", "upload")
+	if err != nil {
+		t.Fatalf("upload: %v\n%s", err, out)
+	}
+	if fx.receivedBy("project-a") != 11 || peak.Load() < 2 || peak.Load() > history.UploadWorkers {
+		t.Fatalf("project-a received %d, peak in flight %d; want 11 sessions sent with 2..%d at once\n%s", fx.receivedBy("project-a"), peak.Load(), history.UploadWorkers, out)
 	}
 }
 

@@ -225,16 +225,16 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		wait, pace := p.reserve(len(req.Body))
+		wait, reserved := p.reserve(len(req.Body))
 		if wait > 0 {
 			if err := t.sleep(ctx, wait); err != nil {
-				p.release(pace)
+				p.release(reserved)
 				return err
 			}
 		}
 		if req.BeforeAttempt != nil {
 			if err := req.BeforeAttempt(ctx); err != nil {
-				p.release(pace)
+				p.release(reserved)
 				return err
 			}
 		}
@@ -244,8 +244,12 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		var err error
 		t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { bearer, nameProject, err = t.credential(ctx, req) })
 		if err != nil {
-			p.release(pace)
+			p.release(reserved)
 			return err
+		}
+		if p.gate.get().After(t.now()) {
+			p.release(reserved)
+			continue
 		}
 
 		path := req.signalPath()
@@ -285,7 +289,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			}
 		case actionFallbackLegacy:
 			t.fallbackLegacy.Store(true)
-			p.release(pace)
+			p.release(reserved)
 		case actionRefreshAuth:
 			consecutive401 = true
 			t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { t.SignIn.Refused(ctx, bearer) })

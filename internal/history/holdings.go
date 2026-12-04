@@ -132,18 +132,14 @@ func forEachFilter(ctx context.Context, filters []string, fn func(context.Contex
 	if len(filters) == 1 {
 		return fn(ctx, filters[0])
 	}
-	workCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	workCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	jobs := make(chan string, len(filters))
 	for _, f := range filters {
 		jobs <- f
 	}
 	close(jobs)
-	var (
-		mu       sync.Mutex
-		firstErr error
-		wg       sync.WaitGroup
-	)
+	var wg sync.WaitGroup
 	for range min(holdingsWorkers, len(filters)) {
 		wg.Go(func() {
 			for f := range jobs {
@@ -151,22 +147,14 @@ func forEachFilter(ctx context.Context, filters []string, fn func(context.Contex
 					return
 				}
 				if err := fn(workCtx, f); err != nil {
-					mu.Lock()
-					if firstErr == nil {
-						firstErr = err
-						cancel()
-					}
-					mu.Unlock()
+					cancel(err)
 					return
 				}
 			}
 		})
 	}
 	wg.Wait()
-	if firstErr == nil {
-		firstErr = ctx.Err()
-	}
-	return firstErr
+	return context.Cause(workCtx)
 }
 
 func (c *APIHoldingsChecker) checkFilter(ctx context.Context, client *api.Client, project routing.Project, filter string, gate *pauseGate, add func(sourceSystem, sessionID string)) error {
@@ -215,10 +203,10 @@ func (c *APIHoldingsChecker) getPage(ctx context.Context, client *api.Client, q 
 	if sleep == nil {
 		sleep = sleepContext
 	}
-	if err := gate.wait(ctx, sleep); err != nil {
-		return err
-	}
 	for {
+		if err := gate.wait(ctx, sleep); err != nil {
+			return err
+		}
 		var err error
 		c.Keepalive.runInFlight(ctx, RetryPhaseHoldings, func() { err = client.Get(ctx, aiSessionsPath, q, out) })
 		apiErr, ok := errors.AsType[*api.Error](err)

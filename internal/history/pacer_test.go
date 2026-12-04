@@ -155,3 +155,30 @@ func TestA429PausesEveryWorkerOnTheRoute(t *testing.T) {
 		}
 	}
 }
+
+func TestAWorkerThatReservedBeforeA429StillWaitsItOut(t *testing.T) {
+	t.Parallel()
+	var posted time.Time
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		posted = time.Now()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	tr := &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "a", tokens: []string{"t"}}, BytesPerSec: 1 << 30}
+	p := tr.NewRoutePacer()
+	var held time.Time
+	var checks int
+	err := p.Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x"), BeforeAttempt: func(context.Context) error {
+		if checks++; checks == 1 {
+			held = time.Now()
+			p.gate.hold(held.Add(time.Second))
+		}
+		return nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if posted.Sub(held) < 900*time.Millisecond || checks != 2 {
+		t.Fatalf("posted %v after another worker's 429 with %d pre-send checks, want it to wait out the gate and check again", posted.Sub(held), checks)
+	}
+}
