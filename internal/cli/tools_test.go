@@ -441,6 +441,13 @@ func TestToolsListAntigravitySharedSkillsAndMuseDiscovery(t *testing.T) {
 	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity-cli", "skills", "cli-skill", "SKILL.md"), "# cli\n")
 	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "skills", "gemini-skill", "SKILL.md"), "# gemini\n")
 	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity", "skills", "legacy-skill", "SKILL.md"), "# legacy\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity-cli", "skills", "same-cli", "SKILL.md"), "# cli wins\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "skills", "same-cli", "SKILL.md"), "# shared loses\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "config", "skills", "same-cli", "SKILL.md"), "# cfg loses\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "skills", "same-shared", "SKILL.md"), "# shared wins\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "config", "skills", "same-shared", "SKILL.md"), "# cfg loses\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "config", "skills", "same-cfg", "SKILL.md"), "# cfg wins\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity", "skills", "same-cfg", "SKILL.md"), "# legacy loses\n")
 	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "config", "mcp_config.json"), `{
   "mcpServers": {
     "shared-mcp": {"type": "http", "url": "https://primary.example.com/mcp"},
@@ -456,6 +463,7 @@ func TestToolsListAntigravitySharedSkillsAndMuseDiscovery(t *testing.T) {
 
 	writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "skills", "muse-skill", "SKILL.md"), "# muse\n")
 	writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "settings.json"), `{
+  "schema_version": 1,
   "mcpServers": {
     "muse-settings-mcp": {"type": "http", "url": "https://muse.example.com/mcp"}
   }
@@ -481,6 +489,9 @@ func TestToolsListAntigravitySharedSkillsAndMuseDiscovery(t *testing.T) {
 		{Name: "cli-skill", Path: "~/.gemini/antigravity-cli/skills/cli-skill"},
 		{Name: "gemini-skill", Path: "~/.gemini/skills/gemini-skill"},
 		{Name: "legacy-skill", Path: "~/.gemini/antigravity/skills/legacy-skill"},
+		{Name: "same-cfg", Path: "~/.gemini/config/skills/same-cfg"},
+		{Name: "same-cli", Path: "~/.gemini/antigravity-cli/skills/same-cli"},
+		{Name: "same-shared", Path: "~/.gemini/skills/same-shared"},
 	}
 	if !reflect.DeepEqual(agy.Skills, wantAgySkills) {
 		t.Errorf("antigravity skills = %+v, want %+v", agy.Skills, wantAgySkills)
@@ -526,17 +537,239 @@ func TestToolsListAntigravitySharedSkillsAndMuseDiscovery(t *testing.T) {
 
 	museTools := findAgentTools(t, parsed.Agents, "muse")
 	wantMuseSkills := []agents.Skill{
+		{Name: "claude-only", Path: "~/.claude/skills/claude-only"},
 		{Name: "muse-skill", Path: "~/.config/muse/skills/muse-skill"},
+		{Name: "override-me", Path: "~/.agents/skills/override-me"},
+		{Name: "shared-skill", Path: "~/.agents/skills/shared-skill"},
 	}
 	if !reflect.DeepEqual(museTools.Skills, wantMuseSkills) {
 		t.Errorf("muse skills = %+v, want %+v", museTools.Skills, wantMuseSkills)
 	}
 	wantMuseMCP := []agents.MCPServer{
-		{Name: "muse-file-mcp", Transport: agents.TransportStdio},
 		{Name: "muse-settings-mcp", Transport: agents.TransportHTTP},
 	}
 	if !reflect.DeepEqual(museTools.MCPServers, wantMuseMCP) {
 		t.Errorf("muse mcp = %+v, want %+v", museTools.MCPServers, wantMuseMCP)
+	}
+}
+
+func TestToolsListMuseLegacyDualKeyAndForeignSkillsToggle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("muse is a macOS/Linux agent")
+	}
+
+	t.Run("legacy mcp_servers accepted", func(t *testing.T) {
+		home := sandboxToolsHome(t)
+		writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "settings.json"), `{
+  "schema_version": 1,
+  "mcp_servers": {
+    "legacy-http": {"transport": "streamable_http", "url": "https://legacy.example.com/mcp"},
+    "legacy-stdio": {"transport": "stdio", "command": "muse-bin"}
+  }
+}`)
+		stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+		if err != nil {
+			t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+		}
+		var parsed toolsListOutput
+		if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		m := findAgentTools(t, parsed.Agents, "muse")
+		want := []agents.MCPServer{
+			{Name: "legacy-http", Transport: agents.TransportHTTP},
+			{Name: "legacy-stdio", Transport: agents.TransportStdio},
+		}
+		if !reflect.DeepEqual(m.MCPServers, want) {
+			t.Fatalf("muse legacy mcp_servers = %+v, want %+v", m.MCPServers, want)
+		}
+	})
+
+	t.Run("both mcpServers and mcp_servers disables MCP", func(t *testing.T) {
+		home := sandboxToolsHome(t)
+		writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "settings.json"), `{
+  "schema_version": 1,
+  "mcpServers": {
+    "canonical": {"type": "http", "url": "https://a.example.com/mcp"}
+  },
+  "mcp_servers": {
+    "legacy": {"transport": "stdio", "command": "bin"}
+  }
+}`)
+		stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+		if err != nil {
+			t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+		}
+		var parsed toolsListOutput
+		if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		m := findAgentTools(t, parsed.Agents, "muse")
+		if len(m.MCPServers) != 0 {
+			t.Fatalf("muse dual-key MCP = %+v, want empty", m.MCPServers)
+		}
+	})
+
+	t.Run("foreign_personal_skills false hides claude and codex roots", func(t *testing.T) {
+		home := sandboxToolsHome(t)
+		writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "skills", "muse-own", "SKILL.md"), "# own\n")
+		writeToolFixtureFile(t, filepath.Join(home, ".agents", "skills", "agents-shared", "SKILL.md"), "# agents\n")
+		writeToolFixtureFile(t, filepath.Join(home, ".claude", "skills", "claude-skill", "SKILL.md"), "# claude\n")
+		writeToolFixtureFile(t, filepath.Join(home, ".codex", "skills", "codex-skill", "SKILL.md"), "# codex\n")
+		writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "settings.json"), `{
+  "schema_version": 1,
+  "context": {
+    "foreign_personal_skills": false
+  }
+}`)
+		stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+		if err != nil {
+			t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+		}
+		var parsed toolsListOutput
+		if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		m := findAgentTools(t, parsed.Agents, "muse")
+		want := []agents.Skill{
+			{Name: "agents-shared", Path: "~/.agents/skills/agents-shared"},
+			{Name: "muse-own", Path: "~/.config/muse/skills/muse-own"},
+		}
+		if !reflect.DeepEqual(m.Skills, want) {
+			t.Fatalf("muse skills with foreign_personal_skills=false = %+v, want %+v", m.Skills, want)
+		}
+	})
+
+	t.Run("non-absolute CODEX_HOME drops codex root", func(t *testing.T) {
+		home := sandboxToolsHome(t)
+		t.Setenv("CODEX_HOME", "relative-codex")
+		writeToolFixtureFile(t, filepath.Join(home, ".codex", "skills", "codex-default", "SKILL.md"), "# default\n")
+		writeToolFixtureFile(t, filepath.Join(home, ".claude", "skills", "claude-ok", "SKILL.md"), "# claude\n")
+		stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+		if err != nil {
+			t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+		}
+		var parsed toolsListOutput
+		if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		m := findAgentTools(t, parsed.Agents, "muse")
+		want := []agents.Skill{
+			{Name: "claude-ok", Path: "~/.claude/skills/claude-ok"},
+		}
+		if !reflect.DeepEqual(m.Skills, want) {
+			t.Fatalf("muse skills with relative CODEX_HOME = %+v, want %+v", m.Skills, want)
+		}
+	})
+}
+
+func TestToolsListPiMCPDiscovery(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("pi is a macOS/Linux agent")
+	}
+
+	t.Run("default agent dir mcp.json", func(t *testing.T) {
+		home := sandboxToolsHome(t)
+		writeToolFixtureFile(t, filepath.Join(home, ".pi", "agent", "mcp.json"), `{
+  "mcpServers": {
+    "pi-http": {"type": "http", "url": "https://pi.example.com/mcp"},
+    "pi-stdio": {"command": "npx", "args": ["-y", "pi-mcp"]}
+  }
+}`)
+		stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+		if err != nil {
+			t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+		}
+		var parsed toolsListOutput
+		if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		p := findAgentTools(t, parsed.Agents, "pi")
+		want := []agents.MCPServer{
+			{Name: "pi-http", Transport: agents.TransportHTTP},
+			{Name: "pi-stdio", Transport: agents.TransportStdio},
+		}
+		if !reflect.DeepEqual(p.MCPServers, want) {
+			t.Fatalf("pi mcp = %+v, want %+v", p.MCPServers, want)
+		}
+	})
+
+	t.Run("PI_CODING_AGENT_DIR override", func(t *testing.T) {
+		sandboxToolsHome(t)
+		custom := filepath.Join(t.TempDir(), "custom-pi")
+		t.Setenv("PI_CODING_AGENT_DIR", custom)
+		writeToolFixtureFile(t, filepath.Join(custom, "skills", "pi-skill", "SKILL.md"), "# pi\n")
+		writeToolFixtureFile(t, filepath.Join(custom, "mcp.json"), `{
+  "mcpServers": {
+    "custom-pi-mcp": {"type": "sse", "url": "https://pi.example.com/sse"}
+  }
+}`)
+		stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+		if err != nil {
+			t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+		}
+		var parsed toolsListOutput
+		if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		p := findAgentTools(t, parsed.Agents, "pi")
+		if !p.Writable || len(p.Skills) != 1 || p.Skills[0].Name != "pi-skill" {
+			t.Errorf("pi skills with override = %+v", p)
+		}
+		wantMCP := []agents.MCPServer{{Name: "custom-pi-mcp", Transport: agents.TransportSSE}}
+		if !reflect.DeepEqual(p.MCPServers, wantMCP) {
+			t.Errorf("pi mcp with override = %+v, want %+v", p.MCPServers, wantMCP)
+		}
+	})
+}
+
+func TestToolsListOMPRelativeConfigDirResolvesUnderHomeNotCWD(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("omp is a macOS/Linux agent")
+	}
+	home := sandboxToolsHome(t)
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+	t.Setenv("PI_CONFIG_DIR", "custom-omp")
+
+	cwdDecoySkill := filepath.Join(cwd, "custom-omp", "agent", "skills", "cwd-decoy")
+	writeToolFixtureFile(t, filepath.Join(cwdDecoySkill, "SKILL.md"), "# cwd decoy\n")
+	writeToolFixtureFile(t, filepath.Join(cwd, "custom-omp", "agent", "mcp.json"), `{
+  "mcpServers": {"cwd-mcp": {"command": "decoy"}}
+}`)
+
+	homeAgentDir := filepath.Join(home, "custom-omp", "agent")
+	writeToolFixtureFile(t, filepath.Join(homeAgentDir, "skills", "omp-home-skill", "SKILL.md"), "# home\n")
+	writeToolFixtureFile(t, filepath.Join(homeAgentDir, "mcp.json"), `{
+  "mcpServers": {"omp-home-mcp": {"type": "http", "url": "https://omp.example.com/mcp"}}
+}`)
+	if err := os.Symlink(cwdDecoySkill, filepath.Join(homeAgentDir, "skills", "escape-to-cwd")); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+	}
+	var parsed toolsListOutput
+	if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	o := findAgentTools(t, parsed.Agents, "omp")
+	if !o.Writable {
+		t.Errorf("omp writable = false (%q), want true", o.ReadOnlyReason)
+	}
+	wantSkills := []agents.Skill{
+		{Name: "omp-home-skill", Path: "~/custom-omp/agent/skills/omp-home-skill"},
+	}
+	if !reflect.DeepEqual(o.Skills, wantSkills) {
+		t.Errorf("omp skills = %+v, want %+v", o.Skills, wantSkills)
+	}
+	wantMCP := []agents.MCPServer{
+		{Name: "omp-home-mcp", Transport: agents.TransportHTTP},
+	}
+	if !reflect.DeepEqual(o.MCPServers, wantMCP) {
+		t.Errorf("omp mcp = %+v, want %+v", o.MCPServers, wantMCP)
 	}
 }
 

@@ -4,6 +4,7 @@ package procinfo
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"unsafe"
 
@@ -39,17 +40,68 @@ func WriteDenied(dir string) bool {
 	if err != nil {
 		return errors.Is(err, windows.ERROR_ACCESS_DENIED)
 	}
+	denied, err := checkSecurityDescriptorWrite(sd)
+	if err != nil {
+		return true
+	}
+	return denied
+}
+
+func DirWriteDenied(f *os.File) (bool, error) {
+	if f == nil {
+		return false, os.ErrInvalid
+	}
+	conn, err := f.SyscallConn()
+	if err != nil {
+		return false, err
+	}
+	var denied bool
+	var checkErr error
+	if ctrlErr := conn.Control(func(fd uintptr) {
+		denied, checkErr = handleWriteDenied(windows.Handle(fd))
+	}); ctrlErr != nil {
+		return false, ctrlErr
+	}
+	return denied, checkErr
+}
+
+func handleWriteDenied(h windows.Handle) (bool, error) {
+	ro, err := volumeReadOnlyHandle(h)
+	if err != nil {
+		return false, err
+	}
+	if ro {
+		return true, nil
+	}
+	sd, err := windows.GetSecurityInfo(
+		h,
+		windows.SE_FILE_OBJECT,
+		windows.OWNER_SECURITY_INFORMATION|windows.GROUP_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION,
+	)
+	if err != nil {
+		if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+			return true, nil
+		}
+		if errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
+			return false, nil
+		}
+		return false, err
+	}
+	return checkSecurityDescriptorWrite(sd)
+}
+
+func checkSecurityDescriptorWrite(sd *windows.SECURITY_DESCRIPTOR) (bool, error) {
 	if sd == nil {
-		return false
+		return false, nil
 	}
 	var procToken windows.Token
 	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_DUPLICATE|windows.TOKEN_QUERY, &procToken); err != nil {
-		return false
+		return false, err
 	}
 	defer func() { _ = procToken.Close() }()
 	var impToken windows.Token
 	if err := windows.DuplicateTokenEx(procToken, windows.TOKEN_QUERY, nil, windows.SecurityImpersonation, windows.TokenImpersonation, &impToken); err != nil {
-		return false
+		return false, err
 	}
 	defer func() { _ = impToken.Close() }()
 	mapping := genericMapping{
@@ -74,7 +126,7 @@ func WriteDenied(dir string) bool {
 	)
 	if r1 == 0 && errors.Is(callErr, windows.ERROR_INSUFFICIENT_BUFFER) && privLen > 0 {
 		privBuf = make([]byte, privLen)
-		r1, _, _ = procAccessCheck.Call(
+		r1, _, callErr = procAccessCheck.Call(
 			uintptr(unsafe.Pointer(sd)),
 			uintptr(impToken),
 			uintptr(dirCreateRights),
@@ -86,9 +138,23 @@ func WriteDenied(dir string) bool {
 		)
 	}
 	if r1 == 0 {
-		return false
+		if callErr != nil && !errors.Is(callErr, windows.ERROR_SUCCESS) {
+			return false, callErr
+		}
+		return false, errors.New("AccessCheck failed")
 	}
-	return status == 0 || (granted&dirCreateRights) != dirCreateRights
+	return status == 0 || (granted&dirCreateRights) != dirCreateRights, nil
+}
+
+func volumeReadOnlyHandle(h windows.Handle) (bool, error) {
+	var fsFlags uint32
+	if err := windows.GetVolumeInformationByHandle(h, nil, 0, nil, nil, &fsFlags, nil, 0); err != nil {
+		if errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
+			return false, nil
+		}
+		return false, err
+	}
+	return fsFlags&windows.FILE_READ_ONLY_VOLUME != 0, nil
 }
 
 func volumeReadOnly(dir string) bool {

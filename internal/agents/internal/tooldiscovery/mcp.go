@@ -29,25 +29,72 @@ type jsonMCPProbe struct {
 	HTTPURL   json.RawMessage `json:"httpUrl"`
 }
 
-func DiscoverJSONMCP(path, key string, roots RootSet) []agents.MCPServer {
+func ReadSafeJSONFile(path string, extraRoots ...string) ([]byte, bool) {
+	roots := AllowedRoots(extraRoots...)
+	defer roots.Close()
 	data, ok := readSafeConfigFile(path, roots)
 	if !ok || len(bytes.TrimSpace(data)) == 0 {
-		return []agents.MCPServer{}
+		return nil, false
 	}
 	if exceedsJSONNestingDepth(data, maxJSONNestingDepth) {
-		return []agents.MCPServer{}
+		return nil, false
+	}
+	if std, err := hujson.Standardize(data); err == nil {
+		data = std
+	}
+	return data, true
+}
+
+func parseJSONMCPObject(path string, roots *RootSet) (map[string]json.RawMessage, bool) {
+	data, ok := readSafeConfigFile(path, roots)
+	if !ok || len(bytes.TrimSpace(data)) == 0 {
+		return nil, false
+	}
+	if exceedsJSONNestingDepth(data, maxJSONNestingDepth) {
+		return nil, false
 	}
 	if std, err := hujson.Standardize(data); err == nil {
 		data = std
 	}
 	var root map[string]json.RawMessage
 	if err := json.Unmarshal(data, &root); err != nil {
+		return nil, false
+	}
+	return root, true
+}
+
+func DiscoverJSONMCP(path, key string, roots *RootSet) []agents.MCPServer {
+	root, ok := parseJSONMCPObject(path, roots)
+	if !ok {
 		return []agents.MCPServer{}
 	}
 	rawServers, ok := root[key]
 	if !ok || len(bytes.TrimSpace(rawServers)) == 0 {
 		return []agents.MCPServer{}
 	}
+	return parseJSONMCPEntries(rawServers)
+}
+
+func DiscoverJSONMCPExclusive(path string, keys []string, roots *RootSet) []agents.MCPServer {
+	root, ok := parseJSONMCPObject(path, roots)
+	if !ok {
+		return []agents.MCPServer{}
+	}
+	var rawServers json.RawMessage
+	matches := 0
+	for _, key := range keys {
+		if raw, exists := root[key]; exists {
+			matches++
+			rawServers = raw
+		}
+	}
+	if matches != 1 || len(bytes.TrimSpace(rawServers)) == 0 {
+		return []agents.MCPServer{}
+	}
+	return parseJSONMCPEntries(rawServers)
+}
+
+func parseJSONMCPEntries(rawServers json.RawMessage) []agents.MCPServer {
 	var entries map[string]json.RawMessage
 	if err := json.Unmarshal(rawServers, &entries); err != nil {
 		return []agents.MCPServer{}
@@ -83,7 +130,7 @@ func DiscoverJSONMCP(path, key string, roots RootSet) []agents.MCPServer {
 	return out
 }
 
-func DiscoverTOMLMCP(path string, roots RootSet) []agents.MCPServer {
+func DiscoverTOMLMCP(path string, roots *RootSet) []agents.MCPServer {
 	data, ok := readSafeConfigFile(path, roots)
 	if !ok || len(bytes.TrimSpace(data)) == 0 {
 		return []agents.MCPServer{}

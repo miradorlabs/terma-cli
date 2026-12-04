@@ -416,7 +416,143 @@ func TestAllowedSymlinkTargetAcceptsNixStore(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Nix store paths are POSIX")
 	}
-	if !AllowedRoots().allowsTarget("/nix/store/0123456789abc-skills/pdf-tools") {
+	roots := AllowedRoots()
+	defer roots.Close()
+	if !roots.allowsTarget("/nix/store/0123456789abc-skills/pdf-tools") {
 		t.Fatal("Nix store path was rejected as symlink target")
+	}
+}
+
+func TestRemoteMappedDriveRejectedBeforeFilesystemProbe(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	orig := isRemoteDrive
+	t.Cleanup(func() { isRemoteDrive = orig })
+	isRemoteDrive = func(root string) bool {
+		return strings.EqualFold(root, `Z:\`)
+	}
+
+	remotePaths := []string{
+		`Z:\config`,
+		`z:/config/skills`,
+		`\\?\Z:\config`,
+		`//?/Z:/config`,
+		`\\.\Z:\config`,
+	}
+	for _, p := range remotePaths {
+		if !IsNetworkPath(p) {
+			t.Errorf("IsNetworkPath(%q) = false, want true", p)
+		}
+		roots := AllowedRoots(p)
+		if roots.allowsTarget(p) {
+			t.Errorf("AllowedRoots(%q) unexpectedly trusted mapped remote drive", p)
+		}
+		ok, reason := CheckDirWritable(p, roots)
+		if ok || !strings.Contains(reason, "network path") {
+			t.Errorf("CheckDirWritable(%q) = (%v, %q), want (false, network path)", p, ok, reason)
+		}
+		if skills := DiscoverSkills([]string{p}, roots); len(skills) != 0 {
+			t.Errorf("DiscoverSkills(%q) = %+v, want empty", p, skills)
+		}
+		if mcps := DiscoverJSONMCP(p, "mcpServers", roots); len(mcps) != 0 {
+			t.Errorf("DiscoverJSONMCP(%q) = %+v, want empty", p, mcps)
+		}
+		if mcps := DiscoverTOMLMCP(p, roots); len(mcps) != 0 {
+			t.Errorf("DiscoverTOMLMCP(%q) = %+v, want empty", p, mcps)
+		}
+		roots.Close()
+		res := Inspect(Spec{
+			Agent:      "test-agent",
+			ConfigDir:  p,
+			ExtraRoots: []string{p},
+			SkillsDirs: []string{p},
+			JSONMCP:    []JSONMCPSource{{Path: p, Key: "mcpServers"}},
+			TOMLMCP:    []string{p},
+		})
+		if res.Writable || !strings.Contains(res.ReadOnlyReason, "network path") || len(res.Skills) != 0 || len(res.MCPServers) != 0 {
+			t.Errorf("Inspect(%q) = %+v, want non-writable empty result", p, res)
+		}
+	}
+
+	for _, local := range []string{
+		`C:\Users\alice\.config`,
+		`\\?\C:\Users\alice\.config`,
+		`/Users/alice/.config`,
+	} {
+		if IsNetworkPath(local) {
+			t.Errorf("IsNetworkPath(%q) = true, want false", local)
+		}
+	}
+}
+
+func TestCheckDirWritablePropagatesHandleProbeErrorsAndDenials(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	skillsDir := filepath.Join(home, ".claude", "skills")
+	if err := os.MkdirAll(skillsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	roots := AllowedRoots()
+	defer roots.Close()
+
+	orig := checkDirWriteDenied
+	t.Cleanup(func() { checkDirWriteDenied = orig })
+
+	checkDirWriteDenied = func(f *os.File) (bool, error) {
+		if f == nil {
+			t.Fatal("expected non-nil *os.File handle")
+		}
+		return false, os.ErrInvalid
+	}
+	ok, reason := CheckDirWritable(skillsDir, roots)
+	if ok || !strings.Contains(reason, "could not be inspected") {
+		t.Fatalf("CheckDirWritable on probe error = (%v, %q), want (false, could not be inspected)", ok, reason)
+	}
+
+	checkDirWriteDenied = func(f *os.File) (bool, error) {
+		if f == nil {
+			t.Fatal("expected non-nil *os.File handle")
+		}
+		return true, nil
+	}
+	ok, reason = CheckDirWritable(skillsDir, roots)
+	if ok || !strings.Contains(reason, "read-only") {
+		t.Fatalf("CheckDirWritable on denied handle = (%v, %q), want (false, read-only)", ok, reason)
+	}
+}
+
+func TestDiscoverJSONMCPExclusive(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	roots := AllowedRoots()
+	defer roots.Close()
+
+	keys := []string{"mcpServers", "mcp_servers"}
+
+	canonical := filepath.Join(home, "canonical.json")
+	writeFile(t, canonical, `{"mcpServers":{"docs":{"type":"streamable-http","url":"https://docs.example.com/mcp"}}}`)
+	got := DiscoverJSONMCPExclusive(canonical, keys, roots)
+	want := []agents.MCPServer{{Name: "docs", Transport: agents.TransportHTTP, Managed: false}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("canonical exclusive = %+v, want %+v", got, want)
+	}
+
+	legacy := filepath.Join(home, "legacy.json")
+	writeFile(t, legacy, `{"mcp_servers":{"legacy_http":{"transport":"streamable_http","url":"https://legacy.example.com/mcp"}}}`)
+	got = DiscoverJSONMCPExclusive(legacy, keys, roots)
+	want = []agents.MCPServer{{Name: "legacy_http", Transport: agents.TransportHTTP, Managed: false}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("legacy exclusive = %+v, want %+v", got, want)
+	}
+
+	both := filepath.Join(home, "both.json")
+	writeFile(t, both, `{"mcpServers":{"a":{"command":"a"}},"mcp_servers":{"b":{"command":"b"}}}`)
+	if got := DiscoverJSONMCPExclusive(both, keys, roots); len(got) != 0 {
+		t.Fatalf("both keys present = %+v, want empty", got)
 	}
 }

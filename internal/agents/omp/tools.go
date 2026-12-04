@@ -23,10 +23,10 @@ func (Agent) DiscoverTools() agents.AgentTools {
 		return tooldiscovery.Inspect(tooldiscovery.Spec{Agent: name, ResolveErr: err})
 	}
 	var extraRoots []string
-	if envAgent != "" {
-		extraRoots = []string{envAgent}
-	} else if envCfg != "" {
-		extraRoots = []string{envCfg}
+	if envAgent != "" || envCfg != "" {
+		if home, homeErr := os.UserHomeDir(); homeErr != nil || !tooldiscovery.WithinDir(dir, home) {
+			extraRoots = []string{dir}
+		}
 	}
 	return tooldiscovery.Inspect(tooldiscovery.Spec{
 		Agent:      name,

@@ -18,12 +18,13 @@ func (Agent) DiscoverTools() agents.AgentTools {
 	if err != nil {
 		return tooldiscovery.Inspect(tooldiscovery.Spec{Agent: name, ResolveErr: err})
 	}
+	home, homeErr := os.UserHomeDir()
 	var extraRoots []string
-	if envDir != "" {
-		extraRoots = []string{envDir}
+	if envDir != "" && (homeErr != nil || !tooldiscovery.WithinDir(dir, home)) {
+		extraRoots = []string{dir}
 	}
 	skillsDirs := []string{filepath.Join(dir, "skills")}
-	if home, homeErr := os.UserHomeDir(); homeErr == nil && home != "" {
+	if homeErr == nil && home != "" {
 		skillsDirs = append(skillsDirs, filepath.Join(home, ".agents", "skills"))
 	}
 	return tooldiscovery.Inspect(tooldiscovery.Spec{
@@ -31,6 +32,7 @@ func (Agent) DiscoverTools() agents.AgentTools {
 		ConfigDir:  dir,
 		ExtraRoots: extraRoots,
 		SkillsDirs: skillsDirs,
+		JSONMCP:    []tooldiscovery.JSONMCPSource{{Path: filepath.Join(dir, "mcp.json"), Key: "mcpServers"}},
 	})
 }
 

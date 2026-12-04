@@ -12,7 +12,7 @@ import (
 
 const skillFileName = "SKILL.md"
 
-func DiscoverSkills(skillsDirs []string, roots RootSet) []agents.Skill {
+func DiscoverSkills(skillsDirs []string, roots *RootSet) []agents.Skill {
 	skills := []agents.Skill{}
 	seen := map[string]struct{}{}
 	for _, skillsDir := range skillsDirs {
@@ -30,14 +30,12 @@ func DiscoverSkills(skillsDirs []string, roots RootSet) []agents.Skill {
 	return skills
 }
 
-func discoverSkillsInDir(skillsDir string, roots RootSet, seen map[string]struct{}, out *[]agents.Skill) {
+func discoverSkillsInDir(skillsDir string, roots *RootSet, seen map[string]struct{}, out *[]agents.Skill) {
 	res, err := resolvePath(skillsDir, roots, false)
 	if err != nil || !res.exists || res.escaped || res.brokenSymlink || !res.info.IsDir() {
-		res.close()
 		return
 	}
-	defer res.close()
-	dirFile, err := res.root.Open(res.rel)
+	dirFile, err := openNonBlocking(res.root, res.rel)
 	if err != nil {
 		return
 	}
@@ -65,12 +63,9 @@ func discoverSkillsInDir(skillsDir string, roots RootSet, seen map[string]struct
 		}
 		entryRes, entryErr := resolvePath(filepath.Join(res.absTarget, name), roots, false)
 		if entryErr != nil || !entryRes.exists || entryRes.escaped || entryRes.brokenSymlink || !entryRes.info.IsDir() {
-			entryRes.close()
 			continue
 		}
-		entryAbs := entryRes.absTarget
-		entryRes.close()
-		if !hasSafeSkillFile(filepath.Join(entryAbs, skillFileName), roots) {
+		if !hasSafeSkillFile(filepath.Join(entryRes.absTarget, skillFileName), roots) {
 			continue
 		}
 		seen[name] = struct{}{}
@@ -83,14 +78,12 @@ func discoverSkillsInDir(skillsDir string, roots RootSet, seen map[string]struct
 	}
 }
 
-func hasSafeSkillFile(path string, roots RootSet) bool {
+func hasSafeSkillFile(path string, roots *RootSet) bool {
 	res, err := resolvePath(path, roots, false)
 	if err != nil || !res.exists || res.escaped || res.brokenSymlink {
-		res.close()
 		return false
 	}
-	defer res.close()
-	f, err := res.root.Open(res.rel)
+	f, err := openNonBlocking(res.root, res.rel)
 	if err != nil {
 		return false
 	}

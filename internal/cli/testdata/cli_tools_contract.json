@@ -95,7 +95,20 @@
             "name": "muse",
             "writable": true,
             "read_only_reason": "",
-            "skills": [],
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              },
+              {
+                "name": "review-pr",
+                "path": "~/.codex/skills/review-pr",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
             "mcp_servers": []
           },
           {
@@ -273,7 +286,14 @@
             "name": "muse",
             "writable": true,
             "read_only_reason": "",
-            "skills": [],
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
             "mcp_servers": []
           },
           {

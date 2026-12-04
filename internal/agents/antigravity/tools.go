@@ -17,12 +17,13 @@ func (a Agent) DiscoverTools() agents.AgentTools {
 	configDir := filepath.Join(geminiDir, "config")
 	legacyDir := filepath.Join(geminiDir, "antigravity")
 	return tooldiscovery.Inspect(tooldiscovery.Spec{
-		Agent:     a.Name(),
-		ConfigDir: configDir,
+		Agent:       a.Name(),
+		ConfigDir:   configDir,
+		WritableDir: filepath.Join(configDir, "skills"),
 		SkillsDirs: []string{
-			filepath.Join(configDir, "skills"),
 			filepath.Join(geminiDir, "antigravity-cli", "skills"),
 			filepath.Join(geminiDir, "skills"),
+			filepath.Join(configDir, "skills"),
 			filepath.Join(legacyDir, "skills"),
 		},
 		JSONMCP: []tooldiscovery.JSONMCPSource{
