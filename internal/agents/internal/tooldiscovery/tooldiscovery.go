@@ -149,11 +149,9 @@ func checkAgentMCPWritable(spec Spec) (bool, string, string) {
 		return CheckDirWritable(spec.ConfigDir)
 	}
 	for _, p := range candidates {
-		if IsNetworkPath(p) || hasNetworkSymlinkHop(p) {
-			return CheckFileWritable(p)
-		}
-		if _, err := lstatPath(p); err == nil {
-			return CheckFileWritable(p)
+		res := walkSafePath(p)
+		if res.status != pathWalkMissing {
+			return checkFileWritableWalk(p, res)
 		}
 	}
 	return CheckFileWritable(candidates[0])
@@ -183,141 +181,120 @@ func configStatusSeverity(status string) int {
 	}
 }
 
-func resolveLocalSymlinks(path string) (string, string, string) {
-	if IsNetworkPath(path) || hasNetworkSymlinkHop(path) {
-		return "", agents.ReadOnlyKindNetworkPath, output.TildePath(path) + " is a network path and cannot be inspected offline."
-	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) || isSymlinkLoop(err) {
-			return "", agents.ReadOnlyKindBrokenSymlink, output.TildePath(path) + " is a broken symlink. Restore or replace it in your config manager."
-		}
-		if config.IsReadOnly(config.WrapReadOnly(path, err)) {
-			return "", agents.ReadOnlyKindPermission, output.TildePath(path) + " is read-only. Update it in your config manager, or make it writable."
-		}
-		return "", agents.ReadOnlyKindUnavailable, output.TildePath(path) + " could not be inspected."
-	}
+func checkResolvedDirWritable(resolved, displayPath string) (bool, string, string) {
+	display := output.TildePath(displayPath)
 	if IsNetworkPath(resolved) {
-		return "", agents.ReadOnlyKindNetworkPath, output.TildePath(path) + " is a network path and cannot be inspected offline."
+		return false, agents.ReadOnlyKindNetworkPath, display + " is a network path and cannot be inspected offline."
 	}
-	return resolved, "", ""
+	if isNixStorePath(resolved) {
+		return false, agents.ReadOnlyKindNixStore, display + " is managed by Nix (read-only). Update it in your Nix configuration."
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		if config.IsReadOnly(config.WrapReadOnly(displayPath, err)) {
+			return false, agents.ReadOnlyKindPermission, display + " is read-only. Update it in your config manager, or make it writable."
+		}
+		return false, agents.ReadOnlyKindUnavailable, display + " could not be inspected."
+	}
+	if !info.IsDir() {
+		return false, agents.ReadOnlyKindNotADirectory, display + " is not a directory."
+	}
+	if procinfo.WriteDenied(resolved) || dirSearchDenied(resolved) {
+		return false, agents.ReadOnlyKindPermission, display + " is read-only. Update it in your config manager, or make it writable."
+	}
+	return true, "", ""
 }
 
 func CheckDirWritable(dir string) (bool, string, string) {
 	if strings.TrimSpace(dir) == "" {
 		return false, agents.ReadOnlyKindUnavailable, "configuration directory is unset"
 	}
-	if IsNetworkPath(dir) || hasNetworkSymlinkHop(dir) {
-		return false, agents.ReadOnlyKindNetworkPath, output.TildePath(dir) + " is a network path and cannot be inspected offline."
+	display := output.TildePath(dir)
+	res := walkSafePath(dir)
+	switch res.status {
+	case pathWalkNetwork:
+		return false, agents.ReadOnlyKindNetworkPath, display + " is a network path and cannot be inspected offline."
+	case pathWalkBrokenSymlink:
+		return false, agents.ReadOnlyKindBrokenSymlink, display + " is a broken symlink. Restore or replace it in your config manager."
+	case pathWalkPermission:
+		return false, agents.ReadOnlyKindPermission, display + " is read-only. Update it in your config manager, or make it writable."
+	case pathWalkNotDir:
+		return false, agents.ReadOnlyKindNotADirectory, display + " is not a directory."
+	case pathWalkMissing:
+		return checkResolvedDirWritable(res.nearestExist, dir)
+	case pathWalkOK:
+		return checkResolvedDirWritable(res.resolved, dir)
+	default:
+		return false, agents.ReadOnlyKindUnavailable, display + " could not be inspected."
 	}
-	cur := filepath.Clean(dir)
-	for {
-		if IsNetworkPath(cur) {
-			return false, agents.ReadOnlyKindNetworkPath, output.TildePath(cur) + " is a network path and cannot be inspected offline."
-		}
-		_, err := lstatPath(cur)
-		if err == nil {
-			break
-		}
-		if errors.Is(err, fs.ErrNotExist) || isNotDirErr(err) {
-			parent := filepath.Dir(cur)
-			if parent == cur {
-				return false, agents.ReadOnlyKindUnavailable, output.TildePath(dir) + " could not be inspected."
-			}
-			cur = parent
-			continue
-		}
-		if isSymlinkLoop(err) {
-			return false, agents.ReadOnlyKindBrokenSymlink, output.TildePath(cur) + " is a broken symlink. Restore or replace it in your config manager."
-		}
-		if config.IsReadOnly(config.WrapReadOnly(cur, err)) {
-			return false, agents.ReadOnlyKindPermission, output.TildePath(cur) + " is read-only. Update it in your config manager, or make it writable."
-		}
-		return false, agents.ReadOnlyKindUnavailable, output.TildePath(cur) + " could not be inspected."
-	}
-
-	resolved, kind, reason := resolveLocalSymlinks(cur)
-	if kind != "" {
-		return false, kind, reason
-	}
-	if isNixStorePath(resolved) {
-		return false, agents.ReadOnlyKindNixStore, output.TildePath(cur) + " is managed by Nix (read-only). Update it in your Nix configuration."
-	}
-	info, err := os.Stat(resolved)
-	if err != nil {
-		if config.IsReadOnly(config.WrapReadOnly(cur, err)) {
-			return false, agents.ReadOnlyKindPermission, output.TildePath(cur) + " is read-only. Update it in your config manager, or make it writable."
-		}
-		return false, agents.ReadOnlyKindUnavailable, output.TildePath(cur) + " could not be inspected."
-	}
-	if !info.IsDir() {
-		return false, agents.ReadOnlyKindNotADirectory, output.TildePath(cur) + " is not a directory."
-	}
-	if procinfo.WriteDenied(resolved) || dirSearchDenied(resolved) {
-		return false, agents.ReadOnlyKindPermission, output.TildePath(cur) + " is read-only. Update it in your config manager, or make it writable."
-	}
-	return true, "", ""
 }
 
 func CheckFileWritable(path string) (bool, string, string) {
 	if strings.TrimSpace(path) == "" {
 		return false, agents.ReadOnlyKindUnavailable, "configuration file is unset"
 	}
-	if IsNetworkPath(path) || hasNetworkSymlinkHop(path) {
-		return false, agents.ReadOnlyKindNetworkPath, output.TildePath(path) + " is a network path and cannot be inspected offline."
-	}
-	clean := filepath.Clean(path)
-	_, err := lstatPath(clean)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) || isNotDirErr(err) {
-			return CheckDirWritable(filepath.Dir(clean))
-		}
-		if isSymlinkLoop(err) {
-			return false, agents.ReadOnlyKindBrokenSymlink, output.TildePath(clean) + " is a broken symlink. Restore or replace it in your config manager."
-		}
-		if config.IsReadOnly(config.WrapReadOnly(clean, err)) {
-			return false, agents.ReadOnlyKindPermission, output.TildePath(clean) + " is read-only. Update it in your config manager, or make it writable."
-		}
-		return false, agents.ReadOnlyKindUnavailable, output.TildePath(clean) + " could not be inspected."
-	}
+	return checkFileWritableWalk(path, walkSafePath(path))
+}
 
-	resolved, kind, reason := resolveLocalSymlinks(clean)
-	if kind != "" {
-		return false, kind, reason
-	}
-	if isNixStorePath(resolved) {
-		return false, agents.ReadOnlyKindNixStore, output.TildePath(clean) + " is managed by Nix (read-only). Update it in your Nix configuration."
-	}
-	info, err := os.Stat(resolved)
-	if err != nil {
-		if config.IsReadOnly(config.WrapReadOnly(clean, err)) {
-			return false, agents.ReadOnlyKindPermission, output.TildePath(clean) + " is read-only. Update it in your config manager, or make it writable."
+func checkFileWritableWalk(path string, res pathWalkResult) (bool, string, string) {
+	display := output.TildePath(path)
+	switch res.status {
+	case pathWalkNetwork:
+		return false, agents.ReadOnlyKindNetworkPath, display + " is a network path and cannot be inspected offline."
+	case pathWalkBrokenSymlink:
+		return false, agents.ReadOnlyKindBrokenSymlink, display + " is a broken symlink. Restore or replace it in your config manager."
+	case pathWalkPermission:
+		return false, agents.ReadOnlyKindPermission, display + " is read-only. Update it in your config manager, or make it writable."
+	case pathWalkNotDir:
+		return false, agents.ReadOnlyKindNotADirectory, display + " is not a directory."
+	case pathWalkMissing:
+		return checkResolvedDirWritable(res.nearestExist, path)
+	case pathWalkOK:
+		resolved := res.resolved
+		if IsNetworkPath(resolved) {
+			return false, agents.ReadOnlyKindNetworkPath, display + " is a network path and cannot be inspected offline."
 		}
-		return false, agents.ReadOnlyKindUnavailable, output.TildePath(clean) + " could not be inspected."
+		if isNixStorePath(resolved) {
+			return false, agents.ReadOnlyKindNixStore, display + " is managed by Nix (read-only). Update it in your Nix configuration."
+		}
+		info, err := os.Stat(resolved)
+		if err != nil {
+			if config.IsReadOnly(config.WrapReadOnly(path, err)) {
+				return false, agents.ReadOnlyKindPermission, display + " is read-only. Update it in your config manager, or make it writable."
+			}
+			return false, agents.ReadOnlyKindUnavailable, display + " could not be inspected."
+		}
+		if !info.Mode().IsRegular() {
+			return false, agents.ReadOnlyKindNotAFile, display + " is not a regular file."
+		}
+		parentDir := filepath.Dir(resolved)
+		if isFileWriteDenied(resolved, info) || procinfo.WriteDenied(parentDir) || dirSearchDenied(parentDir) {
+			return false, agents.ReadOnlyKindPermission, display + " is read-only. Update it in your config manager, or make it writable."
+		}
+		return true, "", ""
+	default:
+		return false, agents.ReadOnlyKindUnavailable, display + " could not be inspected."
 	}
-	if !info.Mode().IsRegular() {
-		return false, agents.ReadOnlyKindNotAFile, output.TildePath(clean) + " is not a regular file."
-	}
-	parentDir := filepath.Dir(resolved)
-	if isFileWriteDenied(resolved, info) || procinfo.WriteDenied(parentDir) || dirSearchDenied(parentDir) {
-		return false, agents.ReadOnlyKindPermission, output.TildePath(clean) + " is read-only. Update it in your config manager, or make it writable."
-	}
-	return true, "", ""
 }
 
 func ReadSafeFile(path string) ([]byte, string) {
 	if strings.TrimSpace(path) == "" {
 		return nil, agents.ConfigStatusMissing
 	}
-	if IsNetworkPath(path) || hasNetworkSymlinkHop(path) {
+	res := walkSafePath(path)
+	switch res.status {
+	case pathWalkMissing:
+		return nil, agents.ConfigStatusMissing
+	case pathWalkOK:
+	default:
 		return nil, agents.ConfigStatusUnreadable
 	}
-	f, err := openNonBlocking(path)
+	if IsNetworkPath(res.resolved) {
+		return nil, agents.ConfigStatusUnreadable
+	}
+	f, err := openNonBlocking(res.resolved)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			if _, lerr := lstatPath(path); lerr == nil {
-				return nil, agents.ConfigStatusUnreadable
-			}
 			return nil, agents.ConfigStatusMissing
 		}
 		return nil, agents.ConfigStatusUnreadable
@@ -325,9 +302,6 @@ func ReadSafeFile(path string) ([]byte, string) {
 	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() {
-		return nil, agents.ConfigStatusUnreadable
-	}
-	if resolved, evalErr := filepath.EvalSymlinks(path); evalErr == nil && IsNetworkPath(resolved) {
 		return nil, agents.ConfigStatusUnreadable
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxMCPConfigBytes+1))

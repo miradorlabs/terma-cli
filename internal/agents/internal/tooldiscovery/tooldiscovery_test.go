@@ -523,3 +523,32 @@ func TestDiscoverSkillsRecursiveDoesNotStarveWhenRootExceedsEntryCap(t *testing.
 		t.Fatalf("DiscoverSkills(recursive on %d-entry root) returned %d skills, want in [%d, %d]", numDummy+numValid, len(got), minExpected, numValid)
 	}
 }
+
+func TestDriveRelativePathsRejectedConsistently(t *testing.T) {
+	orig := isRemoteDrive
+	t.Cleanup(func() { isRemoteDrive = orig })
+	isRemoteDrive = func(string) bool { return false }
+
+	cases := []string{
+		`C:config`,
+		`C:`,
+		`d:sub\file.json`,
+	}
+	for _, p := range cases {
+		if ok, kind, _ := CheckDirWritable(p); ok || kind != agents.ReadOnlyKindUnavailable {
+			t.Errorf("CheckDirWritable(%q) = (%v, %q), want (false, unavailable)", p, ok, kind)
+		}
+		if ok, kind, _ := CheckFileWritable(p); ok || kind != agents.ReadOnlyKindUnavailable {
+			t.Errorf("CheckFileWritable(%q) = (%v, %q), want (false, unavailable)", p, ok, kind)
+		}
+		if data, status := ReadSafeFile(p); data != nil || status != agents.ConfigStatusUnreadable {
+			t.Errorf("ReadSafeFile(%q) = (%v, %q), want (nil, unreadable)", p, data, status)
+		}
+		if mcps, status := DiscoverJSONMCP(p, "mcpServers"); len(mcps) != 0 || status != agents.ConfigStatusUnreadable {
+			t.Errorf("DiscoverJSONMCP(%q) = (%+v, %q), want (empty, unreadable)", p, mcps, status)
+		}
+		if skills := DiscoverSkills([]string{p}, true); len(skills) != 0 {
+			t.Errorf("DiscoverSkills(%q) = %+v, want empty", p, skills)
+		}
+	}
+}

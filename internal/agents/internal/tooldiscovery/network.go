@@ -1,10 +1,34 @@
 package tooldiscovery
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/config"
 )
+
+type pathWalkStatus int
+
+const (
+	pathWalkOK pathWalkStatus = iota
+	pathWalkMissing
+	pathWalkNotDir
+	pathWalkBrokenSymlink
+	pathWalkNetwork
+	pathWalkPermission
+	pathWalkUnavailable
+)
+
+type pathWalkResult struct {
+	status       pathWalkStatus
+	resolved     string
+	nearestExist string
+	info         fs.FileInfo
+	err          error
+}
 
 func IsNetworkPath(p string) bool {
 	trimmed := strings.TrimSpace(p)
@@ -22,6 +46,17 @@ func IsNetworkPath(p string) bool {
 	}
 	if isASCIIAlpha(trimmed[0]) && trimmed[1] == ':' {
 		return isRemoteDrive(strings.ToUpper(trimmed[:1]) + `:\`)
+	}
+	return false
+}
+
+func isDriveRelativePath(p string) bool {
+	trimmed := strings.TrimSpace(p)
+	if len(trimmed) < 2 {
+		return false
+	}
+	if isASCIIAlpha(trimmed[0]) && trimmed[1] == ':' {
+		return len(trimmed) == 2 || !isPathSep(trimmed[2])
 	}
 	return false
 }
@@ -45,53 +80,77 @@ func isASCIIAlpha(b byte) bool {
 }
 
 func hasNetworkSymlinkHop(path string) bool {
-	if strings.TrimSpace(path) == "" {
-		return false
-	}
-	if IsNetworkPath(path) {
-		return true
-	}
-	hops := 0
-	_, isNet, _ := walkRawPath("", path, &hops)
-	return isNet
+	return walkSafePath(path).status == pathWalkNetwork
 }
 
-func walkRawPath(base, raw string, hops *int) (string, bool, bool) {
+func walkSafePath(raw string) pathWalkResult {
 	if strings.TrimSpace(raw) == "" {
-		return base, false, false
+		return pathWalkResult{status: pathWalkUnavailable}
 	}
 	if IsNetworkPath(raw) {
-		return "", true, false
+		return pathWalkResult{status: pathWalkNetwork}
 	}
-	root, parts, abs := splitRootAndComponents(raw)
+	if isDriveRelativePath(raw) {
+		return pathWalkResult{status: pathWalkUnavailable}
+	}
+	hops := 0
+	return walkRawPath("", raw, &hops)
+}
+
+func walkRawPath(base, raw string, hops *int) pathWalkResult {
+	if strings.TrimSpace(raw) == "" {
+		return pathWalkResult{status: pathWalkUnavailable}
+	}
+	if IsNetworkPath(raw) {
+		return pathWalkResult{status: pathWalkNetwork}
+	}
+	if isDriveRelativePath(raw) {
+		return pathWalkResult{status: pathWalkUnavailable}
+	}
+	root, parts, abs, trailingSep := splitRootAndComponents(raw)
+	if !abs && root != "" {
+		return pathWalkResult{status: pathWalkUnavailable}
+	}
 	cur := base
 	switch {
 	case abs:
 		cur = root
-	case cur == "":
-		if root != "" {
-			cur = root
-		} else {
+		if filepath.Separator == '\\' && filepath.VolumeName(cur) == "" {
 			cwd, err := os.Getwd()
 			if err != nil {
-				return "", false, false
+				return pathWalkResult{status: pathWalkUnavailable, err: err}
 			}
-			cur = cwd
+			cur = filepath.VolumeName(cwd) + cur
 		}
+	case cur == "":
+		cwd, err := os.Getwd()
+		if err != nil {
+			return pathWalkResult{status: pathWalkUnavailable, err: err}
+		}
+		cwdRes := walkRawPath("", cwd, hops)
+		if cwdRes.status != pathWalkOK {
+			return cwdRes
+		}
+		cur = cwdRes.resolved
 	}
 	if IsNetworkPath(cur) {
-		return "", true, false
+		return pathWalkResult{status: pathWalkNetwork}
 	}
 
+	nearestExist := cur
+	var lastInfo fs.FileInfo
 	sep := string(filepath.Separator)
+
 	for i, part := range parts {
 		if part == "." {
 			continue
 		}
 		if part == ".." {
 			cur = filepath.Dir(cur)
+			nearestExist = cur
+			lastInfo = nil
 			if IsNetworkPath(cur) {
-				return "", true, false
+				return pathWalkResult{status: pathWalkNetwork}
 			}
 			continue
 		}
@@ -102,53 +161,83 @@ func walkRawPath(base, raw string, hops *int) (string, bool, bool) {
 			next = cur + sep + part
 		}
 		if IsNetworkPath(next) {
-			return "", true, false
+			return pathWalkResult{status: pathWalkNetwork}
 		}
 		info, err := lstatPath(next)
 		if err != nil {
-			return "", false, false
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+				return pathWalkResult{status: pathWalkMissing, nearestExist: nearestExist, err: err}
+			case isSymlinkLoop(err):
+				return pathWalkResult{status: pathWalkBrokenSymlink, nearestExist: nearestExist, err: err}
+			case config.IsReadOnly(config.WrapReadOnly(next, err)):
+				return pathWalkResult{status: pathWalkPermission, nearestExist: nearestExist, err: err}
+			default:
+				return pathWalkResult{status: pathWalkUnavailable, nearestExist: nearestExist, err: err}
+			}
 		}
 		if isLinkFileInfo(info) {
 			*hops++
 			if *hops > maxSymlinkHops {
-				return "", false, false
+				return pathWalkResult{status: pathWalkBrokenSymlink, nearestExist: nearestExist}
 			}
 			target, readErr := readlinkPath(next)
 			if readErr != nil {
-				return "", false, false
+				return pathWalkResult{status: pathWalkUnavailable, nearestExist: nearestExist, err: readErr}
 			}
 			if IsNetworkPath(target) {
-				return "", true, false
+				return pathWalkResult{status: pathWalkNetwork}
 			}
-			resolvedTarget, isNet, ok := walkRawPath(cur, target, hops)
-			if isNet {
-				return "", true, false
+			if isDriveRelativePath(target) {
+				return pathWalkResult{status: pathWalkUnavailable, nearestExist: nearestExist}
 			}
-			if !ok {
-				return "", false, false
+			sub := walkRawPath(cur, target, hops)
+			switch sub.status {
+			case pathWalkOK:
+				if i < len(parts)-1 && sub.info != nil && !sub.info.IsDir() {
+					return pathWalkResult{status: pathWalkNotDir, nearestExist: sub.resolved, info: sub.info}
+				}
+				cur = sub.resolved
+				nearestExist = cur
+				lastInfo = sub.info
+				continue
+			case pathWalkNetwork:
+				return pathWalkResult{status: pathWalkNetwork}
+			case pathWalkMissing, pathWalkBrokenSymlink, pathWalkNotDir:
+				return pathWalkResult{status: pathWalkBrokenSymlink, nearestExist: nearestExist, err: sub.err}
+			case pathWalkPermission:
+				return pathWalkResult{status: pathWalkPermission, nearestExist: nearestExist, err: sub.err}
+			default:
+				return pathWalkResult{status: pathWalkUnavailable, nearestExist: nearestExist, err: sub.err}
 			}
-			cur = resolvedTarget
-			continue
 		}
 		if i < len(parts)-1 && !info.IsDir() {
-			return "", false, false
+			return pathWalkResult{status: pathWalkNotDir, nearestExist: next, info: info}
 		}
 		cur = next
+		nearestExist = cur
+		lastInfo = info
 	}
-	return cur, false, true
+
+	if trailingSep && lastInfo != nil && !lastInfo.IsDir() {
+		return pathWalkResult{status: pathWalkNotDir, nearestExist: cur, info: lastInfo}
+	}
+	return pathWalkResult{status: pathWalkOK, resolved: cur, nearestExist: cur, info: lastInfo}
 }
 
-func splitRootAndComponents(p string) (string, []string, bool) {
+func splitRootAndComponents(p string) (string, []string, bool, bool) {
 	vol := filepath.VolumeName(p)
 	rest := p[len(vol):]
 	abs := false
 	root := vol
+	trailingSep := len(rest) > 0 && os.IsPathSeparator(rest[len(rest)-1])
 	if len(rest) > 0 && os.IsPathSeparator(rest[0]) {
 		abs = true
 		root = vol + string(filepath.Separator)
 		for len(rest) > 0 && os.IsPathSeparator(rest[0]) {
 			rest = rest[1:]
 		}
+		trailingSep = len(rest) > 0 && os.IsPathSeparator(rest[len(rest)-1])
 	}
 	var parts []string
 	start := 0
@@ -160,5 +249,5 @@ func splitRootAndComponents(p string) (string, []string, bool) {
 			start = i + 1
 		}
 	}
-	return root, parts, abs
+	return root, parts, abs, trailingSep
 }

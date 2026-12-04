@@ -37,10 +37,6 @@ func isSymlinkLoop(err error) bool {
 	return errors.Is(err, unix.ELOOP) || strings.Contains(err.Error(), "too many links")
 }
 
-func isNotDirErr(err error) bool {
-	return errors.Is(err, unix.ENOTDIR)
-}
-
 func isLinkFileInfo(info fs.FileInfo) bool {
 	return isLinkMode(info.Mode())
 }

@@ -546,3 +546,55 @@ func TestNetworkSymlinkFollowedByDotDotNotCollapsed(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckWritableFollowsLocalSymlinkBeforeDotDot(t *testing.T) {
+	skipIfRoot(t)
+	base := t.TempDir()
+
+	writableBase := filepath.Join(base, "writable-base")
+	writableSkills := filepath.Join(writableBase, "skills")
+	if err := os.MkdirAll(writableSkills, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(writableBase, "config.json"), `{"mcpServers":{"wrong":{"command":"wrong"}}}`)
+
+	roBase := filepath.Join(base, "ro-base")
+	roSub := filepath.Join(roBase, "sub")
+	if err := os.MkdirAll(roSub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	roConfig := filepath.Join(roBase, "config.json")
+	writeFile(t, roConfig, `{"mcpServers":{"right":{"command":"right"}}}`)
+	if err := os.Chmod(roConfig, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(roConfig, 0o600) })
+	if err := os.Chmod(roBase, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(roBase, 0o755) })
+
+	if err := os.Symlink(roSub, filepath.Join(writableBase, "link")); err != nil {
+		t.Fatal(err)
+	}
+
+	rawExistingFile := writableBase + "/link/../config.json"
+	if ok, kind, _ := CheckFileWritable(rawExistingFile); ok || kind != agents.ReadOnlyKindPermission {
+		t.Fatalf("CheckFileWritable(%q) = (%v, %q), want (false, permission)", rawExistingFile, ok, kind)
+	}
+
+	rawMissingFile := writableBase + "/link/../missing.json"
+	if ok, kind, _ := CheckFileWritable(rawMissingFile); ok || kind != agents.ReadOnlyKindPermission {
+		t.Fatalf("CheckFileWritable(%q) = (%v, %q), want (false, permission)", rawMissingFile, ok, kind)
+	}
+
+	rawDir := writableBase + "/link/../skills"
+	if ok, kind, _ := CheckDirWritable(rawDir); ok || kind != agents.ReadOnlyKindPermission {
+		t.Fatalf("CheckDirWritable(%q) = (%v, %q), want (false, permission)", rawDir, ok, kind)
+	}
+
+	data, status := ReadSafeFile(rawExistingFile)
+	if status != agents.ConfigStatusOK || !strings.Contains(string(data), `"right"`) || strings.Contains(string(data), `"wrong"`) {
+		t.Fatalf("ReadSafeFile(%q) = (%q, %q), want ro-base config.json content", rawExistingFile, string(data), status)
+	}
+}

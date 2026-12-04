@@ -43,18 +43,15 @@ func DiscoverSkills(skillsDirs []string, recursive bool) []agents.Skill {
 }
 
 func resolveSkillDir(dir string) (string, bool) {
-	if IsNetworkPath(dir) || hasNetworkSymlinkHop(dir) {
+	res := walkSafePath(dir)
+	if res.status != pathWalkOK || IsNetworkPath(res.resolved) {
 		return "", false
 	}
-	resolved, err := filepath.EvalSymlinks(dir)
-	if err != nil || IsNetworkPath(resolved) {
-		return "", false
-	}
-	info, err := os.Stat(resolved)
+	info, err := os.Stat(res.resolved)
 	if err != nil || !info.IsDir() {
 		return "", false
 	}
-	return resolved, true
+	return res.resolved, true
 }
 
 func readDirBounded(dir string, limit int) ([]string, int, error) {
@@ -193,20 +190,15 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 }
 
 func hasSafeSkillFile(path string) bool {
-	if IsNetworkPath(path) || hasNetworkSymlinkHop(path) {
+	res := walkSafePath(path)
+	if res.status != pathWalkOK || IsNetworkPath(res.resolved) {
 		return false
 	}
-	f, err := openNonBlocking(path)
+	f, err := openNonBlocking(res.resolved)
 	if err != nil {
 		return false
 	}
 	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
-	if err != nil || !st.Mode().IsRegular() {
-		return false
-	}
-	if resolved, evalErr := filepath.EvalSymlinks(path); evalErr == nil && IsNetworkPath(resolved) {
-		return false
-	}
-	return true
+	return err == nil && st.Mode().IsRegular()
 }
