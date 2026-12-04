@@ -129,6 +129,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 	}
 	next.Clock = c.state.Clock
 	next.PendingPre = c.state.PendingPre
+	next.EmittedToolSteps = c.state.EmittedToolSteps
 	c.state = next
 	return err == nil
 }
@@ -213,17 +214,20 @@ func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, 
 		return true
 	}
 	e, r, id := c.e, c.r, c.in.id()
-	failed := c.stepFailures()
+	outcomes := c.stepOutcomes()
+	hookStep, _, hasHookStep := hookrun.JSONNumber(c.in.StepIdx, true)
 	model := cmp.Or(s.Model, c.in.ModelName)
 	for i, tc := range s.ToolCalls {
 		stepIdx := *s.StepIndex + int64(i) + 1
-		if slices.Contains(c.state.HookToolSteps, stepIdx) {
+		if slices.Contains(c.state.EmittedToolSteps, stepIdx) {
 			continue
 		}
 		errText := ""
-		if failed[stepIdx] {
-			errText = "error"
-		} else if c.in.Error != "" && len(s.ToolCalls) == 1 {
+		if isFailed, known := outcomes[stepIdx]; known {
+			if isFailed {
+				errText = "error"
+			}
+		} else if c.in.Error != "" && hasHookStep && int64(hookStep) == stepIdx {
 			errText = c.in.Error
 		}
 		in := &antigravityHookInput{
@@ -247,6 +251,7 @@ func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, 
 		if !e.EmitFor(r, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: id, Time: c.stamp(at), Attrs: call}) {
 			return false
 		}
+		c.markToolStep(stepIdx)
 		if errText != "" {
 			continue
 		}

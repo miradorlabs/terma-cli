@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/flock"
@@ -126,12 +127,22 @@ func (c *antigravityConversation) refuses(name string, args json.RawMessage) boo
 	return c.paths.refuses(c.e.Cwd, name, args)
 }
 
-func (c *antigravityConversation) stepFailures() map[int64]bool {
+func (c *antigravityConversation) stepOutcomes() map[int64]bool {
 	if !c.failedLoaded {
 		c.failedLoaded = true
-		c.failedSteps = readAntigravityFailedSteps(antigravityTranscript(c.in))
+		c.failedSteps = readAntigravityStepOutcomes(antigravityTranscript(c.in))
 	}
 	return c.failedSteps
+}
+
+func (c *antigravityConversation) markToolStep(step int64) {
+	if slices.Contains(c.state.EmittedToolSteps, step) {
+		return
+	}
+	c.state.EmittedToolSteps = append(c.state.EmittedToolSteps, step)
+	if len(c.state.EmittedToolSteps) > 256 {
+		c.state.EmittedToolSteps = c.state.EmittedToolSteps[len(c.state.EmittedToolSteps)-256:]
+	}
 }
 
 func (c *antigravityConversation) close() {

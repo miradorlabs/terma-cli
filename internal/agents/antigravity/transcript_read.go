@@ -23,16 +23,16 @@ type antigravityPendingPre struct {
 }
 
 type antigravityCallState struct {
-	Offset        int64                  `json:"offset"`
-	Tail          string                 `json:"tail,omitempty"`
-	Step          int64                  `json:"step"`
-	Results       []string               `json:"results,omitempty"`
-	Batch         bool                   `json:"batch,omitempty"`
-	Tainted       bool                   `json:"tainted,omitempty"`
-	Before        int64                  `json:"before,omitempty"`
-	Clock         int64                  `json:"clock,omitempty"`
-	HookToolSteps []int64                `json:"hook_tool_steps,omitempty"`
-	PendingPre    *antigravityPendingPre `json:"pending_pre,omitempty"`
+	Offset           int64                  `json:"offset"`
+	Tail             string                 `json:"tail,omitempty"`
+	Step             int64                  `json:"step"`
+	Results          []string               `json:"results,omitempty"`
+	Batch            bool                   `json:"batch,omitempty"`
+	Tainted          bool                   `json:"tainted,omitempty"`
+	Before           int64                  `json:"before,omitempty"`
+	Clock            int64                  `json:"clock,omitempty"`
+	EmittedToolSteps []int64                `json:"emitted_tool_steps,omitempty"`
+	PendingPre       *antigravityPendingPre `json:"pending_pre,omitempty"`
 }
 
 const antigravityLineLimit = 8 << 20
@@ -257,7 +257,7 @@ func antigravityTail(f *os.File, offset int64) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-func readAntigravityFailedSteps(path string) map[int64]bool {
+func readAntigravityStepOutcomes(path string) map[int64]bool {
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 	if err != nil {
 		return nil
@@ -267,7 +267,7 @@ func readAntigravityFailedSteps(path string) map[int64]bool {
 	if err != nil || !info.Mode().IsRegular() {
 		return nil
 	}
-	var failed map[int64]bool
+	var outcomes map[int64]bool
 	br := bufio.NewReader(f)
 	for {
 		line, _, err := antigravityLine(br)
@@ -277,8 +277,7 @@ func readAntigravityFailedSteps(path string) map[int64]bool {
 		if line == nil {
 			continue
 		}
-		if !bytes.Contains(line, []byte(`"ERROR"`)) && !bytes.Contains(line, []byte(`"INVALID"`)) &&
-			!bytes.Contains(line, []byte(`"ERROR_MESSAGE"`)) && !bytes.Contains(line, []byte(`"error":`)) {
+		if bytes.Contains(line, []byte(`"USER_INPUT"`)) || bytes.Contains(line, []byte(`"PLANNER_RESPONSE"`)) {
 			continue
 		}
 		var s struct {
@@ -290,12 +289,17 @@ func readAntigravityFailedSteps(path string) map[int64]bool {
 		if json.Unmarshal(line, &s) != nil || s.StepIndex == nil || *s.StepIndex < 0 {
 			continue
 		}
-		if s.Type == "ERROR_MESSAGE" || s.Status == "ERROR" || s.Status == "INVALID" || s.Error != "" {
-			if failed == nil {
-				failed = map[int64]bool{}
-			}
-			failed[*s.StepIndex] = true
+		if s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" {
+			continue
 		}
+		failed := s.Type == "ERROR_MESSAGE" || s.Status == "ERROR" || s.Status == "INVALID" || s.Error != ""
+		if !failed && s.Status != "DONE" {
+			continue
+		}
+		if outcomes == nil {
+			outcomes = map[int64]bool{}
+		}
+		outcomes[*s.StepIndex] = failed
 	}
-	return failed
+	return outcomes
 }

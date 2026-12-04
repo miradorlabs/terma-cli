@@ -220,10 +220,12 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	}
 	if step, stepped := call[semconv.TermaStepIndexKey].(int64); stepped {
 		conv.call.step = step
-		if acp && in.ToolCall != nil && !slices.Contains(conv.state.HookToolSteps, step) {
-			conv.state.HookToolSteps = append(conv.state.HookToolSteps, step)
-			if len(conv.state.HookToolSteps) > 256 {
-				conv.state.HookToolSteps = conv.state.HookToolSteps[len(conv.state.HookToolSteps)-256:]
+		if acp && in.ToolCall != nil {
+			if slices.Contains(conv.state.EmittedToolSteps, step) {
+				called = false
+				files = nil
+			} else {
+				conv.markToolStep(step)
 			}
 		}
 	}
