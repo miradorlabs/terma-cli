@@ -35,7 +35,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		return err
 	}
 	place, placed := resolveSummaryWorkspace(summary)
-	if len(summary.workspaces) == 0 {
+	if len(summary.workspaces) == 0 && !summary.pbErr {
 		if fallback, parentID, ok := resolveAntigravityMetaWorkspace(ctx, appData, file.SessionID); ok {
 			place, placed = fallback, true
 			if summary.parentID == "" {

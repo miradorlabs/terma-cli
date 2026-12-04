@@ -415,4 +415,30 @@ func TestAntigravitySummariesDBPrecedenceOverMeta(t *testing.T) {
 	}); err == nil {
 		t.Fatal("corrupt DB ReadHistory succeeded, want error")
 	}
+
+	corruptPBAppData := g.t3AppData("antigravity", "corrupt-pb-parent-only-db")
+	const (
+		corruptPBParentID = "30000000-0000-4000-8000-000000000007"
+		corruptPBChildID  = "30000000-0000-4000-8000-000000000008"
+	)
+	g.conversationIn(corruptPBAppData, corruptPBParentID, lines...)
+	g.conversationIn(corruptPBAppData, corruptPBChildID, lines...)
+	writeMeta(t, corruptPBAppData, corruptPBParentID, string(metaJSON))
+	writeMeta(t, corruptPBAppData, corruptPBChildID, string(metaJSON))
+	corruptPBDB := g.summariesDB(corruptPBAppData)
+	corruptPBDB.put(corruptPBParentID, encodeSummary(antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(dbRepo)}}), []string{dbRepo}, "", "")
+	corruptPBDB.put(corruptPBChildID, nil, nil, corruptPBParentID, "research")
+	if err := os.WriteFile(filepath.Join(corruptPBAppData, antigravitySummariesName), []byte{0xff, 0xff, 0xff}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gotChild := g.discover()[corruptPBChildID]
+	if gotChild.CompanionReadError != "" {
+		t.Fatalf("parent-only DB row with corrupt .pb got CompanionReadError = %q, want empty", gotChild.CompanionReadError)
+	}
+	if gotChild.ParentSessionID != corruptPBParentID {
+		t.Fatalf("parent-only DB row with corrupt .pb ParentSessionID = %q, want %q", gotChild.ParentSessionID, corruptPBParentID)
+	}
+	if segs := g.readSegments(corruptPBChildID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 0 {
+		t.Fatalf("parent-only DB row with corrupt .pb fell back to .meta: %+v", segs)
+	}
 }

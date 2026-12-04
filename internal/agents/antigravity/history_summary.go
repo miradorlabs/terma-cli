@@ -38,6 +38,7 @@ type antigravitySummary struct {
 	workspaces []antigravityWorkspace
 	parentID   string
 	agentName  string
+	pbErr      bool
 }
 
 type cachedSummaries struct {
@@ -81,6 +82,7 @@ func (s antigravitySummaries) lookup(id string) (antigravitySummary, string, err
 	summaryOf, err := s.pb()
 	switch {
 	case err != nil && inDB:
+		summary.pbErr = true
 		return summary, "", nil
 	case err != nil:
 		return antigravitySummary{}, s.pbPath, err

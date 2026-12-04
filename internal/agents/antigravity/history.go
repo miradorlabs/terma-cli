@@ -142,7 +142,7 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 			f.CompanionReadError = cmp.Or(f.CompanionReadError, unreadable)
 		case s.parentID != id && session.ValidID(s.parentID):
 			f.ParentSessionID = s.parentID
-		case len(s.workspaces) == 0:
+		case len(s.workspaces) == 0 && !s.pbErr:
 			if _, hasMeta, _ := readAntigravityMetaCwd(appData, id); !hasMeta {
 				if !metaParentsLoaded {
 					metaParents = antigravityMetaParents(ctx, appData)
