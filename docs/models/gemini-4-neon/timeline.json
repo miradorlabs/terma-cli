@@ -3,6 +3,105 @@
   "id": "gemini-4-neon",
   "steps": [
     {
+      "at": "2026-12-04T14:14:35.886370894Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/input_modalities/documents (pdf",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "input_modalities",
+            "documents (pdf"
+          ],
+          "title": "Input added: documents (pdf",
+          "impact": "notable",
+          "before": null,
+          "after": "documents (pdf",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/input_modalities/office",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "input_modalities",
+            "office"
+          ],
+          "title": "Input added: office",
+          "impact": "notable",
+          "before": null,
+          "after": "office",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/input_modalities/opendocument)",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "input_modalities",
+            "opendocument)"
+          ],
+          "title": "Input added: opendocument)",
+          "impact": "notable",
+          "before": null,
+          "after": "opendocument)",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/input_modalities/pdf",
+          "category": "facts",
+          "op": "removed",
+          "path": [
+            "facts",
+            "input_modalities",
+            "pdf"
+          ],
+          "title": "Input removed: pdf",
+          "impact": "notable",
+          "before": "pdf",
+          "after": null,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+116 −53 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -45,7 +45,7 @@\n \n     {% /section %}\n \n-  *     **Inputs** Text, Image, Video, Audio, and PDF\n+  *     **Inputs** Text, Image, Video, Audio, and [Documents](/docs/document-processing) (PDF, Office, OpenDocument)\n \n     **Output** Text\n \n",
+          "stats": {
+            "added_chars": 116,
+            "removed_chars": 53
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-03T20:17:04.097543395Z",
       "event": "changed",
       "changes": [

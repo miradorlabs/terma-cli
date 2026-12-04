@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T20:17:04.097543395Z",
+  "generated_at": "2026-12-04T14:14:35.886370894Z",
   "events": [
+    {
+      "at": "2026-12-04T14:14:35.886370894Z",
+      "model": "gemini-4-neon",
+      "vendor": "google",
+      "name": "Gemini 4 Neon",
+      "event": "changed",
+      "changes": 5,
+      "highlights": [
+        "Input added: documents (pdf",
+        "Input added: office",
+        "Input added: opendocument)"
+      ]
+    },
+    {
+      "at": "2026-12-04T14:14:35.886370894Z",
+      "model": "gemini-4-carbon",
+      "vendor": "google",
+      "name": "Gemini 4 Carbon",
+      "event": "changed",
+      "changes": 5,
+      "highlights": [
+        "Input added: documents (pdf",
+        "Input added: office",
+        "Input added: opendocument)"
+      ]
+    },
     {
       "at": "2026-12-02T19:29:57.122983433Z",
       "model": "gemini-4-argon",
