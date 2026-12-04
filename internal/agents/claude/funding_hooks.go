@@ -24,6 +24,7 @@ const claudeLoginCommand = "<command-name>/login</command-name>"
 func captureClaudeAccount(e hookrun.Env, r *hookrun.Repo, in *claudeHookInput) {
 	repin := in.Source == "startup" || in.Source == "resume"
 	f := sessionFunding(e, r.Root, in.SessionID, in.TranscriptPath, repin)
+	f.routeAttrs(f.Attrs)
 	e.CaptureFunding(r, in.SessionID, claudeTool, semconv.TermaSessionAccountEvent, f.FundingEvidence)
 }
 
@@ -158,6 +159,7 @@ func limitFromTranscript(env hookrun.Env, r *hookrun.Repo, in *claudeHookInput) 
 func spoolLimit(env hookrun.Env, r *hookrun.Repo, in *claudeHookInput, kind, source string) bool {
 	funding := sessionFunding(env, r.Root, in.SessionID, in.TranscriptPath, false)
 	accountID, owned := funding.accountID()
+	funding.routeAttrs(funding.Attrs)
 	env.CaptureFunding(r, in.SessionID, claudeTool, semconv.TermaSessionAccountEvent, funding.FundingEvidence)
 	switch kind {
 	case "rate_limit", "overloaded", "authentication_failed", "oauth_org_not_allowed", "account_on_hold", "billing_error", "invalid_request", "model_not_found", "server_error", "max_output_tokens", "cloud_credential_error":
