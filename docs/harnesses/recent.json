@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T02:33:27.509079726Z",
+  "generated_at": "2026-12-04T07:46:29.333860412Z",
   "versions": [
     {
       "harness": "codex",
@@ -116,7 +116,7 @@
       "name": "Pi",
       "version": "1.8.0",
       "released_at": "2026-12-03T12:40:45.354Z",
-      "captured_at": "2026-12-04T01:39:20.259633608Z",
+      "captured_at": "2026-12-04T07:46:29.333860412Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -141,8 +141,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-04T01:39:20.259633608Z",
-      "attempts": 3
+      "attempted_at": "2026-12-04T07:46:29.333860412Z",
+      "attempts": 4
     },
     {
       "harness": "claude-desktop",
