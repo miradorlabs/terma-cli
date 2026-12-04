@@ -1,0 +1,15 @@
+# base-config<TAB>break<TAB>check<TAB>expected-verdict<TAB>[kind: invariant|property|deadlock]
+handoff-safety-core	noRelayLock	NoSplitBrain	fail:NoSplitBrain	invariant
+handoff-safety-core	gateSkipsLock	RoutingGateExclusive	fail:RoutingGateExclusive	invariant
+handoff-safety-core	noSettleCheck	NoWrongPIDSignaled	fail:NoWrongPIDSignaled	invariant
+handoff-safety-core	noRequestedPidCheck	NoWrongPIDSignaled	fail:NoWrongPIDSignaled	invariant
+handoff-twin-follow-handoff	noFollowOnSupersede	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
+handoff-liveness-service	noServiceRestartOnReplaced	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
+handoff-twin-update-gate-handoff	noAfterRelaySpawn	NoOrphanedHandoff	fail:NoOrphanedHandoff	property
+handoff-shutdown-update	noSrvCloseOnTimeout	NoDeadlock	fail:Deadlock	deadlock
+handoff-shutdown-update	noGraceCancel	NoDeadlock	fail:Deadlock	deadlock
+handoff-shutdown-update	updaterBlockingSend	NoDeadlock	fail:Deadlock	deadlock
+handoff-shutdown-update	noStopChanWake	SleepingSenderExitsBeforeGrace	fail:SleepingSenderExitsBeforeGrace	invariant
+handoff-shutdown-update	cancelBeforeOpenWait	NoPostEngineExport	fail:NoPostEngineExport	invariant
+handoff-shutdown-update	quiesceDropsRegularHold	NoNonPolicyHoldDroppedByUpdate	fail:NoNonPolicyHoldDroppedByUpdate	invariant
+handoff-shutdown-update	noReplacedCheck	SelfUpdateNoClobber	fail:SelfUpdateNoClobber	invariant

@@ -4,8 +4,9 @@
 #
 #   tests/formal/run.sh [--boat|--local] <area|all> [area args...]
 #
-# Areas: history-upload. Extra args go to the area's own script (all, configs,
-# breaks, or one <cfg-name>). Environment:
+# Areas: history-upload, history-queue, oauth-refresh, relay-fencing,
+# spool-routing, daemon-handoff, session-manifests. Extra args go to the area's
+# own script (all, configs, breaks, or one <cfg-name>). Environment:
 #   FORMAL_RUNNER=boat|local   same as --boat / --local
 #   FORMAL_BOAT_TYPE           sandbox size (default: large)
 #   FORMAL_BOAT_TIMEOUT        seconds before the sandbox run is stopped (default 7200)
@@ -13,7 +14,7 @@
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-AREAS="history-upload"
+AREAS="history-upload history-queue oauth-refresh relay-fencing spool-routing daemon-handoff session-manifests"
 
 usage() {
   sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
@@ -23,6 +24,12 @@ usage() {
 area_entry() {
   case $1 in
     history-upload) echo history-upload/run.sh ;;
+    history-queue) echo history-queue/run.sh ;;
+    oauth-refresh) echo oauth-refresh/run.sh ;;
+    relay-fencing) echo relay-fencing/run.sh ;;
+    spool-routing) echo spool-routing/run.sh ;;
+    daemon-handoff) echo daemon-handoff/run.sh ;;
+    session-manifests) echo session-manifests/run.sh ;;
     *) return 1 ;;
   esac
 }

@@ -1,0 +1,189 @@
+# Verify OAuth refresh token rotation and keychain dual-write (TLA+)
+
+Two TLA+ models covering OAuth refresh token rotation, in-doubt tracking, `RefreshBudget` / `sendGuard`, `c.unsaved`, `SIGN_IN_RETIRED`, and `user-credentials.json` + OS keychain dual-write recovery (`internal/account/api/` and `internal/account/auth/`):
+
+1. `OAuthRefresh.tla` — 2–3 concurrent workers (both cross-process via `auth.Locked` and mixed in-process `c.mu` / `c.refreshing` / `c.tokenGen` single-flight + cross-process `auth.Locked`) rotating single-use refresh tokens under server superseded grace or strict reuse revocation, `RefreshBudget` + `sendGuard` (`errPastBudget`), pre-connect `notSent` / `bare401` / `429` (`refreshUnspent`), 5xx / dropped-reply `refreshInDoubt`, `409 REFRESH_SUPERSEDED` single retry, `SIGN_IN_RETIRED`, `c.unsaved` / `spentLongAgo`, disk write failures (`save` and `settle`), process crash, and concurrent re-login via `SaveCredential`.
+2. `KeychainDualWrite.tla` — 2 concurrent processes sharing `user-credentials.json`, OS keychain (`internal/account/secret`), `auth.Locked`, and post-unlock `tx.after` hooks across `SaveCredential` (`saveReplacing`), `UpdateCredential` (`tx.Update`), `DeleteCredential`, `DeleteIf` / `SignOutIf`, `Relocate`, `sweepStale`, `hydrate` (`LoadCredential` / `Tx.Load`), and `stampGenerations`, under `InsecureStorage` toggles, keychain refusals, `MayLand` write timeouts with asynchronous late landings, disk write failures, and crashes between `secret.Set` and atomic file rename.
+
+Why TLA+ / TLC: both areas are multi-process and multi-goroutine state machines whose failure modes depend on exact interleavings of OS file locks, post-unlock cleanup hooks, in-memory caches (`c.unsaved`, `c.tokenGen`), server token rotation, and partial disk/keychain failures that unit tests rarely reach.
+
+Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`.
+
+## Properties checked
+
+### `OAuthRefresh.tla`
+
+| Property | Plain meaning | Harm if broken |
+|---|---|---|
+| `NoCrossSessionDelete` | `endSignIn` / `tx.DeleteIf` / `DeleteCredentialIf` for session `s1` never deletes a newly saved session `s2`. | Background refresh error wipes a fresh re-login. |
+| `NoFalseSignOut` | Transient errors, pre-connect failures (`notSent`), or concurrent refreshers (including a process holding live rotated `R2` in RAM after `c.save` failed leaving `c.unsaved`) never wipe a healthy active sign-in. | Users are falsely signed out of a live session while another process holds the valid token or before any request ever left the machine. |
+| `NoStaleTokenReplay` | Once a rotation is persisted on disk/keychain, no process replays the spent refresh token (nor replays a token already refused by the server). | Replaying a spent refresh token triggers server-side reuse revocation of the whole session family. |
+| `NoPostPastBudget` | `sendGuard` (`token_post.go:72-106`) never puts a refresh token on the wire once wall clock has moved past `RefreshBudget`. | Late retry crosses the server's grace window and triggers reuse revocation. |
+| `NoRetiredTokenAccepted` | `redeem` never returns `nil` (`ok`) on a credential whose `RetiredAt` is set (`refresh.go:16-21`). | Caller treats a retired sign-in as valid and sends the retired access token over HTTP (`client.go:213-218`). |
+| `LockConsistency` | `c.mu` is always a leaf lock; every worker in `tx` / `redeem` holds both `c.refreshing` and `auth.Locked`. | Re-entrant lock deadlock or unlocked concurrent mutation of stored credentials. |
+| `AllRefreshesTerminate` (liveness) + deadlock check | Under `LiveSpec`, every refresh terminates within `RefreshBudget` without deadlocking `c.mu`, `c.refreshing`, and `auth.Locked` or livelocking on `409 REFRESH_SUPERSEDED`. | Hung CLI command or hook holding the global credential lock until `lockWait` timeout. |
+
+### `KeychainDualWrite.tla`
+
+| Property | Plain meaning | Harm if broken |
+|---|---|---|
+| `FailClosedOnKeychainMismatch` | Crashes, disk failures, or late-landing `MayLand` keychain writes never cause `hydrate` (`LoadCredential` / `Tx.Load`) to pair `user-credentials.json` with another session's or account's keychain tokens; mismatches fail closed (`errTokensGone` -> `ErrTokensUnreadable`). | Old account's tokens leak into a new sign-in across accounts. |
+| `NoCrossSessionKeychainDelete` | Cleanup `secret.Delete` calls from `DeleteCredential`, failed `SaveCredential` (`afterSave`), or failed `Relocate` never delete a live committed keychain-backed sign-in saved concurrently. | A fresh sign-in loses its OS keychain tokens immediately and breaks with `ErrTokensUnreadable`. |
+| `UnreadKeychainBlocksReplace` | `SaveCredential` (in keychain mode) refuses to overwrite a different keychain-backed session when `hydrate` fails with keychain unavailable (`store.go:208-210`). | Displaced session is overwritten without reading its refresh token for server-side revocation. |
+| `MonotonicGenerationOnAccountChange` | `stampGenerations` strictly increments `Generation` by 1 on every account/lane change (including sign-out tombstones), leaves it flat on same-account rotations/re-logins, and never decreases it. | Downstreams miss an account switch and mix data across account lanes. |
+| `NoCrossSessionDelete` | `tx.DeleteIf` / `tx.SignOutIf` never deletes a credential whose session or refresh token does not match the target. | Automatic or stale sign-out deletes a newer session. |
+| `LockConsistency` + deadlock check | File writes always execute under `auth.Locked`, and all operations finish with zero deadlock. | Corrupted `user-credentials.json` or hung credential lock. |
+
+## Code map
+
+### `OAuthRefresh.tla`
+
+| Model action / state | Go code (`c4832d89`) |
+|---|---|
+| `StartRefresh` / `StartRefreshRefused` | `internal/account/api/token.go:114-123` (`refreshIfNeeded`), `internal/account/api/token.go:148-160` (`RefreshRefused`) |
+| `AcquireRefreshing` | `internal/account/api/token.go:125-144` (`refreshIfCurrent`, `lockRefresh`), `internal/account/api/token.go:169-178` (`held` + `RetiredAt` check) |
+| `AcquireFileLock` | `internal/account/api/token.go:182`, `internal/account/auth/tx.go:25-36` (`auth.Locked`) |
+| `TxLoadAndCheck` | `internal/account/api/token.go:183-201` (`tx.Load`, session check, `c.spent`/`c.unsaved` flush, `spentLongAgo`, `c.replace`), `internal/account/auth/tx.go:44-50,54-84` |
+| `RedeemEntry` | `internal/account/api/refresh.go:15-40` (`!redeem`, `RetiredAt`, `wasRefused`, `!withinBudget`, `first`, `clean`, `superseded`) |
+| `LoopPastBudget` / `LoopMark` | `internal/account/api/refresh.go:41-49,182-192` (`markInDoubt`), `internal/account/auth/tx.go:70-84` (`Tx.MarkRefreshInDoubt`) |
+| `PostHeldBackPastBudget` | `internal/account/api/token_post.go:43-44,72-106` (`sendGuard`, `errPastBudget`), `internal/account/api/refresh.go:90-92,164-169` |
+| `PostRotated` | `internal/account/api/refresh.go:50-56`, `internal/account/api/token.go:205-219,228-239` (`keepRotation`, `save`, `c.unsaved`, `replace`), `internal/account/api/token_post.go:27-70` |
+| `PostSuperseded` | `internal/account/api/refresh.go:69-81` (`refreshSuperseded`: `tx.Load` check, single retry, `endSignIn` -> `tx.DeleteIf`) |
+| `PostInDoubt` | `internal/account/api/refresh.go:82-88,109-117,151-158` (`refreshInDoubt`: `retryWait`, `time.Sleep`, `endSignIn`) |
+| `PostUnspent` | `internal/account/api/refresh.go:89-100,155-169` (`refreshUnspent`: `notSent`, `bare401Error`, `429`, `settle`), `internal/account/api/token_post.go:45-46,59-60` |
+| `PostRetired` | `internal/account/api/refresh.go:57-62,145-146`, `internal/account/api/client.go:269-279` (`retireHeld`), `internal/account/auth/account.go:38-44` (`Tx.MarkRetired`) |
+| `PostOver` | `internal/account/api/refresh.go:63-68,147-148`, `internal/account/api/token.go:241-245`, `internal/account/auth/store.go:252-281` |
+| `WakeSleep` | `internal/account/api/refresh.go:88,95` (`time.Sleep(wait)`) |
+| `StandaloneDeleteIf` | `internal/account/auth/store.go:248-281` (`DeleteCredentialIf` / `tx.DeleteIf`) |
+| `ExternalRelogin` | `internal/account/auth/store.go:183-230` (`SaveCredential`) |
+| `ExternalRetire` | `internal/account/api/client.go:226-229,262-267`, `internal/account/auth/account.go:34-44` (`auth.MarkRetired`) |
+
+### `KeychainDualWrite.tla`
+
+| Model action / state | Go code (`c4832d89`) |
+|---|---|
+| `HydrateStatus` / `HydratedSession` | `internal/account/auth/keychain.go:24-44` (`hydrate`), `internal/account/auth/tx.go:44-50` (`Tx.Load`), `internal/account/auth/store.go:128-141` (`LoadCredential`) |
+| `SaveBegin` / `CommitFileWrite` / `FailFileWrite` | `internal/account/auth/store.go:183-230` (`SaveCredential`, `saveReplacing`, `overwritten` restore), `internal/account/auth/keychain.go:46-59` (`keep`), `internal/account/auth/tx.go:90-101` (`mutateIf`), `internal/account/auth/store.go:84-118` (`stampGenerations`) |
+| `UpdateBegin` | `internal/account/auth/store.go:232-234`, `internal/account/auth/tx.go:54-68` (`Tx.Update`), `internal/account/auth/keychain.go:46-59` |
+| `AfterSaveRun` | `internal/account/auth/tx.go:37-40` (`tx.after` after `unlock()`), `internal/account/auth/keychain.go:61-73,94-101` (`afterSave`, `sweepStale`) |
+| `DeleteFileStep` / `DeleteForgetStep` | `internal/account/auth/store.go:236-246` (`DeleteCredential`), `internal/account/auth/keychain.go:84-92` (`forget`) |
+| `DeleteOrSignOutIf` | `internal/account/auth/store.go:248-281` (`DeleteCredentialIf`, `Tx.DeleteIf`, `Tx.SignOutIf`) |
+| `RelocateBegin` / `RelocateRollbackStep` / `RelocateSweepStep` | `internal/account/auth/keychain.go:103-139` (`Relocate`, `relocate`, `sweepStale`) |
+| `LateKeychainLand` | `internal/account/secret/secret.go:29-32,137-159` (`MayLand` timed-out `Set` landing asynchronously) |
+
+## Confirmed findings on `c4832d89` (replayed against real Go code)
+
+Every failing finding config below is confirmed against the unmodified Go code at `c4832d89` via a focused `go test` replay (temporary replay tests were run to confirm and then removed so the worktree stays green). Each finding has a sibling must-pass twin with that fault switched off so unrelated regressions stay caught.
+
+### F1 — `oauth-finding-unsaved-wipe` (`fail:NoFalseSignOut`)
+- **Code:** `internal/account/api/token.go:205-219,228-239`, `internal/account/api/refresh.go:69-81`
+- **Plain-English trace:** Process A marks `R1` in doubt on disk (`RefreshInDoubtSince = t0`), rotates `R1 -> R2` on the server, updates its in-memory credential to `R2`, and fails `c.save` (e.g., transient read-only dir / disk-full error in file-backed storage). Process A records `R1` only in its process-local `c.unsaved` slice and releases `auth.Locked`, leaving `R1` on disk with an in-budget `RefreshInDoubtSince`. Disk recovers and Process B acquires `auth.Locked`, loads `R1`, sees `withinBudget`, and replays spent `R1` to the server. The server answers `409 REFRESH_SUPERSEDED`; Process B reloads disk (still `R1`), replays `R1` a second time, gets `409` again, and calls `endSignIn` -> `tx.DeleteIf(profile, R1)`, wiping `user-credentials.json` while Process A still holds live `R2` in memory (and causing Process A's next refresh to fail with `ErrNotLoggedIn`).
+- **Real-code replay proof:** Two `api.Client` instances sharing an `InsecureStorage` dir against a single-use rotating `httptest.Server` returning `409 REFRESH_SUPERSEDED` for spent tokens; server `chmod 0o500`s `dir` on rotation 1 (mirroring `token_unix_test.go:158`), then test restores `0o700` and calls `clientB.Refresh`:
+  ```text
+  F1 REPRODUCED: presented=[refresh-0 refresh-0 refresh-0]
+    errA=persist refreshed credential: create temp file: ... permission denied
+    errB=not logged in: the sign-in could not be renewed; run `terma setup` to sign in again
+    loadErr=not logged in
+    errA2=not logged in: this machine signed out or in again since
+  ```
+
+### F2a — `oauth-finding-retired-adopt` (`fail:NoRetiredTokenAccepted`)
+- **Code:** `internal/account/api/refresh.go:15-21`, `internal/account/api/token.go:198-201`, `internal/account/api/client.go:210-218`
+- **Plain-English trace:** Process B rotates `R1 -> R2` (non-expired `A2`) and saves to disk; the session is then retired (`SIGN_IN_RETIRED` -> `auth.MarkRetired` sets `RetiredAt` on disk). Process A (still holding expired `A1, R1` with `RetiredAt == 0`) calls `Refresh` or `Get`. Inside `refresh`, Process A loads stored `(A2, R2, RetiredAt != 0)`, calls `c.replace(stored)`, and calls `redeem`. Because `refresh.go:16` checks `if !redeem(held, current) { return nil }` **before** checking `if !current.RetiredAt.IsZero()` at line 19, `redeem` sees `!stored.Expired()` and returns `nil`. In `c.do()` (`client.go:210-218`), `c.retired()` already ran before `refreshIfNeeded`, so `c.do()` proceeds straight to `c.attempt()` and sends the retired `Bearer access-1` over HTTP.
+- **Real-code replay proof:** `clientB.Refresh` rotates to fresh `access-1`, `auth.MarkRetired` marks disk retired, then `clientA.Refresh` and `clientAForGet.Get` run:
+  ```text
+  F2a REPRODUCED: clientA.Refresh()=<nil> (RetiredAt=true)
+    clientAForGet.Get()=this sign-in is retired: update terma and run `terma login`: not logged in: retired (UNAUTHENTICATED, SIGN_IN_RETIRED)
+    apiCallsWithRetired=1
+  ```
+
+### F2b — `oauth-finding-settle-clear-fail` (`fail:NoFalseSignOut`)
+- **Code:** `internal/account/api/refresh.go:45-49,164-169,28-31`
+- **Plain-English trace:** Process A persists `RefreshInDoubtSince = t0`, then `postToken` fails before connecting (`notSent` / `net.OpError{Op: "dial"}` — zero bytes leave the machine). `settle` calls `_, _ = c.markInDoubt(tx, current, time.Time{})` (`refresh.go:166`) and discards any write error. If that clear write fails transiently, `RefreshInDoubtSince = t0` stays on disk; once `RefreshBudget` elapses, the next refresh hits `refresh.go:29` (`!withinBudget(first, 0)`) and calls `endSignIn` -> `tx.DeleteIf`, wiping a completely unspent sign-in.
+- **Real-code replay proof:** `shortRetries(t, 120ms, 20ms)`, transport `chmod 0o500`s `dir` and returns `&net.OpError{Op: "dial"}`, restore `0o700`, sleep `160ms`, call `clientB.Refresh`:
+  ```text
+  F2b REPRODUCED: serverHits=0
+    errA=POST /v1/auth/user/token: Post "...": dial tcp: connection refused
+    midInDoubt=true(err=<nil>)
+    errB=not logged in: the sign-in could not be renewed; run `terma setup` to sign in again
+    loadAfter=not logged in
+  ```
+
+### F3a / F3b / F3c — `keychain-finding-{delete,aftersave,relocate}-race` (`fail:NoCrossSessionKeychainDelete`)
+- **Code:**
+  - **F3a:** `internal/account/auth/store.go:236-246` (`DeleteCredential` runs `forget` -> `secret.Delete` after `mutateCredentialFile` releases `auth.Locked`)
+  - **F3b:** `internal/account/auth/tx.go:37-40`, `internal/account/auth/store.go:228`, `internal/account/auth/keychain.go:94-101` (`tx.after` runs `afterSave`'s `unindexed` rollback `secret.Delete` after `unlock()` releases `auth.Locked`)
+  - **F3c:** `internal/account/auth/keychain.go:118-138` (`relocate` runs `if err != nil && moved { _ = secret.Delete(...) }` after `mutateCredentialFile` releases `auth.Locked`)
+- **Plain-English trace:** In all three paths, Process A finishes or fails its file mutation and releases `auth.Locked` before calling `secret.Delete(dir, itemName(profile))`. Process B acquires `auth.Locked`, runs `SaveCredential(dir, profile, s2)` (writing `s2` to both keychain and `user-credentials.json`), and releases `auth.Locked`. Process A then executes its unlocked `secret.Delete`, wiping `s2`'s keychain item while `user-credentials.json` still indexes `s2`. Subsequent `LoadCredential` fails with `errTokensGone` (`ErrNotLoggedIn`) and `Tx.Load` fails with `ErrTokensUnreadable`. (Note: `FailClosedOnKeychainMismatch` still holds — no cross-account token leak occurs — but the live sign-in `s2` is broken.)
+- **Real-code replay proofs:**
+  - **F3a (`DeleteCredential` + concurrent `SaveCredential(s2)` with `GOMAXPROCS(4)`):**
+    ```text
+    F3a REPRODUCED on attempt 10066: file indexes s2,
+      LoadCredential=not logged in: the system keychain has no tokens for this sign-in,
+      Tx.Load=user-credentials.json lists this sign-in, but its tokens could not be read from the system keychain
+    ```
+  - **F3b (failed `saveReplacing(s1)` with `tx.after` racing `SaveCredential(s2)`):**
+    ```text
+    F3b REPRODUCED: err1=transient disk full save2Err=<nil> fileSession="s2"(idErr=<nil>)
+      LoadCredential=not logged in: the system keychain has no tokens for this sign-in
+      Tx.Load=user-credentials.json lists this sign-in, but its tokens could not be read from the system keychain
+    ```
+  - **F3c (failed `Relocate(dir)` moving file->keychain racing `SaveCredential(s2)`):**
+    ```text
+    F3c REPRODUCED on attempt 3923: file indexes s2,
+      LoadCredential=not logged in: the system keychain has no tokens for this sign-in,
+      Tx.Load=user-credentials.json lists this sign-in, but its tokens could not be read from the system keychain
+    ```
+
+## Expected verdicts
+
+`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the per-rule vacuity checks.
+
+| Config | Expect | Purpose |
+|---|---|---|
+| `oauth-safety-2p` | `pass` | Must-pass twin (F1/F2a/F2b off): 2 processes under transient 5xx/lost-reply/429/bare401/notSent/409, process crash, server revocation, concurrent re-login (`s2`), and standalone `DeleteCredentialIf`. All 6 safety invariants + deadlock-freedom pass. |
+| `oauth-safety-3w-mixed` | `pass` | Must-pass twin: 3 workers (`w1, w2` sharing Process 1's `c.mu`/`c.refreshing`/`c.tokenGen` single-flight; `w3` in Process 2 contending on `auth.Locked`) + concurrent re-login and transient faults. |
+| `oauth-liveness` | `pass` (`AllRefreshesTerminate`) | `LiveSpec` (no symmetry): every refresh terminates within `RefreshBudget` with zero deadlock or livelock under transient faults, server revocation, and re-login. |
+| `oauth-chart` | `pass` | Chart-sized clean `OAuthRefresh` config (156 states, <=500 states for `statechart`). |
+| `oauth-finding-unsaved-wipe` | `fail:NoFalseSignOut` | Confirmed finding F1: failed `c.save` leaves `R1` on disk with `RefreshInDoubtSince`; peer replays `R1`, gets 2x `409`, wipes sign-in while Process A holds live `R2`. |
+| `oauth-finding-retired-adopt` | `fail:NoRetiredTokenAccepted` | Confirmed finding F2a: `redeem` returns `nil` on adopted fresh retired credential before checking `RetiredAt`. |
+| `oauth-finding-settle-clear-fail` | `fail:NoFalseSignOut` | Confirmed finding F2b: `settle` ignores `markInDoubt(zero)` clear failure after `notSent`, wiping unspent sign-in once `RefreshBudget` elapses. |
+| `keychain-safety` | `pass` | Must-pass twin (`FixUnlockedDelete = TRUE`): 2 concurrent processes across `SaveCredential`, `UpdateCredential`, `DeleteCredential`, `DeleteIf`/`SignOutIf`, `Relocate`, `sweepStale`, disk/keychain failures, `MayLand` late-landing writes, and crashes. All 6 safety invariants + deadlock-freedom pass. |
+| `keychain-chart` | `pass` | Chart-sized clean `KeychainDualWrite` config (260 states, <=500 states for `statechart`). |
+| `keychain-finding-delete-race` | `fail:NoCrossSessionKeychainDelete` | Confirmed finding F3a: `DeleteCredential` runs unlocked `forget` (`secret.Delete`) after releasing `auth.Locked`. |
+| `keychain-finding-aftersave-race` | `fail:NoCrossSessionKeychainDelete` | Confirmed finding F3b: failed `SaveCredential` runs unlocked `afterSave` (`secret.Delete`) in `tx.after` after `unlock()`. |
+| `keychain-finding-relocate-race` | `fail:NoCrossSessionKeychainDelete` | Confirmed finding F3c: failed `Relocate` runs unlocked `secret.Delete` after `mutateCredentialFile` releases `auth.Locked`. |
+
+Vacuity breaks in `breaks.tsv` prove every guarded invariant, temporal property, and deadlock check fails on its own mirrored break:
+- `OAuthRefresh.tla`: `noDeleteIfCheck` (`NoCrossSessionDelete`), `noCleanResetOnUnspent` (`NoFalseSignOut`), `noReloadStored` (`NoStaleTokenReplay`), `noSendGuard` (`NoPostPastBudget`), `noSupersededCap` (`AllRefreshesTerminate`), `reentrantMarkRetired` (`Deadlock`).
+- `KeychainDualWrite.tla`: `noSessionIdCheck` (`FailClosedOnKeychainMismatch`), `noTombstoneGen` and `noGenIncrement` (`MonotonicGenerationOnAccountChange`), `noDeleteIfCheck` (`NoCrossSessionDelete`), `noUnreadReplaceGuard` (`UnreadKeychainBlocksReplace`).
+
+## Run it
+
+From the repo root (via the shared Boat/local wrapper once wired into `tests/formal/run.sh`, or inside a `--type large` Boat sandbox):
+
+```sh
+tests/formal/run.sh oauth-refresh              # all configs and vacuity breaks
+tests/formal/run.sh oauth-refresh configs      # expect.tsv only
+tests/formal/run.sh oauth-refresh breaks       # breaks.tsv only
+tests/formal/run.sh oauth-refresh one oauth-finding-unsaved-wipe
+```
+
+## Bounds and assumptions
+
+- **`OAuthRefresh.tla`:** 2 processes (`w1, w2`) in `oauth-safety-2p`, `oauth-liveness`, and finding configs; 3 workers (`w1, w2` sharing Process 1 + `w3` in Process 2) in `oauth-safety-3w-mixed`; `MaxTok = 2` (rotation `R1 -> R2` plus `s2` token `ReloginTok = 3`); `RefreshBudget = 50s` scaled to `Budget = 2..4` ticks with `Margin = 1` tick (`RefreshBudget/10`) and `RetryStep = 1` tick; `MaxTransients = 0..2`; `MaxDiskFails = 0..1`.
+- **Network transit boundary (`sendGuard`):** `PostHeldBackPastBudget` checks `WithinBudget` at the moment `guardedBody.Read` (`token_post.go:95`) decides whether to send. In real networks, a request admitted just before `RefreshBudget` expires can still arrive at the server slightly later, which the server's grace window (>50s) and `retryWait`'s 10% margin absorb.
+- **`OAuthRefresh.tla` left out:** `c.profile == ""` anonymous/in-memory mode, caller `ctx` cancellation mid-`lockRefresh` or before `exchange := context.WithoutCancel(ctx)`, `RefreshRefused` SHA-256 hashing details, `ErrWrongEnvironment` checks, and `flock` lock-wait timeout (`lockWait = 5m`).
+- **`KeychainDualWrite.tla`:** single profile (`default`), 2 concurrent processes (`p1, p2`), 3 sessions (`s1`, `s3` on Account A; `s2` on Account B), token versions `1..2`, `MaxOps = 2..3`, at most 1 in-flight timed-out `MayLand` write (`kcLatePending`) and 1 `InsecureStorage` mode toggle.
+- **`KeychainDualWrite.tla` left out:** multiple profiles in `user-credentials.json`, legacy pre-`SessionID` keychain items where `pair.SessionID == ""` (note `keychain.go:38` intentionally tolerates empty `SessionID` for backward compatibility with pre-`SessionID` items), `secret.inFlight` 4-slot semaphore contention, and corrupt JSON on disk.
+
+## Real bug or modeling error?
+
+1. Inspect the counterexample trace (via `statechart` with `oauth-refresh-view.mjs` or `keychain-dual-write-view.mjs`, or `bash tests/formal/oauth-refresh/run.sh one <config>` inside a Boat sandbox) and match each action against the code map above.
+2. If a step cannot occur in the Go code, fix the `.tla` model rather than weakening an invariant.
+3. If every step matches the Go code, replay it with a focused `go test` (`TERMA_ENV=dev`) in `internal/account/api/` or `internal/account/auth/` before treating it as confirmed, keep the failing config with a sibling must-pass twin, and report it.
+4. A `MISMATCH` where a break or finding config passes means the model lost reach to check that guard.
+
+## Keeping it in step
+
+When covered files in `internal/account/api/` or `internal/account/auth/` change, update the matching actions and code map, add a vacuity break for any new guard, rerun `oauth-refresh/run.sh` in a `--type large` Boat sandbox, and advance the sync commit above only once every config and break reports `OK`. The `maintain-formal-verification-skill` skill describes the routine.

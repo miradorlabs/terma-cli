@@ -1,0 +1,12 @@
+# config<TAB>expected-verdict<TAB>[temporal-property]
+flush-safety	pass
+flush-liveness	pass	FlushTerminates
+flush-finding-stale-signin	fail:NoPostWithStaleSignIn
+flush-twin-revalidate-signin	pass
+flush-chart	pass
+cas-safety	pass
+cas-account-switch	pass
+cas-corrupt	pass
+cas-finding-consent-clobber	fail:NoLostConsentOrAccountClobber
+cas-twin-pin-consent	pass
+cas-chart	pass
