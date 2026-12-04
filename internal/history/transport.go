@@ -18,7 +18,8 @@ import (
 )
 
 const (
-	TargetBytesPerSec     = 2 << 20
+	TargetBytesPerSec     = 8 << 20
+	gzipMinBytes          = 1 << 10
 	defaultRequestTimeout = 60 * time.Second
 	defaultInitialBackoff = time.Second
 	defaultMaxBackoff     = 60 * time.Second
@@ -128,6 +129,7 @@ type Transport struct {
 	Sleep          func(context.Context, time.Duration) error
 	Rand           func() float64
 	Keepalive      *Keepalive
+	Compress       bool
 	fallbackLegacy atomic.Bool
 }
 
@@ -143,15 +145,6 @@ func NewHTTPClient() *http.Client {
 			return fmt.Errorf("refusing redirect to %s: OTLP ingest does not redirect", req.URL.Redacted())
 		},
 	}
-}
-
-type RoutePacer struct {
-	t           *Transport
-	nextAllowed time.Time
-}
-
-func (t *Transport) NewRoutePacer() *RoutePacer {
-	return &RoutePacer{t: t}
 }
 
 func (t *Transport) now() time.Time {
@@ -212,6 +205,10 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 	maxRetryAfter := cmp.Or(max(t.MaxRetryAfter, 0), defaultMaxRetryAfter)
 	throttle := newThrottleTracker(t.Rand)
 	netRetries, consecutive401 := 0, false
+	body, gzipped := req.Body, false
+	if t.Compress {
+		body, gzipped = gzipBody(req.Body)
+	}
 	retryNetwork := func(final error, wait time.Duration, status int) error {
 		if netRetries >= maxRetries {
 			return final
@@ -228,13 +225,16 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if wait := p.nextAllowed.Sub(t.now()); wait > 0 {
+		wait, pace := p.reserve(len(req.Body))
+		if wait > 0 {
 			if err := t.sleep(ctx, wait); err != nil {
+				p.release(pace)
 				return err
 			}
 		}
 		if req.BeforeAttempt != nil {
 			if err := req.BeforeAttempt(ctx); err != nil {
+				p.release(pace)
 				return err
 			}
 		}
@@ -244,6 +244,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		var err error
 		t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { bearer, nameProject, err = t.credential(ctx, req) })
 		if err != nil {
+			p.release(pace)
 			return err
 		}
 
@@ -251,19 +252,13 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		if t.fallbackLegacy.Load() {
 			path = legacyPath(path)
 		}
-		sendStart, prevAllowed := t.now(), p.nextAllowed
 		var status int
 		var respBody []byte
 		var retryAfterVal string
 		var doErr error
 		t.Keepalive.runInFlight(ctx, RetryPhaseUpload, func() {
-			status, respBody, retryAfterVal, doErr = t.postOnce(ctx, client, req, path, bearer, nameProject)
+			status, respBody, retryAfterVal, doErr = t.postOnce(ctx, client, req, body, gzipped, path, bearer, nameProject)
 		})
-		base := sendStart
-		if p.nextAllowed.After(base) {
-			base = p.nextAllowed
-		}
-		p.nextAllowed = base.Add(t.paceDuration(len(req.Body)))
 
 		if doErr != nil {
 			if errors.Is(ctx.Err(), context.Canceled) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -290,7 +285,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			}
 		case actionFallbackLegacy:
 			t.fallbackLegacy.Store(true)
-			p.nextAllowed = prevAllowed
+			p.release(pace)
 		case actionRefreshAuth:
 			consecutive401 = true
 			t.Keepalive.runInFlight(ctx, RetryPhaseSignIn, func() { t.SignIn.Refused(ctx, bearer) })
@@ -299,9 +294,12 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			if !ok {
 				return &TransientError{Err: fmt.Errorf("ingest returned HTTP %d and asked to wait %s, past the %s wait budget", status, wait.Round(time.Second), throttleWaitBudget)}
 			}
+			resumeAt := t.now().Add(wait)
+			p.gate.hold(resumeAt)
 			if err := t.Keepalive.sleep(ctx, wait, RetryPhaseUpload, status, t.sleep); err != nil {
 				return err
 			}
+			p.gate.passed(resumeAt)
 		case actionRetryNetwork:
 			final := &TransientError{Err: fmt.Errorf("ingest returned HTTP %d after %d attempts", status, netRetries+1)}
 			if err := retryNetwork(final, parseRetryAfter(retryAfterVal, t.now(), maxRetryAfter), status); err != nil {
@@ -388,13 +386,16 @@ func (t *Transport) credential(ctx context.Context, req SendRequest) (bearer str
 	return tok, true, nil
 }
 
-func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendRequest, path, bearer string, nameProject bool) (int, []byte, string, error) {
+func (t *Transport) postOnce(ctx context.Context, client *http.Client, req SendRequest, body []byte, gzipped bool, path, bearer string, nameProject bool) (int, []byte, string, error) {
 	target := strings.TrimRight(req.Endpoint, "/") + path
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(req.Body))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, "", err
 	}
 	httpReq.Header.Set("Content-Type", "application/x-protobuf")
+	if gzipped {
+		httpReq.Header.Set("Content-Encoding", "gzip")
+	}
 	httpReq.Header.Set("Authorization", "Bearer "+bearer)
 	httpReq.Header.Set("User-Agent", "terma-history/"+t.Version)
 	if nameProject && req.ProjectID != "" {

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
@@ -16,7 +17,8 @@ import (
 )
 
 const (
-	HoldingsChunkSize      = 50
+	HoldingsChunkSize      = 75
+	holdingsWorkers        = 4
 	HoldingsMaxFilterBytes = 3800
 	holdingsPerPage        = 200
 	holdingsMaxPages       = 500
@@ -111,51 +113,110 @@ func (c *APIHoldingsChecker) Check(ctx context.Context, project routing.Project,
 	if err != nil {
 		return HeldSet{}, err
 	}
-	for _, filter := range filters {
-		for page := 1; page <= holdingsMaxPages; page++ {
-			if err := ctx.Err(); err != nil {
-				return HeldSet{}, err
-			}
-			q := url.Values{
-				"filter":   {filter},
-				"per_page": {strconv.Itoa(holdingsPerPage)},
-				"page":     {strconv.Itoa(page)},
-			}
-			var resp listSessionsResponse
-			if err := c.getPage(ctx, client, q, &resp); err != nil {
-				return HeldSet{}, err
-			}
-			if resp.Sessions == nil || resp.Pagination == nil || resp.Pagination.Page < 1 || resp.Pagination.PerPage < 1 {
-				return HeldSet{}, fmt.Errorf("unexpected holdings response envelope from %s", aiSessionsPath)
-			}
-			if resp.ProjectID == "" || resp.ProjectID != project.ProjectID {
-				return HeldSet{}, fmt.Errorf("holdings response project_id %q does not match requested project %q", resp.ProjectID, project.ProjectID)
-			}
-			if resp.Pagination.Page != page {
-				return HeldSet{}, fmt.Errorf("holdings response page %d does not match requested page %d", resp.Pagination.Page, page)
-			}
-			for _, s := range *resp.Sessions {
-				held.Add(s.SourceSystem, s.SessionID)
-			}
-			if resp.Pagination.TotalPages <= page {
-				break
-			}
-			if len(*resp.Sessions) == 0 {
-				return HeldSet{}, fmt.Errorf("holdings page %d is empty but total_pages=%d", page, resp.Pagination.TotalPages)
-			}
-			if page == holdingsMaxPages {
-				return HeldSet{}, fmt.Errorf("holdings pagination exceeded %d pages (total_pages=%d)", holdingsMaxPages, resp.Pagination.TotalPages)
-			}
-		}
+	var mu sync.Mutex
+	gate := &pauseGate{}
+	err = forEachFilter(ctx, filters, func(ctx context.Context, filter string) error {
+		return c.checkFilter(ctx, client, project, filter, gate, func(sourceSystem, sessionID string) {
+			mu.Lock()
+			defer mu.Unlock()
+			held.Add(sourceSystem, sessionID)
+		})
+	})
+	if err != nil {
+		return HeldSet{}, err
 	}
 	return held, nil
 }
 
-func (c *APIHoldingsChecker) getPage(ctx context.Context, client *api.Client, q url.Values, out *listSessionsResponse) error {
+func forEachFilter(ctx context.Context, filters []string, fn func(context.Context, string) error) error {
+	if len(filters) == 1 {
+		return fn(ctx, filters[0])
+	}
+	workCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	jobs := make(chan string, len(filters))
+	for _, f := range filters {
+		jobs <- f
+	}
+	close(jobs)
+	var (
+		mu       sync.Mutex
+		firstErr error
+		wg       sync.WaitGroup
+	)
+	for range min(holdingsWorkers, len(filters)) {
+		wg.Go(func() {
+			for f := range jobs {
+				if workCtx.Err() != nil {
+					return
+				}
+				if err := fn(workCtx, f); err != nil {
+					mu.Lock()
+					if firstErr == nil {
+						firstErr = err
+						cancel()
+					}
+					mu.Unlock()
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if firstErr == nil {
+		firstErr = ctx.Err()
+	}
+	return firstErr
+}
+
+func (c *APIHoldingsChecker) checkFilter(ctx context.Context, client *api.Client, project routing.Project, filter string, gate *pauseGate, add func(sourceSystem, sessionID string)) error {
+	for page := 1; page <= holdingsMaxPages; page++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		q := url.Values{
+			"filter":   {filter},
+			"per_page": {strconv.Itoa(holdingsPerPage)},
+			"page":     {strconv.Itoa(page)},
+			"view":     {"basic"},
+		}
+		var resp listSessionsResponse
+		if err := c.getPage(ctx, client, q, &resp, gate); err != nil {
+			return err
+		}
+		if resp.Sessions == nil || resp.Pagination == nil || resp.Pagination.Page < 1 || resp.Pagination.PerPage < 1 {
+			return fmt.Errorf("unexpected holdings response envelope from %s", aiSessionsPath)
+		}
+		if resp.ProjectID == "" || resp.ProjectID != project.ProjectID {
+			return fmt.Errorf("holdings response project_id %q does not match requested project %q", resp.ProjectID, project.ProjectID)
+		}
+		if resp.Pagination.Page != page {
+			return fmt.Errorf("holdings response page %d does not match requested page %d", resp.Pagination.Page, page)
+		}
+		for _, s := range *resp.Sessions {
+			add(s.SourceSystem, s.SessionID)
+		}
+		if resp.Pagination.TotalPages <= page {
+			return nil
+		}
+		if len(*resp.Sessions) == 0 {
+			return fmt.Errorf("holdings page %d is empty but total_pages=%d", page, resp.Pagination.TotalPages)
+		}
+		if page == holdingsMaxPages {
+			return fmt.Errorf("holdings pagination exceeded %d pages (total_pages=%d)", holdingsMaxPages, resp.Pagination.TotalPages)
+		}
+	}
+	return nil
+}
+
+func (c *APIHoldingsChecker) getPage(ctx context.Context, client *api.Client, q url.Values, out *listSessionsResponse, gate *pauseGate) error {
 	throttle := newThrottleTracker(c.Rand)
 	sleep := c.Sleep
 	if sleep == nil {
 		sleep = sleepContext
+	}
+	if err := gate.wait(ctx, sleep); err != nil {
+		return err
 	}
 	for {
 		var err error
@@ -168,9 +229,12 @@ func (c *APIHoldingsChecker) getPage(ctx context.Context, client *api.Client, q 
 		if !fits {
 			return err
 		}
+		resumeAt := time.Now().Add(wait)
+		gate.hold(resumeAt)
 		if err := c.Keepalive.sleep(ctx, wait, RetryPhaseHoldings, apiErr.StatusCode, sleep); err != nil {
 			return err
 		}
+		gate.passed(resumeAt)
 	}
 }
 

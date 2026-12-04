@@ -159,8 +159,16 @@ func (k *Keepalive) untilDue() time.Duration {
 }
 
 func (k *Keepalive) fire(ev RetryWaitEvent) {
-	k.Mark()
-	k.emit(ev)
+	k.mu.Lock()
+	now := k.now()
+	due := !now.Before(k.lastEmit.Add(k.interval))
+	if due {
+		k.lastEmit = now
+	}
+	k.mu.Unlock()
+	if due {
+		k.emit(ev)
+	}
 }
 
 func (k *Keepalive) sleep(ctx context.Context, total time.Duration, phase string, status int, sleepFn func(context.Context, time.Duration) error) error {

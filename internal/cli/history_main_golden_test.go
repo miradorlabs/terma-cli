@@ -129,7 +129,7 @@ func newMainGoldenEnv(t *testing.T) *mainGoldenEnv {
 				"pagination": map[string]any{"page": 1, "per_page": 200, "total": 0, "total_pages": 1},
 			})
 		case "/v1/historical/logs":
-			body, _ := io.ReadAll(r.Body)
+			body := readOTLPBody(t, r)
 			var logs logspb.LogsData
 			if err := proto.Unmarshal(body, &logs); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)

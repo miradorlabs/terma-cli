@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"io"
@@ -10,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +28,28 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
+
+func readOTLPBody(t *testing.T, r *http.Request) []byte {
+	t.Helper()
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		t.Errorf("read OTLP body: %v", err)
+		return nil
+	}
+	if r.Header.Get("Content-Encoding") != "gzip" {
+		return body
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Errorf("gzip OTLP body: %v", err)
+		return nil
+	}
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		t.Errorf("gunzip OTLP body: %v", err)
+	}
+	return plain
+}
 
 func TestParseHistorySince(t *testing.T) {
 	t.Parallel()
@@ -95,6 +120,8 @@ type historyFixture struct {
 	holdingsUA     []string
 	throttleHeld   int
 	throttleOTLP   int
+	otlpEncodings  []string
+	holdingsViews  []string
 }
 
 func (f *historyFixture) answer(set func(f *historyFixture)) {
@@ -167,6 +194,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 		if path == "/v1/logs" || path == "/v1/traces" {
 			fx.mu.Lock()
 			fx.otlpPaths = append(fx.otlpPaths, r.URL.Path)
+			fx.otlpEncodings = append(fx.otlpEncodings, r.Header.Get("Content-Encoding"))
 			unrouted := fx.legacyOnly == historical
 			throttle := !unrouted && fx.throttleOTLP > 0
 			if throttle {
@@ -205,6 +233,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 			fx.mu.Lock()
 			fx.holdings++
 			fx.holdingsUA = append(fx.holdingsUA, r.UserAgent())
+			fx.holdingsViews = append(fx.holdingsViews, r.URL.Query().Get("view"))
 			status, body, held, hook := fx.holdingsStatus[proj], fx.holdingsBody[proj], fx.held[proj], fx.onHoldings
 			if fx.throttleHeld > 0 {
 				fx.throttleHeld--
@@ -235,7 +264,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 				"pagination": map[string]any{"page": 1, "per_page": 200, "total": 0, "total_pages": 1},
 			})
 		case "/v1/logs":
-			body, _ := io.ReadAll(r.Body)
+			body := readOTLPBody(t, r)
 			var logs logspb.LogsData
 			if err := proto.Unmarshal(body, &logs); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
@@ -266,7 +295,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 			}
 			w.WriteHeader(http.StatusOK)
 		case "/v1/traces":
-			body, _ := io.ReadAll(r.Body)
+			body := readOTLPBody(t, r)
 			fx.mu.Lock()
 			fx.traces[r.Header.Get(sendas.ProjectHeader)]++
 			fx.traceBodies = append(fx.traceBodies, body)
@@ -721,6 +750,14 @@ func TestHistoryUploadUsesHistoricalRoutesAndUserAgent(t *testing.T) {
 		if !strings.HasPrefix(ua, "terma-history/") {
 			t.Errorf("holdings User-Agent = %q, want terma-history/*", ua)
 		}
+	}
+	for _, v := range fx.holdingsViews {
+		if v != "basic" {
+			t.Errorf("holdings view = %q, want basic", v)
+		}
+	}
+	if !slices.Contains(fx.otlpEncodings, "gzip") {
+		t.Errorf("OTLP encodings = %q, want history bodies sent gzipped", fx.otlpEncodings)
 	}
 }
 

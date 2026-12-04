@@ -258,8 +258,8 @@ func TestHoldingsChunkingMultiOrgSkipAndFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chunks) != 3 {
-		t.Fatalf("125 IDs produced %d chunks, want 3 (50, 50, 25)", len(chunks))
+	if len(chunks) != 2 {
+		t.Fatalf("125 IDs produced %d chunks, want 2 (75, 50)", len(chunks))
 	}
 	for i, ch := range chunks {
 		if len(ch) > 4096 {
