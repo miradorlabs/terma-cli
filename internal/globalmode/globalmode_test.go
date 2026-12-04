@@ -1,6 +1,7 @@
 package globalmode
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -193,9 +194,10 @@ func TestCleanEnvHooksNameTermasDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(hooks)
-	want := "TERMA_CONFIG_DIR='" + m.ConfigDir + "' TERMA_STATE_DIR='" + strings.ReplaceAll(m.StateDir, "'", `'\\''`) + "' XDG_DATA_HOME='/data' '/opt/terma/bin/terma' hook --user clean-stop"
-	if !strings.Contains(string(data), want) || strings.Contains(string(data), "PATH=") {
-		t.Fatalf("hooks file:\n%s\nwant %s", data, want)
+	commands := hookCommands(t, data)
+	want := "TERMA_CONFIG_DIR='" + m.ConfigDir + "' TERMA_STATE_DIR='" + strings.ReplaceAll(m.StateDir, "'", `'\''`) + "' XDG_DATA_HOME='/data' '/opt/terma/bin/terma' hook --user clean-stop"
+	if !slices.ContainsFunc(commands, func(c string) bool { return strings.Contains(c, want) }) || strings.Contains(string(data), "PATH=") {
+		t.Fatalf("hook commands %q, want %s", commands, want)
 	}
 	if changed, err := m.ApplyUserHooks([]string{"clean"}, true); err != nil || len(changed) != 0 {
 		t.Fatalf("reinstall changed %v, %v", changed, err)
@@ -224,4 +226,32 @@ func TestSetupRewritesHooksPinnedToAnotherEnvironment(t *testing.T) {
 	if data, _ := os.ReadFile(hooks); strings.Contains(string(data), "TERMA_ENV") {
 		t.Fatalf("setup kept another environment's hooks:\n%s", data)
 	}
+}
+
+func hookCommands(t *testing.T, data []byte) []string {
+	t.Helper()
+	var doc any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("hooks file %s: %v", data, err)
+	}
+	var out []string
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			for k, e := range x {
+				if s, ok := e.(string); ok && k == "command" {
+					out = append(out, s)
+					continue
+				}
+				walk(e)
+			}
+		case []any:
+			for _, e := range x {
+				walk(e)
+			}
+		}
+	}
+	walk(doc)
+	return out
 }

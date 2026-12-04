@@ -51,6 +51,7 @@ func TestSameHookCommandComparesTheEnvironment(t *testing.T) {
 func TestHookEnvNamesOnlyWhatACleanEnvironmentWouldGetWrong(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	cfg, state := filepath.Join(home, ".config", "terma"), filepath.Join(home, ".local", "state", "terma")
 	none := func(string) string { return "" }
 	for _, tc := range []struct {
