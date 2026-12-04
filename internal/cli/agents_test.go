@@ -112,6 +112,9 @@ func isolateAgentEnv(t *testing.T, homeDir, pathDir string) string {
 	t.Cleanup(func() { testApp.managedRoot = prevManaged })
 
 	t.Setenv("HOME", homeDir)
+	t.Setenv("USERPROFILE", homeDir)
+	t.Setenv("APPDATA", filepath.Join(homeDir, "AppData", "Roaming"))
+	t.Setenv("LOCALAPPDATA", filepath.Join(homeDir, "AppData", "Local"))
 	t.Setenv("PATH", pathDir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(homeDir, ".config"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(homeDir, ".local", "share"))
@@ -876,6 +879,13 @@ func TestAgentsJSONManagedConfigIgnoresCommentedHooks(t *testing.T) {
 		t.Fatalf("claude with managed disableAllHooks=true alongside user hooks reported connected=true: %+v", got)
 	}
 
+	if err := os.WriteFile(claudeManagedPath, []byte(`{"allowManagedHooksOnly":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["claude"]; got.Connected {
+		t.Fatalf("claude with managed allowManagedHooksOnly=true alongside user hooks reported connected=true: %+v", got)
+	}
+
 	if err := os.Remove(claudeUserPath); err != nil {
 		t.Fatal(err)
 	}
@@ -886,7 +896,39 @@ func TestAgentsJSONManagedConfigIgnoresCommentedHooks(t *testing.T) {
 		t.Fatalf("claude with non-terma echo managed command reported connected=true: %+v", got)
 	}
 
-	if err := os.WriteFile(claudeManagedPath, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/local/bin/terma","args":["hook","--user","stop"]}]}]}}`), 0o600); err != nil {
+	_, claudeHomeCfg, err := claudeManaged.ManagedConfig(hookmgr.ManagedHookCommand("$HOME/.local/bin/terma"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(claudeManagedPath, claudeHomeCfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["claude"]; got.Connected {
+		t.Fatalf("claude with managed $HOME/.local/bin/terma missing on disk reported connected=true: %+v", got)
+	}
+	homeTerma := filepath.Join(homeDir, ".local", "bin", "terma")
+	if err := os.MkdirAll(filepath.Dir(homeTerma), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(homeTerma, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["claude"]; !got.Connected {
+		t.Fatalf("claude with runnable managed $HOME/.local/bin/terma reported connected=false: %+v", got)
+	}
+
+	execManagedPayload, err := json.Marshal(map[string]any{
+		"allowManagedHooksOnly": true,
+		"hooks": map[string]any{
+			"Stop": []any{
+				map[string]any{"hooks": []any{map[string]any{"type": "command", "command": termaBin, "args": []string{"hook", "--user", "stop"}}}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(claudeManagedPath, execManagedPayload, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := queryAgentsJSON(t, marker)["claude"]; !got.Connected {
@@ -1046,7 +1088,7 @@ func TestAgentsWindowsSupportSemantics(t *testing.T) {
 	app := New(func(string) *agents.Registry { return reg }, "dev")
 	app.managedRoot = t.TempDir()
 	app.configure(filepath.Join(t.TempDir(), "no-cfg"), filepath.Join(t.TempDir(), "no-state"))
-	v := app.discoverAgents(context.Background())
+	v := app.discoverAgents()
 
 	var supportedNames []string
 	byName := map[string]agentRow{}

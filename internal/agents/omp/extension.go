@@ -95,11 +95,6 @@ func extensionInstalled(path string) (extensionConfig, bool) {
 	return cfg, ok && head+extensionConfigMarker+tail == extensionTemplate
 }
 
-func extensionCurrent(path, addr string) (extensionConfig, bool) {
-	cfg, ok := extensionInstalled(path)
-	return cfg, ok && cfg.Relay == "http://"+addr
-}
-
 func refreshExtension() (string, bool, error) {
 	dir, err := ompAgentDir()
 	if err != nil {

@@ -172,6 +172,13 @@ func TestSetupDefersToManagedHooks(t *testing.T) {
 	testApp.managedRoot = root
 	t.Cleanup(func() { testApp.managedRoot = prev })
 	out := t.TempDir()
+	homeBin := filepath.Join(os.Getenv("HOME"), ".local", "bin", "terma")
+	if err := os.MkdirAll(filepath.Dir(homeBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(homeBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := globalmode.WriteManaged(testApp.agents, out, "$HOME/.local/bin/terma"); err != nil {
 		t.Fatal(err)
 	}

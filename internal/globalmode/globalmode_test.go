@@ -10,6 +10,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/agentstest"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
 func sandbox(t *testing.T) (Machine, string) {
@@ -254,4 +255,84 @@ func hookCommands(t *testing.T, data []byte) []string {
 	}
 	walk(doc)
 	return out
+}
+
+type managedFakeAgent struct {
+	agentstest.UserHooked
+	rel string
+}
+
+func (f managedFakeAgent) ManagedHookFiles(root string) []string {
+	return []string{filepath.Join(root, f.rel)}
+}
+
+func (f managedFakeAgent) ManagedConfig(func(string) string) (string, []byte, error) {
+	return "", nil, nil
+}
+
+func (f managedFakeAgent) ManagedDeploy() string { return "" }
+
+func TestManagedDeployedUsesStructuredInspection(t *testing.T) {
+	m, hooks := sandbox(t)
+	home := os.Getenv("HOME")
+	managed := managedFakeAgent{
+		UserHooked: agentstest.UserHooked{ID: "managed", Label: "managed-cli", Path: hooks},
+		rel:        filepath.Join("etc", "managed.json"),
+	}
+	m.Agents = agents.New(managed).Support(managed)
+
+	managedPath := filepath.Join(m.ManagedRoot, managed.rel)
+	if err := os.MkdirAll(filepath.Dir(managedPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(managedPath, []byte("// \"command\": \"terma hook --user stop\"\n{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m.ManagedDeployed("managed") {
+		t.Fatal("ManagedDeployed returned true for commented-out managed hook")
+	}
+
+	homeCmd := hookmgr.ManagedHookCommand("$HOME/.local/bin/terma")("stop")
+	activePayload, err := json.Marshal(map[string]any{
+		"hooks": map[string]any{
+			"Stop": []any{
+				map[string]any{"hooks": []any{map[string]any{"type": "command", "command": homeCmd}}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(managedPath, activePayload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m.ManagedDeployed("managed") {
+		t.Fatal("ManagedDeployed returned true when $HOME/.local/bin/terma does not exist")
+	}
+
+	homeBin := filepath.Join(home, ".local", "bin", "terma")
+	if err := os.MkdirAll(filepath.Dir(homeBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(homeBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !m.ManagedDeployed("managed") {
+		t.Fatal("ManagedDeployed returned false for active runnable managed hook")
+	}
+
+	if err := os.WriteFile(managedPath, []byte(`{"disableAllHooks":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m.ManagedDeployed("managed") {
+		t.Fatal("ManagedDeployed returned true for disableAllHooks=true")
+	}
+
+	if err := os.WriteFile(managedPath, []byte(`{"allowManagedHooksOnly":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if m.ManagedDeployed("managed") {
+		t.Fatal("ManagedDeployed returned true for allowManagedHooksOnly=true without active hooks")
+	}
 }

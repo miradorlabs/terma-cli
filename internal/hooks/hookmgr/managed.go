@@ -2,12 +2,15 @@ package hookmgr
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
 	toml "github.com/pelletier/go-toml/v2"
 	"github.com/tailscale/hujson"
+
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 type ManagedHooksState int
@@ -36,30 +39,72 @@ type managedHookGroup struct {
 }
 
 type managedHooksDoc struct {
-	DisableAllHooks bool                          `json:"disableAllHooks" toml:"disableAllHooks"`
-	Hooks           map[string][]managedHookGroup `json:"hooks" toml:"hooks"`
+	DisableAllHooks       bool                          `json:"disableAllHooks" toml:"disableAllHooks"`
+	AllowManagedHooksOnly bool                          `json:"allowManagedHooksOnly" toml:"allowManagedHooksOnly"`
+	Hooks                 map[string][]managedHookGroup `json:"hooks" toml:"hooks"`
 }
 
 func InspectManagedHooks(path string, data []byte) ManagedHooksState {
+	active, disableAll, managedOnly := inspectManagedDoc(path, data)
+	if disableAll {
+		return ManagedHooksDisabled
+	}
+	if active {
+		return ManagedHooksActive
+	}
+	if managedOnly {
+		return ManagedHooksDisabled
+	}
+	return ManagedHooksNone
+}
+
+func InspectManagedHookFiles(paths []string) ManagedHooksState {
+	var anyActive, anyManagedOnly bool
+	for _, f := range paths {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		active, disableAll, managedOnly := inspectManagedDoc(f, data)
+		if disableAll {
+			return ManagedHooksDisabled
+		}
+		if active {
+			anyActive = true
+		}
+		if managedOnly {
+			anyManagedOnly = true
+		}
+	}
+	if anyActive {
+		return ManagedHooksActive
+	}
+	if anyManagedOnly {
+		return ManagedHooksDisabled
+	}
+	return ManagedHooksNone
+}
+
+func inspectManagedDoc(path string, data []byte) (active, disableAll, managedOnly bool) {
 	var doc managedHooksDoc
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".toml":
 		if err := toml.Unmarshal(data, &doc); err != nil {
-			return ManagedHooksNone
+			return false, false, false
 		}
 	case ".json":
 		std, err := hujson.Standardize(data)
 		if err != nil {
-			return ManagedHooksNone
+			return false, false, false
 		}
 		if err := json.Unmarshal(std, &doc); err != nil {
-			return ManagedHooksNone
+			return false, false, false
 		}
 	default:
-		return ManagedHooksNone
+		return false, false, false
 	}
 	if doc.DisableAllHooks {
-		return ManagedHooksDisabled
+		return false, true, doc.AllowManagedHooksOnly
 	}
 	for _, groups := range doc.Hooks {
 		for _, g := range groups {
@@ -71,17 +116,18 @@ func InspectManagedHooks(path string, data []byte) ManagedHooksState {
 					continue
 				}
 				if h.Type == "command" && isManagedHookHandler(h.Command, h.Args) {
-					return ManagedHooksActive
+					return true, false, doc.AllowManagedHooksOnly
 				}
 			}
 		}
 	}
-	return ManagedHooksNone
+	return false, false, doc.AllowManagedHooksOnly
 }
 
 func isManagedHookHandler(command string, args []string) bool {
 	if args != nil {
-		return isLiteralTermaBinary(command) && len(args) == 3 && args[0] == "hook" && args[1] == "--user" && hookEventName.MatchString(args[2])
+		return isLiteralTermaBinary(command) && runnableTermaBinary(command) &&
+			len(args) == 3 && args[0] == "hook" && args[1] == "--user" && hookEventName.MatchString(args[2])
 	}
 	command = strings.TrimSpace(command)
 	if strings.HasPrefix(command, "#") {
@@ -111,7 +157,30 @@ func isLiteralTermaBinary(p string) bool {
 }
 
 func isTermaBinary(raw string) bool {
-	return isLiteralTermaBinary(unquoteHookToken(strings.TrimSpace(raw)))
+	raw = strings.TrimSpace(raw)
+	singleQuoted := len(raw) >= 2 && raw[0] == '\'' && raw[len(raw)-1] == '\''
+	p := unquoteHookToken(raw)
+	if !singleQuoted {
+		p = expandHomePrefix(p)
+	}
+	return isLiteralTermaBinary(p) && runnableTermaBinary(p)
+}
+
+func expandHomePrefix(p string) string {
+	for _, prefix := range []string{"$HOME/", "${HOME}/"} {
+		if rest, ok := strings.CutPrefix(p, prefix); ok {
+			home, err := os.UserHomeDir()
+			if err != nil || home == "" {
+				return p
+			}
+			return filepath.Join(home, filepath.FromSlash(rest))
+		}
+	}
+	return p
+}
+
+func runnableTermaBinary(p string) bool {
+	return !procinfo.IsNixStorePath(p) && procinfo.Runnable(p)
 }
 
 func unquoteHookToken(s string) string {

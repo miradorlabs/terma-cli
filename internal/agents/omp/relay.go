@@ -110,9 +110,12 @@ func (Agent) RelayProblem(addr string) (detail, fix string, problem bool) {
 	if err != nil {
 		return "", "", false
 	}
-	path := filepath.Join(dir, extensionPath)
-	cfg, current := extensionCurrent(path, addr)
-	if !current {
+	return extensionProblem(filepath.Join(dir, extensionPath), addr, true)
+}
+
+func extensionProblem(path, addr string, checkAddr bool) (detail, fix string, problem bool) {
+	cfg, current := extensionInstalled(path)
+	if !current || (checkAddr && cfg.Relay != "http://"+addr) {
 		return "OMP's terma extension " + path + " is missing or not this terma's, so no hook claims OMP's sessions and the relay drops their telemetry", "terma setup", true
 	}
 	if bin := cfg.HookCommand[0]; procinfo.IsNixStorePath(bin) {
@@ -178,12 +181,8 @@ func (Agent) HookPluginInstalled() bool {
 	if err != nil {
 		return false
 	}
-	cfg, ok := extensionInstalled(filepath.Join(dir, extensionPath))
-	if !ok {
-		return false
-	}
-	bin := cfg.HookCommand[0]
-	return !procinfo.IsNixStorePath(bin) && procinfo.Runnable(bin)
+	_, _, problem := extensionProblem(filepath.Join(dir, extensionPath), "", false)
+	return !problem
 }
 
 var (

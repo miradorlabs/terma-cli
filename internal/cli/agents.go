@@ -1,11 +1,9 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"os"
-	"slices"
 
 	"github.com/spf13/cobra"
 
@@ -41,6 +39,11 @@ func (app *App) newAgentsCommand() *cobra.Command {
 		Long: `List the coding agents terma recognizes on this machine, whether each is supported
 on this OS, installed locally, connected to terma, and readable for past-session history.
 
+An agent is reported as connected when terma's current hooks or plugin are installed
+on disk with a runnable terma binary, independent of sign-in, relay state, or state
+format. Upgrading terma in a way that changes an agent's hook set or plugin template
+marks it not connected until refreshed.
+
 Read-only and offline: nothing is written and no network calls are made.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return app.runAgents(cmd, asJSON) },
@@ -60,14 +63,14 @@ func (app *App) runAgents(cmd *cobra.Command, asJSON bool) error {
 			return fmt.Errorf("agents supports table and json output, not %s", format)
 		}
 	}
-	v := app.discoverAgents(cmd.Context())
+	v := app.discoverAgents()
 	if asJSON {
 		return output.Render(cmd.OutOrStdout(), output.FormatJSON, output.Table{}, v)
 	}
 	return renderAgentsTable(cmd.OutOrStdout(), v)
 }
 
-func (app *App) discoverAgents(ctx context.Context) agentsView {
+func (app *App) discoverAgents() agentsView {
 	exe := ""
 	if app.hookExecutable != nil {
 		exe, _ = app.hookExecutable()
@@ -95,7 +98,7 @@ func (app *App) discoverAgents(ctx context.Context) agentsView {
 				Name:        a.Name(),
 				DisplayName: a.DisplayName(),
 				Supported:   supported,
-				Installed:   agentInstalled(ctx, a, supported),
+				Installed:   agentInstalled(a),
 				Connected:   supported && doctor.AgentConnected(a, connOpts),
 				History:     supported && readsHistory,
 				SetupFlag:   setupFlag,
@@ -105,16 +108,9 @@ func (app *App) discoverAgents(ctx context.Context) agentsView {
 	return agentsView{SchemaVersion: agentsSchemaVersion, Agents: rows}
 }
 
-func agentInstalled(ctx context.Context, a agents.Agent, supported bool) bool {
-	if p, ok := a.(agents.Present); ok {
-		return p.Present()
-	}
-	if !supported {
-		return a.Installed(ctx)
-	}
-	return slices.ContainsFunc(agents.Surfaces(a), func(s agents.Surface) bool {
-		return s.Installed(ctx)
-	})
+func agentInstalled(a agents.Agent) bool {
+	p, ok := a.(agents.Present)
+	return ok && p.Present()
 }
 
 func renderAgentsTable(w io.Writer, v agentsView) error {

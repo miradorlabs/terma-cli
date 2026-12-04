@@ -116,23 +116,7 @@ func managedHooksState(m agents.ManagedHooks, root string) hookmgr.ManagedHooksS
 	if root == "" {
 		return hookmgr.ManagedHooksNone
 	}
-	active := false
-	for _, f := range m.ManagedHookFiles(root) {
-		data, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
-		switch hookmgr.InspectManagedHooks(f, data) {
-		case hookmgr.ManagedHooksDisabled:
-			return hookmgr.ManagedHooksDisabled
-		case hookmgr.ManagedHooksActive:
-			active = true
-		}
-	}
-	if active {
-		return hookmgr.ManagedHooksActive
-	}
-	return hookmgr.ManagedHooksNone
+	return hookmgr.InspectManagedHookFiles(m.ManagedHookFiles(root))
 }
 
 func (env Env) hookEnv() map[string]string {

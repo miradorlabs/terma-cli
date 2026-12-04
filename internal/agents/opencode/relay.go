@@ -87,8 +87,12 @@ func (a Agent) relayProblem(addr string) (detail, fix string, problem bool) {
 	if err != nil {
 		return "", "", false
 	}
+	return pluginProblem(h, path, addr, true)
+}
+
+func pluginProblem(h exporter, path, addr string, checkAddr bool) (detail, fix string, problem bool) {
 	cfg, current := pluginCurrent(path)
-	if !current || !relayexport.NativePointed(h, addr) {
+	if !current || (checkAddr && !relayexport.NativePointed(h, addr)) {
 		return "OpenCode's terma plugin " + output.TildePath(path) + " is missing, not this terma's or not pointed at the local relay, so no hook claims OpenCode's sessions and nothing of them is exported", setupFix, true
 	}
 	if terma := cfg.HookCommand[0]; !runnable(terma) {
@@ -277,19 +281,13 @@ func quoted(s string) string {
 }
 
 func (a Agent) HookPluginInstalled() bool {
-	path, err := exporter{dir: a.ConfigDir}.ConfigPath()
+	h := exporter{dir: a.ConfigDir}
+	path, err := h.ConfigPath()
 	if err != nil {
 		return false
 	}
-	cfg, current := pluginCurrent(path)
-	if !current {
-		return false
-	}
-	if !runnable(cfg.HookCommand[0]) {
-		return false
-	}
-	_, refused := pluginRefused(path)
-	return !refused
+	_, _, problem := pluginProblem(h, path, "", false)
+	return !problem
 }
 
 var (

@@ -74,8 +74,12 @@ func relayProblem(d harness.Detection, addr string) (detail, fix string, problem
 	if err != nil {
 		return "", "", false
 	}
+	return extensionProblem(path, addr, true)
+}
+
+func extensionProblem(path, addr string, checkAddr bool) (detail, fix string, problem bool) {
 	cfg, current := extensionCurrent(path)
-	if !current || !pointedAt(cfg, addr) {
+	if !current || (checkAddr && !pointedAt(cfg, addr)) {
 		return "Pi's terma extension " + output.TildePath(path) + " is missing, not this terma's or not pointed at the local relay (Pi loads it from " +
 			output.TildePath(filepath.Dir(filepath.Dir(path))) + ", PI_CODING_AGENT_DIR else ~/.pi/agent), so no hook claims Pi's sessions and nothing of them is exported", setupFix, true
 	}
@@ -151,20 +155,8 @@ func (Agent) HookPluginInstalled() bool {
 	if err != nil {
 		return false
 	}
-	cfg, current := extensionCurrent(path)
-	if !current {
-		return false
-	}
-	commands := [][]string{cfg.HookCommand}
-	if len(cfg.AuthCommand) > 0 {
-		commands = append(commands, cfg.AuthCommand)
-	}
-	for _, cmd := range commands {
-		if terma := cmd[0]; procinfo.IsNixStorePath(terma) || !procinfo.Runnable(terma) {
-			return false
-		}
-	}
-	return true
+	_, _, problem := extensionProblem(path, "", false)
+	return !problem
 }
 
 var (

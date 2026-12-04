@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -361,9 +362,18 @@ func TestAgentConnected(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(managedJSON), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	activeJSON := `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"` +
-		`[ -x \"/usr/local/bin/terma\" ] && \"/usr/local/bin/terma\" hook --user session-start || true` + `"}]}]}}`
-	if err := os.WriteFile(managedJSON, []byte(activeJSON), 0o600); err != nil {
+	activeCmd := hookmgr.ManagedHookCommand(exe)("session-start")
+	activeJSON, err := json.Marshal(map[string]any{
+		"hooks": map[string]any{
+			"SessionStart": []any{
+				map[string]any{"hooks": []any{map[string]any{"type": "command", "command": activeCmd}}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(managedJSON, activeJSON, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	managedAgent := fakeManagedAgent{
@@ -378,6 +388,29 @@ func TestAgentConnected(t *testing.T) {
 	}
 	if !AgentConnected(fakeManagedTrustedAgent{fakeManagedAgent: managedAgent, present: true, trusted: false}, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
 		t.Error("active managed hooks should report connected regardless of user-hook trust")
+	}
+
+	missingBinJSON := filepath.Join(managedRoot, "etc", "missing-bin-managed.json")
+	missingCmd := hookmgr.ManagedHookCommand(filepath.Join(t.TempDir(), "missing", "terma"))("session-start")
+	missingData, err := json.Marshal(map[string]any{
+		"hooks": map[string]any{
+			"SessionStart": []any{
+				map[string]any{"hooks": []any{map[string]any{"type": "command", "command": missingCmd}}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(missingBinJSON, missingData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	missingManagedAgent := fakeManagedAgent{
+		UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "m-missing"}, Path: filepath.Join(t.TempDir(), "missing.json")},
+		managedRel: filepath.Join("etc", "missing-bin-managed.json"),
+	}
+	if AgentConnected(missingManagedAgent, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("managed JSON hooks pointing to missing binary reported connected")
 	}
 
 	commentedTOML := filepath.Join(managedRoot, "etc", "requirements.toml")
@@ -404,8 +437,53 @@ func TestAgentConnected(t *testing.T) {
 		t.Error("managed disableAllHooks=true fell through to intact user hooks and reported connected")
 	}
 
+	managedOnlyJSON := filepath.Join(managedRoot, "etc", "managed-only.json")
+	if err := os.WriteFile(managedOnlyJSON, []byte(`{"allowManagedHooksOnly":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	managedOnlyWithUserHooks := fakeManagedAgent{
+		UserHooked: hooked,
+		managedRel: filepath.Join("etc", "managed-only.json"),
+	}
+	if AgentConnected(managedOnlyWithUserHooks, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("managed allowManagedHooksOnly=true fell through to intact user hooks and reported connected")
+	}
+
+	managedOnlyActiveJSON := filepath.Join(managedRoot, "etc", "managed-only-active.json")
+	managedOnlyActiveData, err := json.Marshal(map[string]any{
+		"allowManagedHooksOnly": true,
+		"hooks": map[string]any{
+			"SessionStart": []any{
+				map[string]any{"hooks": []any{map[string]any{"type": "command", "command": activeCmd}}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(managedOnlyActiveJSON, managedOnlyActiveData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	managedOnlyActiveAgent := fakeManagedAgent{
+		UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "m-only-active"}, Path: filepath.Join(t.TempDir(), "missing.json")},
+		managedRel: filepath.Join("etc", "managed-only-active.json"),
+	}
+	if !AgentConnected(managedOnlyActiveAgent, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("managed allowManagedHooksOnly=true with active runnable managed hook reported not connected")
+	}
+
 	execFormJSON := filepath.Join(managedRoot, "etc", "exec-managed.json")
-	if err := os.WriteFile(execFormJSON, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/local/bin/terma","args":["hook","--user","stop"]}]}]}}`), 0o600); err != nil {
+	execFormData, err := json.Marshal(map[string]any{
+		"hooks": map[string]any{
+			"Stop": []any{
+				map[string]any{"hooks": []any{map[string]any{"type": "command", "command": exe, "args": []string{"hook", "--user", "stop"}}}},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(execFormJSON, execFormData, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	execManagedAgent := fakeManagedAgent{
