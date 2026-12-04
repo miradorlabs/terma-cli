@@ -244,6 +244,10 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			return err
 		}
 		wait, reserved := p.reserve(len(req.Body))
+		if reserved.gated {
+			p.release(reserved)
+			continue
+		}
 		if wait > 0 {
 			if err := t.sleep(ctx, wait); err != nil {
 				p.release(reserved)

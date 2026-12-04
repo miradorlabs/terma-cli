@@ -29,16 +29,18 @@ func (p *RoutePacer) reserve(n int) (time.Duration, slot) {
 	if p.nextAllowed.After(start) {
 		start = p.nextAllowed
 	}
+	gated := false
 	if until := p.gate.get(); until.After(start) {
-		start = until
+		start, gated = until, true
 	}
 	p.nextAllowed = start.Add(pace)
-	return start.Sub(now), slot{pace: pace, end: p.nextAllowed}
+	return start.Sub(now), slot{pace: pace, end: p.nextAllowed, gated: gated}
 }
 
 type slot struct {
-	pace time.Duration
-	end  time.Time
+	pace  time.Duration
+	end   time.Time
+	gated bool
 }
 
 func (p *RoutePacer) release(s slot) {
