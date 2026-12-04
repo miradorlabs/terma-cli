@@ -81,6 +81,13 @@ func TestPacerReservesSlotsAcrossWorkersAndHonorsAThrottleGate(t *testing.T) {
 	if waits[0] != 0 || waits[1] != 500*time.Millisecond || waits[2] != time.Second {
 		t.Fatalf("waits = %v, want [0 500ms 1s]: each worker takes the next slot", waits)
 	}
+	_, early := p.reserve(1 << 19)
+	_, late := p.reserve(1 << 19)
+	p.release(early)
+	if wait, _ := p.reserve(1); wait != 2500*time.Millisecond {
+		t.Fatalf("wait after refunding a slot another worker reserved behind = %v, want 2.5s: only the tail slot is refunded", wait)
+	}
+	p.release(late)
 	resume := clock.Add(30 * time.Second)
 	p.gate.hold(resume)
 	if wait, _ := p.reserve(1); wait != 30*time.Second {
