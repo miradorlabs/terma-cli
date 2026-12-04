@@ -3,7 +3,7 @@
   "harness": "codex",
   "version": "0.170.0",
   "platform": "darwin/arm64",
-  "captured_at": "2026-11-18T04:07:23.351960273Z",
+  "captured_at": "2026-12-04T02:33:27.509079726Z",
   "capture": {
     "command": [
       "codex",
@@ -49,7 +49,7 @@
       "side_requests": "2026-11-18T04:07:23.351960273Z",
       "storage": "2026-11-18T04:07:23.351960273Z",
       "support": "2026-11-18T04:07:23.351960273Z",
-      "telemetry": "2026-11-18T04:07:23.351960273Z",
+      "telemetry": "2026-12-04T02:33:27.509079726Z",
       "tools": "2026-11-18T04:07:23.351960273Z"
     },
     "attempted_at": "2026-11-18T04:07:23.351960273Z",
@@ -817,7 +817,7 @@
             ]
           },
           "config.legacy_multi_agent_disabled_sources": {
-            "class": "unclassified",
+            "class": "safe",
             "kinds": [
               "text"
             ]
@@ -2102,7 +2102,7 @@
             ]
           },
           "report": {
-            "class": "unclassified",
+            "class": "safe",
             "kinds": [
               "text"
             ]
@@ -11825,7 +11825,7 @@
             ]
           },
           "config.legacy_multi_agent_disabled_sources": {
-            "class": "unclassified",
+            "class": "safe",
             "kinds": [
               "text"
             ]
@@ -12187,7 +12187,7 @@
             ]
           },
           "critical_path_status": {
-            "class": "unclassified",
+            "class": "safe",
             "kinds": [
               "text"
             ]

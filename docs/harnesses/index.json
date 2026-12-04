@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T01:39:20.259633608Z",
+  "generated_at": "2026-12-04T02:33:27.509079726Z",
   "harnesses": [
     {
       "id": "claude",
@@ -10,7 +10,7 @@
       "source": null,
       "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
       "latest": "2.1.336",
-      "support": "supported",
+      "support": "degraded",
       "versions_tracked": 117,
       "first_tracked": "2026-07-09",
       "last_change": {
@@ -18,12 +18,13 @@
         "to": "2.1.336",
         "at": "2026-12-03T18:35:28.925556211Z",
         "released_at": "2026-12-03T18:09:26.098Z",
-        "changes": 22,
+        "changes": 25,
         "categories": {
           "config": 5,
           "filesystem": 15,
           "hooks": 1,
-          "network": 1
+          "network": 1,
+          "support": 3
         }
       }
     },
@@ -68,24 +69,25 @@
         "language": "rust"
       },
       "changelog": "https://github.com/openai/codex/releases",
-      "latest": "0.173.0",
-      "support": "unsupported",
-      "versions_tracked": 110,
+      "latest": "0.174.0",
+      "support": "degraded",
+      "versions_tracked": 111,
       "first_tracked": "2026-01-25",
       "last_change": {
-        "from": "0.172.0",
-        "to": "0.173.0",
-        "at": "2026-12-02T02:42:53.78310152Z",
-        "released_at": "2026-12-02T02:23:00.683Z",
-        "changes": 48,
+        "from": "0.173.0",
+        "to": "0.174.0",
+        "at": "2026-12-04T02:33:27.509079726Z",
+        "released_at": "2026-12-04T02:12:08.941Z",
+        "changes": 93,
         "categories": {
-          "behavior": 7,
-          "cli": 1,
-          "config": 17,
+          "behavior": 2,
+          "cli": 23,
+          "config": 32,
           "filesystem": 5,
-          "prompt": 3,
-          "support": 8,
-          "telemetry": 7
+          "prompt": 1,
+          "request": 2,
+          "support": 7,
+          "telemetry": 21
         }
       }
     },

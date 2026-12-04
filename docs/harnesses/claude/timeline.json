@@ -181,6 +181,30 @@
           "title": "Command no longer run: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (linux/amd64)",
           "impact": "informational",
           "documented": false
+        },
+        {
+          "id": "support.capabilities.global.commits@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every commit carries its session now fails on linux/amd64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now fails on linux/amd64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.status",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma support: supported → degraded",
+          "impact": "breaking",
+          "documented": false
         }
       ]
     },

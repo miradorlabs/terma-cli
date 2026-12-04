@@ -8,7 +8,7 @@
     "source": null,
     "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
     "latest": "2.1.336",
-    "support": "supported",
+    "support": "degraded",
     "versions_tracked": 117,
     "first_tracked": "2026-07-09",
     "last_change": {
@@ -16,12 +16,13 @@
       "to": "2.1.336",
       "at": "2026-12-03T18:35:28.925556211Z",
       "released_at": "2026-12-03T18:09:26.098Z",
-      "changes": 22,
+      "changes": 25,
       "categories": {
         "config": 5,
         "filesystem": 15,
         "hooks": 1,
-        "network": 1
+        "network": 1,
+        "support": 3
       }
     }
   },
@@ -34,26 +35,27 @@
         "darwin/arm64",
         "linux/amd64"
       ],
-      "support": "supported",
+      "support": "degraded",
       "previous": "2.1.335",
-      "changes": 22,
+      "changes": 25,
       "categories": {
         "config": 5,
         "filesystem": 15,
         "hooks": 1,
-        "network": 1
+        "network": 1,
+        "support": 3
       },
       "impact": {
-        "breaking": 0,
+        "breaking": 3,
         "degrading": 0,
         "informational": 18,
         "notable": 4
       },
       "undocumented": 15,
       "highlights": [
-        "New setting: allowedAdminConsoleOrgUUIDs",
-        "Vendor telemetry event no longer sent: tengu_slow_prompt_hook",
-        "`git log --oneline -1` now runs as the build's own doing (was part of the tool call) (linux/amd64)"
+        "Terma: Global mode: every commit carries its session now fails on linux/amd64",
+        "Terma: Global mode: every session placed in its project now fails on linux/amd64",
+        "Terma support: supported → degraded"
       ],
       "signing": "valid",
       "attempted_at": "2026-12-03T18:35:28.925556211Z",

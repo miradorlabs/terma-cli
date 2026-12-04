@@ -33,7 +33,7 @@
       "request": "2026-12-03T18:35:28.925556211Z",
       "side_requests": "2026-12-03T18:35:28.925556211Z",
       "storage": "2026-12-03T18:35:28.925556211Z",
-      "support": "2026-12-04T01:39:20.259633608Z",
+      "support": "2026-12-04T02:33:27.509079726Z",
       "telemetry": "2026-12-03T18:35:28.925556211Z",
       "tools": "2026-12-03T18:35:28.925556211Z"
     },
@@ -21593,7 +21593,7 @@
         "id": "global.commits",
         "label": "Global mode: every commit carries its session",
         "platform": "linux/amd64",
-        "result": "pass"
+        "result": "fail"
       },
       {
         "id": "global.placement",
@@ -21605,7 +21605,7 @@
         "id": "global.placement",
         "label": "Global mode: every session placed in its project",
         "platform": "linux/amd64",
-        "result": "pass"
+        "result": "fail"
       },
       {
         "id": "relay.cold_start",
@@ -21715,7 +21715,7 @@
         "result": "pass"
       }
     ],
-    "status": "supported"
+    "status": "degraded"
   },
   "live": {
     "differs": true,
@@ -23578,7 +23578,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-04T01:39:20.259633608Z",
+    "fetched_at": "2026-12-04T02:33:27.509079726Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",

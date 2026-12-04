@@ -3,6 +3,756 @@
   "harness": "codex",
   "steps": [
     {
+      "version": "0.174.0",
+      "previous": "0.173.0",
+      "changes": [
+        {
+          "id": "prompt.system.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+3601 −119 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "request.headers.x-codex-exclude",
+          "category": "request",
+          "op": "added",
+          "title": "Header x-codex-exclude added",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "request.headers.x-codex-exclude-stream-fields",
+          "category": "request",
+          "op": "added",
+          "title": "Header x-codex-exclude-stream-fields added",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "behavior.sandbox.approval",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: sandbox approval changed: \"never\" → \"on-request\"",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "behavior.subagents.system.2.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 2 text changed",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.exec_command.initial_output_collection_calls",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.exec_command.initial_output_collection_calls (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.exec_command.initial_output_collection_total_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.exec_command.initial_output_collection_total_ms (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.skills.shadow_selection",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.catalog_entries",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.skills.shadow_selection.catalog_entries",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.duration_ms",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.skills.shadow_selection.duration_ms",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.query_terms",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.skills.shadow_selection.query_terms",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.reduction_bps",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.skills.shadow_selection.reduction_bps",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.selected_entries",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: metrics/codex.skills.shadow_selection.selected_entries",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.turn.pre_sampling.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.turn.pre_sampling.duration_ms (6 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/capability_roots.snapshot_for_step_v2",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/capability_roots.snapshot_for_step_v2 (10 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/cloud_catalog.prepare_locked",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/cloud_catalog.prepare_locked (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/cloud_catalog.step.acquire_lock",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/cloud_catalog.step.acquire_lock (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_hold",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/mcp.runtime.refresh_hold (11 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_wait.keys.mcp.refresh.gate_id",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: mcp.refresh.gate_id on traces/mcp.runtime.refresh_wait",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/mcp.runtime.refresh_wait.keys.mcp.refresh.operation",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry field: mcp.refresh.operation on traces/mcp.runtime.refresh_wait",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/plugins.cloud.refresh_cloud_catalog",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/plugins.cloud.refresh_cloud_catalog (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/plugins.select_for_step",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/plugins.select_for_step (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/realtime_conversation.running_state.parents.traces/send_raw_response_items",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surfaces.traces/realtime_conversation.running_state.parents.traces/send_raw_response_items removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/skills.host.discover_catalog",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/skills.host.discover_catalog (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/skills.host.snapshot_for_step",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/skills.host.snapshot_for_step (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/skills.shadow_selection.rank",
+          "category": "telemetry",
+          "op": "removed",
+          "title": "Telemetry surface no longer sent: traces/skills.shadow_selection.rank",
+          "impact": "degrading",
+          "documented": false
+        },
+        {
+          "id": "cli.commands.codex.options.--cloud",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex --cloud`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex.options.--env",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex --env`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex agents.options.--cloud",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex agents --cloud`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex agents.options.--env",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex agents --env`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex app-server.options.--startup-oauth",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex app-server --startup-oauth`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex exec.options.--remote.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "`codex exec --remote`: description changed (+199 −33 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex fork.options.--cloud",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex fork --cloud`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex fork.options.--env",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex fork --env`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex resume.options.--cloud",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex resume --cloud`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.commands.codex resume.options.--env",
+          "category": "cli",
+          "op": "added",
+          "title": "New flag `codex resume --env`",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+152 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.-h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `-h` changed (+152 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.agents --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `agents --help` changed (+337 −185 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.agents -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `agents -h` changed (+308 −156 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.app-server --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server --help` changed (+260 −123 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.app-server -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `app-server -h` changed (+260 −123 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec --help` changed (+227 −43 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.exec -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `exec -h` changed (+227 −43 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.fork --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `fork --help` changed (+152 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.fork -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `fork -h` changed (+152 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.queue -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `queue -h` changed (+0 −105 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.resume --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `resume --help` changed (+152 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "cli.help.resume -h",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `resume -h` changed (+152 −0 chars)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.code_mode_all_tools_schema",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.code_mode_all_tools_schema",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.code_mode_mcp_result_dedup",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.code_mode_mcp_result_dedup",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.compact_filesystem_context",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.compact_filesystem_context",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.features.defer_image_generation",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.defer_image_generation",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardian_native_action_framing",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardian_native_action_framing",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.housekeeper.batch_limit",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.housekeeper.batch_limit",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.message_board_in_memory.description",
+          "category": "config",
+          "op": "changed",
+          "title": "features.guardianv3.message_board_in_memory description changed (+92 −92 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.shadow_board_limit_mib",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.shadow_board_limit_mib",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.guardianv3.shadow_enabled",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.guardianv3.shadow_enabled",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.multi_agent_v2.expose_spawn_agent_service_tier",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.multi_agent_v2.expose_spawn_agent_service_tier",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.send_message_to_user_async.type",
+          "category": "config",
+          "op": "changed",
+          "title": "Type of features.send_message_to_user_async: boolean → boolean|object",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.statsig_gates",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.statsig_gates",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.web_search_indexed_default",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.web_search_indexed_default",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.mcp_servers.<name>.http_headers_helper.description",
+          "category": "config",
+          "op": "changed",
+          "title": "mcp_servers.<name>.http_headers_helper description changed (+206 −0 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.mcp_servers.<name>.http_headers_helper_env_vars",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: mcp_servers.<name>.http_headers_helper_env_vars",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.realtime.voice",
+          "category": "config",
+          "op": "removed",
+          "title": "Setting no longer read: realtime.voice",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.collapse_turn_details.default",
+          "category": "config",
+          "op": "changed",
+          "title": "Default of tui.collapse_turn_details: false → true",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.tui.collapse_turn_details.description",
+          "category": "config",
+          "op": "changed",
+          "title": "tui.collapse_turn_details description changed (+100 −101 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.default_cloud_environments",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.default_cloud_environments",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.default_cloud_environments.<name>",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.default_cloud_environments.<name>",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.tui.default_cloud_environments.<name>.<name>",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: tui.default_cloud_environments.<name>.<name>",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_BUNDLED_STATSIG_CLIENT_KEY",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CODEX_BUNDLED_STATSIG_CLIENT_KEY",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_MCP_PARENT_BINDING",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CODEX_MCP_PARENT_BINDING",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.CODEX_MCP_PARENT_PID",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CODEX_MCP_PARENT_PID",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.ORCA_IMAGE_PROTOCOL",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: ORCA_IMAGE_PROTOCOL",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.WAYLAND_SOCKET",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: WAYLAND_SOCKET",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.XDG_RUNTIME_DIR",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: XDG_RUNTIME_DIR",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.FORCE_COLOR",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: FORCE_COLOR",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.TERM_PROGRAM",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: TERM_PROGRAM",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.ZELLIJ",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: ZELLIJ",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.ZELLIJ_SESSION_NAME",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: ZELLIJ_SESSION_NAME",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.ZELLIJ_VERSION",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: ZELLIJ_VERSION",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/proc/self/exe --codex-run-as-process-setup <n> <n> pipe  <repo> <install>/codex codex-linux-sandbox …` (+443 −446 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --bind <tmp> <tmp> --perms 000 --tmpfs <tmp>/codex-daemon-<id> --remount-ro <tmp>/codex-daemon-<id> --perms 555 --tmpfs <tmp>/.git --remount-ro <tmp>/.git --perms 555 --tmpfs <tmp>/.agents --remount-ro <tmp>/.agents --perms 555 --tmpfs <tmp>/.codex --remount-ro <tmp>/.codex --perms 555 --tmpfs <tmp>/.aws --remount-ro <tmp>/.aws --ro-bind <tmp>/codex-bwrap-synthetic-mount-targets-<id> <tmp>/codex-bwrap-synthetic-mount-targets-<id> --bind <repo> <repo> --ro-bind <repo>/.git <repo>/.git --perms 555 --tmpfs <repo>/.agents --remount-ro <repo>/.agents --perms 555 --tmpfs <repo>/.codex --remount-ro <repo>/.codex --perms 555 --tmpfs <repo>/.aws --remount-ro <repo>/.aws --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL --argv0 codex-linux-sandbox -- <install>/codex --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --ro-bind / / --dev /dev --perms 000 --tmpfs <tmp>/ …` (+443 −446 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.bwrap --as-pid-1 --new-session --die-with-parent --tmpfs / --dev /dev --ro-bind /bin /bin --ro-bind /etc /etc --ro-bind /lib /lib --ro-bind /lib64 /lib64 --ro-bind /sbin /sbin --ro-bind /usr /usr --proc /proc --remount-ro /dev --remount-ro / --unshare-user --unshare-pid --unshare-ipc --unshare-net --cap-drop ALL -- /usr/bin/true",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `bwrap --as-pid-1 --new-session --die-with-parent --tmpfs / --dev /dev --ro-bind /bin /bin --ro-bind …` (+43 −12 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+443 −446 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "filesystem.linux/amd64.exec.codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"managed\",\"file_system\":{\"type\":\"restricted\",\"entries\":[{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"root\"}},\"access\":\"read\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>\"},\"access\":\"write\"},{\"path\":{\"type\":\"special\",\"value\":{\"kind\":\"slash_tmp\"}},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<tmp>\"},\"access\":\"write\"},{\"path\":{\"type\":\"path\",\"path\":\"<repo>/.git\"},\"access\":\"read\",\"missing_path_behavior\":\"skip\"},{\"pat… --apply-seccomp-then-exec -- /bin/bash -c __CODEX_SNAPSHOT_OVERRIDE_SET_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_0=\"${CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_1=\"${CODEX_PERMISSION_PROFILE+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_1=\"${CODEX_PERMISSION_PROFILE-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_2=\"${CODEX_PLUGIN_METRICS_OUTPUT+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_2=\"${CODEX_PLUGIN_METRICS_OUTPUT-}\"\n__CODEX_SNAPSHOT_OVERRIDE_SET_3=\"${CODEX_SESSION_ID+x}\"\n__CODEX_SNAPSHOT_OVERRIDE_3=\"${CODEX_SESSION_ID-}\"\n…",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `codex-linux-sandbox --sandbox-policy-cwd <repo> --command-cwd <repo> --permission-profile {\"type\":\"m …` (+443 −446 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "support.capabilities.global.managed@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: organization-managed hooks, no trust step now fails on linux/amd64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.global.placement@linux/amd64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now fails on linux/amd64",
+          "impact": "breaking",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.content_allowed@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content delivered when allowed now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.content_withheld@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Prompts and tool content withheld when the project says so now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.daemon@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: The shared background server through the relay now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.capabilities.relay.telemetry@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Telemetry reaches the project through the local relay now passes on darwin/arm64",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "support.status",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma support: unsupported → degraded",
+          "impact": "notable",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.173.0",
       "previous": "0.172.0",
       "changes": [
@@ -1257,164 +2007,6 @@
       "previous": "0.169.1",
       "changes": [
         {
-          "id": "telemetry.surfaces.metrics/codex.responses.reasoning_replay",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.responses.reasoning_replay (6 fields)",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.features.multi_environment_mcp",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: features.multi_environment_mcp",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "config.options.otel.headers_helper",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: otel.headers_helper",
-          "impact": "informational",
-          "documented": true
-        },
-        {
-          "id": "config.options.otel.headers_helper_refresh_interval_ms",
-          "category": "config",
-          "op": "added",
-          "title": "New setting: otel.headers_helper_refresh_interval_ms",
-          "impact": "informational",
-          "documented": false
-        }
-      ]
-    },
-    {
-      "version": "0.169.1",
-      "previous": "0.169.0",
-      "changes": [
-        {
-          "id": "model.default",
-          "category": "model",
-          "op": "changed",
-          "title": "Default model: gpt-6.1-sol → gpt-6.2-sol",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "prompt.system.0.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+16794 −12654 chars)",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "prompt.system.3.text",
-          "category": "prompt",
-          "op": "changed",
-          "title": "System prompt changed (+134 −0 chars)",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "tools.collaboration/spawn_agent.description",
-          "category": "tools",
-          "op": "changed",
-          "title": "collaboration/spawn_agent tool description changed (+851 −749 chars)",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "tools.send_message_to_user_async",
-          "category": "tools",
-          "op": "added",
-          "title": "New tool: send_message_to_user_async",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.compaction.model",
-          "category": "behavior",
-          "op": "changed",
-          "title": "Behaviour: compaction model changed: \"gpt-6.1-sol\" → \"gpt-6.2-sol\"",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.compaction.tools",
-          "category": "behavior",
-          "op": "changed",
-          "title": "Behaviour: compaction tools changed: 11 → 12",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.sandbox.model",
-          "category": "behavior",
-          "op": "changed",
-          "title": "Behaviour: sandbox model changed: \"gpt-6.1-sol\" → \"gpt-6.2-sol\"",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.sandbox.models.gpt-6.2-sol",
-          "category": "behavior",
-          "op": "added",
-          "title": "Behaviour: sandbox models gpt-6.2-sol added",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.sandbox.models.gpt-6.1-sol",
-          "category": "behavior",
-          "op": "removed",
-          "title": "Behaviour: sandbox models gpt-6.1-sol removed",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.subagents.model",
-          "category": "behavior",
-          "op": "changed",
-          "title": "Behaviour: subagents model changed: \"gpt-6.1-sol\" → \"gpt-6.2-sol\"",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.subagents.system.0.text",
-          "category": "behavior",
-          "op": "changed",
-          "title": "Behaviour: subagents system 0 text changed",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.subagents.system.3.text",
-          "category": "behavior",
-          "op": "changed",
-          "title": "Behaviour: subagents system 3 text changed",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.subagents.system.8.text",
-          "category": "behavior",
-          "op": "changed",
-          "title": "Behaviour: subagents system 8 text changed",
-          "impact": "notable",
-          "documented": false
-        },
-        {
-          "id": "behavior.subagents.tools.send_message_to_user_async",
-          "category": "behavior",
-          "op": "added",
-          "title": "Behaviour: subagents tools send_message_to_user_async added",
-          "impact": "notable",
-          "documented": false
-        },
-        {
           "id": "telemetry.surfaces.logs/codex.api_request",
           "category": "telemetry",
           "op": "added",
@@ -1500,7 +2092,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.auth.selection (3 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.metrics/codex.auth.selection.duration",
@@ -1607,6 +2199,14 @@
           "documented": false
         },
         {
+          "id": "telemetry.surfaces.metrics/codex.responses.reasoning_replay",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.responses.reasoning_replay (6 fields)",
+          "impact": "informational",
+          "documented": true
+        },
+        {
           "id": "telemetry.surfaces.metrics/codex.rollout_compression.materialize",
           "category": "telemetry",
           "op": "added",
@@ -1644,7 +2244,7 @@
           "op": "added",
           "title": "New telemetry surface: metrics/codex.shell_snapshot.command (8 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.metrics/codex.shell_snapshot.duration_ms",
@@ -1667,54 +2267,6 @@
           "category": "telemetry",
           "op": "added",
           "title": "New telemetry surface: metrics/codex.skills.catalog.entries (7 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.skills.shadow_selection (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.catalog_entries",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.catalog_entries (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.duration_ms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.duration_ms (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.query_terms",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.query_terms (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.reduction_bps",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.reduction_bps (5 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
-          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.selected_entries",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.selected_entries (5 fields)",
           "impact": "informational",
           "documented": false
         },
@@ -1972,7 +2524,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/agents_md.refresh (9 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/app_server.serialized_request_queue",
@@ -2140,7 +2692,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/capability_roots.resolve (9 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/capability_roots.snapshot_for_step",
@@ -2172,7 +2724,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/codex.hooks.command (17 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/codex.process.spawn",
@@ -2276,7 +2828,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/environments.resolve (12 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/environments.snapshot",
@@ -2500,7 +3052,7 @@
           "op": "added",
           "title": "New telemetry surface: traces/mcp.runtime.refresh (9 fields)",
           "impact": "informational",
-          "documented": false
+          "documented": true
         },
         {
           "id": "telemetry.surfaces.traces/mcp.runtime.refresh_if_dirty",
@@ -2887,14 +3439,6 @@
           "documented": false
         },
         {
-          "id": "telemetry.surfaces.traces/skills.shadow_selection.rank",
-          "category": "telemetry",
-          "op": "added",
-          "title": "New telemetry surface: traces/skills.shadow_selection.rank (10 fields)",
-          "impact": "informational",
-          "documented": false
-        },
-        {
           "id": "telemetry.surfaces.traces/skills_for_config",
           "category": "telemetry",
           "op": "added",
@@ -3043,6 +3587,212 @@
           "category": "telemetry",
           "op": "added",
           "title": "New telemetry surface: traces/world_state.build (9 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.features.multi_environment_mcp",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: features.multi_environment_mcp",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.otel.headers_helper",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: otel.headers_helper",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "config.options.otel.headers_helper_refresh_interval_ms",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: otel.headers_helper_refresh_interval_ms",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
+      "version": "0.169.1",
+      "previous": "0.169.0",
+      "changes": [
+        {
+          "id": "model.default",
+          "category": "model",
+          "op": "changed",
+          "title": "Default model: gpt-6.1-sol → gpt-6.2-sol",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "prompt.system.0.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+16794 −12654 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "prompt.system.3.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+134 −0 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "tools.collaboration/spawn_agent.description",
+          "category": "tools",
+          "op": "changed",
+          "title": "collaboration/spawn_agent tool description changed (+851 −749 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "tools.send_message_to_user_async",
+          "category": "tools",
+          "op": "added",
+          "title": "New tool: send_message_to_user_async",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.compaction.model",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: compaction model changed: \"gpt-6.1-sol\" → \"gpt-6.2-sol\"",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.compaction.tools",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: compaction tools changed: 11 → 12",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.sandbox.model",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: sandbox model changed: \"gpt-6.1-sol\" → \"gpt-6.2-sol\"",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.sandbox.models.gpt-6.2-sol",
+          "category": "behavior",
+          "op": "added",
+          "title": "Behaviour: sandbox models gpt-6.2-sol added",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.sandbox.models.gpt-6.1-sol",
+          "category": "behavior",
+          "op": "removed",
+          "title": "Behaviour: sandbox models gpt-6.1-sol removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.model",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents model changed: \"gpt-6.1-sol\" → \"gpt-6.2-sol\"",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.0.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 0 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.3.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 3 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.system.8.text",
+          "category": "behavior",
+          "op": "changed",
+          "title": "Behaviour: subagents system 8 text changed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "behavior.subagents.tools.send_message_to_user_async",
+          "category": "behavior",
+          "op": "added",
+          "title": "Behaviour: subagents tools send_message_to_user_async added",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.skills.shadow_selection (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.catalog_entries",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.catalog_entries (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.duration_ms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.duration_ms (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.query_terms",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.query_terms (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.reduction_bps",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.reduction_bps (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.metrics/codex.skills.shadow_selection.selected_entries",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: metrics/codex.skills.shadow_selection.selected_entries (5 fields)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "telemetry.surfaces.traces/skills.shadow_selection.rank",
+          "category": "telemetry",
+          "op": "added",
+          "title": "New telemetry surface: traces/skills.shadow_selection.rank (10 fields)",
           "impact": "informational",
           "documented": false
         }
