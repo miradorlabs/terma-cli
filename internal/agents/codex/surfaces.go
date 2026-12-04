@@ -17,14 +17,19 @@ func (a Agent) Surfaces() []agents.Surface {
 }
 
 func desktopInstalled(context.Context) bool {
+	return len(desktopApps()) > 0
+}
+
+func desktopApps() []string {
 	if runtime.GOOS != "darwin" {
-		return false
+		return nil
 	}
 	home, _ := os.UserHomeDir()
+	var out []string
 	for _, path := range []string{"/Applications/ChatGPT.app", filepath.Join(home, "Applications", "ChatGPT.app")} {
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
-			return true
+			out = append(out, path)
 		}
 	}
-	return false
+	return out
 }
