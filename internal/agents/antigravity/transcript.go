@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -66,6 +67,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 		return false
 	}
 	e, r, id := c.e, c.r, c.in.id()
+	c.sawPrompt = false
 	c.failedLoaded, c.failedSteps = false, nil
 	own := antigravityTurnID(e, r, id)
 	first := antigravityTurnNumber(own)
@@ -102,6 +104,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 			switch {
 			case s.Type == "USER_INPUT":
 				sawPrompt = true
+				c.sawPrompt = true
 				actual = "turn-" + strconv.FormatInt(*s.StepIndex+1, 10)
 			case s.Type == "PLANNER_RESPONSE" && *s.StepIndex == 0 && !sawPrompt && c.state.Step < 0:
 				actual = "turn-0"
@@ -111,6 +114,9 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 					own = actual
 					c.turn, c.turnBytes = actual, b
 				}
+			}
+			if c.state.PendingPre != nil && (s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE") {
+				c.flushPendingPre(ctx, own, antigravityLineTime(s, e.Time()), true)
 			}
 		}
 		return c.send(s, own)
@@ -122,8 +128,37 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 		e.CountLost(r, sendas.LostTurnEnded, passed)
 	}
 	next.Clock = c.state.Clock
+	next.PendingPre = c.state.PendingPre
 	c.state = next
 	return err == nil
+}
+
+func (c *antigravityConversation) flushPendingPre(ctx context.Context, turn string, at time.Time, callsRead bool) {
+	p := c.state.PendingPre
+	if p == nil {
+		return
+	}
+	c.state.PendingPre = nil
+	if turn == "" {
+		turn = p.TurnID
+	}
+	in := &antigravityHookInput{
+		ModelName:       cmp.Or(p.ModelName, c.in.ModelName),
+		InvocationNum:   p.InvocationNum,
+		InitialNumSteps: p.InitialNumSteps,
+		ExecutionNum:    p.ExecutionNum,
+	}
+	env := c.e
+	if at.IsZero() {
+		env.Now = c.now()
+	} else {
+		env.Now = c.stamp(at)
+	}
+	env.CaptureObservation(ctx, c.r, hookrun.Observation{
+		Tool: antigravityTool, Source: sourceAntigravityHook, StateDir: antigravityObservationDir,
+		SessionID: c.in.id(), Hook: "PreInvocation", TurnID: turn,
+		Attrs: antigravityObservationAttrs(in, "PreInvocation", turn, callsRead, c.version),
+	})
 }
 
 func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
@@ -174,7 +209,7 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 }
 
 func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, at time.Time) bool {
-	if !c.acp || c.state.HookTools || len(s.ToolCalls) == 0 {
+	if !c.acp || len(s.ToolCalls) == 0 {
 		return true
 	}
 	e, r, id := c.e, c.r, c.in.id()
@@ -182,6 +217,9 @@ func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, 
 	model := cmp.Or(s.Model, c.in.ModelName)
 	for i, tc := range s.ToolCalls {
 		stepIdx := *s.StepIndex + int64(i) + 1
+		if slices.Contains(c.state.HookToolSteps, stepIdx) {
+			continue
+		}
 		errText := ""
 		if failed[stepIdx] {
 			errText = "error"

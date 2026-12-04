@@ -31,6 +31,7 @@ type antigravityConversation struct {
 	version      func() string
 	turn         string
 	turnBytes    []byte
+	sawPrompt    bool
 	failedSteps  map[int64]bool
 	failedLoaded bool
 

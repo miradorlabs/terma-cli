@@ -14,16 +14,25 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
+type antigravityPendingPre struct {
+	TurnID          string          `json:"turn_id"`
+	ModelName       string          `json:"model_name,omitempty"`
+	InvocationNum   json.RawMessage `json:"invocation_num,omitempty"`
+	InitialNumSteps json.RawMessage `json:"initial_num_steps,omitempty"`
+	ExecutionNum    json.RawMessage `json:"execution_num,omitempty"`
+}
+
 type antigravityCallState struct {
-	Offset    int64    `json:"offset"`
-	Tail      string   `json:"tail,omitempty"`
-	Step      int64    `json:"step"`
-	Results   []string `json:"results,omitempty"`
-	Batch     bool     `json:"batch,omitempty"`
-	Tainted   bool     `json:"tainted,omitempty"`
-	Before    int64    `json:"before,omitempty"`
-	Clock     int64    `json:"clock,omitempty"`
-	HookTools bool     `json:"hook_tools,omitempty"`
+	Offset        int64                  `json:"offset"`
+	Tail          string                 `json:"tail,omitempty"`
+	Step          int64                  `json:"step"`
+	Results       []string               `json:"results,omitempty"`
+	Batch         bool                   `json:"batch,omitempty"`
+	Tainted       bool                   `json:"tainted,omitempty"`
+	Before        int64                  `json:"before,omitempty"`
+	Clock         int64                  `json:"clock,omitempty"`
+	HookToolSteps []int64                `json:"hook_tool_steps,omitempty"`
+	PendingPre    *antigravityPendingPre `json:"pending_pre,omitempty"`
 }
 
 const antigravityLineLimit = 8 << 20

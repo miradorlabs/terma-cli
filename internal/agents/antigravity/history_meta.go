@@ -52,9 +52,6 @@ func isT3AttachmentsDir(appData, dir string) bool {
 		return false
 	}
 	info, err := os.Lstat(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return true
-	}
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return false
 	}
@@ -66,21 +63,25 @@ func isT3AttachmentsDir(appData, dir string) bool {
 	return place == gitx.NoCheckout
 }
 
-func metaFolderCheckout(folder string) (string, string, bool) {
+func metaFolderCheckout(folder string) (string, string, string, bool) {
 	info, err := os.Stat(folder)
 	if err != nil || !info.IsDir() {
-		return "", "", false
+		return "", "", "", false
 	}
 	dir, ok := gitx.ResolveFolderFS(folder)
 	if !ok {
-		return "", "", false
+		return "", "", "", false
 	}
 	_, gitDir, place := gitx.PlaceFolderFS(dir)
 	if place != gitx.InCheckout {
-		return "", "", false
+		return "", "", "", false
 	}
-	origin, _ := gitx.OriginFS(gitDir)
-	return filepath.Clean(gitDir), origin, true
+	commonDir := filepath.Clean(gitx.CommonDirFS(gitDir))
+	if resolved, err := filepath.EvalSymlinks(commonDir); err == nil {
+		commonDir = filepath.Clean(resolved)
+	}
+	originID, originURL := gitx.OriginFS(gitDir)
+	return commonDir, originID, originURL, true
 }
 
 func readAntigravityMetaCwd(appData, sessionID string) (string, bool, bool) {
@@ -130,16 +131,16 @@ func readAntigravityMetaCwd(appData, sessionID string) (string, bool, bool) {
 		}
 	}
 	if len(others) > 0 {
-		cwdGitDir, cwdOrigin, ok := metaFolderCheckout(cwd)
+		cwdCommon, cwdOriginID, cwdOriginURL, ok := metaFolderCheckout(cwd)
 		if !ok {
 			return "", true, false
 		}
 		for _, dir := range others {
-			dirGitDir, dirOrigin, ok := metaFolderCheckout(dir)
+			dirCommon, _, dirOriginURL, ok := metaFolderCheckout(dir)
 			if !ok {
 				return "", true, false
 			}
-			same := dirGitDir == cwdGitDir || (config.Owner(cwdOrigin) != "" && strings.EqualFold(cwdOrigin, dirOrigin))
+			same := dirCommon == cwdCommon || (config.Owner(cwdOriginID) != "" && cwdOriginURL != "" && strings.EqualFold(cwdOriginURL, dirOriginURL))
 			if !same {
 				return "", true, false
 			}

@@ -561,4 +561,110 @@ func TestAntigravityACPResumeAndHistoryTurnParity(t *testing.T) {
 	if got := strings.Join(turnsOf(replayed, semconv.TermaAssistantMessageEvent, semconv.TermaMessageIDKey), " "); got != wantReplies {
 		t.Fatalf("history reply turns = %q, want %q", got, wantReplies)
 	}
+	preTurnsOf := func(events []spool.Event) []string {
+		var out []string
+		for _, e := range hookruntest.Named(events, semconv.TermaSessionObservationEvent) {
+			if e.Attrs[semconv.TermaHookEventKey] == "PreInvocation" {
+				out = append(out, e.Attrs[semconv.TermaTurnIDKey].(string))
+			}
+		}
+		return out
+	}
+	wantPre := "turn-1 turn-5 turn-8"
+	if got := strings.Join(preTurnsOf(live), " "); got != wantPre {
+		t.Fatalf("live PreInvocation observation turns = %q, want %q", got, wantPre)
+	}
+	if got := strings.Join(preTurnsOf(replayed), " "); got != wantPre {
+		t.Fatalf("history PreInvocation observation turns = %q, want %q", got, wantPre)
+	}
+}
+
+func TestAntigravityACPMixedShapePostToolUseDedupesByStep(t *testing.T) {
+	root := hookruntest.InitRepo(t)
+	home := isolatedHome(t)
+	provider := filepath.Join(home, ".t3", "userdata", "providers", "antigravity", filepath.Base(t3Provider))
+	appData := filepath.Join(provider, t3AppDataDir)
+	const id = "d6fa2d72-58b6-45c8-b60c-70d2e4448a0e"
+	dbPath := filepath.Join(appData, "conversations", id+".db")
+	transcript := filepath.Join(appData, "brain", id, ".system_generated", "logs", antigravityTranscriptName)
+	if err := os.MkdirAll(filepath.Dir(transcript), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dbPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	firstFile := filepath.Join(root, "first.go")
+	secondFile := filepath.Join(root, "second.go")
+	hookruntest.WriteFile(t, root, "first.go", "package main\n")
+	hookruntest.WriteFile(t, root, "second.go", "package main\n")
+
+	globalPolicy := hookruntest.Admitting(root)
+	globalPolicy.Mode = "global"
+	globalPolicy.IncludePrompts = true
+	globalPolicy.IncludeToolContent = true
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
+	stateDir := t.TempDir()
+	run := func(h func(context.Context, hookrun.Env) error, body map[string]any) {
+		t.Helper()
+		body["conversationId"] = id
+		body["workspacePaths"] = []string{root}
+		body["transcriptPath"] = dbPath
+		b, _ := json.Marshal(body)
+		var stdout bytes.Buffer
+		env := hookrun.Env{
+			StateDir: stateDir, Now: time.Now(), Cwd: filepath.Join(provider, "config"),
+			Policy: globalPolicy, Agents: []string{Agent{}.Name()},
+			Stdin: bytes.NewReader(b), Stdout: &stdout, Spool: sp, Version: "test",
+		}
+		if err := h(context.Background(), env); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeLines := func(lines ...string) {
+		t.Helper()
+		if err := os.WriteFile(transcript, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	run(preInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 0})
+	t1Prompt := `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T10:00:00Z","content":"edit two files"}`
+	t1Call1 := `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T10:00:01Z","model":"gemini-4-neon","input_tokens":50,"output_tokens":10,"tool_calls":[{"name":"write_to_file","args":{"TargetFile":"` + hookruntest.InJSON(firstFile) + `","CodeContent":"package main\n"}}]}`
+	t1Done1 := `{"step_index":2,"source":"SYSTEM","type":"CODE_ACTION","status":"DONE","created_at":"2026-11-28T10:00:02Z"}`
+	writeLines(t1Prompt, t1Call1, t1Done1)
+	run(postToolUse, map[string]any{
+		"stepIdx": 2,
+		"error":   "",
+		"toolCall": map[string]any{
+			"name": "write_to_file",
+			"args": map[string]any{"TargetFile": firstFile, "CodeContent": "package main\n"},
+		},
+	})
+
+	t1Call2 := `{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T10:00:03Z","model":"gemini-4-neon","input_tokens":60,"output_tokens":12,"tool_calls":[{"name":"replace_file_content","args":{"TargetFile":"` + hookruntest.InJSON(secondFile) + `","ReplacementContent":"package main\nfunc two() {}\n"}}]}`
+	t1Done2 := `{"step_index":4,"source":"SYSTEM","type":"CODE_ACTION","status":"DONE","created_at":"2026-11-28T10:00:04Z"}`
+	writeLines(t1Prompt, t1Call1, t1Done1, t1Call2, t1Done2)
+	run(postToolUse, map[string]any{"stepIdx": 2, "error": ""})
+	run(postInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 2})
+
+	spooled := hookruntest.Spooled(t, sp)
+	var tools []string
+	for _, e := range hookruntest.Named(spooled, semconv.TermaToolCallEvent) {
+		tools = append(tools, e.Attrs[semconv.GenAIToolNameKey].(string)+"/"+e.Attrs[semconv.GenAIToolCallIDKey].(string)+"/"+e.Attrs[semconv.TermaTurnIDKey].(string))
+	}
+	wantTools := "write_to_file/step-2/turn-1 replace_file_content/step-4/turn-1"
+	if got := strings.Join(tools, " "); got != wantTools {
+		t.Fatalf("mixed-shape tools = %q, want %q", got, wantTools)
+	}
+	var touched []string
+	for _, e := range hookruntest.Named(spooled, semconv.TermaFilesTouchedEvent) {
+		touched = append(touched, e.Attrs[semconv.GenAIToolNameKey].(string)+":"+hookruntest.Joined(e.Attrs[semconv.TermaFilesPathsKey]))
+	}
+	wantTouched := "write_to_file:first.go replace_file_content:second.go"
+	if got := strings.Join(touched, " "); got != wantTouched {
+		t.Fatalf("mixed-shape files touched = %q, want %q", got, wantTouched)
+	}
 }

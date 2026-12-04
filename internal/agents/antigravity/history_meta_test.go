@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
@@ -144,6 +145,31 @@ func TestAntigravityHistoryMetaAdditionalDirectories(t *testing.T) {
 		if _, _, ok := readAntigravityMetaCwd(t3Link, symID); ok {
 			t.Fatal("symlinked attachments pointing at another repo was accepted")
 		}
+	}
+
+	repoPortA := hookruntest.InitRepo(t)
+	repoPortB := hookruntest.InitRepo(t)
+	if _, err := gitx.Git(t.Context(), repoPortA, "remote", "set-url", "origin", "https://git.example:8443/team/repo.git"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitx.Git(t.Context(), repoPortB, "remote", "set-url", "origin", "https://git.example:9443/team/repo.git"); err != nil {
+		t.Fatal(err)
+	}
+	const portID = "10000000-0000-4000-8000-000000000006"
+	g.conversationIn(t3, portID, lines...)
+	writeMetaJSON(portID, repoPortA, []string{repoPortB})
+	if segs := g.readSegments(portID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 0 {
+		t.Fatalf("different-port origins were treated as same repo: %+v", segs)
+	}
+
+	nestedRepo := hookruntest.InitRepo(t)
+	nestedAppData := filepath.Join(nestedRepo, "userdata", "providers", "antigravity", "abc", t3AppDataDir)
+	missingAttachments := filepath.Join(nestedRepo, "userdata", "attachments")
+	const missingAttachID = "10000000-0000-4000-8000-000000000007"
+	b, _ := json.Marshal(map[string]any{"cwd": repoA, "additional_directories": []string{missingAttachments}})
+	writeMeta(t, nestedAppData, missingAttachID, string(b))
+	if cwd, _, ok := readAntigravityMetaCwd(nestedAppData, missingAttachID); ok {
+		t.Fatalf("missing userdata/attachments inside git checkout was accepted: %q", cwd)
 	}
 }
 
