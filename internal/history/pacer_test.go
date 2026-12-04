@@ -190,6 +190,55 @@ func TestAWorkerWhosePreflightSpansA429ChecksAgainAfterIt(t *testing.T) {
 	}
 }
 
+func TestEveryWorkerInPreflightDuringA429ChecksAgainAfterIt(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var posts []time.Time
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		posts = append(posts, time.Now())
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	tr := &Transport{Version: "test", HTTP: srv.Client(), SignIn: &fakeSignIn{account: "a", tokens: []string{"t"}}, BytesPerSec: 1 << 30}
+	p := tr.NewRoutePacer()
+	entered := make(chan struct{}, 3)
+	go429 := make(chan struct{})
+	checks := make([]atomic.Int32, 3)
+	var wg sync.WaitGroup
+	for i := range checks {
+		wg.Go(func() {
+			if err := p.Send(context.Background(), SendRequest{Endpoint: srv.URL, ProjectID: "p1", Account: "a", Body: []byte("x"), BeforeAttempt: func(context.Context) error {
+				if checks[i].Add(1) == 1 {
+					entered <- struct{}{}
+					<-go429
+				}
+				return nil
+			}}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	for range checks {
+		<-entered
+	}
+	held := time.Now()
+	p.gate.hold(held.Add(time.Second))
+	close(go429)
+	wg.Wait()
+	for i := range checks {
+		if n := checks[i].Load(); n != 2 {
+			t.Errorf("worker %d ran its checks %d times, want 2: once before and once after the 429 it was checking through", i, n)
+		}
+	}
+	for _, at := range posts {
+		if at.Sub(held) < 900*time.Millisecond {
+			t.Fatalf("a worker posted %v after the 429, want every worker to wait it out", at.Sub(held))
+		}
+	}
+}
+
 func TestAWorkerWaitingOnItsPaceSlotStillWaitsOutALater429(t *testing.T) {
 	t.Parallel()
 	var posted time.Time
