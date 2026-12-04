@@ -6,31 +6,53 @@
     "vendor": "Anthropic",
     "homepage": "https://claude.ai/download",
     "source": null,
-    "latest": "18.35363.0",
+    "latest": "18.35363.2",
     "support": "supported",
-    "versions_tracked": 14,
+    "versions_tracked": 15,
     "first_tracked": "2026-11-03",
     "last_change": {
-      "from": "18.19841.1",
-      "to": "18.35363.0",
-      "at": "2026-12-03T18:03:36.264224957Z",
-      "released_at": "2026-12-03T07:23:00.135Z",
-      "changes": 96,
+      "from": "18.35363.0",
+      "to": "18.35363.2",
+      "at": "2026-12-04T17:26:08.416620403Z",
+      "released_at": "2026-12-04T01:52:10.255Z",
+      "changes": 3,
       "categories": {
-        "binary": 3,
-        "cli": 10,
-        "config": 8,
-        "hooks": 1,
-        "model": 50,
-        "network": 4,
-        "prompt": 3,
-        "request": 1,
-        "side_requests": 6,
-        "tools": 10
+        "network": 2,
+        "prompt": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "18.35363.2",
+      "released_at": "2026-12-04T01:52:10.255Z",
+      "captured_at": "2026-12-04T17:26:08.416620403Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.35363.0",
+      "changes": 3,
+      "categories": {
+        "network": 2,
+        "prompt": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 3
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+53 −53 chars)",
+        "Vendor telemetry event no longer sent: tengu_headless_latency",
+        "Vendor telemetry event no longer sent: claudeai.epitaxy.renderer.long_task"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-04T17:26:08.416620403Z",
+      "attempts": 1
+    },
     {
       "version": "18.35363.0",
       "released_at": "2026-12-03T07:23:00.135Z",

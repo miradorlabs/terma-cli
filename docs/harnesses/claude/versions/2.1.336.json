@@ -12690,7 +12690,11 @@
               "user_type"
             ]
           }
-        }
+        },
+        "unobserved": [
+          "tengu_headless_latency",
+          "tengu_startup_timing"
+        ]
       }
     }
   },
@@ -21539,7 +21543,12 @@
           }
         }
       },
-      "tracer": "strace"
+      "tracer": "strace",
+      "unobserved": {
+        "paths": [
+          "<claude-config>/telemetry/1p_failed_events.<uuid>.<uuid>.json"
+        ]
+      }
     }
   },
   "binary": {

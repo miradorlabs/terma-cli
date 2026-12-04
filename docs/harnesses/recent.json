@@ -1,7 +1,43 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T07:46:29.333860412Z",
+  "generated_at": "2026-12-04T17:26:08.416620403Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.337",
+      "released_at": "2026-12-04T17:10:04.75Z",
+      "captured_at": "2026-12-04T17:26:08.416620403Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.336",
+      "changes": 69,
+      "categories": {
+        "cli": 6,
+        "config": 17,
+        "filesystem": 11,
+        "hooks": 33,
+        "support": 2
+      },
+      "impact": {
+        "breaking": 2,
+        "degrading": 0,
+        "informational": 67,
+        "notable": 0
+      },
+      "undocumented": null,
+      "highlights": [
+        "Terma: Global mode: every commit carries its session now fails on darwin/arm64",
+        "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
+        "ConfigChange hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-04T17:26:08.416620403Z",
+      "attempts": 1
+    },
     {
       "harness": "codex",
       "name": "Codex CLI",
@@ -39,6 +75,38 @@
       ],
       "signing": "valid",
       "attempted_at": "2026-12-04T02:33:27.509079726Z",
+      "attempts": 1
+    },
+    {
+      "harness": "claude-desktop",
+      "name": "Claude Desktop (Code)",
+      "version": "18.35363.2",
+      "released_at": "2026-12-04T01:52:10.255Z",
+      "captured_at": "2026-12-04T17:26:08.416620403Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "18.35363.0",
+      "changes": 3,
+      "categories": {
+        "network": 2,
+        "prompt": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 3
+      },
+      "undocumented": null,
+      "highlights": [
+        "Injected context changed (+53 −53 chars)",
+        "Vendor telemetry event no longer sent: tengu_headless_latency",
+        "Vendor telemetry event no longer sent: claudeai.epitaxy.renderer.long_task"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-04T17:26:08.416620403Z",
       "attempts": 1
     },
     {
@@ -1691,20 +1759,19 @@
       ],
       "support": "supported",
       "previous": "2.1.326",
-      "changes": 78,
+      "changes": 76,
       "categories": {
         "cli": 4,
         "config": 28,
         "filesystem": 9,
         "hooks": 32,
-        "network": 2,
         "tools": 3
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 72,
-        "notable": 6
+        "notable": 4
       },
       "undocumented": 47,
       "highlights": [
@@ -6204,71 +6271,6 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.248",
-      "released_at": "2026-08-27T20:35:36.671Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.247",
-      "changes": 132,
-      "categories": {
-        "binary": 1,
-        "caching": 4,
-        "cli": 4,
-        "config": 103,
-        "filesystem": 5,
-        "network": 2,
-        "prompt": 5,
-        "tools": 8
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 107,
-        "notable": 25
-      },
-      "undocumented": 89,
-      "highlights": [
-        "Injected context added",
-        "Injected context changed (+427 −147 chars)",
-        "Interactive session's injected context added"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.150.1",
-      "released_at": "2026-08-27T02:01:46.851Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.150.0",
-      "changes": 1,
-      "categories": {
-        "filesystem": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 1,
-        "notable": 0
-      },
-      "undocumented": 1,
-      "highlights": [
-        "Now connects to the XPC service com.apple.analyticsd.messagetracer (darwin/arm64)"
-      ],
       "signing": "valid"
     }
   ]

@@ -3,6 +3,36 @@
   "harness": "claude-desktop",
   "steps": [
     {
+      "version": "18.35363.2",
+      "previous": "18.35363.0",
+      "changes": [
+        {
+          "id": "prompt.context.2.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "Injected context changed (+53 −53 chars)",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_headless_latency",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: tengu_headless_latency",
+          "impact": "notable",
+          "documented": null
+        },
+        {
+          "id": "network.telemetry.POST claude.ai/api/event_logging/v2/batch.events.claudeai.epitaxy.renderer.long_task",
+          "category": "network",
+          "op": "removed",
+          "title": "Vendor telemetry event no longer sent: claudeai.epitaxy.renderer.long_task",
+          "impact": "notable",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "18.35363.0",
       "previous": "18.19841.1",
       "changes": [

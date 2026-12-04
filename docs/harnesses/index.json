@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T07:46:29.333860412Z",
+  "generated_at": "2026-12-04T17:26:08.416620403Z",
   "harnesses": [
     {
       "id": "claude",
@@ -9,22 +9,22 @@
       "homepage": "https://claude.com/claude-code",
       "source": null,
       "changelog": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
-      "latest": "2.1.336",
+      "latest": "2.1.337",
       "support": "degraded",
-      "versions_tracked": 117,
+      "versions_tracked": 118,
       "first_tracked": "2026-07-09",
       "last_change": {
-        "from": "2.1.335",
-        "to": "2.1.336",
-        "at": "2026-12-03T18:35:28.925556211Z",
-        "released_at": "2026-12-03T18:09:26.098Z",
-        "changes": 25,
+        "from": "2.1.336",
+        "to": "2.1.337",
+        "at": "2026-12-04T17:26:08.416620403Z",
+        "released_at": "2026-12-04T17:10:04.75Z",
+        "changes": 69,
         "categories": {
-          "config": 5,
-          "filesystem": 15,
-          "hooks": 1,
-          "network": 1,
-          "support": 3
+          "cli": 6,
+          "config": 17,
+          "filesystem": 11,
+          "hooks": 33,
+          "support": 2
         }
       }
     },
@@ -34,27 +34,19 @@
       "vendor": "Anthropic",
       "homepage": "https://claude.ai/download",
       "source": null,
-      "latest": "18.35363.0",
+      "latest": "18.35363.2",
       "support": "supported",
-      "versions_tracked": 14,
+      "versions_tracked": 15,
       "first_tracked": "2026-11-03",
       "last_change": {
-        "from": "18.19841.1",
-        "to": "18.35363.0",
-        "at": "2026-12-03T18:03:36.264224957Z",
-        "released_at": "2026-12-03T07:23:00.135Z",
-        "changes": 96,
+        "from": "18.35363.0",
+        "to": "18.35363.2",
+        "at": "2026-12-04T17:26:08.416620403Z",
+        "released_at": "2026-12-04T01:52:10.255Z",
+        "changes": 3,
         "categories": {
-          "binary": 3,
-          "cli": 10,
-          "config": 8,
-          "hooks": 1,
-          "model": 50,
-          "network": 4,
-          "prompt": 3,
-          "request": 1,
-          "side_requests": 6,
-          "tools": 10
+          "network": 2,
+          "prompt": 1
         }
       }
     },

@@ -3,6 +3,564 @@
   "harness": "claude",
   "steps": [
     {
+      "version": "2.1.337",
+      "previous": "2.1.336",
+      "changes": [
+        {
+          "id": "hooks.events.ConfigChange.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "ConfigChange hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.CwdChanged.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "CwdChanged hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.Elicitation.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "Elicitation hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.ElicitationResult.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "ElicitationResult hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.FileChanged.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "FileChanged hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.InstructionsLoaded.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "InstructionsLoaded hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.Interrupt.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "Interrupt hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.MessageDisplay.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "MessageDisplay hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.Notification.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "Notification hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PermissionDenied.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PermissionDenied hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PermissionRequest.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PermissionRequest hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PostCompact.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PostCompact hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PostModelSwitch.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PostModelSwitch hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PostToolBatch.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PostToolBatch hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PostToolUse.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PostToolUse hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PostToolUseFailure.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PostToolUseFailure hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PreCompact.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PreCompact hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PreModelSwitch.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PreModelSwitch hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.PreToolUse.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "PreToolUse hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.SessionEnd.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "SessionEnd hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.SessionStart.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "SessionStart hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.Setup.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "Setup hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.Stop.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "Stop hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.StopFailure.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "StopFailure hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.SubagentStart.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "SubagentStart hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.SubagentStop.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "SubagentStop hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.TaskCompleted.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "TaskCompleted hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.TaskCreated.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "TaskCreated hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.TeammateIdle.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "TeammateIdle hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.UserPromptExpansion.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "UserPromptExpansion hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.UserPromptSubmit.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "UserPromptSubmit hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.WorktreeCreate.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "WorktreeCreate hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "hooks.events.WorktreeRemove.env.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "hooks",
+          "op": "added",
+          "title": "WorktreeRemove hook environment variable CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude accept-program",
+          "category": "cli",
+          "op": "added",
+          "title": "New command: `claude accept-program`",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude mcp get.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `claude mcp get` changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.commands.claude mcp list.description",
+          "category": "cli",
+          "op": "changed",
+          "title": "Description of `claude mcp list` changed",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.--help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `--help` changed (+228 −0 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.accept-program --help",
+          "category": "cli",
+          "op": "added",
+          "title": "Full help text of `accept-program --help` added",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "cli.help.mcp --help",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `mcp --help` changed (+597 −139 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.options.allowedAdminConsoleOrgUUIDs.description",
+          "category": "config",
+          "op": "changed",
+          "title": "allowedAdminConsoleOrgUUIDs description changed (+472 −0 chars)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_COWORK_GUEST_WRITES_CONFIG",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_COWORK_GUEST_WRITES_CONFIG",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_COWORK_MARKS_DISPATCH_SENDS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_COWORK_MARKS_DISPATCH_SENDS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_DISABLE_BOOT_IDLE_REPORT",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_DISABLE_BOOT_IDLE_REPORT",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_ENDPOINT_SERVES_WEB_SEARCH",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_ENDPOINT_SERVES_WEB_SEARCH",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_HOST_HONORS_DEFAULT_TO_NO_IN_DIFF",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_HOST_HONORS_DEFAULT_TO_NO_IN_DIFF",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_RESUME_FILES_KEPT",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_RESUME_FILES_KEPT",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_SESSION_IDENTITY_TOKEN",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_SESSION_IDENTITY_TOKEN",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_STARTER_SAVES_NOTHING",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_STARTER_SAVES_NOTHING",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_STOP_HOLD_SECONDS",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_CODE_STOP_HOLD_SECONDS",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_RUNNER_REPORT_READY_IDLE",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_RUNNER_REPORT_READY_IDLE",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_RUNNER_SESSION_UUID",
+          "category": "config",
+          "op": "added",
+          "title": "New environment variable: CLAUDE_RUNNER_SESSION_UUID",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_ARTIFACT_PREVIEW",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CLAUDE_CODE_ARTIFACT_PREVIEW",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "config.env_vars.CLAUDE_CODE_ARTIFACT_PREVIEW_EMULATOR",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: CLAUDE_CODE_ARTIFACT_PREVIEW_EMULATOR",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline -n 5",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+16 −20 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c color.status=false --no-optional-locks status --short --ignore-submodules=dirty",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+16 −20 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.hooksPath=/dev/null -c core.fsmonitor= config --includes -z --show-scope --list",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+16 −20 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.ignorecase=false rev-parse --is-inside-work-tree --show-cdup --absolute-git-dir",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+16 −20 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$ …` (+16 −20 chars) (darwin/arm64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.paths.<home>/.docker",
+          "category": "filesystem",
+          "op": "added",
+          "title": "Now checks ~/.docker (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never --no-optional-locks log --no-color --oneline -n 5",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+16 −20 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c color.status=false --no-optional-locks status --short --ignore-submodules=dirty",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+16 −20 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.hooksPath=/dev/null -c core.fsmonitor= config --includes -z --show-scope --list",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+16 −20 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= -c safe.bareRepository=explicit -c protocol.file.allow=never -c core.ignorecase=false rev-parse --is-inside-work-tree --show-cdup --absolute-git-dir",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+16 −20 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "filesystem.linux/amd64.exec./usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c mailmap.blob= -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin",
+          "category": "filesystem",
+          "op": "changed",
+          "title": "Command changed: `/usr/bin/git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --g …` (+16 −20 chars) (linux/amd64)",
+          "impact": "informational",
+          "documented": null
+        },
+        {
+          "id": "support.capabilities.global.commits@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every commit carries its session now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": null
+        },
+        {
+          "id": "support.capabilities.global.placement@darwin/arm64.result",
+          "category": "support",
+          "op": "changed",
+          "title": "Terma: Global mode: every session placed in its project now fails on darwin/arm64",
+          "impact": "breaking",
+          "documented": null
+        }
+      ]
+    },
+    {
       "version": "2.1.336",
       "previous": "2.1.335",
       "changes": [
@@ -3459,22 +4017,6 @@
           "title": "Environment variable no longer read: CLAUDE_TEST_NO_OPEN",
           "impact": "informational",
           "documented": false
-        },
-        {
-          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_headless_latency",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: tengu_headless_latency",
-          "impact": "notable",
-          "documented": true
-        },
-        {
-          "id": "network.telemetry.POST api.anthropic.com/api/event_logging/v2/batch.events.tengu_startup_timing",
-          "category": "network",
-          "op": "removed",
-          "title": "Vendor telemetry event no longer sent: tengu_startup_timing",
-          "impact": "notable",
-          "documented": true
         },
         {
           "id": "filesystem.darwin/arm64.exec.git -c core.askPass= -c protocol.ext.allow=never -c core.alternateRefsCommand=f() { git --git-dir=\"$1\" for-each-ref --format='%(objectname)'; }; f -c submodule.recurse=false -c log.showSignature=false -c format.pretty=medium -c gc.auto=0 -c maintenance.auto=false -c diff.autoRefreshIndex=false -c hook.applypatch-msg.enabled=false -c hook.pre-applypatch.enabled=false -c hook.post-applypatch.enabled=false -c hook.pre-commit.enabled=false -c hook.pre-merge-commit.enabled=false -c hook.prepare-commit-msg.enabled=false -c hook.commit-msg.enabled=false -c hook.post-commit.enabled=false -c hook.pre-rebase.enabled=false -c hook.post-checkout.enabled=false -c hook.post-merge.enabled=false -c hook.pre-push.enabled=false -c hook.pre-receive.enabled=false -c hook.update.enabled=false -c hook.proc-receive.enabled=false -c hook.post-receive.enabled=false -c hook.post-update.enabled=false -c hook.reference-transaction.enabled=false -c hook.push-to-checkout.enabled=false -c hook.pre-auto-gc.enabled=false -c hook.post-rewrite.enabled=false -c hook.sendemail-validate.enabled=false -c hook.fsmonitor-watchman.enabled=false -c hook.p4-changelist.enabled=false -c hook.p4-prepare-changelist.enabled=false -c hook.p4-post-changelist.enabled=false -c hook.p4-pre-submit.enabled=false -c hook.post-index-change.enabled=false -c core.hooksPath=/dev/null -c core.fsmonitor= remote get-url origin.phases.turn",
