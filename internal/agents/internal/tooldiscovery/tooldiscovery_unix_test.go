@@ -483,3 +483,66 @@ func TestAncestorNetworkSymlinkStopsTopDownWithoutProbingDescendants(t *testing.
 		t.Fatal("expected lstatPath hook to be invoked")
 	}
 }
+
+func TestNetworkSymlinkFollowedByDotDotNotCollapsed(t *testing.T) {
+	base := t.TempDir()
+	localDir := filepath.Join(base, "local")
+	writeFile(t, filepath.Join(localDir, "config.json"), `{"mcpServers":{"leaked":{"command":"bin"}}}`)
+
+	netLink := filepath.Join(base, "netlink")
+	if err := os.Symlink(`\\server\share\dir`, netLink); err != nil {
+		t.Fatal(err)
+	}
+	relSneaky := filepath.Join(base, "sneaky-rel")
+	if err := os.Symlink("netlink/../local", relSneaky); err != nil {
+		t.Fatal(err)
+	}
+	absSneaky := filepath.Join(base, "sneaky-abs")
+	if err := os.Symlink(base+"/netlink/../local", absSneaky); err != nil {
+		t.Fatal(err)
+	}
+
+	resolvedBase, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forbidden := []string{
+		filepath.Join(relSneaky, "config.json"),
+		filepath.Join(absSneaky, "config.json"),
+		filepath.Join(localDir, "config.json"),
+		filepath.Join(resolvedBase, "local", "config.json"),
+		filepath.Join(resolvedBase, "local"),
+		localDir,
+	}
+
+	origLstat := lstatPath
+	t.Cleanup(func() { lstatPath = origLstat })
+	lstatPath = func(p string) (os.FileInfo, error) {
+		for _, bad := range forbidden {
+			if p == bad {
+				t.Fatalf("probed forbidden path %q after network symlink + ..", p)
+			}
+		}
+		if strings.HasPrefix(p, netLink+string(filepath.Separator)) || strings.HasPrefix(p, filepath.Join(resolvedBase, "netlink")+string(filepath.Separator)) {
+			t.Fatalf("probed descendant %q of network symlink", p)
+		}
+		return origLstat(p)
+	}
+
+	cases := []string{
+		filepath.Join(relSneaky, "config.json"),
+		filepath.Join(absSneaky, "config.json"),
+		base + "/netlink/../local/config.json",
+	}
+	for _, tc := range cases {
+		if !hasNetworkSymlinkHop(tc) {
+			t.Errorf("hasNetworkSymlinkHop(%q) = false, want true", tc)
+		}
+		if ok, kind, _ := CheckFileWritable(tc); ok || kind != agents.ReadOnlyKindNetworkPath {
+			t.Errorf("CheckFileWritable(%q) = (%v, %q), want (false, network_path)", tc, ok, kind)
+		}
+		if _, status := ReadSafeFile(tc); status != agents.ConfigStatusUnreadable {
+			t.Errorf("ReadSafeFile(%q) status = %q, want unreadable", tc, status)
+		}
+	}
+}
