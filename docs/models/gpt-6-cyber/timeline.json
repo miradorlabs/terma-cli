@@ -3,6 +3,33 @@
   "id": "gpt-6-cyber",
   "steps": [
     {
+      "at": "2026-12-04T20:38:25.172642251Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+92 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -19,6 +19,7 @@\n - Maximum input tokens: 922,000\n - 128,000 max output tokens\n - Reasoning token support\n+- [PSP required for ZDR](/api/docs/guides/private-safety-processing#models-that-require-psp)\n \n ## Pricing\n \n",
+          "stats": {
+            "added_chars": 92,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-02T23:31:09.566387095Z",
       "event": "changed",
       "changes": [
