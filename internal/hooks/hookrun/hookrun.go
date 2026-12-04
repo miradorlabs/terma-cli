@@ -36,6 +36,11 @@ type Env struct {
 	OnClaim   func(root string)
 	Flush     func()
 	AwaitPush func(path string)
+	Getenv    func(string) string
+	Detach    func(dir string, args ...string)
+
+	HistoryDone func(enrollment, source, sessionID string) (map[string]int64, bool)
+
 	Policy    config.Policy
 	Account   string
 	ServerKey bool
@@ -205,7 +210,24 @@ func (e Env) emitFor(r *Repo, ev spool.Event, claimAgent bool) bool {
 	return e.emitOrPark(r, ev)
 }
 
+func (e Env) EmitSpooled(r *Repo, ev spool.Event) bool {
+	if e.lost(r, 1) {
+		return true
+	}
+	ev = e.stampFor(r, ev)
+	e.claimForRelay(r, ev, true)
+	return e.emit(e.enqueued(ev))
+}
+
+func (e Env) enqueued(ev spool.Event) spool.Event {
+	if ev.EnqueuedAt.IsZero() && !ev.Time.IsZero() {
+		ev.EnqueuedAt = e.Time()
+	}
+	return ev
+}
+
 func (e Env) emitOrPark(r *Repo, ev spool.Event) bool {
+	ev = e.enqueued(ev)
 	if ev.Time.IsZero() {
 		ev.Time = e.Time()
 	}

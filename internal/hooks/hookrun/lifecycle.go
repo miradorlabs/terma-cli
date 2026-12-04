@@ -65,6 +65,17 @@ func (e Env) Touch(r *Repo, sess session.Session, toolName string, paths []strin
 	}
 }
 
+func (e Env) TouchAt(r *Repo, sess session.Session, at time.Time, toolName string, paths []string, extra map[string]any) bool {
+	if !e.owns(r, sess) || !e.recordOwned(r, sess, paths, true) {
+		return true
+	}
+	return e.reportAt(r, sess, at, toolName, paths, extra, true, e.EmitSpooled)
+}
+
+func (e Env) TouchTelemetryAt(r *Repo, sess session.Session, at time.Time, toolName string, paths []string, extra map[string]any) bool {
+	return e.reportAt(r, sess, at, toolName, paths, extra, true, e.EmitSpooled)
+}
+
 func (e Env) TouchGuessed(r *Repo, sess session.Session, toolName string, paths []string, extra map[string]any) {
 	if e.owns(r, sess) && e.recordOwned(r, sess, paths, true) {
 		e.report(r, sess, toolName, paths, extra, false)
@@ -131,8 +142,12 @@ func (e Env) record(r *Repo, sess session.Session, paths []string, mirror bool) 
 }
 
 func (e Env) report(r *Repo, sess session.Session, toolName string, paths []string, extra map[string]any, confirmed bool) {
-	checkouts := e.checkouts(r, paths)
-	for _, c := range checkouts {
+	e.reportAt(r, sess, time.Time{}, toolName, paths, extra, confirmed, e.EmitFor)
+}
+
+func (e Env) reportAt(r *Repo, sess session.Session, at time.Time, toolName string, paths []string, extra map[string]any, confirmed bool, send func(*Repo, spool.Event) bool) bool {
+	sent := true
+	for _, c := range e.checkouts(r, paths) {
 		if e.Routing != nil && !c.repo.Collected() {
 			continue
 		}
@@ -147,13 +162,14 @@ func (e Env) report(r *Repo, sess session.Session, toolName string, paths []stri
 		if root := c.repo.workTree(); confirmed && root != "" {
 			attrs[semconv.TermaCheckoutIDKey] = CheckoutID(root)
 		}
-		ev := spool.Event{Name: semconv.TermaFilesTouchedEvent, SessionID: sess.ID, Attrs: attrs}
+		ev := spool.Event{Name: semconv.TermaFilesTouchedEvent, SessionID: sess.ID, Time: at, Attrs: attrs}
 		if c.repo == r {
-			e.EmitFor(r, ev)
+			sent = send(r, ev) && sent
 		} else {
-			e.emit(e.stampFor(c.repo, ev))
+			sent = e.emit(e.enqueued(e.stampFor(c.repo, ev))) && sent
 		}
 	}
+	return sent
 }
 
 type touched struct {

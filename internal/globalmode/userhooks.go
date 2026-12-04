@@ -141,7 +141,7 @@ func (m Machine) applyAgentHooks(a agents.UserHooks, path, terma string, want bo
 			return false, nil
 		}
 	}
-	plan, err := a.PlanUserHooks(dir, hookmgr.UserHookCommand(terma), want)
+	plan, err := a.PlanUserHooks(dir, agents.HookCommand(a, terma, m.hookEnv()), want)
 	if err != nil {
 		return false, err
 	}
@@ -181,4 +181,8 @@ func (m Machine) ManagedDeployed(agent string) bool {
 		}
 	}
 	return false
+}
+
+func (m Machine) hookEnv() map[string]string {
+	return hookmgr.HookEnv(m.ConfigDir, m.StateDir, m.Getenv)
 }

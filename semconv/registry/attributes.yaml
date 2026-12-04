@@ -70,6 +70,15 @@ attributes:
       Claude Code's is the API request id its telemetry reports as request_id; Antigravity's,
       which names no call, is step-N for the transcript step N that recorded it.
     examples: ["req_011CgSuPsrmoVLyK2MFya1S9"]
+  - key: terma.model_call.category
+    type:
+      members:
+        - id: auxiliary
+          value: auxiliary
+          brief: A call the agent made for itself, such as a reminder or a compaction summary, outside the conversation.
+          stability: development
+    stability: development
+    brief: What kind of model call the record is, absent for a call in the conversation.
   - key: terma.response.service_tier
     type: string
     stability: development
@@ -164,7 +173,7 @@ attributes:
       Each agent has its own: claude_account, claude_statusline, claude_stop_failure,
       claude_transcript, codex_rollout, codex_hook, codex_session_index, copilot_workspace,
       cursor_hook, antigravity_hook, antigravity_transcript, antigravity_statusline,
-      antigravity_annotations and grok_summary.
+      antigravity_annotations, grok_summary and muse_session_log.
     examples: ["codex_rollout", "cursor_hook"]
   - key: terma.evidence.status
     type: string

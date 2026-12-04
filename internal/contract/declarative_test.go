@@ -15,7 +15,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 )
 
-var declarativeAgents = []string{"claude", "codex", "copilot", "omp", "pi", "antigravity", "grok"}
+var declarativeAgents = []string{"claude", "codex", "copilot", "omp", "pi", "antigravity", "grok", "muse"}
 
 var declarativeRequest = agents.DeclarativeRequest{Terma: terma, Endpoint: "http://127.0.0.1:43180"}
 
@@ -95,6 +95,7 @@ func TestDeclarativeConfigsReadNothing(t *testing.T) {
 		".pi/agent/extensions/terma.ts":    "// " + canary + "\n",
 		".gemini/config/hooks.json":        `{"terma":{"Stop":[{"type":"command","command":"echo ` + canary + `"}]}}`,
 		".copilot/hooks/terma.json":        `{"version":1,"hooks":{}}`,
+		".config/muse/settings.json":       `{"schema_version":1,"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo ` + canary + `"}]}]}}`,
 		".zshrc":                           "export TOKEN=" + canary + "\n",
 		".config/terma/relay/token":        canary + "\n",
 		"elsewhere/claude/settings.json":   `{"env":{"X":"` + canary + `"}}`,
@@ -114,6 +115,8 @@ func TestDeclarativeConfigsReadNothing(t *testing.T) {
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(home, "elsewhere", "pi"))
 	t.Setenv("GROK_HOME", filepath.Join(home, "elsewhere", "grok"))
 	t.Setenv("COPILOT_HOME", filepath.Join(home, "elsewhere", "copilot"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "elsewhere", "xdg"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "elsewhere", "data"))
 	t.Setenv("SHELL", "/bin/fish")
 	t.Setenv("TERMA_RELAY_TOKEN", canary)
 	got := render(t, declarativeRequest)

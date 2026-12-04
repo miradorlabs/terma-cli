@@ -35,12 +35,13 @@ type RouteState struct {
 }
 
 type SessionRecord struct {
-	SourceSystem  string    `json:"source_system"`
-	SessionID     string    `json:"session_id"`
-	UpdatedAt     time.Time `json:"updated_at"`
-	SourceModTime time.Time `json:"source_mod_time,omitempty"`
-	Records       int       `json:"records,omitempty"`
-	Bytes         int64     `json:"bytes,omitempty"`
+	SourceSystem  string           `json:"source_system"`
+	SessionID     string           `json:"session_id"`
+	UpdatedAt     time.Time        `json:"updated_at"`
+	SourceModTime time.Time        `json:"source_mod_time,omitempty"`
+	Records       int              `json:"records,omitempty"`
+	Bytes         int64            `json:"bytes,omitempty"`
+	StreamOffsets map[string]int64 `json:"stream_offsets,omitempty"`
 }
 
 type FailedRecord struct {
@@ -201,6 +202,47 @@ func (s *RouteState) MarkDone(sourceSystem, sessionID string, at time.Time, reco
 		Records:      records,
 		Bytes:        bytes,
 	}
+}
+
+func (s *RouteState) SetStreamOffsets(sourceSystem, sessionID string, offsets map[string]int64) {
+	k := SessionKey(sourceSystem, sessionID)
+	if rec, ok := s.Done[k]; ok && len(offsets) > 0 {
+		rec.StreamOffsets = offsets
+		s.Done[k] = rec
+	}
+}
+
+func maxOffsets(dst, src map[string]int64) map[string]int64 {
+	for stream, off := range src {
+		if off <= 0 {
+			continue
+		}
+		if dst == nil {
+			dst = map[string]int64{}
+		}
+		dst[stream] = max(dst[stream], off)
+	}
+	return dst
+}
+
+func DoneBoundary(stateDir, account, profile, enrollment, source, sessionID string) (map[string]int64, bool) {
+	path, err := StatePath(stateDir, account, profile, enrollment)
+	if err != nil {
+		return nil, false
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, false
+	}
+	var st RouteState
+	if json.Unmarshal(b, &st) != nil || st.Account != account || st.Profile != profile || st.Enrollment != enrollment {
+		return nil, false
+	}
+	rec, ok := st.Done[SessionKey(source, sessionID)]
+	if !ok || len(rec.StreamOffsets) == 0 {
+		return nil, false
+	}
+	return rec.StreamOffsets, true
 }
 
 func (s *RouteState) MarkFailed(sourceSystem, sessionID string, at time.Time, reason string, rejected int64) {

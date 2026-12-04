@@ -3,6 +3,7 @@ package hookmgr
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -11,7 +12,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
-var userHookShape = regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") \] && ('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user [a-z0-9-]+ \|\| true$`)
+var userHookShape = regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") \] && ` + hookEnvParts + `('(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user [a-z0-9-]+ \|\| true$`)
 
 func CallsTerma(entry json.RawMessage) bool {
 	var v any
@@ -146,9 +147,9 @@ func sameHookCommand(existing, want string) bool {
 	if existing == want {
 		return true
 	}
-	binExisting, evExisting, _, okExisting := parseUserHookCommand(existing)
-	binWant, evWant, _, okWant := parseUserHookCommand(want)
-	if !okExisting || !okWant || evExisting != evWant {
+	binExisting, envExisting, evExisting, _, okExisting := parseUserHook(existing)
+	binWant, envWant, evWant, _, okWant := parseUserHook(want)
+	if !okExisting || !okWant || evExisting != evWant || !maps.Equal(envExisting, envWant) {
 		return false
 	}
 	return binExisting == binWant || (!procinfo.IsNixStorePath(binExisting) && procinfo.SameBinary(binExisting, binWant))

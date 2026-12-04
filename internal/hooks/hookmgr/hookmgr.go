@@ -15,7 +15,7 @@ import (
 )
 
 func UserHookCommand(terma string) func(event string) string {
-	q := "'" + strings.ReplaceAll(terma, "'", `'\''`) + "'"
+	q := shellQuote(terma)
 	if !strings.ContainsAny(terma, `/\`) {
 		return func(event string) string {
 			return "command -v " + q + " >/dev/null 2>&1 && " + q + " hook --user " + event + " || true"
@@ -32,23 +32,34 @@ func userHookCommand(q string) func(event string) string {
 
 var plainCommandPath = regexp.MustCompile(`^[A-Za-z]:(\\[A-Za-z0-9._-]+)+$`)
 
-var userHookParts = regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+') \] && ('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
+const hookEnvParts = `((?:[A-Z_][A-Z0-9_]*='(?:[^']|'\\'')*' )*)`
 
-var bareHookParts = regexp.MustCompile(`^command -v ('(?:[^']|'\\'')+') >/dev/null 2>&1 && ('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
+var userHookParts = regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+') \] && ` + hookEnvParts + `('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
+
+var bareHookParts = regexp.MustCompile(`^command -v ('(?:[^']|'\\'')+') >/dev/null 2>&1 && ` + hookEnvParts + `('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
 
 func parseUserHookCommand(command string) (bin, event string, bare, ok bool) {
+	bin, _, event, bare, ok = parseUserHook(command)
+	return bin, event, bare, ok
+}
+
+func parseUserHook(command string) (bin string, env map[string]string, event string, bare, ok bool) {
 	m := userHookParts.FindStringSubmatch(command)
 	if m == nil {
 		m, bare = bareHookParts.FindStringSubmatch(command), true
 	}
-	if m == nil || m[1] != m[2] {
-		return "", "", false, false
+	if m == nil || m[1] != m[3] {
+		return "", nil, "", false, false
+	}
+	env, ok = parseHookEnv(m[2])
+	if !ok {
+		return "", nil, "", false, false
 	}
 	bin = strings.ReplaceAll(m[1][1:len(m[1])-1], `'\''`, "'")
-	if UserHookCommand(bin)(m[3]) != command {
-		return "", "", false, false
+	if UserHookCommandIn(bin, env)(m[4]) != command {
+		return "", nil, "", false, false
 	}
-	return bin, m[3], bare, true
+	return bin, env, m[4], bare, true
 }
 
 func SystemCmd() string {
@@ -56,8 +67,8 @@ func SystemCmd() string {
 }
 
 func WindowsHookCommand(cmdPath, command string) (string, bool) {
-	terma, event, bare, ok := parseUserHookCommand(command)
-	if !ok || bare || !shellSafe(terma) || !plainCommandPath.MatchString(cmdPath) {
+	terma, env, event, bare, ok := parseUserHook(command)
+	if !ok || bare || len(env) > 0 || !shellSafe(terma) || !plainCommandPath.MatchString(cmdPath) {
 		return "", false
 	}
 	q := `"` + terma + `"`

@@ -32,6 +32,8 @@ type HistoryDiscoverOptions struct {
 type HistoryReadOptions struct {
 	IncludeSupplemental bool
 	ParentPresent       func(parentSessionID string) bool
+	MaxRecordTime       time.Time
+	AdmitPath           func(cwd, target string, isDir bool) bool
 }
 
 type HistorySegment struct {
@@ -46,6 +48,7 @@ type HistorySegment struct {
 	NativeTraces       *tracepb.TracesData
 	SupplementalLogs   *logspb.LogsData
 	RecordCount        int
+	StreamOffsets      map[string]int64
 }
 
 type HistorySource interface {

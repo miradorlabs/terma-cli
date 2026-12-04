@@ -1,0 +1,3818 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "terma-cli"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "0.45.0"
+            }
+          },
+          {
+            "key": "mirador.project.id",
+            "value": {
+              "stringValue": "11111111-2222-4333-8444-555555555555"
+            }
+          },
+          {
+            "key": "terma.schema.version",
+            "value": {
+              "stringValue": "2"
+            }
+          },
+          {
+            "key": "terma.user.id",
+            "value": {
+              "stringValue": "22222222-2222-4222-8222-222222222222"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "terma-cli",
+            "version": "0.45.0"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "1796328388825435000",
+              "observedTimeUnixNano": "1796328388825435000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.session.start",
+              "body": {
+                "stringValue": "terma.session.start"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328389255170000",
+              "observedTimeUnixNano": "1796328389255170000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.user.message",
+              "body": {
+                "stringValue": "terma.user.message"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.message.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "terma.message.text",
+                  "value": {
+                    "stringValue": "Read demo-skill, inspect files, edit hello.txt, patch notes.txt, search, fetch spec, commit, and delegate README read."
+                  }
+                },
+                {
+                  "key": "terma.message.truncated",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328391967981000",
+              "observedTimeUnixNano": "1796328391967981000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.assistant.message",
+              "body": {
+                "stringValue": "terma.assistant.message"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.message.id",
+                  "value": {
+                    "stringValue": "6b676bfc-ad40-44a4-b794-97338916361c"
+                  }
+                },
+                {
+                  "key": "terma.message.phase",
+                  "value": {
+                    "stringValue": "commentary"
+                  }
+                },
+                {
+                  "key": "terma.message.text",
+                  "value": {
+                    "stringValue": "Loading demo-skill and inspecting the workspace."
+                  }
+                },
+                {
+                  "key": "terma.message.truncated",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392133752000",
+              "observedTimeUnixNano": "1796328392133752000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.model_call",
+              "body": {
+                "stringValue": "terma.model_call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "meta"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.response.finish_reasons",
+                  "value": {
+                    "arrayValue": {
+                      "values": [
+                        {
+                          "stringValue": "tool_calls"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cache_read.input_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "39001"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "162"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.reasoning.output_tokens",
+                  "value": {
+                    "intValue": "87"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.model_call.id",
+                  "value": {
+                    "stringValue": "01a23d84-05c5-7263-b896-7d1709e9489b"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "2764"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "terma.usage.status",
+                  "value": {
+                    "stringValue": "available"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392210829000",
+              "observedTimeUnixNano": "1796328392210829000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "name",
+                          "value": {
+                            "stringValue": "demo-skill"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc01"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "read_skill"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "14"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392210829000",
+              "observedTimeUnixNano": "1796328392210829000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc01"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "<read-skill-result name=\"demo-skill\" status=\"ok\">\nFollow demo guidelines.\n</read-skill-result>"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392310000000",
+              "observedTimeUnixNano": "1796328392310000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "name",
+                          "value": {
+                            "stringValue": "missing-skill"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc02"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "read_skill"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "24"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "error"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392310000000",
+              "observedTimeUnixNano": "1796328392310000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc02"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "<read-skill-result name=\"missing-skill\" status=\"error\">\n<metadata>\ncode: unknown-skill\n</metadata>\n</read-skill-result>"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392410000000",
+              "observedTimeUnixNano": "1796328392410000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "path",
+                          "value": {
+                            "stringValue": "README.md"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc03"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "read_file"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "5"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392410000000",
+              "observedTimeUnixNano": "1796328392410000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc03"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "hello muse"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392510000000",
+              "observedTimeUnixNano": "1796328392510000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "path",
+                          "value": {
+                            "stringValue": "missing.txt"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc04"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "read_file"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "4"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "error"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392510000000",
+              "observedTimeUnixNano": "1796328392510000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc04"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "tool failed: No such file or directory (os error 2); requested relative path \"missing.txt\""
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392610000000",
+              "observedTimeUnixNano": "1796328392610000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "content",
+                          "value": {
+                            "stringValue": "alpha\nbeta\n"
+                          }
+                        },
+                        {
+                          "key": "path",
+                          "value": {
+                            "stringValue": "src/hello.txt"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc05"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "write_file"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "9"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392610000000",
+              "observedTimeUnixNano": "1796328392610000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc05"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "wrote 11 bytes to /work/widgets/src/hello.txt"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392610000000",
+              "observedTimeUnixNano": "1796328392610000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.files.touched",
+              "body": {
+                "stringValue": "terma.files.touched"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc05"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "write_file"
+                  }
+                },
+                {
+                  "key": "terma.checkout.id",
+                  "value": {
+                    "stringValue": "589475b2c0713b740388ee97adfd5390"
+                  }
+                },
+                {
+                  "key": "terma.files.paths",
+                  "value": {
+                    "arrayValue": {
+                      "values": [
+                        {
+                          "stringValue": "src/hello.txt"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392710000000",
+              "observedTimeUnixNano": "1796328392710000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "find",
+                          "value": {
+                            "stringValue": "beta"
+                          }
+                        },
+                        {
+                          "key": "path",
+                          "value": {
+                            "stringValue": "/work/widgets/src/hello.txt"
+                          }
+                        },
+                        {
+                          "key": "replace",
+                          "value": {
+                            "stringValue": "gamma"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc06"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "edit_file"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "8"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392710000000",
+              "observedTimeUnixNano": "1796328392710000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc06"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "edited\nchanged lines: line 2"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392710000000",
+              "observedTimeUnixNano": "1796328392710000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.files.touched",
+              "body": {
+                "stringValue": "terma.files.touched"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc06"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "edit_file"
+                  }
+                },
+                {
+                  "key": "terma.checkout.id",
+                  "value": {
+                    "stringValue": "589475b2c0713b740388ee97adfd5390"
+                  }
+                },
+                {
+                  "key": "terma.files.paths",
+                  "value": {
+                    "arrayValue": {
+                      "values": [
+                        {
+                          "stringValue": "src/hello.txt"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392810000000",
+              "observedTimeUnixNano": "1796328392810000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "find",
+                          "value": {
+                            "stringValue": "nonexistent"
+                          }
+                        },
+                        {
+                          "key": "path",
+                          "value": {
+                            "stringValue": "src/hello.txt"
+                          }
+                        },
+                        {
+                          "key": "replace",
+                          "value": {
+                            "stringValue": "x"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc07"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "edit_file"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "3"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "error"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392810000000",
+              "observedTimeUnixNano": "1796328392810000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc07"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "tool failed: no exact match found"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392910000000",
+              "observedTimeUnixNano": "1796328392910000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "patch",
+                          "value": {
+                            "stringValue": "*** Begin Patch\n*** Add File: src/notes.txt\n+note line\n*** Update File: src/alpha.txt\n@@\n-a\n+b\n*** End Patch"
+                          }
+                        },
+                        {
+                          "key": "path",
+                          "value": {
+                            "stringValue": "src/notes.txt"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc08"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "apply_patch"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "9"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392910000000",
+              "observedTimeUnixNano": "1796328392910000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc08"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "applied 2 hunk(s) across src/notes.txt, src/alpha.txt"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328392910000000",
+              "observedTimeUnixNano": "1796328392910000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.files.touched",
+              "body": {
+                "stringValue": "terma.files.touched"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc08"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "apply_patch"
+                  }
+                },
+                {
+                  "key": "terma.checkout.id",
+                  "value": {
+                    "stringValue": "589475b2c0713b740388ee97adfd5390"
+                  }
+                },
+                {
+                  "key": "terma.files.paths",
+                  "value": {
+                    "arrayValue": {
+                      "values": [
+                        {
+                          "stringValue": "src/alpha.txt"
+                        },
+                        {
+                          "stringValue": "src/notes.txt"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393010000000",
+              "observedTimeUnixNano": "1796328393010000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "paths",
+                          "value": {
+                            "arrayValue": {
+                              "values": [
+                                {
+                                  "stringValue": "src"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "key": "pattern",
+                          "value": {
+                            "stringValue": "gamma"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc09"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "search"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "4"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393010000000",
+              "observedTimeUnixNano": "1796328393010000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc09"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "src/hello.txt:2:gamma"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393110000000",
+              "observedTimeUnixNano": "1796328393110000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "url",
+                          "value": {
+                            "stringValue": "https://example.com/spec"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc10"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "web_fetch"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393110000000",
+              "observedTimeUnixNano": "1796328393110000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc10"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "# Spec\nStatus: 200 OK"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393210000000",
+              "observedTimeUnixNano": "1796328393210000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "command",
+                          "value": {
+                            "stringValue": "git add src/hello.txt && git commit -m \"feat: hello\""
+                          }
+                        },
+                        {
+                          "key": "workdir",
+                          "value": {
+                            "stringValue": "/work/widgets"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc11"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "bash"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "16"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393210000000",
+              "observedTimeUnixNano": "1796328393210000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc11"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "{\"chunk_id\":\"exec-1-1\",\"exit_code\":0,\"terminal_status\":\"completed\",\"output\":\"[main 1234abc] feat: hello\\n\"}"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393310000000",
+              "observedTimeUnixNano": "1796328393310000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "command",
+                          "value": {
+                            "stringValue": "git commit -m \"empty\""
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc12"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "bash"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "15"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "error"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393310000000",
+              "observedTimeUnixNano": "1796328393310000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc12"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "{\"chunk_id\":\"exec-2-1\",\"exit_code\":1,\"terminal_status\":\"completed\",\"output\":\"nothing to commit\\n\"}"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328393500000000",
+              "observedTimeUnixNano": "1796328393500000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.user.message",
+              "body": {
+                "stringValue": "terma.user.message"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.message.id",
+                  "value": {
+                    "stringValue": "6634af73-9abc-5693-8bab-0b219d66f8d1"
+                  }
+                },
+                {
+                  "key": "terma.message.text",
+                  "value": {
+                    "stringValue": "Also include STEER_ACK in the final summary."
+                  }
+                },
+                {
+                  "key": "terma.message.truncated",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328438350000000",
+              "observedTimeUnixNano": "1796328438350000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "name",
+                          "value": {
+                            "stringValue": "Read README"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d84b8017342ae8ff7c356f94000"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "workflow"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "15"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328438350000000",
+              "observedTimeUnixNano": "1796328438350000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d84b8017342ae8ff7c356f94000"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "{\"status\":\"scheduled\"}"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328438391827000",
+              "observedTimeUnixNano": "1796328438391827000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.session.start",
+              "body": {
+                "stringValue": "terma.session.start"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "workflow-subagent"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.session.parent.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328438457157000",
+              "observedTimeUnixNano": "1796328438457157000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.subagent.call",
+              "body": {
+                "stringValue": "terma.subagent.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "workflow-subagent"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d84b8017342ae8ff7c356f94000"
+                  }
+                },
+                {
+                  "key": "terma.agent.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "async_launched"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328438511538000",
+              "observedTimeUnixNano": "1796328438511538000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.user.message",
+              "body": {
+                "stringValue": "terma.user.message"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "workflow-subagent"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.message.id",
+                  "value": {
+                    "stringValue": "67dfe9a3-3307-7e8b-8e96-d6610a55039f"
+                  }
+                },
+                {
+                  "key": "terma.message.text",
+                  "value": {
+                    "stringValue": "Workflow child request: read README.md and write src/child-note.txt."
+                  }
+                },
+                {
+                  "key": "terma.message.truncated",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328440814636000",
+              "observedTimeUnixNano": "1796328440814636000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.model_call",
+              "body": {
+                "stringValue": "terma.model_call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "meta"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.reasoning.level",
+                  "value": {
+                    "stringValue": "low"
+                  }
+                },
+                {
+                  "key": "gen_ai.response.finish_reasons",
+                  "value": {
+                    "arrayValue": {
+                      "values": [
+                        {
+                          "stringValue": "tool_calls"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cache_read.input_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "29390"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "140"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.reasoning.output_tokens",
+                  "value": {
+                    "intValue": "40"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.model_call.id",
+                  "value": {
+                    "stringValue": "01a23d84-c3ee-7561-9b8f-b38152ae76ec"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "2234"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.usage.status",
+                  "value": {
+                    "stringValue": "available"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328440850000000",
+              "observedTimeUnixNano": "1796328440850000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "path",
+                          "value": {
+                            "stringValue": "README.md"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc03"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "read_file"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "3"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328440850000000",
+              "observedTimeUnixNano": "1796328440850000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d8404bc03"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "hello muse"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328440890000000",
+              "observedTimeUnixNano": "1796328440890000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.call",
+              "body": {
+                "stringValue": "terma.tool.call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.arguments",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "content",
+                          "value": {
+                            "stringValue": "child note\n"
+                          }
+                        },
+                        {
+                          "key": "path",
+                          "value": {
+                            "stringValue": "src/child-note.txt"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d84c40001"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "write_file"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.main_agent.version",
+                  "value": {
+                    "stringValue": "1.4.25"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "6"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328440890000000",
+              "observedTimeUnixNano": "1796328440890000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.tool.result",
+              "body": {
+                "stringValue": "terma.tool.result"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d84c40001"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.result",
+                  "value": {
+                    "stringValue": "wrote 11 bytes to /work/widgets/src/child-note.txt"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328440890000000",
+              "observedTimeUnixNano": "1796328440890000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.files.touched",
+              "body": {
+                "stringValue": "terma.files.touched"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_01a23d84c40001"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "write_file"
+                  }
+                },
+                {
+                  "key": "terma.checkout.id",
+                  "value": {
+                    "stringValue": "589475b2c0713b740388ee97adfd5390"
+                  }
+                },
+                {
+                  "key": "terma.files.paths",
+                  "value": {
+                    "arrayValue": {
+                      "values": [
+                        {
+                          "stringValue": "src/child-note.txt"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328440920000000",
+              "observedTimeUnixNano": "1796328440920000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.assistant.message",
+              "body": {
+                "stringValue": "terma.assistant.message"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.message.id",
+                  "value": {
+                    "stringValue": "7d1a8f0c-3307-7e8b-8a01-99220011aabb"
+                  }
+                },
+                {
+                  "key": "terma.message.text",
+                  "value": {
+                    "stringValue": "README.md says hello muse and src/child-note.txt is written."
+                  }
+                },
+                {
+                  "key": "terma.message.truncated",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328440955157000",
+              "observedTimeUnixNano": "1796328440955157000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.subagent.end",
+              "body": {
+                "stringValue": "terma.subagent.end"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "workflow-subagent"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "terma.agent.id",
+                  "value": {
+                    "stringValue": "ce6a667b-e307-7e8b-836c-96c48230dca3"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "2498"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328441200000000",
+              "observedTimeUnixNano": "1796328441200000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.model_call",
+              "body": {
+                "stringValue": "terma.model_call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "meta"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.model_call.id",
+                  "value": {
+                    "stringValue": "01a23d84-c500-7001-8000-000000000001"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "error"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "terma.usage.status",
+                  "value": {
+                    "stringValue": "unavailable"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328441400000000",
+              "observedTimeUnixNano": "1796328441400000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.model_call",
+              "body": {
+                "stringValue": "terma.model_call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "meta"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.model_call.id",
+                  "value": {
+                    "stringValue": "01a23d84-c500-7002-8000-000000000002"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "aborted"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "terma.usage.status",
+                  "value": {
+                    "stringValue": "unavailable"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328442900000000",
+              "observedTimeUnixNano": "1796328442900000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.model_call",
+              "body": {
+                "stringValue": "terma.model_call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "meta"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cache_read.input_tokens",
+                  "value": {
+                    "intValue": "38000"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "41200"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "94"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.reasoning.output_tokens",
+                  "value": {
+                    "intValue": "22"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.model_call.id",
+                  "value": {
+                    "stringValue": "01a23d84-d100-7003-8000-000000000003"
+                  }
+                },
+                {
+                  "key": "terma.operation.duration_ms",
+                  "value": {
+                    "intValue": "1412"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "terma.usage.status",
+                  "value": {
+                    "stringValue": "available"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328442950000000",
+              "observedTimeUnixNano": "1796328442950000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.assistant.message",
+              "body": {
+                "stringValue": "terma.assistant.message"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "muse-spark-1.3"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.message.id",
+                  "value": {
+                    "stringValue": "9a12e8f0-1122-4333-8444-555566667777"
+                  }
+                },
+                {
+                  "key": "terma.message.text",
+                  "value": {
+                    "stringValue": "Done (STEER_ACK). Updated src/hello.txt, patched src/notes.txt and src/alpha.txt, and delegated README.md."
+                  }
+                },
+                {
+                  "key": "terma.message.truncated",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "terma.turn.id",
+                  "value": {
+                    "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328443500000000",
+              "observedTimeUnixNano": "1796328443500000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.model_call",
+              "body": {
+                "stringValue": "terma.model_call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "meta"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cache_read.input_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "1168"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "325"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.reasoning.output_tokens",
+                  "value": {
+                    "intValue": "120"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.model_call.category",
+                  "value": {
+                    "stringValue": "auxiliary"
+                  }
+                },
+                {
+                  "key": "terma.model_call.id",
+                  "value": {
+                    "stringValue": "usage-891dc6ec-1b21-43aa-9e12-100000000001"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.usage.status",
+                  "value": {
+                    "stringValue": "available"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            },
+            {
+              "timeUnixNano": "1796328444100000000",
+              "observedTimeUnixNano": "1796328444100000000",
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "eventName": "terma.model_call",
+              "body": {
+                "stringValue": "terma.model_call"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "01a23d83-f8cd-7f70-952f-029d765f315f"
+                  }
+                },
+                {
+                  "key": "gen_ai.main_agent.name",
+                  "value": {
+                    "stringValue": "muse"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "meta"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.cache_read.input_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "14820"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "612"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.reasoning.output_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "terma.evidence.source",
+                  "value": {
+                    "stringValue": "muse_session_log"
+                  }
+                },
+                {
+                  "key": "terma.model_call.category",
+                  "value": {
+                    "stringValue": "auxiliary"
+                  }
+                },
+                {
+                  "key": "terma.model_call.id",
+                  "value": {
+                    "stringValue": "usage-891dc6ec-1b21-43aa-9e12-100000000002"
+                  }
+                },
+                {
+                  "key": "terma.operation.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "terma.usage.status",
+                  "value": {
+                    "stringValue": "available"
+                  }
+                },
+                {
+                  "key": "vcs.repository.url.full",
+                  "value": {
+                    "stringValue": "https://github.com/acme/widgets"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -53,17 +53,21 @@ func (e Env) park(r *Repo, name string, v any) bool {
 
 const LostNoDestination = "no_destination"
 
-func (e Env) unpark(r *Repo) {
+func (e Env) Unpark(r *Repo) bool { return r != nil && e.unpark(r) }
+
+func (e Env) unpark(r *Repo) bool {
 	if r.GitDir == "" {
-		return
+		return true
 	}
 	e.unparkPushes(r)
 	if e.Spool == nil {
-		return
+		return false
 	}
 	parking := r.parking()
+	done := true
 	if err := parking.Take(parkedLosses, e.Spool.ImportLosses); err != nil {
 		e.Logf("unpark losses: %v", err)
+		done = false
 	}
 	moved := false
 	err := parking.Unpark(parkedEvents, func(lines []byte) error {
@@ -89,11 +93,12 @@ func (e Env) unpark(r *Repo) {
 	})
 	if err != nil {
 		e.Logf("unpark events: %v", err)
-		return
+		return false
 	}
 	if moved && e.Flush != nil {
 		e.Flush()
 	}
+	return done
 }
 
 func (e Env) countUnparkNoDest(r *Repo, kept bool, n int) error {

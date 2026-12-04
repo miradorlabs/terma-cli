@@ -67,3 +67,7 @@ var (
 	_ agents.UserHooks        = UserHooked{}
 	_ agents.UserHooksFiles   = UserHooked{}
 )
+
+type CleanHooked struct{ UserHooked }
+
+func (CleanHooked) HooksRunInCleanEnv() {}

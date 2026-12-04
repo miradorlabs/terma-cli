@@ -12,6 +12,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/agentstest"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/selfupdate"
 )
 
@@ -270,5 +271,26 @@ func TestAMixedRefreshFailureIsNotRecorded(t *testing.T) {
 	}
 	if !selfupdate.NeedsRefresh(dir, "v9.1.0") {
 		t.Fatal("a refresh with a hard failure was recorded")
+	}
+}
+
+func TestARefreshKeepsTheDataDirectoryAHookWasGiven(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	hooks := filepath.Join(t.TempDir(), "settings.json")
+	clean := agentstest.CleanHooked{UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "clean"}, Path: hooks}}
+	installed := map[string]string{"XDG_DATA_HOME": "/data", "TERMA_CONFIG_DIR": "/c"}
+	plan, err := clean.PlanUserHooks(filepath.Dir(hooks), hookmgr.UserHookCommandIn("/opt/terma", installed), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hookmgr.Apply(filepath.Dir(hooks), plan); err != nil {
+		t.Fatal(err)
+	}
+	r := Refresher{ConfigDir: "/c", StateDir: filepath.Join(home, ".local", "state", "terma"), Getenv: func(string) string { return "" }, Agents: agents.New(clean).Support(clean)}
+	changed, _, err := r.Machine()
+	data, _ := os.ReadFile(hooks)
+	if err != nil || !strings.Contains(string(data), "XDG_DATA_HOME='/data'") || !strings.Contains(string(data), "TERMA_STATE_DIR=") {
+		t.Fatalf("refresh changed %v, %v:\n%s", changed, err, data)
 	}
 }

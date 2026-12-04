@@ -143,16 +143,16 @@ func TestHarnessSelectionComingSoon(t *testing.T) {
 		chosen[name] = true
 	}
 	form := testApp.harnessSelectionForm(chosen)
-	wantOrder := []string{"claude", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok", "cursor", "hermes", "gemini", "dsh"}
+	wantOrder := []string{"claude", "codex", "copilot", "opencode", "omp", "pi", "antigravity", "grok", "muse", "cursor", "hermes", "gemini", "dsh"}
 	if !testApp.agents.IsSupported("antigravity") {
-		wantOrder = []string{"claude", "codex", "copilot", "omp", "cursor", "opencode", "pi", "hermes", "gemini", "dsh", "antigravity", "grok"}
+		wantOrder = []string{"claude", "codex", "copilot", "omp", "cursor", "opencode", "pi", "hermes", "gemini", "dsh", "antigravity", "grok", "muse"}
 	}
 	if len(form.Items) != len(wantOrder) {
 		t.Fatalf("picker has %d items, want %d", len(form.Items), len(wantOrder))
 	}
 	leading := []string{"Claude Code & Desktop", "Codex TUI & Desktop", "Copilot (beta)", "OMP 18.18.2+ (beta)"}
 	if testApp.agents.IsSupported("antigravity") {
-		leading = []string{"Claude Code & Desktop", "Codex TUI & Desktop", "Copilot (beta)", "OpenCode (beta)", "OMP 18.18.2+ (beta)", "Pi 1.5.0+ (beta)", "Antigravity 1.2.4+ (beta)", "Grok Build (beta)"}
+		leading = []string{"Claude Code & Desktop", "Codex TUI & Desktop", "Copilot (beta)", "OpenCode (beta)", "OMP 18.18.2+ (beta)", "Pi 1.5.0+ (beta)", "Antigravity 1.2.4+ (beta)", "Grok Build (beta)", "Muse Code 1.4.25+ (beta)"}
 	}
 	for i, label := range leading {
 		if item := form.Items[i]; item.Label != label || item.Disabled || !testApp.agents.IsSupported(wantOrder[i]) {
@@ -185,9 +185,9 @@ func TestHarnessSelectionAntigravityOnWindows(t *testing.T) {
 	app := New(func(dir string) *agents.Registry { return builtin.AgentsOn(dir, "windows") }, "dev")
 	app.binDirs = func() []string { return nil }
 	app.configure(t.TempDir(), t.TempDir())
-	form := app.harnessSelectionForm(map[string]bool{"antigravity": true, "grok": true, "opencode": true, "pi": true})
-	last := len(form.Items) - 2
-	for i, label := range []string{"Antigravity", "Grok Build"} {
+	form := app.harnessSelectionForm(map[string]bool{"antigravity": true, "grok": true, "opencode": true, "pi": true, "muse": true})
+	last := len(form.Items) - 3
+	for i, label := range []string{"Antigravity", "Grok Build", "Muse Code"} {
 		item := form.Items[last+i]
 		if item.Label != label || !item.Disabled || item.Selected || item.Reason != "Coming Soon" {
 			t.Fatalf("%s's row on Windows = %+v, want plain, disabled and Coming Soon", label, item)

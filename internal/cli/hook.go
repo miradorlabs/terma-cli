@@ -11,6 +11,7 @@ import (
 
 	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/history"
 	"github.com/miradorlabs/terma-cli/internal/hooks/dispatch"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
@@ -63,6 +64,10 @@ func (app *App) hookDeps() dispatch.Deps {
 		},
 		Flush:     spawnFlush,
 		AwaitPush: func(path string) { spawnDetached("spool", "await-push", path) },
+		Detach:    spawnDetachedIn,
+		HistoryDone: func(account, profile, enrollment, source, sessionID string) (map[string]int64, bool) {
+			return history.DoneBoundary(app.stateDir, account, profile, enrollment, source, sessionID)
+		},
 	}
 }
 
@@ -160,12 +165,15 @@ func (app *App) openSpool() *spool.Spool {
 
 func spawnFlush() { spawnDetached("spool", "flush", "--quiet") }
 
-func spawnDetached(args ...string) {
+func spawnDetached(args ...string) { spawnDetachedIn("", args...) }
+
+func spawnDetachedIn(dir string, args ...string) {
 	exe, err := os.Executable()
 	if err != nil {
 		return
 	}
 	proc := exec.Command(exe, args...)
+	proc.Dir = dir
 	proc.Stdin, proc.Stdout, proc.Stderr = nil, nil, nil
 	procinfo.Detach(proc)
 	if err := proc.Start(); err != nil {

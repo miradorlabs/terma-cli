@@ -17,6 +17,8 @@ const (
 	GenAIConversationCompactedKey = "gen_ai.conversation.compacted"
 	// GenAIMainAgentNameKey is gen_ai.main_agent.name: The human-readable name of the top-level Generative AI agent in the process.
 	GenAIMainAgentNameKey = "gen_ai.main_agent.name"
+	// GenAIProviderNameKey is gen_ai.provider.name: The Generative AI provider as identified by the client or server instrumentation.
+	GenAIProviderNameKey = "gen_ai.provider.name"
 	// GenAIRequestModelKey is gen_ai.request.model: The name of the GenAI model a request is being made to.
 	GenAIRequestModelKey = "gen_ai.request.model"
 	// GenAIRequestReasoningLevelKey is gen_ai.request.reasoning.level: The reasoning or thinking effort level requested for a GenAI model.
@@ -169,6 +171,8 @@ const (
 	TermaMessageTextKey = "terma.message.text"
 	// TermaMessageTruncatedKey is terma.message.truncated: Whether terma.message.text was cut at terma's bound.
 	TermaMessageTruncatedKey = "terma.message.truncated"
+	// TermaModelCallCategoryKey is terma.model_call.category: What kind of model call the record is, absent for a call in the conversation.
+	TermaModelCallCategoryKey = "terma.model_call.category"
 	// TermaModelCallIDKey is terma.model_call.id: The model call the event is about, in the agent's own id.
 	TermaModelCallIDKey = "terma.model_call.id"
 	// TermaModelParamContextKey is terma.model_param.context: The context setting the developer selected for the model.
@@ -417,6 +421,8 @@ const (
 	TermaInstallMethodSource = "source"
 	// TermaInstallMethodNix is terma.install.method nix: Installed via Nix (NixOS, Home Manager, or nix profile).
 	TermaInstallMethodNix = "nix"
+	// TermaModelCallCategoryAuxiliary is terma.model_call.category auxiliary: A call the agent made for itself, such as a reminder or a compaction summary, outside the conversation.
+	TermaModelCallCategoryAuxiliary = "auxiliary"
 	// TermaOperationDurationStatusInvalid is terma.operation.duration_status invalid: The agent reported a duration that is not a non-negative integer.
 	TermaOperationDurationStatusInvalid = "invalid"
 	// TermaPushRangeUpdate is terma.push.range update: The commits in the new revision and not the old one, exactly.

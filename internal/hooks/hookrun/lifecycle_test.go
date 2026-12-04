@@ -2,6 +2,9 @@ package hookrun
 
 import (
 	"context"
+	"github.com/miradorlabs/terma-cli/internal/spool"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -187,4 +190,140 @@ func manifestFiles(t *testing.T, root, sid string) string {
 	}
 	slices.Sort(files)
 	return strings.Join(files, ",")
+}
+
+func TestTouchAtBackdatesTheRecordAndOnlyTouchAtAttributes(t *testing.T) {
+	t.Parallel()
+	own := hookruntest.InitRepo(t)
+	stateDir := t.TempDir()
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
+	now := time.Now()
+	env := Env{StateDir: stateDir, Now: now, Cwd: own, Spool: sp, Project: hookruntest.ProjectID,
+		Policy: listing("github.com/acme/" + filepath.Base(own))}
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := now.Add(-20 * 24 * time.Hour)
+	sess := session.Session{ID: "sess-touch-at", Tool: "muse"}
+	if !env.TouchTelemetryAt(r, sess, at, "write_file", []string{filepath.Join(own, "old.go")}, nil) {
+		t.Fatal("telemetry-only touch failed")
+	}
+	if !env.TouchAt(r, sess, at, "write_file", []string{filepath.Join(own, "new.go")}, nil) {
+		t.Fatal("touch failed")
+	}
+	events := hookruntest.Spooled(t, sp)
+	if len(events) != 2 {
+		t.Fatalf("events %s", hookruntest.Names(events))
+	}
+	for _, e := range events {
+		if !e.Time.Equal(at) || !e.EnqueuedAt.Equal(now) {
+			t.Errorf("%v: time %v enqueued %v", e.Attrs[semconv.TermaFilesPathsKey], e.Time, e.EnqueuedAt)
+		}
+	}
+	ms, _ := r.Store.Manifests()
+	if len(ms) != 1 || len(ms[0].Files) != 1 || ms[0].Files["new.go"].IsZero() || !ms[0].Files["new.go"].Equal(now) {
+		t.Fatalf("manifests %+v, want only new.go, touched now", ms)
+	}
+}
+
+func TestEmitSpooledNeverParks(t *testing.T) {
+	t.Parallel()
+	own := hookruntest.InitRepo(t)
+	env := Env{StateDir: t.TempDir(), Now: time.Now(), Cwd: own, Project: hookruntest.ProjectID, Account: hookruntest.Account,
+		Policy: listing("github.com/acme/" + filepath.Base(own))}
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env.EmitSpooled(r, spool.Event{Name: "x", SessionID: "s"}) {
+		t.Fatal("emitted without a spool")
+	}
+	if env.EmitFor(r, spool.Event{Name: "y", SessionID: "s"}) != true {
+		t.Fatal("EmitFor did not park")
+	}
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
+	env.Spool = sp
+	if !env.Unpark(r) {
+		t.Fatal("unpark failed")
+	}
+	if got := hookruntest.Names(hookruntest.Spooled(t, sp)); got != "y" {
+		t.Fatalf("spooled %s, want only the parked event", got)
+	}
+}
+
+func TestAdmitTargetFailsClosedForAFileWhoseFolderIsGone(t *testing.T) {
+	t.Parallel()
+	outside := t.TempDir()
+	never := func(string, string) bool { return false }
+	if !AdmitTarget(outside, "new.txt", false, never) {
+		t.Fatal("a new file in an existing folder outside git was refused")
+	}
+	if AdmitTarget(outside, "moved-repo/secret.txt", false, never) {
+		t.Fatal("a file in a folder that is gone was admitted")
+	}
+	if AdmitTarget(outside, ".", true, never) || !AdmitTarget(outside, ".", true, func(string, string) bool { return true }) {
+		t.Fatal("folders outside git follow the route's answer for outside git")
+	}
+	if AdmitTarget("", "rel.txt", false, never) || AdmitTarget(outside, "~/x", false, never) {
+		t.Fatal("an unresolvable path was admitted")
+	}
+}
+
+func TestHistoryAdmitsOnlyTargetsWhoseFolderIsThere(t *testing.T) {
+	t.Parallel()
+	mono := hookruntest.InitRepo(t)
+	hookruntest.WriteFile(t, mono, "README.md", "made-up\n")
+	nested := filepath.Join(mono, "secret")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("git", "-C", nested, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	monoOnly := func(gitDir, _ string) bool { return gitDir == filepath.Join(mono, ".git") }
+	target := filepath.Join(nested, "a.go")
+	if AdmitExistingTarget(mono, target, false, monoOnly) {
+		t.Fatal("a file in the excluded nested checkout was admitted")
+	}
+	if err := os.Rename(nested, filepath.Join(t.TempDir(), "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if !AdmitTarget(mono, target, false, monoOnly) {
+		t.Fatal("live admission should still take a new folder in the collected repository")
+	}
+	if AdmitExistingTarget(mono, target, false, monoOnly) {
+		t.Fatal("history admitted a file of the moved excluded checkout as the parent's")
+	}
+	if !AdmitExistingTarget(mono, "README.md", false, monoOnly) || !AdmitExistingTarget(mono, ".", true, monoOnly) {
+		t.Fatal("history refused a target that is there")
+	}
+}
+
+func TestHistoryRefusesADeinitializedSubmodulesFolder(t *testing.T) {
+	t.Parallel()
+	parent := hookruntest.InitRepo(t)
+	if err := os.WriteFile(filepath.Join(parent, ".gitmodules"), []byte("[submodule \"private\"]\n\tpath = private\n\turl = https://github.com/acme/private.git\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(parent, "private"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hookruntest.WriteFile(t, parent, "lib/ok.go", "made-up\n")
+	parentOnly := func(gitDir, _ string) bool { return gitDir == filepath.Join(parent, ".git") }
+	for _, tc := range []struct {
+		target string
+		isDir  bool
+		want   bool
+	}{
+		{"private/README.md", false, false},
+		{"private", true, false},
+		{"lib/ok.go", false, true},
+		{"lib/gone.go", false, false},
+		{"lib", true, true},
+	} {
+		if got := AdmitExistingTarget(parent, tc.target, tc.isDir, parentOnly); got != tc.want {
+			t.Errorf("%s: admitted %v, want %v", tc.target, got, tc.want)
+		}
+	}
 }
