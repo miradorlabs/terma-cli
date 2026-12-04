@@ -1,0 +1,515 @@
+{
+  "$comment": [
+    "Contract fixture for `terma tools list --json` (MIR-838, schema_version 1).",
+    "Byte-identical copies: terma-cli internal/cli/testdata/cli_tools_contract.json is the source;",
+    "terma-desktop shared/fixtures/cli-tools.json is the copy. A change lands here first.",
+    "helpSubcommands: subcommands `terma tools --help` lists for the desktop's capability probe.",
+    "helpFlags: flags `terma tools list --help` lists for the desktop's capability probe.",
+    "cases: args (argv after `terma`), expected JSON output object, and process exit code.",
+    "The agents listed are the ones terma supports on macOS and Linux, sorted alphabetically.",
+    "MCP entries emit name, transport (stdio, http, sse, or unknown), source, writable and managed only; env, headers, args and credentialed URLs are never emitted.",
+    "Synthetic data only."
+  ],
+  "helpSubcommands": ["list"],
+  "helpFlags": ["--json"],
+  "cases": [
+    {
+      "name": "populated_writable",
+      "args": ["tools", "list", "--json"],
+      "exitCode": 0,
+      "output": {
+        "schema_version": 1,
+        "agents": [
+          {
+            "name": "antigravity",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "claude",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "ok",
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": [
+              {
+                "name": "filesystem",
+                "transport": "stdio",
+                "source": "~/.claude.json",
+                "writable": true,
+                "managed": false
+              },
+              {
+                "name": "linear",
+                "transport": "http",
+                "source": "~/.claude.json",
+                "writable": true,
+                "managed": false
+              }
+            ]
+          },
+          {
+            "name": "codex",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "ok",
+            "skills": [
+              {
+                "name": "review-pr",
+                "path": "~/.codex/skills/review-pr",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": [
+              {
+                "name": "context7",
+                "transport": "stdio",
+                "source": "~/.codex/config.toml",
+                "writable": true,
+                "managed": false
+              },
+              {
+                "name": "sentry",
+                "transport": "http",
+                "source": "~/.codex/config.toml",
+                "writable": true,
+                "managed": false
+              }
+            ]
+          },
+          {
+            "name": "copilot",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "grok",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "ok",
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": [
+              {
+                "name": "filesystem",
+                "transport": "stdio",
+                "source": "~/.claude.json",
+                "writable": true,
+                "managed": false
+              },
+              {
+                "name": "linear",
+                "transport": "http",
+                "source": "~/.claude.json",
+                "writable": true,
+                "managed": false
+              }
+            ]
+          },
+          {
+            "name": "muse",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              },
+              {
+                "name": "review-pr",
+                "path": "~/.codex/skills/review-pr",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": []
+          },
+          {
+            "name": "omp",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "opencode",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "ok",
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              },
+              {
+                "name": "refactor",
+                "path": "~/.config/opencode/skills/refactor",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": [
+              {
+                "name": "docs",
+                "transport": "http",
+                "source": "~/.config/opencode/opencode.json",
+                "writable": true,
+                "managed": false
+              }
+            ]
+          },
+          {
+            "name": "pi",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty_machine",
+      "args": ["tools", "list", "--json"],
+      "exitCode": 0,
+      "output": {
+        "schema_version": 1,
+        "agents": [
+          {
+            "name": "antigravity",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "claude",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "codex",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "copilot",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "grok",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "muse",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "omp",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "opencode",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "pi",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "read_only_agent",
+      "args": ["tools", "list", "--json"],
+      "exitCode": 0,
+      "output": {
+        "schema_version": 1,
+        "agents": [
+          {
+            "name": "antigravity",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "claude",
+            "skills_writable": false,
+            "skills_read_only_kind": "permission",
+            "skills_read_only_reason": "~/.claude/skills is read-only. Update it in your config manager, or make it writable.",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "ok",
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": [
+              {
+                "name": "linear",
+                "transport": "http",
+                "source": "~/.claude.json",
+                "writable": true,
+                "managed": false
+              }
+            ]
+          },
+          {
+            "name": "codex",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "copilot",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "grok",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "ok",
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": [
+              {
+                "name": "linear",
+                "transport": "http",
+                "source": "~/.claude.json",
+                "writable": true,
+                "managed": false
+              }
+            ]
+          },
+          {
+            "name": "muse",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": []
+          },
+          {
+            "name": "omp",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "opencode",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
+            "mcp_servers": []
+          },
+          {
+            "name": "pi",
+            "skills_writable": true,
+            "skills_read_only_kind": "",
+            "skills_read_only_reason": "",
+            "mcp_writable": true,
+            "mcp_read_only_kind": "",
+            "mcp_read_only_reason": "",
+            "config_status": "missing",
+            "skills": [],
+            "mcp_servers": []
+          }
+        ]
+      }
+    }
+  ]
+}
