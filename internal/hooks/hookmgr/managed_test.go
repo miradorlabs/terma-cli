@@ -91,6 +91,24 @@ func TestInspectManagedHooks(t *testing.T) {
 			want: ManagedHooksNone,
 		},
 		{
+			name: "exec-form empty args does not fall back to shell matcher",
+			path: "/etc/claude-code/managed-settings.json",
+			data: `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"terma hook --user stop","args":[]}]}]}}`,
+			want: ManagedHooksNone,
+		},
+		{
+			name: "exec-form quoted command rejected",
+			path: "/etc/claude-code/managed-settings.json",
+			data: `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"/usr/local/bin/terma\"","args":["hook","--user","stop"]}]}]}}`,
+			want: ManagedHooksNone,
+		},
+		{
+			name: "unquoted leading hash shell comment rejected",
+			path: "/etc/claude-code/managed-settings.json",
+			data: `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"#/usr/local/bin/terma hook --user stop"}]}]}}`,
+			want: ManagedHooksNone,
+		},
+		{
 			name: "non-terma direct command echo rejected",
 			path: "/etc/claude-code/managed-settings.json",
 			data: `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo hook --user stop"}]}]}}`,

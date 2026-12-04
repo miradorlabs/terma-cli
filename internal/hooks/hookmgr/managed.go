@@ -80,9 +80,12 @@ func InspectManagedHooks(path string, data []byte) ManagedHooksState {
 }
 
 func isManagedHookHandler(command string, args []string) bool {
+	if args != nil {
+		return isLiteralTermaBinary(command) && len(args) == 3 && args[0] == "hook" && args[1] == "--user" && hookEventName.MatchString(args[2])
+	}
 	command = strings.TrimSpace(command)
-	if len(args) > 0 {
-		return isTermaBinary(command) && len(args) == 3 && args[0] == "hook" && args[1] == "--user" && hookEventName.MatchString(args[2])
+	if strings.HasPrefix(command, "#") {
+		return false
 	}
 	if m := userHookShape.FindStringSubmatch(command); m != nil {
 		return m[1] == m[3] && isTermaBinary(m[3])
@@ -96,8 +99,7 @@ func isManagedHookHandler(command string, args []string) bool {
 	return false
 }
 
-func isTermaBinary(raw string) bool {
-	p := unquoteHookToken(strings.TrimSpace(raw))
+func isLiteralTermaBinary(p string) bool {
 	if p == "" {
 		return false
 	}
@@ -106,6 +108,10 @@ func isTermaBinary(raw string) bool {
 	}
 	base := strings.TrimSuffix(strings.ToLower(p), ".exe")
 	return base == "terma"
+}
+
+func isTermaBinary(raw string) bool {
+	return isLiteralTermaBinary(unquoteHookToken(strings.TrimSpace(raw)))
 }
 
 func unquoteHookToken(s string) string {
