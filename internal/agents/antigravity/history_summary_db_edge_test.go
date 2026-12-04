@@ -50,10 +50,10 @@ func TestAntigravitySummariesDBUnreadableMarksSessionsUnreadable(t *testing.T) {
 			return os.WriteFile(filepath.Join(g.appData, antigravitySummariesDBName), []byte("not a database at all, just text that is long enough"), 0o644) == nil
 		},
 		"a symlinked database": func(t *testing.T, g *historyRig) bool {
-			real := g.summariesDB(t.TempDir())
-			real.put(histA, nil, []string{gitRepo(t)}, "", "")
-			real.close()
-			return os.Symlink(real.path, filepath.Join(g.appData, antigravitySummariesDBName)) == nil
+			outside := g.summariesDB(t.TempDir())
+			outside.put(histA, nil, []string{gitRepo(t)}, "", "")
+			outside.close()
+			return os.Symlink(outside.path, filepath.Join(g.appData, antigravitySummariesDBName)) == nil
 		},
 		"a symlinked WAL": func(t *testing.T, g *historyRig) bool {
 			d := g.summariesDB(g.appData)
