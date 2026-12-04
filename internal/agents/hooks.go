@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -26,6 +27,26 @@ func UserHooksPaths(a UserHooks) ([]string, error) {
 		return nil, err
 	}
 	return []string{path}, nil
+}
+
+type CleanHookEnv interface {
+	UserHooks
+	HooksRunInCleanEnv()
+}
+
+func HookCommand(a Agent, terma string, env map[string]string) func(event string) string {
+	if _, clean := a.(CleanHookEnv); clean {
+		return hookmgr.UserHookCommandIn(terma, env)
+	}
+	return hookmgr.UserHookCommand(terma)
+}
+
+type EarlyDetacher interface {
+	EarlyDetach(event string, getenv func(string) string) ([]string, bool)
+}
+
+type TimeoutProvider interface {
+	TimeoutFor(event string) time.Duration
 }
 
 type UserHooksTrust interface {

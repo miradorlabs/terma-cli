@@ -15,6 +15,10 @@ import (
 )
 
 func AgentHooksCheck(ctx context.Context, reg *agents.Registry, mine []string, exe string) (Check, bool) {
+	return AgentHooksCheckIn(ctx, reg, mine, exe, nil)
+}
+
+func AgentHooksCheckIn(ctx context.Context, reg *agents.Registry, mine []string, exe string, env map[string]string) (Check, bool) {
 	var chosen []agents.UserHooks
 	for _, a := range reg.With[agents.UserHooks]() {
 		if _, exports := a.(agents.RelayExporter); !exports && reg.IsSupported(a.Name()) &&
@@ -32,7 +36,7 @@ func AgentHooksCheck(ctx context.Context, reg *agents.Registry, mine []string, e
 	var ok, others, missing, onPath []string
 	for _, a := range chosen {
 		label := name(ctx, a)
-		switch verdict, detail := judgeAgentHooks(a, exe); verdict {
+		switch verdict, detail := judgeAgentHooks(a, exe, env); verdict {
 		case hooksInPlace:
 			ok = append(ok, label)
 		case hooksOnPath:
@@ -60,7 +64,7 @@ func AgentHooksCheck(ctx context.Context, reg *agents.Registry, mine []string, e
 }
 
 func timeAgentHooks(ctx context.Context, env Env, mine []string, timed func(key, name string, fn func() Check)) {
-	if c, ok := AgentHooksCheck(ctx, env.Agents, mine, env.HookExecutable); ok {
+	if c, ok := AgentHooksCheckIn(ctx, env.Agents, mine, env.HookExecutable, env.hookEnv()); ok {
 		timed(KeyAgentHooks, "agent hooks in place", func() Check { return c })
 	}
 }
@@ -74,7 +78,11 @@ const (
 	hooksOnPath
 )
 
-func judgeAgentHooks(a agents.UserHooks, exe string) (hooksVerdict, string) {
+func (env Env) hookEnv() map[string]string {
+	return hookmgr.HookEnv(env.ConfigDir, env.StateDir, os.Getenv)
+}
+
+func judgeAgentHooks(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, string) {
 	paths, err := agents.UserHooksPaths(a)
 	if err != nil {
 		return hooksMissing, err.Error()
@@ -82,7 +90,7 @@ func judgeAgentHooks(a agents.UserHooks, exe string) (hooksVerdict, string) {
 	verdict, other := hooksInPlace, ""
 	var missing []string
 	for _, path := range paths {
-		switch v, detail := judgeHooksFile(a, path, exe); v {
+		switch v, detail := judgeHooksFile(a, path, exe, env); v {
 		case hooksMissing:
 			missing = append(missing, detail)
 		case hooksRunOther:
@@ -101,9 +109,9 @@ func judgeAgentHooks(a agents.UserHooks, exe string) (hooksVerdict, string) {
 	return verdict, other
 }
 
-func judgeHooksFile(a agents.UserHooks, path, exe string) (hooksVerdict, string) {
+func judgeHooksFile(a agents.UserHooks, path, exe string, env map[string]string) (hooksVerdict, string) {
 	dir := filepath.Dir(path)
-	plan, err := a.PlanUserHooks(dir, hookmgr.UserHookCommand(exe), true)
+	plan, err := a.PlanUserHooks(dir, agents.HookCommand(a, exe, env), true)
 	if err != nil {
 		return hooksMissing, err.Error()
 	}
@@ -119,7 +127,7 @@ func judgeHooksFile(a agents.UserHooks, path, exe string) (hooksVerdict, string)
 		if other == exe || procinfo.IsNixStorePath(other) {
 			continue
 		}
-		if plan, err := a.PlanUserHooks(dir, hookmgr.UserHookCommand(other), true); err != nil || !plan.Empty() {
+		if plan, err := a.PlanUserHooks(dir, agents.HookCommand(a, other, env), true); err != nil || !plan.Empty() {
 			continue
 		}
 		switch {

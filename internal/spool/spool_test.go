@@ -3,10 +3,12 @@ package spool
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -493,4 +495,36 @@ func openBound(dir string) (*Spool, error) {
 		s.Bind("aaaaaaaaaaaaaaaa")
 	}
 	return s, err
+}
+
+func TestFlushDeliversAnOldRecordEnqueuedJustNow(t *testing.T) {
+	t.Parallel()
+	s, err := openBound(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Bind("account-a")
+	now := time.Now()
+	old := now.Add(-MaxAge - 24*time.Hour)
+	for _, e := range []Event{
+		{Time: old, EnqueuedAt: now.Add(-time.Minute), Name: "replayed", SessionID: "old"},
+		{Time: old, Name: "stale", SessionID: "old"},
+		{Time: old, EnqueuedAt: old, Name: "queued too long", SessionID: "old"},
+	} {
+		if err := s.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sent []Event
+	res := s.Flush(context.Background(), SenderFunc(func(_ context.Context, evs []Event) ([]Event, error) {
+		sent = append(sent, evs...)
+		return nil, nil
+	}), FlushOptions{Now: now, Force: true})
+	if res.Err != nil || res.Expired != 2 || len(sent) != 1 || sent[0].Name != "replayed" || !sent[0].Time.Equal(old) {
+		t.Fatalf("res %+v sent %+v", res, sent)
+	}
+	line, _ := json.Marshal(Event{Time: now, Name: "ordinary"})
+	if strings.Contains(string(line), "enqueued_at") {
+		t.Fatalf("an ordinary event carries enqueued_at: %s", line)
+	}
 }

@@ -61,6 +61,7 @@ var agentEnvVars = []string{
 	"CLINE_ACTIVE",
 	"GITHUB_COPILOT_CLI",
 	"AIDER_MODEL",
+	"MUSE_SESSION_ID",
 }
 
 func AgentMode() bool {

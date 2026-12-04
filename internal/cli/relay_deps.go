@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -49,7 +50,7 @@ func (app *App) policies() policy.Source {
 }
 
 func (app *App) globalMode() globalmode.Machine {
-	return globalmode.Machine{ConfigDir: app.dir, Agents: app.agents, Terma: app.hookExecutable, ManagedRoot: app.managedRoot}
+	return globalmode.Machine{ConfigDir: app.dir, StateDir: app.stateDir, Getenv: os.Getenv, Agents: app.agents, Terma: app.hookExecutable, ManagedRoot: app.managedRoot}
 }
 
 func (app *App) relayHeartbeat(src *signInSource) func(context.Context, *logspb.LogsData) error {

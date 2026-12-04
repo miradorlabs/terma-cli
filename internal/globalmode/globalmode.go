@@ -7,6 +7,8 @@ import (
 
 type Machine struct {
 	ConfigDir   string
+	StateDir    string
+	Getenv      func(string) string
 	Agents      *agents.Registry
 	Terma       func() (string, error)
 	ManagedRoot string

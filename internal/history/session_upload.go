@@ -136,9 +136,12 @@ func uploadOneSession(
 		return nil
 	})
 
+	var offsets map[string]int64
 	readOpts := agents.HistoryReadOptions{
 		IncludeSupplemental: true,
 		ParentPresent:       l.parentPresent(held, sp.file.SourceSystem),
+		MaxRecordTime:       resumeMax,
+		AdmitPath:           sessionResolver.admitPath(b.project.EnrollmentID),
 	}
 	streamErr := sp.source.ReadHistory(ctx, sp.file, readOpts, func(seg agents.HistorySegment) error {
 		if opts.PlanFirst {
@@ -158,6 +161,7 @@ func uploadOneSession(
 		if !ok || target.Project.EnrollmentID != b.project.EnrollmentID {
 			return nil
 		}
+		offsets = maxOffsets(offsets, seg.StreamOffsets)
 		prepared, n := prepareSegmentForUpload(seg, opts.Filter, preparedPolicy, buildStampOptions(opts, target, userIDFor), resumeMax)
 		if n == 0 || prepared.Empty() {
 			return nil
@@ -238,7 +242,7 @@ func uploadOneSession(
 		l.skip(sp, SkipActive)
 		return nil, nil
 	}
-	return nil, l.done(sp, idx, total, totalRecs, totalBytes, nowFn())
+	return nil, l.done(sp, idx, total, totalRecs, totalBytes, offsets, nowFn())
 }
 
 func changedWithin(now, mod time.Time, window time.Duration) bool {

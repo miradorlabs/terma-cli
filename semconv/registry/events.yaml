@@ -746,8 +746,21 @@ events:
       - ref: gen_ai.usage.cache_read.input_tokens
       - ref: gen_ai.usage.output_tokens
         note: Thinking included, where the agent does not count it apart.
+      - ref: gen_ai.usage.reasoning.output_tokens
+        requirement_level:
+          conditionally_required: When the agent counts thinking apart.
+      - ref: gen_ai.provider.name
+        note: The provider the agent recorded for the call.
+      - ref: gen_ai.request.reasoning.level
+        note: The effort the agent resolved for the call, when it recorded one.
+      - ref: gen_ai.response.finish_reasons
+        note: Why the call stopped, when the agent recorded it.
+      - ref: terma.operation.duration_ms
+        note: How long the call took, when the agent recorded it.
+      - ref: terma.model_call.category
+        note: Absent for a call in the conversation.
       - ref: terma.operation.status
-        note: completed or error.
+        note: completed, error, or aborted for a call the developer interrupted.
 
   - name: terma.relay.heartbeat
     stability: development

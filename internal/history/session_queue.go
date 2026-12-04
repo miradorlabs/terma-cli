@@ -132,11 +132,12 @@ func (l *routeLedger) emptied(sp *routeSessionPlan) error {
 	return nil
 }
 
-func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes int64, at time.Time) error {
+func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes int64, offsets map[string]int64, at time.Time) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.st.MarkDone(sp.file.SourceSystem, sp.file.SessionID, at, records, bytes)
-	if l.unsaved++; l.unsaved >= doneSaveBatch {
+	l.st.SetStreamOffsets(sp.file.SourceSystem, sp.file.SessionID, offsets)
+	if l.unsaved++; l.unsaved >= doneSaveBatch || len(offsets) > 0 {
 		if err := l.save(); err != nil {
 			return err
 		}
