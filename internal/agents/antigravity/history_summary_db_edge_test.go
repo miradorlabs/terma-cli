@@ -125,10 +125,20 @@ func TestAntigravitySummariesDBRowWithoutAWorkspaceFallsBackToThePB(t *testing.T
 	d := g.summariesDB(g.appData)
 	d.put(histA, encodeSummary(antigravitySummary{parentID: histB}), nil, "", "")
 	d.put(histB, nil, nil, histA, "from-db")
+	d.put(histC, nil, nil, histA, "from-db")
+	d.exec(`UPDATE conversation_summaries SET workspace_uris = '[""]' WHERE conversation_id = ?`, histC)
+	g.summary(histC, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(repo)}, agentName: "from-pb"})
 	if seg := g.placed(histA); seg.Cwd != repo {
 		t.Errorf("A placed at %q, want the pb's %s", seg.Cwd, repo)
 	}
-	s, _, err := readAntigravitySummaries(context.Background(), g.appData, []string{histB}).lookup(histB)
+	if f := g.discover()[histA]; f.ParentSessionID != histB {
+		t.Errorf("A's parent = %q, want the DB's %s", f.ParentSessionID, histB)
+	}
+	s, _, err := readAntigravitySummaries(context.Background(), g.appData, []string{histC}).lookup(histC)
+	if place, ok := resolveSummaryWorkspace(s); err != nil || !ok || place.cwd != repo || s.parentID != histA || s.agentName != "from-db" {
+		t.Errorf("C = %+v, %v; want the pb's workspace for an empty URI list, with the DB's parent and agent", s, err)
+	}
+	s, _, err = readAntigravitySummaries(context.Background(), g.appData, []string{histB}).lookup(histB)
 	if err != nil || s.agentName != "from-db" || s.parentID != histA {
 		t.Errorf("B = %+v, %v; want the DB row, as the pb has no workspace for it either", s, err)
 	}

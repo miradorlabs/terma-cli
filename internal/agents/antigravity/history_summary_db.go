@@ -119,6 +119,9 @@ func antigravityDBSummary(raw []byte, uris, parent, agent string) antigravitySum
 		var list []string
 		if json.Unmarshal([]byte(uris), &list) == nil {
 			for _, uri := range list {
+				if uri == "" {
+					continue
+				}
 				s.workspaces = append(s.workspaces, antigravityWorkspace{folder: parseFileURI(uri)})
 			}
 		}

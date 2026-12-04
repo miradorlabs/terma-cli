@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -84,8 +85,16 @@ func (s antigravitySummaries) lookup(id string) (antigravitySummary, string, err
 	case err != nil:
 		return antigravitySummary{}, s.pbPath, err
 	}
-	if fromPB, ok := summaryOf(id); ok && (!inDB || len(fromPB.workspaces) > 0) {
+	fromPB, ok := summaryOf(id)
+	switch {
+	case !inDB:
 		return fromPB, "", nil
+	case ok:
+		if len(summary.workspaces) == 0 {
+			summary.workspaces = fromPB.workspaces
+		}
+		summary.parentID = cmp.Or(summary.parentID, fromPB.parentID)
+		summary.agentName = cmp.Or(summary.agentName, fromPB.agentName)
 	}
 	return summary, "", nil
 }
