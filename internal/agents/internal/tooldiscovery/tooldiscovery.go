@@ -2,8 +2,6 @@ package tooldiscovery
 
 import (
 	"io"
-	"io/fs"
-	"runtime"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -99,6 +97,7 @@ func CheckDirWritable(dir string, roots *RootSet) (bool, string) {
 		return false, output.TildePath(dir) + " is a network path and cannot be inspected offline."
 	}
 	res, err := resolvePath(dir, roots, true)
+	defer res.close()
 	if res.escaped {
 		return false, output.TildePath(dir) + " points outside trusted configuration directories."
 	}
@@ -126,10 +125,20 @@ func CheckDirWritable(dir string, roots *RootSet) (bool, string) {
 	if res.readOnly || procinfo.IsNixStorePath(res.absTarget) {
 		return false, output.TildePath(logical) + " is managed by Nix (read-only). Update it in your Nix configuration."
 	}
-	if !res.info.IsDir() {
+	if res.notDir || res.dir == nil {
 		return false, output.TildePath(logical) + " is not a directory."
 	}
-	dirFile, openErr := openNonBlocking(res.root, res.rel)
+	meta, statErr := res.dir.statSelf()
+	if statErr != nil {
+		return false, output.TildePath(logical) + " could not be inspected."
+	}
+	if !meta.dir {
+		return false, output.TildePath(logical) + " is not a directory."
+	}
+	if meta.noWriteOrSearchBits {
+		return false, output.TildePath(logical) + " is read-only. Update it in your config manager, or make it writable."
+	}
+	dirFile, openErr := res.dir.openForWriteCheck()
 	if openErr != nil {
 		if config.IsReadOnly(config.WrapReadOnly(logical, openErr)) {
 			return false, output.TildePath(logical) + " is read-only. Update it in your config manager, or make it writable."
@@ -137,16 +146,6 @@ func CheckDirWritable(dir string, roots *RootSet) (bool, string) {
 		return false, output.TildePath(logical) + " could not be inspected."
 	}
 	defer func() { _ = dirFile.Close() }()
-	st, statErr := dirFile.Stat()
-	if statErr != nil {
-		return false, output.TildePath(logical) + " could not be inspected."
-	}
-	if !st.IsDir() {
-		return false, output.TildePath(logical) + " is not a directory."
-	}
-	if hasNoWriteOrSearchBits(st) {
-		return false, output.TildePath(logical) + " is read-only. Update it in your config manager, or make it writable."
-	}
 	denied, checkErr := checkDirWriteDenied(dirFile)
 	if checkErr != nil {
 		return false, output.TildePath(logical) + " could not be inspected."
@@ -157,22 +156,16 @@ func CheckDirWritable(dir string, roots *RootSet) (bool, string) {
 	return true, ""
 }
 
-func hasNoWriteOrSearchBits(info fs.FileInfo) bool {
-	if runtime.GOOS == "windows" {
-		return false
-	}
-	return info.Mode()&0o222 == 0 || info.Mode()&0o111 == 0
-}
-
 func readSafeConfigFile(path string, roots *RootSet) ([]byte, bool) {
 	if strings.TrimSpace(path) == "" || IsNetworkPath(path) {
 		return nil, false
 	}
 	res, err := resolvePath(path, roots, false)
-	if err != nil || !res.exists || res.escaped || res.brokenSymlink {
+	defer res.close()
+	if err != nil || !res.exists || res.escaped || res.brokenSymlink || res.parent == nil || res.leaf == "" {
 		return nil, false
 	}
-	f, err := openNonBlocking(res.root, res.rel)
+	f, err := res.parent.openFileNoFollow(res.leaf)
 	if err != nil {
 		return nil, false
 	}

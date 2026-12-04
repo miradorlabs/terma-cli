@@ -82,9 +82,6 @@ func handleWriteDenied(h windows.Handle) (bool, error) {
 		if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
 			return true, nil
 		}
-		if errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
-			return false, nil
-		}
 		return false, err
 	}
 	return checkSecurityDescriptorWrite(sd)
@@ -92,7 +89,7 @@ func handleWriteDenied(h windows.Handle) (bool, error) {
 
 func checkSecurityDescriptorWrite(sd *windows.SECURITY_DESCRIPTOR) (bool, error) {
 	if sd == nil {
-		return false, nil
+		return false, errors.New("missing security descriptor")
 	}
 	var procToken windows.Token
 	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_DUPLICATE|windows.TOKEN_QUERY, &procToken); err != nil {
@@ -149,9 +146,6 @@ func checkSecurityDescriptorWrite(sd *windows.SECURITY_DESCRIPTOR) (bool, error)
 func volumeReadOnlyHandle(h windows.Handle) (bool, error) {
 	var fsFlags uint32
 	if err := windows.GetVolumeInformationByHandle(h, nil, 0, nil, nil, &fsFlags, nil, 0); err != nil {
-		if errors.Is(err, windows.ERROR_INVALID_FUNCTION) || errors.Is(err, windows.ERROR_NOT_SUPPORTED) {
-			return false, nil
-		}
 		return false, err
 	}
 	return fsFlags&windows.FILE_READ_ONLY_VOLUME != 0, nil

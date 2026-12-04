@@ -22,6 +22,13 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
+func testAllowedRoots(t *testing.T, extra ...string) *RootSet {
+	t.Helper()
+	roots := AllowedRoots(extra...)
+	t.Cleanup(roots.Close)
+	return roots
+}
+
 func TestDiscoverSkillsFiltersSortsAndDeduplicatesAcrossRoots(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -41,7 +48,7 @@ func TestDiscoverSkillsFiltersSortsAndDeduplicatesAcrossRoots(t *testing.T) {
 	writeFile(t, filepath.Join(sharedDir, "alpha", "SKILL.md"), "# alpha shared duplicate\n")
 	writeFile(t, filepath.Join(sharedDir, "beta-shared", "SKILL.md"), "# beta\n")
 
-	got := DiscoverSkills([]string{primaryDir, sharedDir}, AllowedRoots())
+	got := DiscoverSkills([]string{primaryDir, sharedDir}, testAllowedRoots(t))
 	want := []agents.Skill{
 		{Name: "alpha", Path: filepath.Join("~", ".codex", "skills", "alpha"), Managed: false, SkillVersionID: ""},
 		{Name: "beta-shared", Path: filepath.Join("~", ".agents", "skills", "beta-shared"), Managed: false, SkillVersionID: ""},
@@ -57,7 +64,7 @@ func TestDiscoverSkillsMissingDirReturnsNonNilEmptySlice(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
-	got := DiscoverSkills([]string{filepath.Join(home, ".claude", "skills")}, AllowedRoots())
+	got := DiscoverSkills([]string{filepath.Join(home, ".claude", "skills")}, testAllowedRoots(t))
 	if got == nil || len(got) != 0 {
 		t.Fatalf("DiscoverSkills(missing) = %#v, want empty non-nil slice", got)
 	}
@@ -128,7 +135,7 @@ func TestDiscoverJSONMCPAndRedaction(t *testing.T) {
   }
 }`)
 
-	got := DiscoverJSONMCP(cfgPath, "mcpServers", AllowedRoots())
+	got := DiscoverJSONMCP(cfgPath, "mcpServers", testAllowedRoots(t))
 	want := []agents.MCPServer{
 		{Name: "alpha-stdio", Transport: agents.TransportStdio, Managed: false},
 		{Name: "beta-sse", Transport: agents.TransportSSE, Managed: false},
@@ -195,7 +202,7 @@ url = "https://example.com/mcp"
 command = "override-attempt"
 `)
 
-	got := DiscoverTOMLMCP(cfgPath, AllowedRoots())
+	got := DiscoverTOMLMCP(cfgPath, testAllowedRoots(t))
 	want := []agents.MCPServer{
 		{Name: "context7", Transport: agents.TransportStdio, Managed: false},
 		{Name: "empty_table", Transport: agents.TransportUnknown, Managed: false},
@@ -239,7 +246,7 @@ func TestMCPWhitespaceCollisionIsDeterministicAndRejectsUnsafeNames(t *testing.T
   }
 }`)
 
-	roots := AllowedRoots()
+	roots := testAllowedRoots(t)
 	want := []agents.MCPServer{
 		{Name: "linear", Transport: agents.TransportHTTP, Managed: false},
 	}
@@ -255,7 +262,7 @@ func TestJSONCNestingDepthGuardPreventsStackOverflow(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	roots := AllowedRoots()
+	roots := testAllowedRoots(t)
 
 	deepBrackets := filepath.Join(home, "deep-brackets.json")
 	writeFile(t, deepBrackets, strings.Repeat("[", 100000)+strings.Repeat("]", 100000))
@@ -306,7 +313,7 @@ func TestNetworkPathsRejectedBeforeFilesystemProbe(t *testing.T) {
 		if !IsNetworkPath(p) {
 			t.Errorf("IsNetworkPath(%q) = false, want true", p)
 		}
-		roots := AllowedRoots(p)
+		roots := testAllowedRoots(t, p)
 		if roots.allowsTarget(p) {
 			t.Errorf("AllowedRoots(%q) unexpectedly trusted network path", p)
 		}
@@ -351,7 +358,7 @@ func TestMalformedConfigsHandledGracefully(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	roots := AllowedRoots()
+	roots := testAllowedRoots(t)
 
 	badJSON := filepath.Join(home, "bad.json")
 	writeFile(t, badJSON, `{not valid json`)
@@ -383,7 +390,7 @@ func TestCheckDirWritableNonExistentUnderWritableParent(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
-	ok, reason := CheckDirWritable(filepath.Join(home, ".claude", "skills"), AllowedRoots())
+	ok, reason := CheckDirWritable(filepath.Join(home, ".claude", "skills"), testAllowedRoots(t))
 	if !ok || reason != "" {
 		t.Fatalf("CheckDirWritable = (%v, %q), want (true, \"\")", ok, reason)
 	}
@@ -396,7 +403,7 @@ func TestCheckDirWritableRegularFileBlocksDir(t *testing.T) {
 
 	skillsPath := filepath.Join(home, ".claude", "skills")
 	writeFile(t, skillsPath, "not a directory")
-	ok, reason := CheckDirWritable(skillsPath, AllowedRoots())
+	ok, reason := CheckDirWritable(skillsPath, testAllowedRoots(t))
 	if ok || !strings.Contains(reason, "not a directory") {
 		t.Fatalf("CheckDirWritable(file) = (%v, %q), want (false, not a directory)", ok, reason)
 	}

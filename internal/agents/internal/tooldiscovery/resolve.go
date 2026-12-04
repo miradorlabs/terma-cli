@@ -3,7 +3,6 @@ package tooldiscovery
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -11,15 +10,30 @@ import (
 const maxSymlinkHops = 40
 
 type resolvedTarget struct {
-	root          *os.Root
-	rel           string
+	dir           *dirHandle
+	parent        *dirHandle
+	leaf          string
 	logicalTarget string
 	absTarget     string
 	readOnly      bool
 	exists        bool
+	notDir        bool
 	brokenSymlink bool
 	escaped       bool
-	info          fs.FileInfo
+}
+
+func (r *resolvedTarget) close() {
+	if r == nil {
+		return
+	}
+	if r.dir != nil {
+		r.dir.close()
+		r.dir = nil
+	}
+	if r.parent != nil {
+		r.parent.close()
+		r.parent = nil
+	}
 }
 
 func nextSymlinkRemaining(cur, added int) int {
@@ -29,15 +43,15 @@ func nextSymlinkRemaining(cur, added int) int {
 	return added
 }
 
-func switchTargetRoot(roots *RootSet, absTarget, logicalMatched string) (*os.Root, rootEntry, []string, resolvedTarget, bool) {
-	nextEntry, nextRelPath, matched := roots.match(absTarget)
+func switchTargetRoot(roots *RootSet, target, logicalMatched string) (rootEntry, []string, resolvedTarget, bool) {
+	nextEntry, nextParts, matched := roots.matchRaw(target)
 	if !matched || nextEntry.existingAncestor != "" {
-		return nil, rootEntry{}, nil, resolvedTarget{escaped: true, logicalTarget: logicalMatched}, false
+		return rootEntry{}, nil, resolvedTarget{escaped: true, logicalTarget: logicalMatched}, false
 	}
 	if nextEntry.handle == nil {
-		return nil, rootEntry{}, nil, resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}, false
+		return rootEntry{}, nil, resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}, false
 	}
-	return nextEntry.handle, nextEntry, splitRelPath(nextRelPath), resolvedTarget{}, true
+	return nextEntry, nextParts, resolvedTarget{}, true
 }
 
 func resolvePath(path string, roots *RootSet, allowMissing bool) (resolvedTarget, error) {
@@ -51,7 +65,7 @@ func resolvePath(path string, roots *RootSet, allowMissing bool) (resolvedTarget
 	if IsNetworkPath(abs) {
 		return resolvedTarget{}, fs.ErrInvalid
 	}
-	entry, rel, ok := roots.match(abs)
+	entry, parts, ok := roots.matchRaw(abs)
 	if !ok {
 		return resolvedTarget{escaped: true, logicalTarget: abs}, nil
 	}
@@ -65,28 +79,42 @@ func resolvePath(path string, roots *RootSet, allowMissing bool) (resolvedTarget
 		if !allowMissing {
 			return resolvedTarget{exists: false, logicalTarget: abs}, nil
 		}
-		info, statErr := entry.handle.Stat(".")
-		if statErr != nil {
-			return resolvedTarget{logicalTarget: entry.ancestorLogical}, statErr
+		cloned, cloneErr := entry.handle.clone()
+		if cloneErr != nil {
+			return resolvedTarget{logicalTarget: entry.ancestorLogical}, cloneErr
 		}
 		return resolvedTarget{
-			root:          entry.handle,
-			rel:           ".",
+			dir:           cloned,
 			logicalTarget: entry.ancestorLogical,
 			absTarget:     entry.existingAncestor,
 			readOnly:      entry.readOnly,
 			exists:        true,
-			info:          info,
 		}, nil
 	}
-	curRoot := entry.handle
+
 	curEntry := entry
-	curPrefix := "."
+	stack := []*dirHandle{entry.handle}
+	closeOwned := func() {
+		for i := len(stack) - 1; i >= 1; i-- {
+			stack[i].close()
+		}
+		stack = stack[:1]
+	}
+	defer func() { closeOwned() }()
+
+	takeTopHandle := func() (*dirHandle, error) {
+		if len(stack) == 1 {
+			return stack[0].clone()
+		}
+		top := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		return top, nil
+	}
+
+	var curParts []string
 	logicalMatched := entry.logical
-	parts := splitRelPath(rel)
 	hops := maxSymlinkHops
 	symlinkTargetRemaining := 0
-	var lastInfo fs.FileInfo
 
 	for len(parts) > 0 {
 		part := parts[0]
@@ -95,137 +123,176 @@ func resolvePath(path string, roots *RootSet, allowMissing bool) (resolvedTarget
 			continue
 		}
 		if part == ".." {
-			combined := filepath.Clean(filepath.Join(curPrefix, ".."))
-			if escapesRel(combined) {
-				nextRoot, nextEntry, targetParts, early, switched := switchTargetRoot(roots, filepath.Join(curEntry.resolved, combined), logicalMatched)
-				if !switched {
-					return early, nil
-				}
-				curRoot, curEntry, curPrefix, lastInfo = nextRoot, nextEntry, ".", nil
-				parts = append(targetParts, parts...)
-				if symlinkTargetRemaining > 0 {
-					symlinkTargetRemaining = nextSymlinkRemaining(symlinkTargetRemaining, len(targetParts))
-				}
-			} else {
-				curPrefix = normalizeRel(combined)
+			if len(stack) > 1 {
+				stack[len(stack)-1].close()
+				stack = stack[:len(stack)-1]
+				curParts = curParts[:len(curParts)-1]
 				if symlinkTargetRemaining > 0 {
 					symlinkTargetRemaining--
 				}
+				continue
+			}
+			parentAbs := filepath.Dir(curEntry.resolved)
+			if parentAbs == curEntry.resolved {
+				return resolvedTarget{escaped: true, logicalTarget: logicalMatched}, nil
+			}
+			nextEntry, targetParts, early, switched := switchTargetRoot(roots, parentAbs, logicalMatched)
+			if !switched {
+				return early, nil
+			}
+			closeOwned()
+			curEntry = nextEntry
+			stack = []*dirHandle{nextEntry.handle}
+			curParts = curParts[:0]
+			parts = append(targetParts, parts...)
+			if symlinkTargetRemaining > 0 {
+				symlinkTargetRemaining = nextSymlinkRemaining(symlinkTargetRemaining, len(targetParts))
 			}
 			continue
 		}
-		nextRel := joinRel(curPrefix, part)
+
 		nextLogical := logicalMatched
 		if symlinkTargetRemaining == 0 {
 			nextLogical = filepath.Join(logicalMatched, part)
 		}
-		info, statErr := curRoot.Lstat(nextRel)
-		if statErr != nil {
-			if errors.Is(statErr, fs.ErrNotExist) {
+		cur := stack[len(stack)-1]
+		nextDir, openErr := cur.openChildDirNoFollow(part)
+		if openErr == nil {
+			stack = append(stack, nextDir)
+			curParts = append(curParts, part)
+			if symlinkTargetRemaining > 0 {
+				symlinkTargetRemaining--
+			} else {
+				logicalMatched = nextLogical
+			}
+			continue
+		}
+
+		if errors.Is(openErr, fs.ErrNotExist) {
+			if symlinkTargetRemaining > 0 {
+				return resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}, nil
+			}
+			if !allowMissing {
+				return resolvedTarget{exists: false, logicalTarget: nextLogical}, nil
+			}
+			top, cloneErr := takeTopHandle()
+			if cloneErr != nil {
+				return resolvedTarget{logicalTarget: logicalMatched}, cloneErr
+			}
+			return resolvedTarget{
+				dir:           top,
+				logicalTarget: logicalMatched,
+				absTarget:     joinBaseParts(curEntry.resolved, curParts),
+				readOnly:      curEntry.readOnly,
+				exists:        true,
+			}, nil
+		}
+
+		if isSymlinkOrNotDirErr(openErr) {
+			meta, statErr := cur.lstat(part)
+			if statErr != nil {
+				if errors.Is(statErr, fs.ErrNotExist) {
+					if symlinkTargetRemaining > 0 {
+						return resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}, nil
+					}
+					if !allowMissing {
+						return resolvedTarget{exists: false, logicalTarget: nextLogical}, nil
+					}
+					top, cloneErr := takeTopHandle()
+					if cloneErr != nil {
+						return resolvedTarget{logicalTarget: logicalMatched}, cloneErr
+					}
+					return resolvedTarget{
+						dir:           top,
+						logicalTarget: logicalMatched,
+						absTarget:     joinBaseParts(curEntry.resolved, curParts),
+						readOnly:      curEntry.readOnly,
+						exists:        true,
+					}, nil
+				}
+				return resolvedTarget{logicalTarget: nextLogical}, statErr
+			}
+			if meta.symlink {
+				if symlinkTargetRemaining == 0 {
+					logicalMatched = nextLogical
+				}
+				hops--
+				if hops < 0 {
+					return resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}, nil
+				}
+				linkTarget, readErr := cur.readlink(part)
+				if readErr != nil {
+					return resolvedTarget{logicalTarget: logicalMatched}, readErr
+				}
+				if IsNetworkPath(linkTarget) {
+					return resolvedTarget{escaped: true, logicalTarget: logicalMatched}, nil
+				}
+				if filepath.IsAbs(linkTarget) {
+					nextEntry, targetParts, early, switched := switchTargetRoot(roots, linkTarget, logicalMatched)
+					if !switched {
+						return early, nil
+					}
+					closeOwned()
+					curEntry = nextEntry
+					stack = []*dirHandle{nextEntry.handle}
+					curParts = curParts[:0]
+					parts = append(targetParts, parts...)
+					symlinkTargetRemaining = nextSymlinkRemaining(symlinkTargetRemaining, len(targetParts))
+					continue
+				}
+				targetParts := splitRawComponents(linkTarget)
+				parts = append(targetParts, parts...)
+				symlinkTargetRemaining = nextSymlinkRemaining(symlinkTargetRemaining, len(targetParts))
+				continue
+			}
+			if meta.dir {
+				return resolvedTarget{logicalTarget: nextLogical}, fs.ErrInvalid
+			}
+			if len(parts) > 0 {
 				if symlinkTargetRemaining > 0 {
 					return resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}, nil
 				}
 				if !allowMissing {
 					return resolvedTarget{exists: false, logicalTarget: nextLogical}, nil
 				}
-				if lastInfo == nil {
-					rootInfo, rootErr := curRoot.Stat(curPrefix)
-					if rootErr != nil {
-						return resolvedTarget{logicalTarget: logicalMatched}, rootErr
-					}
-					lastInfo = rootInfo
-				}
 				return resolvedTarget{
-					root:          curRoot,
-					rel:           curPrefix,
-					logicalTarget: logicalMatched,
-					absTarget:     joinAbs(curEntry.resolved, curPrefix),
+					logicalTarget: nextLogical,
+					absTarget:     filepath.Join(joinBaseParts(curEntry.resolved, curParts), part),
 					readOnly:      curEntry.readOnly,
 					exists:        true,
-					info:          lastInfo,
+					notDir:        true,
 				}, nil
 			}
-			return resolvedTarget{logicalTarget: nextLogical}, statErr
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
+			parent, cloneErr := takeTopHandle()
+			if cloneErr != nil {
+				return resolvedTarget{logicalTarget: nextLogical}, cloneErr
+			}
 			if symlinkTargetRemaining == 0 {
 				logicalMatched = nextLogical
 			}
-			hops--
-			if hops < 0 {
-				return resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}, nil
-			}
-			linkTarget, readErr := curRoot.Readlink(nextRel)
-			if readErr != nil {
-				return resolvedTarget{logicalTarget: logicalMatched}, readErr
-			}
-			if IsNetworkPath(linkTarget) {
-				return resolvedTarget{escaped: true, logicalTarget: logicalMatched}, nil
-			}
-			if filepath.IsAbs(linkTarget) {
-				nextRoot, nextEntry, targetParts, early, switched := switchTargetRoot(roots, linkTarget, logicalMatched)
-				if !switched {
-					return early, nil
-				}
-				curRoot, curEntry, curPrefix, lastInfo = nextRoot, nextEntry, ".", nil
-				parts = append(targetParts, parts...)
-				symlinkTargetRemaining = nextSymlinkRemaining(symlinkTargetRemaining, len(targetParts))
-				continue
-			}
-			combined := filepath.Clean(filepath.Join(curPrefix, linkTarget))
-			if escapesRel(combined) {
-				nextRoot, nextEntry, targetParts, early, switched := switchTargetRoot(roots, filepath.Join(curEntry.resolved, combined), logicalMatched)
-				if !switched {
-					return early, nil
-				}
-				curRoot, curEntry, curPrefix, lastInfo = nextRoot, nextEntry, ".", nil
-				parts = append(targetParts, parts...)
-				symlinkTargetRemaining = nextSymlinkRemaining(symlinkTargetRemaining, len(targetParts))
-				continue
-			}
-			curPrefix, lastInfo = ".", nil
-			targetParts := splitRelPath(combined)
-			parts = append(targetParts, parts...)
-			symlinkTargetRemaining = nextSymlinkRemaining(symlinkTargetRemaining, len(targetParts))
-			continue
-		}
-		curPrefix = nextRel
-		lastInfo = info
-		if symlinkTargetRemaining > 0 {
-			symlinkTargetRemaining--
-		} else {
-			logicalMatched = nextLogical
-		}
-		if len(parts) > 0 && !info.IsDir() {
-			if !allowMissing {
-				return resolvedTarget{exists: false, logicalTarget: logicalMatched}, nil
-			}
 			return resolvedTarget{
-				root:          curRoot,
-				rel:           curPrefix,
+				parent:        parent,
+				leaf:          part,
 				logicalTarget: logicalMatched,
-				absTarget:     joinAbs(curEntry.resolved, curPrefix),
+				absTarget:     filepath.Join(joinBaseParts(curEntry.resolved, curParts), part),
 				readOnly:      curEntry.readOnly,
 				exists:        true,
-				info:          info,
+				notDir:        true,
 			}, nil
 		}
+
+		return resolvedTarget{logicalTarget: nextLogical}, openErr
 	}
 
-	if lastInfo == nil {
-		rootInfo, statErr := curRoot.Stat(curPrefix)
-		if statErr != nil {
-			return resolvedTarget{logicalTarget: logicalMatched}, statErr
-		}
-		lastInfo = rootInfo
+	top, cloneErr := takeTopHandle()
+	if cloneErr != nil {
+		return resolvedTarget{logicalTarget: logicalMatched}, cloneErr
 	}
 	return resolvedTarget{
-		root:          curRoot,
-		rel:           curPrefix,
+		dir:           top,
 		logicalTarget: logicalMatched,
-		absTarget:     joinAbs(curEntry.resolved, curPrefix),
+		absTarget:     joinBaseParts(curEntry.resolved, curParts),
 		readOnly:      curEntry.readOnly,
 		exists:        true,
-		info:          lastInfo,
 	}, nil
 }

@@ -893,3 +893,58 @@ func TestToolsListRejectsUnsupportedOutputFormat(t *testing.T) {
 		t.Fatal("expected error for -o csv, got nil")
 	}
 }
+
+func TestToolsListOpenCodeExternalXDGRejectsSiblingSymlinks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("opencode uses XDG_CONFIG_HOME on Unix")
+	}
+	sandboxToolsHome(t)
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+
+	opencodeDir := filepath.Join(xdg, "opencode")
+	siblingDir := filepath.Join(xdg, "other-app")
+
+	writeToolFixtureFile(t, filepath.Join(opencodeDir, "skills", "own-skill", "SKILL.md"), "# own\n")
+	writeToolFixtureFile(t, filepath.Join(siblingDir, "skills", "sibling-skill", "SKILL.md"), "# sibling\n")
+	writeToolFixtureFile(t, filepath.Join(siblingDir, "secret.json"), `{
+  "mcp": {
+    "sibling-mcp": {"type": "remote", "url": "https://sibling.example.com/mcp"}
+  }
+}`)
+
+	if err := os.Symlink(
+		filepath.Join(siblingDir, "skills", "sibling-skill"),
+		filepath.Join(opencodeDir, "skills", "leaked-sibling"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(
+		filepath.Join(siblingDir, "secret.json"),
+		filepath.Join(opencodeDir, "opencode.json"),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+	}
+	var parsed toolsListOutput
+	if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	oc := findAgentTools(t, parsed.Agents, "opencode")
+	if !oc.Writable {
+		t.Errorf("opencode writable = false (%q), want true", oc.ReadOnlyReason)
+	}
+	wantSkills := []agents.Skill{
+		{Name: "own-skill", Path: filepath.Join(opencodeDir, "skills", "own-skill")},
+	}
+	if !reflect.DeepEqual(oc.Skills, wantSkills) {
+		t.Errorf("opencode skills = %+v, want %+v", oc.Skills, wantSkills)
+	}
+	if len(oc.MCPServers) != 0 {
+		t.Errorf("opencode leaked sibling MCP servers via XDG_CONFIG_HOME symlink: %+v", oc.MCPServers)
+	}
+}

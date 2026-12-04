@@ -32,19 +32,11 @@ func DiscoverSkills(skillsDirs []string, roots *RootSet) []agents.Skill {
 
 func discoverSkillsInDir(skillsDir string, roots *RootSet, seen map[string]struct{}, out *[]agents.Skill) {
 	res, err := resolvePath(skillsDir, roots, false)
-	if err != nil || !res.exists || res.escaped || res.brokenSymlink || !res.info.IsDir() {
+	defer res.close()
+	if err != nil || !res.exists || res.escaped || res.brokenSymlink || res.notDir || res.dir == nil {
 		return
 	}
-	dirFile, err := openNonBlocking(res.root, res.rel)
-	if err != nil {
-		return
-	}
-	defer func() { _ = dirFile.Close() }()
-	st, err := dirFile.Stat()
-	if err != nil || !st.IsDir() {
-		return
-	}
-	entries, err := dirFile.ReadDir(-1)
+	entries, err := res.dir.readDir()
 	if err != nil {
 		return
 	}
@@ -62,10 +54,13 @@ func discoverSkillsInDir(skillsDir string, roots *RootSet, seen map[string]struc
 			continue
 		}
 		entryRes, entryErr := resolvePath(filepath.Join(res.absTarget, name), roots, false)
-		if entryErr != nil || !entryRes.exists || entryRes.escaped || entryRes.brokenSymlink || !entryRes.info.IsDir() {
+		entryAbs := entryRes.absTarget
+		entryOK := entryErr == nil && entryRes.exists && !entryRes.escaped && !entryRes.brokenSymlink && !entryRes.notDir && entryRes.dir != nil
+		entryRes.close()
+		if !entryOK {
 			continue
 		}
-		if !hasSafeSkillFile(filepath.Join(entryRes.absTarget, skillFileName), roots) {
+		if !hasSafeSkillFile(filepath.Join(entryAbs, skillFileName), roots) {
 			continue
 		}
 		seen[name] = struct{}{}
@@ -80,10 +75,11 @@ func discoverSkillsInDir(skillsDir string, roots *RootSet, seen map[string]struc
 
 func hasSafeSkillFile(path string, roots *RootSet) bool {
 	res, err := resolvePath(path, roots, false)
-	if err != nil || !res.exists || res.escaped || res.brokenSymlink {
+	defer res.close()
+	if err != nil || !res.exists || res.escaped || res.brokenSymlink || res.parent == nil || res.leaf == "" {
 		return false
 	}
-	f, err := openNonBlocking(res.root, res.rel)
+	f, err := res.parent.openFileNoFollow(res.leaf)
 	if err != nil {
 		return false
 	}

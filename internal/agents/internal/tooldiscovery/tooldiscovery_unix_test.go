@@ -72,8 +72,7 @@ func TestSymlinkSafetyForSkillsAndMCPConfigs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	roots := AllowedRoots()
-	defer roots.Close()
+	roots := testAllowedRoots(t)
 	got := DiscoverSkills([]string{skillsDir}, roots)
 	want := []agents.Skill{
 		{Name: "shared-ok", Path: "~/.claude/skills/shared-ok", Managed: false, SkillVersionID: ""},
@@ -142,8 +141,7 @@ func TestCheckDirWritableDetectsReadOnlyWriteWithoutSearchAndBrokenSymlinks(t *t
 	skipIfRoot(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	roots := AllowedRoots()
-	defer roots.Close()
+	roots := testAllowedRoots(t)
 
 	t.Run("read-only skills directory", func(t *testing.T) {
 		skillsDir := filepath.Join(home, "ro-case", "skills")
@@ -174,6 +172,47 @@ func TestCheckDirWritableDetectsReadOnlyWriteWithoutSearchAndBrokenSymlinks(t *t
 		ok, reason := CheckDirWritable(skillsDir, roots)
 		if ok || !strings.Contains(reason, "read-only") {
 			t.Fatalf("CheckDirWritable(0600 dir without X) = (%v, %q), want (false, read-only)", ok, reason)
+		}
+	})
+
+	t.Run("write and search without read bit (0300) is writable", func(t *testing.T) {
+		skillsDir := filepath.Join(home, "wx-case", "skills")
+		writeFile(t, filepath.Join(skillsDir, "hidden", "SKILL.md"), "# hidden\n")
+		if err := os.Chmod(skillsDir, 0o300); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(skillsDir, 0o755) })
+
+		ok, reason := CheckDirWritable(skillsDir, roots)
+		if !ok || reason != "" {
+			t.Fatalf("CheckDirWritable(0300 dir) = (%v, %q), want (true, \"\")", ok, reason)
+		}
+		okChild, reasonChild := CheckDirWritable(filepath.Join(skillsDir, "new-child"), roots)
+		if !okChild || reasonChild != "" {
+			t.Fatalf("CheckDirWritable(missing child under 0300 dir) = (%v, %q), want (true, \"\")", okChild, reasonChild)
+		}
+		skills := DiscoverSkills([]string{skillsDir}, roots)
+		if skills == nil || len(skills) != 0 {
+			t.Fatalf("DiscoverSkills(0300 dir) = %#v, want empty non-nil slice", skills)
+		}
+	})
+
+	t.Run("search-only ancestor (0100) allows writable readable child", func(t *testing.T) {
+		parent := filepath.Join(home, "x-only-parent")
+		skillsDir := filepath.Join(parent, "skills")
+		writeFile(t, filepath.Join(skillsDir, "visible", "SKILL.md"), "# visible\n")
+		if err := os.Chmod(parent, 0o100); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(parent, 0o755) })
+
+		ok, reason := CheckDirWritable(skillsDir, roots)
+		if !ok || reason != "" {
+			t.Fatalf("CheckDirWritable(under 0100 parent) = (%v, %q), want (true, \"\")", ok, reason)
+		}
+		skills := DiscoverSkills([]string{skillsDir}, roots)
+		if len(skills) != 1 || skills[0].Name != "visible" {
+			t.Fatalf("DiscoverSkills(under 0100 parent) = %+v, want visible", skills)
 		}
 	})
 
@@ -403,5 +442,187 @@ func TestFIFODoesNotHangDiscovery(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("discovery hung on FIFO")
+	}
+}
+
+func TestFIFOAtHomeOrExtraRootDoesNotHang(t *testing.T) {
+	base := t.TempDir()
+	fifoHome := filepath.Join(base, "fifo-home")
+	if err := unix.Mkfifo(fifoHome, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fifoExtra := filepath.Join(base, "fifo-extra")
+	if err := unix.Mkfifo(fifoExtra, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("FIFO at HOME", func(t *testing.T) {
+		t.Setenv("HOME", fifoHome)
+		done := make(chan agents.AgentTools, 1)
+		go func() {
+			done <- Inspect(Spec{
+				Agent:      "fifo-home",
+				ConfigDir:  fifoHome,
+				SkillsDirs: []string{filepath.Join(fifoHome, "skills")},
+			})
+		}()
+		select {
+		case res := <-done:
+			if res.Writable || len(res.Skills) != 0 {
+				t.Fatalf("Inspect(FIFO HOME) = %+v, want non-writable empty", res)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("Inspect hung on FIFO HOME")
+		}
+	})
+
+	t.Run("FIFO at extra root and ancestor", func(t *testing.T) {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		childUnderFIFO := filepath.Join(fifoExtra, "agent")
+
+		type result struct {
+			direct   agents.AgentTools
+			ancestor agents.AgentTools
+			numRoots int
+		}
+		done := make(chan result, 1)
+		go func() {
+			roots := AllowedRoots(fifoExtra, childUnderFIFO)
+			n := len(roots.entries)
+			roots.Close()
+			done <- result{
+				direct: Inspect(Spec{
+					Agent:      "fifo-extra",
+					ConfigDir:  fifoExtra,
+					ExtraRoots: []string{fifoExtra},
+					SkillsDirs: []string{filepath.Join(fifoExtra, "skills")},
+				}),
+				ancestor: Inspect(Spec{
+					Agent:      "fifo-ancestor",
+					ConfigDir:  childUnderFIFO,
+					ExtraRoots: []string{childUnderFIFO},
+					SkillsDirs: []string{filepath.Join(childUnderFIFO, "skills")},
+				}),
+				numRoots: n,
+			}
+		}()
+		select {
+		case out := <-done:
+			if out.numRoots != 1 {
+				t.Errorf("AllowedRoots admitted FIFO extra root: len(entries)=%d, want 1 (home only)", out.numRoots)
+			}
+			if out.direct.Writable || out.ancestor.Writable {
+				t.Errorf("Inspect reported writable=true for FIFO extra root: direct=%+v ancestor=%+v", out.direct, out.ancestor)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("AllowedRoots/Inspect hung on FIFO extra root")
+		}
+	})
+}
+
+func TestHomeSymlinkToNetworkOrRemoteDriveRejectedWithoutFallback(t *testing.T) {
+	t.Run("HOME symlink to UNC share", func(t *testing.T) {
+		base := t.TempDir()
+		homeLink := filepath.Join(base, "unc-home")
+		if err := os.Symlink(`\\server\share\home`, homeLink); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("HOME", homeLink)
+
+		roots := testAllowedRoots(t)
+		if len(roots.entries) != 0 {
+			t.Fatalf("AllowedRoots admitted UNC-symlinked HOME: %+v", roots.entries)
+		}
+		res := Inspect(Spec{
+			Agent:      "unc-home",
+			ConfigDir:  filepath.Join(homeLink, ".agent"),
+			SkillsDirs: []string{filepath.Join(homeLink, ".agent", "skills")},
+		})
+		if res.Writable || len(res.Skills) != 0 {
+			t.Fatalf("Inspect(UNC-symlinked HOME) = %+v, want non-writable empty", res)
+		}
+	})
+
+	t.Run("HOME symlink to remote drive", func(t *testing.T) {
+		orig := isRemoteDrive
+		isRemoteDrive = func(root string) bool {
+			return strings.EqualFold(root, `Z:\`)
+		}
+		t.Cleanup(func() { isRemoteDrive = orig })
+
+		base := t.TempDir()
+		homeLink := filepath.Join(base, "remote-drive-home")
+		if err := os.Symlink(`Z:\remote\home`, homeLink); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("HOME", homeLink)
+
+		roots := testAllowedRoots(t)
+		if len(roots.entries) != 0 {
+			t.Fatalf("AllowedRoots admitted remote-drive-symlinked HOME: %+v", roots.entries)
+		}
+	})
+
+	t.Run("HOME intermediate ancestor symlink to UNC share", func(t *testing.T) {
+		base := t.TempDir()
+		ancestorLink := filepath.Join(base, "users")
+		if err := os.Symlink(`//server/share/users`, ancestorLink); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("HOME", filepath.Join(ancestorLink, "alice"))
+
+		roots := testAllowedRoots(t)
+		if len(roots.entries) != 0 {
+			t.Fatalf("AllowedRoots admitted HOME under UNC-symlinked ancestor: %+v", roots.entries)
+		}
+	})
+}
+
+func TestBrokenRelativeAndAbsoluteSymlinkDotDotNotCollapsed(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	skillsDir := filepath.Join(home, "skills")
+	writeFile(t, filepath.Join(skillsDir, "actual", "SKILL.md"), "# actual\n")
+	writeFile(t, filepath.Join(skillsDir, "regular.txt"), "not a dir\n")
+	writeFile(t, filepath.Join(home, "actual.json"), `{"mcpServers":{"leaked":{"command":"bin"}}}`)
+
+	if err := os.Symlink("missing/../actual", filepath.Join(skillsDir, "rel-dotdot")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(skillsDir+"/missing/../actual", filepath.Join(skillsDir, "abs-dotdot")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("regular.txt/../actual", filepath.Join(skillsDir, "file-dotdot")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing/../actual.json", filepath.Join(home, "bad-mcp.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("missing/../skills", filepath.Join(home, "bad-skills-dir")); err != nil {
+		t.Fatal(err)
+	}
+
+	roots := testAllowedRoots(t)
+
+	gotSkills := DiscoverSkills([]string{skillsDir}, roots)
+	wantSkills := []agents.Skill{
+		{Name: "actual", Path: "~/skills/actual"},
+	}
+	if !reflect.DeepEqual(gotSkills, wantSkills) {
+		t.Fatalf("DiscoverSkills collapsed broken .. symlinks: got %+v, want %+v", gotSkills, wantSkills)
+	}
+
+	if gotMCP := DiscoverJSONMCP(filepath.Join(home, "bad-mcp.json"), "mcpServers", roots); len(gotMCP) != 0 {
+		t.Fatalf("DiscoverJSONMCP collapsed broken .. symlink: %+v", gotMCP)
+	}
+
+	ok, reason := CheckDirWritable(filepath.Join(home, "bad-skills-dir"), roots)
+	if ok || !strings.Contains(reason, "broken symlink") {
+		t.Fatalf("CheckDirWritable(missing/../skills) = (%v, %q), want (false, broken symlink)", ok, reason)
+	}
+	if gotViaBadDir := DiscoverSkills([]string{filepath.Join(home, "bad-skills-dir")}, roots); len(gotViaBadDir) != 0 {
+		t.Fatalf("DiscoverSkills(missing/../skills) collapsed broken symlink: %+v", gotViaBadDir)
 	}
 }

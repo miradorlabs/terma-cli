@@ -13,14 +13,19 @@ import (
 
 const nixStoreRoot = "/nix/store"
 
-var isRemoteDrive = osIsRemoteDrive
+type dirEntryMeta struct {
+	dir                 bool
+	symlink             bool
+	regular             bool
+	noWriteOrSearchBits bool
+}
 
 type rootEntry struct {
 	logical          string
 	resolved         string
 	existingAncestor string
 	ancestorLogical  string
-	handle           *os.Root
+	handle           *dirHandle
 	readOnly         bool
 }
 
@@ -35,46 +40,14 @@ func (rs *RootSet) Close() {
 	}
 	for i := range rs.entries {
 		if rs.entries[i].handle != nil {
-			_ = rs.entries[i].handle.Close()
+			rs.entries[i].handle.close()
 			rs.entries[i].handle = nil
 		}
 	}
 	if rs.nixRoot != nil && rs.nixRoot.handle != nil {
-		_ = rs.nixRoot.handle.Close()
+		rs.nixRoot.handle.close()
 		rs.nixRoot.handle = nil
 	}
-}
-
-func IsNetworkPath(p string) bool {
-	trimmed := strings.TrimSpace(p)
-	if len(trimmed) < 2 {
-		return false
-	}
-	if isPathSep(trimmed[0]) && isPathSep(trimmed[1]) {
-		if len(trimmed) >= 4 && (trimmed[2] == '?' || trimmed[2] == '.') && isPathSep(trimmed[3]) {
-			rest := trimmed[4:]
-			if len(rest) >= 4 && strings.EqualFold(rest[:3], "UNC") && isPathSep(rest[3]) {
-				return true
-			}
-			if len(rest) >= 2 && isASCIIAlpha(rest[0]) && rest[1] == ':' {
-				return isRemoteDrive(strings.ToUpper(rest[:1]) + `:\`)
-			}
-			return true
-		}
-		return true
-	}
-	if isASCIIAlpha(trimmed[0]) && trimmed[1] == ':' {
-		return isRemoteDrive(strings.ToUpper(trimmed[:1]) + `:\`)
-	}
-	return false
-}
-
-func isPathSep(b byte) bool {
-	return b == '/' || b == '\\'
-}
-
-func isASCIIAlpha(b byte) bool {
-	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 
 func AllowedRoots(extra ...string) *RootSet {
@@ -103,23 +76,109 @@ func (rs *RootSet) addHomeRoot(home string) {
 	if IsNetworkPath(abs) {
 		return
 	}
-	resolved := abs
-	if r, err := filepath.EvalSymlinks(abs); err == nil {
-		resolved = filepath.Clean(r)
-		if IsNetworkPath(resolved) {
-			return
-		}
-	}
-	handle, err := os.OpenRoot(resolved)
-	if err != nil {
+	entry, ok := openHomeRoot(abs)
+	if !ok {
 		return
 	}
-	rs.entries = append(rs.entries, rootEntry{
+	rs.entries = append(rs.entries, entry)
+}
+
+func openHomeRoot(abs string) (rootEntry, bool) {
+	volRoot, parts, ok := splitAbsPathRaw(abs)
+	if !ok || IsNetworkPath(volRoot) {
+		return rootEntry{}, false
+	}
+	volHandle, err := openVolumeRoot(volRoot)
+	if err != nil {
+		return rootEntry{}, false
+	}
+	stack := []*dirHandle{volHandle}
+	closeAll := func() {
+		for i := len(stack) - 1; i >= 0; i-- {
+			stack[i].close()
+		}
+		stack = nil
+	}
+	curVol := volRoot
+	resolvedParts := make([]string, 0, len(parts))
+	hops := maxSymlinkHops
+
+	for len(parts) > 0 {
+		part := parts[0]
+		parts = parts[1:]
+		if part == "" || part == "." {
+			continue
+		}
+		if part == ".." {
+			if len(stack) > 1 {
+				stack[len(stack)-1].close()
+				stack = stack[:len(stack)-1]
+				resolvedParts = resolvedParts[:len(resolvedParts)-1]
+			}
+			continue
+		}
+		cur := stack[len(stack)-1]
+		next, openErr := cur.openChildDirNoFollow(part)
+		if openErr == nil {
+			stack = append(stack, next)
+			resolvedParts = append(resolvedParts, part)
+			continue
+		}
+		if !isSymlinkOrNotDirErr(openErr) {
+			closeAll()
+			return rootEntry{}, false
+		}
+		meta, statErr := cur.lstat(part)
+		if statErr != nil || !meta.symlink {
+			closeAll()
+			return rootEntry{}, false
+		}
+		hops--
+		if hops < 0 {
+			closeAll()
+			return rootEntry{}, false
+		}
+		linkTarget, readErr := cur.readlink(part)
+		if readErr != nil || IsNetworkPath(linkTarget) {
+			closeAll()
+			return rootEntry{}, false
+		}
+		if filepath.IsAbs(linkTarget) {
+			newVol, targetParts, splitOK := splitAbsPathRaw(linkTarget)
+			if !splitOK || IsNetworkPath(newVol) {
+				closeAll()
+				return rootEntry{}, false
+			}
+			newVolHandle, volErr := openVolumeRoot(newVol)
+			if volErr != nil {
+				closeAll()
+				return rootEntry{}, false
+			}
+			closeAll()
+			curVol = newVol
+			stack = []*dirHandle{newVolHandle}
+			resolvedParts = resolvedParts[:0]
+			parts = append(targetParts, parts...)
+			continue
+		}
+		parts = append(splitRawComponents(linkTarget), parts...)
+	}
+
+	finalHandle := stack[len(stack)-1]
+	for i := len(stack) - 2; i >= 0; i-- {
+		stack[i].close()
+	}
+	resolved := joinBaseParts(curVol, resolvedParts)
+	if IsNetworkPath(resolved) {
+		finalHandle.close()
+		return rootEntry{}, false
+	}
+	return rootEntry{
 		logical:  abs,
 		resolved: resolved,
-		handle:   handle,
+		handle:   finalHandle,
 		readOnly: procinfo.IsNixStorePath(resolved),
-	})
+	}, true
 }
 
 func (rs *RootSet) addExtraRoot(p string) {
@@ -147,58 +206,51 @@ func (rs *RootSet) addExtraRoot(p string) {
 }
 
 func openRootNoSymlinks(abs string, allowMissing bool) (rootEntry, bool) {
-	volRoot, parts, ok := splitAbsPath(abs)
-	if !ok || len(parts) == 0 {
+	volRoot, parts, ok := splitAbsPathRaw(abs)
+	if !ok || len(parts) == 0 || IsNetworkPath(volRoot) {
 		return rootEntry{}, false
 	}
-	cur, err := os.OpenRoot(volRoot)
+	cur, err := openVolumeRoot(volRoot)
 	if err != nil {
 		return rootEntry{}, false
 	}
 	logicalSoFar := volRoot
 	resolvedSoFar := volRoot
 	for i, part := range parts {
-		info, statErr := cur.Lstat(part)
-		if statErr != nil {
-			if allowMissing && errors.Is(statErr, fs.ErrNotExist) && i > 0 {
-				remaining := filepath.Join(parts[i:]...)
-				return rootEntry{
-					logical:          abs,
-					resolved:         filepath.Join(resolvedSoFar, remaining),
-					existingAncestor: resolvedSoFar,
-					ancestorLogical:  logicalSoFar,
-					handle:           cur,
-					readOnly:         procinfo.IsNixStorePath(resolvedSoFar),
-				}, true
+		if part == ".." {
+			cur.close()
+			return rootEntry{}, false
+		}
+		next, openErr := cur.openChildDirNoFollow(part)
+		if openErr == nil {
+			cur.close()
+			cur = next
+			logicalSoFar = filepath.Join(logicalSoFar, part)
+			resolvedSoFar = filepath.Join(resolvedSoFar, part)
+			continue
+		}
+		if allowMissing && errors.Is(openErr, fs.ErrNotExist) && i > 0 {
+			remaining := filepath.Join(parts[i:]...)
+			return rootEntry{
+				logical:          abs,
+				resolved:         filepath.Join(resolvedSoFar, remaining),
+				existingAncestor: resolvedSoFar,
+				ancestorLogical:  logicalSoFar,
+				handle:           cur,
+				readOnly:         procinfo.IsNixStorePath(resolvedSoFar),
+			}, true
+		}
+		if runtime.GOOS == "darwin" && i == 0 && (part == "var" || part == "tmp") && isSymlinkOrNotDirErr(openErr) {
+			if nextRoot, stepped := stepDarwinSystemSymlink(cur, part); stepped {
+				cur.close()
+				cur = nextRoot
+				logicalSoFar = filepath.Join(logicalSoFar, part)
+				resolvedSoFar = filepath.Join(resolvedSoFar, "private", part)
+				continue
 			}
-			_ = cur.Close()
-			return rootEntry{}, false
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			if runtime.GOOS == "darwin" && i == 0 && (part == "var" || part == "tmp") {
-				if nextRoot, stepped := stepDarwinSystemSymlink(cur, part); stepped {
-					_ = cur.Close()
-					cur = nextRoot
-					logicalSoFar = filepath.Join(logicalSoFar, part)
-					resolvedSoFar = filepath.Join(resolvedSoFar, "private", part)
-					continue
-				}
-			}
-			_ = cur.Close()
-			return rootEntry{}, false
-		}
-		if !info.IsDir() {
-			_ = cur.Close()
-			return rootEntry{}, false
-		}
-		next, openErr := cur.OpenRoot(part)
-		_ = cur.Close()
-		if openErr != nil {
-			return rootEntry{}, false
-		}
-		cur = next
-		logicalSoFar = filepath.Join(logicalSoFar, part)
-		resolvedSoFar = filepath.Join(resolvedSoFar, part)
+		cur.close()
+		return rootEntry{}, false
 	}
 	return rootEntry{
 		logical:  abs,
@@ -208,145 +260,61 @@ func openRootNoSymlinks(abs string, allowMissing bool) (rootEntry, bool) {
 	}, true
 }
 
-func stepDarwinSystemSymlink(root *os.Root, part string) (*os.Root, bool) {
-	target, err := root.Readlink(part)
+func stepDarwinSystemSymlink(root *dirHandle, part string) (*dirHandle, bool) {
+	target, err := root.readlink(part)
 	if err != nil || target != "private/"+part {
 		return nil, false
 	}
-	privInfo, err := root.Lstat("private")
-	if err != nil || privInfo.Mode()&os.ModeSymlink != 0 || !privInfo.IsDir() {
-		return nil, false
-	}
-	privRoot, err := root.OpenRoot("private")
+	privDir, err := root.openChildDirNoFollow("private")
 	if err != nil {
 		return nil, false
 	}
-	subInfo, err := privRoot.Lstat(part)
-	if err != nil || subInfo.Mode()&os.ModeSymlink != 0 || !subInfo.IsDir() {
-		_ = privRoot.Close()
-		return nil, false
-	}
-	subRoot, err := privRoot.OpenRoot(part)
-	_ = privRoot.Close()
+	subDir, err := privDir.openChildDirNoFollow(part)
+	privDir.close()
 	if err != nil {
 		return nil, false
 	}
-	return subRoot, true
+	return subDir, true
 }
 
-func splitAbsPath(abs string) (string, []string, bool) {
-	if runtime.GOOS == "windows" {
-		vol := filepath.VolumeName(abs)
-		if vol == "" {
-			return "", nil, false
-		}
-		volRoot := vol + string(filepath.Separator)
-		rel, err := filepath.Rel(volRoot, abs)
-		if err != nil || escapesRel(rel) {
-			return "", nil, false
-		}
-		return volRoot, splitRelPath(rel), true
-	}
-	if !strings.HasPrefix(abs, "/") {
-		return "", nil, false
-	}
-	return "/", splitRelPath(strings.TrimPrefix(abs, "/")), true
-}
-
-func (rs *RootSet) match(target string) (rootEntry, string, bool) {
+func (rs *RootSet) matchRaw(target string) (rootEntry, []string, bool) {
 	if rs == nil || strings.TrimSpace(target) == "" || IsNetworkPath(target) {
-		return rootEntry{}, "", false
+		return rootEntry{}, nil, false
 	}
-	clean := filepath.Clean(target)
-	if runtime.GOOS != "windows" && procinfo.IsNixStorePath(clean) {
-		rel, err := filepath.Rel(nixStoreRoot, clean)
-		if err == nil && !escapesRel(rel) {
+	targetVol, targetParts, ok := splitAbsPathRaw(target)
+	if !ok {
+		return rootEntry{}, nil, false
+	}
+	if runtime.GOOS != "windows" {
+		if rem, _, matched := matchPrefixComponents(targetVol, targetParts, nixStoreRoot); matched {
 			if rs.nixRoot != nil {
-				return *rs.nixRoot, normalizeRel(rel), true
+				return *rs.nixRoot, rem, true
 			}
 			return rootEntry{
 				logical:  nixStoreRoot,
 				resolved: nixStoreRoot,
 				readOnly: true,
-			}, normalizeRel(rel), true
+			}, rem, true
 		}
 	}
 	var best rootEntry
-	var bestRel string
+	var bestParts []string
 	bestLen := -1
 	for _, e := range rs.entries {
-		if WithinDir(clean, e.logical) {
-			if rel, err := filepath.Rel(e.logical, clean); err == nil && !escapesRel(rel) && len(e.logical) > bestLen {
-				best, bestRel, bestLen = e, normalizeRel(rel), len(e.logical)
-			}
+		if rem, score, matched := matchPrefixComponents(targetVol, targetParts, e.logical); matched && score > bestLen {
+			best, bestParts, bestLen = e, rem, score
 		}
-		if WithinDir(clean, e.resolved) {
-			if rel, err := filepath.Rel(e.resolved, clean); err == nil && !escapesRel(rel) && len(e.resolved) > bestLen {
-				best, bestRel, bestLen = e, normalizeRel(rel), len(e.resolved)
-			}
+		if rem, score, matched := matchPrefixComponents(targetVol, targetParts, e.resolved); matched && score > bestLen {
+			best, bestParts, bestLen = e, rem, score
 		}
 	}
 	if bestLen < 0 {
-		return rootEntry{}, "", false
+		return rootEntry{}, nil, false
 	}
-	return best, bestRel, true
+	return best, bestParts, true
 }
 
 func (rs *RootSet) allowsTarget(target string) bool {
-	_, _, ok := rs.match(target)
+	_, _, ok := rs.matchRaw(target)
 	return ok
-}
-
-func WithinDir(target, root string) bool {
-	if strings.TrimSpace(root) == "" || strings.TrimSpace(target) == "" {
-		return false
-	}
-	cleanTarget := filepath.Clean(target)
-	cleanRoot := filepath.Clean(root)
-	if cleanTarget == cleanRoot {
-		return true
-	}
-	rel, err := filepath.Rel(cleanRoot, cleanTarget)
-	return err == nil && !escapesRel(rel)
-}
-
-func escapesRel(rel string) bool {
-	return rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel)
-}
-
-func normalizeRel(rel string) string {
-	rel = filepath.Clean(rel)
-	if rel == "" {
-		return "."
-	}
-	return rel
-}
-
-func splitRelPath(rel string) []string {
-	rel = normalizeRel(rel)
-	if rel == "." {
-		return nil
-	}
-	raw := strings.Split(rel, string(filepath.Separator))
-	out := make([]string, 0, len(raw))
-	for _, p := range raw {
-		if p != "" && p != "." {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-func joinRel(prefix, part string) string {
-	if prefix == "" || prefix == "." {
-		return part
-	}
-	return filepath.Join(prefix, part)
-}
-
-func joinAbs(base, rel string) string {
-	if rel == "" || rel == "." {
-		return base
-	}
-	return filepath.Join(base, rel)
 }
