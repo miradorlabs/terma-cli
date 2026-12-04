@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -49,7 +50,41 @@ var antigravitySummaryCache = struct {
 	byPath map[string]cachedSummaries
 }{byPath: map[string]cachedSummaries{}}
 
-func readAntigravitySummaries(path string) (func(id string) (antigravitySummary, bool), error) {
+type antigravitySummaries struct {
+	dbPath, pbPath string
+	db             map[string]antigravitySummary
+	dbErr          error
+	pb             func() (func(id string) (antigravitySummary, bool), error)
+}
+
+func readAntigravitySummaries(ctx context.Context, appData string) antigravitySummaries {
+	s := antigravitySummaries{
+		dbPath: filepath.Join(appData, antigravitySummariesDBName),
+		pbPath: filepath.Join(appData, antigravitySummariesName),
+	}
+	s.db, s.dbErr = readAntigravitySummariesDB(ctx, s.dbPath)
+	s.pb = sync.OnceValues(func() (func(id string) (antigravitySummary, bool), error) {
+		return readAntigravitySummariesPB(s.pbPath)
+	})
+	return s
+}
+
+func (s antigravitySummaries) lookup(id string) (antigravitySummary, string, error) {
+	if s.dbErr != nil {
+		return antigravitySummary{}, s.dbPath, s.dbErr
+	}
+	if summary, ok := s.db[id]; ok {
+		return summary, "", nil
+	}
+	summaryOf, err := s.pb()
+	if err != nil {
+		return antigravitySummary{}, s.pbPath, err
+	}
+	summary, _ := summaryOf(id)
+	return summary, "", nil
+}
+
+func readAntigravitySummariesPB(path string) (func(id string) (antigravitySummary, bool), error) {
 	var lastErr error
 	for attempt := 0; attempt <= antigravitySummaryRetries; attempt++ {
 		if attempt > 0 {

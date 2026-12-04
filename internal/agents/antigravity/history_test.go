@@ -217,7 +217,7 @@ func TestAntigravitySummariesReloadWhenRewrittenAndAreRaceFree(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			lookup, err := readAntigravitySummaries(path)
+			lookup, err := readAntigravitySummariesPB(path)
 			if err != nil {
 				t.Error(err)
 				return
@@ -233,14 +233,14 @@ func TestAntigravitySummariesReloadWhenRewrittenAndAreRaceFree(t *testing.T) {
 	if err := os.Chtimes(path, later, later); err != nil {
 		t.Fatal(err)
 	}
-	lookup, err := readAntigravitySummaries(path)
+	lookup, err := readAntigravitySummariesPB(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if s, _ := lookup(histA); s.agentName != "second-and-longer" {
 		t.Errorf("agentName = %q after a rewrite", s.agentName)
 	}
-	missing, err := readAntigravitySummaries(filepath.Join(g.home, "absent.pb"))
+	missing, err := readAntigravitySummariesPB(filepath.Join(g.home, "absent.pb"))
 	if err != nil {
 		t.Fatal(err)
 	}

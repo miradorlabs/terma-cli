@@ -110,8 +110,7 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 	if err != nil {
 		return nil, err
 	}
-	summariesPath := filepath.Join(appData, antigravitySummariesName)
-	summaryOf, summaryErr := readAntigravitySummaries(summariesPath)
+	summaries := readAntigravitySummaries(ctx, appData)
 	activeWindow := max(0, opts.ActiveWindow)
 	var out []agents.HistoryFile
 	for _, ent := range entries {
@@ -134,13 +133,11 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 				f.CompanionReadError = transcript
 			}
 		}
-		switch {
-		case summaryErr != nil:
-			f.CompanionReadError = cmp.Or(f.CompanionReadError, summariesPath)
-		default:
-			if s, ok := summaryOf(id); ok && s.parentID != id && session.ValidID(s.parentID) {
-				f.ParentSessionID = s.parentID
-			}
+		switch s, unreadable, err := summaries.lookup(id); {
+		case err != nil:
+			f.CompanionReadError = cmp.Or(f.CompanionReadError, unreadable)
+		case s.parentID != id && session.ValidID(s.parentID):
+			f.ParentSessionID = s.parentID
 		}
 		f.Active = !f.ModTime.IsZero() && activeWindow > 0 && now.Sub(f.ModTime) < activeWindow
 		f.OutsideSince = !f.ModTime.IsZero() && !opts.Since.IsZero() && f.ModTime.Before(opts.Since)

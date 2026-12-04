@@ -10,21 +10,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
-	_ "modernc.org/sqlite"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/sqliteread"
 )
-
-var (
-	errDBChanged    = errors.New("the OpenCode database changed while it was read")
-	errDBNotRegular = errors.New("the OpenCode database is not a regular file")
-)
-
-var sidecars = []string{"-wal", "-shm", "-journal"}
 
 var allowedTables = []string{"session_v2", "session_message", "session_part", "session", "message", "part"}
 
@@ -128,147 +120,8 @@ func opencodeDBFromEnv(raw string) ([]string, string) {
 	return []string{candidate}, ""
 }
 
-func sqliteReadOnlyDSN(absPath string, immutable bool) string {
-	query := "mode=ro&_pragma=query_only(ON)&_pragma=busy_timeout(2000)"
-	if immutable {
-		query = "mode=ro&immutable=1&_pragma=query_only(ON)"
-	}
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(absPath), RawQuery: query}).String()
-}
-
-func statRegular(path string) (os.FileInfo, error) {
-	fi, err := os.Lstat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !fi.Mode().IsRegular() {
-		return nil, errDBNotRegular
-	}
-	return fi, nil
-}
-
-func sidecarsPresent(path string) (bool, error) {
-	present := false
-	for _, suffix := range sidecars {
-		fi, err := os.Lstat(path + suffix)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			continue
-		case err != nil:
-			return false, err
-		case !fi.Mode().IsRegular():
-			return false, errDBNotRegular
-		}
-		present = true
-	}
-	return present, nil
-}
-
-func sameDB(a, b os.FileInfo) bool {
-	return os.SameFile(a, b) && a.ModTime().Equal(b.ModTime()) && a.Size() == b.Size()
-}
-
 func withOpenCodeDB(ctx context.Context, path string, fn func(*sql.Tx) error) error {
-	pre, err := statRegular(path)
-	if err != nil {
-		return err
-	}
-	live, err := sidecarsPresent(path)
-	if err != nil {
-		return err
-	}
-	if live {
-		return readLiveDB(ctx, path, pre, fn, true)
-	}
-	err = readClosedDB(ctx, path, pre, fn)
-	if errors.Is(err, errDBChanged) {
-		if pre, err = statRegular(path); err != nil {
-			return err
-		}
-		return readLiveDB(ctx, path, pre, fn, false)
-	}
-	return err
-}
-
-func readClosedDB(ctx context.Context, path string, pre os.FileInfo, fn func(*sql.Tx) error) error {
-	runErr := runReadTx(ctx, path, true, pre, false, fn)
-	if cerr := ctx.Err(); cerr != nil {
-		return cerr
-	}
-	post, err := statRegular(path)
-	if err != nil {
-		return err
-	}
-	appeared, err := sidecarsPresent(path)
-	if err != nil {
-		return err
-	}
-	if appeared || !sameDB(pre, post) || errors.Is(runErr, errDBChanged) {
-		return errDBChanged
-	}
-	return runErr
-}
-
-func readLiveDB(ctx context.Context, path string, pre os.FileInfo, fn func(*sql.Tx) error, mayClose bool) error {
-	live, err := sidecarsPresent(path)
-	if err != nil {
-		return err
-	}
-	if !live && mayClose {
-		return readClosedDB(ctx, path, pre, fn)
-	}
-	runErr := runReadTx(ctx, path, false, pre, true, fn)
-	if cerr := ctx.Err(); cerr != nil {
-		return cerr
-	}
-	post, err := statRegular(path)
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(pre, post) {
-		return errDBChanged
-	}
-	return runErr
-}
-
-func runReadTx(ctx context.Context, path string, immutable bool, pre os.FileInfo, allowSidecars bool, fn func(*sql.Tx) error) (err error) {
-	db, err := sql.Open("sqlite", sqliteReadOnlyDSN(path, immutable))
-	if err != nil {
-		return err
-	}
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
-	defer func() {
-		if cerr := db.Close(); err == nil && cerr != nil {
-			err = cerr
-		}
-	}()
-	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	mid, err := statRegular(path)
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(pre, mid) {
-		return errDBChanged
-	}
-	present, err := sidecarsPresent(path)
-	if err != nil {
-		return err
-	}
-	if present && !allowSidecars {
-		return errDBChanged
-	}
-	if err := fn(tx); err != nil {
-		if cerr := ctx.Err(); cerr != nil {
-			return cerr
-		}
-		return err
-	}
-	return nil
+	return sqliteread.Read(ctx, path, fn)
 }
 
 func detectSchema(ctx context.Context, tx *sql.Tx) (dbSchema, error) {
@@ -325,10 +178,4 @@ func tableColumns(ctx context.Context, tx *sql.Tx, table string) (map[string]boo
 	return cols, closeRows(rows)
 }
 
-func closeRows(rows *sql.Rows) error {
-	err := rows.Err()
-	if cerr := rows.Close(); err == nil {
-		err = cerr
-	}
-	return err
-}
+func closeRows(rows *sql.Rows) error { return sqliteread.CloseRows(rows) }
