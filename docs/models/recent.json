@@ -1,7 +1,46 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T19:37:46.13461441Z",
+  "generated_at": "2026-12-04T19:51:50.813559898Z",
   "events": [
+    {
+      "at": "2026-12-04T19:51:50.813559898Z",
+      "model": "claude-mythos-5-2",
+      "vendor": "anthropic",
+      "name": "Claude Mythos 5.2",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Input: now text, image, file",
+        "Output: now text",
+        "Reasoning effort: now max, xhigh, high, medium, low"
+      ]
+    },
+    {
+      "at": "2026-12-04T19:51:50.813559898Z",
+      "model": "claude-mythos-5-1",
+      "vendor": "anthropic",
+      "name": "Claude Mythos 5.1",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Input: now text, image, file",
+        "Output: now text",
+        "Reasoning effort: now max, xhigh, high, medium, low"
+      ]
+    },
+    {
+      "at": "2026-12-04T19:51:50.813559898Z",
+      "model": "claude-mythos-5",
+      "vendor": "anthropic",
+      "name": "Claude Mythos 5",
+      "event": "changed",
+      "changes": 4,
+      "highlights": [
+        "Input: now text, image, file",
+        "Output: now text",
+        "Reasoning effort: now max, xhigh, high, medium, low"
+      ]
+    },
     {
       "at": "2026-12-04T19:37:46.13461441Z",
       "model": "gpt-5.6-cyber",

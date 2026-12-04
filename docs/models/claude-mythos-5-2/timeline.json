@@ -3,6 +3,92 @@
   "id": "claude-mythos-5-2",
   "steps": [
     {
+      "at": "2026-12-04T19:51:50.813559898Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/input_modalities",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "input_modalities"
+          ],
+          "title": "Input: now text, image, file",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "text",
+            "image",
+            "file"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/output_modalities",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "output_modalities"
+          ],
+          "title": "Output: now text",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "text"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/reasoning_efforts",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "reasoning_efforts"
+          ],
+          "title": "Reasoning effort: now max, xhigh, high, medium, low",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "max",
+            "xhigh",
+            "high",
+            "medium",
+            "low"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/tool_calling",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "tool_calling"
+          ],
+          "title": "Tool calling: now yes",
+          "impact": "notable",
+          "before": null,
+          "after": true,
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-25T00:34:16.969764304Z",
       "event": "changed",
       "changes": [

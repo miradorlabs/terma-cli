@@ -9,10 +9,18 @@
   "facts": {
     "context_window": 1000000,
     "default_effort": "high",
+    "input_modalities": [
+      "text",
+      "image",
+      "file"
+    ],
     "knowledge_cutoff": "2026-06",
     "latency": "moderate",
     "max_output": 128000,
     "name": "Claude Mythos 5.2",
+    "output_modalities": [
+      "text"
+    ],
     "platform_ids": {
       "Amazon Bedrock (bedrock-runtime)": "global.anthropic.claude-mythos-5-2",
       "Claude Models on Google Cloud (Anthropic managed)": "claude-mythos-5-2",
@@ -20,17 +28,34 @@
       "Microsoft Foundry": "claude-mythos-5-2"
     },
     "reasoning": true,
+    "reasoning_efforts": [
+      "max",
+      "xhigh",
+      "high",
+      "medium",
+      "low"
+    ],
     "released_at": "2026-11-09",
     "retires_not_before": "2027-11-09",
     "status": "active",
-    "thinking": "adaptive (always on)"
+    "thinking": "adaptive (always on)",
+    "tool_calling": true
   },
   "provenance": {
     "context_window": {
-      "anthropic-docs": 1000000
+      "anthropic-docs": 1000000,
+      "openrouter": 1000000
     },
     "default_effort": {
-      "anthropic-docs": "high"
+      "anthropic-docs": "high",
+      "openrouter": "high"
+    },
+    "input_modalities": {
+      "openrouter": [
+        "text",
+        "image",
+        "file"
+      ]
     },
     "knowledge_cutoff": {
       "anthropic-docs": "2026-06"
@@ -39,10 +64,17 @@
       "anthropic-docs": "moderate"
     },
     "max_output": {
-      "anthropic-docs": 128000
+      "anthropic-docs": 128000,
+      "openrouter": 128000
     },
     "name": {
-      "anthropic-docs": "Claude Mythos 5.2"
+      "anthropic-docs": "Claude Mythos 5.2",
+      "openrouter": "Claude Mythos 5.2"
+    },
+    "output_modalities": {
+      "openrouter": [
+        "text"
+      ]
     },
     "platform_ids": {
       "anthropic-docs": {
@@ -53,7 +85,17 @@
       }
     },
     "reasoning": {
-      "anthropic-docs": true
+      "anthropic-docs": true,
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "max",
+        "xhigh",
+        "high",
+        "medium",
+        "low"
+      ]
     },
     "released_at": {
       "anthropic-docs": "2026-11-09"
@@ -66,11 +108,15 @@
     },
     "thinking": {
       "anthropic-docs": "adaptive (always on)"
+    },
+    "tool_calling": {
+      "openrouter": true
     }
   },
   "disagreements": [],
   "sources": {
-    "anthropic-docs": "https://platform.claude.com/docs/en/models/mythos-5-2/overview"
+    "anthropic-docs": "https://platform.claude.com/docs/en/models/mythos-5-2/overview",
+    "openrouter": "https://openrouter.ai/anthropic/claude-mythos-5.2"
   },
   "docs": {
     "overview": {
