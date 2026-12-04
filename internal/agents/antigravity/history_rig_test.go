@@ -74,7 +74,7 @@ func (g *historyRig) fixture(id, name string) string {
 }
 
 func fileURI(path string) string {
-	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String()
+	return (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(path), "/")}).String()
 }
 
 func encodeWorkspace(w antigravityWorkspace) []byte {

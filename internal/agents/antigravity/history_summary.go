@@ -57,12 +57,12 @@ type antigravitySummaries struct {
 	pb             func() (func(id string) (antigravitySummary, bool), error)
 }
 
-func readAntigravitySummaries(ctx context.Context, appData string) antigravitySummaries {
+func readAntigravitySummaries(ctx context.Context, appData string, ids []string) antigravitySummaries {
 	s := antigravitySummaries{
 		dbPath: filepath.Join(appData, antigravitySummariesDBName),
 		pbPath: filepath.Join(appData, antigravitySummariesName),
 	}
-	s.db, s.dbErr = readAntigravitySummariesDB(ctx, s.dbPath)
+	s.db, s.dbErr = readAntigravitySummariesDB(ctx, s.dbPath, ids)
 	s.pb = sync.OnceValues(func() (func(id string) (antigravitySummary, bool), error) {
 		return readAntigravitySummariesPB(s.pbPath)
 	})
@@ -73,14 +73,20 @@ func (s antigravitySummaries) lookup(id string) (antigravitySummary, string, err
 	if s.dbErr != nil {
 		return antigravitySummary{}, s.dbPath, s.dbErr
 	}
-	if summary, ok := s.db[id]; ok {
+	summary, inDB := s.db[id]
+	if inDB && len(summary.workspaces) > 0 {
 		return summary, "", nil
 	}
 	summaryOf, err := s.pb()
-	if err != nil {
+	switch {
+	case err != nil && inDB:
+		return summary, "", nil
+	case err != nil:
 		return antigravitySummary{}, s.pbPath, err
 	}
-	summary, _ := summaryOf(id)
+	if fromPB, ok := summaryOf(id); ok && (!inDB || len(fromPB.workspaces) > 0) {
+		return fromPB, "", nil
+	}
 	return summary, "", nil
 }
 

@@ -120,6 +120,9 @@ jobs:
       # The Codex adapter on Windows paths: its hooks file, approval hashes, rollouts and relay.
       - name: Codex on Windows
         run: go test ./internal/agents/codex/... -count=1 -timeout=5m
+      # Antigravity's conversation_summaries.db read through SQLite on drive-letter paths.
+      - name: Antigravity summaries database on Windows
+        run: go test ./internal/agents/internal/sqliteread/ ./internal/agents/antigravity/ -run "SummariesDB|SummariesPB|DSN|ReadOpens" -count=1 -timeout=5m -v
       # Sign-in tokens and server keys in the Credential Manager, through the real store.
       - name: Credentials in the Windows Credential Manager
         env:

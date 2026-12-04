@@ -21,15 +21,15 @@ func TestDSNKeepsTheAuthorityEmpty(t *testing.T) {
 		if runtime.GOOS != "windows" && tc.path[0] != '/' {
 			tc.want = "file:///C:%5CUsers%5Ca%20b%5Cx.db?"
 		}
-		got := DSN(tc.path, true)
+		got := dsn(tc.path, true)
 		if len(got) < len(tc.want) || got[:len(tc.want)] != tc.want {
-			t.Errorf("DSN(%q) = %q, want prefix %q", tc.path, got, tc.want)
+			t.Errorf("dsn(%q) = %q, want prefix %q", tc.path, got, tc.want)
 		}
 	}
 }
 
 func TestReadOpensAClosedDatabaseWithoutWritingBesideIt(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "odd #dir ?with %41 spaces")
+	dir := filepath.Join(t.TempDir(), "odd #dir with %41 spaces")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

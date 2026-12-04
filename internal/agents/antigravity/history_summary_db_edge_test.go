@@ -18,14 +18,14 @@ func TestAntigravitySummariesDBRawSummaryAndColumnFallbacks(t *testing.T) {
 	d.put(histB, encodeSummary(antigravitySummary{}), []string{column}, histC, "from-column")
 	d.put(histC, []byte{0x0a, 0xff, 0xff}, []string{column}, "", "")
 	d.exec("INSERT INTO conversation_summaries (conversation_id, last_modified_time, workspace_uris, last_user_input_time) VALUES (?, '2026-12-01', 'not json', '2026-12-01')", "d4d4d4d4-0000-4000-8000-000000000004")
-	d.exec("INSERT INTO conversation_summaries (conversation_id, last_modified_time, workspace_uris, last_user_input_time) VALUES ('not a valid id!', '2026-12-01', '[]', '2026-12-01')")
 
-	got, err := readAntigravitySummariesDB(context.Background(), d.path)
+	ids := []string{histA, histB, histC, "d4d4d4d4-0000-4000-8000-000000000004", "e5e5e5e5-0000-4000-8000-000000000005"}
+	got, err := readAntigravitySummariesDB(context.Background(), d.path, ids)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 4 {
-		t.Errorf("read %d summaries, want 4 without the invalid id: %+v", len(got), got)
+		t.Errorf("read %d summaries, want 4 without the id the table lacks: %+v", len(got), got)
 	}
 	for id, want := range map[string]struct {
 		cwd, parent, agent string
@@ -112,6 +112,25 @@ func TestAntigravitySummariesPBErrorOnlyBlocksSessionsTheDBLacks(t *testing.T) {
 	}
 	if seg := g.placed(histA); seg.Cwd != repo {
 		t.Errorf("A placed at %q, want %s", seg.Cwd, repo)
+	}
+}
+
+func TestAntigravitySummariesDBRowWithoutAWorkspaceFallsBackToThePB(t *testing.T) {
+	g := newHistoryRig(t)
+	repo := gitRepo(t)
+	g.conversation(histA, replyLine(0))
+	g.conversation(histB, replyLine(0))
+	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(repo)}})
+	g.summary(histB, antigravitySummary{agentName: "from-pb"})
+	d := g.summariesDB(g.appData)
+	d.put(histA, encodeSummary(antigravitySummary{parentID: histB}), nil, "", "")
+	d.put(histB, nil, nil, histA, "from-db")
+	if seg := g.placed(histA); seg.Cwd != repo {
+		t.Errorf("A placed at %q, want the pb's %s", seg.Cwd, repo)
+	}
+	s, _, err := readAntigravitySummaries(context.Background(), g.appData, []string{histB}).lookup(histB)
+	if err != nil || s.agentName != "from-db" || s.parentID != histA {
+		t.Errorf("B = %+v, %v; want the DB row, as the pb has no workspace for it either", s, err)
 	}
 }
 

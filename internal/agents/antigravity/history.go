@@ -110,16 +110,18 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 	if err != nil {
 		return nil, err
 	}
-	summaries := readAntigravitySummaries(ctx, appData)
+	var ids []string
+	for _, ent := range entries {
+		if ent.IsDir() && ent.Type()&os.ModeSymlink == 0 && session.ValidID(ent.Name()) {
+			ids = append(ids, ent.Name())
+		}
+	}
+	summaries := readAntigravitySummaries(ctx, appData, ids)
 	activeWindow := max(0, opts.ActiveWindow)
 	var out []agents.HistoryFile
-	for _, ent := range entries {
+	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return nil, err
-		}
-		id := ent.Name()
-		if !ent.IsDir() || ent.Type()&os.ModeSymlink != 0 || !session.ValidID(id) {
-			continue
 		}
 		transcript, unreadable, ok := antigravityHistoryTranscript(filepath.Join(brain, id))
 		if !ok {

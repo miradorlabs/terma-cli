@@ -18,9 +18,9 @@ var (
 	ErrNotRegular = errors.New("the database is not a regular file")
 )
 
-var Sidecars = []string{"-wal", "-shm", "-journal"}
+var sidecars = []string{"-wal", "-shm", "-journal"}
 
-func DSN(absPath string, immutable bool) string {
+func dsn(absPath string, immutable bool) string {
 	query := "mode=ro&_pragma=query_only(ON)&_pragma=busy_timeout(2000)"
 	if immutable {
 		query = "mode=ro&immutable=1&_pragma=query_only(ON)"
@@ -32,7 +32,7 @@ func DSN(absPath string, immutable bool) string {
 	return (&url.URL{Scheme: "file", Path: path, RawQuery: query}).String()
 }
 
-func StatRegular(path string) (os.FileInfo, error) {
+func statRegular(path string) (os.FileInfo, error) {
 	fi, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -43,9 +43,9 @@ func StatRegular(path string) (os.FileInfo, error) {
 	return fi, nil
 }
 
-func SidecarsPresent(path string) (bool, error) {
+func sidecarsPresent(path string) (bool, error) {
 	present := false
-	for _, suffix := range Sidecars {
+	for _, suffix := range sidecars {
 		fi, err := os.Lstat(path + suffix)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
@@ -65,11 +65,11 @@ func sameDB(a, b os.FileInfo) bool {
 }
 
 func Read(ctx context.Context, path string, fn func(*sql.Tx) error) error {
-	pre, err := StatRegular(path)
+	pre, err := statRegular(path)
 	if err != nil {
 		return err
 	}
-	live, err := SidecarsPresent(path)
+	live, err := sidecarsPresent(path)
 	if err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func Read(ctx context.Context, path string, fn func(*sql.Tx) error) error {
 	}
 	err = readClosed(ctx, path, pre, fn)
 	if errors.Is(err, ErrChanged) {
-		if pre, err = StatRegular(path); err != nil {
+		if pre, err = statRegular(path); err != nil {
 			return err
 		}
 		return readLive(ctx, path, pre, fn, false)
@@ -91,11 +91,11 @@ func readClosed(ctx context.Context, path string, pre os.FileInfo, fn func(*sql.
 	if cerr := ctx.Err(); cerr != nil {
 		return cerr
 	}
-	post, err := StatRegular(path)
+	post, err := statRegular(path)
 	if err != nil {
 		return err
 	}
-	appeared, err := SidecarsPresent(path)
+	appeared, err := sidecarsPresent(path)
 	if err != nil {
 		return err
 	}
@@ -106,7 +106,7 @@ func readClosed(ctx context.Context, path string, pre os.FileInfo, fn func(*sql.
 }
 
 func readLive(ctx context.Context, path string, pre os.FileInfo, fn func(*sql.Tx) error, mayClose bool) error {
-	live, err := SidecarsPresent(path)
+	live, err := sidecarsPresent(path)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func readLive(ctx context.Context, path string, pre os.FileInfo, fn func(*sql.Tx
 	if cerr := ctx.Err(); cerr != nil {
 		return cerr
 	}
-	post, err := StatRegular(path)
+	post, err := statRegular(path)
 	if err != nil {
 		return err
 	}
@@ -128,7 +128,7 @@ func readLive(ctx context.Context, path string, pre os.FileInfo, fn func(*sql.Tx
 }
 
 func runReadTx(ctx context.Context, path string, immutable bool, pre os.FileInfo, allowSidecars bool, fn func(*sql.Tx) error) (err error) {
-	db, err := sql.Open("sqlite", DSN(path, immutable))
+	db, err := sql.Open("sqlite", dsn(path, immutable))
 	if err != nil {
 		return err
 	}
@@ -144,14 +144,14 @@ func runReadTx(ctx context.Context, path string, immutable bool, pre os.FileInfo
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	mid, err := StatRegular(path)
+	mid, err := statRegular(path)
 	if err != nil {
 		return err
 	}
 	if !os.SameFile(pre, mid) {
 		return ErrChanged
 	}
-	present, err := SidecarsPresent(path)
+	present, err := sidecarsPresent(path)
 	if err != nil {
 		return err
 	}
