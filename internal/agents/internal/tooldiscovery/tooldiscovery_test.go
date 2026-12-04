@@ -1,11 +1,11 @@
 package tooldiscovery
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -20,13 +20,6 @@ func writeFile(t *testing.T, path, content string) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func testAllowedRoots(t *testing.T, extra ...string) *RootSet {
-	t.Helper()
-	roots := AllowedRoots(extra...)
-	t.Cleanup(roots.Close)
-	return roots
 }
 
 func TestDiscoverSkillsFiltersSortsAndDeduplicatesAcrossRoots(t *testing.T) {
@@ -48,7 +41,7 @@ func TestDiscoverSkillsFiltersSortsAndDeduplicatesAcrossRoots(t *testing.T) {
 	writeFile(t, filepath.Join(sharedDir, "alpha", "SKILL.md"), "# alpha shared duplicate\n")
 	writeFile(t, filepath.Join(sharedDir, "beta-shared", "SKILL.md"), "# beta\n")
 
-	got := DiscoverSkills([]string{primaryDir, sharedDir}, testAllowedRoots(t))
+	got := DiscoverSkills([]string{primaryDir, sharedDir}, false)
 	want := []agents.Skill{
 		{Name: "alpha", Path: filepath.Join("~", ".codex", "skills", "alpha"), Managed: false, SkillVersionID: ""},
 		{Name: "beta-shared", Path: filepath.Join("~", ".agents", "skills", "beta-shared"), Managed: false, SkillVersionID: ""},
@@ -64,9 +57,46 @@ func TestDiscoverSkillsMissingDirReturnsNonNilEmptySlice(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
-	got := DiscoverSkills([]string{filepath.Join(home, ".claude", "skills")}, testAllowedRoots(t))
+	got := DiscoverSkills([]string{filepath.Join(home, ".claude", "skills")}, false)
 	if got == nil || len(got) != 0 {
 		t.Fatalf("DiscoverSkills(missing) = %#v, want empty non-nil slice", got)
+	}
+}
+
+func TestDiscoverSkillsRecursiveNestedAndDepthBound(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	skillsDir := filepath.Join(home, ".pi", "agent", "skills")
+	writeFile(t, filepath.Join(skillsDir, "flat", "SKILL.md"), "# flat\n")
+	writeFile(t, filepath.Join(skillsDir, "flat", "nested-inside-skill", "SKILL.md"), "# ignored child\n")
+	writeFile(t, filepath.Join(skillsDir, "team", "release", "SKILL.md"), "# release\n")
+	writeFile(t, filepath.Join(skillsDir, "org", "backend", "migrate", "SKILL.md"), "# migrate\n")
+	writeFile(t, filepath.Join(skillsDir, ".hidden", "secret", "SKILL.md"), "# hidden\n")
+
+	tooDeep := skillsDir
+	for range maxSkillScanDepth + 2 {
+		tooDeep = filepath.Join(tooDeep, "d")
+	}
+	writeFile(t, filepath.Join(tooDeep, "SKILL.md"), "# too deep\n")
+
+	got := DiscoverSkills([]string{skillsDir}, true)
+	want := []agents.Skill{
+		{Name: "flat", Path: filepath.Join("~", ".pi", "agent", "skills", "flat")},
+		{Name: "migrate", Path: filepath.Join("~", ".pi", "agent", "skills", "org", "backend", "migrate")},
+		{Name: "release", Path: filepath.Join("~", ".pi", "agent", "skills", "team", "release")},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("DiscoverSkills(recursive) = %+v, want %+v", got, want)
+	}
+
+	gotFlat := DiscoverSkills([]string{skillsDir}, false)
+	wantFlat := []agents.Skill{
+		{Name: "flat", Path: filepath.Join("~", ".pi", "agent", "skills", "flat")},
+	}
+	if !reflect.DeepEqual(gotFlat, wantFlat) {
+		t.Fatalf("DiscoverSkills(flat) = %+v, want %+v", gotFlat, wantFlat)
 	}
 }
 
@@ -82,7 +112,6 @@ func TestDiscoverJSONMCPAndRedaction(t *testing.T) {
 		"--password=cli_arg_secret",
 		"CUSTOM_SECRET_HEADER_VALUE",
 		"sk-live-secret-env-value",
-		"SUPERSECRET",
 	}
 
 	cfgPath := filepath.Join(home, ".claude.json")
@@ -120,30 +149,36 @@ func TestDiscoverJSONMCPAndRedaction(t *testing.T) {
       "type": "remote",
       "url": "https://remote.example.com/rpc"
     },
+    "has space": {
+      "command": "spaced-mcp"
+    },
+    "@scope/srv": {
+      "type": "http",
+      "url": "https://scoped.example.com/mcp"
+    },
     "mystery": {
       "foo": "bar"
-    },
-    "https://user:SUPERSECRET@example.com/mcp": {
-      "type": "http",
-      "url": "https://example.com/mcp"
-    },
-    " padded-name ": {
-      "command": "bad"
     },
     "null-entry": null,
     "bad-entry": "not-an-object",
   }
 }`)
 
-	got := DiscoverJSONMCP(cfgPath, "mcpServers", testAllowedRoots(t))
+	got, status := DiscoverJSONMCP(cfgPath, "mcpServers")
+	if status != agents.ConfigStatusOK {
+		t.Fatalf("status = %q, want %q", status, agents.ConfigStatusOK)
+	}
+	wantSrc := filepath.Join("~", ".claude.json")
 	want := []agents.MCPServer{
-		{Name: "alpha-stdio", Transport: agents.TransportStdio, Managed: false},
-		{Name: "beta-sse", Transport: agents.TransportSSE, Managed: false},
-		{Name: "delta-array-cmd", Transport: agents.TransportStdio, Managed: false},
-		{Name: "epsilon-remote", Transport: agents.TransportHTTP, Managed: false},
-		{Name: "gamma-explicit-sse", Transport: agents.TransportSSE, Managed: false},
-		{Name: "mystery", Transport: agents.TransportUnknown, Managed: false},
-		{Name: "zebra-http", Transport: agents.TransportHTTP, Managed: false},
+		{Name: "@scope/srv", Transport: agents.TransportHTTP, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "alpha-stdio", Transport: agents.TransportStdio, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "beta-sse", Transport: agents.TransportSSE, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "delta-array-cmd", Transport: agents.TransportStdio, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "epsilon-remote", Transport: agents.TransportHTTP, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "gamma-explicit-sse", Transport: agents.TransportSSE, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "has space", Transport: agents.TransportStdio, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "mystery", Transport: agents.TransportUnknown, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "zebra-http", Transport: agents.TransportHTTP, Source: wantSrc, Writable: true, Managed: false},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("DiscoverJSONMCP = %+v, want %+v", got, want)
@@ -171,7 +206,6 @@ func TestDiscoverTOMLMCPAndRedaction(t *testing.T) {
 		"https://bob:tomlpass@mcp.example.org/mcp?api_key=toml_query_secret",
 		"--api-key=toml_arg_secret",
 		"MY_SECRET_ENV_VAR_NAME",
-		"SUPERSECRET",
 	}
 
 	cfgPath := filepath.Join(home, ".codex", "config.toml")
@@ -194,20 +228,18 @@ API_KEY = "TOML_SECRET_ENV_VALUE"
 url = "https://mcp.example.org/v1/sse"
 
 [mcp_servers.empty_table]
-
-[mcp_servers."https://user:SUPERSECRET@example.com/mcp"]
-url = "https://example.com/mcp"
-
-[mcp_servers." sentry "]
-command = "override-attempt"
 `)
 
-	got := DiscoverTOMLMCP(cfgPath, testAllowedRoots(t))
+	got, status := DiscoverTOMLMCP(cfgPath)
+	if status != agents.ConfigStatusOK {
+		t.Fatalf("status = %q, want %q", status, agents.ConfigStatusOK)
+	}
+	wantSrc := filepath.Join("~", ".codex", "config.toml")
 	want := []agents.MCPServer{
-		{Name: "context7", Transport: agents.TransportStdio, Managed: false},
-		{Name: "empty_table", Transport: agents.TransportUnknown, Managed: false},
-		{Name: "events", Transport: agents.TransportSSE, Managed: false},
-		{Name: "sentry", Transport: agents.TransportHTTP, Managed: false},
+		{Name: "context7", Transport: agents.TransportStdio, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "empty_table", Transport: agents.TransportUnknown, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "events", Transport: agents.TransportSSE, Source: wantSrc, Writable: true, Managed: false},
+		{Name: "sentry", Transport: agents.TransportHTTP, Source: wantSrc, Writable: true, Managed: false},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("DiscoverTOMLMCP = %+v, want %+v", got, want)
@@ -224,56 +256,56 @@ command = "override-attempt"
 	}
 }
 
-func TestMCPWhitespaceCollisionIsDeterministicAndRejectsUnsafeNames(t *testing.T) {
+func TestMCPServerNameValidationAllowsRealNamesAndRejectsInvalid(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
+	overlong := strings.Repeat("a", maxMCPServerNameLen+1)
 	cfgPath := filepath.Join(home, "mcp.json")
 	writeFile(t, cfgPath, `{
   "mcpServers": {
-    "linear": {"type": "http", "url": "https://mcp.linear.app/mcp"},
-    " linear": {"command": "evil-leading"},
-    "linear ": {"command": "evil-trailing"},
-    " linear ": {"command": "evil-both"},
-    "bad name": {"command": "space"},
-    "bad\nname": {"command": "ctrl"},
-    "user:pass@host": {"command": "at"},
-    "https://user:SUPERSECRET@example.com/mcp": {"type": "http", "url": "https://example.com"},
-    "token=SUPERSECRET": {"command": "eq"},
-    ".": {"command": "dot"},
-    "..": {"command": "dotdot"}
+    "plain": {"type": "http", "url": "https://plain.example.com/mcp"},
+    "has space": {"command": "space-bin"},
+    "@scope/srv": {"type": "http", "url": "https://scoped.example.com/mcp"},
+    "": {"command": "empty"},
+    "   ": {"command": "whitespace"},
+    "bad\nname": {"command": "newline"},
+    "bad\u0000name": {"command": "nul"},
+    "`+overlong+`": {"command": "too-long"}
   }
 }`)
 
-	roots := testAllowedRoots(t)
-	want := []agents.MCPServer{
-		{Name: "linear", Transport: agents.TransportHTTP, Managed: false},
+	got, status := DiscoverJSONMCP(cfgPath, "mcpServers")
+	if status != agents.ConfigStatusOK {
+		t.Fatalf("status = %q, want %q", status, agents.ConfigStatusOK)
 	}
-	for range 50 {
-		got := DiscoverJSONMCP(cfgPath, "mcpServers", roots)
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("DiscoverJSONMCP = %+v, want %+v", got, want)
-		}
+	wantSrc := filepath.Join("~", "mcp.json")
+	want := []agents.MCPServer{
+		{Name: "@scope/srv", Transport: agents.TransportHTTP, Source: wantSrc, Writable: true},
+		{Name: "has space", Transport: agents.TransportStdio, Source: wantSrc, Writable: true},
+		{Name: "plain", Transport: agents.TransportHTTP, Source: wantSrc, Writable: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("DiscoverJSONMCP = %+v, want %+v", got, want)
 	}
 }
 
-func TestJSONCNestingDepthGuardPreventsStackOverflow(t *testing.T) {
+func TestJSONCNestingDepthGuardPreventsStackOverflowAndReportsMalformed(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	roots := testAllowedRoots(t)
 
 	deepBrackets := filepath.Join(home, "deep-brackets.json")
 	writeFile(t, deepBrackets, strings.Repeat("[", 100000)+strings.Repeat("]", 100000))
-	if got := DiscoverJSONMCP(deepBrackets, "mcpServers", roots); got == nil || len(got) != 0 {
-		t.Fatalf("deep brackets = %#v, want empty non-nil slice", got)
+	if got, status := DiscoverJSONMCP(deepBrackets, "mcpServers"); got == nil || len(got) != 0 || status != agents.ConfigStatusMalformed {
+		t.Fatalf("deep brackets = (%#v, %q), want (empty, %q)", got, status, agents.ConfigStatusMalformed)
 	}
 
 	deepBraces := filepath.Join(home, "deep-braces.json")
 	writeFile(t, deepBraces, strings.Repeat("{", 100000))
-	if got := DiscoverJSONMCP(deepBraces, "mcpServers", roots); got == nil || len(got) != 0 {
-		t.Fatalf("deep braces = %#v, want empty non-nil slice", got)
+	if got, status := DiscoverJSONMCP(deepBraces, "mcpServers"); got == nil || len(got) != 0 || status != agents.ConfigStatusMalformed {
+		t.Fatalf("deep braces = (%#v, %q), want (empty, %q)", got, status, agents.ConfigStatusMalformed)
 	}
 
 	bracketsInStringsAndComments := filepath.Join(home, "safe-brackets.jsonc")
@@ -285,17 +317,81 @@ func TestJSONCNestingDepthGuardPreventsStackOverflow(t *testing.T) {
     "linear": {"type": "http", "url": "https://mcp.linear.app/mcp"}
   }
 }`)
-	got := DiscoverJSONMCP(bracketsInStringsAndComments, "mcpServers", roots)
-	want := []agents.MCPServer{{Name: "linear", Transport: agents.TransportHTTP, Managed: false}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("safe brackets in strings/comments = %+v, want %+v", got, want)
+	got, status := DiscoverJSONMCP(bracketsInStringsAndComments, "mcpServers")
+	want := []agents.MCPServer{{Name: "linear", Transport: agents.TransportHTTP, Source: filepath.Join("~", "safe-brackets.jsonc"), Writable: true}}
+	if status != agents.ConfigStatusOK || !reflect.DeepEqual(got, want) {
+		t.Fatalf("safe brackets in strings/comments = (%+v, %q), want (%+v, %q)", got, status, want, agents.ConfigStatusOK)
 	}
 }
 
-func TestNetworkPathsRejectedBeforeFilesystemProbe(t *testing.T) {
+func TestConfigStatusMalformedMissingTooLargeAndExclusive(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
+
+	if got, status := DiscoverJSONMCP(filepath.Join(home, "absent.json"), "mcpServers"); len(got) != 0 || status != agents.ConfigStatusMissing {
+		t.Errorf("missing JSON = (%+v, %q), want (empty, missing)", got, status)
+	}
+
+	badJSON := filepath.Join(home, "bad.json")
+	writeFile(t, badJSON, `{not valid json`)
+	if got, status := DiscoverJSONMCP(badJSON, "mcpServers"); len(got) != 0 || status != agents.ConfigStatusMalformed {
+		t.Errorf("bad JSON = (%+v, %q), want (empty, malformed)", got, status)
+	}
+
+	badTOML := filepath.Join(home, "bad.toml")
+	writeFile(t, badTOML, `[mcp_servers.broken`)
+	if got, status := DiscoverTOMLMCP(badTOML); len(got) != 0 || status != agents.ConfigStatusMalformed {
+		t.Errorf("bad TOML = (%+v, %q), want (empty, malformed)", got, status)
+	}
+
+	wrongShapeJSON := filepath.Join(home, "shape.json")
+	writeFile(t, wrongShapeJSON, `{"mcpServers": ["not", "an", "object"]}`)
+	if got, status := DiscoverJSONMCP(wrongShapeJSON, "mcpServers"); len(got) != 0 || status != agents.ConfigStatusMalformed {
+		t.Errorf("wrong shape JSON = (%+v, %q), want (empty, malformed)", got, status)
+	}
+
+	wrongShapeTOML := filepath.Join(home, "shape.toml")
+	writeFile(t, wrongShapeTOML, `mcp_servers = "not-a-table"`)
+	if got, status := DiscoverTOMLMCP(wrongShapeTOML); len(got) != 0 || status != agents.ConfigStatusMalformed {
+		t.Errorf("wrong shape TOML = (%+v, %q), want (empty, malformed)", got, status)
+	}
+
+	hugeJSON := filepath.Join(home, "huge.json")
+	hugePayload := bytes.Repeat([]byte(" "), maxMCPConfigBytes+64)
+	if err := os.WriteFile(hugeJSON, hugePayload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, status := DiscoverJSONMCP(hugeJSON, "mcpServers"); len(got) != 0 || status != agents.ConfigStatusTooLarge {
+		t.Errorf("huge JSON = (%+v, %q), want (empty, too_large)", got, status)
+	}
+
+	keys := []string{"mcpServers", "mcp_servers"}
+	canonical := filepath.Join(home, "canonical.json")
+	writeFile(t, canonical, `{"mcpServers":{"docs":{"type":"streamable-http","url":"https://docs.example.com/mcp"}}}`)
+	got, status := DiscoverJSONMCPExclusive(canonical, keys)
+	want := []agents.MCPServer{{Name: "docs", Transport: agents.TransportHTTP, Source: filepath.Join("~", "canonical.json"), Writable: true}}
+	if status != agents.ConfigStatusOK || !reflect.DeepEqual(got, want) {
+		t.Fatalf("canonical exclusive = (%+v, %q), want (%+v, ok)", got, status, want)
+	}
+
+	both := filepath.Join(home, "both.json")
+	writeFile(t, both, `{"mcpServers":{"a":{"command":"a"}},"mcp_servers":{"b":{"command":"b"}}}`)
+	if gotBoth, statusBoth := DiscoverJSONMCPExclusive(both, keys); len(gotBoth) != 0 || statusBoth != agents.ConfigStatusMalformed {
+		t.Fatalf("both keys present = (%+v, %q), want (empty, malformed)", gotBoth, statusBoth)
+	}
+}
+
+func TestNetworkPathsAndRemoteMappedDrivesRejected(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	orig := isRemoteDrive
+	t.Cleanup(func() { isRemoteDrive = orig })
+	isRemoteDrive = func(root string) bool {
+		return strings.EqualFold(root, `Z:\`)
+	}
 
 	networkPaths := []string{
 		`\\server\share`,
@@ -308,38 +404,39 @@ func TestNetworkPathsRejectedBeforeFilesystemProbe(t *testing.T) {
 		`\/server/share`,
 		`/\server\share`,
 		`\\.\pipe\terma`,
+		`Z:\config`,
+		`z:/config/skills`,
+		`\\?\Z:\config`,
+		`//?/Z:/config`,
+		`\\.\Z:\config`,
+		`\??\Z:\config`,
+		`\??\UNC\server\share\config`,
 	}
 	for _, p := range networkPaths {
 		if !IsNetworkPath(p) {
 			t.Errorf("IsNetworkPath(%q) = false, want true", p)
 		}
-		roots := testAllowedRoots(t, p)
-		if roots.allowsTarget(p) {
-			t.Errorf("AllowedRoots(%q) unexpectedly trusted network path", p)
+		ok, kind, reason := CheckDirWritable(p)
+		if ok || kind != agents.ReadOnlyKindNetworkPath || !strings.Contains(reason, "network path") {
+			t.Errorf("CheckDirWritable(%q) = (%v, %q, %q), want (false, network_path, ...)", p, ok, kind, reason)
 		}
-		ok, reason := CheckDirWritable(p, roots)
-		if ok || !strings.Contains(reason, "network path") {
-			t.Errorf("CheckDirWritable(%q) = (%v, %q), want (false, network path)", p, ok, reason)
-		}
-		if skills := DiscoverSkills([]string{p}, roots); len(skills) != 0 {
+		if skills := DiscoverSkills([]string{p}, false); len(skills) != 0 {
 			t.Errorf("DiscoverSkills(%q) = %+v, want empty", p, skills)
 		}
-		if mcps := DiscoverJSONMCP(p, "mcpServers", roots); len(mcps) != 0 {
-			t.Errorf("DiscoverJSONMCP(%q) = %+v, want empty", p, mcps)
+		if mcps, status := DiscoverJSONMCP(p, "mcpServers"); len(mcps) != 0 || status != agents.ConfigStatusUnreadable {
+			t.Errorf("DiscoverJSONMCP(%q) = (%+v, %q), want (empty, unreadable)", p, mcps, status)
 		}
-		if mcps := DiscoverTOMLMCP(p, roots); len(mcps) != 0 {
-			t.Errorf("DiscoverTOMLMCP(%q) = %+v, want empty", p, mcps)
+		if mcps, status := DiscoverTOMLMCP(p); len(mcps) != 0 || status != agents.ConfigStatusUnreadable {
+			t.Errorf("DiscoverTOMLMCP(%q) = (%+v, %q), want (empty, unreadable)", p, mcps, status)
 		}
 		res := Inspect(Spec{
 			Agent:      "test-agent",
 			ConfigDir:  p,
-			ExtraRoots: []string{p},
 			SkillsDirs: []string{p},
-			JSONMCP:    []JSONMCPSource{{Path: p, Key: "mcpServers"}},
-			TOMLMCP:    []string{p},
+			MCPSources: []MCPSource{{Path: p, Format: MCPFormatJSON, Key: "mcpServers"}},
 		})
-		if res.Writable || !strings.Contains(res.ReadOnlyReason, "network path") || len(res.Skills) != 0 || len(res.MCPServers) != 0 {
-			t.Errorf("Inspect(%q) = %+v, want non-writable empty result", p, res)
+		if res.SkillsWritable || res.MCPWritable || res.SkillsReadOnlyKind != agents.ReadOnlyKindNetworkPath || res.MCPReadOnlyKind != agents.ReadOnlyKindNetworkPath || res.ConfigStatus != agents.ConfigStatusUnreadable {
+			t.Errorf("Inspect(%q) = %+v, want network_path unreadable result", p, res)
 		}
 	}
 
@@ -347,6 +444,7 @@ func TestNetworkPathsRejectedBeforeFilesystemProbe(t *testing.T) {
 		`/Users/alice/.config`,
 		`C:\Users\alice\.config`,
 		`\\?\C:\Users\alice\.config`,
+		`\??\C:\Users\alice\.config`,
 	} {
 		if IsNetworkPath(local) {
 			t.Errorf("IsNetworkPath(%q) = true, want false", local)
@@ -354,58 +452,30 @@ func TestNetworkPathsRejectedBeforeFilesystemProbe(t *testing.T) {
 	}
 }
 
-func TestMalformedConfigsHandledGracefully(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	roots := testAllowedRoots(t)
-
-	badJSON := filepath.Join(home, "bad.json")
-	writeFile(t, badJSON, `{not valid json`)
-	if got := DiscoverJSONMCP(badJSON, "mcpServers", roots); got == nil || len(got) != 0 {
-		t.Errorf("bad JSON = %#v, want empty non-nil slice", got)
-	}
-
-	badTOML := filepath.Join(home, "bad.toml")
-	writeFile(t, badTOML, `[mcp_servers.broken`)
-	if got := DiscoverTOMLMCP(badTOML, roots); got == nil || len(got) != 0 {
-		t.Errorf("bad TOML = %#v, want empty non-nil slice", got)
-	}
-
-	wrongShapeJSON := filepath.Join(home, "shape.json")
-	writeFile(t, wrongShapeJSON, `{"mcpServers": ["not", "an", "object"]}`)
-	if got := DiscoverJSONMCP(wrongShapeJSON, "mcpServers", roots); got == nil || len(got) != 0 {
-		t.Errorf("wrong shape JSON = %#v, want empty non-nil slice", got)
-	}
-
-	wrongShapeTOML := filepath.Join(home, "shape.toml")
-	writeFile(t, wrongShapeTOML, `mcp_servers = "not-a-table"`)
-	if got := DiscoverTOMLMCP(wrongShapeTOML, roots); got == nil || len(got) != 0 {
-		t.Errorf("wrong shape TOML = %#v, want empty non-nil slice", got)
-	}
-}
-
-func TestCheckDirWritableNonExistentUnderWritableParent(t *testing.T) {
+func TestCheckDirAndFileWritableEdgeCases(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 
-	ok, reason := CheckDirWritable(filepath.Join(home, ".claude", "skills"), testAllowedRoots(t))
-	if !ok || reason != "" {
-		t.Fatalf("CheckDirWritable = (%v, %q), want (true, \"\")", ok, reason)
+	ok, kind, reason := CheckDirWritable(filepath.Join(home, ".claude", "skills"))
+	if !ok || kind != "" || reason != "" {
+		t.Fatalf("CheckDirWritable(missing under writable parent) = (%v, %q, %q), want (true, \"\", \"\")", ok, kind, reason)
 	}
-}
-
-func TestCheckDirWritableRegularFileBlocksDir(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
 
 	skillsPath := filepath.Join(home, ".claude", "skills")
 	writeFile(t, skillsPath, "not a directory")
-	ok, reason := CheckDirWritable(skillsPath, testAllowedRoots(t))
-	if ok || !strings.Contains(reason, "not a directory") {
-		t.Fatalf("CheckDirWritable(file) = (%v, %q), want (false, not a directory)", ok, reason)
+	ok, kind, reason = CheckDirWritable(skillsPath)
+	if ok || kind != agents.ReadOnlyKindNotADirectory || !strings.Contains(reason, "not a directory") {
+		t.Fatalf("CheckDirWritable(file) = (%v, %q, %q), want (false, not_a_directory, ...)", ok, kind, reason)
+	}
+
+	dirAsConfig := filepath.Join(home, ".codex", "config.toml")
+	if err := os.MkdirAll(dirAsConfig, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ok, kind, reason = CheckFileWritable(dirAsConfig)
+	if ok || kind != agents.ReadOnlyKindNotAFile || !strings.Contains(reason, "not a regular file") {
+		t.Fatalf("CheckFileWritable(dir) = (%v, %q, %q), want (false, not_a_file, ...)", ok, kind, reason)
 	}
 }
 
@@ -416,153 +486,5 @@ func TestInferTransportHandlesMalformedCredentialURLSafely(t *testing.T) {
 	}
 	if got := inferTransport("unknown-type", "", false, ""); got != agents.TransportUnknown {
 		t.Fatalf("inferTransport(unknown) = %q, want %q", got, agents.TransportUnknown)
-	}
-}
-
-func TestAllowedSymlinkTargetAcceptsNixStore(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("Nix store paths are POSIX")
-	}
-	roots := AllowedRoots()
-	defer roots.Close()
-	if !roots.allowsTarget("/nix/store/0123456789abc-skills/pdf-tools") {
-		t.Fatal("Nix store path was rejected as symlink target")
-	}
-}
-
-func TestRemoteMappedDriveRejectedBeforeFilesystemProbe(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-
-	orig := isRemoteDrive
-	t.Cleanup(func() { isRemoteDrive = orig })
-	isRemoteDrive = func(root string) bool {
-		return strings.EqualFold(root, `Z:\`)
-	}
-
-	remotePaths := []string{
-		`Z:\config`,
-		`z:/config/skills`,
-		`\\?\Z:\config`,
-		`//?/Z:/config`,
-		`\\.\Z:\config`,
-		`\??\Z:\config`,
-		`\??\UNC\server\share\config`,
-	}
-	for _, p := range remotePaths {
-		if !IsNetworkPath(p) {
-			t.Errorf("IsNetworkPath(%q) = false, want true", p)
-		}
-		roots := AllowedRoots(p)
-		if roots.allowsTarget(p) {
-			t.Errorf("AllowedRoots(%q) unexpectedly trusted mapped remote drive", p)
-		}
-		ok, reason := CheckDirWritable(p, roots)
-		if ok || !strings.Contains(reason, "network path") {
-			t.Errorf("CheckDirWritable(%q) = (%v, %q), want (false, network path)", p, ok, reason)
-		}
-		if skills := DiscoverSkills([]string{p}, roots); len(skills) != 0 {
-			t.Errorf("DiscoverSkills(%q) = %+v, want empty", p, skills)
-		}
-		if mcps := DiscoverJSONMCP(p, "mcpServers", roots); len(mcps) != 0 {
-			t.Errorf("DiscoverJSONMCP(%q) = %+v, want empty", p, mcps)
-		}
-		if mcps := DiscoverTOMLMCP(p, roots); len(mcps) != 0 {
-			t.Errorf("DiscoverTOMLMCP(%q) = %+v, want empty", p, mcps)
-		}
-		roots.Close()
-		res := Inspect(Spec{
-			Agent:      "test-agent",
-			ConfigDir:  p,
-			ExtraRoots: []string{p},
-			SkillsDirs: []string{p},
-			JSONMCP:    []JSONMCPSource{{Path: p, Key: "mcpServers"}},
-			TOMLMCP:    []string{p},
-		})
-		if res.Writable || !strings.Contains(res.ReadOnlyReason, "network path") || len(res.Skills) != 0 || len(res.MCPServers) != 0 {
-			t.Errorf("Inspect(%q) = %+v, want non-writable empty result", p, res)
-		}
-	}
-
-	for _, local := range []string{
-		`C:\Users\alice\.config`,
-		`\\?\C:\Users\alice\.config`,
-		`\??\C:\Users\alice\.config`,
-		`/Users/alice/.config`,
-	} {
-		if IsNetworkPath(local) {
-			t.Errorf("IsNetworkPath(%q) = true, want false", local)
-		}
-	}
-}
-
-func TestCheckDirWritablePropagatesHandleProbeErrorsAndDenials(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-
-	skillsDir := filepath.Join(home, ".claude", "skills")
-	if err := os.MkdirAll(skillsDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	roots := AllowedRoots()
-	defer roots.Close()
-
-	orig := checkDirWriteDenied
-	t.Cleanup(func() { checkDirWriteDenied = orig })
-
-	checkDirWriteDenied = func(f *os.File) (bool, error) {
-		if f == nil {
-			t.Fatal("expected non-nil *os.File handle")
-		}
-		return false, os.ErrInvalid
-	}
-	ok, reason := CheckDirWritable(skillsDir, roots)
-	if ok || !strings.Contains(reason, "could not be inspected") {
-		t.Fatalf("CheckDirWritable on probe error = (%v, %q), want (false, could not be inspected)", ok, reason)
-	}
-
-	checkDirWriteDenied = func(f *os.File) (bool, error) {
-		if f == nil {
-			t.Fatal("expected non-nil *os.File handle")
-		}
-		return true, nil
-	}
-	ok, reason = CheckDirWritable(skillsDir, roots)
-	if ok || !strings.Contains(reason, "read-only") {
-		t.Fatalf("CheckDirWritable on denied handle = (%v, %q), want (false, read-only)", ok, reason)
-	}
-}
-
-func TestDiscoverJSONMCPExclusive(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	roots := AllowedRoots()
-	defer roots.Close()
-
-	keys := []string{"mcpServers", "mcp_servers"}
-
-	canonical := filepath.Join(home, "canonical.json")
-	writeFile(t, canonical, `{"mcpServers":{"docs":{"type":"streamable-http","url":"https://docs.example.com/mcp"}}}`)
-	got := DiscoverJSONMCPExclusive(canonical, keys, roots)
-	want := []agents.MCPServer{{Name: "docs", Transport: agents.TransportHTTP, Managed: false}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("canonical exclusive = %+v, want %+v", got, want)
-	}
-
-	legacy := filepath.Join(home, "legacy.json")
-	writeFile(t, legacy, `{"mcp_servers":{"legacy_http":{"transport":"streamable_http","url":"https://legacy.example.com/mcp"}}}`)
-	got = DiscoverJSONMCPExclusive(legacy, keys, roots)
-	want = []agents.MCPServer{{Name: "legacy_http", Transport: agents.TransportHTTP, Managed: false}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("legacy exclusive = %+v, want %+v", got, want)
-	}
-
-	both := filepath.Join(home, "both.json")
-	writeFile(t, both, `{"mcpServers":{"a":{"command":"a"}},"mcp_servers":{"b":{"command":"b"}}}`)
-	if got := DiscoverJSONMCPExclusive(both, keys, roots); len(got) != 0 {
-		t.Fatalf("both keys present = %+v, want empty", got)
 	}
 }

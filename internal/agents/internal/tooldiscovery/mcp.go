@@ -8,11 +8,14 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/tailscale/hujson"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 const (
@@ -29,11 +32,9 @@ type jsonMCPProbe struct {
 	HTTPURL   json.RawMessage `json:"httpUrl"`
 }
 
-func ReadSafeJSONFile(path string, extraRoots ...string) ([]byte, bool) {
-	roots := AllowedRoots(extraRoots...)
-	defer roots.Close()
-	data, ok := readSafeConfigFile(path, roots)
-	if !ok || len(bytes.TrimSpace(data)) == 0 {
+func ReadSafeJSONFile(path string) ([]byte, bool) {
+	data, status := ReadSafeFile(path)
+	if status != agents.ConfigStatusOK || len(bytes.TrimSpace(data)) == 0 {
 		return nil, false
 	}
 	if exceedsJSONNestingDepth(data, maxJSONNestingDepth) {
@@ -45,40 +46,50 @@ func ReadSafeJSONFile(path string, extraRoots ...string) ([]byte, bool) {
 	return data, true
 }
 
-func parseJSONMCPObject(path string, roots *RootSet) (map[string]json.RawMessage, bool) {
-	data, ok := readSafeConfigFile(path, roots)
-	if !ok || len(bytes.TrimSpace(data)) == 0 {
-		return nil, false
+func parseJSONMCPObject(path string) (map[string]json.RawMessage, string) {
+	data, status := ReadSafeFile(path)
+	if status != agents.ConfigStatusOK {
+		return nil, status
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, agents.ConfigStatusMalformed
 	}
 	if exceedsJSONNestingDepth(data, maxJSONNestingDepth) {
-		return nil, false
+		return nil, agents.ConfigStatusMalformed
 	}
 	if std, err := hujson.Standardize(data); err == nil {
 		data = std
 	}
 	var root map[string]json.RawMessage
 	if err := json.Unmarshal(data, &root); err != nil {
-		return nil, false
+		return nil, agents.ConfigStatusMalformed
 	}
-	return root, true
+	if root == nil {
+		return nil, agents.ConfigStatusMalformed
+	}
+	return root, agents.ConfigStatusOK
 }
 
-func DiscoverJSONMCP(path, key string, roots *RootSet) []agents.MCPServer {
-	root, ok := parseJSONMCPObject(path, roots)
-	if !ok {
-		return []agents.MCPServer{}
+func DiscoverJSONMCP(path, key string) ([]agents.MCPServer, string) {
+	root, status := parseJSONMCPObject(path)
+	if status != agents.ConfigStatusOK {
+		return []agents.MCPServer{}, status
 	}
 	rawServers, ok := root[key]
-	if !ok || len(bytes.TrimSpace(rawServers)) == 0 {
-		return []agents.MCPServer{}
+	if !ok {
+		return []agents.MCPServer{}, agents.ConfigStatusOK
 	}
-	return parseJSONMCPEntries(rawServers)
+	if len(bytes.TrimSpace(rawServers)) == 0 || bytes.Equal(bytes.TrimSpace(rawServers), []byte("null")) {
+		return []agents.MCPServer{}, agents.ConfigStatusOK
+	}
+	writable, _, _ := CheckFileWritable(path)
+	return parseJSONMCPEntries(rawServers, output.TildePath(path), writable)
 }
 
-func DiscoverJSONMCPExclusive(path string, keys []string, roots *RootSet) []agents.MCPServer {
-	root, ok := parseJSONMCPObject(path, roots)
-	if !ok {
-		return []agents.MCPServer{}
+func DiscoverJSONMCPExclusive(path string, keys []string) ([]agents.MCPServer, string) {
+	root, status := parseJSONMCPObject(path)
+	if status != agents.ConfigStatusOK {
+		return []agents.MCPServer{}, status
 	}
 	var rawServers json.RawMessage
 	matches := 0
@@ -88,21 +99,28 @@ func DiscoverJSONMCPExclusive(path string, keys []string, roots *RootSet) []agen
 			rawServers = raw
 		}
 	}
-	if matches != 1 || len(bytes.TrimSpace(rawServers)) == 0 {
-		return []agents.MCPServer{}
+	if matches == 0 {
+		return []agents.MCPServer{}, agents.ConfigStatusOK
 	}
-	return parseJSONMCPEntries(rawServers)
+	if matches > 1 {
+		return []agents.MCPServer{}, agents.ConfigStatusMalformed
+	}
+	if len(bytes.TrimSpace(rawServers)) == 0 || bytes.Equal(bytes.TrimSpace(rawServers), []byte("null")) {
+		return []agents.MCPServer{}, agents.ConfigStatusOK
+	}
+	writable, _, _ := CheckFileWritable(path)
+	return parseJSONMCPEntries(rawServers, output.TildePath(path), writable)
 }
 
-func parseJSONMCPEntries(rawServers json.RawMessage) []agents.MCPServer {
+func parseJSONMCPEntries(rawServers json.RawMessage, source string, writable bool) ([]agents.MCPServer, string) {
 	var entries map[string]json.RawMessage
 	if err := json.Unmarshal(rawServers, &entries); err != nil {
-		return []agents.MCPServer{}
+		return []agents.MCPServer{}, agents.ConfigStatusMalformed
 	}
 	keys := slices.Sorted(maps.Keys(entries))
 	out := make([]agents.MCPServer, 0, len(keys))
 	for _, rawName := range keys {
-		if !isSafeMCPServerName(rawName) {
+		if !isValidMCPServerName(rawName) {
 			continue
 		}
 		trimmed := bytes.TrimSpace(entries[rawName])
@@ -124,29 +142,40 @@ func parseJSONMCPEntries(rawServers json.RawMessage) []agents.MCPServer {
 		out = append(out, agents.MCPServer{
 			Name:      rawName,
 			Transport: transport,
+			Source:    source,
+			Writable:  writable,
 			Managed:   false,
 		})
 	}
-	return out
+	return out, agents.ConfigStatusOK
 }
 
-func DiscoverTOMLMCP(path string, roots *RootSet) []agents.MCPServer {
-	data, ok := readSafeConfigFile(path, roots)
-	if !ok || len(bytes.TrimSpace(data)) == 0 {
-		return []agents.MCPServer{}
+func DiscoverTOMLMCP(path string) ([]agents.MCPServer, string) {
+	data, status := ReadSafeFile(path)
+	if status != agents.ConfigStatusOK {
+		return []agents.MCPServer{}, status
+	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return []agents.MCPServer{}, agents.ConfigStatusOK
 	}
 	var root map[string]any
 	if err := toml.Unmarshal(data, &root); err != nil {
-		return []agents.MCPServer{}
+		return []agents.MCPServer{}, agents.ConfigStatusMalformed
 	}
-	servers, ok := root["mcp_servers"].(map[string]any)
+	rawServers, exists := root["mcp_servers"]
+	if !exists {
+		return []agents.MCPServer{}, agents.ConfigStatusOK
+	}
+	servers, ok := rawServers.(map[string]any)
 	if !ok {
-		return []agents.MCPServer{}
+		return []agents.MCPServer{}, agents.ConfigStatusMalformed
 	}
+	writable, _, _ := CheckFileWritable(path)
+	source := output.TildePath(path)
 	keys := slices.Sorted(maps.Keys(servers))
 	out := make([]agents.MCPServer, 0, len(keys))
 	for _, rawName := range keys {
-		if !isSafeMCPServerName(rawName) {
+		if !isValidMCPServerName(rawName) {
 			continue
 		}
 		m, ok := servers[rawName].(map[string]any)
@@ -162,17 +191,19 @@ func DiscoverTOMLMCP(path string, roots *RootSet) []agents.MCPServer {
 		out = append(out, agents.MCPServer{
 			Name:      rawName,
 			Transport: transport,
+			Source:    source,
+			Writable:  writable,
 			Managed:   false,
 		})
 	}
-	return out
+	return out, agents.ConfigStatusOK
 }
 
 func MergeMCP(lists ...[]agents.MCPServer) []agents.MCPServer {
 	seen := map[string]agents.MCPServer{}
 	for _, list := range lists {
 		for _, srv := range list {
-			if !isSafeMCPServerName(srv.Name) {
+			if !isValidMCPServerName(srv.Name) {
 				continue
 			}
 			if _, exists := seen[srv.Name]; !exists {
@@ -190,16 +221,14 @@ func MergeMCP(lists ...[]agents.MCPServer) []agents.MCPServer {
 	return out
 }
 
-func isSafeMCPServerName(name string) bool {
-	if len(name) == 0 || len(name) > maxMCPServerNameLen || name == "." || name == ".." {
+func isValidMCPServerName(name string) bool {
+	if strings.TrimSpace(name) == "" || len(name) > maxMCPServerNameLen || !utf8.ValidString(name) {
 		return false
 	}
-	for i := range len(name) {
-		b := name[i]
-		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' || b == '_' || b == '.' {
-			continue
+	for _, r := range name {
+		if unicode.IsControl(r) {
+			return false
 		}
-		return false
 	}
 	return true
 }

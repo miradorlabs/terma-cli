@@ -81,14 +81,11 @@ func renderToolsList(w io.Writer, list []agents.AgentTools) {
 		if i > 0 {
 			fmt.Fprintln(w)
 		}
-		state := "writable"
-		if !a.Writable {
-			state = "read-only"
-			if a.ReadOnlyReason != "" {
-				state += ": " + output.SanitizeTerminal(a.ReadOnlyReason)
-			}
+		fmt.Fprintf(w, "%s (%s)\n", output.SanitizeTerminal(a.Name), formatAgentWriteState(a))
+		switch a.ConfigStatus {
+		case agents.ConfigStatusMalformed, agents.ConfigStatusUnreadable, agents.ConfigStatusTooLarge:
+			fmt.Fprintf(w, "  Config: %s\n", output.SanitizeTerminal(a.ConfigStatus))
 		}
-		fmt.Fprintf(w, "%s (%s)\n", output.SanitizeTerminal(a.Name), state)
 		if len(a.Skills) == 0 {
 			fmt.Fprintln(w, "  Skills: none")
 		} else {
@@ -102,8 +99,46 @@ func renderToolsList(w io.Writer, list []agents.AgentTools) {
 		} else {
 			fmt.Fprintf(w, "  MCP servers (%d):\n", len(a.MCPServers))
 			for _, m := range a.MCPServers {
-				fmt.Fprintf(w, "    %s (%s)\n", output.SanitizeTerminal(m.Name), output.SanitizeTerminal(m.Transport))
+				line := fmt.Sprintf("    %s (%s)", output.SanitizeTerminal(m.Name), output.SanitizeTerminal(m.Transport))
+				if m.Source != "" {
+					line += "  " + output.SanitizeTerminal(m.Source)
+				}
+				if !m.Writable {
+					line += " [read-only]"
+				}
+				fmt.Fprintln(w, line)
 			}
 		}
+	}
+}
+
+func formatAgentWriteState(a agents.AgentTools) string {
+	switch {
+	case a.SkillsWritable && a.MCPWritable:
+		return "writable"
+	case !a.SkillsWritable && !a.MCPWritable:
+		if a.SkillsReadOnlyReason != "" && a.SkillsReadOnlyReason == a.MCPReadOnlyReason {
+			return "read-only: " + output.SanitizeTerminal(a.SkillsReadOnlyReason)
+		}
+		if a.SkillsReadOnlyReason != "" && a.MCPReadOnlyReason != "" {
+			return "read-only: skills: " + output.SanitizeTerminal(a.SkillsReadOnlyReason) + "; mcp: " + output.SanitizeTerminal(a.MCPReadOnlyReason)
+		}
+		if a.SkillsReadOnlyReason != "" {
+			return "read-only: " + output.SanitizeTerminal(a.SkillsReadOnlyReason)
+		}
+		if a.MCPReadOnlyReason != "" {
+			return "read-only: " + output.SanitizeTerminal(a.MCPReadOnlyReason)
+		}
+		return "read-only"
+	case !a.SkillsWritable:
+		if a.SkillsReadOnlyReason != "" {
+			return "skills read-only: " + output.SanitizeTerminal(a.SkillsReadOnlyReason)
+		}
+		return "skills read-only"
+	default:
+		if a.MCPReadOnlyReason != "" {
+			return "mcp read-only: " + output.SanitizeTerminal(a.MCPReadOnlyReason)
+		}
+		return "mcp read-only"
 	}
 }

@@ -62,6 +62,10 @@ func sandboxToolsHome(t *testing.T) string {
 		"PI_CONFIG_DIR",
 		"COPILOT_HOME",
 		"GROK_HOME",
+		"GROK_CLAUDE_SKILLS_ENABLED",
+		"GROK_CLAUDE_MCPS_ENABLED",
+		"GROK_CURSOR_SKILLS_ENABLED",
+		"GROK_CURSOR_MCPS_ENABLED",
 	} {
 		t.Setenv(k, "")
 	}
@@ -330,7 +334,6 @@ func TestToolsListRedactsAllMCPSecretsAcrossAgents(t *testing.T) {
 		"AGY_SECRET_ARG_111",
 		"GROK_SECRET_ENV_000",
 		"MUSE_SECRET_TOKEN_444",
-		"SUPERSECRET",
 	}
 
 	writeToolFixtureFile(t, filepath.Join(home, ".claude.json"), `{
@@ -344,10 +347,6 @@ func TestToolsListRedactsAllMCPSecretsAcrossAgents(t *testing.T) {
       "command": "node",
       "args": ["server.js", "--claude-secret-flag=xyz"],
       "env": {"SECRET": "CLAUDE_SECRET_API_KEY_999"}
-    },
-    "https://user:SUPERSECRET@example.com/mcp": {
-      "type": "http",
-      "url": "https://example.com/mcp"
     }
   }
 }`)
@@ -362,9 +361,6 @@ args = ["-y", "codex-arg-secret-val"]
 
 [mcp_servers.local.env]
 API_KEY = "CODEX_ENV_SECRET_777"
-
-[mcp_servers."https://user:SUPERSECRET@example.com/mcp"]
-url = "https://example.com/mcp"
 `)
 	writeToolFixtureFile(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `{
   "mcp": {
@@ -497,9 +493,9 @@ func TestToolsListAntigravitySharedSkillsAndMuseDiscovery(t *testing.T) {
 		t.Errorf("antigravity skills = %+v, want %+v", agy.Skills, wantAgySkills)
 	}
 	wantAgyMCP := []agents.MCPServer{
-		{Name: "cfg-mcp", Transport: agents.TransportSSE},
-		{Name: "legacy-mcp", Transport: agents.TransportStdio},
-		{Name: "shared-mcp", Transport: agents.TransportHTTP},
+		{Name: "cfg-mcp", Transport: agents.TransportSSE, Source: "~/.gemini/config/mcp_config.json", Writable: true},
+		{Name: "legacy-mcp", Transport: agents.TransportStdio, Source: "~/.gemini/antigravity/mcp_config.json", Writable: true},
+		{Name: "shared-mcp", Transport: agents.TransportHTTP, Source: "~/.gemini/config/mcp_config.json", Writable: true},
 	}
 	if !reflect.DeepEqual(agy.MCPServers, wantAgyMCP) {
 		t.Errorf("antigravity mcp = %+v, want %+v", agy.MCPServers, wantAgyMCP)
@@ -546,7 +542,7 @@ func TestToolsListAntigravitySharedSkillsAndMuseDiscovery(t *testing.T) {
 		t.Errorf("muse skills = %+v, want %+v", museTools.Skills, wantMuseSkills)
 	}
 	wantMuseMCP := []agents.MCPServer{
-		{Name: "muse-settings-mcp", Transport: agents.TransportHTTP},
+		{Name: "muse-settings-mcp", Transport: agents.TransportHTTP, Source: "~/.config/muse/settings.json", Writable: true},
 	}
 	if !reflect.DeepEqual(museTools.MCPServers, wantMuseMCP) {
 		t.Errorf("muse mcp = %+v, want %+v", museTools.MCPServers, wantMuseMCP)
@@ -577,15 +573,15 @@ func TestToolsListMuseLegacyDualKeyAndForeignSkillsToggle(t *testing.T) {
 		}
 		m := findAgentTools(t, parsed.Agents, "muse")
 		want := []agents.MCPServer{
-			{Name: "legacy-http", Transport: agents.TransportHTTP},
-			{Name: "legacy-stdio", Transport: agents.TransportStdio},
+			{Name: "legacy-http", Transport: agents.TransportHTTP, Source: "~/.config/muse/settings.json", Writable: true},
+			{Name: "legacy-stdio", Transport: agents.TransportStdio, Source: "~/.config/muse/settings.json", Writable: true},
 		}
 		if !reflect.DeepEqual(m.MCPServers, want) {
 			t.Fatalf("muse legacy mcp_servers = %+v, want %+v", m.MCPServers, want)
 		}
 	})
 
-	t.Run("both mcpServers and mcp_servers disables MCP", func(t *testing.T) {
+	t.Run("both mcpServers and mcp_servers reports malformed", func(t *testing.T) {
 		home := sandboxToolsHome(t)
 		writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "settings.json"), `{
   "schema_version": 1,
@@ -605,8 +601,8 @@ func TestToolsListMuseLegacyDualKeyAndForeignSkillsToggle(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := findAgentTools(t, parsed.Agents, "muse")
-		if len(m.MCPServers) != 0 {
-			t.Fatalf("muse dual-key MCP = %+v, want empty", m.MCPServers)
+		if len(m.MCPServers) != 0 || m.ConfigStatus != agents.ConfigStatusMalformed {
+			t.Fatalf("muse dual-key = (%+v, %q), want (empty, malformed)", m.MCPServers, m.ConfigStatus)
 		}
 	})
 
@@ -663,13 +659,14 @@ func TestToolsListMuseLegacyDualKeyAndForeignSkillsToggle(t *testing.T) {
 	})
 }
 
-func TestToolsListPiMCPDiscovery(t *testing.T) {
+func TestToolsListPiNestedSkillsAndMCPDiscovery(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("pi is a macOS/Linux agent")
 	}
 
-	t.Run("default agent dir mcp.json", func(t *testing.T) {
+	t.Run("default agent dir nested skills and mcp.json", func(t *testing.T) {
 		home := sandboxToolsHome(t)
+		writeToolFixtureFile(t, filepath.Join(home, ".pi", "agent", "skills", "team", "release", "SKILL.md"), "# release\n")
 		writeToolFixtureFile(t, filepath.Join(home, ".pi", "agent", "mcp.json"), `{
   "mcpServers": {
     "pi-http": {"type": "http", "url": "https://pi.example.com/mcp"},
@@ -685,9 +682,15 @@ func TestToolsListPiMCPDiscovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := findAgentTools(t, parsed.Agents, "pi")
+		wantSkills := []agents.Skill{
+			{Name: "release", Path: "~/.pi/agent/skills/team/release"},
+		}
+		if !reflect.DeepEqual(p.Skills, wantSkills) {
+			t.Fatalf("pi skills = %+v, want %+v", p.Skills, wantSkills)
+		}
 		want := []agents.MCPServer{
-			{Name: "pi-http", Transport: agents.TransportHTTP},
-			{Name: "pi-stdio", Transport: agents.TransportStdio},
+			{Name: "pi-http", Transport: agents.TransportHTTP, Source: "~/.pi/agent/mcp.json", Writable: true},
+			{Name: "pi-stdio", Transport: agents.TransportStdio, Source: "~/.pi/agent/mcp.json", Writable: true},
 		}
 		if !reflect.DeepEqual(p.MCPServers, want) {
 			t.Fatalf("pi mcp = %+v, want %+v", p.MCPServers, want)
@@ -713,12 +716,70 @@ func TestToolsListPiMCPDiscovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := findAgentTools(t, parsed.Agents, "pi")
-		if !p.Writable || len(p.Skills) != 1 || p.Skills[0].Name != "pi-skill" {
+		if !p.SkillsWritable || !p.MCPWritable || len(p.Skills) != 1 || p.Skills[0].Name != "pi-skill" {
 			t.Errorf("pi skills with override = %+v", p)
 		}
-		wantMCP := []agents.MCPServer{{Name: "custom-pi-mcp", Transport: agents.TransportSSE}}
+		wantMCP := []agents.MCPServer{{Name: "custom-pi-mcp", Transport: agents.TransportSSE, Source: filepath.Join(custom, "mcp.json"), Writable: true}}
 		if !reflect.DeepEqual(p.MCPServers, wantMCP) {
 			t.Errorf("pi mcp with override = %+v, want %+v", p.MCPServers, wantMCP)
+		}
+	})
+}
+
+func TestToolsListOpenCodePermissiveMCPNamesAndMalformedStatus(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("opencode is a macOS/Linux agent")
+	}
+
+	t.Run("allows spaces and scoped MCP server names", func(t *testing.T) {
+		home := sandboxToolsHome(t)
+		writeToolFixtureFile(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `{
+  "mcp": {
+    "plain": {"type": "remote", "url": "https://plain.example.com/mcp"},
+    "has space": {"type": "local", "command": ["npx", "pkg"]},
+    "@scope/srv": {"type": "remote", "url": "https://scoped.example.com/mcp"}
+  }
+}`)
+		stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+		if err != nil {
+			t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+		}
+		var parsed toolsListOutput
+		if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		oc := findAgentTools(t, parsed.Agents, "opencode")
+		want := []agents.MCPServer{
+			{Name: "@scope/srv", Transport: agents.TransportHTTP, Source: "~/.config/opencode/opencode.json", Writable: true},
+			{Name: "has space", Transport: agents.TransportStdio, Source: "~/.config/opencode/opencode.json", Writable: true},
+			{Name: "plain", Transport: agents.TransportHTTP, Source: "~/.config/opencode/opencode.json", Writable: true},
+		}
+		if oc.ConfigStatus != agents.ConfigStatusOK || !reflect.DeepEqual(oc.MCPServers, want) {
+			t.Fatalf("opencode = (%+v, %q), want (%+v, ok)", oc.MCPServers, oc.ConfigStatus, want)
+		}
+	})
+
+	t.Run("cut-off opencode.json reports malformed config_status", func(t *testing.T) {
+		home := sandboxToolsHome(t)
+		writeToolFixtureFile(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `{"mcp": {"docs": {"type": "remote"`)
+		stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+		if err != nil {
+			t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+		}
+		var parsed toolsListOutput
+		if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+			t.Fatal(err)
+		}
+		oc := findAgentTools(t, parsed.Agents, "opencode")
+		if oc.ConfigStatus != agents.ConfigStatusMalformed || len(oc.MCPServers) != 0 {
+			t.Fatalf("opencode on cut-off json = (%+v, %q), want (empty, malformed)", oc.MCPServers, oc.ConfigStatus)
+		}
+		human, _, err := termaRun{}.exec(t, "tools", "list")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(human, "Config: malformed") {
+			t.Errorf("human output missing Config: malformed warning:\n%s", human)
 		}
 	})
 }
@@ -743,9 +804,6 @@ func TestToolsListOMPRelativeConfigDirResolvesUnderHomeNotCWD(t *testing.T) {
 	writeToolFixtureFile(t, filepath.Join(homeAgentDir, "mcp.json"), `{
   "mcpServers": {"omp-home-mcp": {"type": "http", "url": "https://omp.example.com/mcp"}}
 }`)
-	if err := os.Symlink(cwdDecoySkill, filepath.Join(homeAgentDir, "skills", "escape-to-cwd")); err != nil {
-		t.Fatal(err)
-	}
 
 	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
 	if err != nil {
@@ -756,8 +814,8 @@ func TestToolsListOMPRelativeConfigDirResolvesUnderHomeNotCWD(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := findAgentTools(t, parsed.Agents, "omp")
-	if !o.Writable {
-		t.Errorf("omp writable = false (%q), want true", o.ReadOnlyReason)
+	if !o.SkillsWritable || !o.MCPWritable {
+		t.Errorf("omp writable = (%v, %v), want (true, true)", o.SkillsWritable, o.MCPWritable)
 	}
 	wantSkills := []agents.Skill{
 		{Name: "omp-home-skill", Path: "~/custom-omp/agent/skills/omp-home-skill"},
@@ -766,7 +824,7 @@ func TestToolsListOMPRelativeConfigDirResolvesUnderHomeNotCWD(t *testing.T) {
 		t.Errorf("omp skills = %+v, want %+v", o.Skills, wantSkills)
 	}
 	wantMCP := []agents.MCPServer{
-		{Name: "omp-home-mcp", Transport: agents.TransportHTTP},
+		{Name: "omp-home-mcp", Transport: agents.TransportHTTP, Source: "~/custom-omp/agent/mcp.json", Writable: true},
 	}
 	if !reflect.DeepEqual(o.MCPServers, wantMCP) {
 		t.Errorf("omp mcp = %+v, want %+v", o.MCPServers, wantMCP)
@@ -787,17 +845,17 @@ func TestToolsListRejectsUNCEnvOverridesOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	codexTools := findAgentTools(t, parsed.Agents, "codex")
-	if codexTools.Writable || !strings.Contains(codexTools.ReadOnlyReason, "network path") {
-		t.Errorf("codex with UNC CODEX_HOME = %+v, want non-writable network path reason", codexTools)
+	if codexTools.SkillsWritable || codexTools.MCPWritable || codexTools.SkillsReadOnlyKind != agents.ReadOnlyKindNetworkPath || codexTools.MCPReadOnlyKind != agents.ReadOnlyKindNetworkPath {
+		t.Errorf("codex with UNC CODEX_HOME = %+v, want network_path non-writable", codexTools)
 	}
 	if runtime.GOOS != "windows" {
 		oc := findAgentTools(t, parsed.Agents, "opencode")
-		if oc.Writable || !strings.Contains(oc.ReadOnlyReason, "network path") {
-			t.Errorf("opencode with UNC XDG_CONFIG_HOME = %+v, want non-writable network path reason", oc)
+		if oc.SkillsWritable || oc.MCPWritable || oc.SkillsReadOnlyKind != agents.ReadOnlyKindNetworkPath {
+			t.Errorf("opencode with UNC XDG_CONFIG_HOME = %+v, want network_path non-writable", oc)
 		}
 		m := findAgentTools(t, parsed.Agents, "muse")
-		if m.Writable || !strings.Contains(m.ReadOnlyReason, "network path") {
-			t.Errorf("muse with UNC XDG_CONFIG_HOME = %+v, want non-writable network path reason", m)
+		if m.SkillsWritable || m.MCPWritable || m.SkillsReadOnlyKind != agents.ReadOnlyKindNetworkPath {
+			t.Errorf("muse with UNC XDG_CONFIG_HOME = %+v, want network_path non-writable", m)
 		}
 	}
 }
@@ -826,7 +884,7 @@ func TestToolsListClaudeConfigDirOverride(t *testing.T) {
 	if len(c.Skills) != 1 || c.Skills[0].Name != "custom-skill" {
 		t.Errorf("claude skills with CLAUDE_CONFIG_DIR = %+v", c.Skills)
 	}
-	if len(c.MCPServers) != 1 || c.MCPServers[0].Name != "custom-mcp" || c.MCPServers[0].Transport != "http" {
+	if len(c.MCPServers) != 1 || c.MCPServers[0].Name != "custom-mcp" || c.MCPServers[0].Transport != "http" || !c.MCPServers[0].Writable {
 		t.Errorf("claude mcp with CLAUDE_CONFIG_DIR = %+v", c.MCPServers)
 	}
 }
@@ -846,12 +904,12 @@ func TestToolsListHandlesCorruptConfigsGracefully(t *testing.T) {
 		t.Fatalf("invalid json output: %v\n%s", err, stdout)
 	}
 	c := findAgentTools(t, parsed.Agents, "claude")
-	if len(c.MCPServers) != 0 {
-		t.Errorf("expected 0 claude mcp servers on corrupt file, got %+v", c.MCPServers)
+	if len(c.MCPServers) != 0 || c.ConfigStatus != agents.ConfigStatusMalformed {
+		t.Errorf("claude on corrupt file = (%+v, %q), want (empty, malformed)", c.MCPServers, c.ConfigStatus)
 	}
 	x := findAgentTools(t, parsed.Agents, "codex")
-	if len(x.MCPServers) != 0 {
-		t.Errorf("expected 0 codex mcp servers on corrupt file, got %+v", x.MCPServers)
+	if len(x.MCPServers) != 0 || x.ConfigStatus != agents.ConfigStatusMalformed {
+		t.Errorf("codex on corrupt file = (%+v, %q), want (empty, malformed)", x.MCPServers, x.ConfigStatus)
 	}
 }
 
@@ -876,7 +934,7 @@ func TestToolsListHumanOutputFormat(t *testing.T) {
 		"Skills (1):",
 		"pdf-tools",
 		"MCP servers (1):",
-		"linear (http)",
+		"linear (http)  " + filepath.Join("~", ".claude.json"),
 		"codex (writable)",
 		"Skills: none",
 	} {
@@ -891,60 +949,5 @@ func TestToolsListRejectsUnsupportedOutputFormat(t *testing.T) {
 	_, _, err := termaRun{}.exec(t, "tools", "list", "-o", "csv")
 	if err == nil {
 		t.Fatal("expected error for -o csv, got nil")
-	}
-}
-
-func TestToolsListOpenCodeExternalXDGRejectsSiblingSymlinks(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("opencode uses XDG_CONFIG_HOME on Unix")
-	}
-	sandboxToolsHome(t)
-	xdg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-
-	opencodeDir := filepath.Join(xdg, "opencode")
-	siblingDir := filepath.Join(xdg, "other-app")
-
-	writeToolFixtureFile(t, filepath.Join(opencodeDir, "skills", "own-skill", "SKILL.md"), "# own\n")
-	writeToolFixtureFile(t, filepath.Join(siblingDir, "skills", "sibling-skill", "SKILL.md"), "# sibling\n")
-	writeToolFixtureFile(t, filepath.Join(siblingDir, "secret.json"), `{
-  "mcp": {
-    "sibling-mcp": {"type": "remote", "url": "https://sibling.example.com/mcp"}
-  }
-}`)
-
-	if err := os.Symlink(
-		filepath.Join(siblingDir, "skills", "sibling-skill"),
-		filepath.Join(opencodeDir, "skills", "leaked-sibling"),
-	); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(
-		filepath.Join(siblingDir, "secret.json"),
-		filepath.Join(opencodeDir, "opencode.json"),
-	); err != nil {
-		t.Fatal(err)
-	}
-
-	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
-	if err != nil {
-		t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
-	}
-	var parsed toolsListOutput
-	if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
-		t.Fatal(err)
-	}
-	oc := findAgentTools(t, parsed.Agents, "opencode")
-	if !oc.Writable {
-		t.Errorf("opencode writable = false (%q), want true", oc.ReadOnlyReason)
-	}
-	wantSkills := []agents.Skill{
-		{Name: "own-skill", Path: filepath.Join(opencodeDir, "skills", "own-skill")},
-	}
-	if !reflect.DeepEqual(oc.Skills, wantSkills) {
-		t.Errorf("opencode skills = %+v, want %+v", oc.Skills, wantSkills)
-	}
-	if len(oc.MCPServers) != 0 {
-		t.Errorf("opencode leaked sibling MCP servers via XDG_CONFIG_HOME symlink: %+v", oc.MCPServers)
 	}
 }

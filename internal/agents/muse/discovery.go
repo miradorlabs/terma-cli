@@ -22,17 +22,13 @@ func (Agent) DiscoverTools() agents.AgentTools {
 	home, homeErr := os.UserHomeDir()
 	hasHome := homeErr == nil && filepath.IsAbs(home) && !tooldiscovery.IsNetworkPath(home)
 
-	var extraRoots []string
-	if filepath.IsAbs(xdg) && (!hasHome || !tooldiscovery.WithinDir(dir, home)) {
-		extraRoots = append(extraRoots, dir)
-	}
 	settingsPath := filepath.Join(dir, settingsFile)
 
 	skillsDirs := []string{filepath.Join(dir, "skills")}
 	if hasHome {
 		skillsDirs = append(skillsDirs, filepath.Join(home, ".agents", "skills"))
 	}
-	if foreignPersonalSkillsEnabled(settingsPath, extraRoots) {
+	if foreignPersonalSkillsEnabled(settingsPath) {
 		if hasHome {
 			skillsDirs = append(skillsDirs, filepath.Join(home, ".claude", "skills"))
 		}
@@ -44,28 +40,25 @@ func (Agent) DiscoverTools() agents.AgentTools {
 			}
 		case filepath.IsAbs(codexEnv) && !tooldiscovery.IsNetworkPath(codexEnv):
 			skillsDirs = append(skillsDirs, filepath.Join(codexEnv, "skills"))
-			if !hasHome || !tooldiscovery.WithinDir(codexEnv, home) {
-				extraRoots = append(extraRoots, codexEnv)
-			}
 		}
 	}
 
 	return tooldiscovery.Inspect(tooldiscovery.Spec{
 		Agent:      museTool,
 		ConfigDir:  dir,
-		ExtraRoots: extraRoots,
 		SkillsDirs: skillsDirs,
-		JSONMCP: []tooldiscovery.JSONMCPSource{
+		MCPSources: []tooldiscovery.MCPSource{
 			{
 				Path:          settingsPath,
+				Format:        tooldiscovery.MCPFormatJSON,
 				ExclusiveKeys: []string{"mcpServers", "mcp_servers"},
 			},
 		},
 	})
 }
 
-func foreignPersonalSkillsEnabled(settingsPath string, extraRoots []string) bool {
-	data, ok := tooldiscovery.ReadSafeJSONFile(settingsPath, extraRoots...)
+func foreignPersonalSkillsEnabled(settingsPath string) bool {
+	data, ok := tooldiscovery.ReadSafeJSONFile(settingsPath)
 	if !ok {
 		return true
 	}

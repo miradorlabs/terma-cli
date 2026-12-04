@@ -2,6 +2,7 @@ package tooldiscovery
 
 import (
 	"cmp"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,16 +11,24 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
-const skillFileName = "SKILL.md"
+const (
+	skillFileName       = "SKILL.md"
+	maxSkillScanDepth   = 8
+	maxSkillScanEntries = 4096
+)
 
-func DiscoverSkills(skillsDirs []string, roots *RootSet) []agents.Skill {
+func DiscoverSkills(skillsDirs []string, recursive bool) []agents.Skill {
 	skills := []agents.Skill{}
 	seen := map[string]struct{}{}
 	for _, skillsDir := range skillsDirs {
-		if strings.TrimSpace(skillsDir) == "" || IsNetworkPath(skillsDir) {
+		if strings.TrimSpace(skillsDir) == "" || IsNetworkPath(skillsDir) || hasNetworkSymlinkHop(skillsDir) {
 			continue
 		}
-		discoverSkillsInDir(skillsDir, roots, seen, &skills)
+		if recursive {
+			discoverSkillsRecursive(skillsDir, seen, &skills)
+		} else {
+			discoverSkillsFlat(skillsDir, seen, &skills)
+		}
 	}
 	slices.SortFunc(skills, func(x, y agents.Skill) int {
 		if c := cmp.Compare(x.Name, y.Name); c != 0 {
@@ -30,13 +39,27 @@ func DiscoverSkills(skillsDirs []string, roots *RootSet) []agents.Skill {
 	return skills
 }
 
-func discoverSkillsInDir(skillsDir string, roots *RootSet, seen map[string]struct{}, out *[]agents.Skill) {
-	res, err := resolvePath(skillsDir, roots, false)
-	defer res.close()
-	if err != nil || !res.exists || res.escaped || res.brokenSymlink || res.notDir || res.dir == nil {
+func resolveSkillDir(dir string) (string, bool) {
+	if IsNetworkPath(dir) || hasNetworkSymlinkHop(dir) {
+		return "", false
+	}
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil || IsNetworkPath(resolved) {
+		return "", false
+	}
+	info, err := os.Stat(resolved)
+	if err != nil || !info.IsDir() {
+		return "", false
+	}
+	return resolved, true
+}
+
+func discoverSkillsFlat(skillsDir string, seen map[string]struct{}, out *[]agents.Skill) {
+	resolvedRoot, ok := resolveSkillDir(skillsDir)
+	if !ok {
 		return
 	}
-	entries, err := res.dir.readDir()
+	entries, err := os.ReadDir(resolvedRoot)
 	if err != nil {
 		return
 	}
@@ -53,14 +76,12 @@ func discoverSkillsInDir(skillsDir string, roots *RootSet, seen map[string]struc
 		if _, dup := seen[name]; dup {
 			continue
 		}
-		entryRes, entryErr := resolvePath(filepath.Join(res.absTarget, name), roots, false)
-		entryAbs := entryRes.absTarget
-		entryOK := entryErr == nil && entryRes.exists && !entryRes.escaped && !entryRes.brokenSymlink && !entryRes.notDir && entryRes.dir != nil
-		entryRes.close()
+		entryPath := filepath.Join(resolvedRoot, name)
+		resolvedEntry, entryOK := resolveSkillDir(entryPath)
 		if !entryOK {
 			continue
 		}
-		if !hasSafeSkillFile(filepath.Join(entryAbs, skillFileName), roots) {
+		if !hasSafeSkillFile(filepath.Join(resolvedEntry, skillFileName)) {
 			continue
 		}
 		seen[name] = struct{}{}
@@ -73,17 +94,95 @@ func discoverSkillsInDir(skillsDir string, roots *RootSet, seen map[string]struc
 	}
 }
 
-func hasSafeSkillFile(path string, roots *RootSet) bool {
-	res, err := resolvePath(path, roots, false)
-	defer res.close()
-	if err != nil || !res.exists || res.escaped || res.brokenSymlink || res.parent == nil || res.leaf == "" {
+type skillScanNode struct {
+	displayPath string
+	realPath    string
+	depth       int
+}
+
+func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]agents.Skill) {
+	resolvedRoot, ok := resolveSkillDir(skillsDir)
+	if !ok {
+		return
+	}
+	visited := map[string]struct{}{resolvedRoot: {}}
+	queue := []skillScanNode{{displayPath: skillsDir, realPath: resolvedRoot, depth: 0}}
+	scanned := 0
+
+	for len(queue) > 0 && scanned < maxSkillScanEntries {
+		node := queue[0]
+		queue = queue[1:]
+
+		if node.depth > 0 && hasSafeSkillFile(filepath.Join(node.realPath, skillFileName)) {
+			name := filepath.Base(node.displayPath)
+			if name != "" && name != "." && name != string(filepath.Separator) {
+				if _, dup := seen[name]; !dup {
+					seen[name] = struct{}{}
+					*out = append(*out, agents.Skill{
+						Name:           name,
+						Path:           output.TildePath(node.displayPath),
+						Managed:        false,
+						SkillVersionID: "",
+					})
+				}
+			}
+			continue
+		}
+		if node.depth >= maxSkillScanDepth {
+			continue
+		}
+
+		entries, err := os.ReadDir(node.realPath)
+		if err != nil {
+			continue
+		}
+		names := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			name := entry.Name()
+			if name == "" || strings.HasPrefix(name, ".") {
+				continue
+			}
+			names = append(names, name)
+		}
+		slices.Sort(names)
+
+		for _, name := range names {
+			if scanned >= maxSkillScanEntries {
+				break
+			}
+			scanned++
+			childReal, childOK := resolveSkillDir(filepath.Join(node.realPath, name))
+			if !childOK {
+				continue
+			}
+			if _, already := visited[childReal]; already {
+				continue
+			}
+			visited[childReal] = struct{}{}
+			queue = append(queue, skillScanNode{
+				displayPath: filepath.Join(node.displayPath, name),
+				realPath:    childReal,
+				depth:       node.depth + 1,
+			})
+		}
+	}
+}
+
+func hasSafeSkillFile(path string) bool {
+	if IsNetworkPath(path) || hasNetworkSymlinkHop(path) {
 		return false
 	}
-	f, err := res.parent.openFileNoFollow(res.leaf)
+	f, err := openNonBlocking(path)
 	if err != nil {
 		return false
 	}
 	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
-	return err == nil && st.Mode().IsRegular()
+	if err != nil || !st.Mode().IsRegular() {
+		return false
+	}
+	if resolved, evalErr := filepath.EvalSymlinks(path); evalErr == nil && IsNetworkPath(resolved) {
+		return false
+	}
+	return true
 }

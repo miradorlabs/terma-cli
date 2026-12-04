@@ -12,6 +12,24 @@ const (
 	TransportUnknown = "unknown"
 )
 
+const (
+	ReadOnlyKindNixStore      = "nix_store"
+	ReadOnlyKindPermission    = "permission"
+	ReadOnlyKindBrokenSymlink = "broken_symlink"
+	ReadOnlyKindNotADirectory = "not_a_directory"
+	ReadOnlyKindNotAFile      = "not_a_file"
+	ReadOnlyKindNetworkPath   = "network_path"
+	ReadOnlyKindUnavailable   = "unavailable"
+)
+
+const (
+	ConfigStatusOK         = "ok"
+	ConfigStatusMissing    = "missing"
+	ConfigStatusMalformed  = "malformed"
+	ConfigStatusUnreadable = "unreadable"
+	ConfigStatusTooLarge   = "too_large"
+)
+
 type Skill struct {
 	Name           string `json:"name"`
 	Path           string `json:"path"`
@@ -22,15 +40,22 @@ type Skill struct {
 type MCPServer struct {
 	Name      string `json:"name"`
 	Transport string `json:"transport"`
+	Source    string `json:"source"`
+	Writable  bool   `json:"writable"`
 	Managed   bool   `json:"managed"`
 }
 
 type AgentTools struct {
-	Name           string      `json:"name"`
-	Writable       bool        `json:"writable"`
-	ReadOnlyReason string      `json:"read_only_reason"`
-	Skills         []Skill     `json:"skills"`
-	MCPServers     []MCPServer `json:"mcp_servers"`
+	Name                 string      `json:"name"`
+	SkillsWritable       bool        `json:"skills_writable"`
+	SkillsReadOnlyKind   string      `json:"skills_read_only_kind"`
+	SkillsReadOnlyReason string      `json:"skills_read_only_reason"`
+	MCPWritable          bool        `json:"mcp_writable"`
+	MCPReadOnlyKind      string      `json:"mcp_read_only_kind"`
+	MCPReadOnlyReason    string      `json:"mcp_read_only_reason"`
+	ConfigStatus         string      `json:"config_status"`
+	Skills               []Skill     `json:"skills"`
+	MCPServers           []MCPServer `json:"mcp_servers"`
 }
 
 type ToolsInspector interface {
