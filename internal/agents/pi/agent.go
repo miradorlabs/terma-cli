@@ -2,6 +2,7 @@ package pi
 
 import (
 	"context"
+	"os/exec"
 	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -17,6 +18,11 @@ type Agent struct{}
 
 func (Agent) Name() string        { return name }
 func (Agent) DisplayName() string { return displayName }
+
+func (Agent) Present() bool {
+	_, err := exec.LookPath("pi")
+	return err == nil
+}
 
 func (Agent) Installed(ctx context.Context) bool {
 	d := detect(ctx)
@@ -50,6 +56,7 @@ func (Agent) ContentConsented(c hookrun.Consent) bool {
 var (
 	_ agents.Covered          = Agent{}
 	_ agents.Agent            = Agent{}
+	_ agents.Present          = Agent{}
 	_ agents.MachineRefresher = Agent{}
 	_ agents.Surfaced         = Agent{}
 	_ agents.VersionReporter  = Agent{}

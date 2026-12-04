@@ -146,7 +146,29 @@ func extensionFile() (string, error) {
 	return filepath.Join(dir, "extensions", "terma.ts"), err
 }
 
+func (Agent) HookPluginInstalled(addr string) bool {
+	path, err := extensionFile()
+	if err != nil {
+		return false
+	}
+	cfg, current := extensionCurrent(path)
+	if !current || !pointedAt(cfg, addr) {
+		return false
+	}
+	commands := [][]string{cfg.HookCommand}
+	if len(cfg.AuthCommand) > 0 {
+		commands = append(commands, cfg.AuthCommand)
+	}
+	for _, cmd := range commands {
+		if terma := cmd[0]; procinfo.IsNixStorePath(terma) || !procinfo.Runnable(terma) {
+			return false
+		}
+	}
+	return true
+}
+
 var (
+	_ agents.HookPlugin        = Agent{}
 	_ agents.RelayExporter     = Agent{}
 	_ agents.RelayRefuser      = Agent{}
 	_ agents.RelayChecker      = Agent{}

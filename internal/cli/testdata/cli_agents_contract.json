@@ -1,0 +1,269 @@
+{
+  "$comment": [
+    "Cases of `terma agents --json` that Terma Desktop reads (MIR-842), additive within schema_version 1.",
+    "Byte-identical copies: terma-cli internal/cli/testdata/cli_agents_contract.json is the source; terma-desktop",
+    "shared/fixtures/cli-agents.json is the copy. A change lands here first.",
+    "cases: args (argv after `terma`), the JSON payload the CLI writes to stdout and the process exit code.",
+    "The agents listed match internal/agents/builtin on macOS and Linux (supported first, then unsupported, in registry order).",
+    "terma-cli checks that every case decodes into its encoder's type with no unknown fields, re-encodes identically,",
+    "matches builtin's registry metadata, and replays against the real command.",
+    "helpFlags: flags `terma agents --help` lists, which the desktop's capability probe looks for."
+  ],
+  "helpFlags": ["--json"],
+  "cases": [
+    {
+      "name": "unconfigured_none_installed",
+      "args": ["agents", "--json"],
+      "exitCode": 0,
+      "output": {
+        "schema_version": 1,
+        "agents": [
+          {
+            "name": "claude",
+            "display_name": "Claude Code",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "claude"
+          },
+          {
+            "name": "codex",
+            "display_name": "Codex",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "codex"
+          },
+          {
+            "name": "copilot",
+            "display_name": "GitHub Copilot",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "copilot"
+          },
+          {
+            "name": "opencode",
+            "display_name": "OpenCode",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "opencode"
+          },
+          {
+            "name": "omp",
+            "display_name": "OMP",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "omp"
+          },
+          {
+            "name": "pi",
+            "display_name": "Pi",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "pi"
+          },
+          {
+            "name": "antigravity",
+            "display_name": "Antigravity",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "antigravity"
+          },
+          {
+            "name": "grok",
+            "display_name": "Grok Build",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "grok"
+          },
+          {
+            "name": "muse",
+            "display_name": "Muse Code",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "muse"
+          },
+          {
+            "name": "cursor",
+            "display_name": "Cursor",
+            "supported": false,
+            "installed": false,
+            "connected": false,
+            "history": false,
+            "setup_flag": ""
+          },
+          {
+            "name": "hermes",
+            "display_name": "Hermes",
+            "supported": false,
+            "installed": false,
+            "connected": false,
+            "history": false,
+            "setup_flag": ""
+          },
+          {
+            "name": "gemini",
+            "display_name": "Gemini CLI",
+            "supported": false,
+            "installed": false,
+            "connected": false,
+            "history": false,
+            "setup_flag": ""
+          },
+          {
+            "name": "dsh",
+            "display_name": "DeepSeek Harness",
+            "supported": false,
+            "installed": false,
+            "connected": false,
+            "history": false,
+            "setup_flag": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "installed_and_connected_sample",
+      "args": ["agents", "--json"],
+      "exitCode": 0,
+      "output": {
+        "schema_version": 1,
+        "agents": [
+          {
+            "name": "claude",
+            "display_name": "Claude Code",
+            "supported": true,
+            "installed": true,
+            "connected": true,
+            "history": true,
+            "setup_flag": "claude"
+          },
+          {
+            "name": "codex",
+            "display_name": "Codex",
+            "supported": true,
+            "installed": true,
+            "connected": false,
+            "history": true,
+            "setup_flag": "codex"
+          },
+          {
+            "name": "copilot",
+            "display_name": "GitHub Copilot",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "copilot"
+          },
+          {
+            "name": "opencode",
+            "display_name": "OpenCode",
+            "supported": true,
+            "installed": true,
+            "connected": false,
+            "history": true,
+            "setup_flag": "opencode"
+          },
+          {
+            "name": "omp",
+            "display_name": "OMP",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "omp"
+          },
+          {
+            "name": "pi",
+            "display_name": "Pi",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "pi"
+          },
+          {
+            "name": "antigravity",
+            "display_name": "Antigravity",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "antigravity"
+          },
+          {
+            "name": "grok",
+            "display_name": "Grok Build",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "grok"
+          },
+          {
+            "name": "muse",
+            "display_name": "Muse Code",
+            "supported": true,
+            "installed": false,
+            "connected": false,
+            "history": true,
+            "setup_flag": "muse"
+          },
+          {
+            "name": "cursor",
+            "display_name": "Cursor",
+            "supported": false,
+            "installed": true,
+            "connected": false,
+            "history": false,
+            "setup_flag": ""
+          },
+          {
+            "name": "hermes",
+            "display_name": "Hermes",
+            "supported": false,
+            "installed": false,
+            "connected": false,
+            "history": false,
+            "setup_flag": ""
+          },
+          {
+            "name": "gemini",
+            "display_name": "Gemini CLI",
+            "supported": false,
+            "installed": false,
+            "connected": false,
+            "history": false,
+            "setup_flag": ""
+          },
+          {
+            "name": "dsh",
+            "display_name": "DeepSeek Harness",
+            "supported": false,
+            "installed": false,
+            "connected": false,
+            "history": false,
+            "setup_flag": ""
+          }
+        ]
+      }
+    }
+  ]
+}

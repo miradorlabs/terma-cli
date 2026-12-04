@@ -17,6 +17,10 @@ type Agent interface {
 	FlushAfter() []string
 }
 
+type Present interface {
+	Present() bool
+}
+
 func Selections(a Agent) []string {
 	var out []string
 	for _, s := range Surfaces(a) {

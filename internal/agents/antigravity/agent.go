@@ -3,6 +3,7 @@ package antigravity
 import (
 	"context"
 	"encoding/json"
+	"os/exec"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -15,6 +16,14 @@ func (Agent) DisplayName() string { return "Antigravity" }
 
 func (a Agent) Surfaces() []agents.Surface {
 	return []agents.Surface{{Name: a.Name(), DisplayName: a.DisplayName() + " " + minimumVersion + "+ (beta)", Installed: a.Installed}}
+}
+
+func (Agent) Present() bool {
+	if _, err := exec.LookPath("agy"); err == nil {
+		return true
+	}
+	clients, _ := clientHomes()
+	return len(clients) > 0
 }
 
 func (Agent) Installed(ctx context.Context) bool {
@@ -79,8 +88,10 @@ var (
 	_ agents.Covered          = Agent{}
 	_ agents.StateKeeper      = Agent{}
 	_ agents.Agent            = Agent{}
+	_ agents.Present          = Agent{}
 	_ agents.PayloadReader    = Agent{}
 	_ agents.UserHooks        = Agent{}
+	_ agents.StaticUserHooks  = Agent{}
 	_ agents.UserHooksFiles   = Agent{}
 	_ agents.Surfaced         = Agent{}
 	_ agents.OffSwitched      = Agent{}

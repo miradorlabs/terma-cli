@@ -276,7 +276,25 @@ func quoted(s string) string {
 	return s
 }
 
+func (a Agent) HookPluginInstalled(addr string) bool {
+	h := exporter{dir: a.ConfigDir}
+	path, err := h.ConfigPath()
+	if err != nil {
+		return false
+	}
+	cfg, current := pluginCurrent(path)
+	if !current || !relayexport.NativePointed(h, addr) {
+		return false
+	}
+	if !runnable(cfg.HookCommand[0]) {
+		return false
+	}
+	_, refused := pluginRefused(path)
+	return !refused
+}
+
 var (
+	_ agents.HookPlugin        = Agent{}
 	_ agents.RelayExporter     = Agent{}
 	_ agents.RelayChecker      = Agent{}
 	_ agents.RelayTokenChecker = Agent{}

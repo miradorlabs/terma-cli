@@ -17,6 +17,8 @@ type Agent struct{}
 func (Agent) Name() string        { return "cursor" }
 func (Agent) DisplayName() string { return "Cursor" }
 
+func (a Agent) Present() bool { return a.Installed(context.Background()) }
+
 func (Agent) Installed(context.Context) bool {
 	for _, name := range []string{"cursor-agent", "cursor"} {
 		if _, err := exec.LookPath(name); err == nil {
@@ -74,6 +76,7 @@ var (
 	_ agents.StateKeeper   = Agent{}
 	_ agents.PayloadReader = Agent{}
 	_ agents.Agent         = Agent{}
+	_ agents.Present       = Agent{}
 	_ agents.UserHooks     = Agent{}
 )
 

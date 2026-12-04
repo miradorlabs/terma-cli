@@ -176,3 +176,183 @@ func TestAgentHooksCheckFlagsHooksGivenAnotherEnvironment(t *testing.T) {
 		t.Fatalf("hooks pinned to another environment passed: %+v", c)
 	}
 }
+
+type fakeRelayOnlyAgent struct {
+	agentstest.Agent
+	pointed bool
+}
+
+func (f fakeRelayOnlyAgent) ConfigureRelay(context.Context, agents.RelayConfig) (agents.RelayResult, error) {
+	return agents.RelayResult{}, nil
+}
+
+func (f fakeRelayOnlyAgent) UnconfigureRelay(context.Context, string) (agents.RelayResult, error) {
+	return agents.RelayResult{}, nil
+}
+
+func (f fakeRelayOnlyAgent) RelayPointed(string) (bool, bool) { return f.pointed, true }
+
+type fakeRelayAndHooks struct {
+	agentstest.UserHooked
+	pointed bool
+}
+
+func (f fakeRelayAndHooks) ConfigureRelay(context.Context, agents.RelayConfig) (agents.RelayResult, error) {
+	return agents.RelayResult{}, nil
+}
+
+func (f fakeRelayAndHooks) UnconfigureRelay(context.Context, string) (agents.RelayResult, error) {
+	return agents.RelayResult{}, nil
+}
+
+func (f fakeRelayAndHooks) RelayPointed(string) (bool, bool) { return f.pointed, true }
+
+type fakePluginAgent struct {
+	agentstest.Agent
+	installed  bool
+	wantAddr   string
+	token      string
+	tokenKnown bool
+}
+
+func (f fakePluginAgent) HookPluginInstalled(addr string) bool {
+	return f.installed && (f.wantAddr == "" || addr == f.wantAddr)
+}
+
+func (f fakePluginAgent) RelayTokenCurrent(token string) (bool, bool) {
+	if !f.tokenKnown {
+		return false, false
+	}
+	return f.token == token, true
+}
+
+type fakeManagedAgent struct {
+	agentstest.UserHooked
+	managedRel string
+}
+
+func (f fakeManagedAgent) ManagedHookFiles(root string) []string {
+	return []string{filepath.Join(root, f.managedRel)}
+}
+
+func (fakeManagedAgent) ManagedConfig(func(string) string) (string, []byte, error) {
+	return "", nil, nil
+}
+
+func (fakeManagedAgent) ManagedDeploy() string { return "" }
+
+type fakeStaticHookAgent struct {
+	agentstest.UserHooked
+	planCalled *bool
+}
+
+func (f fakeStaticHookAgent) PlanUserHooks(string, func(string) string, bool) (hookmgr.Plan, error) {
+	if f.planCalled != nil {
+		*f.planCalled = true
+	}
+	return hookmgr.Plan{}, os.ErrPermission
+}
+
+func (f fakeStaticHookAgent) PlanUserHooksStatic(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
+	return f.UserHooked.PlanUserHooks(dir, command, install)
+}
+
+func TestAgentConnected(t *testing.T) {
+	t.Parallel()
+	const addr = "127.0.0.1:43180"
+	exe := binary(t, filepath.Join(t.TempDir(), "bin", "terma"))
+	opts := AgentConnectedOptions{Addr: addr, Exe: exe}
+
+	if AgentConnected(agentstest.Agent{ID: "plain"}, opts) {
+		t.Error("plain agent reported connected")
+	}
+	if AgentConnected(fakeRelayOnlyAgent{Agent: agentstest.Agent{ID: "relay-only"}, pointed: true}, opts) {
+		t.Error("relay-only agent without hooks or plugin reported connected")
+	}
+
+	dir := t.TempDir()
+	hooked := agentstest.UserHooked{Agent: agentstest.Agent{ID: "h1"}, Path: filepath.Join(dir, "hooks.json")}
+	if AgentConnected(fakeRelayAndHooks{UserHooked: hooked, pointed: true}, opts) {
+		t.Error("user-hooks agent with relay pointed but zero hooks reported connected")
+	}
+	plan, err := hooked.PlanUserHooks(dir, hookmgr.UserHookCommand(exe), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hookmgr.Apply(dir, plan); err != nil {
+		t.Fatal(err)
+	}
+	if !AgentConnected(hooked, opts) {
+		t.Error("installed user-hooks agent reported not connected")
+	}
+	if !AgentConnected(fakeRelayAndHooks{UserHooked: hooked, pointed: false}, opts) {
+		t.Error("user-hooks agent with intact hooks was hidden by negative relay verdict")
+	}
+	if !AgentConnected(hooked, AgentConnectedOptions{Addr: addr}) {
+		t.Error("installed user-hooks agent referencing runnable terma binary reported not connected with empty exe")
+	}
+
+	planCalled := false
+	staticAgent := fakeStaticHookAgent{UserHooked: hooked, planCalled: &planCalled}
+	if !AgentConnected(staticAgent, opts) {
+		t.Error("static user-hooks agent reported not connected")
+	}
+	if planCalled {
+		t.Error("AgentConnected called PlanUserHooks instead of PlanUserHooksStatic")
+	}
+
+	managedRoot := t.TempDir()
+	managedPath := filepath.Join(managedRoot, "etc", "managed.json")
+	if err := os.MkdirAll(filepath.Dir(managedPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(managedPath, []byte(`{"command":"terma hook --user session-start"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	managedAgent := fakeManagedAgent{
+		UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "m1"}, Path: filepath.Join(t.TempDir(), "missing.json")},
+		managedRel: filepath.Join("etc", "managed.json"),
+	}
+	if AgentConnected(managedAgent, opts) {
+		t.Error("managed agent matched with empty ManagedRoot")
+	}
+	if !AgentConnected(managedAgent, AgentConnectedOptions{Addr: addr, Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("managed hooks agent reported not connected")
+	}
+
+	cleanDir := t.TempDir()
+	clean := agentstest.CleanHooked{UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "clean"}, Path: filepath.Join(cleanDir, "settings.json")}}
+	cleanEnv := map[string]string{"TERMA_CONFIG_DIR": "/c", "TERMA_STATE_DIR": "/s"}
+	cleanPlan, err := clean.PlanUserHooks(cleanDir, hookmgr.UserHookCommandIn(exe, cleanEnv), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hookmgr.Apply(cleanDir, cleanPlan); err != nil {
+		t.Fatal(err)
+	}
+	if !AgentConnected(clean, AgentConnectedOptions{Addr: addr, Exe: exe, Env: cleanEnv}) {
+		t.Error("clean-env hooks agent reported not connected for matching env")
+	}
+	if AgentConnected(clean, AgentConnectedOptions{Addr: addr, Exe: exe, Env: map[string]string{}}) {
+		t.Error("clean-env hooks agent reported connected for different env")
+	}
+
+	if AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p0"}, installed: false}, opts) {
+		t.Error("uninstalled plugin agent reported connected")
+	}
+	if !AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p1"}, installed: true, wantAddr: addr}, opts) {
+		t.Error("installed plugin agent reported not connected")
+	}
+	if AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p2"}, installed: true, wantAddr: "127.0.0.1:49999"}, opts) {
+		t.Error("plugin agent pointed at different addr reported connected")
+	}
+	if AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p3"}, installed: true, token: "old", tokenKnown: true}, AgentConnectedOptions{Addr: addr, Token: "new"}) {
+		t.Error("plugin agent with stale token reported connected")
+	}
+	if !AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p4"}, installed: true, token: "cur", tokenKnown: true}, AgentConnectedOptions{Addr: addr, Token: "cur"}) {
+		t.Error("plugin agent with matching token reported not connected")
+	}
+	if !AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p5"}, installed: true, token: "old", tokenKnown: true}, AgentConnectedOptions{Addr: addr}) {
+		t.Error("plugin agent without state token should not fail token check")
+	}
+}

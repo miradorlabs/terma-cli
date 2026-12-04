@@ -20,6 +20,8 @@ type Agent struct {
 func (Agent) Name() string        { return name }
 func (Agent) DisplayName() string { return "GitHub Copilot" }
 
+func (a Agent) Present() bool { return a.Installed(context.Background()) }
+
 func (Agent) Installed(context.Context) bool {
 	if _, err := exec.LookPath(command); err == nil {
 		return true
@@ -56,6 +58,7 @@ var (
 	_ agents.Covered        = Agent{}
 	_ agents.Surfaced       = Agent{}
 	_ agents.Agent          = Agent{}
+	_ agents.Present        = Agent{}
 	_ agents.StateKeeper    = Agent{}
 	_ agents.ContentConsent = Agent{}
 )

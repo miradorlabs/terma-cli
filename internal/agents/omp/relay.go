@@ -173,7 +173,21 @@ func removeOwn(dir string, rels []string) ([]string, error) {
 	return removed, ro.err()
 }
 
+func (Agent) HookPluginInstalled(addr string) bool {
+	dir, err := ompAgentDir()
+	if err != nil {
+		return false
+	}
+	cfg, current := extensionCurrent(filepath.Join(dir, extensionPath), addr)
+	if !current {
+		return false
+	}
+	bin := cfg.HookCommand[0]
+	return !procinfo.IsNixStorePath(bin) && procinfo.Runnable(bin)
+}
+
 var (
+	_ agents.HookPlugin        = Agent{}
 	_ agents.RelayExporter     = Agent{}
 	_ agents.RelayChecker      = Agent{}
 	_ agents.RelayTokenChecker = Agent{}

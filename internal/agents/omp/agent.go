@@ -2,6 +2,7 @@ package omp
 
 import (
 	"context"
+	"os/exec"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/harness"
@@ -20,6 +21,11 @@ type Agent struct {
 func (Agent) Name() string { return name }
 
 func (Agent) DisplayName() string { return displayName }
+
+func (Agent) Present() bool {
+	_, err := exec.LookPath("omp")
+	return err == nil
+}
 
 func (Agent) Installed(ctx context.Context) bool {
 	if _, old := tooOld(ctx); old {
@@ -57,6 +63,7 @@ var (
 	_ agents.Covered          = Agent{}
 	_ agents.Exporting        = Agent{}
 	_ agents.Agent            = Agent{}
+	_ agents.Present          = Agent{}
 	_ agents.Surfaced         = Agent{}
 	_ agents.StateKeeper      = Agent{}
 	_ agents.ContentConsent   = Agent{}

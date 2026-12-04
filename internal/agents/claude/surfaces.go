@@ -3,11 +3,21 @@ package claude
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
+
+func (Agent) Present() bool {
+	if _, err := exec.LookPath("claude"); err == nil {
+		return true
+	}
+	return desktopInstalled()
+}
+
+var _ agents.Present = Agent{}
 
 func (a Agent) Surfaces() []agents.Surface {
 	return []agents.Surface{{
