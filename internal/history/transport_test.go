@@ -110,7 +110,7 @@ func TestChunkLogsSplitsAtCapAndRejectsOversizedSingleRecord(t *testing.T) {
 	}
 }
 
-func TestTransportPacingAt2MiBPerSecAndSerialFlight(t *testing.T) {
+func TestTransportPacingAt8MiBPerSecAndSerialFlight(t *testing.T) {
 	t.Parallel()
 	var inFlight, maxInFlight atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -158,8 +158,8 @@ func TestTransportPacingAt2MiBPerSecAndSerialFlight(t *testing.T) {
 	if maxInFlight.Load() != 1 {
 		t.Fatalf("max in-flight = %d, want 1", maxInFlight.Load())
 	}
-	if len(sleeps) != 2 || sleeps[0] != 500*time.Millisecond || sleeps[1] != 500*time.Millisecond {
-		t.Fatalf("pacing sleeps = %v, want [500ms 500ms]", sleeps)
+	if len(sleeps) != 2 || sleeps[0] != 125*time.Millisecond || sleeps[1] != 125*time.Millisecond {
+		t.Fatalf("pacing sleeps = %v, want [125ms 125ms]", sleeps)
 	}
 }
 
@@ -458,8 +458,8 @@ func TestTransportFallsBackToLegacyPathsOnceWithoutPacingDelay(t *testing.T) {
 	if got := rec.list(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("paths = %v, want %v: one 404 on the historical path, then the legacy path for the rest of the upload", got, want)
 	}
-	if len(*sleeps) != 1 || (*sleeps)[0] != 500*time.Millisecond {
-		t.Fatalf("sleeps = %v, want [500ms]: the 404 must not add a pacing delay", *sleeps)
+	if len(*sleeps) != 1 || (*sleeps)[0] != 125*time.Millisecond {
+		t.Fatalf("sleeps = %v, want [125ms]: the 404 must not add a pacing delay", *sleeps)
 	}
 }
 

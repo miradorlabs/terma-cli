@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -234,13 +235,19 @@ func historyKeepalive(ctx context.Context, progress func(history.ProgressEvent))
 	if progress == nil {
 		return nil, nil
 	}
+	var mu sync.Mutex
+	serial := func(ev history.ProgressEvent) {
+		mu.Lock()
+		defer mu.Unlock()
+		progress(ev)
+	}
 	every, _ := ctx.Value(keepaliveEveryKey{}).(time.Duration)
 	keepalive := history.NewKeepalive(func(ev history.RetryWaitEvent) {
-		progress(history.ProgressEvent{Kind: history.ProgressRetryWait, RetryWait: &ev})
+		serial(history.ProgressEvent{Kind: history.ProgressRetryWait, RetryWait: &ev})
 	}, every)
 	return keepalive, func(ev history.ProgressEvent) {
 		keepalive.Mark()
-		progress(ev)
+		serial(ev)
 	}
 }
 
@@ -270,4 +277,15 @@ func formatRetryWaitTTY(ev history.RetryWaitEvent) string {
 	}
 	return fmt.Sprintf("  server answered HTTP %d; waiting %s before retrying %s (%s so far)...\n",
 		ev.Status, ev.Wait.Round(time.Second), ev.Phase, ev.Elapsed.Round(time.Second))
+}
+
+func formatBytes(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.2f MiB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.1f KiB", float64(n)/(1<<10))
+	default:
+		return fmt.Sprintf("%d B", n)
+	}
 }

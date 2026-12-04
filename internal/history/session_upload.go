@@ -7,8 +7,6 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/miradorlabs/terma-cli/internal/account/api"
-	"github.com/miradorlabs/terma-cli/internal/account/auth"
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/routing"
 )
@@ -26,67 +24,50 @@ func (e *preAttemptStopError) Error() string { return e.reason }
 func uploadOneSession(
 	ctx context.Context,
 	opts Options,
-	st *RouteState,
-	b *routeBucket,
+	l *routeLedger,
 	sp *routeSessionPlan,
 	pacer *RoutePacer,
 	endpoint, serverKey string,
 	activeWindow time.Duration,
-	maxReqBytes, idx, total, extraRemaining int,
+	maxReqBytes, idx, total int,
 	userIDFor func(routing.Project, string) string,
 	nowFn func() time.Time,
-	report func(ProgressEvent),
-	sum *Summary,
-	orgBlocked map[string]string,
 	held HeldSet,
-) (stopRoute bool, fatalErr error) {
+) (*routeStop, error) {
+	b := l.b
 	if err := ctx.Err(); err != nil {
-		sum.Interrupted = true
-		return true, err
-	}
-	remaining := max(1, total-idx+1) + max(0, extraRemaining)
-	skipped := func(reason string) {
-		sum.addSkippedSession(reason, 1)
-		report(sessionEvent(ProgressSessionSkipped, b, sp, reason))
+		return nil, err
 	}
 
 	preSnap, statSkip, statErr := statSession(ctx, sp.source, sp.file, sp.companions)
 	if statErr != nil {
-		sum.Interrupted = true
-		return true, statErr
+		return nil, statErr
 	}
 	if statSkip != "" {
-		skipped(statSkip)
-		return false, nil
+		l.skip(sp, statSkip)
+		return nil, nil
 	}
 	now := nowFn()
 	if snapshotActive(now, preSnap, activeWindow) {
-		skipped(SkipActive)
-		return false, nil
+		l.skip(sp, SkipActive)
+		return nil, nil
 	}
 
 	freshState, freshProject, skipReason, reasonDetail, ok, fatalErr := recheckRouteProject(opts, b.project.EnrollmentID, now)
 	if fatalErr != nil {
-		return true, fatalErr
+		return nil, fatalErr
 	}
 	if !ok {
-		return stopRouteWithIssue(b, remaining, skipReason, reasonDetail, BlockPhaseUpload, report, sum), nil
+		return &routeStop{skipReason: skipReason, reason: reasonDetail}, nil
 	}
 	sessionResolver := newCwdResolver(freshState, opts.AuthURL, opts.ServerKey, opts.ServerKeyProject, opts.ServerKeyAuthURL, now)
 	preparedPolicy := freshProject.Policy
 	if !sourceConsented(sp.source, opts, preparedPolicy.Global()) {
-		skipped(SkipNotSelected)
-		return false, nil
+		l.skip(sp, SkipNotSelected)
+		return nil, nil
 	}
 
-	start := sessionEvent(ProgressSessionStart, b, sp, "")
-	start.Index, start.Total = idx, total
-	report(start)
-
-	var resumeMax time.Time
-	if prev, ok := st.InProgress[sp.key]; ok && !prev.SourceModTime.IsZero() && preSnap.modTime.After(prev.SourceModTime) {
-		resumeMax = prev.SourceModTime
-	}
+	resumeMax := l.start(sp, idx, total, preSnap.modTime)
 
 	lastCheckProject := freshProject
 	lastOrgEpochs := orgEpochSnapshot(freshState.Projects, freshProject.OrganizationID, freshProject.AuthURL)
@@ -132,10 +113,9 @@ func uploadOneSession(
 			if err := beforeAttempt(ctx); err != nil {
 				return err
 			}
-			st.MarkInProgress(sp.file.SourceSystem, sp.file.SessionID, nowFn(), sp.records, sp.estimatedBytes, preSnap.modTime)
-			if err := SaveState(opts.StateDir, *st); err != nil {
-				stateSaveErr = fmt.Errorf("save history state: %w", err)
-				return stateSaveErr
+			if err := l.markInProgress(sp, nowFn(), preSnap.modTime); err != nil {
+				stateSaveErr = err
+				return err
 			}
 			markedInProgress = true
 		}
@@ -158,7 +138,7 @@ func uploadOneSession(
 
 	readOpts := agents.HistoryReadOptions{
 		IncludeSupplemental: true,
-		ParentPresent:       parentPresentFor(st, held, sp.file.SourceSystem),
+		ParentPresent:       l.parentPresent(held, sp.file.SourceSystem),
 	}
 	streamErr := sp.source.ReadHistory(ctx, sp.file, readOpts, func(seg agents.HistorySegment) error {
 		if opts.PlanFirst {
@@ -190,97 +170,75 @@ func uploadOneSession(
 	}
 	if streamErr != nil {
 		if stateSaveErr != nil {
-			return true, stateSaveErr
+			return nil, stateSaveErr
 		}
 		if errors.Is(streamErr, context.Canceled) {
-			sum.Interrupted = true
-			return true, streamErr
+			return nil, streamErr
 		}
 		if preStop, ok := errors.AsType[*preAttemptStopError](streamErr); ok {
 			if preStop.active {
-				skipped(preStop.skipReason)
-				return false, nil
+				l.skip(sp, preStop.skipReason)
+				return nil, nil
 			}
-			return stopRouteWithIssue(b, remaining, preStop.skipReason, preStop.reason, BlockPhaseUpload, report, sum), nil
+			return &routeStop{skipReason: preStop.skipReason, reason: preStop.reason}, nil
 		}
 		if changed, ok := errors.AsType[*AccountChangedError](streamErr); ok {
-			return true, changed
+			return nil, changed
 		}
 		if retired, ok := errors.AsType[*SignInRetiredError](streamErr); ok {
-			return true, retired
+			return nil, retired
 		}
 		if lost, ok := errors.AsType[*SignInLostError](streamErr); ok {
-			return true, lost
+			return nil, lost
 		}
 		if lost, ok := errors.AsType[*OrgAccessLostError](streamErr); ok {
-			orgBlocked[b.project.OrganizationID] = lost.Error()
-			if opts.OnOrgAccessLost != nil {
-				opts.OnOrgAccessLost(lastCheckProject.OrganizationID, lastCheckProject.AuthURL, lastOrgEpochs, nowFn().UTC())
-			}
-			return stopRouteWithIssue(b, remaining, SkipOrgAccessLost, lost.Error(), BlockPhaseUpload, report, sum), nil
+			l.orgAccessLost(opts, lost, lastCheckProject.OrganizationID, lastCheckProject.AuthURL, lastOrgEpochs, nowFn().UTC())
+			return &routeStop{skipReason: SkipOrgAccessLost, reason: lost.Error()}, nil
 		}
 		if routeErr, ok := errors.AsType[*RouteError](streamErr); ok {
-			return stopRouteWithIssue(b, remaining, SkipSendFailed, routeErr.Error(), BlockPhaseUpload, report, sum), nil
+			return &routeStop{skipReason: SkipSendFailed, reason: routeErr.Error()}, nil
 		}
 		if perm, ok := errors.AsType[*PermanentError](streamErr); ok {
-			if err := markSessionFailed(opts.StateDir, st, b, sp, perm, nowFn(), report, sum); err != nil || perm.Status == 0 {
-				return err != nil, err
-			}
-			if b.rejected++; b.rejected >= maxConsecutiveRejections {
-				reason := fmt.Sprintf("the server rejected %d sessions in a row (last: %s); fix the cause and run `terma history upload --retry-failed`", b.rejected, perm.Reason)
-				return stopRouteWithIssue(b, remaining-1, SkipSendFailed, reason, BlockPhaseUpload, report, sum), nil
-			}
-			return false, nil
+			return l.failed(sp, perm, nowFn())
 		}
 		if !markedInProgress {
-			if errors.Is(streamErr, fs.ErrNotExist) {
-				skipped(SkipMissingFile)
-			} else {
-				skipped(SkipUnreadable)
+			if errors.Is(context.Cause(ctx), errWorkerStopped) {
+				return nil, ctx.Err()
 			}
-			return false, nil
+			if errors.Is(streamErr, fs.ErrNotExist) {
+				l.skip(sp, SkipMissingFile)
+			} else {
+				l.skip(sp, SkipUnreadable)
+			}
+			return nil, nil
 		}
-		return stopRouteWithIssue(b, remaining, SkipSendFailed, streamErr.Error(), BlockPhaseUpload, report, sum), nil
+		return &routeStop{skipReason: SkipSendFailed, reason: streamErr.Error()}, nil
 	}
 
 	if totalRecs == 0 {
-		if _, failed := st.IsFailed(sp.key); failed || st.IsInProgress(sp.key) {
-			delete(st.InProgress, sp.key)
-			delete(st.Failed, sp.key)
-			if err := SaveState(opts.StateDir, *st); err != nil {
-				return true, fmt.Errorf("save history state: %w", err)
-			}
+		if errors.Is(context.Cause(ctx), errWorkerStopped) {
+			return nil, ctx.Err()
 		}
-		skipped(SkipEmptyAfterFilter)
-		return false, nil
+		if ctx.Err() != nil {
+			l.skip(sp, SkipEmptyAfterFilter)
+			return nil, nil
+		}
+		return nil, l.emptied(sp)
 	}
 
 	postSnap, statSkip, statErr := statSession(ctx, sp.source, sp.file, sp.companions)
 	if statErr != nil {
-		sum.Interrupted = true
-		return true, statErr
+		return nil, statErr
 	}
 	if statSkip != "" {
-		skipped(statSkip)
-		return false, nil
+		l.skip(sp, statSkip)
+		return nil, nil
 	}
 	if postSnap != preSnap || snapshotActive(nowFn(), postSnap, activeWindow) {
-		skipped(SkipActive)
-		return false, nil
+		l.skip(sp, SkipActive)
+		return nil, nil
 	}
-
-	st.MarkDone(sp.file.SourceSystem, sp.file.SessionID, nowFn(), totalRecs, totalBytes)
-	if err := SaveState(opts.StateDir, *st); err != nil {
-		return true, fmt.Errorf("save history state: %w", err)
-	}
-	b.rejected = 0
-	sum.SentSessions++
-	sum.SentRecords += totalRecs
-	sum.SentBytes += totalBytes
-	done := sessionEvent(ProgressSessionDone, b, sp, "")
-	done.Index, done.Total, done.Records, done.Bytes = idx, total, totalRecs, totalBytes
-	report(done)
-	return false, nil
+	return nil, l.done(sp, idx, total, totalRecs, totalBytes, nowFn())
 }
 
 func changedWithin(now, mod time.Time, window time.Duration) bool {
@@ -337,98 +295,4 @@ func markSessionFailed(
 	failed.Reason = perm.Reason
 	report(failed)
 	return nil
-}
-
-func resolveRouteServerKey(opts Options, b *routeBucket, totalSkip int, phase string, report func(ProgressEvent), sum *Summary) (string, bool) {
-	if !opts.ServerKey || opts.ServerKeyFor == nil {
-		return "", true
-	}
-	key, err := opts.ServerKeyFor(b.project.ProjectID)
-	if err == nil && key != "" {
-		return key, true
-	}
-	reason := "no server key available for this project"
-	if err != nil {
-		reason = err.Error()
-	}
-	stopRouteWithIssue(b, totalSkip, SkipSendFailed, reason, phase, report, sum)
-	return "", false
-}
-
-func filterHeldCandidates(
-	ctx context.Context,
-	opts Options,
-	freshState routing.State,
-	b *routeBucket,
-	st *RouteState,
-	candidateQueue, resumeQueue []*routeSessionPlan,
-	nowFn func() time.Time,
-	report func(ProgressEvent),
-	orgBlocked map[string]string,
-	sum *Summary,
-) (upload []*routeSessionPlan, held int, heldSet HeldSet, orgBlockedRoute bool, err error) {
-	ids := make([]string, 0, len(candidateQueue))
-	for _, sp := range candidateQueue {
-		ids = append(ids, sp.file.SessionID)
-	}
-	report(ProgressEvent{Kind: ProgressHoldings, RouteLabel: b.label, EnrollmentID: b.project.EnrollmentID, ProjectID: b.project.ProjectID, Total: len(ids)})
-	ids = append(ids, referencedParentIDs(ids, candidateQueue, resumeQueue)...)
-	resumed := len(resumeQueue)
-	if opts.Holdings == nil {
-		stopRouteWithIssue(b, len(candidateQueue), SkipHoldingsFailed, "holdings check is unavailable", BlockPhasePlan, report, sum)
-		return nil, 0, HeldSet{}, false, nil
-	}
-	orgEpochs := orgEpochSnapshot(freshState.Projects, b.project.OrganizationID, b.project.AuthURL)
-	heldSet, err = opts.Holdings.Check(ctx, b.project, ids)
-	if err != nil {
-		if errors.Is(err, context.Canceled) {
-			sum.Interrupted = true
-			return nil, 0, HeldSet{}, false, err
-		}
-		if changed, ok := errors.AsType[*AccountChangedError](err); ok {
-			return nil, 0, HeldSet{}, false, changed
-		}
-		apiErr, isAPI := errors.AsType[*api.Error](err)
-		if !opts.ServerKey || !opts.PlanFirst {
-			if errors.Is(err, auth.ErrSignInRetired) || (isAPI && apiErr.SignInRetired()) {
-				if opts.FailOnSignInLost && opts.CheckSignInLost != nil {
-					if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
-						return nil, 0, HeldSet{}, false, confirmed
-					}
-				} else {
-					return nil, 0, HeldSet{}, false, &SignInRetiredError{Detail: err.Error()}
-				}
-			} else if opts.FailOnSignInLost {
-				if fatal := signInGoneError(err); fatal != nil {
-					if opts.CheckSignInLost == nil {
-						return nil, 0, HeldSet{}, false, fatal
-					}
-					if confirmed := opts.CheckSignInLost(ctx, opts.Account); confirmed != nil {
-						return nil, 0, HeldSet{}, false, confirmed
-					}
-				}
-			}
-		}
-		if isAPI && apiErr.OrgNotAccessible() {
-			orgBlocked[b.project.OrganizationID] = apiErr.Error()
-			if opts.OnOrgAccessLost != nil {
-				opts.OnOrgAccessLost(b.project.OrganizationID, b.project.AuthURL, orgEpochs, nowFn().UTC())
-			}
-			stopRouteWithIssue(b, resumed+len(candidateQueue), SkipOrgAccessLost, apiErr.Error(), BlockPhasePlan, report, sum)
-			return nil, 0, HeldSet{}, true, nil
-		}
-		stopRouteWithIssue(b, len(candidateQueue), SkipHoldingsFailed, fmt.Sprintf("holdings check failed: %v", err), BlockPhasePlan, report, sum)
-		return nil, 0, HeldSet{}, false, nil
-	}
-
-	uploadedHere := uploadedHereBy(st, resumeQueue)
-	for _, sp := range candidateQueue {
-		if heldSet.Contains(sp.file.SourceSystem, sp.file.SessionID) || heldThroughAncestor(sp, heldSet, uploadedHere) {
-			sum.addSkippedSession(SkipAlreadyHeld, 1)
-			held++
-			continue
-		}
-		upload = append(upload, sp)
-	}
-	return upload, held, heldSet, false, nil
 }

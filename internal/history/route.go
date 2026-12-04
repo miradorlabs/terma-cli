@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -37,6 +38,7 @@ type cwdResolver struct {
 	serverKeyProject string
 	serverKeyAuthURL string
 	now              time.Time
+	mu               sync.Mutex
 	cache            map[string]cachedCwd
 }
 
@@ -59,12 +61,17 @@ func (r *cwdResolver) resolve(ctx context.Context, seg agents.HistorySegment) (R
 		return RouteTarget{}, false, SkipNoCwd
 	}
 	cacheKey := strings.Join([]string{cwd, seg.FallbackRepoURL, seg.FallbackBranch, strconv.FormatBool(seg.UnverifiedRepo), strconv.FormatBool(seg.ExpectedOutsideGit)}, "\x00")
-	if hit, ok := r.cache[cacheKey]; ok {
+	r.mu.Lock()
+	hit, cached := r.cache[cacheKey]
+	r.mu.Unlock()
+	if cached {
 		return hit.target, hit.ok, hit.skipReason
 	}
 	seg.Cwd = cwd
 	target, ok, reason := r.resolveUncached(ctx, seg)
+	r.mu.Lock()
 	r.cache[cacheKey] = cachedCwd{target: target, ok: ok, skipReason: reason}
+	r.mu.Unlock()
 	return target, ok, reason
 }
 

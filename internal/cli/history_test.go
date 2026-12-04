@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,8 +13,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,6 +30,28 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
 )
+
+func readOTLPBody(t *testing.T, r *http.Request) []byte {
+	t.Helper()
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		t.Errorf("read OTLP body: %v", err)
+		return nil
+	}
+	if r.Header.Get("Content-Encoding") != "gzip" {
+		return body
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Errorf("gzip OTLP body: %v", err)
+		return nil
+	}
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		t.Errorf("gunzip OTLP body: %v", err)
+	}
+	return plain
+}
 
 func TestParseHistorySince(t *testing.T) {
 	t.Parallel()
@@ -95,6 +122,8 @@ type historyFixture struct {
 	holdingsUA     []string
 	throttleHeld   int
 	throttleOTLP   int
+	otlpEncodings  []string
+	holdingsViews  []string
 }
 
 func (f *historyFixture) answer(set func(f *historyFixture)) {
@@ -167,6 +196,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 		if path == "/v1/logs" || path == "/v1/traces" {
 			fx.mu.Lock()
 			fx.otlpPaths = append(fx.otlpPaths, r.URL.Path)
+			fx.otlpEncodings = append(fx.otlpEncodings, r.Header.Get("Content-Encoding"))
 			unrouted := fx.legacyOnly == historical
 			throttle := !unrouted && fx.throttleOTLP > 0
 			if throttle {
@@ -205,6 +235,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 			fx.mu.Lock()
 			fx.holdings++
 			fx.holdingsUA = append(fx.holdingsUA, r.UserAgent())
+			fx.holdingsViews = append(fx.holdingsViews, r.URL.Query().Get("view"))
 			status, body, held, hook := fx.holdingsStatus[proj], fx.holdingsBody[proj], fx.held[proj], fx.onHoldings
 			if fx.throttleHeld > 0 {
 				fx.throttleHeld--
@@ -235,7 +266,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 				"pagination": map[string]any{"page": 1, "per_page": 200, "total": 0, "total_pages": 1},
 			})
 		case "/v1/logs":
-			body, _ := io.ReadAll(r.Body)
+			body := readOTLPBody(t, r)
 			var logs logspb.LogsData
 			if err := proto.Unmarshal(body, &logs); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
@@ -266,7 +297,7 @@ func newHistoryFixture(t *testing.T) *historyFixture {
 			}
 			w.WriteHeader(http.StatusOK)
 		case "/v1/traces":
-			body, _ := io.ReadAll(r.Body)
+			body := readOTLPBody(t, r)
 			fx.mu.Lock()
 			fx.traces[r.Header.Get(sendas.ProjectHeader)]++
 			fx.traceBodies = append(fx.traceBodies, body)
@@ -721,6 +752,44 @@ func TestHistoryUploadUsesHistoricalRoutesAndUserAgent(t *testing.T) {
 		if !strings.HasPrefix(ua, "terma-history/") {
 			t.Errorf("holdings User-Agent = %q, want terma-history/*", ua)
 		}
+	}
+	for _, v := range fx.holdingsViews {
+		if v != "basic" {
+			t.Errorf("holdings view = %q, want basic", v)
+		}
+	}
+	if !slices.Contains(fx.otlpEncodings, "gzip") {
+		t.Errorf("OTLP encodings = %q, want history bodies sent gzipped", fx.otlpEncodings)
+	}
+}
+
+func TestHistoryUploadSendsSeveralSessionsAtOnce(t *testing.T) {
+	fx := newHistoryFixture(t)
+	old := time.Now().Add(-4 * time.Hour)
+	for i := range 10 {
+		sid := fmt.Sprintf("33333333-3333-4333-8333-%012d", i)
+		p := filepath.Join(fx.claudeDir, "projects", "-acme-repo-a", sid+".jsonl")
+		if err := os.WriteFile(p, []byte(makeClaudeTranscript(sid, fx.repoA, old)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Chtimes(p, old, old)
+	}
+	var inFlight, peak atomic.Int32
+	fx.answer(func(f *historyFixture) {
+		f.onLogs = func(string) {
+			cur := inFlight.Add(1)
+			defer inFlight.Add(-1)
+			for prev := peak.Load(); cur > prev && !peak.CompareAndSwap(prev, cur); prev = peak.Load() {
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
+	out, _, err := termaRun{}.exec(t, "history", "upload")
+	if err != nil {
+		t.Fatalf("upload: %v\n%s", err, out)
+	}
+	if fx.receivedBy("project-a") != 11 || peak.Load() < 2 || peak.Load() > history.UploadWorkers {
+		t.Fatalf("project-a received %d, peak in flight %d; want 11 sessions sent with 2..%d at once\n%s", fx.receivedBy("project-a"), peak.Load(), history.UploadWorkers, out)
 	}
 }
 

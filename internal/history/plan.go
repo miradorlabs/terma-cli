@@ -308,35 +308,6 @@ func uploadRoute(
 	return err
 }
 
-func uploadSessionQueue(
-	ctx context.Context,
-	opts Options,
-	st *RouteState,
-	b *routeBucket,
-	queue []*routeSessionPlan,
-	pacer *RoutePacer,
-	endpoint, serverKey string,
-	activeWindow time.Duration,
-	maxReqBytes, extraRemaining int,
-	userIDFor func(routing.Project, string) string,
-	nowFn func() time.Time,
-	report func(ProgressEvent),
-	orgBlocked map[string]string,
-	sum *Summary,
-	held HeldSet,
-) (bool, error) {
-	for i, sp := range queue {
-		stopRoute, retErr := uploadOneSession(ctx, opts, st, b, sp, pacer, endpoint, serverKey, activeWindow, maxReqBytes, i+1, len(queue), extraRemaining, userIDFor, nowFn, report, sum, orgBlocked, held)
-		if retErr != nil {
-			return true, retErr
-		}
-		if stopRoute {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 type heldRoute struct {
 	project    routing.Project
 	label      string

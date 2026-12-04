@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -48,6 +49,33 @@ type Options struct {
 	Now              func() time.Time
 	Progress         func(ProgressEvent)
 	ConsentFor       func(global bool) hookrun.Consent
+	Workers          int
+}
+
+func (opts Options) serialized() Options {
+	var mu sync.Mutex
+	if reload := opts.ReloadState; reload != nil {
+		opts.ReloadState = func() (routing.State, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			return reload()
+		}
+	}
+	if consent := opts.ConsentFor; consent != nil {
+		opts.ConsentFor = func(global bool) hookrun.Consent {
+			mu.Lock()
+			defer mu.Unlock()
+			return consent(global)
+		}
+	}
+	if check := opts.CheckSignInLost; check != nil {
+		opts.CheckSignInLost = func(ctx context.Context, account string) error {
+			mu.Lock()
+			defer mu.Unlock()
+			return check(ctx, account)
+		}
+	}
+	return opts
 }
 
 func sourceConsented(src agents.HistorySource, opts Options, global bool) bool {
@@ -59,8 +87,11 @@ func sourceConsented(src agents.HistorySource, opts Options, global bool) bool {
 }
 
 func sourceConsentMemo(src agents.HistorySource, opts Options) func(global bool) bool {
+	var mu sync.Mutex
 	known := map[bool]bool{}
 	return func(global bool) bool {
+		mu.Lock()
+		defer mu.Unlock()
 		c, ok := known[global]
 		if !ok {
 			c = sourceConsented(src, opts, global)
@@ -130,11 +161,15 @@ func Upload(ctx context.Context, opts Options) (Summary, error) {
 		defer unlock()
 	}
 
+	opts = opts.serialized()
+	var userMu sync.Mutex
 	userCache := map[string]string{}
 	cachedUserID := func(project routing.Project, endpoint string) string {
 		if opts.UserIDFor == nil {
 			return ""
 		}
+		userMu.Lock()
+		defer userMu.Unlock()
 		k := project.EnrollmentID + "\x00" + endpoint
 		if v, ok := userCache[k]; ok {
 			return v
@@ -293,51 +328,24 @@ func discoverAndPlan(
 			}
 			return nil, nil, fmt.Errorf("discover %s history: %w", src.SourceSystem(), err)
 		}
-		consented := sourceConsentMemo(src, opts)
-		bySession := indexBySession(files)
-		childrenByParent := buildChildrenMap(files)
-		for _, f := range files {
+		scanned := scanHistoryFiles(ctx, src, files, resumableKeys, resolver, sourceConsentMemo(src, opts))
+		defer scanned.stop()
+		for i, f := range files {
 			if err := ctx.Err(); err != nil {
 				sum.Interrupted = true
 				return nil, nil, err
 			}
 			sum.DiscoveredFiles++
-			key := SessionKey(f.SourceSystem, f.SessionID)
-			companions := collectFamily(f, bySession, childrenByParent)
-			if f.Active || slices.ContainsFunc(companions, func(c agents.HistoryFile) bool { return c.Active }) {
-				sum.addSkippedSession(SkipActive, 1)
+			scan := scanned.get(i)
+			if scan.skip != "" {
+				if scan.unreadable != "" {
+					sum.addUnreadable(scan.unreadable)
+				}
+				sum.addSkippedSession(scan.skip, 1)
 				continue
 			}
-			if f.OutsideSince && !resumableKeys[key] {
-				sum.addSkippedSession(SkipOutsideSince, 1)
-				continue
-			}
-			if unreadable := familyReadError(f, companions); unreadable != "" {
-				sum.addUnreadable(unreadable)
-				sum.addSkippedSession(SkipUnreadable, 1)
-				continue
-			}
-			type segSummary struct {
-				target     RouteTarget
-				ok         bool
-				skipReason string
-				records    int
-			}
-			var segSums []segSummary
-			err := src.ReadHistory(ctx, f, agents.HistoryReadOptions{IncludeSupplemental: false}, func(seg agents.HistorySegment) error {
-				if err := ctx.Err(); err != nil {
-					return err
-				}
-				target, ok, skipReason := resolver.resolve(ctx, seg)
-				if ok && !consented(target.Project.Policy.Global()) {
-					ok, skipReason = false, SkipNotSelected
-				}
-				if seg.RecordCount > 0 {
-					segSums = append(segSums, segSummary{target: target, ok: ok, skipReason: skipReason, records: seg.RecordCount})
-				}
-				return nil
-			})
-			if err != nil {
+			key, companions, segSums := scan.key, scan.companions, scan.segs
+			if err := scan.err; err != nil {
 				if errors.Is(err, context.Canceled) {
 					sum.Interrupted = true
 					return nil, nil, err

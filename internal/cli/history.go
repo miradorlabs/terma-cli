@@ -248,6 +248,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		HTTP:      httpClient,
 		SignIn:    signIn,
 		Keepalive: keepalive,
+		Compress:  true,
 	}
 	var checkSignInLost func(context.Context, string) error
 	if (stream != nil || expectUser != "") && !serverKey {
@@ -302,6 +303,7 @@ func (app *App) runHistoryUpload(cmd *cobra.Command, uploadCtx context.Context, 
 		FailOnSignInLost: stream != nil && !serverKey,
 		CheckSignInLost:  checkSignInLost,
 		ConsentFor:       historyConsent(app.dir, cfg.ProfileName),
+		Workers:          history.UploadWorkers,
 		Progress:         progress,
 	})
 
@@ -434,16 +436,5 @@ func renderHistorySummary(w io.Writer, sum history.Summary) {
 	}
 	if len(sum.Failed) > 0 || sum.SkippedSessions[history.SkipFailedPreviously] > 0 {
 		fmt.Fprintln(w, "Run `terma history upload --retry-failed` to try failed sessions again.")
-	}
-}
-
-func formatBytes(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.2f MiB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.1f KiB", float64(n)/(1<<10))
-	default:
-		return fmt.Sprintf("%d B", n)
 	}
 }
