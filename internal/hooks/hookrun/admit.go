@@ -22,7 +22,43 @@ func absTarget(cwd, target string) (string, bool) {
 
 func AdmitExistingTarget(cwd, target string, isDir bool, routes func(gitDir, origin string) bool) bool {
 	abs, ok := absTarget(cwd, target)
-	return ok && present(abs, isDir) && AdmitTarget(cwd, target, isDir, routes)
+	if !ok || !present(abs, isDir) {
+		return false
+	}
+	if info, err := os.Stat(abs); !isDir && (err != nil || info.IsDir()) {
+		return false
+	}
+	dir, ok := gitx.ResolveFolderFS(abs)
+	if !ok {
+		return false
+	}
+	if root, _, place := gitx.PlaceFolderFS(dir); place == gitx.InCheckout && inSubmodule(root, dir) {
+		return false
+	}
+	return AdmitTarget(cwd, target, isDir, routes)
+}
+
+func inSubmodule(root, dir string) bool {
+	data, err := os.ReadFile(filepath.Join(root, ".gitmodules"))
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(root, dir)
+	if err != nil {
+		return true
+	}
+	rel = filepath.ToSlash(rel)
+	for line := range strings.SplitSeq(string(data), "\n") {
+		key, value, found := strings.Cut(strings.TrimSpace(line), "=")
+		if !found || strings.TrimSpace(key) != "path" {
+			continue
+		}
+		path := strings.Trim(strings.TrimSpace(value), "/")
+		if path != "" && (rel == path || strings.HasPrefix(rel, path+"/")) {
+			return true
+		}
+	}
+	return false
 }
 
 func AdmitTarget(cwd, target string, isDir bool, routes func(gitDir, origin string) bool) bool {

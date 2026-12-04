@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"maps"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -44,6 +45,11 @@ func TestUploadRecordsStreamOffsetsAndPassesItsBoundaries(t *testing.T) {
 	seg := supplementalSegment(repoA, old, supplementalRecord(semconv.TermaSessionStartEvent, old, nil))
 	other := supplementalSegment(repoB, old, supplementalRecord(semconv.TermaSessionStartEvent, old, nil))
 	src := &offsetSource{admitted: map[string]bool{}, probe: []string{filepath.Join(repoA, "a.go"), filepath.Join(repoB, "b.go")}}
+	for _, p := range src.probe {
+		if err := os.WriteFile(p, []byte("made-up\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	src.source = "agentx"
 	src.files = []agents.HistoryFile{{SourceSystem: "agentx", SessionID: "s1", ModTime: old}}
 	src.segments = map[string][]agents.HistorySegment{"s1": {seg, other, seg}}

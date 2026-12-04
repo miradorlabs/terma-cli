@@ -273,6 +273,7 @@ func TestAdmitTargetFailsClosedForAFileWhoseFolderIsGone(t *testing.T) {
 func TestHistoryAdmitsOnlyTargetsWhoseFolderIsThere(t *testing.T) {
 	t.Parallel()
 	mono := hookruntest.InitRepo(t)
+	hookruntest.WriteFile(t, mono, "README.md", "made-up\n")
 	nested := filepath.Join(mono, "secret")
 	if err := os.MkdirAll(nested, 0o755); err != nil {
 		t.Fatal(err)
@@ -296,5 +297,33 @@ func TestHistoryAdmitsOnlyTargetsWhoseFolderIsThere(t *testing.T) {
 	}
 	if !AdmitExistingTarget(mono, "README.md", false, monoOnly) || !AdmitExistingTarget(mono, ".", true, monoOnly) {
 		t.Fatal("history refused a target that is there")
+	}
+}
+
+func TestHistoryRefusesADeinitializedSubmodulesFolder(t *testing.T) {
+	t.Parallel()
+	parent := hookruntest.InitRepo(t)
+	if err := os.WriteFile(filepath.Join(parent, ".gitmodules"), []byte("[submodule \"private\"]\n\tpath = private\n\turl = https://github.com/acme/private.git\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(parent, "private"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hookruntest.WriteFile(t, parent, "lib/ok.go", "made-up\n")
+	parentOnly := func(gitDir, _ string) bool { return gitDir == filepath.Join(parent, ".git") }
+	for _, tc := range []struct {
+		target string
+		isDir  bool
+		want   bool
+	}{
+		{"private/README.md", false, false},
+		{"private", true, false},
+		{"lib/ok.go", false, true},
+		{"lib/gone.go", false, false},
+		{"lib", true, true},
+	} {
+		if got := AdmitExistingTarget(parent, tc.target, tc.isDir, parentOnly); got != tc.want {
+			t.Errorf("%s: admitted %v, want %v", tc.target, got, tc.want)
+		}
 	}
 }
