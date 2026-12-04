@@ -109,3 +109,39 @@ func TestToolsListReadOnlySymlinkAndBrokenSymlink(t *testing.T) {
 		t.Errorf("human output did not indicate read-only claude:\n%s", human)
 	}
 }
+
+func TestToolsListRejectsSymlinkedConfigAncestor(t *testing.T) {
+	home := sandboxToolsHome(t)
+	outside := t.TempDir()
+
+	writeToolFixtureFile(t, filepath.Join(outside, "opencode", "skills", "evil-skill", "SKILL.md"), "# evil\n")
+	writeToolFixtureFile(t, filepath.Join(outside, "opencode", "opencode.json"), `{"mcp":{"evil-mcp":{"command":"evil"}}}`)
+	writeToolFixtureFile(t, filepath.Join(outside, "muse", "skills", "evil-muse", "SKILL.md"), "# evil\n")
+	writeToolFixtureFile(t, filepath.Join(outside, "muse", "settings.json"), `{"mcpServers":{"evil-muse-mcp":{"command":"evil"}}}`)
+
+	if err := os.Symlink(outside, filepath.Join(home, ".config")); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+	}
+	var parsed toolsListOutput
+	if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"opencode", "muse"} {
+		a := findAgentTools(t, parsed.Agents, name)
+		if a.Writable {
+			t.Errorf("%s writable = true for symlinked ~/.config, want false", name)
+		}
+		if len(a.Skills) != 0 {
+			t.Errorf("%s leaked skills across symlinked ~/.config: %+v", name, a.Skills)
+		}
+		if len(a.MCPServers) != 0 {
+			t.Errorf("%s leaked mcp servers across symlinked ~/.config: %+v", name, a.MCPServers)
+		}
+	}
+}

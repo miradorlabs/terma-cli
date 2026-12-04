@@ -2,7 +2,6 @@ package tooldiscovery
 
 import (
 	"cmp"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,38 +12,14 @@ import (
 
 const skillFileName = "SKILL.md"
 
-func DiscoverSkills(skillsDir string, allowedRoots []string) []agents.Skill {
+func DiscoverSkills(skillsDirs []string, roots RootSet) []agents.Skill {
 	skills := []agents.Skill{}
-	if strings.TrimSpace(skillsDir) == "" {
-		return skills
-	}
-	resolvedRoot, ok := safeExistingDir(skillsDir, allowedRoots)
-	if !ok {
-		return skills
-	}
-	entries, err := os.ReadDir(resolvedRoot)
-	if err != nil {
-		return skills
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if name == "" || strings.HasPrefix(name, ".") {
+	seen := map[string]struct{}{}
+	for _, skillsDir := range skillsDirs {
+		if strings.TrimSpace(skillsDir) == "" || IsNetworkPath(skillsDir) {
 			continue
 		}
-		logicalEntry := filepath.Join(skillsDir, name)
-		resolvedEntry, ok := safeExistingDir(filepath.Join(resolvedRoot, name), allowedRoots)
-		if !ok {
-			continue
-		}
-		if !hasSafeSkillFile(filepath.Join(resolvedEntry, skillFileName), allowedRoots) {
-			continue
-		}
-		skills = append(skills, agents.Skill{
-			Name:           name,
-			Path:           output.TildePath(logicalEntry),
-			Managed:        false,
-			SkillVersionID: "",
-		})
+		discoverSkillsInDir(skillsDir, roots, seen, &skills)
 	}
 	slices.SortFunc(skills, func(x, y agents.Skill) int {
 		if c := cmp.Compare(x.Name, y.Name); c != 0 {
@@ -55,48 +30,71 @@ func DiscoverSkills(skillsDir string, allowedRoots []string) []agents.Skill {
 	return skills
 }
 
-func safeExistingDir(path string, allowedRoots []string) (string, bool) {
-	info, err := os.Lstat(path)
+func discoverSkillsInDir(skillsDir string, roots RootSet, seen map[string]struct{}, out *[]agents.Skill) {
+	res, err := resolvePath(skillsDir, roots, false)
+	if err != nil || !res.exists || res.escaped || res.brokenSymlink || !res.info.IsDir() {
+		res.close()
+		return
+	}
+	defer res.close()
+	dirFile, err := res.root.Open(res.rel)
 	if err != nil {
-		return "", false
+		return
 	}
-	resolved, err := filepath.EvalSymlinks(path)
+	defer func() { _ = dirFile.Close() }()
+	st, err := dirFile.Stat()
+	if err != nil || !st.IsDir() {
+		return
+	}
+	entries, err := dirFile.ReadDir(-1)
 	if err != nil {
-		return "", false
+		return
 	}
-	resolved = filepath.Clean(resolved)
-	if !isAllowedSymlinkTarget(resolved, allowedRoots) {
-		return "", false
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		statInfo, err := os.Stat(resolved)
-		if err != nil || !statInfo.IsDir() {
-			return "", false
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		name := entry.Name()
+		if name == "" || strings.HasPrefix(name, ".") {
+			continue
 		}
-		return resolved, true
+		names = append(names, name)
 	}
-	if !info.IsDir() {
-		return "", false
+	slices.Sort(names)
+	for _, name := range names {
+		if _, dup := seen[name]; dup {
+			continue
+		}
+		entryRes, entryErr := resolvePath(filepath.Join(res.absTarget, name), roots, false)
+		if entryErr != nil || !entryRes.exists || entryRes.escaped || entryRes.brokenSymlink || !entryRes.info.IsDir() {
+			entryRes.close()
+			continue
+		}
+		entryAbs := entryRes.absTarget
+		entryRes.close()
+		if !hasSafeSkillFile(filepath.Join(entryAbs, skillFileName), roots) {
+			continue
+		}
+		seen[name] = struct{}{}
+		*out = append(*out, agents.Skill{
+			Name:           name,
+			Path:           output.TildePath(filepath.Join(skillsDir, name)),
+			Managed:        false,
+			SkillVersionID: "",
+		})
 	}
-	return resolved, true
 }
 
-func hasSafeSkillFile(path string, allowedRoots []string) bool {
-	info, err := os.Lstat(path)
+func hasSafeSkillFile(path string, roots RootSet) bool {
+	res, err := resolvePath(path, roots, false)
+	if err != nil || !res.exists || res.escaped || res.brokenSymlink {
+		res.close()
+		return false
+	}
+	defer res.close()
+	f, err := res.root.Open(res.rel)
 	if err != nil {
 		return false
 	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return false
-	}
-	resolved = filepath.Clean(resolved)
-	if !isAllowedSymlinkTarget(resolved, allowedRoots) {
-		return false
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		statInfo, err := os.Stat(resolved)
-		return err == nil && statInfo.Mode().IsRegular()
-	}
-	return info.Mode().IsRegular()
+	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	return err == nil && st.Mode().IsRegular()
 }

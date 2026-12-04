@@ -92,6 +92,13 @@
             "mcp_servers": []
           },
           {
+            "name": "muse",
+            "writable": true,
+            "read_only_reason": "",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
             "name": "omp",
             "writable": true,
             "read_only_reason": "",
@@ -103,6 +110,12 @@
             "writable": true,
             "read_only_reason": "",
             "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              },
               {
                 "name": "refactor",
                 "path": "~/.config/opencode/skills/refactor",
@@ -165,6 +178,13 @@
           },
           {
             "name": "grok",
+            "writable": true,
+            "read_only_reason": "",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
+            "name": "muse",
             "writable": true,
             "read_only_reason": "",
             "skills": [],
@@ -250,6 +270,13 @@
             "mcp_servers": []
           },
           {
+            "name": "muse",
+            "writable": true,
+            "read_only_reason": "",
+            "skills": [],
+            "mcp_servers": []
+          },
+          {
             "name": "omp",
             "writable": true,
             "read_only_reason": "",
@@ -260,7 +287,14 @@
             "name": "opencode",
             "writable": true,
             "read_only_reason": "",
-            "skills": [],
+            "skills": [
+              {
+                "name": "pdf-tools",
+                "path": "~/.claude/skills/pdf-tools",
+                "managed": false,
+                "skill_version_id": ""
+              }
+            ],
             "mcp_servers": []
           },
           {

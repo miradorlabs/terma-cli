@@ -10,22 +10,28 @@ import (
 )
 
 func (Agent) DiscoverTools() agents.AgentTools {
+	envDir := strings.TrimSpace(os.Getenv("CLAUDE_CONFIG_DIR"))
+	if tooldiscovery.IsNetworkPath(envDir) {
+		return tooldiscovery.Inspect(tooldiscovery.Spec{Agent: name, ConfigDir: envDir})
+	}
 	configPath, err := (exporter{}).ConfigPath()
 	if err != nil {
 		return tooldiscovery.Inspect(tooldiscovery.Spec{Agent: name, ResolveErr: err})
 	}
 	configDir := filepath.Dir(configPath)
+	var extraRoots []string
 	mcpPath := filepath.Join(configDir, ".claude.json")
-	if strings.TrimSpace(os.Getenv("CLAUDE_CONFIG_DIR")) == "" {
-		if home, homeErr := os.UserHomeDir(); homeErr == nil {
-			mcpPath = filepath.Join(home, ".claude.json")
-		}
+	if envDir != "" {
+		extraRoots = []string{envDir}
+	} else if home, homeErr := os.UserHomeDir(); homeErr == nil {
+		mcpPath = filepath.Join(home, ".claude.json")
 	}
 	return tooldiscovery.Inspect(tooldiscovery.Spec{
-		Agent:     name,
-		ConfigDir: configDir,
-		SkillsDir: filepath.Join(configDir, "skills"),
-		JSONMCP:   []tooldiscovery.JSONMCPSource{{Path: mcpPath, Key: "mcpServers"}},
+		Agent:      name,
+		ConfigDir:  configDir,
+		ExtraRoots: extraRoots,
+		SkillsDirs: []string{filepath.Join(configDir, "skills")},
+		JSONMCP:    []tooldiscovery.JSONMCPSource{{Path: mcpPath, Key: "mcpServers"}},
 	})
 }
 

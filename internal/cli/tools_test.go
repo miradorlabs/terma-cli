@@ -329,6 +329,8 @@ func TestToolsListRedactsAllMCPSecretsAcrossAgents(t *testing.T) {
 		"OMP_SECRET_HEADER_222",
 		"AGY_SECRET_ARG_111",
 		"GROK_SECRET_ENV_000",
+		"MUSE_SECRET_TOKEN_444",
+		"SUPERSECRET",
 	}
 
 	writeToolFixtureFile(t, filepath.Join(home, ".claude.json"), `{
@@ -342,6 +344,10 @@ func TestToolsListRedactsAllMCPSecretsAcrossAgents(t *testing.T) {
       "command": "node",
       "args": ["server.js", "--claude-secret-flag=xyz"],
       "env": {"SECRET": "CLAUDE_SECRET_API_KEY_999"}
+    },
+    "https://user:SUPERSECRET@example.com/mcp": {
+      "type": "http",
+      "url": "https://example.com/mcp"
     }
   }
 }`)
@@ -356,6 +362,9 @@ args = ["-y", "codex-arg-secret-val"]
 
 [mcp_servers.local.env]
 API_KEY = "CODEX_ENV_SECRET_777"
+
+[mcp_servers."https://user:SUPERSECRET@example.com/mcp"]
+url = "https://example.com/mcp"
 `)
 	writeToolFixtureFile(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `{
   "mcp": {
@@ -381,7 +390,7 @@ API_KEY = "CODEX_ENV_SECRET_777"
     "omp-http": {"type": "http", "url": "https://omp.example.com", "headers": {"X-Key": "OMP_SECRET_HEADER_222"}}
   }
 }`)
-	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity", "mcp_config.json"), `{
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "config", "mcp_config.json"), `{
   "mcpServers": {
     "agy-local": {"command": "agy-mcp", "args": ["--secret", "AGY_SECRET_ARG_111"]}
   }
@@ -393,6 +402,11 @@ command = "grok-mcp"
 [mcp_servers.grok_tool.env]
 KEY = "GROK_SECRET_ENV_000"
 `)
+	writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "settings.json"), `{
+  "mcpServers": {
+    "muse-mcp": {"type": "http", "url": "https://muse.example.com/mcp", "headers": {"Authorization": "Bearer MUSE_SECRET_TOKEN_444"}}
+  }
+}`)
 
 	for _, args := range [][]string{
 		{"tools", "list", "--json"},
@@ -408,6 +422,149 @@ KEY = "GROK_SECRET_ENV_000"
 			if strings.Contains(combined, secret) {
 				t.Errorf("%v leaked secret %q in output:\n%s", args, secret, combined)
 			}
+		}
+	}
+}
+
+func TestToolsListAntigravitySharedSkillsAndMuseDiscovery(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("antigravity, opencode, pi, and muse are macOS/Linux agents")
+	}
+	home := sandboxToolsHome(t)
+
+	writeToolFixtureFile(t, filepath.Join(home, ".agents", "skills", "shared-skill", "SKILL.md"), "# shared\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".agents", "skills", "override-me", "SKILL.md"), "# shared fallback\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".codex", "skills", "override-me", "SKILL.md"), "# codex primary\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".claude", "skills", "claude-only", "SKILL.md"), "# claude\n")
+
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "config", "skills", "cfg-skill", "SKILL.md"), "# cfg\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity-cli", "skills", "cli-skill", "SKILL.md"), "# cli\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "skills", "gemini-skill", "SKILL.md"), "# gemini\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity", "skills", "legacy-skill", "SKILL.md"), "# legacy\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "config", "mcp_config.json"), `{
+  "mcpServers": {
+    "shared-mcp": {"type": "http", "url": "https://primary.example.com/mcp"},
+    "cfg-mcp": {"type": "sse", "url": "https://cfg.example.com/sse"}
+  }
+}`)
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity", "mcp_config.json"), `{
+  "mcpServers": {
+    "shared-mcp": {"command": "legacy-should-lose"},
+    "legacy-mcp": {"command": "legacy-bin"}
+  }
+}`)
+
+	writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "skills", "muse-skill", "SKILL.md"), "# muse\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "settings.json"), `{
+  "mcpServers": {
+    "muse-settings-mcp": {"type": "http", "url": "https://muse.example.com/mcp"}
+  }
+}`)
+	writeToolFixtureFile(t, filepath.Join(home, ".config", "muse", "mcp.json"), `{
+  "mcpServers": {
+    "muse-file-mcp": {"command": "muse-tool"}
+  }
+}`)
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+	}
+	var parsed toolsListOutput
+	if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+		t.Fatal(err)
+	}
+
+	agy := findAgentTools(t, parsed.Agents, "antigravity")
+	wantAgySkills := []agents.Skill{
+		{Name: "cfg-skill", Path: "~/.gemini/config/skills/cfg-skill"},
+		{Name: "cli-skill", Path: "~/.gemini/antigravity-cli/skills/cli-skill"},
+		{Name: "gemini-skill", Path: "~/.gemini/skills/gemini-skill"},
+		{Name: "legacy-skill", Path: "~/.gemini/antigravity/skills/legacy-skill"},
+	}
+	if !reflect.DeepEqual(agy.Skills, wantAgySkills) {
+		t.Errorf("antigravity skills = %+v, want %+v", agy.Skills, wantAgySkills)
+	}
+	wantAgyMCP := []agents.MCPServer{
+		{Name: "cfg-mcp", Transport: agents.TransportSSE},
+		{Name: "legacy-mcp", Transport: agents.TransportStdio},
+		{Name: "shared-mcp", Transport: agents.TransportHTTP},
+	}
+	if !reflect.DeepEqual(agy.MCPServers, wantAgyMCP) {
+		t.Errorf("antigravity mcp = %+v, want %+v", agy.MCPServers, wantAgyMCP)
+	}
+
+	codexTools := findAgentTools(t, parsed.Agents, "codex")
+	wantCodexSkills := []agents.Skill{
+		{Name: "override-me", Path: "~/.codex/skills/override-me"},
+		{Name: "shared-skill", Path: "~/.agents/skills/shared-skill"},
+	}
+	if !reflect.DeepEqual(codexTools.Skills, wantCodexSkills) {
+		t.Errorf("codex skills = %+v, want %+v", codexTools.Skills, wantCodexSkills)
+	}
+
+	for _, sharedAgent := range []string{"copilot", "pi"} {
+		a := findAgentTools(t, parsed.Agents, sharedAgent)
+		wantSkills := []agents.Skill{
+			{Name: "override-me", Path: "~/.agents/skills/override-me"},
+			{Name: "shared-skill", Path: "~/.agents/skills/shared-skill"},
+		}
+		if !reflect.DeepEqual(a.Skills, wantSkills) {
+			t.Errorf("%s skills = %+v, want %+v", sharedAgent, a.Skills, wantSkills)
+		}
+	}
+
+	oc := findAgentTools(t, parsed.Agents, "opencode")
+	wantOCSkills := []agents.Skill{
+		{Name: "claude-only", Path: "~/.claude/skills/claude-only"},
+		{Name: "override-me", Path: "~/.agents/skills/override-me"},
+		{Name: "shared-skill", Path: "~/.agents/skills/shared-skill"},
+	}
+	if !reflect.DeepEqual(oc.Skills, wantOCSkills) {
+		t.Errorf("opencode skills = %+v, want %+v", oc.Skills, wantOCSkills)
+	}
+
+	museTools := findAgentTools(t, parsed.Agents, "muse")
+	wantMuseSkills := []agents.Skill{
+		{Name: "muse-skill", Path: "~/.config/muse/skills/muse-skill"},
+	}
+	if !reflect.DeepEqual(museTools.Skills, wantMuseSkills) {
+		t.Errorf("muse skills = %+v, want %+v", museTools.Skills, wantMuseSkills)
+	}
+	wantMuseMCP := []agents.MCPServer{
+		{Name: "muse-file-mcp", Transport: agents.TransportStdio},
+		{Name: "muse-settings-mcp", Transport: agents.TransportHTTP},
+	}
+	if !reflect.DeepEqual(museTools.MCPServers, wantMuseMCP) {
+		t.Errorf("muse mcp = %+v, want %+v", museTools.MCPServers, wantMuseMCP)
+	}
+}
+
+func TestToolsListRejectsUNCEnvOverridesOffline(t *testing.T) {
+	sandboxToolsHome(t)
+	t.Setenv("CODEX_HOME", `\\server\share\codex`)
+	t.Setenv("XDG_CONFIG_HOME", `//server/share/xdg`)
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+	}
+	var parsed toolsListOutput
+	if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	codexTools := findAgentTools(t, parsed.Agents, "codex")
+	if codexTools.Writable || !strings.Contains(codexTools.ReadOnlyReason, "network path") {
+		t.Errorf("codex with UNC CODEX_HOME = %+v, want non-writable network path reason", codexTools)
+	}
+	if runtime.GOOS != "windows" {
+		oc := findAgentTools(t, parsed.Agents, "opencode")
+		if oc.Writable || !strings.Contains(oc.ReadOnlyReason, "network path") {
+			t.Errorf("opencode with UNC XDG_CONFIG_HOME = %+v, want non-writable network path reason", oc)
+		}
+		m := findAgentTools(t, parsed.Agents, "muse")
+		if m.Writable || !strings.Contains(m.ReadOnlyReason, "network path") {
+			t.Errorf("muse with UNC XDG_CONFIG_HOME = %+v, want non-writable network path reason", m)
 		}
 	}
 }

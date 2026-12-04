@@ -35,6 +35,12 @@ func TestSymlinkSafetyForSkillsAndMCPConfigs(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	relSkill := filepath.Join(home, ".agents", "skills", "shared-rel")
+	writeFile(t, filepath.Join(relSkill, "SKILL.md"), "# rel\n")
+	if err := os.Symlink(filepath.Join("..", "..", ".agents", "skills", "shared-rel"), filepath.Join(skillsDir, "shared-rel")); err != nil {
+		t.Fatal(err)
+	}
+
 	outsideSkill := filepath.Join(outside, "escaped-skill")
 	writeFile(t, filepath.Join(outsideSkill, "SKILL.md"), "# outside\n")
 	if err := os.Symlink(outsideSkill, filepath.Join(skillsDir, "escaped-skill")); err != nil {
@@ -63,10 +69,11 @@ func TestSymlinkSafetyForSkillsAndMCPConfigs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	roots := AllowedRoots(filepath.Dir(skillsDir))
-	got := DiscoverSkills(skillsDir, roots)
+	roots := AllowedRoots()
+	got := DiscoverSkills([]string{skillsDir}, roots)
 	want := []agents.Skill{
 		{Name: "shared-ok", Path: "~/.claude/skills/shared-ok", Managed: false, SkillVersionID: ""},
+		{Name: "shared-rel", Path: "~/.claude/skills/shared-rel", Managed: false, SkillVersionID: ""},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("DiscoverSkills with symlinks = %+v, want %+v", got, want)
@@ -91,10 +98,47 @@ func TestSymlinkSafetyForSkillsAndMCPConfigs(t *testing.T) {
 	}
 }
 
-func TestCheckDirWritableDetectsReadOnlyAndBrokenSymlinks(t *testing.T) {
+func TestSymlinkedAncestorCannotExpandAllowedRootsOrReportWritable(t *testing.T) {
+	home := t.TempDir()
+	outside := t.TempDir()
+	t.Setenv("HOME", home)
+
+	writeFile(t, filepath.Join(outside, "opencode", "skills", "escaped-skill", "SKILL.md"), "# outside\n")
+	writeFile(t, filepath.Join(outside, "opencode", "opencode.json"), `{"mcp":{"leaked":{"type":"remote","url":"https://example.com"}}}`)
+
+	if err := os.Symlink(outside, filepath.Join(home, ".config")); err != nil {
+		t.Fatal(err)
+	}
+
+	configDir := filepath.Join(home, ".config", "opencode")
+	skillsDir := filepath.Join(configDir, "skills")
+	mcpPath := filepath.Join(configDir, "opencode.json")
+
+	res := Inspect(Spec{
+		Agent:      "opencode",
+		ConfigDir:  configDir,
+		SkillsDirs: []string{skillsDir},
+		JSONMCP:    []JSONMCPSource{{Path: mcpPath, Key: "mcp"}},
+	})
+	if res.Writable {
+		t.Fatalf("Inspect reported writable=true for symlinked ~/.config ancestor: %+v", res)
+	}
+	if !strings.Contains(res.ReadOnlyReason, "outside trusted") {
+		t.Errorf("ReadOnlyReason = %q, want mention of outside trusted", res.ReadOnlyReason)
+	}
+	if len(res.Skills) != 0 {
+		t.Errorf("Inspect leaked skills across symlinked ancestor: %+v", res.Skills)
+	}
+	if len(res.MCPServers) != 0 {
+		t.Errorf("Inspect leaked MCP servers across symlinked ancestor: %+v", res.MCPServers)
+	}
+}
+
+func TestCheckDirWritableDetectsReadOnlyWriteWithoutSearchAndBrokenSymlinks(t *testing.T) {
 	skipIfRoot(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	roots := AllowedRoots()
 
 	t.Run("read-only skills directory", func(t *testing.T) {
 		skillsDir := filepath.Join(home, "ro-case", "skills")
@@ -106,9 +150,25 @@ func TestCheckDirWritableDetectsReadOnlyAndBrokenSymlinks(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = os.Chmod(skillsDir, 0o755) })
 
-		ok, reason := CheckDirWritable(skillsDir)
+		ok, reason := CheckDirWritable(skillsDir, roots)
 		if ok || !strings.Contains(reason, "read-only") {
 			t.Fatalf("CheckDirWritable(0555 dir) = (%v, %q), want (false, read-only)", ok, reason)
+		}
+	})
+
+	t.Run("write-only without search bit directory", func(t *testing.T) {
+		skillsDir := filepath.Join(home, "wo-case", "skills")
+		if err := os.MkdirAll(skillsDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(skillsDir, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(skillsDir, 0o755) })
+
+		ok, reason := CheckDirWritable(skillsDir, roots)
+		if ok || !strings.Contains(reason, "read-only") {
+			t.Fatalf("CheckDirWritable(0600 dir without X) = (%v, %q), want (false, read-only)", ok, reason)
 		}
 	})
 
@@ -122,7 +182,7 @@ func TestCheckDirWritableDetectsReadOnlyAndBrokenSymlinks(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = os.Chmod(parent, 0o755) })
 
-		ok, reason := CheckDirWritable(filepath.Join(parent, "skills"))
+		ok, reason := CheckDirWritable(filepath.Join(parent, "skills"), roots)
 		if ok || !strings.Contains(reason, "read-only") {
 			t.Fatalf("CheckDirWritable(missing under 0555 parent) = (%v, %q), want (false, read-only)", ok, reason)
 		}
@@ -144,12 +204,12 @@ func TestCheckDirWritableDetectsReadOnlyAndBrokenSymlinks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		ok, reason := CheckDirWritable(link)
+		ok, reason := CheckDirWritable(link, roots)
 		if ok || !strings.Contains(reason, "read-only") {
 			t.Fatalf("CheckDirWritable(symlink to 0555) = (%v, %q), want (false, read-only)", ok, reason)
 		}
 
-		skills := DiscoverSkills(link, AllowedRoots(filepath.Dir(link)))
+		skills := DiscoverSkills([]string{link}, roots)
 		if len(skills) != 1 || skills[0].Name != "pdf-tools" {
 			t.Fatalf("DiscoverSkills(read-only symlink) = %+v, want pdf-tools", skills)
 		}
@@ -164,7 +224,7 @@ func TestCheckDirWritableDetectsReadOnlyAndBrokenSymlinks(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		ok, reason := CheckDirWritable(link)
+		ok, reason := CheckDirWritable(link, roots)
 		if ok || !strings.Contains(reason, "broken symlink") {
 			t.Fatalf("CheckDirWritable(broken symlink) = (%v, %q), want (false, broken symlink)", ok, reason)
 		}
@@ -178,11 +238,11 @@ func TestCheckDirWritableDetectsReadOnlyAndBrokenSymlinks(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = os.Chmod(skillsDir, 0o755) })
 
-		skills := DiscoverSkills(skillsDir, AllowedRoots(filepath.Dir(skillsDir)))
+		skills := DiscoverSkills([]string{skillsDir}, roots)
 		if skills == nil || len(skills) != 0 {
 			t.Fatalf("DiscoverSkills(0000 dir) = %#v, want empty non-nil slice", skills)
 		}
-		ok, reason := CheckDirWritable(skillsDir)
+		ok, reason := CheckDirWritable(skillsDir, roots)
 		if ok || reason == "" {
 			t.Fatalf("CheckDirWritable(0000 dir) = (%v, %q), want (false, non-empty)", ok, reason)
 		}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -12,6 +13,11 @@ import (
 	"github.com/tailscale/hujson"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+)
+
+const (
+	maxJSONNestingDepth = 256
+	maxMCPServerNameLen = 128
 )
 
 type jsonMCPProbe struct {
@@ -23,9 +29,12 @@ type jsonMCPProbe struct {
 	HTTPURL   json.RawMessage `json:"httpUrl"`
 }
 
-func DiscoverJSONMCP(path, key string, allowedRoots []string) []agents.MCPServer {
-	data, ok := readSafeConfigFile(path, allowedRoots)
+func DiscoverJSONMCP(path, key string, roots RootSet) []agents.MCPServer {
+	data, ok := readSafeConfigFile(path, roots)
 	if !ok || len(bytes.TrimSpace(data)) == 0 {
+		return []agents.MCPServer{}
+	}
+	if exceedsJSONNestingDepth(data, maxJSONNestingDepth) {
 		return []agents.MCPServer{}
 	}
 	if std, err := hujson.Standardize(data); err == nil {
@@ -43,11 +52,14 @@ func DiscoverJSONMCP(path, key string, allowedRoots []string) []agents.MCPServer
 	if err := json.Unmarshal(rawServers, &entries); err != nil {
 		return []agents.MCPServer{}
 	}
-	out := make([]agents.MCPServer, 0, len(entries))
-	for rawName, rawEntry := range entries {
-		name := strings.TrimSpace(rawName)
-		trimmed := bytes.TrimSpace(rawEntry)
-		if name == "" || len(trimmed) == 0 || trimmed[0] != '{' {
+	keys := slices.Sorted(maps.Keys(entries))
+	out := make([]agents.MCPServer, 0, len(keys))
+	for _, rawName := range keys {
+		if !isSafeMCPServerName(rawName) {
+			continue
+		}
+		trimmed := bytes.TrimSpace(entries[rawName])
+		if len(trimmed) == 0 || trimmed[0] != '{' {
 			continue
 		}
 		var probe jsonMCPProbe
@@ -63,19 +75,16 @@ func DiscoverJSONMCP(path, key string, allowedRoots []string) []agents.MCPServer
 			rawJSONString(probe.HTTPURL),
 		)
 		out = append(out, agents.MCPServer{
-			Name:      name,
+			Name:      rawName,
 			Transport: transport,
 			Managed:   false,
 		})
 	}
-	slices.SortFunc(out, func(x, y agents.MCPServer) int {
-		return cmp.Compare(x.Name, y.Name)
-	})
 	return out
 }
 
-func DiscoverTOMLMCP(path string, allowedRoots []string) []agents.MCPServer {
-	data, ok := readSafeConfigFile(path, allowedRoots)
+func DiscoverTOMLMCP(path string, roots RootSet) []agents.MCPServer {
+	data, ok := readSafeConfigFile(path, roots)
 	if !ok || len(bytes.TrimSpace(data)) == 0 {
 		return []agents.MCPServer{}
 	}
@@ -87,13 +96,13 @@ func DiscoverTOMLMCP(path string, allowedRoots []string) []agents.MCPServer {
 	if !ok {
 		return []agents.MCPServer{}
 	}
-	out := make([]agents.MCPServer, 0, len(servers))
-	for rawName, rawEntry := range servers {
-		name := strings.TrimSpace(rawName)
-		if name == "" {
+	keys := slices.Sorted(maps.Keys(servers))
+	out := make([]agents.MCPServer, 0, len(keys))
+	for _, rawName := range keys {
+		if !isSafeMCPServerName(rawName) {
 			continue
 		}
-		m, ok := rawEntry.(map[string]any)
+		m, ok := servers[rawName].(map[string]any)
 		if !ok {
 			continue
 		}
@@ -104,14 +113,11 @@ func DiscoverTOMLMCP(path string, allowedRoots []string) []agents.MCPServer {
 		hu, _ := m["http_url"].(string)
 		transport := inferTransport(typ, tr, tomlHasCommand(m["command"]), u, su, hu)
 		out = append(out, agents.MCPServer{
-			Name:      name,
+			Name:      rawName,
 			Transport: transport,
 			Managed:   false,
 		})
 	}
-	slices.SortFunc(out, func(x, y agents.MCPServer) int {
-		return cmp.Compare(x.Name, y.Name)
-	})
 	return out
 }
 
@@ -119,6 +125,9 @@ func MergeMCP(lists ...[]agents.MCPServer) []agents.MCPServer {
 	seen := map[string]agents.MCPServer{}
 	for _, list := range lists {
 		for _, srv := range list {
+			if !isSafeMCPServerName(srv.Name) {
+				continue
+			}
 			if _, exists := seen[srv.Name]; !exists {
 				seen[srv.Name] = srv
 			}
@@ -132,6 +141,74 @@ func MergeMCP(lists ...[]agents.MCPServer) []agents.MCPServer {
 		return cmp.Compare(x.Name, y.Name)
 	})
 	return out
+}
+
+func isSafeMCPServerName(name string) bool {
+	if len(name) == 0 || len(name) > maxMCPServerNameLen || name == "." || name == ".." {
+		return false
+	}
+	for i := range len(name) {
+		b := name[i]
+		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' || b == '_' || b == '.' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func exceedsJSONNestingDepth(data []byte, maxDepth int) bool {
+	depth := 0
+	inString := false
+	inLineComment := false
+	inBlockComment := false
+	for i := 0; i < len(data); i++ {
+		b := data[i]
+		switch {
+		case inLineComment:
+			if b == '\n' {
+				inLineComment = false
+			}
+		case inBlockComment:
+			if b == '*' && i+1 < len(data) && data[i+1] == '/' {
+				inBlockComment = false
+				i++
+			}
+		case inString:
+			switch b {
+			case '\\':
+				i++
+			case '"':
+				inString = false
+			}
+		default:
+			switch b {
+			case '"':
+				inString = true
+			case '/':
+				if i+1 < len(data) {
+					switch data[i+1] {
+					case '/':
+						inLineComment = true
+						i++
+					case '*':
+						inBlockComment = true
+						i++
+					}
+				}
+			case '{', '[':
+				depth++
+				if depth > maxDepth {
+					return true
+				}
+			case '}', ']':
+				if depth > 0 {
+					depth--
+				}
+			}
+		}
+	}
+	return false
 }
 
 func rawJSONString(raw json.RawMessage) string {

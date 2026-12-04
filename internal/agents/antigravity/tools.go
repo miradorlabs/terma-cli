@@ -13,12 +13,22 @@ func (a Agent) DiscoverTools() agents.AgentTools {
 	if err != nil {
 		return tooldiscovery.Inspect(tooldiscovery.Spec{Agent: a.Name(), ResolveErr: err})
 	}
-	dir := filepath.Join(home, ".gemini", "antigravity")
+	geminiDir := filepath.Join(home, ".gemini")
+	configDir := filepath.Join(geminiDir, "config")
+	legacyDir := filepath.Join(geminiDir, "antigravity")
 	return tooldiscovery.Inspect(tooldiscovery.Spec{
 		Agent:     a.Name(),
-		ConfigDir: dir,
-		SkillsDir: filepath.Join(dir, "skills"),
-		JSONMCP:   []tooldiscovery.JSONMCPSource{{Path: filepath.Join(dir, "mcp_config.json"), Key: "mcpServers"}},
+		ConfigDir: configDir,
+		SkillsDirs: []string{
+			filepath.Join(configDir, "skills"),
+			filepath.Join(geminiDir, "antigravity-cli", "skills"),
+			filepath.Join(geminiDir, "skills"),
+			filepath.Join(legacyDir, "skills"),
+		},
+		JSONMCP: []tooldiscovery.JSONMCPSource{
+			{Path: filepath.Join(configDir, "mcp_config.json"), Key: "mcpServers"},
+			{Path: filepath.Join(legacyDir, "mcp_config.json"), Key: "mcpServers"},
+		},
 	})
 }
 
