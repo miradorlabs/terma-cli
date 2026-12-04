@@ -53,7 +53,7 @@ func runningDesktopServer() (daemon, bool) {
 			continue
 		}
 		for _, p := range procinfo.Running(path) {
-			if processCodexHome(p.Env) == ours && (oldest.PID == 0 || p.Started.Before(oldest.Started)) {
+			if filepath.Clean(processCodexHome(p.Env)) == filepath.Clean(ours) && (oldest.PID == 0 || p.Started.Before(oldest.Started)) {
 				oldest = daemon{PID: p.PID, Started: p.Started}
 			}
 		}

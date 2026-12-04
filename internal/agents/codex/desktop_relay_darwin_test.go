@@ -12,7 +12,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-func startDesktopServer(t *testing.T, home string) {
+func startDesktopServer(t *testing.T, home string, env ...string) bool {
 	t.Helper()
 	bin := filepath.Join(home, "Applications", "ChatGPT.app", desktopServerPath)
 	if err := os.MkdirAll(filepath.Dir(bin), 0o700); err != nil {
@@ -26,17 +26,18 @@ func startDesktopServer(t *testing.T, home string) {
 		t.Fatalf("build a stand-in for the desktop app's server: %v %s", err, out)
 	}
 	cmd := exec.Command(bin)
+	cmd.Env = append(os.Environ(), env...)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
 	for range 50 {
 		if _, ok := runningDesktopServer(); ok {
-			return
+			return true
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatal("the stand-in desktop server was not found running")
+	return false
 }
 
 func TestDesktopAppStartedBeforeATokenChangeIsFlagged(t *testing.T) {
@@ -48,7 +49,9 @@ func TestDesktopAppStartedBeforeATokenChangeIsFlagged(t *testing.T) {
 	if _, err := a.ConfigureRelay(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	startDesktopServer(t, home)
+	if !startDesktopServer(t, home) {
+		t.Fatal("the stand-in desktop server was not found running")
+	}
 	time.Sleep(1100 * time.Millisecond)
 
 	reopens := func(res agents.RelayResult) bool {
@@ -77,5 +80,14 @@ func TestDesktopAppStartedBeforeATokenChangeIsFlagged(t *testing.T) {
 	detail, fix, stale := a.RelayProblem("")
 	if !stale || !strings.Contains(detail, "desktop app") || fix != desktopReopen {
 		t.Fatalf("doctor did not flag the desktop app still holding the old token: %q %q %v", detail, fix, stale)
+	}
+}
+
+func TestDesktopAppServingAnotherCodexHomeIsIgnored(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CODEX_HOME", home)
+	if startDesktopServer(t, home, "CODEX_HOME="+t.TempDir()) {
+		t.Fatal("a desktop server serving another Codex home was taken for this one")
 	}
 }

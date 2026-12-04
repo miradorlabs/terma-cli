@@ -82,7 +82,7 @@ func (a Agent) RelayProblem(string) (string, string, bool) {
 		return fmt.Sprintf("Codex's background server (pid %d) started before Codex was pointed at the relay, and its threads still export where they did", d.PID), daemonRestart, true
 	}
 	if d, ok := a.desktopPredates(); ok {
-		return fmt.Sprintf("the Codex desktop app's server (pid %d) started before Codex was pointed at the relay, so the relay refuses its threads' telemetry and they show no client, tokens or cost", d.PID), desktopReopen, true
+		return fmt.Sprintf("the Codex desktop app's server (pid %d) started before Codex was pointed at the relay, so its threads' telemetry does not reach Terma and they show no client, tokens or cost", d.PID), desktopReopen, true
 	}
 	return "", "", false
 }
