@@ -1,0 +1,7 @@
+# config<TAB>expected-verdict<TAB>[temporal-property]
+queue-safety-chain	pass
+queue-safety-parallel	pass
+queue-liveness	pass	QueueTerminates
+queue-cycle-nodeadlock	pass	QueueTerminates
+holdings-safety-3w	pass
+holdings-liveness	pass	HoldingsCancelDrainsCleanly
