@@ -107,6 +107,7 @@ Every command is safe to run again.`,
 		app.newNateCommand(),
 		app.newStatusCommand(),
 		app.newAgentsCommand(),
+		app.newToolsCommand(),
 	)
 	return root
 }
@@ -179,7 +180,7 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 	}
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		case "agents", "auth", "auth-header", "hook", "launch", "spool", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
+		case "agents", "auth", "auth-header", "hook", "launch", "spool", "tools", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
 			return false
 		}
 	}
@@ -187,6 +188,11 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 }
 
 func worksWithoutDirs(cmd *cobra.Command) bool {
+	for c := cmd; c != nil; c = c.Parent() {
+		if c.Name() == "tools" && c.Parent() == cmd.Root() {
+			return true
+		}
+	}
 	if (cmd.Name() == "launch" || cmd.Name() == "agents") && cmd.Parent() == cmd.Root() {
 		return true
 	}

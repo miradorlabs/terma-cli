@@ -1,0 +1,505 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+)
+
+type cliToolsContract struct {
+	HelpSubcommands []string               `json:"helpSubcommands"`
+	HelpFlags       []string               `json:"helpFlags"`
+	Cases           []cliToolsContractCase `json:"cases"`
+}
+
+type cliToolsContractCase struct {
+	Name     string          `json:"name"`
+	Args     []string        `json:"args"`
+	ExitCode int             `json:"exitCode"`
+	Output   json.RawMessage `json:"output"`
+}
+
+func loadToolsContract(t *testing.T) cliToolsContract {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "cli_tools_contract.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var raw struct {
+		Comment []string `json:"$comment"`
+		cliToolsContract
+	}
+	if err := dec.Decode(&raw); err != nil {
+		t.Fatal(err)
+	}
+	c := raw.cliToolsContract
+	if len(c.Cases) == 0 || len(c.HelpSubcommands) == 0 || len(c.HelpFlags) == 0 {
+		t.Fatal("tools contract fixture is incomplete")
+	}
+	return c
+}
+
+func sandboxToolsHome(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, k := range []string{
+		"CLAUDE_CONFIG_DIR",
+		"CODEX_HOME",
+		"XDG_CONFIG_HOME",
+		"PI_CODING_AGENT_DIR",
+		"PI_CONFIG_DIR",
+		"COPILOT_HOME",
+		"GROK_HOME",
+	} {
+		t.Setenv(k, "")
+	}
+	useDirs(t, filepath.Join(home, "terma-cfg-absent"), filepath.Join(home, "terma-state-absent"))
+	return home
+}
+
+func writeToolFixtureFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func findAgentTools(t *testing.T, list []agents.AgentTools, name string) agents.AgentTools {
+	t.Helper()
+	for _, a := range list {
+		if a.Name == name {
+			return a
+		}
+	}
+	t.Fatalf("agent %q not found in %+v", name, list)
+	return agents.AgentTools{}
+}
+
+func TestToolsContractFixtureDecodesAndRoundTrips(t *testing.T) {
+	contract := loadToolsContract(t)
+	for _, tc := range contract.Cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			var parsed toolsListOutput
+			dec := json.NewDecoder(bytes.NewReader(tc.Output))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&parsed); err != nil {
+				t.Fatalf("fixture output failed strict decode: %v", err)
+			}
+			if parsed.SchemaVersion != toolsSchemaVersion {
+				t.Errorf("schema_version = %d, want %d", parsed.SchemaVersion, toolsSchemaVersion)
+			}
+			reencoded, err := json.Marshal(parsed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var wantNorm, gotNorm bytes.Buffer
+			if err := json.Compact(&wantNorm, tc.Output); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Compact(&gotNorm, reencoded); err != nil {
+				t.Fatal(err)
+			}
+			if gotNorm.String() != wantNorm.String() {
+				t.Errorf("round-trip mismatch:\n got: %s\nwant: %s", gotNorm.String(), wantNorm.String())
+			}
+		})
+	}
+}
+
+func TestToolsHelpProbesMatchContractAndOmitWriteSubcommands(t *testing.T) {
+	contract := loadToolsContract(t)
+
+	toolsHelp, stderr, err := termaRun{}.exec(t, "tools", "--help")
+	if err != nil {
+		t.Fatalf("terma tools --help: %v\nstderr: %s", err, stderr)
+	}
+	for _, sub := range contract.HelpSubcommands {
+		if !strings.Contains(toolsHelp, "  "+sub+" ") {
+			t.Errorf("terma tools --help missing subcommand %q:\n%s", sub, toolsHelp)
+		}
+	}
+	for _, forbidden := range []string{"  install ", "  remove "} {
+		if strings.Contains(toolsHelp, forbidden) {
+			t.Errorf("terma tools --help unexpectedly exposes %q:\n%s", strings.TrimSpace(forbidden), toolsHelp)
+		}
+	}
+
+	listHelp, stderr, err := termaRun{}.exec(t, "tools", "list", "--help")
+	if err != nil {
+		t.Fatalf("terma tools list --help: %v\nstderr: %s", err, stderr)
+	}
+	for _, flag := range contract.HelpFlags {
+		if !strings.Contains(listHelp, flag) {
+			t.Errorf("terma tools list --help missing flag %q:\n%s", flag, listHelp)
+		}
+	}
+}
+
+func TestToolsListContractReplayPopulatedAndEmpty(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("contract fixture lists macOS/Linux supported agent set and POSIX tilde paths")
+	}
+	contract := loadToolsContract(t)
+
+	t.Run("empty_machine", func(t *testing.T) {
+		sandboxToolsHome(t)
+		var tc cliToolsContractCase
+		for _, c := range contract.Cases {
+			if c.Name == "empty_machine" {
+				tc = c
+			}
+		}
+		stdout, stderr, err := termaRun{}.exec(t, tc.Args...)
+		if err != nil {
+			t.Fatalf("exec %v: %v\nstderr: %s", tc.Args, err, stderr)
+		}
+		if stderr != "" {
+			t.Errorf("unexpected stderr: %q", stderr)
+		}
+		assertJSONMatchesFixture(t, stdout, tc.Output)
+	})
+
+	t.Run("populated_writable", func(t *testing.T) {
+		home := sandboxToolsHome(t)
+		writeToolFixtureFile(t, filepath.Join(home, ".claude", "skills", "pdf-tools", "SKILL.md"), "# pdf\n")
+		writeToolFixtureFile(t, filepath.Join(home, ".claude.json"), `{
+  "mcpServers": {
+    "linear": {"type": "http", "url": "https://mcp.linear.app/mcp", "headers": {"Authorization": "Bearer secret"}},
+    "filesystem": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem"]}
+  }
+}`)
+		writeToolFixtureFile(t, filepath.Join(home, ".codex", "skills", "review-pr", "SKILL.md"), "# review\n")
+		writeToolFixtureFile(t, filepath.Join(home, ".codex", "config.toml"), `
+[mcp_servers.sentry]
+url = "https://mcp.sentry.dev/mcp"
+
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp"]
+`)
+		writeToolFixtureFile(t, filepath.Join(home, ".config", "opencode", "skills", "refactor", "SKILL.md"), "# refactor\n")
+		writeToolFixtureFile(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `{
+  "mcp": {
+    "docs": {"type": "remote", "url": "https://docs.example.com/mcp"}
+  }
+}`)
+
+		var tc cliToolsContractCase
+		for _, c := range contract.Cases {
+			if c.Name == "populated_writable" {
+				tc = c
+			}
+		}
+		stdout, stderr, err := termaRun{}.exec(t, tc.Args...)
+		if err != nil {
+			t.Fatalf("exec %v: %v\nstderr: %s", tc.Args, err, stderr)
+		}
+		if stderr != "" {
+			t.Errorf("unexpected stderr: %q", stderr)
+		}
+		assertJSONMatchesFixture(t, stdout, tc.Output)
+	})
+}
+
+func assertJSONMatchesFixture(t *testing.T, gotStdout string, wantRaw json.RawMessage) {
+	t.Helper()
+	var gotCompact, wantCompact bytes.Buffer
+	if err := json.Compact(&gotCompact, []byte(gotStdout)); err != nil {
+		t.Fatalf("stdout is not valid JSON: %v\n%s", err, gotStdout)
+	}
+	if err := json.Compact(&wantCompact, wantRaw); err != nil {
+		t.Fatalf("fixture is not valid JSON: %v", err)
+	}
+	if gotCompact.String() != wantCompact.String() {
+		t.Fatalf("JSON output mismatch:\n got: %s\nwant: %s", gotCompact.String(), wantCompact.String())
+	}
+}
+
+func TestToolsListOfflineWorksWhenNotSetUpAndWritesNothing(t *testing.T) {
+	home := sandboxToolsHome(t)
+	cfgDir := filepath.Join(home, "terma-cfg-absent")
+	stateDir := filepath.Join(home, "terma-state-absent")
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json failed when not set up: %v\nstderr: %s", err, stderr)
+	}
+	if stderr != "" {
+		t.Errorf("unexpected stderr: %q", stderr)
+	}
+	if _, statErr := os.Stat(cfgDir); !os.IsNotExist(statErr) {
+		t.Errorf("tools list created config dir %s", cfgDir)
+	}
+	if _, statErr := os.Stat(stateDir); !os.IsNotExist(statErr) {
+		t.Errorf("tools list created state dir %s", stateDir)
+	}
+	entries, err := os.ReadDir(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("tools list wrote files into empty home: %v", entries)
+	}
+	if strings.Contains(stdout, ": null") || strings.Contains(stdout, ":null") {
+		t.Errorf("JSON output contains null array/field:\n%s", stdout)
+	}
+}
+
+func TestToolsListJSONSchemaDeterministicOrderAndNonNullSlices(t *testing.T) {
+	home := sandboxToolsHome(t)
+	writeToolFixtureFile(t, filepath.Join(home, ".claude", "skills", "z-skill", "SKILL.md"), "# z\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".claude", "skills", "a-skill", "SKILL.md"), "# a\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".claude.json"), `{
+  "mcpServers": {
+    "z-mcp": {"type": "http", "url": "https://z.example.com/mcp"},
+    "a-mcp": {"type": "stdio", "command": "z-bin"}
+  }
+}`)
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+	}
+
+	var parsed toolsListOutput
+	dec := json.NewDecoder(strings.NewReader(stdout))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&parsed); err != nil {
+		t.Fatalf("strict decode failed: %v\n%s", err, stdout)
+	}
+	if parsed.SchemaVersion != 1 {
+		t.Fatalf("schema_version = %d, want 1", parsed.SchemaVersion)
+	}
+
+	agentNames := make([]string, 0, len(parsed.Agents))
+	for _, a := range parsed.Agents {
+		agentNames = append(agentNames, a.Name)
+		if a.Skills == nil {
+			t.Errorf("%s has nil skills slice", a.Name)
+		}
+		if a.MCPServers == nil {
+			t.Errorf("%s has nil mcp_servers slice", a.Name)
+		}
+	}
+	if !slices.IsSorted(agentNames) {
+		t.Errorf("agents not sorted deterministically: %v", agentNames)
+	}
+
+	claudeTools := findAgentTools(t, parsed.Agents, "claude")
+	gotSkills := []string{claudeTools.Skills[0].Name, claudeTools.Skills[1].Name}
+	if !reflect.DeepEqual(gotSkills, []string{"a-skill", "z-skill"}) {
+		t.Errorf("claude skills order = %v, want [a-skill z-skill]", gotSkills)
+	}
+	gotMCP := []string{claudeTools.MCPServers[0].Name, claudeTools.MCPServers[1].Name}
+	if !reflect.DeepEqual(gotMCP, []string{"a-mcp", "z-mcp"}) {
+		t.Errorf("claude mcp order = %v, want [a-mcp z-mcp]", gotMCP)
+	}
+}
+
+func TestToolsListRedactsAllMCPSecretsAcrossAgents(t *testing.T) {
+	home := sandboxToolsHome(t)
+	secrets := []string{
+		"CLAUDE_SECRET_API_KEY_999",
+		"Bearer claude-jwt-top-secret",
+		"claude-basic-pass-123",
+		"claude-query-token-456",
+		"--claude-secret-flag=xyz",
+		"CODEX_ENV_SECRET_777",
+		"Bearer codex-secret-header",
+		"codex-url-pass-888",
+		"codex-arg-secret-val",
+		"OPENCODE_ENV_SECRET_555",
+		"Bearer opencode-secret-token",
+		"COPILOT_SECRET_ENV_333",
+		"OMP_SECRET_HEADER_222",
+		"AGY_SECRET_ARG_111",
+		"GROK_SECRET_ENV_000",
+	}
+
+	writeToolFixtureFile(t, filepath.Join(home, ".claude.json"), `{
+  "mcpServers": {
+    "linear": {
+      "type": "http",
+      "url": "https://user:claude-basic-pass-123@mcp.linear.app/mcp?token=claude-query-token-456",
+      "headers": {"Authorization": "Bearer claude-jwt-top-secret"}
+    },
+    "local": {
+      "command": "node",
+      "args": ["server.js", "--claude-secret-flag=xyz"],
+      "env": {"SECRET": "CLAUDE_SECRET_API_KEY_999"}
+    }
+  }
+}`)
+	writeToolFixtureFile(t, filepath.Join(home, ".codex", "config.toml"), `
+[mcp_servers.sentry]
+url = "https://user:codex-url-pass-888@mcp.sentry.dev/mcp"
+http_headers = { Authorization = "Bearer codex-secret-header" }
+
+[mcp_servers.local]
+command = "npx"
+args = ["-y", "codex-arg-secret-val"]
+
+[mcp_servers.local.env]
+API_KEY = "CODEX_ENV_SECRET_777"
+`)
+	writeToolFixtureFile(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `{
+  "mcp": {
+    "remote": {
+      "type": "remote",
+      "url": "https://mcp.example.com",
+      "headers": {"Authorization": "Bearer opencode-secret-token"}
+    },
+    "local": {
+      "type": "local",
+      "command": ["npx", "pkg"],
+      "environment": {"TOKEN": "OPENCODE_ENV_SECRET_555"}
+    }
+  }
+}`)
+	writeToolFixtureFile(t, filepath.Join(home, ".copilot", "mcp-config.json"), `{
+  "mcpServers": {
+    "gh": {"command": "gh-mcp", "env": {"GH_TOKEN": "COPILOT_SECRET_ENV_333"}}
+  }
+}`)
+	writeToolFixtureFile(t, filepath.Join(home, ".omp", "agent", "mcp.json"), `{
+  "mcpServers": {
+    "omp-http": {"type": "http", "url": "https://omp.example.com", "headers": {"X-Key": "OMP_SECRET_HEADER_222"}}
+  }
+}`)
+	writeToolFixtureFile(t, filepath.Join(home, ".gemini", "antigravity", "mcp_config.json"), `{
+  "mcpServers": {
+    "agy-local": {"command": "agy-mcp", "args": ["--secret", "AGY_SECRET_ARG_111"]}
+  }
+}`)
+	writeToolFixtureFile(t, filepath.Join(home, ".grok", "config.toml"), `
+[mcp_servers.grok_tool]
+command = "grok-mcp"
+
+[mcp_servers.grok_tool.env]
+KEY = "GROK_SECRET_ENV_000"
+`)
+
+	for _, args := range [][]string{
+		{"tools", "list", "--json"},
+		{"tools", "list"},
+		{"tools", "list", "-o", "json"},
+	} {
+		stdout, stderr, err := termaRun{}.exec(t, args...)
+		if err != nil {
+			t.Fatalf("exec %v: %v\nstderr: %s", args, err, stderr)
+		}
+		combined := stdout + "\n" + stderr
+		for _, secret := range secrets {
+			if strings.Contains(combined, secret) {
+				t.Errorf("%v leaked secret %q in output:\n%s", args, secret, combined)
+			}
+		}
+	}
+}
+
+func TestToolsListClaudeConfigDirOverride(t *testing.T) {
+	home := sandboxToolsHome(t)
+	custom := filepath.Join(home, "custom-claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", custom)
+
+	writeToolFixtureFile(t, filepath.Join(custom, "skills", "custom-skill", "SKILL.md"), "# custom\n")
+	writeToolFixtureFile(t, filepath.Join(custom, ".claude.json"), `{
+  "mcpServers": {
+    "custom-mcp": {"type": "http", "url": "https://example.com/mcp"}
+  }
+}`)
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json: %v\nstderr: %s", err, stderr)
+	}
+	var parsed toolsListOutput
+	if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+		t.Fatal(err)
+	}
+	c := findAgentTools(t, parsed.Agents, "claude")
+	if len(c.Skills) != 1 || c.Skills[0].Name != "custom-skill" {
+		t.Errorf("claude skills with CLAUDE_CONFIG_DIR = %+v", c.Skills)
+	}
+	if len(c.MCPServers) != 1 || c.MCPServers[0].Name != "custom-mcp" || c.MCPServers[0].Transport != "http" {
+		t.Errorf("claude mcp with CLAUDE_CONFIG_DIR = %+v", c.MCPServers)
+	}
+}
+
+func TestToolsListHandlesCorruptConfigsGracefully(t *testing.T) {
+	home := sandboxToolsHome(t)
+	writeToolFixtureFile(t, filepath.Join(home, ".claude.json"), `{corrupt json`)
+	writeToolFixtureFile(t, filepath.Join(home, ".codex", "config.toml"), `[mcp_servers.broken`)
+	writeToolFixtureFile(t, filepath.Join(home, ".config", "opencode", "opencode.json"), `not json`)
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list", "--json")
+	if err != nil {
+		t.Fatalf("tools list --json failed on corrupt configs: %v\nstderr: %s", err, stderr)
+	}
+	var parsed toolsListOutput
+	if err := json.Unmarshal([]byte(stdout), &parsed); err != nil {
+		t.Fatalf("invalid json output: %v\n%s", err, stdout)
+	}
+	c := findAgentTools(t, parsed.Agents, "claude")
+	if len(c.MCPServers) != 0 {
+		t.Errorf("expected 0 claude mcp servers on corrupt file, got %+v", c.MCPServers)
+	}
+	x := findAgentTools(t, parsed.Agents, "codex")
+	if len(x.MCPServers) != 0 {
+		t.Errorf("expected 0 codex mcp servers on corrupt file, got %+v", x.MCPServers)
+	}
+}
+
+func TestToolsListHumanOutputFormat(t *testing.T) {
+	home := sandboxToolsHome(t)
+	writeToolFixtureFile(t, filepath.Join(home, ".claude", "skills", "pdf-tools", "SKILL.md"), "# pdf\n")
+	writeToolFixtureFile(t, filepath.Join(home, ".claude.json"), `{
+  "mcpServers": {
+    "linear": {"type": "http", "url": "https://mcp.linear.app/mcp"}
+  }
+}`)
+
+	stdout, stderr, err := termaRun{}.exec(t, "tools", "list")
+	if err != nil {
+		t.Fatalf("tools list: %v\nstderr: %s", err, stderr)
+	}
+	if stderr != "" {
+		t.Errorf("unexpected stderr: %q", stderr)
+	}
+	for _, want := range []string{
+		"claude (writable)",
+		"Skills (1):",
+		"pdf-tools",
+		"MCP servers (1):",
+		"linear (http)",
+		"codex (writable)",
+		"Skills: none",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("human output missing %q:\n%s", want, stdout)
+		}
+	}
+}
+
+func TestToolsListRejectsUnsupportedOutputFormat(t *testing.T) {
+	sandboxToolsHome(t)
+	_, _, err := termaRun{}.exec(t, "tools", "list", "-o", "csv")
+	if err == nil {
+		t.Fatal("expected error for -o csv, got nil")
+	}
+}
