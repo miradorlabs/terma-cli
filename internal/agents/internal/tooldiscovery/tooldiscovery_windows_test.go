@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 func createJunction(t *testing.T, link, target string) {
@@ -19,6 +21,46 @@ func createJunction(t *testing.T, link, target string) {
 	}
 }
 
+func distinctLocalVolume(t *testing.T, base string) string {
+	t.Helper()
+	baseVol := filepath.VolumeName(base)
+	for ch := byte('C'); ch <= 'Z'; ch++ {
+		drive := string(ch) + ":"
+		if strings.EqualFold(drive, baseVol) {
+			continue
+		}
+		root := drive + `\`
+		ptr, err := windows.UTF16PtrFromString(root)
+		if err != nil {
+			continue
+		}
+		if windows.GetDriveType(ptr) == windows.DRIVE_FIXED {
+			return root
+		}
+	}
+	substTarget := filepath.Join(base, "subst-target")
+	if err := os.MkdirAll(substTarget, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for ch := byte('Z'); ch >= 'E'; ch-- {
+		drive := string(ch) + ":"
+		root := drive + `\`
+		ptr, err := windows.UTF16PtrFromString(root)
+		if err != nil {
+			continue
+		}
+		if windows.GetDriveType(ptr) != windows.DRIVE_NO_ROOT_DIR {
+			continue
+		}
+		if err := exec.Command("subst", drive, substTarget).Run(); err == nil {
+			t.Cleanup(func() { _ = exec.Command("subst", drive, "/D").Run() })
+			return root
+		}
+	}
+	t.Skip("no secondary local drive available for remote junction target test")
+	return ""
+}
+
 func TestWindowsJunctionHomeFollowedAndExtraRootRejected(t *testing.T) {
 	base := t.TempDir()
 	realHome := filepath.Join(base, "real-home")
@@ -27,6 +69,7 @@ func TestWindowsJunctionHomeFollowedAndExtraRootRejected(t *testing.T) {
 	writeFile(t, filepath.Join(realHome, ".claude", "skills", "win-skill", "SKILL.md"), "# win\n")
 	writeFile(t, filepath.Join(realHome, ".claude.json"), `{"mcpServers":{"win-mcp":{"command":"bin"}}}`)
 	createJunction(t, homeJunction, realHome)
+	t.Cleanup(func() { _ = os.Remove(homeJunction) })
 
 	t.Setenv("USERPROFILE", homeJunction)
 	t.Setenv("HOME", homeJunction)
@@ -52,6 +95,7 @@ func TestWindowsJunctionHomeFollowedAndExtraRootRejected(t *testing.T) {
 	writeFile(t, filepath.Join(realExtra, "skills", "ext-skill", "SKILL.md"), "# ext\n")
 	writeFile(t, filepath.Join(realExtra, "mcp.json"), `{"mcpServers":{"ext-mcp":{"command":"bin"}}}`)
 	createJunction(t, extraJunction, realExtra)
+	t.Cleanup(func() { _ = os.Remove(extraJunction) })
 
 	resExtra := Inspect(Spec{
 		Agent:      "custom",
@@ -67,12 +111,9 @@ func TestWindowsJunctionHomeFollowedAndExtraRootRejected(t *testing.T) {
 		t.Fatalf("Inspect(junction extra root) leaked tools: %+v", resExtra)
 	}
 
-	targetDrive := `Z:\`
-	if strings.EqualFold(filepath.VolumeName(base), "Z:") {
-		targetDrive = `Y:\`
-	}
+	targetDrive := distinctLocalVolume(t, base)
 	remoteJunction := filepath.Join(base, "remote-home-junction")
-	createJunction(t, remoteJunction, targetDrive+"remote-home")
+	createJunction(t, remoteJunction, targetDrive+"terma-remote-junction-test")
 	t.Cleanup(func() { _ = os.Remove(remoteJunction) })
 
 	var checkedTargetDrive bool
