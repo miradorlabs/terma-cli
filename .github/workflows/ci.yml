@@ -106,8 +106,8 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: go vet ./...
-      - name: Relay, locking, session stores, process lookups and updater on Windows
-        run: go test ./internal/relay/... ./internal/flock/... ./internal/session/... ./internal/procinfo/... ./internal/selfupdate/... -count=1 -timeout=5m
+      - name: Relay, locking, session stores, process lookups, tool discovery and updater on Windows
+        run: go test ./internal/relay/... ./internal/flock/... ./internal/session/... ./internal/procinfo/... ./internal/agents/internal/tooldiscovery/... ./internal/selfupdate/... -count=1 -timeout=5m
       # Setup's machine-wide hooks, the commit hooks a session installs in a repository,
       # and what they run: git's layout and config read from disk, the repository list, the
       # hook runtime, doctor's checks and setup's order.

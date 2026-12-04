@@ -67,19 +67,34 @@ func TestWindowsJunctionHomeFollowedAndExtraRootRejected(t *testing.T) {
 		t.Fatalf("Inspect(junction extra root) leaked tools: %+v", resExtra)
 	}
 
+	targetDrive := `Z:\`
+	if strings.EqualFold(filepath.VolumeName(base), "Z:") {
+		targetDrive = `Y:\`
+	}
 	remoteJunction := filepath.Join(base, "remote-home-junction")
-	createJunction(t, remoteJunction, realHome)
-	vol := filepath.VolumeName(realHome) + `\`
+	createJunction(t, remoteJunction, targetDrive+"remote-home")
+	t.Cleanup(func() { _ = os.Remove(remoteJunction) })
+
+	var checkedTargetDrive bool
 	orig := isRemoteDrive
 	isRemoteDrive = func(root string) bool {
-		return strings.EqualFold(root, vol)
+		if strings.EqualFold(root, targetDrive) {
+			checkedTargetDrive = true
+			return true
+		}
+		return false
 	}
 	t.Cleanup(func() { isRemoteDrive = orig })
 	t.Setenv("USERPROFILE", remoteJunction)
 	t.Setenv("HOME", remoteJunction)
 
-	if _, ok := openHomeRoot(remoteJunction); ok {
-		t.Fatalf("openHomeRoot admitted junction pointing to simulated remote drive %q", vol)
+	if entry, ok := openHomeRoot(remoteJunction); ok {
+		if entry.handle != nil {
+			entry.handle.close()
+		}
+		t.Fatalf("openHomeRoot admitted junction pointing to simulated remote drive %q", targetDrive)
 	}
-	_ = os.Remove(remoteJunction)
+	if !checkedTargetDrive {
+		t.Fatalf("expected openHomeRoot to evaluate isRemoteDrive for junction target drive %q", targetDrive)
+	}
 }
