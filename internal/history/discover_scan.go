@@ -8,7 +8,10 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
-const discoverWorkers = 8
+const (
+	discoverWorkers = 8
+	discoverWindow  = 2 * discoverWorkers
+)
 
 type segSummary struct {
 	target     RouteTarget
@@ -26,6 +29,33 @@ type fileScan struct {
 	err        error
 }
 
+type fileScans struct {
+	scan    func(i int) fileScan
+	results []chan fileScan
+	slots   chan struct{}
+	cancel  context.CancelFunc
+	wg      sync.WaitGroup
+}
+
+func (s *fileScans) get(i int) fileScan {
+	if s.results == nil {
+		return s.scan(i)
+	}
+	res := <-s.results[i]
+	select {
+	case <-s.slots:
+	default:
+	}
+	return res
+}
+
+func (s *fileScans) stop() {
+	if s.cancel != nil {
+		s.cancel()
+		s.wg.Wait()
+	}
+}
+
 func scanHistoryFiles(
 	ctx context.Context,
 	src agents.HistorySource,
@@ -33,35 +63,50 @@ func scanHistoryFiles(
 	resumableKeys map[string]bool,
 	resolver *cwdResolver,
 	consented func(global bool) bool,
-) func(i int) fileScan {
+) *fileScans {
 	bySession := indexBySession(files)
 	childrenByParent := buildChildrenMap(files)
-	scan := func(i int) fileScan {
-		return scanHistoryFile(ctx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented)
-	}
+	s := &fileScans{}
 	if len(files) < discoverWorkers {
-		return scan
+		s.scan = func(i int) fileScan {
+			return scanHistoryFile(ctx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented)
+		}
+		return s
 	}
-	out := make([]fileScan, len(files))
-	jobs := make(chan int, len(files))
-	for i := range files {
-		jobs <- i
+	workCtx, cancel := context.WithCancel(ctx)
+	s.cancel = cancel
+	s.results = make([]chan fileScan, len(files))
+	for i := range s.results {
+		s.results[i] = make(chan fileScan, 1)
 	}
-	close(jobs)
-	var wg sync.WaitGroup
+	s.slots = make(chan struct{}, discoverWindow)
+	jobs := make(chan int)
+	s.wg.Go(func() {
+		defer close(jobs)
+		for i := range files {
+			select {
+			case s.slots <- struct{}{}:
+			case <-workCtx.Done():
+				for ; i < len(files); i++ {
+					s.results[i] <- fileScan{err: workCtx.Err()}
+				}
+				return
+			}
+			jobs <- i
+		}
+	})
 	for range discoverWorkers {
-		wg.Go(func() {
+		s.wg.Go(func() {
 			for i := range jobs {
-				if err := ctx.Err(); err != nil {
-					out[i].err = err
+				if err := workCtx.Err(); err != nil {
+					s.results[i] <- fileScan{err: err}
 					continue
 				}
-				out[i] = scan(i)
+				s.results[i] <- scanHistoryFile(workCtx, src, files[i], bySession, childrenByParent, resumableKeys, resolver, consented)
 			}
 		})
 	}
-	wg.Wait()
-	return func(i int) fileScan { return out[i] }
+	return s
 }
 
 func scanHistoryFile(
@@ -75,8 +120,8 @@ func scanHistoryFile(
 	consented func(global bool) bool,
 ) fileScan {
 	res := fileScan{key: SessionKey(f.SourceSystem, f.SessionID)}
-	res.companions = collectFamily(f, bySession, childrenByParent)
-	if f.Active || slices.ContainsFunc(res.companions, func(c agents.HistoryFile) bool { return c.Active }) {
+	companions := collectFamily(f, bySession, childrenByParent)
+	if f.Active || slices.ContainsFunc(companions, func(c agents.HistoryFile) bool { return c.Active }) {
 		res.skip = SkipActive
 		return res
 	}
@@ -84,10 +129,11 @@ func scanHistoryFile(
 		res.skip = SkipOutsideSince
 		return res
 	}
-	if unreadable := familyReadError(f, res.companions); unreadable != "" {
+	if unreadable := familyReadError(f, companions); unreadable != "" {
 		res.skip, res.unreadable = SkipUnreadable, unreadable
 		return res
 	}
+	res.companions = companions
 	res.err = src.ReadHistory(ctx, f, agents.HistoryReadOptions{IncludeSupplemental: false}, func(seg agents.HistorySegment) error {
 		if err := ctx.Err(); err != nil {
 			return err

@@ -329,13 +329,14 @@ func discoverAndPlan(
 			return nil, nil, fmt.Errorf("discover %s history: %w", src.SourceSystem(), err)
 		}
 		scanned := scanHistoryFiles(ctx, src, files, resumableKeys, resolver, sourceConsentMemo(src, opts))
+		defer scanned.stop()
 		for i, f := range files {
 			if err := ctx.Err(); err != nil {
 				sum.Interrupted = true
 				return nil, nil, err
 			}
 			sum.DiscoveredFiles++
-			scan := scanned(i)
+			scan := scanned.get(i)
 			if scan.skip != "" {
 				if scan.unreadable != "" {
 					sum.addUnreadable(scan.unreadable)
