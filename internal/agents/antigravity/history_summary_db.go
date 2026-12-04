@@ -23,6 +23,9 @@ const (
 var antigravitySummaryColumns = []string{"conversation_id", "raw_summary", "workspace_uris", "parent_conversation_id", "agent_name"}
 
 func readAntigravitySummariesDB(ctx context.Context, path string, ids []string) (map[string]antigravitySummary, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	var err error
 	for attempt := 0; attempt <= antigravitySummaryRetries; attempt++ {
 		if attempt > 0 {
