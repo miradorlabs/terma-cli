@@ -834,6 +834,64 @@ func TestAgentsJSONManagedConfigIgnoresCommentedHooks(t *testing.T) {
 	if got := queryAgentsJSON(t, marker)["codex"]; !got.Connected {
 		t.Fatalf("codex with active requirements.toml reported connected=false: %+v", got)
 	}
+
+	prevExe := testApp.hookExecutable
+	testApp.hookExecutable = func() (string, error) { return termaBin, nil }
+	t.Cleanup(func() { testApp.hookExecutable = prevExe })
+
+	claudeHooks, ok := testApp.agents.Find[agents.UserHooks]("claude")
+	if !ok {
+		t.Fatal("claude missing from UserHooks")
+	}
+	claudeManaged, ok := testApp.agents.Find[agents.ManagedHooks]("claude")
+	if !ok {
+		t.Fatal("claude missing from ManagedHooks")
+	}
+	claudeUserPath, err := claudeHooks.UserHooksPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(claudeUserPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	claudePlan, err := claudeHooks.PlanUserHooks(filepath.Dir(claudeUserPath), hookmgr.UserHookCommand(termaBin), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hookmgr.Apply(filepath.Dir(claudeUserPath), claudePlan); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["claude"]; !got.Connected {
+		t.Fatalf("claude with intact user hooks reported connected=false: %+v", got)
+	}
+
+	claudeManagedPath := claudeManaged.ManagedHookFiles(managedRoot)[0]
+	if err := os.MkdirAll(filepath.Dir(claudeManagedPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(claudeManagedPath, []byte(`{"disableAllHooks":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["claude"]; got.Connected {
+		t.Fatalf("claude with managed disableAllHooks=true alongside user hooks reported connected=true: %+v", got)
+	}
+
+	if err := os.Remove(claudeUserPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(claudeManagedPath, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo hook --user stop"}]}]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["claude"]; got.Connected {
+		t.Fatalf("claude with non-terma echo managed command reported connected=true: %+v", got)
+	}
+
+	if err := os.WriteFile(claudeManagedPath, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/local/bin/terma","args":["hook","--user","stop"]}]}]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["claude"]; !got.Connected {
+		t.Fatalf("claude with exec-form managed hooks reported connected=false: %+v", got)
+	}
 }
 
 func TestAgentsJSONCodexUserHooksTrustTransitions(t *testing.T) {

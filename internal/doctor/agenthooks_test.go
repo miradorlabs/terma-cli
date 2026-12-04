@@ -392,6 +392,30 @@ func TestAgentConnected(t *testing.T) {
 		t.Error("commented-out TOML managed config reported connected")
 	}
 
+	disabledJSON := filepath.Join(managedRoot, "etc", "disabled-managed.json")
+	if err := os.WriteFile(disabledJSON, []byte(`{"disableAllHooks":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	disabledManagedWithUserHooks := fakeManagedAgent{
+		UserHooked: hooked,
+		managedRel: filepath.Join("etc", "disabled-managed.json"),
+	}
+	if AgentConnected(disabledManagedWithUserHooks, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("managed disableAllHooks=true fell through to intact user hooks and reported connected")
+	}
+
+	execFormJSON := filepath.Join(managedRoot, "etc", "exec-managed.json")
+	if err := os.WriteFile(execFormJSON, []byte(`{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/usr/local/bin/terma","args":["hook","--user","stop"]}]}]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	execManagedAgent := fakeManagedAgent{
+		UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "m3"}, Path: filepath.Join(t.TempDir(), "missing.json")},
+		managedRel: filepath.Join("etc", "exec-managed.json"),
+	}
+	if !AgentConnected(execManagedAgent, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("exec-form managed hooks agent reported not connected")
+	}
+
 	cleanDir := t.TempDir()
 	clean := agentstest.CleanHooked{UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "clean"}, Path: filepath.Join(cleanDir, "settings.json")}}
 	cleanEnv := map[string]string{"TERMA_CONFIG_DIR": "/c", "TERMA_STATE_DIR": "/s"}

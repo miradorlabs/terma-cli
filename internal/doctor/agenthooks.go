@@ -85,8 +85,13 @@ type AgentConnectedOptions struct {
 }
 
 func AgentConnected(a agents.Agent, opts AgentConnectedOptions) bool {
-	if m, ok := a.(agents.ManagedHooks); ok && managedHooksDeployed(m, opts.ManagedRoot) {
-		return true
+	if m, ok := a.(agents.ManagedHooks); ok {
+		switch managedHooksState(m, opts.ManagedRoot) {
+		case hookmgr.ManagedHooksDisabled:
+			return false
+		case hookmgr.ManagedHooksActive:
+			return true
+		}
 	}
 	if u, ok := a.(agents.UserHooks); ok {
 		v, _ := judgeAgentHooksStatic(u, opts.Exe, opts.Env)
@@ -107,16 +112,27 @@ func AgentConnected(a agents.Agent, opts AgentConnectedOptions) bool {
 	return false
 }
 
-func managedHooksDeployed(m agents.ManagedHooks, root string) bool {
+func managedHooksState(m agents.ManagedHooks, root string) hookmgr.ManagedHooksState {
 	if root == "" {
-		return false
+		return hookmgr.ManagedHooksNone
 	}
+	active := false
 	for _, f := range m.ManagedHookFiles(root) {
-		if data, err := os.ReadFile(f); err == nil && hookmgr.HasActiveManagedHooks(f, data) {
-			return true
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		switch hookmgr.InspectManagedHooks(f, data) {
+		case hookmgr.ManagedHooksDisabled:
+			return hookmgr.ManagedHooksDisabled
+		case hookmgr.ManagedHooksActive:
+			active = true
 		}
 	}
-	return false
+	if active {
+		return hookmgr.ManagedHooksActive
+	}
+	return hookmgr.ManagedHooksNone
 }
 
 func (env Env) hookEnv() map[string]string {

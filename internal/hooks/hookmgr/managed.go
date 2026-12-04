@@ -10,12 +10,24 @@ import (
 	"github.com/tailscale/hujson"
 )
 
-var directHookShape = regexp.MustCompile(`^([^\s'";&|]+|'(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user [a-z0-9-]+$`)
+type ManagedHooksState int
+
+const (
+	ManagedHooksNone ManagedHooksState = iota
+	ManagedHooksActive
+	ManagedHooksDisabled
+)
+
+var (
+	directHookShape = regexp.MustCompile(`^([^\s'";&|]+|'(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user ([a-z0-9-]+)$`)
+	hookEventName   = regexp.MustCompile(`^[a-z0-9-]+$`)
+)
 
 type managedHookHandler struct {
-	Type    string `json:"type" toml:"type"`
-	Command string `json:"command" toml:"command"`
-	Enabled *bool  `json:"enabled" toml:"enabled"`
+	Type    string   `json:"type" toml:"type"`
+	Command string   `json:"command" toml:"command"`
+	Args    []string `json:"args" toml:"args"`
+	Enabled *bool    `json:"enabled" toml:"enabled"`
 }
 
 type managedHookGroup struct {
@@ -28,26 +40,26 @@ type managedHooksDoc struct {
 	Hooks           map[string][]managedHookGroup `json:"hooks" toml:"hooks"`
 }
 
-func HasActiveManagedHooks(path string, data []byte) bool {
+func InspectManagedHooks(path string, data []byte) ManagedHooksState {
 	var doc managedHooksDoc
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".toml":
 		if err := toml.Unmarshal(data, &doc); err != nil {
-			return false
+			return ManagedHooksNone
 		}
 	case ".json":
 		std, err := hujson.Standardize(data)
 		if err != nil {
-			return false
+			return ManagedHooksNone
 		}
 		if err := json.Unmarshal(std, &doc); err != nil {
-			return false
+			return ManagedHooksNone
 		}
 	default:
-		return false
+		return ManagedHooksNone
 	}
 	if doc.DisableAllHooks {
-		return false
+		return ManagedHooksDisabled
 	}
 	for _, groups := range doc.Hooks {
 		for _, g := range groups {
@@ -58,16 +70,60 @@ func HasActiveManagedHooks(path string, data []byte) bool {
 				if h.Enabled != nil && !*h.Enabled {
 					continue
 				}
-				if h.Type == "command" && isManagedHookCommand(h.Command) {
-					return true
+				if h.Type == "command" && isManagedHookHandler(h.Command, h.Args) {
+					return ManagedHooksActive
 				}
 			}
 		}
 	}
+	return ManagedHooksNone
+}
+
+func isManagedHookHandler(command string, args []string) bool {
+	command = strings.TrimSpace(command)
+	if len(args) > 0 {
+		return isTermaBinary(command) && len(args) == 3 && args[0] == "hook" && args[1] == "--user" && hookEventName.MatchString(args[2])
+	}
+	if m := userHookShape.FindStringSubmatch(command); m != nil {
+		return m[1] == m[3] && isTermaBinary(m[3])
+	}
+	if m := bareHookParts.FindStringSubmatch(command); m != nil {
+		return m[1] == m[3] && isTermaBinary(m[3])
+	}
+	if m := directHookShape.FindStringSubmatch(command); m != nil {
+		return isTermaBinary(m[1])
+	}
 	return false
 }
 
-func isManagedHookCommand(command string) bool {
-	command = strings.TrimSpace(command)
-	return ownedHookCommand(command) || directHookShape.MatchString(command)
+func isTermaBinary(raw string) bool {
+	p := unquoteHookToken(strings.TrimSpace(raw))
+	if p == "" {
+		return false
+	}
+	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
+		p = p[i+1:]
+	}
+	base := strings.TrimSuffix(strings.ToLower(p), ".exe")
+	return base == "terma"
+}
+
+func unquoteHookToken(s string) string {
+	if len(s) >= 2 && s[0] == '\'' && s[len(s)-1] == '\'' {
+		return strings.ReplaceAll(s[1:len(s)-1], `'\''`, "'")
+	}
+	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
+		var b strings.Builder
+		b.Grow(len(s) - 2)
+		for i := 1; i < len(s)-1; i++ {
+			if s[i] == '\\' && i+1 < len(s)-1 {
+				if next := s[i+1]; next == '"' || next == '\\' || next == '`' {
+					i++
+				}
+			}
+			b.WriteByte(s[i])
+		}
+		return b.String()
+	}
+	return s
 }
