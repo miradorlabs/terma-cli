@@ -33,7 +33,7 @@
       "request": "2026-12-03T18:35:28.925556211Z",
       "side_requests": "2026-12-03T18:35:28.925556211Z",
       "storage": "2026-12-03T18:35:28.925556211Z",
-      "support": "2026-12-03T18:35:28.925556211Z",
+      "support": "2026-12-04T01:39:20.259633608Z",
       "telemetry": "2026-12-03T18:35:28.925556211Z",
       "tools": "2026-12-03T18:35:28.925556211Z"
     },
@@ -21615,7 +21615,6 @@
       },
       {
         "id": "relay.concurrent_projects",
-        "label": "Two repositories' sessions at once, each to its own project",
         "platform": "darwin/arm64",
         "result": "pass"
       },
@@ -23579,7 +23578,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-03T22:23:52.09223176Z",
+    "fetched_at": "2026-12-04T01:39:20.259633608Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",

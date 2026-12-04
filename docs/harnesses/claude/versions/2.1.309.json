@@ -37,7 +37,7 @@
       "prompt": "2026-11-05T02:11:01.502194Z",
       "request": "2026-11-05T02:11:01.502194Z",
       "storage": "2026-11-05T02:11:01.502194Z",
-      "support": "2026-11-05T02:11:01.502194Z",
+      "support": "2026-12-04T01:39:20.259633608Z",
       "tools": "2026-11-05T02:11:01.502194Z"
     }
   },
@@ -19091,7 +19091,6 @@
       },
       {
         "id": "relay.concurrent_projects",
-        "label": "Two repositories' sessions at once, each to its own project",
         "platform": "darwin/arm64",
         "result": "pass"
       },

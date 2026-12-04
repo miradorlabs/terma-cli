@@ -49,7 +49,7 @@
         "informational": 18,
         "notable": 4
       },
-      "undocumented": null,
+      "undocumented": 15,
       "highlights": [
         "New setting: allowedAdminConsoleOrgUUIDs",
         "Vendor telemetry event no longer sent: tengu_slow_prompt_hook",

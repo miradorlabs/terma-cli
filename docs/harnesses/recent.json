@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T22:23:52.09223176Z",
+  "generated_at": "2026-12-04T01:39:20.259633608Z",
   "versions": [
     {
       "harness": "claude",
@@ -27,7 +27,7 @@
         "informational": 18,
         "notable": 4
       },
-      "undocumented": null,
+      "undocumented": 15,
       "highlights": [
         "New setting: allowedAdminConsoleOrgUUIDs",
         "Vendor telemetry event no longer sent: tengu_slow_prompt_hook",
@@ -76,7 +76,7 @@
       "name": "Pi",
       "version": "1.8.0",
       "released_at": "2026-12-03T12:40:45.354Z",
-      "captured_at": "2026-12-03T19:05:29.60973932Z",
+      "captured_at": "2026-12-04T01:39:20.259633608Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -101,8 +101,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-03T19:05:29.60973932Z",
-      "attempts": 2
+      "attempted_at": "2026-12-04T01:39:20.259633608Z",
+      "attempts": 3
     },
     {
       "harness": "claude-desktop",

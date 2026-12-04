@@ -33,7 +33,7 @@
       "request": "2026-11-10T02:25:33.04205458Z",
       "side_requests": "2026-11-10T02:25:33.04205458Z",
       "storage": "2026-11-10T02:25:33.04205458Z",
-      "support": "2026-11-10T05:19:19.197557181Z",
+      "support": "2026-12-04T01:39:20.259633608Z",
       "telemetry": "2026-11-13T09:01:26.428937767Z",
       "tools": "2026-11-10T02:25:33.04205458Z"
     }
@@ -22411,7 +22411,6 @@
       },
       {
         "id": "relay.concurrent_projects",
-        "label": "Two repositories' sessions at once, each to its own project",
         "platform": "darwin/arm64",
         "result": "pass"
       },
