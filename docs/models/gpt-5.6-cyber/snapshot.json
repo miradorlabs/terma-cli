@@ -8,6 +8,7 @@
   "listed": true,
   "facts": {
     "context_window": 400000,
+    "default_effort": "medium",
     "description": "Cybersecurity model for authorized vulnerability research and security testing.",
     "endpoints": [
       "v1/responses"
@@ -36,6 +37,14 @@
       "Amazon Bedrock": "openai.gpt-5.6-cyber"
     },
     "reasoning": true,
+    "reasoning_efforts": [
+      "max",
+      "xhigh",
+      "high",
+      "medium",
+      "low",
+      "none"
+    ],
     "snapshots": [
       "gpt-5.6-cyber"
     ],
@@ -56,7 +65,11 @@
   },
   "provenance": {
     "context_window": {
-      "openai-docs": 400000
+      "openai-docs": 400000,
+      "openrouter": 400000
+    },
+    "default_effort": {
+      "openrouter": "medium"
     },
     "description": {
       "openai-docs": "Cybersecurity model for authorized vulnerability research and security testing."
@@ -81,22 +94,32 @@
       "openai-docs": [
         "text",
         "image"
+      ],
+      "openrouter": [
+        "text",
+        "image"
       ]
     },
     "knowledge_cutoff": {
-      "openai-docs": "2026-02-16"
+      "openai-docs": "2026-02-16",
+      "openrouter": "2026-02-16"
     },
     "max_input": {
       "openai-docs": 272000
     },
     "max_output": {
-      "openai-docs": 128000
+      "openai-docs": 128000,
+      "openrouter": 128000
     },
     "name": {
-      "openai-docs": "GPT-5.6 Cyber"
+      "openai-docs": "GPT-5.6 Cyber",
+      "openrouter": "GPT-5.6 Cyber"
     },
     "output_modalities": {
       "openai-docs": [
+        "text"
+      ],
+      "openrouter": [
         "text"
       ]
     },
@@ -106,7 +129,18 @@
       }
     },
     "reasoning": {
-      "openai-docs": true
+      "openai-docs": true,
+      "openrouter": true
+    },
+    "reasoning_efforts": {
+      "openrouter": [
+        "max",
+        "xhigh",
+        "high",
+        "medium",
+        "low",
+        "none"
+      ]
     },
     "snapshots": {
       "openai-docs": [
@@ -117,7 +151,8 @@
       "openai-docs": true
     },
     "tool_calling": {
-      "openai-docs": true
+      "openai-docs": true,
+      "openrouter": true
     },
     "tools": {
       "openai-docs": [
@@ -136,7 +171,8 @@
   },
   "disagreements": [],
   "sources": {
-    "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.6-cyber"
+    "openai-docs": "https://developers.openai.com/api/docs/models/gpt-5.6-cyber",
+    "openrouter": "https://openrouter.ai/openai/gpt-5.6-cyber"
   },
   "docs": {
     "overview": {

@@ -3,6 +3,53 @@
   "id": "gpt-5.6-cyber",
   "steps": [
     {
+      "at": "2026-12-04T19:37:46.13461441Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "facts/default_effort",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "default_effort"
+          ],
+          "title": "Default effort: now medium",
+          "impact": "notable",
+          "before": null,
+          "after": "medium",
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "facts/reasoning_efforts",
+          "category": "facts",
+          "op": "added",
+          "path": [
+            "facts",
+            "reasoning_efforts"
+          ],
+          "title": "Reasoning effort: now max, xhigh, high, medium, low, none",
+          "impact": "notable",
+          "before": null,
+          "after": [
+            "max",
+            "xhigh",
+            "high",
+            "medium",
+            "low",
+            "none"
+          ],
+          "text_diff": null,
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-11-11T14:15:45.0307666Z",
       "event": "listed",
       "changes": []
