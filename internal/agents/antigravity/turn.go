@@ -38,7 +38,11 @@ func antigravityWhere(e hookrun.Env, r *hookrun.Repo) string {
 
 func beginAntigravityTurn(e hookrun.Env, r *hookrun.Repo, in *antigravityHookInput) string {
 	path := antigravityTurnPath(e.StateDir, in.id())
-	steps, _, ok := hookrun.JSONNumber(in.InitialNumSteps, true)
+	numField := in.InitialNumSteps
+	if _, acp := antigravityTrajectoryAppData(in); acp {
+		numField = in.InvocationNum
+	}
+	steps, _, ok := hookrun.JSONNumber(numField, true)
 	if r == nil || !ok {
 		_ = os.Remove(path)
 		return ""

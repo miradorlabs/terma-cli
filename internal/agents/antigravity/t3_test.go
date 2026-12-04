@@ -214,3 +214,145 @@ func replayT3(t *testing.T, fixture string, agents []string) []spool.Event {
 	}
 	return spooled
 }
+
+func TestAntigravityACPv145HooksAndTrajectoryDB(t *testing.T) {
+	root := hookruntest.InitRepo(t)
+	excluded := hookruntest.InitRepo(t)
+	home := isolatedHome(t)
+	provider := filepath.Join(home, ".t3", "userdata", "providers", "antigravity", filepath.Base(t3Provider))
+	appData := filepath.Join(provider, t3AppDataDir)
+	attachments := filepath.Join(home, ".t3", "userdata", "attachments")
+	if err := os.MkdirAll(attachments, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const id = "a3fa2d72-58b6-45c8-b60c-70d2e4448a0b"
+	dbPath := filepath.Join(appData, "conversations", id+".db")
+	transcript := filepath.Join(appData, "brain", id, ".system_generated", "logs", antigravityTranscriptName)
+	if err := os.MkdirAll(filepath.Dir(transcript), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dbPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := antigravityTranscript(&antigravityHookInput{ConversationID: id, TranscriptPath: dbPath}); got != transcript {
+		t.Fatalf("antigravityTranscript(db) = %q, want %q", got, transcript)
+	}
+	otherDB := filepath.Join(appData, "conversations", "other-session.db")
+	if got := antigravityTranscript(&antigravityHookInput{ConversationID: id, TranscriptPath: otherDB}); got != "" {
+		t.Fatalf("antigravityTranscript(other db) = %q, want empty", got)
+	}
+
+	workspaces := []string{
+		root,
+		attachments,
+		filepath.Join(provider, "config", "skills"),
+		filepath.Join(root, ".gemini", "skills"),
+		filepath.Join(attachments, ".gemini", "skills"),
+		filepath.Join(appData, "skills"),
+		filepath.Join(root, ".agents", "skills"),
+		filepath.Join(attachments, ".agents", "skills"),
+	}
+	globalPolicy := hookruntest.Admitting(root)
+	globalPolicy.Mode = "global"
+	globalPolicy.IncludePrompts = true
+	globalPolicy.IncludeToolContent = true
+	paths := newAntigravityPaths(hookrun.Env{Policy: globalPolicy}, nil)
+	if !paths.workspacesCollected(root, &antigravityHookInput{ConversationID: id, TranscriptPath: dbPath, WorkspacePaths: workspaces}) {
+		t.Fatal("absent ACP skills dirs withheld content")
+	}
+	if paths.workspacesCollected(root, &antigravityHookInput{ConversationID: id, TranscriptPath: dbPath, WorkspacePaths: []string{root, filepath.Join(root, "vendor", "removed")}}) {
+		t.Fatal("non-skill absent workspace was collected")
+	}
+	repoPolicy := hookruntest.Admitting(root)
+	if newAntigravityPaths(hookrun.Env{Policy: repoPolicy}, nil).workspacesCollected(root, &antigravityHookInput{ConversationID: id, TranscriptPath: dbPath, WorkspacePaths: []string{root, excluded}}) {
+		t.Fatal("excluded checkout was collected in ACP mode")
+	}
+
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
+	stateDir := t.TempDir()
+	flushes := 0
+	run := func(h func(context.Context, hookrun.Env) error, body map[string]any) {
+		t.Helper()
+		body["conversationId"] = id
+		body["workspacePaths"] = workspaces
+		body["transcriptPath"] = dbPath
+		body["artifactDirectoryPath"] = filepath.Join(provider, "artifacts")
+		b, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stdout bytes.Buffer
+		env := hookrun.Env{
+			StateDir: stateDir, Now: time.Now(), Cwd: filepath.Join(provider, "config"),
+			Policy: globalPolicy, Agents: []string{Agent{}.Name()},
+			Stdin: bytes.NewReader(b), Stdout: &stdout, Spool: sp, Version: "test",
+			Flush: func() { flushes++ },
+		}
+		if err := h(context.Background(), env); err != nil {
+			t.Fatal(err)
+		}
+		if strings.TrimSpace(stdout.String()) != "{}" {
+			t.Fatalf("stdout = %q, want {}", stdout.String())
+		}
+	}
+	writeLines := func(lines ...string) {
+		t.Helper()
+		if err := os.WriteFile(transcript, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	run(preInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 0})
+	t1Prompt := `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T10:00:00Z","content":"<USER_REQUEST>\nfirst prompt\n</USER_REQUEST>"}`
+	t1Call1 := `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T10:00:01Z","model":"gemini-4-neon","input_tokens":100,"cache_read_tokens":20,"output_tokens":15}`
+	writeLines(t1Prompt, t1Call1)
+	run(postToolUse, map[string]any{"stepIdx": 1, "error": ""})
+	t1Call2 := `{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T10:00:02Z","model":"gemini-4-neon","input_tokens":200,"cache_read_tokens":50,"output_tokens":30,"content":"first reply"}`
+	writeLines(t1Prompt, t1Call1, t1Call2)
+	run(postInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 1})
+	if flushes != 1 {
+		t.Fatalf("flushes after turn 1 PostInvocation = %d, want 1", flushes)
+	}
+
+	run(preInvocation, map[string]any{"invocationNum": 2, "initialNumSteps": 1})
+	t2Prompt := `{"step_index":4,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T10:01:00Z","content":"<USER_REQUEST>\nsecond prompt\n</USER_REQUEST>"}`
+	t2Call := `{"step_index":5,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T10:01:01Z","model":"gemini-4-neon","input_tokens":300,"cache_read_tokens":0,"output_tokens":25,"content":"second reply"}`
+	writeLines(t1Prompt, t1Call1, t1Call2, t2Prompt, t2Call)
+	run(postInvocation, map[string]any{"invocationNum": 2, "initialNumSteps": 1})
+	if flushes != 2 {
+		t.Fatalf("flushes after turn 2 PostInvocation = %d, want 2", flushes)
+	}
+	run(stop, map[string]any{"executionNum": 0, "fullyIdle": true, "terminationReason": "SESSION_END"})
+
+	spooled := hookruntest.Spooled(t, sp)
+	if starts := hookruntest.Named(spooled, semconv.TermaSessionStartEvent); len(starts) != 1 {
+		t.Fatalf("session.start count = %d, want 1", len(starts))
+	}
+	if tools := hookruntest.Named(spooled, semconv.TermaToolCallEvent); len(tools) != 0 {
+		t.Fatalf("unexpected nameless tool calls from ACP PostToolUse: %+v", tools)
+	}
+	var calls []string
+	for _, e := range hookruntest.Named(spooled, semconv.TermaModelCallEvent) {
+		calls = append(calls, e.Attrs[semconv.TermaModelCallIDKey].(string)+"/"+e.Attrs[semconv.TermaTurnIDKey].(string))
+	}
+	if strings.Join(calls, " ") != "step-1/turn-1 step-3/turn-1 step-5/turn-2" {
+		t.Fatalf("model calls = %v", calls)
+	}
+	var prompts []string
+	for _, e := range hookruntest.Named(spooled, semconv.TermaUserMessageEvent) {
+		prompts = append(prompts, e.Attrs[semconv.TermaTurnIDKey].(string)+":"+e.Attrs[semconv.TermaMessageTextKey].(string))
+	}
+	if strings.Join(prompts, "|") != "turn-1:first prompt|turn-2:second prompt" {
+		t.Fatalf("prompts = %v", prompts)
+	}
+	var replies []string
+	for _, e := range hookruntest.Named(spooled, semconv.TermaAssistantMessageEvent) {
+		replies = append(replies, e.Attrs[semconv.TermaTurnIDKey].(string)+":"+e.Attrs[semconv.TermaMessageTextKey].(string))
+	}
+	if strings.Join(replies, "|") != "turn-1:first reply|turn-2:second reply" {
+		t.Fatalf("replies = %v", replies)
+	}
+}

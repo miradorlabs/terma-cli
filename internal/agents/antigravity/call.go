@@ -14,7 +14,10 @@ import (
 
 const sourceAntigravityTranscript = "antigravity_transcript"
 
-const antigravitySubagentMarker = "Created the following subagent:"
+const (
+	antigravitySubagentMarker  = "Created the following subagent:"
+	antigravitySubagentsMarker = "Created the following subagents:"
+)
 
 func antigravityCallEvent(id string, s antigravityStep, turn string) spool.Event {
 	step := *s.StepIndex
@@ -107,16 +110,28 @@ func antigravityResultEvent(id string, s antigravityStep, turn string) spool.Eve
 	return spool.Event{Name: semconv.TermaToolResultEvent, SessionID: id, Attrs: a}
 }
 
-func antigravitySubagent(content string) string {
-	_, rest, ok := strings.Cut(content, antigravitySubagentMarker)
-	if !ok {
-		return ""
+func antigravitySubagents(content string) []string {
+	var rest string
+	switch {
+	case strings.Contains(content, antigravitySubagentsMarker):
+		_, rest, _ = strings.Cut(content, antigravitySubagentsMarker)
+	case strings.Contains(content, antigravitySubagentMarker):
+		_, rest, _ = strings.Cut(content, antigravitySubagentMarker)
+	default:
+		return nil
 	}
-	var child struct {
-		ConversationID string `json:"conversationId"`
+	dec := json.NewDecoder(strings.NewReader(rest))
+	var out []string
+	for {
+		var child struct {
+			ConversationID string `json:"conversationId"`
+		}
+		if dec.Decode(&child) != nil {
+			break
+		}
+		if session.ValidID(child.ConversationID) {
+			out = append(out, child.ConversationID)
+		}
 	}
-	if json.NewDecoder(strings.NewReader(rest)).Decode(&child) != nil || !session.ValidID(child.ConversationID) {
-		return ""
-	}
-	return child.ConversationID
+	return out
 }

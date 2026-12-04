@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -190,7 +191,7 @@ func TestUserHooksInstallIdempotentlyAndRemoveCleanly(t *testing.T) {
 			moved := hookmgr.UserHookCommand("/home/dev/.local/bin/terma")
 			apply(moved, true)
 			data, _ = os.ReadFile(path)
-			if strings.Contains(string(data), "/opt/it") || strings.Count(string(data), "hook --user") != strings.Count(string(data), "/home/dev/.local/bin/terma' hook") {
+			if strings.Contains(string(data), "/opt/it") || !strings.Contains(string(data), "hook --user") || !slices.Equal(hookmgr.TermaPaths(data), []string{"/home/dev/.local/bin/terma"}) {
 				t.Fatalf("a moved terma was not replaced in place:\n%s", data)
 			}
 			apply(moved, false)

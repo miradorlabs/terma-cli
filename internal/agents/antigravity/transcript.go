@@ -19,7 +19,23 @@ var antigravityCallDir = hookrun.AgentStateDir(Agent{}.Name(), "calls")
 
 const antigravityCallLockWait = 3 * time.Second
 
+func antigravityTrajectoryAppData(in *antigravityHookInput) (string, bool) {
+	p := in.TranscriptPath
+	if p == "" || !filepath.IsAbs(p) {
+		return "", false
+	}
+	p = filepath.Clean(p)
+	conversations := filepath.Dir(p)
+	if filepath.Base(p) != in.id()+".db" || filepath.Base(conversations) != "conversations" {
+		return "", false
+	}
+	return filepath.Dir(conversations), true
+}
+
 func antigravityTranscript(in *antigravityHookInput) string {
+	if appData, ok := antigravityTrajectoryAppData(in); ok {
+		return filepath.Join(appData, "brain", in.id(), ".system_generated", "logs", antigravityTranscriptName)
+	}
 	p := in.TranscriptPath
 	if p == "" || !filepath.IsAbs(p) {
 		return ""
@@ -46,10 +62,14 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 		return false
 	}
 	e, r, id := c.e, c.r, c.in.id()
+	_, acp := antigravityTrajectoryAppData(c.in)
 	own := antigravityTurnID(e, r, id)
 	first := antigravityTurnNumber(own)
+	if acp && own != "" {
+		first = 0
+	}
 	prompt := int64(-1)
-	if first > 0 {
+	if !acp && first > 0 {
 		prompt = first - 1
 	}
 	passed := 0
@@ -102,12 +122,17 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 		return e.EmitFor(r, reply)
 	case "GENERIC":
 		c.call.meet(*s.StepIndex, func() time.Time { return c.stamp(at) })
-		if child := antigravitySubagent(s.Content); s.subagentResult && child != "" && child != id {
-			link := spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: child, Time: c.stamp(at), Attrs: map[string]any{
-				semconv.GenAIMainAgentNameKey: antigravityTool, semconv.TermaSessionParentIDKey: id,
-			}}
-			if !e.EmitFor(r, link) {
-				return false
+		if s.subagentResult {
+			for _, child := range antigravitySubagents(s.Content) {
+				if child == id {
+					continue
+				}
+				link := spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: child, Time: c.stamp(at), Attrs: map[string]any{
+					semconv.GenAIMainAgentNameKey: antigravityTool, semconv.TermaSessionParentIDKey: id,
+				}}
+				if !e.EmitFor(r, link) {
+					return false
+				}
 			}
 		}
 		if !s.toolResult || s.withheld || s.Content == "" || !c.contentFor().tools {

@@ -93,3 +93,43 @@ func jsonString(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
+
+func TestShellWrapRoundTripAndOwnership(t *testing.T) {
+	t.Parallel()
+	odd := "/opt/it's terma/bin/terma"
+	inner := UserHookCommandIn(odd, map[string]string{envTermaEnv: "dev"})("antigravity-stop")
+	wrapped := ShellWrap(inner)
+	if !ownedHookCommand(wrapped) {
+		t.Fatalf("wrapped command not recognized as terma's: %s", wrapped)
+	}
+	if ownedHookCommand(ShellWrap("./my-hook.sh")) {
+		t.Fatal("user sh -c command was claimed as terma's")
+	}
+	if ownedHookCommand(ShellWrap(inner + "; rm -rf /")) {
+		t.Fatal("injected sh -c command was claimed as terma's")
+	}
+	data := []byte(`{"terma":{"Stop":[{"type":"command","command":` + jsonString(wrapped) + `,"timeout":10}]}}`)
+	paths := TermaPaths(data)
+	if len(paths) != 1 || paths[0] != odd {
+		t.Fatalf("TermaPaths = %q, want [%q]", paths, odd)
+	}
+	env := TermaHookEnv(data)
+	if env[envTermaEnv] != "dev" {
+		t.Fatalf("TermaHookEnv = %v, want TERMA_ENV=dev", env)
+	}
+	entryWrapped := json.RawMessage(`{"type":"command","command":` + jsonString(wrapped) + `,"timeout":10}`)
+	entryUnwrapped := json.RawMessage(`{"type":"command","command":` + jsonString(inner) + `,"timeout":10}`)
+	if !SameHookEntry(entryWrapped, entryWrapped) {
+		t.Fatal("identical wrapped entries did not match")
+	}
+	if SameHookEntry(entryUnwrapped, entryWrapped) {
+		t.Fatal("unwrapped entry matched wrapped entry; upgrades would be skipped")
+	}
+	if rest, removed, err := WithoutTerma(entryWrapped); err != nil || !removed || rest != nil {
+		t.Fatalf("WithoutTerma(wrapped) = %s, %v, %v", rest, removed, err)
+	}
+	userWrapped := json.RawMessage(`{"type":"command","command":` + jsonString(ShellWrap("./mine.sh")) + `}`)
+	if rest, removed, err := WithoutTerma(userWrapped); err != nil || removed || rest == nil {
+		t.Fatalf("WithoutTerma(user sh -c) = %s, %v, %v", rest, removed, err)
+	}
+}

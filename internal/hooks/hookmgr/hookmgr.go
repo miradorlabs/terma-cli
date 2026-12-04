@@ -38,12 +38,31 @@ var userHookParts = regexp.MustCompile(`^\[ -x ('(?:[^']|'\\'')+') \] && ` + hoo
 
 var bareHookParts = regexp.MustCompile(`^command -v ('(?:[^']|'\\'')+') >/dev/null 2>&1 && ` + hookEnvParts + `('(?:[^']|'\\'')+') hook --user ([a-z0-9-]+) \|\| true$`)
 
+var shellWrapShape = regexp.MustCompile(`^sh -c ('(?:[^']|'\\'')+')$`)
+
+func ShellWrap(command string) string {
+	return "sh -c " + shellQuote(command)
+}
+
+func unwrapShellHook(command string) (string, bool) {
+	m := shellWrapShape.FindStringSubmatch(command)
+	if m == nil {
+		return command, false
+	}
+	inner := strings.ReplaceAll(m[1][1:len(m[1])-1], `'\''`, "'")
+	if ShellWrap(inner) != command {
+		return command, false
+	}
+	return inner, true
+}
+
 func parseUserHookCommand(command string) (bin, event string, bare, ok bool) {
 	bin, _, event, bare, ok = parseUserHook(command)
 	return bin, event, bare, ok
 }
 
 func parseUserHook(command string) (bin string, env map[string]string, event string, bare, ok bool) {
+	command, _ = unwrapShellHook(command)
 	m := userHookParts.FindStringSubmatch(command)
 	if m == nil {
 		m, bare = bareHookParts.FindStringSubmatch(command), true
