@@ -722,17 +722,29 @@ func TestAntigravityACPCatchUpHookErrorAppliesOnlyToMatchingStep(t *testing.T) {
 	run(preInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 0})
 	t1Prompt := `{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T10:00:00Z","content":"two edits"}`
 	t1Call1 := `{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T10:00:01Z","model":"gemini-4-neon","input_tokens":50,"output_tokens":10,"tool_calls":[{"name":"write_to_file","args":{"TargetFile":"` + hookruntest.InJSON(okFile) + `","CodeContent":"package main\n"}}]}`
+	t1Done1 := `{"step_index":2,"source":"SYSTEM","type":"GENERIC","status":"DONE","created_at":"2026-11-28T10:00:01Z","content":"updated case \"USER_INPUT\" and \"PLANNER_RESPONSE\""}`
 	t1Call2 := `{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T10:00:02Z","model":"gemini-4-neon","input_tokens":60,"output_tokens":12,"tool_calls":[{"name":"write_to_file","args":{"TargetFile":"` + hookruntest.InJSON(failFile) + `","CodeContent":"package main\n"}}]}`
-	writeLines(t1Prompt, t1Call1, t1Call2)
-	run(postToolUse, map[string]any{"stepIdx": 4, "error": "permission denied"})
-	run(postInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 2})
+	t1Err2 := `{"step_index":4,"source":"SYSTEM","type":"CODE_ACTION","status":"ERROR","created_at":"2026-11-28T10:00:02Z","error":"permission denied"}`
+	writeLines(t1Prompt, t1Call1, t1Done1, t1Call2, t1Err2)
+	outcomes := readAntigravityStepOutcomes(transcript)
+	if failed, ok := outcomes[2]; !ok || failed {
+		t.Fatalf("outcomes[2] = (%v, %v), want (false, true)", failed, ok)
+	}
+	if failed, ok := outcomes[4]; !ok || !failed {
+		t.Fatalf("outcomes[4] = (%v, %v), want (true, true)", failed, ok)
+	}
+	run(postToolUse, map[string]any{"stepIdx": 2, "error": "permission denied"})
+	t1Call3 := `{"step_index":5,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T10:00:03Z","model":"gemini-4-neon","input_tokens":60,"output_tokens":12,"tool_calls":[{"name":"write_to_file","args":{"TargetFile":"` + hookruntest.InJSON(failFile) + `","CodeContent":"package main\n"}}]}`
+	writeLines(t1Prompt, t1Call1, t1Done1, t1Call2, t1Err2, t1Call3)
+	run(postToolUse, map[string]any{"stepIdx": 6, "error": "disk full"})
+	run(postInvocation, map[string]any{"invocationNum": 1, "initialNumSteps": 3})
 
 	spooled := hookruntest.Spooled(t, sp)
 	var tools []string
 	for _, e := range hookruntest.Named(spooled, semconv.TermaToolCallEvent) {
 		tools = append(tools, e.Attrs[semconv.GenAIToolNameKey].(string)+"/"+e.Attrs[semconv.GenAIToolCallIDKey].(string)+"/"+e.Attrs[semconv.TermaOperationStatusKey].(string))
 	}
-	if got, want := strings.Join(tools, " "), "write_to_file/step-2/completed write_to_file/step-4/error"; got != want {
+	if got, want := strings.Join(tools, " "), "write_to_file/step-2/completed write_to_file/step-4/error write_to_file/step-6/error"; got != want {
 		t.Fatalf("caught-up tools = %q, want %q", got, want)
 	}
 	touched := hookruntest.Named(spooled, semconv.TermaFilesTouchedEvent)

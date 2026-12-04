@@ -277,9 +277,6 @@ func readAntigravityStepOutcomes(path string) map[int64]bool {
 		if line == nil {
 			continue
 		}
-		if bytes.Contains(line, []byte(`"USER_INPUT"`)) || bytes.Contains(line, []byte(`"PLANNER_RESPONSE"`)) {
-			continue
-		}
 		var s struct {
 			StepIndex *int64 `json:"step_index"`
 			Type      string `json:"type"`
