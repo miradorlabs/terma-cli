@@ -2,6 +2,7 @@ package muse
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -102,5 +103,32 @@ func TestStopFlushesWhatItSentEvenAfterAnEarlierUnparkFlushed(t *testing.T) {
 	}
 	if names := hookruntest.Names(g.spooled()); !strings.Contains(names, semconv.TermaUserMessageEvent) {
 		t.Fatalf("spooled %s", names)
+	}
+}
+
+func TestAWorkflowChildScheduledBeforeItsSpawnKeepsItsBuiltInName(t *testing.T) {
+	data, err := os.ReadFile(fixturePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if scheduled, spawned := strings.Index(text, `"status":"scheduled"`), strings.Index(text, typeSpawn); scheduled < 0 || spawned < 0 || scheduled > spawned {
+		t.Fatal("the fixture no longer schedules the workflow child before accepting its spawn, as Muse 1.4.25 does")
+	}
+	events := fullRead(t, contentRule{prompts: true, tools: true, admit: admitAll}, fixturePath())
+	for _, name := range []string{semconv.TermaSessionStartEvent, semconv.TermaSubagentCallEvent, semconv.TermaSubagentEndEvent, semconv.TermaUserMessageEvent} {
+		found := false
+		for _, e := range byName(events, name) {
+			if e.SessionID != fixtureChild && e.Attrs[semconv.TermaAgentIDKey] != fixtureChild {
+				continue
+			}
+			found = true
+			if got := e.Attrs[semconv.GenAIAgentNameKey]; got != "workflow-subagent" {
+				t.Errorf("%s names the child %v, want workflow-subagent", name, got)
+			}
+		}
+		if !found {
+			t.Errorf("no %s for the child", name)
+		}
 	}
 }

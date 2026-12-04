@@ -33,7 +33,7 @@ func (p *parser) childFor(id, subagentID string) *child {
 		ch = &child{}
 		p.c.Children[id] = ch
 	}
-	if ch.Agent == "" {
+	if ch.Agent == "" || ch.Agent == defaultSubagentName {
 		ch.Agent = cmp.Or(p.c.Subagents[subagentID], defaultSubagentName)
 	}
 	return ch
@@ -91,7 +91,7 @@ func subagentStatus(terminal string) (string, bool) {
 
 func (p *parser) lifecycle(e envelope, run string, ev runEvent) bool {
 	id := ev.SessionStream.ID
-	if !session.ValidID(id) || id == p.root {
+	if ev.Status != "started" && ev.Status != "terminal" || !session.ValidID(id) || id == p.root {
 		return true
 	}
 	ch := p.childFor(id, ev.ChildID)
