@@ -108,7 +108,6 @@ func TestHoldingsChunksWaitOutTheLongestRetryAfter(t *testing.T) {
 	var mu sync.Mutex
 	var longSet time.Time
 	shortArrived := make(chan struct{})
-	var shortOnce sync.Once
 	retries := map[string]time.Time{}
 	seen := map[string]int{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -128,7 +127,7 @@ func TestHoldingsChunksWaitOutTheLongestRetryAfter(t *testing.T) {
 		}
 		mu.Unlock()
 		if chunk == "short" && n == 1 {
-			shortOnce.Do(func() { close(shortArrived) })
+			close(shortArrived)
 		}
 		if chunk == "long" && n == 1 {
 			<-shortArrived

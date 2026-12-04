@@ -308,3 +308,35 @@ func TestLedgerSavesDoneSessionsInBatchesAndFlushes(t *testing.T) {
 		t.Fatal("a session must be saved in progress before its first byte is sent")
 	}
 }
+
+type cancelOnReadSource struct {
+	*stubHistorySource
+	cancel context.CancelFunc
+}
+
+func (s *cancelOnReadSource) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
+	if opts.IncludeSupplemental {
+		s.cancel()
+	}
+	return s.stubHistorySource.ReadHistory(ctx, file, opts, emit)
+}
+
+func TestCtrlCDuringAResumedSessionsLookupKeepsItsResumeMark(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	stub := numberedSessions("", 1, now)
+	fs := newFlightServer(t, 0, nil)
+	opts, stateDir := queueTestOpts(t, fs.srv, UploadWorkers, stub)
+	opts.Sources = []agents.HistorySource{&cancelOnReadSource{stubHistorySource: stub, cancel: cancel}}
+	st := RouteState{Account: "acc1", Profile: "default", Enrollment: "enr-project-a", ProjectID: "project-a"}
+	st.MarkInProgress("claude", "s-01", now.Add(-time.Hour), 1, 10, now.Add(-48*time.Hour))
+	if err := SaveState(stateDir, st); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = Upload(ctx, opts)
+	if got := loadQueueState(t, stateDir); !got.IsInProgress(SessionKey("claude", "s-01")) {
+		t.Fatalf("in progress = %v: a Ctrl-C during the lookup must keep the resume mark, or holdings later skips the partly sent session as held", got.InProgress)
+	}
+}

@@ -219,6 +219,10 @@ func uploadOneSession(
 		if errors.Is(context.Cause(ctx), errWorkerStopped) {
 			return nil, ctx.Err()
 		}
+		if ctx.Err() != nil {
+			l.skip(sp, SkipEmptyAfterFilter)
+			return nil, nil
+		}
 		return nil, l.emptied(sp)
 	}
 
