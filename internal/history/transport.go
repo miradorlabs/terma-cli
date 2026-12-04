@@ -225,10 +225,12 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if wait := p.gate.get().Sub(t.now()); wait > 0 {
+		until, gateEpoch := p.gate.snapshot()
+		if wait := until.Sub(t.now()); wait > 0 {
 			if err := t.sleep(ctx, wait); err != nil {
 				return err
 			}
+			continue
 		}
 		if req.BeforeAttempt != nil {
 			if err := req.BeforeAttempt(ctx); err != nil {
@@ -244,7 +246,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 			return err
 		}
 		wait, reserved := p.reserve(len(req.Body))
-		if reserved.gated {
+		if reserved.gated || reserved.epoch != gateEpoch {
 			p.release(reserved)
 			continue
 		}
@@ -254,7 +256,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 				return err
 			}
 		}
-		if p.gate.get().After(t.now()) {
+		if until, epoch := p.gate.snapshot(); until.After(t.now()) || epoch != gateEpoch {
 			p.release(reserved)
 			continue
 		}
@@ -303,6 +305,7 @@ func (p *RoutePacer) Send(ctx context.Context, req SendRequest) error {
 		case actionRetryThrottle:
 			wait, ok := throttle.next(parseRetryAfter(retryAfterVal, t.now(), retryAfterCeiling))
 			if !ok {
+				p.gate.bump()
 				return &TransientError{Err: fmt.Errorf("ingest returned HTTP %d and asked to wait %s, past the %s wait budget", status, wait.Round(time.Second), throttleWaitBudget)}
 			}
 			resumeAt := t.now().Add(wait)

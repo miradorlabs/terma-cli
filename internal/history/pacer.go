@@ -29,19 +29,20 @@ func (p *RoutePacer) reserve(n int) (time.Duration, slot) {
 	if p.nextAllowed.After(start) {
 		start = p.nextAllowed
 	}
-	until := p.gate.get()
+	until, epoch := p.gate.snapshot()
 	gated := until.After(now)
 	if until.After(start) {
 		start = until
 	}
 	p.nextAllowed = start.Add(pace)
-	return start.Sub(now), slot{pace: pace, end: p.nextAllowed, gated: gated}
+	return start.Sub(now), slot{pace: pace, end: p.nextAllowed, gated: gated, epoch: epoch}
 }
 
 type slot struct {
 	pace  time.Duration
 	end   time.Time
 	gated bool
+	epoch uint64
 }
 
 func (p *RoutePacer) release(s slot) {
@@ -55,20 +56,33 @@ func (p *RoutePacer) release(s slot) {
 type pauseGate struct {
 	mu    sync.Mutex
 	until time.Time
+	epoch uint64
 }
 
 func (g *pauseGate) get() time.Time {
+	until, _ := g.snapshot()
+	return until
+}
+
+func (g *pauseGate) snapshot() (time.Time, uint64) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.until
+	return g.until, g.epoch
 }
 
 func (g *pauseGate) hold(until time.Time) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.epoch++
 	if until.After(g.until) {
 		g.until = until
 	}
+}
+
+func (g *pauseGate) bump() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.epoch++
 }
 
 func (g *pauseGate) passed(until time.Time) {
