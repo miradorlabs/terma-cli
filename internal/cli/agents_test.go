@@ -72,7 +72,7 @@ func (s stubAgent) Present() bool                     { return s.installed }
 func (s stubAgent) Installed(context.Context) bool    { return s.installed }
 func (s stubAgent) Events() map[string]agents.Handler { return nil }
 func (s stubAgent) FlushAfter() []string              { return nil }
-func (s stubAgent) HookPluginInstalled(string) bool   { return s.connected }
+func (s stubAgent) HookPluginInstalled() bool         { return s.connected }
 
 type stubHistoryAgent struct {
 	stubAgent
@@ -586,16 +586,39 @@ func TestAgentsJSONDetectsInstalledAndConnectedRealAgents(t *testing.T) {
 	}
 }
 
-func TestAgentsJSONGatesStateReadsOnFormatMarker(t *testing.T) {
+func queryAgentsJSON(t *testing.T, marker string) map[string]agentRow {
+	t.Helper()
+	stdout, stderr, err := termaRun{}.exec(t, "agents", "--json")
+	if err != nil {
+		t.Fatalf("agents --json failed: %v\nstderr: %s", err, stderr)
+	}
+	if marker != "" {
+		if _, err := os.Stat(marker); !os.IsNotExist(err) {
+			t.Fatalf("discovery executed an installed agent binary (marker %s exists)", marker)
+		}
+	}
+	var got agentsView
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]agentRow{}
+	for _, r := range got.Agents {
+		out[r.Name] = r
+	}
+	return out
+}
+
+func TestAgentsJSONPluginsUnaffectedByRelayState(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("uses POSIX executable shim")
 	}
 	base := t.TempDir()
 	homeDir := filepath.Join(base, "home")
+	ompDir := filepath.Join(homeDir, ".omp", "agent")
 	binDir := filepath.Join(base, "bin")
 	cfgDir := filepath.Join(base, "cfg")
 	stateDir := filepath.Join(base, "state")
-	for _, d := range []string{homeDir, binDir} {
+	for _, d := range []string{homeDir, ompDir, binDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -603,17 +626,11 @@ func TestAgentsJSONGatesStateReadsOnFormatMarker(t *testing.T) {
 	useDirs(t, cfgDir, stateDir)
 	isolateAgentEnv(t, homeDir, binDir)
 
+	marker := filepath.Join(base, "canary-executed")
+	writeCanaryBinaries(t, binDir, marker)
+
 	termaBin := filepath.Join(binDir, "terma")
 	if err := os.WriteFile(termaBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	customAddr := "127.0.0.1:44999"
-	relayDir := claim.Dir(stateDir)
-	if err := os.MkdirAll(relayDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(relayDir, daemon.AddrFile), []byte(customAddr+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -634,54 +651,278 @@ func TestAgentsJSONGatesStateReadsOnFormatMarker(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	writeExt("pi", "http://"+customAddr, filepath.Join(homeDir, ".pi", "agent", "extensions", "terma.ts"))
-	writeExt("omp", "http://"+claim.DefaultAddr, filepath.Join(homeDir, ".omp", "agent", "extensions", "terma-omp.ts"))
+	writeExt("pi", "http://127.0.0.1:44111", filepath.Join(homeDir, ".pi", "agent", "extensions", "terma.ts"))
+	writeExt("omp", "http://127.0.0.1:44222", filepath.Join(ompDir, "extensions", "terma-omp.ts"))
+	if err := os.WriteFile(filepath.Join(ompDir, ".env"), []byte("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:44222/old-token/v1/traces\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ocExp, ok := testApp.agents.Find[agents.Exporting]("opencode")
+	if !ok {
+		t.Fatal("opencode missing from Exporting")
+	}
+	if err := ocExp.Harness().Connect(harness.Exporter{
+		Endpoint: "http://127.0.0.1:44333",
+		APIKey:   "old-token",
+		Signals:  harness.AllSignals,
+	}, true); err != nil {
+		t.Fatal(err)
+	}
 
-	query := func() map[string]agentRow {
+	relayDir := claim.Dir(stateDir)
+	if err := os.MkdirAll(relayDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(relayDir, daemon.AddrFile), []byte("127.0.0.1:49999\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(claim.TokenPath(stateDir), []byte("new-rotated-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	checkConnected := func(label string) {
 		t.Helper()
-		stdout, stderr, err := termaRun{}.exec(t, "agents", "--json")
-		if err != nil {
-			t.Fatalf("agents --json failed: %v\nstderr: %s", err, stderr)
+		byName := queryAgentsJSON(t, marker)
+		for _, name := range []string{"omp", "pi", "opencode"} {
+			if !byName[name].Connected {
+				t.Errorf("%s: %s with intact hook plugin reported connected=false despite stale relay state", label, name)
+			}
 		}
-		var got agentsView
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-			t.Fatal(err)
-		}
-		out := map[string]agentRow{}
-		for _, r := range got.Agents {
-			out[r.Name] = r
-		}
-		return out
 	}
 
-	missingMarker := query()
-	if missingMarker["pi"].Connected {
-		t.Error("read relay/addr from stateDir without format marker")
-	}
-	if !missingMarker["omp"].Connected {
-		t.Error("default-addr extension should still be connected when state format marker is absent")
-	}
-
+	checkConnected("missing state marker")
 	if err := os.WriteFile(filepath.Join(stateDir, config.StateFormatFile), []byte("0\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	invalidMarker := query()
-	if invalidMarker["pi"].Connected {
-		t.Error("read relay/addr from stateDir with invalid format marker")
-	}
-	if !invalidMarker["omp"].Connected {
-		t.Error("default-addr extension should still be connected when state format marker is invalid")
-	}
-
+	checkConnected("invalid state marker")
 	if err := config.MarkStateReady(stateDir); err != nil {
 		t.Fatal(err)
 	}
-	ready := query()
-	if !ready["pi"].Connected {
-		t.Error("did not read relay/addr from stateDir after format marker became 1")
+	checkConnected("ready state with rotated addr and token")
+}
+
+func TestAgentsJSONAntigravityClientOnlyLayout(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX executable shim")
 	}
-	if ready["omp"].Connected {
-		t.Error("default-addr extension stayed connected when stateReady relay/addr points elsewhere")
+	base := t.TempDir()
+	homeDir := filepath.Join(base, "home")
+	binDir := filepath.Join(base, "bin")
+	cfgDir := filepath.Join(base, "cfg")
+	stateDir := filepath.Join(base, "state")
+	client1 := filepath.Join(homeDir, ".t3", "userdata", "providers", "antigravity", "a1")
+	for _, d := range []string{homeDir, binDir, filepath.Join(client1, "antigravity-acp")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	useDirs(t, cfgDir, stateDir)
+	isolateAgentEnv(t, homeDir, binDir)
+
+	marker := filepath.Join(base, "canary-executed")
+	writeCanaryBinaries(t, binDir, marker)
+
+	termaBin := filepath.Join(binDir, "terma")
+	if err := os.WriteFile(termaBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	prevExe := testApp.hookExecutable
+	testApp.hookExecutable = func() (string, error) { return termaBin, nil }
+	t.Cleanup(func() { testApp.hookExecutable = prevExe })
+
+	before := queryAgentsJSON(t, marker)["antigravity"]
+	if !before.Installed || before.Connected {
+		t.Fatalf("antigravity before client install = %+v, want installed=true connected=false", before)
+	}
+
+	ag, ok := testApp.agents.Find[agents.UserHooks]("antigravity")
+	if !ok {
+		t.Fatal("antigravity missing from UserHooks")
+	}
+	installIn := func(clientHome string) {
+		t.Helper()
+		dir := filepath.Join(clientHome, "config")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		plan, err := agents.PlanUserHooksStatic(ag, dir, hookmgr.UserHookCommand(termaBin), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := hookmgr.Apply(dir, plan); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	installIn(client1)
+	clientOnly := queryAgentsJSON(t, marker)["antigravity"]
+	if !clientOnly.Installed || !clientOnly.Connected {
+		t.Fatalf("antigravity with client-only hooks = %+v, want installed=true connected=true", clientOnly)
+	}
+
+	client2 := filepath.Join(homeDir, ".t3", "userdata", "providers", "antigravity", "a2")
+	if err := os.MkdirAll(filepath.Join(client2, "antigravity-acp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if partial := queryAgentsJSON(t, marker)["antigravity"]; partial.Connected {
+		t.Fatalf("antigravity with second unconfigured client reported connected=true: %+v", partial)
+	}
+
+	installIn(client2)
+	if both := queryAgentsJSON(t, marker)["antigravity"]; !both.Connected {
+		t.Fatalf("antigravity with all clients configured reported connected=false: %+v", both)
+	}
+
+	geminiCfg := filepath.Join(homeDir, ".gemini", "config")
+	if err := os.MkdirAll(geminiCfg, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(geminiCfg, "hooks.json"), []byte(`{"terma":{"enabled":false}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if disabledDefault := queryAgentsJSON(t, marker)["antigravity"]; disabledDefault.Connected {
+		t.Fatalf("antigravity with disabled ~/.gemini terma hook reported connected=true: %+v", disabledDefault)
+	}
+}
+
+func TestAgentsJSONManagedConfigIgnoresCommentedHooks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX executable shim")
+	}
+	base := t.TempDir()
+	homeDir := filepath.Join(base, "home")
+	binDir := filepath.Join(base, "bin")
+	cfgDir := filepath.Join(base, "cfg")
+	stateDir := filepath.Join(base, "state")
+	for _, d := range []string{homeDir, binDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	useDirs(t, cfgDir, stateDir)
+	managedRoot := isolateAgentEnv(t, homeDir, binDir)
+
+	marker := filepath.Join(base, "canary-executed")
+	writeCanaryBinaries(t, binDir, marker)
+
+	termaBin := filepath.Join(binDir, "terma")
+	if err := os.WriteFile(termaBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	codexManaged, ok := testApp.agents.Find[agents.ManagedHooks]("codex")
+	if !ok {
+		t.Fatal("codex missing from ManagedHooks")
+	}
+	managedPath := codexManaged.ManagedHookFiles(managedRoot)[0]
+	if err := os.MkdirAll(filepath.Dir(managedPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(managedPath, []byte("# terma hook --user codex-stop\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["codex"]; got.Connected {
+		t.Fatalf("codex with commented-out requirements.toml reported connected=true: %+v", got)
+	}
+
+	_, activeCfg, err := codexManaged.ManagedConfig(hookmgr.ManagedHookCommand(termaBin))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(managedPath, activeCfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := queryAgentsJSON(t, marker)["codex"]; !got.Connected {
+		t.Fatalf("codex with active requirements.toml reported connected=false: %+v", got)
+	}
+}
+
+func TestAgentsJSONCodexUserHooksTrustTransitions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX executable shim")
+	}
+	base := t.TempDir()
+	homeDir := filepath.Join(base, "home")
+	binDir := filepath.Join(base, "bin")
+	cfgDir := filepath.Join(base, "cfg")
+	stateDir := filepath.Join(base, "state")
+	for _, d := range []string{homeDir, binDir, cfgDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	useDirs(t, cfgDir, stateDir)
+	isolateAgentEnv(t, homeDir, binDir)
+
+	marker := filepath.Join(base, "canary-executed")
+	writeCanaryBinaries(t, binDir, marker)
+
+	termaBin := filepath.Join(binDir, "terma")
+	if err := os.WriteFile(termaBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	prevExe := testApp.hookExecutable
+	testApp.hookExecutable = func() (string, error) { return termaBin, nil }
+	t.Cleanup(func() { testApp.hookExecutable = prevExe })
+
+	codexHooks, ok := testApp.agents.Find[agents.UserHooks]("codex")
+	if !ok {
+		t.Fatal("codex missing from UserHooks")
+	}
+	codexTrusting, ok := testApp.agents.Find[agents.HookTrusting]("codex")
+	if !ok {
+		t.Fatal("codex missing from HookTrusting")
+	}
+	hooksPath, err := codexHooks.UserHooksPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(hooksPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := hookmgr.UserHookCommand(termaBin)
+	plan, err := codexHooks.PlanUserHooks(filepath.Dir(hooksPath), cmd, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := hookmgr.Apply(filepath.Dir(hooksPath), plan); err != nil {
+		t.Fatal(err)
+	}
+
+	if awaiting := queryAgentsJSON(t, marker)["codex"]; !awaiting.Installed || awaiting.Connected {
+		t.Fatalf("codex awaiting hook approval = %+v, want installed=true connected=false", awaiting)
+	}
+
+	if _, err := codexTrusting.SyncHookTrust(hooksPath, cmd, agents.TrustInstall); err != nil {
+		t.Fatal(err)
+	}
+	if approved := queryAgentsJSON(t, marker)["codex"]; !approved.Connected {
+		t.Fatalf("codex after hook approval = %+v, want connected=true", approved)
+	}
+
+	configPath := filepath.Join(filepath.Dir(hooksPath), "config.toml")
+	origConfig, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	disabledConfig := strings.Replace(string(origConfig), "trusted_hash = ", "enabled = false\ntrusted_hash = ", 1)
+	if disabledConfig == string(origConfig) {
+		t.Fatalf("could not find trusted_hash entry in %s:\n%s", configPath, origConfig)
+	}
+	if err := os.WriteFile(configPath, []byte(disabledConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if disabled := queryAgentsJSON(t, marker)["codex"]; disabled.Connected {
+		t.Fatalf("codex with disabled user hook = %+v, want connected=false", disabled)
+	}
+
+	if err := os.WriteFile(configPath, origConfig, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := codexTrusting.SyncHookTrust(hooksPath, cmd, agents.TrustWithdraw); err != nil {
+		t.Fatal(err)
+	}
+	if revoked := queryAgentsJSON(t, marker)["codex"]; revoked.Connected {
+		t.Fatalf("codex with revoked hook trust = %+v, want connected=false", revoked)
 	}
 }
 

@@ -173,13 +173,13 @@ func removeOwn(dir string, rels []string) ([]string, error) {
 	return removed, ro.err()
 }
 
-func (Agent) HookPluginInstalled(addr string) bool {
+func (Agent) HookPluginInstalled() bool {
 	dir, err := ompAgentDir()
 	if err != nil {
 		return false
 	}
-	cfg, current := extensionCurrent(filepath.Join(dir, extensionPath), addr)
-	if !current {
+	cfg, ok := extensionInstalled(filepath.Join(dir, extensionPath))
+	if !ok {
 		return false
 	}
 	bin := cfg.HookCommand[0]

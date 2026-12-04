@@ -85,21 +85,22 @@ func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 func (Agent) ContentConsented(c hookrun.Consent) bool { return contentConsented(c) }
 
 var (
-	_ agents.Covered          = Agent{}
-	_ agents.StateKeeper      = Agent{}
-	_ agents.Agent            = Agent{}
-	_ agents.Present          = Agent{}
-	_ agents.PayloadReader    = Agent{}
-	_ agents.UserHooks        = Agent{}
-	_ agents.StaticUserHooks  = Agent{}
-	_ agents.UserHooksFiles   = Agent{}
-	_ agents.Surfaced         = Agent{}
-	_ agents.OffSwitched      = Agent{}
-	_ agents.VersionReporter  = Agent{}
-	_ agents.MachineRefresher = Agent{}
-	_ agents.StatusLiner      = Agent{}
-	_ agents.Renderer         = Agent{}
-	_ agents.ContentConsent   = Agent{}
+	_ agents.Covered              = Agent{}
+	_ agents.StateKeeper          = Agent{}
+	_ agents.Agent                = Agent{}
+	_ agents.Present              = Agent{}
+	_ agents.PayloadReader        = Agent{}
+	_ agents.UserHooks            = Agent{}
+	_ agents.StaticUserHooks      = Agent{}
+	_ agents.StaticUserHooksFiles = Agent{}
+	_ agents.UserHooksFiles       = Agent{}
+	_ agents.Surfaced             = Agent{}
+	_ agents.OffSwitched          = Agent{}
+	_ agents.VersionReporter      = Agent{}
+	_ agents.MachineRefresher     = Agent{}
+	_ agents.StatusLiner          = Agent{}
+	_ agents.Renderer             = Agent{}
+	_ agents.ContentConsent       = Agent{}
 )
 
 func (Agent) StateDirs() []string {

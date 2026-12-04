@@ -12,8 +12,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/doctor"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
-	"github.com/miradorlabs/terma-cli/internal/relay/claim"
-	"github.com/miradorlabs/terma-cli/internal/relay/daemon"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
@@ -70,18 +68,11 @@ func (app *App) runAgents(cmd *cobra.Command, asJSON bool) error {
 }
 
 func (app *App) discoverAgents(ctx context.Context) agentsView {
-	addr, token := claim.DefaultAddr, ""
-	if app.stateReady() {
-		addr = daemon.Addr(claim.Dir(app.stateDir))
-		token, _ = daemon.Token(app.stateDir)
-	}
 	exe := ""
 	if app.hookExecutable != nil {
 		exe, _ = app.hookExecutable()
 	}
 	connOpts := doctor.AgentConnectedOptions{
-		Addr:        addr,
-		Token:       token,
 		Exe:         exe,
 		Env:         hookmgr.HookEnv(app.dir, app.stateDir, os.Getenv),
 		ManagedRoot: app.managedRoot,

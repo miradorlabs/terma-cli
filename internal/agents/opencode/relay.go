@@ -276,14 +276,13 @@ func quoted(s string) string {
 	return s
 }
 
-func (a Agent) HookPluginInstalled(addr string) bool {
-	h := exporter{dir: a.ConfigDir}
-	path, err := h.ConfigPath()
+func (a Agent) HookPluginInstalled() bool {
+	path, err := exporter{dir: a.ConfigDir}.ConfigPath()
 	if err != nil {
 		return false
 	}
 	cfg, current := pluginCurrent(path)
-	if !current || !relayexport.NativePointed(h, addr) {
+	if !current {
 		return false
 	}
 	if !runnable(cfg.HookCommand[0]) {

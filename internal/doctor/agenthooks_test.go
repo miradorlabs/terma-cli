@@ -210,14 +210,11 @@ func (f fakeRelayAndHooks) RelayPointed(string) (bool, bool) { return f.pointed,
 type fakePluginAgent struct {
 	agentstest.Agent
 	installed  bool
-	wantAddr   string
 	token      string
 	tokenKnown bool
 }
 
-func (f fakePluginAgent) HookPluginInstalled(addr string) bool {
-	return f.installed && (f.wantAddr == "" || addr == f.wantAddr)
-}
+func (f fakePluginAgent) HookPluginInstalled() bool { return f.installed }
 
 func (f fakePluginAgent) RelayTokenCurrent(token string) (bool, bool) {
 	if !f.tokenKnown {
@@ -257,11 +254,44 @@ func (f fakeStaticHookAgent) PlanUserHooksStatic(dir string, command func(string
 	return f.UserHooked.PlanUserHooks(dir, command, install)
 }
 
+type fakeStaticPathsAgent struct {
+	agentstest.UserHooked
+	staticPaths []string
+}
+
+func (f fakeStaticPathsAgent) StaticUserHooksPaths() ([]string, error) {
+	return f.staticPaths, nil
+}
+
+type fakeTrustedHookAgent struct {
+	agentstest.UserHooked
+	present bool
+	trusted bool
+	err     error
+}
+
+func (f fakeTrustedHookAgent) UserHooksTrustStep() string { return "approve hooks" }
+
+func (f fakeTrustedHookAgent) UserHooksTrusted() (bool, bool, error) {
+	return f.present, f.trusted, f.err
+}
+
+type fakeManagedTrustedAgent struct {
+	fakeManagedAgent
+	present bool
+	trusted bool
+}
+
+func (f fakeManagedTrustedAgent) UserHooksTrustStep() string { return "approve hooks" }
+
+func (f fakeManagedTrustedAgent) UserHooksTrusted() (bool, bool, error) {
+	return f.present, f.trusted, nil
+}
+
 func TestAgentConnected(t *testing.T) {
 	t.Parallel()
-	const addr = "127.0.0.1:43180"
 	exe := binary(t, filepath.Join(t.TempDir(), "bin", "terma"))
-	opts := AgentConnectedOptions{Addr: addr, Exe: exe}
+	opts := AgentConnectedOptions{Exe: exe}
 
 	if AgentConnected(agentstest.Agent{ID: "plain"}, opts) {
 		t.Error("plain agent reported connected")
@@ -288,7 +318,7 @@ func TestAgentConnected(t *testing.T) {
 	if !AgentConnected(fakeRelayAndHooks{UserHooked: hooked, pointed: false}, opts) {
 		t.Error("user-hooks agent with intact hooks was hidden by negative relay verdict")
 	}
-	if !AgentConnected(hooked, AgentConnectedOptions{Addr: addr}) {
+	if !AgentConnected(hooked, AgentConnectedOptions{}) {
 		t.Error("installed user-hooks agent referencing runnable terma binary reported not connected with empty exe")
 	}
 
@@ -301,12 +331,39 @@ func TestAgentConnected(t *testing.T) {
 		t.Error("AgentConnected called PlanUserHooks instead of PlanUserHooksStatic")
 	}
 
+	multiHooked := agentstest.UserHooked{
+		Agent:  agentstest.Agent{ID: "h1"},
+		Path:   filepath.Join(t.TempDir(), "hooks.json"),
+		Others: []string{hooked.Path},
+	}
+	if AgentConnected(multiHooked, opts) {
+		t.Error("multi-path agent with missing default path reported connected without StaticUserHooksFiles")
+	}
+	if !AgentConnected(fakeStaticPathsAgent{UserHooked: multiHooked, staticPaths: []string{hooked.Path}}, opts) {
+		t.Error("StaticUserHooksFiles agent with installed client path reported not connected")
+	}
+
+	if AgentConnected(fakeTrustedHookAgent{UserHooked: hooked, present: true, trusted: false}, opts) {
+		t.Error("unapproved/disabled user-hooks agent reported connected")
+	}
+	if AgentConnected(fakeTrustedHookAgent{UserHooked: hooked, present: false, trusted: false}, opts) {
+		t.Error("user-hooks agent with missing trust presence reported connected")
+	}
+	if AgentConnected(fakeTrustedHookAgent{UserHooked: hooked, present: true, trusted: true, err: os.ErrPermission}, opts) {
+		t.Error("user-hooks agent with unreadable trust state reported connected")
+	}
+	if !AgentConnected(fakeTrustedHookAgent{UserHooked: hooked, present: true, trusted: true}, opts) {
+		t.Error("approved user-hooks agent reported not connected")
+	}
+
 	managedRoot := t.TempDir()
-	managedPath := filepath.Join(managedRoot, "etc", "managed.json")
-	if err := os.MkdirAll(filepath.Dir(managedPath), 0o755); err != nil {
+	managedJSON := filepath.Join(managedRoot, "etc", "managed.json")
+	if err := os.MkdirAll(filepath.Dir(managedJSON), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(managedPath, []byte(`{"command":"terma hook --user session-start"}`), 0o600); err != nil {
+	activeJSON := `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"` +
+		`[ -x \"/usr/local/bin/terma\" ] && \"/usr/local/bin/terma\" hook --user session-start || true` + `"}]}]}}`
+	if err := os.WriteFile(managedJSON, []byte(activeJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	managedAgent := fakeManagedAgent{
@@ -316,8 +373,23 @@ func TestAgentConnected(t *testing.T) {
 	if AgentConnected(managedAgent, opts) {
 		t.Error("managed agent matched with empty ManagedRoot")
 	}
-	if !AgentConnected(managedAgent, AgentConnectedOptions{Addr: addr, Exe: exe, ManagedRoot: managedRoot}) {
-		t.Error("managed hooks agent reported not connected")
+	if !AgentConnected(managedAgent, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("managed JSON hooks agent reported not connected")
+	}
+	if !AgentConnected(fakeManagedTrustedAgent{fakeManagedAgent: managedAgent, present: true, trusted: false}, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("active managed hooks should report connected regardless of user-hook trust")
+	}
+
+	commentedTOML := filepath.Join(managedRoot, "etc", "requirements.toml")
+	if err := os.WriteFile(commentedTOML, []byte("# terma hook --user codex-stop\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tomlAgent := fakeManagedAgent{
+		UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "m2"}, Path: filepath.Join(t.TempDir(), "missing.json")},
+		managedRel: filepath.Join("etc", "requirements.toml"),
+	}
+	if AgentConnected(tomlAgent, AgentConnectedOptions{Exe: exe, ManagedRoot: managedRoot}) {
+		t.Error("commented-out TOML managed config reported connected")
 	}
 
 	cleanDir := t.TempDir()
@@ -330,29 +402,20 @@ func TestAgentConnected(t *testing.T) {
 	if err := hookmgr.Apply(cleanDir, cleanPlan); err != nil {
 		t.Fatal(err)
 	}
-	if !AgentConnected(clean, AgentConnectedOptions{Addr: addr, Exe: exe, Env: cleanEnv}) {
+	if !AgentConnected(clean, AgentConnectedOptions{Exe: exe, Env: cleanEnv}) {
 		t.Error("clean-env hooks agent reported not connected for matching env")
 	}
-	if AgentConnected(clean, AgentConnectedOptions{Addr: addr, Exe: exe, Env: map[string]string{}}) {
+	if AgentConnected(clean, AgentConnectedOptions{Exe: exe, Env: map[string]string{}}) {
 		t.Error("clean-env hooks agent reported connected for different env")
 	}
 
 	if AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p0"}, installed: false}, opts) {
 		t.Error("uninstalled plugin agent reported connected")
 	}
-	if !AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p1"}, installed: true, wantAddr: addr}, opts) {
+	if !AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p1"}, installed: true}, opts) {
 		t.Error("installed plugin agent reported not connected")
 	}
-	if AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p2"}, installed: true, wantAddr: "127.0.0.1:49999"}, opts) {
-		t.Error("plugin agent pointed at different addr reported connected")
-	}
-	if AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p3"}, installed: true, token: "old", tokenKnown: true}, AgentConnectedOptions{Addr: addr, Token: "new"}) {
-		t.Error("plugin agent with stale token reported connected")
-	}
-	if !AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p4"}, installed: true, token: "cur", tokenKnown: true}, AgentConnectedOptions{Addr: addr, Token: "cur"}) {
-		t.Error("plugin agent with matching token reported not connected")
-	}
-	if !AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p5"}, installed: true, token: "old", tokenKnown: true}, AgentConnectedOptions{Addr: addr}) {
-		t.Error("plugin agent without state token should not fail token check")
+	if !AgentConnected(fakePluginAgent{Agent: agentstest.Agent{ID: "p2"}, installed: true, token: "old", tokenKnown: true}, opts) {
+		t.Error("installed plugin agent with stale relay token reported not connected")
 	}
 }

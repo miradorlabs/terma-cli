@@ -86,13 +86,18 @@ func parseExtensionConfig(data []byte) (cfg extensionConfig, head, tail string, 
 	return cfg, head, tail, true
 }
 
-func extensionCurrent(path, addr string) (extensionConfig, bool) {
+func extensionInstalled(path string) (extensionConfig, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return extensionConfig{}, false
 	}
 	cfg, head, tail, ok := parseExtensionConfig(data)
-	return cfg, ok && cfg.Relay == "http://"+addr && head+extensionConfigMarker+tail == extensionTemplate
+	return cfg, ok && head+extensionConfigMarker+tail == extensionTemplate
+}
+
+func extensionCurrent(path, addr string) (extensionConfig, bool) {
+	cfg, ok := extensionInstalled(path)
+	return cfg, ok && cfg.Relay == "http://"+addr
 }
 
 func refreshExtension() (string, bool, error) {

@@ -146,13 +146,13 @@ func extensionFile() (string, error) {
 	return filepath.Join(dir, "extensions", "terma.ts"), err
 }
 
-func (Agent) HookPluginInstalled(addr string) bool {
+func (Agent) HookPluginInstalled() bool {
 	path, err := extensionFile()
 	if err != nil {
 		return false
 	}
 	cfg, current := extensionCurrent(path)
-	if !current || !pointedAt(cfg, addr) {
+	if !current {
 		return false
 	}
 	commands := [][]string{cfg.HookCommand}

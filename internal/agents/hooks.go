@@ -28,7 +28,18 @@ func PlanUserHooksStatic(a UserHooks, dir string, command func(string) string, i
 
 type HookPlugin interface {
 	Agent
-	HookPluginInstalled(addr string) bool
+	HookPluginInstalled() bool
+}
+
+type StaticUserHooksFiles interface {
+	StaticUserHooksPaths() ([]string, error)
+}
+
+func StaticUserHooksPaths(a UserHooks) ([]string, error) {
+	if f, ok := a.(StaticUserHooksFiles); ok {
+		return f.StaticUserHooksPaths()
+	}
+	return UserHooksPaths(a)
 }
 
 type UserHooksFiles interface {

@@ -79,8 +79,6 @@ const (
 )
 
 type AgentConnectedOptions struct {
-	Addr        string
-	Token       string
 	Exe         string
 	Env         map[string]string
 	ManagedRoot string
@@ -92,18 +90,19 @@ func AgentConnected(a agents.Agent, opts AgentConnectedOptions) bool {
 	}
 	if u, ok := a.(agents.UserHooks); ok {
 		v, _ := judgeAgentHooksStatic(u, opts.Exe, opts.Env)
-		return v != hooksMissing
-	}
-	if p, ok := a.(agents.HookPlugin); ok {
-		if !p.HookPluginInstalled(opts.Addr) {
+		if v == hooksMissing {
 			return false
 		}
-		if c, ok := a.(agents.RelayTokenChecker); ok && opts.Token != "" {
-			if matches, known := c.RelayTokenCurrent(opts.Token); known && !matches {
+		if t, ok := a.(agents.UserHooksTrust); ok {
+			present, trusted, err := t.UserHooksTrusted()
+			if err != nil || !present || !trusted {
 				return false
 			}
 		}
 		return true
+	}
+	if p, ok := a.(agents.HookPlugin); ok {
+		return p.HookPluginInstalled()
 	}
 	return false
 }
@@ -113,7 +112,7 @@ func managedHooksDeployed(m agents.ManagedHooks, root string) bool {
 		return false
 	}
 	for _, f := range m.ManagedHookFiles(root) {
-		if data, err := os.ReadFile(f); err == nil && strings.Contains(string(data), " hook --user ") {
+		if data, err := os.ReadFile(f); err == nil && hookmgr.HasActiveManagedHooks(f, data) {
 			return true
 		}
 	}
@@ -125,17 +124,17 @@ func (env Env) hookEnv() map[string]string {
 }
 
 func judgeAgentHooks(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, string) {
-	return judgeAgentHooksWith(a, exe, env, a.PlanUserHooks)
+	return judgeAgentHooksWith(a, exe, env, agents.UserHooksPaths, a.PlanUserHooks)
 }
 
 func judgeAgentHooksStatic(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, string) {
-	return judgeAgentHooksWith(a, exe, env, func(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
+	return judgeAgentHooksWith(a, exe, env, agents.StaticUserHooksPaths, func(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
 		return agents.PlanUserHooksStatic(a, dir, command, install)
 	})
 }
 
-func judgeAgentHooksWith(a agents.UserHooks, exe string, env map[string]string, planFn func(string, func(string) string, bool) (hookmgr.Plan, error)) (hooksVerdict, string) {
-	paths, err := agents.UserHooksPaths(a)
+func judgeAgentHooksWith(a agents.UserHooks, exe string, env map[string]string, pathsFn func(agents.UserHooks) ([]string, error), planFn func(string, func(string) string, bool) (hookmgr.Plan, error)) (hooksVerdict, string) {
+	paths, err := pathsFn(a)
 	if err != nil {
 		return hooksMissing, err.Error()
 	}
