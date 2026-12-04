@@ -7,25 +7,62 @@
     "homepage": "https://github.com/github/copilot-cli",
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
-    "latest": "1.0.120",
+    "latest": "1.0.121",
     "support": "supported",
-    "versions_tracked": 16,
+    "versions_tracked": 17,
     "first_tracked": "2026-10-28",
     "last_change": {
-      "from": "1.0.119",
-      "to": "1.0.120",
-      "at": "2026-12-03T18:35:28.925556211Z",
-      "released_at": "2026-12-03T17:57:47.164Z",
-      "changes": 8,
+      "from": "1.0.120",
+      "to": "1.0.121",
+      "at": "2026-12-04T17:32:56.901256804Z",
+      "released_at": "2026-12-04T17:19:33.048Z",
+      "changes": 14,
       "categories": {
-        "cli": 3,
-        "config": 2,
+        "caching": 6,
+        "config": 1,
+        "prompt": 3,
+        "request": 1,
         "storage": 1,
         "tools": 2
       }
     }
   },
   "versions": [
+    {
+      "version": "1.0.121",
+      "released_at": "2026-12-04T17:19:33.048Z",
+      "captured_at": "2026-12-04T17:32:56.901256804Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.120",
+      "changes": 14,
+      "categories": {
+        "caching": 6,
+        "config": 1,
+        "prompt": 3,
+        "request": 1,
+        "storage": 1,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 12
+      },
+      "undocumented": 12,
+      "highlights": [
+        "Injected context removed",
+        "Injected context block added",
+        "System prompt changed (+777 −1235 chars)"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-04T17:32:56.901256804Z",
+      "attempts": 1
+    },
     {
       "version": "1.0.120",
       "released_at": "2026-12-03T17:57:47.164Z",

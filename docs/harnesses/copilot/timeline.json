@@ -3,6 +3,124 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.121",
+      "previous": "1.0.120",
+      "changes": [
+        {
+          "id": "prompt.context.1.cache",
+          "category": "prompt",
+          "op": "removed",
+          "title": "Injected context removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "prompt.context.2",
+          "category": "prompt",
+          "op": "added",
+          "title": "Injected context block added",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "prompt.system.1.text",
+          "category": "prompt",
+          "op": "changed",
+          "title": "System prompt changed (+777 −1235 chars)",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "tools.lexical_code_search",
+          "category": "tools",
+          "op": "added",
+          "title": "New tool: lexical_code_search",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "tools.tool_search_tool",
+          "category": "tools",
+          "op": "added",
+          "title": "New tool: tool_search_tool",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "caching.across_turns.breakpoints",
+          "category": "caching",
+          "op": "changed",
+          "title": "Caching across_turns.breakpoints: [[\"messages[0].content[1]\",\"system[0]\",\"system[1]\",\"tools… → [[\"messages[0].content[2]\",\"system[0]\",\"system[1]\",\"tools…",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "caching.across_turns.stable_prefix_chars",
+          "category": "caching",
+          "op": "changed",
+          "title": "Caching across_turns.stable_prefix_chars: 404 → 530",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "caching.breakpoints.messages[0].content[1]",
+          "category": "caching",
+          "op": "removed",
+          "title": "Cache breakpoint messages[0].content[1] removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "caching.breakpoints.tools[20]",
+          "category": "caching",
+          "op": "removed",
+          "title": "Cache breakpoint tools[20] removed",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "caching.breakpoints.messages[0].content[2]",
+          "category": "caching",
+          "op": "added",
+          "title": "Cache breakpoint messages[0].content[2] added",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "caching.breakpoints.tools[22]",
+          "category": "caching",
+          "op": "added",
+          "title": "Cache breakpoint tools[22] added",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "request.betas.advanced-tool-use-2025-11-20",
+          "category": "request",
+          "op": "added",
+          "title": "New beta: advanced-tool-use-2025-11-20",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.options.transparentBackground",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: transparentBackground",
+          "impact": "informational",
+          "documented": true
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.0.120",
       "previous": "1.0.119",
       "changes": [

@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T17:26:08.416620403Z",
+  "generated_at": "2026-12-04T17:32:56.901256804Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.121",
+      "released_at": "2026-12-04T17:19:33.048Z",
+      "captured_at": "2026-12-04T17:32:56.901256804Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.120",
+      "changes": 14,
+      "categories": {
+        "caching": 6,
+        "config": 1,
+        "prompt": 3,
+        "request": 1,
+        "storage": 1,
+        "tools": 2
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 12
+      },
+      "undocumented": 12,
+      "highlights": [
+        "Injected context removed",
+        "Injected context block added",
+        "System prompt changed (+777 −1235 chars)"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-04T17:32:56.901256804Z",
+      "attempts": 1
+    },
     {
       "harness": "claude",
       "name": "Claude Code",
@@ -6247,30 +6284,6 @@
         "Interactive session's injected context changed (+302 −0 chars)",
         "Agent tool parameter model: description changed (+357 −256 chars)"
       ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.250",
-      "released_at": "2026-08-27T22:27:48.314Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.248",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
       "signing": "valid"
     }
   ]

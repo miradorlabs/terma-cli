@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.120",
-    "builds": 16
+    "newest": "1.0.121",
+    "builds": 17
   },
   "items": {
     "cli.commands.copilot app": {
@@ -6551,6 +6551,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.transparentBackground": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.121",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.updateTerminalTitle": {
       "kind": "setting",
