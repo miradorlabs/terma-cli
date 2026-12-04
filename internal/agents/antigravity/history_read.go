@@ -30,11 +30,10 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	if !ok {
 		return fmt.Errorf("antigravity history: %w", fs.ErrNotExist)
 	}
-	summaryOf, err := readAntigravitySummaries(filepath.Join(appData, antigravitySummariesName))
+	summary, _, err := readAntigravitySummaries(ctx, appData, []string{file.SessionID}).lookup(file.SessionID)
 	if err != nil {
 		return err
 	}
-	summary, _ := summaryOf(file.SessionID)
 	place, placed := resolveSummaryWorkspace(summary)
 	seg := agents.HistorySegment{
 		SourceSystem: Agent{}.Name(), SessionID: file.SessionID,

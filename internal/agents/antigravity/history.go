@@ -110,17 +110,18 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 	if err != nil {
 		return nil, err
 	}
-	summariesPath := filepath.Join(appData, antigravitySummariesName)
-	summaryOf, summaryErr := readAntigravitySummaries(summariesPath)
+	var ids []string
+	for _, ent := range entries {
+		if ent.IsDir() && ent.Type()&os.ModeSymlink == 0 && session.ValidID(ent.Name()) {
+			ids = append(ids, ent.Name())
+		}
+	}
+	summaries := readAntigravitySummaries(ctx, appData, ids)
 	activeWindow := max(0, opts.ActiveWindow)
 	var out []agents.HistoryFile
-	for _, ent := range entries {
+	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return nil, err
-		}
-		id := ent.Name()
-		if !ent.IsDir() || ent.Type()&os.ModeSymlink != 0 || !session.ValidID(id) {
-			continue
 		}
 		transcript, unreadable, ok := antigravityHistoryTranscript(filepath.Join(brain, id))
 		if !ok {
@@ -134,13 +135,11 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 				f.CompanionReadError = transcript
 			}
 		}
-		switch {
-		case summaryErr != nil:
-			f.CompanionReadError = cmp.Or(f.CompanionReadError, summariesPath)
-		default:
-			if s, ok := summaryOf(id); ok && s.parentID != id && session.ValidID(s.parentID) {
-				f.ParentSessionID = s.parentID
-			}
+		switch s, unreadable, err := summaries.lookup(id); {
+		case err != nil:
+			f.CompanionReadError = cmp.Or(f.CompanionReadError, unreadable)
+		case s.parentID != id && session.ValidID(s.parentID):
+			f.ParentSessionID = s.parentID
 		}
 		f.Active = !f.ModTime.IsZero() && activeWindow > 0 && now.Sub(f.ModTime) < activeWindow
 		f.OutsideSince = !f.ModTime.IsZero() && !opts.Since.IsZero() && f.ModTime.Before(opts.Since)
