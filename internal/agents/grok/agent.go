@@ -2,6 +2,7 @@ package grok
 
 import (
 	"context"
+	"os/exec"
 	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -32,6 +33,11 @@ type Agent struct {
 func (Agent) Name() string { return name }
 
 func (Agent) DisplayName() string { return displayName }
+
+func (Agent) Present() bool {
+	_, err := exec.LookPath("grok")
+	return err == nil
+}
 
 func (Agent) Installed(ctx context.Context) bool {
 	if _, old := tooOld(ctx); old {
@@ -76,10 +82,12 @@ func (Agent) ContentConsented(c hookrun.Consent) bool {
 
 var (
 	_ agents.Agent           = Agent{}
+	_ agents.Present         = Agent{}
 	_ agents.Covered         = Agent{}
 	_ agents.Exporting       = Agent{}
 	_ agents.Surfaced        = Agent{}
 	_ agents.UserHooks       = Agent{}
+	_ agents.StaticUserHooks = Agent{}
 	_ agents.HookStarter     = Agent{}
 	_ agents.ContentConsent  = Agent{}
 	_ agents.VersionReporter = Agent{}

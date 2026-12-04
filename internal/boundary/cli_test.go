@@ -24,7 +24,7 @@ func TestTheCLIKeepsNoState(t *testing.T) {
 	var files []*ast.File
 	vars := map[string]bool{}
 	for _, e := range entries {
-		if e.IsDir() {
+		if e.IsDir() && e.Name() != "testdata" {
 			t.Errorf("%s/%s: the command line is one package; what a command needs beneath it is a package of its own under internal", cli, e.Name())
 		}
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") {

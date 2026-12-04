@@ -172,6 +172,13 @@ func TestSetupDefersToManagedHooks(t *testing.T) {
 	testApp.managedRoot = root
 	t.Cleanup(func() { testApp.managedRoot = prev })
 	out := t.TempDir()
+	homeBin := filepath.Join(os.Getenv("HOME"), ".local", "bin", "terma")
+	if err := os.MkdirAll(filepath.Dir(homeBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(homeBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := globalmode.WriteManaged(testApp.agents, out, "$HOME/.local/bin/terma"); err != nil {
 		t.Fatal(err)
 	}
@@ -196,6 +203,70 @@ func TestSetupDefersToManagedHooks(t *testing.T) {
 	}
 	if strings.Contains(setupOut, "`/hooks`") {
 		t.Fatalf("setup asked to trust hooks the organization manages:\n%s", setupOut)
+	}
+}
+
+func TestSetupAndAgentsRecognizeRenamedManagedTerma(t *testing.T) {
+	codexHome := globalSandbox(t)
+	t.Setenv("TERMA_POLICY_STUB", globalStub)
+
+	renamedBin := filepath.Join(t.TempDir(), "opt", "bin", "terma-cli")
+	if err := os.MkdirAll(filepath.Dir(renamedBin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(renamedBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	outDir := t.TempDir()
+	if out, err := runTerma(t, "setup", "--managed-config", outDir, "--managed-terma", renamedBin); err != nil {
+		t.Fatalf("setup --managed-config --managed-terma: %v\n%s", err, out)
+	}
+
+	root := t.TempDir()
+	prev := testApp.managedRoot
+	testApp.managedRoot = root
+	t.Cleanup(func() { testApp.managedRoot = prev })
+
+	for _, pair := range []struct {
+		agent string
+		file  string
+	}{
+		{agent: "codex", file: "codex-requirements.toml"},
+		{agent: "claude", file: "claude-managed-settings.json"},
+	} {
+		managed, ok := testApp.agents.Find[agents.ManagedHooks](pair.agent)
+		if !ok {
+			t.Fatalf("%s missing from ManagedHooks", pair.agent)
+		}
+		data, err := os.ReadFile(filepath.Join(outDir, pair.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := managed.ManagedHookFiles(root)[0]
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if setupOut, err := runTerma(t, "setup", "--harness", "claude,codex"); err != nil {
+		t.Fatalf("setup: %v\n%s", err, setupOut)
+	}
+	if codex, _ := os.ReadFile(filepath.Join(codexHome, "hooks.json")); strings.Contains(string(codex), "hook --user") {
+		t.Fatalf("setup installed duplicate Codex user hooks beside renamed managed binary:\n%s", codex)
+	}
+	if claude, _ := os.ReadFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "settings.json")); strings.Contains(string(claude), "hook --user") {
+		t.Fatalf("setup installed duplicate Claude user hooks beside renamed managed binary:\n%s", claude)
+	}
+
+	byName := queryAgentsJSON(t, "")
+	for _, name := range []string{"claude", "codex"} {
+		if !byName[name].Connected {
+			t.Errorf("agents --json reported %s connected=false for renamed managed binary: %+v", name, byName[name])
+		}
 	}
 }
 

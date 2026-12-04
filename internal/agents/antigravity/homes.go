@@ -69,6 +69,18 @@ func (Agent) UserHooksPaths() ([]string, error) {
 	return out, nil
 }
 
+func (a Agent) StaticUserHooksPaths() ([]string, error) {
+	paths, err := a.UserHooksPaths()
+	if err != nil || len(paths) <= 1 {
+		return paths, err
+	}
+	data, err := hookmgr.ReadFile(paths[0])
+	if err == nil && (data == nil || namesNoTermaHook(data)) {
+		return paths[1:], nil
+	}
+	return paths, nil
+}
+
 func defaultHooksDir() (string, error) {
 	path, err := Agent{}.UserHooksPath()
 	return filepath.Dir(path), err

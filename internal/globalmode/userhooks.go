@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -163,6 +162,9 @@ func (m Machine) applyAgentHooks(a agents.UserHooks, path, terma string, want bo
 }
 
 func (m Machine) managedHookFiles(agent string) []string {
+	if m.ManagedRoot == "" {
+		return nil
+	}
 	a, ok := m.Agents.Lookup(agent)
 	if !ok {
 		return nil
@@ -175,12 +177,7 @@ func (m Machine) managedHookFiles(agent string) []string {
 }
 
 func (m Machine) ManagedDeployed(agent string) bool {
-	for _, f := range m.managedHookFiles(agent) {
-		if data, err := os.ReadFile(f); err == nil && strings.Contains(string(data), " hook --user ") {
-			return true
-		}
-	}
-	return false
+	return hookmgr.InspectManagedHookFiles(m.managedHookFiles(agent)) == hookmgr.ManagedHooksActive
 }
 
 func (m Machine) hookEnv() map[string]string {

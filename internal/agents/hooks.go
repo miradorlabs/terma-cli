@@ -14,6 +14,34 @@ type UserHooks interface {
 	PlanUserHooks(dir string, command func(string) string, install bool) (hookmgr.Plan, error)
 }
 
+type StaticUserHooks interface {
+	UserHooks
+	PlanUserHooksStatic(dir string, command func(string) string, install bool) (hookmgr.Plan, error)
+}
+
+func PlanUserHooksStatic(a UserHooks, dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
+	if s, ok := a.(StaticUserHooks); ok {
+		return s.PlanUserHooksStatic(dir, command, install)
+	}
+	return a.PlanUserHooks(dir, command, install)
+}
+
+type HookPlugin interface {
+	Agent
+	HookPluginInstalled() bool
+}
+
+type StaticUserHooksFiles interface {
+	StaticUserHooksPaths() ([]string, error)
+}
+
+func StaticUserHooksPaths(a UserHooks) ([]string, error) {
+	if f, ok := a.(StaticUserHooksFiles); ok {
+		return f.StaticUserHooksPaths()
+	}
+	return UserHooksPaths(a)
+}
+
 type UserHooksFiles interface {
 	UserHooksPaths() ([]string, error)
 }

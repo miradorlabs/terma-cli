@@ -78,19 +78,73 @@ const (
 	hooksOnPath
 )
 
+type AgentConnectedOptions struct {
+	Exe         string
+	Env         map[string]string
+	ManagedRoot string
+}
+
+func AgentConnected(a agents.Agent, opts AgentConnectedOptions) bool {
+	if m, ok := a.(agents.ManagedHooks); ok {
+		switch managedHooksState(m, opts.ManagedRoot) {
+		case hookmgr.ManagedHooksDisabled:
+			return false
+		case hookmgr.ManagedHooksActive:
+			return true
+		}
+	}
+	if u, ok := a.(agents.UserHooks); ok {
+		v, _ := judgeAgentHooksStatic(u, opts.Exe, opts.Env)
+		if v == hooksMissing {
+			return false
+		}
+		if t, ok := a.(agents.UserHooksTrust); ok {
+			present, trusted, err := t.UserHooksTrusted()
+			if err != nil || !present || !trusted {
+				return false
+			}
+		}
+		return true
+	}
+	if p, ok := a.(agents.HookPlugin); ok {
+		return p.HookPluginInstalled()
+	}
+	return false
+}
+
+func managedHooksState(m agents.ManagedHooks, root string) hookmgr.ManagedHooksState {
+	if root == "" {
+		return hookmgr.ManagedHooksNone
+	}
+	return hookmgr.InspectManagedHookFiles(m.ManagedHookFiles(root))
+}
+
 func (env Env) hookEnv() map[string]string {
 	return hookmgr.HookEnv(env.ConfigDir, env.StateDir, os.Getenv)
 }
 
 func judgeAgentHooks(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, string) {
-	paths, err := agents.UserHooksPaths(a)
+	return judgeAgentHooksWith(a, exe, env, agents.UserHooksPaths, a.PlanUserHooks)
+}
+
+func judgeAgentHooksStatic(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, string) {
+	return judgeAgentHooksWith(a, exe, env, agents.StaticUserHooksPaths, func(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
+		return agents.PlanUserHooksStatic(a, dir, command, install)
+	})
+}
+
+func judgeAgentHooksWith(a agents.UserHooks, exe string, env map[string]string, pathsFn func(agents.UserHooks) ([]string, error), planFn func(string, func(string) string, bool) (hookmgr.Plan, error)) (hooksVerdict, string) {
+	paths, err := pathsFn(a)
 	if err != nil {
 		return hooksMissing, err.Error()
+	}
+	if len(paths) == 0 {
+		return hooksMissing, "no hooks path"
 	}
 	verdict, other := hooksInPlace, ""
 	var missing []string
 	for _, path := range paths {
-		switch v, detail := judgeHooksFile(a, path, exe, env); v {
+		switch v, detail := judgeHooksFileWith(a, path, exe, env, planFn); v {
 		case hooksMissing:
 			missing = append(missing, detail)
 		case hooksRunOther:
@@ -109,31 +163,33 @@ func judgeAgentHooks(a agents.UserHooks, exe string, env map[string]string) (hoo
 	return verdict, other
 }
 
-func judgeHooksFile(a agents.UserHooks, path, exe string, env map[string]string) (hooksVerdict, string) {
+func judgeHooksFileWith(a agents.UserHooks, path, exe string, env map[string]string, planFn func(string, func(string) string, bool) (hookmgr.Plan, error)) (hooksVerdict, string) {
 	dir := filepath.Dir(path)
-	plan, err := a.PlanUserHooks(dir, agents.HookCommand(a, exe, env), true)
-	if err != nil {
-		return hooksMissing, err.Error()
-	}
 	data, _ := os.ReadFile(path)
 	termas := hookmgr.TermaPaths(data)
-	if plan.Empty() {
-		if slices.ContainsFunc(termas, bare) {
-			return hooksOnPath, ""
+	if exe != "" {
+		plan, err := planFn(dir, agents.HookCommand(a, exe, env), true)
+		if err != nil {
+			return hooksMissing, err.Error()
 		}
-		return hooksInPlace, ""
+		if plan.Empty() {
+			if slices.ContainsFunc(termas, bare) {
+				return hooksOnPath, ""
+			}
+			return hooksInPlace, ""
+		}
 	}
 	for _, other := range termas {
 		if other == exe || procinfo.IsNixStorePath(other) {
 			continue
 		}
-		if plan, err := a.PlanUserHooks(dir, agents.HookCommand(a, other, env), true); err != nil || !plan.Empty() {
+		if plan, err := planFn(dir, agents.HookCommand(a, other, env), true); err != nil || !plan.Empty() {
 			continue
 		}
 		switch {
-		case procinfo.SameBinary(other, exe) && bare(other):
+		case exe != "" && procinfo.SameBinary(other, exe) && bare(other):
 			return hooksOnPath, ""
-		case procinfo.SameBinary(other, exe):
+		case exe != "" && procinfo.SameBinary(other, exe):
 			return hooksInPlace, ""
 		case procinfo.Runnable(other) && bare(other):
 			found, _ := exec.LookPath(other)

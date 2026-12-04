@@ -3,6 +3,7 @@ package muse
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -21,6 +22,11 @@ func (Agent) DisplayName() string { return displayName }
 
 func (a Agent) Surfaces() []agents.Surface {
 	return []agents.Surface{{Name: museTool, DisplayName: displayName + " " + minimumVersion + "+ (beta)", Installed: a.Installed}}
+}
+
+func (Agent) Present() bool {
+	_, err := exec.LookPath("muse")
+	return err == nil
 }
 
 func (Agent) Installed(ctx context.Context) bool {
@@ -90,6 +96,7 @@ func (Agent) StateDirs() []string { return []string{cursorDir} }
 
 var (
 	_ agents.Agent           = Agent{}
+	_ agents.Present         = Agent{}
 	_ agents.Covered         = Agent{}
 	_ agents.Surfaced        = Agent{}
 	_ agents.UserHooks       = Agent{}

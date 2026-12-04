@@ -49,6 +49,10 @@ func (Agent) PlanUserHooks(dir string, command func(string) string, install bool
 	return planUserHooks(dir, command, install)
 }
 
+func (Agent) PlanUserHooksStatic(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
+	return planUserHooks(dir, command, install)
+}
+
 func (a Agent) refreshHooksFile() (string, bool, error) {
 	if runtime.GOOS == "windows" {
 		return "", false, nil

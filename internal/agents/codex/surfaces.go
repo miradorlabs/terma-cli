@@ -3,11 +3,21 @@ package codex
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
+
+func (Agent) Present() bool {
+	if _, err := exec.LookPath("codex"); err == nil {
+		return true
+	}
+	return desktopInstalled(context.Background())
+}
+
+var _ agents.Present = Agent{}
 
 func (a Agent) Surfaces() []agents.Surface {
 	return []agents.Surface{{
