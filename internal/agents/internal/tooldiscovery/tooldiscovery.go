@@ -22,6 +22,8 @@ const (
 var (
 	isRemoteDrive  = osIsRemoteDrive
 	isNixStorePath = procinfo.IsNixStorePath
+	lstatPath      = os.Lstat
+	readlinkPath   = os.Readlink
 )
 
 type MCPFormat string
@@ -65,7 +67,7 @@ func Inspect(spec Spec) agents.AgentTools {
 			MCPServers:           []agents.MCPServer{},
 		}
 	}
-	if IsNetworkPath(spec.ConfigDir) {
+	if IsNetworkPath(spec.ConfigDir) || hasNetworkSymlinkHop(spec.ConfigDir) {
 		reason := output.TildePath(spec.ConfigDir) + " is a network path and cannot be inspected offline."
 		return agents.AgentTools{
 			Name:                 spec.Agent,
@@ -147,10 +149,10 @@ func checkAgentMCPWritable(spec Spec) (bool, string, string) {
 		return CheckDirWritable(spec.ConfigDir)
 	}
 	for _, p := range candidates {
-		if IsNetworkPath(p) {
+		if IsNetworkPath(p) || hasNetworkSymlinkHop(p) {
 			return CheckFileWritable(p)
 		}
-		if _, err := os.Lstat(p); err == nil {
+		if _, err := lstatPath(p); err == nil {
 			return CheckFileWritable(p)
 		}
 	}
@@ -220,42 +222,61 @@ func isASCIIAlpha(b byte) bool {
 }
 
 func hasNetworkSymlinkHop(path string) bool {
+	return hasNetworkSymlinkHopDepth(path, 0)
+}
+
+func hasNetworkSymlinkHopDepth(path string, hops int) bool {
+	if strings.TrimSpace(path) == "" || IsNetworkPath(path) {
+		return IsNetworkPath(path)
+	}
 	clean := filepath.Clean(path)
 	if IsNetworkPath(clean) {
 		return true
 	}
+	var chain []string
 	cur := clean
 	for {
-		if linkTargetsNetwork(cur) {
-			return true
-		}
+		chain = append(chain, cur)
 		parent := filepath.Dir(cur)
 		if parent == cur {
 			break
 		}
 		cur = parent
 	}
-	return false
-}
-
-func linkTargetsNetwork(p string) bool {
-	cur := p
-	for range maxSymlinkHops {
-		info, err := os.Lstat(cur)
-		if err != nil || !isLinkFileInfo(info) {
-			return false
+	for i := len(chain) - 1; i >= 0; i-- {
+		prefix := chain[i]
+		if IsNetworkPath(prefix) {
+			return true
 		}
-		target, err := os.Readlink(cur)
+		info, err := lstatPath(prefix)
 		if err != nil {
 			return false
 		}
-		if IsNetworkPath(target) {
-			return true
+		if isLinkFileInfo(info) {
+			if hops >= maxSymlinkHops {
+				return false
+			}
+			target, readErr := readlinkPath(prefix)
+			if readErr != nil {
+				return false
+			}
+			if IsNetworkPath(target) {
+				return true
+			}
+			if !filepath.IsAbs(target) {
+				target = filepath.Join(filepath.Dir(prefix), target)
+			}
+			nextPath := filepath.Clean(target)
+			if i > 0 {
+				if rel, relErr := filepath.Rel(prefix, clean); relErr == nil && rel != "." {
+					nextPath = filepath.Join(nextPath, rel)
+				}
+			}
+			return hasNetworkSymlinkHopDepth(nextPath, hops+1)
 		}
-		if !filepath.IsAbs(target) {
-			target = filepath.Join(filepath.Dir(cur), target)
+		if i > 0 && !info.IsDir() {
+			return false
 		}
-		cur = filepath.Clean(target)
 	}
 	return false
 }
@@ -292,7 +313,7 @@ func CheckDirWritable(dir string) (bool, string, string) {
 		if IsNetworkPath(cur) {
 			return false, agents.ReadOnlyKindNetworkPath, output.TildePath(cur) + " is a network path and cannot be inspected offline."
 		}
-		_, err := os.Lstat(cur)
+		_, err := lstatPath(cur)
 		if err == nil {
 			break
 		}
@@ -344,7 +365,7 @@ func CheckFileWritable(path string) (bool, string, string) {
 		return false, agents.ReadOnlyKindNetworkPath, output.TildePath(path) + " is a network path and cannot be inspected offline."
 	}
 	clean := filepath.Clean(path)
-	_, err := os.Lstat(clean)
+	_, err := lstatPath(clean)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) || isNotDirErr(err) {
 			return CheckDirWritable(filepath.Dir(clean))
@@ -376,7 +397,7 @@ func CheckFileWritable(path string) (bool, string, string) {
 		return false, agents.ReadOnlyKindNotAFile, output.TildePath(clean) + " is not a regular file."
 	}
 	parentDir := filepath.Dir(resolved)
-	if procinfo.WriteDenied(resolved) || procinfo.WriteDenied(parentDir) || dirSearchDenied(parentDir) {
+	if isFileWriteDenied(resolved, info) || procinfo.WriteDenied(parentDir) || dirSearchDenied(parentDir) {
 		return false, agents.ReadOnlyKindPermission, output.TildePath(clean) + " is read-only. Update it in your config manager, or make it writable."
 	}
 	return true, "", ""
@@ -392,7 +413,7 @@ func ReadSafeFile(path string) ([]byte, string) {
 	f, err := openNonBlocking(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			if _, lerr := os.Lstat(path); lerr == nil {
+			if _, lerr := lstatPath(path); lerr == nil {
 				return nil, agents.ConfigStatusUnreadable
 			}
 			return nil, agents.ConfigStatusMissing

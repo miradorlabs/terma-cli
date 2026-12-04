@@ -3,6 +3,7 @@ package tooldiscovery
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -486,5 +487,39 @@ func TestInferTransportHandlesMalformedCredentialURLSafely(t *testing.T) {
 	}
 	if got := inferTransport("unknown-type", "", false, ""); got != agents.TransportUnknown {
 		t.Fatalf("inferTransport(unknown) = %q, want %q", got, agents.TransportUnknown)
+	}
+}
+
+func TestDiscoverSkillsRecursiveDoesNotStarveWhenRootExceedsEntryCap(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	skillsDir := filepath.Join(home, ".pi", "agent", "skills")
+	if err := os.MkdirAll(skillsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	const (
+		numDummy = maxSkillScanEntries - 46
+		numValid = 100
+	)
+	for i := range numValid {
+		writeFile(t, filepath.Join(skillsDir, fmt.Sprintf("skill-%04d", i), "SKILL.md"), "# skill\n")
+	}
+	for i := range numDummy {
+		f, err := os.OpenFile(filepath.Join(skillsDir, fmt.Sprintf("dummy-%04d.txt", i)), os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := DiscoverSkills([]string{skillsDir}, true)
+	minExpected := maxSkillScanEntries - numDummy
+	if len(got) < minExpected || len(got) > numValid {
+		t.Fatalf("DiscoverSkills(recursive on %d-entry root) returned %d skills, want in [%d, %d]", numDummy+numValid, len(got), minExpected, numValid)
 	}
 }

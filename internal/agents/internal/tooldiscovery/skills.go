@@ -2,6 +2,9 @@ package tooldiscovery
 
 import (
 	"cmp"
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,24 +57,57 @@ func resolveSkillDir(dir string) (string, bool) {
 	return resolved, true
 }
 
+func readDirBounded(dir string, limit int) ([]string, int, error) {
+	if limit <= 0 {
+		return nil, 0, nil
+	}
+	f, err := openNonBlocking(dir)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	if err != nil || !st.IsDir() {
+		return nil, 0, fs.ErrInvalid
+	}
+	names := make([]string, 0, min(limit, 64))
+	rawRead := 0
+	for rawRead < limit {
+		batch, readErr := f.ReadDir(limit - rawRead)
+		rawRead += len(batch)
+		for _, entry := range batch {
+			name := entry.Name()
+			if name == "" || strings.HasPrefix(name, ".") {
+				continue
+			}
+			if !entry.IsDir() && !isLinkMode(entry.Type()) {
+				continue
+			}
+			names = append(names, name)
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				break
+			}
+			return names, rawRead, readErr
+		}
+		if len(batch) == 0 {
+			break
+		}
+	}
+	slices.Sort(names)
+	return names, rawRead, nil
+}
+
 func discoverSkillsFlat(skillsDir string, seen map[string]struct{}, out *[]agents.Skill) {
 	resolvedRoot, ok := resolveSkillDir(skillsDir)
 	if !ok {
 		return
 	}
-	entries, err := os.ReadDir(resolvedRoot)
+	names, _, err := readDirBounded(resolvedRoot, maxSkillScanEntries)
 	if err != nil {
 		return
 	}
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		name := entry.Name()
-		if name == "" || strings.HasPrefix(name, ".") {
-			continue
-		}
-		names = append(names, name)
-	}
-	slices.Sort(names)
 	for _, name := range names {
 		if _, dup := seen[name]; dup {
 			continue
@@ -109,7 +145,7 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 	queue := []skillScanNode{{displayPath: skillsDir, realPath: resolvedRoot, depth: 0}}
 	scanned := 0
 
-	for len(queue) > 0 && scanned < maxSkillScanEntries {
+	for len(queue) > 0 {
 		node := queue[0]
 		queue = queue[1:]
 
@@ -128,29 +164,17 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 			}
 			continue
 		}
-		if node.depth >= maxSkillScanDepth {
+		if node.depth >= maxSkillScanDepth || scanned >= maxSkillScanEntries {
 			continue
 		}
 
-		entries, err := os.ReadDir(node.realPath)
+		names, rawRead, err := readDirBounded(node.realPath, maxSkillScanEntries-scanned)
+		scanned += rawRead
 		if err != nil {
 			continue
 		}
-		names := make([]string, 0, len(entries))
-		for _, entry := range entries {
-			name := entry.Name()
-			if name == "" || strings.HasPrefix(name, ".") {
-				continue
-			}
-			names = append(names, name)
-		}
-		slices.Sort(names)
 
 		for _, name := range names {
-			if scanned >= maxSkillScanEntries {
-				break
-			}
-			scanned++
 			childReal, childOK := resolveSkillDir(filepath.Join(node.realPath, name))
 			if !childOK {
 				continue

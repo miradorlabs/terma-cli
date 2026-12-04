@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 func openNonBlocking(path string) (*os.File, error) {
@@ -24,6 +26,10 @@ func dirSearchDenied(dir string) bool {
 	return errors.Is(err, unix.EACCES) || errors.Is(err, unix.EPERM) || errors.Is(err, unix.EROFS)
 }
 
+func isFileWriteDenied(path string, _ fs.FileInfo) bool {
+	return procinfo.WriteDenied(path)
+}
+
 func isSymlinkLoop(err error) bool {
 	if err == nil {
 		return false
@@ -36,5 +42,9 @@ func isNotDirErr(err error) bool {
 }
 
 func isLinkFileInfo(info fs.FileInfo) bool {
-	return info.Mode()&os.ModeSymlink != 0
+	return isLinkMode(info.Mode())
+}
+
+func isLinkMode(m fs.FileMode) bool {
+	return m&os.ModeSymlink != 0
 }

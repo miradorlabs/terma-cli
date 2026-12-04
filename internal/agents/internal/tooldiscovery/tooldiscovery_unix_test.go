@@ -427,3 +427,59 @@ func TestHomeSymlinkToNetworkOrRemoteDriveRejected(t *testing.T) {
 		}
 	})
 }
+
+func TestAncestorNetworkSymlinkStopsTopDownWithoutProbingDescendants(t *testing.T) {
+	base := t.TempDir()
+	localCfg := filepath.Join(base, "local-agent")
+	if err := os.MkdirAll(localCfg, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	uncLink := filepath.Join(base, "unc-ancestor")
+	if err := os.Symlink(`\\server\share\root`, uncLink); err != nil {
+		t.Fatal(err)
+	}
+	descendantDir := filepath.Join(uncLink, "sub", "skills")
+	descendantFile := filepath.Join(uncLink, "sub", "config.json")
+	forbiddenPrefix := filepath.Clean(uncLink) + string(filepath.Separator)
+
+	origLstat := lstatPath
+	t.Cleanup(func() { lstatPath = origLstat })
+	var probed []string
+	lstatPath = func(p string) (os.FileInfo, error) {
+		clean := filepath.Clean(p)
+		probed = append(probed, clean)
+		if strings.HasPrefix(clean, forbiddenPrefix) {
+			t.Fatalf("probed descendant %q beneath network symlink ancestor %q", clean, uncLink)
+		}
+		return origLstat(p)
+	}
+
+	if !hasNetworkSymlinkHop(descendantFile) {
+		t.Fatal("hasNetworkSymlinkHop(descendantFile) = false, want true")
+	}
+	if ok, kind, _ := CheckDirWritable(descendantDir); ok || kind != agents.ReadOnlyKindNetworkPath {
+		t.Fatalf("CheckDirWritable(descendantDir) = (%v, %q), want (false, network_path)", ok, kind)
+	}
+	if ok, kind, _ := CheckFileWritable(descendantFile); ok || kind != agents.ReadOnlyKindNetworkPath {
+		t.Fatalf("CheckFileWritable(descendantFile) = (%v, %q), want (false, network_path)", ok, kind)
+	}
+	if _, status := ReadSafeFile(descendantFile); status != agents.ConfigStatusUnreadable {
+		t.Fatalf("ReadSafeFile(descendantFile) status = %q, want unreadable", status)
+	}
+	if skills := DiscoverSkills([]string{descendantDir}, true); len(skills) != 0 {
+		t.Fatalf("DiscoverSkills(descendantDir) = %+v, want empty", skills)
+	}
+
+	res := Inspect(Spec{
+		Agent:      "mixed",
+		ConfigDir:  localCfg,
+		SkillsDirs: []string{filepath.Join(localCfg, "skills")},
+		MCPSources: []MCPSource{{Path: descendantFile, Format: MCPFormatJSON, Key: "mcpServers"}},
+	})
+	if res.MCPWritable || res.MCPReadOnlyKind != agents.ReadOnlyKindNetworkPath || res.ConfigStatus != agents.ConfigStatusUnreadable {
+		t.Fatalf("Inspect(local config + network-ancestor MCP) = %+v, want network_path + unreadable", res)
+	}
+	if len(probed) == 0 {
+		t.Fatal("expected lstatPath hook to be invoked")
+	}
+}
