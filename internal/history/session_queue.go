@@ -16,6 +16,8 @@ const (
 	doneSaveBatch      = 16
 )
 
+var errWorkerStopped = errors.New("another upload worker stopped this project")
+
 type routeStop struct {
 	skipReason string
 	reason     string
@@ -59,12 +61,6 @@ func (l *routeLedger) skip(sp *routeSessionPlan, reason string) {
 	defer l.mu.Unlock()
 	l.sum.addSkippedSession(reason, 1)
 	l.report(sessionEvent(ProgressSessionSkipped, l.b, sp, reason))
-}
-
-func (l *routeLedger) interrupted() {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.sum.Interrupted = true
 }
 
 func (l *routeLedger) start(sp *routeSessionPlan, idx, total int, modTime time.Time) time.Time {
@@ -216,9 +212,6 @@ func (q *sessionQueue) upload(ctx context.Context, i int) (*routeStop, error) {
 
 func (q *sessionQueue) run(ctx context.Context) (bool, error) {
 	stopped, err := q.dispatch(ctx)
-	if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-		q.l.interrupted()
-	}
 	if ferr := q.l.flush(); ferr != nil && err == nil {
 		return true, ferr
 	}
@@ -260,8 +253,9 @@ func (q *sessionQueue) dispatch(ctx context.Context) (bool, error) {
 }
 
 func (q *sessionQueue) pool(ctx context.Context, settled []bool) (*routeStop, error) {
-	workCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	workCtx, cancelCause := context.WithCancelCause(ctx)
+	defer cancelCause(nil)
+	cancel := func() { cancelCause(errWorkerStopped) }
 	finished := make([]chan struct{}, len(q.queue))
 	position := make(map[string]int, len(q.queue))
 	jobs := make(chan int, len(q.queue))

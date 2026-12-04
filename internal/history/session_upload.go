@@ -202,8 +202,8 @@ func uploadOneSession(
 			return l.failed(sp, perm, nowFn())
 		}
 		if !markedInProgress {
-			if err := ctx.Err(); err != nil {
-				return nil, err
+			if errors.Is(context.Cause(ctx), errWorkerStopped) {
+				return nil, ctx.Err()
 			}
 			if errors.Is(streamErr, fs.ErrNotExist) {
 				l.skip(sp, SkipMissingFile)
@@ -216,8 +216,8 @@ func uploadOneSession(
 	}
 
 	if totalRecs == 0 {
-		if err := ctx.Err(); err != nil {
-			return nil, err
+		if errors.Is(context.Cause(ctx), errWorkerStopped) {
+			return nil, ctx.Err()
 		}
 		return nil, l.emptied(sp)
 	}

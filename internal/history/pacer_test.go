@@ -25,8 +25,8 @@ func TestTransportGzipsBodiesFromOneKiBWhenAsked(t *testing.T) {
 		gzipped  bool
 	}{
 		{"large compressible", true, bytes.Repeat([]byte("otlp-record "), 1<<10), true},
-		{"exactly one KiB", true, bytes.Repeat([]byte("a"), gzipMinBytes), true},
-		{"just under one KiB", true, bytes.Repeat([]byte("a"), gzipMinBytes-1), false},
+		{"exactly one KiB", true, bytes.Repeat([]byte("a"), 1024), true},
+		{"just under one KiB", true, bytes.Repeat([]byte("a"), 1023), false},
 		{"incompressible", true, random, false},
 		{"not asked", false, bytes.Repeat([]byte("otlp-record "), 1<<10), false},
 	} {
