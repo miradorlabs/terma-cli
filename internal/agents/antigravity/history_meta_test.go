@@ -340,3 +340,79 @@ func TestAntigravityHistorySubagentGenericStepMatchingAndConflicts(t *testing.T)
 		t.Fatalf("contested child unexpectedly placed: %+v", segs)
 	}
 }
+
+func TestAntigravitySummariesDBPrecedenceOverMeta(t *testing.T) {
+	g := newHistoryRig(t)
+	t3 := g.t3AppData("antigravity", "precedence")
+	dbRepo := hookruntest.InitRepo(t)
+	pbRepo := hookruntest.InitRepo(t)
+	metaRepo := hookruntest.InitRepo(t)
+	conflictRepo := hookruntest.InitRepo(t)
+
+	const (
+		dbWinsID      = "30000000-0000-4000-8000-000000000001"
+		pbWinsID      = "30000000-0000-4000-8000-000000000002"
+		dbConflictID  = "30000000-0000-4000-8000-000000000003"
+		metaOnlyID    = "30000000-0000-4000-8000-000000000004"
+		dbParentRowID = "30000000-0000-4000-8000-000000000005"
+	)
+	lines := []string{
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T09:55:00Z","content":"hello"}`,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T09:55:01Z","model":"gemini-4-neon","input_tokens":10,"output_tokens":5}`,
+	}
+	metaJSON, _ := json.Marshal(map[string]any{"cwd": metaRepo})
+	for _, id := range []string{dbWinsID, pbWinsID, dbConflictID, metaOnlyID, dbParentRowID} {
+		g.conversationIn(t3, id, lines...)
+		writeMeta(t, t3, id, string(metaJSON))
+	}
+
+	d := g.summariesDB(t3)
+	d.put(dbWinsID, encodeSummary(antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(dbRepo)}}), []string{dbRepo}, "", "")
+	d.put(dbConflictID, encodeSummary(antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(dbRepo), repoWorkspace(conflictRepo)}}), nil, "", "")
+	d.put(dbParentRowID, nil, nil, dbWinsID, "research")
+	g.summaryIn(t3, pbWinsID, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(pbRepo)}})
+
+	if segs := g.readSegments(dbWinsID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 1 || segs[0].Cwd != dbRepo {
+		t.Fatalf("dbWins segments = %+v, want cwd %q", segs, dbRepo)
+	}
+	if segs := g.readSegments(pbWinsID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 1 || segs[0].Cwd != pbRepo {
+		t.Fatalf("pbWins segments = %+v, want cwd %q", segs, pbRepo)
+	}
+	if segs := g.readSegments(dbConflictID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 0 {
+		t.Fatalf("conflicting DB summary fell back to .meta: %+v", segs)
+	}
+	if segs := g.readSegments(metaOnlyID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 1 || segs[0].Cwd != metaRepo {
+		t.Fatalf("metaOnly segments = %+v, want cwd %q", segs, metaRepo)
+	}
+
+	records, _ := g.read(dbParentRowID, agents.HistoryReadOptions{
+		IncludeSupplemental: true,
+		ParentPresent:       func(id string) bool { return id == dbWinsID },
+	})
+	starts := named(records, semconv.TermaSessionStartEvent)
+	if len(starts) != 1 || starts[0].str(semconv.TermaSessionParentIDKey) != dbWinsID || starts[0].str(semconv.GenAIAgentNameKey) != "research" {
+		t.Fatalf("dbParentRow start = %+v, want parent %q and agent research", starts, dbWinsID)
+	}
+	if segs := g.readSegments(dbParentRowID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 1 || segs[0].Cwd != metaRepo {
+		t.Fatalf("dbParentRow segments = %+v, want meta cwd %q", segs, metaRepo)
+	}
+
+	corruptAppData := g.t3AppData("antigravity", "corrupt-db")
+	const corruptID = "30000000-0000-4000-8000-000000000006"
+	transcript := g.conversationIn(corruptAppData, corruptID, lines...)
+	writeMeta(t, corruptAppData, corruptID, string(metaJSON))
+	corruptDB := filepath.Join(corruptAppData, antigravitySummariesDBName)
+	if err := os.WriteFile(corruptDB, []byte("not a sqlite database at all, corrupted bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.discover()[corruptID]; got.CompanionReadError != corruptDB {
+		t.Fatalf("corrupt DB CompanionReadError = %q, want %q", got.CompanionReadError, corruptDB)
+	}
+	f := agents.HistoryFile{SourceSystem: Agent{}.Name(), SessionID: corruptID, Path: transcript}
+	if err := (Agent{}).ReadHistory(t.Context(), f, agents.HistoryReadOptions{IncludeSupplemental: true}, func(agents.HistorySegment) error {
+		t.Fatal("corrupt DB should not emit segments from .meta")
+		return nil
+	}); err == nil {
+		t.Fatal("corrupt DB ReadHistory succeeded, want error")
+	}
+}
