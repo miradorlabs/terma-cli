@@ -143,7 +143,7 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 		case s.parentID != id && session.ValidID(s.parentID):
 			f.ParentSessionID = s.parentID
 		case len(s.workspaces) == 0:
-			if _, hasMeta := readAntigravityMetaCwd(appData, id); !hasMeta {
+			if _, hasMeta, _ := readAntigravityMetaCwd(appData, id); !hasMeta {
 				if !metaParentsLoaded {
 					metaParents = antigravityMetaParents(ctx, appData)
 					metaParentsLoaded = true

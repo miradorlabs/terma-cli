@@ -19,6 +19,7 @@ type antigravityConversation struct {
 	r  *hookrun.Repo
 	in *antigravityHookInput
 
+	acp     bool
 	held    bool
 	unlock  func()
 	path    string
@@ -26,6 +27,12 @@ type antigravityConversation struct {
 	began   bool
 	before  []byte
 	created bool
+
+	version      func() string
+	turn         string
+	turnBytes    []byte
+	failedSteps  map[int64]bool
+	failedLoaded bool
 
 	content *antigravityContent
 	paths   *antigravityPaths
@@ -51,7 +58,8 @@ func (o *antigravityOwnCall) time(next func() time.Time) time.Time {
 }
 
 func openAntigravityConversation(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *antigravityHookInput) *antigravityConversation {
-	c := &antigravityConversation{e: e, r: r, in: in, call: antigravityOwnCall{step: -1}, paths: newAntigravityPaths(e, r)}
+	_, acp := antigravityTrajectoryAppData(in)
+	c := &antigravityConversation{e: e, r: r, in: in, acp: acp, call: antigravityOwnCall{step: -1}, paths: newAntigravityPaths(e, r)}
 	transcript := antigravityTranscript(in)
 	id := in.id()
 	if transcript == "" || e.Spool == nil || !session.ValidID(id) {
@@ -115,6 +123,14 @@ func (c *antigravityConversation) contentFor() antigravityContent {
 
 func (c *antigravityConversation) refuses(name string, args json.RawMessage) bool {
 	return c.paths.refuses(c.e.Cwd, name, args)
+}
+
+func (c *antigravityConversation) stepFailures() map[int64]bool {
+	if !c.failedLoaded {
+		c.failedLoaded = true
+		c.failedSteps = readAntigravityFailedSteps(antigravityTranscript(c.in))
+	}
+	return c.failedSteps
 }
 
 func (c *antigravityConversation) close() {

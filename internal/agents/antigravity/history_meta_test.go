@@ -45,7 +45,10 @@ func TestAntigravityHistoryFallsBackToSidecarMeta(t *testing.T) {
 	g := newHistoryRig(t)
 	t3 := g.t3AppData("antigravity", "abc")
 	root := hookruntest.InitRepo(t)
-	attachments := t.TempDir()
+	attachments := filepath.Join(g.home, "t3", "userdata", "attachments")
+	if err := os.MkdirAll(attachments, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	g.conversationIn(t3, histA,
 		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T09:55:00Z","content":"hello"}`,
 		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T09:55:01Z","model":"gemini-4-neon","input_tokens":10,"output_tokens":5,"content":"hi"}`,
@@ -79,6 +82,71 @@ func TestAntigravityHistoryFallsBackToSidecarMeta(t *testing.T) {
 	}
 }
 
+func TestAntigravityHistoryMetaAdditionalDirectories(t *testing.T) {
+	g := newHistoryRig(t)
+	t3 := g.t3AppData("antigravity", "abc")
+	repoA := hookruntest.InitRepo(t)
+	repoB := hookruntest.InitRepo(t)
+	subA := filepath.Join(repoA, "pkg", "sub")
+	if err := os.MkdirAll(subA, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	attachments := filepath.Join(g.home, "t3", "userdata", "attachments")
+	if err := os.MkdirAll(attachments, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const (
+		sameRepoID  = "10000000-0000-4000-8000-000000000001"
+		multiRepoID = "10000000-0000-4000-8000-000000000002"
+		outsideID   = "10000000-0000-4000-8000-000000000003"
+		parentID    = "10000000-0000-4000-8000-000000000004"
+	)
+	lines := []string{
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T09:55:00Z","content":"hello"}`,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T09:55:01Z","model":"gemini-4-neon","input_tokens":10,"output_tokens":5}`,
+	}
+	g.conversationIn(t3, sameRepoID, lines...)
+	g.conversationIn(t3, multiRepoID, lines...)
+	g.conversationIn(t3, outsideID, lines...)
+	g.conversationIn(t3, parentID,
+		lines[0],
+		lines[1],
+		invokeSubagentsLine(2, multiRepoID),
+	)
+	writeMetaJSON := func(id string, cwd string, extra []string) {
+		b, _ := json.Marshal(map[string]any{"cwd": cwd, "additional_directories": extra})
+		writeMeta(t, t3, id, string(b))
+	}
+	writeMetaJSON(sameRepoID, repoA, []string{subA, attachments})
+	writeMetaJSON(parentID, repoA, []string{attachments})
+	writeMetaJSON(multiRepoID, repoA, []string{repoB})
+	writeMetaJSON(outsideID, repoA, []string{outside})
+
+	if segs := g.readSegments(sameRepoID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 1 || segs[0].Cwd != repoA {
+		t.Fatalf("same-repo additional dir segments = %+v, want cwd %q", segs, repoA)
+	}
+	if segs := g.readSegments(multiRepoID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 0 {
+		t.Fatalf("multi-repo additional_directories was placed: %+v", segs)
+	}
+	if segs := g.readSegments(outsideID, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 0 {
+		t.Fatalf("outside-git additional_directories was placed: %+v", segs)
+	}
+
+	t3Link := g.t3AppData("antigravity", "symlink-case")
+	linkDir := filepath.Join(g.home, "t3", "userdata", "attachments")
+	_ = os.RemoveAll(linkDir)
+	if os.Symlink(repoB, linkDir) == nil {
+		const symID = "10000000-0000-4000-8000-000000000005"
+		g.conversationIn(t3Link, symID, lines...)
+		b, _ := json.Marshal(map[string]any{"cwd": repoA, "additional_directories": []string{linkDir}})
+		writeMeta(t, t3Link, symID, string(b))
+		if _, _, ok := readAntigravityMetaCwd(t3Link, symID); ok {
+			t.Fatal("symlinked attachments pointing at another repo was accepted")
+		}
+	}
+}
+
 func TestAntigravityHistoryRejectsUnsafeSidecarMeta(t *testing.T) {
 	g := newHistoryRig(t)
 	t3 := g.t3AppData("antigravity", "abc")
@@ -92,18 +160,19 @@ func TestAntigravityHistoryRejectsUnsafeSidecarMeta(t *testing.T) {
 		{"empty", `{"cwd":""}`},
 		{"corrupt", `{not json`},
 		{"oversized", `{"cwd":"/` + strings.Repeat("a", antigravityMetaMaxBytes) + `"}`},
+		{"bad_extra", `{"cwd":"/tmp","additional_directories":["relative/extra"]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			id := "meta-" + tc.name
 			writeMeta(t, t3, id, tc.body)
-			if cwd, ok := readAntigravityMetaCwd(t3, id); ok {
+			if cwd, _, ok := readAntigravityMetaCwd(t3, id); ok {
 				t.Errorf("accepted unsafe meta (%s): %q", tc.name, cwd)
 			}
 		})
 	}
 	link := filepath.Join(t3, "conversations", "meta-link.meta")
 	if os.Symlink(realMeta, link) == nil {
-		if cwd, ok := readAntigravityMetaCwd(t3, "meta-link"); ok {
+		if cwd, _, ok := readAntigravityMetaCwd(t3, "meta-link"); ok {
 			t.Errorf("followed symlinked meta: %q", cwd)
 		}
 	}
@@ -180,5 +249,68 @@ func TestAntigravityHistoryResolvesSubagentFromParentTranscript(t *testing.T) {
 	}
 	if segs := g.readSegments(quoted, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 0 {
 		t.Fatalf("quoted session unexpectedly placed: %+v", segs)
+	}
+}
+
+func TestAntigravityHistorySubagentGenericStepMatchingAndConflicts(t *testing.T) {
+	g := newHistoryRig(t)
+	t3 := g.t3AppData("antigravity", "abc")
+	repoA := hookruntest.InitRepo(t)
+	repoB := hookruntest.InitRepo(t)
+	const (
+		realFirst  = "21111111222222223333333344444444"
+		fakeSecond = "22222222333333334444444455555555"
+		fakeFirst  = "23333333444444445555555566666666"
+		realSecond = "24444444555555556666666677777777"
+		contested  = "25555555666666667777777788888888"
+	)
+	genericSubagent := func(step int, id string) string {
+		content, _ := json.Marshal("Created the following subagent:\n{\"conversationId\":\"" + id + "\"}\n")
+		return `{"step_index":` + jsonNum(step) + `,"source":"SYSTEM","type":"GENERIC","status":"DONE","created_at":"2026-11-28T09:55:05Z","content":` + string(content) + `}`
+	}
+	metaA, _ := json.Marshal(map[string]any{"cwd": repoA})
+	metaB, _ := json.Marshal(map[string]any{"cwd": repoB})
+	writeMeta(t, t3, histA, string(metaA))
+	writeMeta(t, t3, histB, string(metaB))
+	g.conversationIn(t3, histA,
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T09:55:00Z","content":"batch 1"}`,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T09:55:01Z","model":"gemini-4-neon","input_tokens":10,"output_tokens":5,"tool_calls":[{"name":"invoke_subagent","args":{}},{"name":"run_command","args":{}}]}`,
+		genericSubagent(2, realFirst),
+		genericSubagent(3, fakeSecond),
+		`{"step_index":4,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T09:55:02Z","model":"gemini-4-neon","input_tokens":10,"output_tokens":5,"tool_calls":[{"name":"run_command","args":{}},{"name":"invoke_subagent","args":{}}]}`,
+		genericSubagent(5, fakeFirst),
+		genericSubagent(6, realSecond),
+		invokeSubagentsLine(7, contested),
+	)
+	g.conversationIn(t3, histB,
+		`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T09:55:00Z","content":"claim contested"}`,
+		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T09:55:01Z","model":"gemini-4-neon","input_tokens":10,"output_tokens":5}`,
+		invokeSubagentsLine(2, contested),
+	)
+	for _, id := range []string{realFirst, fakeSecond, fakeFirst, realSecond, contested} {
+		g.conversationIn(t3, id,
+			`{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-11-28T09:55:09Z","content":"child"}`,
+			`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-28T09:55:10Z","model":"gemini-4-neon","input_tokens":10,"output_tokens":5}`,
+		)
+	}
+
+	discovered := g.discover()
+	if discovered[realFirst].ParentSessionID != histA {
+		t.Fatalf("realFirst parent = %q, want %q", discovered[realFirst].ParentSessionID, histA)
+	}
+	if discovered[realSecond].ParentSessionID != histA {
+		t.Fatalf("realSecond parent = %q, want %q", discovered[realSecond].ParentSessionID, histA)
+	}
+	if discovered[fakeSecond].ParentSessionID != "" {
+		t.Fatalf("non-invoke_subagent GENERIC step after invoke_subagent falsely linked parent %q", discovered[fakeSecond].ParentSessionID)
+	}
+	if discovered[fakeFirst].ParentSessionID != "" {
+		t.Fatalf("non-invoke_subagent GENERIC step before invoke_subagent falsely linked parent %q", discovered[fakeFirst].ParentSessionID)
+	}
+	if discovered[contested].ParentSessionID != "" {
+		t.Fatalf("contested child falsely resolved to parent %q", discovered[contested].ParentSessionID)
+	}
+	if segs := g.readSegments(contested, agents.HistoryReadOptions{IncludeSupplemental: true}); len(segs) != 0 {
+		t.Fatalf("contested child unexpectedly placed: %+v", segs)
 	}
 }

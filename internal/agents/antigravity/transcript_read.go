@@ -15,14 +15,15 @@ import (
 )
 
 type antigravityCallState struct {
-	Offset  int64    `json:"offset"`
-	Tail    string   `json:"tail,omitempty"`
-	Step    int64    `json:"step"`
-	Results []string `json:"results,omitempty"`
-	Batch   bool     `json:"batch,omitempty"`
-	Tainted bool     `json:"tainted,omitempty"`
-	Before  int64    `json:"before,omitempty"`
-	Clock   int64    `json:"clock,omitempty"`
+	Offset    int64    `json:"offset"`
+	Tail      string   `json:"tail,omitempty"`
+	Step      int64    `json:"step"`
+	Results   []string `json:"results,omitempty"`
+	Batch     bool     `json:"batch,omitempty"`
+	Tainted   bool     `json:"tainted,omitempty"`
+	Before    int64    `json:"before,omitempty"`
+	Clock     int64    `json:"clock,omitempty"`
+	HookTools bool     `json:"hook_tools,omitempty"`
 }
 
 const antigravityLineLimit = 8 << 20
@@ -245,4 +246,47 @@ func antigravityTail(f *os.File, offset int64) string {
 	}
 	sum := sha256.Sum256(buf)
 	return hex.EncodeToString(sum[:8])
+}
+
+func readAntigravityFailedSteps(path string) map[int64]bool {
+	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	var failed map[int64]bool
+	br := bufio.NewReader(f)
+	for {
+		line, _, err := antigravityLine(br)
+		if err != nil {
+			break
+		}
+		if line == nil {
+			continue
+		}
+		if !bytes.Contains(line, []byte(`"ERROR"`)) && !bytes.Contains(line, []byte(`"INVALID"`)) &&
+			!bytes.Contains(line, []byte(`"ERROR_MESSAGE"`)) && !bytes.Contains(line, []byte(`"error":`)) {
+			continue
+		}
+		var s struct {
+			StepIndex *int64 `json:"step_index"`
+			Type      string `json:"type"`
+			Status    string `json:"status"`
+			Error     string `json:"error"`
+		}
+		if json.Unmarshal(line, &s) != nil || s.StepIndex == nil || *s.StepIndex < 0 {
+			continue
+		}
+		if s.Type == "ERROR_MESSAGE" || s.Status == "ERROR" || s.Status == "INVALID" || s.Error != "" {
+			if failed == nil {
+				failed = map[int64]bool{}
+			}
+			failed[*s.StepIndex] = true
+		}
+	}
+	return failed
 }

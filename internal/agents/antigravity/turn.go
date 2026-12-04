@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"os"
@@ -36,39 +37,123 @@ func antigravityWhere(e hookrun.Env, r *hookrun.Repo) string {
 	return hookrun.EvidenceID(r.Root + "\x00" + r.Repository.Origin + "\x00" + r.ProjectID + "\x00" + lane)
 }
 
-func beginAntigravityTurn(e hookrun.Env, r *hookrun.Repo, in *antigravityHookInput) string {
-	path := antigravityTurnPath(e.StateDir, in.id())
-	numField := in.InitialNumSteps
-	if _, acp := antigravityTrajectoryAppData(in); acp {
-		numField = in.InvocationNum
+func antigravityTranscriptTurnStep(path string, afterStep, fallback int64) int64 {
+	maxStep := int64(-1)
+	lastPrompt := int64(-1)
+	responded := false
+	if path != "" {
+		f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
+		if err == nil {
+			defer func() { _ = f.Close() }()
+			if info, statErr := f.Stat(); statErr == nil && info.Mode().IsRegular() {
+				br := bufio.NewReader(f)
+				for {
+					line, _, err := antigravityLine(br)
+					if err != nil {
+						break
+					}
+					if line == nil {
+						continue
+					}
+					var s struct {
+						StepIndex *int64 `json:"step_index"`
+						Type      string `json:"type"`
+					}
+					if json.Unmarshal(line, &s) != nil || s.StepIndex == nil || *s.StepIndex < 0 {
+						continue
+					}
+					step := *s.StepIndex
+					if step > maxStep {
+						maxStep = step
+					}
+					switch s.Type {
+					case "USER_INPUT":
+						if step > lastPrompt {
+							lastPrompt = step
+							responded = false
+						}
+					case "PLANNER_RESPONSE":
+						if lastPrompt >= 0 && step > lastPrompt {
+							responded = true
+						}
+					}
+				}
+			}
+		}
 	}
-	steps, _, ok := hookrun.JSONNumber(numField, true)
-	if r == nil || !ok {
+	if lastPrompt > afterStep && !responded {
+		return lastPrompt + 1
+	}
+	if maxStep < 0 && afterStep < 0 && fallback > 0 {
+		return fallback
+	}
+	nextStep := max(maxStep+1, afterStep+1)
+	return nextStep + 1
+}
+
+func writeAntigravityTurn(e hookrun.Env, r *hookrun.Repo, sessionID, turnID string) ([]byte, bool) {
+	path := antigravityTurnPath(e.StateDir, sessionID)
+	if r == nil || !hookrun.ShortLabel(turnID) {
 		_ = os.Remove(path)
-		return ""
+		return nil, false
 	}
-	turn := antigravityTurn{TurnID: "turn-" + strconv.FormatUint(uint64(steps), 10), At: e.Time(), Where: antigravityWhere(e, r)}
+	turn := antigravityTurn{TurnID: turnID, At: e.Time(), Where: antigravityWhere(e, r)}
 	b, err := json.Marshal(turn)
 	if err != nil {
 		_ = os.Remove(path)
-		return ""
+		return nil, false
 	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		e.Logf("antigravity turn: %v", err)
 		_ = os.Remove(path)
-		return ""
+		return nil, false
 	}
 	_, statErr := os.Stat(path)
 	if err := hookrun.WriteState(path, b); err != nil {
 		e.Logf("antigravity turn: %v", err)
 		_ = os.Remove(path)
-		return ""
+		return nil, false
 	}
 	if os.IsNotExist(statErr) {
 		hookrun.PruneState(dir, e.Time().Add(-spool.MaxAge))
 	}
-	return turn.TurnID
+	return b, true
+}
+
+func beginAntigravityTurn(e hookrun.Env, r *hookrun.Repo, in *antigravityHookInput) string {
+	return beginAntigravityTurnAfter(e, r, in, -1)
+}
+
+func beginAntigravityTurnAfter(e hookrun.Env, r *hookrun.Repo, in *antigravityHookInput, afterStep int64) string {
+	path := antigravityTurnPath(e.StateDir, in.id())
+	if r == nil {
+		_ = os.Remove(path)
+		return ""
+	}
+	var turnID string
+	if _, acp := antigravityTrajectoryAppData(in); acp {
+		fallback := int64(0)
+		if inv, _, ok := hookrun.JSONNumber(in.InvocationNum, true); ok && inv > 0 {
+			fallback = int64(inv)
+		}
+		turnID = "turn-" + strconv.FormatInt(antigravityTranscriptTurnStep(antigravityTranscript(in), afterStep, fallback), 10)
+	} else {
+		steps, _, ok := hookrun.JSONNumber(in.InitialNumSteps, true)
+		if !ok {
+			_ = os.Remove(path)
+			return ""
+		}
+		turnID = "turn-" + strconv.FormatUint(uint64(steps), 10)
+	}
+	if _, ok := writeAntigravityTurn(e, r, in.id(), turnID); !ok {
+		return ""
+	}
+	return turnID
+}
+
+func setAntigravityTurnID(e hookrun.Env, r *hookrun.Repo, sessionID, turnID string) ([]byte, bool) {
+	return writeAntigravityTurn(e, r, sessionID, turnID)
 }
 
 func endAntigravityTurn(e hookrun.Env, sessionID string) {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/config"
+	"github.com/miradorlabs/terma-cli/internal/gitx"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
@@ -34,42 +37,122 @@ var antigravitySubagentCache = struct {
 	byPath map[string]cachedTranscriptChildren
 }{byPath: map[string]cachedTranscriptChildren{}}
 
-func readAntigravityMetaCwd(appData, sessionID string) (string, bool) {
+func validMetaPath(p string) bool {
+	return p != "" && filepath.IsAbs(p) && !slices.Contains(strings.Split(filepath.ToSlash(p), "/"), "..")
+}
+
+func isT3AttachmentsDir(appData, dir string) bool {
+	appData = filepath.Clean(appData)
+	providers := filepath.Dir(filepath.Dir(filepath.Dir(appData)))
+	userdata := filepath.Dir(providers)
+	if filepath.Base(providers) != "providers" || filepath.Base(userdata) != "userdata" {
+		return false
+	}
+	if dir != filepath.Join(userdata, "attachments") {
+		return false
+	}
+	info, err := os.Lstat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return false
+	}
+	resolved, ok := gitx.ResolveFolderFS(dir)
+	if !ok {
+		return false
+	}
+	_, _, place := gitx.PlaceFolderFS(resolved)
+	return place == gitx.NoCheckout
+}
+
+func metaFolderCheckout(folder string) (string, string, bool) {
+	info, err := os.Stat(folder)
+	if err != nil || !info.IsDir() {
+		return "", "", false
+	}
+	dir, ok := gitx.ResolveFolderFS(folder)
+	if !ok {
+		return "", "", false
+	}
+	_, gitDir, place := gitx.PlaceFolderFS(dir)
+	if place != gitx.InCheckout {
+		return "", "", false
+	}
+	origin, _ := gitx.OriginFS(gitDir)
+	return filepath.Clean(gitDir), origin, true
+}
+
+func readAntigravityMetaCwd(appData, sessionID string) (string, bool, bool) {
 	if !session.ValidID(sessionID) {
-		return "", false
+		return "", false, false
 	}
 	conversations := filepath.Join(appData, "conversations")
 	dirInfo, err := os.Lstat(conversations)
 	if err != nil || !dirInfo.IsDir() || dirInfo.Mode()&os.ModeSymlink != 0 {
-		return "", false
+		return "", false, false
 	}
 	f, err := os.OpenFile(filepath.Join(conversations, sessionID+".meta"), os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 	if err != nil {
-		return "", false
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", false, false
+		}
+		return "", true, false
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return "", false
+		return "", true, false
 	}
 	b, err := io.ReadAll(io.LimitReader(f, antigravityMetaMaxBytes+1))
 	if err != nil || len(b) > antigravityMetaMaxBytes {
-		return "", false
+		return "", true, false
 	}
 	var meta struct {
-		Cwd string `json:"cwd"`
+		Cwd                   string   `json:"cwd"`
+		AdditionalDirectories []string `json:"additional_directories"`
 	}
-	if json.Unmarshal(b, &meta) != nil {
-		return "", false
+	if json.Unmarshal(b, &meta) != nil || !validMetaPath(meta.Cwd) {
+		return "", true, false
 	}
-	if meta.Cwd == "" || !filepath.IsAbs(meta.Cwd) || slices.Contains(strings.Split(filepath.ToSlash(meta.Cwd), "/"), "..") {
-		return "", false
+	cwd := filepath.Clean(meta.Cwd)
+	var others []string
+	for _, raw := range meta.AdditionalDirectories {
+		if !validMetaPath(raw) {
+			return "", true, false
+		}
+		dir := filepath.Clean(raw)
+		if dir == cwd || isT3AttachmentsDir(appData, dir) {
+			continue
+		}
+		if !slices.Contains(others, dir) {
+			others = append(others, dir)
+		}
 	}
-	return filepath.Clean(meta.Cwd), true
+	if len(others) > 0 {
+		cwdGitDir, cwdOrigin, ok := metaFolderCheckout(cwd)
+		if !ok {
+			return "", true, false
+		}
+		for _, dir := range others {
+			dirGitDir, dirOrigin, ok := metaFolderCheckout(dir)
+			if !ok {
+				return "", true, false
+			}
+			same := dirGitDir == cwdGitDir || (config.Owner(cwdOrigin) != "" && strings.EqualFold(cwdOrigin, dirOrigin))
+			if !same {
+				return "", true, false
+			}
+		}
+	}
+	return cwd, true, true
 }
 
 func resolveAntigravityMetaWorkspace(ctx context.Context, appData, sessionID string) (antigravityPlace, string, bool) {
-	if cwd, ok := readAntigravityMetaCwd(appData, sessionID); ok {
+	if cwd, hasMeta, ok := readAntigravityMetaCwd(appData, sessionID); hasMeta {
+		if !ok {
+			return antigravityPlace{}, "", false
+		}
 		return antigravityPlace{cwd: cwd}, "", true
 	}
 	parents := antigravityMetaParents(ctx, appData)
@@ -84,7 +167,10 @@ func resolveAntigravityMetaWorkspace(ctx context.Context, appData, sessionID str
 			break
 		}
 		seen[cur] = true
-		if cwd, ok := readAntigravityMetaCwd(appData, cur); ok {
+		if cwd, hasMeta, ok := readAntigravityMetaCwd(appData, cur); hasMeta {
+			if !ok {
+				return antigravityPlace{}, direct, false
+			}
 			return antigravityPlace{cwd: cwd}, direct, true
 		}
 		cur = parents[cur]
@@ -99,6 +185,7 @@ func antigravityMetaParents(ctx context.Context, appData string) map[string]stri
 		return nil
 	}
 	parents := map[string]string{}
+	ambiguous := map[string]bool{}
 	for _, ent := range entries {
 		if ctx.Err() != nil {
 			break
@@ -112,12 +199,18 @@ func antigravityMetaParents(ctx context.Context, appData string) map[string]stri
 			continue
 		}
 		for _, child := range antigravityTranscriptChildren(transcript) {
-			if child != id && session.ValidID(child) {
-				if _, exists := parents[child]; !exists {
-					parents[child] = id
-				}
+			if child == id || !session.ValidID(child) {
+				continue
 			}
+			if prev, exists := parents[child]; exists && prev != id {
+				ambiguous[child] = true
+				continue
+			}
+			parents[child] = id
 		}
+	}
+	for child := range ambiguous {
+		delete(parents, child)
 	}
 	return parents
 }
@@ -145,7 +238,16 @@ func antigravityTranscriptChildren(path string) []string {
 	}
 	var children []string
 	seen := map[string]bool{}
-	pendingInvoke := false
+	invokeSteps := map[int64]bool{}
+	deferred := map[int64]string{}
+	add := func(content string) {
+		for _, child := range antigravitySubagents(content) {
+			if !seen[child] {
+				seen[child] = true
+				children = append(children, child)
+			}
+		}
+	}
 	br := bufio.NewReader(f)
 	for {
 		line, _, err := antigravityLine(br)
@@ -156,16 +258,16 @@ func antigravityTranscriptChildren(path string) []string {
 			return children
 		}
 		if line == nil {
-			pendingInvoke = false
 			continue
 		}
 		hasPlanner := bytes.Contains(line, []byte(`"PLANNER_RESPONSE"`))
 		hasSubagent := bytes.Contains(line, []byte(`"INVOKE_SUBAGENT"`))
-		hasGeneric := pendingInvoke && bytes.Contains(line, []byte(`"GENERIC"`)) && bytes.Contains(line, []byte("Created the following subagent"))
+		hasGeneric := bytes.Contains(line, []byte(`"GENERIC"`)) && bytes.Contains(line, []byte("conversationId"))
 		if !hasPlanner && !hasSubagent && !hasGeneric {
 			continue
 		}
 		var s struct {
+			StepIndex *int64                `json:"step_index"`
 			Type      string                `json:"type"`
 			Content   string                `json:"content"`
 			ToolCalls []antigravityToolCall `json:"tool_calls"`
@@ -175,28 +277,35 @@ func antigravityTranscriptChildren(path string) []string {
 		}
 		switch s.Type {
 		case "PLANNER_RESPONSE":
-			pendingInvoke = false
-			for _, tc := range s.ToolCalls {
-				if tc.Name == "invoke_subagent" {
-					pendingInvoke = true
-					break
+			if s.StepIndex == nil || *s.StepIndex < 0 {
+				continue
+			}
+			for i, tc := range s.ToolCalls {
+				if tc.Name != "invoke_subagent" {
+					continue
+				}
+				stepIdx := *s.StepIndex + int64(i) + 1
+				if content, ok := deferred[stepIdx]; ok {
+					delete(deferred, stepIdx)
+					add(content)
+				} else {
+					invokeSteps[stepIdx] = true
 				}
 			}
 		case "INVOKE_SUBAGENT":
-			for _, child := range antigravitySubagents(s.Content) {
-				if !seen[child] {
-					seen[child] = true
-					children = append(children, child)
-				}
+			if s.StepIndex != nil {
+				delete(invokeSteps, *s.StepIndex)
 			}
+			add(s.Content)
 		case "GENERIC":
-			if pendingInvoke {
-				for _, child := range antigravitySubagents(s.Content) {
-					if !seen[child] {
-						seen[child] = true
-						children = append(children, child)
-					}
-				}
+			if s.StepIndex == nil || *s.StepIndex < 0 {
+				continue
+			}
+			if invokeSteps[*s.StepIndex] {
+				delete(invokeSteps, *s.StepIndex)
+				add(s.Content)
+			} else if len(antigravitySubagents(s.Content)) > 0 {
+				deferred[*s.StepIndex] = s.Content
 			}
 		}
 	}
