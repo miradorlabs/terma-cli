@@ -7,8 +7,9 @@
     "The agents listed match internal/agents/builtin on macOS and Linux (supported first, then unsupported, in registry order).",
     "terma-cli checks that every case decodes into its encoder's type with no unknown fields, re-encodes identically,",
     "matches builtin's registry metadata, and replays against the real command.",
-    "connected means terma's current hooks or plugin are on disk with a runnable terma binary, independent of sign-in,",
-    "relay state, and state format; an upgrade that changes a plugin template or hook set flips connected false until refreshed.",
+    "connected means terma's hooks or plugin are on disk with a runnable terma binary, independent of sign-in, relay",
+    "state, and state format. User-installed hooks/plugins flip connected false when an upgrade changes the hook set or",
+    "plugin template until refreshed; managed hook configs report connected when any active runnable managed terma hook is present.",
     "helpFlags: flags `terma agents --help` lists, which the desktop's capability probe looks for."
   ],
   "helpFlags": ["--json"],

@@ -22,8 +22,9 @@ const (
 )
 
 var (
-	directHookShape = regexp.MustCompile(`^([^\s'";&|]+|'(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user ([a-z0-9-]+)$`)
-	hookEventName   = regexp.MustCompile(`^[a-z0-9-]+$`)
+	directHookShape  = regexp.MustCompile(`^([^\s'";&|]+|'(?:[^']|'\\'')+'|"(?:[^"\\]|\\.)+") hook --user ([a-z0-9-]+)$`)
+	hookEventName    = regexp.MustCompile(`^[a-z0-9-]+$`)
+	termaBinaryToken = regexp.MustCompile(`(?:^|[^a-z])terma(?:$|[^a-z])`)
 )
 
 type managedHookHandler struct {
@@ -152,8 +153,11 @@ func isLiteralTermaBinary(p string) bool {
 	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
 		p = p[i+1:]
 	}
+	if strings.ContainsAny(p, "\"'") {
+		return false
+	}
 	base := strings.TrimSuffix(strings.ToLower(p), ".exe")
-	return base == "terma"
+	return termaBinaryToken.MatchString(base)
 }
 
 func isTermaBinary(raw string) bool {

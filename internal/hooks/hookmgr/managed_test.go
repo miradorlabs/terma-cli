@@ -26,13 +26,17 @@ func TestInspectManagedHooks(t *testing.T) {
 
 	writeFakeBinary(t, filepath.Join(home, ".local", "bin", "terma"), 0o755)
 	directBin := writeFakeBinary(t, filepath.Join(t.TempDir(), "bin", "terma"), 0o755)
+	renamedBin := writeFakeBinary(t, filepath.Join(t.TempDir(), "opt", "bin", "terma-cli"), 0o755)
 	winExeBin := writeFakeBinary(t, filepath.Join(t.TempDir(), "Program Files", "Terma", "TERMA.EXE"), 0o755)
+	exterminateBin := writeFakeBinary(t, filepath.Join(t.TempDir(), "bin", "exterminate"), 0o755)
 	nonExecBin := writeFakeBinary(t, filepath.Join(t.TempDir(), "nonexec", "terma"), 0o644)
 	missingBin := filepath.Join(t.TempDir(), "missing", "terma")
 	nixBin := "/nix/store/00000000000000000000000000000000-terma/bin/terma"
 
 	cmd := ManagedHookCommand("$HOME/.local/bin/terma")("codex-stop")
 	cmdBraced := ManagedHookCommand("${HOME}/.local/bin/terma")("codex-stop")
+	cmdRenamed := ManagedHookCommand(renamedBin)("codex-stop")
+	cmdExterminate := ManagedHookCommand(exterminateBin)("codex-stop")
 	cmdMissing := ManagedHookCommand(missingBin)("codex-stop")
 	cmdNonExec := ManagedHookCommand(nonExecBin)("codex-stop")
 	cmdNix := ManagedHookCommand(nixBin)("codex-stop")
@@ -132,6 +136,36 @@ func TestInspectManagedHooks(t *testing.T) {
 			path: "/etc/claude-code/managed-settings.json",
 			data: `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":` + jsonString(directBin+" hook --user session-start") + `}]}]}}`,
 			want: ManagedHooksActive,
+		},
+		{
+			name: "renamed terma-cli wrapped command in json managed hooks",
+			path: "/etc/claude-code/managed-settings.json",
+			data: `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":` + jsonString(cmdRenamed) + `}]}]}}`,
+			want: ManagedHooksActive,
+		},
+		{
+			name: "renamed terma-cli direct command in json managed hooks",
+			path: "/etc/claude-code/managed-settings.json",
+			data: `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":` + jsonString(renamedBin+" hook --user session-start") + `}]}]}}`,
+			want: ManagedHooksActive,
+		},
+		{
+			name: "renamed terma-cli exec-form command in json managed hooks",
+			path: "/etc/claude-code/managed-settings.json",
+			data: `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":` + jsonString(renamedBin) + `,"args":["hook","--user","stop"]}]}]}}`,
+			want: ManagedHooksActive,
+		},
+		{
+			name: "renamed terma-cli exec-form quoted command rejected",
+			path: "/etc/claude-code/managed-settings.json",
+			data: `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":` + jsonString(`"`+renamedBin+`"`) + `,"args":["hook","--user","stop"]}]}]}}`,
+			want: ManagedHooksNone,
+		},
+		{
+			name: "unrelated binary containing terma substring rejected",
+			path: "/etc/claude-code/managed-settings.json",
+			data: `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":` + jsonString(cmdExterminate) + `}]}]}}`,
+			want: ManagedHooksNone,
 		},
 		{
 			name: "direct windows exe command in json managed hooks",

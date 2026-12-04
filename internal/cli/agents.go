@@ -39,10 +39,12 @@ func (app *App) newAgentsCommand() *cobra.Command {
 		Long: `List the coding agents terma recognizes on this machine, whether each is supported
 on this OS, installed locally, connected to terma, and readable for past-session history.
 
-An agent is reported as connected when terma's current hooks or plugin are installed
-on disk with a runnable terma binary, independent of sign-in, relay state, or state
-format. Upgrading terma in a way that changes an agent's hook set or plugin template
-marks it not connected until refreshed.
+An agent is reported as connected when terma's hooks or plugin are installed on disk
+with a runnable terma binary, independent of sign-in, relay state, or state format.
+User-installed hooks and plugins must match the current hook set or plugin template
+(so an upgrade that changes them flips connected false until refreshed), whereas
+managed hook configs report connected when any active runnable managed terma hook is
+present.
 
 Read-only and offline: nothing is written and no network calls are made.`,
 		Args: cobra.NoArgs,
