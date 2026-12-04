@@ -23,7 +23,7 @@ func startDesktopServer(t *testing.T, home string) {
 		t.Fatal(err)
 	}
 	if out, err := exec.Command("go", "build", "-o", bin, src).CombinedOutput(); err != nil {
-		t.Skipf("cannot build a stand-in for the desktop app's server: %v %s", err, out)
+		t.Fatalf("build a stand-in for the desktop app's server: %v %s", err, out)
 	}
 	cmd := exec.Command(bin)
 	if err := cmd.Start(); err != nil {
