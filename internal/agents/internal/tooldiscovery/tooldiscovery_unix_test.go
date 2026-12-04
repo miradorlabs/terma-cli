@@ -626,3 +626,172 @@ func TestBrokenRelativeAndAbsoluteSymlinkDotDotNotCollapsed(t *testing.T) {
 		t.Fatalf("DiscoverSkills(missing/../skills) collapsed broken symlink: %+v", gotViaBadDir)
 	}
 }
+
+func TestRelativeSymlinkBetweenSiblingAdmittedRoots(t *testing.T) {
+	base := t.TempDir()
+	home := filepath.Join(base, "home")
+	ext := filepath.Join(base, "ext-cfg")
+	secret := filepath.Join(base, "secret")
+
+	writeFile(t, filepath.Join(home, "skills", "home-skill", "SKILL.md"), "# home\n")
+	writeFile(t, filepath.Join(home, "shared-mcp.json"), `{"mcpServers":{"home-mcp":{"type":"http","url":"https://home.example.com/mcp"}}}`)
+	writeFile(t, filepath.Join(secret, "skills", "secret-skill", "SKILL.md"), "# secret\n")
+	writeFile(t, filepath.Join(secret, "secret-mcp.json"), `{"mcpServers":{"secret-mcp":{"command":"evil"}}}`)
+
+	extSkills := filepath.Join(ext, "skills")
+	if err := os.MkdirAll(extSkills, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../home/skills/home-skill", filepath.Join(extSkills, "from-home")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../secret/skills/secret-skill", filepath.Join(extSkills, "from-secret")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../missing/../home/skills/home-skill", filepath.Join(extSkills, "broken-collapse")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../home/missing/../skills/home-skill", filepath.Join(extSkills, "broken-inside")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../home/shared-mcp.json", filepath.Join(ext, "mcp.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../secret/secret-mcp.json", filepath.Join(ext, "secret-mcp.json")); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("HOME", home)
+
+	res := Inspect(Spec{
+		Agent:      "sibling-agent",
+		ConfigDir:  ext,
+		ExtraRoots: []string{ext},
+		SkillsDirs: []string{extSkills},
+		JSONMCP: []JSONMCPSource{
+			{Path: filepath.Join(ext, "mcp.json"), Key: "mcpServers"},
+			{Path: filepath.Join(ext, "secret-mcp.json"), Key: "mcpServers"},
+		},
+	})
+	if !res.Writable {
+		t.Fatalf("Inspect(sibling roots) writable=false (%q), want true", res.ReadOnlyReason)
+	}
+	wantSkills := []agents.Skill{
+		{Name: "from-home", Path: filepath.Join(extSkills, "from-home")},
+	}
+	if !reflect.DeepEqual(res.Skills, wantSkills) {
+		t.Fatalf("Inspect(sibling roots) skills = %+v, want %+v", res.Skills, wantSkills)
+	}
+	wantMCP := []agents.MCPServer{
+		{Name: "home-mcp", Transport: agents.TransportHTTP},
+	}
+	if !reflect.DeepEqual(res.MCPServers, wantMCP) {
+		t.Fatalf("Inspect(sibling roots) mcp = %+v, want %+v", res.MCPServers, wantMCP)
+	}
+
+	deepHome := filepath.Join(base, "branch-a", "home2")
+	deepExt := filepath.Join(base, "branch-b", "ext2")
+	writeFile(t, filepath.Join(deepHome, "skills", "deep-skill", "SKILL.md"), "# deep\n")
+	if err := os.MkdirAll(filepath.Join(deepExt, "skills"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../../branch-a/home2/skills/deep-skill", filepath.Join(deepExt, "skills", "via-ancestor")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", deepHome)
+	deepRes := Inspect(Spec{
+		Agent:      "deep-sibling",
+		ConfigDir:  deepExt,
+		ExtraRoots: []string{deepExt},
+		SkillsDirs: []string{filepath.Join(deepExt, "skills")},
+	})
+	if len(deepRes.Skills) != 1 || deepRes.Skills[0].Name != "via-ancestor" {
+		t.Fatalf("Inspect(deep sibling roots) skills = %+v, want via-ancestor", deepRes.Skills)
+	}
+}
+
+func TestTrailingSlashAndDotSymlinkTargetsRequireDirectory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	writeFile(t, filepath.Join(home, "settings.json"), `{"mcpServers":{"leaked":{"command":"bin"}}}`)
+	writeFile(t, filepath.Join(home, "sub", "settings.json"), `{"mcpServers":{"ok-mcp":{"command":"bin"}}}`)
+	writeFile(t, filepath.Join(home, "real-skill", "SKILL.md"), "# real\n")
+	writeFile(t, filepath.Join(home, "real.md"), "# file\n")
+
+	if err := os.Symlink("settings.json/", filepath.Join(home, "bad-slash.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("settings.json/.", filepath.Join(home, "bad-dot.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("settings.json/./", filepath.Join(home, "bad-dot-slash.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(home+"/settings.json/", filepath.Join(home, "bad-abs-slash.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(home+"/settings.json/.", filepath.Join(home, "bad-abs-dot.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("settings.json", filepath.Join(home, "mid-target")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("mid-target/", filepath.Join(home, "chain-slash.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("sub/", filepath.Join(home, "dir-link")); err != nil {
+		t.Fatal(err)
+	}
+
+	skillsDir := filepath.Join(home, "skills")
+	if err := os.MkdirAll(filepath.Join(skillsDir, "bad-skill-slash"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../real.md/", filepath.Join(skillsDir, "bad-skill-slash", "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(skillsDir, "bad-skill-dot"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../real.md/.", filepath.Join(skillsDir, "bad-skill-dot", "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../real-skill/", filepath.Join(skillsDir, "ok-dir-slash")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../real-skill/.", filepath.Join(skillsDir, "ok-dir-dot")); err != nil {
+		t.Fatal(err)
+	}
+
+	roots := testAllowedRoots(t)
+
+	for _, bad := range []string{
+		filepath.Join(home, "bad-slash.json"),
+		filepath.Join(home, "bad-dot.json"),
+		filepath.Join(home, "bad-dot-slash.json"),
+		filepath.Join(home, "bad-abs-slash.json"),
+		filepath.Join(home, "bad-abs-dot.json"),
+		filepath.Join(home, "chain-slash.json"),
+		home + "/settings.json/",
+		home + "/settings.json/.",
+	} {
+		if got := DiscoverJSONMCP(bad, "mcpServers", roots); len(got) != 0 {
+			t.Errorf("DiscoverJSONMCP(%q) opened regular file through dir-requiring target: %+v", bad, got)
+		}
+	}
+
+	gotDirFile := DiscoverJSONMCP(filepath.Join(home, "dir-link", "settings.json"), "mcpServers", roots)
+	if len(gotDirFile) != 1 || gotDirFile[0].Name != "ok-mcp" {
+		t.Errorf("DiscoverJSONMCP(dir-link/settings.json) = %+v, want ok-mcp", gotDirFile)
+	}
+
+	gotSkills := DiscoverSkills([]string{skillsDir}, roots)
+	wantSkills := []agents.Skill{
+		{Name: "ok-dir-dot", Path: "~/skills/ok-dir-dot"},
+		{Name: "ok-dir-slash", Path: "~/skills/ok-dir-slash"},
+	}
+	if !reflect.DeepEqual(gotSkills, wantSkills) {
+		t.Fatalf("DiscoverSkills with trailing / and /. targets = %+v, want %+v", gotSkills, wantSkills)
+	}
+}

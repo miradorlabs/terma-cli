@@ -75,7 +75,13 @@ func (h *dirHandle) lstat(part string) (dirEntryMeta, error) {
 	if err != nil {
 		return dirEntryMeta{}, err
 	}
-	return metaFromFileInfo(info), nil
+	meta := metaFromFileInfo(info)
+	if runtime.GOOS == "windows" && !meta.symlink && !meta.dir && info.Mode()&os.ModeIrregular != 0 {
+		if _, readErr := h.root.Readlink(part); readErr == nil {
+			meta.symlink = true
+		}
+	}
+	return meta, nil
 }
 
 func (h *dirHandle) statSelf() (dirEntryMeta, error) {

@@ -143,6 +143,7 @@ func openHomeRoot(abs string) (rootEntry, bool) {
 			closeAll()
 			return rootEntry{}, false
 		}
+		linkTarget = normalizeLocalDevicePath(linkTarget)
 		if filepath.IsAbs(linkTarget) {
 			newVol, targetParts, splitOK := splitAbsPathRaw(linkTarget)
 			if !splitOK || IsNetworkPath(newVol) {

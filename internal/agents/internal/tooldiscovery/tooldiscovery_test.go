@@ -447,6 +447,8 @@ func TestRemoteMappedDriveRejectedBeforeFilesystemProbe(t *testing.T) {
 		`\\?\Z:\config`,
 		`//?/Z:/config`,
 		`\\.\Z:\config`,
+		`\??\Z:\config`,
+		`\??\UNC\server\share\config`,
 	}
 	for _, p := range remotePaths {
 		if !IsNetworkPath(p) {
@@ -486,6 +488,7 @@ func TestRemoteMappedDriveRejectedBeforeFilesystemProbe(t *testing.T) {
 	for _, local := range []string{
 		`C:\Users\alice\.config`,
 		`\\?\C:\Users\alice\.config`,
+		`\??\C:\Users\alice\.config`,
 		`/Users/alice/.config`,
 	} {
 		if IsNetworkPath(local) {

@@ -13,21 +13,56 @@ func IsNetworkPath(p string) bool {
 	if len(trimmed) < 2 {
 		return false
 	}
+	if len(trimmed) >= 4 && isPathSep(trimmed[0]) && trimmed[1] == '?' && trimmed[2] == '?' && isPathSep(trimmed[3]) {
+		return isDeviceRestRemote(trimmed[4:])
+	}
 	if isPathSep(trimmed[0]) && isPathSep(trimmed[1]) {
 		if len(trimmed) >= 4 && (trimmed[2] == '?' || trimmed[2] == '.') && isPathSep(trimmed[3]) {
-			rest := trimmed[4:]
-			if len(rest) >= 4 && strings.EqualFold(rest[:3], "UNC") && isPathSep(rest[3]) {
-				return true
-			}
-			if len(rest) >= 2 && isASCIIAlpha(rest[0]) && rest[1] == ':' {
-				return isRemoteDrive(strings.ToUpper(rest[:1]) + `:\`)
-			}
-			return true
+			return isDeviceRestRemote(trimmed[4:])
 		}
 		return true
 	}
 	if isASCIIAlpha(trimmed[0]) && trimmed[1] == ':' {
 		return isRemoteDrive(strings.ToUpper(trimmed[:1]) + `:\`)
+	}
+	return false
+}
+
+func isDeviceRestRemote(rest string) bool {
+	if len(rest) >= 4 && strings.EqualFold(rest[:3], "UNC") && isPathSep(rest[3]) {
+		return true
+	}
+	if len(rest) >= 2 && isASCIIAlpha(rest[0]) && rest[1] == ':' {
+		return isRemoteDrive(strings.ToUpper(rest[:1]) + `:\`)
+	}
+	return true
+}
+
+func normalizeLocalDevicePath(p string) string {
+	if runtime.GOOS != "windows" {
+		return p
+	}
+	if len(p) >= 6 && (strings.HasPrefix(p, `\\?\`) || strings.HasPrefix(p, `\??\`)) && isASCIIAlpha(p[4]) && p[5] == ':' {
+		return p[4:]
+	}
+	return p
+}
+
+func pathRequiresDir(p string) bool {
+	if p == "" {
+		return false
+	}
+	if isNativePathSep(p[len(p)-1]) {
+		return true
+	}
+	if p == "." || p == ".." {
+		return true
+	}
+	if strings.HasSuffix(p, "/.") || strings.HasSuffix(p, "/..") {
+		return true
+	}
+	if runtime.GOOS == "windows" && (strings.HasSuffix(p, `\.`) || strings.HasSuffix(p, `\..`)) {
+		return true
 	}
 	return false
 }

@@ -54,10 +54,87 @@ func switchTargetRoot(roots *RootSet, target, logicalMatched string) (rootEntry,
 	return nextEntry, nextParts, resolvedTarget{}, true
 }
 
+type parentSwitchResult struct {
+	entry          rootEntry
+	remParts       []string
+	remainingParts []string
+	consumed       int
+	extraLogical   []string
+	early          resolvedTarget
+	ok             bool
+}
+
+func resolveParentSwitch(roots *RootSet, curResolved string, parts []string, symlinkTargetRemaining int, logicalMatched string) parentSwitchResult {
+	base := filepath.Dir(curResolved)
+	if base == curResolved {
+		return parentSwitchResult{early: resolvedTarget{escaped: true, logicalTarget: logicalMatched}}
+	}
+	trySwitch := func(candidate string, idxAfter, consumed int, extraLogical []string) (parentSwitchResult, bool) {
+		nextEntry, rem, matched := roots.matchRaw(candidate)
+		if !matched || nextEntry.existingAncestor != "" {
+			return parentSwitchResult{}, false
+		}
+		if nextEntry.handle == nil {
+			return parentSwitchResult{early: resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}}, true
+		}
+		return parentSwitchResult{
+			entry:          nextEntry,
+			remParts:       rem,
+			remainingParts: parts[idxAfter:],
+			consumed:       consumed,
+			extraLogical:   extraLogical,
+			ok:             true,
+		}, true
+	}
+
+	consumed := 1
+	if res, done := trySwitch(base, 0, consumed, nil); done {
+		return res
+	}
+	idx := 0
+	var extraLogical []string
+	for idx < len(parts) && (parts[idx] == ".." || parts[idx] == ".") {
+		p := parts[idx]
+		idx++
+		consumed++
+		if p == "." {
+			continue
+		}
+		parent := filepath.Dir(base)
+		if parent == base {
+			return parentSwitchResult{early: resolvedTarget{escaped: true, logicalTarget: logicalMatched}}
+		}
+		base = parent
+		if res, done := trySwitch(base, idx, consumed, extraLogical); done {
+			return res
+		}
+	}
+	candidate := base
+	for i := idx; i < len(parts); i++ {
+		p := parts[i]
+		if p == ".." {
+			break
+		}
+		consumed++
+		if p == "." {
+			continue
+		}
+		if consumed > symlinkTargetRemaining {
+			extraLogical = append(extraLogical, p)
+		}
+		candidate = filepath.Join(candidate, p)
+		if res, done := trySwitch(candidate, i+1, consumed, extraLogical); done {
+			return res
+		}
+	}
+	return parentSwitchResult{early: resolvedTarget{escaped: true, logicalTarget: logicalMatched}}
+}
+
 func resolvePath(path string, roots *RootSet, allowMissing bool) (resolvedTarget, error) {
 	if strings.TrimSpace(path) == "" || IsNetworkPath(path) {
 		return resolvedTarget{}, fs.ErrInvalid
 	}
+	mustBeDir := pathRequiresDir(path)
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return resolvedTarget{}, err
@@ -132,21 +209,21 @@ func resolvePath(path string, roots *RootSet, allowMissing bool) (resolvedTarget
 				}
 				continue
 			}
-			parentAbs := filepath.Dir(curEntry.resolved)
-			if parentAbs == curEntry.resolved {
-				return resolvedTarget{escaped: true, logicalTarget: logicalMatched}, nil
-			}
-			nextEntry, targetParts, early, switched := switchTargetRoot(roots, parentAbs, logicalMatched)
-			if !switched {
-				return early, nil
+			sw := resolveParentSwitch(roots, curEntry.resolved, parts, symlinkTargetRemaining, logicalMatched)
+			if !sw.ok {
+				return sw.early, nil
 			}
 			closeOwned()
-			curEntry = nextEntry
-			stack = []*dirHandle{nextEntry.handle}
+			curEntry = sw.entry
+			stack = []*dirHandle{sw.entry.handle}
 			curParts = curParts[:0]
-			parts = append(targetParts, parts...)
+			for _, lp := range sw.extraLogical {
+				logicalMatched = filepath.Join(logicalMatched, lp)
+			}
+			parts = append(sw.remParts, sw.remainingParts...)
 			if symlinkTargetRemaining > 0 {
-				symlinkTargetRemaining = nextSymlinkRemaining(symlinkTargetRemaining, len(targetParts))
+				rem := max(symlinkTargetRemaining-sw.consumed, 0)
+				symlinkTargetRemaining = rem + len(sw.remParts)
 			}
 			continue
 		}
@@ -227,6 +304,10 @@ func resolvePath(path string, roots *RootSet, allowMissing bool) (resolvedTarget
 				if IsNetworkPath(linkTarget) {
 					return resolvedTarget{escaped: true, logicalTarget: logicalMatched}, nil
 				}
+				linkTarget = normalizeLocalDevicePath(linkTarget)
+				if len(parts) == 0 && pathRequiresDir(linkTarget) {
+					mustBeDir = true
+				}
 				if filepath.IsAbs(linkTarget) {
 					nextEntry, targetParts, early, switched := switchTargetRoot(roots, linkTarget, logicalMatched)
 					if !switched {
@@ -248,7 +329,7 @@ func resolvePath(path string, roots *RootSet, allowMissing bool) (resolvedTarget
 			if meta.dir {
 				return resolvedTarget{logicalTarget: nextLogical}, fs.ErrInvalid
 			}
-			if len(parts) > 0 {
+			if len(parts) > 0 || mustBeDir {
 				if symlinkTargetRemaining > 0 {
 					return resolvedTarget{brokenSymlink: true, logicalTarget: logicalMatched}, nil
 				}
