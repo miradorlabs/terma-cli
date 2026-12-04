@@ -1,0 +1,15 @@
+# config<TAB>expected-verdict<TAB>[temporal-property]
+transport-safety-4w-gate-ok	pass
+transport-safety-3w-long-gate	pass
+transport-finding-pace-spans-429	fail:RecheckAfterMidPreflight429
+transport-finding-policy-during-429	fail:NoPostAfterPolicyChangeDuring429
+transport-finding-slow-preflight-429	fail:RecheckAfterMidPreflight429
+transport-twin-epoch-4w	pass
+transport-liveness-today	pass	AllWorkersTerminate
+transport-liveness-complete-today	pass	AllUploadsComplete
+transport-liveness-complete	pass	AllUploadsComplete
+transport-bug-reserve-before-preflight	fail:NoPacingBurst
+transport-bug-first-worker-only-recheck	fail:RecheckAfterMidPreflight429
+discovery-safety	pass
+discovery-cancel-drain	pass	EventuallyTerminates
+discovery-liveness	pass	EventuallyTerminates
