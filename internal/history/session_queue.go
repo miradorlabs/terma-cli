@@ -137,7 +137,7 @@ func (l *routeLedger) done(sp *routeSessionPlan, idx, total, records int, bytes 
 	defer l.mu.Unlock()
 	l.st.MarkDone(sp.file.SourceSystem, sp.file.SessionID, at, records, bytes)
 	l.st.SetStreamOffsets(sp.file.SourceSystem, sp.file.SessionID, offsets)
-	if l.unsaved++; l.unsaved >= doneSaveBatch {
+	if l.unsaved++; l.unsaved >= doneSaveBatch || len(offsets) > 0 {
 		if err := l.save(); err != nil {
 			return err
 		}

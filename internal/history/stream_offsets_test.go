@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/routing"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -125,5 +126,30 @@ func TestAFullyFilteredSegmentStillMovesTheOffset(t *testing.T) {
 	}
 	if got, ok := DoneBoundary(stateDir, "acc1", "default", "enr-project-a", "agentx", "s1"); !ok || got[""] != 40 {
 		t.Fatalf("done offsets %v, %v; want past the reply the policy withheld", got, ok)
+	}
+}
+
+func TestASessionWithOffsetsIsSavedBeforeTheBatchFills(t *testing.T) {
+	t.Parallel()
+	stateDir := t.TempDir()
+	st := RouteState{Account: "acc1", Profile: "default", Enrollment: "enr-a", ProjectID: "p-a"}
+	sum := newSummary(false)
+	b := &routeBucket{project: routing.Project{EnrollmentID: "enr-a", ProjectID: "p-a"}, label: "a"}
+	l := newRouteLedger(Options{StateDir: stateDir}, &st, b, func(ProgressEvent) {}, map[string]string{}, &sum)
+	at := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+	plain := &routeSessionPlan{key: SessionKey("claude", "plain"), file: agents.HistoryFile{SourceSystem: "claude", SessionID: "plain"}}
+	if err := l.done(plain, 1, 2, 1, 1, nil, at); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := DoneBoundary(stateDir, "acc1", "default", "enr-a", "claude", "plain"); ok {
+		t.Fatal("a session without offsets has a boundary")
+	}
+	sp := &routeSessionPlan{key: SessionKey("muse", "s1"), file: agents.HistoryFile{SourceSystem: "muse", SessionID: "s1"}}
+	if err := l.done(sp, 2, 2, 1, 1, map[string]int64{"": 42}, at); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := DoneBoundary(stateDir, "acc1", "default", "enr-a", "muse", "s1")
+	if !ok || got[""] != 42 {
+		t.Fatalf("boundary %v, %v before a flush; want it on disk at once so live hooks skip what history sent", got, ok)
 	}
 }
