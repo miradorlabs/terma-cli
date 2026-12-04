@@ -1,35 +1,37 @@
 ------------------------ MODULE HistoryUploadTransport ------------------------
 (***************************************************************************)
-(* Concurrent historical session upload transport, shared 429 pauseGate,   *)
-(* BeforeAttempt/credential preflight, byte-pacing RoutePacer, and project *)
-(* route cancellation on policy change.                                    *)
+(* Concurrent historical session upload transport, shared 429 pauseGate    *)
+(* with monotonic epoch counter, BeforeAttempt/credential preflight,       *)
+(* byte-pacing RoutePacer, and project route cancellation on policy        *)
+(* change.                                                                 *)
 (*                                                                         *)
-(* Sync commit: f04dfb4b868270d64a31bb693fd87d1a00f7b35b (PR #257).        *)
+(* Sync commit: e986edf814631375a3f85e4aa80a4755e4ca0faa (PR #260).        *)
 (*                                                                         *)
 (* Code map:                                                               *)
-(*   EnterTop             internal/history/transport.go:224-232            *)
-(*   GateSleepWake        internal/history/transport.go:228-232            *)
-(*   RunBeforeAttempt     internal/history/transport.go:233-237            *)
+(*   EnterTop             internal/history/transport.go:224-234            *)
+(*                        internal/history/pacer.go:67-71                  *)
+(*   GateSleepWake        internal/history/transport.go:228-234            *)
+(*   RunBeforeAttempt     internal/history/transport.go:235-239            *)
 (*                        internal/history/session_upload.go:74-105        *)
 (*                        internal/history/recheck.go:146-208              *)
-(*   CredentialDone       internal/history/transport.go:239-245            *)
-(*   ReserveSlot          internal/history/transport.go:246-250            *)
+(*   CredentialDone       internal/history/transport.go:241-247            *)
+(*   ReserveSlot          internal/history/transport.go:248-252            *)
 (*                        internal/history/pacer.go:23-39                  *)
-(*   ReleaseGatedSlot     internal/history/transport.go:247-250            *)
-(*                        internal/history/pacer.go:47-53                  *)
-(*   PaceSleepWake        internal/history/transport.go:251-256            *)
-(*   AdmitOrRetryPost     internal/history/transport.go:257-272            *)
-(*                        (admission decision at line 257; client.Do at    *)
-(*                         line 415 runs after p.gate.mu is released)      *)
-(*   PostResp200          internal/history/transport.go:288-292            *)
-(*   PostResp429          internal/history/transport.go:303-312            *)
+(*   ReleaseGatedSlot     internal/history/transport.go:249-252            *)
+(*                        internal/history/pacer.go:48-54                  *)
+(*   PaceSleepWake        internal/history/transport.go:253-258            *)
+(*   AdmitOrRetryPost     internal/history/transport.go:259-274            *)
+(*                        (admission decision at line 259; client.Do at    *)
+(*                         line 418 runs after p.gate.mu is released)      *)
+(*   PostResp200          internal/history/transport.go:290-294            *)
+(*   PostResp429          internal/history/transport.go:305-315            *)
 (*                        internal/history/retry_wait.go:104-116           *)
-(*                        internal/history/pacer.go:66-72                  *)
-(*   ThrottleSleepWake    internal/history/transport.go:310-313            *)
-(*                        internal/history/pacer.go:74-80                  *)
-(*   PropagateRouteStop   internal/history/session_upload.go:178-184,215   *)
-(*                        internal/history/session_queue.go:275-294        *)
-(*   CancelActiveWorker   internal/history/transport.go:225,229,252,275,310*)
+(*                        internal/history/pacer.go:73-86                  *)
+(*   ThrottleSleepWake    internal/history/transport.go:313-316            *)
+(*                        internal/history/pacer.go:88-94                  *)
+(*   PropagateRouteStop   internal/history/session_upload.go:182-188,219   *)
+(*                        internal/history/session_queue.go:276-295        *)
+(*   CancelActiveWorker   internal/history/transport.go:225,230,254,277,313*)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
@@ -44,7 +46,6 @@ CONSTANTS
     MaxTime,           \* safety cap on discrete clock now
     AllowPolicyChange, \* TRUE: project policy may change from "v1" to "v2"
     AllowCancel,       \* TRUE: external ctx may cancel mid-upload
-    GateEpochFix,      \* FALSE = f04dfb4b today; TRUE = must-pass twin with gate epoch + loop
     Break              \* "none" = real code; see ASSUME for bug/vacuity breaks
 
 ASSUME Pace \in Nat \ {0}
@@ -56,11 +57,12 @@ ASSUME MaxSlowTicks \in Nat
 ASSUME MaxTime \in Nat \ {0}
 ASSUME AllowPolicyChange \in BOOLEAN
 ASSUME AllowCancel \in BOOLEAN
-ASSUME GateEpochFix \in BOOLEAN
 ASSUME Break \in {
     "none",
+    "noGateEpoch",
+    "noOverBudgetEpochBump",
+    "noGateWaitLoop",
     "reserveBeforePreflight",
-    "noReservedGated",
     "firstWorkerOnlyRecheck",
     "noPostGateCheck",
     "noGateHold",
@@ -75,35 +77,37 @@ AllPCs == {
 } \cup TerminalPCs
 
 VARIABLES
-    now,                    \* discrete clock (t.now())
-    nextAllowed,            \* RoutePacer.nextAllowed
-    gateUntil,              \* pauseGate.until (0 = cleared)
-    gateEpoch,              \* monotonic 429 hold generation
-    trueGateUntil,          \* ghost: active server Retry-After high-water mark
-    policy,                 \* "v1" (initial) | "v2" (changed)
-    policyChangedDuring429, \* ghost: policy changed while now < trueGateUntil
-    routeCancelled,         \* workCtx.Err() != nil (routeStop or external cancel)
-    cancelUsed,             \* external cancel fired (budget 1)
-    rem429,                 \* remaining server 429 responses
-    remSlow,                \* remaining slow-preflight clock ticks
-    pc,                     \* [Workers -> AllPCs]
-    wakeAt,                 \* [Workers -> Nat] sleep wake tick (0 when not sleeping)
-    slotEnd,                \* [Workers -> Nat] reserved.end (0 when no slot held)
-    holdUntil,              \* [Workers -> Nat] resumeAt for pauseGate.passed
-    throttleCount,          \* [Workers -> 0..ThrottleBudget]
-    seenEpoch,              \* [Workers -> 0..Max429] GateEpochFix snapshot at top
-    checkedEpoch,           \* [Workers -> -1..Max429] ghost: gateEpoch at last BeforeAttempt
-    checkedWhileGated,      \* [Workers -> BOOLEAN] ghost: now < trueGateUntil at last BeforeAttempt
-    lastPostTime,           \* ghost: tick of last post admission (-1 before first POST)
-    badPostWhileGated,      \* ghost latch: post admission while now < trueGateUntil
-    badPostStaleCheck,      \* ghost latch: post admission with stale/gated BeforeAttempt
-    badPostAfterPolicy429,  \* ghost latch: post admission after policy changed during 429
-    badPacingBurst          \* ghost latch: post admission within < Pace ticks of previous admission
+    now,                       \* discrete clock (t.now())
+    nextAllowed,               \* RoutePacer.nextAllowed
+    gateUntil,                 \* pauseGate.until (0 = cleared)
+    gateEpoch,                 \* pauseGate.epoch (monotonic 429 generation)
+    trueGateUntil,             \* ghost: active server Retry-After high-water mark
+    trueGateEpoch,             \* ghost: total server 429 responses observed
+    policy,                    \* "v1" (initial) | "v2" (changed)
+    policyChangedDuring429,    \* ghost: policy changed while now < trueGateUntil
+    routeCancelled,            \* workCtx.Err() != nil (routeStop or external cancel)
+    cancelUsed,                \* external cancel fired (budget 1)
+    rem429,                    \* remaining server 429 responses
+    remSlow,                   \* remaining slow-preflight clock ticks
+    pc,                        \* [Workers -> AllPCs]
+    wakeAt,                    \* [Workers -> Nat] sleep wake tick (0 when not sleeping)
+    slotEnd,                   \* [Workers -> Nat] reserved.end (0 when no slot held)
+    holdUntil,                 \* [Workers -> Nat] resumeAt for pauseGate.passed
+    throttleCount,             \* [Workers -> 0..ThrottleBudget]
+    seenEpoch,                 \* [Workers -> 0..Max429] gateEpoch snapshot at transport.go:228
+    checkedEpoch,              \* [Workers -> -1..Max429] ghost: trueGateEpoch at last BeforeAttempt
+    checkedWhileGated,         \* [Workers -> BOOLEAN] ghost: now < trueGateUntil at last BeforeAttempt
+    lastPostTime,              \* ghost: tick of last post admission (-1 before first POST)
+    badPostWhileGated,         \* ghost latch: post admission while now < trueGateUntil
+    badPostStaleCheck,         \* ghost latch: post admission with stale/gated BeforeAttempt
+    badPostAfterPolicy429,     \* ghost latch: post admission after policy changed during 429
+    badPacingBurst,            \* ghost latch: post admission within < Pace ticks of previous admission
+    badBeforeAttemptWhileGated \* ghost latch: top-of-loop/gateSleep entered BeforeAttempt while now < trueGateUntil
 
-clockVars == <<now, nextAllowed, gateUntil, gateEpoch, trueGateUntil>>
+clockVars == <<now, nextAllowed, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch>>
 envVars == <<policy, policyChangedDuring429, routeCancelled, cancelUsed, rem429, remSlow>>
 workerVars == <<pc, wakeAt, slotEnd, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated>>
-ghostVars == <<lastPostTime, badPostWhileGated, badPostStaleCheck, badPostAfterPolicy429, badPacingBurst>>
+ghostVars == <<lastPostTime, badPostWhileGated, badPostStaleCheck, badPostAfterPolicy429, badPacingBurst, badBeforeAttemptWhileGated>>
 vars == <<clockVars, envVars, workerVars, ghostVars>>
 
 Perms == Permutations(Workers)
@@ -140,6 +144,7 @@ TypeOK ==
     /\ gateUntil \in Nat
     /\ gateEpoch \in 0..Max429
     /\ trueGateUntil \in Nat
+    /\ trueGateEpoch \in 0..Max429
     /\ policy \in {"v1", "v2"}
     /\ policyChangedDuring429 \in BOOLEAN
     /\ routeCancelled \in BOOLEAN
@@ -159,24 +164,30 @@ TypeOK ==
     /\ badPostStaleCheck \in BOOLEAN
     /\ badPostAfterPolicy429 \in BOOLEAN
     /\ badPacingBurst \in BOOLEAN
+    /\ badBeforeAttemptWhileGated \in BOOLEAN
 
 -----------------------------------------------------------------------------
-(* Safety invariants (checked at post admission, transport.go:257) *)
+(* Safety invariants (checked at post admission, transport.go:259) *)
 
-\* No worker is admitted past transport.go:257 while a 429 gate is active.
+\* No worker is admitted past transport.go:259 while a 429 gate is active.
 \* Requests already admitted before a peer's 429 hold overlap on the wire.
 NoPostWhileGateActive == ~badPostWhileGated
 
-\* No worker is admitted past transport.go:257 without a fresh BeforeAttempt
-\* after any 429 that occurred while it was mid-preflight or in pace sleep.
+\* No worker is admitted past transport.go:259 without a fresh BeforeAttempt
+\* after any 429 (including over-budget 429s) that occurred while it was
+\* mid-preflight or in pace sleep.
 RecheckAfterMidPreflight429 == ~badPostStaleCheck
 
 \* Once a project policy change happens during an active 429 Retry-After,
-\* zero further POSTs are admitted past transport.go:257 for that project.
+\* zero further POSTs are admitted past transport.go:259 for that project.
 NoPostAfterPolicyChangeDuring429 == ~badPostAfterPolicy429
 
 \* Slow preflight delays cannot collapse paced admissions into a burst (< Pace).
 NoPacingBurst == ~badPacingBurst
+
+\* Top-of-loop gate sleep loops via continue (transport.go:233) so a worker
+\* never enters BeforeAttempt while an overlapping 429 gate is still active.
+NoBeforeAttemptEnteredWhileGated == ~badBeforeAttemptWhileGated
 
 -----------------------------------------------------------------------------
 (* Initial state *)
@@ -187,6 +198,7 @@ Init ==
     /\ gateUntil = 0
     /\ gateEpoch = 0
     /\ trueGateUntil = 0
+    /\ trueGateEpoch = 0
     /\ policy = "v1"
     /\ policyChangedDuring429 = FALSE
     /\ routeCancelled = FALSE
@@ -206,6 +218,7 @@ Init ==
     /\ badPostStaleCheck = FALSE
     /\ badPostAfterPolicy429 = FALSE
     /\ badPacingBurst = FALSE
+    /\ badBeforeAttemptWhileGated = FALSE
 
 -----------------------------------------------------------------------------
 (* Worker transitions *)
@@ -218,13 +231,17 @@ EnterTopW(w) ==
        ELSE IF Break = "reserveBeforePreflight"
             THEN /\ pc' = [pc EXCEPT ![w] = "reserve"]
                  /\ UNCHANGED <<clockVars, envVars, wakeAt, slotEnd, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
-            ELSE IF gateUntil > now
+            ELSE LET snapEpoch == IF Break \in {"noGateEpoch", "firstWorkerOnlyRecheck"} THEN 0 ELSE gateEpoch
+                 IN
+                 IF gateUntil > now
                  THEN /\ pc' = [pc EXCEPT ![w] = "gateSleep"]
                       /\ wakeAt' = [wakeAt EXCEPT ![w] = gateUntil]
-                      /\ UNCHANGED <<clockVars, envVars, slotEnd, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
+                      /\ seenEpoch' = [seenEpoch EXCEPT ![w] = snapEpoch]
+                      /\ UNCHANGED <<clockVars, envVars, slotEnd, holdUntil, throttleCount, checkedEpoch, checkedWhileGated, ghostVars>>
                  ELSE /\ pc' = [pc EXCEPT ![w] = "beforeAttempt"]
-                      /\ seenEpoch' = [seenEpoch EXCEPT ![w] = IF GateEpochFix THEN gateEpoch ELSE 0]
-                      /\ UNCHANGED <<clockVars, envVars, wakeAt, slotEnd, holdUntil, throttleCount, checkedEpoch, checkedWhileGated, ghostVars>>
+                      /\ seenEpoch' = [seenEpoch EXCEPT ![w] = snapEpoch]
+                      /\ badBeforeAttemptWhileGated' = (badBeforeAttemptWhileGated \/ (now < trueGateUntil))
+                      /\ UNCHANGED <<clockVars, envVars, wakeAt, slotEnd, holdUntil, throttleCount, checkedEpoch, checkedWhileGated, lastPostTime, badPostWhileGated, badPostStaleCheck, badPostAfterPolicy429, badPacingBurst>>
 
 GateSleepWakeW(w) ==
     /\ pc[w] = "gateSleep"
@@ -232,22 +249,27 @@ GateSleepWakeW(w) ==
     /\ IF routeCancelled
        THEN /\ ClearWorkerLocals(w, "cancelled")
             /\ UNCHANGED <<clockVars, envVars, ghostVars>>
-       ELSE /\ pc' = [pc EXCEPT ![w] = IF GateEpochFix THEN "top" ELSE "beforeAttempt"]
-            /\ wakeAt' = [wakeAt EXCEPT ![w] = 0]
-            /\ UNCHANGED <<clockVars, envVars, slotEnd, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
+       ELSE IF Break \in {"noGateWaitLoop", "noGateEpoch", "firstWorkerOnlyRecheck"}
+            THEN /\ pc' = [pc EXCEPT ![w] = "beforeAttempt"]
+                 /\ wakeAt' = [wakeAt EXCEPT ![w] = 0]
+                 /\ badBeforeAttemptWhileGated' = (badBeforeAttemptWhileGated \/ (now < trueGateUntil))
+                 /\ UNCHANGED <<clockVars, envVars, slotEnd, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, lastPostTime, badPostWhileGated, badPostStaleCheck, badPostAfterPolicy429, badPacingBurst>>
+            ELSE /\ pc' = [pc EXCEPT ![w] = "top"]
+                 /\ wakeAt' = [wakeAt EXCEPT ![w] = 0]
+                 /\ UNCHANGED <<clockVars, envVars, slotEnd, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
 
 RunBeforeAttemptW(w) ==
     /\ pc[w] = "beforeAttempt"
     /\ IF routeCancelled
        THEN /\ nextAllowed' = ReleaseSlot(nextAllowed, slotEnd[w])
             /\ ClearWorkerLocals(w, "cancelled")
-            /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, envVars, ghostVars>>
+            /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, envVars, ghostVars>>
        ELSE IF policy = "v2"
             THEN /\ nextAllowed' = ReleaseSlot(nextAllowed, slotEnd[w])
                  /\ ClearWorkerLocals(w, "stopping")
-                 /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, envVars, ghostVars>>
+                 /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, envVars, ghostVars>>
             ELSE /\ pc' = [pc EXCEPT ![w] = "credential"]
-                 /\ checkedEpoch' = [checkedEpoch EXCEPT ![w] = gateEpoch]
+                 /\ checkedEpoch' = [checkedEpoch EXCEPT ![w] = trueGateEpoch]
                  /\ checkedWhileGated' = [checkedWhileGated EXCEPT ![w] = (now < trueGateUntil)]
                  /\ UNCHANGED <<clockVars, envVars, wakeAt, slotEnd, holdUntil, throttleCount, seenEpoch, ghostVars>>
 
@@ -256,7 +278,7 @@ CredentialDoneW(w) ==
     /\ IF routeCancelled
        THEN /\ nextAllowed' = ReleaseSlot(nextAllowed, slotEnd[w])
             /\ ClearWorkerLocals(w, "cancelled")
-            /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, envVars, ghostVars>>
+            /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, envVars, ghostVars>>
        ELSE /\ pc' = [pc EXCEPT ![w] = IF Break = "reserveBeforePreflight" THEN "prePostCheck" ELSE "reserve"]
             /\ UNCHANGED <<clockVars, envVars, wakeAt, slotEnd, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
 
@@ -267,9 +289,9 @@ ReserveSlotW(w) ==
            start == Max(baseStart, until)
            newEnd == start + Pace
            isGated ==
-               CASE Break = "noReservedGated" -> FALSE
+               CASE Break = "noGateEpoch" -> (until > now)
                  [] Break = "firstWorkerOnlyRecheck" -> (until > baseStart)
-                 [] OTHER -> (until > now \/ (GateEpochFix /\ seenEpoch[w] # gateEpoch))
+                 [] OTHER -> (until > now \/ seenEpoch[w] # gateEpoch)
        IN
        /\ nextAllowed' = newEnd
        /\ slotEnd' = [slotEnd EXCEPT ![w] = newEnd]
@@ -287,14 +309,14 @@ ReserveSlotW(w) ==
                          /\ wakeAt' = [wakeAt EXCEPT ![w] = start]
                     ELSE /\ pc' = [pc EXCEPT ![w] = "prePostCheck"]
                          /\ wakeAt' = [wakeAt EXCEPT ![w] = 0]
-       /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, envVars, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
+       /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, envVars, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
 
 ReleaseGatedSlotW(w) ==
     /\ pc[w] = "releaseGated"
     /\ nextAllowed' = ReleaseSlot(nextAllowed, slotEnd[w])
     /\ slotEnd' = [slotEnd EXCEPT ![w] = 0]
     /\ pc' = [pc EXCEPT ![w] = "top"]
-    /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, envVars, wakeAt, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
+    /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, envVars, wakeAt, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
 
 PaceSleepWakeW(w) ==
     /\ pc[w] = "paceSleep"
@@ -302,7 +324,7 @@ PaceSleepWakeW(w) ==
     /\ IF routeCancelled
        THEN /\ nextAllowed' = ReleaseSlot(nextAllowed, slotEnd[w])
             /\ ClearWorkerLocals(w, "cancelled")
-            /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, envVars, ghostVars>>
+            /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, envVars, ghostVars>>
        ELSE /\ pc' = [pc EXCEPT ![w] = IF Break = "reserveBeforePreflight" THEN "beforeAttempt" ELSE "prePostCheck"]
             /\ wakeAt' = [wakeAt EXCEPT ![w] = 0]
             /\ UNCHANGED <<clockVars, envVars, slotEnd, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
@@ -310,15 +332,15 @@ PaceSleepWakeW(w) ==
 AdmitOrRetryPostW(w) ==
     /\ pc[w] = "prePostCheck"
     /\ LET mustRetry ==
-               IF Break = "noPostGateCheck"
-               THEN FALSE
-               ELSE (gateUntil > now \/ (GateEpochFix /\ seenEpoch[w] # gateEpoch))
+               CASE Break = "noPostGateCheck" -> FALSE
+                 [] Break \in {"noGateEpoch", "firstWorkerOnlyRecheck"} -> (gateUntil > now)
+                 [] OTHER -> (gateUntil > now \/ seenEpoch[w] # gateEpoch)
        IN
        IF mustRetry
        THEN /\ nextAllowed' = ReleaseSlot(nextAllowed, slotEnd[w])
             /\ slotEnd' = [slotEnd EXCEPT ![w] = 0]
             /\ pc' = [pc EXCEPT ![w] = "top"]
-            /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, envVars, wakeAt, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
+            /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, envVars, wakeAt, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
        ELSE IF routeCancelled
             THEN /\ ClearWorkerLocals(w, "cancelled")
                  /\ UNCHANGED <<clockVars, envVars, ghostVars>>
@@ -326,10 +348,10 @@ AdmitOrRetryPostW(w) ==
                  /\ slotEnd' = [slotEnd EXCEPT ![w] = 0]
                  /\ lastPostTime' = now
                  /\ badPostWhileGated' = (badPostWhileGated \/ (now < trueGateUntil))
-                 /\ badPostStaleCheck' = (badPostStaleCheck \/ (checkedEpoch[w] < gateEpoch \/ checkedWhileGated[w]))
+                 /\ badPostStaleCheck' = (badPostStaleCheck \/ (checkedEpoch[w] < trueGateEpoch \/ checkedWhileGated[w]))
                  /\ badPostAfterPolicy429' = (badPostAfterPolicy429 \/ policyChangedDuring429)
                  /\ badPacingBurst' = (badPacingBurst \/ (lastPostTime # -1 /\ now - lastPostTime < Pace))
-                 /\ UNCHANGED <<clockVars, envVars, wakeAt, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated>>
+                 /\ UNCHANGED <<clockVars, envVars, wakeAt, holdUntil, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, badBeforeAttemptWhileGated>>
 
 PostResp200W(w) ==
     /\ pc[w] = "inFlight"
@@ -342,14 +364,16 @@ PostResp429W(w) ==
     /\ ~routeCancelled
     /\ rem429 > 0
     /\ rem429' = rem429 - 1
+    /\ trueGateEpoch' = trueGateEpoch + 1
     /\ IF throttleCount[w] >= ThrottleBudget
-       THEN /\ ClearWorkerLocals(w, "stopping_budget")
-            /\ UNCHANGED <<clockVars, policy, policyChangedDuring429, routeCancelled, cancelUsed, remSlow, ghostVars>>
+       THEN /\ gateEpoch' = IF Break \in {"noGateEpoch", "noOverBudgetEpochBump", "firstWorkerOnlyRecheck"} THEN gateEpoch ELSE gateEpoch + 1
+            /\ ClearWorkerLocals(w, "stopping_budget")
+            /\ UNCHANGED <<now, nextAllowed, gateUntil, trueGateUntil, policy, policyChangedDuring429, routeCancelled, cancelUsed, remSlow, ghostVars>>
        ELSE LET resumeAt == now + RetryAfter
             IN
             /\ throttleCount' = [throttleCount EXCEPT ![w] = @ + 1]
             /\ trueGateUntil' = Max(trueGateUntil, resumeAt)
-            /\ gateEpoch' = gateEpoch + 1
+            /\ gateEpoch' = IF Break = "noGateEpoch" THEN gateEpoch ELSE gateEpoch + 1
             /\ gateUntil' = IF Break = "noGateHold" THEN gateUntil ELSE Max(gateUntil, resumeAt)
             /\ holdUntil' = [holdUntil EXCEPT ![w] = resumeAt]
             /\ wakeAt' = [wakeAt EXCEPT ![w] = resumeAt]
@@ -369,7 +393,7 @@ ThrottleSleepWakeW(w) ==
             /\ holdUntil' = [holdUntil EXCEPT ![w] = 0]
             /\ wakeAt' = [wakeAt EXCEPT ![w] = 0]
             /\ pc' = [pc EXCEPT ![w] = "top"]
-            /\ UNCHANGED <<now, nextAllowed, gateEpoch, trueGateUntil, envVars, slotEnd, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
+            /\ UNCHANGED <<now, nextAllowed, gateEpoch, trueGateUntil, trueGateEpoch, envVars, slotEnd, throttleCount, seenEpoch, checkedEpoch, checkedWhileGated, ghostVars>>
 
 PropagateRouteStopW(w) ==
     /\ pc[w] \in {"stopping", "stopping_budget"}
@@ -382,7 +406,7 @@ CancelActiveWorkerW(w) ==
     /\ pc[w] \in {"gateSleep", "paceSleep", "throttleSleep", "inFlight", "credential"}
     /\ nextAllowed' = IF pc[w] \in {"paceSleep", "credential"} THEN ReleaseSlot(nextAllowed, slotEnd[w]) ELSE nextAllowed
     /\ ClearWorkerLocals(w, "cancelled")
-    /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, envVars, ghostVars>>
+    /\ UNCHANGED <<now, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, envVars, ghostVars>>
 
 -----------------------------------------------------------------------------
 (* Named top-level actions for TLC and statechart traces *)
@@ -425,7 +449,7 @@ Tick ==
     /\ (AnyFutureSleeper \/ (SlowPreflight /\ remSlow > 0 /\ AnyInCredential))
     /\ now' = now + 1
     /\ remSlow' = IF SlowPreflight /\ AnyInCredential /\ remSlow > 0 THEN remSlow - 1 ELSE remSlow
-    /\ UNCHANGED <<nextAllowed, gateUntil, gateEpoch, trueGateUntil, policy, policyChangedDuring429, routeCancelled, cancelUsed, rem429, workerVars, ghostVars>>
+    /\ UNCHANGED <<nextAllowed, gateUntil, gateEpoch, trueGateUntil, trueGateEpoch, policy, policyChangedDuring429, routeCancelled, cancelUsed, rem429, workerVars, ghostVars>>
 
 Terminated ==
     /\ AllTerminal

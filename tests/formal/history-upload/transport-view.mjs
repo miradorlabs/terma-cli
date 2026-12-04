@@ -14,14 +14,16 @@ const wSummary = (v) => {
 export const state = (v) => {
   const gated = v.now < v.trueGateUntil ? `gated->${v.trueGateUntil}` : "open";
   const pol = v.policy === "v2" ? (v.policyChangedDuring429 ? "pol=v2(429)" : "pol=v2") : "pol=v1";
+  const ep = v.gateEpoch > 0 ? ` ep=${v.gateEpoch}` : "";
   const cxl = v.routeCancelled ? " cxl" : "";
   const bad = [];
   if (v.badPostWhileGated) bad.push("gated");
   if (v.badPostStaleCheck) bad.push("stale");
   if (v.badPostAfterPolicy429) bad.push("policy429");
   if (v.badPacingBurst) bad.push("burst");
+  if (v.badBeforeAttemptWhileGated) bad.push("earlyPre");
   const badTag = bad.length > 0 ? ` BAD(${bad.join(",")})` : "";
-  return `t=${v.now} ${gated} ${pol}${cxl}${badTag} | ${wSummary(v)}`;
+  return `t=${v.now} ${gated} ${pol}${ep}${cxl}${badTag} | ${wSummary(v)}`;
 };
 
 const labels = {

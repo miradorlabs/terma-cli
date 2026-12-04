@@ -4,7 +4,7 @@
 (* Go: discoverWindow = 2 * discoverWorkers), skipped-family companion     *)
 (* dropping, and stop()/context-cancellation drain.                        *)
 (*                                                                         *)
-(* Sync commit: f04dfb4b868270d64a31bb693fd87d1a00f7b35b (PR #257).        *)
+(* Sync commit: e986edf814631375a3f85e4aa80a4755e4ca0faa (PR #260).        *)
 (*                                                                         *)
 (* Code map:                                                               *)
 (*   FeederAcquireSlot    internal/history/discover_scan.go:86-95          *)

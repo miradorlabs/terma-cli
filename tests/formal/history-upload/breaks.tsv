@@ -1,8 +1,10 @@
 # base-config<TAB>break<TAB>check<TAB>expected-verdict<TAB>[kind: invariant|property|deadlock]
-transport-safety-3w-long-gate	noReservedGated	RecheckAfterMidPreflight429	fail:RecheckAfterMidPreflight429	invariant
-transport-safety-3w-long-gate	noPostGateCheck	NoPostWhileGateActive	fail:NoPostWhileGateActive	invariant
-transport-safety-3w-long-gate	noGateHold	NoPostWhileGateActive	fail:NoPostWhileGateActive	invariant
-transport-safety-3w-long-gate	passedClearsAll	NoPostWhileGateActive	fail:NoPostWhileGateActive	invariant
+transport-safety-4w	noGateEpoch	RecheckAfterMidPreflight429	fail:RecheckAfterMidPreflight429	invariant
+transport-safety-3w-overlapping-429	noOverBudgetEpochBump	RecheckAfterMidPreflight429	fail:RecheckAfterMidPreflight429	invariant
+transport-safety-3w-overlapping-429	noGateWaitLoop	NoBeforeAttemptEnteredWhileGated	fail:NoBeforeAttemptEnteredWhileGated	invariant
+transport-safety-3w-overlapping-429	noPostGateCheck	NoPostWhileGateActive	fail:NoPostWhileGateActive	invariant
+transport-safety-3w-overlapping-429	noGateHold	NoPostWhileGateActive	fail:NoPostWhileGateActive	invariant
+transport-safety-3w-overlapping-429	passedClearsAll	NoPostWhileGateActive	fail:NoPostWhileGateActive	invariant
 discovery-safety	unboundedWindow	BoundedScanWindow	fail:BoundedScanWindow	invariant
 discovery-safety	keepSkippedCompanions	SkippedDropsCompanions	fail:SkippedDropsCompanions	invariant
 discovery-safety	releaseSlotBeforeRecv	BoundedScanWindow	fail:BoundedScanWindow	invariant
