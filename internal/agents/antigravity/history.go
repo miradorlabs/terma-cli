@@ -118,6 +118,8 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 	}
 	summaries := readAntigravitySummaries(ctx, appData, ids)
 	activeWindow := max(0, opts.ActiveWindow)
+	var metaParents map[string]string
+	metaParentsLoaded := false
 	var out []agents.HistoryFile
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
@@ -140,6 +142,16 @@ func discoverAntigravityAppData(ctx context.Context, appData string, opts agents
 			f.CompanionReadError = cmp.Or(f.CompanionReadError, unreadable)
 		case s.parentID != id && session.ValidID(s.parentID):
 			f.ParentSessionID = s.parentID
+		case len(s.workspaces) == 0 && !s.pbErr:
+			if _, hasMeta, _ := readAntigravityMetaCwd(appData, id); !hasMeta {
+				if !metaParentsLoaded {
+					metaParents = antigravityMetaParents(ctx, appData)
+					metaParentsLoaded = true
+				}
+				if parentID := metaParents[id]; parentID != "" && parentID != id && session.ValidID(parentID) {
+					f.ParentSessionID = parentID
+				}
+			}
 		}
 		f.Active = !f.ModTime.IsZero() && activeWindow > 0 && now.Sub(f.ModTime) < activeWindow
 		f.OutsideSince = !f.ModTime.IsZero() && !opts.Since.IsZero() && f.ModTime.Before(opts.Since)

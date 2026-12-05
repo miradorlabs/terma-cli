@@ -12,6 +12,15 @@ import (
 
 var testCommand = hookmgr.UserHookCommand("/opt/terma/bin/terma")
 
+func testHookCommand(cmd func(string) string, event string) string {
+	return hookmgr.ShellWrap(cmd(event))
+}
+
+func testHookJSON(cmd func(string) string, event string) string {
+	b, _ := hookmgr.MarshalJSON(testHookCommand(cmd, event), "", "")
+	return string(b)
+}
+
 func TestAntigravityHooksMergeKeepsOtherNamedHooks(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -60,7 +69,7 @@ func TestAntigravityHooksMergeKeepsOtherNamedHooks(t *testing.T) {
 		} else if entries[0].Type != "command" || entries[0].Timeout != 10 {
 			t.Fatalf("%s handler: %+v", h.Event, entries[0])
 		}
-		if command != testCommand(h.Hook) {
+		if command != testHookCommand(testCommand, h.Hook) {
 			t.Errorf("%s runs %q", h.Event, command)
 		}
 	}
@@ -118,7 +127,7 @@ func TestAntigravityHooksMergeIntoADevelopersTermaHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := hookruntest.ReadFile(t, root, "hooks.json")
-	if !strings.Contains(got, "./my-terma-notes.sh") || !strings.Contains(got, testCommand("antigravity-stop")) {
+	if !strings.Contains(got, "./my-terma-notes.sh") || !strings.Contains(got, testHookJSON(testCommand, "antigravity-stop")) {
 		t.Fatalf("after install:\n%s", got)
 	}
 	un, err := planUserHooks(root, testCommand, false)
@@ -219,7 +228,7 @@ func TestAntigravityHooksKeepJSONCComments(t *testing.T) {
 		return hookruntest.ReadFile(t, root, "hooks.json")
 	}
 	got := apply(true)
-	if !strings.Contains(got, "// my hooks") || !strings.Contains(got, "// keep lint") || !strings.Contains(got, "./lint.sh") || !strings.Contains(got, testCommand("antigravity-stop")) {
+	if !strings.Contains(got, "// my hooks") || !strings.Contains(got, "// keep lint") || !strings.Contains(got, "./lint.sh") || !strings.Contains(got, testHookJSON(testCommand, "antigravity-stop")) {
 		t.Fatalf("after install:\n%s", got)
 	}
 	if again, err := planUserHooks(root, testCommand, true); err != nil || !again.Empty() {
@@ -296,7 +305,7 @@ func TestAntigravityHooksKeepAHandlerAddedToTermas(t *testing.T) {
 
 	apply(moved, true)
 	got = hookruntest.ReadFile(t, root, "hooks.json")
-	if !strings.Contains(got, "./my-stop.sh") || !strings.Contains(got, moved("antigravity-pre-invocation")) {
+	if !strings.Contains(got, "./my-stop.sh") || !strings.Contains(got, testHookJSON(moved, "antigravity-pre-invocation")) {
 		t.Fatalf("after setup again:\n%s", got)
 	}
 }
@@ -336,7 +345,7 @@ func TestAntigravityHooksKeepCommentsInsideTermas(t *testing.T) {
 	}
 	moved := hookmgr.UserHookCommand("/usr/local/bin/terma")
 	got := apply(moved, true)
-	if !strings.Contains(got, "// the developer's own, inside terma's hook") || !strings.Contains(got, moved("antigravity-stop")) || strings.Contains(got, "/opt/terma") {
+	if !strings.Contains(got, "// the developer's own, inside terma's hook") || !strings.Contains(got, testHookJSON(moved, "antigravity-stop")) || strings.Contains(got, "/opt/terma") {
 		t.Fatalf("after setup:\n%s", got)
 	}
 	got = apply(moved, false)
@@ -427,5 +436,23 @@ func TestAntigravityHooksSwitchOnNoteNamesTheDevelopersHandlers(t *testing.T) {
 				t.Errorf("note = %q; names the developer's handlers: %v, want %v", plan.Notes[0], got, tc.theirs)
 			}
 		})
+	}
+}
+
+func TestAntigravityHooksUpgradeUnwrappedToShellWrap(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hooks.json")
+	same := hookmgr.UserHookCommand("/opt/terma/bin/terma")
+	hookruntest.WriteFile(t, dir, "hooks.json", `{"terma": {"Stop": [{"type": "command", "command": "`+hookruntest.InJSON(same("antigravity-stop"))+`", "timeout": 10}]}}`)
+	if _, changed, err := refreshHooks(path, "/opt/terma/bin/terma"); err != nil || !changed {
+		t.Fatalf("refreshHooks did not upgrade unwrapped entry: changed=%v err=%v", changed, err)
+	}
+	got := hookruntest.ReadFile(t, dir, "hooks.json")
+	if !strings.Contains(got, testHookJSON(same, "antigravity-stop")) {
+		t.Fatalf("after refresh upgrade:\n%s", got)
+	}
+	if _, changed, err := refreshHooks(path, "/opt/terma/bin/terma"); err != nil || changed {
+		t.Fatalf("second refreshHooks was not idempotent: changed=%v err=%v", changed, err)
 	}
 }

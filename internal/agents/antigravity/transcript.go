@@ -1,15 +1,20 @@
 package antigravity
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
+	"github.com/miradorlabs/terma-cli/internal/session"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -19,7 +24,23 @@ var antigravityCallDir = hookrun.AgentStateDir(Agent{}.Name(), "calls")
 
 const antigravityCallLockWait = 3 * time.Second
 
+func antigravityTrajectoryAppData(in *antigravityHookInput) (string, bool) {
+	p := in.TranscriptPath
+	if p == "" || !filepath.IsAbs(p) {
+		return "", false
+	}
+	p = filepath.Clean(p)
+	conversations := filepath.Dir(p)
+	if filepath.Base(p) != in.id()+".db" || filepath.Base(conversations) != "conversations" {
+		return "", false
+	}
+	return filepath.Dir(conversations), true
+}
+
 func antigravityTranscript(in *antigravityHookInput) string {
+	if appData, ok := antigravityTrajectoryAppData(in); ok {
+		return filepath.Join(appData, "brain", in.id(), ".system_generated", "logs", antigravityTranscriptName)
+	}
 	p := in.TranscriptPath
 	if p == "" || !filepath.IsAbs(p) {
 		return ""
@@ -46,10 +67,20 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 		return false
 	}
 	e, r, id := c.e, c.r, c.in.id()
+	c.sawPrompt = false
+	c.failedLoaded, c.failedSteps = false, nil
 	own := antigravityTurnID(e, r, id)
 	first := antigravityTurnNumber(own)
 	prompt := int64(-1)
-	if first > 0 {
+	if c.acp {
+		if c.state.Step < 0 && c.state.Before == 0 && first >= 0 {
+			first = 0
+			prompt = 0
+		} else if first > 0 {
+			first--
+			prompt = first
+		}
+	} else if first > 0 {
 		prompt = first - 1
 	}
 	passed := 0
@@ -59,6 +90,7 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 		}
 		return true
 	}
+	sawPrompt := false
 	next, err := readAntigravitySteps(ctx, antigravityTranscript(c.in), c.state, prompt, c.refuses, func(s antigravityStep) bool {
 		if first < 0 || (*s.StepIndex < first && !s.prompt) {
 			return pass(s)
@@ -66,6 +98,26 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 		if antigravityTurnID(e, r, id) != own {
 			first = -1
 			return pass(s)
+		}
+		if c.acp {
+			actual := ""
+			switch {
+			case s.Type == "USER_INPUT":
+				sawPrompt = true
+				c.sawPrompt = true
+				actual = "turn-" + strconv.FormatInt(*s.StepIndex+1, 10)
+			case s.Type == "PLANNER_RESPONSE" && *s.StepIndex == 0 && !sawPrompt && c.state.Step < 0:
+				actual = "turn-0"
+			}
+			if actual != "" && actual != own {
+				if b, ok := setAntigravityTurnID(e, r, id, actual); ok {
+					own = actual
+					c.turn, c.turnBytes = actual, b
+				}
+			}
+			if c.state.PendingPre != nil && (s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE") {
+				c.flushPendingPre(ctx, own, antigravityLineTime(s, e.Time()), true)
+			}
 		}
 		return c.send(s, own)
 	})
@@ -76,8 +128,38 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 		e.CountLost(r, sendas.LostTurnEnded, passed)
 	}
 	next.Clock = c.state.Clock
+	next.PendingPre = c.state.PendingPre
+	next.EmittedToolSteps = c.state.EmittedToolSteps
 	c.state = next
 	return err == nil
+}
+
+func (c *antigravityConversation) flushPendingPre(ctx context.Context, turn string, at time.Time, callsRead bool) {
+	p := c.state.PendingPre
+	if p == nil {
+		return
+	}
+	c.state.PendingPre = nil
+	if turn == "" {
+		turn = p.TurnID
+	}
+	in := &antigravityHookInput{
+		ModelName:       cmp.Or(p.ModelName, c.in.ModelName),
+		InvocationNum:   p.InvocationNum,
+		InitialNumSteps: p.InitialNumSteps,
+		ExecutionNum:    p.ExecutionNum,
+	}
+	env := c.e
+	if at.IsZero() {
+		env.Now = c.now()
+	} else {
+		env.Now = c.stamp(at)
+	}
+	env.CaptureObservation(ctx, c.r, hookrun.Observation{
+		Tool: antigravityTool, Source: sourceAntigravityHook, StateDir: antigravityObservationDir,
+		SessionID: c.in.id(), Hook: "PreInvocation", TurnID: turn,
+		Attrs: antigravityObservationAttrs(in, "PreInvocation", turn, callsRead, c.version),
+	})
 }
 
 func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
@@ -94,20 +176,27 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 		if !e.EmitFor(r, ev) {
 			return false
 		}
-		if s.Content == "" || !c.contentFor().prompts {
-			return true
+		if s.Content != "" && c.contentFor().prompts {
+			reply := antigravityReplyEvent(id, s, turn)
+			reply.Time = c.stamp(at)
+			if !e.EmitFor(r, reply) {
+				return false
+			}
 		}
-		reply := antigravityReplyEvent(id, s, turn)
-		reply.Time = c.stamp(at)
-		return e.EmitFor(r, reply)
+		return c.sendToolCalls(s, turn, at)
 	case "GENERIC":
 		c.call.meet(*s.StepIndex, func() time.Time { return c.stamp(at) })
-		if child := antigravitySubagent(s.Content); s.subagentResult && child != "" && child != id {
-			link := spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: child, Time: c.stamp(at), Attrs: map[string]any{
-				semconv.GenAIMainAgentNameKey: antigravityTool, semconv.TermaSessionParentIDKey: id,
-			}}
-			if !e.EmitFor(r, link) {
-				return false
+		if s.subagentResult {
+			for _, child := range antigravitySubagents(s.Content) {
+				if child == id {
+					continue
+				}
+				link := spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: child, Time: c.stamp(at), Attrs: map[string]any{
+					semconv.GenAIMainAgentNameKey: antigravityTool, semconv.TermaSessionParentIDKey: id,
+				}}
+				if !e.EmitFor(r, link) {
+					return false
+				}
 			}
 		}
 		if !s.toolResult || s.withheld || s.Content == "" || !c.contentFor().tools {
@@ -116,6 +205,65 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 		ev := antigravityResultEvent(id, s, turn)
 		ev.Time = c.stamp(at)
 		return e.EmitFor(r, ev)
+	}
+	return true
+}
+
+func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, at time.Time) bool {
+	if !c.acp || len(s.ToolCalls) == 0 {
+		return true
+	}
+	e, r, id := c.e, c.r, c.in.id()
+	outcomes := c.stepOutcomes()
+	hookStep, _, hasHookStep := hookrun.JSONNumber(c.in.StepIdx, true)
+	model := cmp.Or(s.Model, c.in.ModelName)
+	for i, tc := range s.ToolCalls {
+		stepIdx := *s.StepIndex + int64(i) + 1
+		if slices.Contains(c.state.EmittedToolSteps, stepIdx) {
+			continue
+		}
+		errText := ""
+		if isFailed, known := outcomes[stepIdx]; known {
+			if isFailed {
+				errText = "error"
+			}
+		} else if c.in.Error != "" && hasHookStep && int64(hookStep) == stepIdx {
+			errText = c.in.Error
+		}
+		in := &antigravityHookInput{
+			ModelName: model,
+			StepIdx:   json.RawMessage(strconv.FormatInt(stepIdx, 10)),
+			Error:     errText,
+		}
+		in.ToolCall = &struct {
+			Name string          `json:"name"`
+			Args json.RawMessage `json:"args"`
+		}{Name: tc.Name, Args: tc.Args}
+		call, ok := antigravityToolCallAttrs(in, turn, c.version)
+		if !ok {
+			continue
+		}
+		if turn != "" && c.held && !c.refuses(tc.Name, tc.Args) && c.contentFor().tools {
+			if args, ok := cutArguments(tc.Args); ok {
+				call[semconv.GenAIToolCallArgumentsKey] = args
+			}
+		}
+		if !e.EmitFor(r, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: id, Time: c.stamp(at), Attrs: call}) {
+			return false
+		}
+		c.markToolStep(stepIdx)
+		if errText != "" {
+			continue
+		}
+		if files := antigravityCallEditedPaths(tc.Name, tc.Args); len(files) > 0 {
+			ids := map[string]any{}
+			for _, k := range []string{semconv.GenAIToolCallIDKey, semconv.TermaStepIndexKey, semconv.TermaTurnIDKey} {
+				if v, ok := call[k]; ok {
+					ids[k] = v
+				}
+			}
+			c.at(e).Touch(r, session.Session{ID: id, Tool: antigravityTool, Model: model}, tc.Name, files, ids)
+		}
 	}
 	return true
 }

@@ -14,15 +14,25 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
+type antigravityPendingPre struct {
+	TurnID          string          `json:"turn_id"`
+	ModelName       string          `json:"model_name,omitempty"`
+	InvocationNum   json.RawMessage `json:"invocation_num,omitempty"`
+	InitialNumSteps json.RawMessage `json:"initial_num_steps,omitempty"`
+	ExecutionNum    json.RawMessage `json:"execution_num,omitempty"`
+}
+
 type antigravityCallState struct {
-	Offset  int64    `json:"offset"`
-	Tail    string   `json:"tail,omitempty"`
-	Step    int64    `json:"step"`
-	Results []string `json:"results,omitempty"`
-	Batch   bool     `json:"batch,omitempty"`
-	Tainted bool     `json:"tainted,omitempty"`
-	Before  int64    `json:"before,omitempty"`
-	Clock   int64    `json:"clock,omitempty"`
+	Offset           int64                  `json:"offset"`
+	Tail             string                 `json:"tail,omitempty"`
+	Step             int64                  `json:"step"`
+	Results          []string               `json:"results,omitempty"`
+	Batch            bool                   `json:"batch,omitempty"`
+	Tainted          bool                   `json:"tainted,omitempty"`
+	Before           int64                  `json:"before,omitempty"`
+	Clock            int64                  `json:"clock,omitempty"`
+	EmittedToolSteps []int64                `json:"emitted_tool_steps,omitempty"`
+	PendingPre       *antigravityPendingPre `json:"pending_pre,omitempty"`
 }
 
 const antigravityLineLimit = 8 << 20
@@ -245,4 +255,48 @@ func antigravityTail(f *os.File, offset int64) string {
 	}
 	sum := sha256.Sum256(buf)
 	return hex.EncodeToString(sum[:8])
+}
+
+func readAntigravityStepOutcomes(path string) map[int64]bool {
+	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	var outcomes map[int64]bool
+	br := bufio.NewReader(f)
+	for {
+		line, _, err := antigravityLine(br)
+		if err != nil {
+			break
+		}
+		if line == nil {
+			continue
+		}
+		var s struct {
+			StepIndex *int64 `json:"step_index"`
+			Type      string `json:"type"`
+			Status    string `json:"status"`
+			Error     string `json:"error"`
+		}
+		if json.Unmarshal(line, &s) != nil || s.StepIndex == nil || *s.StepIndex < 0 {
+			continue
+		}
+		if s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" {
+			continue
+		}
+		failed := s.Type == "ERROR_MESSAGE" || s.Status == "ERROR" || s.Status == "INVALID" || s.Error != ""
+		if !failed && s.Status != "DONE" {
+			continue
+		}
+		if outcomes == nil {
+			outcomes = map[int64]bool{}
+		}
+		outcomes[*s.StepIndex] = failed
+	}
+	return outcomes
 }

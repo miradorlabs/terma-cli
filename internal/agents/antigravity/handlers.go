@@ -7,7 +7,9 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"strconv"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -93,6 +95,7 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.Cwd = in.cwd(env.Cwd)
+	_, acp := antigravityTrajectoryAppData(in)
 	invocation, _, invocationKnown := hookrun.JSONNumber(in.InvocationNum, true)
 	steps, _, stepsKnown := hookrun.JSONNumber(in.InitialNumSteps, true)
 	first := (!invocationKnown || invocation == 0) && (!stepsKnown || steps <= 1)
@@ -102,14 +105,21 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		antigravitySkipCalls(env, in)
 		return nil
 	}
-	if invocationKnown && invocation != 0 {
+	if !acp && invocationKnown && invocation != 0 {
 		return nil
 	}
-	turn := beginAntigravityTurn(env, r, in)
 	id := in.id()
 	conv := openAntigravityConversation(ctx, env, r, in)
 	defer conv.close()
 	version := lazyAntigravityVersion(ctx, env)
+	conv.version = version
+	if acp {
+		if conv.state.PendingPre != nil {
+			conv.flushPendingPre(ctx, conv.state.PendingPre.TurnID, time.Time{}, false)
+		}
+		first = invocationKnown && invocation == 1 && (!stepsKnown || steps == 0) && (!conv.held || conv.began)
+	}
+	turn := beginAntigravityTurnAfter(env, r, in, conv.state.Step)
 	sess := env.NewSession(r, id, antigravityTool, in.ModelName)
 	now := sess.UpdatedAt
 	if active, _ := r.Store.Active(now, 0); active != nil && active.ID == id && !active.StartedAt.IsZero() {
@@ -121,10 +131,23 @@ func preInvocation(ctx context.Context, env hookrun.Env) error {
 		conv.at(env).EmitStart(r, sess, withAgentVersion(map[string]any{}, version))
 	}
 	read := conv.read(ctx)
-	conv.at(env).CaptureObservation(ctx, r, hookrun.Observation{
-		Tool: antigravityTool, Source: sourceAntigravityHook, StateDir: antigravityObservationDir,
-		SessionID: id, Hook: "PreInvocation", TurnID: turn, Attrs: antigravityObservationAttrs(in, "PreInvocation", turn, read, version),
-	})
+	if conv.turn != "" {
+		turn = conv.turn
+	}
+	if acp && conv.held && !conv.sawPrompt {
+		conv.state.PendingPre = &antigravityPendingPre{
+			TurnID:          turn,
+			ModelName:       in.ModelName,
+			InvocationNum:   in.InvocationNum,
+			InitialNumSteps: in.InitialNumSteps,
+			ExecutionNum:    in.ExecutionNum,
+		}
+	} else {
+		conv.at(env).CaptureObservation(ctx, r, hookrun.Observation{
+			Tool: antigravityTool, Source: sourceAntigravityHook, StateDir: antigravityObservationDir,
+			SessionID: id, Hook: "PreInvocation", TurnID: turn, Attrs: antigravityObservationAttrs(in, "PreInvocation", turn, read, version),
+		})
+	}
 	conv.spoolTitle()
 	return nil
 }
@@ -185,13 +208,34 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	}
 	conv := openAntigravityConversation(ctx, env, r, in)
 	defer conv.close()
+	version := lazyAntigravityVersion(ctx, env)
+	conv.version = version
 	refused := in.ToolCall != nil && conv.refuses(in.ToolCall.Name, in.ToolCall.Args)
 	turn := antigravityTurnID(env, r, id)
-	call, called := antigravityToolCallAttrs(in, turn, lazyAntigravityVersion(ctx, env))
+	_, acp := antigravityTrajectoryAppData(in)
+	var call map[string]any
+	called := false
+	if !acp || in.ToolCall != nil {
+		call, called = antigravityToolCallAttrs(in, turn, version)
+	}
 	if step, stepped := call[semconv.TermaStepIndexKey].(int64); stepped {
 		conv.call.step = step
+		if acp && in.ToolCall != nil {
+			if slices.Contains(conv.state.EmittedToolSteps, step) {
+				called = false
+				files = nil
+			} else {
+				conv.markToolStep(step)
+			}
+		}
 	}
 	conv.read(ctx)
+	if conv.turn != "" && conv.turn != turn {
+		turn = conv.turn
+		if called {
+			call[semconv.TermaTurnIDKey] = turn
+		}
+	}
 	if called {
 		if turn != "" && conv.held && !refused && in.ToolCall != nil && conv.contentFor().tools {
 			if args, ok := cutArguments(in.ToolCall.Args); ok {
@@ -260,13 +304,15 @@ func antigravityObserve(ctx context.Context, env hookrun.Env, hook string) error
 		antigravitySkipCalls(env, in)
 		return nil
 	}
-	if hook == "PostInvocation" {
+	_, acp := antigravityTrajectoryAppData(in)
+	if hook == "PostInvocation" && !acp {
 		invocation, _, invocationKnown := hookrun.JSONNumber(in.InvocationNum, true)
 		if steps, _, stepsKnown := hookrun.JSONNumber(in.InitialNumSteps, true); invocationKnown && invocation == 0 && stepsKnown {
 			endAntigravityTurnUnlessBegunAt(env, in.id(), int64(steps))
 		}
 	}
-	if hook == "Stop" {
+	turnEnded := hook == "Stop" || (hook == "PostInvocation" && acp)
+	if turnEnded {
 		now := env.Time()
 		if active, _ := r.Store.Active(now, 0); active != nil && active.ID == in.id() {
 			active.UpdatedAt, active.Model = now, cmp.Or(in.ModelName, active.Model)
@@ -277,16 +323,30 @@ func antigravityObserve(ctx context.Context, env hookrun.Env, hook string) error
 	turn := antigravityTurnID(env, r, in.id())
 	conv := openAntigravityConversation(ctx, env, r, in)
 	defer conv.close()
+	version := lazyAntigravityVersion(ctx, env)
+	conv.version = version
 	read := conv.read(ctx)
-	if hook == "Stop" {
+	if conv.turn != "" && conv.turn != turn {
+		turn = conv.turn
+		if len(conv.turnBytes) > 0 {
+			begun = conv.turnBytes
+		}
+	}
+	if turnEnded {
+		if conv.state.PendingPre != nil {
+			conv.flushPendingPre(ctx, turn, time.Time{}, read)
+		}
 		endAntigravityTurnBegun(env, in.id(), begun)
 	}
 	conv.at(env).CaptureObservation(ctx, r, hookrun.Observation{
 		Tool: antigravityTool, Source: sourceAntigravityHook, StateDir: antigravityObservationDir,
-		SessionID: in.id(), Hook: hook, TurnID: turn, Attrs: antigravityObservationAttrs(in, hook, turn, read, lazyAntigravityVersion(ctx, env)),
+		SessionID: in.id(), Hook: hook, TurnID: turn, Attrs: antigravityObservationAttrs(in, hook, turn, read, version),
 	})
-	if hook == "Stop" {
+	if turnEnded {
 		conv.spoolTitle()
+	}
+	if hook == "PostInvocation" && acp && env.Spool != nil && env.Flush != nil {
+		env.Flush()
 	}
 	return nil
 }

@@ -2,6 +2,8 @@ package antigravity
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -102,9 +104,14 @@ func (p *antigravityPaths) workspacesCollected(cwd string, in *antigravityHookIn
 	if len(workspaces) == 0 {
 		workspaces = []string{cwd}
 	}
+	appData, acp := antigravityTrajectoryAppData(in)
+	var roots []string
 	for _, w := range workspaces {
 		if w == "" || !filepath.IsAbs(w) {
 			return false
+		}
+		if acp && isAbsentACPSkillDir(appData, w, roots) {
+			continue
 		}
 		if info, err := os.Stat(w); err != nil || !info.IsDir() {
 			return false
@@ -118,8 +125,25 @@ func (p *antigravityPaths) workspacesCollected(cwd string, in *antigravityHookIn
 		default:
 			return false
 		}
+		roots = append(roots, filepath.Clean(w))
 	}
 	return true
+}
+
+func isAbsentACPSkillDir(appData, w string, roots []string) bool {
+	if _, err := os.Lstat(w); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	clean := filepath.Clean(w)
+	if clean == filepath.Join(appData, "skills") || clean == filepath.Join(filepath.Dir(appData), "config", "skills") {
+		return true
+	}
+	for _, r := range roots {
+		if clean == filepath.Join(r, ".gemini", "skills") || clean == filepath.Join(r, ".agents", "skills") {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *antigravityPaths) refuses(cwd, name string, raw json.RawMessage) bool {

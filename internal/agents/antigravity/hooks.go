@@ -136,7 +136,7 @@ type antigravityHandler struct {
 func ownEntries(command func(event string) string) (map[string]json.RawMessage, error) {
 	own := map[string]json.RawMessage{}
 	for _, h := range antigravityHooks {
-		var entry any = antigravityHandler{Type: "command", Command: command(h.Hook), Timeout: 10}
+		var entry any = antigravityHandler{Type: "command", Command: hookmgr.ShellWrap(command(h.Hook)), Timeout: 10}
 		if h.Grouped {
 			entry = struct {
 				Matcher string `json:"matcher"`
