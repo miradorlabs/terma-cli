@@ -285,11 +285,11 @@ func (p *codexHistoryParser) flushSegmentWithReset(reset bool) error {
 	}
 	if len(nativeRecs) > 0 {
 		resAttrs := []*commonpb.KeyValue{
-			cStrKV("service.name", cmp.Or(p.originator, codexDefaultService)),
+			cStrKV(semconv.ServiceNameKey, cmp.Or(p.originator, codexDefaultService)),
 			cBoolKV(semconv.TermaSessionHistoricalKey, true),
 		}
 		if p.cliVersion != "" {
-			resAttrs = append(resAttrs, cStrKV("service.version", p.cliVersion))
+			resAttrs = append(resAttrs, cStrKV(semconv.ServiceVersionKey, p.cliVersion))
 		}
 		seg.NativeLogs = &logspb.LogsData{
 			ResourceLogs: []*logspb.ResourceLogs{{

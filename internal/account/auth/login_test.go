@@ -500,3 +500,10 @@ func TestLogin_RefusedCallbacksDoNotCancelThePendingLogin(t *testing.T) {
 		t.Errorf("code = %q, want the legitimate one", exchanger.code)
 	}
 }
+
+func TestOpenBrowserIsDisabledInTests(t *testing.T) {
+	t.Parallel()
+	if err := openBrowser("https://example.invalid/cli/auth"); err == nil {
+		t.Fatal("openBrowser succeeded during go test; tests must never launch a browser")
+	}
+}

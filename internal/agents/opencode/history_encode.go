@@ -242,7 +242,7 @@ func (e *encoder) add(ev ocEvent) {
 		a.integer("opencode.prompt.length", int64(utf16Len(p.text)))
 		a.str("opencode.agent", p.agent)
 		a.str(semconv.GenAIRequestModelKey, p.model)
-		a.str("gen_ai.provider.name", p.provider)
+		a.str(semconv.GenAIProviderNameKey, p.provider)
 		e.log(promptEvent, truncateUTF16(p.text, maxText), a, nanos(p.ms))
 	case evCall:
 		e.call(ev.call)
@@ -300,7 +300,7 @@ func (e *encoder) call(c *ocCall) {
 		a.str("opencode.parent_message.id", c.turn)
 	}
 	a.str(semconv.GenAIRequestModelKey, c.model)
-	a.str("gen_ai.provider.name", c.provider)
+	a.str(semconv.GenAIProviderNameKey, c.provider)
 	a.str("opencode.agent", c.agent)
 	a.str("opencode.compaction.reason", c.compactionReason)
 	used := func(k string, v *float64) {
