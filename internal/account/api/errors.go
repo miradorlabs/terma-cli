@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -112,9 +113,27 @@ func parseError(resp *http.Response) error {
 }
 
 func retryAfter(v string) time.Duration {
-	n, err := strconv.Atoi(strings.TrimSpace(v))
-	if err != nil || n <= 0 {
+	v = strings.TrimSpace(v)
+	if v == "" {
 		return 0
 	}
-	return min(time.Duration(n)*time.Second, time.Minute)
+	for i := range len(v) {
+		if v[i] < '0' || v[i] > '9' {
+			return 0
+		}
+	}
+	n, err := strconv.ParseUint(v, 10, 64)
+	if err != nil {
+		if errors.Is(err, strconv.ErrRange) {
+			return time.Minute
+		}
+		return 0
+	}
+	if n == 0 {
+		return 0
+	}
+	if n >= uint64(time.Minute/time.Second) {
+		return time.Minute
+	}
+	return time.Duration(n) * time.Second
 }
