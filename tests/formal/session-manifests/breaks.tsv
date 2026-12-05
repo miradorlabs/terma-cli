@@ -1,0 +1,16 @@
+# base-config<TAB>break<TAB>check<TAB>expected-verdict<TAB>[kind: invariant|property|deadlock]
+manifests-accounts-isolation	overwriteOwner	StrictAccountIsolation	fail:StrictAccountIsolation	invariant
+manifests-accounts-isolation	noAdmitsFilter	StrictAccountIsolation	fail:StrictAccountIsolation	invariant
+manifests-accounts-isolation	noTouchOwnerCheck	StrictAccountIsolation	fail:StrictAccountIsolation	invariant
+manifests-accounts-isolation	noAfterOwnerCheck	NoLostTouchedFile	fail:NoLostTouchedFile	invariant
+manifests-safety-consume-merge-fixed	noMergeAccountCheck	StrictAccountIsolation	fail:StrictAccountIsolation	invariant
+manifests-safety-retire-fixed	removeAllCurrentDeltas	NoLostTouchedFile	fail:NoLostTouchedFile	invariant
+manifests-safety-retire-fixed	noFlockHeldCheck	NoRetireClobberingLiveWrite	fail:NoRetireClobberingLiveWrite	invariant
+manifests-safety-retire-fixed	retireRemoveAll	NoRetireClobberingLiveWrite	fail:NoRetireClobberingLiveWrite	invariant
+manifests-safety-retire-fixed	retireUnlocksBeforeUnlink	NoRetireClobberingLiveWrite	fail:NoRetireClobberingLiveWrite	invariant
+manifests-safety-parking	unparkIgnoresHeld	NoLostParkedData	fail:NoLostParkedData	invariant
+manifests-safety-parking	unparkRemovesAllCurrent	NoLostParkedData	fail:NoLostParkedData	invariant
+manifests-safety-parking	unparkRemovesOnFail	NoLostParkedData	fail:NoLostParkedData	invariant
+manifests-safety-parking	takeRemovesOnFail	NoLostParkedData	fail:NoLostParkedData	invariant
+manifests-liveness	claimInfiniteRetry	OperationsTerminate	fail:OperationsTerminate	property
+manifests-chart	noUnlockOnConflict	LockMutualExclusion	fail:LockMutualExclusion	invariant

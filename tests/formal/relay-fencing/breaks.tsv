@@ -1,0 +1,15 @@
+# base-config<TAB>break<TAB>check<TAB>expected-verdict<TAB>[kind: invariant|property|deadlock]
+fencing-safety-aba	noCutoffDrop	NoPreLaneLeak	fail:NoPreLaneLeak	invariant
+fencing-safety-aba	noRetryGenCheck	NoCrossAccountSend	fail:NoCrossAccountSend	invariant
+fencing-safety-aba	noTwoFilePairing	NoCrossAccountSend	fail:NoCrossAccountSend	invariant
+fencing-safety-aba	noSendTokenFence	NoCrossAccountSend	fail:NoCrossAccountSend	invariant
+fencing-safety-hold-pin	noBindableConfirm	NoStaleHoldRelease	fail:NoStaleHoldRelease	invariant
+fencing-safety-hold-pin	noHoldEviction	BoundedHold	fail:BoundedHold	invariant
+sender-safety-fences	noGenCheckInFence	NoContentLeakOnPolicyNarrowing	fail:NoContentLeakOnPolicyNarrowing	invariant
+sender-safety-fences	noStateIDCheckInFence	NoContentLeakOnPolicyNarrowing	fail:NoContentLeakOnPolicyNarrowing	invariant
+sender-safety-fences	noFenceDeselectCheck	NoSendAfterDeselectOrOrgLoss	fail:NoSendAfterDeselectOrOrgLoss	invariant
+sender-safety-fences	noFenceLaneCheck	NoCrossAccountSend	fail:NoCrossAccountSend	invariant
+sender-safety-fences	noRetiredSessionMatch	NoCrossAccountSend	fail:NoCrossAccountSend	invariant
+sender-liveness-no-stranded	noScanAfterReset	NoStrandedEntries	fail:NoStrandedEntries	property
+sender-liveness-deselect-orgloss	noStateChangeWake	DeselectedOrRefusedEventuallyDiscarded	fail:DeselectedOrRefusedEventuallyDiscarded	property
+sender-liveness-no-stranded	noPokeOnEnqueue	NoStrandedEntries	fail:NoStrandedEntries	property

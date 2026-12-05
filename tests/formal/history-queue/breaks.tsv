@@ -1,0 +1,23 @@
+# base-config<TAB>break<TAB>check<TAB>expected-verdict<TAB>[kind: invariant|property|deadlock]
+queue-safety-chain	noParentWait	ParentBeforeChild	fail:ParentBeforeChild	invariant
+queue-safety-chain	misorderedQueue	ParentBeforeChild	fail:ParentBeforeChild	invariant
+queue-safety-chain	permStopUnsettled	AccurateSettledCount	fail:AccurateSettledCount	invariant
+queue-safety-chain	markStopSettled	AccurateSettledCount	fail:AccurateSettledCount	invariant
+queue-safety-chain	noDroppedCheck	AccurateSettledCount	fail:AccurateSettledCount	invariant
+queue-safety-chain	noSaveOnInProgress	CrashResumeSafe	fail:CrashResumeSafe	invariant
+queue-safety-chain	noFinalFlush	CrashResumeSafe	fail:CrashResumeSafe	invariant
+queue-safety-chain	noDeleteFailedOnInProg	RouteStateDisjoint	fail:RouteStateDisjoint	invariant
+queue-safety-chain	noDeleteInProgOnDone	RouteStateDisjoint	fail:RouteStateDisjoint	invariant
+queue-safety-chain	noWaitGroupWait	NoWorkerLeaks	fail:NoWorkerLeaks	invariant
+queue-liveness	noCloseFinished	QueueTerminates	fail:QueueTerminates	property
+queue-cycle-nodeadlock	waitEvenIfParentAfter	QueueTerminates	fail:QueueTerminates	property
+holdings-safety-3w	noGateHold	NoHoldingsRequestWhileGated	fail:NoHoldingsRequestWhileGated	invariant
+holdings-safety-3w	noGateWaitLoop	NoHoldingsRequestWhileGated	fail:NoHoldingsRequestWhileGated	invariant
+holdings-safety-3w	passedClearsAll	NoHoldingsRequestWhileGated	fail:NoHoldingsRequestWhileGated	invariant
+holdings-safety-3w	noCancelOnErr	HeldSetIntegrity	fail:HeldSetIntegrity	invariant
+holdings-safety-3w	returnPartialHeldOnErr	HeldSetIntegrity	fail:HeldSetIntegrity	invariant
+holdings-safety-3w	overwriteCause	ErrorCausePreserved	fail:ErrorCausePreserved	invariant
+holdings-safety-3w	noWaitGroupWait	NoWorkerLeaks	fail:NoWorkerLeaks	invariant
+holdings-liveness	noCloseJobs	NoDeadlock	fail:Deadlock	deadlock
+holdings-liveness	noCancelInFlight	NoDeadlock	fail:Deadlock	deadlock
+holdings-liveness	ignoreWaitCancelErr	HoldingsCancelDrainsCleanly	fail:HoldingsCancelDrainsCleanly	property
