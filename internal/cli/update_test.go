@@ -55,15 +55,15 @@ func TestAutomaticUpdatePreference(t *testing.T) {
 func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 	t.Setenv("CI", "")
 	t.Setenv("TERMA_NO_UPDATE_CHECK", "")
-	for _, name := range []string{"hook", "spool", "update", "version", "completion"} {
+	for _, args := range [][]string{{"hook"}, {"spool"}, {"route"}, {"route", "explain"}, {"update"}, {"version"}, {"completion"}} {
 		root := testApp.NewRootCommand()
 		root.InitDefaultCompletionCmd()
-		cmd, _, err := root.Find([]string{name})
+		cmd, _, err := root.Find(args)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if testApp.automaticUpdatesAllowed(cmd, true) {
-			t.Fatalf("updates allowed in %s", name)
+			t.Fatalf("updates allowed in %v", args)
 		}
 	}
 	root := testApp.NewRootCommand()
@@ -86,6 +86,17 @@ func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 	}
 	if testApp.automaticUpdatesAllowed(cmd, true) {
 		t.Fatal("JSON enabled updates")
+	}
+	projectsRoot := testApp.NewRootCommand()
+	projectsCmd, _, err := projectsRoot.Find([]string{"projects"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := projectsCmd.Flags().Set("json", "true"); err != nil {
+		t.Fatal(err)
+	}
+	if testApp.automaticUpdatesAllowed(projectsCmd, true) {
+		t.Fatal("--json flag enabled updates")
 	}
 }
 

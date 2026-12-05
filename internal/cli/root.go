@@ -173,14 +173,14 @@ func (app *App) humanFacing(cmd *cobra.Command, interactive bool) bool {
 	if !interactive || (app.flags.output != "" && app.flags.output != "table") {
 		return false
 	}
-	for _, name := range []string{"dry-run", "print-config"} {
+	for _, name := range []string{"dry-run", "print-config", "json"} {
 		if f := cmd.Flags().Lookup(name); f != nil && f.Value.String() == "true" {
 			return false
 		}
 	}
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
-		case "agents", "auth", "auth-header", "hook", "launch", "spool", "tools", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
+		case "agents", "auth", "auth-header", "hook", "launch", "route", "spool", "tools", "update", "version", "completion", "__complete", "__completeNoDesc", "nate":
 			return false
 		}
 	}
