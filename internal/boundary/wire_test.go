@@ -1,0 +1,339 @@
+package boundary
+
+import (
+	"encoding/json"
+	"flag"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	termaagents "github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
+	"github.com/miradorlabs/terma-cli/internal/trailer"
+)
+
+var updateWire = flag.Bool("update-wire", false, "add newly shipped wire names to testdata/frozen_wire_names.json")
+
+type frozenWireNames struct {
+	Trailers     []string `json:"trailers"`
+	HookEvents   []string `json:"hook_events"`
+	SemconvKeys  []string `json:"semconv_keys"`
+	SemconvEvent []string `json:"semconv_events"`
+}
+
+func currentWireNames(t *testing.T) frozenWireNames {
+	t.Helper()
+	reg := builtin.Agents("")
+	hooks := map[string]bool{
+		"prepare-commit-msg": true,
+		"post-commit":        true,
+		"pre-push":           true,
+	}
+	for name := range reg.Handlers() {
+		hooks[name] = true
+	}
+	for _, r := range reg.With[termaagents.Renderer]() {
+		for name := range r.Renders() {
+			hooks[name] = true
+		}
+	}
+	keys, events := parseSemconvConstants(t)
+	return frozenWireNames{
+		Trailers:     []string{trailer.KeySessionID, trailer.KeyTool},
+		HookEvents:   slices.Sorted(maps.Keys(hooks)),
+		SemconvKeys:  slices.Sorted(maps.Keys(keys)),
+		SemconvEvent: slices.Sorted(maps.Keys(events)),
+	}
+}
+
+func parseSemconvConstants(t *testing.T) (keys, events map[string]string) {
+	t.Helper()
+	path := filepath.Join(repoRoot(t), "internal", "semconv", "semconv.go")
+	f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, events = map[string]string{}, map[string]string{}
+	for _, d := range f.Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok || g.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range g.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok || len(vs.Names) != 1 || len(vs.Values) != 1 {
+				continue
+			}
+			lit, ok := vs.Values[0].(*ast.BasicLit)
+			if !ok || lit.Kind != token.STRING {
+				continue
+			}
+			val, err := strconv.Unquote(lit.Value)
+			if err != nil {
+				continue
+			}
+			name := vs.Names[0].Name
+			switch {
+			case strings.HasSuffix(name, "Key"):
+				keys[val] = name
+			case strings.HasSuffix(name, "Event"):
+				events[val] = name
+			}
+		}
+	}
+	return keys, events
+}
+
+func TestFrozenWireNamesNeverRenamedOrRemoved(t *testing.T) {
+	t.Parallel()
+	cur := currentWireNames(t)
+	path := filepath.Join(repoRoot(t), "internal", "boundary", "testdata", "frozen_wire_names.json")
+	if *updateWire {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		data, err := json.MarshalIndent(cur, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	var frozen frozenWireNames
+	if err := json.Unmarshal(raw, &frozen); err != nil {
+		t.Fatal(err)
+	}
+	checkFrozen := func(kind string, want, got []string) {
+		for _, w := range want {
+			if !slices.Contains(got, w) {
+				t.Errorf("frozen %s %q was renamed or removed: wire names are frozen across repos (additive only)", kind, w)
+			}
+		}
+	}
+	checkFrozen("commit trailer", frozen.Trailers, cur.Trailers)
+	checkFrozen("hook event", frozen.HookEvents, cur.HookEvents)
+	checkFrozen("semconv key", frozen.SemconvKeys, cur.SemconvKeys)
+	checkFrozen("semconv event", frozen.SemconvEvent, cur.SemconvEvent)
+}
+
+var semconvLiteralAllowFiles = map[string]string{
+	"internal/relay/allow.go":                   "third-party OTLP attribute allowlist",
+	"internal/relay/rules.go":                   "third-party OTLP content-field rules",
+	"internal/relay/shape/shape.go":             "third-party OTLP session key extraction",
+	"internal/harness/attributes.go":            "generic OTLP resource attribute constant",
+	"internal/hooks/hookruntest/hookruntest.go": "git config user.email test helper",
+}
+
+func TestNoHardcodedSemconvOrTrailerLiterals(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	keys, events := parseSemconvConstants(t)
+	known := map[string]string{
+		trailer.KeySessionID: "trailer.KeySessionID",
+		trailer.KeyTool:      "trailer.KeyTool",
+	}
+	for v, c := range keys {
+		known[v] = "semconv." + c
+	}
+	for v, c := range events {
+		known[v] = "semconv." + c
+	}
+	fset := token.NewFileSet()
+	for _, p := range listPackages(t) {
+		if !within(p.ImportPath, "cmd") && !within(p.ImportPath, "internal") {
+			continue
+		}
+		if p.ImportPath == module+"/internal/semconv" || p.ImportPath == module+"/internal/trailer" {
+			continue
+		}
+		for _, name := range p.GoFiles {
+			path := filepath.Join(p.Dir, name)
+			rel, _ := filepath.Rel(root, path)
+			rel = filepath.ToSlash(rel)
+			if _, ok := semconvLiteralAllowFiles[rel]; ok {
+				continue
+			}
+			if strings.HasPrefix(rel, "internal/agents/") && filepath.Base(rel) == "telemetry.go" {
+				continue
+			}
+			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.ImportSpec:
+					return false
+				case *ast.BasicLit:
+					if x.Kind != token.STRING {
+						return true
+					}
+					s, err := strconv.Unquote(x.Value)
+					if err != nil {
+						return true
+					}
+					if c, found := known[s]; found {
+						t.Errorf("%s:%d uses raw literal %q instead of %s", rel, fset.Position(x.Pos()).Line, s, c)
+					}
+				}
+				return true
+			})
+		}
+	}
+}
+
+func TestSemconvRegistryMatchesGeneratedGo(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	var attrsDoc struct {
+		Attributes []struct {
+			Key string `yaml:"key"`
+		} `yaml:"attributes"`
+	}
+	rawAttrs, err := os.ReadFile(filepath.Join(root, "semconv", "registry", "attributes.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.Unmarshal(rawAttrs, &attrsDoc); err != nil {
+		t.Fatalf("parse attributes.yaml: %v", err)
+	}
+	var eventsDoc struct {
+		Events []struct {
+			Name string `yaml:"name"`
+		} `yaml:"events"`
+	}
+	rawEvents, err := os.ReadFile(filepath.Join(root, "semconv", "registry", "events.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.Unmarshal(rawEvents, &eventsDoc); err != nil {
+		t.Fatalf("parse events.yaml: %v", err)
+	}
+	keys, events := parseSemconvConstants(t)
+	yamlKeys := map[string]bool{}
+	for _, a := range attrsDoc.Attributes {
+		yamlKeys[a.Key] = true
+		if _, ok := keys[a.Key]; !ok {
+			t.Errorf("semconv/registry/attributes.yaml declares %q, missing from internal/semconv/semconv.go (run make semconv)", a.Key)
+		}
+	}
+	for k := range keys {
+		if (strings.HasPrefix(k, "terma.") || strings.HasPrefix(k, "mirador.")) && !yamlKeys[k] {
+			t.Errorf("internal/semconv/semconv.go declares %q, missing from semconv/registry/attributes.yaml (never edit semconv.go by hand)", k)
+		}
+	}
+	yamlEvents := map[string]bool{}
+	for _, ev := range eventsDoc.Events {
+		yamlEvents[ev.Name] = true
+		if _, ok := events[ev.Name]; !ok {
+			t.Errorf("semconv/registry/events.yaml declares %q, missing from internal/semconv/semconv.go (run make semconv)", ev.Name)
+		}
+	}
+	for ev := range events {
+		if !yamlEvents[ev] {
+			t.Errorf("internal/semconv/semconv.go declares event %q, missing from semconv/registry/events.yaml (never edit semconv.go by hand)", ev)
+		}
+	}
+}
+
+var shellRCAllowedImporters = map[string]bool{
+	module + "/internal/agents/copilot": true,
+	module + "/internal/cli":            true,
+	module + "/internal/doctor":         true,
+}
+
+var shellRCAllowedFiles = map[string]bool{
+	"internal/agents/declarative.go":         true,
+	"internal/agents/copilot/declarative.go": true,
+}
+
+var shellRCFiles = []string{".zshrc", ".bashrc", ".bash_profile", ".bash_login", "config.fish", "conf.d/terma.fish"}
+
+func TestOnlyShellRCTouchesShellStartupFiles(t *testing.T) {
+	t.Parallel()
+	root := repoRoot(t)
+	fset := token.NewFileSet()
+	for _, p := range listPackages(t) {
+		if !within(p.ImportPath, "cmd") && !within(p.ImportPath, "internal") {
+			continue
+		}
+		if p.ImportPath == module+"/internal/shellrc" {
+			continue
+		}
+		if slices.Contains(p.Imports, module+"/internal/shellrc") && !shellRCAllowedImporters[p.ImportPath] {
+			t.Errorf("%s imports internal/shellrc: only terma launch and its copilot/doctor plumbing touch user shell startup files", p.ImportPath)
+		}
+		for _, name := range p.GoFiles {
+			path := filepath.Join(p.Dir, name)
+			rel, _ := filepath.Rel(root, path)
+			rel = filepath.ToSlash(rel)
+			if shellRCAllowedFiles[rel] {
+				continue
+			}
+			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				lit, ok := n.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					return true
+				}
+				s, err := strconv.Unquote(lit.Value)
+				if err != nil {
+					return true
+				}
+				for _, rc := range shellRCFiles {
+					if strings.Contains(s, rc) {
+						t.Errorf("%s:%d references shell startup file %q outside internal/shellrc", rel, fset.Position(lit.Pos()).Line, rc)
+					}
+				}
+				return true
+			})
+		}
+	}
+}
+
+func TestRepohooksNeverExportsRemove(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(repoRoot(t), "internal", "repohooks")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, filepath.Join(dir, e.Name()), nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || !fn.Name.IsExported() {
+				continue
+			}
+			lower := strings.ToLower(fn.Name.Name)
+			if strings.Contains(lower, "remove") || strings.Contains(lower, "uninstall") || strings.Contains(lower, "delete") {
+				t.Errorf("internal/repohooks/%s exports %s: git hooks are never removed once installed", e.Name(), fn.Name.Name)
+			}
+		}
+	}
+}

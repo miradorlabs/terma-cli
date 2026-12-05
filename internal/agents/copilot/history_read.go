@@ -269,7 +269,7 @@ func (r *cpReplay) callKeys() map[string]int {
 
 func (e *cpEncoder) invoke() *tracepb.Span {
 	in := e.in
-	attrs := append(e.common("invoke_agent"), kvStr("gen_ai.provider.name", cmp.Or(e.provider, providerName(nil, e.r.byokProvider))),
+	attrs := append(e.common("invoke_agent"), kvStr(semconv.GenAIProviderNameKey, cmp.Or(e.provider, providerName(nil, e.r.byokProvider))),
 		kvStr("github.copilot.agent.type", "builtin"), kvInt("github.copilot.turn_count", int64(e.mainCall)))
 	attrs = addStr(attrs, semconv.GenAIRequestModelKey, cmp.Or(e.model, e.r.model))
 	if e.cost != nil {
@@ -300,8 +300,8 @@ func (r *cpReplay) suppRecord(event string, at time.Time, extra ...*commonpb.Key
 }
 
 func (r *cpReplay) traces(spans []*tracepb.Span) *tracepb.TracesData {
-	res := []*commonpb.KeyValue{kvStr("service.name", "github-copilot"), kvStr("service.instance.id", "terma-history:"+r.sessionID), kvBool(semconv.TermaSessionHistoricalKey, true)}
-	res = addStr(res, "service.version", r.version)
+	res := []*commonpb.KeyValue{kvStr(semconv.ServiceNameKey, "github-copilot"), kvStr("service.instance.id", "terma-history:"+r.sessionID), kvBool(semconv.TermaSessionHistoricalKey, true)}
+	res = addStr(res, semconv.ServiceVersionKey, r.version)
 	if host := strings.ToLower(r.ws.ClientName + " " + r.producer); strings.Contains(host, "vscode") || strings.Contains(host, "agent-host") {
 		res = append(res, kvStr("service.namespace", "vscode.agent-host"))
 	}
@@ -310,7 +310,7 @@ func (r *cpReplay) traces(spans []*tracepb.Span) *tracepb.TracesData {
 }
 
 func suppLogs(records []*logspb.LogRecord) *logspb.LogsData {
-	return &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kvStr("service.name", "terma-cli")}},
+	return &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kvStr(semconv.ServiceNameKey, "terma-cli")}},
 		ScopeLogs: []*logspb.ScopeLogs{{Scope: &commonpb.InstrumentationScope{Name: "terma-cli"}, LogRecords: records}}}}}
 }
 

@@ -88,6 +88,8 @@ func MarshalOrdered(m map[string]json.RawMessage) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+func IsOwnedHookCommand(command string) bool { return ownedHookCommand(command) }
+
 func ownedHookCommand(command string) bool {
 	command = strings.TrimSpace(command)
 	command, _ = unwrapShellHook(command)
