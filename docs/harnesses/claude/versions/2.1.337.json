@@ -22192,6 +22192,7 @@
       "CLAUDE_CODE_AUTO_BACKGROUND_WORKER_CHECKIN_SECONDS",
       "CLAUDE_CODE_CONNECT_TIMEOUT_MS",
       "CLAUDE_CODE_DISABLE_ARTIFACT",
+      "CLAUDE_CODE_DISABLE_STREAM_DAMAGE_CHECK",
       "CLAUDE_CODE_ENABLE_AUTO_MODE",
       "CLAUDE_CODE_ENABLE_OPUS_4_7_FAST_MODE",
       "CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION",
@@ -22880,6 +22881,10 @@
         "description": "Set to `1` to turn off `/ship` and `/steward`. Requires Claude Code v2.1.331 or later",
         "read": true
       },
+      "CLAUDE_CODE_DISABLE_STREAM_DAMAGE_CHECK": {
+        "description": "Set to `1` to turn off the check that fails a streamed response when a stream event's name is damaged or missing. With the check off, a tool call can run on incomplete input. Requires Claude Code v2.1.337 or later",
+        "read": false
+      },
       "CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS": {
         "description": "Set to `1` to stop Claude Code from sending the structured-output `output_config.format` field and the `anthropic-beta` value that pairs with it, for an LLM gateway whose upstream rejects them. This leaves on the other pre-release capabilities that `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` turns off. Requires Claude Code v2.1.288 or later",
         "read": true
@@ -22902,6 +22907,10 @@
       },
       "CLAUDE_CODE_DISABLE_ULTRATHINK": {
         "description": "Set to `1` to turn the `ultrathink` keyword off. Requires Claude Code v2.1.316 or later",
+        "read": true
+      },
+      "CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR": {
+        "description": "Set to `1` to keep a `success` result's `is_error` field false when a `claude -p` or Agent SDK run finishes after auto mode couldn't check an action. With text or JSON output, `claude -p` can still exit with code 1 if auto mode's safety check doesn't run for the session. Claude Code reads the variable from the launch environment only. Requires Claude Code v2.1.337 or later",
         "read": true
       },
       "CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT": {
@@ -23985,7 +23994,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-05T12:24:33.504483913Z",
+    "fetched_at": "2026-12-05T18:33:15.551175403Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",
@@ -26455,7 +26464,6 @@
       "CLAUDE_CODE_DISABLE_SUBAGENT_NAMES",
       "CLAUDE_CODE_DISABLE_TRANSCRIPT_READ_AHEAD",
       "CLAUDE_CODE_DISABLE_TURN_HANDOFF",
-      "CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR",
       "CLAUDE_CODE_DISABLE_VITALS_EMITTER",
       "CLAUDE_CODE_DISABLE_WORKING_SYNC",
       "CLAUDE_CODE_DISABLE_WORKING_SYNC_WATCH",
