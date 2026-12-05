@@ -1,7 +1,33 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-05T18:33:15.551175403Z",
+  "generated_at": "2026-12-05T20:43:45.15147929Z",
   "versions": [
+    {
+      "harness": "t3",
+      "name": "T3 Code",
+      "version": "0.1.14",
+      "released_at": "2026-12-05T20:35:03.439Z",
+      "captured_at": "2026-12-05T20:43:45.15147929Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.1.13",
+      "changes": 0,
+      "categories": {},
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 0,
+        "notable": 0
+      },
+      "undocumented": 0,
+      "highlights": [],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-05T20:43:45.15147929Z",
+      "attempts": 1
+    },
     {
       "harness": "codex-desktop",
       "name": "Codex app",
@@ -6240,40 +6266,6 @@
       },
       "undocumented": 0,
       "highlights": [],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.151.0",
-      "released_at": "2026-08-29T09:59:26.3Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.150.1",
-      "changes": 31,
-      "categories": {
-        "behavior": 1,
-        "cli": 4,
-        "config": 24,
-        "filesystem": 1,
-        "prompt": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 25,
-        "notable": 6
-      },
-      "undocumented": 31,
-      "highlights": [
-        "System prompt changed (+844 −1075 chars)",
-        "Behaviour: subagents system 1 text changed",
-        "New setting: features.write_stdin_approval"
-      ],
       "signing": "valid"
     }
   ]
