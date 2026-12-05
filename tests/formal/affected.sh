@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Maps changed repository paths to affected formal verification areas and Go property packages.
-# Usage:
-#   tests/formal/affected.sh <path> [<path>...]
-#   tests/formal/affected.sh --git [<base-ref>]   # default base-ref: HEAD
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 
 if [ $# -eq 0 ] || [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-  sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'
+  cat <<'EOF'
+Maps changed repository paths to affected formal verification areas and Go property packages.
+Usage:
+  tests/formal/affected.sh <path> [<path>...]
+  tests/formal/affected.sh --git [<base-ref>]   (default base-ref: HEAD)
+EOF
   exit 0
 fi
 
@@ -26,10 +27,11 @@ fi
 [ ${#files[@]} -eq 0 ] && exit 0
 
 python3 - "$here/areas.json" "${files[@]}" <<'EOF'
-import fnmatch, json, sys
+import fnmatch, json, os, sys
 
-spec = json.load(open(sys.argv[1]))
-changed = [p.lstrip("./") for p in sys.argv[2:]]
+with open(sys.argv[1]) as fh:
+    spec = json.load(fh)
+changed = [os.path.normpath(p) for p in sys.argv[2:]]
 
 tla = []
 for area in spec["tla_areas"]:
