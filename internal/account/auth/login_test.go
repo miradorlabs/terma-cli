@@ -620,3 +620,10 @@ func TestLogin_AFailedExchangeThatIsNotARefusalIsNotRetried(t *testing.T) {
 		t.Fatalf("err = %v, want the transport failure as is\n%s", err, out)
 	}
 }
+
+func TestOpenBrowserIsDisabledInTests(t *testing.T) {
+	t.Parallel()
+	if err := openBrowser("https://example.invalid/cli/auth"); err == nil {
+		t.Fatal("openBrowser succeeded during go test; tests must never launch a browser")
+	}
+}

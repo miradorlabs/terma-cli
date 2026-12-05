@@ -249,3 +249,32 @@ func TestConcurrentInstallsSetTheHookAsideOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallAndPolicyOffLeaveWorkingTreeCleanAndKeepHooks(t *testing.T) {
+	root, gitDir := scratch(t)
+	stateDir := t.TempDir()
+	tracked := filepath.Join(root, "README.txt")
+	if err := os.WriteFile(tracked, []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, root, "add", "README.txt")
+	git(t, root, "commit", "-q", "-m", "init")
+
+	if _, err := SyncIf(stateDir, terma, func(string) bool { return true }, root); err != nil {
+		t.Fatalf("SyncIf(true): %v", err)
+	}
+	if status := strings.TrimSpace(git(t, root, "status", "--porcelain", "--untracked-files=all")); status != "" {
+		t.Fatalf("SyncIf(true) dirtied watched working tree:\n%s", status)
+	}
+	if _, err := SyncIf(stateDir, terma, func(string) bool { return false }, root); err != nil {
+		t.Fatalf("SyncIf(false): %v", err)
+	}
+	for _, name := range names {
+		if _, err := os.Stat(hookPath(gitDir, name)); err != nil {
+			t.Errorf("policy-off removed installed hook %s: %v", name, err)
+		}
+	}
+	if status := strings.TrimSpace(git(t, root, "status", "--porcelain", "--untracked-files=all")); status != "" {
+		t.Fatalf("SyncIf(false) dirtied watched working tree:\n%s", status)
+	}
+}
