@@ -120,3 +120,32 @@ func TestCodexSequenceCheckpointAfterSpooling(t *testing.T) {
 		t.Fatal(evs)
 	}
 }
+
+func TestCodexFundingResetSpoolsGapMarker(t *testing.T) {
+	env := fundingEnv(t)
+	path := filepath.Join(os.Getenv("CODEX_HOME"), "sessions", "rollout-day-reset-session.jsonl")
+	writeRollout := func(extra, pct string) {
+		data := `{"type":"session_meta","payload":{"id":"reset-session","extra":"` + extra + `"}}` + "\n" +
+			`{"type":"event_msg","payload":{"type":"task_started","turn_id":"turn-a"}}` + "\n" + turnContext("turn-a", env.Cwd) +
+			`{"timestamp":"2026-09-16T10:00:00Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"plan_type":"team","primary":{"used_percent":` + pct + `}}}}` + "\n"
+		hookruntest.WriteFile(t, filepath.Dir(path), filepath.Base(path), data)
+	}
+	in := &codexHookInput{SessionID: "reset-session", TranscriptPath: path, Cwd: env.Cwd}
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeRollout("v1", "10")
+	captureCodexFunding(context.Background(), env, r, in)
+	first := hookruntest.Named(hookruntest.Spooled(t, env.Spool), semconv.TermaSessionQuotaEvent)
+	if len(first) != 1 || first[0].Attrs[semconv.TermaEvidenceStatusKey] != hookrun.StatusPresent {
+		t.Fatalf("first capture = %+v, want 1 present event", first)
+	}
+
+	writeRollout("v2", "20")
+	captureCodexFunding(context.Background(), env, r, in)
+	second := hookruntest.Named(hookruntest.Spooled(t, env.Spool), semconv.TermaSessionQuotaEvent)
+	if len(second) != 2 || second[0].Attrs[semconv.TermaEvidenceStatusKey] != "gap" || second[1].Attrs[semconv.TermaEvidenceStatusKey] != hookrun.StatusPresent {
+		t.Fatalf("after rollout reset = %+v, want [gap, present]", second)
+	}
+}

@@ -219,13 +219,35 @@ func TestRoutedTurns(t *testing.T) {
 		t.Fatalf("Turns.Admits = (%v, %v, %v); want (true, true, false)", turns.Admits(repoA), turns.Admits(repoB), turns.Admits(repoUn))
 	}
 	rA, _ := env.Repo(ctx)
-	evA := turns.Routed(rA, repoA, spool.Event{SessionID: "sess-t", Attrs: map[string]any{AttrProjectID: "old"}})
-	evB := turns.Routed(rA, repoB, spool.Event{SessionID: "sess-t", Attrs: map[string]any{AttrProjectID: "old"}})
-	if evA.Enrollment == "" || evB.Enrollment == "" || evA.Enrollment == evB.Enrollment {
-		t.Fatalf("per-turn routing failed: evA=%+v evB=%+v", evA, evB)
+	enrA, enrB := turns.RouteKey(repoA), turns.RouteKey(repoB)
+	if enrA == "" || enrB == "" || enrA == enrB {
+		t.Fatalf("per-turn route keys = (%q, %q); want distinct non-empty enrollments", enrA, enrB)
 	}
-	if _, hasProj := evB.Attrs[AttrProjectID]; hasProj {
-		t.Fatalf("routed event retained %s attr", AttrProjectID)
+
+	if err := env.AppendFor(rA, spool.Event{Name: semconv.TermaSessionQuotaEvent, SessionID: "sess-env", Attrs: map[string]any{AttrProjectID: "old"}}); err != nil {
+		t.Fatalf("env.AppendFor: %v", err)
+	}
+	if err := turns.AppendFor(rA, repoB, spool.Event{Name: semconv.TermaSessionQuotaEvent, SessionID: "sess-turn", Attrs: map[string]any{AttrProjectID: "old"}}); err != nil {
+		t.Fatalf("turns.AppendFor(repoB): %v", err)
+	}
+	if err := turns.AppendFor(rA, repoUn, spool.Event{Name: semconv.TermaSessionQuotaEvent, SessionID: "sess-drop"}); err != nil {
+		t.Fatalf("turns.AppendFor(uncollected): %v", err)
+	}
+	if err := turns.AppendFor(rA, "", spool.Event{Name: semconv.TermaSessionQuotaEvent, SessionID: "sess-empty"}); err != nil {
+		t.Fatalf("turns.AppendFor(empty cwd): %v", err)
+	}
+	got := hookruntest.Named(hookruntest.Spooled(t, env.Spool), semconv.TermaSessionQuotaEvent)
+	if len(got) != 2 {
+		t.Fatalf("spooled quota events = %d, want 2 (uncollected and empty-cwd turns must fail closed): %+v", len(got), got)
+	}
+	if got[0].Enrollment != enrA || got[1].Enrollment != enrB {
+		t.Fatalf("AppendFor enrollments = (%q, %q), want (%q, %q)", got[0].Enrollment, got[1].Enrollment, enrA, enrB)
+	}
+	if _, hasProj := got[0].Attrs[AttrProjectID]; hasProj {
+		t.Fatalf("env.AppendFor retained %s", AttrProjectID)
+	}
+	if _, hasProj := got[1].Attrs[AttrProjectID]; hasProj {
+		t.Fatalf("turns.AppendFor retained %s", AttrProjectID)
 	}
 }
 

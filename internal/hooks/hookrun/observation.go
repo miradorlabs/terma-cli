@@ -127,7 +127,7 @@ func (e Env) CaptureObservation(ctx context.Context, r *Repo, o Observation) {
 	attrs[semconv.TermaObservationStreamKey], attrs[semconv.TermaObservationSequenceKey] = state.Stream, state.Sequence
 	attrs[semconv.TermaObservationIDKey] = EvidenceID(fmt.Sprintf("%s\x00%s\x00%d", o.Tool, state.Stream, state.Sequence))
 	lane := e.lane()
-	pending := e.Routed(r, spool.Event{Time: e.Time(), Name: semconv.TermaSessionObservationEvent, SessionID: o.SessionID, Repository: r.Repository, Attrs: attrs, Account: lane.Account, NoPerson: lane.NoPerson})
+	pending := e.routed(r, spool.Event{Time: e.Time(), Name: semconv.TermaSessionObservationEvent, SessionID: o.SessionID, Repository: r.Repository, Attrs: attrs, Account: lane.Account, NoPerson: lane.NoPerson})
 	state.Pending = &pending
 	if err = write(); err != nil {
 		e.Logf("%s checkpoint: %v", o.Tool, err)

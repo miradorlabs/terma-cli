@@ -219,6 +219,27 @@ func (e Env) EmitSpooled(r *Repo, ev spool.Event) bool {
 	return e.emit(e.enqueued(ev))
 }
 
+func (e Env) AppendFor(r *Repo, ev spool.Event) error {
+	if e.Spool == nil {
+		return errors.New("no spool")
+	}
+	if e.Routing != nil && (r == nil || !r.dest.collected()) {
+		return nil
+	}
+	return e.appendStamped(r, e.stampFor(r, ev))
+}
+
+func (e Env) appendStamped(r *Repo, ev spool.Event) error {
+	if e.lost(r, 1) {
+		return nil
+	}
+	ev = e.enqueued(ev)
+	if ev.Time.IsZero() {
+		ev.Time = e.Time()
+	}
+	return e.Spool.Append(ev)
+}
+
 func (e Env) enqueued(ev spool.Event) spool.Event {
 	if ev.EnqueuedAt.IsZero() && !ev.Time.IsZero() {
 		ev.EnqueuedAt = e.Time()

@@ -57,11 +57,14 @@ func captureCodexFunding(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 				}
 			}
 		}
-		attrs[hookrun.AttrProjectID] = r.ProjectID
 		if !ev.SourceTime.IsZero() {
 			attrs[semconv.TermaObservationTimeKey] = ev.SourceTime.UTC().Format(time.RFC3339Nano)
 		}
-		return e.Spool.Append(turns.Routed(r, ev.Cwd, spool.Event{Time: e.Time(), Name: semconv.TermaSessionQuotaEvent, SessionID: in.SessionID, Repository: r.Repository, Attrs: attrs}))
+		quotaEv := spool.Event{Time: e.Time(), Name: semconv.TermaSessionQuotaEvent, SessionID: in.SessionID, Attrs: attrs}
+		if ev.Cwd == "" {
+			return e.AppendFor(r, quotaEv)
+		}
+		return turns.AppendFor(r, ev.Cwd, quotaEv)
 	})
 	if next != cursor {
 		b, _ := json.Marshal(next)
