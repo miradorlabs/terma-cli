@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-06T09:17:31.187267547Z",
+  "generated_at": "2026-12-06T15:28:40.216901366Z",
   "versions": [
     {
       "harness": "t3",
@@ -25,8 +25,8 @@
       "highlights": [],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-06T09:17:31.187267547Z",
-      "attempts": 3
+      "attempted_at": "2026-12-06T15:28:40.216901366Z",
+      "attempts": 4
     },
     {
       "harness": "codex-desktop",
