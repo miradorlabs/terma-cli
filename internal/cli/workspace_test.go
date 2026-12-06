@@ -90,7 +90,7 @@ func TestRefusalsKeepThePrefixesTermaDesktopMatches(t *testing.T) {
 }
 
 func TestRoutingNotice(t *testing.T) {
-	tail := " This version of Terma CLI sends session data to your personal project only. To keep recording for your other organizations, use the latest Terma CLI 0.3 release."
+	tail := "\nThis version of Terma CLI sends session data to your personal project only.\nTo keep recording for your other organizations, use the latest Terma CLI 0.3 release."
 	for _, tc := range []struct {
 		name string
 		ws   workspace
@@ -110,12 +110,14 @@ func TestRoutingNotice(t *testing.T) {
 	}
 }
 
-func TestRoutingWarningIsABannerNamingTheNotice(t *testing.T) {
+func TestRoutingWarningIsABannerWithOneSentencePerLine(t *testing.T) {
 	var b strings.Builder
-	writeRoutingWarning(&b, "you also belong to 4 other organizations. This version of Terma CLI sends session data to your personal project only. To keep recording for your other organizations, use the latest Terma CLI 0.3 release.")
-	got := strings.Join(strings.Fields(b.String()), " ")
-	if want := "! Warning: you also belong to 4 other organizations. This version of Terma CLI sends session data to your personal project only. To keep recording for your other organizations, use the latest Terma CLI 0.3 release."; got != want {
-		t.Fatalf("banner = %q\nwant %q", got, want)
+	writeRoutingWarning(&b, workspace{otherOrgs: 4}.routingNotice())
+	want := "\n! Warning: you also belong to 4 other organizations.\n" +
+		"  This version of Terma CLI sends session data to your personal project only.\n" +
+		"  To keep recording for your other organizations, use the latest Terma CLI 0.3 release.\n"
+	if b.String() != want {
+		t.Fatalf("banner = %q\nwant %q", b.String(), want)
 	}
 }
 
