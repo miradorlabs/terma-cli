@@ -1,13 +1,14 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
+	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
 type workspace struct {
@@ -80,16 +81,25 @@ func defaultProject(projects []project) (project, error) {
 func (ws workspace) routingNotice() string {
 	var also []string
 	if ws.otherOrgs > 0 {
-		also = append(also, fmt.Sprintf("%d other organization%s", ws.otherOrgs, plural(ws.otherOrgs)))
+		also = append(also, fmt.Sprintf("belong to %d other organization%s", ws.otherOrgs, plural(ws.otherOrgs)))
 	}
 	if ws.otherProjects > 0 {
-		also = append(also, fmt.Sprintf("%d other project%s in your personal workspace", ws.otherProjects, plural(ws.otherProjects)))
+		also = append(also, fmt.Sprintf("have %d other project%s in your personal workspace", ws.otherProjects, plural(ws.otherProjects)))
 	}
 	if len(also) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("you also have %s. From now on this version of Terma CLI sends all new sessions and telemetry to your personal project (%s) only.",
-		strings.Join(also, " and "), cmp.Or(ws.project.Name, ws.project.ID))
+	return "you also " + strings.Join(also, " and ") + ". This version of Terma CLI sends all new sessions and telemetry to your personal project only."
+}
+
+func writeRoutingWarning(w io.Writer, notice string) {
+	p := style.For(w)
+	const indent = 2
+	lines := wrapStep("Warning: "+notice, style.Columns(w)-indent)
+	fmt.Fprintf(w, "\n%s %s\n", p.Warn(p.Bold("!")), p.Warn(lines[0]))
+	for _, l := range lines[1:] {
+		fmt.Fprintf(w, "%s%s\n", strings.Repeat(" ", indent), p.Warn(l))
+	}
 }
 
 func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) {

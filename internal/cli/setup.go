@@ -182,6 +182,10 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 				fmt.Fprintln(out)
 				ui.Summary("Signed in", signedInAs(cfg, ws.org))
 				if notice := ws.routingNotice(); notice != "" {
+					if !f.desktopGrant {
+						sp.Stop()
+						writeRoutingWarning(out, notice)
+					}
 					ui.Caution("Routing", notice)
 				}
 				reportCredentialStore(ui, cfg, f.insecureStorage)

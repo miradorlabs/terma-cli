@@ -90,25 +90,32 @@ func TestRefusalsKeepThePrefixesTermaDesktopMatches(t *testing.T) {
 }
 
 func TestRoutingNotice(t *testing.T) {
-	p := project{ID: "p1", Name: "Default", IsDefault: true}
-	tail := " From now on this version of Terma CLI sends all new sessions and telemetry to your personal project (Default) only."
+	tail := " This version of Terma CLI sends all new sessions and telemetry to your personal project only."
 	for _, tc := range []struct {
 		name string
 		ws   workspace
 		want string
 	}{
-		{"single personal workspace", workspace{project: p}, ""},
-		{"one other organization", workspace{project: p, otherOrgs: 1}, "you also have 1 other organization." + tail},
-		{"other organizations", workspace{project: p, otherOrgs: 3}, "you also have 3 other organizations." + tail},
-		{"other personal projects", workspace{project: p, otherProjects: 2}, "you also have 2 other projects in your personal workspace." + tail},
-		{"both", workspace{project: p, otherOrgs: 2, otherProjects: 1}, "you also have 2 other organizations and 1 other project in your personal workspace." + tail},
-		{"unnamed project", workspace{project: project{ID: "p9"}, otherOrgs: 1}, "you also have 1 other organization. From now on this version of Terma CLI sends all new sessions and telemetry to your personal project (p9) only."},
+		{"single personal workspace", workspace{}, ""},
+		{"one other organization", workspace{otherOrgs: 1}, "you also belong to 1 other organization." + tail},
+		{"other organizations", workspace{otherOrgs: 4}, "you also belong to 4 other organizations." + tail},
+		{"other personal projects", workspace{otherProjects: 2}, "you also have 2 other projects in your personal workspace." + tail},
+		{"both", workspace{otherOrgs: 2, otherProjects: 1}, "you also belong to 2 other organizations and have 1 other project in your personal workspace." + tail},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := tc.ws.routingNotice(); got != tc.want {
 				t.Fatalf("routingNotice = %q\nwant %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestRoutingWarningIsABannerNamingTheNotice(t *testing.T) {
+	var b strings.Builder
+	writeRoutingWarning(&b, "you also belong to 4 other organizations. This version of Terma CLI sends all new sessions and telemetry to your personal project only.")
+	got := strings.Join(strings.Fields(b.String()), " ")
+	if want := "! Warning: you also belong to 4 other organizations. This version of Terma CLI sends all new sessions and telemetry to your personal project only."; got != want {
+		t.Fatalf("banner = %q\nwant %q", got, want)
 	}
 }
 

@@ -31,14 +31,14 @@ func TestSetupEnrollsThePersonalWorkspacesDefaultProject(t *testing.T) {
 func TestSetupWithOtherOrganizationsOrProjectsWarnsAndEnrollsOnlyThePersonalDefault(t *testing.T) {
 	acme := projectsIn(orgA().ID)[0]
 	second := project{ID: "aaaaaaaa-0000-4000-8000-000000000002", Name: "Acme API", OrganizationID: orgA().ID}
-	only := " From now on this version of Terma CLI sends all new sessions and telemetry to your personal project (Acme Web) only."
+	only := " This version of Terma CLI sends all new sessions and telemetry to your personal project only."
 	for _, tc := range []struct {
 		name     string
 		orgs     []organization
 		projects []project
 		want     string
 	}{
-		{"a shared organization listed first", []organization{orgB(), orgA()}, nil, "you also have 1 other organization." + only},
+		{"a shared organization listed first", []organization{orgB(), orgA()}, nil, "you also belong to 1 other organization." + only},
 		{"two projects, the default last", nil, []project{second, acme}, "you also have 1 other project in your personal workspace." + only},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -54,8 +54,13 @@ func TestSetupWithOtherOrganizationsOrProjectsWarnsAndEnrollsOnlyThePersonalDefa
 			if err != nil {
 				t.Fatalf("setup: %v\n%s", err, out)
 			}
-			if !strings.Contains(strings.Join(strings.Fields(out), " "), "Routing "+tc.want) {
-				t.Fatalf("setup output does not warn %q:\n%s", tc.want, out)
+			flat := strings.Join(strings.Fields(out), " ")
+			banner := strings.Index(flat, "! Warning: "+tc.want)
+			if banner < 0 || !strings.Contains(flat, "Routing "+tc.want) {
+				t.Fatalf("setup output does not warn %q in a banner and the summary:\n%s", tc.want, out)
+			}
+			if summary := strings.Index(flat, "Setup complete"); summary >= 0 && banner > summary {
+				t.Fatalf("the warning banner comes after the summary, not before the agents are chosen:\n%s", out)
 			}
 			st := loadState(t)
 			if len(st.Projects) != 1 || st.Projects[0].ProjectID != acme.ID || st.Projects[0].OrganizationID != orgA().ID || !st.Projects[0].Personal {
@@ -145,8 +150,8 @@ func TestDesktopGrantForAnAccountInOtherOrganizationsSetsUpAndWarns(t *testing.T
 	if err != nil {
 		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
 	}
-	if !strings.Contains(strings.Join(strings.Fields(stdout), " "), "Routing you also have 1 other organization.") {
-		t.Fatalf("setup output does not carry the routing warning:\n%s", stdout)
+	if flat := strings.Join(strings.Fields(stdout), " "); !strings.Contains(flat, "Routing you also belong to 1 other organization.") || strings.Contains(flat, "! Warning:") {
+		t.Fatalf("a desktop grant carries the routing warning in its summary only, not as a banner:\n%s", stdout)
 	}
 	if org, project, n := selected(t); org != personalOrg().ID || project != personalProject() || n != 1 || gateway.revokes.Load() != 0 {
 		t.Fatalf("org %q project %q, %d sign-ins, %d revokes; want the personal workspace kept", org, project, n, gateway.revokes.Load())
