@@ -89,6 +89,69 @@ attributes:
     stability: development
     brief: Where the provider says it ran the call, in its own spelling.
     examples: ["global", "us"]
+  - key: terma.serving.backend
+    type:
+      members:
+        - id: anthropic
+          value: anthropic
+          brief: Anthropic's own API.
+          stability: development
+        - id: aws_bedrock
+          value: aws-bedrock
+          brief: Amazon Bedrock.
+          stability: development
+        - id: google_vertex
+          value: google-vertex
+          brief: Google Cloud Vertex AI.
+          stability: development
+        - id: azure_foundry
+          value: azure-foundry
+          brief: Microsoft Foundry.
+          stability: development
+        - id: openai
+          value: openai
+          brief: OpenAI's own API.
+          stability: development
+        - id: azure_openai
+          value: azure-openai
+          brief: Azure OpenAI.
+          stability: development
+        - id: anthropic_aws
+          value: anthropic-aws
+          brief: Anthropic's platform, sold and run on AWS.
+          stability: development
+        - id: anthropic_google_cloud
+          value: anthropic-google-cloud
+          brief: Anthropic's platform, sold and run on Google Cloud.
+          stability: development
+        - id: private
+          value: private
+          brief: >-
+            An endpoint that is not a recognised public provider: a custom base URL's host, or a
+            custom, self-hosted or local provider.
+          stability: development
+    stability: development
+    brief: Who served the session's model calls, from the route the agent was configured with.
+    note: >-
+      Absent when nothing says where the calls went; `private` when they went somewhere terma
+      does not recognise. Never the host, URL or provider id itself.
+  - key: terma.auth.kind
+    type:
+      members:
+        - id: api_key
+          value: api-key
+          brief: An API key the developer's own account is billed for.
+          stability: development
+        - id: cloud
+          value: cloud
+          brief: A cloud provider's credentials, billed through that cloud account.
+          stability: development
+    stability: development
+    brief: How the session's model calls were paid for, from the credential the agent was configured with.
+    note: >-
+      Only with a public terma.serving.backend. Absent behind a private endpoint, when the
+      route is unknown or a settings file is unreadable, and for a subscription login. Never
+      the key, token or credential itself.
 
   # Operations.
   - key: terma.operation.status
