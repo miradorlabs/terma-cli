@@ -120,7 +120,6 @@ func (l *release033Account) serve(w http.ResponseWriter, r *http.Request) bool {
 		l.serveTeams(w, r)
 	case bearer == personBearer() && r.URL.Path == "/v1/organizations" && l.incompatible.Load():
 		_ = json.NewEncoder(w).Encode(map[string]any{"organizations": []map[string]any{
-			{"id": accountOrg, "name": "Live", "role": "admin", "type": "personal"},
 			{"id": teamOrg, "name": "Acme", "role": "member", "type": "team"}}})
 	default:
 		switch r.URL.Path {

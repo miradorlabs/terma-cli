@@ -49,9 +49,11 @@ func (app *App) newSetupCommand() *cobra.Command {
 		Long: `Gets this machine ready to use terma, once per developer:
 
   1. Signs you in (a browser handoff; --no-browser prints the URL instead).
-  2. Checks that your account is a single personal workspace: one personal
-     organization with its one default project. Any other account is refused and
-     nothing is set up; accounts in shared organizations should use Terma CLI 0.3.x.
+  2. Finds your personal organization and its default project; without them it
+     stops and nothing is set up. If you also belong to other organizations or
+     have other projects, it warns that session data goes to your personal
+     project only (use the latest Terma CLI 0.3 release to keep recording for
+     other organizations).
   3. Fetches your project's collection policy.
   4. Records which coding agents you work with.
   5. Points those agents' telemetry at terma's local relay, and runs the relay in
@@ -180,6 +182,13 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			if err == nil {
 				fmt.Fprintln(out)
 				ui.Summary("Signed in", signedInAs(cfg, ws.org))
+				if notice := ws.routingNotice(); notice != "" {
+					if !f.desktopGrant {
+						sp.Stop()
+						writeRoutingWarning(out, notice)
+					}
+					ui.Caution("Routing", notice)
+				}
 				reportCredentialStore(ui, cfg, f.insecureStorage)
 				app.settleSecrets(ui, cfg, f.insecureStorage, storage.keychainOut)
 			} else if storage.changed {
