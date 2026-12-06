@@ -90,7 +90,8 @@ func TestRefusalsKeepThePrefixesTermaDesktopMatches(t *testing.T) {
 }
 
 func TestRoutingNotice(t *testing.T) {
-	tail := "\nThis version of Terma CLI sends session data to your personal project only.\nTo keep recording for your other organizations, use the latest Terma CLI 0.3 release."
+	personal := "\nThis version of Terma CLI sends session data to your personal project only."
+	tail := personal + "\nTo keep recording for your other organizations, use the latest Terma CLI 0.3 release."
 	for _, tc := range []struct {
 		name string
 		ws   workspace
@@ -99,7 +100,7 @@ func TestRoutingNotice(t *testing.T) {
 		{"single personal workspace", workspace{}, ""},
 		{"one other organization", workspace{otherOrgs: 1}, "you also belong to 1 other organization." + tail},
 		{"other organizations", workspace{otherOrgs: 4}, "you also belong to 4 other organizations." + tail},
-		{"other personal projects", workspace{otherProjects: 2}, "you also have 2 other projects in your personal workspace." + tail},
+		{"other personal projects", workspace{otherProjects: 2}, "you also have 2 other projects in your personal workspace." + personal},
 		{"both", workspace{otherOrgs: 2, otherProjects: 1}, "you also belong to 2 other organizations and have 1 other project in your personal workspace." + tail},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

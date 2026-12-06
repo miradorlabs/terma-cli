@@ -31,15 +31,16 @@ func TestSetupEnrollsThePersonalWorkspacesDefaultProject(t *testing.T) {
 func TestSetupWithOtherOrganizationsOrProjectsWarnsAndEnrollsOnlyThePersonalDefault(t *testing.T) {
 	acme := projectsIn(orgA().ID)[0]
 	second := project{ID: "aaaaaaaa-0000-4000-8000-000000000002", Name: "Acme API", OrganizationID: orgA().ID}
-	only := " This version of Terma CLI sends session data to your personal project only. To keep recording for your other organizations, use the latest Terma CLI 0.3 release."
+	personal := " This version of Terma CLI sends session data to your personal project only."
+	orgs := personal + " To keep recording for your other organizations, use the latest Terma CLI 0.3 release."
 	for _, tc := range []struct {
 		name     string
 		orgs     []organization
 		projects []project
 		want     string
 	}{
-		{"a shared organization listed first", []organization{orgB(), orgA()}, nil, "you also belong to 1 other organization." + only},
-		{"two projects, the default last", nil, []project{second, acme}, "you also have 1 other project in your personal workspace." + only},
+		{"a shared organization listed first", []organization{orgB(), orgA()}, nil, "you also belong to 1 other organization." + orgs},
+		{"two projects, the default last", nil, []project{second, acme}, "you also have 1 other project in your personal workspace." + personal},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gateway := newFakeAuth(t)
