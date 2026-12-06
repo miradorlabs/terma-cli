@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/account/api"
-	"github.com/miradorlabs/terma-cli/internal/ui/style"
 )
 
 type workspace struct {
@@ -90,16 +88,6 @@ func (ws workspace) routingNotice() string {
 		return ""
 	}
 	return "you also " + strings.Join(also, " and ") + ". This version of Terma CLI sends all new sessions and telemetry to your personal project only."
-}
-
-func writeRoutingWarning(w io.Writer, notice string) {
-	p := style.For(w)
-	const indent = 2
-	lines := wrapStep("Warning: "+notice, style.Columns(w)-indent)
-	fmt.Fprintf(w, "\n%s %s\n", p.Warn(p.Bold("!")), p.Warn(lines[0]))
-	for _, l := range lines[1:] {
-		fmt.Fprintf(w, "%s%s\n", strings.Repeat(" ", indent), p.Warn(l))
-	}
 }
 
 func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) {

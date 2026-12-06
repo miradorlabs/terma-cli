@@ -59,8 +59,8 @@ func TestSetupWithOtherOrganizationsOrProjectsWarnsAndEnrollsOnlyThePersonalDefa
 			if banner < 0 || !strings.Contains(flat, "Routing "+tc.want) {
 				t.Fatalf("setup output does not warn %q in a banner and the summary:\n%s", tc.want, out)
 			}
-			if summary := strings.Index(flat, "Setup complete"); summary >= 0 && banner > summary {
-				t.Fatalf("the warning banner comes after the summary, not before the agents are chosen:\n%s", out)
+			if summary := strings.Index(flat, "Signed in"); summary < 0 || banner > summary {
+				t.Fatalf("the warning banner must come before the summary, as the agents are chosen:\n%s", out)
 			}
 			st := loadState(t)
 			if len(st.Projects) != 1 || st.Projects[0].ProjectID != acme.ID || st.Projects[0].OrganizationID != orgA().ID || !st.Projects[0].Personal {

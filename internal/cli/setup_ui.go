@@ -167,3 +167,13 @@ func (app *App) setupHeaderInfo(cfg *config.Config, p style.Palette) []string {
 	}
 	return info
 }
+
+func writeRoutingWarning(w io.Writer, notice string) {
+	p := style.For(w)
+	const indent = 2
+	lines := wrapStep("Warning: "+notice, style.Columns(w)-indent)
+	fmt.Fprintf(w, "\n%s %s\n", p.Warn(p.Bold("!")), p.Warn(lines[0]))
+	for _, l := range lines[1:] {
+		fmt.Fprintf(w, "%s%s\n", strings.Repeat(" ", indent), p.Warn(l))
+	}
+}
