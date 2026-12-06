@@ -87,7 +87,7 @@ func (ws workspace) routingNotice() string {
 	if len(also) == 0 {
 		return ""
 	}
-	return "you also " + strings.Join(also, " and ") + ". This version of Terma CLI sends all new sessions and telemetry to your personal project only."
+	return "you also " + strings.Join(also, " and ") + ". This version of Terma CLI sends session data to your personal project only. To keep recording for your other organizations, use the latest Terma CLI 0.3 release."
 }
 
 func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) {

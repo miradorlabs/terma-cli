@@ -109,7 +109,8 @@ personal organization and its default project, then asks which **coding agents**
 the ones installed on this machine are preselected. An account without a personal organization
 or a default project is refused and nothing is set up: sign in to Terma on the web to create
 them. An account that also belongs to other organizations, or has other projects, is set up
-with a warning: this version sends all new sessions and telemetry to your personal project only.
+with a warning: this version sends session data to your personal project only, and accounts
+that need to keep recording for other organizations should use the latest Terma CLI 0.3 release.
 
 It then points your agents at terma's local relay and writes their machine-wide hooks.
 Restart any agent that was already running so it loads the new configuration, then check

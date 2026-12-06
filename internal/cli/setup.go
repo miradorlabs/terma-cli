@@ -51,8 +51,9 @@ func (app *App) newSetupCommand() *cobra.Command {
   1. Signs you in (a browser handoff; --no-browser prints the URL instead).
   2. Finds your personal organization and its default project; without them it
      stops and nothing is set up. If you also belong to other organizations or
-     have other projects, it warns that new sessions and telemetry go to your
-     personal project only.
+     have other projects, it warns that session data goes to your personal
+     project only (use the latest Terma CLI 0.3 release to keep recording for
+     other organizations).
   3. Fetches your project's collection policy.
   4. Records which coding agents you work with.
   5. Points those agents' telemetry at terma's local relay, and runs the relay in
