@@ -49,7 +49,7 @@ func TestRefusedBrowserSignInRevokesTheSessionAndWritesNothing(t *testing.T) {
 		proj string
 		want string
 	}{
-		{name: "incompatible account", orgs: []organization{orgA(), orgB()}, want: "Nothing was set up."},
+		{name: "no personal workspace", orgs: []organization{orgB()}, want: "Nothing was set up."},
 		{name: "wrong organization", org: parseOrgRef(orgB().ID), want: "is not your personal organization"},
 		{name: "wrong project", proj: projectsIn(orgB().ID)[0].ID, want: "is not your personal workspace's project"},
 	} {

@@ -104,11 +104,12 @@ The installer script takes `TERMA_INSTALL_DIR` to change the destination,
 `TERMA_VERSION=vX.Y.Z` to pin a release, and `TERMA_NO_MODIFY_PATH` (set to anything,
 even empty) to leave your shell's startup file alone. It is POSIX `sh`, so `| sh` works too.
 
-`terma setup` signs you in once through your browser with your Terma account, checks that
-the account is a single personal workspace (one personal organization with its one default
-project), then asks which **coding agents** to record; the ones installed on this machine are
-preselected. An account in more than one organization, in a shared organization, or with more
-than one project is refused and nothing is set up: such accounts should use Terma CLI 0.3.x.
+`terma setup` signs you in once through your browser with your Terma account, finds your
+personal organization and its default project, then asks which **coding agents** to record;
+the ones installed on this machine are preselected. An account without a personal organization
+or a default project is refused and nothing is set up: sign in to Terma on the web to create
+them. An account that also belongs to other organizations, or has other projects, is set up
+with a warning: this version sends all new sessions and telemetry to your personal project only.
 
 It then points your agents at terma's local relay and writes their machine-wide hooks.
 Restart any agent that was already running so it loads the new configuration, then check

@@ -28,6 +28,58 @@ func TestSetupEnrollsThePersonalWorkspacesDefaultProject(t *testing.T) {
 	}
 }
 
+func TestSetupWithOtherOrganizationsOrProjectsWarnsAndEnrollsOnlyThePersonalDefault(t *testing.T) {
+	acme := projectsIn(orgA().ID)[0]
+	second := project{ID: "aaaaaaaa-0000-4000-8000-000000000002", Name: "Acme API", OrganizationID: orgA().ID}
+	only := " From now on this version of Terma CLI sends all new sessions and telemetry to your personal project (Acme Web) only."
+	for _, tc := range []struct {
+		name     string
+		orgs     []organization
+		projects []project
+		want     string
+	}{
+		{"a shared organization listed first", []organization{orgB(), orgA()}, nil, "you also have 1 other organization." + only},
+		{"two projects, the default last", nil, []project{second, acme}, "you also have 1 other project in your personal workspace." + only},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gateway := newFakeAuth(t)
+			if tc.orgs != nil {
+				gateway.orgs = tc.orgs
+			}
+			if tc.projects != nil {
+				gateway.projects = map[string][]project{orgA().ID: tc.projects}
+			}
+			setupMachine(t, gateway)
+			out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
+			if err != nil {
+				t.Fatalf("setup: %v\n%s", err, out)
+			}
+			if !strings.Contains(strings.Join(strings.Fields(out), " "), "Routing "+tc.want) {
+				t.Fatalf("setup output does not warn %q:\n%s", tc.want, out)
+			}
+			st := loadState(t)
+			if len(st.Projects) != 1 || st.Projects[0].ProjectID != acme.ID || st.Projects[0].OrganizationID != orgA().ID || !st.Projects[0].Personal {
+				t.Fatalf("enrolled projects = %+v, want only the personal workspace's default project", st.Projects)
+			}
+			if org, project, _ := selected(t); org != orgA().ID || project != acme.ID {
+				t.Fatalf("profile = org %s project %s, want the personal workspace", org, project)
+			}
+			if gateway.policies.Load() != 1 {
+				t.Fatalf("fetched %d policies, want only the personal default project's", gateway.policies.Load())
+			}
+		})
+	}
+}
+
+func TestSetupForASingleWorkspaceDoesNotWarn(t *testing.T) {
+	gateway := newFakeAuth(t)
+	setupMachine(t, gateway)
+	out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
+	if err != nil || strings.Contains(out, "Routing") {
+		t.Fatalf("setup = %v, want no routing warning:\n%s", err, out)
+	}
+}
+
 func TestSetupRefusesAnIncompatibleStoredSignInAndWritesNothing(t *testing.T) {
 	acme := projectsIn(orgA().ID)[0]
 	notDefault := acme
@@ -39,10 +91,10 @@ func TestSetupRefusesAnIncompatibleStoredSignInAndWritesNothing(t *testing.T) {
 		projects []project
 		want     string
 	}{
-		{"two organizations", []organization{orgA(), orgB()}, nil, "it belongs to 2 organizations"},
-		{"a shared organization", []organization{orgB()}, nil, "no personal workspace yet"},
-		{"two projects", nil, []project{acme, second}, "its personal workspace has 2 projects"},
-		{"no default project", nil, []project{notDefault}, "has no default project yet"},
+		{"only a shared organization", []organization{orgB()}, nil, "no personal workspace: sign in to Terma on the web to create it"},
+		{"two personal organizations", []organization{orgA(), asPersonal(orgB())}, nil, "more than one personal workspace"},
+		{"no default project", nil, []project{notDefault}, "has no default project: sign in to Terma on the web"},
+		{"many projects, none the default", []organization{orgA(), orgB()}, []project{notDefault, second}, "has no default project"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gateway := newFakeAuth(t)
@@ -74,14 +126,30 @@ func TestSetupRefusesAnIncompatibleStoredSignInAndWritesNothing(t *testing.T) {
 
 func TestDesktopGrantForAnIncompatibleAccountKeepsNoSignIn(t *testing.T) {
 	gateway := grantSandbox(t)
-	gateway.orgs = []organization{orgA(), orgB()}
+	gateway.orgs = []organization{orgB()}
 	gateway.grant("c1", deskUser)
 	stdout, _, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalProject())
-	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput || !strings.Contains(stdout, "Terma CLI 0.3.x") {
-		t.Fatalf("code = %s, want %s naming 0.3.x:\n%s", code, auth.GrantBadInput, stdout)
+	if code := grantFailure(t, stdout, err); code != auth.GrantBadInput || !strings.Contains(stdout, "no personal workspace") {
+		t.Fatalf("code = %s, want %s naming the missing personal workspace:\n%s", code, auth.GrantBadInput, stdout)
 	}
 	if org, _, n := selected(t); org != "" || n != 0 || gateway.revokes.Load() != 1 {
 		t.Fatalf("org %q, %d sign-ins kept, %d revokes; want nothing kept and the minted session ended", org, n, gateway.revokes.Load())
+	}
+}
+
+func TestDesktopGrantForAnAccountInOtherOrganizationsSetsUpAndWarns(t *testing.T) {
+	gateway := grantSandbox(t)
+	gateway.orgs = []organization{orgB(), orgA()}
+	gateway.grant("c1", deskUser)
+	stdout, stderr, err := desktopSetup(t, identityLine(deskUser, personalOrg().ID)+`{"code":"c1"}`+"\n", personalOrg().ID, personalProject())
+	if err != nil {
+		t.Fatalf("setup: %v\n%s%s", err, stdout, stderr)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(stdout), " "), "Routing you also have 1 other organization.") {
+		t.Fatalf("setup output does not carry the routing warning:\n%s", stdout)
+	}
+	if org, project, n := selected(t); org != personalOrg().ID || project != personalProject() || n != 1 || gateway.revokes.Load() != 0 {
+		t.Fatalf("org %q project %q, %d sign-ins, %d revokes; want the personal workspace kept", org, project, n, gateway.revokes.Load())
 	}
 }
 

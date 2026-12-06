@@ -10,29 +10,30 @@ func TestPersonalOrganization(t *testing.T) {
 	personal := organization{ID: "o1", Name: "Personal", Type: "personal"}
 	shared := organization{ID: "o2", Name: "Acme", Type: "shared"}
 	untyped := organization{ID: "o3", Name: "Old"}
-	twoOrgs := "this account is not compatible with this version of Terma CLI: it belongs to 2 organizations. " +
-		soloOnly + " " + sharedUseOlder
+	secondPersonal := organization{ID: "o4", Name: "Personal 2", Type: "PERSONAL"}
 	for _, tc := range []struct {
-		name string
-		orgs []organization
-		want string
+		name    string
+		orgs    []organization
+		wantErr error
 	}{
-		{"compatible", []organization{personal}, ""},
-		{"no organizations", nil, errNoPersonalWorkspace.Error()},
-		{"only a shared organization", []organization{shared}, errNoPersonalWorkspace.Error()},
-		{"an organization without a type", []organization{untyped}, errNoPersonalWorkspace.Error()},
-		{"two organizations", []organization{personal, shared}, twoOrgs},
+		{"only the personal organization", []organization{personal}, nil},
+		{"personal and shared", []organization{personal, shared}, nil},
+		{"personal listed after others", []organization{shared, untyped, personal}, nil},
+		{"no organizations", nil, errNoPersonalWorkspace},
+		{"only a shared organization", []organization{shared}, errNoPersonalWorkspace},
+		{"an organization without a type", []organization{untyped}, errNoPersonalWorkspace},
+		{"two personal organizations", []organization{personal, shared, secondPersonal}, errManyPersonal},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := personalOrganization(tc.orgs)
-			if tc.want == "" {
+			if tc.wantErr == nil {
 				if err != nil || got != personal {
 					t.Fatalf("personalOrganization = %+v, %v; want %+v", got, err, personal)
 				}
 				return
 			}
-			if err == nil || err.Error() != tc.want || !errors.As(err, new(*incompatibleError)) {
-				t.Fatalf("personalOrganization err = %v\nwant %s", err, tc.want)
+			if err != tc.wantErr || !errors.As(err, new(*incompatibleError)) {
+				t.Fatalf("personalOrganization err = %v\nwant %v", err, tc.wantErr)
 			}
 		})
 	}
@@ -41,28 +42,54 @@ func TestPersonalOrganization(t *testing.T) {
 func TestDefaultProject(t *testing.T) {
 	def := project{ID: "p1", Name: "Default", IsDefault: true}
 	other := project{ID: "p2", Name: "Other"}
-	twoProjects := "this account is not compatible with this version of Terma CLI: its personal workspace has 2 projects. " +
-		soloOnly + " " + sharedUseOlder
+	another := project{ID: "p3", Name: "Another"}
+	secondDefault := project{ID: "p4", Name: "Default 2", IsDefault: true}
 	for _, tc := range []struct {
 		name     string
 		projects []project
-		want     string
+		wantErr  error
 	}{
-		{"compatible", []project{def}, ""},
-		{"no projects", nil, errNoDefaultProject.Error()},
-		{"one project that is not the default", []project{other}, errNoDefaultProject.Error()},
-		{"two projects", []project{def, other}, twoProjects},
+		{"only the default", []project{def}, nil},
+		{"default and others", []project{def, other}, nil},
+		{"default listed after others", []project{other, another, def}, nil},
+		{"no projects", nil, errNoDefaultProject},
+		{"one project that is not the default", []project{other}, errNoDefaultProject},
+		{"many projects, none the default", []project{other, another}, errNoDefaultProject},
+		{"two defaults", []project{def, other, secondDefault}, errManyDefaultProjects},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := defaultProject(tc.projects)
-			if tc.want == "" {
+			if tc.wantErr == nil {
 				if err != nil || got != def {
 					t.Fatalf("defaultProject = %+v, %v; want %+v", got, err, def)
 				}
 				return
 			}
-			if err == nil || err.Error() != tc.want || !errors.As(err, new(*incompatibleError)) {
-				t.Fatalf("defaultProject err = %v\nwant %s", err, tc.want)
+			if err != tc.wantErr || !errors.As(err, new(*incompatibleError)) {
+				t.Fatalf("defaultProject err = %v\nwant %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRoutingNotice(t *testing.T) {
+	p := project{ID: "p1", Name: "Default", IsDefault: true}
+	tail := " From now on this version of Terma CLI sends all new sessions and telemetry to your personal project (Default) only."
+	for _, tc := range []struct {
+		name string
+		ws   workspace
+		want string
+	}{
+		{"single personal workspace", workspace{project: p}, ""},
+		{"one other organization", workspace{project: p, otherOrgs: 1}, "you also have 1 other organization." + tail},
+		{"other organizations", workspace{project: p, otherOrgs: 3}, "you also have 3 other organizations." + tail},
+		{"other personal projects", workspace{project: p, otherProjects: 2}, "you also have 2 other projects in your personal workspace." + tail},
+		{"both", workspace{project: p, otherOrgs: 2, otherProjects: 1}, "you also have 2 other organizations and 1 other project in your personal workspace." + tail},
+		{"unnamed project", workspace{project: project{ID: "p9"}, otherOrgs: 1}, "you also have 1 other organization. From now on this version of Terma CLI sends all new sessions and telemetry to your personal project (p9) only."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.ws.routingNotice(); got != tc.want {
+				t.Fatalf("routingNotice = %q\nwant %q", got, tc.want)
 			}
 		})
 	}

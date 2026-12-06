@@ -180,6 +180,9 @@ func (app *App) runSetup(cmd *cobra.Command, f setupFlags) error {
 			if err == nil {
 				fmt.Fprintln(out)
 				ui.Summary("Signed in", signedInAs(cfg, ws.org))
+				if notice := ws.routingNotice(); notice != "" {
+					ui.Caution("Routing", notice)
+				}
 				reportCredentialStore(ui, cfg, f.insecureStorage)
 				app.settleSecrets(ui, cfg, f.insecureStorage, storage.keychainOut)
 			} else if storage.changed {

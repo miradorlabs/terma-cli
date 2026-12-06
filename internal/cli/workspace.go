@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,15 +11,15 @@ import (
 )
 
 type workspace struct {
-	org     organization
-	project project
+	org           organization
+	project       project
+	otherOrgs     int
+	otherProjects int
 }
 
 const (
-	soloOnly       = "This version of Terma CLI supports only a single personal workspace: one personal organization with its one default project."
-	sharedUseOlder = "Accounts in shared organizations should use Terma CLI 0.3.x."
-	nothingSetUp   = "Nothing was set up."
-	olderLeftAsIs  = "The previous terma's setup on this machine was left as it was, but this version does not record with it until `terma setup` succeeds."
+	nothingSetUp  = "Nothing was set up."
+	olderLeftAsIs = "The previous terma's setup on this machine was left as it was, but this version does not record with it until `terma setup` succeeds."
 )
 
 type incompatibleError struct{ msg string }
@@ -38,39 +39,57 @@ func (app *App) nothingWasSetUp(err error) error {
 }
 
 var (
-	errNoPersonalWorkspace = &incompatibleError{"this account has no personal workspace yet: sign in to Terma on the web to create it, then run `terma setup` again. " +
-		soloOnly + " " + sharedUseOlder}
-	errNoDefaultProject = &incompatibleError{"your personal workspace has no default project yet: sign in to Terma on the web to finish creating it, then run `terma setup` again."}
+	errNoPersonalWorkspace = &incompatibleError{"this account has no personal workspace: sign in to Terma on the web to create it, then run `terma setup` again."}
+	errNoDefaultProject    = &incompatibleError{"your personal workspace has no default project: sign in to Terma on the web to finish creating it, then run `terma setup` again."}
+	errManyPersonal        = &incompatibleError{"this account has more than one personal workspace, which should not happen: contact Terma support."}
+	errManyDefaultProjects = &incompatibleError{"your personal workspace has more than one default project, which should not happen: contact Terma support."}
 )
 
-func incompatible(what string) error {
-	return &incompatibleError{fmt.Sprintf("this account is not compatible with this version of Terma CLI: %s. %s %s", what, soloOnly, sharedUseOlder)}
-}
-
 func personalOrganization(orgs []organization) (organization, error) {
-	personal := 0
+	var found []organization
 	for _, o := range orgs {
 		if strings.EqualFold(o.Type, "personal") {
-			personal++
+			found = append(found, o)
 		}
 	}
-	switch {
-	case personal == 0:
+	switch len(found) {
+	case 0:
 		return organization{}, errNoPersonalWorkspace
-	case len(orgs) > 1:
-		return organization{}, incompatible(fmt.Sprintf("it belongs to %d organizations", len(orgs)))
+	case 1:
+		return found[0], nil
 	}
-	return orgs[0], nil
+	return organization{}, errManyPersonal
 }
 
 func defaultProject(projects []project) (project, error) {
-	switch {
-	case len(projects) > 1:
-		return project{}, incompatible(fmt.Sprintf("its personal workspace has %d projects", len(projects)))
-	case len(projects) == 0 || !projects[0].IsDefault:
-		return project{}, errNoDefaultProject
+	var found []project
+	for _, p := range projects {
+		if p.IsDefault {
+			found = append(found, p)
+		}
 	}
-	return projects[0], nil
+	switch len(found) {
+	case 0:
+		return project{}, errNoDefaultProject
+	case 1:
+		return found[0], nil
+	}
+	return project{}, errManyDefaultProjects
+}
+
+func (ws workspace) routingNotice() string {
+	var also []string
+	if ws.otherOrgs > 0 {
+		also = append(also, fmt.Sprintf("%d other organization%s", ws.otherOrgs, plural(ws.otherOrgs)))
+	}
+	if ws.otherProjects > 0 {
+		also = append(also, fmt.Sprintf("%d other project%s in your personal workspace", ws.otherProjects, plural(ws.otherProjects)))
+	}
+	if len(also) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("you also have %s. From now on this version of Terma CLI sends all new sessions and telemetry to your personal project (%s) only.",
+		strings.Join(also, " and "), cmp.Or(ws.project.Name, ws.project.ID))
 }
 
 func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) {
@@ -90,5 +109,5 @@ func fetchWorkspace(ctx context.Context, client *api.Client) (workspace, error) 
 	if err != nil {
 		return workspace{}, err
 	}
-	return workspace{org: org, project: p}, nil
+	return workspace{org: org, project: p, otherOrgs: len(orgs) - 1, otherProjects: len(projects) - 1}, nil
 }

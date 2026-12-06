@@ -146,7 +146,7 @@ func TestRefusedSetupLeavesTerma03Intact(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gateway := newFakeAuth(t)
-			gateway.orgs = []organization{orgA(), orgB()}
+			gateway.orgs = []organization{orgB()}
 			setupMachine(t, gateway)
 			seeded := seedV03State(t, gateway)
 			if tc.previousInsecure {
