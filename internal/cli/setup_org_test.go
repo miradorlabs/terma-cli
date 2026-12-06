@@ -51,7 +51,7 @@ func TestSetupWithOtherOrganizationsOrProjectsWarnsAndEnrollsOnlyThePersonalDefa
 				gateway.projects = map[string][]project{orgA().ID: tc.projects}
 			}
 			setupMachine(t, gateway)
-			out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
+			out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--no-browser")
 			if err != nil {
 				t.Fatalf("setup: %v\n%s", err, out)
 			}
@@ -80,7 +80,7 @@ func TestSetupWithOtherOrganizationsOrProjectsWarnsAndEnrollsOnlyThePersonalDefa
 func TestSetupForASingleWorkspaceDoesNotWarn(t *testing.T) {
 	gateway := newFakeAuth(t)
 	setupMachine(t, gateway)
-	out, err := runTerma(t, "setup", "--harness", "codex", "--yes")
+	out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--no-browser")
 	if err != nil || strings.Contains(out, "Routing") {
 		t.Fatalf("setup = %v, want no routing warning:\n%s", err, out)
 	}
