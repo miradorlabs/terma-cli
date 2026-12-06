@@ -28,6 +28,7 @@ func sandbox(t *testing.T, version string) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	grokDir := filepath.Join(home, "grokhome")
 	t.Setenv(homeEnv, grokDir)
 	for _, key := range otelVars {

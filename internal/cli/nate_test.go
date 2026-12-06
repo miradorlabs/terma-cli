@@ -17,6 +17,7 @@ func nateTestEnvironment(t *testing.T) (home, configDir, stateDir, workspace str
 	workspace = t.TempDir()
 	t.Chdir(workspace)
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("SHELL", "/bin/zsh")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	useDirs(t, configDir, stateDir)
@@ -128,6 +129,7 @@ func TestNateKeepsRecoveryStateWhenRestorationFails(t *testing.T) {
 func TestRemoveTermaDirRefusesHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	if err := removeTermaDir(home); err == nil {
 		t.Fatal("home directory was accepted as a Terma directory")
 	}

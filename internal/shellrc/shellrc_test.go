@@ -12,7 +12,9 @@ import (
 
 func rcSandbox(t *testing.T, shell string) string {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	home, _ := os.UserHomeDir()
 	t.Setenv("SHELL", "/bin/"+shell)
 	t.Setenv("ZDOTDIR", "")

@@ -48,6 +48,9 @@ func runIsolated(m *testing.M) int {
 	defer func() { _ = os.RemoveAll(home) }()
 	for k, v := range map[string]string{
 		"HOME":                        home,
+		"USERPROFILE":                 home,
+		"APPDATA":                     filepath.Join(home, "AppData", "Roaming"),
+		"LOCALAPPDATA":                filepath.Join(home, "AppData", "Local"),
 		"SHELL":                       "/bin/zsh",
 		"XDG_CONFIG_HOME":             home + "/.config",
 		"CLAUDE_CONFIG_DIR":           home + "/.claude",
@@ -70,6 +73,10 @@ func runIsolated(m *testing.M) int {
 		"TERMA_POLICY_STUB":           `{"mode":"repo","repositories":["github.com/acme/app"],"include_prompts":true,"include_tool_content":true,"default_project_id":"project"}`,
 	} {
 		_ = os.Setenv(k, v)
+	}
+	if got, err := os.UserHomeDir(); err != nil || got != home {
+		fmt.Fprintf(os.Stderr, "isolated home mismatch: got %q (%v), want %q\n", got, err, home)
+		return 1
 	}
 	testApp.configure(home+"/.config/terma", home+"/.local/state/terma")
 	return m.Run()

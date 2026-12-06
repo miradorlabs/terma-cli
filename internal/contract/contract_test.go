@@ -63,6 +63,7 @@ func TestRelayExporterFiles(t *testing.T) {
 			}
 			home := t.TempDir()
 			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
 			t.Setenv("SHELL", "/bin/sh")
 			t.Setenv("PATH", "")
 			e, _ := builtin.Agents(filepath.Join(home, ".terma-state")).Find[agents.RelayExporter](a.Name())

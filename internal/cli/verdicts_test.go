@@ -90,7 +90,9 @@ func TestStatusLineVerdictInBothCommands(t *testing.T) {
 }
 
 func TestHarnessVerdictInBothCommands(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv("SHELL", "/bin/zsh")
 
 	const otlp = "https://otel-dev.terma.ai"

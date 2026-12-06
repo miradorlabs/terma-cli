@@ -132,6 +132,7 @@ func TestHarnessesAnswerToTheirAgentsName(t *testing.T) {
 func TestEveryHarnessReportsStatusInASandbox(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	t.Setenv("CODEX_HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)

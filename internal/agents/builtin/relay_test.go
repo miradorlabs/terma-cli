@@ -31,6 +31,7 @@ func TestConfigureIsolatesAgentFilesAndEnvironment(t *testing.T) {
 		t.Run(a.Name(), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
 			t.Setenv("SHELL", "/bin/sh")
 			t.Setenv("PATH", "")
 			e, _ := Agents(filepath.Join(home, "terma")).Find[agents.RelayExporter](a.Name())
@@ -144,6 +145,7 @@ func TestUnconfigureRelayUndoesConfigure(t *testing.T) {
 		t.Run(a.Name(), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
+			t.Setenv("USERPROFILE", home)
 			t.Setenv("SHELL", "/bin/sh")
 			t.Setenv("PATH", "")
 			for key, dir := range map[string]string{
