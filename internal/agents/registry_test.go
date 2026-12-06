@@ -16,6 +16,7 @@ type plain struct {
 
 func (p plain) Name() string                 { return p.name }
 func (p plain) DisplayName() string          { return p.name }
+func (plain) Present() bool                  { return true }
 func (plain) Installed(context.Context) bool { return true }
 func (p plain) FlushAfter() []string {
 	return slices.DeleteFunc(slices.Clone(p.events), func(e string) bool { return !strings.HasSuffix(e, "-stop") })

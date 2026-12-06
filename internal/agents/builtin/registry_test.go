@@ -200,3 +200,14 @@ func TestEveryHistorySourceAnswersForSetupSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestEverySupportedAgentDiscoversTools(t *testing.T) {
+	t.Parallel()
+	for _, goos := range []string{"linux", "darwin", "windows"} {
+		for _, a := range AgentsOn("", goos).Supported() {
+			if _, ok := a.(agents.ToolsInspector); !ok {
+				t.Errorf("%s: supported agent %q does not implement agents.ToolsInspector: `terma tools list` would silently omit it; add DiscoverTools using internal/agents/internal/tooldiscovery", goos, a.Name())
+			}
+		}
+	}
+}

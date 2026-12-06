@@ -251,6 +251,7 @@ type blockingDiscoverAgent struct {
 
 func (blockingDiscoverAgent) Name() string                      { return "claude" }
 func (blockingDiscoverAgent) DisplayName() string               { return "Claude Code" }
+func (blockingDiscoverAgent) Present() bool                     { return true }
 func (blockingDiscoverAgent) Installed(context.Context) bool    { return true }
 func (blockingDiscoverAgent) Events() map[string]agents.Handler { return nil }
 func (blockingDiscoverAgent) FlushAfter() []string              { return nil }

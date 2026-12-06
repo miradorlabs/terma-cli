@@ -17,8 +17,6 @@ func (Agent) Present() bool {
 	return desktopInstalled()
 }
 
-var _ agents.Present = Agent{}
-
 func (a Agent) Surfaces() []agents.Surface {
 	return []agents.Surface{{
 		Name: name, DisplayName: "Claude Code & Desktop",

@@ -100,7 +100,7 @@ func (app *App) discoverAgents() agentsView {
 				Name:        a.Name(),
 				DisplayName: a.DisplayName(),
 				Supported:   supported,
-				Installed:   agentInstalled(a),
+				Installed:   a.Present(),
 				Connected:   supported && doctor.AgentConnected(a, connOpts),
 				History:     supported && readsHistory,
 				SetupFlag:   setupFlag,
@@ -108,11 +108,6 @@ func (app *App) discoverAgents() agentsView {
 		}
 	}
 	return agentsView{SchemaVersion: agentsSchemaVersion, Agents: rows}
-}
-
-func agentInstalled(a agents.Agent) bool {
-	p, ok := a.(agents.Present)
-	return ok && p.Present()
 }
 
 func renderAgentsTable(w io.Writer, v agentsView) error {

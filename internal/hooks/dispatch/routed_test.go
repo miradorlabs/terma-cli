@@ -26,6 +26,7 @@ type routedFake struct {
 
 func (routedFake) Name() string                   { return "rfake" }
 func (routedFake) DisplayName() string            { return "RFake" }
+func (routedFake) Present() bool                  { return true }
 func (routedFake) Installed(context.Context) bool { return true }
 func (routedFake) FlushAfter() []string           { return nil }
 func (r routedFake) Events() map[string]agents.Handler {
@@ -67,6 +68,7 @@ type extFake struct{}
 
 func (extFake) Name() string                   { return "extfake" }
 func (extFake) DisplayName() string            { return "ExtFake" }
+func (extFake) Present() bool                  { return true }
 func (extFake) Installed(context.Context) bool { return true }
 func (extFake) FlushAfter() []string           { return nil }
 func (extFake) Events() map[string]agents.Handler {

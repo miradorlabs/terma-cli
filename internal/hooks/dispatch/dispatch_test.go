@@ -24,6 +24,7 @@ type fake struct{ ran *[]string }
 
 func (fake) Name() string                   { return "fake" }
 func (fake) DisplayName() string            { return "Fake" }
+func (fake) Present() bool                  { return true }
 func (fake) Installed(context.Context) bool { return true }
 func (fake) FlushAfter() []string           { return []string{"fake-stop"} }
 func (f fake) record(name string) agents.Handler {
@@ -247,6 +248,7 @@ type appender struct{}
 
 func (appender) Name() string                   { return "appender" }
 func (appender) DisplayName() string            { return "Appender" }
+func (appender) Present() bool                  { return true }
 func (appender) Installed(context.Context) bool { return true }
 func (appender) FlushAfter() []string           { return nil }
 func (appender) Events() map[string]agents.Handler {

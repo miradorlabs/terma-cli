@@ -41,6 +41,7 @@ type stubHistorySource struct {
 
 func (s *stubHistorySource) Name() string                      { return s.source }
 func (s *stubHistorySource) DisplayName() string               { return s.source }
+func (s *stubHistorySource) Present() bool                     { return true }
 func (s *stubHistorySource) Installed(context.Context) bool    { return true }
 func (s *stubHistorySource) Events() map[string]agents.Handler { return nil }
 func (s *stubHistorySource) FlushAfter() []string              { return nil }
