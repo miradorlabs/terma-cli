@@ -58,7 +58,6 @@ func captureCodexReplies(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 			attrs := hookrun.AgentAttrs(map[string]any{
 				semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: sourceCodexRollout,
 				semconv.TermaMessageIDKey: reply.ID, semconv.TermaMessageTextKey: reply.Text, semconv.TermaMessageTruncatedKey: reply.Truncated,
-				hookrun.AttrProjectID: r.ProjectID,
 			}, in.AgentID, in.AgentType)
 			for k, v := range map[string]string{semconv.TermaTurnIDKey: reply.TurnID, semconv.TermaMessagePhaseKey: reply.Phase, semconv.GenAIRequestModelKey: in.Model} {
 				hookrun.BoundedAttr(attrs, k, v)
@@ -67,7 +66,7 @@ func captureCodexReplies(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 			if !reply.At.IsZero() && !reply.At.After(at) {
 				at = reply.At
 			}
-			return e.Spool.Append(turns.Routed(r, reply.Cwd, spool.Event{Time: at, Name: semconv.TermaAssistantMessageEvent, SessionID: in.SessionID, TraceID: reply.TraceID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs}))
+			return turns.AppendFor(r, reply.Cwd, spool.Event{Time: at, Name: semconv.TermaAssistantMessageEvent, SessionID: in.SessionID, TraceID: reply.TraceID, Attrs: attrs})
 		})
 		status = s
 		next.TitleDest, next.TitleMixed = titleDest, titleMixed

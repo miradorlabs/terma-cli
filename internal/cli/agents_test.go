@@ -145,15 +145,6 @@ func writeCanaryBinaries(t *testing.T, binDir, markerPath string) {
 	}
 }
 
-func TestAgentsBuiltinAllImplementPresent(t *testing.T) {
-	reg := builtin.Agents(t.TempDir())
-	for _, a := range reg.All() {
-		if _, ok := a.(agents.Present); !ok {
-			t.Errorf("builtin agent %s does not implement agents.Present", a.Name())
-		}
-	}
-}
-
 func TestAgentsContractMatchesEncoderAndBuiltin(t *testing.T) {
 	c := loadAgentsContract(t)
 	reg := builtin.AgentsOn(t.TempDir(), "darwin")

@@ -37,5 +37,4 @@ func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 var (
 	_ agents.Covered = Agent{}
 	_ agents.Agent   = Agent{}
-	_ agents.Present = Agent{}
 )

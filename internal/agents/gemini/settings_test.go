@@ -13,6 +13,7 @@ func TestConnectRelayChangesOnlyTelemetry(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("GEMINI_CLI_HOME", home)
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	settings, err := settingsPath()
 	if err != nil {
 		t.Fatal(err)
@@ -59,6 +60,7 @@ func TestRelaySettingsKeepTheirSymlink(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("GEMINI_CLI_HOME", home)
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	settings, err := settingsPath()
 	if err != nil {
 		t.Fatal(err)

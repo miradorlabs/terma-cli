@@ -12,13 +12,10 @@ type Handler = func(context.Context, hookrun.Env) error
 type Agent interface {
 	Name() string
 	DisplayName() string
+	Present() bool
 	Installed(ctx context.Context) bool
 	Events() map[string]Handler
 	FlushAfter() []string
-}
-
-type Present interface {
-	Present() bool
 }
 
 func Selections(a Agent) []string {

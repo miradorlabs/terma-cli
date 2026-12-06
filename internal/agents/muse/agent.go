@@ -96,7 +96,6 @@ func (Agent) StateDirs() []string { return []string{cursorDir} }
 
 var (
 	_ agents.Agent           = Agent{}
-	_ agents.Present         = Agent{}
 	_ agents.Covered         = Agent{}
 	_ agents.Surfaced        = Agent{}
 	_ agents.UserHooks       = Agent{}

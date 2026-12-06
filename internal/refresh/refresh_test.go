@@ -277,6 +277,7 @@ func TestAMixedRefreshFailureIsNotRecorded(t *testing.T) {
 func TestARefreshKeepsTheDataDirectoryAHookWasGiven(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	hooks := filepath.Join(t.TempDir(), "settings.json")
 	clean := agentstest.CleanHooked{UserHooked: agentstest.UserHooked{Agent: agentstest.Agent{ID: "clean"}, Path: hooks}}
 	installed := map[string]string{"XDG_DATA_HOME": "/data", "TERMA_CONFIG_DIR": "/c"}

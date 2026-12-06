@@ -22,4 +22,14 @@ cd test/e2e && make run   # real agent binaries; needs credentials
 - **`prepare-commit-msg` stays local and fast.** Make no network calls and spawn at most one git subprocess, staying under 50 ms.
 - **Fail closed and isolate accounts.** Never send data under another account's token or without a bound lane, never read or send a previous terma's state: until the state dir's `format` file reads `1` the machine is not set up and nothing runs, and only `terma setup` (once the account passes its gate) or `terma teardown` removes that state. Fail closed when routing state or sign-in is missing or unreadable.
 
-`internal/boundary` enforces package layering, agent isolation (`internal/agents/` and `internal/agents/builtin`), file-size caps, no Go comments (directives only), offline and keychain-free hooks, entry-point directory resolution, and this file's size limit. `internal/cli/command_surface_test.go` enforces hidden commands and keeps the `dev` and `local` environments out of `--help`.
+## Enforcement
+
+| Rule | Enforced by |
+|---|---|
+| Layering, agent isolation, no Go comments, size & doc limits | `internal/boundary` (`boundary`, `comments`, `size`, `docs`) |
+| Offline/keychain-free hooks; entry-point dir resolution | `internal/boundary/network_test.go`, `dirs_test.go` |
+| No direct `Spool.Append` in `internal/agents/` (use `hookrun`) | `internal/boundary/spool_test.go` |
+| Cross-platform tests setting `HOME` also set `USERPROFILE` | `internal/boundary/home_test.go` |
+| Every agent has `Present()`; supported agents discover tools | `agents.Agent`, `internal/agents/builtin/registry_test.go` |
+| Hidden commands and `dev`/`local` env stay out of `--help` | `internal/cli/command_surface_test.go` |
+| Semconv registry sync; `prepare-commit-msg` < 50 ms | `make semconv-check`, `make bench-hook` |

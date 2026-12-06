@@ -51,13 +51,13 @@ func captureCodexTitle(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in *
 	}
 	attrs := map[string]any{
 		semconv.GenAIMainAgentNameKey: codexTool, semconv.TermaEvidenceSourceKey: sourceCodexSessionIndex,
-		semconv.TermaSessionTitleKey: truncateRunes(title.Name, codexTitleMaxText), hookrun.AttrProjectID: r.ProjectID,
+		semconv.TermaSessionTitleKey: truncateRunes(title.Name, codexTitleMaxText),
 	}
 	at := e.Time()
 	if !title.UpdatedAt.IsZero() && !title.UpdatedAt.After(at) {
 		at = title.UpdatedAt
 	}
-	if err := e.Spool.Append(e.Routed(r, spool.Event{Time: at, Name: semconv.TermaSessionTitleEvent, SessionID: in.SessionID, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs})); err != nil {
+	if err := e.AppendFor(r, spool.Event{Time: at, Name: semconv.TermaSessionTitleEvent, SessionID: in.SessionID, Attrs: attrs}); err != nil {
 		e.Logf("codex title: %v", err)
 		return
 	}

@@ -132,6 +132,7 @@ func TestHarnessesAnswerToTheirAgentsName(t *testing.T) {
 func TestEveryHarnessReportsStatusInASandbox(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
 	t.Setenv("CODEX_HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", dir)
@@ -196,6 +197,17 @@ func TestEveryHistorySourceAnswersForSetupSelection(t *testing.T) {
 	for _, src := range reg.With[agents.HistorySource]() {
 		if _, ok := src.(agents.ContentConsent); !ok {
 			t.Errorf("%s reads history but does not say whether setup selected it (agents.ContentConsent); history upload would send it to non-global projects unselected", src.Name())
+		}
+	}
+}
+
+func TestEverySupportedAgentDiscoversTools(t *testing.T) {
+	t.Parallel()
+	for _, goos := range []string{"linux", "darwin", "windows"} {
+		for _, a := range AgentsOn("", goos).Supported() {
+			if _, ok := a.(agents.ToolsInspector); !ok {
+				t.Errorf("%s: supported agent %q does not implement agents.ToolsInspector: `terma tools list` would silently omit it; add DiscoverTools using internal/agents/internal/tooldiscovery", goos, a.Name())
+			}
 		}
 	}
 }

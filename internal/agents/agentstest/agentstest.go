@@ -17,6 +17,8 @@ func (a Agent) Name() string { return a.ID }
 
 func (a Agent) DisplayName() string { return a.ID }
 
+func (Agent) Present() bool { return true }
+
 func (Agent) Installed(context.Context) bool { return true }
 
 func (Agent) Events() map[string]agents.Handler { return nil }

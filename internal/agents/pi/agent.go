@@ -56,7 +56,6 @@ func (Agent) ContentConsented(c hookrun.Consent) bool {
 var (
 	_ agents.Covered          = Agent{}
 	_ agents.Agent            = Agent{}
-	_ agents.Present          = Agent{}
 	_ agents.MachineRefresher = Agent{}
 	_ agents.Surfaced         = Agent{}
 	_ agents.VersionReporter  = Agent{}

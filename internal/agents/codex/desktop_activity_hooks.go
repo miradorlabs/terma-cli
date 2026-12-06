@@ -45,7 +45,7 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 		if at.IsZero() || at.After(e.Time()) {
 			at = e.Time()
 		}
-		ev := spool.Event{Time: at, SessionID: in.SessionID, TraceID: a.TraceID, Repository: r.Repository, Attrs: attrs}
+		ev := spool.Event{Time: at, SessionID: in.SessionID, TraceID: a.TraceID, Attrs: attrs}
 		switch a.Kind {
 		case "tool":
 			ev.Name = semconv.TermaToolCallEvent
@@ -70,10 +70,7 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 		default:
 			return nil
 		}
-		if r.ProjectID != "" {
-			attrs[hookrun.AttrProjectID] = r.ProjectID
-		}
-		return e.Spool.Append(turns.Routed(r, a.Cwd, ev))
+		return turns.AppendFor(r, a.Cwd, ev)
 	})
 	if err != nil {
 		e.Logf("desktop activity (%s): %v", status, err)

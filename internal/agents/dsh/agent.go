@@ -33,6 +33,5 @@ func (Agent) RefreshMachine() (string, bool, error) { return refreshPlugin() }
 var (
 	_ agents.Covered          = Agent{}
 	_ agents.Agent            = Agent{}
-	_ agents.Present          = Agent{}
 	_ agents.MachineRefresher = Agent{}
 )

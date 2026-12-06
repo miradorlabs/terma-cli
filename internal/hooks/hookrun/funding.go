@@ -59,8 +59,7 @@ func (e Env) CaptureFunding(r *Repo, id, tool, name string, evidence FundingEvid
 	if prev.Hash == next.Hash && !next.At.Before(prev.At) && next.At.Sub(prev.At) < QuotaHeartbeat {
 		return
 	}
-	ev := e.Routed(r, spool.Event{Time: e.Time(), Name: name, SessionID: id, Repository: r.Repository, Attrs: attrs})
-	if e.Spool.Append(ev) != nil {
+	if e.AppendFor(r, spool.Event{Time: e.Time(), Name: name, SessionID: id, Attrs: attrs}) != nil {
 		return
 	}
 	data, _ := json.Marshal(next)

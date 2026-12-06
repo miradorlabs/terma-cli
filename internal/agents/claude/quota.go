@@ -71,7 +71,6 @@ func captureQuota(e hookrun.Env, p *statusLinePayload) bool {
 	if len(quota) == 0 && prev == nil {
 		return false
 	}
-	projectID := r.ProjectID
 	accountID, orgID, _ := sessionFunding(e, r.Root, p.SessionID, p.TranscriptPath, false).oauthAccount()
 	next := quotaState{EmittedAt: now, Quota: quota, Model: p.Model.ID, Resets: resets, ProjectID: r.RouteKey(), AccountID: accountID, OrgID: orgID}
 	if prev != nil && !quotaChanged(*prev, next) && now.Sub(prev.EmittedAt) < hookrun.QuotaHeartbeat {
@@ -113,12 +112,8 @@ func captureQuota(e hookrun.Env, p *statusLinePayload) bool {
 			attrs[w.resets] = at
 		}
 	}
-	ev := spool.Event{Name: semconv.TermaSessionQuotaEvent, SessionID: p.SessionID, Repository: r.Repository, Attrs: attrs}
-	if projectID != "" {
-		attrs[hookrun.AttrProjectID] = projectID
-	}
-	ev.Time = now
-	if err := e.Spool.Append(e.Routed(r, ev)); err != nil {
+	ev := spool.Event{Time: now, Name: semconv.TermaSessionQuotaEvent, SessionID: p.SessionID, Attrs: attrs}
+	if err := e.AppendFor(r, ev); err != nil {
 		e.Logf("quota append: %v", err)
 		return false
 	}

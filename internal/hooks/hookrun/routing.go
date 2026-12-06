@@ -2,6 +2,7 @@ package hookrun
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -156,7 +157,7 @@ func (e Env) RoutesWith(r *Repo, gitDir, origin string) bool {
 	return d.collected() && d.d.EnrollmentID == r.dest.d.EnrollmentID
 }
 
-func (e Env) Routed(r *Repo, ev spool.Event) spool.Event {
+func (e Env) routed(r *Repo, ev spool.Event) spool.Event {
 	if e.Routing == nil || r == nil || r.dest == nil {
 		return ev
 	}
@@ -218,11 +219,24 @@ func (t *Turns) Exclusive(r *Repo, cwd string) bool {
 	return r != nil && r.dest != nil && t.RouteKey(cwd) == r.RouteKey()
 }
 
-func (t *Turns) Routed(r *Repo, cwd string, ev spool.Event) spool.Event {
-	if t.env.Routing == nil || cwd == "" {
-		return t.env.Routed(r, ev)
+func (t *Turns) AppendFor(r *Repo, cwd string, ev spool.Event) error {
+	if t.env.Spool == nil {
+		return errors.New("no spool")
 	}
-	return t.env.destine(ev, t.dest(cwd))
+	if cwd == "" {
+		return nil
+	}
+	if t.env.Routing == nil {
+		if !t.Admits(cwd) {
+			return nil
+		}
+		return t.env.appendStamped(r, t.env.stamp(r, ev))
+	}
+	d := t.dest(cwd)
+	if !d.collected() {
+		return nil
+	}
+	return t.env.appendStamped(r, t.env.destine(ev, d))
 }
 func (t *Turns) dest(cwd string) *dest {
 	if d, ok := t.dests[cwd]; ok {

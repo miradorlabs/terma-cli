@@ -82,7 +82,6 @@ func (Agent) ContentConsented(c hookrun.Consent) bool {
 
 var (
 	_ agents.Agent           = Agent{}
-	_ agents.Present         = Agent{}
 	_ agents.Covered         = Agent{}
 	_ agents.Exporting       = Agent{}
 	_ agents.Surfaced        = Agent{}
