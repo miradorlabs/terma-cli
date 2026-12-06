@@ -39,10 +39,10 @@ func (app *App) nothingWasSetUp(err error) error {
 }
 
 var (
-	errNoPersonalWorkspace = &incompatibleError{"this account has no personal workspace: sign in to Terma on the web to create it, then run `terma setup` again."}
-	errNoDefaultProject    = &incompatibleError{"your personal workspace has no default project: sign in to Terma on the web to finish creating it, then run `terma setup` again."}
-	errManyPersonal        = &incompatibleError{"this account has more than one personal workspace, which should not happen: contact Terma support."}
-	errManyDefaultProjects = &incompatibleError{"your personal workspace has more than one default project, which should not happen: contact Terma support."}
+	errNoPersonalWorkspace = &incompatibleError{"this account has no personal workspace yet: sign in to Terma on the web to create it, then run `terma setup` again."}
+	errNoDefaultProject    = &incompatibleError{"your personal workspace has no default project yet: sign in to Terma on the web to finish creating it, then run `terma setup` again."}
+	errManyPersonal        = &incompatibleError{"this account is not compatible with this version of Terma CLI: it has more than one personal workspace, which should not happen. Contact Terma support."}
+	errManyDefaultProjects = &incompatibleError{"this account is not compatible with this version of Terma CLI: its personal workspace has more than one default project, which should not happen. Contact Terma support."}
 )
 
 func personalOrganization(orgs []organization) (organization, error) {

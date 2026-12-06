@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -69,6 +70,22 @@ func TestDefaultProject(t *testing.T) {
 				t.Fatalf("defaultProject err = %v\nwant %v", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestRefusalsKeepThePrefixesTermaDesktopMatches(t *testing.T) {
+	for _, tc := range []struct {
+		err    error
+		prefix string
+	}{
+		{errNoPersonalWorkspace, "this account has no personal workspace yet:"},
+		{errNoDefaultProject, "your personal workspace has no default project yet:"},
+		{errManyPersonal, "this account is not compatible with this version of Terma CLI:"},
+		{errManyDefaultProjects, "this account is not compatible with this version of Terma CLI:"},
+	} {
+		if !strings.HasPrefix(tc.err.Error(), tc.prefix) {
+			t.Errorf("%q does not start with %q", tc.err, tc.prefix)
+		}
 	}
 }
 

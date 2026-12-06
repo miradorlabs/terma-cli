@@ -91,9 +91,9 @@ func TestSetupRefusesAnIncompatibleStoredSignInAndWritesNothing(t *testing.T) {
 		projects []project
 		want     string
 	}{
-		{"only a shared organization", []organization{orgB()}, nil, "no personal workspace: sign in to Terma on the web to create it"},
+		{"only a shared organization", []organization{orgB()}, nil, "no personal workspace yet: sign in to Terma on the web to create it"},
 		{"two personal organizations", []organization{orgA(), asPersonal(orgB())}, nil, "more than one personal workspace"},
-		{"no default project", nil, []project{notDefault}, "has no default project: sign in to Terma on the web"},
+		{"no default project", nil, []project{notDefault}, "has no default project yet: sign in to Terma on the web"},
 		{"many projects, none the default", []organization{orgA(), orgB()}, []project{notDefault, second}, "has no default project"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

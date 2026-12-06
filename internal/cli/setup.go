@@ -49,9 +49,10 @@ func (app *App) newSetupCommand() *cobra.Command {
 		Long: `Gets this machine ready to use terma, once per developer:
 
   1. Signs you in (a browser handoff; --no-browser prints the URL instead).
-  2. Checks that your account is a single personal workspace: one personal
-     organization with its one default project. Any other account is refused and
-     nothing is set up; accounts in shared organizations should use Terma CLI 0.3.x.
+  2. Finds your personal organization and its default project; without them it
+     stops and nothing is set up. If you also belong to other organizations or
+     have other projects, it warns that new sessions and telemetry go to your
+     personal project only.
   3. Fetches your project's collection policy.
   4. Records which coding agents you work with.
   5. Points those agents' telemetry at terma's local relay, and runs the relay in

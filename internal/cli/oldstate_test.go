@@ -196,57 +196,74 @@ func treeOf(t *testing.T, dirs ...string) map[string]string {
 }
 
 func TestSetupOverTerma03RemovesItsStateAndWritesOnlyTheNew(t *testing.T) {
-	gateway := newFakeAuth(t)
-	setupMachine(t, gateway)
-	seeded := seedV03State(t, gateway)
-	if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "a previous terma's files are still here") {
-		t.Fatalf("doctor does not name the previous terma's files:\n%s", out)
-	}
-	if out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--no-browser"); err != nil {
-		t.Fatalf("setup: %v\n%s", err, out)
-	}
-	org := orgA()
-	project := projectsIn(org.ID)[0]
-	names := loadProjectNames(testApp.stateDir, config.DefaultProfile)
-	if names.Orgs[org.ID] != org.Name || names.Projects[project.ID] != project.Name {
-		t.Errorf("setup cached org %q and project %q, want %q and %q", names.Orgs[org.ID], names.Projects[project.ID], org.Name, project.Name)
-	}
-	for path := range seeded {
-		switch filepath.Base(path) {
-		case "config.json", "keys.json", daemon.RetiredTokenFile:
-			continue
-		case "default.json":
-			if filepath.Base(filepath.Dir(path)) == routing.StatesDir {
-				if b, _ := os.ReadFile(path); strings.Contains(string(b), `"teams"`) {
-					t.Errorf("routing state still in the 0.3.x format: %s", b)
-				}
-				continue
+	for _, tc := range []struct {
+		name string
+		orgs []organization
+	}{
+		{"a single personal workspace", nil},
+		{"an account also in a shared organization", []organization{orgB(), orgA()}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gateway := newFakeAuth(t)
+			if tc.orgs != nil {
+				gateway.orgs = tc.orgs
 			}
-		}
-		if _, err := os.Stat(path); err == nil {
-			t.Errorf("%s is still there after setup", path)
-		}
-	}
-	if b, _ := os.ReadFile(filepath.Join(testApp.dir, "config.json")); strings.Contains(string(b), `"team`) {
-		t.Errorf("config.json keeps 0.3.x keys: %s", b)
-	}
-	if b, err := os.ReadFile(filepath.Join(testApp.stateDir, config.StateFormatFile)); err != nil || string(b) != "1\n" {
-		t.Fatalf("format marker = %q, %v; want 1", b, err)
-	}
-	if token, err := daemon.Token(testApp.stateDir); err != nil || token == "" || token == "tok-terma03" {
-		t.Errorf("relay token after setup = %q, %v; want a new one, not terma 0.3's retired token", token, err)
-	}
-	if len(loadState(t).Projects) != 1 {
-		t.Fatal("setup did not write the new state")
-	}
-	if out, _ := runTerma(t, "doctor"); strings.Contains(out, "not set up for this version") {
-		t.Fatalf("doctor still fails the format after setup:\n%s", out)
-	}
-	if _, err := runTerma(t, "teardown", "--yes"); err != nil {
-		t.Fatal(err)
-	}
-	if left := testApp.stateEntries(relayIdentity...); len(left) > 0 {
-		t.Errorf("teardown left %v in the state dir", left)
+			setupMachine(t, gateway)
+			seeded := seedV03State(t, gateway)
+			if out, _ := runTerma(t, "doctor"); !strings.Contains(out, "a previous terma's files are still here") {
+				t.Fatalf("doctor does not name the previous terma's files:\n%s", out)
+			}
+			out, err := runTerma(t, "setup", "--harness", "codex", "--yes", "--no-browser")
+			if err != nil {
+				t.Fatalf("setup: %v\n%s", err, out)
+			}
+			if warned := strings.Contains(out, "Routing"); warned != (tc.orgs != nil) {
+				t.Errorf("routing warning shown = %v, want %v:\n%s", warned, tc.orgs != nil, out)
+			}
+			org := orgA()
+			project := projectsIn(org.ID)[0]
+			names := loadProjectNames(testApp.stateDir, config.DefaultProfile)
+			if names.Orgs[org.ID] != org.Name || names.Projects[project.ID] != project.Name {
+				t.Errorf("setup cached org %q and project %q, want %q and %q", names.Orgs[org.ID], names.Projects[project.ID], org.Name, project.Name)
+			}
+			for path := range seeded {
+				switch filepath.Base(path) {
+				case "config.json", "keys.json", daemon.RetiredTokenFile:
+					continue
+				case "default.json":
+					if filepath.Base(filepath.Dir(path)) == routing.StatesDir {
+						if b, _ := os.ReadFile(path); strings.Contains(string(b), `"teams"`) {
+							t.Errorf("routing state still in the 0.3.x format: %s", b)
+						}
+						continue
+					}
+				}
+				if _, err := os.Stat(path); err == nil {
+					t.Errorf("%s is still there after setup", path)
+				}
+			}
+			if b, _ := os.ReadFile(filepath.Join(testApp.dir, "config.json")); strings.Contains(string(b), `"team`) {
+				t.Errorf("config.json keeps 0.3.x keys: %s", b)
+			}
+			if b, err := os.ReadFile(filepath.Join(testApp.stateDir, config.StateFormatFile)); err != nil || string(b) != "1\n" {
+				t.Fatalf("format marker = %q, %v; want 1", b, err)
+			}
+			if token, err := daemon.Token(testApp.stateDir); err != nil || token == "" || token == "tok-terma03" {
+				t.Errorf("relay token after setup = %q, %v; want a new one, not terma 0.3's retired token", token, err)
+			}
+			if st := loadState(t); len(st.Projects) != 1 || st.Projects[0].ProjectID != project.ID || !st.Projects[0].Personal {
+				t.Fatalf("new state projects = %+v, want only the personal default project", st.Projects)
+			}
+			if out, _ := runTerma(t, "doctor"); strings.Contains(out, "not set up for this version") {
+				t.Fatalf("doctor still fails the format after setup:\n%s", out)
+			}
+			if _, err := runTerma(t, "teardown", "--yes"); err != nil {
+				t.Fatal(err)
+			}
+			if left := testApp.stateEntries(relayIdentity...); len(left) > 0 {
+				t.Errorf("teardown left %v in the state dir", left)
+			}
+		})
 	}
 }
 
