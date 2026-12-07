@@ -101,7 +101,7 @@ func TestSignInDropsADeadSession(t *testing.T) {
 	if !strings.Contains(out, "Open this URL") || !strings.Contains(out, "protocol=user") || strings.Contains(out, "org=") {
 		t.Fatalf("the browser handoff should have started for a user session:\n%s", out)
 	}
-	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
 		t.Fatalf("the dead session should be forgotten, got %v", err)
 	}
 }
@@ -258,7 +258,7 @@ func TestSignOutRevokesTheSession(t *testing.T) {
 	if got := f.revokedTokens(); len(got) != 1 || got[0] != storedSession(f).RefreshToken {
 		t.Fatalf("the session must be revoked server-side with its refresh token, got %d revokes", len(got))
 	}
-	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
 		t.Fatalf("the sign-in should be gone: %v", err)
 	}
 }
@@ -282,7 +282,7 @@ func TestSignOutNeverPresentsATokenInDoubt(t *testing.T) {
 	if f.revokes.Load() != 0 || !strings.Contains(out.String(), "left to expire") {
 		t.Fatalf("%d revokes; output:\n%s", f.revokes.Load(), &out)
 	}
-	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+	if _, err := auth.LoadCredential(testApp.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
 		t.Fatalf("the sign-in should be gone: %v", err)
 	}
 }

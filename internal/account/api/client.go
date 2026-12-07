@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -65,11 +66,11 @@ func New(cfg *config.Config, opts Options) (*Client, error) {
 		authURL:    strings.TrimRight(cfg.AuthURL, "/"),
 		http:       newHTTPClient(timeout),
 		version:    opts.Version,
-		userAgent:  firstNonEmpty(opts.UserAgentPrefix, userAgentPrefix),
+		userAgent:  cmp.Or(opts.UserAgentPrefix, userAgentPrefix),
 		dir:        cfg.Dir,
 		profile:    cfg.ProfileName,
 		apiKey:     cfg.APIKey,
-		projectID:  firstNonEmpty(opts.ProjectID, cfg.ProjectID),
+		projectID:  cmp.Or(opts.ProjectID, cfg.ProjectID),
 		refreshing: make(chan struct{}, 1),
 	}
 	if c.apiKey != "" {
@@ -325,7 +326,7 @@ func (c *Client) newRequest(ctx context.Context, h host, method, path string, qu
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", firstNonEmpty(c.userAgent, userAgentPrefix)+c.version)
+	req.Header.Set("User-Agent", cmp.Or(c.userAgent, userAgentPrefix)+c.version)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -363,13 +364,4 @@ func decode(resp *http.Response, out any) error {
 		return fmt.Errorf("decode response: %w", err)
 	}
 	return nil
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }

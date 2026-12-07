@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -193,8 +192,8 @@ func (r *grokReplay) emitTurn(t *grokTurn, done *grokUpdate, lineNo, at int64) e
 		attrs := []*commonpb.KeyValue{grokKV("response_length", int64(len(text))), grokKV("response", hookrun.TruncateBytes(text, grokContentMax))}
 		recs = append(recs, native(cmp.Or(lineNo, t.firstLine), 999, cmp.Or(at, t.userAt), "grok_code.assistant_response", attrs...))
 	}
-	sort.SliceStable(recs, func(i, j int) bool {
-		return recs[i].line < recs[j].line || recs[i].line == recs[j].line && recs[i].sub < recs[j].sub
+	slices.SortStableFunc(recs, func(a, b grokRec) int {
+		return cmp.Or(cmp.Compare(a.line, b.line), cmp.Compare(a.sub, b.sub))
 	})
 	recs = slices.DeleteFunc(recs, func(rec grokRec) bool {
 		ended := rec.child != "" && r.ended[rec.child]

@@ -82,7 +82,7 @@ func TestDeleteCredential_RemovesOnlyTheNamedProfile(t *testing.T) {
 		t.Fatalf("DeleteCredential(dir, work): %v", err)
 	}
 
-	if _, err := LoadCredential(dir, "work"); err != ErrNotLoggedIn {
+	if _, err := LoadCredential(dir, "work"); !errors.Is(err, ErrNotLoggedIn) {
 		t.Errorf("work profile should be gone, got err=%v", err)
 	}
 	if _, err := LoadCredential(dir, "personal"); err != nil {
@@ -158,7 +158,7 @@ func TestDeleteCredentialIf_DeletesOnlyTheCallersSignIn(t *testing.T) {
 	if err := DeleteCredentialIf(dir, config.DefaultProfile, "refresh-s1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadCredential(dir, config.DefaultProfile); err != ErrNotLoggedIn {
+	if _, err := LoadCredential(dir, config.DefaultProfile); !errors.Is(err, ErrNotLoggedIn) {
 		t.Fatalf("the matching sign-in survived: %v", err)
 	}
 	if _, err := secret.Get(dir, itemName(config.DefaultProfile)); err != nil {
@@ -219,7 +219,7 @@ func TestLoadCredential_IgnoresAnEntryWithoutASession(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, profile := range []string{"default", "work"} {
-		if _, err := LoadCredential(dir, profile); err != ErrNotLoggedIn {
+		if _, err := LoadCredential(dir, profile); !errors.Is(err, ErrNotLoggedIn) {
 			t.Fatalf("LoadCredential(%s) = %v; want ErrNotLoggedIn", profile, err)
 		}
 	}

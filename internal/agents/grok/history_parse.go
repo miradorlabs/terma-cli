@@ -1,6 +1,7 @@
 package grok
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -238,7 +239,7 @@ func chunkText(raw json.RawMessage) string {
 }
 
 func (r *grokReplay) userChunk(t *grokTurn, u *grokUpdate, lineNo, at int64) {
-	t.model = firstNonEmpty(t.model, u.Meta.ModelID)
+	t.model = cmp.Or(t.model, u.Meta.ModelID)
 	if u.Meta.SyntheticPrompt {
 		return
 	}
@@ -246,13 +247,6 @@ func (r *grokReplay) userChunk(t *grokTurn, u *grokUpdate, lineNo, at int64) {
 		t.userLine, t.userAt = lineNo, at
 	}
 	t.user = append(t.user, grokChunk{index: u.Meta.PromptIndex, text: chunkText(u.Content)})
-}
-
-func firstNonEmpty(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 func (t *grokTurn) prompt() string {
@@ -284,7 +278,7 @@ func (r *grokReplay) toolUpdate(t *grokTurn, u *grokUpdate, lineNo, at int64, in
 	}
 	tool.inherited = tool.inherited || inherited
 	if x := u.Meta.Tool; x != nil {
-		tool.name = firstNonEmpty(tool.name, x.Name)
+		tool.name = cmp.Or(tool.name, x.Name)
 		if len(x.Input) > 0 && string(x.Input) != "null" {
 			tool.xaiInput = x.Input
 		}

@@ -97,7 +97,7 @@ func TestSignOutWithALockedKeychain(t *testing.T) {
 		t.Fatalf("sign out = %v\n%s", err, &out)
 	}
 	unlock()
-	if cred, err := auth.LoadIdentity(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+	if cred, err := auth.LoadIdentity(testApp.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
 		t.Fatalf("the credential outlived sign-out: %+v, %v", cred, err)
 	}
 }

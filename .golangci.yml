@@ -33,7 +33,7 @@ linters:
       errorf: true
       errorf-multi: true
       asserts: false
-      comparison: false
+      comparison: true
 
     errcheck:
       exclude-functions:

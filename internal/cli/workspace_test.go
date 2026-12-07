@@ -33,7 +33,7 @@ func TestPersonalOrganization(t *testing.T) {
 				}
 				return
 			}
-			if err != tc.wantErr || !errors.As(err, new(*incompatibleError)) {
+			if !errors.Is(err, tc.wantErr) || !errors.As(err, new(*incompatibleError)) {
 				t.Fatalf("personalOrganization err = %v\nwant %v", err, tc.wantErr)
 			}
 		})
@@ -66,7 +66,7 @@ func TestDefaultProject(t *testing.T) {
 				}
 				return
 			}
-			if err != tc.wantErr || !errors.As(err, new(*incompatibleError)) {
+			if !errors.Is(err, tc.wantErr) || !errors.As(err, new(*incompatibleError)) {
 				t.Fatalf("defaultProject err = %v\nwant %v", err, tc.wantErr)
 			}
 		})

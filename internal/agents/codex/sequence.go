@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -52,7 +53,7 @@ func readFunding(ctx context.Context, sessionID, transcript string, cursor quota
 	}
 	head := make([]byte, min(st.Size(), 64<<10))
 	n, err := f.ReadAt(head, 0)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		return cursor, "unreadable", err
 	}
 	first, _, _ := bytes.Cut(head[:n], []byte{'\n'})
@@ -91,7 +92,7 @@ func readFunding(ctx context.Context, sessionID, transcript string, cursor quota
 	}
 	data := make([]byte, min(int64(codexTailLimit), st.Size()-cursor.Offset))
 	n, err = f.ReadAt(data, cursor.Offset)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		return old, "unreadable", err
 	}
 	data = data[:n]

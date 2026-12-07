@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -121,13 +122,13 @@ func Load(dir, stateDir string, o Overrides) (*Config, error) {
 		return nil, err
 	}
 
-	name := firstNonEmpty(o.Profile, os.Getenv("TERMA_PROFILE"), file.ActiveProfile, DefaultProfile)
+	name := cmp.Or(o.Profile, os.Getenv("TERMA_PROFILE"), file.ActiveProfile, DefaultProfile)
 	profile := file.Profiles[name]
 	if profile == nil {
 		profile = &Profile{}
 	}
 
-	envName := firstNonEmpty(o.Env, os.Getenv("TERMA_ENV"), profile.Environment, EnvProd)
+	envName := cmp.Or(o.Env, os.Getenv("TERMA_ENV"), profile.Environment, EnvProd)
 	defaults, err := EndpointsFor(envName)
 	if err != nil {
 		return nil, err
@@ -138,16 +139,16 @@ func Load(dir, stateDir string, o Overrides) (*Config, error) {
 		StateDir:           stateDir,
 		ProfileName:        name,
 		Environment:        envName,
-		ProfileEnvironment: firstNonEmpty(profile.Environment, EnvProd),
-		APIURL:             strings.TrimRight(firstNonEmpty(o.APIURL, os.Getenv("TERMA_API_URL"), profile.APIURL, defaults.APIURL), "/"),
-		AuthURL:            strings.TrimRight(firstNonEmpty(o.AuthURL, os.Getenv("TERMA_AUTH_URL"), profile.AuthURL, defaults.AuthURL), "/"),
-		AppURL:             strings.TrimRight(firstNonEmpty(o.AppURL, os.Getenv("TERMA_APP_URL"), profile.AppURL, defaults.AppURL), "/"),
-		OTLPURL:            strings.TrimRight(firstNonEmpty(o.OTLPURL, os.Getenv("TERMA_OTLP_URL"), profile.OTLPURL, defaults.OTLPURL), "/"),
-		MCPURL:             strings.TrimRight(firstNonEmpty(os.Getenv("TERMA_MCP_URL"), defaults.MCPURL), "/"),
-		OrganizationID:     firstNonEmpty(os.Getenv("TERMA_ORGANIZATION_ID"), profile.OrganizationID),
+		ProfileEnvironment: cmp.Or(profile.Environment, EnvProd),
+		APIURL:             strings.TrimRight(cmp.Or(o.APIURL, os.Getenv("TERMA_API_URL"), profile.APIURL, defaults.APIURL), "/"),
+		AuthURL:            strings.TrimRight(cmp.Or(o.AuthURL, os.Getenv("TERMA_AUTH_URL"), profile.AuthURL, defaults.AuthURL), "/"),
+		AppURL:             strings.TrimRight(cmp.Or(o.AppURL, os.Getenv("TERMA_APP_URL"), profile.AppURL, defaults.AppURL), "/"),
+		OTLPURL:            strings.TrimRight(cmp.Or(o.OTLPURL, os.Getenv("TERMA_OTLP_URL"), profile.OTLPURL, defaults.OTLPURL), "/"),
+		MCPURL:             strings.TrimRight(cmp.Or(os.Getenv("TERMA_MCP_URL"), defaults.MCPURL), "/"),
+		OrganizationID:     cmp.Or(os.Getenv("TERMA_ORGANIZATION_ID"), profile.OrganizationID),
 		OrganizationName:   profile.OrganizationName,
 		Account:            profile.Account,
-		ProjectID:          firstNonEmpty(o.ProjectID, os.Getenv("TERMA_PROJECT_ID")),
+		ProjectID:          cmp.Or(o.ProjectID, os.Getenv("TERMA_PROJECT_ID")),
 		Harnesses:          profile.Harnesses,
 		Project:            profile.Project,
 		ProjectName:        profile.ProjectName,
@@ -332,12 +333,3 @@ func Path(dir string) string { return filepath.Join(dir, configFileName) }
 func CredentialsPath(dir string) string { return filepath.Join(dir, credentialsFileName) }
 
 func LegacyCredentialsPath(dir string) string { return filepath.Join(dir, legacyCredentialsFileName) }
-
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
-}
