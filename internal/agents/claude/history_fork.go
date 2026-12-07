@@ -31,12 +31,13 @@ func (p *claudeHistoryParser) otherSession(id string) bool {
 	return id != "" && p.sessionID != "" && id != p.sessionID
 }
 
-func (p *claudeHistoryParser) skipCopiedLine(lineType string) {
-	p.copied = true
-	if lineType == "assistant" {
-		p.held = nil
-		p.promptID = ""
+func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
+	if rec.Type != "assistant" {
+		return
 	}
+	p.held = nil
+	p.promptID = ""
+	p.unmarkedCopies = len(rec.ForkedFrom) == 0 && !p.otherSession(rec.SessionID)
 }
 
 func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, agentID, text string, ts time.Time) error {
@@ -56,7 +57,7 @@ func (p *claudeHistoryParser) startNativeTurns() error {
 		return nil
 	}
 	p.native = true
-	if p.copied && len(p.held) > 1 {
+	if p.unmarkedCopies && len(p.held) > 1 {
 		p.held = p.held[len(p.held)-1:]
 	}
 	return p.releaseHeldPrompts()

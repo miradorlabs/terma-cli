@@ -276,3 +276,32 @@ func TestClaudeForkCutAtAParentPromptUploadsOnlyTheNewPrompt(t *testing.T) {
 		t.Errorf("api requests = %v, want [r-new]", requests)
 	}
 }
+
+func TestClaudeBranchKeepsEveryNativeEntryBeforeTheFirstReply(t *testing.T) {
+	t.Parallel()
+	const origID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	const forkID = "11111111-2222-3333-4444-555555555555"
+	forked := `,"forkedFrom":{"sessionId":"` + origID + `","messageUuid":"m"}`
+	line := func(typ, extra, body string) string {
+		return `{"type":"` + typ + `","sessionId":"` + forkID + `","cwd":"/work/repo-a","timestamp":"2026-11-20T10:00:00Z"` + extra + `,"message":` + body + `}`
+	}
+	path := filepath.Join(t.TempDir(), forkID+".jsonl")
+	writeClaudeTranscript(t, path, []string{
+		line("user", `,"uuid":"cu1"`+forked, `{"role":"user","content":"COPIED_PROMPT"}`),
+		line("assistant", `,"uuid":"ca1","requestId":"r-copied"`+forked, `{"id":"cm1","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"COPIED_REPLY"}],"usage":{"input_tokens":1000,"output_tokens":500}}`),
+		line("user", `,"uuid":"cu2"`+forked, `{"role":"user","content":"COPIED_TAIL_PROMPT"}`),
+		line("user", `,"uuid":"nu1"`, `{"role":"user","content":"<local-command-stdout>NATIVE_COMMAND</local-command-stdout>"}`),
+		line("user", `,"uuid":"nu2"`, `{"role":"user","content":"NATIVE_QUESTION"}`),
+		line("assistant", `,"uuid":"na1","requestId":"r-new"`, `{"id":"nm1","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"NEW_REPLY"}],"usage":{"input_tokens":10,"output_tokens":5}}`),
+	})
+	events, _ := readClaudeTestEvents(t, agents.HistoryFile{SourceSystem: "claude", SessionID: forkID, Path: path})
+	var prompts []string
+	for _, ev := range events {
+		if ev.name == "user_prompt" {
+			prompts = append(prompts, ev.attrs["prompt"])
+		}
+	}
+	if strings.Join(prompts, ",") != "<local-command-stdout>NATIVE_COMMAND</local-command-stdout>,NATIVE_QUESTION" {
+		t.Errorf("user prompts = %v, want both native entries and no copied prompt", prompts)
+	}
+}

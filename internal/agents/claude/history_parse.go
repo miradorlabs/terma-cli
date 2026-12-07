@@ -72,8 +72,9 @@ type claudeHistoryParser struct {
 	tools   map[string]claudePendingTool
 	pending *claudePendingCall
 	held    []claudeHeldPrompt
-	copied  bool
 	native  bool
+
+	unmarkedCopies bool
 
 	segStarted bool
 	segCwd     string
@@ -195,7 +196,7 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 		p.sessionID = rec.SessionID
 	}
 	if p.copiedFromOtherSession(&rec) {
-		p.skipCopiedLine(rec.Type)
+		p.skipCopiedLine(&rec)
 		return nil
 	}
 	if rec.Version != "" && p.serviceVersion == "" {
