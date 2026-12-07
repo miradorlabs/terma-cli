@@ -4,7 +4,7 @@ One TLA+ model (`SessionManifests.tla`) covering concurrent hook processes updat
 
 Why TLA+ / TLC: every failure mode in `internal/session/` depends on multi-process interleavings of `flock` lock timeouts (`!held`), `.owner` file creation/deletion, `.delta` writes and folds, directory retirement, and parked log draining that unit tests only sample on selected schedules.
 
-Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` (2026-12-04).
+Sync commit: `352c0b4d1263360e17e47713380bb7797f0e54a0` (2026-12-07).
 
 ## Properties checked
 
@@ -18,9 +18,9 @@ Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` (2026-12-04).
 
 ## Code map
 
-| Model action / state | Go code (`c4832d89`) |
+| Model action / state | Go code (`352c0b4d`) |
 |---|---|
-| `StartOp` | `internal/session/session.go:201` (`Touch`), `485` (`Consume`), `504` (`Merge`), `561` (`Prune`), `573` (`Retire`), `601` (`Park`), `625` (`Unpark`), `656` (`Take`) |
+| `StartOp` | `internal/session/session.go:201` (`Touch`), `496` (`Consume`), `515` (`Merge`), `572` (`Prune`), `584` (`Retire`), `612` (`Park`), `636` (`Unpark`), `667` (`Take`) |
 | `CreateMkdir` / `CreateCheckMissing` | `internal/session/session.go:178-189` (`create`: 3-attempt `os.MkdirAll` + `acquire()` + `!s.missing()`) |
 | `FlockOpen` / `FlockAcquire` / `FlockTimeout` | `internal/session/session.go:168-171,191-199` (`lock`, `acquire`), `internal/flock/flock_unix.go:13-68` (`lock`, `held`, `lockOnce` with `ctx.Done()` timeout) |
 | `ClaimReadOwner` / `ClaimLoad` / `ClaimLink` | `internal/session/owner.go:54-145` (`owner`, `claim` 8-retry loop + `emptyOwnerWait`, `link` hard-link `os.Link`) |
@@ -28,17 +28,17 @@ Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` (2026-12-04).
 | `TouchCheckOwner` / `TouchUnlockedManifest` / `TouchUnlockedWriteDelta` / `TouchAfterOwnerDone` | `internal/session/session.go:214-248,310-320` (`conflicts`, `!held` manifest check, `writeDeltaFile`, `afterOwner` recheck + delta rollback) |
 | `TouchLockedLoad` / `TouchLockedWrite` | `internal/session/session.go:249-265,276-292,322-358` (`load`, `fold`, `writeJSON`, `removeAll(deltas)`) |
 | `OwnerAdmits` / `ResolveAccount` / `ClaimedFromDeltas` | `internal/session/owner.go:23-46` (`effective`, `conflicts`, `admits`, `resolveAccount`), `internal/session/session.go:99-101,294-303` (`conflicts`, `claimed`) |
-| `ConsumeLoad` / `ConsumeWrite` | `internal/session/session.go:485-502` (`Consume`: `s.lock()` -> `load` -> delete files -> `writeJSON` -> `removeAll`) |
-| `MergeLoadSrc` / `MergeLoadDst` / `MergeAfterClaim` / `MergeWriteInto` / `MergeRemoveFrom` | `internal/session/session.go:504-559` (`Merge`: `s.lock()` -> `load(from)` -> `load(into)` -> optional `claim(into)` -> account match -> `writeJSON(into)` -> `os.Remove(from)`) |
-| `PruneSnapshot` / `PruneDeleteManifest` / `PruneDeleteOwner` / `PruneOwners` | `internal/session/session.go:561-571,705-740` (`Prune`, `prune`, `!s.hasDeltas`), `internal/session/owner.go:171-207` (`pruneOwners`) |
-| `RetireCheckEmpty` / `RetireUnlinkLock` / `RetireUnlock` / `RetireRemoveDir` | `internal/session/session.go:573-599` (`Retire`), `internal/flock/flock.go:47-55` (`Remove`: unlink before unlock on Unix), `internal/flock/flock_unix.go:28-31` |
-| `ParkWrite` | `internal/session/session.go:601-623` (`Park`: locked append to `<name>.jsonl` vs `!held` `config.WriteFileAtomicNoSync` to `<name>~<hex>.jsonl`) |
-| `UnparkRead` / `UnparkDeliverOk` / `UnparkDeliverFail` | `internal/session/session.go:625-654` (`Unpark`: `if !held { return nil }`, read snapshot, `deliver`, `removeAll(read)`) |
-| `TakeRenameAndGlob` / `TakeStepOk` / `TakeStepFail` | `internal/session/session.go:656-681` (`Take`: `if !held { return nil }`, rename open log to `<name>~<hex>.jsonl`, `take(path, id)` per file) |
+| `ConsumeLoad` / `ConsumeWrite` | `internal/session/session.go:496-513` (`Consume`: `s.lock()` -> `loadClaimed` -> delete files -> `writeJSON` -> `removeAll`), `session.go:360-369` (`loadClaimed`: `load`, then `claim` and `load` again when the session exists) |
+| `MergeLoadSrc` / `MergeLoadDst` / `MergeAfterClaim` / `MergeWriteInto` / `MergeRemoveFrom` | `internal/session/session.go:515-570` (`Merge`: `s.lock()` -> `load(from)` -> `loadClaimed(into)` -> `claim(into)` when `into` is empty -> account match -> `writeJSON(into)` -> `os.Remove(from)`) |
+| `PruneSnapshot` / `PruneDeleteManifest` / `PruneDeleteOwner` / `PruneOwners` | `internal/session/session.go:572-582,716-751` (`Prune`, `prune`, `!s.hasDeltas`), `internal/session/owner.go:171-207` (`pruneOwners`) |
+| `RetireCheckEmpty` / `RetireUnlinkLock` / `RetireUnlock` / `RetireRemoveDir` | `internal/session/session.go:584-610` (`Retire`), `internal/flock/flock.go:47-55` (`Remove`: unlink before unlock on Unix), `internal/flock/flock_unix.go:28-31` |
+| `ParkWrite` | `internal/session/session.go:612-634` (`Park`: locked append to `<name>.jsonl` vs `!held` `config.WriteFileAtomicNoSync` to `<name>~<hex>.jsonl`) |
+| `UnparkRead` / `UnparkDeliverOk` / `UnparkDeliverFail` | `internal/session/session.go:636-665` (`Unpark`: `if !held { return nil }`, read snapshot, `deliver`, `removeAll(read)`) |
+| `TakeRenameAndGlob` / `TakeStepOk` / `TakeStepFail` | `internal/session/session.go:667-692` (`Take`: `if !held { return nil }`, rename open log to `<name>~<hex>.jsonl`, `take(path, id)` per file) |
 
 ## Confirmed findings on `c4832d89` (replayed against real Go code)
 
-All four findings below were discovered on the unmodified model of `c4832d89` (`FixLockHeld = FALSE`, `FixConsumeClaimsOwner = FALSE`, `FixParkMkdir = FALSE`, `Break = "none"`) and reproduced against the real Go code in `internal/session/` using pure public `Store` methods (temporary repro test removed afterward so the worktree stays green). Each failing config stays failing in `expect.tsv` alongside a sibling must-pass twin.
+All four findings below were discovered on the unmodified model of `c4832d89` (`FixLockHeld = FALSE`, `FixParkMkdir = FALSE`, `Break = "none"`, and before the F2 fix, `Consume` and `Merge` folding deltas without a claim) and reproduced against the real Go code in `internal/session/` using pure public `Store` methods (temporary repro test removed afterward so the worktree stays green). Each open finding's config stays failing in `expect.tsv` alongside a sibling must-pass twin. F2 is fixed: its config was removed, and the `consumeSkipsClaim` and `mergeSkipsClaim` breaks bring it back.
 
 ### Finding F1a — `Consume` ignores `!held` lock timeout and clobbers a concurrent locked `Touch` (`NoLostTouchedFile`)
 
@@ -65,10 +65,11 @@ All four findings below were discovered on the unmodified model of `c4832d89` (`
   5. Hook 1 completes locked `Touch(s1, ["fresh.go"])`, writing `s1.json = {seed.go, fresh.go}` and returning `nil`.
   6. Hook 2 runs `os.Remove(s.manifestPath("s1"))` (`session.go:552`), deleting `s1.json` along with `fresh.go`. Neither `s1` nor `s2` retains `fresh.go`.
 
-### Finding F2 — Even when `Consume` holds `store.lock`, folding an ownerless `.delta` + `claim()` TOCTOU flips Account A's files to Account B (`StrictAccountIsolation`)
+### Finding F2 (fixed) — Even when `Consume` holds `store.lock`, folding an ownerless `.delta` + `claim()` TOCTOU flips Account A's files to Account B (`StrictAccountIsolation`)
 
 - **Code:** `internal/session/session.go:490-500` (`Consume` folds deltas into `s1.json` without claiming/verifying `.owner`; `Merge` has the same gap on `into` when `dst != nil` at `session.go:517-551`), `internal/session/owner.go:95-103` (`claim` loads session state then links `.owner` after an `f.Sync()` window at `owner.go:132`), and `internal/session/owner.go:41-46` (`resolveAccount` lets `.owner` unconditionally override `manifest.Account`).
-- **Config:** `manifests-finding-consume-claim-isolation` (`fail:StrictAccountIsolation` and `NoLostTouchedFile`, 25-step counterexample with `FixLockHeld = TRUE`; sibling must-pass twin: `manifests-safety-consume-claim-fixed` with `FixConsumeClaimsOwner = TRUE`).
+- **Config:** was `manifests-finding-consume-claim-isolation` (`fail:StrictAccountIsolation` and `NoLostTouchedFile`, 25-step counterexample with `FixLockHeld = TRUE`). Now `manifests-safety-consume-claim-fixed` (`Consume`) and `manifests-safety-merge-claim-fixed` (`Merge` into an aged session) pass on the real Go code, and the `consumeSkipsClaim` and `mergeSkipsClaim` breaks fail with `StrictAccountIsolation`.
+- **Fix:** `Consume` and `Merge` load the session through `loadClaimed` (`session.go:360-369`). When the session exists, it claims `.owner` and loads again before anything is written, so `.owner` names the account of the files being folded. A racing `claim()` that saw no session then fails to link, reads `.owner` = A and returns A, so the other account's `Touch` returns `ErrAccountConflict`. `internal/session/fold_owner_test.go` replays the trace below for both `Consume` and `Merge`.
 - **Plain-English trace:**
   1. Aged session `s1` belongs to Account A (`s1.json` old, `s1.owner = "A"`).
   2. `Prune` acquires `store.lock`; Account A's `Touch(s1, ["secret-a.go"])` times out (`!held`), reads `s1.owner = "A"`, passes `s.manifest(s1)`, and pauses before `writeDeltaFile`.
@@ -148,18 +149,18 @@ FAIL	github.com/miradorlabs/terma-cli/internal/session	1.779s
 | Config | Expect | Purpose |
 |---|---|---|
 | `manifests-accounts-isolation` | `pass` | Real Go code: 3 workers (Account A `Touch`, Account B `Touch`, `Prune`) with `!held` delta fallback, `afterOwner` recheck, and 2-step `O_EXCL` empty `.owner` fallback. Proves `StrictAccountIsolation`, `NoLostTouchedFile`, and `LockMutualExclusion`. |
-| `manifests-safety-consume-merge-fixed` | `pass` | Must-pass twin for F1a/F1b: 3 workers across 2 sessions (`s1`, `s2`) and 2 accounts (`A`, `B`) running `Touch` (locked & `!held`) and `Merge` (same-account & cross-account) with `FixLockHeld = TRUE, FixConsumeClaimsOwner = TRUE`. |
-| `manifests-safety-consume-claim-fixed` | `pass` | Must-pass twin for F2: 4 workers (`Prune`, A `Touch`, A `Consume`, B `Touch`) on aged `s1` with `FixLockHeld = TRUE, FixConsumeClaimsOwner = TRUE`. Proves claiming/checking `.owner` before `Consume` writes closes F2. |
+| `manifests-safety-consume-merge-fixed` | `pass` | Must-pass twin for F1a/F1b: 3 workers across 2 sessions (`s1`, `s2`) and 2 accounts (`A`, `B`) running `Touch` (locked & `!held`) and `Merge` (same-account & cross-account) with `FixLockHeld = TRUE`. |
+| `manifests-safety-consume-claim-fixed` | `pass` | Real Go code for F2 (fixed): 4 workers (`Prune`, A `Touch`, A `Consume`, B `Touch`) on aged `s1` with `FixLockHeld = TRUE`. Proves `Consume` claiming `.owner` before it folds a delta closes F2. Break `consumeSkipsClaim` fails. |
+| `manifests-safety-merge-claim-fixed` | `pass` | Real Go code for F2 in `Merge`: 4 workers (`Prune`, A `Touch` on aged `s2`, A `Merge(s1 -> s2)`, B `Touch` on `s2`) with `FixLockHeld = TRUE`. Proves `Merge` claiming `into`'s `.owner` before it folds a delta closes F2. Break `mergeSkipsClaim` fails. |
 | `manifests-safety-retire-fixed` | `pass` | Must-pass twin for F3: 3 workers (`Retire` + 2 `Touch`/`Park` workers) with full 2-step Unix `flock` open/lock/`held` + `os.Remove(lockFile)` + `unlock` + `os.Remove(s.dir)` and `FixParkMkdir = TRUE`. |
 | `manifests-safety-parking` | `pass` | Real Go code: 3 workers running concurrent `Park` (locked & `!held`), `Unpark`, and `Take` with callback failures enabled (`AllowDeliverFail = TRUE`). Proves `NoLostParkedData` and `LockMutualExclusion`. |
 | `manifests-liveness` | `pass` (`OperationsTerminate`) | Real Go code under `LiveSpec`: 3 workers across 2 accounts and 2 sessions, exercising `O_EXCL` empty `.owner` fallback on `s1` and a permanently empty `.owner` hitting `claim`'s exact 8-retry cap (`MaxClaimRetries = 8`) on `s2`. |
 | `manifests-chart` | `pass` (`OperationsTerminate`) | Real Go code, chart-sized (`<= 500` states, 279 states): 2 competing accounts racing `Touch` with `!held` fallback and `.owner` claiming, used for full-graph `statechart` rendering. |
 | `manifests-finding-unlocked-consume-loss` | `fail:NoLostTouchedFile` | Confirmed finding F1a on real Go (`FixLockHeld = FALSE`). |
 | `manifests-finding-unlocked-merge-loss` | `fail:NoLostTouchedFile` | Confirmed finding F1b on real Go (`FixLockHeld = FALSE`). |
-| `manifests-finding-consume-claim-isolation` | `fail:StrictAccountIsolation` | Confirmed finding F2 on real Go (`FixLockHeld = TRUE, FixConsumeClaimsOwner = FALSE`). |
 | `manifests-finding-park-retire-enoent` | `fail:NoRetireClobberingLiveWrite` | Confirmed finding F3 on real Go (`FixParkMkdir = FALSE`). |
 
-Per-rule vacuity breaks in `breaks.tsv` verify every guarded property and active guard fails when removed from its passing base config: `overwriteOwner`, `noAdmitsFilter`, `noTouchOwnerCheck`, `noAfterOwnerCheck`, `noMergeAccountCheck`, `removeAllCurrentDeltas`, `noFlockHeldCheck`, `retireRemoveAll`, `retireUnlocksBeforeUnlink`, `unparkIgnoresHeld`, `unparkRemovesAllCurrent`, `unparkRemovesOnFail`, `takeRemovesOnFail`, `claimInfiniteRetry`, and `noUnlockOnConflict`.
+Per-rule vacuity breaks in `breaks.tsv` verify every guarded property and active guard fails when removed from its passing base config: `overwriteOwner`, `noAdmitsFilter`, `noTouchOwnerCheck`, `noAfterOwnerCheck`, `noMergeAccountCheck`, `consumeSkipsClaim`, `mergeSkipsClaim`, `removeAllCurrentDeltas`, `noFlockHeldCheck`, `retireRemoveAll`, `retireUnlocksBeforeUnlink`, `unparkIgnoresHeld`, `unparkRemovesAllCurrent`, `unparkRemovesOnFail`, `takeRemovesOnFail`, `claimInfiniteRetry`, and `noUnlockOnConflict`.
 
 ## Run it
 
@@ -169,7 +170,7 @@ From the repo root (via Boat on `--type large`):
 tests/formal/run.sh session-manifests              # all configs and vacuity breaks
 tests/formal/run.sh session-manifests configs      # expect.tsv only
 tests/formal/run.sh session-manifests breaks       # breaks.tsv only
-tests/formal/run.sh session-manifests one manifests-finding-consume-claim-isolation
+tests/formal/run.sh session-manifests one manifests-safety-merge-claim-fixed
 ```
 
 ## Bounds and assumptions

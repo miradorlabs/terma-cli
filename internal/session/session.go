@@ -357,6 +357,17 @@ func (s *Store) load(k Key) (*Manifest, []string, error) {
 	return m, folded, nil
 }
 
+func (s *Store) loadClaimed(k Key) (*Manifest, []string, error) {
+	m, deltas, err := s.load(k)
+	if err != nil || m == nil {
+		return m, deltas, err
+	}
+	if _, err := s.claim(k); err != nil {
+		return nil, nil, err
+	}
+	return s.load(k)
+}
+
 func removeAll(paths []string) {
 	for _, p := range paths {
 		_ = os.Remove(p)
@@ -487,7 +498,7 @@ func (s *Store) Consume(k Key, files []string) error {
 		return nil
 	}
 	defer s.lock()()
-	m, deltas, err := s.load(k)
+	m, deltas, err := s.loadClaimed(k)
 	if err != nil || m == nil {
 		return err
 	}
@@ -514,7 +525,7 @@ func (s *Store) Merge(fromID string, into Session, at time.Time) ([]string, erro
 	if err != nil || src == nil {
 		return nil, err
 	}
-	dst, dstDeltas, err := s.load(into.Key())
+	dst, dstDeltas, err := s.loadClaimed(into.Key())
 	if err != nil {
 		return nil, err
 	}
