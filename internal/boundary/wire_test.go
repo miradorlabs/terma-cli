@@ -19,7 +19,6 @@ import (
 	termaagents "github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 	"github.com/miradorlabs/terma-cli/internal/hooks/dispatch"
-	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
 var updateWire = flag.Bool("update-wire", false, "add newly shipped wire names to testdata/frozen_wire_names.json")
@@ -46,13 +45,59 @@ func currentWireNames(t *testing.T) frozenWireNames {
 			hooks[name] = true
 		}
 	}
+	trailers := parseTrailerConstants(t)
 	keys, events := parseSemconvConstants(t)
 	return frozenWireNames{
-		Trailers:     []string{trailer.KeySessionID, trailer.KeyTool},
+		Trailers:     slices.Sorted(maps.Keys(trailers)),
 		HookEvents:   slices.Sorted(maps.Keys(hooks)),
 		SemconvKeys:  slices.Sorted(maps.Keys(keys)),
 		SemconvEvent: slices.Sorted(maps.Keys(events)),
 	}
+}
+
+func parseTrailerConstants(t *testing.T) map[string]string {
+	t.Helper()
+	dir := filepath.Join(repoRoot(t), "internal", "trailer")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trailers := map[string]string{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, e.Name()), nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range f.Decls {
+			g, ok := d.(*ast.GenDecl)
+			if !ok || g.Tok != token.CONST {
+				continue
+			}
+			for _, spec := range g.Specs {
+				vs, ok := spec.(*ast.ValueSpec)
+				if !ok || len(vs.Names) != 1 || len(vs.Values) != 1 {
+					continue
+				}
+				name := vs.Names[0].Name
+				if !strings.HasPrefix(name, "Key") {
+					continue
+				}
+				lit, ok := vs.Values[0].(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					continue
+				}
+				val, err := strconv.Unquote(lit.Value)
+				if err != nil {
+					continue
+				}
+				trailers[val] = name
+			}
+		}
+	}
+	return trailers
 }
 
 func parseSemconvConstants(t *testing.T) (keys, events map[string]string) {
@@ -155,10 +200,11 @@ var semconvLiteralAllowFiles = map[string]string{
 func TestNoHardcodedSemconvOrTrailerLiterals(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
+	trailers := parseTrailerConstants(t)
 	keys, events := parseSemconvConstants(t)
-	known := map[string]string{
-		trailer.KeySessionID: "trailer.KeySessionID",
-		trailer.KeyTool:      "trailer.KeyTool",
+	known := map[string]string{}
+	for v, c := range trailers {
+		known[v] = "trailer." + c
 	}
 	for v, c := range keys {
 		known[v] = "semconv." + c
