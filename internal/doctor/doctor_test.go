@@ -20,10 +20,12 @@ func TestReadinessSummary(t *testing.T) {
 		failed bool
 	}{
 		{"ready", []Check{{Status: Pass}}, "Setup ready", false},
+		{"empty spool backend", []Check{{Status: Pass}, {Key: KeyBackend, Status: Skip}}, "Setup ready", false},
 		{"partial export", []Check{{Status: Warn, Ready: 1, Of: 2, Fix: "open a new terminal"}}, "open a new terminal", false},
 		{"unverified backend", []Check{{Key: KeyBackend, Status: Warn, Inconclusive: true, Fix: "terma doctor"}}, "terma doctor", false},
 		{"broken backend", []Check{{Key: KeyBackend, Status: Fail, Fix: "check network"}}, "check network", true},
-		{"skipped probe", []Check{{Key: KeyBackend, Status: Skip}}, "Verification incomplete", false},
+		{"inconclusive backend", []Check{{Key: KeyBackend, Status: Skip, Inconclusive: true}}, "Verification incomplete", false},
+		{"skipped project", []Check{{Key: KeyProject, Status: Skip}}, "Verification incomplete", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := Build(tc.checks)
@@ -96,7 +98,7 @@ func TestPrinterWrapsToTheTerminalButNeverACommand(t *testing.T) {
 	checks := []Check{
 		{Status: Warn, Name: "terma on PATH", Detail: "PATH finds another build at ~/.local/bin/terma (build bea38e0), which is not the one the hooks run on this machine.",
 			Fix: "Put this build first on PATH.\n`" + cmd + "`"},
-		{Status: Skip, Name: "backend receives events", Detail: "nothing was waiting to send, so delivery was not tested"},
+		{Status: Skip, Name: "backend receives events", Detail: "nothing queued; delivers to https://otel.terma.ai"},
 	}
 	var b strings.Builder
 	pr := &Printer{W: &b, P: style.Plain(), Cols: 80}

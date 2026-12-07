@@ -93,8 +93,8 @@ func TestDoctorSaysAnUpdateNeedsASignIn(t *testing.T) {
 func TestNothingToSendNamesTheSignInsFix(t *testing.T) {
 	t.Parallel()
 	p := Probes{Keys: func(string, string) string { return "" }, SignInFix: RetiredFix}
-	if c := BackendCheck(t.Context(), p, "p1"); c.Fix != RetiredFix {
-		t.Fatalf("backend check = %+v, want the fix %q", c, RetiredFix)
+	if c := BackendCheck(t.Context(), p, "p1"); c.Status != Skip || !c.Inconclusive || c.Fix != RetiredFix {
+		t.Fatalf("backend check = %+v, want inconclusive skip with fix %q", c, RetiredFix)
 	}
 }
 
@@ -358,15 +358,58 @@ func TestGlobalDestinationNamesOnlyTheResolvedProject(t *testing.T) {
 func TestTheBackendCheckPassesOnAnAcceptedFlush(t *testing.T) {
 	t.Parallel()
 	keys := Keys(func(string, string) string { return "ter_srv_…" })
-	probes := func(sent int) Probes {
+	probes := func(d Delivery) Probes {
 		return Probes{Keys: keys, Endpoint: func(string) string { return "https://otlp.example" },
-			Deliver: func(context.Context) (Delivery, error) { return Delivery{Sent: sent, Delivered: "1 event"}, nil }}
+			Deliver: func(context.Context) (Delivery, error) { return d, nil }}
 	}
-	if c := BackendCheck(t.Context(), probes(1), "p1"); c.Status != Pass {
+	if c := BackendCheck(t.Context(), probes(Delivery{Sent: 1, Delivered: "1 event"}), "p1"); c.Status != Pass || c.Inconclusive {
 		t.Fatalf("accepted flush = %+v", c)
 	}
-	if c := BackendCheck(t.Context(), probes(0), "p1"); c.Status != Skip || !c.Inconclusive {
+	if c := BackendCheck(t.Context(), probes(Delivery{}), "p1"); c.Status != Skip || c.Inconclusive || c.Detail != "nothing queued; delivers to https://otlp.example" {
 		t.Fatalf("empty queue = %+v", c)
+	}
+	if c := BackendCheck(t.Context(), probes(Delivery{Delivered: "0 events", Undelivered: []string{"holding 2 for a sign-in"}}), "p1"); c.Status != Skip || !c.Inconclusive || !strings.Contains(c.Detail, "holding 2") {
+		t.Fatalf("undelivered queue = %+v", c)
+	}
+}
+
+func TestDoctorEmptySpoolReportsSetupReady(t *testing.T) {
+	r := healthy()
+	r.Environment = config.EnvProd
+	e := env(t, Probes{
+		Credential: signedIn,
+		Keys:       keyed,
+		Relay:      func() Relay { return r },
+		Spool:      func() SpoolState { return SpoolState{Open: true} },
+	})
+	t.Setenv("PATH", t.TempDir())
+	token := claim.TokenPath(e.StateDir)
+	if err := os.MkdirAll(filepath.Dir(token), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(token, []byte("local"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	rep := Run(t.Context(), e, Progress{})
+	backend := check(rep, KeyBackend)
+	if backend.Status != Skip || backend.Inconclusive || backend.Detail != "nothing queued; delivers to https://otlp.example" {
+		t.Fatalf("backend check = %+v", backend)
+	}
+	var doctorSummary strings.Builder
+	RenderSummary(&doctorSummary, rep)
+	if got := doctorSummary.String(); !strings.Contains(got, "Setup ready") || strings.Contains(got, "Verification incomplete") {
+		t.Fatalf("doctor summary = %q, want Setup ready", got)
+	}
+
+	local, err := Local(t.Context(), e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var statusSummary strings.Builder
+	RenderSummary(&statusSummary, Build(local.Checks))
+	if got := statusSummary.String(); !strings.Contains(got, "Verification incomplete") {
+		t.Fatalf("status summary = %q, want Verification incomplete when backend delivery was skipped", got)
 	}
 }
 
