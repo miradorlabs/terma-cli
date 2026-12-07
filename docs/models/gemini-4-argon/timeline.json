@@ -3,6 +3,54 @@
   "id": "gemini-4-argon",
   "steps": [
     {
+      "at": "2026-12-07T17:52:33.899911704Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+97 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,6 +2,7 @@\n > - Full documentation index: https://aistudio.google.com/llms.txt\n > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n+> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n \n # Gemini 4 Argon\n \n",
+          "stats": {
+            "added_chars": 97,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+97 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,6 +2,7 @@\n > - Full documentation index: https://aistudio.google.com/llms.txt\n > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n+> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n \n # What's new in Gemini 4 Argon\n \n",
+          "stats": {
+            "added_chars": 97,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-07T17:37:59.892916583Z",
       "event": "changed",
       "changes": [
@@ -1106,41 +1154,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-16T03:33:44.312533187Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+209 −209 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -420,7 +420,8 @@\n \n Gemini 4 Argon is available at introductory pricing through November 30, 2026:\n \n-* **Input tokens:** $2.00 per 1M tokens ($4.00 starting December 1, 2026)  *   **Cached input tokens:** Implicit caching discounts cached input by 95%, to $0.10 per 1M tokens ($0.20 starting December 1, 2026).\n+* **Input tokens:** $2.00 per 1M tokens ($4.00 starting December 1, 2026)\n+  *   **Cached input tokens:** Implicit caching discounts cached input by 95%, to $0.10 per 1M tokens ($0.20 starting December 1, 2026).\n \n * **Output tokens, including thinking tokens:** $10.00 per 1M tokens ($20.00 starting December 1, 2026)\n \n",
-          "stats": {
-            "added_chars": 209,
-            "removed_chars": 209
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-12T17:37:10.713435881Z",
-      "steps": 2
+      "last": "2026-11-16T03:33:44.312533187Z",
+      "steps": 3
     }
   ]
 }

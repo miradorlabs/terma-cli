@@ -3,6 +3,54 @@
   "id": "gemini-4-hydrogen",
   "steps": [
     {
+      "at": "2026-12-07T17:52:33.899911704Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+97 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,6 +2,7 @@\n > - Full documentation index: https://aistudio.google.com/llms.txt\n > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n+> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n \n # Gemini 4 Hydrogen\n \n",
+          "stats": {
+            "added_chars": 97,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+97 −0 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,6 +2,7 @@\n > - Full documentation index: https://aistudio.google.com/llms.txt\n > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n+> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n \n # What's new in Gemini 4 Hydrogen\n \n",
+          "stats": {
+            "added_chars": 97,
+            "removed_chars": 0
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-07T17:37:59.892916583Z",
       "event": "changed",
       "changes": [
@@ -1042,59 +1090,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-12T18:17:01.427562636Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "facts/default_effort",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "default_effort"
-          ],
-          "title": "Default effort: now medium",
-          "impact": "notable",
-          "before": null,
-          "after": "medium",
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        },
-        {
-          "id": "facts/reasoning_efforts",
-          "category": "facts",
-          "op": "added",
-          "path": [
-            "facts",
-            "reasoning_efforts"
-          ],
-          "title": "Reasoning effort: now xhigh, high, medium, low",
-          "impact": "notable",
-          "before": null,
-          "after": [
-            "xhigh",
-            "high",
-            "medium",
-            "low"
-          ],
-          "text_diff": null,
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-12T17:53:06.258113706Z",
-      "last": "2026-11-12T17:53:06.258113706Z",
-      "steps": 1
+      "last": "2026-11-12T18:17:01.427562636Z",
+      "steps": 2
     }
   ]
 }
