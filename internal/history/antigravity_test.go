@@ -311,7 +311,7 @@ func TestAntigravityHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 			"reply":          (len(antigravityNamed(got, semconv.TermaAssistantMessageEvent)) > 0) == tc.prompts,
 			"title":          (len(antigravityNamed(got, semconv.TermaSessionTitleEvent)) > 0) == tc.prompts,
 			"tool arguments": antigravityHas(antigravityNamed(got, semconv.TermaToolCallEvent), semconv.GenAIToolCallArgumentsKey) == tc.tools,
-			"tool results":   len(antigravityNamed(got, semconv.TermaToolResultEvent)) == map[bool]int{true: len(calls)}[tc.tools],
+			"tool results":   len(antigravityNamed(got, semconv.TermaToolResultEvent)) == 0,
 			"tool calls":     len(antigravityNamed(got, semconv.TermaToolCallEvent)) == len(calls),
 		} {
 			if !on {
@@ -338,6 +338,9 @@ func TestAntigravityHistoryTwoOrgUploadRoutingAndParentIsolation(t *testing.T) {
 		antigravityCall("write_file", "kept.go"),
 		antigravityCall("run_command", "cat "+filepath.Join(r.repoB, "secret.go")))
 	r.summary(antigravitySessA, "", "", wsA)
+	if err := os.WriteFile(filepath.Join(r.repoB, "b.go"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	r.session(antigravitySessB, "B", antigravityCall("write_file", "b.go"))
 	r.summary(antigravitySessB, "", "", wsB)
 	r.session(antigravitySessMulti, "MULTI", antigravityCall("write_file", "m.go"))
@@ -379,9 +382,26 @@ func TestAntigravityHistoryTwoOrgUploadRoutingAndParentIsolation(t *testing.T) {
 		}) {
 			t.Errorf("plan first %v: session A calls = %d, or lost the arguments naming repo B", planFirst, len(calls))
 		}
-		if len(antigravityNamed(a, semconv.TermaToolResultEvent)) != 7 || len(antigravityNamed(a, semconv.TermaAssistantMessageEvent)) != 1 ||
+		if len(antigravityNamed(a, semconv.TermaAssistantMessageEvent)) != 1 ||
 			len(antigravityNamed(a, semconv.TermaSessionTitleEvent)) != 1 || !antigravityHas(antigravityNamed(a, semconv.TermaUserMessageEvent), semconv.TermaMessageTextKey) {
 			t.Errorf("plan first %v: session A lost content", planFirst)
+		}
+		if n := len(antigravityNamed(a, semconv.TermaToolResultEvent)); n != 0 {
+			t.Errorf("plan first %v: session A sent %d results of a batch that read and wrote repo B", planFirst, n)
+		}
+		for _, lr := range calls {
+			if path, _ := antigravityStr(lr, semconv.GenAIToolNameKey); path == "run_command" {
+				continue
+			}
+			for _, kv := range lr.GetAttributes() {
+				if b, _ := proto.Marshal(kv.GetValue()); kv.GetKey() == semconv.GenAIToolCallArgumentsKey && strings.Contains(string(b), r.repoB) {
+					t.Errorf("plan first %v: session A sent a path tool's arguments into repo B: %s", planFirst, b)
+				}
+			}
+		}
+		b := antigravityOf(projectB, antigravitySessB)
+		if !antigravityHas(antigravityNamed(b, semconv.TermaToolCallEvent), semconv.GenAIToolCallArgumentsKey) || len(antigravityNamed(b, semconv.TermaToolResultEvent)) != 1 {
+			t.Errorf("plan first %v: session B, writing its own repository, lost its tool arguments or result", planFirst)
 		}
 		if touched := antigravityTouched(projectA); !slices.Equal(touched, []string{"kept.go"}) {
 			t.Errorf("plan first %v: project A files touched = %q, want kept.go alone", planFirst, touched)
