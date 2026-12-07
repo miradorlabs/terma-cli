@@ -67,7 +67,7 @@ func FuzzAntigravityHistoryReplay(f *testing.F) {
 		}
 		var last uint64
 		sent := 0
-		if err := (Agent{}).ReadHistory(context.Background(), file, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		if err := (Agent{}).ReadHistory(context.Background(), file, agents.HistoryReadOptions{IncludeSupplemental: true, AdmitPath: func(string, string, bool) bool { return true }}, func(seg agents.HistorySegment) error {
 			if _, err := proto.Marshal(seg.SupplementalLogs); err != nil {
 				t.Fatalf("segment does not encode: %v", err)
 			}
@@ -86,8 +86,8 @@ func FuzzAntigravityHistoryReplay(f *testing.F) {
 		}); err != nil {
 			t.Fatalf("pass 2: %v", err)
 		}
-		if estimate != sent {
-			t.Fatalf("pass 1 counted %d, pass 2 sent %d", estimate, sent)
+		if estimate < sent {
+			t.Fatalf("pass 1 counted %d, fewer than pass 2 sent: %d", estimate, sent)
 		}
 	})
 }

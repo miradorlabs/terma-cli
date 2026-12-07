@@ -147,6 +147,29 @@ func isAbsentACPSkillDir(appData, w string, roots []string) bool {
 }
 
 func (p *antigravityPaths) refuses(cwd, name string, raw json.RawMessage) bool {
+	return antigravityRefuses(name, raw, func(path string, folder bool) bool {
+		switch p.owner(cwd, path) {
+		case ownerCollected:
+			return true
+		case ownerNone:
+			if folder {
+				return p.global()
+			}
+			return antigravityShowsFilesInNoRepository
+		}
+		return false
+	})
+}
+
+func antigravityHistoryRefuses(cwd string, admit func(cwd, target string, isDir bool) bool) func(string, json.RawMessage) bool {
+	return func(name string, raw json.RawMessage) bool {
+		return antigravityRefuses(name, raw, func(path string, folder bool) bool {
+			return admit != nil && admit(cwd, path, folder)
+		})
+	}
+}
+
+func antigravityRefuses(name string, raw json.RawMessage, admits func(path string, folder bool) bool) bool {
 	tool, judged := antigravityPathTools[name]
 	if !judged {
 		return false
@@ -169,13 +192,7 @@ func (p *antigravityPaths) refuses(cwd, name string, raw json.RawMessage) bool {
 			continue
 		}
 		named = true
-		switch p.owner(cwd, path) {
-		case ownerCollected:
-		case ownerNone:
-			if tool.folder && !p.global() || !tool.folder && !antigravityShowsFilesInNoRepository {
-				return true
-			}
-		default:
+		if !admits(path, tool.folder) {
 			return true
 		}
 	}

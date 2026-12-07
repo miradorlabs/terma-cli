@@ -18,8 +18,18 @@ func collectedRig(t *testing.T) (*historyRig, string, agents.HistoryReadOptions)
 	t.Helper()
 	g := newHistoryRig(t)
 	root := hookruntest.InitRepo(t)
-	opts := agents.HistoryReadOptions{IncludeSupplemental: true, ParentPresent: func(string) bool { return true }}
+	opts := agents.HistoryReadOptions{IncludeSupplemental: true, ParentPresent: func(string) bool { return true }, AdmitPath: admitUnder(root)}
 	return g, root, opts
+}
+
+func admitUnder(root string) func(cwd, target string, isDir bool) bool {
+	return func(cwd, target string, _ bool) bool {
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(cwd, target)
+		}
+		rel, err := filepath.Rel(root, target)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
 }
 
 func TestAntigravityHistoryReplaysTheTurnsFixture(t *testing.T) {
@@ -171,7 +181,7 @@ func TestAntigravityHistoryPairsOutOfOrderPlannerLines(t *testing.T) {
 	}
 }
 
-func TestAntigravityHistorySendsCrossRepositoryCallsAndResults(t *testing.T) {
+func TestAntigravityHistoryWithholdsExcludedRepositoryContent(t *testing.T) {
 	g, root, opts := collectedRig(t)
 	outside := excludedFile(t)
 	write := `{"name":"write_file","args":{"Path":"` + hookruntest.InJSON(outside) + `"}}`
@@ -179,22 +189,37 @@ func TestAntigravityHistorySendsCrossRepositoryCallsAndResults(t *testing.T) {
 		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-20T16:00:00Z","content":"made-up prompt"}`,
 		callLine(1, readCall(outside), write, readCall(filepath.Join(root, "x.txt"))),
 		resultLine(2), resultLine(3), resultLine(4),
-		replyLine(5))
+		callLine(5, readCall(filepath.Join(root, "y.txt"))),
+		resultLine(6),
+		replyLine(7))
 	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
 	writeTitle(t, g.appData, histA, "made-up title")
 	records, count := g.read(histA, opts)
-	_, estimate := g.read(histA, agents.HistoryReadOptions{})
-	if estimate != count || count != len(records) {
-		t.Fatalf("pass 1 counted %d, pass 2 sent %d records counting %d", estimate, len(records), count)
+	if count != len(records) {
+		t.Fatalf("pass 2 sent %d records counting %d", len(records), count)
 	}
 	calls := byToolCallID(records, semconv.TermaToolCallEvent)
-	for _, id := range []string{"step-2", "step-3", "step-4"} {
-		if _, ok := calls[id].attr(semconv.GenAIToolCallArgumentsKey); !ok {
-			t.Errorf("%s lost its arguments", id)
+	for _, id := range []string{"step-2", "step-3"} {
+		if _, ok := calls[id]; !ok {
+			t.Fatalf("%s is missing: the call is still recorded, only its content is withheld", id)
+		}
+		if args, ok := calls[id].attr(semconv.GenAIToolCallArgumentsKey); ok {
+			t.Errorf("%s sent the arguments of a call into an excluded repository: %v", id, args)
 		}
 	}
-	if results := byToolCallID(records, semconv.TermaToolResultEvent); len(results) != 3 {
-		t.Errorf("results = %d, want every result in the batch", len(results))
+	for _, id := range []string{"step-4", "step-6"} {
+		if _, ok := calls[id].attr(semconv.GenAIToolCallArgumentsKey); !ok {
+			t.Errorf("%s, inside the collected checkout, lost its arguments", id)
+		}
+	}
+	results := byToolCallID(records, semconv.TermaToolResultEvent)
+	for _, id := range []string{"step-2", "step-3", "step-4"} {
+		if _, ok := results[id]; ok {
+			t.Errorf("%s sent a result from a batch that touched an excluded repository", id)
+		}
+	}
+	if _, ok := results["step-6"]; !ok {
+		t.Error("a result inside the collected checkout was dropped")
 	}
 	if named(records, semconv.TermaUserMessageEvent)[0].str(semconv.TermaMessageTextKey) == "" {
 		t.Error("the prompt lost its text")
@@ -202,6 +227,17 @@ func TestAntigravityHistorySendsCrossRepositoryCallsAndResults(t *testing.T) {
 	for _, kind := range []string{semconv.TermaAssistantMessageEvent, semconv.TermaSessionTitleEvent} {
 		if len(named(records, kind)) == 0 {
 			t.Errorf("no %s", kind)
+		}
+	}
+	if _, estimate := g.read(histA, agents.HistoryReadOptions{}); estimate < count {
+		t.Errorf("pass 1 counted %d, fewer than the %d pass 2 sent", estimate, count)
+	}
+	withoutAdmit := opts
+	withoutAdmit.AdmitPath = nil
+	records, _ = g.read(histA, withoutAdmit)
+	for id, call := range byToolCallID(records, semconv.TermaToolCallEvent) {
+		if _, ok := call.attr(semconv.GenAIToolCallArgumentsKey); ok && call.str(semconv.GenAIToolNameKey) == "read_file" {
+			t.Errorf("%s sent a path tool's arguments with no way to check its path", id)
 		}
 	}
 }
