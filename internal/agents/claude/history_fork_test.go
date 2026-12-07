@@ -152,6 +152,7 @@ func TestClaudeForkShapesSkipCopiedParentEntries(t *testing.T) {
 		"legacy copies keep the parent sessionId": copied(origID, "", ""),
 		"fork-session marks copied assistants":    copied(forkID, "", `,"requestSessionId":"`+origID+`"`),
 		"branch marks every copied line":          copied(forkID, `,"forkedFrom":{"sessionId":"`+origID+`","messageUuid":"x"}`, `,"requestSessionId":"`+origID+`","forkedFrom":{"sessionId":"`+origID+`","messageUuid":"y"}`),
+		"older branch marks only forkedFrom":      copied(forkID, `,"forkedFrom":{"sessionId":"`+origID+`","messageUuid":"x"}`, `,"forkedFrom":{"sessionId":"`+origID+`","messageUuid":"y"}`),
 	}
 	for name, prefix := range shapes {
 		t.Run(name, func(t *testing.T) {
@@ -237,5 +238,41 @@ func TestClaudeSubagentBriefsAreNotUserPrompts(t *testing.T) {
 	main := countClaudeEvents(events, "")
 	if main["api_request"] != 2 || main["tool_result"] != 1 || main["assistant_response"] != 1 {
 		t.Fatalf("main events = %v, want api_request=2 tool_result=1 assistant_response=1", main)
+	}
+}
+
+func TestClaudeForkCutAtAParentPromptUploadsOnlyTheNewPrompt(t *testing.T) {
+	t.Parallel()
+	const origID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	const forkID = "11111111-2222-3333-4444-555555555555"
+	line := func(typ, extra, body string) string {
+		return `{"type":"` + typ + `","sessionId":"` + forkID + `","cwd":"/work/repo-a","timestamp":"2026-11-20T10:00:00Z"` + extra + `,"message":` + body + `}`
+	}
+	path := filepath.Join(t.TempDir(), forkID+".jsonl")
+	writeClaudeTranscript(t, path, []string{
+		line("user", `,"uuid":"cu1","promptId":"p-new"`, `{"role":"user","content":"COPIED_FIRST_PROMPT"}`),
+		line("assistant", `,"uuid":"ca1","requestId":"r-copied","requestSessionId":"`+origID+`"`, `{"id":"cm1","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"COPIED_REPLY"}],"usage":{"input_tokens":1000,"output_tokens":500}}`),
+		line("user", `,"uuid":"cu2","promptId":"p-new"`, `{"role":"user","content":"COPIED_SECOND_PROMPT"}`),
+		line("user", `,"uuid":"cu3","promptId":"p-new"`, `{"role":"user","content":[{"type":"text","text":"COPIED_INTERRUPT_MARKER"}]}`),
+		line("user", `,"uuid":"nu1","promptId":"p-new"`, `{"role":"user","content":"NEW_PROMPT"}`),
+		line("assistant", `,"uuid":"na1","requestId":"r-new"`, `{"id":"nm1","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"NEW_REPLY"}],"usage":{"input_tokens":10,"output_tokens":5}}`),
+		line("user", `,"uuid":"nu2","promptId":"p-next"`, `{"role":"user","content":"NEXT_PROMPT"}`),
+		line("user", `,"uuid":"nu3","promptId":"p-next-2"`, `{"role":"user","content":"UNANSWERED_PROMPT"}`),
+	})
+	events, _ := readClaudeTestEvents(t, agents.HistoryFile{SourceSystem: "claude", SessionID: forkID, Path: path})
+	var prompts, requests []string
+	for _, ev := range events {
+		switch ev.name {
+		case "user_prompt":
+			prompts = append(prompts, ev.attrs["prompt"])
+		case "api_request":
+			requests = append(requests, ev.attrs["request_id"])
+		}
+	}
+	if strings.Join(prompts, ",") != "NEW_PROMPT,NEXT_PROMPT,UNANSWERED_PROMPT" {
+		t.Errorf("user prompts = %v, want [NEW_PROMPT NEXT_PROMPT UNANSWERED_PROMPT]", prompts)
+	}
+	if strings.Join(requests, ",") != "r-new" {
+		t.Errorf("api requests = %v, want [r-new]", requests)
 	}
 }

@@ -31,15 +31,35 @@ func (p *claudeHistoryParser) otherSession(id string) bool {
 	return id != "" && p.sessionID != "" && id != p.sessionID
 }
 
-func (p *claudeHistoryParser) holdUserPrompt(rec *claudeTranscriptLine, sid, agentID, text string, ts time.Time) {
-	if agentID != "" {
-		return
+func (p *claudeHistoryParser) skipCopiedLine(lineType string) {
+	p.copied = true
+	if lineType == "assistant" {
+		p.held = nil
+		p.promptID = ""
 	}
-	p.held = append(p.held, claudeHeldPrompt{
-		cwd:    rec.Cwd,
-		branch: rec.GitBranch,
-		lr:     p.makeUserPromptRecord(sid, rec.UUID, p.promptID, text, ts),
-	})
+}
+
+func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, agentID, text string, ts time.Time) error {
+	if agentID != "" {
+		return nil
+	}
+	lr := p.makeUserPromptRecord(sid, rec.UUID, p.promptID, text, ts)
+	if p.native {
+		return p.appendToSegment(rec.Cwd, rec.GitBranch, lr)
+	}
+	p.held = append(p.held, claudeHeldPrompt{cwd: rec.Cwd, branch: rec.GitBranch, lr: lr})
+	return nil
+}
+
+func (p *claudeHistoryParser) startNativeTurns() error {
+	if p.native {
+		return nil
+	}
+	p.native = true
+	if p.copied && len(p.held) > 1 {
+		p.held = p.held[len(p.held)-1:]
+	}
+	return p.releaseHeldPrompts()
 }
 
 func (p *claudeHistoryParser) releaseHeldPrompts() error {

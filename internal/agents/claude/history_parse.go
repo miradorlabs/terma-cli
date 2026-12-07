@@ -72,6 +72,8 @@ type claudeHistoryParser struct {
 	tools   map[string]claudePendingTool
 	pending *claudePendingCall
 	held    []claudeHeldPrompt
+	copied  bool
+	native  bool
 
 	segStarted bool
 	segCwd     string
@@ -193,9 +195,7 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 		p.sessionID = rec.SessionID
 	}
 	if p.copiedFromOtherSession(&rec) {
-		if rec.Type == "assistant" {
-			p.held = nil
-		}
+		p.skipCopiedLine(rec.Type)
 		return nil
 	}
 	if rec.Version != "" && p.serviceVersion == "" {
@@ -211,7 +211,7 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	case "user":
 		return p.handleUser(&rec, defaultAgentID)
 	case "assistant":
-		if err := p.releaseHeldPrompts(); err != nil {
+		if err := p.startNativeTurns(); err != nil {
 			return err
 		}
 		return p.handleAssistant(&rec, defaultAgentID)
@@ -264,8 +264,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		if err := p.flushPendingCall(); err != nil {
 			return err
 		}
-		p.holdUserPrompt(rec, sid, agentID, text, ts)
-		return nil
+		return p.emitUserPrompt(rec, sid, agentID, text, ts)
 	}
 	if raw[0] != '[' {
 		return nil
@@ -308,7 +307,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		if err := p.flushPendingCall(); err != nil {
 			return err
 		}
-		p.holdUserPrompt(rec, sid, agentID, strings.Join(promptTexts, "\n"), ts)
+		return p.emitUserPrompt(rec, sid, agentID, strings.Join(promptTexts, "\n"), ts)
 	}
 	return nil
 }
