@@ -288,10 +288,9 @@ func statusLineOverrides(cwd, userPath string) []string {
 	case "linux":
 		candidates = append(candidates, "/etc/claude-code/managed-settings.json")
 	}
-	user, userErr := os.Stat(userPath)
 	var out []string
 	for _, p := range candidates {
-		if fi, err := os.Stat(p); err == nil && userErr == nil && os.SameFile(fi, user) {
+		if sameFile(p, userPath) {
 			continue
 		}
 		data, err := os.ReadFile(p)
