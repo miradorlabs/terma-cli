@@ -3,20 +3,23 @@ package claude
 import (
 	"encoding/json"
 	"time"
-
-	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 )
 
 type claudeHeldPrompt struct {
-	cwd    string
-	branch string
-	lr     *logspb.LogRecord
+	sid      string
+	uuid     string
+	promptID string
+	text     string
+	ts       time.Time
+	cwd      string
+	branch   string
 }
 
 func (p *claudeHistoryParser) copiedFromOtherSession(rec *claudeTranscriptLine) bool {
-	if p.otherSession(rec.SessionID) || p.otherSession(rec.RequestSessionID) {
-		return true
-	}
+	return p.otherSession(rec.SessionID) || p.otherSession(rec.RequestSessionID) || p.forkedFromOtherSession(rec)
+}
+
+func (p *claudeHistoryParser) forkedFromOtherSession(rec *claudeTranscriptLine) bool {
 	if len(rec.ForkedFrom) == 0 {
 		return false
 	}
@@ -37,18 +40,18 @@ func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
 	}
 	p.held = nil
 	p.promptID = ""
-	p.unmarkedCopies = len(rec.ForkedFrom) == 0 && !p.otherSession(rec.SessionID)
+	p.unmarkedCopies = !p.forkedFromOtherSession(rec) && !p.otherSession(rec.SessionID)
 }
 
 func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, agentID, text string, ts time.Time) error {
 	if agentID != "" {
 		return nil
 	}
-	lr := p.makeUserPromptRecord(sid, rec.UUID, p.promptID, text, ts)
+	h := claudeHeldPrompt{sid: sid, uuid: rec.UUID, promptID: p.promptID, text: text, ts: ts, cwd: rec.Cwd, branch: rec.GitBranch}
 	if p.native {
-		return p.appendToSegment(rec.Cwd, rec.GitBranch, lr)
+		return p.appendHeldPrompt(h)
 	}
-	p.held = append(p.held, claudeHeldPrompt{cwd: rec.Cwd, branch: rec.GitBranch, lr: lr})
+	p.held = append(p.held, h)
 	return nil
 }
 
@@ -57,19 +60,23 @@ func (p *claudeHistoryParser) startNativeTurns() error {
 		return nil
 	}
 	p.native = true
-	if p.unmarkedCopies && len(p.held) > 1 {
-		p.held = p.held[len(p.held)-1:]
-	}
 	return p.releaseHeldPrompts()
 }
 
 func (p *claudeHistoryParser) releaseHeldPrompts() error {
 	held := p.held
 	p.held = nil
+	if p.unmarkedCopies && len(held) > 1 {
+		held = held[len(held)-1:]
+	}
 	for _, h := range held {
-		if err := p.appendToSegment(h.cwd, h.branch, h.lr); err != nil {
+		if err := p.appendHeldPrompt(h); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (p *claudeHistoryParser) appendHeldPrompt(h claudeHeldPrompt) error {
+	return p.appendToSegment(h.cwd, h.branch, p.makeUserPromptRecord(h.sid, h.uuid, h.promptID, h.text, h.ts))
 }

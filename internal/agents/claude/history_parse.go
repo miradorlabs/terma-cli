@@ -212,9 +212,6 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	case "user":
 		return p.handleUser(&rec, defaultAgentID)
 	case "assistant":
-		if err := p.startNativeTurns(); err != nil {
-			return err
-		}
 		return p.handleAssistant(&rec, defaultAgentID)
 	}
 	return nil
@@ -330,6 +327,11 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 	callKey := cmp.Or(rec.RequestID, rec.RequestRef, msg.ID, rec.UUID)
 	if callKey == "" {
 		return nil
+	}
+	if msg.Model != "" {
+		if err := p.startNativeTurns(); err != nil {
+			return err
+		}
 	}
 	if p.pending != nil && (p.pending.key != callKey || p.pending.cwd != rec.Cwd) {
 		if err := p.flushPendingCall(); err != nil {
