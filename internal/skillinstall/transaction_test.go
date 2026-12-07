@@ -1,6 +1,7 @@
 package skillinstall
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -289,11 +290,136 @@ func TestInstallSweepsStaleStageAndRestoresStaleBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sweepStaleTempDirs(claudeDir, "claude-handoff", time.Now())
+	now := time.Now()
+	recoverStaleBackups(claudeDir, "claude-handoff", now, nil)
+	cleanupStaleTempDirs(claudeDir, "claude-handoff", now, nil)
 	if _, err := os.Stat(staleStage); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected stale stage dir removed, got %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(claudeDir, "claude-handoff", "SKILL.md")); err != nil {
 		t.Fatalf("expected stale backup restored to dest, got %v", err)
+	}
+}
+
+func TestInstallRecoversUnmanagedAndCrossSkillBackupsAndCleansLeftoverBackups(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	claudeDir := filepath.Join(root, "claude", "skills")
+	baseTime := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	oldTime := baseTime.Add(-2 * time.Hour)
+
+	// 1. Stranded unmanaged --force backup for requested skill "demo" (with target file).
+	unmanagedBackup := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"backup-unmanaged")
+	if err := os.MkdirAll(filepath.Join(unmanagedBackup, "old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(unmanagedBackup, backupTargetFile), []byte("demo\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(unmanagedBackup, "old", "SKILL.md"), []byte("# user unmanaged\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(unmanagedBackup, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Stranded cross-skill backup for "other-skill" (with target file).
+	otherBackup := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"backup-other")
+	if err := os.MkdirAll(filepath.Join(otherBackup, "old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(otherBackup, backupTargetFile), []byte("other-skill\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(otherBackup, "old", "SKILL.md"), []byte("# other skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(otherBackup, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3. Leftover stale backup for "already-present" where dest already exists.
+	alreadyDest := filepath.Join(claudeDir, "already-present")
+	if err := os.MkdirAll(alreadyDest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(alreadyDest, "SKILL.md"), []byte("# live\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	leftoverBackup := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"backup-leftover")
+	if err := os.MkdirAll(filepath.Join(leftoverBackup, "old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(leftoverBackup, backupTargetFile), []byte("already-present\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(leftoverBackup, "old", "SKILL.md"), []byte("# stale old\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(leftoverBackup, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+
+	// 4. Unidentifiable stale backup (no target file, no managed metadata) warns and is preserved.
+	unknownBackup := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"backup-unknown")
+	if err := os.MkdirAll(filepath.Join(unknownBackup, "old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(unknownBackup, "old", "SKILL.md"), []byte("# mystery\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(unknownBackup, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+
+	bundle := &SkillBundle{
+		Files:         []skillFile{{RelPath: "SKILL.md", Mode: 0o644, Content: []byte("# fresh\n")}},
+		ContentSHA256: "abc",
+	}
+	inst := &Installer{
+		Fetcher: staticFetcher{bundle: bundle},
+		Now:     func() time.Time { return baseTime },
+	}
+
+	// Without --force, recovery restores unmanaged "demo" so preflight refuses to overwrite it,
+	// and leftoverBackup is NOT deleted yet because validation failed.
+	var warnBuf bytes.Buffer
+	_, err := inst.Install(context.Background(), Request{
+		Source:  "https://skills.sh/acme/repo/demo",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+		Warn:    &warnBuf,
+	})
+	if err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Fatalf("expected --force error after restoring unmanaged backup, got %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(claudeDir, "demo", "SKILL.md")); err != nil || string(data) != "# user unmanaged\n" {
+		t.Fatalf("expected unmanaged demo restored, got %q err=%v", string(data), err)
+	}
+	if data, err := os.ReadFile(filepath.Join(claudeDir, "other-skill", "SKILL.md")); err != nil || string(data) != "# other skill\n" {
+		t.Fatalf("expected cross-skill backup restored, got %q err=%v", string(data), err)
+	}
+	if _, err := os.Stat(leftoverBackup); err != nil {
+		t.Fatalf("expected leftover backup untouched when validation fails, got %v", err)
+	}
+	if !strings.Contains(warnBuf.String(), "unidentifiable stale skill backup") {
+		t.Fatalf("expected warning for unidentifiable backup, got %q", warnBuf.String())
+	}
+
+	// With --force, install succeeds and cleans up the stale leftover backup while keeping unknownBackup intact.
+	_, err = inst.Install(context.Background(), Request{
+		Source:  "https://skills.sh/acme/repo/demo",
+		Force:   true,
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+		Warn:    &warnBuf,
+	})
+	if err != nil {
+		t.Fatalf("force install failed: %v", err)
+	}
+	if _, err := os.Stat(leftoverBackup); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected stale leftover backup cleaned up when dest exists, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(unknownBackup, "old", "SKILL.md")); err != nil {
+		t.Fatalf("expected unidentifiable backup preserved, got %v", err)
 	}
 }

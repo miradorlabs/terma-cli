@@ -350,4 +350,11 @@ func TestExtractIgnoresUnrelatedWindowsNamesAndReportsOversizedSelectedSkill(t *
 	if _, err := extractSkillBundle(oversizedSelected, src); err == nil || !strings.Contains(err.Error(), "exceeds maximum metadata size") {
 		t.Fatalf("expected oversized selected SKILL.md error, got %v", err)
 	}
+
+	oversizedFrontmatter := buildTarGz(t, []tarItem{
+		{name: "repo-main/custom-dir/SKILL.md", content: "---\nname: demo\n---\n" + strings.Repeat("x", maxSkillMetadataBytes+512)},
+	})
+	if _, err := extractSkillBundle(oversizedFrontmatter, src); err == nil || !strings.Contains(err.Error(), "exceeds maximum metadata size") {
+		t.Fatalf("expected frontmatter-matched oversized SKILL.md error, got %v", err)
+	}
 }

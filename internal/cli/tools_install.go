@@ -92,6 +92,7 @@ func (app *App) runToolsInstallSkill(cmd *cobra.Command, opts toolsInstallSkillO
 		VersionID: opts.versionID,
 		Force:     opts.force,
 		Targets:   targets,
+		Warn:      cmd.ErrOrStderr(),
 	})
 	if err != nil {
 		return err

@@ -150,7 +150,12 @@ func extractSkillBundle(payload []byte, src Source) (*SkillBundle, error) {
 	}, nil
 }
 
-func scanSkillCandidates(payload []byte) ([]skillCandidate, []string, string, error) {
+type oversizedSkill struct {
+	rel             string
+	frontmatterName string
+}
+
+func scanSkillCandidates(payload []byte) ([]skillCandidate, []oversizedSkill, string, error) {
 	gz, err := gzip.NewReader(bytes.NewReader(payload))
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("open gzip archive: %w", err)
@@ -161,7 +166,7 @@ func scanSkillCandidates(payload []byte) ([]skillCandidate, []string, string, er
 	tr := tar.NewReader(limited)
 
 	var candidates []skillCandidate
-	var oversized []string
+	var oversized []oversizedSkill
 	var topDir string
 	seenDirs := map[string]struct{}{}
 	entryCount := 0
@@ -207,7 +212,14 @@ func scanSkillCandidates(payload []byte) ([]skillCandidate, []string, string, er
 			continue
 		}
 		if hdr.Size > maxSkillMetadataBytes {
-			oversized = append(oversized, rel)
+			prefix, err := io.ReadAll(io.LimitReader(tr, maxSkillMetadataBytes))
+			if err != nil {
+				return nil, nil, "", fmt.Errorf("read %q from archive: %w", rel, err)
+			}
+			oversized = append(oversized, oversizedSkill{
+				rel:             rel,
+				frontmatterName: parseFrontmatterName(prefix),
+			})
 			continue
 		}
 		data, err := io.ReadAll(io.LimitReader(tr, maxSkillMetadataBytes+1))
@@ -215,7 +227,10 @@ func scanSkillCandidates(payload []byte) ([]skillCandidate, []string, string, er
 			return nil, nil, "", fmt.Errorf("read %q from archive: %w", rel, err)
 		}
 		if int64(len(data)) > maxSkillMetadataBytes {
-			oversized = append(oversized, rel)
+			oversized = append(oversized, oversizedSkill{
+				rel:             rel,
+				frontmatterName: parseFrontmatterName(data[:maxSkillMetadataBytes]),
+			})
 			continue
 		}
 
@@ -238,17 +253,20 @@ func scanSkillCandidates(payload []byte) ([]skillCandidate, []string, string, er
 	return candidates, oversized, topDir, nil
 }
 
-func matchingOversizedSkillDir(oversized []string, src Source) string {
-	for _, rel := range oversized {
-		dir := path.Dir(rel)
+func matchingOversizedSkillDir(oversized []oversizedSkill, src Source) string {
+	for _, o := range oversized {
+		if o.frontmatterName != "" && strings.EqualFold(o.frontmatterName, src.Skill) {
+			return o.rel
+		}
+		dir := path.Dir(o.rel)
 		if dir == "." {
 			if strings.EqualFold(src.Repo, src.Skill) {
-				return rel
+				return o.rel
 			}
 			continue
 		}
 		if strings.EqualFold(dir, "skills/"+src.Skill) || strings.EqualFold(path.Base(dir), src.Skill) {
-			return rel
+			return o.rel
 		}
 	}
 	return ""

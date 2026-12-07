@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -32,6 +33,7 @@ type Request struct {
 	VersionID string
 	Force     bool
 	Targets   []Target
+	Warn      io.Writer
 }
 
 type InstalledTarget struct {
@@ -83,7 +85,7 @@ func (inst *Installer) Install(ctx context.Context, req Request) (Response, erro
 	}
 	now := nowFn().UTC()
 
-	targets, err := validateTargets(req.Targets, src.Skill, src.CanonicalURL, req.Force, now)
+	targets, err := validateTargets(req.Targets, src.Skill, src.CanonicalURL, req.Force, now, req.Warn)
 	if err != nil {
 		return Response{}, err
 	}
@@ -91,6 +93,9 @@ func (inst *Installer) Install(ctx context.Context, req Request) (Response, erro
 	bundle, err := inst.bundleFetcher().Fetch(ctx, src)
 	if err != nil {
 		return Response{}, err
+	}
+	for _, t := range targets {
+		cleanupStaleTempDirs(t.SkillsDir, src.Skill, now, req.Warn)
 	}
 	meta := agents.ManagedSkillMetadata{
 		SchemaVersion:  agents.ManagedSkillMetadataVersion,
@@ -107,7 +112,7 @@ func (inst *Installer) Install(ctx context.Context, req Request) (Response, erro
 		return Response{}, err
 	}
 
-	installed, err := activateAllTargets(staged, src.Skill, src.CanonicalURL, versionID, req.Force)
+	installed, err := activateAllTargets(staged, src.Skill, src.CanonicalURL, versionID, req.Force, req.Warn)
 	if err != nil {
 		return Response{}, err
 	}
@@ -135,7 +140,7 @@ func (inst *Installer) bundleFetcher() BundleFetcher {
 	}
 }
 
-func validateTargets(raw []Target, skillName, expectedSourceURL string, force bool, now time.Time) ([]Target, error) {
+func validateTargets(raw []Target, skillName, expectedSourceURL string, force bool, now time.Time, warn io.Writer) ([]Target, error) {
 	if len(raw) == 0 {
 		return nil, errors.New("at least one target agent is required")
 	}
@@ -174,7 +179,7 @@ func validateTargets(raw []Target, skillName, expectedSourceURL string, force bo
 		}
 		seenDir[dirKey] = agent
 
-		sweepStaleTempDirs(cleanDir, skillName, now)
+		recoverStaleBackups(cleanDir, skillName, now, warn)
 		dest := filepath.Join(cleanDir, skillName)
 		if err := preflightDestination(dest, skillName, expectedSourceURL, force); err != nil {
 			return nil, fmt.Errorf("cannot install skill for %s: %w", agent, err)
@@ -283,7 +288,7 @@ func stageBundleDir(skillsDir string, bundle *SkillBundle, meta agents.ManagedSk
 	return staging, nil
 }
 
-func activateAllTargets(staged []stagedTarget, skillName, expectedSourceURL, versionID string, force bool) ([]InstalledTarget, error) {
+func activateAllTargets(staged []stagedTarget, skillName, expectedSourceURL, versionID string, force bool, warn io.Writer) ([]InstalledTarget, error) {
 	activated := make([]activatedTarget, 0, len(staged))
 	installed := make([]InstalledTarget, 0, len(staged))
 
@@ -328,6 +333,11 @@ func activateAllTargets(staged []stagedTarget, skillName, expectedSourceURL, ver
 				stranded := rollback(staged[idx:])
 				return nil, formatRollbackErr(fmt.Errorf("create backup directory for %s: %w", s.target.Agent, err), stranded)
 			}
+			if err := os.WriteFile(filepath.Join(bdir, backupTargetFile), []byte(skillName+"\n"), 0o600); err != nil {
+				_ = removeAllWritable(bdir)
+				stranded := rollback(staged[idx:])
+				return nil, formatRollbackErr(fmt.Errorf("record backup target for %s: %w", s.target.Agent, err), stranded)
+			}
 			if err := os.Rename(s.dest, filepath.Join(bdir, "old")); err != nil {
 				_ = removeAllWritable(bdir)
 				stranded := rollback(staged[idx:])
@@ -369,7 +379,9 @@ func activateAllTargets(staged []stagedTarget, skillName, expectedSourceURL, ver
 
 	for _, a := range activated {
 		if a.hadBackup {
-			_ = removeAllWritable(a.backupDir)
+			if err := removeAllWritable(a.backupDir); err != nil {
+				emitWarning(warn, "could not remove backup directory %s: %v", output.TildePath(a.backupDir), err)
+			}
 		}
 	}
 
