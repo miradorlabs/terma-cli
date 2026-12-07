@@ -68,9 +68,6 @@ func (p *pass) admit(e spool.Event, pr *profileRoute, lane string, now time.Time
 }
 
 func (p *pass) revalidate(pc *parcel, lane string) (routing.Project, []spool.Event, []spool.Event, []spool.Event) {
-	if !p.serverKey && p.r.SignIn != nil && p.r.SignIn.Account() != p.account {
-		return routing.Project{}, nil, nil, pc.raw
-	}
 	now := p.r.currentTime()
 	fresh := p.routes.load(p.r.StateDir, pc.profile, p.r.loadState)
 	if fresh != nil && fresh.state.Account == lane && routing.SameGeneration(pc.state, fresh.state) && pc.project.StateAt(now) == routing.Active {

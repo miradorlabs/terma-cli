@@ -7,7 +7,7 @@ Two TLA+ models covering hook event spool delivery (`internal/spool/`, `internal
 
 Why TLA+ / TLC: both areas coordinate multiple processes and goroutines across file locks, CAS generations, HTTP delivery windows, and partial failures whose failure modes depend on exact interleavings that unit tests only sample on chosen schedules.
 
-Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`, plus the Finding 1 fix (`revalidate` re-reads `SignIn.Account()`, `internal/delivery/routed_admit.go:71-73`).
+Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`, plus the Finding 1 fix (the parcel worker re-reads `SignIn.Account()` before each POST, `internal/delivery/routed.go:212-215`).
 
 ## Properties checked
 
@@ -43,7 +43,7 @@ Safety invariants are checked at every step and at **POST admission** (`internal
 | `AdmitBatch` | `internal/delivery/routed.go:20-55`, `internal/delivery/routed_admit.go:20-68, 92-130` (`inLane`, `batchRoutes.profile`, `routeCache.load`, `admit` grouping into `parcels`) |
 | `FetchUserKey` | `internal/delivery/routed.go:65-101`, `internal/delivery/delivery.go:121-133, 159-167`, `internal/cli/relay_signin.go:129-162` (`skipSend`, one-shot `userKey` fetch bound to `p.account`) |
 | `DeferAllOnHeadroom` | `internal/delivery/routed.go:167-175` (`rem <= headroom` defers all jobs as `undelivered`) |
-| `RevalidateParcel` | `internal/delivery/routed.go:185-217`, `internal/delivery/routed_admit.go:70-93` (under `mu.Lock()`, reholds the parcel when `SignIn.Account() != p.account`, reloads `routing.State`, checks `SameGeneration` / re-runs `admit`, builds `otlpSender` with cached `job.key`) |
+| `RevalidateParcel` | `internal/delivery/routed.go:185-216`, `internal/delivery/routed_admit.go:70-90` (under `mu.Lock()`, reloads `routing.State`, checks `SameGeneration` / re-runs `admit`, builds `otlpSender` with cached `job.key`, then reholds the parcel when `SignIn.Account() != p.account`) |
 | `ParcelSendOK` / `ParcelSendFail` | `internal/delivery/routed.go:218-234` (`sender.Send(reqCtx, wireEvents)` under bounded concurrency `maxParcelConcurrency`) |
 | `SendParcelsFinish` / `CollectOutcomes` | `internal/delivery/routed.go:103-121, 133, 253`, `internal/delivery/delivery.go:135-157` (`wg.Wait()`, `reheld`, `deferred`, `recordOutcome`, `settle` returning `*spool.PartialDelivery`) |
 | `AckAcquireLock` / `AckWriteAndRelease` | `internal/spool/flush.go:124-142, 217-240` (`ackBatch` under `flush.lock`, `sha256` prefix check at line 227, atomic `tail + requeue` write, `budget -= Consumed`, loop stop condition) |
@@ -83,8 +83,8 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
   6. `FetchUserKey` -> fetches `tok-A` once (`parcelKeyOwner = "A"`)
   7. `EnvSwitchSignIn` -> disk sign-in switches `authAccount = "B"` (`diskRoute` still `"A"`)
   8. `RevalidateParcel` -> reloads `diskRoute` (`"A"`, `Active`) without checking `authAccount`, admits POST (`badStaleSignIn = TRUE`).
-- **Fix:** `revalidate` (`internal/delivery/routed_admit.go:71-73`) now re-reads `p.r.SignIn.Account()` under `mu.Lock()` before every parcel POST in user sign-in mode. When it no longer equals `p.account`, every event in the parcel is reheld and stays in the spool; the next flush runs in the new account's lane, where these events are held as another account's. The model's `RevalidateParcel` reholds the same way, so `flush-finding-stale-signin` and `flush-safety` now check `NoPostWithStaleSignIn` and pass. The `noSignInRecheck` break removes the recheck, and both configs fail `NoPostWithStaleSignIn` again. The old must-pass twin `flush-twin-revalidate-signin` modeled this fix and is now the default model, so it was removed.
-- **Regression test:** `TestASignInSwitchMidFlushHoldsTheParcelsNotYetSent` (`internal/delivery/signin_test.go`) queues two Alice parcels to two projects with `maxConcurrency = 1` and switches the sign-in to Bob when the first parcel reaches the test server. Before the fix both parcels left with Alice's token; now only the first one does, and the second stays queued.
+- **Fix:** the parcel worker (`internal/delivery/routed.go:212-215`) now re-reads `p.r.SignIn.Account()` under `mu.Lock()` as the last step before every parcel POST in user sign-in mode, after `revalidate` and the `EnrolledUser` lookup. When it no longer equals `p.account`, every event in the parcel is reheld and stays in the spool; the next flush runs in the new account's lane, where these events are held as another account's. The model's `RevalidateParcel` reholds the same way, so `flush-finding-stale-signin` and `flush-safety` now check `NoPostWithStaleSignIn` and pass. The `noSignInRecheck` break removes the recheck, and both configs fail `NoPostWithStaleSignIn` again. The recheck also blocks every trace that the token account check in `SignIn.Token` blocks, so the `noTokenAccountCheck` break now removes both checks. The old must-pass twin `flush-twin-revalidate-signin` modeled this fix and is now the default model, so it was removed.
+- **Regression tests (`internal/delivery/signin_test.go`):** `TestASignInSwitchMidFlushHoldsTheParcelsNotYetSent` queues two Alice parcels to two projects with `maxConcurrency = 1` and switches the sign-in to Bob when the first parcel reaches the test server. Before the fix both parcels left with Alice's token; now only the first one does, and the second stays queued. `TestASignInSwitchWhileNamingTheUserHoldsTheParcel` switches the sign-in during the `EnrolledUser` lookup; the parcel stays queued instead of leaving with Alice's token and no `terma.user.id`.
 
 ### Finding 2: `commitRoutingStateLocked` overwrites concurrent same-`StateID` consent updates (`cas-finding-consent-clobber`)
 
@@ -111,7 +111,7 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
 
 ## Expected verdicts
 
-`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 20 per-rule vacuity checks (every guarded invariant and temporal property fails on its own mirrored break).
+`expect.tsv` lists every config and its expected verdict; `breaks.tsv` lists the 21 per-rule vacuity checks (every guarded invariant and temporal property fails on its own mirrored break).
 
 | Config | Expect | Purpose |
 |---|---|---|
@@ -126,8 +126,8 @@ Both findings below were found by TLC, verified step-by-step against the Go sour
 | `cas-twin-pin-consent` | `pass` | Sibling must-pass twin for Finding 2 (`PinBaselineConsent = TRUE`) with all writers including concurrent `Select`/`Deselect`. |
 | `cas-chart` | `pass` | Chart-sized config (`439` states <= 500) for `statechart` with `cas-view.mjs`. |
 
-Vacuity breaks in `breaks.tsv` (20 checks, all verified failing on their targeted rule):
-- `SpoolRoutedFlush`: `noFlushLockOnAck`, `noPrefixCheck`, `noLaneCheck`, `noTokenAccountCheck`, `noRevalidate`, `noSignInRecheck` (on `flush-safety` and `flush-finding-stale-signin`), `dropUndeliveredOnPartial`, `dropReheldOnRevalidate`, `dropDeferredOnHeadroom`, `noBudgetCap`, `reverseLockOrder`.
+Vacuity breaks in `breaks.tsv` (21 checks, all verified failing on their targeted rule):
+- `SpoolRoutedFlush`: `noFlushLockOnAck`, `noPrefixCheck`, `noLaneCheck`, `noTokenAccountCheck` (also drops the sign-in recheck), `noRevalidate`, `noSignInRecheck` (on `flush-safety` and `flush-finding-stale-signin`), `dropUndeliveredOnPartial`, `dropReheldOnRevalidate`, `dropDeferredOnHeadroom`, `noBudgetCap`, `reverseLockOrder`.
 - `RoutingStateCAS`: `noPersonalLast`, `noGlobalSanitize`, `noPolicyOwnershipCheck`, `noVerifyActiveLane`, `noAccountExpectOnSetup`, `noExpectConsent`, `noEpochCheckOnRefresh`, `noEpochCheckOnOrgLost`, `noRevCheckOnRefresh`.
 
 ## Run it

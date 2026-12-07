@@ -265,3 +265,25 @@ func TestASignInSwitchMidFlushHoldsTheParcelsNotYetSent(t *testing.T) {
 		t.Fatalf("%d events queued, want the unsent parcel kept", n)
 	}
 }
+
+func TestASignInSwitchWhileNamingTheUserHoldsTheParcel(t *testing.T) {
+	t.Parallel()
+	srv, sent := recordingIngest(t, http.StatusOK)
+	signIn := &fakeSignIn{account: aliceLane, token: "token-a"}
+	m, r, enr := signInMachine(t, aliceLane, signIn, "p1")
+	r.EnrolledUser = func(_ string, _ routing.Project, _, _ string) string {
+		signIn.switchTo(bobLane)
+		return ""
+	}
+	m.queueRaw(eventFor(enr["p1"], "mine", aliceLane))
+	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, OTLPURL: srv.URL}, true, 0)
+	if n := len(sent()); n != 0 {
+		t.Fatalf("%d parcels left after the sign-in switched away from A while naming its user (Flush = %+v)", n, res)
+	}
+	if res.Sent != 0 || res.Held != 1 || res.Err != nil {
+		t.Fatalf("Flush = %+v", res)
+	}
+	if n := m.pending(); n != 1 {
+		t.Fatalf("%d events queued, want the parcel kept", n)
+	}
+}

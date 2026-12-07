@@ -209,6 +209,10 @@ func (p *pass) sendParcels(ctx context.Context, jobs []parcelJob, lane string) [
 				wireEvents = wire(sendEvents)
 			}
 		}
+		if len(sendEvents) > 0 && !p.serverKey && p.r.SignIn != nil && p.r.SignIn.Account() != p.account {
+			reheld = append(reheld, sendRaw...)
+			sendEvents = nil
+		}
 		mu.Unlock()
 
 		if len(sendEvents) == 0 {
