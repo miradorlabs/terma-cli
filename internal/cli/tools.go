@@ -20,11 +20,12 @@ type toolsListOutput struct {
 func (app *App) newToolsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    "tools",
-		Short:  "Inspect installed coding agent skills and MCP servers",
-		Long:   "Read-only offline inspection of user-level skills and MCP servers configured for supported coding agents.",
+		Short:  "Inspect and install coding agent skills and MCP servers",
+		Long:   "Inspect user-level skills and MCP servers and install skills for supported coding agents.",
 		Hidden: true,
 	}
 	cmd.AddCommand(app.newToolsListCommand())
+	cmd.AddCommand(app.newToolsInstallCommand())
 	return cmd
 }
 

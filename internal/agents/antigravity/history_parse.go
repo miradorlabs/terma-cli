@@ -19,6 +19,7 @@ type antigravityReplay struct {
 	start    map[string]any
 	identity contexttelemetry.AgentIdentity
 	out      func(spool.Event) error
+	refuses  func(name string, args json.RawMessage) bool
 
 	last                int64
 	pending             []spool.Event
@@ -170,13 +171,14 @@ func (r *antigravityReplay) flushHeader() error {
 func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
 	if s.toolResult && s.toolCall != nil {
 		failed := s.Status == "ERROR" || s.Status == "INVALID" || s.Error != ""
+		admitted := r.refuses != nil && !r.refuses(s.toolCall.Name, s.toolCall.Args)
 		in := &antigravityHookInput{ModelName: r.model, StepIdx: json.RawMessage(strconv.FormatInt(*s.StepIndex, 10))}
 		in.ToolCall = &struct {
 			Name string          `json:"name"`
 			Args json.RawMessage `json:"args"`
 		}{Name: s.toolCall.Name, Args: s.toolCall.Args}
 		skillName := ""
-		if !failed {
+		if !failed && admitted {
 			if sk, ok := contexttelemetry.ExtractToolSkill(s.toolCall.Name, s.toolCall.Args); ok {
 				skillName = sk
 			}
@@ -190,8 +192,10 @@ func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
 				call[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
 			}
 			r.identity.ApplyMap(call)
-			if args, ok := cutArguments(s.toolCall.Args); ok {
-				call[semconv.GenAIToolCallArgumentsKey] = args
+			if admitted {
+				if args, ok := cutArguments(s.toolCall.Args); ok {
+					call[semconv.GenAIToolCallArgumentsKey] = args
+				}
 			}
 			if err := r.emit(at, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: r.id, Attrs: call}); err != nil {
 				return err
@@ -227,9 +231,8 @@ func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
 }
 
 func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, title func() (string, bool)) error {
-	never := func(string, json.RawMessage) bool { return false }
 	var stepErr error
-	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, never, func(s antigravityStep) bool {
+	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, r.refuses, func(s antigravityStep) bool {
 		stepErr = r.step(s)
 		return stepErr == nil
 	})

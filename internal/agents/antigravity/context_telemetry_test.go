@@ -3,6 +3,7 @@ package antigravity
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -85,6 +86,7 @@ func TestAntigravityHistoryContextTelemetry(t *testing.T) {
 			semconv.TermaAgentIsSubagentKey: true,
 			semconv.GenAIAgentNameKey:       "researcher",
 		},
+		refuses: func(string, json.RawMessage) bool { return false },
 		out: func(e spool.Event) error {
 			events = append(events, e)
 			return nil

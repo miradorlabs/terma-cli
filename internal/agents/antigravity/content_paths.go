@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/gitx"
@@ -147,6 +148,44 @@ func isAbsentACPSkillDir(appData, w string, roots []string) bool {
 }
 
 func (p *antigravityPaths) refuses(cwd, name string, raw json.RawMessage) bool {
+	return antigravityRefuses(name, raw, func(path string, folder bool) bool {
+		switch p.owner(cwd, path) {
+		case ownerCollected:
+			return true
+		case ownerNone:
+			return folder && p.global() || !folder && antigravityShowsFilesInNoRepository
+		}
+		return false
+	})
+}
+
+func antigravityHistoryRefuses(cwdsOf func() []string, admit func(cwd, target string, isDir bool) bool) func(string, json.RawMessage) bool {
+	var cwds []string
+	if admit != nil {
+		cwds = cwdsOf()
+	}
+	seen := map[string]bool{}
+	return func(name string, raw json.RawMessage) bool {
+		return antigravityRefuses(name, raw, func(path string, folder bool) bool {
+			if admit == nil || len(cwds) == 0 {
+				return false
+			}
+			key := path + "\x00" + strconv.FormatBool(folder)
+			ok, hit := seen[key]
+			if !hit {
+				if filepath.IsAbs(path) {
+					ok = admit("", path, folder)
+				} else {
+					ok = !slices.ContainsFunc(cwds, func(cwd string) bool { return !admit(cwd, path, folder) })
+				}
+				seen[key] = ok
+			}
+			return ok
+		})
+	}
+}
+
+func antigravityRefuses(name string, raw json.RawMessage, admits func(path string, folder bool) bool) bool {
 	tool, judged := antigravityPathTools[name]
 	if !judged {
 		return false
@@ -169,13 +208,7 @@ func (p *antigravityPaths) refuses(cwd, name string, raw json.RawMessage) bool {
 			continue
 		}
 		named = true
-		switch p.owner(cwd, path) {
-		case ownerCollected:
-		case ownerNone:
-			if tool.folder && !p.global() || !tool.folder && !antigravityShowsFilesInNoRepository {
-				return true
-			}
-		default:
+		if !admits(path, tool.folder) {
 			return true
 		}
 	}

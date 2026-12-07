@@ -168,7 +168,6 @@ func TestClaudeStopSpoolsEachCallsResponseOnce(t *testing.T) {
 		semconv.GenAIResponseFinishReasonsKey:      []any{"tool_use"},
 		semconv.GenAIResponseModelKey:              "claude-opus-5-5",
 		semconv.GenAIUsageReasoningOutputTokensKey: float64(76),
-		semconv.TermaContextWindowKey:              float64(200000),
 		semconv.TermaCallCategoryKey:               semconv.TermaCallCategoryConversation,
 		semconv.TermaResponseServiceTierKey:        "standard",
 		semconv.TermaResponseInferenceGeoKey:       "global",

@@ -118,11 +118,12 @@ func discoverSkillsFlat(skillsDir string, seen map[string]struct{}, out *[]agent
 			continue
 		}
 		seen[name] = struct{}{}
+		managed, versionID := readManagedSkillMetadata(resolvedEntry, name, isSymlinkPath(entryPath))
 		*out = append(*out, agents.Skill{
 			Name:           name,
 			Path:           output.TildePath(filepath.Join(skillsDir, name)),
-			Managed:        false,
-			SkillVersionID: "",
+			Managed:        managed,
+			SkillVersionID: versionID,
 		})
 	}
 }
@@ -131,6 +132,7 @@ type skillScanNode struct {
 	displayPath string
 	realPath    string
 	depth       int
+	symlinked   bool
 }
 
 func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]agents.Skill) {
@@ -151,11 +153,12 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 			if name != "" && name != "." && name != string(filepath.Separator) {
 				if _, dup := seen[name]; !dup {
 					seen[name] = struct{}{}
+					managed, versionID := readManagedSkillMetadata(node.realPath, name, node.symlinked)
 					*out = append(*out, agents.Skill{
 						Name:           name,
 						Path:           output.TildePath(node.displayPath),
-						Managed:        false,
-						SkillVersionID: "",
+						Managed:        managed,
+						SkillVersionID: versionID,
 					})
 				}
 			}
@@ -172,7 +175,8 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 		}
 
 		for _, name := range names {
-			childReal, childOK := resolveSkillDir(filepath.Join(node.realPath, name))
+			childPath := filepath.Join(node.realPath, name)
+			childReal, childOK := resolveSkillDir(childPath)
 			if !childOK {
 				continue
 			}
@@ -184,6 +188,7 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 				displayPath: filepath.Join(node.displayPath, name),
 				realPath:    childReal,
 				depth:       node.depth + 1,
+				symlinked:   node.symlinked || isSymlinkPath(childPath),
 			})
 		}
 	}
@@ -201,4 +206,28 @@ func hasSafeSkillFile(path string) bool {
 	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
 	return err == nil && st.Mode().IsRegular()
+}
+
+func isSymlinkPath(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode()&os.ModeSymlink != 0
+}
+
+func readManagedSkillMetadata(resolvedDir, expectedName string, symlinked bool) (bool, string) {
+	if symlinked {
+		return false, ""
+	}
+	metaPath := filepath.Join(resolvedDir, agents.ManagedSkillMetadataFile)
+	if isSymlinkPath(metaPath) {
+		return false, ""
+	}
+	data, status := ReadSafeFile(metaPath)
+	if status != agents.ConfigStatusOK || len(data) > agents.ManagedSkillMetadataMaxBytes {
+		return false, ""
+	}
+	meta, ok := agents.ParseManagedSkillMetadata(data, expectedName)
+	if !ok {
+		return false, ""
+	}
+	return true, strings.TrimSpace(meta.SkillVersionID)
 }

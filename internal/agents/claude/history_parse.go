@@ -150,9 +150,6 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	case "system":
 		return p.handleSystem(&rec, defaultAgentID)
 	case "user":
-		if err := p.flushPendingCall(); err != nil {
-			return err
-		}
 		return p.handleUser(&rec, defaultAgentID)
 	case "assistant":
 		return p.handleAssistant(&rec, defaultAgentID)
@@ -229,6 +226,9 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		if json.Unmarshal(raw, &text) != nil || strings.TrimSpace(text) == "" {
 			return nil
 		}
+		if err := p.flushPendingCall(); err != nil {
+			return err
+		}
 		p.bytes.AddMessages(agentID, int64(len(text)))
 		if err := p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts); err != nil {
 			return err
@@ -283,6 +283,9 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		}
 	}
 	if len(promptTexts) > 0 {
+		if err := p.flushPendingCall(); err != nil {
+			return err
+		}
 		text := strings.Join(promptTexts, "\n")
 		p.bytes.AddMessages(agentID, int64(len(text)))
 		if err := p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts); err != nil {

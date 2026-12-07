@@ -148,14 +148,20 @@ func antigravityCall(name, path string) string {
 
 func (r *antigravityRig) session(id, tag string, calls ...string) {
 	r.t.Helper()
-	lines := []string{
-		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-27T10:00:00Z","content":"SECRET-PROMPT-` + tag + `"}`,
-		`{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-27T10:00:01Z","model":"m","tool_calls":[` + strings.Join(calls, ",") + `]}`,
-	}
-	step := 2
-	for range calls {
-		lines = append(lines, `{"step_index":`+antigravityJSON(step)+`,"source":"MODEL","type":"GENERIC","status":"DONE","created_at":"2026-11-27T10:00:02Z","content":"SECRET-RESULT-`+tag+`"}`)
+	r.sessionBatches(id, tag, calls)
+}
+
+func (r *antigravityRig) sessionBatches(id, tag string, batches ...[]string) {
+	r.t.Helper()
+	lines := []string{`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-27T10:00:00Z","content":"SECRET-PROMPT-` + tag + `"}`}
+	step := 1
+	for _, calls := range batches {
+		lines = append(lines, `{"step_index":`+antigravityJSON(step)+`,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-27T10:00:01Z","model":"m","tool_calls":[`+strings.Join(calls, ",")+`]}`)
 		step++
+		for range calls {
+			lines = append(lines, `{"step_index":`+antigravityJSON(step)+`,"source":"MODEL","type":"GENERIC","status":"DONE","created_at":"2026-11-27T10:00:02Z","content":"SECRET-RESULT-`+tag+`-`+antigravityJSON(step)+`"}`)
+			step++
+		}
 	}
 	lines = append(lines, `{"step_index":`+antigravityJSON(step)+`,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-27T10:00:03Z","model":"m","content":"SECRET-REPLY-`+tag+`"}`)
 	path := filepath.Join(r.appData, "brain", id, ".system_generated", "logs", "transcript_full.jsonl")
@@ -295,7 +301,8 @@ func TestAntigravityHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 		calls = append(calls, antigravityCall("write_file", p))
 	}
 	calls = append(calls, antigravityCall("read_file", filepath.Join(r.repoB, "secret.go")))
-	r.session(antigravitySessA, "A", calls...)
+	admitted := antigravityCall("read_file", filepath.Join(r.repoA, "AGENTS.md"))
+	r.sessionBatches(antigravitySessA, "A", calls, []string{admitted})
 	r.summary(antigravitySessA, "", "", antigravityTestWorkspace{r.repoA, "https://github.com/org-a/app.git"})
 	slices.Sort(want)
 	for _, tc := range []struct{ prompts, tools bool }{{true, true}, {true, false}, {false, true}, {false, false}} {
@@ -311,8 +318,8 @@ func TestAntigravityHistoryFollowsTheProjectsContentPolicy(t *testing.T) {
 			"reply":          (len(antigravityNamed(got, semconv.TermaAssistantMessageEvent)) > 0) == tc.prompts,
 			"title":          (len(antigravityNamed(got, semconv.TermaSessionTitleEvent)) > 0) == tc.prompts,
 			"tool arguments": antigravityHas(antigravityNamed(got, semconv.TermaToolCallEvent), semconv.GenAIToolCallArgumentsKey) == tc.tools,
-			"tool results":   len(antigravityNamed(got, semconv.TermaToolResultEvent)) == map[bool]int{true: len(calls)}[tc.tools],
-			"tool calls":     len(antigravityNamed(got, semconv.TermaToolCallEvent)) == len(calls),
+			"tool results":   len(antigravityNamed(got, semconv.TermaToolResultEvent)) == map[bool]int{true: 1}[tc.tools],
+			"tool calls":     len(antigravityNamed(got, semconv.TermaToolCallEvent)) == len(calls)+1,
 		} {
 			if !on {
 				t.Errorf("%s: %s does not follow the policy", label, what)
@@ -379,9 +386,15 @@ func TestAntigravityHistoryTwoOrgUploadRoutingAndParentIsolation(t *testing.T) {
 		}) {
 			t.Errorf("plan first %v: session A calls = %d, or lost the arguments naming repo B", planFirst, len(calls))
 		}
-		if len(antigravityNamed(a, semconv.TermaToolResultEvent)) != 7 || len(antigravityNamed(a, semconv.TermaAssistantMessageEvent)) != 1 ||
+		for _, lr := range calls {
+			name, _ := antigravityStr(lr, semconv.GenAIToolNameKey)
+			if _, ok := antigravityStr(lr, semconv.GenAIToolCallArgumentsKey); ok && name != "run_command" {
+				t.Errorf("plan first %v: session A %s kept arguments for a path project A cannot admit", planFirst, name)
+			}
+		}
+		if len(antigravityNamed(a, semconv.TermaToolResultEvent)) != 0 || len(antigravityNamed(a, semconv.TermaAssistantMessageEvent)) != 1 ||
 			len(antigravityNamed(a, semconv.TermaSessionTitleEvent)) != 1 || !antigravityHas(antigravityNamed(a, semconv.TermaUserMessageEvent), semconv.TermaMessageTextKey) {
-			t.Errorf("plan first %v: session A lost content", planFirst)
+			t.Errorf("plan first %v: session A sent results from another project's repository, or lost its prompt, reply or title", planFirst)
 		}
 		if touched := antigravityTouched(projectA); !slices.Equal(touched, []string{"kept.go"}) {
 			t.Errorf("plan first %v: project A files touched = %q, want kept.go alone", planFirst, touched)

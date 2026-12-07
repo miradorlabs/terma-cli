@@ -84,6 +84,38 @@ func metaFolderCheckout(folder string) (string, string, string, bool) {
 	return commonDir, originID, originURL, true
 }
 
+func antigravityHistoryCwds(appData, id, cwd string, workspaces []antigravityWorkspace) []string {
+	var cwds []string
+	add := func(c string) {
+		if c != "" {
+			c = filepath.Clean(c)
+		}
+		if !slices.Contains(cwds, c) {
+			cwds = append(cwds, c)
+		}
+	}
+	add(cwd)
+	for _, w := range workspaces {
+		add(w.folder)
+	}
+	meta, hasMeta, ok := readAntigravityMetaCwd(appData, id)
+	switch {
+	case hasMeta && ok:
+		add(meta)
+	case hasMeta || antigravityConversationsHidden(appData):
+		add("")
+	}
+	return cwds
+}
+
+func antigravityConversationsHidden(appData string) bool {
+	info, err := os.Lstat(filepath.Join(appData, "conversations"))
+	if err != nil {
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	return !info.IsDir()
+}
+
 func readAntigravityMetaCwd(appData, sessionID string) (string, bool, bool) {
 	if !session.ValidID(sessionID) {
 		return "", false, false
