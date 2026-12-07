@@ -194,14 +194,34 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	case "api-request":
 		p.recordAPIRequestMeta(&rec)
 	case "user":
-		if err := p.flushPendingCall(); err != nil {
-			return err
+		if !claudeToolResultsOnly(rec.Message) {
+			if err := p.flushPendingCall(); err != nil {
+				return err
+			}
 		}
 		return p.handleUser(&rec, defaultAgentID)
 	case "assistant":
 		return p.handleAssistant(&rec, defaultAgentID)
 	}
 	return nil
+}
+
+func claudeToolResultsOnly(message json.RawMessage) bool {
+	var msg struct {
+		Content json.RawMessage `json:"content"`
+	}
+	var blocks []struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(message, &msg) != nil || json.Unmarshal(msg.Content, &blocks) != nil || len(blocks) == 0 {
+		return false
+	}
+	for _, b := range blocks {
+		if b.Type != "tool_result" {
+			return false
+		}
+	}
+	return true
 }
 
 func (p *claudeHistoryParser) recordAPIRequestMeta(rec *claudeTranscriptLine) {
