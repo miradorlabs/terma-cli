@@ -60,7 +60,21 @@ const MCP_RESOURCE_TOOLS = new Set(["list_mcp_resources", "list_mcp_resource_tem
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g
 
 const MAX_LINEAGE = 4096
-const FILE_READ_TOOLS = new Set(["read", "read_file", "view_file", "cat", "open_file"])
+const FILE_READ_TOOLS = new Set([
+  "read",
+  "read_file",
+  "readfile",
+  "view",
+  "view_file",
+  "view_file_outline",
+  "view_code_item",
+  "get_file_contents",
+  "get_file",
+  "open_file",
+  "read_notebook",
+  "notebookread",
+  "cat",
+])
 
 type CategoryBytes = {
   system: number
@@ -660,7 +674,7 @@ function extractToolSkill(toolName: string, args: any, files: string[] | null): 
       const v = skillFromPath(f)
       if (v) return v
     }
-    for (const k of ["path", "file_path", "filePath"]) {
+    for (const k of ["file_path", "filePath", "AbsolutePath", "absolute_path", "path", "target_file"]) {
       const v = skillFromPath(args?.[k])
       if (v) return v
     }
@@ -686,7 +700,7 @@ function extractPromptSkills(text: string): string[] {
     }
   }
   for (const m of text.matchAll(/(?:^|\s)\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(m[1])
-  for (const m of text.matchAll(/skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/g)) add(m[1])
+  for (const m of text.matchAll(/skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/g)) add(skillFromPath("skill://" + m[1]))
   return out
 }
 

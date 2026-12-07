@@ -349,6 +349,28 @@ func TestCompactionAndSkillEventsUnderAllContentPolicies(t *testing.T) {
 					t.Errorf("skill event lost required identity attrs under %s: %v", pol.name, lr.Attributes)
 				}
 			}
+			span := &tracepb.Span{
+				TraceId: make([]byte, 16),
+				SpanId:  []byte{1, 2, 3, 4, 5, 6, 7, 8},
+				Name:    "execute_tool read",
+				Attributes: []*commonpb.KeyValue{
+					kv(semconv.SessionIDKey, "s1"),
+					kv(semconv.TermaSkillNameKey, "secret-span-skill"),
+					kv(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool),
+				},
+			}
+			span.TraceId[0] = 1
+			traceMsg := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{span}}}}}}
+			testRules.withhold(&part{msg: traceMsg}, pol.prompts, pol.toolContent, unclassified)
+			if len(unclassified) != 0 {
+				t.Fatalf("unexpected unclassified span keys under %s: %v", pol.name, unclassified)
+			}
+			if got := attrString(span.Attributes, semconv.TermaSkillNameKey) != ""; got != pol.toolContent {
+				t.Errorf("span skill name kept=%v under %s, want %v", got, pol.name, pol.toolContent)
+			}
+			if attrString(span.Attributes, semconv.TermaSkillSourceKey) != semconv.TermaSkillSourceTool {
+				t.Errorf("span skill source lost under %s: %v", pol.name, span.Attributes)
+			}
 		})
 	}
 }

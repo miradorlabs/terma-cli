@@ -16,6 +16,7 @@ func TestCodexDesktopActivityReadsOnlyWhatCodexDoesNotReport(t *testing.T) {
 		`{"timestamp":"2026-09-19T18:18:41Z","type":"event_msg","payload":{"type":"item_completed","turn_id":"` + replyTurnA + `","started_at_ms":1790000000000,"completed_at_ms":1790000000450,"item":{"type":"Extension","id":"item_web","kind":"web.search","query":"local tools"}}}`,
 		`{"timestamp":"2026-09-19T18:18:42Z","type":"token_usage_record","payload":{"turn_id":"` + replyTurnA + `","response_id":"resp_1","usage":{"input_tokens":100,"cached_input_tokens":25,"cache_write_input_tokens":5,"output_tokens":40,"reasoning_output_tokens":10}}}`,
 		`{"timestamp":"2026-09-19T18:18:43Z","type":"event_msg","payload":{"type":"item_completed","turn_id":"` + replyTurnA + `","started_at_ms":1790000001000,"completed_at_ms":1790000001220,"item":{"type":"ContextCompaction","id":"item_compact"}}}`,
+		`{"timestamp":"2026-09-19T18:18:43Z","type":"event_msg","payload":{"type":"context_compacted","turn_id":"` + replyTurnA + `","trigger":"auto"}}`,
 		`{"timestamp":"2026-09-19T18:18:44Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"` + replyTurnA + `","started_at":1790000000,"duration_ms":4400,"time_to_first_token_ms":300}}`,
 	}, "\n")+"\n")
 	var got []desktopActivity

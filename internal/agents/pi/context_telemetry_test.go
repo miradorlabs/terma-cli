@@ -198,6 +198,34 @@ func TestPiHistoryOmitsUnknownContextWindow(t *testing.T) {
 	}
 }
 
+func TestPiHistoryFailedSkillToolOmitted(t *testing.T) {
+	path := hWrite(t, t.TempDir(),
+		hHeader(""),
+		`{"type":"message","id":"u1","parentId":null,"timestamp":"2026-11-27T15:34:36.000Z","message":{"role":"user","content":"load missing skill"}}`,
+		`{"type":"message","id":"a1","parentId":"u1","timestamp":"2026-11-27T15:34:36.100Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"c1","name":"read","arguments":{"path":"/repo/.pi/skills/missing/SKILL.md"}}],"provider":"anthropic","model":"claude-sonnet-4","stopReason":"toolUse","timestamp":1795793676100}}`,
+		`{"type":"message","id":"t1","parentId":"a1","timestamp":"2026-11-27T15:34:36.150Z","message":{"role":"toolResult","toolCallId":"c1","toolName":"read","content":"ENOENT","isError":true,"durationMs":4,"timestamp":1795793676150}}`,
+	)
+	out, err := hRead(t, path, hSID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	readSpan := out.span("execute_tool read")
+	if readSpan == nil {
+		t.Fatal("missing execute_tool read span")
+	}
+	if hAttr(readSpan.Attributes, semconv.TermaSkillNameKey) != nil {
+		t.Errorf("failed skill tool span must not carry %s", semconv.TermaSkillNameKey)
+	}
+	if hAttr(readSpan.Attributes, semconv.TermaSkillSourceKey) != nil {
+		t.Errorf("failed skill tool span must not carry %s", semconv.TermaSkillSourceKey)
+	}
+	for _, r := range out.supp {
+		if r.EventName == semconv.TermaSkillLoadedEvent {
+			t.Errorf("failed skill tool must not emit %s", semconv.TermaSkillLoadedEvent)
+		}
+	}
+}
+
 func TestPiReplayContextTelemetry(t *testing.T) {
 	t.Parallel()
 	r := replay(t, recording("1.6.1", "05-compaction-threshold.1"), replayOptions{})

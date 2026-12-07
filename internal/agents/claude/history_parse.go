@@ -408,6 +408,9 @@ func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *cla
 			inputJSON := compactRawJSON(blk.Input)
 			c.toolBytes += int64(len(inputJSON))
 			if blk.ID != "" {
+				if len(p.tools) >= 1024 {
+					clear(p.tools)
+				}
 				p.tools[blk.ID] = claudePendingTool{
 					Name:      blk.Name,
 					InputJSON: inputJSON,

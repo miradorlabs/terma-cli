@@ -617,7 +617,8 @@ events:
       - ref: terma.evidence.source
         requirement_level: required
       - ref: terma.skill.name
-        requirement_level: required
+        requirement_level:
+          conditionally_required: When the project's policy collects the skill's content class (prompts for prompt-sourced skills, tool content for tool-sourced skills).
       - ref: terma.skill.source
       - ref: terma.skill.trigger
       - ref: terma.hook.event

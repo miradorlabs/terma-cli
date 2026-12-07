@@ -186,7 +186,7 @@ func (p *parser) toolResult(e *piEntry) {
 	if file != "" {
 		a.strs("pi.tool.files", []string{file})
 	}
-	if skill != "" {
+	if !m.IsError && skill != "" {
 		a.str(semconv.TermaSkillNameKey, skill)
 		a.str(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool)
 	}
@@ -255,7 +255,7 @@ func (p *parser) nested(nc piNested, issuer, turn string, outerStart, end float6
 	if file != "" {
 		a.strs("pi.tool.files", []string{file})
 	}
-	if skill != "" {
+	if !isError && skill != "" {
 		a.str(semconv.TermaSkillNameKey, skill)
 		a.str(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool)
 	}

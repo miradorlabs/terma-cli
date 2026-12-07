@@ -52,7 +52,7 @@ func ExtractPromptSkills(text string) []string {
 		add(m[1])
 	}
 	for _, m := range skillURIRegex.FindAllStringSubmatch(text, -1) {
-		add(m[1])
+		add(ExtractSkillFromPath("skill://" + m[1]))
 	}
 	return out
 }

@@ -79,11 +79,7 @@ func contextObservation(ctx context.Context, env hookrun.Env) error {
 	if in.Model != "" {
 		attrs[semconv.GenAIRequestModelKey] = in.Model
 	}
-	if in.ParentSessionID != "" && in.ParentSessionID != in.SessionID {
-		attrs[semconv.TermaSessionParentIDKey] = in.ParentSessionID
-	}
 	contexttelemetry.ApplyContextWindowMap(attrs, in.ContextWindow, in.CompactionThreshold)
-	ompHookIdentity(in.SessionID, in.ParentSessionID).ApplyMap(attrs)
 	env.CaptureObservation(ctx, r, hookrun.Observation{
 		Tool:      name,
 		Source:    sourceOmpSession,
@@ -119,9 +115,6 @@ func compaction(ctx context.Context, env hookrun.Env) error {
 		DurationMS:          in.DurationMS,
 		Identity:            ompHookIdentity(in.SessionID, in.ParentSessionID),
 	})
-	if in.ParentSessionID != "" && in.ParentSessionID != in.SessionID {
-		attrs[semconv.TermaSessionParentIDKey] = in.ParentSessionID
-	}
 	env.EmitFor(r, spool.Event{Name: semconv.TermaCompactionEvent, SessionID: in.SessionID, Attrs: attrs})
 	return nil
 }
@@ -165,9 +158,6 @@ func skillLoaded(ctx context.Context, env hookrun.Env) error {
 			ToolName:       in.ToolName,
 			Identity:       id,
 		})
-		if in.ParentSessionID != "" && in.ParentSessionID != in.SessionID {
-			attrs[semconv.TermaSessionParentIDKey] = in.ParentSessionID
-		}
 		env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
 	}
 	return nil

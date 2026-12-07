@@ -35,16 +35,34 @@ const MAX_SMALL = 256
 const SCOPE = { name: "terma-opencode", version: "2" }
 const DEFAULT_HOOK = ["terma", "hook"]
 const EDIT_TOOLS = new Set(["write", "edit", "apply_patch", "patch"])
-const FILE_READ_TOOLS = new Set(["read", "read_file", "view", "view_file", "readfile", "cat"])
-const SKILL_TOOLS = new Set(["skill", "load_skill", "read_skill", "use_skill", "invoke_skill"])
+const FILE_READ_TOOLS = new Set([
+  "read",
+  "read_file",
+  "readfile",
+  "view",
+  "view_file",
+  "view_file_outline",
+  "view_code_item",
+  "get_file_contents",
+  "get_file",
+  "open_file",
+  "read_notebook",
+  "notebookread",
+  "cat",
+])
+const SKILL_TOOLS = new Set(["skill", "load_skill", "read_skill", "use_skill", "invoke_skill", "get_skill"])
 const BUILTIN_UNDERSCORE_TOOLS = new Set(["apply_patch", "plan_enter", "plan_exit"])
 const PLACEHOLDER_TITLE = /^New session - \d{4}-\d{2}-\d{2}T/
 const RULE_REFUSAL = "The user has specified a rule which prevents"
 
-const RE_SKILL_TAG = /<skill\b[^>]*>[\s\S]*?<name>\s*([^<\s][^<]*?)\s*<\/name>/gi
+const RE_SKILL_TAG = /<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*<\/name>/gi
+const RE_SKILL_NAME_TAG = /<skill-name>\s*([^<\r\n]+?)\s*<\/skill-name>/gi
+const RE_SKILL_ATTR = /<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gi
 const RE_SKILL_FORMAT = /<skill-format>\s*true\s*<\/skill-format>/i
-const RE_COMMAND_NAME = /<command-name>\s*\/?([^<\s][^<]*?)\s*<\/command-name>/gi
-const RE_SLASH_SKILL = /(?:^|[\s\n])\/skill:([A-Za-z0-9._:/-]+)/g
+const RE_COMMAND_NAME = /<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gi
+const RE_BASE_DIR_SKILL = /Base directory for this skill:\s*([^\r\n]+)/gim
+const RE_SLASH_SKILL = /(?:^|\s)\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
+const RE_SKILL_URI = /skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/g
 
 function byteLen(s) {
   return typeof s === "string" && s.length > 0 ? Buffer.byteLength(s, "utf8") : 0
@@ -102,21 +120,20 @@ function applyContextMeta(s, meta) {
 }
 
 function cleanSkillName(raw) {
-  let s = str(raw).trim()
-  if (!s) return ""
-  if (s.startsWith("/")) s = s.slice(1)
-  if (s.toLowerCase().startsWith("skill://")) {
-    s = s.slice("skill://".length)
-    s = s.replace(/\/SKILL\.md$/i, "")
-  }
-  s = s.trim()
-  return s.length > 0 && s.length <= 128 ? s : ""
+  let s = str(raw).trim().replace(/^\/+|\/+$/g, "")
+  const ws = s.search(/\s/)
+  if (ws >= 0) s = s.slice(0, ws)
+  if (!s || s === "." || s === ".." || s.length > 128) return ""
+  return s
 }
 
 function extractSkillFromPath(p) {
   const raw = str(p).trim()
   if (!raw) return ""
-  if (raw.toLowerCase().startsWith("skill://")) return cleanSkillName(raw)
+  if (raw.startsWith("skill://")) {
+    const rest = raw.slice("skill://".length).replace(/^\/+/, "")
+    return cleanSkillName(rest.split("/")[0] || "")
+  }
   const norm = raw.replace(/\\/g, "/")
   const parts = norm.split("/").filter(Boolean)
   if (parts.length < 2) return ""
@@ -129,7 +146,7 @@ function extractToolSkill(toolName, input, files) {
   const lower = str(toolName).trim().toLowerCase()
   if (SKILL_TOOLS.has(lower)) {
     if (input && typeof input === "object") {
-      const direct = cleanSkillName(input.name ?? input.skill ?? input.skill_name ?? input.skillName ?? input.id)
+      const direct = cleanSkillName(input.skill ?? input.skill_name ?? input.skillName ?? input.name ?? input.id)
       if (direct) return direct
       const fromPath = extractSkillFromPath(input.path ?? input.filePath ?? input.file_path ?? input.uri)
       if (fromPath) return fromPath
@@ -138,7 +155,9 @@ function extractToolSkill(toolName, input, files) {
   }
   if (FILE_READ_TOOLS.has(lower)) {
     if (input && typeof input === "object") {
-      const fromInput = extractSkillFromPath(input.path ?? input.filePath ?? input.file_path ?? input.target_file)
+      const fromInput = extractSkillFromPath(
+        input.file_path ?? input.filePath ?? input.AbsolutePath ?? input.absolute_path ?? input.path ?? input.target_file,
+      )
       if (fromInput) return fromInput
     }
     for (const f of files ?? []) {
@@ -162,10 +181,17 @@ function extractPromptSkills(text) {
     }
   }
   for (const m of s.matchAll(RE_SKILL_TAG)) add(m[1])
+  for (const m of s.matchAll(RE_SKILL_NAME_TAG)) add(m[1])
+  for (const m of s.matchAll(RE_SKILL_ATTR)) add(m[1])
   if (RE_SKILL_FORMAT.test(s)) {
     for (const m of s.matchAll(RE_COMMAND_NAME)) add(m[1])
+    for (const m of s.matchAll(RE_BASE_DIR_SKILL)) {
+      const parts = m[1].trim().replace(/\\/g, "/").split("/").filter(Boolean)
+      if (parts.length > 0) add(parts[parts.length - 1])
+    }
   }
   for (const m of s.matchAll(RE_SLASH_SKILL)) add(m[1])
+  for (const m of s.matchAll(RE_SKILL_URI)) add(extractSkillFromPath("skill://" + m[1]))
   return out
 }
 

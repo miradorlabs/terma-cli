@@ -155,6 +155,97 @@ async function inPi(): Promise<boolean> {
   }
 }
 
+const FILE_READ_TOOLS = new Set([
+  "read",
+  "read_file",
+  "readfile",
+  "view",
+  "view_file",
+  "view_file_outline",
+  "view_code_item",
+  "get_file_contents",
+  "get_file",
+  "open_file",
+  "read_notebook",
+  "notebookread",
+  "cat",
+])
+const SKILL_TOOLS = new Set(["skill", "read_skill", "load_skill", "use_skill", "invoke_skill", "get_skill"])
+
+function normalizeSkillName(raw: string): string {
+  let s = raw.trim().replace(/^\/+|\/+$/g, "")
+  const ws = s.search(/\s/)
+  if (ws >= 0) s = s.slice(0, ws)
+  if (!s || s === "." || s === ".." || s.length > 128) return ""
+  return s
+}
+
+function skillFromPath(p: unknown): string {
+  if (typeof p !== "string") return ""
+  const s = p.trim()
+  if (!s) return ""
+  if (s.startsWith("skill://")) {
+    const rest = s.slice("skill://".length).replace(/^\/+/, "")
+    return normalizeSkillName(rest.split("/")[0] || "")
+  }
+  const parts = s.replace(/\\/g, "/").split("/").filter(Boolean)
+  if (parts.length >= 2 && parts[parts.length - 1].toLowerCase() === "skill.md") {
+    return normalizeSkillName(parts[parts.length - 2])
+  }
+  return ""
+}
+
+function extractToolSkill(toolName: string, input: any, resolvedPath?: unknown): string {
+  const tn = toolName.trim().toLowerCase()
+  if (SKILL_TOOLS.has(tn)) {
+    if (input && typeof input === "object") {
+      for (const k of ["skill", "skill_name", "skillName", "name", "id"]) {
+        if (typeof input[k] === "string") {
+          const v = normalizeSkillName(input[k])
+          if (v) return v
+        }
+      }
+      for (const k of ["path", "file_path", "filePath", "uri"]) {
+        const v = skillFromPath(input[k])
+        if (v) return v
+      }
+    }
+    return ""
+  }
+  if (FILE_READ_TOOLS.has(tn)) {
+    if (input && typeof input === "object") {
+      for (const k of ["file_path", "filePath", "AbsolutePath", "absolute_path", "path", "target_file"]) {
+        const v = skillFromPath(input[k])
+        if (v) return v
+      }
+    }
+    return skillFromPath(resolvedPath)
+  }
+  return ""
+}
+
+function extractPromptSkills(text: unknown): string[] {
+  if (typeof text !== "string" || !text) return []
+  const out: string[] = []
+  const add = (n: string) => {
+    const t = normalizeSkillName(n)
+    if (t && !out.includes(t)) out.push(t)
+  }
+  for (const m of text.matchAll(/<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*<\/name>/gi)) add(m[1])
+  for (const m of text.matchAll(/<skill-name>\s*([^<\r\n]+?)\s*<\/skill-name>/gi)) add(m[1])
+  for (const m of text.matchAll(/<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gi)) add(m[1])
+  if (/<skill-format>\s*true\s*<\/skill-format>/i.test(text)) {
+    for (const m of text.matchAll(/<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gi)) add(m[1])
+    for (const m of text.matchAll(/Base directory for this skill:\s*([^\r\n]+)/gim)) {
+      const parts = m[1].trim().replace(/\\/g, "/").split("/").filter(Boolean)
+      if (parts.length > 0) add(parts[parts.length - 1])
+    }
+  }
+  for (const m of text.matchAll(/(?:^|\s)\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(m[1])
+  for (const m of text.matchAll(/skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/g)) add(skillFromPath("skill://" + m[1]))
+  return out
+}
+
 export default async function (omp: any) {
   if (!CONFIG || (await inPi())) return
   await askForContent()
@@ -191,7 +282,9 @@ export default async function (omp: any) {
     if (!s || (!c.window && !c.threshold)) return
     const key = `${ctx?.model?.id ?? ""}:${c.window ?? 0}:${c.threshold ?? 0}`
     if (lastContext.get(s) === key) return
+    lastContext.delete(s)
     lastContext.set(s, key)
+    while (lastContext.size > 256) lastContext.delete(lastContext.keys().next().value as string)
     void queuedHook("omp-context", {
       session_id: s,
       cwd: ctx?.cwd,
@@ -200,35 +293,6 @@ export default async function (omp: any) {
       compaction_threshold: c.threshold,
       parent_session_id: parentOf(ctx) || undefined,
     })
-  }
-  const skillFromPath = (p: unknown): string => {
-    if (typeof p !== "string") return ""
-    const s = p.trim()
-    if (s.startsWith("skill://")) return s.slice("skill://".length).replace(/^\/+/, "").split("/")[0] || ""
-    const m = /(?:^|[/\\])([^/\\]+)[/\\]SKILL\.md$/i.exec(s)
-    return m ? m[1] : ""
-  }
-  const toolSkillOf = (event: any): string => {
-    const tn = String(event?.toolName ?? "").toLowerCase()
-    if (tn === "skill" || tn === "read_skill" || tn === "load_skill") {
-      const n = event?.input?.skill ?? event?.input?.name ?? event?.input?.skill_name
-      return typeof n === "string" ? n.trim() : ""
-    }
-    if (tn === "read" || tn === "read_file" || tn === "view_file") {
-      return skillFromPath(event?.input?.path ?? event?.input?.file_path ?? event?.details?.resolvedPath)
-    }
-    return ""
-  }
-  const promptSkillsOf = (text: unknown): string[] => {
-    if (typeof text !== "string" || !text) return []
-    const out: string[] = []
-    const add = (n: string) => { const t = n.trim().replace(/^\/+/, ""); if (t && !out.includes(t)) out.push(t) }
-    for (const m of text.matchAll(/<skill(?:\s[^>]*)?>[\s\S]*?<name>([^<]+)<\/name>/gi)) add(m[1])
-    for (const m of text.matchAll(/(?:^|\s)\/skill:([a-zA-Z0-9._:/-]+)/g)) add(m[1])
-    if (/<skill-format>\s*true\s*<\/skill-format>/i.test(text)) {
-      for (const m of text.matchAll(/<command-name>\s*\/?([^<\s][^<]*?)\s*<\/command-name>/gi)) add(m[1])
-    }
-    return out
   }
 
   omp.on("session_start", (event: any, ctx: any) => {
@@ -275,7 +339,7 @@ export default async function (omp: any) {
   omp.on("before_agent_start", (event: any, ctx: any) => {
     const s = sessionOf(ctx)
     void queuedHook("omp-prompt", { session_id: s, cwd: ctx?.cwd })
-    const skills = promptSkillsOf(event?.prompt)
+    const skills = extractPromptSkills(event?.prompt)
     if (skills.length > 0 && s) {
       void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skills, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
     }
@@ -290,7 +354,7 @@ export default async function (omp: any) {
     const s = sessionOf(ctx)
     const parent = parentOf(ctx) || undefined
     if (event?.isError !== true) {
-      const skill = toolSkillOf(event)
+      const skill = extractToolSkill(String(event?.toolName ?? ""), event?.input, event?.details?.resolvedPath)
       if (skill && s) {
         void queuedHook("omp-skill", {
           session_id: s,

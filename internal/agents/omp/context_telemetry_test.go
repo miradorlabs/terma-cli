@@ -3,6 +3,7 @@ package omp
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -260,21 +261,99 @@ func TestOmpLiveContextHooks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run(contextObservation, `{"session_id":"omp-live-1","cwd":"`+hookruntest.InJSON(root)+`","model":"claude-sonnet-4","context_window":200000,"compaction_threshold":160000}`)
+	run(contextObservation, `{"session_id":"omp-live-1","parent_session_id":"omp-parent-1","cwd":"`+hookruntest.InJSON(root)+`","model":"claude-sonnet-4","context_window":200000,"compaction_threshold":160000}`)
 	run(compaction, `{"session_id":"omp-live-1","cwd":"`+hookruntest.InJSON(root)+`","model":"claude-sonnet-4","trigger":"manual","pre_tokens":150000,"post_tokens":20000,"context_window":200000}`)
 	run(skillLoaded, `{"session_id":"omp-live-1","parent_session_id":"omp-parent-1","cwd":"`+hookruntest.InJSON(root)+`","skill_name":"deploy","skill_source":"tool","tool_name":"read","tool_call_id":"tc-1"}`)
+	run(skillLoaded, `{"session_id":"omp-live-1","cwd":"`+hookruntest.InJSON(root)+`","skills":["alpha","beta","alpha"],"skill_source":"prompt"}`)
 
 	spooled := hookruntest.Spooled(t, sp)
 	obs := hookruntest.Named(spooled, semconv.TermaSessionObservationEvent)
-	if len(obs) != 1 || obs[0].Attrs[semconv.TermaContextWindowKey] != float64(200000) {
-		t.Fatalf("observations = %+v, want context_window=200000", obs)
+	if len(obs) != 1 || obs[0].Attrs[semconv.TermaContextWindowKey] != float64(200000) || obs[0].Attrs[semconv.TermaCompactionThresholdKey] != float64(160000) {
+		t.Fatalf("observations = %+v, want context_window=200000 compaction_threshold=160000", obs)
+	}
+	if obs[0].SessionID != "omp-live-1" {
+		t.Fatalf("observation session.id = %q, want omp-live-1", obs[0].SessionID)
+	}
+	for _, req := range []string{
+		semconv.GenAIMainAgentNameKey,
+		semconv.TermaEvidenceSourceKey,
+		semconv.TermaHookEventKey,
+		semconv.TermaObservationIDKey,
+		semconv.TermaObservationSequenceKey,
+		semconv.TermaObservationStreamKey,
+	} {
+		if _, ok := obs[0].Attrs[req]; !ok {
+			t.Fatalf("observation missing required attr %s: %+v", req, obs[0].Attrs)
+		}
+	}
+	for _, forbidden := range []string{semconv.TermaSessionParentIDKey, semconv.TermaAgentIDKey, semconv.TermaAgentParentIDKey, semconv.TermaAgentIsSubagentKey} {
+		if _, ok := obs[0].Attrs[forbidden]; ok {
+			t.Fatalf("observation emitted undeclared attr %s: %+v", forbidden, obs[0].Attrs)
+		}
 	}
 	comps := hookruntest.Named(spooled, semconv.TermaCompactionEvent)
 	if len(comps) != 1 || comps[0].Attrs[semconv.TermaCompactionPreTokensKey] != float64(150000) || comps[0].Attrs[semconv.TermaCompactionTriggerKey] != semconv.TermaCompactionTriggerManual || comps[0].Attrs[semconv.TermaCompactionItemIDKey] == "" {
 		t.Fatalf("compactions = %+v", comps)
 	}
 	skills := hookruntest.Named(spooled, semconv.TermaSkillLoadedEvent)
-	if len(skills) != 1 || skills[0].Attrs[semconv.TermaSkillNameKey] != "deploy" || skills[0].Attrs[semconv.TermaAgentIsSubagentKey] != true {
-		t.Fatalf("skills = %+v", skills)
+	if len(skills) != 3 {
+		t.Fatalf("skills count = %d, want 3 (deploy + deduped alpha/beta): %+v", len(skills), skills)
+	}
+	if skills[0].Attrs[semconv.TermaSkillNameKey] != "deploy" || skills[0].Attrs[semconv.TermaAgentIsSubagentKey] != true {
+		t.Fatalf("skills[0] = %+v", skills[0])
+	}
+	if _, ok := skills[0].Attrs[semconv.TermaSessionParentIDKey]; ok {
+		t.Fatalf("skill event emitted undeclared %s", semconv.TermaSessionParentIDKey)
+	}
+	if skills[1].Attrs[semconv.TermaSkillNameKey] != "alpha" || skills[2].Attrs[semconv.TermaSkillNameKey] != "beta" {
+		t.Fatalf("batched skills = %+v, want alpha then beta", skills[1:])
+	}
+}
+
+func TestOmpContractVectorsViaNode(t *testing.T) {
+	t.Parallel()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not installed")
+	}
+	vectorsPath, err := filepath.Abs(filepath.Join("..", "internal", "contexttelemetry", "testdata", "contract_vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawExt, err := os.ReadFile("terma-omp.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	extPath := filepath.Join(dir, "terma-omp.ts")
+	src := string(rawExt) + "\nexport const __test = { skillFromPath, extractPromptSkills, extractToolSkill }\n"
+	if err := os.WriteFile(extPath, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := filepath.Join(dir, "check.mjs")
+	script := `
+import fs from "node:fs"
+import assert from "node:assert/strict"
+import { pathToFileURL } from "node:url"
+const { __test } = await import(pathToFileURL(process.argv[2]).href)
+const vec = JSON.parse(fs.readFileSync(process.argv[3], "utf8"))
+for (const tc of vec.skill_paths) {
+  assert.equal(__test.skillFromPath(tc.path), tc.want, "path: " + tc.path)
+}
+for (const tc of vec.prompt_skills) {
+  assert.deepEqual(__test.extractPromptSkills(tc.text), tc.want, "prompt: " + tc.text)
+}
+for (const tc of vec.tool_skills) {
+  assert.equal(__test.extractToolSkill(tc.tool, tc.input), tc.want, "tool: " + tc.tool)
+}
+`
+	if err := os.WriteFile(runner, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, node, runner, extPath, vectorsPath)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("omp contract vectors failed: %v\n%s", err, out)
 	}
 }

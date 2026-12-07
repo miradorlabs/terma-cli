@@ -34,6 +34,7 @@ type desktopCursor struct {
 	Model               string `json:"model,omitempty"`
 	ContextWindow       int64  `json:"context_window,omitempty"`
 	CompactionThreshold int64  `json:"compaction_threshold,omitempty"`
+	CompactedTurn       string `json:"compacted_turn,omitempty"`
 	Skipping            bool   `json:"skipping,omitempty"`
 	turnState
 }
@@ -201,12 +202,20 @@ func codexDesktopActivityFrom(line []byte, cursor *desktopCursor, sessionID stri
 		a.ToolName, a.Input = "Extension:"+rec.Payload.Item.Kind, rec.Payload.Item.Query
 		a.StartedAt, a.DurationMs, a.HasDuration = codexItemTiming(rec.Payload.StartedAtMs, rec.Payload.CompletedAtMs)
 	case rec.Type == "event_msg" && rec.Payload.Type == "item_completed" && rec.Payload.Item.Type == "ContextCompaction":
+		if cursor.TurnID != "" && cursor.CompactedTurn == cursor.TurnID {
+			return desktopActivity{}, false
+		}
+		cursor.CompactedTurn = cursor.TurnID
 		a.Kind, a.ID = "compaction", rec.Payload.Item.ID
 		a.Trigger = contexttelemetry.NormalizeCompactionTrigger(cmp.Or(rec.Payload.Item.Trigger, rec.Payload.Trigger, rec.Payload.Reason), rec.Payload.Auto)
 		a.PreTokens = cmp.Or(rec.Payload.Item.PreTokens, rec.Payload.PreTokens, rec.Payload.TokensBefore)
 		a.PostTokens = cmp.Or(rec.Payload.Item.PostTokens, rec.Payload.PostTokens, rec.Payload.TokensAfter)
 		a.StartedAt, a.DurationMs, a.HasDuration = codexItemTiming(rec.Payload.StartedAtMs, rec.Payload.CompletedAtMs)
 	case rec.Type == "event_msg" && rec.Payload.Type == "context_compacted":
+		if cursor.TurnID != "" && cursor.CompactedTurn == cursor.TurnID {
+			return desktopActivity{}, false
+		}
+		cursor.CompactedTurn = cursor.TurnID
 		a.Kind = "compaction"
 		a.Trigger = contexttelemetry.NormalizeCompactionTrigger(cmp.Or(rec.Payload.Trigger, rec.Payload.Reason), rec.Payload.Auto)
 		a.PreTokens = cmp.Or(rec.Payload.PreTokens, rec.Payload.TokensBefore)

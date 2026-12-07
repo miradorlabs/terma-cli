@@ -135,7 +135,7 @@ func (t *ByteTracker) Snapshot(agentID string) CategoryBytes {
 
 func IsFileReadTool(name string) bool {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "read", "read_file", "readfile", "view_file", "view_file_outline", "view_code_item",
+	case "read", "read_file", "readfile", "view", "view_file", "view_file_outline", "view_code_item",
 		"get_file_contents", "get_file", "open_file", "read_notebook", "notebookread", "cat":
 		return true
 	default:
