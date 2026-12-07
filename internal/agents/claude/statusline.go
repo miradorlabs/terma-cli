@@ -255,7 +255,7 @@ func (c exporter) StatusLineState(cwd string) (agents.StatusLineState, error) {
 	} else if rec != nil {
 		st.Replaced = true
 	}
-	st.Overrides = statusLineOverrides(cwd)
+	st.Overrides = statusLineOverrides(cwd, path)
 	return st, nil
 }
 
@@ -275,7 +275,7 @@ func statusLineRenderer(dir string) (string, error) {
 	return prev.Command, nil
 }
 
-func statusLineOverrides(cwd string) []string {
+func statusLineOverrides(cwd, userPath string) []string {
 	var candidates []string
 	if cwd != "" {
 		candidates = append(candidates,
@@ -288,8 +288,12 @@ func statusLineOverrides(cwd string) []string {
 	case "linux":
 		candidates = append(candidates, "/etc/claude-code/managed-settings.json")
 	}
+	user, userErr := os.Stat(userPath)
 	var out []string
 	for _, p := range candidates {
+		if fi, err := os.Stat(p); err == nil && userErr == nil && os.SameFile(fi, user) {
+			continue
+		}
 		data, err := os.ReadFile(p)
 		if err != nil {
 			continue
