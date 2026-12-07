@@ -138,8 +138,8 @@ func (p *claudeHistoryParser) baseRecord(eventName, sessionID, agentID, promptID
 	return lr, attrs
 }
 
-func (p *claudeHistoryParser) makeUserPromptRecord(sessionID, agentID, msgUUID, promptID, text string, ts time.Time) *logspb.LogRecord {
-	lr, attrs := p.baseRecord("user_prompt", sessionID, agentID, promptID, ts)
+func (p *claudeHistoryParser) makeUserPromptRecord(sessionID, msgUUID, promptID, text string, ts time.Time) *logspb.LogRecord {
+	lr, attrs := p.baseRecord("user_prompt", sessionID, "", promptID, ts)
 	if msgUUID != "" {
 		attrs = append(attrs, strKV("message.uuid", msgUUID))
 	}
