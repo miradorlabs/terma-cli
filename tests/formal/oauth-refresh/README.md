@@ -60,7 +60,7 @@ Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` for `OAuthRefresh.tla`; 
 
 ### `KeychainDualWrite.tla`
 
-| Model action / state | Go code (`c4832d89`) |
+| Model action / state | Go code (`8ee9054a` + the F3 fix) |
 |---|---|
 | `HydrateStatus` / `HydratedSession` | `internal/account/auth/keychain.go:26-46` (`hydrate`), `internal/account/auth/tx.go:44-50` (`Tx.Load`), `internal/account/auth/store.go:128-141` (`LoadCredential`) |
 | `SaveBegin` / `CommitFileWrite` / `FailFileWrite` | `internal/account/auth/store.go:183-230` (`SaveCredential`, `saveReplacing`, `overwritten` restore), `internal/account/auth/keychain.go:48-61` (`keep`), `internal/account/auth/keychain.go:96-103` (`tx.settle`: unindexed take-back under `auth.Locked`), `internal/account/auth/tx.go:86-101` (`mutateIf`), `internal/account/auth/store.go:84-118` (`stampGenerations`) |
@@ -180,7 +180,7 @@ tests/formal/run.sh oauth-refresh one oauth-finding-unsaved-wipe
 - **Network transit boundary (`sendGuard`):** `PostHeldBackPastBudget` checks `WithinBudget` at the moment `guardedBody.Read` (`token_post.go:95`) decides whether to send. In real networks, a request admitted just before `RefreshBudget` expires can still arrive at the server slightly later, which the server's grace window (>50s) and `retryWait`'s 10% margin absorb.
 - **`OAuthRefresh.tla` left out:** `c.profile == ""` anonymous/in-memory mode, caller `ctx` cancellation mid-`lockRefresh` or before `exchange := context.WithoutCancel(ctx)`, `RefreshRefused` SHA-256 hashing details, `ErrWrongEnvironment` checks, and `flock` lock-wait timeout (`lockWait = 5m`).
 - **`KeychainDualWrite.tla`:** single profile (`default`), 2 concurrent processes (`p1, p2`), 3 sessions (`s1`, `s3` on Account A; `s2` on Account B), token versions `1..2`, `MaxOps = 2..3`, at most 1 in-flight timed-out `MayLand` write (`kcLatePending`) and 1 `InsecureStorage` mode toggle.
-- **`KeychainDualWrite.tla` left out:** multiple profiles in `user-credentials.json`, legacy pre-`SessionID` keychain items where `pair.SessionID == ""` (note `keychain.go:38` intentionally tolerates empty `SessionID` for backward compatibility with pre-`SessionID` items), `secret.inFlight` 4-slot semaphore contention, and corrupt JSON on disk.
+- **`KeychainDualWrite.tla` left out:** multiple profiles in `user-credentials.json`, legacy pre-`SessionID` keychain items where `pair.SessionID == ""` (note `keychain.go:38` intentionally tolerates empty `SessionID` for backward compatibility with pre-`SessionID` items), `secret.inFlight` 4-slot semaphore contention, and corrupt JSON on disk. Each `secret.Delete` is one atomic step: the model has no late-landing delete. A delete that hits its 5 s `readTimeout` can still finish in the backend after the lock is released, and a sign-in saved in that window would lose its item. That needs a hung keychain plus a concurrent sign-in, and timed-out `secret.Set` calls (`LateKeychainLand`) carry the same kind of gap; closing it would need a keychain item per sign-in.
 
 ## Real bug or modeling error?
 

@@ -27,12 +27,16 @@ func signInDuringTheKeychainDelete(t *testing.T, dir string) (check func()) {
 	deleted, raced := false, false
 	deleteItem = func(d, profile string) error {
 		deleteItem, deleted = del, true
-		if unlock, err := flock.TryLock(config.CredentialsPath(d) + ".lock"); err == nil {
+		unlock, err := flock.TryLock(config.CredentialsPath(d) + ".lock")
+		switch {
+		case err == nil:
 			unlock()
 			raced = true
 			if _, err := SaveCredential(d, config.DefaultProfile, sessionCredential("s2")); err != nil {
 				t.Errorf("the sign-in that slipped in failed: %v", err)
 			}
+		case !flock.IsBusy(err):
+			t.Errorf("TryLock: %v", err)
 		}
 		return del(d, profile)
 	}
@@ -75,6 +79,16 @@ func TestAFailedFirstSaveNeverTakesANewSignInsKeychainItem(t *testing.T) {
 	check := signInDuringTheKeychainDelete(t, dir)
 	if _, err := SaveCredential(dir, config.DefaultProfile, sessionCredential("s1")); err == nil {
 		t.Fatal("a save whose file write failed succeeded")
+	}
+	check()
+}
+
+func TestAFailedFirstUpdateNeverTakesANewSignInsKeychainItem(t *testing.T) {
+	dir := t.TempDir()
+	failNextWrite(t)
+	check := signInDuringTheKeychainDelete(t, dir)
+	if err := UpdateCredential(dir, config.DefaultProfile, sessionCredential("s1")); err == nil {
+		t.Fatal("an update whose file write failed succeeded")
 	}
 	check()
 }

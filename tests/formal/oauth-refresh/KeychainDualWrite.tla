@@ -15,14 +15,14 @@
 (*                         internal/account/auth/store.go:128-141          *)
 (*   SaveBegin             internal/account/auth/store.go:183-223          *)
 (*                         internal/account/auth/keychain.go:48-61         *)
-(*   SaveCommitFile        internal/account/auth/tx.go:90-101              *)
+(*   SaveCommitFile        internal/account/auth/tx.go:86-101              *)
 (*                         internal/account/auth/store.go:84-118           *)
 (*   SaveFailFile          internal/account/auth/store.go:224-228          *)
 (*                         internal/account/auth/keychain.go:96-103        *)
 (*   SaveCrash             crash between secret.Set and atomic file rename *)
 (*   UpdateBegin           internal/account/auth/tx.go:54-68               *)
 (*                         internal/account/auth/keychain.go:48-61         *)
-(*   UpdateCommitFile      internal/account/auth/tx.go:90-101              *)
+(*   UpdateCommitFile      internal/account/auth/tx.go:86-101              *)
 (*   UpdateFailFile        internal/account/auth/tx.go:65-67               *)
 (*                         internal/account/auth/keychain.go:96-103        *)
 (*   UpdateCrash           crash between secret.Set and atomic file rename *)
@@ -31,7 +31,7 @@
 (*   DeleteFileStep        internal/account/auth/store.go:236-248          *)
 (*                         internal/account/auth/keychain.go:86-94         *)
 (*   DeleteForgetStep      Break "unlockedForget" only (pre-fix F3a)       *)
-(*   DeleteOrSignOutIf     internal/account/auth/store.go:248-281          *)
+(*   DeleteOrSignOutIf     internal/account/auth/store.go:250-283          *)
 (*   RelocateBegin         internal/account/auth/keychain.go:105-141       *)
 (*   RelocateCommitFile    internal/account/auth/keychain.go:124-141       *)
 (*   RelocateFailFile      internal/account/auth/keychain.go:142-145       *)
@@ -154,7 +154,7 @@ PCs == {
 
 Perms == Permutations(Workers)
 
-\* Pure model of LoadCredential / hydrate (keychain.go:24-44) & Tx.Load (tx.go:44-50).
+\* Pure model of LoadCredential / hydrate (keychain.go:26-46) & Tx.Load (tx.go:44-50).
 HydrateStatus ==
     IF ~filePresent THEN "not_logged_in"
     ELSE IF fileInFile THEN "ok_file"
@@ -313,7 +313,7 @@ Init ==
 -----------------------------------------------------------------------------
 (* Actions *)
 
-\* SaveCredential step 1: acquire auth.Locked, hydrate old, call keep (store.go:183-219, keychain.go:46-59).
+\* SaveCredential step 1: acquire auth.Locked, hydrate old, call keep (store.go:183-219, keychain.go:48-61).
 SaveBegin(w, sess) ==
     LET inFile == insecureStorage
         oldPresent == filePresent
@@ -517,11 +517,11 @@ UpdateBegin(w) ==
                    fileStaleKC, fileGen, wSaveErr, wGonePresent, wGoneNeedsForget, wRelocMoved,
                    badGenMonotonic, badUnlockedDelete, badCrossSessDelete, badUnreadReplace>>
 
-\* tx.after -> afterSave (tx.go:38-40, keychain.go:94-101,61-73).
+\* tx.after -> sweepStale queued by tx.settle (tx.go:38-40, keychain.go:96-103,63-75).
 AfterSaveRun(w) ==
     /\ wPC[w] = "after_save"
     /\ IF ~wSaveErr[w]
-       THEN \* sweepStale acquires fileLock (keychain.go:66) and deletes only if fileStaleKC /\ fileInFile
+       THEN \* sweepStale acquires fileLock (keychain.go:68) and deletes only if fileStaleKC /\ fileInFile
             /\ fileLock = NoOwner
             /\ IF filePresent /\ fileStaleKC /\ fileInFile
                THEN /\ kcPresent' = FALSE
@@ -599,7 +599,7 @@ DeleteForgetStep(w) ==
                    wGonePresent, wGoneNeedsForget, wRelocMoved, wOpKind,
                    badGenMonotonic, badCrossSessDelete, badUnreadReplace>>
 
-\* DeleteIf / SignOutIf for a specific target (sess, ver), atomic inside auth.Locked (store.go:248-281).
+\* DeleteIf / SignOutIf for a specific target (sess, ver), atomic inside auth.Locked (store.go:250-283).
 DeleteOrSignOutIf(w, targetSess, targetVer, doForget) ==
     LET loadedVer == IF HydrateStatus = "ok_file" THEN fileTokVer ELSE kcVer
         tokenMatches == HydrateStatus \in {"ok_file", "ok_kc"} /\ HydratedSession = targetSess /\ loadedVer = targetVer
@@ -629,7 +629,7 @@ DeleteOrSignOutIf(w, targetSess, targetVer, doForget) ==
                    wGonePresent, wGoneNeedsForget, wRelocMoved, wOpKind,
                    badUnlockedDelete, badUnreadReplace>>
 
-\* Relocate step 1 (keychain.go:103-134): move tokens between file and keychain.
+\* Relocate step 1 (keychain.go:105-141): move tokens between file and keychain.
 RelocateBegin(w) ==
     /\ AllowRelocate
     /\ opsLeft > 0
@@ -638,7 +638,7 @@ RelocateBegin(w) ==
     /\ filePresent
     /\ opsLeft' = opsLeft - 1
     /\ IF ~insecureStorage /\ fileInFile
-       THEN \* file -> keychain (keychain.go:124-127)
+       THEN \* file -> keychain (keychain.go:131-134)
             /\ fileLock' = w
             /\ wPC' = [wPC EXCEPT ![w] = "reloc_write_file"]
             /\ wPendSess' = [wPendSess EXCEPT ![w] = fileSession]
@@ -662,7 +662,7 @@ RelocateBegin(w) ==
                   /\ wRelocMoved' = [wRelocMoved EXCEPT ![w] = FALSE]
                   /\ UNCHANGED <<kcPresent, kcSession, kcVer>>
        ELSE IF insecureStorage /\ ~fileInFile /\ HydrateStatus = "ok_kc"
-       THEN \* keychain -> file (keychain.go:128-132): sets StaleKeychainItem=TRUE, writes file
+       THEN \* keychain -> file (keychain.go:135-139): sets StaleKeychainItem=TRUE, writes file
             /\ fileLock' = w
             /\ wPC' = [wPC EXCEPT ![w] = "reloc_write_file"]
             /\ wPendSess' = [wPendSess EXCEPT ![w] = fileSession]
