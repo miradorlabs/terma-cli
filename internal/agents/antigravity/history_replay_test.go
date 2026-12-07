@@ -158,6 +158,8 @@ func TestAntigravityHistoryToolCallsFollowTheirResults(t *testing.T) {
 
 func TestAntigravityHistorySkipsOutOfOrderPlannerLines(t *testing.T) {
 	g, root, opts := collectedRig(t)
+	hookruntest.WriteFile(t, root, "a.txt", "made-up\n")
+	hookruntest.WriteFile(t, root, "b.txt", "made-up\n")
 	run := `{"name":"run_command","args":{"CommandLine":"made-up"}}`
 	g.conversation(histA,
 		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-20T16:00:00Z","content":"made-up"}`,

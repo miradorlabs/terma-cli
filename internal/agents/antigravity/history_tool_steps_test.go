@@ -9,6 +9,7 @@ import (
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -19,10 +20,18 @@ func toolStepLine(step int, kind, status, extra string) string {
 func historyToolSteps(t *testing.T, lines ...string) []historyRecord {
 	t.Helper()
 	g, root, opts := collectedRig(t)
+	for _, name := range []string{"made-up/new.go", "made-up/old.go", "a.go", "b.go", "c.go", "d.go"} {
+		hookruntest.WriteFile(t, root, name, "made-up\n")
+	}
+	return historyToolStepsIn(t, g, root, opts, lines...)
+}
+
+func historyToolStepsIn(t *testing.T, g *historyRig, root string, opts agents.HistoryReadOptions, lines ...string) []historyRecord {
+	t.Helper()
 	g.conversation(histA, append([]string{`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-20T16:00:00Z","content":"made-up"}`}, lines...)...)
 	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
 	records, count := g.read(histA, opts)
-	if _, estimate := g.read(histA, agents.HistoryReadOptions{}); estimate != count || count != len(records) {
+	if _, estimate := g.read(histA, planOf(opts)); estimate != count || count != len(records) {
 		t.Fatalf("pass 1 counted %d, pass 2 sent %d records counting %d", estimate, len(records), count)
 	}
 	return records
@@ -198,5 +207,30 @@ func TestAntigravityHistoryCallsThatNeverRanStayOut(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAntigravityHistoryWithholdsAnExcludedEditsContent(t *testing.T) {
+	g, root, opts := collectedRig(t)
+	excluded := excludedFile(t)
+	write := `{"name":"write_to_file","args":{"TargetFile":"` + hookruntest.InJSON(excluded) + `","CodeContent":"made-up secret"}}`
+	run := `{"name":"run_command","args":{"CommandLine":"made-up"}}`
+	records := historyToolStepsIn(t, g, root, opts,
+		callLine(1, write, run),
+		toolStepLine(2, "CODE_ACTION", "DONE", ""),
+		toolStepLine(3, "GENERIC", "DONE", `,"content":"made-up stdout"`),
+		replyLine(4))
+	calls := byToolCallID(records, semconv.TermaToolCallEvent)
+	if got := toolNames(calls); !maps.Equal(got, map[string]string{"step-2": "write_to_file", "step-3": "run_command"}) {
+		t.Fatalf("tool calls = %v, want the excluded edit kept as a call", got)
+	}
+	if _, ok := calls["step-2"].attr(semconv.GenAIToolCallArgumentsKey); ok {
+		t.Error("the edit into an excluded repository sent its arguments")
+	}
+	if _, ok := calls["step-3"].attr(semconv.GenAIToolCallArgumentsKey); !ok {
+		t.Error("the admitted command in the same batch lost its arguments")
+	}
+	if results := byToolCallID(records, semconv.TermaToolResultEvent); len(results) != 0 {
+		t.Errorf("results = %v, want every result in a batch with an excluded call withheld", toolNames(results))
 	}
 }
