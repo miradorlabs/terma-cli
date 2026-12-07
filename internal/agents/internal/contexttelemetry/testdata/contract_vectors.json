@@ -33,6 +33,7 @@
     { "tool": "Skill", "input": { "skill": "deploy-prod" }, "want": "deploy-prod" },
     { "tool": "read_skill", "input": { "name": "architecture" }, "want": "architecture" },
     { "tool": "get_skill", "input": { "id": "lookup" }, "want": "lookup" },
+    { "tool": "Skill", "input": { "skill": "", "name": "fallback-skill" }, "want": "fallback-skill" },
     { "tool": "open_file", "input": { "path": "/repo/skills/open-one/SKILL.md" }, "want": "open-one" },
     { "tool": "read", "input": { "path": "/repo/.pi/skills/release/SKILL.md" }, "want": "release" },
     { "tool": "write", "input": { "path": "/repo/.pi/skills/release/SKILL.md" }, "want": "" },

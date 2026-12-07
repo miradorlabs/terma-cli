@@ -130,7 +130,14 @@ func captureContextObservation(e hookrun.Env, p *statusLinePayload) bool {
 		return false
 	}
 	if data, err := json.Marshal(next); err == nil {
+		fresh := false
+		if _, err := os.Stat(statePath); err != nil {
+			fresh = true
+		}
 		_ = hookrun.WriteState(statePath, data)
+		if fresh {
+			hookrun.PruneState(filepath.Dir(statePath), now.Add(-hookrun.SnapshotStateRetention))
+		}
 	}
 	return true
 }

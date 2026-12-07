@@ -130,6 +130,10 @@ events:
         requirement_level: required
       - ref: gen_ai.request.model
       - ref: terma.session.parent.id
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.is_subagent
       - ref: gen_ai.agent.name
         note: The subagent's kind, on the start of a session an agent opened for a subagent.
       - ref: terma.agent.nickname
@@ -162,6 +166,10 @@ events:
         requirement_level: required
       - ref: gen_ai.tool.call.id
       - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
       - ref: gen_ai.agent.name
       - ref: terma.turn.id
       - ref: terma.step.index
@@ -421,6 +429,8 @@ events:
         requirement_level: required
       - ref: gen_ai.agent.name
       - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.is_subagent
       - ref: terma.agent.nickname
       - ref: terma.agent.path
       - ref: terma.turn.id
@@ -437,6 +447,9 @@ events:
         requirement_level: required
       - ref: terma.agent.id
       - ref: gen_ai.agent.name
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.is_subagent
       - ref: terma.turn.id
       - ref: gen_ai.request.model
       - ref: terma.evidence.source
@@ -460,6 +473,8 @@ events:
         requirement_level: required
       - ref: gen_ai.agent.name
       - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.is_subagent
       - ref: gen_ai.request.model
         note: The model the subagent resolved to.
       - ref: gen_ai.tool.call.id
@@ -596,6 +611,7 @@ events:
       - ref: terma.context.window
       - ref: terma.compaction.threshold
       - ref: terma.turn.id
+      - ref: terma.step.index
       - ref: gen_ai.request.model
       - ref: terma.operation.duration_ms
       - ref: terma.agent.id

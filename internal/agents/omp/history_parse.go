@@ -320,6 +320,9 @@ func (p *ompHistoryParser) handleAssistant(rec *ompLine, msg *ompMessage, entryT
 			continue
 		}
 		if blk.ID != "" {
+			if len(p.pendingTools) >= 1024 {
+				clear(p.pendingTools)
+			}
 			p.pendingTools[blk.ID] = ompPendingTool{
 				Name:         blk.Name,
 				ArgsJSON:     boundOmpToolArgs(blk.Arguments),

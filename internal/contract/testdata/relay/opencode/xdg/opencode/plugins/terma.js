@@ -146,19 +146,23 @@ function extractToolSkill(toolName, input, files) {
   const lower = str(toolName).trim().toLowerCase()
   if (SKILL_TOOLS.has(lower)) {
     if (input && typeof input === "object") {
-      const direct = cleanSkillName(input.skill ?? input.skill_name ?? input.skillName ?? input.name ?? input.id)
-      if (direct) return direct
-      const fromPath = extractSkillFromPath(input.path ?? input.filePath ?? input.file_path ?? input.uri)
-      if (fromPath) return fromPath
+      for (const k of ["skill", "skill_name", "skillName", "name", "id"]) {
+        const direct = cleanSkillName(input[k])
+        if (direct) return direct
+      }
+      for (const k of ["path", "filePath", "file_path", "uri"]) {
+        const fromPath = extractSkillFromPath(input[k])
+        if (fromPath) return fromPath
+      }
     }
     return ""
   }
   if (FILE_READ_TOOLS.has(lower)) {
     if (input && typeof input === "object") {
-      const fromInput = extractSkillFromPath(
-        input.file_path ?? input.filePath ?? input.AbsolutePath ?? input.absolute_path ?? input.path ?? input.target_file,
-      )
-      if (fromInput) return fromInput
+      for (const k of ["file_path", "filePath", "AbsolutePath", "absolute_path", "path", "target_file"]) {
+        const fromInput = extractSkillFromPath(input[k])
+        if (fromInput) return fromInput
+      }
     }
     for (const f of files ?? []) {
       const fromFile = extractSkillFromPath(f)

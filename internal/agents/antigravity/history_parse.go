@@ -143,7 +143,6 @@ func (r *antigravityReplay) flushHeader() error {
 	}
 	obs := antigravityObservationAttrs(&antigravityHookInput{ModelName: model}, "PreInvocation", h.turn, true, nil)
 	obs[semconv.TermaObservationIDKey] = hookrun.EvidenceID(r.id + "\x00PreInvocation\x00" + h.turn)
-	r.identity.ApplyMap(obs)
 	if err := r.emit(at, spool.Event{Name: semconv.TermaSessionObservationEvent, SessionID: r.id, Attrs: obs}); err != nil {
 		return err
 	}
