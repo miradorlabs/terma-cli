@@ -2,6 +2,10 @@ package agents
 
 import (
 	"cmp"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -33,6 +37,7 @@ const (
 
 const (
 	ManagedSkillMetadataFile     = ".terma-managed.json"
+	ManagedSkillTempPrefix       = ".terma-skill-"
 	ManagedSkillMetadataVersion  = 1
 	ManagedSkillMetadataMaxBytes = 64 * 1024
 )
@@ -55,6 +60,42 @@ func ValidateManagedSkillMetadata(meta ManagedSkillMetadata, expectedSkillName s
 		return false
 	}
 	return true
+}
+
+func ParseManagedSkillMetadata(data []byte, expectedSkillName string) (ManagedSkillMetadata, bool) {
+	if len(data) > ManagedSkillMetadataMaxBytes {
+		return ManagedSkillMetadata{}, false
+	}
+	var meta ManagedSkillMetadata
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return ManagedSkillMetadata{}, false
+	}
+	if !ValidateManagedSkillMetadata(meta, expectedSkillName) {
+		return ManagedSkillMetadata{}, false
+	}
+	return meta, true
+}
+
+func ReadManagedSkillMetadata(dir, expectedSkillName string) (ManagedSkillMetadata, bool) {
+	metaPath := filepath.Join(dir, ManagedSkillMetadataFile)
+	info, err := os.Lstat(metaPath)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > ManagedSkillMetadataMaxBytes {
+		return ManagedSkillMetadata{}, false
+	}
+	f, err := os.Open(metaPath)
+	if err != nil {
+		return ManagedSkillMetadata{}, false
+	}
+	defer func() { _ = f.Close() }()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() || !os.SameFile(info, fi) || fi.Size() > ManagedSkillMetadataMaxBytes {
+		return ManagedSkillMetadata{}, false
+	}
+	data, err := io.ReadAll(io.LimitReader(f, ManagedSkillMetadataMaxBytes+1))
+	if err != nil || len(data) > ManagedSkillMetadataMaxBytes {
+		return ManagedSkillMetadata{}, false
+	}
+	return ParseManagedSkillMetadata(data, expectedSkillName)
 }
 
 type Skill struct {

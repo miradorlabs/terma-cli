@@ -6,6 +6,8 @@ import (
 	"compress/gzip"
 	"strings"
 	"testing"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
 func buildRawTarGz(t *testing.T, writeEntries func(tw *tar.Writer)) []byte {
@@ -247,5 +249,76 @@ func TestExtractRootSkillDoesNotSilentlyMatchWrongName(t *testing.T) {
 	}
 	if _, err := extractSkillBundle(payload, matching); err != nil {
 		t.Fatalf("expected matching frontmatter name to succeed: %v", err)
+	}
+}
+
+func TestExtractWindowsPathSafetyCaseInsensitiveGitAndNestedManagedMetadata(t *testing.T) {
+	t.Parallel()
+
+	src, err := ParseSource("org/repo", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	badNames := []string{
+		"repo-main/skills/demo/SKILL.md:stream",
+		"repo-main/skills/demo/CON",
+		"repo-main/skills/demo/aux.txt",
+		"repo-main/skills/demo/trailing.",
+		"repo-main/skills/demo/trailing ",
+		"repo-main/skills/demo/sub/.terma-managed.json/nested.txt",
+	}
+	for _, bad := range badNames {
+		payload := buildTarGz(t, []tarItem{
+			{name: "repo-main/skills/demo/SKILL.md", content: "# demo\n"},
+			{name: bad, content: "x"},
+		})
+		if _, err := extractSkillBundle(payload, src); err == nil {
+			t.Fatalf("expected unsafe path %q to be rejected", bad)
+		}
+	}
+
+	cleanPayload := buildTarGz(t, []tarItem{
+		{name: "repo-main/skills/demo/SKILL.md", content: "# demo\n"},
+		{name: "repo-main/skills/demo/.GIT/hooks/pre-commit", content: "evil"},
+		{name: "repo-main/skills/demo/sub/.Git/config", content: "evil"},
+		{name: "repo-main/skills/demo/sub/" + agents.ManagedSkillMetadataFile, content: `{"schema_version":1,"skill_name":"sub"}`},
+		{name: "repo-main/skills/demo/sub/readme.md", content: "ok\n"},
+	})
+	bundle, err := extractSkillBundle(cleanPayload, src)
+	if err != nil {
+		t.Fatalf("extract clean payload: %v", err)
+	}
+	if len(bundle.Files) != 2 {
+		t.Fatalf("expected only SKILL.md and sub/readme.md after stripping .GIT and nested managed metadata, got %+v", bundle.Files)
+	}
+}
+
+func TestExtractRejectsAmbiguousSkillAndSkipsOversizedUnrelatedSkillMD(t *testing.T) {
+	t.Parallel()
+
+	src, err := ParseSource("org/repo", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ambiguous := buildTarGz(t, []tarItem{
+		{name: "repo-main/a/demo/SKILL.md", content: "# a\n"},
+		{name: "repo-main/b/demo/SKILL.md", content: "# b\n"},
+	})
+	if _, err := extractSkillBundle(ambiguous, src); err == nil || !strings.Contains(err.Error(), "ambiguous") {
+		t.Fatalf("expected ambiguous skill error, got %v", err)
+	}
+
+	withHugeUnrelated := buildTarGz(t, []tarItem{
+		{name: "repo-main/fixtures/huge/SKILL.md", content: strings.Repeat("x", maxSkillMetadataBytes+1024)},
+		{name: "repo-main/skills/demo/SKILL.md", content: "# demo\n"},
+	})
+	bundle, err := extractSkillBundle(withHugeUnrelated, src)
+	if err != nil {
+		t.Fatalf("expected oversized unrelated SKILL.md to be skipped, got %v", err)
+	}
+	if len(bundle.Files) != 1 || bundle.Files[0].RelPath != "SKILL.md" {
+		t.Fatalf("unexpected files: %+v", bundle.Files)
 	}
 }

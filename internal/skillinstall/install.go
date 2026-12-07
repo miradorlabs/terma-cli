@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -78,7 +77,7 @@ func (inst *Installer) Install(ctx context.Context, req Request) (Response, erro
 	if err != nil {
 		return Response{}, err
 	}
-	targets, err := validateTargets(req.Targets, src.Skill, req.Force)
+	targets, err := validateTargets(req.Targets, src.Skill, src.CanonicalURL, req.Force)
 	if err != nil {
 		return Response{}, err
 	}
@@ -107,7 +106,7 @@ func (inst *Installer) Install(ctx context.Context, req Request) (Response, erro
 		return Response{}, err
 	}
 
-	installed, err := activateAllTargets(staged, src.Skill, versionID, req.Force)
+	installed, err := activateAllTargets(staged, src.Skill, src.CanonicalURL, versionID, req.Force)
 	if err != nil {
 		return Response{}, err
 	}
@@ -135,7 +134,7 @@ func (inst *Installer) bundleFetcher() BundleFetcher {
 	}
 }
 
-func validateTargets(raw []Target, skillName string, force bool) ([]Target, error) {
+func validateTargets(raw []Target, skillName, expectedSourceURL string, force bool) ([]Target, error) {
 	if len(raw) == 0 {
 		return nil, errors.New("at least one target agent is required")
 	}
@@ -175,7 +174,7 @@ func validateTargets(raw []Target, skillName string, force bool) ([]Target, erro
 		seenDir[dirKey] = agent
 
 		dest := filepath.Join(cleanDir, skillName)
-		if err := preflightDestination(dest, skillName, force); err != nil {
+		if err := preflightDestination(dest, skillName, expectedSourceURL, force); err != nil {
 			return nil, fmt.Errorf("cannot install skill for %s: %w", agent, err)
 		}
 		t.Agent = agent
@@ -209,7 +208,7 @@ func canonicalDirKey(cleanDir string) string {
 	}
 }
 
-func preflightDestination(dest, skillName string, force bool) error {
+func preflightDestination(dest, skillName, expectedSourceURL string, force bool) error {
 	info, err := os.Lstat(dest)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -226,36 +225,15 @@ func preflightDestination(dest, skillName string, force bool) error {
 	if force {
 		return nil
 	}
-	if isManagedSkillDir(dest, skillName) {
-		return nil
+	meta, ok := agents.ReadManagedSkillMetadata(dest, skillName)
+	if !ok {
+		return fmt.Errorf("%s already exists and is not managed by terma (re-run with --force to replace)", output.TildePath(dest))
 	}
-	return fmt.Errorf("%s already exists and is not managed by terma (re-run with --force to replace)", output.TildePath(dest))
-}
-
-func isManagedSkillDir(dir, expectedSkillName string) bool {
-	metaPath := filepath.Join(dir, agents.ManagedSkillMetadataFile)
-	info, err := os.Lstat(metaPath)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > agents.ManagedSkillMetadataMaxBytes {
-		return false
+	existingSrc := strings.TrimSpace(meta.SourceURL)
+	if existingSrc != "" && expectedSourceURL != "" && !strings.EqualFold(existingSrc, strings.TrimSpace(expectedSourceURL)) {
+		return fmt.Errorf("%s is managed by terma from %s (re-run with --force to replace with %s)", output.TildePath(dest), existingSrc, expectedSourceURL)
 	}
-	f, err := os.Open(metaPath)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = f.Close() }()
-	fi, err := f.Stat()
-	if err != nil || !fi.Mode().IsRegular() || !os.SameFile(info, fi) || fi.Size() > agents.ManagedSkillMetadataMaxBytes {
-		return false
-	}
-	data, err := io.ReadAll(io.LimitReader(f, agents.ManagedSkillMetadataMaxBytes+1))
-	if err != nil || len(data) > agents.ManagedSkillMetadataMaxBytes {
-		return false
-	}
-	var meta agents.ManagedSkillMetadata
-	if err := json.Unmarshal(data, &meta); err != nil {
-		return false
-	}
-	return agents.ValidateManagedSkillMetadata(meta, expectedSkillName)
+	return nil
 }
 
 func stageAllTargets(targets []Target, skillName string, bundle *SkillBundle, meta agents.ManagedSkillMetadata) ([]stagedTarget, error) {
@@ -286,7 +264,7 @@ func stageAllTargets(targets []Target, skillName string, bundle *SkillBundle, me
 }
 
 func stageBundleDir(skillsDir string, bundle *SkillBundle, meta agents.ManagedSkillMetadata) (string, error) {
-	staging, err := os.MkdirTemp(skillsDir, ".terma-skill-stage-*")
+	staging, err := os.MkdirTemp(skillsDir, agents.ManagedSkillTempPrefix+"stage-*")
 	if err != nil {
 		return "", fmt.Errorf("create staging directory: %w", err)
 	}
@@ -324,59 +302,75 @@ func stageBundleDir(skillsDir string, bundle *SkillBundle, meta agents.ManagedSk
 	return staging, nil
 }
 
-func activateAllTargets(staged []stagedTarget, skillName, versionID string, force bool) ([]InstalledTarget, error) {
+func activateAllTargets(staged []stagedTarget, skillName, expectedSourceURL, versionID string, force bool) ([]InstalledTarget, error) {
 	activated := make([]activatedTarget, 0, len(staged))
 	installed := make([]InstalledTarget, 0, len(staged))
 
-	rollback := func(remaining []stagedTarget) {
+	rollback := func(remaining []stagedTarget) []string {
 		for _, r := range remaining {
 			_ = removeAllWritable(r.stagingDir)
 		}
+		var stranded []string
 		for i := len(activated) - 1; i >= 0; i-- {
 			a := activated[i]
 			_ = removeAllWritable(a.dest)
 			if a.hadBackup {
-				if os.Rename(filepath.Join(a.backupDir, "old"), a.dest) == nil {
+				backupOld := filepath.Join(a.backupDir, "old")
+				if os.Rename(backupOld, a.dest) == nil {
 					_ = removeAllWritable(a.backupDir)
+				} else {
+					stranded = append(stranded, output.TildePath(backupOld))
 				}
 			}
 		}
+		return stranded
+	}
+
+	formatRollbackErr := func(base error, stranded []string) error {
+		if len(stranded) == 0 {
+			return base
+		}
+		return fmt.Errorf("%w (previous copy preserved at %s)", base, strings.Join(stranded, ", "))
 	}
 
 	for idx, s := range staged {
-		if err := preflightDestination(s.dest, skillName, force); err != nil {
-			rollback(staged[idx:])
-			return nil, fmt.Errorf("cannot install skill for %s: %w", s.target.Agent, err)
+		if err := preflightDestination(s.dest, skillName, expectedSourceURL, force); err != nil {
+			stranded := rollback(staged[idx:])
+			return nil, formatRollbackErr(fmt.Errorf("cannot install skill for %s: %w", s.target.Agent, err), stranded)
 		}
 
 		var backupDir string
 		hadBackup := false
 		if _, statErr := os.Lstat(s.dest); statErr == nil {
-			bdir, err := os.MkdirTemp(s.target.SkillsDir, ".terma-skill-backup-*")
+			bdir, err := os.MkdirTemp(s.target.SkillsDir, agents.ManagedSkillTempPrefix+"backup-*")
 			if err != nil {
-				rollback(staged[idx:])
-				return nil, fmt.Errorf("create backup directory for %s: %w", s.target.Agent, err)
+				stranded := rollback(staged[idx:])
+				return nil, formatRollbackErr(fmt.Errorf("create backup directory for %s: %w", s.target.Agent, err), stranded)
 			}
 			if err := os.Rename(s.dest, filepath.Join(bdir, "old")); err != nil {
 				_ = removeAllWritable(bdir)
-				rollback(staged[idx:])
-				return nil, fmt.Errorf("back up existing skill for %s: %w", s.target.Agent, err)
+				stranded := rollback(staged[idx:])
+				return nil, formatRollbackErr(fmt.Errorf("back up existing skill for %s: %w", s.target.Agent, err), stranded)
 			}
 			backupDir = bdir
 			hadBackup = true
 		} else if !errors.Is(statErr, os.ErrNotExist) {
-			rollback(staged[idx:])
-			return nil, fmt.Errorf("inspect %s: %w", output.TildePath(s.dest), statErr)
+			stranded := rollback(staged[idx:])
+			return nil, formatRollbackErr(fmt.Errorf("inspect %s: %w", output.TildePath(s.dest), statErr), stranded)
 		}
 
 		if err := os.Rename(s.stagingDir, s.dest); err != nil {
+			var stranded []string
 			if hadBackup {
-				if os.Rename(filepath.Join(backupDir, "old"), s.dest) == nil {
+				backupOld := filepath.Join(backupDir, "old")
+				if os.Rename(backupOld, s.dest) == nil {
 					_ = removeAllWritable(backupDir)
+				} else {
+					stranded = append(stranded, output.TildePath(backupOld))
 				}
 			}
-			rollback(staged[idx:])
-			return nil, fmt.Errorf("install skill into %s: %w", output.TildePath(s.dest), err)
+			stranded = append(stranded, rollback(staged[idx:])...)
+			return nil, formatRollbackErr(fmt.Errorf("install skill into %s: %w", output.TildePath(s.dest), err), stranded)
 		}
 
 		activated = append(activated, activatedTarget{

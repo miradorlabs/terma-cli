@@ -74,6 +74,9 @@ func (f *GitHubBundleFetcher) Fetch(ctx context.Context, src Source) (*SkillBund
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("download skill repository %s/%s: repository not found or private (HTTP 404)", src.Owner, src.Repo)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("download skill repository %s/%s: unexpected HTTP status %d", src.Owner, src.Repo, resp.StatusCode)
 	}
@@ -112,12 +115,7 @@ func newSafeHTTPClient() *http.Client {
 
 func isTrustedArchiveHost(host string) bool {
 	h := strings.ToLower(strings.TrimSpace(host))
-	switch h {
-	case "codeload.github.com", "github.com", "api.github.com", "objects.githubusercontent.com":
-		return true
-	default:
-		return (len(h) > len(".githubusercontent.com") && strings.HasSuffix(h, ".githubusercontent.com"))
-	}
+	return h == "codeload.github.com" || h == "github.com"
 }
 
 func extractSkillBundle(payload []byte, src Source) (*SkillBundle, error) {
@@ -126,9 +124,9 @@ func extractSkillBundle(payload []byte, src Source) (*SkillBundle, error) {
 		return nil, err
 	}
 
-	skillDir, ok := selectSkillDir(candidates, src)
-	if !ok {
-		return nil, fmt.Errorf("skill %q not found in %s/%s", src.Skill, src.Owner, src.Repo)
+	skillDir, err := selectSkillDir(candidates, src)
+	if err != nil {
+		return nil, err
 	}
 
 	files, err := extractSelectedSkillDir(payload, skillDir)
@@ -206,14 +204,14 @@ func scanSkillCandidates(payload []byte) ([]skillCandidate, string, error) {
 			continue
 		}
 		if hdr.Size > maxSkillMetadataBytes {
-			return nil, "", fmt.Errorf("SKILL.md at %q exceeds maximum metadata size", rel)
+			continue
 		}
 		data, err := io.ReadAll(io.LimitReader(tr, maxSkillMetadataBytes+1))
 		if err != nil {
 			return nil, "", fmt.Errorf("read %q from archive: %w", rel, err)
 		}
 		if int64(len(data)) > maxSkillMetadataBytes {
-			return nil, "", fmt.Errorf("SKILL.md at %q exceeds maximum metadata size", rel)
+			continue
 		}
 
 		dir := path.Dir(rel)

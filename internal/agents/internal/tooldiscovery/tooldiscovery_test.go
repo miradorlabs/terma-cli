@@ -619,3 +619,25 @@ func TestDiscoverSkillsSymlinkedDirIsNotManaged(t *testing.T) {
 		t.Fatalf("expected symlinked skill dir to report managed=false, got %+v", found[0])
 	}
 }
+
+func TestDiscoverSkillsSkipsTermaTempDirectories(t *testing.T) {
+	dir := t.TempDir()
+	for _, rel := range []string{
+		filepath.Join("good-skill", "SKILL.md"),
+		filepath.Join(agents.ManagedSkillTempPrefix+"stage-123", "SKILL.md"),
+		filepath.Join(agents.ManagedSkillTempPrefix+"backup-456", "old", "SKILL.md"),
+	} {
+		full := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("# skill\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := DiscoverSkills([]string{dir}, true)
+	if len(got) != 1 || got[0].Name != "good-skill" {
+		t.Fatalf("expected only good-skill, got %+v", got)
+	}
+}

@@ -376,9 +376,13 @@ func TestDefaultHTTPClientRejectsUntrustedRedirects(t *testing.T) {
 	if err := client.CheckRedirect(reqEvil, nil); err == nil || !strings.Contains(err.Error(), "untrusted host") {
 		t.Fatalf("expected untrusted host rejection, got %v", err)
 	}
-	reqOK, _ := http.NewRequest(http.MethodGet, "https://objects.githubusercontent.com/blob", nil)
+	reqUserContent, _ := http.NewRequest(http.MethodGet, "https://objects.githubusercontent.com/blob", nil)
+	if err := client.CheckRedirect(reqUserContent, nil); err == nil || !strings.Contains(err.Error(), "untrusted host") {
+		t.Fatalf("expected user-content host rejection, got %v", err)
+	}
+	reqOK, _ := http.NewRequest(http.MethodGet, "https://codeload.github.com/org/repo/tar.gz/HEAD", nil)
 	if err := client.CheckRedirect(reqOK, nil); err != nil {
-		t.Fatalf("expected trusted GitHub host allowed, got %v", err)
+		t.Fatalf("expected codeload.github.com allowed, got %v", err)
 	}
 }
 

@@ -38,9 +38,11 @@ func (app *App) newToolsInstallSkillCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "skill",
 		Short: "Install a skill from skills.sh for selected coding agents",
-		Long: `Download a skill from a skills.sh source and install it into the user-level
-skills directory for each selected coding agent.
-Existing unmanaged skill directories are preserved unless --force is set.
+		Long: `Download a skill from the repository's default branch (HEAD) and install it
+into the user-level skills directory for each selected coding agent.
+Existing unmanaged skill directories and managed skills from a different source
+are preserved unless --force is set.
+--version-id is recorded as caller-supplied metadata in .terma-managed.json.
 Use --json for machine-readable output.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

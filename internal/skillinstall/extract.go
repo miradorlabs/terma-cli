@@ -79,8 +79,13 @@ func validateArchiveEntryPath(raw string) (string, string, error) {
 		if seg == "" || seg == "." || seg == ".." {
 			return "", "", fmt.Errorf("archive contains invalid path segment in %q", raw)
 		}
-		if i == 0 && strings.ContainsRune(seg, ':') {
+		if strings.ContainsRune(seg, ':') {
 			return "", "", fmt.Errorf("archive contains unsafe path %q", raw)
+		}
+		if i > 0 {
+			if strings.HasSuffix(seg, ".") || strings.HasSuffix(seg, " ") || isWindowsReservedName(seg) {
+				return "", "", fmt.Errorf("archive contains unsafe path segment %q in %q", seg, raw)
+			}
 		}
 	}
 	topDir := segments[0]
@@ -123,18 +128,26 @@ func relativeToSkillDir(relPath, skillDir string) (string, bool) {
 }
 
 func isGitPath(rel string) bool {
-	return rel == ".git" || strings.HasPrefix(rel, ".git/")
+	for _, seg := range strings.Split(rel, "/") {
+		if strings.EqualFold(seg, ".git") {
+			return true
+		}
+	}
+	return false
 }
 
 func checkManagedMetadataPath(sub string) (skip bool, err error) {
-	first, _, hasChild := strings.Cut(sub, "/")
-	if !strings.EqualFold(first, agents.ManagedSkillMetadataFile) {
-		return false, nil
+	segments := strings.Split(sub, "/")
+	for i, seg := range segments {
+		if !strings.EqualFold(seg, agents.ManagedSkillMetadataFile) {
+			continue
+		}
+		if i < len(segments)-1 {
+			return false, fmt.Errorf("skill archive contains unsafe nested path under %s: %q", agents.ManagedSkillMetadataFile, sub)
+		}
+		return true, nil
 	}
-	if hasChild {
-		return false, fmt.Errorf("skill archive contains unsafe nested path under %s: %q", agents.ManagedSkillMetadataFile, sub)
-	}
-	return true, nil
+	return false, nil
 }
 
 func validateBundlePathTree(files []skillFile) error {
@@ -166,31 +179,64 @@ func computeBundleDigest(files []skillFile) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func selectSkillDir(candidates []skillCandidate, src Source) (string, bool) {
+func selectSkillDir(candidates []skillCandidate, src Source) (string, error) {
 	wanted := src.Skill
 	slices.SortFunc(candidates, func(a, b skillCandidate) int {
 		return strings.Compare(a.dir, b.dir)
 	})
 
+	matchOne := func(matches []string) (string, bool, error) {
+		if len(matches) == 0 {
+			return "", false, nil
+		}
+		if len(matches) == 1 {
+			return matches[0], true, nil
+		}
+		labels := make([]string, len(matches))
+		for i, m := range matches {
+			if m == "" {
+				labels[i] = "."
+			} else {
+				labels[i] = m
+			}
+		}
+		return "", false, fmt.Errorf("skill %q is ambiguous in %s/%s (found at %s)", wanted, src.Owner, src.Repo, strings.Join(labels, ", "))
+	}
+
+	var tier1 []string
 	for _, c := range candidates {
 		if strings.EqualFold(c.dir, "skills/"+wanted) {
-			return c.dir, true
+			tier1 = append(tier1, c.dir)
 		}
 	}
+	if dir, ok, err := matchOne(tier1); ok || err != nil {
+		return dir, err
+	}
+
+	var tier2 []string
 	for _, c := range candidates {
 		if c.dir != "" && strings.EqualFold(path.Base(c.dir), wanted) {
-			return c.dir, true
+			tier2 = append(tier2, c.dir)
 		}
 	}
+	if dir, ok, err := matchOne(tier2); ok || err != nil {
+		return dir, err
+	}
+
+	var tier3 []string
 	for _, c := range candidates {
 		if c.frontmatterName != "" && strings.EqualFold(c.frontmatterName, wanted) {
-			return c.dir, true
+			tier3 = append(tier3, c.dir)
 		}
 	}
-	if len(candidates) == 1 && candidates[0].dir == "" && candidates[0].frontmatterName == "" && strings.EqualFold(src.Repo, wanted) {
-		return "", true
+	if dir, ok, err := matchOne(tier3); ok || err != nil {
+		return dir, err
 	}
-	return "", false
+
+	if len(candidates) == 1 && candidates[0].dir == "" && candidates[0].frontmatterName == "" && strings.EqualFold(src.Repo, wanted) {
+		return "", nil
+	}
+	return "", fmt.Errorf("skill %q not found in %s/%s", wanted, src.Owner, src.Repo)
 }
 
 func parseFrontmatterName(content []byte) string {

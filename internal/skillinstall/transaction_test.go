@@ -221,3 +221,40 @@ func TestGitHubFetcherHandlesHTTPErrorsAndCorruptArchive(t *testing.T) {
 		t.Fatal("expected canceled context error")
 	}
 }
+
+func TestInstallRequiresForceWhenReplacingManagedSkillFromDifferentSource(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	claudeDir := filepath.Join(root, "claude", "skills")
+	b := &SkillBundle{
+		Files:         []skillFile{{RelPath: "SKILL.md", Mode: 0o644, Content: []byte("# handoff\n")}},
+		ContentSHA256: "abc",
+	}
+	inst := &Installer{Fetcher: staticFetcher{bundle: b}}
+
+	_, err := inst.Install(context.Background(), Request{
+		Source:  "https://skills.sh/owner-a/repo-a/claude-handoff",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	})
+	if err != nil {
+		t.Fatalf("initial install: %v", err)
+	}
+
+	_, err = inst.Install(context.Background(), Request{
+		Source:  "https://skills.sh/owner-b/repo-b/claude-handoff",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Fatalf("expected --force requirement for cross-source replacement, got %v", err)
+	}
+
+	_, err = inst.Install(context.Background(), Request{
+		Source:  "https://skills.sh/owner-b/repo-b/claude-handoff",
+		Force:   true,
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	})
+	if err != nil {
+		t.Fatalf("expected --force cross-source replacement to succeed, got %v", err)
+	}
+}

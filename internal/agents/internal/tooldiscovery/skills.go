@@ -2,7 +2,6 @@ package tooldiscovery
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -176,6 +175,9 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 		}
 
 		for _, name := range names {
+			if strings.HasPrefix(name, agents.ManagedSkillTempPrefix) {
+				continue
+			}
 			childPath := filepath.Join(node.realPath, name)
 			childReal, childOK := resolveSkillDir(childPath)
 			if !childOK {
@@ -226,11 +228,8 @@ func readManagedSkillMetadata(resolvedDir, expectedName string, symlinked bool) 
 	if status != agents.ConfigStatusOK || len(data) > agents.ManagedSkillMetadataMaxBytes {
 		return false, ""
 	}
-	var meta agents.ManagedSkillMetadata
-	if err := json.Unmarshal(data, &meta); err != nil {
-		return false, ""
-	}
-	if !agents.ValidateManagedSkillMetadata(meta, expectedName) {
+	meta, ok := agents.ParseManagedSkillMetadata(data, expectedName)
+	if !ok {
 		return false, ""
 	}
 	return true, strings.TrimSpace(meta.SkillVersionID)
