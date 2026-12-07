@@ -103,7 +103,7 @@ func TestWithheldContentDropsAnEventEmailWithoutItsMarker(t *testing.T) {
 
 func TestSplitMetricPartsWithholdTheirOwnMetadata(t *testing.T) {
 	t.Parallel()
-	m := &metricspb.Metric{Name: "m.gauge", Metadata: []*commonpb.KeyValue{kv("gen_ai.tool.call.arguments", "TOOL"), kv("gen_ai.prompt", "PROMPT")},
+	m := &metricspb.Metric{Name: "m.gauge", Metadata: []*commonpb.KeyValue{kv("gen_ai.tool.call.arguments", "TOOL"), kv("gen_ai.prompt", "PROMPT"), kv("prompt", "ASKED")},
 		Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{
 			{Attributes: []*commonpb.KeyValue{kv("session.id", "s1")}}, {Attributes: []*commonpb.KeyValue{kv("session.id", "s2")}}}}}}
 	pieces := testRules.splitMetric("", m, nil)
@@ -117,10 +117,10 @@ func TestSplitMetricPartsWithholdTheirOwnMetadata(t *testing.T) {
 		return mt
 	}
 	noPrompt, noTool := withhold("s1", false, true), withhold("s2", true, false)
-	if attr(noPrompt.Metadata, "gen_ai.prompt") != "" || attr(noPrompt.Metadata, "gen_ai.tool.call.arguments") != "TOOL" {
+	if attr(noPrompt.Metadata, "gen_ai.prompt") != "" || attr(noPrompt.Metadata, "prompt") != defaultMarker || attr(noPrompt.Metadata, "gen_ai.tool.call.arguments") != "TOOL" {
 		t.Errorf("prompts withheld, metadata %v", noPrompt.Metadata)
 	}
-	if attr(noTool.Metadata, "gen_ai.tool.call.arguments") != "" || attr(noTool.Metadata, "gen_ai.prompt") != "PROMPT" {
+	if attr(noTool.Metadata, "gen_ai.tool.call.arguments") != "" || attr(noTool.Metadata, "gen_ai.prompt") != "PROMPT" || attr(noTool.Metadata, "prompt") != "ASKED" {
 		t.Errorf("tool content withheld, metadata %v", noTool.Metadata)
 	}
 }
