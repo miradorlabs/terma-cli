@@ -71,7 +71,7 @@ func (b brewed) ran(t *testing.T, what string) string {
 
 func (b brewed) manager(t *testing.T) Manager {
 	t.Helper()
-	m, ok := ManagedBy(b.exe)
+	m, ok := ManagedBy(b.exe, "1.0.0")
 	if !ok || len(m.Argv) == 0 || m.Terma != b.link {
 		t.Fatalf("ManagedBy(%s) = %+v, %v", b.exe, m, ok)
 	}

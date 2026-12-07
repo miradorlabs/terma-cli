@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -45,7 +46,7 @@ func TestFailedCheckRetriesAfter15Minutes(t *testing.T) {
 					w.WriteHeader(status)
 					return
 				}
-				_ = json.NewEncoder(w).Encode(Release{TagName: "v2.0.0", Assets: builtAssets()})
+				_ = json.NewEncoder(w).Encode([]Release{{TagName: "v1.0.1", Assets: builtAssets()}})
 			}))
 			defer srv.Close()
 			c := &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0"}
@@ -64,7 +65,7 @@ func TestFailedCheckRetriesAfter15Minutes(t *testing.T) {
 			}
 			cache.CheckedAt = time.Now().Add(-16 * time.Minute)
 			SaveCache(dir, cache)
-			if msg := noticeOf(c, context.Background(), dir, c.Version); calls != 2 || !strings.Contains(msg, "2.0.0") {
+			if msg := noticeOf(c, context.Background(), dir, c.Version); calls != 2 || !strings.Contains(msg, "1.0.1") {
 				t.Fatalf("did not recover after 15 minutes: calls %d, %q", calls, msg)
 			}
 			cache = LoadCache(dir)
@@ -86,12 +87,12 @@ func TestMaintainUpdatesByDefaultAndVerifiesUpdates(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("in-place updates are Unix-only")
 	}
-	for _, mode := range []string{"notify", "auto", "tampered", "locked", "managed", "soaking", "patch"} {
+	for _, mode := range []string{"notify", "auto", "tampered", "locked", "managed", "later line", "patch"} {
 		t.Run(mode, func(t *testing.T) {
-			tag, published := "v2.0.0", time.Now().Add(-SoakTime-time.Hour)
+			tag, published := "v1.0.1", time.Now().Add(-SoakTime-time.Hour)
 			switch mode {
-			case "soaking":
-				published = time.Now().Add(-time.Hour)
+			case "later line":
+				tag = "v2.0.0"
 			case "patch":
 				tag, published = "v1.0.1", time.Now()
 			}
@@ -102,10 +103,10 @@ func TestMaintainUpdatesByDefaultAndVerifiesUpdates(t *testing.T) {
 			downloads, lookups := 0, 0
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.URL.Path {
-				case "/repos/" + Repo + "/releases/latest":
+				case "/repos/" + Repo + "/releases":
 					lookups++
 					base := "http://" + r.Host
-					_ = json.NewEncoder(w).Encode(Release{TagName: tag, PublishedAt: published, Assets: []Asset{{Name: AssetName(runtime.GOOS, runtime.GOARCH), URL: base + "/archive"}, {Name: "checksums.txt", URL: base + "/sums"}, {Name: SignatureName, URL: base + "/sig"}}})
+					_ = json.NewEncoder(w).Encode([]Release{{TagName: tag, PublishedAt: published, Assets: []Asset{{Name: AssetName(runtime.GOOS, runtime.GOARCH), URL: base + "/archive"}, {Name: "checksums.txt", URL: base + "/sums"}, {Name: SignatureName, URL: base + "/sig"}}}})
 				case "/sums":
 					_, _ = w.Write(sums)
 				case "/sig":
@@ -177,8 +178,11 @@ func TestMaintainUpdatesByDefaultAndVerifiesUpdates(t *testing.T) {
 			if mode == "managed" && (downloads != 0 || !strings.Contains(out.String(), "Run `terma update`")) {
 				t.Fatalf("managed installation: %s", &out)
 			}
-			if (mode == "notify" || mode == "soaking") && (downloads != 0 || !strings.Contains(out.String(), "terma update")) {
+			if mode == "notify" && (downloads != 0 || !strings.Contains(out.String(), "terma update")) {
 				t.Fatalf("notification: %s", &out)
+			}
+			if mode == "later line" && (downloads != 0 || out.Len() != 0) {
+				t.Fatalf("a later line's release was installed or announced: %d downloads, %q", downloads, &out)
 			}
 		})
 	}
@@ -187,9 +191,9 @@ func TestMaintainUpdatesByDefaultAndVerifiesUpdates(t *testing.T) {
 func TestManualCacheTimestampIsReusable(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	SaveCache(dir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "2.0.0"})
+	SaveCache(dir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "1.0.1"})
 	c := &Client{BaseURL: "http://invalid.invalid", Version: "1.0.0"}
-	if msg := noticeOf(c, context.Background(), dir, c.Version); !strings.Contains(msg, "2.0.0") {
+	if msg := noticeOf(c, context.Background(), dir, c.Version); !strings.Contains(msg, "1.0.1") {
 		t.Fatal(msg)
 	}
 }
@@ -261,14 +265,21 @@ func fakeReleases(t *testing.T, tag string, binary []byte, downloads *int, failL
 	lookups := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		base := "http://" + r.Host
+		rel := Release{TagName: tag, PublishedAt: time.Now().Add(-2 * SoakTime),
+			Assets: []Asset{{Name: AssetName(runtime.GOOS, runtime.GOARCH), URL: base + "/archive"}, {Name: "checksums.txt", URL: base + "/sums"}, {Name: SignatureName, URL: base + "/sig"}}}
 		switch r.URL.Path {
-		case "/repos/" + Repo + "/releases/latest":
+		case "/repos/" + Repo + "/releases", "/repos/" + Repo + "/releases/tags/" + tag:
 			if lookups++; lookups <= failLookups {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
 			}
-			_ = json.NewEncoder(w).Encode(Release{TagName: tag, PublishedAt: time.Now().Add(-2 * SoakTime),
-				Assets: []Asset{{Name: AssetName(runtime.GOOS, runtime.GOARCH), URL: base + "/archive"}, {Name: "checksums.txt", URL: base + "/sums"}, {Name: SignatureName, URL: base + "/sig"}}})
+			if strings.HasSuffix(r.URL.Path, "/releases") {
+				_ = json.NewEncoder(w).Encode([]Release{rel})
+			} else {
+				_ = json.NewEncoder(w).Encode(rel)
+			}
+		case "/" + Repo + "/releases/tag/" + tag, "/" + Repo + "/releases/download/" + tag + "/" + SignatureName,
+			"/" + Repo + "/releases/download/" + tag + "/" + checksumsName, "/" + Repo + "/releases/download/" + tag + "/" + AssetName(runtime.GOOS, runtime.GOARCH):
 		case "/sums":
 			_, _ = w.Write(sums)
 		case "/sig":
@@ -276,6 +287,8 @@ func fakeReleases(t *testing.T, tag string, binary []byte, downloads *int, failL
 		case "/archive":
 			*downloads++
 			_, _ = w.Write(archive)
+		default:
+			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	t.Cleanup(srv.Close)
@@ -304,7 +317,7 @@ func TestAPulledReleaseIsNeverInstalled(t *testing.T) {
 	srv := fakeReleases(t, "v1.0.0", []byte("new binary"), &downloads, 0)
 	stateDir := t.TempDir()
 	exe, started := oldBinary(t)
-	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "2.0.0", Published: time.Now().Add(-2 * SoakTime)})
+	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "1.0.1", Published: time.Now().Add(-2 * SoakTime)})
 	c := &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0", Binary: started}
 	o := c.Auto(context.Background(), t.TempDir(), stateDir, exe, nil)
 	if o.Installed != "" || o.Err != nil || o.Notice != "" || downloads != 0 {
@@ -358,31 +371,34 @@ func TestACheckLooksTheReleaseUpOnlyWhenTheTagMoved(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		page   int
-		tag    string
+		tags   []string
 		cache  Cache
 		lookup bool
 	}{
-		{"unchanged", http.StatusFound, "v1.0.1", Cache{Latest: "1.0.1", Published: published}, false},
-		{"moved", http.StatusFound, "v1.0.2", Cache{Latest: "1.0.1", Published: published}, true},
-		{"not a release", http.StatusFound, "nightly", Cache{Latest: "1.0.1", Published: published}, true},
-		{"page says nothing", http.StatusOK, "", Cache{Latest: "1.0.1", Published: published}, true},
-		{"page throttled", http.StatusTooManyRequests, "", Cache{Latest: "1.0.1", Published: published}, false},
-		{"publish time unknown", http.StatusFound, "v1.0.1", Cache{Latest: "1.0.1"}, true},
-		{"never checked", http.StatusFound, "v1.0.1", Cache{}, true},
+		{"unchanged", 0, []string{"v1.0.1"}, Cache{Latest: "1.0.1", Published: published}, false},
+		{"moved", 0, []string{"v1.0.1", "v1.0.2"}, Cache{Latest: "1.0.1", Published: published}, true},
+		{"a number skipped", 0, []string{"v1.0.1", "v1.0.3"}, Cache{Latest: "1.0.1", Published: published}, true},
+		{"a later line", 0, []string{"v1.0.1", "v1.1.0", "v2.0.0"}, Cache{Latest: "1.0.1", Published: published}, false},
+		{"page throttled", http.StatusTooManyRequests, nil, Cache{Latest: "1.0.1", Published: published}, false},
+		{"publish time unknown", 0, []string{"v1.0.1"}, Cache{Latest: "1.0.1"}, true},
+		{"a later line recorded", 0, []string{"v1.0.1"}, Cache{Latest: "2.0.0", Published: published}, true},
+		{"never checked", 0, []string{"v1.0.1"}, Cache{}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			lookups := 0
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				switch r.URL.Path {
-				case "/" + Repo + "/releases/latest":
-					if tc.tag != "" {
-						w.Header().Set("Location", "https://github.com/"+Repo+"/releases/tag/"+tc.tag)
-					}
+				switch tag, page := strings.CutPrefix(r.URL.Path, "/"+Repo+"/releases/tag/"); {
+				case page && tc.page != 0:
 					w.WriteHeader(tc.page)
-				case "/repos/" + Repo + "/releases/latest":
+				case page && !slices.Contains(tc.tags, tag):
+					w.WriteHeader(http.StatusNotFound)
+				case r.URL.Path == "/repos/"+Repo+"/releases":
 					lookups++
-					_ = json.NewEncoder(w).Encode(Release{TagName: "v1.0.2", PublishedAt: published})
+					_ = json.NewEncoder(w).Encode([]Release{{TagName: "v1.0.2", PublishedAt: published}})
+				case strings.HasPrefix(r.URL.Path, "/repos/"+Repo+"/releases/tags/"):
+					lookups++
+					_ = json.NewEncoder(w).Encode(Release{TagName: strings.TrimPrefix(r.URL.Path, "/repos/"+Repo+"/releases/tags/"), PublishedAt: published})
 				}
 			}))
 			t.Cleanup(srv.Close)
@@ -409,7 +425,7 @@ func TestCommandsLookLessOftenThanTheRelay(t *testing.T) {
 	requests := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests++
-		_ = json.NewEncoder(w).Encode(Release{TagName: "v1.0.0", PublishedAt: time.Now().Add(-2 * SoakTime)})
+		_ = json.NewEncoder(w).Encode([]Release{{TagName: "v1.0.0", PublishedAt: time.Now().Add(-2 * SoakTime)}})
 	}))
 	t.Cleanup(srv.Close)
 	stateDir := t.TempDir()
@@ -431,10 +447,10 @@ func TestAFailedLookupBeforeAnInstallIsRetriedSoon(t *testing.T) {
 		t.Skip("in-place updates are Unix-only")
 	}
 	downloads := 0
-	srv := fakeReleases(t, "v2.0.0", []byte("new binary"), &downloads, 1)
+	srv := fakeReleases(t, "v1.0.1", []byte("new binary"), &downloads, 1)
 	stateDir := t.TempDir()
 	exe, started := oldBinary(t)
-	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "2.0.0", Published: time.Now().Add(-2 * SoakTime)})
+	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "1.0.1", Published: time.Now().Add(-2 * SoakTime)})
 	c := &Client{ReleaseKeys: testKeys(), BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0", Binary: started}
 	if o := c.auto(context.Background(), CommandCheckInterval, t.TempDir(), stateDir, exe, nil); o.Err == nil || o.Installed != "" {
 		t.Fatalf("Auto = %+v, want the failed lookup reported", o)
@@ -448,8 +464,8 @@ func TestAFailedLookupBeforeAnInstallIsRetriedSoon(t *testing.T) {
 	}
 	cache.CheckedAt = time.Now().Add(-RetryInterval - time.Minute)
 	SaveCache(stateDir, cache)
-	if o := c.auto(context.Background(), CommandCheckInterval, t.TempDir(), stateDir, exe, nil); o.Installed != "2.0.0" || downloads != 1 {
-		t.Fatalf("Auto = %+v after %d downloads, want 2.0.0 installed once the retry is due", o, downloads)
+	if o := c.auto(context.Background(), CommandCheckInterval, t.TempDir(), stateDir, exe, nil); o.Installed != "1.0.1" || downloads != 1 {
+		t.Fatalf("Auto = %+v after %d downloads, want 1.0.1 installed once the retry is due", o, downloads)
 	}
 }
 
@@ -504,9 +520,9 @@ func TestAnInstallRefusesABinaryReplacedDuringTheDownload(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		base := "http://" + r.Host
 		switch r.URL.Path {
-		case "/repos/" + Repo + "/releases/latest":
-			_ = json.NewEncoder(w).Encode(Release{TagName: "v1.0.2", PublishedAt: time.Now().Add(-2 * SoakTime),
-				Assets: []Asset{{Name: AssetName(runtime.GOOS, runtime.GOARCH), URL: base + "/archive"}, {Name: "checksums.txt", URL: base + "/sums"}, {Name: SignatureName, URL: base + "/sig"}}})
+		case "/repos/" + Repo + "/releases":
+			_ = json.NewEncoder(w).Encode([]Release{{TagName: "v1.0.2", PublishedAt: time.Now().Add(-2 * SoakTime),
+				Assets: []Asset{{Name: AssetName(runtime.GOOS, runtime.GOARCH), URL: base + "/archive"}, {Name: "checksums.txt", URL: base + "/sums"}, {Name: SignatureName, URL: base + "/sig"}}}})
 		case "/sums":
 			_, _ = w.Write(sums)
 		case "/sig":

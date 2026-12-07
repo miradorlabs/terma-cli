@@ -69,17 +69,17 @@ func TestManagedByUsesThePackageManagerThatOwnsTheBinary(t *testing.T) {
 			[]string{filepath.Join(brew, "bin", "brew"), "upgrade", "terma"}, filepath.Join(brew, "bin", "terma"), "", ""},
 		{"brew not found", filepath.Join(root, "elsewhere", "Caskroom", "terma", "1.0.0", "terma"), "Homebrew", nil, filepath.Join(root, "elsewhere", "bin", "terma"), "", ""},
 		{"npm global", global, "npm",
-			[]string{filepath.Join(npm, "bin", "npm"), "install", "--global", "--prefix", npm, "@miradorlabs/terma@latest"},
+			[]string{filepath.Join(npm, "bin", "npm"), "install", "--global", "--prefix", npm, "@miradorlabs/terma@~1.0"},
 			global, "", ""},
 		{"npm prefix without npm", custom, "npm", nil, custom, "", ""},
 		{"npm project in a folder named lib", libProject, "npm", nil, libProject,
-			"npm install @miradorlabs/terma@latest", filepath.Join(root, "src", "lib")},
+			"npm install @miradorlabs/terma@~1.0", filepath.Join(root, "src", "lib")},
 		{"npm project", filepath.Join(root, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"), "npm", nil,
 			filepath.Join(root, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"),
-			"npm install @miradorlabs/terma@latest", filepath.Join(root, "app")},
+			"npm install @miradorlabs/terma@~1.0", filepath.Join(root, "app")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m, ok := ManagedBy(tc.exe)
+			m, ok := ManagedBy(tc.exe, "1.0.0")
 			if !ok || m.Name != tc.manager || !slices.Equal(m.Argv, tc.argv) || m.Terma != tc.terma || m.Project != tc.project {
 				t.Fatalf("ManagedBy = %+v, %v", m, ok)
 			}
@@ -91,7 +91,7 @@ func TestManagedByUsesThePackageManagerThatOwnsTheBinary(t *testing.T) {
 			}
 		})
 	}
-	if m, ok := ManagedBy(filepath.Join(root, "bin", "terma")); ok {
+	if m, ok := ManagedBy(filepath.Join(root, "bin", "terma"), "1.0.0"); ok {
 		t.Fatalf("an install script's binary is not managed: %+v", m)
 	}
 }
@@ -106,8 +106,8 @@ func TestManagedByFallsBackToNpmOnPathForItsPrefix(t *testing.T) {
 	executable(t, filepath.Join(bin, "npm"))
 	t.Setenv("PATH", bin)
 	prefix := filepath.Join(root, "custom")
-	m, ok := ManagedBy(npmGlobal(t, prefix))
-	want := []string{filepath.Join(bin, "npm"), "install", "--global", "--prefix", prefix, "@miradorlabs/terma@latest"}
+	m, ok := ManagedBy(npmGlobal(t, prefix), "1.0.0")
+	want := []string{filepath.Join(bin, "npm"), "install", "--global", "--prefix", prefix, "@miradorlabs/terma@~1.0"}
 	if !ok || !slices.Equal(m.Argv, want) {
 		t.Fatalf("ManagedBy = %+v, %v", m, ok)
 	}

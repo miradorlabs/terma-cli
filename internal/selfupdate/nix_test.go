@@ -27,7 +27,7 @@ func TestANixStorePathIsManagedByNixFirst(t *testing.T) {
 		{"the store itself", "/nix/store", "/nix/store", "linux", false},
 		{"lookalike", "/opt/nix/store/0123-terma/bin/terma", "/opt/nix/store/0123-terma/bin/terma", "linux", false},
 	} {
-		m, ok := managedByResolved(tc.exe, tc.resolved, tc.goos)
+		m, ok := managedByResolved(tc.exe, tc.resolved, "1.0.0", tc.goos)
 		if got := ok && m.Name == "Nix"; got != tc.nix {
 			t.Errorf("%s: managed by %+v, %v; want Nix %v", tc.name, m, ok, tc.nix)
 			continue
@@ -54,7 +54,7 @@ func TestANixInstallNeverUpdatesItself(t *testing.T) {
 
 func TestANixInstallIsToldToUpdateThroughNix(t *testing.T) {
 	t.Parallel()
-	cache := Cache{Latest: "2.0.0"}
+	cache := Cache{Latest: "1.0.1"}
 	if got := notice(cache, "1.0.0", semconv.TermaInstallMethodNix); !strings.Contains(got, "Update it through your Nix configuration.") || strings.Contains(got, "terma update") {
 		t.Fatalf("Nix notice = %q", got)
 	}
@@ -66,7 +66,7 @@ func TestANixInstallIsToldToUpdateThroughNix(t *testing.T) {
 	}
 
 	stateDir := t.TempDir()
-	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "2.0.0", Published: time.Now().Add(-2 * SoakTime)})
+	SaveCache(stateDir, Cache{CheckedAt: time.Now(), Current: "1.0.0", Latest: "1.0.1", Published: time.Now().Add(-2 * SoakTime)})
 	c := &Client{Version: "1.0.0", BaseURL: "http://127.0.0.1:1"}
 	o := c.auto(context.Background(), time.Hour, t.TempDir(), stateDir, nixStoreTerma, nil)
 	if o.Installed != "" || !strings.Contains(o.Notice, "Nix configuration") {

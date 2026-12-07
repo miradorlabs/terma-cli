@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/config"
@@ -143,20 +142,25 @@ func (c *Client) web() string {
 	return "https://github.com"
 }
 
-func (c *Client) latestTag(ctx context.Context) (string, error) {
-	resp, err := c.head(ctx, "/releases/latest")
-	if err != nil {
-		return "", err
+func (c *Client) laterTags(ctx context.Context, from string) ([]string, error) {
+	var tags []string
+	for tag, misses, asked := nextPatch(from), 0, 0; tag != "" && misses < 2 && asked < maxPatchProbes; tag, asked = nextPatch(tag), asked+1 {
+		resp, err := c.head(ctx, "/releases/tag/v"+tag)
+		switch {
+		case err != nil:
+			return nil, err
+		case resp.StatusCode == http.StatusNotFound:
+			misses++
+		case resp.StatusCode >= http.StatusBadRequest:
+			return nil, fmt.Errorf("github release page: HTTP %d", resp.StatusCode)
+		default:
+			tags, misses = append(tags, tag), 0
+		}
 	}
-	if resp.StatusCode >= http.StatusBadRequest {
-		return "", fmt.Errorf("github latest release page: HTTP %d", resp.StatusCode)
-	}
-	_, tag, found := strings.Cut(resp.Header.Get("Location"), "/releases/tag/")
-	if !found || !IsRelease(tag) {
-		return "", nil
-	}
-	return strings.TrimPrefix(tag, "v"), nil
+	return tags, nil
 }
+
+const maxPatchProbes = 10
 
 func (c *Client) cachedCheck(ctx context.Context, dir, current string, every time.Duration) (Cache, *Release) {
 	cache := LoadCache(dir)
@@ -187,24 +191,41 @@ func (c *Client) cachedCheck(ctx context.Context, dir, current string, every tim
 }
 
 func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
-	if !cache.Failed && cache.Latest != "" && (!cache.Published.IsZero() || cache.Unbuilt) {
-		tag, err := c.latestTag(ctx)
-		if err != nil || tag == cache.Latest && !cache.Unbuilt {
+	fromCache, err := c.lookFromCache(ctx, cache)
+	if err != nil {
+		return nil, err
+	}
+	if fromCache {
+		tags, err := c.laterTags(ctx, cache.Latest)
+		if err != nil {
 			return nil, err
 		}
-		if tag != "" {
-			ready, err := c.built(ctx, tag)
+		if cache.Unbuilt {
+			tags = append([]string{cache.Latest}, tags...)
+		}
+		for i := len(tags) - 1; i >= 0; i-- {
+			ready, err := c.built(ctx, tags[i])
 			if err != nil {
 				return nil, err
 			}
-			if !ready {
-				if tag != cache.Latest {
-					cache.Latest, cache.Published = tag, time.Time{}
+			if ready {
+				ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+				defer cancel()
+				release, err := c.releaseOf(ctx, tags[i])
+				if err != nil {
+					return nil, err
 				}
-				cache.Unbuilt = true
-				return nil, nil
+				cache.Found(release)
+				return release, nil
 			}
 		}
+		if len(tags) > 0 && (cache.Unbuilt || !Newer(c.current(), cache.Latest)) {
+			if newest := tags[len(tags)-1]; newest != cache.Latest {
+				cache.Latest, cache.Published = newest, time.Time{}
+			}
+			cache.Unbuilt = true
+		}
+		return nil, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -216,8 +237,28 @@ func (c *Client) look(ctx context.Context, cache *Cache) (*Release, error) {
 	return release, nil
 }
 
+func (c *Client) lookFromCache(ctx context.Context, cache *Cache) (bool, error) {
+	if cache.Failed || !InLine(Line(c.current()), cache.Latest) || cache.Published.IsZero() && !cache.Unbuilt {
+		return false, nil
+	}
+	if cache.Unbuilt || !Newer(c.current(), cache.Latest) {
+		return true, nil
+	}
+	resp, err := c.head(ctx, "/releases/download/v"+cache.Latest+"/"+SignatureName)
+	switch {
+	case err != nil:
+		return false, err
+	case resp.StatusCode == http.StatusNotFound:
+		cache.Latest, cache.Published, cache.Unbuilt = c.current(), time.Time{}, false
+		return false, nil
+	case resp.StatusCode >= http.StatusBadRequest:
+		return false, fmt.Errorf("github release download: HTTP %d", resp.StatusCode)
+	}
+	return true, nil
+}
+
 func notice(cache Cache, current, method string) string {
-	if cache.Unbuilt || !Newer(current, cache.Latest) {
+	if cache.Unbuilt || !InLine(Line(current), cache.Latest) || !Newer(current, cache.Latest) {
 		return ""
 	}
 	if method == semconv.TermaInstallMethodNix {

@@ -24,9 +24,11 @@ func (app *App) newUpdateCommand() *cobra.Command {
 	var automatic string
 	cmd := &cobra.Command{
 		Use:   "update",
-		Short: "Check for updates, install the latest release, or configure automatic updates",
-		Long: `Downloads the latest published release for this platform, verifies its checksum,
-and replaces the binary in place. Existing hooks continue to work.
+		Short: "Check for updates, install the latest patch release, or configure automatic updates",
+		Long: `Downloads the latest published release of this version's line (a 0.4.x release for
+terma 0.4) for this platform, verifies its checksum, and replaces the binary in place.
+Existing hooks continue to work. A later minor or major version is never installed, by
+update or automatically: it is not compatible with this one.
 
 A Homebrew or npm installation is upgraded through that package manager instead —
 the one that owns this copy of terma, not whichever one is first on PATH.
@@ -40,19 +42,18 @@ set up with a server key (TERMA_API_KEY) before terma routed by project gets the
 its stored project, key and policy name. Already on the latest release, update runs just that
 refresh, so it is safe to run again.
 
-terma checks for a newer release and installs it by itself, a patch at once and a new minor
-or major version after it has been out for 24 hours. The local relay checks every few minutes
-in the background, so a patch reaches a machine within 10 minutes even if nobody runs terma
-on it; interactive commands also check, hourly. Never inside agent hooks, scripts, or CI.
+terma checks for a newer patch release and installs it by itself, at once. The local relay
+checks every few minutes in the background, so a patch reaches a machine within 10 minutes
+even if nobody runs terma on it; interactive commands also check, hourly. Never inside agent hooks, scripts, or CI.
 The relay upgrades a Homebrew installation through Homebrew, and a global npm installation
 in place, as the install script's, replacing the package's binary; the next command you run
 says what it installed. Use --auto off for notices only, and --auto on to go back to
 automatic updates. A project's npm dependency, a Nix installation, and Windows, receive
 notices only; update a Nix installation through your Nix configuration.
 
-Updates compare the installed release version with the latest published release.
-Source builds are not updated automatically; use --force to switch one to the latest
-release.`,
+Updates compare the installed release version with the latest published release of its
+line. Source builds are not updated automatically; use --force to switch one to the latest
+release of its line.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
@@ -66,7 +67,7 @@ release.`,
 						return err
 					}
 					if automatic == "on" {
-						fmt.Fprintln(out, "Automatic updates enabled: terma installs each new release in the background, through Homebrew when Homebrew installed it, and in place otherwise, a global npm package's binary included. A project's npm dependency, a Nix installation, and Windows receive notices only; unversioned development builds are skipped.")
+						fmt.Fprintln(out, "Automatic updates enabled: terma installs each new patch release in the background, through Homebrew when Homebrew installed it, and in place otherwise, a global npm package's binary included. A project's npm dependency, a Nix installation, and Windows receive notices only; unversioned development builds are skipped.")
 					} else {
 						fmt.Fprintln(out, "Automatic updates disabled; update notices remain enabled.")
 					}
@@ -98,7 +99,7 @@ release.`,
 		},
 	}
 	cmd.Flags().BoolVar(&check, "check", false, "check for a newer published release without installing")
-	cmd.Flags().BoolVar(&force, "force", false, "replace a source/development build with the latest published release")
+	cmd.Flags().BoolVar(&force, "force", false, "replace a source/development build with the latest published release of its line")
 	cmd.Flags().StringVar(&automatic, "auto", "", "automatic updates: on, off, or status (default: on)")
 	cmd.Flags().BoolVar(&refresh, "refresh", false, "only refresh what terma installed on this machine (agents' status lines and plugins, the relay's service) to this version; runs by itself after an update")
 	_ = cmd.Flags().MarkHidden("refresh")
@@ -121,16 +122,16 @@ func updatesSummary(install selfupdate.Install, auto bool) string {
 	case unsupported && install.CanUpdate():
 		return "when you run `terma update` as a user who may write in " + filepath.Dir(install.Exe)
 	case unsupported:
-		return "by hand: download each new release from https://github.com/" + selfupdate.Repo + "/releases"
+		return "by hand: download each new patch release of this version from https://github.com/" + selfupdate.Repo + "/releases"
 	case !auto:
 		return "when you run `terma update` (automatic updates are off: `terma update --auto on`)"
 	case install.Method == semconv.TermaInstallMethodNpm:
 		return "automatically, in place: terma updates the npm package's binary itself in the background; " +
 			"npm's own record (`npm ls -g`) catches up at your next `npm i -g`"
 	case m.Name != "":
-		return "automatically: the local relay has " + m.Name + " install each new release in the background"
+		return "automatically: the local relay has " + m.Name + " install each new patch release in the background"
 	}
-	return "automatically: terma installs each new release in the background"
+	return "automatically: terma installs each new patch release in the background"
 }
 
 const (
@@ -152,6 +153,10 @@ func (app *App) runUpdate(ctx context.Context, client *selfupdate.Client, dir, e
 		return false, selfupdate.ErrReplaced
 	}
 	current := client.Version
+	if selfupdate.Line(current) == "" {
+		fmt.Fprintf(out, "terma %s is a development build of no release line, so it is not replaced; install a release with the install script.\n", current)
+		return false, nil
+	}
 	download, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
 
@@ -195,11 +200,11 @@ func (app *App) runUpdate(ctx context.Context, client *selfupdate.Client, dir, e
 	if cache.Unbuilt {
 		return false, fmt.Errorf("terma %s is published, but %w", rel.Version(), selfupdate.ErrNotReady)
 	}
-	if m, ok := selfupdate.ManagedBy(exe); ok {
+	if m, ok := selfupdate.ManagedBy(exe, current); ok {
 		return true, app.upgradeManaged(ctx, m, current, rel.Version(), out)
 	}
 	if runtime.GOOS == "windows" {
-		return false, errors.New("download the latest release from https://github.com/" + selfupdate.Repo + "/releases; in-place updates on Windows are not supported yet")
+		return false, errors.New("download terma " + rel.Version() + " from https://github.com/" + selfupdate.Repo + "/releases/tag/" + rel.TagName + "; in-place updates on Windows are not supported yet")
 	}
 	installed, err := client.Apply(download, rel, exe, out)
 	if err != nil {

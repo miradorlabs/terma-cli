@@ -1,7 +1,9 @@
 package selfupdate
 
 import (
+	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -59,6 +61,31 @@ func Newer(current, candidate string) bool {
 		return aa[i] > bb[i]
 	}
 	return len(aa) > len(bb)
+}
+
+func Line(version string) string {
+	parts := releaseVersion.FindStringSubmatch(version)
+	if parts == nil {
+		return ""
+	}
+	return parts[1] + "." + parts[2]
+}
+
+func InLine(line, candidate string) bool {
+	parts := releaseVersion.FindStringSubmatch(candidate)
+	return line != "" && IsRelease(candidate) && parts[4] == "" && parts[1]+"."+parts[2] == line
+}
+
+func nextPatch(version string) string {
+	parts := releaseVersion.FindStringSubmatch(version)
+	if parts == nil {
+		return ""
+	}
+	patch, err := strconv.Atoi(parts[3])
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%s.%s.%d", parts[1], parts[2], patch+1)
 }
 
 const SoakTime = 24 * time.Hour

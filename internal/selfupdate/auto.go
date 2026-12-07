@@ -71,7 +71,7 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 		SaveCache(stateDir, cache)
 		saveUpdated(stateDir, Updated{At: time.Now(), From: cache.AttemptedBy, To: current, Through: install.through(), Method: install.Method})
 	}
-	if !p.Auto || c.Binary == nil || cache.Unbuilt || !Newer(current, cache.Latest) || !c.installs(install) ||
+	if !p.Auto || c.Binary == nil || cache.Unbuilt || !InLine(Line(current), cache.Latest) || !Newer(current, cache.Latest) || !c.installs(install) ||
 		cache.held(cache.Latest, c.Version, time.Now()) || Soaking(current, cache.Latest, cache.Published, time.Now()) {
 		return Outcome{Notice: notice(cache, current, install.Method)}
 	}
@@ -99,7 +99,7 @@ func (c *Client) auto(ctx context.Context, every time.Duration, configDir, state
 			cache.Found(rel)
 		}
 	}
-	if cache.Unbuilt || !Newer(current, rel.TagName) || Soaking(current, rel.Version(), rel.PublishedAt, time.Now()) {
+	if cache.Unbuilt || !InLine(Line(current), rel.TagName) || !Newer(current, rel.TagName) || Soaking(current, rel.Version(), rel.PublishedAt, time.Now()) {
 		SaveCache(stateDir, cache)
 		return Outcome{Notice: notice(cache, current, install.Method)}
 	}

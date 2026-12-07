@@ -90,16 +90,16 @@ func TestAutomaticUpdateCommandEligibility(t *testing.T) {
 }
 
 func TestUpdateCheckAndSourceBuildGuard(t *testing.T) {
-	for _, version := range []string{"1.0.0", "132b086", "dev"} {
+	for _, version := range []string{"1.0.0", "1.0.0-3-g132b086"} {
 		t.Run(version, func(t *testing.T) {
 			calls := 0
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls++
 
-				if !strings.HasSuffix(r.URL.Path, "/releases/latest") {
+				if r.URL.Path != "/repos/"+selfupdate.Repo+"/releases" {
 					t.Fatalf("unexpected download %s", r.URL.Path)
 				}
-				fmt.Fprint(w, `{"tag_name":"v2.0.0","assets":[]}`)
+				fmt.Fprint(w, `[{"tag_name":"v1.0.1","assets":[]}]`)
 			}))
 			defer srv.Close()
 			c := &selfupdate.Client{BaseURL: srv.URL, HTTP: srv.Client(), Version: version}
@@ -137,6 +137,22 @@ func TestUpdateCheckAndSourceBuildGuard(t *testing.T) {
 	}
 }
 
+func TestUpdateForABuildWithNoLine(t *testing.T) {
+	for _, version := range []string{"132b086", "dev"} {
+		calls := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls++ }))
+		c := &selfupdate.Client{BaseURL: srv.URL, HTTP: srv.Client(), Version: version}
+		for _, check := range []bool{true, false} {
+			var out bytes.Buffer
+			installing, err := testApp.runUpdate(context.Background(), c, t.TempDir(), "unused", &out, check, false)
+			if err != nil || installing || calls != 0 || !strings.Contains(out.String(), "not replaced") {
+				t.Fatalf("%s (check %v) = %v, %v after %d calls, said %q", version, check, installing, err, calls, &out)
+			}
+		}
+		srv.Close()
+	}
+}
+
 func TestUpdateCheckExplainsMissingRelease(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
@@ -159,7 +175,7 @@ func TestUpdateOnTheLatestReleaseRefreshes(t *testing.T) {
 	sandboxMachine(t)
 	t.Chdir(t.TempDir())
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"tag_name":"v1.0.0","assets":[]}`)
+		fmt.Fprint(w, `[{"tag_name":"v1.0.0","assets":[]}]`)
 	}))
 	defer srv.Close()
 	c := &selfupdate.Client{BaseURL: srv.URL, HTTP: srv.Client(), Version: "1.0.0"}
@@ -267,15 +283,15 @@ func TestUpdatesSummary(t *testing.T) {
 	}{
 		{"installer script", filepath.Join(home, ".local", "bin", "terma"), "1.2.0", "darwin", true, "automatically: terma installs"},
 		{"turned off", filepath.Join(home, ".local", "bin", "terma"), "1.2.0", "linux", false, "`terma update --auto on`"},
-		{"homebrew", filepath.Join(brew, "Caskroom", "terma", "1.2.0", "terma"), "1.2.0", "darwin", true, "the local relay has Homebrew install each new release"},
+		{"homebrew", filepath.Join(brew, "Caskroom", "terma", "1.2.0", "terma"), "1.2.0", "darwin", true, "the local relay has Homebrew install each new patch release"},
 		{"homebrew, turned off", filepath.Join(brew, "Caskroom", "terma", "1.2.0", "terma"), "1.2.0", "darwin", false, "`terma update --auto on`"},
 		{"homebrew not found", filepath.Join(home, "Caskroom", "terma", "1.2.0", "terma"), "1.2.0", "darwin", true, "through Homebrew: `brew upgrade terma`"},
 		{"npm", npmGlobal, "1.2.0", "linux", true, "automatically, in place: terma updates the npm package's binary itself"},
 		{"npm not found", homeGlobal, "1.2.0", "linux", true, "npm's own record (`npm ls -g`) catches up at your next `npm i -g`"},
 		{"npm, turned off", npmGlobal, "1.2.0", "linux", false, "`terma update --auto on`"},
-		{"npm project", filepath.Join(home, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"), "1.2.0", "linux", true, "through npm: `npm install @miradorlabs/terma@latest`"},
+		{"npm project", filepath.Join(home, "app", "node_modules", "@miradorlabs", "terma", "vendor", "terma"), "1.2.0", "linux", true, "through npm: `npm install @miradorlabs/terma@~1.2`"},
 		{"source build", filepath.Join(home, "go", "bin", "terma"), "v1.2.0-3-g401af35", "darwin", true, "never for a development build"},
-		{"windows", filepath.Join(home, "terma.exe"), "1.2.0", "windows", true, "download each new release"},
+		{"windows", filepath.Join(home, "terma.exe"), "1.2.0", "windows", true, "download each new patch release"},
 		{"installed where it may not write", filepath.Join(home, "locked", "terma"), "1.2.0", "linux", true, "`terma update` as a user who may write in " + filepath.Join(home, "locked")},
 		{"another user's homebrew", filepath.Join(home, "lockedbrew", "Caskroom", "terma", "1.2.0", "terma"), "1.2.0", "darwin", true, "through Homebrew, run by a user who may write where it installed terma: `brew upgrade terma`"},
 	} {
@@ -309,7 +325,7 @@ func TestUpdateRefusesOnceAnotherInstallReplacedTerma(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls++
-		fmt.Fprint(w, `{"tag_name":"v2.0.0","assets":[]}`)
+		fmt.Fprint(w, `[{"tag_name":"v2.0.0","assets":[]}]`)
 	}))
 	defer srv.Close()
 	dir := t.TempDir()
@@ -344,7 +360,7 @@ func TestUpdateSaysWhenTheLatestReleaseIsStillBeingBuilt(t *testing.T) {
 		t.Skip("in-place updates are Unix-only")
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"tag_name":"v1.0.1","assets":[]}`)
+		fmt.Fprint(w, `[{"tag_name":"v1.0.1","assets":[]}]`)
 	}))
 	defer srv.Close()
 	exe := filepath.Join(t.TempDir(), "terma")
@@ -387,7 +403,7 @@ func TestUpdateSaysWhenTheLatestReleaseIsStillBeingBuilt(t *testing.T) {
 
 func TestUpdateKeepsTheLastInstallTried(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"tag_name":"v1.0.1","assets":[]}`)
+		fmt.Fprint(w, `[{"tag_name":"v1.0.1","assets":[]}]`)
 	}))
 	defer srv.Close()
 	stateDir := t.TempDir()

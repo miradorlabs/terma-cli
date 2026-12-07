@@ -39,7 +39,7 @@ func TestANixInstallIsUpdatedThroughNix(t *testing.T) {
 		ran = append(ran, argv)
 		return nil
 	}
-	m, _ := selfupdate.ManagedBy(nixStoreTerma)
+	m, _ := selfupdate.ManagedBy(nixStoreTerma, "1.2.0")
 	err := app.upgradeManaged(t.Context(), m, "1.2.0", "1.3.0", io.Discard)
 	if err == nil || err.Error() != "this installation is managed by Nix; update it through your Nix configuration" || len(ran) > 0 {
 		t.Fatalf("upgradeManaged = %v, ran %v", err, ran)

@@ -25,7 +25,7 @@ func InstallOf(exe, version string) Install {
 
 func InstallOn(exe, version, goos string) Install {
 	i := Install{Exe: exe, goos: goos}
-	m, managed := managedBy(exe, goos)
+	m, managed := managedBy(exe, version, goos)
 	switch {
 	case !IsRelease(version):
 		i.Method = semconv.TermaInstallMethodSource
