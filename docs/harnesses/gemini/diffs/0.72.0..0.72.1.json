@@ -3,7 +3,7 @@
   "harness": "gemini",
   "from": "0.72.0",
   "to": "0.72.1",
-  "generated_at": "2026-12-07T15:47:16.992489445Z",
+  "generated_at": "2026-12-07T22:02:13.077975129Z",
   "source": {
     "compare": "https://github.com/google-gemini/gemini-cli/compare/v0.72.0...v0.72.1"
   },
@@ -12,20 +12,54 @@
     "text": "## What's Changed\n* fix(patch): cherry-pick d2d10b9 to release/v0.72.0-pr-30415 to patch version v0.72.0 and create version 0.72.1 by @gemini-cli-robot in https://github.com/google-gemini/gemini-cli/pull/30593\n\n\n**Full Changelog**: https://github.com/google-gemini/gemini-cli/compare/v0.72.0...v0.72.1"
   },
   "summary": {
-    "changes": 2,
+    "changes": 3,
     "categories": {
       "binary": 1,
+      "hooks": 1,
       "storage": 1
     },
     "impact": {
       "breaking": 0,
       "degrading": 0,
-      "informational": 2,
+      "informational": 3,
       "notable": 0
     },
-    "undocumented": 2
+    "undocumented": 3
   },
   "changes": [
+    {
+      "id": "hooks.events.AfterModel.matcher",
+      "category": "hooks",
+      "op": "changed",
+      "path": [
+        "hooks",
+        "events",
+        "AfterModel",
+        "matcher"
+      ],
+      "title": "AfterModel hook takes a matcher: false → true",
+      "impact": "informational",
+      "before": false,
+      "after": true,
+      "text_diff": null,
+      "terma": null,
+      "source": {
+        "refs": [
+          {
+            "path": "packages/core/src/hooks/types.ts",
+            "line": 53,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.72.1/packages/core/src/hooks/types.ts#L53"
+          },
+          {
+            "path": "packages/core/src/hooks/types.ts",
+            "line": 173,
+            "url": "https://github.com/google-gemini/gemini-cli/blob/v0.72.1/packages/core/src/hooks/types.ts#L173"
+          }
+        ],
+        "gone": false
+      },
+      "documented": false
+    },
     {
       "id": "storage.transcript.path",
       "category": "storage",
@@ -38,7 +72,7 @@
       "title": "On-disk transcript path changed",
       "impact": "informational",
       "before": "<home>/.gemini<tmp><time>d2f69af.jsonl",
-      "after": "<home>/.gemini<tmp><time>111c80.jsonl",
+      "after": "<home>/.gemini<tmp><time>-<id>.jsonl",
       "text_diff": null,
       "terma": null,
       "source": null,

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T21:31:41.451934965Z",
+  "generated_at": "2026-12-07T22:02:13.077975129Z",
   "versions": [
     {
       "harness": "claude",
@@ -79,32 +79,34 @@
       "name": "Gemini CLI",
       "version": "0.72.1",
       "released_at": "2026-12-07T09:25:25.976Z",
-      "captured_at": "2026-12-07T15:47:16.992489445Z",
+      "captured_at": "2026-12-07T22:02:13.077975129Z",
       "platforms": [
         "darwin/arm64"
       ],
       "support": "supported",
       "previous": "0.72.0",
-      "changes": 2,
+      "changes": 3,
       "categories": {
         "binary": 1,
+        "hooks": 1,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
-        "informational": 2,
+        "informational": 3,
         "notable": 0
       },
-      "undocumented": 2,
+      "undocumented": 3,
       "highlights": [
+        "AfterModel hook takes a matcher: false → true",
         "On-disk transcript path changed",
         "Binary size: 98,887,897 → 122,296,926 bytes (98.9 MB → 122.3 MB)"
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-07T15:47:16.992489445Z",
-      "attempts": 2
+      "attempted_at": "2026-12-07T22:02:13.077975129Z",
+      "attempts": 3
     },
     {
       "harness": "t3",
@@ -578,23 +580,21 @@
       ],
       "support": "supported",
       "previous": "0.71.1",
-      "changes": 9,
+      "changes": 2,
       "categories": {
         "binary": 1,
-        "network": 7,
         "storage": 1
       },
       "impact": {
         "breaking": 0,
         "degrading": 0,
         "informational": 2,
-        "notable": 7
+        "notable": 0
       },
-      "undocumented": 8,
+      "undocumented": 1,
       "highlights": [
-        "Vendor telemetry event no longer sent: api_request",
-        "Vendor telemetry event no longer sent: api_response",
-        "Vendor telemetry event no longer sent: hook_call"
+        "On-disk transcript path changed",
+        "Binary size: 121,875,875 → 98,887,897 bytes (121.9 MB → 98.9 MB)"
       ],
       "signing": null,
       "attempted_at": "2026-12-03T01:21:02.901080457Z",
