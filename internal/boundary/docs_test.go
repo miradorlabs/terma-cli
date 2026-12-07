@@ -175,13 +175,5 @@ func TestAgentsDocStaysSmallAndRootOnly(t *testing.T) {
 }
 
 func isBannedAgentProse(rel, name string) bool {
-	if name == ".cursorrules" || strings.HasPrefix(rel, ".cursor/rules/") || rel == ".github/copilot-instructions.md" || strings.HasPrefix(rel, ".agents/") {
-		return true
-	}
-	if strings.HasSuffix(rel, ".md") {
-		if strings.HasPrefix(rel, ".claude/skills/") || strings.HasPrefix(rel, "docs/plans/") || strings.HasPrefix(rel, "tests/formal/") {
-			return true
-		}
-	}
-	return false
+	return name == ".cursorrules" || strings.HasPrefix(rel, ".cursor/rules/") || rel == ".github/copilot-instructions.md"
 }

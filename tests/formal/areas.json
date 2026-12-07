@@ -3,12 +3,13 @@
     {
       "name": "history-upload",
       "files": [
-        "internal/history/transport.go",
-        "internal/history/pacer.go",
-        "internal/history/retry_wait.go",
-        "internal/history/session_upload.go",
-        "internal/history/recheck.go",
         "internal/history/discover_scan.go",
+        "internal/history/pacer.go",
+        "internal/history/recheck.go",
+        "internal/history/retry_wait.go",
+        "internal/history/session_queue.go",
+        "internal/history/session_upload.go",
+        "internal/history/transport.go",
         "internal/history/uploader.go"
       ],
       "views": ["transport-view.mjs", "discovery-view.mjs"]
@@ -16,81 +17,109 @@
     {
       "name": "history-queue",
       "files": [
+        "internal/account/api/client.go",
+        "internal/history/holdings.go",
+        "internal/history/pacer.go",
+        "internal/history/parents.go",
+        "internal/history/plan.go",
+        "internal/history/retry_wait.go",
         "internal/history/session_queue.go",
         "internal/history/session_upload.go",
-        "internal/history/parents.go",
-        "internal/history/state.go",
-        "internal/history/holdings.go",
-        "internal/history/pacer.go"
+        "internal/history/state.go"
       ],
       "views": ["queue-view.mjs", "holdings-view.mjs"]
     },
     {
       "name": "oauth-refresh",
       "files": [
+        "internal/account/api/client.go",
         "internal/account/api/refresh.go",
         "internal/account/api/token.go",
         "internal/account/api/token_post.go",
-        "internal/account/api/client.go",
+        "internal/account/auth/account.go",
+        "internal/account/auth/keychain.go",
         "internal/account/auth/store.go",
         "internal/account/auth/tx.go",
-        "internal/account/auth/keychain.go"
+        "internal/account/secret/secret.go"
       ],
       "views": ["oauth-refresh-view.mjs", "keychain-dual-write-view.mjs"]
     },
     {
       "name": "relay-fencing",
       "files": [
-        "internal/relay/relay.go",
-        "internal/relay/lane.go",
+        "internal/account/auth/store.go",
+        "internal/cli/pairing.go",
+        "internal/cli/relay_signin.go",
+        "internal/relay/cutoff.go",
+        "internal/relay/daemon/projectprofiles.go",
+        "internal/relay/daemon/projectrefresh.go",
+        "internal/relay/daemon/projects.go",
+        "internal/relay/forward.go",
         "internal/relay/hold.go",
-        "internal/relay/route.go",
+        "internal/relay/lane.go",
         "internal/relay/projects.go",
         "internal/relay/projectsender.go",
-        "internal/relay/forward.go",
+        "internal/relay/relay.go",
+        "internal/relay/route.go",
         "internal/relay/send.go",
-        "internal/relay/daemon/projects.go",
-        "internal/relay/daemon/projectprofiles.go",
-        "internal/cli/relay_signin.go"
+        "internal/relay/send_policy.go",
+        "internal/routing/recheck.go",
+        "internal/routing/state.go",
+        "internal/routing/store.go"
       ],
       "views": ["fencing-view.mjs", "sender-view.mjs"]
     },
     {
       "name": "spool-routing",
       "files": [
-        "internal/spool/spool.go",
-        "internal/spool/flush.go",
+        "internal/cli/relay_signin.go",
+        "internal/cli/setup_commit.go",
+        "internal/cli/setup_projects.go",
+        "internal/cli/signin.go",
+        "internal/cli/spool.go",
+        "internal/cli/teardown.go",
         "internal/delivery/delivery.go",
         "internal/delivery/routed.go",
         "internal/delivery/routed_admit.go",
+        "internal/relay/daemon/projectrefresh.go",
         "internal/routing/state.go",
         "internal/routing/store.go",
-        "internal/cli/setup_commit.go",
-        "internal/cli/setup_projects.go",
-        "internal/relay/daemon/projectrefresh.go"
+        "internal/spool/flush.go",
+        "internal/spool/spool.go"
       ],
       "views": ["flush-view.mjs", "cas-view.mjs"]
     },
     {
       "name": "daemon-handoff",
       "files": [
+        "internal/cli/relay_run.go",
+        "internal/cli/relay_supervise.go",
+        "internal/flock/flock*.go",
+        "internal/relay/daemon/accept.go",
+        "internal/relay/daemon/layout.go",
         "internal/relay/daemon/lifecycle.go",
-        "internal/relay/daemon/run.go",
         "internal/relay/daemon/lock.go",
+        "internal/relay/daemon/run.go",
         "internal/relay/daemon/supervise.go",
         "internal/relay/daemon/update.go",
+        "internal/relay/forward.go",
+        "internal/relay/projectsender.go",
+        "internal/relay/relay.go",
         "internal/relay/run.go",
+        "internal/relay/service/launchd.go",
+        "internal/relay/service/systemd.go",
+        "internal/selfupdate/attempt.go",
         "internal/selfupdate/auto.go",
-        "internal/cli/relay_run.go"
+        "internal/selfupdate/selfupdate.go"
       ],
       "views": ["handoff-view.mjs"]
     },
     {
       "name": "session-manifests",
       "files": [
-        "internal/session/session.go",
+        "internal/flock/flock*.go",
         "internal/session/owner.go",
-        "internal/flock/flock*.go"
+        "internal/session/session.go"
       ],
       "views": ["manifests-view.mjs"]
     }

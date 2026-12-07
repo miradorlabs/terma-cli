@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
@@ -26,6 +28,10 @@ var gitHookEvents = map[string]agents.Event{
 func IsGitHookEvent(event string) bool {
 	_, ok := gitHookEvents[event]
 	return ok
+}
+
+func GitHookEvents() []string {
+	return slices.Sorted(maps.Keys(gitHookEvents))
 }
 
 type Request struct {

@@ -18,6 +18,7 @@ import (
 
 	termaagents "github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
+	"github.com/miradorlabs/terma-cli/internal/hooks/dispatch"
 	"github.com/miradorlabs/terma-cli/internal/trailer"
 )
 
@@ -33,10 +34,9 @@ type frozenWireNames struct {
 func currentWireNames(t *testing.T) frozenWireNames {
 	t.Helper()
 	reg := builtin.Agents("")
-	hooks := map[string]bool{
-		"prepare-commit-msg": true,
-		"post-commit":        true,
-		"pre-push":           true,
+	hooks := map[string]bool{}
+	for _, name := range dispatch.GitHookEvents() {
+		hooks[name] = true
 	}
 	for name := range reg.Handlers() {
 		hooks[name] = true
@@ -97,10 +97,31 @@ func TestFrozenWireNamesNeverRenamedOrRemoved(t *testing.T) {
 	t.Parallel()
 	cur := currentWireNames(t)
 	path := filepath.Join(repoRoot(t), "internal", "boundary", "testdata", "frozen_wire_names.json")
-	if *updateWire {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	var frozen frozenWireNames
+	if err := json.Unmarshal(raw, &frozen); err != nil {
+		t.Fatal(err)
+	}
+	removed := false
+	checkFrozen := func(kind string, want, got []string) {
+		for _, w := range want {
+			if !slices.Contains(got, w) {
+				removed = true
+				t.Errorf("frozen %s %q was renamed or removed: wire names are frozen across repos (additive only)", kind, w)
+			}
 		}
+	}
+	checkFrozen("commit trailer", frozen.Trailers, cur.Trailers)
+	checkFrozen("hook event", frozen.HookEvents, cur.HookEvents)
+	checkFrozen("semconv key", frozen.SemconvKeys, cur.SemconvKeys)
+	checkFrozen("semconv event", frozen.SemconvEvent, cur.SemconvEvent)
+	if removed {
+		return
+	}
+	if *updateWire {
 		data, err := json.MarshalIndent(cur, "", "  ")
 		if err != nil {
 			t.Fatal(err)
@@ -110,25 +131,17 @@ func TestFrozenWireNamesNeverRenamedOrRemoved(t *testing.T) {
 		}
 		return
 	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read %s: %v", path, err)
-	}
-	var frozen frozenWireNames
-	if err := json.Unmarshal(raw, &frozen); err != nil {
-		t.Fatal(err)
-	}
-	checkFrozen := func(kind string, want, got []string) {
-		for _, w := range want {
-			if !slices.Contains(got, w) {
-				t.Errorf("frozen %s %q was renamed or removed: wire names are frozen across repos (additive only)", kind, w)
+	checkUnrecorded := func(kind string, want, got []string) {
+		for _, g := range got {
+			if !slices.Contains(want, g) {
+				t.Errorf("new %s %q is not recorded in %s; run `go test ./internal/boundary -run TestFrozenWireNamesNeverRenamedOrRemoved -update-wire`", kind, g, path)
 			}
 		}
 	}
-	checkFrozen("commit trailer", frozen.Trailers, cur.Trailers)
-	checkFrozen("hook event", frozen.HookEvents, cur.HookEvents)
-	checkFrozen("semconv key", frozen.SemconvKeys, cur.SemconvKeys)
-	checkFrozen("semconv event", frozen.SemconvEvent, cur.SemconvEvent)
+	checkUnrecorded("commit trailer", frozen.Trailers, cur.Trailers)
+	checkUnrecorded("hook event", frozen.HookEvents, cur.HookEvents)
+	checkUnrecorded("semconv key", frozen.SemconvKeys, cur.SemconvKeys)
+	checkUnrecorded("semconv event", frozen.SemconvEvent, cur.SemconvEvent)
 }
 
 var semconvLiteralAllowFiles = map[string]string{
