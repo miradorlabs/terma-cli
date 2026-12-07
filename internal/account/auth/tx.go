@@ -63,7 +63,7 @@ func (tx *Tx) Update(profile string, cred *Credential) error {
 		unindexed = old == nil && kept.AccessToken == ""
 		file[profile] = kept
 	})
-	tx.after = append(tx.after, func() { afterSave(tx.dir, profile, unindexed, err) })
+	tx.settle(profile, unindexed, err)
 	return err
 }
 

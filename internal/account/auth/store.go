@@ -225,7 +225,7 @@ func (tx *Tx) saveReplacing(profile string, cred *Credential, inFile bool) (repl
 		pair, _ := json.Marshal(tokenPair{AccessToken: overwritten.AccessToken, RefreshToken: overwritten.RefreshToken, SessionID: overwritten.SessionID})
 		_ = secret.Set(dir, itemName(profile), string(pair))
 	}
-	tx.after = append(tx.after, func() { afterSave(dir, profile, unindexed, err) })
+	tx.settle(profile, unindexed, err)
 	return replaced, err
 }
 
@@ -234,15 +234,17 @@ func UpdateCredential(dir, profile string, cred *Credential) error {
 }
 
 func DeleteCredential(dir, profile string) error {
-	var gone *Credential
-	err := mutateCredentialFile(dir, func(file credentialFile) {
-		gone = file.get(profile)
-		delete(file, profile)
+	return lockedWrite(dir, func(tx *Tx) error {
+		var gone *Credential
+		err := tx.mutate(func(file credentialFile) {
+			gone = file.get(profile)
+			delete(file, profile)
+		})
+		if err != nil {
+			return err
+		}
+		return forget(dir, profile, gone)
 	})
-	if err != nil {
-		return err
-	}
-	return forget(dir, profile, gone)
 }
 
 func DeleteCredentialIf(dir, profile, refreshToken string) error {

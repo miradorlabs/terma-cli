@@ -6,34 +6,37 @@
 (* across concurrent processes, disk/keychain failures, timeouts (MayLand),*)
 (* and crashes.                                                            *)
 (*                                                                         *)
-(* Sync commit: c4832d89fdb67a8bb1509382e79fa69b8a7fc808.                  *)
+(* Sync commit: 8ee9054a + fix/auth-keychain-delete-under-lock, where     *)
+(* every keychain delete runs under auth.Locked (F3a/F3b/F3c fixed).      *)
 (*                                                                         *)
 (* Code map:                                                               *)
-(*   HydrateResult         internal/account/auth/keychain.go:24-44         *)
+(*   HydrateResult         internal/account/auth/keychain.go:26-46         *)
 (*                         internal/account/auth/tx.go:44-50               *)
 (*                         internal/account/auth/store.go:128-141          *)
 (*   SaveBegin             internal/account/auth/store.go:183-223          *)
-(*                         internal/account/auth/keychain.go:46-59         *)
+(*                         internal/account/auth/keychain.go:48-61         *)
 (*   SaveCommitFile        internal/account/auth/tx.go:90-101              *)
 (*                         internal/account/auth/store.go:84-118           *)
 (*   SaveFailFile          internal/account/auth/store.go:224-228          *)
+(*                         internal/account/auth/keychain.go:96-103        *)
 (*   SaveCrash             crash between secret.Set and atomic file rename *)
 (*   UpdateBegin           internal/account/auth/tx.go:54-68               *)
-(*                         internal/account/auth/keychain.go:46-59         *)
+(*                         internal/account/auth/keychain.go:48-61         *)
 (*   UpdateCommitFile      internal/account/auth/tx.go:90-101              *)
 (*   UpdateFailFile        internal/account/auth/tx.go:65-67               *)
+(*                         internal/account/auth/keychain.go:96-103        *)
 (*   UpdateCrash           crash between secret.Set and atomic file rename *)
 (*   AfterSaveRun          internal/account/auth/tx.go:37-40               *)
-(*                         internal/account/auth/keychain.go:61-73,94-101  *)
-(*   DeleteFileStep        internal/account/auth/store.go:236-244          *)
-(*   DeleteForgetStep      internal/account/auth/store.go:245              *)
-(*                         internal/account/auth/keychain.go:84-92         *)
+(*                         internal/account/auth/keychain.go:63-75,96-103  *)
+(*   DeleteFileStep        internal/account/auth/store.go:236-248          *)
+(*                         internal/account/auth/keychain.go:86-94         *)
+(*   DeleteForgetStep      Break "unlockedForget" only (pre-fix F3a)       *)
 (*   DeleteOrSignOutIf     internal/account/auth/store.go:248-281          *)
-(*   RelocateBegin         internal/account/auth/keychain.go:103-134       *)
-(*   RelocateCommitFile    internal/account/auth/keychain.go:120-134       *)
-(*   RelocateFailFile      internal/account/auth/keychain.go:135-138       *)
-(*   RelocateRollbackStep  internal/account/auth/keychain.go:135-137       *)
-(*   RelocateSweepStep     internal/account/auth/keychain.go:114,61-73     *)
+(*   RelocateBegin         internal/account/auth/keychain.go:105-141       *)
+(*   RelocateCommitFile    internal/account/auth/keychain.go:124-141       *)
+(*   RelocateFailFile      internal/account/auth/keychain.go:142-145       *)
+(*   RelocateRollbackStep  Break "unlockedRelocRollback" only (pre-fix F3c)*)
+(*   RelocateSweepStep     internal/account/auth/keychain.go:116,63-75     *)
 (*   LateKeychainLand      internal/account/secret/secret.go:29-32,137-159 *)
 (*   ToggleInsecureMode    config.UpdateFile InsecureStorage toggle        *)
 (***************************************************************************)
@@ -52,7 +55,6 @@ CONSTANTS
     AllowKCTimeout,    \* TRUE: keychain Set may time out (MayLand) and land late
     AllowCrash,        \* TRUE: process may crash between secret.Set and file rename
     InitMode,          \* "empty" | "kc_s1" | "file_s1"
-    FixUnlockedDelete, \* FALSE = real Go code (exposes F3a/F3b/F3c); TRUE = must-pass twin
     Break              \* "none" = real Go code; see ASSUME for vacuity breaks
 
 NoOwner == "none"
@@ -78,14 +80,16 @@ ASSUME AllowKCFail \in BOOLEAN
 ASSUME AllowKCTimeout \in BOOLEAN
 ASSUME AllowCrash \in BOOLEAN
 ASSUME InitMode \in {"empty", "kc_s1", "file_s1"}
-ASSUME FixUnlockedDelete \in BOOLEAN
 ASSUME Break \in {
     "none",
     "noSessionIdCheck",
     "noTombstoneGen",
     "noGenIncrement",
     "noDeleteIfCheck",
-    "noUnreadReplaceGuard"
+    "noUnreadReplaceGuard",
+    "unlockedForget",
+    "unlockedAfterSave",
+    "unlockedRelocRollback"
 }
 
 VARIABLES
@@ -222,8 +226,9 @@ FailClosedOnKeychainMismatch ==
         /\ HydratedSession = fileSession
         /\ AccOf(HydratedSession) = fileAccount
 
-\* 4b. Unlocked secret.Delete (DeleteCredential/afterSave/relocate) never deletes
-\*     a live committed keychain-backed session's tokens (exposes real bugs F3a/F3b/F3c).
+\* 4b. Cleanup secret.Delete (DeleteCredential/failed save/failed relocate) never deletes
+\*     a live committed keychain-backed session's tokens (fixed F3a/F3b/F3c; the
+\*     unlocked* breaks put each delete back outside auth.Locked).
 NoCrossSessionKeychainDelete == ~badUnlockedDelete
 
 \* 4c. SaveCredential (!inFile) never replaces an existing keychain-backed session
@@ -412,27 +417,27 @@ FailFileWrite(w) ==
     /\ fileLock' = NoOwner
     /\ wSaveErr' = [wSaveErr EXCEPT ![w] = TRUE]
     /\ IF wPC[w] = "save_write_file"
-       THEN \* store.go:224-227 restores overwritten inside lock; unindexed rollback is in tx.after (outside lock unless fixed!)
+       THEN \* store.go:224-228 restores overwritten or (tx.settle) takes back an unindexed item, both under auth.Locked
             /\ IF wOverwrittenSess[w] # NoSess
                THEN /\ kcPresent' = TRUE
                     /\ kcSession' = wOverwrittenSess[w]
                     /\ kcVer' = wOverwrittenVer[w]
-               ELSE IF FixUnlockedDelete /\ wUnindexed[w]
+               ELSE IF Break # "unlockedAfterSave" /\ wUnindexed[w]
                THEN /\ kcPresent' = FALSE
                     /\ kcSession' = NoSess
                     /\ kcVer' = 0
                ELSE UNCHANGED <<kcPresent, kcSession, kcVer>>
-            /\ wPC' = [wPC EXCEPT ![w] = IF FixUnlockedDelete THEN "idle" ELSE "after_save"]
+            /\ wPC' = [wPC EXCEPT ![w] = IF Break # "unlockedAfterSave" THEN "idle" ELSE "after_save"]
        ELSE IF wPC[w] = "update_write_file"
-       THEN \* tx.Update does NOT restore overwritten; unindexed rollback is in tx.after
-            /\ IF FixUnlockedDelete /\ wUnindexed[w]
+       THEN \* tx.Update does NOT restore overwritten; tx.settle takes back an unindexed item under auth.Locked
+            /\ IF Break # "unlockedAfterSave" /\ wUnindexed[w]
                THEN /\ kcPresent' = FALSE
                     /\ kcSession' = NoSess
                     /\ kcVer' = 0
                ELSE UNCHANGED <<kcPresent, kcSession, kcVer>>
-            /\ wPC' = [wPC EXCEPT ![w] = IF FixUnlockedDelete THEN "idle" ELSE "after_save"]
-       ELSE \* reloc_write_file: keychain.go:135-137 runs secret.Delete OUTSIDE lock unless fixed!
-            /\ IF FixUnlockedDelete /\ wRelocMoved[w]
+            /\ wPC' = [wPC EXCEPT ![w] = IF Break # "unlockedAfterSave" THEN "idle" ELSE "after_save"]
+       ELSE \* reloc_write_file: keychain.go:142-144 takes back the moved item under auth.Locked
+            /\ IF Break # "unlockedRelocRollback" /\ wRelocMoved[w]
                THEN /\ kcPresent' = FALSE
                     /\ kcSession' = NoSess
                     /\ kcVer' = 0
@@ -527,7 +532,7 @@ AfterSaveRun(w) ==
             /\ wPC' = [wPC EXCEPT ![w] = "idle"]
             /\ UNCHANGED badUnlockedDelete
        ELSE IF wUnindexed[w]
-       THEN \* BUG F3b (tx.go:37-40 + keychain.go:98-99): secret.Delete runs OUTSIDE fileLock!
+       THEN \* Break "unlockedAfterSave" (pre-fix F3b): secret.Delete runs OUTSIDE fileLock
             /\ badUnlockedDelete' = (badUnlockedDelete \/ (filePresent /\ ~fileInFile /\ kcPresent /\ kcSession = fileSession))
             /\ kcPresent' = FALSE
             /\ kcSession' = NoSess
@@ -544,7 +549,7 @@ AfterSaveRun(w) ==
                    wGonePresent, wGoneNeedsForget, wRelocMoved, wOpKind,
                    badGenMonotonic, badCrossSessDelete, badUnreadReplace>>
 
-\* DeleteCredential step 1: mutateCredentialFile deletes entry, stamps generation, releases lock (store.go:236-244).
+\* DeleteCredential (store.go:236-248): deletes the entry, stamps generation and runs forget under auth.Locked.
 DeleteFileStep(w) ==
     LET needsForget == filePresent /\ (~fileInFile \/ fileStaleKC)
     IN
@@ -555,7 +560,7 @@ DeleteFileStep(w) ==
     /\ filePresent
     /\ opsLeft' = opsLeft - 1
     /\ CommitFileWithGen(FALSE, NoSess, FALSE, NoSess, 0, FALSE)
-    /\ IF FixUnlockedDelete
+    /\ IF Break # "unlockedForget"
        THEN /\ IF needsForget
                THEN /\ kcPresent' = FALSE
                     /\ kcSession' = NoSess
@@ -563,7 +568,7 @@ DeleteFileStep(w) ==
                ELSE UNCHANGED <<kcPresent, kcSession, kcVer>>
             /\ wPC' = [wPC EXCEPT ![w] = "idle"]
             /\ UNCHANGED <<wGonePresent, wGoneNeedsForget>>
-       ELSE \* Real code (store.go:245): lock released before forget()!
+       ELSE \* Break "unlockedForget" (pre-fix F3a): lock released before forget()
             /\ wGonePresent' = [wGonePresent EXCEPT ![w] = filePresent]
             /\ wGoneNeedsForget' = [wGoneNeedsForget EXCEPT ![w] = needsForget]
             /\ wPC' = [wPC EXCEPT ![w] = "delete_forget"]
@@ -575,11 +580,11 @@ DeleteFileStep(w) ==
                    wRelocMoved, wOpKind,
                    badUnlockedDelete, badCrossSessDelete, badUnreadReplace>>
 
-\* DeleteCredential step 2: forget() calls secret.Delete OUTSIDE fileLock (store.go:245, keychain.go:84-92).
+\* Break "unlockedForget" step 2: forget() calls secret.Delete OUTSIDE fileLock.
 DeleteForgetStep(w) ==
     /\ wPC[w] = "delete_forget"
     /\ IF wGonePresent[w] /\ wGoneNeedsForget[w]
-       THEN \* BUG F3a: wipes a concurrent SaveCredential's newly saved keychain item!
+       THEN \* pre-fix F3a: wipes a concurrent SaveCredential's newly saved keychain item
             /\ badUnlockedDelete' = (badUnlockedDelete \/ (filePresent /\ ~fileInFile /\ kcPresent /\ kcSession = fileSession))
             /\ kcPresent' = FALSE
             /\ kcSession' = NoSess
@@ -677,7 +682,7 @@ RelocateBegin(w) ==
                    wSaveErr, wGonePresent, wGoneNeedsForget,
                    badGenMonotonic, badUnlockedDelete, badCrossSessDelete, badUnreadReplace>>
 
-\* Relocate rollback outside fileLock (keychain.go:135-137): BUG F3c!
+\* Break "unlockedRelocRollback" (pre-fix F3c): relocate rollback outside fileLock.
 RelocateRollbackStep(w) ==
     /\ wPC[w] = "reloc_rollback"
     /\ badUnlockedDelete' = (badUnlockedDelete \/ (filePresent /\ ~fileInFile /\ kcPresent /\ kcSession = fileSession))
@@ -693,7 +698,7 @@ RelocateRollbackStep(w) ==
                    wGonePresent, wGoneNeedsForget, wRelocMoved, wOpKind,
                    badGenMonotonic, badCrossSessDelete, badUnreadReplace>>
 
-\* Relocate trailing sweepStale (keychain.go:114,61-73).
+\* Relocate trailing sweepStale (keychain.go:116,63-75).
 RelocateSweepStep(w) ==
     /\ wPC[w] = "reloc_sweep"
     /\ fileLock = NoOwner
