@@ -13,6 +13,8 @@ func itemName(profile string) string {
 	return "user-credential/" + profile
 }
 
+var deleteItem = func(dir, profile string) error { return secret.Delete(dir, itemName(profile)) }
+
 type tokenPair struct {
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
@@ -65,7 +67,7 @@ func sweepStale(dir string) {
 	}
 	_ = mutateCredentialFile(dir, func(file credentialFile) {
 		for profile, c := range file {
-			if c.present() && c.StaleKeychainItem && c.AccessToken != "" && secret.Delete(dir, itemName(profile)) == nil {
+			if c.present() && c.StaleKeychainItem && c.AccessToken != "" && deleteItem(dir, profile) == nil {
 				c.StaleKeychainItem = false
 			}
 		}
@@ -85,18 +87,18 @@ func forget(dir, profile string, c *Credential) error {
 	if c == nil || c.AccessToken != "" && !c.StaleKeychainItem {
 		return nil
 	}
-	if err := secret.Delete(dir, itemName(profile)); err != nil {
+	if err := deleteItem(dir, profile); err != nil {
 		return fmt.Errorf("could not remove the sign-in from the system keychain: %w", err)
 	}
 	return nil
 }
 
-func afterSave(dir, profile string, unindexed bool, err error) {
+func (tx *Tx) settle(profile string, unindexed bool, err error) {
 	switch {
 	case err == nil:
-		sweepStale(dir)
+		tx.after = append(tx.after, func() { sweepStale(tx.dir) })
 	case unindexed:
-		_ = secret.Delete(dir, itemName(profile))
+		_ = deleteItem(tx.dir, profile)
 	}
 }
 
@@ -116,8 +118,13 @@ func Relocate(dir string) error {
 }
 
 func relocate(dir, profile string, inFile bool) error {
+	return lockedWrite(dir, func(tx *Tx) error { return tx.relocate(profile, inFile) })
+}
+
+func (tx *Tx) relocate(profile string, inFile bool) error {
+	dir := tx.dir
 	moved := false
-	err := mutateCredentialFile(dir, func(file credentialFile) {
+	err := tx.mutate(func(file credentialFile) {
 		c := file.get(profile)
 		switch {
 		case c == nil:
@@ -133,7 +140,7 @@ func relocate(dir, profile string, inFile bool) error {
 		}
 	})
 	if err != nil && moved {
-		_ = secret.Delete(dir, itemName(profile))
+		_ = deleteItem(dir, profile)
 	}
 	return err
 }

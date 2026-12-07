@@ -7,7 +7,7 @@ Two TLA+ models covering OAuth refresh token rotation, in-doubt tracking, `Refre
 
 Why TLA+ / TLC: both areas are multi-process and multi-goroutine state machines whose failure modes depend on exact interleavings of OS file locks, post-unlock cleanup hooks, in-memory caches (`c.unsaved`, `c.tokenGen`), server token rotation, and partial disk/keychain failures that unit tests rarely reach.
 
-Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`.
+Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808` for `OAuthRefresh.tla`; `8ee9054a` plus the `fix/auth-keychain-delete-under-lock` change (F3a/F3b/F3c fixed) for `KeychainDualWrite.tla`. `internal/account/` did not change between those two commits apart from that fix.
 
 ## Properties checked
 
@@ -28,7 +28,7 @@ Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`.
 | Property | Plain meaning | Harm if broken |
 |---|---|---|
 | `FailClosedOnKeychainMismatch` | Crashes, disk failures, or late-landing `MayLand` keychain writes never cause `hydrate` (`LoadCredential` / `Tx.Load`) to pair `user-credentials.json` with another session's or account's keychain tokens; mismatches fail closed (`errTokensGone` -> `ErrTokensUnreadable`). | Old account's tokens leak into a new sign-in across accounts. |
-| `NoCrossSessionKeychainDelete` | Cleanup `secret.Delete` calls from `DeleteCredential`, failed `SaveCredential` (`afterSave`), or failed `Relocate` never delete a live committed keychain-backed sign-in saved concurrently. | A fresh sign-in loses its OS keychain tokens immediately and breaks with `ErrTokensUnreadable`. |
+| `NoCrossSessionKeychainDelete` | Cleanup `secret.Delete` calls from `DeleteCredential`, a failed `SaveCredential` / `UpdateCredential` (`tx.settle`), or a failed `Relocate` never delete a live committed keychain-backed sign-in saved concurrently. | A fresh sign-in loses its OS keychain tokens immediately and breaks with `ErrTokensUnreadable`. |
 | `UnreadKeychainBlocksReplace` | `SaveCredential` (in keychain mode) refuses to overwrite a different keychain-backed session when `hydrate` fails with keychain unavailable (`store.go:208-210`). | Displaced session is overwritten without reading its refresh token for server-side revocation. |
 | `MonotonicGenerationOnAccountChange` | `stampGenerations` strictly increments `Generation` by 1 on every account/lane change (including sign-out tombstones), leaves it flat on same-account rotations/re-logins, and never decreases it. | Downstreams miss an account switch and mix data across account lanes. |
 | `NoCrossSessionDelete` | `tx.DeleteIf` / `tx.SignOutIf` never deletes a credential whose session or refresh token does not match the target. | Automatic or stale sign-out deletes a newer session. |
@@ -60,20 +60,22 @@ Sync commit: `c4832d89fdb67a8bb1509382e79fa69b8a7fc808`.
 
 ### `KeychainDualWrite.tla`
 
-| Model action / state | Go code (`c4832d89`) |
+| Model action / state | Go code (`8ee9054a` + the F3 fix) |
 |---|---|
-| `HydrateStatus` / `HydratedSession` | `internal/account/auth/keychain.go:24-44` (`hydrate`), `internal/account/auth/tx.go:44-50` (`Tx.Load`), `internal/account/auth/store.go:128-141` (`LoadCredential`) |
-| `SaveBegin` / `CommitFileWrite` / `FailFileWrite` | `internal/account/auth/store.go:183-230` (`SaveCredential`, `saveReplacing`, `overwritten` restore), `internal/account/auth/keychain.go:46-59` (`keep`), `internal/account/auth/tx.go:90-101` (`mutateIf`), `internal/account/auth/store.go:84-118` (`stampGenerations`) |
-| `UpdateBegin` | `internal/account/auth/store.go:232-234`, `internal/account/auth/tx.go:54-68` (`Tx.Update`), `internal/account/auth/keychain.go:46-59` |
-| `AfterSaveRun` | `internal/account/auth/tx.go:37-40` (`tx.after` after `unlock()`), `internal/account/auth/keychain.go:61-73,94-101` (`afterSave`, `sweepStale`) |
-| `DeleteFileStep` / `DeleteForgetStep` | `internal/account/auth/store.go:236-246` (`DeleteCredential`), `internal/account/auth/keychain.go:84-92` (`forget`) |
-| `DeleteOrSignOutIf` | `internal/account/auth/store.go:248-281` (`DeleteCredentialIf`, `Tx.DeleteIf`, `Tx.SignOutIf`) |
-| `RelocateBegin` / `RelocateRollbackStep` / `RelocateSweepStep` | `internal/account/auth/keychain.go:103-139` (`Relocate`, `relocate`, `sweepStale`) |
+| `HydrateStatus` / `HydratedSession` | `internal/account/auth/keychain.go:26-46` (`hydrate`), `internal/account/auth/tx.go:44-50` (`Tx.Load`), `internal/account/auth/store.go:128-141` (`LoadCredential`) |
+| `SaveBegin` / `CommitFileWrite` / `FailFileWrite` | `internal/account/auth/store.go:183-230` (`SaveCredential`, `saveReplacing`, `overwritten` restore), `internal/account/auth/keychain.go:48-61` (`keep`), `internal/account/auth/keychain.go:96-103` (`tx.settle`: unindexed take-back under `auth.Locked`), `internal/account/auth/tx.go:86-101` (`mutateIf`), `internal/account/auth/store.go:84-118` (`stampGenerations`) |
+| `UpdateBegin` | `internal/account/auth/store.go:232-234`, `internal/account/auth/tx.go:54-68` (`Tx.Update`), `internal/account/auth/keychain.go:48-61` |
+| `AfterSaveRun` | `internal/account/auth/tx.go:37-40` (`tx.after` after `unlock()`), `internal/account/auth/keychain.go:63-75,96-103` (`sweepStale` queued by `tx.settle`); the unlocked delete branch is break `unlockedAfterSave` only |
+| `DeleteFileStep` | `internal/account/auth/store.go:236-248` (`DeleteCredential`: file delete and `forget` in one `lockedWrite`), `internal/account/auth/keychain.go:86-94` (`forget`) |
+| `DeleteForgetStep` | Break `unlockedForget` only: the pre-fix `forget` after `mutateCredentialFile` released `auth.Locked` |
+| `DeleteOrSignOutIf` | `internal/account/auth/store.go:250-283` (`DeleteCredentialIf`, `Tx.DeleteIf`, `Tx.SignOutIf`) |
+| `RelocateBegin` / `RelocateSweepStep` | `internal/account/auth/keychain.go:105-146` (`Relocate`, `relocate`, `Tx.relocate` with its take-back under `auth.Locked`, `sweepStale`) |
+| `RelocateRollbackStep` | Break `unlockedRelocRollback` only: the pre-fix take-back after `mutateCredentialFile` released `auth.Locked` |
 | `LateKeychainLand` | `internal/account/secret/secret.go:29-32,137-159` (`MayLand` timed-out `Set` landing asynchronously) |
 
 ## Confirmed findings on `c4832d89` (replayed against real Go code)
 
-Every failing finding config below is confirmed against the unmodified Go code at `c4832d89` via a focused `go test` replay (temporary replay tests were run to confirm and then removed so the worktree stays green). Each finding has a sibling must-pass twin with that fault switched off so unrelated regressions stay caught.
+F1, F2a and F2b are open. F3a, F3b and F3c are fixed (see below). Every finding config below was confirmed against the unmodified Go code at `c4832d89` via a focused `go test` replay (temporary replay tests were run to confirm and then removed so the worktree stays green). Each finding has a sibling must-pass twin with that fault switched off so unrelated regressions stay caught.
 
 ### F1 — `oauth-finding-unsaved-wipe` (`fail:NoFalseSignOut`)
 - **Code:** `internal/account/api/token.go:205-219,228-239`, `internal/account/api/refresh.go:69-81`
@@ -109,7 +111,7 @@ Every failing finding config below is confirmed against the unmodified Go code a
     loadAfter=not logged in
   ```
 
-### F3a / F3b / F3c — `keychain-finding-{delete,aftersave,relocate}-race` (`fail:NoCrossSessionKeychainDelete`)
+### F3a / F3b / F3c — `keychain-finding-{delete,aftersave,relocate}-race` (fixed; were `fail:NoCrossSessionKeychainDelete`)
 - **Code:**
   - **F3a:** `internal/account/auth/store.go:236-246` (`DeleteCredential` runs `forget` -> `secret.Delete` after `mutateCredentialFile` releases `auth.Locked`)
   - **F3b:** `internal/account/auth/tx.go:37-40`, `internal/account/auth/store.go:228`, `internal/account/auth/keychain.go:94-101` (`tx.after` runs `afterSave`'s `unindexed` rollback `secret.Delete` after `unlock()` releases `auth.Locked`)
@@ -134,6 +136,9 @@ Every failing finding config below is confirmed against the unmodified Go code a
       LoadCredential=not logged in: the system keychain has no tokens for this sign-in,
       Tx.Load=user-credentials.json lists this sign-in, but its tokens could not be read from the system keychain
     ```
+- **Fix:** every cleanup `secret.Delete` now runs while the process still holds `auth.Locked`. `DeleteCredential` runs `forget` inside the same `lockedWrite` as the file delete. `saveReplacing` and `Tx.Update` call `tx.settle`, which takes back an unindexed keychain item at once and queues only `sweepStale` (which takes the lock itself) in `tx.after`. `relocate` runs its take-back inside its `lockedWrite`. The added time under the lock is one `secret.Delete` (5 s `readTimeout`) on failure paths that already exclude the `overwritten` restore, so the worst case stays inside `lockWait`.
+- **Go regression tests:** `internal/account/auth/keychain_race_test.go` (`TestSigningOutNeverTakesANewSignInsKeychainItem`, `TestAFailedFirstSaveNeverTakesANewSignInsKeychainItem`, `TestAFailedRelocationNeverTakesANewSignInsKeychainItem`). Each one runs `SaveCredential(s2)` at the moment of the cleanup delete whenever `auth.Locked` is free, and fails if `s2` loses its keychain item.
+- **Model:** the finding configs now pass on fixed code. The breaks `unlockedForget`, `unlockedAfterSave` and `unlockedRelocRollback` put each delete back after the unlock and must fail `NoCrossSessionKeychainDelete`.
 
 ## Expected verdicts
 
@@ -148,15 +153,15 @@ Every failing finding config below is confirmed against the unmodified Go code a
 | `oauth-finding-unsaved-wipe` | `fail:NoFalseSignOut` | Confirmed finding F1: failed `c.save` leaves `R1` on disk with `RefreshInDoubtSince`; peer replays `R1`, gets 2x `409`, wipes sign-in while Process A holds live `R2`. |
 | `oauth-finding-retired-adopt` | `fail:NoRetiredTokenAccepted` | Confirmed finding F2a: `redeem` returns `nil` on adopted fresh retired credential before checking `RetiredAt`. |
 | `oauth-finding-settle-clear-fail` | `fail:NoFalseSignOut` | Confirmed finding F2b: `settle` ignores `markInDoubt(zero)` clear failure after `notSent`, wiping unspent sign-in once `RefreshBudget` elapses. |
-| `keychain-safety` | `pass` | Must-pass twin (`FixUnlockedDelete = TRUE`): 2 concurrent processes across `SaveCredential`, `UpdateCredential`, `DeleteCredential`, `DeleteIf`/`SignOutIf`, `Relocate`, `sweepStale`, disk/keychain failures, `MayLand` late-landing writes, and crashes. All 6 safety invariants + deadlock-freedom pass. |
+| `keychain-safety` | `pass` | Must-pass config on fixed code: 2 concurrent processes across `SaveCredential`, `UpdateCredential`, `DeleteCredential`, `DeleteIf`/`SignOutIf`, `Relocate`, `sweepStale`, disk/keychain failures, `MayLand` late-landing writes, and crashes. All 6 safety invariants + deadlock-freedom pass. |
 | `keychain-chart` | `pass` | Chart-sized clean `KeychainDualWrite` config (260 states, <=500 states for `statechart`). |
-| `keychain-finding-delete-race` | `fail:NoCrossSessionKeychainDelete` | Confirmed finding F3a: `DeleteCredential` runs unlocked `forget` (`secret.Delete`) after releasing `auth.Locked`. |
-| `keychain-finding-aftersave-race` | `fail:NoCrossSessionKeychainDelete` | Confirmed finding F3b: failed `SaveCredential` runs unlocked `afterSave` (`secret.Delete`) in `tx.after` after `unlock()`. |
-| `keychain-finding-relocate-race` | `fail:NoCrossSessionKeychainDelete` | Confirmed finding F3c: failed `Relocate` runs unlocked `secret.Delete` after `mutateCredentialFile` releases `auth.Locked`. |
+| `keychain-finding-delete-race` | `pass` | Regression for fixed F3a: `DeleteCredential` runs `forget` (`secret.Delete`) under `auth.Locked`. Break `unlockedForget` must fail. |
+| `keychain-finding-aftersave-race` | `pass` | Regression for fixed F3b: a failed first `SaveCredential` takes its keychain item back in `tx.settle` under `auth.Locked`. Break `unlockedAfterSave` must fail. |
+| `keychain-finding-relocate-race` | `pass` | Regression for fixed F3c: a failed `Relocate` takes its keychain copy back under `auth.Locked`. Break `unlockedRelocRollback` must fail. |
 
 Vacuity breaks in `breaks.tsv` prove every guarded invariant, temporal property, and deadlock check fails on its own mirrored break:
 - `OAuthRefresh.tla`: `noDeleteIfCheck` (`NoCrossSessionDelete`), `noCleanResetOnUnspent` (`NoFalseSignOut`), `noReloadStored` (`NoStaleTokenReplay`), `noSendGuard` (`NoPostPastBudget`), `noSupersededCap` (`AllRefreshesTerminate`), `reentrantMarkRetired` (`Deadlock`).
-- `KeychainDualWrite.tla`: `noSessionIdCheck` (`FailClosedOnKeychainMismatch`), `noTombstoneGen` and `noGenIncrement` (`MonotonicGenerationOnAccountChange`), `noDeleteIfCheck` (`NoCrossSessionDelete`), `noUnreadReplaceGuard` (`UnreadKeychainBlocksReplace`).
+- `KeychainDualWrite.tla`: `noSessionIdCheck` (`FailClosedOnKeychainMismatch`), `noTombstoneGen` and `noGenIncrement` (`MonotonicGenerationOnAccountChange`), `noDeleteIfCheck` (`NoCrossSessionDelete`), `noUnreadReplaceGuard` (`UnreadKeychainBlocksReplace`), and `unlockedForget`, `unlockedAfterSave`, `unlockedRelocRollback` (`NoCrossSessionKeychainDelete`, one per fixed F3 path).
 
 ## Run it
 
@@ -175,7 +180,7 @@ tests/formal/run.sh oauth-refresh one oauth-finding-unsaved-wipe
 - **Network transit boundary (`sendGuard`):** `PostHeldBackPastBudget` checks `WithinBudget` at the moment `guardedBody.Read` (`token_post.go:95`) decides whether to send. In real networks, a request admitted just before `RefreshBudget` expires can still arrive at the server slightly later, which the server's grace window (>50s) and `retryWait`'s 10% margin absorb.
 - **`OAuthRefresh.tla` left out:** `c.profile == ""` anonymous/in-memory mode, caller `ctx` cancellation mid-`lockRefresh` or before `exchange := context.WithoutCancel(ctx)`, `RefreshRefused` SHA-256 hashing details, `ErrWrongEnvironment` checks, and `flock` lock-wait timeout (`lockWait = 5m`).
 - **`KeychainDualWrite.tla`:** single profile (`default`), 2 concurrent processes (`p1, p2`), 3 sessions (`s1`, `s3` on Account A; `s2` on Account B), token versions `1..2`, `MaxOps = 2..3`, at most 1 in-flight timed-out `MayLand` write (`kcLatePending`) and 1 `InsecureStorage` mode toggle.
-- **`KeychainDualWrite.tla` left out:** multiple profiles in `user-credentials.json`, legacy pre-`SessionID` keychain items where `pair.SessionID == ""` (note `keychain.go:38` intentionally tolerates empty `SessionID` for backward compatibility with pre-`SessionID` items), `secret.inFlight` 4-slot semaphore contention, and corrupt JSON on disk.
+- **`KeychainDualWrite.tla` left out:** multiple profiles in `user-credentials.json`, legacy pre-`SessionID` keychain items where `pair.SessionID == ""` (note `keychain.go:39-40` intentionally tolerates empty `SessionID` for backward compatibility with pre-`SessionID` items), `secret.inFlight` 4-slot semaphore contention, and corrupt JSON on disk. Each `secret.Delete` is one atomic step: the model has no late-landing delete. A delete that hits its 5 s `readTimeout` can still finish in the backend after the lock is released, and a sign-in saved in that window would lose its item. That needs a hung keychain plus a concurrent sign-in, and timed-out `secret.Set` calls (`LateKeychainLand`) carry the same kind of gap; closing it would need a keychain item per sign-in.
 
 ## Real bug or modeling error?
 
