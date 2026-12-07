@@ -29,6 +29,7 @@ type rules struct {
 	safePrefixes         []string
 	metricSafeKeys       map[string][]string
 	homeRelativeScopes   []string
+	principalEmails      []string
 }
 
 const defaultMarker = "<REDACTED>"
@@ -84,6 +85,9 @@ func compose(correlators []shape.Correlator, capturers []shape.Capturer) *rules 
 		r.safePrefixes = union(r.safePrefixes, c.SafePrefixes)
 		for metric, keys := range c.MetricSafeKeys {
 			r.metricSafeKeys[metric] = union(r.metricSafeKeys[metric], keys)
+		}
+		if c.Principal.Email != "" {
+			r.principalEmails = union(r.principalEmails, []string{c.Principal.Email})
 		}
 		if len(c.MarkerKeys) > 0 {
 			r.agents = append(r.agents, shape.CaptureRules{Marker: c.Marker, MarkerKeys: slices.Clone(c.MarkerKeys), Principal: c.Principal})

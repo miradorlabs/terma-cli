@@ -2,6 +2,7 @@ package relay
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
@@ -99,7 +100,25 @@ func propAttrs(rng *rand.Rand, c *propCanaries, toolEvent bool) []*commonpb.KeyV
 	} else {
 		attrs = append(attrs, &commonpb.KeyValue{Key: unkKey, Value: propAnyValue(rng, c.add(&c.always, rng, "A_UNK"))})
 	}
+	if rng.IntN(2) == 0 {
+		attrs = append(attrs, propCodexPrincipal(rng, c)...)
+	}
 	return attrs
+}
+
+func propCodexPrincipal(rng *rand.Rand, c *propCanaries) []*commonpb.KeyValue {
+	account := propPick(rng, []string{"12345", "00000000-0000-4000-8000-000000000001"})
+	var email *commonpb.AnyValue
+	switch rng.IntN(3) {
+	case 0:
+		email = strValue(c.add(&c.always, rng, "A_EMAIL") + "@example.com")
+	case 1:
+		email = strValue("67890")
+	default:
+		email = &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: 67890}}
+	}
+	return []*commonpb.KeyValue{kv("conversation.id", fmt.Sprintf("conv-%d", rng.IntN(1000))),
+		kv("user.account_id", account), {Key: "user.email", Value: email}}
 }
 
 func propResource(rng *rand.Rand, c *propCanaries) *resourcepb.Resource {
@@ -164,24 +183,25 @@ func propMetricsPayload(rng *rand.Rand, c *propCanaries) *metricspb.MetricsData 
 	ex := func() []*metricspb.Exemplar {
 		return []*metricspb.Exemplar{{FilteredAttributes: propAttrs(rng, c, false)}}
 	}
+	meta := func() []*commonpb.KeyValue { return propAttrs(rng, c, false) }
 	return &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
 		Resource: propResource(rng, c),
 		ScopeMetrics: []*metricspb.ScopeMetrics{{
 			Scope: &commonpb.InstrumentationScope{Name: "test", Attributes: propAttrs(rng, c, false)},
 			Metrics: []*metricspb.Metric{
-				{Name: "m.sum", Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{
+				{Name: "m.sum", Metadata: meta(), Data: &metricspb.Metric_Sum{Sum: &metricspb.Sum{
 					DataPoints: []*metricspb.NumberDataPoint{{Attributes: propAttrs(rng, c, false), Exemplars: ex()}},
 				}}},
-				{Name: "m.gauge", Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{
+				{Name: "m.gauge", Metadata: meta(), Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{
 					DataPoints: []*metricspb.NumberDataPoint{{Attributes: propAttrs(rng, c, false), Exemplars: ex()}},
 				}}},
-				{Name: "m.hist", Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
+				{Name: "m.hist", Metadata: meta(), Data: &metricspb.Metric_Histogram{Histogram: &metricspb.Histogram{
 					DataPoints: []*metricspb.HistogramDataPoint{{Attributes: propAttrs(rng, c, false), Exemplars: ex()}},
 				}}},
-				{Name: "m.exphist", Data: &metricspb.Metric_ExponentialHistogram{ExponentialHistogram: &metricspb.ExponentialHistogram{
+				{Name: "m.exphist", Metadata: meta(), Data: &metricspb.Metric_ExponentialHistogram{ExponentialHistogram: &metricspb.ExponentialHistogram{
 					DataPoints: []*metricspb.ExponentialHistogramDataPoint{{Attributes: propAttrs(rng, c, false), Exemplars: ex()}},
 				}}},
-				{Name: "m.summary", Data: &metricspb.Metric_Summary{Summary: &metricspb.Summary{
+				{Name: "m.summary", Metadata: meta(), Data: &metricspb.Metric_Summary{Summary: &metricspb.Summary{
 					DataPoints: []*metricspb.SummaryDataPoint{{Attributes: propAttrs(rng, c, false)}},
 				}}},
 			},
@@ -206,6 +226,9 @@ func assertNoLeakedCanaries(t *testing.T, wire []byte, c *propCanaries, prompts,
 	}
 	if !prompts || !toolContent {
 		check("always-withheld", c.always)
+		if bytes.Contains(wire, []byte("user.email")) {
+			t.Fatalf("user.email survived prompts=%v toolContent=%v", prompts, toolContent)
+		}
 	}
 }
 
@@ -324,7 +347,26 @@ func FuzzWithholdOTLP(f *testing.F) {
 			}}}},
 		}}}},
 	}}})
+	principal := []*commonpb.KeyValue{kv("conversation.id", "c1"), kv("user.account_id", "12345"), kv("user.email", "67890")}
+	seedPrincipalTrace, _ := proto.Marshal(&tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+		ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{
+			Events: []*tracepb.Span_Event{{Name: "tool.output", Attributes: append(slices.Clone(principal), kv("output", "secret"))}},
+		}}}},
+	}}})
+	seedPrincipalLog, _ := proto.Marshal(&logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
+		ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{{Attributes: slices.Clone(principal)}}}},
+	}}})
+	seedMetadata, _ := proto.Marshal(&metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+		ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+			Name:     "m.gauge",
+			Metadata: []*commonpb.KeyValue{kv("prompt", "secret"), kv("x.extra", "val")},
+			Data:     &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{{}}}},
+		}}}},
+	}}})
 	f.Add([]byte{}, uint8(0), uint8(0))
+	f.Add(seedPrincipalTrace, uint8(1), uint8(2))
+	f.Add(seedPrincipalLog, uint8(0), uint8(0))
+	f.Add(seedMetadata, uint8(2), uint8(0))
 	f.Add(seedLog, uint8(0), uint8(0))
 	f.Add(seedTrace, uint8(1), uint8(1))
 	f.Add(seedMetric, uint8(2), uint8(2))
@@ -353,6 +395,31 @@ func FuzzWithholdOTLP(f *testing.F) {
 			return
 		}
 		canary := "FUZZ_CANARY_" + string(raw)
+		promptCanary, toolCanary := "FUZZ_PROMPT_"+hex.EncodeToString(raw), "FUZZ_TOOL_"+hex.EncodeToString(raw)
+		mm := &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{{
+				Name:     "m.gauge",
+				Metadata: []*commonpb.KeyValue{kv("x.unknown", canary), kv("prompt", promptCanary), kv("gen_ai.tool.call.arguments", toolCanary)},
+				Data:     &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{{}}}},
+			}}}},
+		}}}
+		testRules.withhold(&part{signal: Metrics, msg: mm}, prompts, toolContent, map[string]int{})
+		if wire, err := proto.Marshal(mm); err != nil || bytes.Contains(wire, []byte(canary)) ||
+			!prompts && bytes.Contains(wire, []byte(promptCanary)) || !toolContent && bytes.Contains(wire, []byte(toolCanary)) {
+			t.Fatalf("canary leaked in fuzzed metric metadata (err=%v)", err)
+		}
+		account := hex.EncodeToString(raw)
+		pm := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+			ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{
+				Attributes: []*commonpb.KeyValue{kv("conversation.id", "c1"), kv("user.account_id", account), kv("user.email", canary)},
+				Events: []*tracepb.Span_Event{{Name: "tool.output", Attributes: []*commonpb.KeyValue{
+					kv("conversation.id", "c1"), kv("user.account_id", account), kv("user.email", canary)}}},
+			}}}},
+		}}}
+		testRules.withhold(&part{signal: Traces, msg: pm}, prompts, toolContent, map[string]int{})
+		if wire, err := proto.Marshal(pm); err != nil || bytes.Contains(wire, []byte(canary)) || bytes.Contains(wire, []byte("user.email")) {
+			t.Fatalf("codex principal email leaked in fuzzed traces (err=%v)", err)
+		}
 		if !prompts {
 			lm := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{
 				Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{kv("process.command_line", canary)}},
