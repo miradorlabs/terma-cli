@@ -27,7 +27,17 @@ type fakeSignIn struct {
 	accounts []string
 }
 
-func (f *fakeSignIn) Account() string { return f.account }
+func (f *fakeSignIn) Account() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.account
+}
+
+func (f *fakeSignIn) switchTo(account string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.account = account
+}
 
 func (f *fakeSignIn) Token(_ context.Context, account string) (string, error) {
 	f.mu.Lock()
@@ -215,5 +225,43 @@ func TestEventsThatCantLeaveAskForNoRoutingState(t *testing.T) {
 	}
 	if asked != 0 {
 		t.Fatalf("loaded routing state %d times for events that can't leave", asked)
+	}
+}
+
+func TestASignInSwitchMidFlushHoldsTheParcelsNotYetSent(t *testing.T) {
+	t.Parallel()
+	signIn := &fakeSignIn{account: aliceLane, token: "token-a"}
+	var mu sync.Mutex
+	var sent []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		sent = append(sent, r.Header.Get(sendas.ProjectHeader)+" "+r.Header.Get("Authorization"))
+		mu.Unlock()
+		signIn.switchTo(bobLane)
+	}))
+	t.Cleanup(srv.Close)
+	m := newRoutedMachine(t)
+	other := config.Repository{Origin: "github.com/acme/other"}
+	p1, p2 := orgProject("org-a", "p1", listed...), orgProject("org-b", "p2", other.Origin)
+	p1.Policy.IncludePrompts, p1.Policy.IncludeToolContent = false, false
+	p2.Policy.IncludePrompts, p2.Policy.IncludeToolContent = false, false
+	enr := m.createState(config.DefaultProfile, aliceLane, []routing.Project{p1, p2}, nil)
+	r := m.router(signIn)
+	r.OTLPPinned = true
+	r.maxConcurrency = 1
+	second := eventFor(enr["p2"], "second", aliceLane)
+	second.Repository = other
+	m.queueRaw(eventFor(enr["p1"], "first", aliceLane), second)
+	res := r.Flush(t.Context(), m.spool, &config.Config{ProfileName: config.DefaultProfile, AuthURL: routedAuth, OTLPURL: srv.URL}, true, 0)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(sent) != 1 {
+		t.Fatalf("%d parcels left after the sign-in switched away from A, want 1: %q (Flush = %+v)", len(sent), sent, res)
+	}
+	if res.Sent != 1 || res.Held != 1 || res.Err != nil {
+		t.Fatalf("Flush = %+v", res)
+	}
+	if n := m.pending(); n != 1 {
+		t.Fatalf("%d events queued, want the unsent parcel kept", n)
 	}
 }

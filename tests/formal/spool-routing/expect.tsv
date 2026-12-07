@@ -1,8 +1,7 @@
 # config<TAB>expected-verdict<TAB>[temporal-property]
 flush-safety	pass
 flush-liveness	pass	FlushTerminates
-flush-finding-stale-signin	fail:NoPostWithStaleSignIn
-flush-twin-revalidate-signin	pass
+flush-finding-stale-signin	pass
 flush-chart	pass
 cas-safety	pass
 cas-account-switch	pass

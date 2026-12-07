@@ -27,7 +27,6 @@ CONSTANTS
     AllowHeadroomExhaust,     \* Allow sendParcels rem <= headroom deferral
     AllowHttpFail,            \* Allow HTTP parcel delivery failure (PartialDelivery)
     AllowExternalReset,       \* Allow external spool truncation/reset during HTTP delivery
-    CheckSignInOnRevalidate,  \* FALSE = real Go code; TRUE = must-pass twin checking SignIn in revalidate
     Break                     \* "none" or a vacuity break name from breaks.tsv
 
 Accounts == {"A", "B"}
@@ -352,14 +351,16 @@ DeferAllOnHeadroom ==
 InFlightCount == Cardinality({e \in ActiveEnrs : parcelPC[e] = "sending"})
 
 \* sendParcels worker under mu.Lock(): p.revalidate(job.pc, lane) and sender build
-\* (routed.go:187-212, routed_admit.go:70-90).
+\* (routed.go:187-212, routed_admit.go:70-93).
 RevalidateParcel(e) ==
     /\ fPC = "send_parcels"
     /\ parcelPC[e] = "pending"
     /\ InFlightCount < MaxConcurrency
     /\ LET evs == parcelEvents[e]
            rt == diskRoute
-           signInMismatch == CheckSignInOnRevalidate /\ authAccount # fAccount
+           \* revalidate re-reads SignIn.Account() and reholds the parcel when the
+           \* disk sign-in no longer matches p.account (routed_admit.go:71-73).
+           signInMismatch == Break # "noSignInRecheck" /\ authAccount # fAccount
            fastOK == ~signInMismatch /\ rt.account = fAccount /\ rt.gen = parcelStateGen /\ rt.enr[e] = "active"
            sendSeq == IF Break = "noRevalidate" THEN evs
                       ELSE IF signInMismatch THEN <<>>
