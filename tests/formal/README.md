@@ -18,6 +18,9 @@ Code-level property and fuzz tests run directly against the real Go code via `go
 - Connect journal rollback & user-edit preservation: `internal/harness/connect_journal_property_test.go`
 - Commit trailer idempotence, round-trip, and injection resistance: `internal/trailer/trailer_property_test.go`
 - History chunking conservation, byte cap, and `historical` stamping: `internal/history/chunk_property_test.go`
+- Cross-harness history conformance for every registered `HistorySource` (content policy canaries, attribute classification, model-call uniqueness, whole-session routing, path admission, files touched, forks, subagents, multi-cwd): `internal/history/conformance_test.go` with drivers in `internal/history/conformance_drivers_*_test.go` and `internal/history/conformance_opencode_*_test.go`
+- History streaming fold safety, fork prefixes, parallel tool batches, and parser properties and fuzzers: `internal/agents/claude/history_property_test.go`, `internal/agents/copilot/history_property_test.go`, `internal/agents/antigravity/history_property_test.go`, plus `internal/agents/{antigravity,copilot,grok,muse,opencode,pi}/history_fuzz_test.go`
+- Live-vs-history equivalence: `internal/agents/antigravity/history_equivalence_test.go`, `internal/history/muse_equivalence_test.go`
 
 Agents reach these through the `formal-verification` skill in `.claude/skills/formal-verification/SKILL.md`, whose description names the Go files that should trigger a rerun.
 
