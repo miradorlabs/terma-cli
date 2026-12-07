@@ -159,17 +159,25 @@ func (p *antigravityPaths) refuses(cwd, name string, raw json.RawMessage) bool {
 	})
 }
 
-func antigravityHistoryRefuses(cwds []string, admit func(cwd, target string, isDir bool) bool) func(string, json.RawMessage) bool {
+func antigravityHistoryRefuses(cwdsOf func() []string, admit func(cwd, target string, isDir bool) bool) func(string, json.RawMessage) bool {
+	var cwds []string
+	if admit != nil {
+		cwds = cwdsOf()
+	}
 	seen := map[string]bool{}
 	return func(name string, raw json.RawMessage) bool {
 		return antigravityRefuses(name, raw, func(path string, folder bool) bool {
-			if admit == nil {
+			if admit == nil || len(cwds) == 0 {
 				return false
 			}
 			key := path + "\x00" + strconv.FormatBool(folder)
 			ok, hit := seen[key]
 			if !hit {
-				ok = len(cwds) > 0 && !slices.ContainsFunc(cwds, func(cwd string) bool { return !admit(cwd, path, folder) })
+				if filepath.IsAbs(path) {
+					ok = admit("", path, folder)
+				} else {
+					ok = !slices.ContainsFunc(cwds, func(cwd string) bool { return !admit(cwd, path, folder) })
+				}
 				seen[key] = ok
 			}
 			return ok

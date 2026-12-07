@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -226,5 +227,53 @@ func TestAntigravityHistoryJudgesRelativePathsInEveryRecordedCwd(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAntigravityHistoryRefusesJudgesEachPathWithTheFewestLookups(t *testing.T) {
+	read := func(p string) json.RawMessage { return json.RawMessage(`{"Path":"` + hookruntest.InJSON(p) + `"}`) }
+	abs := filepath.Join(t.TempDir(), "x.txt")
+	refuses := antigravityHistoryRefuses(func() []string {
+		t.Fatal("looked up the session's cwds without an AdmitPath")
+		return nil
+	}, nil)
+	if !refuses("read_file", read(abs)) || !refuses("read_file", read("x.txt")) {
+		t.Error("a path tool was admitted without an AdmitPath")
+	}
+	if refuses("run_command", json.RawMessage(`{"CommandLine":"made-up"}`)) {
+		t.Error("a tool that names no path was refused")
+	}
+
+	looked, calls := 0, map[string]int{}
+	admit := func(cwd, target string, isDir bool) bool {
+		calls[cwd+"\x00"+target]++
+		return cwd != "" || filepath.IsAbs(target)
+	}
+	refuses = antigravityHistoryRefuses(func() []string { looked++; return []string{"/a", "/b", ""} }, admit)
+	for range 2 {
+		if refuses("read_file", read(abs)) {
+			t.Error("an admitted absolute path was refused")
+		}
+		if !refuses("read_file", read("rel.txt")) {
+			t.Error("a relative path one cwd refuses was admitted")
+		}
+	}
+	if looked != 1 {
+		t.Errorf("looked up the cwds %d times, want once", looked)
+	}
+	want := map[string]int{"\x00" + abs: 1, "/a\x00rel.txt": 1, "/b\x00rel.txt": 1, "\x00rel.txt": 1}
+	if len(calls) != len(want) {
+		t.Errorf("admit calls = %v, want %v", calls, want)
+	}
+	for key, n := range want {
+		if calls[key] != n {
+			t.Errorf("admit(%q) ran %d times, want %d", key, calls[key], n)
+		}
+	}
+
+	clear(calls)
+	refuses = antigravityHistoryRefuses(func() []string { return nil }, admit)
+	if !refuses("read_file", read(abs)) || len(calls) != 0 {
+		t.Errorf("with no cwd known: refused %v, admit calls %v", refuses("read_file", read(abs)), calls)
 	}
 }
