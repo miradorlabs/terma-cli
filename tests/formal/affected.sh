@@ -17,7 +17,7 @@ fi
 files=()
 if [ "$1" = "--git" ]; then
   base="${2:-HEAD}"
-  diff_out="$(git -C "$root" diff --name-only "$base")"
+  diff_out="$(git -C "$root" diff --no-renames --name-only "$base")"
   untracked_out="$(git -C "$root" ls-files --others --exclude-standard)"
   while IFS= read -r f; do
     [ -n "$f" ] && files+=("$f")

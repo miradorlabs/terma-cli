@@ -78,7 +78,9 @@ func TestFormalAreasRegistryMatchesTree(t *testing.T) {
 	}
 	checkFormalRunnerAreas(t, filepath.Join(formalDir, "run.sh"), specAreas)
 
+	var specPropPkgs []string
 	for _, p := range spec.PropertyChecks {
+		specPropPkgs = append(specPropPkgs, p.Package)
 		pkgDir := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(p.Package, "./")))
 		propTests, err := filepath.Glob(filepath.Join(pkgDir, "*_property_test.go"))
 		if err != nil || len(propTests) == 0 {
@@ -91,6 +93,42 @@ func TestFormalAreasRegistryMatchesTree(t *testing.T) {
 			}
 		}
 	}
+	slices.Sort(specPropPkgs)
+	diskPropPkgs := discoverPropertyPackages(t, root)
+	if !slices.Equal(diskPropPkgs, specPropPkgs) {
+		t.Errorf("tests/formal/areas.json property packages = %v, disk *_property_test.go packages = %v", specPropPkgs, diskPropPkgs)
+	}
+}
+
+func discoverPropertyPackages(t *testing.T, root string) []string {
+	t.Helper()
+	found := map[string]bool{}
+	for _, sub := range []string{"cmd", "internal"} {
+		base := filepath.Join(root, sub)
+		err := filepath.WalkDir(base, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(d.Name(), "_property_test.go") {
+				return nil
+			}
+			rel, err := filepath.Rel(root, filepath.Dir(path))
+			if err != nil {
+				return err
+			}
+			found["./"+filepath.ToSlash(rel)+"/"] = true
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var pkgs []string
+	for pkg := range found {
+		pkgs = append(pkgs, pkg)
+	}
+	slices.Sort(pkgs)
+	return pkgs
 }
 
 func TestFormalAffectedScript(t *testing.T) {
@@ -125,6 +163,72 @@ func TestFormalAffectedScript(t *testing.T) {
 	if out, err := exec.Command(script, "--git", "nonexistent-revision-for-test").CombinedOutput(); err == nil {
 		t.Fatalf("affected.sh --git nonexistent-revision-for-test succeeded with output %q, want error", out)
 	}
+	t.Run("git rename and untracked", func(t *testing.T) {
+		tmp := t.TempDir()
+		formalDir := filepath.Join(tmp, "tests", "formal")
+		if err := os.MkdirAll(formalDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"areas.json", "affected.sh"} {
+			data, err := os.ReadFile(filepath.Join(repoRoot(t), "tests", "formal", name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			mode := os.FileMode(0o644)
+			if name == "affected.sh" {
+				mode = 0o755
+			}
+			if err := os.WriteFile(filepath.Join(formalDir, name), data, mode); err != nil {
+				t.Fatal(err)
+			}
+		}
+		gitRun := func(args ...string) {
+			t.Helper()
+			cmd := exec.Command("git", args...)
+			cmd.Dir = tmp
+			cmd.Env = append(os.Environ(),
+				"GIT_AUTHOR_NAME=test",
+				"GIT_AUTHOR_EMAIL=test@example.invalid",
+				"GIT_COMMITTER_NAME=test",
+				"GIT_COMMITTER_EMAIL=test@example.invalid",
+			)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
+		}
+		gitRun("init", "-q")
+		src := filepath.Join(tmp, "internal", "relay", "cutoff.go")
+		if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(src, []byte("package relay\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		gitRun("add", ".")
+		gitRun("commit", "-q", "-m", "init")
+		dst := filepath.Join(tmp, "internal", "spool", "flush.go")
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		gitRun("mv", "internal/relay/cutoff.go", "internal/spool/flush.go")
+		untracked := filepath.Join(tmp, "internal", "session", "owner.go")
+		if err := os.MkdirAll(filepath.Dir(untracked), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(untracked, []byte("package session\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(filepath.Join(formalDir, "affected.sh"), "--git", "HEAD").CombinedOutput()
+		if err != nil {
+			t.Fatalf("affected.sh --git HEAD failed: %v\n%s", err, out)
+		}
+		lines := strings.Fields(string(out))
+		for _, want := range []string{"tla:relay-fencing", "tla:spool-routing", "tla:session-manifests"} {
+			if !slices.Contains(lines, want) {
+				t.Errorf("affected.sh --git HEAD = %v, missing %q", lines, want)
+			}
+		}
+	})
 }
 
 var formalRunnerAreasRe = regexp.MustCompile(`(?m)^AREAS="([^"]+)"`)
