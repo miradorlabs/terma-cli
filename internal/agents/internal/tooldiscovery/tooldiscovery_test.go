@@ -590,3 +590,32 @@ func TestDiscoverSkillsReadsManagedMetadataAndIgnoresMalformed(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscoverSkillsSymlinkedDirIsNotManaged(t *testing.T) {
+	base := t.TempDir()
+	realSkill := filepath.Join(base, "real-skill")
+	if err := os.MkdirAll(realSkill, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(realSkill, "SKILL.md"), []byte("# Skill\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	meta := `{"schema_version":1,"source_url":"https://skills.sh/acme/repo/linked","skill_name":"linked","skill_version_id":"v1","installed_at":"2026-04-20T00:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(realSkill, agents.ManagedSkillMetadataFile), []byte(meta), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	skillsRoot := filepath.Join(base, "skills")
+	if err := os.MkdirAll(skillsRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realSkill, filepath.Join(skillsRoot, "linked")); err != nil {
+		t.Fatal(err)
+	}
+	found := DiscoverSkills([]string{skillsRoot}, false)
+	if len(found) != 1 || found[0].Name != "linked" {
+		t.Fatalf("unexpected discovered skills: %+v", found)
+	}
+	if found[0].Managed {
+		t.Fatalf("expected symlinked skill dir to report managed=false, got %+v", found[0])
+	}
+}

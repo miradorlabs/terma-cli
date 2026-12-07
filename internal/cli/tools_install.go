@@ -69,6 +69,16 @@ func (app *App) runToolsInstallSkill(cmd *cobra.Command, opts toolsInstallSkillO
 		}
 	}
 
+	if _, err := skillinstall.ParseSource(opts.source, opts.skill); err != nil {
+		return err
+	}
+	if _, err := skillinstall.ValidateVersionID(opts.versionID); err != nil {
+		return err
+	}
+	if !hasRequestedAgent(opts.agents) {
+		return errors.New("select at least one agent with --agent")
+	}
+
 	targets, err := resolveSkillInstallTargets(app.agents.DiscoverTools(), opts.agents)
 	if err != nil {
 		return err
@@ -137,4 +147,13 @@ func renderToolsInstallSkill(w io.Writer, res skillinstall.Response) {
 	for _, item := range res.Installed {
 		fmt.Fprintf(w, "  %s  %s\n", output.SanitizeTerminal(item.Agent), output.SanitizeTerminal(item.Path))
 	}
+}
+
+func hasRequestedAgent(requested []string) bool {
+	for _, raw := range requested {
+		if strings.TrimSpace(raw) != "" {
+			return true
+		}
+	}
+	return false
 }

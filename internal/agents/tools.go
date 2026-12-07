@@ -3,6 +3,7 @@ package agents
 import (
 	"cmp"
 	"slices"
+	"strings"
 )
 
 const (
@@ -31,8 +32,9 @@ const (
 )
 
 const (
-	ManagedSkillMetadataFile    = ".terma-managed.json"
-	ManagedSkillMetadataVersion = 1
+	ManagedSkillMetadataFile     = ".terma-managed.json"
+	ManagedSkillMetadataVersion  = 1
+	ManagedSkillMetadataMaxBytes = 64 * 1024
 )
 
 type ManagedSkillMetadata struct {
@@ -41,6 +43,20 @@ type ManagedSkillMetadata struct {
 	SkillName      string `json:"skill_name"`
 	SkillVersionID string `json:"skill_version_id"`
 	InstalledAt    string `json:"installed_at"`
+	CommitSHA      string `json:"commit_sha,omitempty"`
+	ContentSHA256  string `json:"content_sha256,omitempty"`
+}
+
+func ValidateManagedSkillMetadata(meta ManagedSkillMetadata, expectedSkillName string) bool {
+	if meta.SchemaVersion != ManagedSkillMetadataVersion {
+		return false
+	}
+	if expectedSkillName != "" && strings.TrimSpace(meta.SkillName) != "" {
+		if !strings.EqualFold(strings.TrimSpace(meta.SkillName), expectedSkillName) {
+			return false
+		}
+	}
+	return true
 }
 
 type Skill struct {

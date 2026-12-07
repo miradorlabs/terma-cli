@@ -125,3 +125,44 @@ func TestToolsInstallSkillErrorsAndHumanOutput(t *testing.T) {
 		t.Fatalf("SKILL.md not written: %v", err)
 	}
 }
+
+func TestToolsInstallSkillForceCommaAgentsAndOutputValidation(t *testing.T) {
+	home := sandboxToolsHome(t)
+	useSkillArchiveServer(t, buildSkillArchive(t, "claude-handoff", "---\nname: claude-handoff\n---\n# Fresh\n"))
+
+	unmanagedDir := filepath.Join(home, ".claude", "skills", "claude-handoff")
+	writeToolFixtureFile(t, filepath.Join(unmanagedDir, "SKILL.md"), "# User copy\n")
+
+	if _, _, err := (termaRun{}).exec(t, "tools", "install", "skill",
+		"--source", "https://skills.sh/terma/claude-handoff/claude-handoff",
+		"--agent", "claude,codex",
+		"--output", "yaml",
+	); err == nil {
+		t.Fatal("expected unsupported --output format error")
+	}
+
+	if _, _, err := (termaRun{}).exec(t, "tools", "install", "skill",
+		"--source", "https://skills.sh/terma/claude-handoff/claude-handoff",
+		"--agent", "claude,codex",
+		"--json",
+	); err == nil {
+		t.Fatal("expected unmanaged collision error without --force")
+	}
+
+	out, stderr, err := termaRun{}.exec(t, "tools", "install", "skill",
+		"--source", "https://skills.sh/terma/claude-handoff/claude-handoff",
+		"--agent", "claude,codex",
+		"--force",
+		"--output", "json",
+	)
+	if err != nil {
+		t.Fatalf("force install with comma agents failed: %v (stderr=%s)", err, stderr)
+	}
+	var res skillinstall.Response
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		t.Fatalf("decode json output: %v (raw=%s)", err, out)
+	}
+	if len(res.Installed) != 2 {
+		t.Fatalf("installed count = %d, want 2", len(res.Installed))
+	}
+}

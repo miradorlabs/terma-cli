@@ -3,127 +3,168 @@ package skillinstall
 import (
 	"archive/tar"
 	"bytes"
-	"cmp"
 	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"path"
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/miradorlabs/terma-cli/internal/agents"
 )
 
 const (
-	defaultArchiveBaseURL = "https://codeload.github.com"
-	skillDocName          = "SKILL.md"
-	maxArchiveBytes       = 50 << 20
-	maxExtractedBytes     = 20 << 20
-	maxSkillFileBytes     = 5 << 20
-	maxSkillFiles         = 200
-	maxArchiveEntries     = 20000
-	maxRedirects          = 5
-	httpTimeout           = 30 * time.Second
+	defaultArchiveBaseURL    = "https://codeload.github.com"
+	maxArchiveBytes          = 50 * 1024 * 1024
+	maxUncompressedScanBytes = 256 * 1024 * 1024
+	maxExtractedBytes        = 20 * 1024 * 1024
+	maxSkillFileBytes        = 5 * 1024 * 1024
+	maxSkillMetadataBytes    = 256 * 1024
+	maxArchiveEntries        = 20_000
+	maxSkillFiles            = 500
+	maxRedirects             = 5
+	defaultHTTPTimeout       = 45 * time.Second
 )
 
-var allowedArchiveHosts = map[string]struct{}{
-	"codeload.github.com":           {},
-	"github.com":                    {},
-	"api.github.com":                {},
-	"objects.githubusercontent.com": {},
+type BundleFetcher interface {
+	Fetch(ctx context.Context, src Source) (*SkillBundle, error)
 }
 
-type SkillFile struct {
+type SkillBundle struct {
+	Files         []skillFile
+	CommitSHA     string
+	ContentSHA256 string
+}
+
+type skillFile struct {
 	RelPath string
-	Data    []byte
-	Mode    fs.FileMode
+	Mode    int64
+	Content []byte
 }
 
-type Bundle struct {
-	Files []SkillFile
+type GitHubBundleFetcher struct {
+	Client         *http.Client
+	ArchiveBaseURL string
 }
 
-type archiveEntry struct {
-	relPath string
-	typeflg byte
-	mode    fs.FileMode
-	data    []byte
+func (f *GitHubBundleFetcher) Fetch(ctx context.Context, src Source) (*SkillBundle, error) {
+	baseURL := strings.TrimRight(f.ArchiveBaseURL, "/")
+	if baseURL == "" {
+		baseURL = defaultArchiveBaseURL
+	}
+	archiveURL := fmt.Sprintf("%s/%s/%s/tar.gz/HEAD", baseURL, src.Owner, src.Repo)
+
+	client := f.Client
+	if client == nil {
+		client = newSafeHTTPClient()
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, archiveURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("build archive request: %w", err)
+	}
+	req.Header.Set("User-Agent", "terma-cli")
+	req.Header.Set("Accept", "application/gzip, application/octet-stream")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("download skill repository %s/%s: %w", src.Owner, src.Repo, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("download skill repository %s/%s: unexpected HTTP status %d", src.Owner, src.Repo, resp.StatusCode)
+	}
+
+	payload, err := io.ReadAll(io.LimitReader(resp.Body, maxArchiveBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read skill archive: %w", err)
+	}
+	if int64(len(payload)) > maxArchiveBytes {
+		return nil, fmt.Errorf("skill archive exceeds maximum allowed size of %d bytes", maxArchiveBytes)
+	}
+
+	return extractSkillBundle(payload, src)
 }
 
-func defaultHTTPClient() *http.Client {
+func newSafeHTTPClient() *http.Client {
 	return &http.Client{
-		Timeout: httpTimeout,
+		Timeout: defaultHTTPTimeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= maxRedirects {
 				return errors.New("too many redirects while downloading skill archive")
 			}
 			if !strings.EqualFold(req.URL.Scheme, "https") {
-				return errors.New("refusing non-HTTPS redirect while downloading skill archive")
+				return errors.New("refused non-https redirect while downloading skill archive")
 			}
-			host := strings.ToLower(req.URL.Hostname())
-			if _, ok := allowedArchiveHosts[host]; !ok {
-				return fmt.Errorf("refusing redirect to untrusted host %q", host)
+			if port := req.URL.Port(); port != "" && port != "443" {
+				return fmt.Errorf("refused redirect to non-standard port %q while downloading skill archive", port)
+			}
+			if !isTrustedArchiveHost(req.URL.Hostname()) {
+				return fmt.Errorf("refused redirect to untrusted host %q", req.URL.Hostname())
 			}
 			return nil
 		},
 	}
 }
 
-func downloadSkillBundle(ctx context.Context, client *http.Client, baseURL string, src Source) (*Bundle, error) {
-	if client == nil {
-		client = defaultHTTPClient()
+func isTrustedArchiveHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	switch h {
+	case "codeload.github.com", "github.com", "api.github.com", "objects.githubusercontent.com":
+		return true
+	default:
+		return strings.HasSuffix(h, ".githubusercontent.com")
 	}
-	if strings.TrimSpace(baseURL) == "" {
-		baseURL = defaultArchiveBaseURL
-	}
-	archiveURL := fmt.Sprintf("%s/%s/%s/tar.gz/HEAD", strings.TrimRight(baseURL, "/"), src.Owner, src.Repo)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, archiveURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("build skill download request: %w", err)
-	}
-	req.Header.Set("User-Agent", "terma-cli")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("download skill archive: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("skill repository %s/%s was not found", src.Owner, src.Repo)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download skill archive failed with status %d", resp.StatusCode)
-	}
-
-	limited := io.LimitReader(resp.Body, maxArchiveBytes+1)
-	payload, err := io.ReadAll(limited)
-	if err != nil {
-		return nil, fmt.Errorf("read skill archive: %w", err)
-	}
-	if len(payload) > maxArchiveBytes {
-		return nil, errors.New("skill archive exceeds maximum allowed download size")
-	}
-
-	return extractSkillBundle(bytes.NewReader(payload), src)
 }
 
-func extractSkillBundle(r io.Reader, src Source) (*Bundle, error) {
-	gz, err := gzip.NewReader(r)
+func extractSkillBundle(payload []byte, src Source) (*SkillBundle, error) {
+	candidates, topDir, err := scanSkillCandidates(payload)
 	if err != nil {
-		return nil, fmt.Errorf("open skill archive: %w", err)
+		return nil, err
+	}
+
+	skillDir, ok := selectSkillDir(candidates, src)
+	if !ok {
+		return nil, fmt.Errorf("skill %q not found in %s/%s", src.Skill, src.Owner, src.Repo)
+	}
+
+	files, err := extractSelectedSkillDir(payload, skillDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateBundlePathTree(files); err != nil {
+		return nil, err
+	}
+
+	slices.SortFunc(files, func(a, b skillFile) int {
+		return strings.Compare(a.RelPath, b.RelPath)
+	})
+
+	return &SkillBundle{
+		Files:         files,
+		CommitSHA:     extractCommitSHAFromTopDir(topDir, src.Repo),
+		ContentSHA256: computeBundleDigest(files),
+	}, nil
+}
+
+func scanSkillCandidates(payload []byte) ([]skillCandidate, string, error) {
+	gz, err := gzip.NewReader(bytes.NewReader(payload))
+	if err != nil {
+		return nil, "", fmt.Errorf("open gzip archive: %w", err)
 	}
 	defer func() { _ = gz.Close() }()
 
-	tr := tar.NewReader(gz)
-	var entries []archiveEntry
-	seenEntries := 0
-	var totalFileBytes int64
+	limited := newLimitedStream(gz, maxUncompressedScanBytes)
+	tr := tar.NewReader(limited)
+
+	var candidates []skillCandidate
+	var topDir string
+	seenDirs := map[string]struct{}{}
+	entryCount := 0
+	var scannedPayload int64
 
 	for {
 		hdr, err := tr.Next()
@@ -131,20 +172,115 @@ func extractSkillBundle(r io.Reader, src Source) (*Bundle, error) {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("read skill archive entry: %w", err)
+			return nil, "", fmt.Errorf("read tar archive: %w", err)
 		}
-		seenEntries++
-		if seenEntries > maxArchiveEntries {
-			return nil, errors.New("skill archive has too many entries")
-		}
-		if hdr.Typeflag == tar.TypeXGlobalHeader || hdr.Typeflag == tar.TypeXHeader {
+		if isTarMetadataHeader(hdr.Typeflag) {
 			continue
 		}
-		rel, ok := stripArchiveTopDir(hdr.Name)
-		if !ok || rel == "" {
+		entryCount++
+		if entryCount > maxArchiveEntries {
+			return nil, "", fmt.Errorf("skill archive exceeds maximum entry count (%d)", maxArchiveEntries)
+		}
+		if hdr.Size < 0 || hdr.Size > maxUncompressedScanBytes {
+			return nil, "", errors.New("skill archive entry size exceeds maximum allowed scan limit")
+		}
+		scannedPayload += hdr.Size
+		if scannedPayload > maxUncompressedScanBytes {
+			return nil, "", errors.New("skill archive uncompressed content exceeds maximum scan limit")
+		}
+
+		dirRoot, rel, err := validateArchiveEntryPath(hdr.Name)
+		if err != nil {
+			return nil, "", err
+		}
+		if dirRoot != "" && topDir == "" {
+			topDir = dirRoot
+		}
+		if rel == "" || isGitPath(rel) {
 			continue
 		}
-		if isGitMetaPath(rel) {
+		if hdr.Typeflag != tar.TypeReg {
+			continue
+		}
+		if !strings.EqualFold(path.Base(rel), "SKILL.md") {
+			continue
+		}
+		if hdr.Size > maxSkillMetadataBytes {
+			return nil, "", fmt.Errorf("SKILL.md at %q exceeds maximum metadata size", rel)
+		}
+		data, err := io.ReadAll(io.LimitReader(tr, maxSkillMetadataBytes+1))
+		if err != nil {
+			return nil, "", fmt.Errorf("read %q from archive: %w", rel, err)
+		}
+		if int64(len(data)) > maxSkillMetadataBytes {
+			return nil, "", fmt.Errorf("SKILL.md at %q exceeds maximum metadata size", rel)
+		}
+
+		dir := path.Dir(rel)
+		if dir == "." {
+			dir = ""
+		}
+		if _, dup := seenDirs[dir]; dup {
+			continue
+		}
+		seenDirs[dir] = struct{}{}
+		candidates = append(candidates, skillCandidate{
+			dir:             dir,
+			frontmatterName: parseFrontmatterName(data),
+		})
+	}
+	if limited.exceeded {
+		return nil, "", errors.New("skill archive uncompressed content exceeds maximum scan limit")
+	}
+	return candidates, topDir, nil
+}
+
+func extractSelectedSkillDir(payload []byte, skillDir string) ([]skillFile, error) {
+	gz, err := gzip.NewReader(bytes.NewReader(payload))
+	if err != nil {
+		return nil, fmt.Errorf("open gzip archive: %w", err)
+	}
+	defer func() { _ = gz.Close() }()
+
+	limited := newLimitedStream(gz, maxUncompressedScanBytes)
+	tr := tar.NewReader(limited)
+
+	var files []skillFile
+	var extractedBytes int64
+	seenLower := map[string]struct{}{}
+	hasSkillMD := false
+
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read tar archive: %w", err)
+		}
+		if isTarMetadataHeader(hdr.Typeflag) {
+			continue
+		}
+		if hdr.Size < 0 || hdr.Size > maxUncompressedScanBytes {
+			return nil, errors.New("skill archive entry size exceeds maximum allowed scan limit")
+		}
+
+		_, rel, err := validateArchiveEntryPath(hdr.Name)
+		if err != nil {
+			return nil, err
+		}
+		if rel == "" {
+			continue
+		}
+		sub, inside := relativeToSkillDir(rel, skillDir)
+		if !inside || sub == "" || isGitPath(sub) {
+			continue
+		}
+		skipMeta, err := checkManagedMetadataPath(sub)
+		if err != nil {
+			return nil, err
+		}
+		if skipMeta {
 			continue
 		}
 
@@ -152,229 +288,51 @@ func extractSkillBundle(r io.Reader, src Source) (*Bundle, error) {
 		case tar.TypeDir:
 			continue
 		case tar.TypeReg:
-			if hdr.Size < 0 || hdr.Size > maxSkillFileBytes {
-				entries = append(entries, archiveEntry{relPath: rel, typeflg: hdr.Typeflag})
-				continue
+			if hdr.Size > maxSkillFileBytes {
+				return nil, fmt.Errorf("skill file %q exceeds maximum file size of %d bytes", sub, maxSkillFileBytes)
 			}
-			remaining := (maxArchiveBytes) - totalFileBytes
-			if remaining <= 0 {
-				return nil, errors.New("skill archive uncompressed content exceeds maximum allowed size")
+			if len(files) >= maxSkillFiles {
+				return nil, fmt.Errorf("skill contains more than %d files", maxSkillFiles)
 			}
-			readCap := min(int64(maxSkillFileBytes), remaining) + 1
-			data, readErr := io.ReadAll(io.LimitReader(tr, readCap))
-			if readErr != nil {
-				return nil, fmt.Errorf("read archived file %q: %w", rel, readErr)
+			lower := strings.ToLower(sub)
+			if _, dup := seenLower[lower]; dup {
+				return nil, fmt.Errorf("skill contains duplicate path %q", sub)
 			}
-			totalFileBytes += int64(len(data))
-			if totalFileBytes > maxArchiveBytes {
-				return nil, errors.New("skill archive uncompressed content exceeds maximum allowed size")
+			seenLower[lower] = struct{}{}
+
+			data, err := io.ReadAll(io.LimitReader(tr, maxSkillFileBytes+1))
+			if err != nil {
+				return nil, fmt.Errorf("read %q from archive: %w", sub, err)
 			}
-			if len(data) > maxSkillFileBytes {
-				entries = append(entries, archiveEntry{relPath: rel, typeflg: hdr.Typeflag})
-				continue
+			if int64(len(data)) > maxSkillFileBytes {
+				return nil, fmt.Errorf("skill file %q exceeds maximum file size of %d bytes", sub, maxSkillFileBytes)
 			}
-			mode := fs.FileMode(0o644)
+			extractedBytes += int64(len(data))
+			if extractedBytes > maxExtractedBytes {
+				return nil, fmt.Errorf("skill content exceeds maximum extracted size of %d bytes", maxExtractedBytes)
+			}
+
+			mode := int64(0o644)
 			if hdr.Mode&0o111 != 0 {
 				mode = 0o755
 			}
-			entries = append(entries, archiveEntry{
-				relPath: rel,
-				typeflg: tar.TypeReg,
-				mode:    mode,
-				data:    data,
+			if strings.EqualFold(sub, "SKILL.md") {
+				hasSkillMD = true
+			}
+			files = append(files, skillFile{
+				RelPath: sub,
+				Mode:    mode,
+				Content: data,
 			})
 		default:
-			entries = append(entries, archiveEntry{
-				relPath: rel,
-				typeflg: hdr.Typeflag,
-			})
+			return nil, fmt.Errorf("skill contains unsupported archive entry %q (type %q)", sub, string(hdr.Typeflag))
 		}
 	}
-
-	skillDir, found := selectSkillDir(entries, src)
-	if !found {
-		return nil, fmt.Errorf("skill %q not found in %s/%s", src.Skill, src.Owner, src.Repo)
+	if limited.exceeded {
+		return nil, errors.New("skill archive uncompressed content exceeds maximum scan limit")
 	}
-
-	files := make([]SkillFile, 0, 16)
-	seenPaths := make(map[string]struct{}, 16)
-	var extractedBytes int64
-	hasSkillDoc := false
-
-	for _, e := range entries {
-		sub, inside := relativeToSkillDir(e.relPath, skillDir)
-		if !inside {
-			continue
-		}
-		if e.typeflg != tar.TypeReg {
-			return nil, fmt.Errorf("skill %q contains unsupported non-regular entry %q", src.Skill, sub)
-		}
-		if strings.EqualFold(sub, agents.ManagedSkillMetadataFile) {
-			continue
-		}
-		if e.data == nil {
-			return nil, fmt.Errorf("skill file %q exceeds maximum allowed size", sub)
-		}
-		key := strings.ToLower(sub)
-		if _, dup := seenPaths[key]; dup {
-			return nil, fmt.Errorf("skill %q contains duplicate file path %q", src.Skill, sub)
-		}
-		seenPaths[key] = struct{}{}
-		if len(files) >= maxSkillFiles {
-			return nil, fmt.Errorf("skill %q exceeds maximum file count (%d)", src.Skill, maxSkillFiles)
-		}
-		extractedBytes += int64(len(e.data))
-		if extractedBytes > maxExtractedBytes {
-			return nil, fmt.Errorf("skill %q exceeds maximum extracted size", src.Skill)
-		}
-		if sub == skillDocName {
-			hasSkillDoc = true
-		}
-		files = append(files, SkillFile{
-			RelPath: sub,
-			Data:    e.data,
-			Mode:    e.mode,
-		})
+	if !hasSkillMD {
+		return nil, errors.New("extracted skill directory does not contain SKILL.md")
 	}
-
-	if !hasSkillDoc {
-		return nil, fmt.Errorf("skill %q is missing %s", src.Skill, skillDocName)
-	}
-	slices.SortFunc(files, func(a, b SkillFile) int {
-		return cmp.Compare(a.RelPath, b.RelPath)
-	})
-	return &Bundle{Files: files}, nil
-}
-
-type skillCandidate struct {
-	dir             string
-	frontmatterName string
-	depth           int
-}
-
-func selectSkillDir(entries []archiveEntry, src Source) (string, bool) {
-	var candidates []skillCandidate
-	for _, e := range entries {
-		if e.typeflg != tar.TypeReg || e.data == nil {
-			continue
-		}
-		if path.Base(e.relPath) != skillDocName {
-			continue
-		}
-		dir := path.Dir(e.relPath)
-		if dir == "." {
-			dir = ""
-		}
-		depth := 0
-		if dir != "" {
-			depth = strings.Count(dir, "/") + 1
-		}
-		candidates = append(candidates, skillCandidate{
-			dir:             dir,
-			frontmatterName: parseFrontmatterName(e.data),
-			depth:           depth,
-		})
-	}
-	if len(candidates) == 0 {
-		return "", false
-	}
-	slices.SortFunc(candidates, func(a, b skillCandidate) int {
-		if c := cmp.Compare(a.depth, b.depth); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.dir, b.dir)
-	})
-
-	wantedNames := []string{src.Skill}
-	if src.URLSkill != "" && !strings.EqualFold(src.URLSkill, src.Skill) {
-		wantedNames = append(wantedNames, src.URLSkill)
-	}
-
-	for _, wanted := range wantedNames {
-		for _, c := range candidates {
-			if strings.EqualFold(c.dir, "skills/"+wanted) {
-				return c.dir, true
-			}
-		}
-	}
-	for _, wanted := range wantedNames {
-		for _, c := range candidates {
-			if c.dir != "" && strings.EqualFold(path.Base(c.dir), wanted) {
-				return c.dir, true
-			}
-		}
-	}
-	for _, wanted := range wantedNames {
-		for _, c := range candidates {
-			if c.frontmatterName != "" && strings.EqualFold(c.frontmatterName, wanted) {
-				return c.dir, true
-			}
-		}
-	}
-	if len(candidates) == 1 && candidates[0].dir == "" {
-		return "", true
-	}
-	return "", false
-}
-
-func parseFrontmatterName(data []byte) string {
-	text := strings.ReplaceAll(string(data), "\r\n", "\n")
-	lines := strings.Split(text, "\n")
-	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
-		return ""
-	}
-	for _, line := range lines[1:] {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "---" || trimmed == "..." {
-			break
-		}
-		key, val, ok := strings.Cut(trimmed, ":")
-		if !ok || !strings.EqualFold(strings.TrimSpace(key), "name") {
-			continue
-		}
-		val = strings.TrimSpace(val)
-		val = strings.Trim(val, `"'`)
-		return strings.TrimSpace(val)
-	}
-	return ""
-}
-
-func stripArchiveTopDir(name string) (string, bool) {
-	if strings.ContainsRune(name, '\x00') {
-		return "", false
-	}
-	normalized := strings.ReplaceAll(name, "\\", "/")
-	normalized = strings.TrimPrefix(normalized, "./")
-	idx := strings.IndexByte(normalized, '/')
-	if idx < 0 {
-		return "", false
-	}
-	rest := normalized[idx+1:]
-	if rest == "" {
-		return "", false
-	}
-	cleaned := path.Clean(rest)
-	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.HasPrefix(cleaned, "/") {
-		return "", false
-	}
-	return cleaned, true
-}
-
-func relativeToSkillDir(entryPath, skillDir string) (string, bool) {
-	if skillDir == "" {
-		return entryPath, true
-	}
-	prefix := skillDir + "/"
-	if !strings.HasPrefix(entryPath, prefix) {
-		return "", false
-	}
-	sub := strings.TrimPrefix(entryPath, prefix)
-	if sub == "" || sub == "." || sub == ".." || strings.HasPrefix(sub, "../") || strings.HasPrefix(sub, "/") {
-		return "", false
-	}
-	return sub, true
-}
-
-func isGitMetaPath(rel string) bool {
-	return rel == ".git" || strings.HasPrefix(rel, ".git/")
+	return files, nil
 }

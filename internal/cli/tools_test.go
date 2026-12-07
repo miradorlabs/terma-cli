@@ -128,7 +128,7 @@ func TestToolsContractFixtureDecodesAndRoundTrips(t *testing.T) {
 	}
 }
 
-func TestToolsHelpProbesMatchContractAndOmitWriteSubcommands(t *testing.T) {
+func TestToolsHelpProbesMatchContract(t *testing.T) {
 	contract := loadToolsContract(t)
 
 	toolsHelp, stderr, err := termaRun{}.exec(t, "tools", "--help")

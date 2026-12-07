@@ -155,7 +155,7 @@ func TestExtractSkillBundleSelectionAndSafety(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		bundle, err := extractSkillBundle(bytes.NewReader(archive), src)
+		bundle, err := extractSkillBundle(archive, src)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -178,7 +178,7 @@ func TestExtractSkillBundleSelectionAndSafety(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		bundle, err := extractSkillBundle(bytes.NewReader(archive), src)
+		bundle, err := extractSkillBundle(archive, src)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +196,7 @@ func TestExtractSkillBundleSelectionAndSafety(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		bundle, err := extractSkillBundle(bytes.NewReader(archive), src)
+		bundle, err := extractSkillBundle(archive, src)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -214,7 +214,7 @@ func TestExtractSkillBundleSelectionAndSafety(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := extractSkillBundle(bytes.NewReader(archive), src); err == nil || !strings.Contains(err.Error(), "non-regular") {
+		if _, err := extractSkillBundle(archive, src); err == nil || !strings.Contains(err.Error(), "unsupported archive entry") {
 			t.Fatalf("expected non-regular error, got %v", err)
 		}
 	})
@@ -227,7 +227,7 @@ func TestExtractSkillBundleSelectionAndSafety(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := extractSkillBundle(bytes.NewReader(archive), src); err == nil || !strings.Contains(err.Error(), "not found") {
+		if _, err := extractSkillBundle(archive, src); err == nil || !strings.Contains(err.Error(), "not found") {
 			t.Fatalf("expected not found error, got %v", err)
 		}
 	})
@@ -367,9 +367,9 @@ func TestInstallerMultiTargetAtomicAndSafety(t *testing.T) {
 
 func TestDefaultHTTPClientRejectsUntrustedRedirects(t *testing.T) {
 	t.Parallel()
-	client := defaultHTTPClient()
+	client := newSafeHTTPClient()
 	reqHTTP, _ := http.NewRequest(http.MethodGet, "http://codeload.github.com/a/b", nil)
-	if err := client.CheckRedirect(reqHTTP, nil); err == nil || !strings.Contains(err.Error(), "non-HTTPS") {
+	if err := client.CheckRedirect(reqHTTP, nil); err == nil || !strings.Contains(err.Error(), "non-https") {
 		t.Fatalf("expected non-HTTPS redirect rejection, got %v", err)
 	}
 	reqEvil, _ := http.NewRequest(http.MethodGet, "https://evil.example.com/a/b", nil)
@@ -394,7 +394,7 @@ func TestExtractSkillBundleRejectsDuplicateAndStripsUpstreamManagedMeta(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extractSkillBundle(bytes.NewReader(dupArchive), src); err == nil || !strings.Contains(err.Error(), "duplicate") {
+	if _, err := extractSkillBundle(dupArchive, src); err == nil || !strings.Contains(err.Error(), "duplicate") {
 		t.Fatalf("expected duplicate file rejection, got %v", err)
 	}
 
@@ -406,7 +406,7 @@ func TestExtractSkillBundleRejectsDuplicateAndStripsUpstreamManagedMeta(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, err := extractSkillBundle(bytes.NewReader(metaArchive), src2)
+	bundle, err := extractSkillBundle(metaArchive, src2)
 	if err != nil {
 		t.Fatal(err)
 	}
