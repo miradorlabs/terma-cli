@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T16:25:40.396021933Z",
+  "generated_at": "2026-12-07T16:38:33.068671071Z",
   "vendors": [
     {
       "id": "anthropic",
@@ -48,7 +48,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 2
       },
       "probed": false
@@ -113,7 +113,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 2
       },
       "probed": false
@@ -134,7 +134,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 2
       },
       "probed": false
@@ -218,7 +218,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 2
       },
       "probed": false
@@ -419,7 +419,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 2
       },
       "probed": false
@@ -524,7 +524,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 2
       },
       "probed": false
@@ -545,7 +545,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 2
       },
       "probed": false
@@ -734,7 +734,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
@@ -836,7 +836,7 @@
       "reasoning": null,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
@@ -977,7 +977,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
@@ -998,7 +998,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
@@ -1061,7 +1061,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
@@ -1142,7 +1142,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
@@ -1184,7 +1184,7 @@
       "reasoning": true,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
@@ -1247,7 +1247,7 @@
       "reasoning": false,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
@@ -1268,7 +1268,7 @@
       "reasoning": false,
       "harnesses": [],
       "last_change": {
-        "at": "2026-12-07T16:25:40.396021933Z",
+        "at": "2026-12-07T16:38:33.068671071Z",
         "changes": 1
       },
       "probed": false
