@@ -44,20 +44,43 @@ func (c CategoryBytes) ApplyMap(attrs map[string]any) {
 	attrs[semconv.TermaContextBreakdownMessagesBytesKey] = max(0, c.MessagesBytes)
 }
 
+const maxTrackedAgents = 256
+
 type ByteTracker struct {
 	byAgent map[string]*CategoryBytes
+	order   []string
 }
 
 func (t *ByteTracker) entry(agentID string) *CategoryBytes {
 	if t.byAgent == nil {
 		t.byAgent = map[string]*CategoryBytes{}
 	}
-	c, ok := t.byAgent[agentID]
-	if !ok {
-		c = &CategoryBytes{}
-		t.byAgent[agentID] = c
+	if c, ok := t.byAgent[agentID]; ok {
+		return c
+	}
+	if len(t.byAgent) >= maxTrackedAgents {
+		for len(t.order) > 0 && len(t.byAgent) >= maxTrackedAgents {
+			evict := t.order[0]
+			t.order = t.order[1:]
+			if evict == "" {
+				continue
+			}
+			delete(t.byAgent, evict)
+		}
+	}
+	c := &CategoryBytes{}
+	t.byAgent[agentID] = c
+	if agentID != "" {
+		t.order = append(t.order, agentID)
 	}
 	return c
+}
+
+func (t *ByteTracker) Delete(agentID string) {
+	if t == nil || t.byAgent == nil || agentID == "" {
+		return
+	}
+	delete(t.byAgent, agentID)
 }
 
 func (t *ByteTracker) SetSystem(agentID string, n int64) {

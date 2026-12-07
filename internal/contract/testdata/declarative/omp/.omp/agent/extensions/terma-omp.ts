@@ -189,7 +189,9 @@ function skillFromPath(p: unknown): string {
     return normalizeSkillName(rest.split("/")[0] || "")
   }
   const parts = s.replace(/\\/g, "/").split("/").filter(Boolean)
-  if (parts.length >= 2 && parts[parts.length - 1].toLowerCase() === "skill.md") {
+  if (parts.length >= 3 && parts[parts.length - 1].toLowerCase() === "skill.md") {
+    const ancestors = parts.slice(0, parts.length - 2)
+    if (!ancestors.some((seg) => seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")) return ""
     return normalizeSkillName(parts[parts.length - 2])
   }
   return ""
@@ -241,7 +243,7 @@ function extractPromptSkills(text: unknown): string[] {
       if (parts.length > 0) add(parts[parts.length - 1])
     }
   }
-  for (const m of text.matchAll(/(?:^|\s)\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(m[1])
+  for (const m of text.matchAll(/^\s*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(m[1])
   for (const m of text.matchAll(/skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/g)) add(skillFromPath("skill://" + m[1]))
   return out
 }

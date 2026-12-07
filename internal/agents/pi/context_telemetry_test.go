@@ -20,7 +20,7 @@ func TestPiHistoryContextTelemetry(t *testing.T) {
 		hHeader(""),
 		`{"type":"model_change","id":"m1","parentId":null,"timestamp":"2026-11-27T15:34:35.900Z","provider":"anthropic","modelId":"claude-sonnet-4","contextWindow":200000,"compactionThreshold":160000}`,
 		`{"type":"message","id":"sys1","parentId":"m1","timestamp":"2026-11-27T15:34:35.910Z","message":{"role":"system","content":"You are Pi."}}`,
-		`{"type":"message","id":"u1","parentId":"sys1","timestamp":"2026-11-27T15:34:35.920Z","message":{"role":"user","content":"Run /skill:deploy please"}}`,
+		`{"type":"message","id":"u1","parentId":"sys1","timestamp":"2026-11-27T15:34:35.920Z","message":{"role":"user","content":"/skill:deploy please"}}`,
 		`{"type":"custom_message","id":"cm1","parentId":"u1","timestamp":"2026-11-27T15:34:35.930Z","customType":"skill","details":{"name":"audit"},"content":"<skill><name>review</name></skill>"}`,
 		`{"type":"message","id":"a1","parentId":"cm1","timestamp":"2026-11-27T15:34:35.940Z","message":{"role":"assistant","content":[{"type":"text","text":"Reading skill."},{"type":"toolCall","id":"c1","name":"read","arguments":{"path":"/repo/.pi/skills/release/SKILL.md"}},{"type":"toolCall","id":"c2","name":"bash","arguments":{"command":"echo hi"}}],"provider":"anthropic","model":"claude-sonnet-4","stopReason":"toolUse","timestamp":1795793675940}}`,
 		`{"type":"message","id":"t1","parentId":"a1","timestamp":"2026-11-27T15:34:35.950Z","message":{"role":"toolResult","toolCallId":"c1","toolName":"read","content":"skill body contents","isError":false,"durationMs":5,"timestamp":1795793675950}}`,
@@ -339,7 +339,7 @@ const mkCtx = (leafId) => ({
 })
 await emit("session_start", { reason: "startup" }, mkCtx(null))
 await emit("before_agent_start", { systemPrompt: "System instructions for Pi." }, mkCtx(null))
-add({ type: "message", id: "u1", parentId: null, timestamp: 1795793600000, message: { role: "user", content: "Use /skill:ci now" } })
+add({ type: "message", id: "u1", parentId: null, timestamp: 1795793600000, message: { role: "user", content: "/skill:ci now" } })
 add({ type: "message", id: "a1", parentId: "u1", timestamp: 1795793600100, message: { role: "assistant", content: [{ type: "toolCall", id: "tc1", name: "read" }] } })
 await emit("tool_execution_start", { toolCallId: "tc1", toolName: "read", args: { path: "/repo/.pi/skills/release/SKILL.md" } }, mkCtx("a1"))
 await emit("tool_execution_end", { toolCallId: "tc1", toolName: "read", durationMs: 5, isError: false, result: { content: [{ type: "text", text: "release instructions" }] } }, mkCtx("a1"))

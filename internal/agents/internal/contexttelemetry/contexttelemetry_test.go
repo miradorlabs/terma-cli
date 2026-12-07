@@ -117,8 +117,11 @@ func TestClaudeContextWindowAndNormalizeTrigger(t *testing.T) {
 	if got := ClaudeContextWindow("claude-opus-4-6[1m]"); got != 1_000_000 {
 		t.Fatalf("1m window = %d, want 1000000", got)
 	}
-	if got := ClaudeContextWindow("claude-sonnet-4-5-20250929"); got != 200_000 {
+	if got := ClaudeContextWindow("claude-sonnet-4-6[200k]"); got != 200_000 {
 		t.Fatalf("200k window = %d, want 200000", got)
+	}
+	if got := ClaudeContextWindow("claude-sonnet-4-5-20250929"); got != 0 {
+		t.Fatalf("bare claude model window = %d, want 0 (omitted when not explicit)", got)
 	}
 	if got := ClaudeContextWindow("unknown-model"); got != 0 {
 		t.Fatalf("unknown window = %d, want 0", got)
@@ -136,6 +139,28 @@ func TestClaudeContextWindowAndNormalizeTrigger(t *testing.T) {
 	}
 	if got := NormalizeCompactionTrigger("", nil); got != "" {
 		t.Fatalf("unknown trigger = %q, want empty", got)
+	}
+}
+
+func TestByteTrackerCapsSubagentsPreservingMain(t *testing.T) {
+	t.Parallel()
+	var tr ByteTracker
+	tr.SetSystem("", 500)
+	tr.AddMessages("", 120)
+	for i := range maxTrackedAgents + 50 {
+		tr.AddMessages("sub-"+string(rune('A'+i/26))+string(rune('a'+i%26))+string(rune('0'+i%10)), 10)
+	}
+	if len(tr.byAgent) > maxTrackedAgents {
+		t.Fatalf("byAgent len = %d, want <= %d", len(tr.byAgent), maxTrackedAgents)
+	}
+	mainSnap := tr.Snapshot("")
+	if mainSnap.SystemBytes != 500 || mainSnap.MessagesBytes != 120 {
+		t.Fatalf("main agent evicted or mutated: %+v", mainSnap)
+	}
+	tr.AddMessages("ephemeral", 42)
+	tr.Delete("ephemeral")
+	if got := tr.Snapshot("ephemeral"); got.Any() {
+		t.Fatalf("deleted agent still tracked: %+v", got)
 	}
 }
 

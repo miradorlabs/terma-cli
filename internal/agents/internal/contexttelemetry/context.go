@@ -16,7 +16,7 @@ func ClaudeContextWindow(model string) int64 {
 	if strings.Contains(m, "[1m]") || strings.HasSuffix(m, "-1m") || strings.HasSuffix(m, ":1m") {
 		return 1_000_000
 	}
-	if strings.Contains(m, "claude-") || strings.HasPrefix(m, "claude") {
+	if strings.Contains(m, "[200k]") || strings.HasSuffix(m, "-200k") || strings.HasSuffix(m, ":200k") {
 		return 200_000
 	}
 	return 0

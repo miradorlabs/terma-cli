@@ -125,8 +125,8 @@ func TestClaudeHistoryContextWindowCompactionSkillsBytesAndIsolation(t *testing.
 	}
 
 	r2 := byReq["req_2"]
-	if kvInt(r2.Attributes, semconv.TermaContextWindowKey) != 200_000 {
-		t.Errorf("req_2 context_window = %d, want 200000", kvInt(r2.Attributes, semconv.TermaContextWindowKey))
+	if kvInt(r2.Attributes, semconv.TermaContextWindowKey) != -1 {
+		t.Errorf("req_2 context_window = %d, want omitted (-1) for bare model name", kvInt(r2.Attributes, semconv.TermaContextWindowKey))
 	}
 	if kvInt(r2.Attributes, semconv.TermaContextBreakdownSummaryBytesKey) != int64(len("COMPACT_SUMMARY_BODY")) {
 		t.Errorf("req_2 summary_bytes = %d, want %d", kvInt(r2.Attributes, semconv.TermaContextBreakdownSummaryBytesKey), len("COMPACT_SUMMARY_BODY"))

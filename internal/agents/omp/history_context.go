@@ -77,7 +77,7 @@ func (p *ompHistoryParser) handleCustomMessage(rec *ompLine, ts time.Time) error
 	if text == "" {
 		return nil
 	}
-	p.bytes.AddSystem(p.agentKey(), int64(len(text)))
+	p.bytes.AddMessages(p.agentKey(), int64(len(text)))
 	if p.isCopiedPrefix(ts) || !p.includeSupplemental {
 		return nil
 	}

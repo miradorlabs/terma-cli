@@ -15,7 +15,10 @@
     { "path": "skill://deploy/sub/file.md", "want": "deploy" },
     { "path": "skill://..", "want": "" },
     { "path": "/repo/.agents/skills/rust-perf/SKILL.md", "want": "rust-perf" },
+    { "path": "/repo/.grok/skills/team/nested-deploy/SKILL.md", "want": "nested-deploy" },
     { "path": "C:\\Users\\dev\\.claude\\skills\\pdf\\SKILL.md", "want": "pdf" },
+    { "path": "/repo/docs/SKILL.md", "want": "" },
+    { "path": "/repo/skills/SKILL.md", "want": "" },
     { "path": "/repo/docs/skills/guide.md", "want": "" },
     { "path": "/repo/README.md", "want": "" }
   ],
@@ -25,7 +28,8 @@
     { "text": "<skill name=\"attr-skill\">body</skill>", "want": ["attr-skill"] },
     { "text": "Base directory for this skill: /repo/.claude/skills/base-skill\n<skill-format>true</skill-format>", "want": ["base-skill"] },
     { "text": "use skill://uri-skill/SKILL.md here", "want": ["uri-skill"] },
-    { "text": "Run /skill:refactor-go now", "want": ["refactor-go"] },
+    { "text": "/skill:refactor-go now", "want": ["refactor-go"] },
+    { "text": "mentioning /skill:not-loaded in prose", "want": [] },
     { "text": "<command-name>/login</command-name>", "want": [] },
     { "text": "<command-name>pdf</command-name>\n<skill-format>true</skill-format>", "want": ["pdf"] }
   ],

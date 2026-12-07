@@ -61,7 +61,7 @@ const RE_SKILL_ATTR = /<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"'
 const RE_SKILL_FORMAT = /<skill-format>\s*true\s*<\/skill-format>/i
 const RE_COMMAND_NAME = /<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gi
 const RE_BASE_DIR_SKILL = /Base directory for this skill:\s*([^\r\n]+)/gim
-const RE_SLASH_SKILL = /(?:^|\s)\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
+const RE_SLASH_SKILL = /^\s*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
 const RE_SKILL_URI = /skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/g
 
 function byteLen(s) {
@@ -136,9 +136,13 @@ function extractSkillFromPath(p) {
   }
   const norm = raw.replace(/\\/g, "/")
   const parts = norm.split("/").filter(Boolean)
-  if (parts.length < 2) return ""
+  if (parts.length < 3) return ""
   const last = parts[parts.length - 1].toLowerCase()
-  if (last === "skill.md") return cleanSkillName(parts[parts.length - 2])
+  if (last === "skill.md") {
+    const ancestors = parts.slice(0, parts.length - 2)
+    if (!ancestors.some((seg) => seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")) return ""
+    return cleanSkillName(parts[parts.length - 2])
+  }
   return ""
 }
 
@@ -150,7 +154,7 @@ function extractToolSkill(toolName, input, files) {
         const direct = cleanSkillName(input[k])
         if (direct) return direct
       }
-      for (const k of ["path", "filePath", "file_path", "uri"]) {
+      for (const k of ["path", "file_path", "filePath", "uri"]) {
         const fromPath = extractSkillFromPath(input[k])
         if (fromPath) return fromPath
       }

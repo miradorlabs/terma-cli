@@ -213,7 +213,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	}
 	if rec.IsMeta || rec.IsVisibleInTranscriptOnly {
 		text, n := extractClaudeTextBytes(msg.Content)
-		p.bytes.AddSystem(agentID, n)
+		p.bytes.AddMessages(agentID, n)
 		return p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts)
 	}
 	if rec.PromptID != "" {

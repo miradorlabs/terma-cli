@@ -257,7 +257,7 @@ func (p *ompHistoryParser) handleMessage(rec *ompLine, entryTS time.Time) error 
 	case "user":
 		text := ompRawText(msg.Content)
 		if msg.Synthetic {
-			p.bytes.AddSystem(p.agentKey(), int64(len(text)))
+			p.bytes.AddMessages(p.agentKey(), int64(len(text)))
 			if !p.isCopiedPrefix(msgTS) {
 				p.emitPromptSkills(text, msgTS)
 			}

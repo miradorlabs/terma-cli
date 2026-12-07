@@ -14,7 +14,7 @@ var (
 	commandNameRE    = regexp.MustCompile(`(?is)<command-name>\s*([^<\r\n]+?)\s*</command-name>`)
 	skillNameTagRE   = regexp.MustCompile(`(?is)<skill-name>\s*([^<\r\n]+?)\s*</skill-name>`)
 	baseDirSkillRE   = regexp.MustCompile(`(?im)Base directory for this skill:\s*([^\r\n]+)`)
-	slashSkillRE     = regexp.MustCompile(`(?m)(?:^|\s)/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)`)
+	slashSkillRE     = regexp.MustCompile(`(?m)^\s*/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)`)
 	skillURIRegex    = regexp.MustCompile(`skill://([A-Za-z0-9][A-Za-z0-9._:/-]*)`)
 	skillFormatTagRE = regexp.MustCompile(`(?is)<skill-format>\s*true\s*</skill-format>`)
 )
@@ -98,9 +98,22 @@ func ExtractSkillFromPath(raw string) string {
 	}
 	clean := path.Clean(strings.ReplaceAll(raw, "\\", "/"))
 	if strings.EqualFold(path.Base(clean), "SKILL.md") {
-		return skillNameFromDir(path.Dir(clean))
+		dir := path.Dir(clean)
+		if !hasSkillsAncestor(path.Dir(dir)) {
+			return ""
+		}
+		return skillNameFromDir(dir)
 	}
 	return ""
+}
+
+func hasSkillsAncestor(dir string) bool {
+	for _, seg := range strings.Split(dir, "/") {
+		if strings.EqualFold(seg, "skills") || strings.EqualFold(seg, ".skills") {
+			return true
+		}
+	}
+	return false
 }
 
 func ExtractSkillFromResultXML(result string) string {
