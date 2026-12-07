@@ -191,7 +191,7 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 			text = p
 		}
 		for _, skill := range contexttelemetry.ExtractPromptSkills(text) {
-			sev := antigravitySkillEvent(id, *s.StepIndex, true, turn, skill, semconv.TermaSkillSourcePrompt, "", "", contexttelemetry.AgentIdentity{})
+			sev := antigravitySkillEvent(id, sourceAntigravityTranscript, *s.StepIndex, true, turn, skill, semconv.TermaSkillSourcePrompt, "", "", contexttelemetry.AgentIdentity{})
 			sev.Time = c.stamp(at)
 			if !e.EmitFor(r, sev) {
 				return false
@@ -297,7 +297,7 @@ func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, 
 		c.markToolStep(stepIdx)
 		if skillName != "" {
 			callID, _ := call[semconv.GenAIToolCallIDKey].(string)
-			sev := antigravitySkillEvent(id, stepIdx, true, turn, skillName, semconv.TermaSkillSourceTool, tc.Name, callID, contexttelemetry.AgentIdentity{})
+			sev := antigravitySkillEvent(id, sourceAntigravityTranscript, stepIdx, true, turn, skillName, semconv.TermaSkillSourceTool, tc.Name, callID, contexttelemetry.AgentIdentity{})
 			sev.Time = c.stamp(at)
 			if !e.EmitFor(r, sev) {
 				return false

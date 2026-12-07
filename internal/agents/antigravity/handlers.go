@@ -256,7 +256,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		if skillName != "" {
 			callID, _ := call[semconv.GenAIToolCallIDKey].(string)
 			stepIdx, hasStep := call[semconv.TermaStepIndexKey].(int64)
-			sev := antigravitySkillEvent(id, stepIdx, hasStep, turn, skillName, semconv.TermaSkillSourceTool, in.ToolCall.Name, callID, contexttelemetry.AgentIdentity{})
+			sev := antigravitySkillEvent(id, sourceAntigravityHook, stepIdx, hasStep, turn, skillName, semconv.TermaSkillSourceTool, in.ToolCall.Name, callID, contexttelemetry.AgentIdentity{})
 			sev.Time = callAt
 			env.EmitFor(r, sev)
 		}

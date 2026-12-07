@@ -169,7 +169,7 @@ func (r *antigravityReplay) flushHeader() error {
 		text = p
 	}
 	for _, skill := range contexttelemetry.ExtractPromptSkills(text) {
-		sev := antigravitySkillEvent(r.id, *h.prompt.StepIndex, true, h.turn, skill, semconv.TermaSkillSourcePrompt, "", "", r.identity)
+		sev := antigravitySkillEvent(r.id, sourceAntigravityTranscript, *h.prompt.StepIndex, true, h.turn, skill, semconv.TermaSkillSourcePrompt, "", "", r.identity)
 		if err := r.emit(time.Time{}, sev); err != nil {
 			return err
 		}
@@ -219,7 +219,7 @@ func (r *antigravityReplay) toolCalls(s antigravityStep, at time.Time) error {
 		}
 		if skillName != "" {
 			callID, _ := call[semconv.GenAIToolCallIDKey].(string)
-			sev := antigravitySkillEvent(r.id, stepIdx, true, r.turn, skillName, semconv.TermaSkillSourceTool, tc.Name, callID, r.identity)
+			sev := antigravitySkillEvent(r.id, sourceAntigravityTranscript, stepIdx, true, r.turn, skillName, semconv.TermaSkillSourceTool, tc.Name, callID, r.identity)
 			if err := r.emit(time.Time{}, sev); err != nil {
 				return err
 			}

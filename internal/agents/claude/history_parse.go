@@ -81,11 +81,12 @@ type claudeHistoryParser struct {
 	lastModel         map[string]string
 	lastContextWindow map[string]int64
 
-	apiReqs map[string]claudeAPIRequestMeta
-	tools   map[string]claudePendingTool
-	pending *claudePendingCall
-	held    []claudeHeldPrompt
-	native  bool
+	apiReqs  map[string]claudeAPIRequestMeta
+	tools    map[string]claudePendingTool
+	pending  *claudePendingCall
+	held     []claudeHeldPrompt
+	heldSupp []claudeHeldSupp
+	native   bool
 
 	unmarkedCopies bool
 
@@ -226,7 +227,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	if rec.IsMeta || rec.IsVisibleInTranscriptOnly {
 		text, n := extractClaudeTextBytes(msg.Content)
 		p.bytes.AddMessages(agentID, n)
-		return p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts)
+		return p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts, true)
 	}
 	if rec.PromptID != "" {
 		p.promptID = rec.PromptID

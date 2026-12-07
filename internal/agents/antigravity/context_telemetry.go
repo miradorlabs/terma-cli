@@ -159,10 +159,10 @@ func antigravityCompactionEvent(id string, s antigravityStep, turn string, ident
 	return spool.Event{Name: semconv.TermaCompactionEvent, SessionID: id, Attrs: attrs}
 }
 
-func antigravitySkillEvent(id string, stepIdx int64, hasStep bool, turn, skill, source, toolName, callID string, identity contexttelemetry.AgentIdentity) spool.Event {
+func antigravitySkillEvent(id, evidenceSource string, stepIdx int64, hasStep bool, turn, skill, source, toolName, callID string, identity contexttelemetry.AgentIdentity) spool.Event {
 	attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
 		MainAgent:      antigravityTool,
-		EvidenceSource: sourceAntigravityTranscript,
+		EvidenceSource: evidenceSource,
 		SkillName:      skill,
 		SkillSource:    source,
 		TurnID:         turn,

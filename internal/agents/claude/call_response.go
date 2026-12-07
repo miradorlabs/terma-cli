@@ -366,9 +366,9 @@ func scanClaudeTranscript(path string, state *callResponseState, isSubagent bool
 			querySource := cmp.Or(rec.QuerySource, meta.QuerySource)
 			isAux := contexttelemetry.IsAuxiliaryPurpose(querySource) || (rec.IsSidechain && !isSubagent)
 			if !isAux {
-				if rec.Message.Model != "" {
-					state.LastModel = rec.Message.Model
-					state.LastContextWindow = contexttelemetry.ClaudeContextWindow(rec.Message.Model)
+				if m := cmp.Or(rec.Message.Model, meta.Model); m != "" {
+					state.LastModel = m
+					state.LastContextWindow = contexttelemetry.ClaudeContextWindow(m)
 				}
 				raw := bytes.TrimSpace(rec.Message.Content)
 				if len(raw) > 0 && raw[0] == '[' {

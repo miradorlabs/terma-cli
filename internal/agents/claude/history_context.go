@@ -166,10 +166,10 @@ func (p *claudeHistoryParser) handleSystem(rec *claudeTranscriptLine, defaultAge
 		Identity:       p.agentIdentity(agentID),
 		Historical:     true,
 	})
-	return p.appendSupplemental(rec.Cwd, rec.GitBranch, lr)
+	return p.holdOrAppendSupplemental(rec.Cwd, rec.GitBranch, agentID, lr, true)
 }
 
-func (p *claudeHistoryParser) emitPromptSkills(cwd, branch, sid, agentID, promptID, text string, ts time.Time) error {
+func (p *claudeHistoryParser) emitPromptSkills(cwd, branch, sid, agentID, promptID, text string, ts time.Time, hold bool) error {
 	skills := contexttelemetry.ExtractPromptSkills(text)
 	for _, skill := range skills {
 		lr := contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
@@ -183,11 +183,31 @@ func (p *claudeHistoryParser) emitPromptSkills(cwd, branch, sid, agentID, prompt
 			Identity:       p.agentIdentity(agentID),
 			Historical:     true,
 		})
-		if err := p.appendSupplemental(cwd, branch, lr); err != nil {
+		var err error
+		if hold {
+			err = p.holdOrAppendSupplemental(cwd, branch, agentID, lr, false)
+		} else {
+			err = p.appendSupplemental(cwd, branch, lr)
+		}
+		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (p *claudeHistoryParser) holdOrAppendSupplemental(cwd, branch, agentID string, lr *logspb.LogRecord, isCompaction bool) error {
+	if agentID == "" && !p.native {
+		p.heldSupp = append(p.heldSupp, claudeHeldSupp{
+			cwd:          cwd,
+			branch:       branch,
+			lr:           lr,
+			afterPrompt:  len(p.held),
+			isCompaction: isCompaction,
+		})
+		return nil
+	}
+	return p.appendSupplemental(cwd, branch, lr)
 }
 
 func (p *claudeHistoryParser) emitToolSkill(cwd, branch, sid, agentID, promptID, toolUseID string, tool claudePendingTool, ts time.Time) (string, error) {
@@ -224,6 +244,9 @@ func (p *claudeHistoryParser) appendSupplemental(cwd, branch string, lr *logspb.
 	p.segCwd = cmp.Or(cwd, p.segCwd)
 	p.segBranch = cmp.Or(p.segBranch, branch)
 	p.suppRecords = append(p.suppRecords, lr)
+	if len(p.suppRecords) >= claudeMaxSegRecords {
+		return p.flushSegment()
+	}
 	return nil
 }
 

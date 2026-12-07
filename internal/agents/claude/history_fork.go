@@ -3,6 +3,8 @@ package claude
 import (
 	"encoding/json"
 	"time"
+
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 )
 
 type claudeHeldPrompt struct {
@@ -13,6 +15,14 @@ type claudeHeldPrompt struct {
 	ts       time.Time
 	cwd      string
 	branch   string
+}
+
+type claudeHeldSupp struct {
+	cwd          string
+	branch       string
+	lr           *logspb.LogRecord
+	afterPrompt  int
+	isCompaction bool
 }
 
 func (p *claudeHistoryParser) copiedFromOtherSession(rec *claudeTranscriptLine) bool {
@@ -39,6 +49,7 @@ func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
 		return
 	}
 	p.held = nil
+	p.heldSupp = nil
 	p.promptID = ""
 	p.unmarkedCopies = !p.forkedFromOtherSession(rec) && !p.otherSession(rec.SessionID)
 }
@@ -66,8 +77,25 @@ func (p *claudeHistoryParser) startNativeTurns() error {
 func (p *claudeHistoryParser) releaseHeldPrompts() error {
 	held := p.held
 	p.held = nil
-	if p.unmarkedCopies && len(held) > 1 {
-		held = held[len(held)-1:]
+	heldSupp := p.heldSupp
+	p.heldSupp = nil
+	keepFrom := 0
+	if p.unmarkedCopies {
+		if len(held) > 1 {
+			keepFrom = len(held) - 1
+			held = held[keepFrom:]
+		}
+		if !p.native {
+			heldSupp = nil
+		}
+	}
+	for _, s := range heldSupp {
+		if p.unmarkedCopies && (s.isCompaction || s.afterPrompt < keepFrom) {
+			continue
+		}
+		if err := p.appendSupplemental(s.cwd, s.branch, s.lr); err != nil {
+			return err
+		}
 	}
 	for _, h := range held {
 		if err := p.appendHeldPrompt(h); err != nil {
@@ -78,7 +106,7 @@ func (p *claudeHistoryParser) releaseHeldPrompts() error {
 }
 
 func (p *claudeHistoryParser) appendHeldPrompt(h claudeHeldPrompt) error {
-	if err := p.emitPromptSkills(h.cwd, h.branch, h.sid, "", h.promptID, h.text, h.ts); err != nil {
+	if err := p.emitPromptSkills(h.cwd, h.branch, h.sid, "", h.promptID, h.text, h.ts, false); err != nil {
 		return err
 	}
 	return p.appendToSegment(h.cwd, h.branch, p.makeUserPromptRecord(h.sid, h.uuid, h.promptID, h.text, h.ts))

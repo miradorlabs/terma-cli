@@ -294,3 +294,76 @@ func TestClaudeLiveMetaCompactionAndModelSwitch(t *testing.T) {
 		t.Fatalf("compaction Model = %q, want claude-sonnet-4-6", out.Compactions[0].Model)
 	}
 }
+
+func TestClaudeForkSkipsCopiedMetaSkillsAndCompactions(t *testing.T) {
+	t.Parallel()
+	const (
+		parentID = "11111111-1111-4111-8111-111111111111"
+		forkID   = "22222222-2222-4222-8222-222222222222"
+	)
+	copied := []string{
+		`{"type":"user","uuid":"u-c-meta","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:00Z","isMeta":true,"message":{"role":"user","content":"<command-name>copied-skill</command-name><skill-format>true</skill-format>"}}`,
+		`{"type":"user","uuid":"u-c-1","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:01Z","message":{"role":"user","content":"copied prompt"}}`,
+		`{"type":"assistant","uuid":"a-c-1","sessionId":"` + forkID + `","requestSessionId":"` + parentID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:02Z","requestId":"req_copied","message":{"id":"mc1","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"copied reply"}],"usage":{"input_tokens":100,"output_tokens":20}}}`,
+		`{"type":"system","subtype":"compact_boundary","uuid":"cb-copied","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:03Z","compactMetadata":{"trigger":"auto","preTokens":150000,"postTokens":10000}}`,
+	}
+	native := []string{
+		`{"type":"user","uuid":"u-n-meta","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:00Z","isMeta":true,"message":{"role":"user","content":"<command-name>native-skill</command-name><skill-format>true</skill-format>"}}`,
+		`{"type":"user","uuid":"u-n-1","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:01Z","message":{"role":"user","content":"native prompt"}}`,
+		`{"type":"assistant","uuid":"a-n-1","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:02Z","requestId":"req_native","message":{"id":"mn1","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"native reply"}],"usage":{"input_tokens":200,"output_tokens":30}}}`,
+		`{"type":"system","subtype":"compact_boundary","uuid":"cb-native","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:03Z","compactMetadata":{"trigger":"manual","preTokens":90000,"postTokens":15000}}`,
+	}
+
+	dir := t.TempDir()
+	onlyCopiedPath := filepath.Join(dir, "copied-only.jsonl")
+	if err := os.WriteFile(onlyCopiedPath, []byte(strings.Join(copied, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var copiedOnlySegs []agents.HistorySegment
+	if err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{
+		SourceSystem: "claude", SessionID: forkID, Path: onlyCopiedPath,
+	}, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		copiedOnlySegs = append(copiedOnlySegs, seg)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(copiedOnlySegs) != 0 {
+		t.Fatalf("copied-only fork emitted %d segments, want 0", len(copiedOnlySegs))
+	}
+
+	forkPath := filepath.Join(dir, "fork-with-native.jsonl")
+	all := append(append([]string{}, copied...), native...)
+	if err := os.WriteFile(forkPath, []byte(strings.Join(all, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var segs []agents.HistorySegment
+	if err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{
+		SourceSystem: "claude", SessionID: forkID, Path: forkPath,
+	}, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		segs = append(segs, seg)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var skills, compactions []string
+	for _, seg := range segs {
+		if seg.SupplementalLogs == nil {
+			continue
+		}
+		for _, lr := range seg.SupplementalLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+			switch lr.EventName {
+			case semconv.TermaSkillLoadedEvent:
+				skills = append(skills, kvStr(lr.Attributes, semconv.TermaSkillNameKey))
+			case semconv.TermaCompactionEvent:
+				compactions = append(compactions, kvStr(lr.Attributes, semconv.TermaCompactionItemIDKey))
+			}
+		}
+	}
+	if strings.Join(skills, ",") != "native-skill" {
+		t.Errorf("fork skills = %v, want [native-skill]", skills)
+	}
+	if strings.Join(compactions, ",") != "cb-native" {
+		t.Errorf("fork compactions = %v, want [cb-native]", compactions)
+	}
+}
