@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Email **security@terma.ai**. Please don't open a public issue, pull request or discussion for a suspected vulnerability.
+Email **support@terma.ai**. Please don't open a public issue, pull request or discussion for a suspected vulnerability.
 
 Include what you can of:
 
