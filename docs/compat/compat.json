@@ -69,7 +69,7 @@
       "label": "The machine's heartbeat reaches the project's ingest"
     }
   ],
-  "generated_at": "2026-12-07T15:21:16Z",
+  "generated_at": "2026-12-07T15:47:15Z",
   "harnesses": [
     {
       "ID": "claude",
@@ -14787,7 +14787,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.content_allowed",
       "result": "pass",
-      "last_run": "2026-12-07T09:38:13.936185Z",
+      "last_run": "2026-12-07T15:46:04.295477Z",
       "first_passed": "2026-12-07T09:38:13.936185Z",
       "terma": "terma version dev",
       "test": "TestRelayGemini/v0.72.1/content"
@@ -14798,7 +14798,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.content_withheld",
       "result": "pass",
-      "last_run": "2026-12-07T09:38:21.370949Z",
+      "last_run": "2026-12-07T15:46:10.665217Z",
       "first_passed": "2026-12-07T09:38:21.370949Z",
       "terma": "terma version dev",
       "test": "TestRelayGemini/v0.72.1/withheld"
@@ -14809,7 +14809,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.equivalent",
       "result": "pass",
-      "last_run": "2026-12-07T09:38:06.537288Z",
+      "last_run": "2026-12-07T15:45:57.760298Z",
       "first_passed": "2026-12-07T09:38:06.537288Z",
       "terma": "terma version dev",
       "test": "TestRelayWorkloadsGemini/v0.72.1"
@@ -14820,7 +14820,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.only_opted_in",
       "result": "pass",
-      "last_run": "2026-12-07T09:38:33.816227Z",
+      "last_run": "2026-12-07T15:46:21.657311Z",
       "first_passed": "2026-12-07T09:38:33.816227Z",
       "terma": "terma version dev",
       "test": "TestRelayGeminiOutsideARepository/v0.72.1"
@@ -14831,7 +14831,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.telemetry",
       "result": "pass",
-      "last_run": "2026-12-07T09:38:21.371006Z",
+      "last_run": "2026-12-07T15:46:10.66531Z",
       "first_passed": "2026-12-07T09:38:21.371006Z",
       "terma": "terma version dev",
       "test": "TestRelayGemini/v0.72.1"
@@ -14842,7 +14842,7 @@
       "platform": "darwin/arm64",
       "capability": "relay.tools_no_token",
       "result": "pass",
-      "last_run": "2026-12-07T09:38:39.537134Z",
+      "last_run": "2026-12-07T15:46:25.575409Z",
       "first_passed": "2026-12-07T09:38:39.537134Z",
       "terma": "terma version dev",
       "test": "TestRelayGeminiToolsGetNoExporter/v0.72.1"

@@ -3,7 +3,7 @@
   "harness": "gemini",
   "from": "0.72.0",
   "to": "0.72.1",
-  "generated_at": "2026-12-07T09:39:37.731967025Z",
+  "generated_at": "2026-12-07T15:47:16.992489445Z",
   "source": {
     "compare": "https://github.com/google-gemini/gemini-cli/compare/v0.72.0...v0.72.1"
   },
@@ -38,7 +38,7 @@
       "title": "On-disk transcript path changed",
       "impact": "informational",
       "before": "<home>/.gemini<tmp><time>d2f69af.jsonl",
-      "after": "<home>/.gemini<tmp><time>e<n>.jsonl",
+      "after": "<home>/.gemini<tmp><time>111c80.jsonl",
       "text_diff": null,
       "terma": null,
       "source": null,

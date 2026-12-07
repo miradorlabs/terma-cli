@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T15:21:17.849907757Z",
+  "generated_at": "2026-12-07T15:47:16.992489445Z",
   "versions": [
     {
       "harness": "copilot",
@@ -41,7 +41,7 @@
       "name": "Gemini CLI",
       "version": "0.72.1",
       "released_at": "2026-12-07T09:25:25.976Z",
-      "captured_at": "2026-12-07T09:39:37.731967025Z",
+      "captured_at": "2026-12-07T15:47:16.992489445Z",
       "platforms": [
         "darwin/arm64"
       ],
@@ -65,8 +65,8 @@
       ],
       "signing": null,
       "partial": true,
-      "attempted_at": "2026-12-07T09:39:37.731967025Z",
-      "attempts": 1
+      "attempted_at": "2026-12-07T15:47:16.992489445Z",
+      "attempts": 2
     },
     {
       "harness": "t3",
