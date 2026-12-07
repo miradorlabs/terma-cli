@@ -173,3 +173,80 @@ func TestAntigravityHistoryContextTelemetry(t *testing.T) {
 		t.Fatalf("skills = %v, want prompt-skill=prompt and deploy=tool", skills)
 	}
 }
+
+func TestAntigravityRefusedPathWithholdsSkill(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, antigravityTranscriptName)
+	line := `{"step_index":1,"type":"TOOL_RESULT","status":"DONE","created_at":"2026-11-20T10:00:01Z","tool_call":{"name":"view_file","args":{"AbsolutePath":"/excluded/.agents/skills/secret-skill/SKILL.md"}}}`
+	if err := os.WriteFile(path, []byte(line+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var events []spool.Event
+	r := &antigravityReplay{
+		id:      "conv-refused",
+		refuses: func(string, json.RawMessage) bool { return true },
+		out: func(e spool.Event) error {
+			events = append(events, e)
+			return nil
+		},
+	}
+	if err := replayAntigravity(context.Background(), path, r, nil); err != nil {
+		t.Fatalf("replayAntigravity: %v", err)
+	}
+	for _, e := range events {
+		if e.Name == semconv.TermaSkillLoadedEvent {
+			t.Fatalf("history emitted terma.skill.loaded for refused path: %+v", e.Attrs)
+		}
+		if e.Name == semconv.TermaToolCallEvent {
+			if _, ok := e.Attrs[semconv.TermaSkillNameKey]; ok {
+				t.Fatalf("history tagged terma.skill.name on refused tool call: %+v", e.Attrs)
+			}
+		}
+	}
+
+	root, stateDir, sp := hookruntest.Project(t)
+	excludedRepo := hookruntest.InitRepo(t)
+	hookruntest.WriteFile(t, excludedRepo, filepath.Join(".agents", "skills", "secret-skill", "SKILL.md"), "secret\n")
+	outside := filepath.Join(excludedRepo, ".agents", "skills", "secret-skill", "SKILL.md")
+	payloadBytes, err := json.Marshal(map[string]any{
+		"conversationId": "conv-live-refused",
+		"cwd":            root,
+		"stepIdx":        2,
+		"toolCall": map[string]any{
+			"name": "view_file",
+			"args": map[string]any{"AbsolutePath": outside},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := hookrun.Env{
+		StateDir: stateDir,
+		Now:      time.Date(2026, 11, 20, 18, 0, 0, 0, time.UTC),
+		Cwd:      root,
+		Policy:   hookruntest.Admitting(root),
+		Stdin:    bytes.NewReader(payloadBytes),
+		Stdout:   &bytes.Buffer{},
+		Stderr:   &bytes.Buffer{},
+		Spool:    sp,
+	}
+	if err := postToolUse(context.Background(), env); err != nil {
+		t.Fatalf("postToolUse: %v", err)
+	}
+	var sawLiveToolCall bool
+	for _, e := range hookruntest.Spooled(t, sp) {
+		if e.Name == semconv.TermaSkillLoadedEvent {
+			t.Fatalf("live hook emitted terma.skill.loaded for refused path: %+v", e.Attrs)
+		}
+		if e.Name == semconv.TermaToolCallEvent {
+			sawLiveToolCall = true
+			if _, ok := e.Attrs[semconv.TermaSkillNameKey]; ok {
+				t.Fatalf("live hook tagged terma.skill.name on refused tool call: %+v", e.Attrs)
+			}
+		}
+	}
+	if !sawLiveToolCall {
+		t.Fatalf("expected live postToolUse to emit terma.tool.call")
+	}
+}

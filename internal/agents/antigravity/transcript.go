@@ -277,15 +277,16 @@ func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, 
 		if !ok {
 			continue
 		}
+		refused := c.refuses(tc.Name, tc.Args)
 		skillName := ""
-		if errText == "" {
+		if errText == "" && !refused {
 			if sk, ok := contexttelemetry.ExtractToolSkill(tc.Name, tc.Args); ok {
 				skillName = sk
 				call[semconv.TermaSkillNameKey] = sk
 				call[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
 			}
 		}
-		if turn != "" && c.held && !c.refuses(tc.Name, tc.Args) && c.contentFor().tools {
+		if turn != "" && c.held && !refused && c.contentFor().tools {
 			if args, ok := cutArguments(tc.Args); ok {
 				call[semconv.GenAIToolCallArgumentsKey] = args
 			}

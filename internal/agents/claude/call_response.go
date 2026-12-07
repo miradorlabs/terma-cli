@@ -309,7 +309,7 @@ func scanClaudeTranscript(path string, state *callResponseState, isSubagent bool
 			}
 			if rec.IsMeta || rec.IsVisibleOnly {
 				text, n := extractClaudeTextBytes(rec.Message.Content)
-				state.Bytes.SystemBytes += n
+				state.Bytes.MessagesBytes += n
 				for _, sk := range contexttelemetry.ExtractPromptSkills(text) {
 					out.Skills = append(out.Skills, claudeTranscriptSkill{Name: sk, Source: semconv.TermaSkillSourcePrompt, Time: rec.Timestamp})
 				}
@@ -368,9 +368,7 @@ func scanClaudeTranscript(path string, state *callResponseState, isSubagent bool
 			if !isAux {
 				if rec.Message.Model != "" {
 					state.LastModel = rec.Message.Model
-					if win := contexttelemetry.ClaudeContextWindow(rec.Message.Model); win > 0 {
-						state.LastContextWindow = win
-					}
+					state.LastContextWindow = contexttelemetry.ClaudeContextWindow(rec.Message.Model)
 				}
 				raw := bytes.TrimSpace(rec.Message.Content)
 				if len(raw) > 0 && raw[0] == '[' {

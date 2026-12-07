@@ -64,6 +64,7 @@ type claudePendingCall struct {
 	textUUID            string
 	textAt              time.Time
 	textParts           []string
+	preSnap             contexttelemetry.CategoryBytes
 	msgBytes            int64
 	toolBytes           int64
 }
@@ -340,6 +341,7 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 			costUSD:             rec.CostUSD,
 			durationMs:          rec.DurationMs,
 			at:                  ts,
+			preSnap:             p.bytes.Snapshot(agentID),
 		}
 	}
 	return p.mergeAssistantChunk(p.pending, rec, &msg, ts)

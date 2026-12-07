@@ -1,6 +1,7 @@
 package contexttelemetry
 
 import (
+	"slices"
 	"strings"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -61,7 +62,9 @@ func (t *ByteTracker) entry(agentID string) *CategoryBytes {
 	if len(t.byAgent) >= maxTrackedAgents {
 		for len(t.order) > 0 && len(t.byAgent) >= maxTrackedAgents {
 			evict := t.order[0]
-			t.order = t.order[1:]
+			copy(t.order, t.order[1:])
+			t.order[len(t.order)-1] = ""
+			t.order = t.order[:len(t.order)-1]
 			if evict == "" {
 				continue
 			}
@@ -80,7 +83,11 @@ func (t *ByteTracker) Delete(agentID string) {
 	if t == nil || t.byAgent == nil || agentID == "" {
 		return
 	}
+	if _, ok := t.byAgent[agentID]; !ok {
+		return
+	}
 	delete(t.byAgent, agentID)
+	t.order = slices.DeleteFunc(t.order, func(id string) bool { return id == agentID })
 }
 
 func (t *ByteTracker) SetSystem(agentID string, n int64) {
@@ -137,6 +144,17 @@ func (t *ByteTracker) AddToolResult(agentID, toolName string, n int64) {
 }
 
 func (t *ByteTracker) Compact(agentID string, summaryBytes int64) {
+	if t == nil {
+		return
+	}
+	if summaryBytes <= 0 {
+		if t.byAgent == nil {
+			return
+		}
+		if _, ok := t.byAgent[agentID]; !ok {
+			return
+		}
+	}
 	c := t.entry(agentID)
 	sys := c.SystemBytes
 	*c = CategoryBytes{SystemBytes: sys}

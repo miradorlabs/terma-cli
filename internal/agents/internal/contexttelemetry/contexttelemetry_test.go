@@ -164,6 +164,38 @@ func TestByteTrackerCapsSubagentsPreservingMain(t *testing.T) {
 	}
 }
 
+func TestByteTrackerDeleteCleansOrderAndAvoidsPrematureEviction(t *testing.T) {
+	t.Parallel()
+	var tr ByteTracker
+	for i := range maxTrackedAgents * 3 {
+		id := "churn-" + string(rune('A'+(i/26)%26)) + string(rune('a'+i%26))
+		tr.AddMessages(id, 1)
+		tr.Delete(id)
+	}
+	if len(tr.order) != 0 || len(tr.byAgent) != 0 {
+		t.Fatalf("after churn len(order)=%d len(byAgent)=%d, want 0", len(tr.order), len(tr.byAgent))
+	}
+
+	tr.AddMessages("reused", 10)
+	tr.Delete("reused")
+	for i := range maxTrackedAgents - 1 {
+		tr.AddMessages("filler-"+string(rune('A'+i/26))+string(rune('a'+i%26)), 5)
+	}
+	tr.AddMessages("reused", 99)
+	tr.AddMessages("overflow", 7)
+	if got := tr.Snapshot("reused").MessagesBytes; got != 99 {
+		t.Fatalf("re-added agent prematurely evicted: got %d, want 99", got)
+	}
+	if len(tr.byAgent) > maxTrackedAgents || len(tr.order) > maxTrackedAgents {
+		t.Fatalf("bounds exceeded: byAgent=%d order=%d", len(tr.byAgent), len(tr.order))
+	}
+
+	tr.Compact("never-tracked", 0)
+	if _, ok := tr.byAgent["never-tracked"]; ok {
+		t.Fatalf("Compact with summaryBytes=0 should not allocate untracked agent")
+	}
+}
+
 func TestContractVectors(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join("testdata", "contract_vectors.json"))

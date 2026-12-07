@@ -135,7 +135,16 @@ function extractSkillFromPath(p) {
     return cleanSkillName(rest.split("/")[0] || "")
   }
   const norm = raw.replace(/\\/g, "/")
-  const parts = norm.split("/").filter(Boolean)
+  const parts = []
+  for (const seg of norm.split("/")) {
+    if (!seg || seg === ".") continue
+    if (seg === "..") {
+      if (parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop()
+      else if (!norm.startsWith("/")) parts.push("..")
+      continue
+    }
+    parts.push(seg)
+  }
   if (parts.length < 3) return ""
   const last = parts[parts.length - 1].toLowerCase()
   if (last === "skill.md") {

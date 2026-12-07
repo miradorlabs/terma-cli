@@ -254,3 +254,43 @@ func TestClaudeLiveStatuslineObservationAndSkillHook(t *testing.T) {
 		t.Fatalf("live scan mismatch: foundSkill=%v foundFailed=%v foundSubResp=%v", foundSkill, foundFailed, foundSubResp)
 	}
 }
+
+func TestClaudeLiveMetaCompactionAndModelSwitch(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	txPath := filepath.Join(dir, "live.jsonl")
+	lines := strings.Join([]string{
+		`{"type":"api-request","id":"ref1","sessionId":"` + titleSession + `","timestamp":"2026-10-01T10:00:00Z","params":{"system":"` + strings.Repeat("s", 498) + `"}}`,
+		`{"type":"user","uuid":"u1","sessionId":"` + titleSession + `","isMeta":true,"timestamp":"2026-10-01T10:00:01Z","message":{"role":"user","content":"injected meta prompt body"}}`,
+		`{"type":"assistant","uuid":"a1","sessionId":"` + titleSession + `","timestamp":"2026-10-01T10:00:02Z","requestId":"req_1","requestRef":"ref1","message":{"model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"ok"}]}}`,
+		`{"type":"assistant","uuid":"a2","sessionId":"` + titleSession + `","timestamp":"2026-10-01T10:00:03Z","requestId":"req_2","message":{"model":"claude-sonnet-4-6","stop_reason":"end_turn","content":[{"type":"text","text":"switched"}]}}`,
+		`{"type":"system","subtype":"compact_boundary","uuid":"cb1","sessionId":"` + titleSession + `","timestamp":"2026-10-01T10:00:04Z","compactMetadata":{"trigger":"auto","preTokens":120000,"postTokens":20000}}`,
+		`{"type":"user","uuid":"u2","sessionId":"` + titleSession + `","isCompactSummary":true,"timestamp":"2026-10-01T10:00:05Z","message":{"role":"user","content":"summary"}}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(txPath, []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var st callResponseState
+	out, err := scanClaudeTranscript(txPath, &st, false)
+	if err != nil {
+		t.Fatalf("scanClaudeTranscript: %v", err)
+	}
+	if st.Bytes.SystemBytes != 500 {
+		t.Fatalf("SystemBytes after meta+compact = %d, want 500", st.Bytes.SystemBytes)
+	}
+	if st.Bytes.MessagesBytes != 0 {
+		t.Fatalf("MessagesBytes after compact = %d, want 0", st.Bytes.MessagesBytes)
+	}
+	if st.Bytes.SummaryBytes != int64(len("summary")) {
+		t.Fatalf("SummaryBytes = %d, want %d", st.Bytes.SummaryBytes, len("summary"))
+	}
+	if len(out.Compactions) != 1 {
+		t.Fatalf("compactions = %d, want 1", len(out.Compactions))
+	}
+	if out.Compactions[0].ContextWindow != 0 {
+		t.Fatalf("compaction ContextWindow after switch to untagged model = %d, want 0", out.Compactions[0].ContextWindow)
+	}
+	if out.Compactions[0].Model != "claude-sonnet-4-6" {
+		t.Fatalf("compaction Model = %q, want claude-sonnet-4-6", out.Compactions[0].Model)
+	}
+}

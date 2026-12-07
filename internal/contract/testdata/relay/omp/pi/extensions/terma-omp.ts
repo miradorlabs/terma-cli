@@ -188,7 +188,17 @@ function skillFromPath(p: unknown): string {
     const rest = s.slice("skill://".length).replace(/^\/+/, "")
     return normalizeSkillName(rest.split("/")[0] || "")
   }
-  const parts = s.replace(/\\/g, "/").split("/").filter(Boolean)
+  const norm = s.replace(/\\/g, "/")
+  const parts: string[] = []
+  for (const seg of norm.split("/")) {
+    if (!seg || seg === ".") continue
+    if (seg === "..") {
+      if (parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop()
+      else if (!norm.startsWith("/")) parts.push("..")
+      continue
+    }
+    parts.push(seg)
+  }
   if (parts.length >= 3 && parts[parts.length - 1].toLowerCase() === "skill.md") {
     const ancestors = parts.slice(0, parts.length - 2)
     if (!ancestors.some((seg) => seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")) return ""

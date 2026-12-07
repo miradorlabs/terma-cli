@@ -37,21 +37,21 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 	isAux := contexttelemetry.IsAuxiliaryPurpose(c.querySource) || (c.isSidechain && c.agentID == "")
 	if !isAux && c.model != "" && c.model != "<synthetic>" {
 		p.lastModel[c.agentID] = c.model
-		if win := contexttelemetry.ClaudeContextWindow(c.model); win > 0 {
-			p.lastContextWindow[c.agentID] = win
-		}
+		p.lastContextWindow[c.agentID] = contexttelemetry.ClaudeContextWindow(c.model)
 	}
-	preSnap := p.bytes.Snapshot(c.agentID)
+	preSnap := c.preSnap
 	if c.hasUsage || c.isAPIError {
 		if err := p.appendToSegment(c.cwd, c.branch, p.makeAPIRequestRecord(c, preSnap, isAux)); err != nil {
 			return err
 		}
 	}
+	postSnap := preSnap
 	if !isAux {
 		p.bytes.AddMessages(c.agentID, c.msgBytes)
 		p.bytes.AddTools(c.agentID, c.toolBytes)
+		postSnap.MessagesBytes += c.msgBytes
+		postSnap.ToolsBytes += c.toolBytes
 	}
-	postSnap := p.bytes.Snapshot(c.agentID)
 	if !c.isAPIError && len(c.textParts) > 0 {
 		text := strings.Join(c.textParts, "\n")
 		ts := c.textAt
