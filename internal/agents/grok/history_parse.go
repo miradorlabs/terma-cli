@@ -229,11 +229,7 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 	switch u.Kind {
 	case "user_message_chunk":
 		txt := chunkText(u.Content)
-		if u.Meta.SyntheticPrompt {
-			r.bytes.AddSystem("", int64(len(txt)))
-		} else {
-			r.bytes.AddMessages("", int64(len(txt)))
-		}
+		r.bytes.AddMessages("", int64(len(txt)))
 		if !inherited {
 			r.userChunk(t, &u, lineNo, at)
 		}

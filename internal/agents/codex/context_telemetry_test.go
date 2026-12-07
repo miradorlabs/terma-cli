@@ -156,6 +156,51 @@ func TestCodexHistoryContextWindowCompactionSkillsBytesAndSources(t *testing.T) 
 	}
 }
 
+func TestCodexTwoTurnSystemBytesNotAccumulated(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	devText := "You are Codex."
+	rollout := filepath.Join(dir, "rollout-two-turns.jsonl")
+	lines := []string{
+		`{"timestamp":"2026-10-01T10:00:00Z","type":"session_meta","payload":{"id":"44444444-4444-4444-4444-444444444444","cwd":"/work/a","originator":"codex_cli_rs"}}`,
+		`{"timestamp":"2026-10-01T10:00:01Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"` + devText + `"}]}}`,
+		`{"timestamp":"2026-10-01T10:00:02Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>turn1</environment_context>"}]}}`,
+		`{"timestamp":"2026-10-01T10:00:03Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"first turn"}]}}`,
+		`{"timestamp":"2026-10-01T10:00:04Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"output_tokens":10,"total_tokens":110},"last_token_usage":{"input_tokens":100,"output_tokens":10,"total_tokens":110}}}}`,
+		`{"timestamp":"2026-10-01T10:00:05Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"` + devText + `"}]}}`,
+		`{"timestamp":"2026-10-01T10:00:06Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>turn2</environment_context>"}]}}`,
+		`{"timestamp":"2026-10-01T10:00:07Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"second turn"}]}}`,
+		`{"timestamp":"2026-10-01T10:00:08Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":220,"output_tokens":20,"total_tokens":240},"last_token_usage":{"input_tokens":120,"output_tokens":10,"total_tokens":130}}}}`,
+	}
+	if err := os.WriteFile(rollout, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var segs []agents.HistorySegment
+	if err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{
+		SourceSystem: "codex", SessionID: "44444444-4444-4444-4444-444444444444", Path: rollout,
+	}, agents.HistoryReadOptions{}, func(seg agents.HistorySegment) error {
+		segs = append(segs, seg)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var calls []*logspb.LogRecord
+	for _, lr := range segs[0].NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+		if codexAttrStr(lr.Attributes, "event.name") == "codex.sse_event" {
+			calls = append(calls, lr)
+		}
+	}
+	if len(calls) != 2 {
+		t.Fatalf("got %d calls, want 2", len(calls))
+	}
+	wantSys := int64(len(devText))
+	for i, call := range calls {
+		if got := codexAttrInt(call.Attributes, semconv.TermaContextBreakdownSystemBytesKey); got != wantSys {
+			t.Fatalf("turn %d system_bytes = %d, want %d", i+1, got, wantSys)
+		}
+	}
+}
+
 func codexAttrStr(attrs []*commonpb.KeyValue, key string) string {
 	for _, kv := range attrs {
 		if kv.GetKey() == key {

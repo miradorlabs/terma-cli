@@ -277,3 +277,48 @@ func TestCopilotLivePostToolUseSkillLoad(t *testing.T) {
 		t.Fatalf("skill.source = %v, want tool", got)
 	}
 }
+
+func TestCopilotTwoTurnSyntheticUserNotInSystemBytes(t *testing.T) {
+	home := fxHome(t)
+	cwd := t.TempDir()
+	j := (&fxJournal{}).
+		ev("session.start", map[string]any{
+			"sessionId":      fxSession,
+			"copilotVersion": "1.0.120",
+			"producer":       "copilot-agent",
+			"selectedModel":  "claude-sonnet-4",
+			"context":        map[string]any{"cwd": cwd},
+		}).
+		git(cwd, "acme/app", "github.com").
+		ev("user.message", map[string]any{"interactionId": "i1", "content": "autopilot turn 1", "agentAuthored": true}).
+		turn("i1").
+		usage(fxSession, 1, "call-1", "agent", 200, 30).
+		reply("i1", "", "call-1", "reply 1", nil).
+		ev("user.message", map[string]any{"interactionId": "i2", "content": "autopilot turn 2", "isAutopilotContinuation": true}).
+		turn("i2").
+		usage(fxSession, 2, "call-2", "agent", 300, 40).
+		reply("i2", "", "call-2", "reply 2", nil)
+
+	fxWrite(t, home, fxSession, j, map[string]any{"id": fxSession, "cwd": cwd})
+	segs, err := fxRead(t, fxSession)
+	if err != nil {
+		t.Fatalf("fxRead: %v", err)
+	}
+	var chats int
+	for _, sp := range cpAllSpans(segs) {
+		attrs := cpKVMap(sp.Attributes)
+		if attrs["gen_ai.operation.name"].GetStringValue() != "chat" {
+			continue
+		}
+		chats++
+		if got := attrs[semconv.TermaContextBreakdownSystemBytesKey].GetIntValue(); got != 0 {
+			t.Fatalf("chat %d system_bytes = %d, want 0", chats, got)
+		}
+		if got := attrs[semconv.TermaContextBreakdownMessagesBytesKey].GetIntValue(); got <= 0 {
+			t.Fatalf("chat %d messages_bytes = %d, want > 0", chats, got)
+		}
+	}
+	if chats != 2 {
+		t.Fatalf("chat spans = %d, want 2", chats)
+	}
+}

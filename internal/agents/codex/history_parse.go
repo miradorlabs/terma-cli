@@ -321,7 +321,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		switch pl.Role {
 		case "developer", "system":
 			text := joinCodexText(pl.Content, "input_text")
-			p.bytes.AddSystem("", int64(len(text)))
+			p.bytes.SetSystem("", int64(len(text)))
 			return p.emitPromptSkills(text, ts)
 		case "user":
 			text := joinCodexText(pl.Content, "input_text")
@@ -329,7 +329,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 				return nil
 			}
 			if !isCodexUserPrompt(text, pl.InternalMeta != nil, kindsOf(pl.InternalMeta)) {
-				p.bytes.AddSystem("", int64(len(text)))
+				p.bytes.AddMessages("", int64(len(text)))
 				return p.emitPromptSkills(text, ts)
 			}
 			return p.emitUserPrompt(text, ts)

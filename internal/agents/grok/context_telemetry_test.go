@@ -220,3 +220,36 @@ func TestGrokLiveHooksSkillLoadsAndSubagentIdentity(t *testing.T) {
 		t.Errorf("tool skill = %+v", skills[1].Attrs)
 	}
 }
+
+func TestGrokTwoTurnSyntheticPromptNotInSystemBytes(t *testing.T) {
+	g := newGrokRig(t)
+	l := g.lines(sessA).
+		add(map[string]any{
+			"sessionUpdate": "user_message_chunk",
+			"content":       map[string]any{"type": "text", "text": "synthetic turn 1"},
+			"_meta":         map[string]any{"syntheticPrompt": true},
+		}).
+		reply("reply 1").
+		done(prompt1, usage("grok-4.7-build", 100, 10, 10000)).
+		add(map[string]any{
+			"sessionUpdate": "user_message_chunk",
+			"content":       map[string]any{"type": "text", "text": "synthetic turn 2"},
+			"_meta":         map[string]any{"syntheticPrompt": true},
+		}).
+		reply("reply 2").
+		done(prompt2, usage("grok-4.7-build", 200, 20, 20000))
+
+	g.session(g.collected, sessA, nil, l.out...)
+	calls := named(g.mustUpload(sessA), "grok_code.api_request")
+	if len(calls) != 2 {
+		t.Fatalf("api requests = %d, want 2", len(calls))
+	}
+	for i, c := range calls {
+		if got := c.num(semconv.TermaContextBreakdownSystemBytesKey); got != 0 {
+			t.Fatalf("turn %d system_bytes = %d, want 0", i+1, got)
+		}
+		if got := c.num(semconv.TermaContextBreakdownMessagesBytesKey); got <= 0 {
+			t.Fatalf("turn %d messages_bytes = %d, want > 0", i+1, got)
+		}
+	}
+}

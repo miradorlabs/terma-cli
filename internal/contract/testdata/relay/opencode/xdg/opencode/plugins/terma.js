@@ -55,14 +55,14 @@ const BUILTIN_UNDERSCORE_TOOLS = new Set(["apply_patch", "plan_enter", "plan_exi
 const PLACEHOLDER_TITLE = /^New session - \d{4}-\d{2}-\d{2}T/
 const RULE_REFUSAL = "The user has specified a rule which prevents"
 
-const RE_SKILL_TAG = /<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*<\/name>/gi
-const RE_SKILL_NAME_TAG = /<skill-name>\s*([^<\r\n]+?)\s*<\/skill-name>/gi
-const RE_SKILL_ATTR = /<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gi
+const RE_SKILL_TAG = /^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*<\/name>/gim
+const RE_SKILL_NAME_TAG = /^[ \t]*<skill-name>\s*([^<\r\n]+?)\s*<\/skill-name>/gim
+const RE_SKILL_ATTR = /^[ \t]*<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gim
 const RE_SKILL_FORMAT = /<skill-format>\s*true\s*<\/skill-format>/i
-const RE_COMMAND_NAME = /<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gi
-const RE_BASE_DIR_SKILL = /Base directory for this skill:\s*([^\r\n]+)/gim
-const RE_SLASH_SKILL = /^\s*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
-const RE_SKILL_URI = /skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/g
+const RE_COMMAND_NAME = /^[ \t]*<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gim
+const RE_BASE_DIR_SKILL = /^[ \t]*Base directory for this skill:\s*([^\r\n]+)/gim
+const RE_SLASH_SKILL = /^[ \t]*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
+const RE_SKILL_URI = /^[ \t]*skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
 
 function byteLen(s) {
   return typeof s === "string" && s.length > 0 ? Buffer.byteLength(s, "utf8") : 0
@@ -148,8 +148,10 @@ function extractSkillFromPath(p) {
   if (parts.length < 3) return ""
   const last = parts[parts.length - 1].toLowerCase()
   if (last === "skill.md") {
-    const ancestors = parts.slice(0, parts.length - 2)
-    if (!ancestors.some((seg) => seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")) return ""
+    const isSkills = (seg) => seg !== undefined && (seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")
+    const parent = parts[parts.length - 3]
+    const grandparent = parts.length >= 4 ? parts[parts.length - 4] : undefined
+    if (!isSkills(parent) && !isSkills(grandparent)) return ""
     return cleanSkillName(parts[parts.length - 2])
   }
   return ""

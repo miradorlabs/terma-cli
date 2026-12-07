@@ -81,7 +81,8 @@ func TestOpenCodeV1AndV2HistoryContextTelemetry(t *testing.T) {
 	f.v1Part("ses_v1", "a2", "txt2", t0+215, obj{"type": "text", "text": "done"})
 
 	f.v2Session("ses_v2", "", repo, "V2 session", t0, nil)
-	f.v2Msg("ses_v2", "sys1", "system", 1, t0+5, obj{"text": "You are a helpful coding assistant."})
+	v2SystemPrompt := "You are a helpful coding assistant."
+	f.v2Msg("ses_v2", "sys1", "system", 1, t0+5, obj{"text": v2SystemPrompt})
 	f.v2Msg("ses_v2", "u1", "user", 2, t0+10, obj{"text": "hi", "model": obj{"id": "gpt-5", "providerID": "openai"}})
 	f.v2Msg("ses_v2", "a1", "assistant", 3, t0+20, obj{
 		"finish": "stop", "model": obj{"id": "gpt-5", "providerID": "openai"},
@@ -89,7 +90,15 @@ func TestOpenCodeV1AndV2HistoryContextTelemetry(t *testing.T) {
 		"content": []obj{{"type": "text", "text": "hello"}},
 		"time":    obj{"created": t0 + 20, "completed": t0 + 30},
 	})
-	f.v2Msg("ses_v2", "c1", "compaction", 4, t0+40, obj{
+	f.v2Msg("ses_v2", "sys2", "system", 4, t0+32, obj{"text": v2SystemPrompt})
+	f.v2Msg("ses_v2", "u2", "user", 5, t0+34, obj{"text": "second turn", "model": obj{"id": "gpt-5", "providerID": "openai"}})
+	f.v2Msg("ses_v2", "a2", "assistant", 6, t0+36, obj{
+		"finish": "stop", "model": obj{"id": "gpt-5", "providerID": "openai"},
+		"tokens":  obj{"input": 120, "output": 25},
+		"content": []obj{{"type": "text", "text": "hello again"}},
+		"time":    obj{"created": t0 + 36, "completed": t0 + 38},
+	})
+	f.v2Msg("ses_v2", "c1", "compaction", 7, t0+40, obj{
 		"status": "completed", "reason": "manual", "summary": "v2 compact summary",
 		"preTokens": 80000, "postTokens": 9000,
 		"model":  obj{"id": "gpt-5", "providerID": "openai", "limit": obj{"context": 128000}},
@@ -185,8 +194,11 @@ func TestOpenCodeV1AndV2HistoryContextTelemetry(t *testing.T) {
 	if _, ok := attr(v2Calls["a1"].Attributes, semconv.TermaContextWindowKey); ok {
 		t.Errorf("unknown context_window should be omitted before seen")
 	}
-	if v, _ := attr(v2Calls["a1"].Attributes, semconv.TermaContextBreakdownSystemBytesKey); v.GetIntValue() <= 0 {
-		t.Errorf("v2 system_bytes missing on a1: %v", v2Calls["a1"].Attributes)
+	if v, _ := attr(v2Calls["a1"].Attributes, semconv.TermaContextBreakdownSystemBytesKey); v.GetIntValue() != int64(len(v2SystemPrompt)) {
+		t.Errorf("v2 a1 system_bytes = %v, want %d", v, len(v2SystemPrompt))
+	}
+	if v, _ := attr(v2Calls["a2"].Attributes, semconv.TermaContextBreakdownSystemBytesKey); v.GetIntValue() != int64(len(v2SystemPrompt)) {
+		t.Errorf("v2 a2 system_bytes = %v, want %d (must not accumulate across turns)", v, len(v2SystemPrompt))
 	}
 	if attrStr(v2Calls["compaction:c1"].Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryAuxiliary {
 		t.Errorf("v2 compaction not marked auxiliary")

@@ -77,8 +77,13 @@ func TestExtractPromptSkills(t *testing.T) {
 		},
 		{
 			name: "pi slash skill and uri",
-			text: "/skill:refactor-go please follow skill://code-style",
+			text: "/skill:refactor-go\nskill://code-style/SKILL.md",
 			want: []string{"refactor-go", "code-style"},
+		},
+		{
+			name: "inline prose mentions ignored",
+			text: "Please check skill://code-style and <skill name=\"fake\">body</skill> or <skill><name>fake2</name></skill> in docs",
+			want: nil,
 		},
 		{
 			name: "command name without skill format ignored",

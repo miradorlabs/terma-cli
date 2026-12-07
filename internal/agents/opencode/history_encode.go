@@ -151,7 +151,7 @@ func encodeSession(ctx context.Context, s *ocSession, opts agents.HistoryReadOpt
 			return err
 		}
 		if ev.kind == evSystem {
-			e.bytes.AddSystem(e.s.id, ev.systemBytes)
+			e.bytes.SetSystem(e.s.id, ev.systemBytes)
 			continue
 		}
 		if e.count > 0 && (ev.cwd != cwd || e.count >= segmentRecs) {

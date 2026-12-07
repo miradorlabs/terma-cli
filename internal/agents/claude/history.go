@@ -193,6 +193,10 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, _ agents.
 		if err := p.readFile(ctx, subPath, agentID); err != nil {
 			return err
 		}
+		if err := p.flushPendingCall(); err != nil {
+			return err
+		}
+		p.bytes.Delete(agentID)
 	}
 	return p.finish()
 }

@@ -65,9 +65,6 @@ func (t *ByteTracker) entry(agentID string) *CategoryBytes {
 			copy(t.order, t.order[1:])
 			t.order[len(t.order)-1] = ""
 			t.order = t.order[:len(t.order)-1]
-			if evict == "" {
-				continue
-			}
 			delete(t.byAgent, evict)
 		}
 	}
@@ -95,13 +92,6 @@ func (t *ByteTracker) SetSystem(agentID string, n int64) {
 		return
 	}
 	t.entry(agentID).SystemBytes = n
-}
-
-func (t *ByteTracker) AddSystem(agentID string, n int64) {
-	if n <= 0 {
-		return
-	}
-	t.entry(agentID).SystemBytes += n
 }
 
 func (t *ByteTracker) AddTools(agentID string, n int64) {

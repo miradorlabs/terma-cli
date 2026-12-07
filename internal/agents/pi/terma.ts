@@ -660,8 +660,10 @@ function skillFromPath(raw: unknown): string {
     parts.push(seg)
   }
   if (parts.length >= 3 && parts[parts.length - 1].toLowerCase() === "skill.md") {
-    const ancestors = parts.slice(0, parts.length - 2)
-    if (!ancestors.some((seg) => seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")) return ""
+    const isSkills = (seg: string | undefined) => seg !== undefined && (seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")
+    const parent = parts[parts.length - 3]
+    const grandparent = parts.length >= 4 ? parts[parts.length - 4] : undefined
+    if (!isSkills(parent) && !isSkills(grandparent)) return ""
     return normalizeSkillName(parts[parts.length - 2])
   }
   return ""
@@ -700,18 +702,18 @@ function extractPromptSkills(text: string): string[] {
     const n = normalizeSkillName(raw)
     if (n && !out.includes(n)) out.push(n)
   }
-  for (const m of text.matchAll(/<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*<\/name>/gi)) add(m[1])
-  for (const m of text.matchAll(/<skill-name>\s*([^<\r\n]+?)\s*<\/skill-name>/gi)) add(m[1])
-  for (const m of text.matchAll(/<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gi)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*<\/name>/gim)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*<skill-name>\s*([^<\r\n]+?)\s*<\/skill-name>/gim)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gim)) add(m[1])
   if (/<skill-format>\s*true\s*<\/skill-format>/i.test(text)) {
-    for (const m of text.matchAll(/<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gi)) add(m[1])
-    for (const m of text.matchAll(/Base directory for this skill:\s*([^\r\n]+)/gim)) {
+    for (const m of text.matchAll(/^[ \t]*<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gim)) add(m[1])
+    for (const m of text.matchAll(/^[ \t]*Base directory for this skill:\s*([^\r\n]+)/gim)) {
       const parts = m[1].trim().replace(/\\/g, "/").split("/").filter(Boolean)
       if (parts.length > 0) add(parts[parts.length - 1])
     }
   }
-  for (const m of text.matchAll(/^\s*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(m[1])
-  for (const m of text.matchAll(/skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/g)) add(skillFromPath("skill://" + m[1]))
+  for (const m of text.matchAll(/^[ \t]*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(skillFromPath("skill://" + m[1]))
   return out
 }
 

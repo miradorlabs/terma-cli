@@ -181,11 +181,7 @@ func (r *cpReplay) recordUserMessageContext(in *cpInteraction, scope string, d c
 	if d.Content == "" {
 		return
 	}
-	if d.AgentAuthored || d.IsAutopilotContinuation || !isHumanSource(d.Source) {
-		r.bytes.AddSystem(scope, int64(len(d.Content)))
-	} else {
-		r.bytes.AddMessages(scope, int64(len(d.Content)))
-	}
+	r.bytes.AddMessages(scope, int64(len(d.Content)))
 	r.recordPromptSkills(in, scope, d.Content)
 }
 

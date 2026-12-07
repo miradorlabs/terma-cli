@@ -332,6 +332,7 @@ func (r *cpReplay) subagent(ev cpEnvelope) {
 			s.start = s.end.Add(-time.Duration(d.DurationMs * float64(time.Millisecond)))
 		}
 		s.failed = ev.Type == "subagent.failed"
+		r.bytes.Delete(key)
 	}
 }
 
