@@ -57,6 +57,7 @@ func claudeSubagent(ctx context.Context, env hookrun.Env, name string) error {
 	}
 	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: claudeTool}, in.AgentID, in.AgentType)
 	attrs[semconv.TermaAgentIsSubagentKey] = true
+	attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.AgentType)
 	if session.ValidID(in.PromptID) {
 		attrs[semconv.TermaTurnIDKey] = in.PromptID
 	}
@@ -92,8 +93,10 @@ func claudeSubagentCall(e hookrun.Env, r *hookrun.Repo, in *claudeHookInput) {
 		return
 	}
 	rememberClaudeSubagent(e, in.SessionID, res.AgentID)
-	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: claudeTool}, res.AgentID, cmp.Or(res.AgentType, in.ToolInput.SubagentType))
+	agentType := cmp.Or(res.AgentType, in.ToolInput.SubagentType)
+	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: claudeTool}, res.AgentID, agentType)
 	attrs[semconv.TermaAgentIsSubagentKey] = true
+	attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(agentType)
 	if session.ValidID(in.AgentID) && in.AgentID != res.AgentID {
 		attrs[semconv.TermaAgentParentIDKey] = in.AgentID
 	}

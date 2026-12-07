@@ -95,3 +95,22 @@ func TestClaudeSessionStampsOnlyItsOwnFiles(t *testing.T) {
 		t.Fatalf("unexpected events %v (%v)", names, res.Err)
 	}
 }
+
+func TestClaudePostToolUseSkipsReadTools(t *testing.T) {
+	stateDir := t.TempDir()
+	root := newRepo(t)
+	ctx := context.Background()
+	sp, _ := hookruntest.OpenSpool(t.TempDir())
+	now := time.Now()
+	hookruntest.WriteFile(t, root, "src/read.go", "package src\n")
+	for _, tool := range []string{"Read", "NotebookRead", "Bash"} {
+		payload := `{"session_id":"sess-claude-read","cwd":"` + root + `","tool_name":"` + tool + `","tool_input":{"file_path":"` + filepath.Join(root, "src", "read.go") + `","notebook_path":"` + filepath.Join(root, "src", "read.go") + `"}}`
+		env := hookrun.Env{StateDir: stateDir, Now: now, Cwd: root, Policy: hookruntest.Admitting(root), Stdin: strings.NewReader(payload), Spool: sp, Version: "test"}
+		if err := postToolUse(ctx, env); err != nil {
+			t.Fatalf("%s: %v", tool, err)
+		}
+	}
+	if n, _, _ := sp.Pending(); n != 0 {
+		t.Fatalf("read tools spooled %d events, want 0", n)
+	}
+}

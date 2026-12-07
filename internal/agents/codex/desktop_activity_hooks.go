@@ -41,11 +41,7 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 		attrs := hookrun.AgentAttrs(hookrun.EvidenceAttrs(codexTool, sourceCodexRollout, "desktop"), in.AgentID, in.AgentType)
 		if session.ValidID(in.AgentID) {
 			attrs[semconv.TermaAgentIsSubagentKey] = true
-			if hookrun.ShortLabel(in.AgentType) {
-				attrs[semconv.TermaAgentTypeKey] = in.AgentType
-			} else {
-				attrs[semconv.TermaAgentTypeKey] = "subagent"
-			}
+			attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.AgentType)
 		}
 		attrs[semconv.TermaCaptureSurfaceKey] = semconv.TermaCaptureSurfaceDesktop
 		hookrun.BoundedAttr(attrs, semconv.TermaTurnIDKey, a.TurnID)

@@ -149,7 +149,7 @@ func (r *grokReplay) emitTurn(t *grokTurn, done *grokUpdate, lineNo, at int64) e
 	stableID := cmp.Or(promptID, hookrun.EvidenceID(r.id+"\x00turn\x00"+strconv.Itoa(turnNo)))
 	model := cmp.Or(t.model, r.summary.CurrentModelID)
 	common := []*commonpb.KeyValue{grokKV(semconv.SessionIDKey, r.id), grokKV("turn_number", int64(turnNo)), grokKV("prompt.id", stableID), grokKV(semconv.TermaSessionHistoricalKey, true)}
-	common = grokAppendIdentityOTLP(common, r.identity())
+	common = r.identity().AppendOTLP(common)
 	native := func(line, sub, at int64, event string, attrs ...*commonpb.KeyValue) grokRec {
 		return grokRec{native: true, event: event, line: line, sub: sub, at: at, attrs: append(slices.Clone(common), attrs...)}
 	}

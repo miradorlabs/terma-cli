@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"strconv"
 
-	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
-
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
@@ -94,8 +92,4 @@ func (r *grokReplay) skillSuppRec(line, sub, at int64, skill, source, toolName, 
 		Identity:       r.identity(),
 	})
 	return grokRec{event: semconv.TermaSkillLoadedEvent, line: line, sub: sub, at: at, attrs: r.suppAttrs(attrs)}
-}
-
-func grokAppendIdentityOTLP(attrs []*commonpb.KeyValue, id contexttelemetry.AgentIdentity) []*commonpb.KeyValue {
-	return id.AppendOTLP(attrs)
 }

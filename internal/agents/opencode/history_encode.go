@@ -228,14 +228,17 @@ func (e *encoder) add(ev ocEvent) {
 		a.str("opencode.message.id", p.msgID)
 		a.integer("opencode.prompt.length", int64(utf16Len(p.text)))
 		a.str("opencode.agent", p.agent)
-		if e.isSubagent && p.agent != "" {
-			a.str(semconv.GenAIAgentNameKey, p.agent)
+		if e.isSubagent {
+			a.str(semconv.TermaAgentTypeKey, cmp.Or(p.agent, "subagent"))
+			if p.agent != "" {
+				a.str(semconv.GenAIAgentNameKey, p.agent)
+			}
 		}
 		a.str(semconv.GenAIRequestModelKey, p.model)
 		a.str("gen_ai.provider.name", p.provider)
 		e.log(promptEvent, truncateUTF16(p.text, maxText), a, nanos(p.ms))
 		for _, skillName := range contexttelemetry.ExtractPromptSkills(p.text) {
-			e.emitSkillLoaded(skillName, "prompt", p.msgID, "", "", p.agent, p.ms)
+			e.emitSkillLoaded(skillName, semconv.TermaSkillSourcePrompt, p.msgID, "", "", p.agent, p.ms)
 		}
 	case evCall:
 		e.call(ev.call)
@@ -392,9 +395,12 @@ func (e *encoder) tool(t *ocTool) {
 	}
 	a.integer("opencode.tool.output_bytes", int64(utf16Len(t.output)))
 	a.str("opencode.tool.subagent_session.id", t.subagent)
+	if e.isSubagent {
+		a.str(semconv.TermaAgentTypeKey, "subagent")
+	}
 	if skillName != "" {
 		a.str(semconv.TermaSkillNameKey, skillName)
-		a.str(semconv.TermaSkillSourceKey, "tool")
+		a.str(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool)
 	}
 	a.str(semconv.GenAIToolCallArgumentsKey, compactArgs(t.input))
 	a.str(semconv.GenAIToolCallResultKey, truncateUTF16(t.output, maxToolText))
@@ -402,7 +408,7 @@ func (e *encoder) tool(t *ocTool) {
 	a.str("opencode.tool.title", truncateUTF16(t.title, maxToolTitle))
 	e.span(ocSpanID("tool", id), "execute_tool "+t.name, tracepb.Span_SPAN_KIND_INTERNAL, t.startMs, t.endMs, a, t.status != "completed")
 	if skillName != "" {
-		e.emitSkillLoaded(skillName, "tool", t.turn, id, t.name, "", max(t.startMs, t.endMs))
+		e.emitSkillLoaded(skillName, semconv.TermaSkillSourceTool, t.turn, id, t.name, "", max(t.startMs, t.endMs))
 	}
 	if t.status != "completed" || !editTool(t.name) || len(t.rawFiles) == 0 {
 		return

@@ -40,7 +40,7 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 			MainAgent:      name,
 			EvidenceSource: "grok_hook",
 			SkillName:      skillName,
-			SkillSource:    "prompt",
+			SkillSource:    semconv.TermaSkillSourcePrompt,
 			TurnID:         in.PromptID,
 			Identity:       in.liveIdentity(),
 		})

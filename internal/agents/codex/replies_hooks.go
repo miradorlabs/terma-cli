@@ -63,11 +63,7 @@ func captureCodexReplies(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 			}, in.AgentID, in.AgentType)
 			if session.ValidID(in.AgentID) {
 				attrs[semconv.TermaAgentIsSubagentKey] = true
-				if hookrun.ShortLabel(in.AgentType) {
-					attrs[semconv.TermaAgentTypeKey] = in.AgentType
-				} else {
-					attrs[semconv.TermaAgentTypeKey] = "subagent"
-				}
+				attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.AgentType)
 			}
 			contexttelemetry.ApplyContextWindowMap(attrs, reply.ContextWindow, reply.CompactionThreshold)
 			for k, v := range map[string]string{semconv.TermaTurnIDKey: reply.TurnID, semconv.TermaMessagePhaseKey: reply.Phase, semconv.GenAIRequestModelKey: in.Model} {

@@ -45,7 +45,9 @@ func antigravityCallEventWithContext(id string, s antigravityStep, turn string, 
 	}
 	isAux := isAntigravityAuxiliaryStep(s)
 	contexttelemetry.ApplyCallCategoryMap(a, isAux)
-	if !isAux {
+	if isAux {
+		contexttelemetry.ApplyContextWindowMap(a, s.ContextWindow, s.CompactionThreshold)
+	} else {
 		contexttelemetry.ApplyContextWindowMap(a, cmp.Or(s.ContextWindow, window), cmp.Or(s.CompactionThreshold, threshold))
 		cb.ApplyMap(a)
 	}

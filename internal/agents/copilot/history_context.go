@@ -254,6 +254,6 @@ func isCopilotAuxiliaryCall(c *cpCall) bool {
 	return contexttelemetry.IsAuxiliaryPurpose(c.usage.InteractionType) || contexttelemetry.IsAuxiliaryPurpose(c.usage.Initiator)
 }
 
-func decodeJSONObjectBytes(raw json.RawMessage) int64 {
+func rawJSONBytes(raw json.RawMessage) int64 {
 	return int64(len(raw))
 }

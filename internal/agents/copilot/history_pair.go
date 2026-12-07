@@ -121,7 +121,7 @@ func (r *cpReplay) assistant(ev cpEnvelope) {
 	in.end = later(in.end, r.now)
 	r.bytes.AddMessages(scope, int64(len(d.Content)))
 	for _, tr := range d.ToolRequests {
-		r.bytes.AddTools(scope, decodeJSONObjectBytes(tr.Arguments))
+		r.bytes.AddTools(scope, rawJSONBytes(tr.Arguments))
 		if tr.ToolCallID == "" {
 			continue
 		}

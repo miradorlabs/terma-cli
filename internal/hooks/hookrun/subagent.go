@@ -25,6 +25,13 @@ func ShortLabel(v string) bool {
 	return v != "" && len(v) <= 128 && !strings.ContainsAny(v, "\r\n")
 }
 
+func SubagentType(kind string) string {
+	if ShortLabel(kind) {
+		return kind
+	}
+	return "subagent"
+}
+
 func SubagentEvidencePath(stateDir, dir, sessionID, agentID string) string {
 	return filepath.Join(stateDir, dir, EvidenceID(sessionID+"\x00"+agentID)+".json")
 }

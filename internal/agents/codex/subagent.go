@@ -36,6 +36,7 @@ func codexSubagent(ctx context.Context, env hookrun.Env, name string) error {
 	}
 	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: codexTool}, in.AgentID, in.AgentType)
 	attrs[semconv.TermaAgentIsSubagentKey] = true
+	attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.AgentType)
 	hookrun.BoundedAttr(attrs, semconv.GenAIRequestModelKey, in.Model)
 	if session.ValidID(in.TurnID) {
 		attrs[semconv.TermaTurnIDKey] = in.TurnID

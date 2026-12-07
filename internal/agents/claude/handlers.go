@@ -28,11 +28,7 @@ type claudeHookInput struct {
 	ToolUseID           string `json:"tool_use_id"`
 	ToolInput           struct {
 		FilePath     string `json:"file_path"`
-		Path         string `json:"path"`
 		NotebookPath string `json:"notebook_path"`
-		Skill        string `json:"skill"`
-		Name         string `json:"name"`
-		Command      string `json:"command"`
 		Edits        []struct {
 			FilePath string `json:"file_path"`
 		} `json:"edits"`
@@ -52,10 +48,7 @@ func readClaudeInput(r io.Reader) (*claudeHookInput, error) {
 	return in, nil
 }
 
-const (
-	claudeTool       = "claude-code"
-	sourceClaudeHook = "claude_hook"
-)
+const claudeTool = "claude-code"
 
 func sessionStart(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
@@ -115,7 +108,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if !session.ValidID(in.SessionID) {
+	if !session.ValidID(in.SessionID) || claudeReadTools[in.ToolName] {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
@@ -123,6 +116,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	attrs := hookrun.AgentAttrs(map[string]any{}, in.AgentID, in.AgentType)
 	if session.ValidID(in.AgentID) {
 		attrs[semconv.TermaAgentIsSubagentKey] = true
+		attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.AgentType)
 	}
 	r, err := env.Repo(ctx)
 	if err != nil {
@@ -136,6 +130,8 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	env.Touch(r, sess, in.ToolName, editedPaths(in), attrs)
 	return nil
 }
+
+var claudeReadTools = map[string]bool{"Read": true, "Grep": true, "Glob": true, "NotebookRead": true, "LS": true, "Bash": true}
 
 func editedPaths(in *claudeHookInput) []string {
 	out := []string{in.ToolInput.FilePath, in.ToolInput.NotebookPath}

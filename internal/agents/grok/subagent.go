@@ -41,6 +41,7 @@ func subagentStart(ctx context.Context, env hookrun.Env) error {
 		semconv.TermaAgentIDKey:         in.SubagentID,
 		semconv.TermaAgentParentIDKey:   in.SessionID,
 		semconv.TermaAgentIsSubagentKey: true,
+		semconv.TermaAgentTypeKey:       hookrun.SubagentType(in.SubagentType),
 	}
 	if hookrun.ShortLabel(in.SubagentType) {
 		extra[semconv.GenAIAgentNameKey] = in.SubagentType

@@ -974,6 +974,7 @@ function tool(s, t) {
     "opencode.mcp.server": t.mcp?.server,
     "opencode.mcp.tool": t.mcp?.tool,
     "opencode.tool.subagent_session.id": t.subagentSession,
+    "terma.agent.type": s.parentID ? "subagent" : undefined,
     "terma.skill.name": p.includeToolContent && skillName ? skillName : undefined,
     "terma.skill.source": skillName ? "tool" : undefined,
   }
@@ -1021,6 +1022,7 @@ function prompt(s, pr) {
     "opencode.prompt.length": text.length,
     "opencode.agent": pr.agent,
     "gen_ai.agent.name": s.parentID && pr.agent ? pr.agent : undefined,
+    "terma.agent.type": s.parentID ? (pr.agent || "subagent") : undefined,
     "gen_ai.request.model": pr.model,
     "gen_ai.provider.name": pr.provider,
   }, time)

@@ -2768,6 +2768,12 @@
                   "value": {
                     "stringValue": "https://github.com/acme/widgets"
                   }
+                },
+                {
+                  "key": "terma.agent.type",
+                  "value": {
+                    "stringValue": "workflow-subagent"
+                  }
                 }
               ],
               "eventName": "terma.session.start"
@@ -2845,6 +2851,12 @@
                   "key": "vcs.repository.url.full",
                   "value": {
                     "stringValue": "https://github.com/acme/widgets"
+                  }
+                },
+                {
+                  "key": "terma.agent.type",
+                  "value": {
+                    "stringValue": "workflow-subagent"
                   }
                 }
               ],
@@ -2929,6 +2941,12 @@
                   "key": "vcs.repository.url.full",
                   "value": {
                     "stringValue": "https://github.com/acme/widgets"
+                  }
+                },
+                {
+                  "key": "terma.agent.type",
+                  "value": {
+                    "stringValue": "workflow-subagent"
                   }
                 }
               ],

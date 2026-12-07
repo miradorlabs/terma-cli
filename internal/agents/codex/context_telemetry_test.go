@@ -256,6 +256,49 @@ func TestCodexRealRolloutCompactionOrderDeduped(t *testing.T) {
 	}
 }
 
+func TestCodexCompactionWithInterleavedTokenCountDeduped(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	rollout := filepath.Join(dir, "rollout-interleaved-compact.jsonl")
+	lines := []string{
+		`{"timestamp":"2026-10-01T10:00:00.000Z","type":"session_meta","payload":{"id":"66666666-6666-6666-6666-666666666666","cwd":"/work/a","originator":"codex_cli_rs"}}`,
+		`{"timestamp":"2026-10-01T10:00:00.100Z","type":"turn_context","payload":{"turn_id":"turn-1","cwd":"/work/a","model":"gpt-5.4","model_context_window":272000}}`,
+		`{"timestamp":"2026-10-01T10:00:01.000Z","type":"compacted","payload":{"message":"COMPACTED_SUMMARY_BODY","trigger":"auto","pre_tokens":205000,"post_tokens":14000}}`,
+		`{"timestamp":"2026-10-01T10:00:01.004Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":14500,"output_tokens":50,"total_tokens":14550},"last_token_usage":{"input_tokens":14500,"output_tokens":50,"total_tokens":14550}}}}`,
+		`{"timestamp":"2026-10-01T10:00:01.008Z","type":"event_msg","payload":{"type":"item_completed","started_at_ms":1000,"completed_at_ms":1008,"item":{"type":"ContextCompaction","id":"rs_cmp_real"}}}`,
+		`{"timestamp":"2026-10-01T10:00:01.009Z","type":"event_msg","payload":{"type":"context_compacted","trigger":"auto"}}`,
+	}
+	if err := os.WriteFile(rollout, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var segs []agents.HistorySegment
+	if err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{
+		SourceSystem: "codex", SessionID: "66666666-6666-6666-6666-666666666666", Path: rollout,
+	}, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		segs = append(segs, seg)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var comps []*logspb.LogRecord
+	for _, seg := range segs {
+		if seg.SupplementalLogs == nil {
+			continue
+		}
+		for _, lr := range seg.SupplementalLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+			if lr.EventName == semconv.TermaCompactionEvent {
+				comps = append(comps, lr)
+			}
+		}
+	}
+	if len(comps) != 1 {
+		t.Fatalf("compaction records = %d, want 1", len(comps))
+	}
+	if got := codexAttrStr(comps[0].Attributes, semconv.TermaCompactionItemIDKey); got != "rs_cmp_real" {
+		t.Errorf("compaction item_id = %q, want rs_cmp_real", got)
+	}
+}
+
 func TestCodexDesktopActivityDedupesCompactionWithoutTurnID(t *testing.T) {
 	t.Parallel()
 	var cursor desktopCursor

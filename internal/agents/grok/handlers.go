@@ -155,7 +155,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 			MainAgent:      name,
 			EvidenceSource: "grok_hook",
 			SkillName:      skillName,
-			SkillSource:    "tool",
+			SkillSource:    semconv.TermaSkillSourceTool,
 			ToolCallID:     in.ToolUseID,
 			ToolName:       in.ToolName,
 			Identity:       in.liveIdentity(),
@@ -169,6 +169,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if in.child() {
 		attrs = hookrun.AgentAttrs(attrs, in.SessionID, in.SubagentType)
 		attrs[semconv.TermaAgentIsSubagentKey] = true
+		attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.SubagentType)
 	}
 	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, in.ToolUseID)
 	env.Touch(r, session.Session{ID: in.SessionID, Tool: name}, in.ToolName, []string{filePath}, attrs)

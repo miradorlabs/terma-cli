@@ -141,11 +141,7 @@ func (p *codexHistoryParser) emitUserPrompt(text string, ts time.Time) error {
 }
 
 func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) error {
-	if err := p.flushPendingCompaction(); err != nil {
-		return err
-	}
 	p.lastPromptText = ""
-	p.compactedInTurn = false
 	p.ensureSegment(ts)
 	nanos := p.uniqueNanos("codex.sse_event", ts)
 	attrs := p.commonNativeAttrs("codex.sse_event", ts)

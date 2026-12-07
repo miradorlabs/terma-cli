@@ -190,6 +190,7 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	attrs := hookrun.AgentAttrs(map[string]any{}, in.AgentID, in.AgentType)
 	if session.ValidID(in.AgentID) {
 		attrs[semconv.TermaAgentIsSubagentKey] = true
+		attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.AgentType)
 	}
 	r, err := env.Repo(ctx)
 	if err != nil {
