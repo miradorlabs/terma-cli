@@ -169,7 +169,7 @@ func TestSignOutOfAServerKey(t *testing.T) {
 			if revokes := gateway.revokes.Load(); behindLogin && revokes != 1 || !behindLogin && revokes != 0 {
 				t.Errorf("revokes = %d; want the login behind the key revoked, and nothing else", revokes)
 			}
-			if cred, err := auth.LoadIdentity(testApp.dir, config.DefaultProfile); err != auth.ErrNotLoggedIn {
+			if cred, err := auth.LoadIdentity(testApp.dir, config.DefaultProfile); !errors.Is(err, auth.ErrNotLoggedIn) {
 				t.Errorf("a sign-in left after sign-out: %+v, %v", cred, err)
 			}
 		})

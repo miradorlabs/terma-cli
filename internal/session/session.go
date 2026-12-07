@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -405,7 +404,7 @@ func sorted(byKey map[Key]*Manifest) []Manifest {
 		}
 		out = append(out, *m)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
+	slices.SortFunc(out, func(a, b Manifest) int { return a.StartedAt.Compare(b.StartedAt) })
 	return out
 }
 

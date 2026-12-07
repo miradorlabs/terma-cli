@@ -2,12 +2,12 @@ package muse
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -41,7 +41,7 @@ func fixtureLines(t *testing.T) []logLine {
 			out = append(out, logLine{stream: f.stream, at: e.RecordedAt, text: line})
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].at < out[j].at })
+	slices.SortStableFunc(out, func(a, b logLine) int { return cmp.Compare(a.at, b.at) })
 	return out
 }
 

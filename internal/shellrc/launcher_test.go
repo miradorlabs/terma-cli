@@ -1,6 +1,7 @@
 package shellrc
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,7 +145,7 @@ func TestLauncherLeavesWhatFollowsAnOrphanedMarker(t *testing.T) {
 
 func TestLauncherRefusesWhatItCannotWrite(t *testing.T) {
 	rcSandbox(t, "nu")
-	if _, err := InstallLauncher("agentx"); err != ErrNoShell {
+	if _, err := InstallLauncher("agentx"); !errors.Is(err, ErrNoShell) {
 		t.Fatalf("an unknown shell: %v", err)
 	}
 	if changed, err := RemoveLauncher("agentx"); err != nil || len(changed) > 0 {

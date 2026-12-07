@@ -142,7 +142,7 @@ func TestAReleaseItsPackageManagerDoesNotOfferYetIsTriedAgainSoon(t *testing.T) 
 		}
 	}
 	ago(4*RetryInterval + time.Minute)
-	if o := pass(); o.Err != failed || len(u.asked) != 4 {
+	if o := pass(); !errors.Is(o.Err, failed) || len(u.asked) != 4 {
 		t.Fatalf("fourth try = %+v, asked %d times", o, len(u.asked))
 	}
 	for i, r := range u.asked {
@@ -239,7 +239,7 @@ func TestAnUpgradeTheRelayWasStoppedDuringIsSaidByTheNext(t *testing.T) {
 				t.Fatalf("the stopped relay's pass = %+v", o)
 			}
 			cache := LoadCache(stateDir)
-			if cache.Interrupted.IsZero() != (tc.stop == context.Canceled) || !cache.Stopped || cache.held(cache.Latest, "1.0.0", time.Now()) {
+			if cache.Interrupted.IsZero() == errors.Is(tc.stop, errLeftRunning) || !cache.Stopped || cache.held(cache.Latest, "1.0.0", time.Now()) {
 				t.Fatalf("after the stop the attempt is %+v", cache.Attempt)
 			}
 			u.install("1.0.1")
@@ -341,7 +341,7 @@ func TestOnlyAnInstallByHandUnclaims(t *testing.T) {
 	stateDir := t.TempDir()
 	began := time.Now()
 	SaveCache(stateDir, Cache{Current: "1.0.0", Latest: "1.0.1",
-		Attempt: Attempt{AttemptAt: began, Attempted: "1.0.1", AttemptedBy: "1.0.0", Stopped: true, Interrupted: began, InterruptedLast: began}})
+		AttemptAt: began, Attempted: "1.0.1", AttemptedBy: "1.0.0", Stopped: true, Interrupted: began, InterruptedLast: began})
 	Checked(stateDir, "1.0.0", &Release{TagName: "v1.0.1", PublishedAt: time.Now()})
 	if cache := LoadCache(stateDir); !cache.landed("1.0.1", began.Add(time.Minute)) {
 		t.Fatalf("terma update --check took the claim off: %+v", cache.Attempt)

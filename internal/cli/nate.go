@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"sort"
 
 	"github.com/spf13/cobra"
 
@@ -131,8 +130,14 @@ func (app *App) installedTermaBinaries() []string {
 			}
 		}
 	}
-	sort.SliceStable(paths, func(i, j int) bool {
-		return samePath(paths[j], current) && !samePath(paths[i], current)
+	slices.SortStableFunc(paths, func(a, b string) int {
+		switch {
+		case samePath(b, current) && !samePath(a, current):
+			return -1
+		case samePath(a, current) && !samePath(b, current):
+			return 1
+		}
+		return 0
 	})
 	return paths
 }

@@ -118,7 +118,7 @@ func retryWait(first time.Time, wait time.Duration) (time.Duration, bool) {
 
 func retryable(err error) bool {
 	apiErr, isAPI := errors.AsType[*Error](err)
-	return notSent(err) || errors.As(err, new(bare401Error)) || isAPI && apiErr.StatusCode == http.StatusTooManyRequests
+	return notSent(err) || isBare401(err) || isAPI && apiErr.StatusCode == http.StatusTooManyRequests
 }
 
 func retryAfterOf(err error) time.Duration {
@@ -152,7 +152,7 @@ func classifyRefresh(err error) (kind int, wait time.Duration) {
 		return refreshInDoubt, cmp.Or(apiErr.RetryAfter, defaultRetryAfter)
 	case errors.Is(err, errPastBudget):
 		return refreshUnspent, 0
-	case errors.As(err, new(bare401Error)):
+	case isBare401(err):
 		return refreshUnspent, 0
 	case !isAPI && !notSent(err):
 		return refreshInDoubt, defaultRetryAfter
@@ -189,4 +189,9 @@ func (c *Client) markInDoubt(tx *auth.Tx, current *auth.Credential, since time.T
 	marked := *current
 	marked.RefreshInDoubtSince = since
 	return &marked, nil
+}
+
+func isBare401(err error) bool {
+	_, ok := errors.AsType[bare401Error](err)
+	return ok
 }

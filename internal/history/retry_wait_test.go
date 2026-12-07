@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sync"
 	"testing"
@@ -296,7 +297,7 @@ func TestKeepaliveSleepStopsOnCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	err := k.sleep(ctx, time.Minute, RetryPhaseUpload, 429, func(ctx context.Context, d time.Duration) error { return ctx.Err() })
-	if err != context.Canceled {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("sleep after cancel = %v, want context.Canceled", err)
 	}
 }

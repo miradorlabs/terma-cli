@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -179,7 +180,7 @@ func TestWithRoutingRelayGateHoldsRelayLockExclusively(t *testing.T) {
 		if err := WithRoutingRelayGate(stateDir, "2.0.0", func() error {
 			left = recordedPID(dir)
 			return wantErr
-		}); err != wantErr {
+		}); !errors.Is(err, wantErr) {
 			t.Fatalf("WithRoutingRelayGate = %v, want %v", err, wantErr)
 		}
 		if left != 0 {
