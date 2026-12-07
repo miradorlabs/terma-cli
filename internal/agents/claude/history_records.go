@@ -49,6 +49,9 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 }
 
 func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.LogRecord) error {
+	if err := p.releaseHeldPrompts(); err != nil {
+		return err
+	}
 	if p.segStarted && (cwd != p.segCwd || (branch != "" && p.segBranch != "" && branch != p.segBranch)) {
 		if err := p.flushSegment(); err != nil {
 			return err
@@ -138,8 +141,8 @@ func (p *claudeHistoryParser) baseRecord(eventName, sessionID, agentID, promptID
 	return lr, attrs
 }
 
-func (p *claudeHistoryParser) makeUserPromptRecord(sessionID, agentID, msgUUID, promptID, text string, ts time.Time) *logspb.LogRecord {
-	lr, attrs := p.baseRecord("user_prompt", sessionID, agentID, promptID, ts)
+func (p *claudeHistoryParser) makeUserPromptRecord(sessionID, msgUUID, promptID, text string, ts time.Time) *logspb.LogRecord {
+	lr, attrs := p.baseRecord("user_prompt", sessionID, "", promptID, ts)
 	if msgUUID != "" {
 		attrs = append(attrs, strKV("message.uuid", msgUUID))
 	}

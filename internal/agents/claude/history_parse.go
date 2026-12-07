@@ -71,6 +71,7 @@ type claudeHistoryParser struct {
 	apiReqs map[string]claudeAPIRequestMeta
 	tools   map[string]claudePendingTool
 	pending *claudePendingCall
+	held    []claudeHeldPrompt
 
 	segStarted bool
 	segCwd     string
@@ -92,6 +93,8 @@ type claudeTranscriptLine struct {
 	Type               string          `json:"type"`
 	UUID               string          `json:"uuid"`
 	SessionID          string          `json:"sessionId"`
+	RequestSessionID   string          `json:"requestSessionId"`
+	ForkedFrom         json.RawMessage `json:"forkedFrom"`
 	AgentID            string          `json:"agentId"`
 	Cwd                string          `json:"cwd"`
 	GitBranch          string          `json:"gitBranch"`
@@ -153,6 +156,9 @@ func (p *claudeHistoryParser) readFile(ctx context.Context, path, defaultAgentID
 	if err := p.flushPendingCall(); err != nil {
 		return err
 	}
+	if err := p.releaseHeldPrompts(); err != nil {
+		return err
+	}
 	if defaultAgentID != "" {
 		if err := p.flushSegment(); err != nil {
 			return err
@@ -166,6 +172,9 @@ func (p *claudeHistoryParser) readFile(ctx context.Context, path, defaultAgentID
 
 func (p *claudeHistoryParser) finish() error {
 	if err := p.flushPendingCall(); err != nil {
+		return err
+	}
+	if err := p.releaseHeldPrompts(); err != nil {
 		return err
 	}
 	return p.flushSegment()
@@ -183,6 +192,12 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	if rec.SessionID != "" && session.ValidID(rec.SessionID) && p.sessionID == "" {
 		p.sessionID = rec.SessionID
 	}
+	if p.copiedFromOtherSession(&rec) {
+		if rec.Type == "assistant" {
+			p.held = nil
+		}
+		return nil
+	}
 	if rec.Version != "" && p.serviceVersion == "" {
 		p.serviceVersion = rec.Version
 	}
@@ -196,6 +211,9 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	case "user":
 		return p.handleUser(&rec, defaultAgentID)
 	case "assistant":
+		if err := p.releaseHeldPrompts(); err != nil {
+			return err
+		}
 		return p.handleAssistant(&rec, defaultAgentID)
 	}
 	return nil
@@ -246,7 +264,8 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		if err := p.flushPendingCall(); err != nil {
 			return err
 		}
-		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
+		p.holdUserPrompt(rec, sid, agentID, text, ts)
+		return nil
 	}
 	if raw[0] != '[' {
 		return nil
@@ -289,8 +308,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		if err := p.flushPendingCall(); err != nil {
 			return err
 		}
-		text := strings.Join(promptTexts, "\n")
-		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
+		p.holdUserPrompt(rec, sid, agentID, strings.Join(promptTexts, "\n"), ts)
 	}
 	return nil
 }
