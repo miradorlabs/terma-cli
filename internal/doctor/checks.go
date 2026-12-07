@@ -9,6 +9,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/gitx"
+	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
 
 func UserHooksCheck(reg *agents.Registry, mine []string) (Check, bool) {
@@ -98,11 +99,37 @@ func StatusLineCheck(v StatusLineVerdict) Check {
 		}
 		return Check{Status: Pass, Detail: "capturing plan usage (terma's default line)"}
 	case StatusLineSwitchedOff:
-		return Check{Status: Warn, Detail: `switched off ("enabled": false); plan usage is not captured`, Fix: "terma setup"}
+		return statusLineSetupCheck(v, `switched off ("enabled": false); plan usage is not captured`)
 	case StatusLineReplaced:
-		return Check{Status: Warn, Detail: "replaced by your own status line since terma wrapped it; plan usage is not captured", Fix: "terma setup"}
+		return statusLineSetupCheck(v, "replaced by your own status line since terma wrapped it; plan usage is not captured")
 	}
-	return Check{Status: Warn, Detail: "not wrapped; plan usage is not captured", Fix: "terma setup"}
+	return statusLineSetupCheck(v, "not wrapped; plan usage is not captured")
+}
+
+func statusLineSetupCheck(v StatusLineVerdict, detail string) Check {
+	if !v.ReadOnly {
+		return Check{Status: Warn, Detail: detail, Fix: "terma setup"}
+	}
+	return Check{Status: Warn, Detail: statusLineReadOnlyDetail(detail, v.ConfigPath),
+		Fix: statusLineReadOnlyFix(v, cmp.Or(output.TildePath(v.ConfigPath), "it"))}
+}
+
+func statusLineReadOnlyDetail(base, path string) string {
+	if path != "" {
+		return base + " (" + output.TildePath(path) + " is read-only)"
+	}
+	return base + " (read-only)"
+}
+
+func statusLineReadOnlyFix(v StatusLineVerdict, target string) string {
+	writable := ", or make " + target + " (or its directory) writable and run `terma setup`"
+	if v.Capture == StatusLineSwitchedOff {
+		return `remove "enabled": false (or set "enabled": true) in your config manager` + writable
+	}
+	if v.Agent != "" {
+		return "update statusLine in your config manager (" + agents.PrintConfigHint([]string{v.Agent}, "", "") + " prints it)" + writable
+	}
+	return "update statusLine in your config manager" + writable
 }
 
 func HarnessCheck(reg *agents.Registry, verdicts []HarnessVerdict, otlpURL, projectID string, bound bool) (check Check) {

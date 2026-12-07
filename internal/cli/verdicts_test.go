@@ -19,6 +19,9 @@ func TestStatusLineVerdictInBothCommands(t *testing.T) {
 		doctorStatus doctor.Status
 		doctorDetail string
 		status       string
+		readOnly     bool
+		agent        string
+		doctorFix    string
 	}{
 		{
 			name: "settings unreadable", err: errors.New("permission denied"),
@@ -52,20 +55,64 @@ func TestStatusLineVerdictInBothCommands(t *testing.T) {
 			st:           agents.StatusLineState{Replaced: true},
 			capture:      doctor.StatusLineReplaced,
 			doctorStatus: doctor.Warn, doctorDetail: "replaced by your own status line since terma wrapped it; plan usage is not captured",
-			status: "replaced by your own since terma wrapped it — plan usage is NOT captured (run `terma setup`)",
+			status: "replaced by your own since terma wrapped it — plan usage is NOT captured (run `terma setup`)", doctorFix: "terma setup",
 		},
 		{
 			name:         "switched off",
 			st:           agents.StatusLineState{Disabled: true},
 			capture:      doctor.StatusLineSwitchedOff,
 			doctorStatus: doctor.Warn, doctorDetail: `switched off ("enabled": false); plan usage is not captured`,
-			status: "switched off (\"enabled\": false) — plan usage is NOT captured (run `terma setup`)",
+			status: "switched off (\"enabled\": false) — plan usage is NOT captured (run `terma setup`)", doctorFix: "terma setup",
 		},
 		{
 			name:         "never wrapped",
 			capture:      doctor.StatusLineNotWrapped,
 			doctorStatus: doctor.Warn, doctorDetail: "not wrapped; plan usage is not captured",
-			status: "not wrapped — plan usage is NOT captured (run `terma setup`)",
+			status: "not wrapped — plan usage is NOT captured (run `terma setup`)", doctorFix: "terma setup",
+		},
+		{
+			name:     "never wrapped, read-only, printable",
+			st:       agents.StatusLineState{ConfigPath: "/cfg/settings.json"},
+			readOnly: true, agent: "decl",
+			capture:      doctor.StatusLineNotWrapped,
+			doctorStatus: doctor.Warn, doctorDetail: "not wrapped; plan usage is not captured (/cfg/settings.json is read-only)",
+			doctorFix: "update statusLine in your config manager (`terma setup --print-config --harness decl` prints it), or make /cfg/settings.json (or its directory) writable and run `terma setup`",
+			status:    "not wrapped — plan usage is NOT captured; /cfg/settings.json is read-only: update statusLine in your config manager (`terma setup --print-config --harness decl` prints it), or make it (or its directory) writable and run `terma setup`",
+		},
+		{
+			name:         "never wrapped, read-only, no path",
+			readOnly:     true,
+			capture:      doctor.StatusLineNotWrapped,
+			doctorStatus: doctor.Warn, doctorDetail: "not wrapped; plan usage is not captured (read-only)",
+			doctorFix: "update statusLine in your config manager, or make it (or its directory) writable and run `terma setup`",
+			status:    "not wrapped — plan usage is NOT captured; config is read-only: update statusLine in your config manager, or make it (or its directory) writable and run `terma setup`",
+		},
+		{
+			name:         "switched off, read-only",
+			st:           agents.StatusLineState{Disabled: true, ConfigPath: "/cfg/settings.json"},
+			readOnly:     true,
+			capture:      doctor.StatusLineSwitchedOff,
+			doctorStatus: doctor.Warn, doctorDetail: `switched off ("enabled": false); plan usage is not captured (/cfg/settings.json is read-only)`,
+			doctorFix: `remove "enabled": false (or set "enabled": true) in your config manager, or make /cfg/settings.json (or its directory) writable and run ` + "`terma setup`",
+			status:    `switched off ("enabled": false) — plan usage is NOT captured; /cfg/settings.json is read-only: remove "enabled": false (or set "enabled": true) in your config manager, or make it (or its directory) writable and run ` + "`terma setup`",
+		},
+		{
+			name:         "replaced, read-only",
+			st:           agents.StatusLineState{Replaced: true, ConfigPath: "/cfg/settings.json"},
+			readOnly:     true,
+			capture:      doctor.StatusLineReplaced,
+			doctorStatus: doctor.Warn, doctorDetail: "replaced by your own status line since terma wrapped it; plan usage is not captured (/cfg/settings.json is read-only)",
+			doctorFix: "update statusLine in your config manager, or make /cfg/settings.json (or its directory) writable and run `terma setup`",
+			status:    "replaced by your own since terma wrapped it — plan usage is NOT captured; /cfg/settings.json is read-only: update statusLine in your config manager, or make it (or its directory) writable and run `terma setup`",
+		},
+		{
+			name:     "replaced, read-only, printable",
+			st:       agents.StatusLineState{Replaced: true, ConfigPath: "/cfg/settings.json"},
+			readOnly: true, agent: "decl",
+			capture:      doctor.StatusLineReplaced,
+			doctorStatus: doctor.Warn, doctorDetail: "replaced by your own status line since terma wrapped it; plan usage is not captured (/cfg/settings.json is read-only)",
+			doctorFix: "update statusLine in your config manager (`terma setup --print-config --harness decl` prints it), or make /cfg/settings.json (or its directory) writable and run `terma setup`",
+			status:    "replaced by your own since terma wrapped it — plan usage is NOT captured; /cfg/settings.json is read-only: update statusLine in your config manager (`terma setup --print-config --harness decl` prints it), or make it (or its directory) writable and run `terma setup`",
 		},
 	}
 	for _, tc := range cases {
@@ -74,12 +121,20 @@ func TestStatusLineVerdictInBothCommands(t *testing.T) {
 			if v.Capture != tc.capture {
 				t.Fatalf("capture = %v, want %v", v.Capture, tc.capture)
 			}
+			v.ReadOnly, v.Agent = tc.readOnly, tc.agent
 			check := doctor.StatusLineCheck(v)
 			if check.Status != tc.doctorStatus || check.Detail != tc.doctorDetail {
 				t.Errorf("doctor = %v %q; want %v %q", check.Status, check.Detail, tc.doctorStatus, tc.doctorDetail)
 			}
-			if got := doctor.StatusLineSummary(v); got != tc.status {
+			if tc.doctorFix != "" && check.Fix != tc.doctorFix {
+				t.Errorf("doctor fix = %q; want %q", check.Fix, tc.doctorFix)
+			}
+			got := doctor.StatusLineSummary(v)
+			if got != tc.status {
 				t.Errorf("status = %q; want %q", got, tc.status)
+			}
+			if tc.readOnly && (check.Fix == "terma setup" || strings.Contains(got, "(run ") || strings.Count(got, "/cfg/settings.json") > 1) {
+				t.Errorf("read-only advice loops or repeats itself: fix %q, status %q", check.Fix, got)
 			}
 			capturing := v.Capture == doctor.StatusLineBehind || v.Capture == doctor.StatusLineDefault
 			if (check.Status == doctor.Pass) != capturing || strings.HasPrefix(tc.status, "capturing") != capturing {

@@ -20,7 +20,8 @@ func (a Agent) DeclarativeConfig(req agents.DeclarativeRequest) (agents.Declarat
 	return agents.DeclarativeConfig{
 		Agent: a.Name(),
 		Files: []agents.DeclarativeFile{
-			{Target: "~/.gemini/config/hooks.json", Format: "json", Merge: true, Content: string(hooks)},
+			{Target: "~/.gemini/config/hooks.json", Format: "json", Merge: true, Content: string(hooks),
+				Note: `remove "enabled": false from the terma hook object if present`},
 			{Target: "~/.gemini/antigravity-cli/settings.json", Format: "json", Merge: true, Content: string(settings) + "\n",
 				Note: "optional: captures plan usage windows in interactive agy sessions"},
 		},

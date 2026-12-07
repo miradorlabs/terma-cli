@@ -71,11 +71,14 @@ const (
 )
 
 type StatusLineVerdict struct {
-	Capture   StatusLineCapture
-	Err       error
-	Overrides []string
-	Renderer  string
-	Stacked   bool
+	Capture    StatusLineCapture
+	Err        error
+	Overrides  []string
+	Renderer   string
+	Stacked    bool
+	ConfigPath string
+	ReadOnly   bool
+	Agent      string
 }
 
 func StatusLineAgents(reg *agents.Registry) []agents.StatusLiner {
@@ -102,11 +105,22 @@ func (d *run) statusLine(a agents.StatusLiner) Check {
 }
 
 func JudgeStatusLine(s agents.StatusLiner, repoRoot string) StatusLineVerdict {
-	return ClassifyStatusLine(s.StatusLineState(repoRoot))
+	st, err := s.StatusLineState(repoRoot)
+	v := ClassifyStatusLine(st, err)
+	switch v.Capture {
+	case StatusLineSwitchedOff, StatusLineReplaced, StatusLineNotWrapped:
+		if config.PathReadOnly(st.ConfigPath) {
+			v.ReadOnly = true
+			if v.Capture != StatusLineSwitchedOff && agents.DeclarativeTarget(s, st.ConfigPath) {
+				v.Agent = s.Name()
+			}
+		}
+	}
+	return v
 }
 
 func ClassifyStatusLine(st agents.StatusLineState, err error) StatusLineVerdict {
-	v := StatusLineVerdict{Err: err, Overrides: st.Overrides, Renderer: st.Renderer, Stacked: st.Stacked}
+	v := StatusLineVerdict{Err: err, Overrides: st.Overrides, Renderer: st.Renderer, Stacked: st.Stacked, ConfigPath: st.ConfigPath}
 	switch {
 	case err != nil:
 		v.Capture = StatusLineUnknown

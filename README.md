@@ -38,8 +38,10 @@ brew install terma
 **Nix** (flake and Home Manager module at [miradorlabs/nix-terma](https://github.com/miradorlabs/nix-terma)):
 
 ```bash
-nix profile install github:miradorlabs/nix-terma
+nix profile add github:miradorlabs/nix-terma
 ```
+
+On Lix or Nix before 2.30, use `nix profile install github:miradorlabs/nix-terma`.
 
 **npm** (shim — adds Node startup overhead in git hooks; prefer a native binary when stamping commits):
 
