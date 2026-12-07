@@ -213,7 +213,7 @@ func preflightDestination(dest, skillName, expectedSourceURL string, force bool)
 		return fmt.Errorf("%s already exists and is not managed by terma (re-run with --force to replace)", output.TildePath(dest))
 	}
 	existingSrc := strings.TrimSpace(meta.SourceURL)
-	if expectedSourceURL != "" && !strings.EqualFold(existingSrc, strings.TrimSpace(expectedSourceURL)) {
+	if expectedSourceURL != "" && !sourcesMatch(existingSrc, skillName, expectedSourceURL) {
 		if existingSrc == "" {
 			return fmt.Errorf("%s has managed metadata without a source URL (re-run with --force to replace)", output.TildePath(dest))
 		}

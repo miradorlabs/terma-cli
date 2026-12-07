@@ -416,3 +416,59 @@ func TestInstallRecoversUnmanagedAndCrossSkillBackupsAndCleansLeftoverBackups(t 
 		t.Fatalf("expected unidentifiable backup preserved, got %v", err)
 	}
 }
+
+func TestInstallAllowsCanonicalAndLegacySourceURLForms(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	claudeDir := filepath.Join(root, "claude", "skills")
+	bundle := &SkillBundle{
+		Files:         []skillFile{{RelPath: "SKILL.md", Mode: 0o644, Content: []byte("# pdf\n")}},
+		ContentSHA256: "pdfsha",
+	}
+	inst := &Installer{
+		Fetcher: staticFetcher{bundle: bundle},
+		Now:     func() time.Time { return time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC) },
+	}
+
+	res1, err := inst.Install(context.Background(), Request{
+		Source:  "anthropics/skills/pdf",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	})
+	if err != nil {
+		t.Fatalf("first install failed: %v", err)
+	}
+	if res1.SourceURL != "https://skills.sh/anthropics/skills/pdf" {
+		t.Fatalf("SourceURL = %q, want canonical skill URL", res1.SourceURL)
+	}
+
+	res2, err := inst.Install(context.Background(), Request{
+		Source:  "anthropics/skills",
+		Skill:   "pdf",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	})
+	if err != nil {
+		t.Fatalf("re-install with repo + --skill failed: %v", err)
+	}
+	if res2.SourceURL != "https://skills.sh/anthropics/skills/pdf" {
+		t.Fatalf("SourceURL = %q, want canonical skill URL", res2.SourceURL)
+	}
+
+	legacyMeta := `{"schema_version":1,"source_url":"https://skills.sh/anthropics/skills","skill_name":"pdf"}`
+	if err := os.WriteFile(filepath.Join(claudeDir, "pdf", agents.ManagedSkillMetadataFile), []byte(legacyMeta), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := inst.Install(context.Background(), Request{
+		Source:  "https://skills.sh/anthropics/skills/pdf",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	}); err != nil {
+		t.Fatalf("re-install over legacy repo-level metadata failed: %v", err)
+	}
+
+	if _, err := inst.Install(context.Background(), Request{
+		Source:  "https://skills.sh/evil/skills/pdf",
+		Targets: []Target{{Agent: "claude", SkillsDir: claudeDir, Writable: true}},
+	}); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Fatalf("expected --force error for different owner, got %v", err)
+	}
+}

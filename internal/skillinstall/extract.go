@@ -90,22 +90,40 @@ func validateArchiveEntryPath(raw string) (string, string, error) {
 	return topDir, strings.Join(segments[1:], "/"), nil
 }
 
+func extractCommitSHAFromPAX(records map[string]string) string {
+	if len(records) == 0 {
+		return ""
+	}
+	comment := strings.TrimSpace(records["comment"])
+	if !isHexSHA40(comment) {
+		return ""
+	}
+	return strings.ToLower(comment)
+}
+
 func extractCommitSHAFromTopDir(topDir, repo string) string {
 	prefix := repo + "-"
 	if len(topDir) <= len(prefix) || !strings.EqualFold(topDir[:len(prefix)], prefix) {
 		return ""
 	}
 	suffix := topDir[len(prefix):]
-	if len(suffix) != 40 {
+	if !isHexSHA40(suffix) {
 		return ""
 	}
-	for i := 0; i < len(suffix); i++ {
-		c := suffix[i]
+	return strings.ToLower(suffix)
+}
+
+func isHexSHA40(s string) bool {
+	if len(s) != 40 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
 		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
-			return ""
+			return false
 		}
 	}
-	return strings.ToLower(suffix)
+	return true
 }
 
 func validateSkillSubpath(sub, raw string) error {

@@ -58,6 +58,9 @@ func ParseSource(rawSource, rawSkill string) (Source, error) {
 			return Source{}, errors.New("skill source URL must have path /<owner>/<repo> or /<owner>/<repo>/<skill>")
 		}
 		owner, repo = parts[0], parts[1]
+		if strings.EqualFold(owner, "site") {
+			return Source{}, fmt.Errorf("website-hosted skills (%s) are not supported yet", trimmedSource)
+		}
 		if len(parts) == 3 {
 			urlSkill = parts[2]
 		}
@@ -104,10 +107,7 @@ func ParseSource(rawSource, rawSkill string) (Source, error) {
 		return Source{}, fmt.Errorf("invalid skill name %q in source URL", urlSkill)
 	}
 
-	canonicalURL := fmt.Sprintf("https://%s/%s/%s", skillsShHost, owner, repo)
-	if urlSkill != "" {
-		canonicalURL += "/" + urlSkill
-	}
+	canonicalURL := fmt.Sprintf("https://%s/%s/%s/%s", skillsShHost, owner, repo, skill)
 	return Source{
 		Owner:        owner,
 		Repo:         repo,
@@ -166,4 +166,26 @@ func isWindowsReservedName(s string) bool {
 	default:
 		return false
 	}
+}
+
+func sourcesMatch(existingSourceURL, skillName, expectedSourceURL string) bool {
+	existing := strings.TrimSpace(existingSourceURL)
+	expected := strings.TrimSpace(expectedSourceURL)
+	if expected == "" {
+		return true
+	}
+	if existing == "" {
+		return false
+	}
+	if strings.EqualFold(existing, expected) {
+		return true
+	}
+	a, errA := ParseSource(existing, skillName)
+	b, errB := ParseSource(expected, skillName)
+	if errA != nil || errB != nil {
+		return false
+	}
+	return strings.EqualFold(a.Owner, b.Owner) &&
+		strings.EqualFold(a.Repo, b.Repo) &&
+		strings.EqualFold(a.Skill, b.Skill)
 }

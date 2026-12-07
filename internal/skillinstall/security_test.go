@@ -4,8 +4,12 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 )
@@ -356,5 +360,99 @@ func TestExtractIgnoresUnrelatedWindowsNamesAndReportsOversizedSelectedSkill(t *
 	})
 	if _, err := extractSkillBundle(oversizedFrontmatter, src); err == nil || !strings.Contains(err.Error(), "exceeds maximum metadata size") {
 		t.Fatalf("expected frontmatter-matched oversized SKILL.md error, got %v", err)
+	}
+}
+
+func TestExtractCommitSHAFromGitHubPAXGlobalHeader(t *testing.T) {
+	t.Parallel()
+
+	const wantSHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	if err := tw.WriteHeader(&tar.Header{
+		Typeflag:   tar.TypeXGlobalHeader,
+		Format:     tar.FormatPAX,
+		PAXRecords: map[string]string{"comment": wantSHA},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	content := []byte("# demo\n")
+	if err := tw.WriteHeader(&tar.Header{
+		Name:     "skills-HEAD/skills/demo/SKILL.md",
+		Mode:     0o644,
+		Size:     int64(len(content)),
+		Typeflag: tar.TypeReg,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(content); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	src, err := ParseSource("https://skills.sh/anthropics/skills/demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := extractSkillBundle(buf.Bytes(), src)
+	if err != nil {
+		t.Fatalf("extractSkillBundle failed: %v", err)
+	}
+	if bundle.CommitSHA != wantSHA {
+		t.Fatalf("CommitSHA = %q, want %q", bundle.CommitSHA, wantSHA)
+	}
+}
+
+func TestFetcherSpoolsArchiveEnforcesLimitAndIdleTimeout(t *testing.T) {
+	t.Parallel()
+
+	src, err := ParseSource("https://skills.sh/acme/repo/demo", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bigSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(bytes.Repeat([]byte("a"), 256))
+	}))
+	defer bigSrv.Close()
+
+	bigFetcher := &GitHubBundleFetcher{
+		Client:          bigSrv.Client(),
+		ArchiveBaseURL:  bigSrv.URL,
+		MaxArchiveBytes: 64,
+	}
+	if _, err := bigFetcher.Fetch(context.Background(), src); err == nil || !strings.Contains(err.Error(), "too large to install") {
+		t.Fatalf("expected too large to install error, got %v", err)
+	}
+
+	stallDone := make(chan struct{})
+	stallSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		select {
+		case <-r.Context().Done():
+		case <-stallDone:
+		}
+	}))
+	defer func() {
+		close(stallDone)
+		stallSrv.Close()
+	}()
+
+	stallFetcher := &GitHubBundleFetcher{
+		Client:          stallSrv.Client(),
+		ArchiveBaseURL:  stallSrv.URL,
+		IdleReadTimeout: 80 * time.Millisecond,
+	}
+	if _, err := stallFetcher.Fetch(context.Background(), src); err == nil || !strings.Contains(err.Error(), "timed out waiting for data") {
+		t.Fatalf("expected idle read timeout error, got %v", err)
 	}
 }

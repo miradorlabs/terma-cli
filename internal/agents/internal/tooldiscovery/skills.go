@@ -106,9 +106,6 @@ func discoverSkillsFlat(skillsDir string, seen map[string]struct{}, out *[]agent
 		return
 	}
 	for _, name := range names {
-		if strings.HasPrefix(name, agents.ManagedSkillTempPrefix) {
-			continue
-		}
 		if _, dup := seen[name]; dup {
 			continue
 		}
@@ -178,9 +175,6 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 		}
 
 		for _, name := range names {
-			if strings.HasPrefix(name, agents.ManagedSkillTempPrefix) {
-				continue
-			}
 			childPath := filepath.Join(node.realPath, name)
 			childReal, childOK := resolveSkillDir(childPath)
 			if !childOK {

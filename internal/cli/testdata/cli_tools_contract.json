@@ -563,7 +563,7 @@
       "output": {
         "schema_version": 1,
         "skill": "claude-handoff",
-        "source_url": "https://skills.sh/terma/claude-handoff",
+        "source_url": "https://skills.sh/terma/claude-handoff/claude-handoff",
         "skill_version_id": "ver-handoff-1",
         "installed": [
           {

@@ -93,7 +93,7 @@ func TestParseSourceValidation(t *testing.T) {
 			wantOwner: "terma",
 			wantRepo:  "handoff-pack",
 			wantSkill: "handoff-pack",
-			wantURL:   "https://skills.sh/terma/handoff-pack",
+			wantURL:   "https://skills.sh/terma/handoff-pack/handoff-pack",
 		},
 		{
 			rawSource: "acme/agent-skills",
@@ -101,7 +101,7 @@ func TestParseSourceValidation(t *testing.T) {
 			wantOwner: "acme",
 			wantRepo:  "agent-skills",
 			wantSkill: "review-pr",
-			wantURL:   "https://skills.sh/acme/agent-skills",
+			wantURL:   "https://skills.sh/acme/agent-skills/review-pr",
 		},
 	}
 	for _, tc := range valid {
@@ -133,11 +133,15 @@ func TestParseSourceValidation(t *testing.T) {
 		{"acme/repo", "../escape"},
 		{"acme/repo", ".hidden"},
 		{"acme/repo", "sub/path"},
+		{"https://skills.sh/site/open.feishu.cn/lark-doc", ""},
 	}
 	for _, tc := range invalid {
 		if got, err := ParseSource(tc.rawSource, tc.rawSkill); err == nil {
 			t.Errorf("ParseSource(%q, %q) succeeded (%+v), want error", tc.rawSource, tc.rawSkill, got)
 		}
+	}
+	if _, err := ParseSource("https://skills.sh/site/open.feishu.cn/lark-doc", ""); err == nil || !strings.Contains(err.Error(), "website-hosted skills") {
+		t.Fatalf("expected website-hosted skills error, got %v", err)
 	}
 }
 
