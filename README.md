@@ -5,25 +5,29 @@
   </picture>
 </p>
 
-The `terma` CLI connects coding agents to [Terma](https://terma.ai) and stamps the commits they produce so agent spend can be traced to shipped code. It supports Claude Code, Codex, GitHub Copilot, [OMP](https://github.com/can1357/oh-my-pi), Antigravity, Grok Build, OpenCode, [Pi](https://pi.dev), and Muse Code.
+Single static Go binary that connects coding agents to [Terma](https://terma.ai) via a local loopback relay and optional git commit trailers (`Agent-Session-Id` / `Agent-Tool`).
+
+**Supported agents:** Claude Code, Codex, GitHub Copilot, [OMP](https://github.com/can1357/oh-my-pi), and on macOS/Linux: Antigravity (`agy`), Grok Build (`grok`), OpenCode, [Pi](https://pi.dev), and Muse Code.
+
+> **0.4.x+ note:** `terma` 0.4.x+ routes session data to your personal organization's default project only (multi-org routing is not supported — use the latest `0.3.x` release if you need to record for other organizations). Upgrading from `0.3.x` requires re-running `terma setup`.
 
 ## Install
 
-Install `terma`, then run `terma setup` once.
-
-**macOS and Linux** (installs to `~/.local/bin`, no `sudo` required):
+**macOS / Linux** (POSIX `sh`, installs to `~/.local/bin`, no `sudo`, verifies `checksums.txt`):
 
 ```bash
 curl -fsSL https://terma.ai/install.sh | bash
 ```
 
-**Windows** (PowerShell):
+**Windows** (PowerShell, installs to `%LOCALAPPDATA%\Programs\terma`, user `PATH` only):
 
 ```powershell
 irm https://terma.ai/install.ps1 | iex
 ```
 
-**Homebrew** (macOS and Linux):
+Both scripts accept `TERMA_INSTALL_DIR`, `TERMA_VERSION=vX.Y.Z`, and `TERMA_NO_MODIFY_PATH`.
+
+**Homebrew** (macOS / Linux):
 
 ```bash
 brew tap miradorlabs/tap
@@ -31,21 +35,19 @@ brew trust miradorlabs/tap
 brew install terma
 ```
 
-**npm**:
-
-```bash
-npm install -g @miradorlabs/terma
-```
-
-**Nix**:
+**Nix** (flake and Home Manager module at [miradorlabs/nix-terma](https://github.com/miradorlabs/nix-terma)):
 
 ```bash
 nix profile install github:miradorlabs/nix-terma
 ```
 
-For Home Manager configuration, see [miradorlabs/nix-terma](https://github.com/miradorlabs/nix-terma).
+**npm** (shim — adds Node startup overhead in git hooks; prefer a native binary when stamping commits):
 
-**Releases / source**: Download pre-built binaries from [Releases](https://github.com/miradorlabs/terma-cli/releases), or build from a clone with `make install`.
+```bash
+npm install -g @miradorlabs/terma
+```
+
+**Releases / source:** Static binaries, `checksums.txt`, and Ed25519 signatures (`checksums.txt.sig`) are published on [Releases](https://github.com/miradorlabs/terma-cli/releases) with GitHub build provenance (`gh attestation verify <file> --owner miradorlabs`). To build from a clone: `make install`.
 
 ## Setup
 
@@ -53,31 +55,35 @@ For Home Manager configuration, see [miradorlabs/nix-terma](https://github.com/m
 terma setup
 ```
 
-`terma setup` signs you in through your browser, connects your Terma project, configures your selected coding agents, and starts the local relay. Restart any running agents afterward, then verify with `terma doctor`.
+`terma setup` authenticates via browser PKCE, binds your personal project, configures the selected agents, writes machine-wide hooks, and starts the local `127.0.0.1` relay. Restart any running agents afterward and verify with `terma doctor`.
 
-For headless or CI environments, pass a project server key via `TERMA_API_KEY` (see the [headless setup guide](https://docs.terma.ai/cli/headless-setup)):
+Non-interactive / CI setup (project server key with **Ingest only** scope — see the [headless setup guide](https://docs.terma.ai/cli/headless-setup)):
 
 ```bash
-TERMA_API_KEY=ter_srv_… terma setup --yes
+TERMA_API_KEY=ter_srv_… terma setup --yes --harness claude,codex
 ```
+
+Useful setup flags: `--no-browser` (print login URL), `--relay-service off` (start relay on demand instead of as a background service), `--print-config` (emit agent config for declarative config managers without signing in or writing files).
 
 ## Commands
 
 ```bash
-terma setup       # sign in, select agents, and write machine-wide hooks
-terma projects    # show your project and what its policy collects
-terma history     # upload past coding agent sessions
-terma doctor      # check setup, routing, and delivery
-terma update      # install the latest release
-terma teardown    # undo setup on this machine (--sign-out also signs out)
+terma setup                # sign in, select agents, and configure hooks/relay
+terma projects             # show your project and what its policy collects
+terma history              # upload past coding agent sessions
+terma doctor               # verify sign-in, hooks, relay, and delivery end to end
+terma update               # install the latest release (or refresh local hooks/services)
+terma teardown             # undo setup on this machine (--sign-out also revokes sign-in)
+terma route explain [path] # check locally whether a repo/path is collected and why
 ```
 
-## Details
+## On your machine
 
-- **Collection & privacy:** Only repositories matched by your project's collection policy leave your machine; uncollected repositories and folders outside git are dropped locally. Nothing is written into your repository's working tree or committed files (git hooks live in `.git/hooks` only).
-- **Updates:** `terma` updates itself automatically in the background (except Nix and Windows installs). Manage automatic updates with `terma update --auto off|on|status`.
-- **Installer options:** `install.sh` and `install.ps1` support `TERMA_INSTALL_DIR`, `TERMA_VERSION=vX.Y.Z`, and `TERMA_NO_MODIFY_PATH`.
-- **More docs:** See the [agent-facing CLI guide](https://terma.ai/cli/llms.txt).
+- **Data boundaries:** Policy filtering runs locally before export. Only repositories matched by your project's collection policy leave the machine; uncollected repos and directories outside git are dropped locally (unless your policy collects everything).
+- **Repo hygiene & hooks:** `terma` never writes to a repository's working tree or committed files. When commit stamping is enabled, hooks are installed per-repo in `.git/hooks` only, chain any existing hook (`<name>.pre-terma`), make zero network calls (`prepare-commit-msg` stays under 50 ms), and become inert no-ops if `terma` is removed. Set `TERMA_HOOKS=0` to disable hooks for a shell or process.
+- **State & credentials:** Credentials live in the OS keychain (indexed under `~/.config/terma` or `%APPDATA%\terma`; `--insecure-storage` opts into plaintext). Runtime state, local queue, and relay token live under `~/.local/state/terma` (`%LOCALAPPDATA%\terma`).
+- **Auto-updates:** Background updates verify the Ed25519-signed `checksums.txt.sig` for the release tag before replacing the binary (disabled on Nix and Windows; opt out via `terma update --auto off`).
+- **More docs:** [Agent-facing CLI guide](https://terma.ai/cli/llms.txt).
 
 ## License
 
