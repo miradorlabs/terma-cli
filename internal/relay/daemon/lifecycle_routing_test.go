@@ -175,10 +175,15 @@ func TestWithRoutingRelayGateHoldsRelayLockExclusively(t *testing.T) {
 		t.Cleanup(func() { restartRelay = origRestart })
 
 		wantErr := os.ErrPermission
+		left := -1
 		if err := WithRoutingRelayGate(stateDir, "2.0.0", func() error {
+			left = recordedPID(dir)
 			return wantErr
 		}); err != wantErr {
 			t.Fatalf("WithRoutingRelayGate = %v, want %v", err, wantErr)
+		}
+		if left != 0 {
+			t.Fatalf("the gate kept the stopped relay's record (pid %d) after taking the lock", left)
 		}
 		if restarted != 1 || !lockFreeOnRestart {
 			t.Fatalf("restartRelay called=%d lockFreeOnRestart=%v, want 1 and true", restarted, lockFreeOnRestart)
@@ -210,6 +215,47 @@ func TestWithRoutingRelayGateHoldsRelayLockExclusively(t *testing.T) {
 		}
 		if err.Error() != "the running relay did not release its lock in time; retry once it stops" {
 			t.Fatalf("unexpected error for routing-capable relay lock timeout: %v", err)
+		}
+	})
+}
+
+func TestWithRoutingRelayGateClearsADeadRelaysRecord(t *testing.T) {
+	origWait, origRestart := GateStopWait, restartRelay
+	GateStopWait = 2 * time.Second
+	restartRelay = func(string, string) {}
+	t.Cleanup(func() { GateStopWait, restartRelay = origWait, origRestart })
+
+	t.Run("Stop leaves alone the process a dead relay's record names", func(t *testing.T) {
+		stateDir := t.TempDir()
+		dir := claim.Dir(stateDir)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		child := supervisedChild("wait")
+		if err := child.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = child.Process.Kill() })
+		exited := make(chan struct{})
+		go func() { _ = child.Wait(); close(exited) }()
+		writeRunInfo(t, dir, RunInfo{PID: child.Process.Pid, Version: "2.0.0", Routing: true})
+
+		if err := WithRoutingRelayGate(stateDir, "2.0.0", func() error {
+			if pid := relayPID(dir); pid != 0 {
+				t.Errorf("relayPID = %d under the gate, want 0 for a dead relay's record", pid)
+			}
+			Stop(dir)
+			return nil
+		}); err != nil {
+			t.Fatalf("WithRoutingRelayGate = %v, want nil", err)
+		}
+		select {
+		case <-exited:
+			t.Fatal("Stop under the gate signalled the process a dead relay's record names")
+		case <-time.After(300 * time.Millisecond):
+		}
+		if _, err := os.Stat(filepath.Join(dir, StopFile)); !os.IsNotExist(err) {
+			t.Fatalf("Stop under the gate asked the dead relay's pid to stop through the stop file: %v", err)
 		}
 	})
 }

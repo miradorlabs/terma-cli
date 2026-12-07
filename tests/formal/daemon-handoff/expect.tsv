@@ -9,5 +9,4 @@ handoff-finding-stale-follow-orphan	fail:NoOrphanedHandoff	NoOrphanedHandoff
 handoff-twin-follow-handoff	pass	NoOrphanedHandoff
 handoff-finding-update-gate-orphan	fail:NoOrphanedHandoff	NoOrphanedHandoff
 handoff-twin-update-gate-handoff	pass	NoOrphanedHandoff
-handoff-finding-gate-stale-pid	fail:NoWrongPIDSignaled
-handoff-twin-gate-clear-runfile	pass
+handoff-finding-gate-stale-pid	pass

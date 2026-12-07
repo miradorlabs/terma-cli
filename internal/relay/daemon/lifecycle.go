@@ -192,6 +192,7 @@ func runUnderRelayGate(stateDir, version, dir string, unlock func(), stoppedRela
 			restartRelay(stateDir, version)
 		}
 	}()
+	_ = os.Remove(filepath.Join(dir, RunFile))
 	_, _ = relay.PurgeOldOutbox(filepath.Join(dir, relay.OutboxDir), time.Now())
 	return fn()
 }
