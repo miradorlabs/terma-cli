@@ -35,8 +35,8 @@ func AgentHooksCheckIn(ctx context.Context, reg *agents.Registry, mine []string,
 		return Check{Key: KeyAgentHooks, Status: Warn, Fix: "terma setup",
 			Detail: "could not tell which terma this is, so terma's hooks were not checked for " + names(ctx, chosen)}, true
 	}
-	var ok, others, missing, onPath, printAgents []string
-	roCount, writable, cleanEnvRO := 0, false, false
+	var ok, others, missing, onPath, printAgents, cleanAgents []string
+	roCount, writable := 0, false
 	for _, a := range chosen {
 		label := name(ctx, a)
 		verdict, issues := judgeAgentHooks(a, exe, env)
@@ -55,9 +55,9 @@ func AgentHooksCheckIn(ctx context.Context, reg *agents.Registry, mine []string,
 				roCount++
 				if agents.DeclarativeTarget(a, iss.path) && !slices.Contains(printAgents, a.Name()) {
 					printAgents = append(printAgents, a.Name())
-				}
-				if _, clean := a.(agents.CleanHookEnv); clean && len(env) > 0 {
-					cleanEnvRO = true
+					if _, clean := a.(agents.CleanHookEnv); clean {
+						cleanAgents = append(cleanAgents, a.DisplayName())
+					}
 				}
 			case !iss.planErr:
 				writable = true
@@ -80,7 +80,7 @@ func AgentHooksCheckIn(ctx context.Context, reg *agents.Registry, mine []string,
 			others = append(others, label+" ("+strings.Join(aOthers, ", ")+")")
 		}
 	}
-	envKeys := cleanEnvKeys(cleanEnvRO, env)
+	envNote := cleanEnvNote(cleanAgents, env)
 	switch {
 	case len(missing) > 0:
 		detail := "terma's hooks are missing, switched off or out of date for " + strings.Join(missing, ", ")
@@ -88,10 +88,10 @@ func AgentHooksCheckIn(ctx context.Context, reg *agents.Registry, mine []string,
 			detail += "; terma's hooks run another terma for " + strings.Join(others, ", ")
 		}
 		return Check{Key: KeyAgentHooks, Status: Fail, Detail: detail,
-			Fix: agentHooksFix(writable, roCount, printAgents, exe, envKeys, "terma setup")}, true
+			Fix: agentHooksFix(writable, roCount, printAgents, exe, envNote, "terma setup")}, true
 	case len(others) > 0:
 		return Check{Key: KeyAgentHooks, Status: Warn, Detail: "terma's hooks run another terma for " + strings.Join(others, ", "),
-			Fix: agentHooksFix(writable, roCount, printAgents, exe, envKeys, "terma setup, to point them at this terma")}, true
+			Fix: agentHooksFix(writable, roCount, printAgents, exe, envNote, "terma setup, to point them at this terma")}, true
 	}
 	detail := "terma's hooks run for " + strings.Join(ok, ", ")
 	if len(onPath) > 0 {
@@ -100,23 +100,19 @@ func AgentHooksCheckIn(ctx context.Context, reg *agents.Registry, mine []string,
 	return Check{Key: KeyAgentHooks, Status: Pass, Detail: detail}, true
 }
 
-func cleanEnvKeys(cleanEnvRO bool, env map[string]string) []string {
-	if !cleanEnvRO || len(env) == 0 {
-		return nil
+func cleanEnvNote(cleanAgents []string, env map[string]string) string {
+	if len(cleanAgents) == 0 || len(env) == 0 {
+		return ""
 	}
-	return slices.Sorted(maps.Keys(env))
+	return "; add " + strings.Join(slices.Sorted(maps.Keys(env)), ", ") + " to each " + strings.Join(cleanAgents, " and ") + " hook command"
 }
 
-func agentHooksFix(writable bool, roCount int, printAgents []string, exe string, envKeys []string, defaultFix string) string {
+func agentHooksFix(writable bool, roCount int, printAgents []string, exe, envNote, defaultFix string) string {
 	if roCount == 0 {
 		return defaultFix
 	}
 	printHint := ""
 	if len(printAgents) > 0 {
-		envNote := ""
-		if len(envKeys) > 0 {
-			envNote = "; add " + strings.Join(envKeys, ", ") + " to each hook command"
-		}
 		printHint = " (" + agents.PrintConfigHint(printAgents, exe, "") + " prints them" + envNote + ")"
 	}
 	switch {

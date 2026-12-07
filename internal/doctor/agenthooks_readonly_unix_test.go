@@ -157,10 +157,10 @@ func TestAgentHooksCheckReadOnlyDeclarativeCleanAgent(t *testing.T) {
 		wantNot []string
 	}{
 		{"custom terma directories", exe, map[string]string{"TERMA_CONFIG_DIR": "/cfg", "TERMA_STATE_DIR": "/state"},
-			[]string{"`terma setup --print-config --harness decl --terma " + exe + "` prints them; add TERMA_CONFIG_DIR, TERMA_STATE_DIR to each hook command"},
+			[]string{"`terma setup --print-config --harness decl --terma " + exe + "` prints them; add TERMA_CONFIG_DIR, TERMA_STATE_DIR to each decl hook command"},
 			[]string{"/cfg", "/state"}},
 		{"custom data home", exe, map[string]string{"XDG_DATA_HOME": "/data"},
-			[]string{"add XDG_DATA_HOME to each hook command"}, []string{"TERMA_", "/data"}},
+			[]string{"add XDG_DATA_HOME to each decl hook command"}, []string{"TERMA_", "/data"}},
 		{"nix store terma", store, nil,
 			[]string{"`terma setup --print-config --harness decl` prints them)"}, []string{"--terma", "to each hook command"}},
 	} {
@@ -298,4 +298,22 @@ func TestAgentHooksCheckReadOnlyHooksInPlacePass(t *testing.T) {
 	if c := checkHooks(t, exe, nil, a); c.Status != Pass || c.Fix != "" {
 		t.Fatalf("read-only hooks in place: %+v", c)
 	}
+}
+
+func TestAgentHooksCheckEnvNoteNamesOnlyCleanAgents(t *testing.T) {
+	t.Parallel()
+	exe := binary(t, filepath.Join(t.TempDir(), "bin", "terma"))
+	cleanPath, plainPath, otherPath := hooksPath(t), hooksPath(t), hooksPath(t)
+	for _, p := range []string{cleanPath, plainPath, otherPath} {
+		lockFile(t, p, 0o444)
+	}
+	env := map[string]string{"TERMA_STATE_DIR": "/state"}
+	clean := declCleanHooked{agentstest.CleanHooked{UserHooked: hooked("decl", cleanPath)}}
+	c := checkHooks(t, exe, env, clean, declHooked{hooked("plain", plainPath)})
+	wantIn(t, "fix", c.Fix, "--harness decl,plain", "add TERMA_STATE_DIR to each decl hook command")
+	wantNotIn(t, "fix", c.Fix, "plain hook command", "/state")
+
+	c = checkHooks(t, exe, env, agentstest.CleanHooked{UserHooked: hooked("bare", otherPath)}, declHooked{hooked("plain", plainPath)})
+	wantIn(t, "fix", c.Fix, "--harness plain")
+	wantNotIn(t, "fix", c.Fix, "TERMA_STATE_DIR")
 }
