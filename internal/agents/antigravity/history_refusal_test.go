@@ -184,11 +184,30 @@ func TestAntigravityHistoryJudgesRelativePathsInEveryRecordedCwd(t *testing.T) {
 		{"a meta cwd at the workspace", `{"cwd":"` + hookruntest.InJSON(root) + `"}`, false},
 		{"a meta cwd in a subfolder without the file", `{"cwd":"` + hookruntest.InJSON(filepath.Join(root, "sub")) + `"}`, true},
 		{"an unreadable meta", `not json`, true},
+		{"a second workspace without the file", "", true},
+		{"a symlinked conversations folder", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if tc.meta == "" {
-				_ = os.Remove(filepath.Join(g.appData, "conversations", histA+".meta"))
-			} else {
+			conversations := filepath.Join(g.appData, "conversations")
+			_ = os.Remove(filepath.Join(conversations, histA+".meta"))
+			switch tc.name {
+			case "a second workspace without the file":
+				second := repoWorkspace(root)
+				second.folder = filepath.Join(root, "sub")
+				g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root), second}})
+				defer g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
+			case "a symlinked conversations folder":
+				target := t.TempDir()
+				if err := os.Remove(conversations); err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(target, conversations); err != nil {
+					t.Skip("no symlinks here")
+				}
+				defer func() { _ = os.Remove(conversations) }()
+				hookruntest.WriteFile(t, target, histA+".meta", `{"cwd":"`+hookruntest.InJSON(filepath.Join(root, "sub"))+`"}`)
+			}
+			if tc.meta != "" {
 				writeMeta(t, g.appData, histA, tc.meta)
 			}
 			cases[0].refused = always(tc.refused)

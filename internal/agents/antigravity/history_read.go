@@ -47,11 +47,7 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		SourceSystem: Agent{}.Name(), SessionID: file.SessionID,
 		Cwd: place.cwd, FallbackRepoURL: place.repoURL, FallbackBranch: place.branch,
 	}
-	cwds := []string{place.cwd}
-	if cwd, hasMeta, ok := readAntigravityMetaCwd(appData, file.SessionID); hasMeta && (!ok || filepath.Clean(cwd) != filepath.Clean(place.cwd)) {
-		cwds = append(cwds, cwd)
-	}
-	refuses := antigravityHistoryRefuses(cwds, opts.AdmitPath)
+	refuses := antigravityHistoryRefuses(antigravityHistoryCwds(appData, file.SessionID, place.cwd, summary.workspaces), opts.AdmitPath)
 	var title func() (string, bool)
 	if placed {
 		title = func() (string, bool) { return antigravityHistoryTitle(appData, file.SessionID) }
