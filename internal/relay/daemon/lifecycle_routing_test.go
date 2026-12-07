@@ -175,10 +175,15 @@ func TestWithRoutingRelayGateHoldsRelayLockExclusively(t *testing.T) {
 		t.Cleanup(func() { restartRelay = origRestart })
 
 		wantErr := os.ErrPermission
+		left := -1
 		if err := WithRoutingRelayGate(stateDir, "2.0.0", func() error {
+			left = recordedPID(dir)
 			return wantErr
 		}); err != wantErr {
 			t.Fatalf("WithRoutingRelayGate = %v, want %v", err, wantErr)
+		}
+		if left != 0 {
+			t.Fatalf("the gate kept the stopped relay's record (pid %d) after taking the lock", left)
 		}
 		if restarted != 1 || !lockFreeOnRestart {
 			t.Fatalf("restartRelay called=%d lockFreeOnRestart=%v, want 1 and true", restarted, lockFreeOnRestart)
@@ -251,33 +256,6 @@ func TestWithRoutingRelayGateClearsADeadRelaysRecord(t *testing.T) {
 		}
 		if _, err := os.Stat(filepath.Join(dir, StopFile)); !os.IsNotExist(err) {
 			t.Fatalf("Stop under the gate asked the dead relay's pid to stop through the stop file: %v", err)
-		}
-	})
-
-	t.Run("record left by a relay that died while the gate waited", func(t *testing.T) {
-		stateDir := t.TempDir()
-		dir := claim.Dir(stateDir)
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		unlock, err := flock.TryLock(filepath.Join(dir, LockFile))
-		if err != nil {
-			t.Fatal(err)
-		}
-		writeRunInfo(t, dir, RunInfo{PID: os.Getpid(), Version: "2.0.0", Routing: true})
-		go func() {
-			time.Sleep(30 * time.Millisecond)
-			unlock()
-		}()
-		left := -1
-		if err := WithRoutingRelayGate(stateDir, "2.0.0", func() error {
-			left = recordedPID(dir)
-			return nil
-		}); err != nil {
-			t.Fatalf("WithRoutingRelayGate = %v, want nil", err)
-		}
-		if left != 0 {
-			t.Fatalf("the gate kept the dead relay's record (pid %d) after taking the lock", left)
 		}
 	})
 }
