@@ -79,13 +79,8 @@ func validateArchiveEntryPath(raw string) (string, string, error) {
 		if seg == "" || seg == "." || seg == ".." {
 			return "", "", fmt.Errorf("archive contains invalid path segment in %q", raw)
 		}
-		if strings.ContainsRune(seg, ':') {
+		if i == 0 && strings.ContainsRune(seg, ':') {
 			return "", "", fmt.Errorf("archive contains unsafe path %q", raw)
-		}
-		if i > 0 {
-			if strings.HasSuffix(seg, ".") || strings.HasSuffix(seg, " ") || isWindowsReservedName(seg) {
-				return "", "", fmt.Errorf("archive contains unsafe path segment %q in %q", seg, raw)
-			}
 		}
 	}
 	topDir := segments[0]
@@ -111,6 +106,15 @@ func extractCommitSHAFromTopDir(topDir, repo string) string {
 		}
 	}
 	return strings.ToLower(suffix)
+}
+
+func validateSkillSubpath(sub, raw string) error {
+	for _, seg := range strings.Split(sub, "/") {
+		if strings.ContainsRune(seg, ':') || strings.HasSuffix(seg, ".") || strings.HasSuffix(seg, " ") || isWindowsReservedName(seg) {
+			return fmt.Errorf("skill archive contains unsafe path segment %q in %q", seg, raw)
+		}
+	}
+	return nil
 }
 
 func relativeToSkillDir(relPath, skillDir string) (string, bool) {

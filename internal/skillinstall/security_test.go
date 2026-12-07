@@ -322,3 +322,32 @@ func TestExtractRejectsAmbiguousSkillAndSkipsOversizedUnrelatedSkillMD(t *testin
 		t.Fatalf("unexpected files: %+v", bundle.Files)
 	}
 }
+
+func TestExtractIgnoresUnrelatedWindowsNamesAndReportsOversizedSelectedSkill(t *testing.T) {
+	t.Parallel()
+
+	src, err := ParseSource("org/repo", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	monorepo := buildTarGz(t, []tarItem{
+		{name: "repo-main/internal/aux.go", content: "package aux\n"},
+		{name: "repo-main/docs/Note: intro.md", content: "# notes\n"},
+		{name: "repo-main/skills/demo/SKILL.md", content: "# demo\n"},
+	})
+	bundle, err := extractSkillBundle(monorepo, src)
+	if err != nil {
+		t.Fatalf("expected unrelated Windows-reserved/colon paths outside skill to be ignored, got %v", err)
+	}
+	if len(bundle.Files) != 1 || bundle.Files[0].RelPath != "SKILL.md" {
+		t.Fatalf("unexpected files: %+v", bundle.Files)
+	}
+
+	oversizedSelected := buildTarGz(t, []tarItem{
+		{name: "repo-main/skills/demo/SKILL.md", content: strings.Repeat("x", maxSkillMetadataBytes+512)},
+	})
+	if _, err := extractSkillBundle(oversizedSelected, src); err == nil || !strings.Contains(err.Error(), "exceeds maximum metadata size") {
+		t.Fatalf("expected oversized selected SKILL.md error, got %v", err)
+	}
+}

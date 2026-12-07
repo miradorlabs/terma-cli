@@ -636,8 +636,10 @@ func TestDiscoverSkillsSkipsTermaTempDirectories(t *testing.T) {
 		}
 	}
 
-	got := DiscoverSkills([]string{dir}, true)
-	if len(got) != 1 || got[0].Name != "good-skill" {
-		t.Fatalf("expected only good-skill, got %+v", got)
+	for _, recursive := range []bool{false, true} {
+		got := DiscoverSkills([]string{dir}, recursive)
+		if len(got) != 1 || got[0].Name != "good-skill" {
+			t.Fatalf("recursive=%v: expected only good-skill, got %+v", recursive, got)
+		}
 	}
 }

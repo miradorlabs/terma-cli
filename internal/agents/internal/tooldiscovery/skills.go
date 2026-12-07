@@ -106,6 +106,9 @@ func discoverSkillsFlat(skillsDir string, seen map[string]struct{}, out *[]agent
 		return
 	}
 	for _, name := range names {
+		if strings.HasPrefix(name, agents.ManagedSkillTempPrefix) {
+			continue
+		}
 		if _, dup := seen[name]; dup {
 			continue
 		}

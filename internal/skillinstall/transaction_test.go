@@ -3,6 +3,7 @@ package skillinstall
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -256,5 +257,43 @@ func TestInstallRequiresForceWhenReplacingManagedSkillFromDifferentSource(t *tes
 	})
 	if err != nil {
 		t.Fatalf("expected --force cross-source replacement to succeed, got %v", err)
+	}
+}
+
+func TestInstallSweepsStaleStageAndRestoresStaleBackup(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	claudeDir := filepath.Join(root, "claude", "skills")
+	staleStage := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"stage-old")
+	staleBackup := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"backup-old")
+	oldCopy := filepath.Join(staleBackup, "old")
+	if err := os.MkdirAll(staleStage, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(oldCopy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(oldCopy, "SKILL.md"), []byte("# previous\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	meta := `{"schema_version":1,"source_url":"https://skills.sh/owner-a/repo-a/claude-handoff","skill_name":"claude-handoff"}`
+	if err := os.WriteFile(filepath.Join(oldCopy, agents.ManagedSkillMetadataFile), []byte(meta), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldTime := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(staleStage, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(staleBackup, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+
+	sweepStaleTempDirs(claudeDir, "claude-handoff", time.Now())
+	if _, err := os.Stat(staleStage); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected stale stage dir removed, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(claudeDir, "claude-handoff", "SKILL.md")); err != nil {
+		t.Fatalf("expected stale backup restored to dest, got %v", err)
 	}
 }

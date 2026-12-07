@@ -77,7 +77,13 @@ func (inst *Installer) Install(ctx context.Context, req Request) (Response, erro
 	if err != nil {
 		return Response{}, err
 	}
-	targets, err := validateTargets(req.Targets, src.Skill, src.CanonicalURL, req.Force)
+	nowFn := inst.Now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+	now := nowFn().UTC()
+
+	targets, err := validateTargets(req.Targets, src.Skill, src.CanonicalURL, req.Force, now)
 	if err != nil {
 		return Response{}, err
 	}
@@ -86,17 +92,12 @@ func (inst *Installer) Install(ctx context.Context, req Request) (Response, erro
 	if err != nil {
 		return Response{}, err
 	}
-
-	nowFn := inst.Now
-	if nowFn == nil {
-		nowFn = time.Now
-	}
 	meta := agents.ManagedSkillMetadata{
 		SchemaVersion:  agents.ManagedSkillMetadataVersion,
 		SourceURL:      src.CanonicalURL,
 		SkillName:      src.Skill,
 		SkillVersionID: versionID,
-		InstalledAt:    nowFn().UTC().Format(time.RFC3339),
+		InstalledAt:    now.Format(time.RFC3339),
 		CommitSHA:      bundle.CommitSHA,
 		ContentSHA256:  bundle.ContentSHA256,
 	}
@@ -134,7 +135,7 @@ func (inst *Installer) bundleFetcher() BundleFetcher {
 	}
 }
 
-func validateTargets(raw []Target, skillName, expectedSourceURL string, force bool) ([]Target, error) {
+func validateTargets(raw []Target, skillName, expectedSourceURL string, force bool, now time.Time) ([]Target, error) {
 	if len(raw) == 0 {
 		return nil, errors.New("at least one target agent is required")
 	}
@@ -173,6 +174,7 @@ func validateTargets(raw []Target, skillName, expectedSourceURL string, force bo
 		}
 		seenDir[dirKey] = agent
 
+		sweepStaleTempDirs(cleanDir, skillName, now)
 		dest := filepath.Join(cleanDir, skillName)
 		if err := preflightDestination(dest, skillName, expectedSourceURL, force); err != nil {
 			return nil, fmt.Errorf("cannot install skill for %s: %w", agent, err)
@@ -182,30 +184,6 @@ func validateTargets(raw []Target, skillName, expectedSourceURL string, force bo
 		out = append(out, t)
 	}
 	return out, nil
-}
-
-func canonicalDirKey(cleanDir string) string {
-	if resolved, err := filepath.EvalSymlinks(cleanDir); err == nil {
-		return filepath.Clean(resolved)
-	}
-	var suffix []string
-	cur := cleanDir
-	for {
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return cleanDir
-		}
-		suffix = append(suffix, filepath.Base(cur))
-		if resolved, err := filepath.EvalSymlinks(parent); err == nil {
-			parts := make([]string, 0, len(suffix)+1)
-			parts = append(parts, filepath.Clean(resolved))
-			for i := len(suffix) - 1; i >= 0; i-- {
-				parts = append(parts, suffix[i])
-			}
-			return filepath.Clean(filepath.Join(parts...))
-		}
-		cur = parent
-	}
 }
 
 func preflightDestination(dest, skillName, expectedSourceURL string, force bool) error {
@@ -230,7 +208,10 @@ func preflightDestination(dest, skillName, expectedSourceURL string, force bool)
 		return fmt.Errorf("%s already exists and is not managed by terma (re-run with --force to replace)", output.TildePath(dest))
 	}
 	existingSrc := strings.TrimSpace(meta.SourceURL)
-	if existingSrc != "" && expectedSourceURL != "" && !strings.EqualFold(existingSrc, strings.TrimSpace(expectedSourceURL)) {
+	if expectedSourceURL != "" && !strings.EqualFold(existingSrc, strings.TrimSpace(expectedSourceURL)) {
+		if existingSrc == "" {
+			return fmt.Errorf("%s has managed metadata without a source URL (re-run with --force to replace)", output.TildePath(dest))
+		}
 		return fmt.Errorf("%s is managed by terma from %s (re-run with --force to replace with %s)", output.TildePath(dest), existingSrc, expectedSourceURL)
 	}
 	return nil
@@ -393,23 +374,4 @@ func activateAllTargets(staged []stagedTarget, skillName, expectedSourceURL, ver
 	}
 
 	return installed, nil
-}
-
-func removeAllWritable(root string) error {
-	err := os.RemoveAll(root)
-	if err == nil {
-		return nil
-	}
-	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return nil
-		}
-		if d.IsDir() {
-			_ = os.Chmod(p, 0o700)
-		} else if d.Type().IsRegular() {
-			_ = os.Chmod(p, 0o600)
-		}
-		return nil
-	})
-	return os.RemoveAll(root)
 }
