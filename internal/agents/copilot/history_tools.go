@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
-	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 const (
@@ -249,25 +248,9 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 		t.started, t.start, t.end, t.seq = true, r.now, r.now, r.seq
 		t.setArgs(d.ToolName, d.Arguments)
 		t.mcpServer, t.mcpTool = d.MCPServerName, d.MCPToolName
-		if skill, ok := contexttelemetry.ExtractToolSkill(t.name, string(d.Arguments)); ok && t.skillName == "" {
-			t.skillName = skill
-			r.skillLoads = append(r.skillLoads, cpSkillLoad{
-				inter: t.inter, scope: scope, skillName: skill, source: semconv.TermaSkillSourceTool,
-				toolCallID: t.id, toolName: t.name, at: r.now,
-			})
-		}
 	case "tool.execution_complete":
 		t.complete, t.success, t.end = true, d.Success, r.now
 		t.name = cmp.Or(t.name, d.ToolName)
-		if t.skillName == "" {
-			if skill, ok := contexttelemetry.ExtractToolSkill(t.name, t.args); ok {
-				t.skillName = skill
-				r.skillLoads = append(r.skillLoads, cpSkillLoad{
-					inter: t.inter, scope: scope, skillName: skill, source: semconv.TermaSkillSourceTool,
-					toolCallID: t.id, toolName: t.name, at: r.now,
-				})
-			}
-		}
 		if d.Result != nil {
 			r.bytes.AddToolResult(scope, t.name, int64(len(d.Result.Content)))
 			t.result = capUTF8(d.Result.Content, maxToolBytes)
@@ -283,6 +266,12 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 		if d.Error != nil {
 			t.errCode = d.Error.Code
 			t.denied = t.denied || d.Error.Code == "denied"
+		}
+		if d.Success && !t.denied && t.skillName == "" {
+			if skill, ok := contexttelemetry.ExtractToolSkill(t.name, t.args); ok {
+				t.skillName = skill
+				r.recordToolSkillLoad(t.inter, scope, skill, t.id, t.name)
+			}
 		}
 		t.fileEdits = t.fileEdits[:0]
 		for _, fe := range d.FileEdits {

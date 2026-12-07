@@ -243,6 +243,9 @@ attributes:
     type: string
     stability: development
     brief: The name of the skill loaded into the agent's context.
+    note: Content; withheld when the project's policy omits prompts (for prompt-sourced skills) or tool content (for tool-sourced skills).
+    annotations:
+      content: tool
   - key: terma.skill.source
     type:
       members:

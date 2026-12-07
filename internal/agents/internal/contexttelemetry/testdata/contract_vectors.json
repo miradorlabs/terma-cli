@@ -1,0 +1,33 @@
+{
+  "compaction_triggers": [
+    { "raw": "auto", "want": "auto" },
+    { "raw": "automatic", "want": "auto" },
+    { "raw": "threshold", "want": "auto" },
+    { "raw": "overflow", "want": "auto" },
+    { "raw": "manual", "want": "manual" },
+    { "raw": "user", "want": "manual" },
+    { "raw": "command", "want": "manual" },
+    { "raw": "custom_unknown", "want": "" },
+    { "raw": "", "want": "" }
+  ],
+  "skill_paths": [
+    { "path": "skill://deploy/SKILL.md", "want": "deploy" },
+    { "path": "/repo/.agents/skills/rust-perf/SKILL.md", "want": "rust-perf" },
+    { "path": "C:\\Users\\dev\\.claude\\skills\\pdf\\SKILL.md", "want": "pdf" },
+    { "path": "/repo/docs/skills/guide.md", "want": "" },
+    { "path": "/repo/README.md", "want": "" }
+  ],
+  "prompt_skills": [
+    { "text": "<skill><name>git-review</name></skill>\n<skill><name>go-test</name></skill>", "want": ["git-review", "go-test"] },
+    { "text": "Run /skill:refactor-go now", "want": ["refactor-go"] },
+    { "text": "<command-name>/login</command-name>", "want": [] },
+    { "text": "<command-name>pdf</command-name>\n<skill-format>true</skill-format>", "want": ["pdf"] }
+  ],
+  "tool_skills": [
+    { "tool": "Skill", "input": { "skill": "deploy-prod" }, "want": "deploy-prod" },
+    { "tool": "read_skill", "input": { "name": "architecture" }, "want": "architecture" },
+    { "tool": "read", "input": { "path": "/repo/.pi/skills/release/SKILL.md" }, "want": "release" },
+    { "tool": "write", "input": { "path": "/repo/.pi/skills/release/SKILL.md" }, "want": "" },
+    { "tool": "read", "input": { "path": "/repo/README.md" }, "want": "" }
+  ]
+}

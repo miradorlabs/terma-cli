@@ -1168,7 +1168,7 @@ function prompt(s: Session, e: any) {
     emitRecord(s, "terma.skill.loaded", "", {
       "gen_ai.main_agent.name": AGENT,
       "terma.evidence.source": "pi_extension",
-      "terma.skill.name": skillName,
+      "terma.skill.name": cfg.includePrompts ? skillName : undefined,
       "terma.skill.source": "prompt",
       "terma.skill.trigger": s.parent ? "nested" : "user",
       "terma.turn.id": turn,
@@ -1198,7 +1198,7 @@ function customMessage(s: Session, ctx: any, e: any) {
     emitRecord(s, "terma.skill.loaded", "", {
       "gen_ai.main_agent.name": AGENT,
       "terma.evidence.source": "pi_extension",
-      "terma.skill.name": skillName,
+      "terma.skill.name": cfg.includePrompts && cfg.includeToolContent ? skillName : undefined,
       "terma.skill.source": "prompt",
       "terma.skill.trigger": s.parent ? "nested" : "user",
       "terma.turn.id": turn,
@@ -1381,10 +1381,11 @@ function sendTool(s: Session, ctx: any, h: Held, callId: string, turn: string) {
     ...h.attrs,
   }, h.error)
   if (h.skillName && !h.error) {
+    const cfg = st.config!
     emitRecord(s, "terma.skill.loaded", "", {
       "gen_ai.main_agent.name": AGENT,
       "terma.evidence.source": "pi_extension",
-      "terma.skill.name": h.skillName,
+      "terma.skill.name": cfg.includeToolContent ? h.skillName : undefined,
       "terma.skill.source": "tool",
       "terma.skill.trigger": s.parent ? "nested" : "model",
       "terma.turn.id": turn || undefined,
@@ -1618,8 +1619,8 @@ export default async function (pi: any) {
         "pi.tool.files": cfg.includeToolContent ? (t?.files ?? undefined) : undefined,
         "gen_ai.tool.call.arguments": cfg.includeToolContent && rawArgs ? cut(rawArgs, MAX_TOOL_CONTENT) : undefined,
         "gen_ai.tool.call.result": cfg.includeToolContent ? cut(rawResult, MAX_TOOL_CONTENT) : undefined,
-        "terma.skill.name": skillName || undefined,
-        "terma.skill.source": skillName ? "tool" : undefined,
+        "terma.skill.name": !isError && cfg.includeToolContent && skillName ? skillName : undefined,
+        "terma.skill.source": !isError && skillName ? "tool" : undefined,
       },
     })
     if (s.held.length > MAX_HELD) s.held.shift()

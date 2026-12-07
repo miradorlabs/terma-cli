@@ -196,6 +196,12 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 	case "task_started", "turn_started":
 		if pl.TurnID != p.turnID {
 			p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
+			if len(p.emittedCalls) > 256 {
+				clear(p.emittedCalls)
+			}
+			if len(p.priorCwdCalls) > 256 {
+				clear(p.priorCwdCalls)
+			}
 			if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
 				p.turnID = pl.TurnID
 			}

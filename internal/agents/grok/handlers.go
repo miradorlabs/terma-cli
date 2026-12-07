@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
@@ -136,7 +137,10 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	filePath := in.toolFilePath()
-	skillName := extractGrokLiveToolSkill(in, filePath)
+	skillName := ""
+	if !grokHookToolFailed(in.ToolResponse) {
+		skillName = extractGrokLiveToolSkill(in, filePath)
+	}
 	isEdit := filePath != "" && editsApplied(in.ToolResponse)
 	if skillName == "" && !isEdit {
 		return nil
@@ -169,6 +173,33 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, in.ToolUseID)
 	env.Touch(r, session.Session{ID: in.SessionID, Tool: name}, in.ToolName, []string{filePath}, attrs)
 	return nil
+}
+
+func grokHookToolFailed(raw json.RawMessage) bool {
+	if untypedError(raw) != "" {
+		return true
+	}
+	var resp struct {
+		Type    string `json:"type"`
+		Status  string `json:"status"`
+		IsError bool   `json:"is_error"`
+		Success *bool  `json:"success"`
+		Error   string `json:"error"`
+	}
+	if json.Unmarshal(raw, &resp) != nil {
+		return false
+	}
+	if resp.IsError || resp.Error != "" || strings.EqualFold(resp.Type, "error") {
+		return true
+	}
+	if resp.Success != nil && !*resp.Success {
+		return true
+	}
+	switch strings.ToLower(resp.Status) {
+	case "error", "failed", "rejected", "denied", "cancelled", "canceled":
+		return true
+	}
+	return false
 }
 
 func extractGrokLiveToolSkill(in *grokHookInput, filePath string) string {

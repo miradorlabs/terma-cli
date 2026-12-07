@@ -35,14 +35,17 @@ type ompCompactionHookInput struct {
 }
 
 type ompSkillHookInput struct {
-	SessionID       string `json:"session_id"`
-	ParentSessionID string `json:"parent_session_id"`
-	Cwd             string `json:"cwd"`
-	SkillName       string `json:"skill_name"`
-	SkillSource     string `json:"skill_source"`
-	ToolName        string `json:"tool_name"`
-	ToolCallID      string `json:"tool_call_id"`
+	SessionID       string   `json:"session_id"`
+	ParentSessionID string   `json:"parent_session_id"`
+	Cwd             string   `json:"cwd"`
+	SkillName       string   `json:"skill_name"`
+	Skills          []string `json:"skills"`
+	SkillSource     string   `json:"skill_source"`
+	ToolName        string   `json:"tool_name"`
+	ToolCallID      string   `json:"tool_call_id"`
 }
+
+var ompContextObservationDir = hookrun.AgentStateDir(name, "context-observations")
 
 func ompHookIdentity(sessionID, parentSessionID string) contexttelemetry.AgentIdentity {
 	if parentSessionID == "" || parentSessionID == sessionID {
@@ -71,6 +74,7 @@ func contextObservation(ctx context.Context, env hookrun.Env) error {
 	attrs := map[string]any{
 		semconv.GenAIMainAgentNameKey:  name,
 		semconv.TermaEvidenceSourceKey: sourceOmpSession,
+		semconv.TermaHookEventKey:      "omp-context",
 	}
 	if in.Model != "" {
 		attrs[semconv.GenAIRequestModelKey] = in.Model
@@ -80,7 +84,14 @@ func contextObservation(ctx context.Context, env hookrun.Env) error {
 	}
 	contexttelemetry.ApplyContextWindowMap(attrs, in.ContextWindow, in.CompactionThreshold)
 	ompHookIdentity(in.SessionID, in.ParentSessionID).ApplyMap(attrs)
-	env.EmitFor(r, spool.Event{Name: semconv.TermaSessionObservationEvent, SessionID: in.SessionID, Attrs: attrs})
+	env.CaptureObservation(ctx, r, hookrun.Observation{
+		Tool:      name,
+		Source:    sourceOmpSession,
+		StateDir:  ompContextObservationDir,
+		SessionID: in.SessionID,
+		Hook:      "omp-context",
+		Attrs:     attrs,
+	})
 	return nil
 }
 
@@ -121,27 +132,43 @@ func skillLoaded(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	skillName := strings.TrimSpace(in.SkillName)
-	if skillName == "" {
+	seen := map[string]bool{}
+	var skills []string
+	add := func(raw string) {
+		s := strings.TrimSpace(raw)
+		if s != "" && !seen[s] {
+			seen[s] = true
+			skills = append(skills, s)
+		}
+	}
+	add(in.SkillName)
+	for _, s := range in.Skills {
+		add(s)
+	}
+	if len(skills) == 0 {
 		return nil
 	}
 	r, ok := env.Open(ctx, in.SessionID, in.Cwd)
 	if !ok {
 		return nil
 	}
-	attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
-		MainAgent:      name,
-		EvidenceSource: sourceOmpSession,
-		HookEvent:      "omp-skill",
-		SkillName:      skillName,
-		SkillSource:    cmp.Or(strings.TrimSpace(in.SkillSource), semconv.TermaSkillSourceTool),
-		ToolCallID:     in.ToolCallID,
-		ToolName:       in.ToolName,
-		Identity:       ompHookIdentity(in.SessionID, in.ParentSessionID),
-	})
-	if in.ParentSessionID != "" && in.ParentSessionID != in.SessionID {
-		attrs[semconv.TermaSessionParentIDKey] = in.ParentSessionID
+	src := cmp.Or(strings.TrimSpace(in.SkillSource), semconv.TermaSkillSourceTool)
+	id := ompHookIdentity(in.SessionID, in.ParentSessionID)
+	for _, skillName := range skills {
+		attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
+			MainAgent:      name,
+			EvidenceSource: sourceOmpSession,
+			HookEvent:      "omp-skill",
+			SkillName:      skillName,
+			SkillSource:    src,
+			ToolCallID:     in.ToolCallID,
+			ToolName:       in.ToolName,
+			Identity:       id,
+		})
+		if in.ParentSessionID != "" && in.ParentSessionID != in.SessionID {
+			attrs[semconv.TermaSessionParentIDKey] = in.ParentSessionID
+		}
+		env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
 	}
-	env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
 	return nil
 }

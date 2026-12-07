@@ -182,6 +182,9 @@ func (p *claudeHistoryParser) recordAPIRequestMeta(rec *claudeTranscriptLine, de
 		ToolsBytes:          int64(len(bytes.TrimSpace(params.Tools))),
 		CompactionThreshold: params.CompactionThreshold,
 	}
+	if len(p.apiReqs) >= 512 {
+		clear(p.apiReqs)
+	}
 	p.apiReqs[rec.ID] = meta
 	if !contexttelemetry.IsAuxiliaryPurpose(rec.QuerySource) {
 		agentID := cmp.Or(rec.AgentID, defaultAgentID)
@@ -258,9 +261,14 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 			promptID := cmp.Or(p.promptID, tool.PromptID)
 			tAgent := cmp.Or(agentID, tool.AgentID)
 			p.bytes.AddToolResult(tAgent, tool.Name, int64(len(bytes.TrimSpace(blk.Content))))
-			skillName, err := p.emitToolSkill(rec.Cwd, rec.GitBranch, sid, tAgent, promptID, blk.ToolUseID, tool, ts)
-			if err != nil {
-				return err
+			denied := rec.PermissionDecision != nil && rec.PermissionDecision.Decision == "deny"
+			var skillName string
+			if !blk.IsError && !denied {
+				var err error
+				skillName, err = p.emitToolSkill(rec.Cwd, rec.GitBranch, sid, tAgent, promptID, blk.ToolUseID, tool, ts)
+				if err != nil {
+					return err
+				}
 			}
 			if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
 				decRec := p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)

@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/relay"
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
@@ -196,20 +197,60 @@ func TestClaudeLiveStatuslineObservationAndSkillHook(t *testing.T) {
 		t.Fatalf("unexpected observation attrs: %+v", obs.Attrs)
 	}
 
-	runClaudeHook(t, env, postToolUse, map[string]any{
-		"hook_event_name": "PostToolUse",
-		"tool_name":       "Skill",
-		"tool_use_id":     "tu-sk1",
-		"tool_input":      map[string]any{"skill": "release-prep"},
-	})
+	txPath := filepath.Join(t.TempDir(), "subagent.jsonl")
+	part1 := strings.Join([]string{
+		`{"type":"assistant","uuid":"a1","sessionId":"` + titleSession + `","isSidechain":true,"timestamp":"2026-10-01T10:00:01Z","requestId":"req_sub_1","message":{"model":"claude-opus-4-6[1m]","stop_reason":"tool_use","content":[{"type":"tool_use","id":"tu-sk1","name":"Skill","input":{"skill":"release-prep"}},{"type":"tool_use","id":"tu-sk2","name":"Skill","input":{"skill":"broken-skill"}},{"type":"tool_use","id":"tu-rd1","name":"Read","input":{"file_path":"/work/a/main.go"}}]}}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(txPath, []byte(part1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := env.Repo(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	subID := contexttelemetry.AgentIdentity{AgentID: "sub-live-1", ParentAgentID: titleSession, AgentName: "explore", IsSubagent: true}
+	captureClaudeCallResponsesForAgent(env, r, titleSession, txPath, subID)
+
+	part2 := strings.Join([]string{
+		`{"type":"user","uuid":"u1","sessionId":"` + titleSession + `","isSidechain":true,"timestamp":"2026-10-01T10:00:02Z","message":{"content":[{"type":"tool_result","tool_use_id":"tu-sk1","content":"loaded"},{"type":"tool_result","tool_use_id":"tu-sk2","content":"denied","is_error":true},{"type":"tool_result","tool_use_id":"tu-rd1","content":"package main"}]}}`,
+		`{"type":"assistant","uuid":"a2","sessionId":"` + titleSession + `","isSidechain":true,"timestamp":"2026-10-01T10:00:03Z","requestId":"req_sub_2","message":{"model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"done"}]}}`,
+	}, "\n") + "\n"
+	f, err := os.OpenFile(txPath, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(part2); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	captureClaudeCallResponsesForAgent(env, r, titleSession, txPath, subID)
+
 	evs = hookruntest.Spooled(t, env.Spool)
-	var found bool
+	var foundSkill, foundFailed, foundSubResp bool
 	for _, ev := range evs {
-		if ev.Name == semconv.TermaSkillLoadedEvent && ev.Attrs[semconv.TermaSkillNameKey] == "release-prep" && ev.Attrs[semconv.TermaSkillSourceKey] == semconv.TermaSkillSourceTool {
-			found = true
+		if ev.Name == semconv.TermaSkillLoadedEvent {
+			if ev.Attrs[semconv.TermaSkillNameKey] == "release-prep" && ev.Attrs[semconv.TermaSkillSourceKey] == semconv.TermaSkillSourceTool {
+				foundSkill = true
+			}
+			if ev.Attrs[semconv.TermaSkillNameKey] == "broken-skill" {
+				foundFailed = true
+			}
+		}
+		if ev.Name == semconv.TermaModelCallResponseEvent && ev.Attrs[semconv.TermaModelCallIDKey] == "req_sub_2" {
+			foundSubResp = true
+			if ev.Attrs[semconv.TermaCallCategoryKey] != semconv.TermaCallCategoryConversation {
+				t.Errorf("live subagent call category = %v, want conversation", ev.Attrs[semconv.TermaCallCategoryKey])
+			}
+			if ev.Attrs[semconv.TermaContextWindowKey] != float64(1_000_000) {
+				t.Errorf("live subagent context window = %v, want 1000000", ev.Attrs[semconv.TermaContextWindowKey])
+			}
+			filesBytes, _ := ev.Attrs[semconv.TermaContextBreakdownFilesBytesKey].(float64)
+			if filesBytes <= 0 {
+				t.Errorf("live subagent files_bytes = %v, want > 0 across incremental scan", ev.Attrs[semconv.TermaContextBreakdownFilesBytesKey])
+			}
 		}
 	}
-	if !found {
-		t.Fatalf("expected terma.skill.loaded for Skill tool, got %+v", evs)
+	if !foundSkill || foundFailed || !foundSubResp {
+		t.Fatalf("live scan mismatch: foundSkill=%v foundFailed=%v foundSubResp=%v", foundSkill, foundFailed, foundSubResp)
 	}
 }

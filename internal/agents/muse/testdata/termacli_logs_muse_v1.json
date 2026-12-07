@@ -706,18 +706,6 @@
                   }
                 },
                 {
-                  "key": "terma.skill.name",
-                  "value": {
-                    "stringValue": "missing-skill"
-                  }
-                },
-                {
-                  "key": "terma.skill.source",
-                  "value": {
-                    "stringValue": "tool"
-                  }
-                },
-                {
                   "key": "terma.turn.id",
                   "value": {
                     "stringValue": "01a23d83-fa76-7031-8bfe-2c6d828a84be"

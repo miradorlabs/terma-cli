@@ -38,7 +38,7 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 		semconv.TermaSubagentCallEvent:     {kept, kept, kept, kept, kept},
 		semconv.TermaSubagentEndEvent:      {kept, kept, kept, kept, kept},
 		semconv.TermaCompactionEvent:       {kept, kept, kept, kept, kept},
-		semconv.TermaSkillLoadedEvent:      {{true, skillName}, {true, skillName}, kept, kept, {true, skillName}},
+		semconv.TermaSkillLoadedEvent:      {{true, skillName}, {true, skillName}, {true, skillName}, kept, {true, skillName}},
 	}
 	for event, wants := range matrix {
 		for i, p := range policies {
@@ -58,6 +58,31 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 					t.Errorf("%s under %s strips %s", event, p.name, k)
 				}
 			}
+		}
+	}
+}
+
+func TestSkillLoadedContentPolicyBySource(t *testing.T) {
+	cases := []struct {
+		source               string
+		prompts, toolContent bool
+		wantStripped         bool
+	}{
+		{semconv.TermaSkillSourcePrompt, false, false, true},
+		{semconv.TermaSkillSourcePrompt, true, false, false},
+		{semconv.TermaSkillSourcePrompt, false, true, true},
+		{semconv.TermaSkillSourcePrompt, true, true, false},
+		{semconv.TermaSkillSourceTool, false, false, true},
+		{semconv.TermaSkillSourceTool, true, false, true},
+		{semconv.TermaSkillSourceTool, false, true, false},
+		{semconv.TermaSkillSourceTool, true, true, false},
+		{"", true, false, true},
+		{"", false, true, true},
+		{"", true, true, false},
+	}
+	for _, tc := range cases {
+		if got := StripSkillName(tc.source, tc.prompts, tc.toolContent); got != tc.wantStripped {
+			t.Errorf("StripSkillName(%q, prompts=%v, tools=%v) = %v, want %v", tc.source, tc.prompts, tc.toolContent, got, tc.wantStripped)
 		}
 	}
 }

@@ -101,6 +101,7 @@ func (a *kvs) strs(k string, v []string) {
 type encoder struct {
 	s                   *ocSession
 	common              kvs
+	suppCommon          kvs
 	isSubagent          bool
 	supp                bool
 	contextWindow       int64
@@ -116,17 +117,22 @@ type encoder struct {
 func encodeSession(ctx context.Context, s *ocSession, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	e := &encoder{s: s, supp: opts.IncludeSupplemental}
 	e.common.str(semconv.SessionIDKey, s.id)
+	e.suppCommon.str(semconv.SessionIDKey, s.id)
 	e.common.str("opencode.version", s.version)
 	if p := s.parentID; p != "" && p != s.id {
 		e.isSubagent = true
 		e.common.str(semconv.TermaAgentIDKey, s.id)
 		e.common.boolean(semconv.TermaAgentIsSubagentKey, true)
+		e.suppCommon.str(semconv.TermaAgentIDKey, s.id)
+		e.suppCommon.boolean(semconv.TermaAgentIsSubagentKey, true)
 		if session.ValidID(p) && opts.ParentPresent != nil && opts.ParentPresent(p) {
 			e.common.str("opencode.parent_session.id", p)
 			e.common.str(semconv.TermaAgentParentIDKey, p)
+			e.suppCommon.str(semconv.TermaAgentParentIDKey, p)
 		}
 	}
 	e.common.boolean(semconv.TermaSessionHistoricalKey, true)
+	e.suppCommon.boolean(semconv.TermaSessionHistoricalKey, true)
 	lastEmitted := -1
 	for i, ev := range s.events {
 		if ev.kind == evSystem {
@@ -266,7 +272,7 @@ func (e *encoder) suppLog(event string, a kvs, t uint64) {
 		SeverityNumber: logspb.SeverityNumber_SEVERITY_NUMBER_INFO,
 		EventName:      event,
 		Body:           &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: event}},
-		Attributes:     append(a, e.common...),
+		Attributes:     append(a, e.suppCommon...),
 	})
 }
 
@@ -366,7 +372,10 @@ func (e *encoder) tool(t *ocTool) {
 	id := t.msgID + ":" + t.callID
 	e.bytes.AddTools(e.s.id, int64(len(t.input)))
 	e.bytes.AddToolResult(e.s.id, t.name, int64(len(t.output)))
-	skillName := ocDetectToolSkill(t)
+	skillName := ""
+	if t.status == "completed" {
+		skillName = ocDetectToolSkill(t)
+	}
 	var a kvs
 	a.str("gen_ai.operation.name", "execute_tool")
 	a.str(semconv.GenAIToolNameKey, t.name)

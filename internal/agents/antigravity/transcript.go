@@ -134,6 +134,9 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 	next.ContextWindow = c.state.ContextWindow
 	next.CompactionThreshold = c.state.CompactionThreshold
 	next.Bytes = c.state.Bytes
+	next.OutcomesOffset = c.state.OutcomesOffset
+	next.OutcomesTail = c.state.OutcomesTail
+	next.StepOutcomes = c.state.StepOutcomes
 	c.state = next
 	return err == nil
 }

@@ -115,7 +115,8 @@ func (t *ByteTracker) AddToolResult(agentID, toolName string, n int64) {
 
 func (t *ByteTracker) Compact(agentID string, summaryBytes int64) {
 	c := t.entry(agentID)
-	*c = CategoryBytes{}
+	sys := c.SystemBytes
+	*c = CategoryBytes{SystemBytes: sys}
 	if summaryBytes > 0 {
 		c.SummaryBytes = summaryBytes
 	}

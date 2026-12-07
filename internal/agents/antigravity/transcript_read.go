@@ -37,6 +37,9 @@ type antigravityCallState struct {
 	ContextWindow       int64                          `json:"context_window,omitempty"`
 	CompactionThreshold int64                          `json:"compaction_threshold,omitempty"`
 	Bytes               contexttelemetry.CategoryBytes `json:"bytes"`
+	OutcomesOffset      int64                          `json:"outcomes_offset,omitempty"`
+	OutcomesTail        string                         `json:"outcomes_tail,omitempty"`
+	StepOutcomes        map[int64]bool                 `json:"step_outcomes,omitempty"`
 }
 
 const antigravityLineLimit = 8 << 20
@@ -280,23 +283,43 @@ func antigravityTail(f *os.File, offset int64) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+const antigravityMaxOutcomes = 512
+
 func readAntigravityStepOutcomes(path string) map[int64]bool {
+	var state antigravityCallState
+	return updateAntigravityStepOutcomes(path, &state)
+}
+
+func updateAntigravityStepOutcomes(path string, state *antigravityCallState) map[int64]bool {
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 	if err != nil {
-		return nil
+		return state.StepOutcomes
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return nil
+		return state.StepOutcomes
 	}
-	var outcomes map[int64]bool
+	offset := state.OutcomesOffset
+	if offset > info.Size() || antigravityTail(f, offset) != state.OutcomesTail {
+		offset = 0
+		state.StepOutcomes = nil
+	}
+	if offset == info.Size() {
+		return state.StepOutcomes
+	}
+	if offset > 0 {
+		if _, err := f.Seek(offset, io.SeekStart); err != nil {
+			return state.StepOutcomes
+		}
+	}
 	br := bufio.NewReader(f)
 	for {
-		line, _, err := antigravityLine(br)
+		line, n, err := antigravityLine(br)
 		if err != nil {
 			break
 		}
+		offset += n
 		if line == nil {
 			continue
 		}
@@ -316,10 +339,26 @@ func readAntigravityStepOutcomes(path string) map[int64]bool {
 		if !failed && s.Status != "DONE" {
 			continue
 		}
-		if outcomes == nil {
-			outcomes = map[int64]bool{}
+		if state.StepOutcomes == nil {
+			state.StepOutcomes = map[int64]bool{}
 		}
-		outcomes[*s.StepIndex] = failed
+		state.StepOutcomes[*s.StepIndex] = failed
 	}
-	return outcomes
+	if len(state.StepOutcomes) > antigravityMaxOutcomes {
+		var maxStep int64
+		for step := range state.StepOutcomes {
+			if step > maxStep {
+				maxStep = step
+			}
+		}
+		cutoff := maxStep - antigravityMaxOutcomes
+		for step := range state.StepOutcomes {
+			if step <= cutoff {
+				delete(state.StepOutcomes, step)
+			}
+		}
+	}
+	state.OutcomesOffset = offset
+	state.OutcomesTail = antigravityTail(f, offset)
+	return state.StepOutcomes
 }

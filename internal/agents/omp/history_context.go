@@ -121,6 +121,9 @@ func ompDetectToolSkill(toolName string, argsRaw json.RawMessage) string {
 	if skill, ok := contexttelemetry.ExtractToolSkill(toolName, argsRaw); ok {
 		return skill
 	}
+	if !contexttelemetry.IsFileReadTool(toolName) {
+		return ""
+	}
 	var args struct {
 		Path string `json:"path"`
 		URI  string `json:"uri"`

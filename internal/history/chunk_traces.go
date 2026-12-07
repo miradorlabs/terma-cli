@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/miradorlabs/terma-cli/internal/delivery"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func ensureHistoricalTraces(msg *tracepb.TracesData) {
@@ -50,9 +51,22 @@ func filterSupplementalLogs(msg *logspb.LogsData, prompts, toolContent bool) {
 				if !rule.Keep {
 					continue
 				}
-				if len(rule.StripKeys) > 0 {
+				strip := rule.StripKeys
+				if lr.GetEventName() == semconv.TermaSkillLoadedEvent {
+					var src string
+					for _, kv := range lr.GetAttributes() {
+						if kv.GetKey() == semconv.TermaSkillSourceKey {
+							src = kv.GetValue().GetStringValue()
+							break
+						}
+					}
+					if !delivery.StripSkillName(src, prompts, toolContent) {
+						strip = slices.DeleteFunc(slices.Clone(strip), func(k string) bool { return k == semconv.TermaSkillNameKey })
+					}
+				}
+				if len(strip) > 0 {
 					lr.Attributes = slices.DeleteFunc(lr.Attributes, func(kv *commonpb.KeyValue) bool {
-						return slices.Contains(rule.StripKeys, kv.GetKey())
+						return slices.Contains(strip, kv.GetKey())
 					})
 				}
 				keptLR = append(keptLR, lr)

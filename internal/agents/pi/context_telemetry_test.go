@@ -409,6 +409,53 @@ process.stdout.write(JSON.stringify(posts))
 	}
 }
 
+func TestPiContractVectorsViaNode(t *testing.T) {
+	node := nodeForTest(t)
+	vectorsPath, err := filepath.Abs(filepath.Join("..", "internal", "contexttelemetry", "testdata", "contract_vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	rawExt, err := os.ReadFile("terma.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	extPath := filepath.Join(dir, "terma.ts")
+	src := string(rawExt) + "\nexport const __test = { normalizeTrigger, skillFromPath, extractPromptSkills, extractToolSkill }\n"
+	if err := os.WriteFile(extPath, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runner := filepath.Join(dir, "check.mjs")
+	script := `
+import fs from "node:fs"
+import assert from "node:assert/strict"
+import { pathToFileURL } from "node:url"
+const { __test } = await import(pathToFileURL(process.argv[2]).href)
+const vec = JSON.parse(fs.readFileSync(process.argv[3], "utf8"))
+for (const tc of vec.compaction_triggers) {
+  assert.equal(__test.normalizeTrigger(tc.raw) ?? "", tc.want, "trigger: " + tc.raw)
+}
+for (const tc of vec.skill_paths) {
+  assert.equal(__test.skillFromPath(tc.path), tc.want, "path: " + tc.path)
+}
+for (const tc of vec.prompt_skills) {
+  assert.deepEqual(__test.extractPromptSkills(tc.text), tc.want, "prompt: " + tc.text)
+}
+for (const tc of vec.tool_skills) {
+  assert.equal(__test.extractToolSkill(tc.tool, tc.input, null), tc.want, "tool: " + tc.tool)
+}
+`
+	if err := os.WriteFile(runner, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, node, runner, extPath, vectorsPath)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("pi contract vectors failed: %v\n%s", err, out)
+	}
+}
+
 func itoa(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)

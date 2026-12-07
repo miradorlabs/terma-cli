@@ -77,6 +77,7 @@ type cpReplay struct {
 	compactionStarts    map[string]time.Time
 	compactions         []cpCompaction
 	skillLoads          []cpSkillLoad
+	skillToolCalls      map[string]bool
 	startSession        string
 	detached            string
 	ctx                 ctxState
@@ -120,7 +121,7 @@ func (r *cpReplay) resetTurns() {
 	r.agentToSub, r.subs, r.subKey = map[string]string{}, map[string]*cpSub{}, map[string]string{}
 	r.usageSeen, r.lastGroup = map[string]bool{}, map[string]*cpGroup{}
 	r.bytes = contexttelemetry.ByteTracker{}
-	r.compactionStarts, r.compactions, r.skillLoads = nil, nil, nil
+	r.compactionStarts, r.compactions, r.skillLoads, r.skillToolCalls = nil, nil, nil, nil
 }
 
 func decodeCp(raw json.RawMessage, v any) bool {

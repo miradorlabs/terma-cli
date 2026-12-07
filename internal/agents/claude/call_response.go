@@ -47,9 +47,16 @@ type claudeTranscriptCompaction struct {
 }
 
 type claudeTranscriptSkill struct {
-	Name   string
-	Source string
-	Time   time.Time
+	Name       string
+	Source     string
+	ToolCallID string
+	ToolName   string
+	Time       time.Time
+}
+
+type claudePendingToolUse struct {
+	Name  string `json:"name"`
+	Skill string `json:"skill,omitempty"`
 }
 
 type claudeLiveScan struct {
@@ -89,10 +96,11 @@ type claudeAssistantRecord struct {
 }
 
 type callResponseState struct {
-	Offset            int64                          `json:"offset"`
-	Bytes             contexttelemetry.CategoryBytes `json:"bytes"`
-	LastModel         string                         `json:"last_model,omitempty"`
-	LastContextWindow int64                          `json:"last_context_window,omitempty"`
+	Offset            int64                           `json:"offset"`
+	Bytes             contexttelemetry.CategoryBytes  `json:"bytes"`
+	LastModel         string                          `json:"last_model,omitempty"`
+	LastContextWindow int64                           `json:"last_context_window,omitempty"`
+	ToolUses          map[string]claudePendingToolUse `json:"tool_uses,omitempty"`
 }
 
 func captureClaudeCallResponses(e hookrun.Env, r *hookrun.Repo, sessionID, transcript string) {
@@ -118,7 +126,7 @@ func captureClaudeCallResponsesForAgent(e hookrun.Env, r *hookrun.Repo, sessionI
 	if readErr == nil && json.Unmarshal(b, &last) != nil {
 		last = callResponseState{}
 	}
-	scan, err := scanClaudeTranscript(transcript, &last)
+	scan, err := scanClaudeTranscript(transcript, &last, id.IsSubagent)
 	if err != nil {
 		e.Logf("call responses: %v", err)
 		return
@@ -148,6 +156,8 @@ func captureClaudeCallResponsesForAgent(e hookrun.Env, r *hookrun.Repo, sessionI
 			EvidenceSource: sourceClaudeTranscript,
 			SkillName:      sk.Name,
 			SkillSource:    sk.Source,
+			ToolCallID:     sk.ToolCallID,
+			ToolName:       sk.ToolName,
 			Identity:       id,
 		})
 		if !e.EmitFor(r, spool.Event{Time: sk.Time, Name: semconv.TermaSkillLoadedEvent, SessionID: sessionID, Attrs: attrs}) {
@@ -193,11 +203,11 @@ func captureClaudeCallResponsesForAgent(e hookrun.Env, r *hookrun.Repo, sessionI
 
 func readCallResponses(path string, offset int64) ([]claudeCallResponse, int64, error) {
 	state := callResponseState{Offset: offset}
-	scan, err := scanClaudeTranscript(path, &state)
+	scan, err := scanClaudeTranscript(path, &state, false)
 	return scan.Calls, state.Offset, err
 }
 
-func scanClaudeTranscript(path string, state *callResponseState) (claudeLiveScan, error) {
+func scanClaudeTranscript(path string, state *callResponseState, isSubagent bool) (claudeLiveScan, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return claudeLiveScan{}, nil
@@ -216,10 +226,12 @@ func scanClaudeTranscript(path string, state *callResponseState) (claudeLiveScan
 	if _, err := f.Seek(state.Offset, io.SeekStart); err != nil {
 		return claudeLiveScan{}, err
 	}
+	if state.ToolUses == nil {
+		state.ToolUses = map[string]claudePendingToolUse{}
+	}
 	var out claudeLiveScan
 	index := map[string]int{}
 	apiMeta := map[string]claudeAPIRequestMeta{}
-	toolNames := map[string]string{}
 	br := bufio.NewReader(f)
 	for {
 		line, err := br.ReadBytes('\n')
@@ -255,6 +267,9 @@ func scanClaudeTranscript(path string, state *callResponseState) (claudeLiveScan
 					ToolsBytes:          int64(len(bytes.TrimSpace(params.Tools))),
 					CompactionThreshold: params.CompactionThreshold,
 				}
+				if len(apiMeta) >= 256 {
+					clear(apiMeta)
+				}
 				apiMeta[rec.ID] = meta
 				if !contexttelemetry.IsAuxiliaryPurpose(rec.QuerySource) {
 					if meta.SystemBytes > 0 {
@@ -267,7 +282,8 @@ func scanClaudeTranscript(path string, state *callResponseState) (claudeLiveScan
 			}
 		case "system":
 			if rec.Subtype == "compact_boundary" {
-				state.Bytes = contexttelemetry.CategoryBytes{}
+				sys := state.Bytes.SystemBytes
+				state.Bytes = contexttelemetry.CategoryBytes{SystemBytes: sys}
 				var pre, post int64
 				var trigger string
 				if rec.CompactMetadata != nil {
@@ -325,12 +341,19 @@ func scanClaudeTranscript(path string, state *callResponseState) (claudeLiveScan
 							}
 						case "tool_result":
 							n := int64(len(bytes.TrimSpace(blk.Content)))
-							if contexttelemetry.IsFileReadTool(toolNames[blk.ToolUseID]) {
+							tu := state.ToolUses[blk.ToolUseID]
+							delete(state.ToolUses, blk.ToolUseID)
+							if contexttelemetry.IsFileReadTool(tu.Name) {
 								state.Bytes.FilesBytes += n
 							} else {
 								state.Bytes.ToolsBytes += n
 							}
-							delete(toolNames, blk.ToolUseID)
+							if tu.Skill != "" && !blk.IsError {
+								out.Skills = append(out.Skills, claudeTranscriptSkill{
+									Name: tu.Skill, Source: semconv.TermaSkillSourceTool,
+									ToolCallID: blk.ToolUseID, ToolName: tu.Name, Time: rec.Timestamp,
+								})
+							}
 						}
 					}
 				}
@@ -341,7 +364,7 @@ func scanClaudeTranscript(path string, state *callResponseState) (claudeLiveScan
 			}
 			meta := apiMeta[rec.RequestRef]
 			querySource := cmp.Or(rec.QuerySource, meta.QuerySource)
-			isAux := contexttelemetry.IsAuxiliaryPurpose(querySource) || rec.IsSidechain
+			isAux := contexttelemetry.IsAuxiliaryPurpose(querySource) || (rec.IsSidechain && !isSubagent)
 			if !isAux {
 				if rec.Message.Model != "" {
 					state.LastModel = rec.Message.Model
@@ -362,7 +385,11 @@ func scanClaudeTranscript(path string, state *callResponseState) (claudeLiveScan
 							case "tool_use":
 								state.Bytes.ToolsBytes += int64(len(compactRawJSON(blk.Input)))
 								if blk.ID != "" {
-									toolNames[blk.ID] = blk.Name
+									if len(state.ToolUses) >= 256 {
+										clear(state.ToolUses)
+									}
+									sk, _ := contexttelemetry.ExtractToolSkill(blk.Name, string(blk.Input))
+									state.ToolUses[blk.ID] = claudePendingToolUse{Name: blk.Name, Skill: sk}
 								}
 							}
 						}

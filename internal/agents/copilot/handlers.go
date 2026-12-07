@@ -17,6 +17,7 @@ import (
 type hookInput struct {
 	SessionID  string          `json:"session_id"`
 	Cwd        string          `json:"cwd"`
+	Prompt     string          `json:"prompt"`
 	ToolName   string          `json:"tool_name"`
 	ToolInput  json.RawMessage `json:"tool_input"`
 	ToolResult struct {
@@ -57,8 +58,31 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-func prompt(_ context.Context, env hookrun.Env) error {
-	_, _ = readInput(env)
+func prompt(ctx context.Context, env hookrun.Env) error {
+	in, ok := readInput(env)
+	if !ok || in.Prompt == "" {
+		return nil
+	}
+	skills := contexttelemetry.ExtractPromptSkills(in.Prompt)
+	if len(skills) == 0 {
+		return nil
+	}
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	r, err := env.Repo(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, skill := range skills {
+		attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
+			SessionID:      in.SessionID,
+			MainAgent:      name,
+			EvidenceSource: "copilot_hook",
+			HookEvent:      "userPromptSubmitted",
+			SkillName:      skill,
+			SkillSource:    semconv.TermaSkillSourcePrompt,
+		})
+		env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
+	}
 	return nil
 }
 

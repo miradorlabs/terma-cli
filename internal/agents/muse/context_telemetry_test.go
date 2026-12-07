@@ -76,10 +76,22 @@ func TestMuseFixtureContextTelemetry(t *testing.T) {
 	if len(skillTools) != 2 {
 		t.Fatalf("expected 2 read_skill tool calls, got %d", len(skillTools))
 	}
+	var completedSkillTools, erroredSkillTools int
 	for _, st := range skillTools {
-		if st[semconv.TermaSkillSourceKey] != semconv.TermaSkillSourceTool || st[semconv.TermaSkillNameKey] == "" {
-			t.Fatalf("read_skill tool call missing skill metadata: %+v", st)
+		if st[semconv.TermaOperationStatusKey] == "completed" {
+			completedSkillTools++
+			if st[semconv.TermaSkillSourceKey] != semconv.TermaSkillSourceTool || st[semconv.TermaSkillNameKey] != "demo-skill" {
+				t.Fatalf("completed read_skill missing skill metadata: %+v", st)
+			}
+		} else {
+			erroredSkillTools++
+			if _, ok := st[semconv.TermaSkillNameKey]; ok {
+				t.Fatalf("errored read_skill must not carry terma.skill.name: %+v", st)
+			}
 		}
+	}
+	if completedSkillTools != 1 || erroredSkillTools != 1 {
+		t.Fatalf("expected 1 completed and 1 errored read_skill, got %d / %d", completedSkillTools, erroredSkillTools)
 	}
 
 	if len(compactions) != 1 {

@@ -138,13 +138,29 @@ func (r *cpReplay) skillInvoked(ev cpEnvelope) {
 	if scope != "" {
 		in = r.rootOfScope(scope)
 	}
+	r.recordToolSkillLoad(in, scope, skillName, d.ToolCallID, "skill")
+}
+
+func (r *cpReplay) recordToolSkillLoad(in *cpInteraction, scope, skillName, toolCallID, toolName string) {
+	if skillName == "" {
+		return
+	}
+	if toolCallID != "" {
+		if r.skillToolCalls == nil {
+			r.skillToolCalls = map[string]bool{}
+		}
+		if r.skillToolCalls[toolCallID] {
+			return
+		}
+		r.skillToolCalls[toolCallID] = true
+	}
 	r.skillLoads = append(r.skillLoads, cpSkillLoad{
 		inter:      in,
 		scope:      scope,
 		skillName:  skillName,
 		source:     semconv.TermaSkillSourceTool,
-		toolCallID: d.ToolCallID,
-		toolName:   "skill",
+		toolCallID: toolCallID,
+		toolName:   toolName,
 		at:         r.now,
 	})
 }

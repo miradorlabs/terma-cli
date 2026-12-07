@@ -222,9 +222,12 @@ export default async function (omp: any) {
   const promptSkillsOf = (text: unknown): string[] => {
     if (typeof text !== "string" || !text) return []
     const out: string[] = []
-    const add = (n: string) => { const t = n.trim(); if (t && !out.includes(t)) out.push(t) }
+    const add = (n: string) => { const t = n.trim().replace(/^\/+/, ""); if (t && !out.includes(t)) out.push(t) }
     for (const m of text.matchAll(/<skill(?:\s[^>]*)?>[\s\S]*?<name>([^<]+)<\/name>/gi)) add(m[1])
     for (const m of text.matchAll(/(?:^|\s)\/skill:([a-zA-Z0-9._:/-]+)/g)) add(m[1])
+    if (/<skill-format>\s*true\s*<\/skill-format>/i.test(text)) {
+      for (const m of text.matchAll(/<command-name>\s*\/?([^<\s][^<]*?)\s*<\/command-name>/gi)) add(m[1])
+    }
     return out
   }
 
@@ -252,6 +255,7 @@ export default async function (omp: any) {
       trigger: typeof entry?.trigger === "string" ? entry.trigger : (typeof entry?.reason === "string" ? entry.reason : (event?.fromExtension === false ? "auto" : undefined)),
       pre_tokens: positiveInt(entry?.tokensBefore ?? entry?.preTokens ?? event?.tokensBefore),
       post_tokens: positiveInt(entry?.tokensAfter ?? entry?.postTokens ?? event?.tokensAfter),
+      duration_ms: positiveInt(entry?.durationMs ?? entry?.duration ?? event?.durationMs ?? event?.duration),
       context_window: c.window,
       compaction_threshold: c.threshold,
       parent_session_id: parentOf(ctx) || undefined,
@@ -271,8 +275,9 @@ export default async function (omp: any) {
   omp.on("before_agent_start", (event: any, ctx: any) => {
     const s = sessionOf(ctx)
     void queuedHook("omp-prompt", { session_id: s, cwd: ctx?.cwd })
-    for (const skill of promptSkillsOf(event?.prompt)) {
-      void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skill_name: skill, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
+    const skills = promptSkillsOf(event?.prompt)
+    if (skills.length > 0 && s) {
+      void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skills, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
     }
     sendTitle(ctx)
   })

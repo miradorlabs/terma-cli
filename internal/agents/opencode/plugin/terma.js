@@ -55,11 +55,25 @@ function positiveInt(v) {
 }
 
 function normalizeTrigger(raw) {
-  const s = str(raw).trim().toLowerCase()
-  if (!s) return ""
-  if (s === "manual" || s === "user" || s === "command") return "manual"
-  if (s === "auto" || s === "automatic" || s === "threshold" || s === "overflow") return "auto"
-  return s
+  switch (str(raw).trim().toLowerCase()) {
+    case "auto":
+    case "automatic":
+    case "threshold":
+    case "context_limit":
+    case "overflow":
+    case "auto_compact":
+    case "auto-compact":
+      return "auto"
+    case "manual":
+    case "user":
+    case "command":
+    case "slash":
+    case "manual_compact":
+    case "manual-compact":
+      return "manual"
+    default:
+      return ""
+  }
 }
 
 function extractContextMeta(modelObj, extra) {
@@ -108,11 +122,6 @@ function extractSkillFromPath(p) {
   if (parts.length < 2) return ""
   const last = parts[parts.length - 1].toLowerCase()
   if (last === "skill.md") return cleanSkillName(parts[parts.length - 2])
-  const idx = parts.findIndex((seg) => seg.toLowerCase() === "skills")
-  if (idx >= 0 && idx + 1 < parts.length) {
-    const candidate = parts[idx + 1].replace(/\.(md|txt|ya?ml)$/i, "")
-    return cleanSkillName(candidate)
-  }
   return ""
 }
 
@@ -875,7 +884,7 @@ function call(s, c) {
     status: c.error ? { code: 2 } : { code: 1 },
   })
   if (c.kind === "compaction" && !c.error) {
-    s.bytes = { ...emptyBytes(), summary: byteLen(str(c.text)) }
+    s.bytes = { ...emptyBytes(), system: s.bytes.system || 0, summary: byteLen(str(c.text)) }
     const compAttrs = {
       "gen_ai.main_agent.name": "opencode",
       "gen_ai.conversation.compacted": true,
@@ -907,7 +916,7 @@ function tool(s, t) {
   } else {
     s.bytes.tools += byteLen(rawInput) + byteLen(output)
   }
-  const skillName = extractToolSkill(t.name, t.input, files)
+  const skillName = t.status === "completed" ? extractToolSkill(t.name, t.input, files) : ""
   const a = {
     "gen_ai.operation.name": "execute_tool",
     "gen_ai.tool.name": t.name,
@@ -920,7 +929,7 @@ function tool(s, t) {
     "opencode.mcp.server": t.mcp?.server,
     "opencode.mcp.tool": t.mcp?.tool,
     "opencode.tool.subagent_session.id": t.subagentSession,
-    "terma.skill.name": skillName || undefined,
+    "terma.skill.name": p.includeToolContent && skillName ? skillName : undefined,
     "terma.skill.source": skillName ? "tool" : undefined,
   }
   if (p.includeToolContent) {
@@ -942,7 +951,7 @@ function tool(s, t) {
     emitRecord(s, "terma.skill.loaded", "", {
       "gen_ai.main_agent.name": "opencode",
       "terma.evidence.source": "opencode_plugin",
-      "terma.skill.name": skillName,
+      "terma.skill.name": p.includeToolContent ? skillName : undefined,
       "terma.skill.source": "tool",
       "terma.skill.trigger": s.parentID ? "nested" : "model",
       "terma.agent.type": s.parentID ? "subagent" : undefined,
@@ -958,10 +967,11 @@ function tool(s, t) {
 
 function prompt(s, pr) {
   const text = str(pr.text)
+  const includePrompts = policyOf(s).includePrompts
   s.bytes.messages += byteLen(text)
   const floor = Math.max(s.claimedAt ?? 0, s.movedAt)
   const time = floor ? Math.max(num(pr.time) ?? Date.now(), floor) : pr.time
-  emitRecord(s, "opencode.user_prompt", policyOf(s).includePrompts ? truncate(text, MAX_TEXT) : "", {
+  emitRecord(s, "opencode.user_prompt", includePrompts ? truncate(text, MAX_TEXT) : "", {
     "opencode.message.id": pr.messageID,
     "opencode.prompt.length": text.length,
     "opencode.agent": pr.agent,
@@ -973,7 +983,7 @@ function prompt(s, pr) {
     emitRecord(s, "terma.skill.loaded", "", {
       "gen_ai.main_agent.name": "opencode",
       "terma.evidence.source": "opencode_plugin",
-      "terma.skill.name": skillName,
+      "terma.skill.name": includePrompts ? skillName : undefined,
       "terma.skill.source": "prompt",
       "terma.skill.trigger": s.parentID ? "nested" : "user",
       "terma.turn.id": pr.messageID,

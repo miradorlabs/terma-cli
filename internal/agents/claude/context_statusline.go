@@ -3,11 +3,13 @@ package claude
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
@@ -18,6 +20,8 @@ import (
 
 type statusLineContextState struct {
 	EmittedAt           time.Time `json:"emitted_at"`
+	Stream              string    `json:"stream,omitempty"`
+	Sequence            uint64    `json:"sequence,omitempty"`
 	Model               string    `json:"model,omitempty"`
 	WindowSize          int64     `json:"window_size,omitempty"`
 	CompactionThreshold int64     `json:"compaction_threshold,omitempty"`
@@ -77,8 +81,10 @@ func captureContextObservation(e hookrun.Env, p *statusLinePayload) bool {
 		return false
 	}
 	defer unlock()
+	prev := readContextState(statePath)
 	next := statusLineContextState{
 		EmittedAt:           now,
+		Sequence:            1,
 		Model:               p.Model.ID,
 		WindowSize:          windowSize,
 		CompactionThreshold: threshold,
@@ -87,12 +93,23 @@ func captureContextObservation(e hookrun.Env, p *statusLinePayload) bool {
 		HasUsedPercent:      hasPct,
 		HasTokens:           hasTokens,
 	}
-	if prev := readContextState(statePath); prev != nil && !contextStateChanged(*prev, next) {
-		return false
+	if prev != nil {
+		if !contextStateChanged(*prev, next) {
+			return false
+		}
+		next.Stream = prev.Stream
+		next.Sequence = prev.Sequence + 1
+	}
+	if next.Stream == "" {
+		next.Stream = rand.Text()
 	}
 	attrs := map[string]any{
-		semconv.GenAIMainAgentNameKey:  claudeTool,
-		semconv.TermaEvidenceSourceKey: sourceClaudeStatusline,
+		semconv.GenAIMainAgentNameKey:       claudeTool,
+		semconv.TermaEvidenceSourceKey:      sourceClaudeStatusline,
+		semconv.TermaHookEventKey:           "statusline",
+		semconv.TermaObservationStreamKey:   next.Stream,
+		semconv.TermaObservationSequenceKey: next.Sequence,
+		semconv.TermaObservationIDKey:       hookrun.EvidenceID(p.SessionID + "\x00context\x00" + next.Stream + "\x00" + strconv.FormatUint(next.Sequence, 10)),
 	}
 	if p.Model.ID != "" {
 		attrs[semconv.GenAIRequestModelKey] = p.Model.ID

@@ -31,6 +31,9 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 		return nil
 	}
 	p.pending = nil
+	if c.requestRef != "" {
+		delete(p.apiReqs, c.requestRef)
+	}
 	isAux := contexttelemetry.IsAuxiliaryPurpose(c.querySource) || (c.isSidechain && c.agentID == "")
 	if !isAux && c.model != "" && c.model != "<synthetic>" {
 		p.lastModel[c.agentID] = c.model

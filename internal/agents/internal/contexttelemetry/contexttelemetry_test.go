@@ -1,6 +1,9 @@
 package contexttelemetry
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -28,8 +31,8 @@ func TestByteTrackerIsolatesAgentsAndResetsOnCompaction(t *testing.T) {
 
 	tr.Compact("", 640)
 	afterCompact := tr.Snapshot("")
-	if afterCompact.SystemBytes != 0 || afterCompact.MessagesBytes != 0 || afterCompact.FilesBytes != 0 || afterCompact.ToolsBytes != 0 || afterCompact.SummaryBytes != 640 {
-		t.Fatalf("expected main reset with summary bytes, got %+v", afterCompact)
+	if afterCompact.SystemBytes != 1000 || afterCompact.MessagesBytes != 0 || afterCompact.FilesBytes != 0 || afterCompact.ToolsBytes != 0 || afterCompact.SummaryBytes != 640 {
+		t.Fatalf("expected main reset preserving system bytes with summary bytes, got %+v", afterCompact)
 	}
 	if got := tr.Snapshot("sub-1"); got != subSnap {
 		t.Fatalf("compacting main mutated subagent: %+v != %+v", got, subSnap)
@@ -44,7 +47,7 @@ func TestByteTrackerIsolatesAgentsAndResetsOnCompaction(t *testing.T) {
 		gotAttrs[kv.Key] = kv.Value.GetIntValue()
 	}
 	if gotAttrs[semconv.TermaContextBreakdownSummaryBytesKey] != 640 ||
-		gotAttrs[semconv.TermaContextBreakdownSystemBytesKey] != 0 ||
+		gotAttrs[semconv.TermaContextBreakdownSystemBytesKey] != 1000 ||
 		gotAttrs[semconv.TermaContextBreakdownToolsBytesKey] != 0 ||
 		gotAttrs[semconv.TermaContextBreakdownFilesBytesKey] != 0 ||
 		gotAttrs[semconv.TermaContextBreakdownMessagesBytesKey] != 0 {
@@ -133,5 +136,57 @@ func TestClaudeContextWindowAndNormalizeTrigger(t *testing.T) {
 	}
 	if got := NormalizeCompactionTrigger("", nil); got != "" {
 		t.Fatalf("unknown trigger = %q, want empty", got)
+	}
+}
+
+func TestContractVectors(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(filepath.Join("testdata", "contract_vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vec struct {
+		CompactionTriggers []struct {
+			Raw  string `json:"raw"`
+			Want string `json:"want"`
+		} `json:"compaction_triggers"`
+		SkillPaths []struct {
+			Path string `json:"path"`
+			Want string `json:"want"`
+		} `json:"skill_paths"`
+		PromptSkills []struct {
+			Text string   `json:"text"`
+			Want []string `json:"want"`
+		} `json:"prompt_skills"`
+		ToolSkills []struct {
+			Tool  string         `json:"tool"`
+			Input map[string]any `json:"input"`
+			Want  string         `json:"want"`
+		} `json:"tool_skills"`
+	}
+	if err := json.Unmarshal(raw, &vec); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range vec.CompactionTriggers {
+		if got := NormalizeCompactionTrigger(tc.Raw, nil); got != tc.Want {
+			t.Errorf("NormalizeCompactionTrigger(%q) = %q, want %q", tc.Raw, got, tc.Want)
+		}
+	}
+	for _, tc := range vec.SkillPaths {
+		if got := ExtractSkillFromPath(tc.Path); got != tc.Want {
+			t.Errorf("ExtractSkillFromPath(%q) = %q, want %q", tc.Path, got, tc.Want)
+		}
+	}
+	for _, tc := range vec.PromptSkills {
+		got := ExtractPromptSkills(tc.Text)
+		if !slices.Equal(got, tc.Want) {
+			t.Errorf("ExtractPromptSkills(%q) = %v, want %v", tc.Text, got, tc.Want)
+		}
+	}
+	for _, tc := range vec.ToolSkills {
+		got, _ := ExtractToolSkill(tc.Tool, tc.Input)
+		if got != tc.Want {
+			t.Errorf("ExtractToolSkill(%q, %v) = %q, want %q", tc.Tool, tc.Input, got, tc.Want)
+		}
 	}
 }

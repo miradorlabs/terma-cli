@@ -237,7 +237,7 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 		label(attrs, semconv.GenAIRequestModelKey, p.model(name))
 		attrs[semconv.TermaOperationStatusKey] = status
 		id.ApplyMap(attrs)
-		if skill != "" {
+		if skill != "" && status == "completed" {
 			attrs[semconv.TermaSkillNameKey] = skill
 			attrs[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
 		}

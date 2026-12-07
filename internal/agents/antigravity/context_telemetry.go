@@ -87,7 +87,7 @@ func captureAntigravityContextStatusLine(e hookrun.Env, r *hookrun.Repo, p *anti
 	attrs := map[string]any{
 		semconv.GenAIMainAgentNameKey:       antigravityTool,
 		semconv.TermaEvidenceSourceKey:      sourceAntigravityStatusline,
-		semconv.TermaEvidenceStatusKey:      hookrun.StatusPresent,
+		semconv.TermaHookEventKey:           "statusline",
 		semconv.TermaObservationStreamKey:   next.Stream,
 		semconv.TermaObservationSequenceKey: next.Sequence,
 		semconv.TermaObservationIDKey:       hookrun.EvidenceID(id + "\x00context\x00" + next.Stream + "\x00" + strconv.FormatUint(next.Sequence, 10) + "\x00" + next.Hash),
@@ -209,7 +209,8 @@ func applyAntigravityByteUpdate(b *contexttelemetry.CategoryBytes, s antigravity
 		}
 	case "COMPACTION", "CONTEXT_COMPACTION", "CHECKPOINT":
 		summary := cmp.Or(s.Summary, s.Content)
-		*b = contexttelemetry.CategoryBytes{}
+		sys := b.SystemBytes
+		*b = contexttelemetry.CategoryBytes{SystemBytes: sys}
 		if len(summary) > 0 {
 			b.SummaryBytes = int64(len(summary))
 		}

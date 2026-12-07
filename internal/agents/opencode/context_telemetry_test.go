@@ -350,8 +350,7 @@ await h.dispose();
 	}
 
 	var compEvs int
-	liveSkills := map[string]string{}
-	liveTriggers := map[string]string{}
+	var promptSkillCount, toolSkillCount int
 	for _, lr := range records {
 		a := attrsOf(lr)
 		switch a["event.name"] {
@@ -361,24 +360,75 @@ await h.dispose();
 				t.Errorf("live terma.compaction = %v", a)
 			}
 		case semconv.TermaSkillLoadedEvent:
-			sk, _ := a[semconv.TermaSkillNameKey].(string)
-			src, _ := a[semconv.TermaSkillSourceKey].(string)
-			trg, _ := a[semconv.TermaSkillTriggerKey].(string)
-			liveSkills[sk] = src
-			liveTriggers[sk] = trg
+			if a[semconv.TermaSkillNameKey] != nil {
+				t.Errorf("terma.skill.name leaked when content capture disabled: %v", a)
+			}
+			if a[semconv.TermaSkillTriggerKey] != semconv.TermaSkillTriggerNested {
+				t.Errorf("live skill trigger = %v, want nested", a[semconv.TermaSkillTriggerKey])
+			}
+			switch a[semconv.TermaSkillSourceKey] {
+			case "prompt":
+				promptSkillCount++
+			case "tool":
+				toolSkillCount++
+			}
 		}
 	}
 	if compEvs != 1 {
 		t.Errorf("live compaction records = %d, want 1", compEvs)
 	}
-	if liveSkills["deploy"] != "prompt" || liveSkills["audit"] != "tool" {
-		t.Errorf("live skills = %v", liveSkills)
-	}
-	if liveTriggers["deploy"] != semconv.TermaSkillTriggerNested || liveTriggers["audit"] != semconv.TermaSkillTriggerNested {
-		t.Errorf("live skill triggers = %v", liveTriggers)
+	if promptSkillCount != 1 || toolSkillCount != 1 {
+		t.Errorf("live redacted skill counts = (prompt=%d, tool=%d), want (1, 1)", promptSkillCount, toolSkillCount)
 	}
 	if raw, _ := json.Marshal(spans); strings.Contains(string(raw), "audit skill content") || strings.Contains(string(raw), "finished audit") {
 		t.Errorf("raw payload leaked into spans when content capture disabled")
+	}
+}
+
+func TestOpenCodeContractVectorsViaNode(t *testing.T) {
+	nodeBin, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not installed")
+	}
+	vectorsPath, err := filepath.Abs(filepath.Join("..", "internal", "contexttelemetry", "testdata", "contract_vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pluginSrc, err := os.ReadFile(filepath.Join("plugin", "terma.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	harnessPath := filepath.Join(dir, "harness.mjs")
+	harness := string(pluginSrc) + "\nexport const __test = { normalizeTrigger, extractSkillFromPath, extractPromptSkills, extractToolSkill };\n"
+	if err := os.WriteFile(harnessPath, []byte(harness), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runnerPath := filepath.Join(dir, "check.mjs")
+	runner := `
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import { __test } from "./harness.mjs";
+const vec = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+for (const tc of vec.compaction_triggers) {
+  assert.equal(__test.normalizeTrigger(tc.raw), tc.want, "trigger: " + tc.raw);
+}
+for (const tc of vec.skill_paths) {
+  assert.equal(__test.extractSkillFromPath(tc.path), tc.want, "path: " + tc.path);
+}
+for (const tc of vec.prompt_skills) {
+  assert.deepEqual(__test.extractPromptSkills(tc.text), tc.want, "prompt: " + tc.text);
+}
+for (const tc of vec.tool_skills) {
+  assert.equal(__test.extractToolSkill(tc.tool, tc.input, []), tc.want, "tool: " + tc.tool);
+}
+`
+	if err := os.WriteFile(runnerPath, []byte(runner), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(context.Background(), nodeBin, runnerPath, vectorsPath)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("opencode contract vectors failed: %v\n%s", err, string(out))
 	}
 }
 

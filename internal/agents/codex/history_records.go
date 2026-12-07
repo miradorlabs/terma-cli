@@ -174,9 +174,13 @@ func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) er
 
 func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output string, success bool, durationMs int64, trace []byte, ts time.Time) error {
 	p.ensureSegment(ts)
-	skillName, err := p.emitToolSkill(callID, toolName, arguments, trace, ts)
-	if err != nil {
-		return err
+	var skillName string
+	if success {
+		var err error
+		skillName, err = p.emitToolSkill(callID, toolName, arguments, trace, ts)
+		if err != nil {
+			return err
+		}
 	}
 	nanos := uint64(0)
 	if !ts.IsZero() && ts.UnixNano() > 0 {
