@@ -18490,7 +18490,7 @@
         "read": false
       },
       "CLAUDE_CODE_AUTO_MODE_SERVER": {
-        "description": "Controls whether Claude Code asks the server to review auto mode actions. Set to `0` to use Claude Code's own classifier requests instead. On a direct connection to the Anthropic API, requires v2.1.281 or later. The linked section lists which sessions ask the server when the variable is unset, and from which version. Requires Claude Code v2.1.271 or later",
+        "description": "Controls whether Claude Code asks the server to review auto mode actions. Set to `0` to stop asking the server. On a direct connection to the Anthropic API, requires v2.1.281 or later. The linked section lists which sessions ask the server when the variable is unset, and from which version. Requires Claude Code v2.1.271 or later",
         "read": true
       },
       "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS": {
@@ -19862,7 +19862,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-07T20:07:36.188282009Z",
+    "fetched_at": "2026-12-07T21:31:41.451934965Z",
     "source": [
       "https://code.claude.com/docs/en/settings-reference.md",
       "https://code.claude.com/docs/en/env-vars.md"
