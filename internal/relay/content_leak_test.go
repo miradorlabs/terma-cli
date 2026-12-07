@@ -85,3 +85,42 @@ func TestWithheldContentHashesCodexPrincipalOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestWithheldContentDropsAnEventEmailWithoutItsMarker(t *testing.T) {
+	t.Parallel()
+	ev := &tracepb.Span_Event{Name: "tool.output", Attributes: []*commonpb.KeyValue{kv("user.email", "dev@example.com"), kv("output", "kept")}}
+	sp := &tracepb.Span{Attributes: []*commonpb.KeyValue{kv("conversation.id", "01a108fc"), kv("user.account_id", "12345"),
+		kv("user.email", "dev@example.com")}, Events: []*tracepb.Span_Event{ev}}
+	testRules.withhold(&part{signal: Traces, msg: &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
+		ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{sp}}}}}}}, false, true, map[string]int{})
+	if attr(ev.Attributes, "user.email") != "" || attr(ev.Attributes, "output") != "kept" {
+		t.Errorf("event attributes %v", ev.Attributes)
+	}
+	if attr(sp.Attributes, "user.email") != "" || attr(sp.Attributes, semconv.TermaAccountSeatIDKey) != shape.SeatID("12345", "dev@example.com") {
+		t.Errorf("span attributes %v", sp.Attributes)
+	}
+}
+
+func TestSplitMetricPartsWithholdTheirOwnMetadata(t *testing.T) {
+	t.Parallel()
+	m := &metricspb.Metric{Name: "m.gauge", Metadata: []*commonpb.KeyValue{kv("gen_ai.tool.call.arguments", "TOOL"), kv("gen_ai.prompt", "PROMPT")},
+		Data: &metricspb.Metric_Gauge{Gauge: &metricspb.Gauge{DataPoints: []*metricspb.NumberDataPoint{
+			{Attributes: []*commonpb.KeyValue{kv("session.id", "s1")}}, {Attributes: []*commonpb.KeyValue{kv("session.id", "s2")}}}}}}
+	pieces := testRules.splitMetric("", m, nil)
+	if len(pieces) != 2 {
+		t.Fatalf("pieces %v", pieces)
+	}
+	withhold := func(s string, prompts, toolContent bool) *metricspb.Metric {
+		mt := pieces[s].metric
+		testRules.withhold(&part{signal: Metrics, msg: &metricspb.MetricsData{ResourceMetrics: []*metricspb.ResourceMetrics{{
+			ScopeMetrics: []*metricspb.ScopeMetrics{{Metrics: []*metricspb.Metric{mt}}}}}}}, prompts, toolContent, map[string]int{})
+		return mt
+	}
+	noPrompt, noTool := withhold("s1", false, true), withhold("s2", true, false)
+	if attr(noPrompt.Metadata, "gen_ai.prompt") != "" || attr(noPrompt.Metadata, "gen_ai.tool.call.arguments") != "TOOL" {
+		t.Errorf("prompts withheld, metadata %v", noPrompt.Metadata)
+	}
+	if attr(noTool.Metadata, "gen_ai.tool.call.arguments") != "" || attr(noTool.Metadata, "gen_ai.prompt") != "PROMPT" {
+		t.Errorf("tool content withheld, metadata %v", noTool.Metadata)
+	}
+}

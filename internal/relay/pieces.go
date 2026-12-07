@@ -177,7 +177,7 @@ func eachPointInterval(m *metricspb.Metric, see func(timeInterval)) {
 
 func splitPts[P timedPoint](m *metricspb.Metric, pts []P, delta bool, keyOf func(timeInterval) string, set func(*metricspb.Metric, []P), emit func(string, *metricspb.Metric, int)) {
 	for _, g := range groupBy(pts, func(p P) timeInterval { return pointInterval(p, delta) }, keyOf) {
-		c := &metricspb.Metric{Name: m.GetName(), Description: m.GetDescription(), Unit: m.GetUnit(), Metadata: m.GetMetadata()}
+		c := &metricspb.Metric{Name: m.GetName(), Description: m.GetDescription(), Unit: m.GetUnit(), Metadata: cloneAttrs(m.GetMetadata())}
 		set(c, g.v)
 		emit(g.k, c, len(g.v))
 	}

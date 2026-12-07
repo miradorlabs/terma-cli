@@ -213,7 +213,7 @@ func (ru *rules) splitMetric(scope string, m *metricspb.Metric, res []*commonpb.
 		return s
 	}
 	shell := func() *metricspb.Metric {
-		return &metricspb.Metric{Name: m.GetName(), Description: m.GetDescription(), Unit: m.GetUnit(), Metadata: m.GetMetadata()}
+		return &metricspb.Metric{Name: m.GetName(), Description: m.GetDescription(), Unit: m.GetUnit(), Metadata: cloneAttrs(m.GetMetadata())}
 	}
 	switch d := m.GetData().(type) {
 	case *metricspb.Metric_Sum:
@@ -271,6 +271,14 @@ func (ru *rules) splitMetric(scope string, m *metricspb.Metric, res []*commonpb.
 			c.Data = &metricspb.Metric_Summary{Summary: &metricspb.Summary{DataPoints: pts}}
 			out[s] = metricPiece{c, len(pts), claimed[s]}
 		}
+	}
+	return out
+}
+
+func cloneAttrs(attrs []*commonpb.KeyValue) []*commonpb.KeyValue {
+	out := make([]*commonpb.KeyValue, len(attrs))
+	for i, kv := range attrs {
+		out[i] = proto.Clone(kv).(*commonpb.KeyValue)
 	}
 	return out
 }

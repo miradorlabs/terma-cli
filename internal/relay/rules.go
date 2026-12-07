@@ -29,6 +29,7 @@ type rules struct {
 	safePrefixes         []string
 	metricSafeKeys       map[string][]string
 	homeRelativeScopes   []string
+	principalEmails      []string
 }
 
 const defaultMarker = "<REDACTED>"
@@ -85,6 +86,9 @@ func compose(correlators []shape.Correlator, capturers []shape.Capturer) *rules 
 		for metric, keys := range c.MetricSafeKeys {
 			r.metricSafeKeys[metric] = union(r.metricSafeKeys[metric], keys)
 		}
+		if c.Principal.Email != "" {
+			r.principalEmails = union(r.principalEmails, []string{c.Principal.Email})
+		}
 		if len(c.MarkerKeys) > 0 {
 			r.agents = append(r.agents, shape.CaptureRules{Marker: c.Marker, MarkerKeys: slices.Clone(c.MarkerKeys), Principal: c.Principal})
 		}
@@ -119,14 +123,14 @@ func (r *rules) marker(attrs []*commonpb.KeyValue) string {
 	return defaultMarker
 }
 
-func (r *rules) principal(attrs []*commonpb.KeyValue) (seat *commonpb.KeyValue, emailKey string) {
+func (r *rules) principal(attrs []*commonpb.KeyValue) *commonpb.KeyValue {
 	a, ok := r.agent(attrs)
 	if !ok || a.Principal.Email == "" {
-		return nil, ""
+		return nil
 	}
 	scope, email := attrString(attrs, a.Principal.Scope), attrString(attrs, a.Principal.Email)
 	if scope == "" || email == "" {
-		return nil, a.Principal.Email
+		return nil
 	}
-	return &commonpb.KeyValue{Key: semconv.TermaAccountSeatIDKey, Value: strValue(shape.SeatID(scope, email))}, a.Principal.Email
+	return &commonpb.KeyValue{Key: semconv.TermaAccountSeatIDKey, Value: strValue(shape.SeatID(scope, email))}
 }

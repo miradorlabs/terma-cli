@@ -165,14 +165,17 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 }
 
 func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent, toolEvent bool, safeHere []string, unclassified map[string]int) ([]*commonpb.KeyValue, bool) {
-	marker := ru.marker(attrs)
-	principal, emailKey := ru.principal(attrs)
+	marker, principal := ru.marker(attrs), ru.principal(attrs)
 	changed := false
 	out := attrs[:0]
 	for _, kv := range attrs {
 		key := kv.GetKey()
 		switch {
-		case key == emailKey, principal != nil && key == semconv.TermaAccountSeatIDKey:
+		case contains(ru.principalEmails, key):
+			unclassified[key]++
+			changed = true
+			continue
+		case principal != nil && key == semconv.TermaAccountSeatIDKey:
 			changed = true
 			continue
 		case !toolContent && contains(ru.toolContentFields, key):
