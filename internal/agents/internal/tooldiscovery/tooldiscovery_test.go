@@ -552,3 +552,41 @@ func TestDriveRelativePathsRejectedConsistently(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscoverSkillsReadsManagedMetadataAndIgnoresMalformed(t *testing.T) {
+	root := t.TempDir()
+	managedDir := filepath.Join(root, "managed-skill")
+	if err := os.MkdirAll(managedDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(managedDir, "SKILL.md"), []byte("# Managed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(managedDir, agents.ManagedSkillMetadataFile), []byte(`{"schema_version":1,"source_url":"https://skills.sh/a/b","skill_name":"managed-skill","skill_version_id":"v-99"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	badDir := filepath.Join(root, "bad-meta-skill")
+	if err := os.MkdirAll(badDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("# Bad\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(badDir, agents.ManagedSkillMetadataFile), []byte(`{"schema_version":99,"skill_version_id":"future"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, recursive := range []bool{false, true} {
+		got := DiscoverSkills([]string{root}, recursive)
+		if len(got) != 2 {
+			t.Fatalf("recursive=%v got %d skills: %+v", recursive, len(got), got)
+		}
+		if got[0].Name != "bad-meta-skill" || got[0].Managed || got[0].SkillVersionID != "" {
+			t.Fatalf("recursive=%v bad-meta-skill = %+v, want unmanaged", recursive, got[0])
+		}
+		if got[1].Name != "managed-skill" || !got[1].Managed || got[1].SkillVersionID != "v-99" {
+			t.Fatalf("recursive=%v managed-skill = %+v, want managed v-99", recursive, got[1])
+		}
+	}
+}

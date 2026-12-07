@@ -2,6 +2,7 @@ package tooldiscovery
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -118,11 +119,12 @@ func discoverSkillsFlat(skillsDir string, seen map[string]struct{}, out *[]agent
 			continue
 		}
 		seen[name] = struct{}{}
+		managed, versionID := readManagedSkillMetadata(resolvedEntry)
 		*out = append(*out, agents.Skill{
 			Name:           name,
 			Path:           output.TildePath(filepath.Join(skillsDir, name)),
-			Managed:        false,
-			SkillVersionID: "",
+			Managed:        managed,
+			SkillVersionID: versionID,
 		})
 	}
 }
@@ -151,11 +153,12 @@ func discoverSkillsRecursive(skillsDir string, seen map[string]struct{}, out *[]
 			if name != "" && name != "." && name != string(filepath.Separator) {
 				if _, dup := seen[name]; !dup {
 					seen[name] = struct{}{}
+					managed, versionID := readManagedSkillMetadata(node.realPath)
 					*out = append(*out, agents.Skill{
 						Name:           name,
 						Path:           output.TildePath(node.displayPath),
-						Managed:        false,
-						SkillVersionID: "",
+						Managed:        managed,
+						SkillVersionID: versionID,
 					})
 				}
 			}
@@ -201,4 +204,19 @@ func hasSafeSkillFile(path string) bool {
 	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
 	return err == nil && st.Mode().IsRegular()
+}
+
+func readManagedSkillMetadata(resolvedDir string) (bool, string) {
+	data, status := ReadSafeFile(filepath.Join(resolvedDir, agents.ManagedSkillMetadataFile))
+	if status != agents.ConfigStatusOK {
+		return false, ""
+	}
+	var meta agents.ManagedSkillMetadata
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return false, ""
+	}
+	if meta.SchemaVersion != agents.ManagedSkillMetadataVersion {
+		return false, ""
+	}
+	return true, strings.TrimSpace(meta.SkillVersionID)
 }

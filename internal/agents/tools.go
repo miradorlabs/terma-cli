@@ -30,6 +30,19 @@ const (
 	ConfigStatusTooLarge   = "too_large"
 )
 
+const (
+	ManagedSkillMetadataFile    = ".terma-managed.json"
+	ManagedSkillMetadataVersion = 1
+)
+
+type ManagedSkillMetadata struct {
+	SchemaVersion  int    `json:"schema_version"`
+	SourceURL      string `json:"source_url"`
+	SkillName      string `json:"skill_name"`
+	SkillVersionID string `json:"skill_version_id"`
+	InstalledAt    string `json:"installed_at"`
+}
+
 type Skill struct {
 	Name           string `json:"name"`
 	Path           string `json:"path"`
@@ -56,6 +69,7 @@ type AgentTools struct {
 	ConfigStatus         string      `json:"config_status"`
 	Skills               []Skill     `json:"skills"`
 	MCPServers           []MCPServer `json:"mcp_servers"`
+	SkillsInstallDir     string      `json:"-"`
 }
 
 type ToolsInspector interface {
