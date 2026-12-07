@@ -309,7 +309,6 @@ func TestInstallRecoversUnmanagedAndCrossSkillBackupsAndCleansLeftoverBackups(t 
 	baseTime := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	oldTime := baseTime.Add(-2 * time.Hour)
 
-	// 1. Stranded unmanaged --force backup for requested skill "demo" (with target file).
 	unmanagedBackup := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"backup-unmanaged")
 	if err := os.MkdirAll(filepath.Join(unmanagedBackup, "old"), 0o755); err != nil {
 		t.Fatal(err)
@@ -324,7 +323,6 @@ func TestInstallRecoversUnmanagedAndCrossSkillBackupsAndCleansLeftoverBackups(t 
 		t.Fatal(err)
 	}
 
-	// 2. Stranded cross-skill backup for "other-skill" (with target file).
 	otherBackup := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"backup-other")
 	if err := os.MkdirAll(filepath.Join(otherBackup, "old"), 0o755); err != nil {
 		t.Fatal(err)
@@ -339,7 +337,6 @@ func TestInstallRecoversUnmanagedAndCrossSkillBackupsAndCleansLeftoverBackups(t 
 		t.Fatal(err)
 	}
 
-	// 3. Leftover stale backup for "already-present" where dest already exists.
 	alreadyDest := filepath.Join(claudeDir, "already-present")
 	if err := os.MkdirAll(alreadyDest, 0o755); err != nil {
 		t.Fatal(err)
@@ -361,7 +358,6 @@ func TestInstallRecoversUnmanagedAndCrossSkillBackupsAndCleansLeftoverBackups(t 
 		t.Fatal(err)
 	}
 
-	// 4. Unidentifiable stale backup (no target file, no managed metadata) warns and is preserved.
 	unknownBackup := filepath.Join(claudeDir, agents.ManagedSkillTempPrefix+"backup-unknown")
 	if err := os.MkdirAll(filepath.Join(unknownBackup, "old"), 0o755); err != nil {
 		t.Fatal(err)
@@ -382,8 +378,6 @@ func TestInstallRecoversUnmanagedAndCrossSkillBackupsAndCleansLeftoverBackups(t 
 		Now:     func() time.Time { return baseTime },
 	}
 
-	// Without --force, recovery restores unmanaged "demo" so preflight refuses to overwrite it,
-	// and leftoverBackup is NOT deleted yet because validation failed.
 	var warnBuf bytes.Buffer
 	_, err := inst.Install(context.Background(), Request{
 		Source:  "https://skills.sh/acme/repo/demo",
@@ -406,7 +400,6 @@ func TestInstallRecoversUnmanagedAndCrossSkillBackupsAndCleansLeftoverBackups(t 
 		t.Fatalf("expected warning for unidentifiable backup, got %q", warnBuf.String())
 	}
 
-	// With --force, install succeeds and cleans up the stale leftover backup while keeping unknownBackup intact.
 	_, err = inst.Install(context.Background(), Request{
 		Source:  "https://skills.sh/acme/repo/demo",
 		Force:   true,
