@@ -79,11 +79,11 @@ func (p *claudeHistoryParser) flushSegment() error {
 	var logs *logspb.LogsData
 	if len(recs) > 0 {
 		resAttrs := []*commonpb.KeyValue{
-			strKV("service.name", p.serviceName),
+			strKV(semconv.ServiceNameKey, p.serviceName),
 			boolKV(semconv.TermaSessionHistoricalKey, true),
 		}
 		if p.serviceVersion != "" {
-			resAttrs = append(resAttrs, strKV("service.version", p.serviceVersion))
+			resAttrs = append(resAttrs, strKV(semconv.ServiceVersionKey, p.serviceVersion))
 		}
 		logs = &logspb.LogsData{
 			ResourceLogs: []*logspb.ResourceLogs{{
@@ -117,7 +117,7 @@ func (p *claudeHistoryParser) baseRecord(eventName, sessionID, agentID, promptID
 	}
 	attrs := []*commonpb.KeyValue{
 		strKV("event.name", eventName),
-		strKV("session.id", sessionID),
+		strKV(semconv.SessionIDKey, sessionID),
 		intKV("event.sequence", p.nextSeq()),
 		boolKV(semconv.TermaSessionHistoricalKey, true),
 	}

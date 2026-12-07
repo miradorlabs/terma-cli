@@ -162,7 +162,7 @@ func (p *ompHistoryParser) makeChatSpan(entryID string, msg *ompMessage, blocks 
 		attrs = append(attrs, oStrKV(semconv.GenAIResponseModelKey, respModel))
 	}
 	if provider != "" {
-		attrs = append(attrs, oStrKV("gen_ai.provider.name", provider))
+		attrs = append(attrs, oStrKV(semconv.GenAIProviderNameKey, provider))
 	}
 	if msg.ResponseID != "" {
 		attrs = append(attrs, oStrKV("gen_ai.response.id", msg.ResponseID))
@@ -292,7 +292,7 @@ func (p *ompHistoryParser) makeAuxiliarySpan(rec *ompLine, start, end time.Time)
 		attrs = append(attrs, oStrKV(semconv.GenAIRequestModelKey, rec.Model), oStrKV(semconv.GenAIResponseModelKey, rec.Model))
 	}
 	if prov := mapOmpProviderToOtel(rec.Provider); prov != "" {
-		attrs = append(attrs, oStrKV("gen_ai.provider.name", prov))
+		attrs = append(attrs, oStrKV(semconv.GenAIProviderNameKey, prov))
 	}
 	if rec.TTFT != nil && *rec.TTFT >= 0 {
 		attrs = append(attrs, oDoubleKV("gen_ai.response.time_to_first_chunk", float64(*rec.TTFT)/1000.0))

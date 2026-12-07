@@ -176,7 +176,7 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 		id = cpHash(8, "terma-copilot-span:subchat:", sid, ":", c.scope, ":", key)
 	}
 	provider := providerName(c.usage, c.byok)
-	attrs := append(e.common("chat"), kvStr("gen_ai.provider.name", provider))
+	attrs := append(e.common("chat"), kvStr(semconv.GenAIProviderNameKey, provider))
 	attrs = addStr(attrs, semconv.GenAIRequestModelKey, c.model)
 	initiator := "sub-agent"
 	if !sub {
@@ -192,23 +192,23 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 	}
 	attrs = append(attrs, kvStr("github.copilot.initiator", initiator))
 	if u := c.usage; u != nil {
-		attrs = addStr(attrs, "gen_ai.response.model", cmp.Or(u.ResponseModel, c.model))
-		attrs = addStr(attrs, "gen_ai.request.reasoning.level", u.ReasoningEffort)
+		attrs = addStr(attrs, semconv.GenAIResponseModelKey, cmp.Or(u.ResponseModel, c.model))
+		attrs = addStr(attrs, semconv.GenAIRequestReasoningLevelKey, u.ReasoningEffort)
 		attrs = addStr(attrs, "github.copilot.service_request_id", u.ServiceRequestID)
 		if u.FinishReason != "" {
-			attrs = append(attrs, kvStrs("gen_ai.response.finish_reasons", []string{u.FinishReason}))
+			attrs = append(attrs, kvStrs(semconv.GenAIResponseFinishReasonsKey, []string{u.FinishReason}))
 		}
 		if u.InputTokens != nil {
-			attrs = append(attrs, kvInt("gen_ai.usage.input_tokens", *u.InputTokens))
+			attrs = append(attrs, kvInt(semconv.GenAIUsageInputTokensKey, *u.InputTokens))
 		}
 		out := u.OutputTokens
 		if c.group != nil {
 			out = max(out, c.group.output)
 		}
-		attrs = append(attrs, kvInt("gen_ai.usage.output_tokens", out), kvInt("gen_ai.usage.cache_read.input_tokens", u.CacheReadTokens),
+		attrs = append(attrs, kvInt(semconv.GenAIUsageOutputTokensKey, out), kvInt(semconv.GenAIUsageCacheReadInputTokensKey, u.CacheReadTokens),
 			kvInt("gen_ai.usage.cache_write.input_tokens", u.CacheWriteTokens))
 		if u.ReasoningTokens != nil {
-			attrs = append(attrs, kvInt("gen_ai.usage.reasoning.output_tokens", *u.ReasoningTokens))
+			attrs = append(attrs, kvInt(semconv.GenAIUsageReasoningOutputTokensKey, *u.ReasoningTokens))
 		}
 		if u.TimeToFirstTokenMs != nil && *u.TimeToFirstTokenMs >= 0 {
 			attrs = append(attrs, kvDouble("gen_ai.response.time_to_first_chunk", *u.TimeToFirstTokenMs/1000))
@@ -222,15 +222,15 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 			e.nano = addF(e.nano, *n, sub)
 		}
 	} else if c.group != nil {
-		attrs = addStr(attrs, "gen_ai.response.model", c.model)
-		attrs = append(attrs, kvInt("gen_ai.usage.output_tokens", c.group.output))
+		attrs = addStr(attrs, semconv.GenAIResponseModelKey, c.model)
+		attrs = append(attrs, kvInt(semconv.GenAIUsageOutputTokensKey, c.group.output))
 	}
 	if c.group != nil {
 		attrs = addStr(attrs, "gen_ai.output.messages", messagesJSON("assistant", c.group.content))
 	}
 	sp := &tracepb.Span{TraceId: e.traceID, SpanId: id, ParentSpanId: parent, Name: strings.TrimSpace("chat " + c.model), Kind: tracepb.Span_SPAN_KIND_CLIENT}
 	if c.errType != "" {
-		attrs = append(attrs, kvStr("error.type", c.errType))
+		attrs = append(attrs, kvStr(semconv.ErrorTypeKey, c.errType))
 		sp.Status = &tracepb.Status{Code: tracepb.Status_STATUS_CODE_ERROR}
 	}
 	sp.Attributes = attrs
@@ -250,10 +250,10 @@ func addF(sum *float64, v float64, sub bool) *float64 {
 }
 
 func (e *cpEncoder) tool(t *cpTool, parent []byte, agentName string) {
-	attrs := append(e.common("execute_tool"), kvStr(semconv.GenAIToolNameKey, t.name), kvStr(semconv.GenAIToolCallIDKey, t.id), kvStr("gen_ai.tool.type", "function"))
+	attrs := append(e.common("execute_tool"), kvStr(semconv.GenAIToolNameKey, t.name), kvStr(semconv.GenAIToolCallIDKey, t.id), kvStr(semconv.GenAIToolTypeKey, "function"))
 	attrs = addStr(attrs, semconv.GenAIAgentNameKey, agentName)
-	attrs = addStr(attrs, "gen_ai.tool.call.arguments", t.args)
-	attrs = addStr(attrs, "gen_ai.tool.call.result", t.result)
+	attrs = addStr(attrs, semconv.GenAIToolCallArgumentsKey, t.args)
+	attrs = addStr(attrs, semconv.GenAIToolCallResultKey, t.result)
 	attrs = addStr(attrs, "github.copilot.tool.parameters.command", t.command)
 	attrs = addStr(attrs, "github.copilot.tool.parameters.mcp_server_name", t.mcpServer)
 	attrs = addStr(attrs, "github.copilot.tool.parameters.mcp_tool_name", t.mcpTool)
@@ -271,7 +271,7 @@ func (e *cpEncoder) tool(t *cpTool, parent []byte, agentName string) {
 	}
 	sp := &tracepb.Span{TraceId: e.traceID, SpanId: e.r.toolSpans[t], ParentSpanId: parent, Name: "execute_tool " + t.name, Kind: tracepb.Span_SPAN_KIND_INTERNAL}
 	if errType != "" {
-		attrs = append(attrs, kvStr("error.type", errType))
+		attrs = append(attrs, kvStr(semconv.ErrorTypeKey, errType))
 		sp.Status = &tracepb.Status{Code: tracepb.Status_STATUS_CODE_ERROR}
 	}
 	sp.Attributes = attrs

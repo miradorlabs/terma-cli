@@ -2,6 +2,7 @@ package contract
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"io/fs"
 	"os"
@@ -10,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pelletier/go-toml/v2"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
 	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
@@ -166,4 +169,81 @@ func check(t *testing.T, dir string, files map[string][]byte, root string) {
 		}
 		return nil
 	})
+}
+
+func TestAllPlannedHooksAreGuardedOneLiners(t *testing.T) {
+	t.Parallel()
+	checkCommands := func(t *testing.T, label, path string, data []byte) {
+		t.Helper()
+		var parsed any
+		switch {
+		case strings.HasSuffix(path, ".json"):
+			if err := json.Unmarshal(data, &parsed); err != nil {
+				t.Fatalf("%s (%s): parse json: %v", label, path, err)
+			}
+		case strings.HasSuffix(path, ".toml"):
+			if err := toml.Unmarshal(data, &parsed); err != nil {
+				t.Fatalf("%s (%s): parse toml: %v", label, path, err)
+			}
+		default:
+			t.Fatalf("%s (%s): unexpected hook file format", label, path)
+		}
+		var cmds []string
+		collectHookCommands(parsed, &cmds)
+		if len(cmds) == 0 {
+			t.Fatalf("%s (%s): found no hook command entries", label, path)
+		}
+		for _, cmd := range cmds {
+			if strings.ContainsAny(cmd, "\r\n") {
+				t.Errorf("%s (%s): multiline hook command %q; hook entries must stay dumb one-liners", label, path, cmd)
+			}
+			if !hookmgr.IsOwnedHookCommand(cmd) {
+				t.Errorf("%s (%s): hook command %q is not a guarded `terma hook` one-liner", label, path, cmd)
+			}
+		}
+	}
+
+	for _, a := range builtin.Agents("").With[agents.UserHooks]() {
+		t.Run("user/"+a.Name(), func(t *testing.T) {
+			if runtime.GOOS == "windows" && a.Name() == "codex" {
+				t.Skip("Windows codex hook commands are validated by hookmgr WindowsHookCommand tests")
+			}
+			plan, err := a.PlanUserHooks(t.TempDir(), hookmgr.UserHookCommand(terma), true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range plan.Changes {
+				checkCommands(t, "user/"+a.Name(), c.Path, c.After)
+			}
+		})
+	}
+	managedCmd := hookmgr.ManagedHookCommand("$HOME/.local/bin/terma")
+	for _, a := range builtin.Agents("").With[agents.ManagedHooks]() {
+		t.Run("managed/"+a.Name(), func(t *testing.T) {
+			name, data, err := a.ManagedConfig(managedCmd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkCommands(t, "managed/"+a.Name(), name, data)
+		})
+	}
+}
+
+func collectHookCommands(v any, out *[]string) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			if k == "command" {
+				if s, ok := val.(string); ok {
+					*out = append(*out, s)
+					continue
+				}
+			}
+			collectHookCommands(val, out)
+		}
+	case []any:
+		for _, item := range x {
+			collectHookCommands(item, out)
+		}
+	}
 }
