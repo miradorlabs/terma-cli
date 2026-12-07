@@ -3,6 +3,7 @@ package copilot
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -293,9 +294,7 @@ func TestCopilotHistoryForksUploadOnlyTheirOwnTurns(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			home := fxHome(t)
 			ws := map[string]any{"id": fxSession, "cwd": cwd}
-			for k, v := range tc.ws {
-				ws[k] = v
-			}
+			maps.Copy(ws, tc.ws)
 			fxWrite(t, home, fxSession, tc.build(), ws)
 			segs, err := fxRead(t, fxSession)
 			if !errors.Is(err, tc.wantErr) {
@@ -348,9 +347,7 @@ func TestCopilotHistoryTitleNeedsOneFolderAndTheWorkspaceName(t *testing.T) {
 				tc.extra(j)
 			}
 			ws := map[string]any{"id": fxSession, "cwd": cwd}
-			for k, v := range tc.ws {
-				ws[k] = v
-			}
+			maps.Copy(ws, tc.ws)
 			fxWrite(t, home, fxSession, j, ws)
 			segs, err := fxRead(t, fxSession)
 			if err != nil {

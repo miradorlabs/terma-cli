@@ -7,9 +7,11 @@ import (
 	"errors"
 	"io"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 type claudeHookInput struct {
@@ -28,7 +30,11 @@ type claudeHookInput struct {
 	ToolUseID           string `json:"tool_use_id"`
 	ToolInput           struct {
 		FilePath     string `json:"file_path"`
+		Path         string `json:"path"`
 		NotebookPath string `json:"notebook_path"`
+		Skill        string `json:"skill"`
+		Name         string `json:"name"`
+		Command      string `json:"command"`
 		Edits        []struct {
 			FilePath string `json:"file_path"`
 		} `json:"edits"`
@@ -48,7 +54,10 @@ func readClaudeInput(r io.Reader) (*claudeHookInput, error) {
 	return in, nil
 }
 
-const claudeTool = "claude-code"
+const (
+	claudeTool       = "claude-code"
+	sourceClaudeHook = "claude_hook"
+)
 
 func sessionStart(ctx context.Context, env hookrun.Env) error {
 	in, err := readClaudeInput(env.Stdin)
@@ -108,12 +117,42 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if !session.ValidID(in.SessionID) || claudeReadTools[in.ToolName] {
+	if !session.ValidID(in.SessionID) {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	if skillName := claudeHookSkill(in); skillName != "" {
+		if r, err := env.Repo(ctx); err == nil {
+			var id contexttelemetry.AgentIdentity
+			if session.ValidID(in.AgentID) {
+				id = contexttelemetry.AgentIdentity{AgentID: in.AgentID, AgentName: in.AgentType, IsSubagent: true}
+			}
+			attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
+				SessionID:      in.SessionID,
+				MainAgent:      claudeTool,
+				EvidenceSource: sourceClaudeHook,
+				HookEvent:      "PostToolUse",
+				SkillName:      skillName,
+				SkillSource:    semconv.TermaSkillSourceTool,
+				TurnID:         in.PromptID,
+				ToolCallID:     in.ToolUseID,
+				ToolName:       in.ToolName,
+				Identity:       id,
+			})
+			env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
+		}
+		if claudeReadTools[in.ToolName] || in.ToolName == "Skill" {
+			return nil
+		}
+	}
+	if claudeReadTools[in.ToolName] {
+		return nil
+	}
 	sess := session.Session{ID: in.SessionID, Tool: claudeTool, Model: in.Model}
 	attrs := hookrun.AgentAttrs(map[string]any{}, in.AgentID, in.AgentType)
+	if session.ValidID(in.AgentID) {
+		attrs[semconv.TermaAgentIsSubagentKey] = true
+	}
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil
@@ -125,6 +164,12 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, in.ToolUseID)
 	env.Touch(r, sess, in.ToolName, editedPaths(in), attrs)
 	return nil
+}
+
+func claudeHookSkill(in *claudeHookInput) string {
+	raw, _ := json.Marshal(in.ToolInput)
+	skill, _ := contexttelemetry.ExtractToolSkill(in.ToolName, string(raw))
+	return skill
 }
 
 var claudeReadTools = map[string]bool{"Read": true, "Grep": true, "Glob": true, "NotebookRead": true, "LS": true, "Bash": true}

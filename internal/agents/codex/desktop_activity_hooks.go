@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -37,7 +38,15 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 	defer cancel()
 	turns := e.Turns(ctx)
 	next, status, err := readDesktopActivity(ctx, codexRolloutID(in), in.TranscriptPath, cursor, turns.Admits, func(a desktopActivity) error {
-		attrs := hookrun.EvidenceAttrs(codexTool, sourceCodexRollout, "desktop")
+		attrs := hookrun.AgentAttrs(hookrun.EvidenceAttrs(codexTool, sourceCodexRollout, "desktop"), in.AgentID, in.AgentType)
+		if session.ValidID(in.AgentID) {
+			attrs[semconv.TermaAgentIsSubagentKey] = true
+			if hookrun.ShortLabel(in.AgentType) {
+				attrs[semconv.TermaAgentTypeKey] = in.AgentType
+			} else {
+				attrs[semconv.TermaAgentTypeKey] = "subagent"
+			}
+		}
 		attrs[semconv.TermaCaptureSurfaceKey] = semconv.TermaCaptureSurfaceDesktop
 		hookrun.BoundedAttr(attrs, semconv.TermaTurnIDKey, a.TurnID)
 		hookrun.BoundedAttr(attrs, semconv.GenAIRequestModelKey, a.Model)
@@ -61,6 +70,16 @@ func captureCodexDesktopActivity(ctx context.Context, e hookrun.Env, r *hookrun.
 			ev.Name = semconv.TermaCompactionEvent
 			attrs[semconv.GenAIConversationCompactedKey] = true
 			attrs[semconv.TermaCompactionItemIDKey] = a.ID
+			if a.Trigger != "" {
+				attrs[semconv.TermaCompactionTriggerKey] = a.Trigger
+			}
+			if a.PreTokens > 0 {
+				attrs[semconv.TermaCompactionPreTokensKey] = a.PreTokens
+			}
+			if a.PostTokens > 0 {
+				attrs[semconv.TermaCompactionPostTokensKey] = a.PostTokens
+			}
+			contexttelemetry.ApplyContextWindowMap(attrs, a.ContextWindow, a.CompactionThreshold)
 			if a.HasDuration {
 				attrs[semconv.TermaOperationDurationMsKey] = a.DurationMs
 			}

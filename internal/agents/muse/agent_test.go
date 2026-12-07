@@ -173,8 +173,8 @@ func TestPlanningCountsWithoutContent(t *testing.T) {
 	if err != nil || len(segs) != 1 || segs[0].SupplementalLogs != nil {
 		t.Fatalf("segments %+v, %v", segs, err)
 	}
-	if segs[0].RecordCount != 51-15 {
-		t.Fatalf("counted %d records, want the 51 less the 15 tool results a nil AdmitPath withholds", segs[0].RecordCount)
+	if segs[0].RecordCount != 53-15 {
+		t.Fatalf("counted %d records, want the 53 less the 15 tool results a nil AdmitPath withholds", segs[0].RecordCount)
 	}
 	if err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{SessionID: fixtureChild, Path: fixturePath()}, agents.HistoryReadOptions{},
 		func(agents.HistorySegment) error { return nil }); err == nil {

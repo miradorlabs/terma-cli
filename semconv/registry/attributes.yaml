@@ -37,6 +37,14 @@ attributes:
     type: string
     stability: development
     brief: The name the agent gave a subagent.
+  - key: terma.agent.is_subagent
+    type: boolean
+    stability: development
+    brief: Whether the event belongs to a subagent rather than the main agent.
+  - key: terma.agent.type
+    type: string
+    stability: development
+    brief: The subagent type or role label.
   - key: terma.session.historical
     type: boolean
     stability: development
@@ -79,6 +87,19 @@ attributes:
           stability: development
     stability: development
     brief: What kind of model call the record is, absent for a call in the conversation.
+  - key: terma.call.category
+    type:
+      members:
+        - id: conversation
+          value: conversation
+          brief: A model call made as part of the agent conversation.
+          stability: development
+        - id: auxiliary
+          value: auxiliary
+          brief: A housekeeping model call outside the conversation, such as compaction, titling, or suggestions.
+          stability: development
+    stability: development
+    brief: Whether a model call belongs to the main conversation or auxiliary housekeeping.
   - key: terma.response.service_tier
     type: string
     stability: development
@@ -206,6 +227,52 @@ attributes:
           stability: development
     stability: development
     brief: What started a compaction.
+  - key: terma.compaction.pre_tokens
+    type: int
+    stability: development
+    brief: The context size before compaction, in tokens.
+  - key: terma.compaction.post_tokens
+    type: int
+    stability: development
+    brief: The context size after compaction, in tokens.
+  - key: terma.compaction.threshold
+    type: int
+    stability: development
+    brief: The token count at which automatic compaction triggers, in tokens.
+  - key: terma.skill.name
+    type: string
+    stability: development
+    brief: The name of the skill loaded into the agent's context.
+  - key: terma.skill.source
+    type:
+      members:
+        - id: tool
+          value: tool
+          brief: Loaded by invoking a skill tool or reading a skill definition.
+          stability: development
+        - id: prompt
+          value: prompt
+          brief: Injected into the prompt or system instructions.
+          stability: development
+    stability: development
+    brief: How the skill was loaded into the agent's context.
+  - key: terma.skill.trigger
+    type:
+      members:
+        - id: user
+          value: user
+          brief: Loaded from user prompt injection or slash command.
+          stability: development
+        - id: model
+          value: model
+          brief: Loaded by the main agent model invoking a skill tool or reading a skill definition.
+          stability: development
+        - id: nested
+          value: nested
+          brief: Loaded inside a subagent.
+          stability: development
+    stability: development
+    brief: What triggered loading the skill into context.
 
   # Messages.
   - key: terma.message.id
@@ -293,6 +360,10 @@ attributes:
     type: int
     stability: development
     brief: The tokens the context held.
+  - key: terma.context.window
+    type: int
+    stability: development
+    brief: The context window's size, in tokens.
   - key: terma.context.window_size
     type: int
     stability: development
@@ -301,6 +372,26 @@ attributes:
     type: double
     stability: development
     brief: How full the context was, from 0 to 100.
+  - key: terma.context.breakdown.system_bytes
+    type: int
+    stability: development
+    brief: Running size of system instructions in the agent's context, in bytes.
+  - key: terma.context.breakdown.tools_bytes
+    type: int
+    stability: development
+    brief: Running size of tool definitions, calls, and non-file tool outputs in the agent's context, in bytes.
+  - key: terma.context.breakdown.files_bytes
+    type: int
+    stability: development
+    brief: Running size of file contents read into the agent's context, in bytes.
+  - key: terma.context.breakdown.summary_bytes
+    type: int
+    stability: development
+    brief: Running size of compaction summaries in the agent's context, in bytes.
+  - key: terma.context.breakdown.messages_bytes
+    type: int
+    stability: development
+    brief: Running size of user and assistant messages in the agent's context, in bytes.
   - key: terma.model_param.thinking
     type: string
     stability: development

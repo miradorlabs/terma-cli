@@ -13,6 +13,7 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -131,7 +132,7 @@ func (e *cpEncoder) common(op string) []*commonpb.KeyValue {
 
 func (e *cpEncoder) takePrompt(c *cpCall) *cpPrompt {
 	in := e.in
-	if c.errType != "" || c.usage != nil && c.usage.InteractionType == "conversation-compaction" {
+	if c.errType != "" || isCopilotAuxiliaryCall(c) {
 		return nil
 	}
 	if c.group != nil && c.group.originating != "" {
@@ -175,20 +176,33 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 	if sub {
 		id = cpHash(8, "terma-copilot-span:subchat:", sid, ":", c.scope, ":", key)
 	}
+	isAux := isCopilotAuxiliaryCall(c)
 	provider := providerName(c.usage, c.byok)
 	attrs := append(e.common("chat"), kvStr("gen_ai.provider.name", provider))
 	attrs = addStr(attrs, semconv.GenAIRequestModelKey, c.model)
+	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, c.contextWindow, c.compactionThreshold)
+	if sub {
+		attrs = e.r.scopeIdentity(c.scope).AppendOTLP(attrs)
+	}
 	initiator := "sub-agent"
 	if !sub {
 		initiator = "agent"
-		prompt := e.takePrompt(c)
-		attrs = append(attrs, kvStr("github.copilot.interaction_id", e.in.id), kvStr("github.copilot.turn_id", strconv.Itoa(e.mainCall)))
-		e.mainCall++
-		if prompt != nil {
-			initiator = "user"
-			attrs = addStr(attrs, "gen_ai.input.messages", messagesJSON("user", prompt.content))
+		if isAux {
+			attrs = append(attrs, kvStr("github.copilot.interaction_id", e.in.id))
+		} else {
+			prompt := e.takePrompt(c)
+			attrs = append(attrs, kvStr("github.copilot.interaction_id", e.in.id), kvStr("github.copilot.turn_id", strconv.Itoa(e.mainCall)))
+			e.mainCall++
+			if prompt != nil {
+				initiator = "user"
+				attrs = addStr(attrs, "gen_ai.input.messages", messagesJSON("user", prompt.content))
+			}
+			e.provider, e.model = cmp.Or(e.provider, provider), cmp.Or(e.model, c.model)
 		}
-		e.provider, e.model = cmp.Or(e.provider, provider), cmp.Or(e.model, c.model)
+	}
+	attrs = append(attrs, kvStr(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(isAux)))
+	if !isAux {
+		attrs = c.bytes.AppendOTLP(attrs)
 	}
 	attrs = append(attrs, kvStr("github.copilot.initiator", initiator))
 	if u := c.usage; u != nil {
@@ -215,11 +229,11 @@ func (e *cpEncoder) chat(c *cpCall, parent []byte, sub bool) {
 		}
 		if u.Cost != nil {
 			attrs = append(attrs, kvDouble("github.copilot.cost", *u.Cost))
-			e.cost = addF(e.cost, *u.Cost, sub)
+			e.cost = addF(e.cost, *u.Cost, sub || isAux)
 		}
 		if n := u.CopilotUsage.TotalNanoAiu; n != nil {
 			attrs = append(attrs, kvDouble("github.copilot.nano_aiu", *n))
-			e.nano = addF(e.nano, *n, sub)
+			e.nano = addF(e.nano, *n, sub || isAux)
 		}
 	} else if c.group != nil {
 		attrs = addStr(attrs, "gen_ai.response.model", c.model)
@@ -251,7 +265,16 @@ func addF(sum *float64, v float64, sub bool) *float64 {
 
 func (e *cpEncoder) tool(t *cpTool, parent []byte, agentName string) {
 	attrs := append(e.common("execute_tool"), kvStr(semconv.GenAIToolNameKey, t.name), kvStr(semconv.GenAIToolCallIDKey, t.id), kvStr("gen_ai.tool.type", "function"))
-	attrs = addStr(attrs, semconv.GenAIAgentNameKey, agentName)
+	if t.scope != "" {
+		id := e.r.scopeIdentity(t.scope)
+		id.AgentName = cmp.Or(agentName, id.AgentName)
+		attrs = id.AppendOTLP(attrs)
+	} else {
+		attrs = addStr(attrs, semconv.GenAIAgentNameKey, agentName)
+	}
+	if t.skillName != "" {
+		attrs = append(attrs, kvStr(semconv.TermaSkillNameKey, t.skillName), kvStr(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool))
+	}
 	attrs = addStr(attrs, "gen_ai.tool.call.arguments", t.args)
 	attrs = addStr(attrs, "gen_ai.tool.call.result", t.result)
 	attrs = addStr(attrs, "github.copilot.tool.parameters.command", t.command)
@@ -309,7 +332,10 @@ func (e *cpEncoder) scope(scope string, parent []byte, agentName string, depth i
 		}
 		subID := cpHash(8, "terma-copilot-span:subagent:", e.r.sessionID, ":", key)
 		name := cmp.Or(sub.agentName, sub.agentType, "task")
-		attrs := append(e.common("invoke_agent"), kvStr(semconv.GenAIAgentNameKey, name), kvStr("github.copilot.agent.type", cmp.Or(sub.agentType, "builtin")))
+		attrs := append(e.common("invoke_agent"), kvStr("github.copilot.agent.type", cmp.Or(sub.agentType, "builtin")))
+		id := e.r.scopeIdentity(key)
+		id.AgentName = name
+		attrs = id.AppendOTLP(attrs)
 		sp := &tracepb.Span{TraceId: e.traceID, SpanId: subID, ParentSpanId: e.r.toolSpans[t], Name: "invoke_agent " + name, Kind: tracepb.Span_SPAN_KIND_INTERNAL, Attributes: attrs}
 		if sub.failed {
 			sp.Status = &tracepb.Status{Code: tracepb.Status_STATUS_CODE_ERROR}

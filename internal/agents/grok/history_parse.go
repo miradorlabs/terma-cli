@@ -10,6 +10,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 var errUnverifiedFork = errors.New("grok history: a forked session has a line without an event id, so what it copied cannot be told apart")
@@ -43,25 +46,33 @@ type grokUpdate struct {
 	Kind    string          `json:"sessionUpdate"`
 	Content json.RawMessage `json:"content"`
 	Meta    struct {
-		ModelID         string       `json:"modelId"`
-		PromptIndex     *int64       `json:"promptIndex"`
-		SyntheticPrompt bool         `json:"syntheticPrompt"`
-		ToolNotRun      string       `json:"toolNotRun"`
-		Tool            *grokXAITool `json:"x.ai/tool"`
+		ModelID             string       `json:"modelId"`
+		PromptIndex         *int64       `json:"promptIndex"`
+		SyntheticPrompt     bool         `json:"syntheticPrompt"`
+		ToolNotRun          string       `json:"toolNotRun"`
+		Tool                *grokXAITool `json:"x.ai/tool"`
+		ContextWindow       int64        `json:"contextWindow"`
+		CompactionThreshold int64        `json:"compactionThreshold"`
 	} `json:"_meta"`
-	ToolCallID     string          `json:"toolCallId"`
-	Status         json.RawMessage `json:"status"`
-	Locations      []grokLocation  `json:"locations"`
-	RawInput       json.RawMessage `json:"rawInput"`
-	RawOutput      json.RawMessage `json:"rawOutput"`
-	PromptID       string          `json:"prompt_id"`
-	StopReason     string          `json:"stop_reason"`
-	ElapsedMs      *int64          `json:"elapsed_ms"`
-	Usage          *grokTurnUsage  `json:"usage"`
-	ChildSessionID string          `json:"child_session_id"`
-	DurationMs     json.RawMessage `json:"duration_ms"`
-	TokensBefore   *int64          `json:"tokens_before"`
-	TokensAfter    *int64          `json:"tokens_after"`
+	ToolCallID          string          `json:"toolCallId"`
+	Status              json.RawMessage `json:"status"`
+	Locations           []grokLocation  `json:"locations"`
+	RawInput            json.RawMessage `json:"rawInput"`
+	RawOutput           json.RawMessage `json:"rawOutput"`
+	PromptID            string          `json:"prompt_id"`
+	StopReason          string          `json:"stop_reason"`
+	ElapsedMs           *int64          `json:"elapsed_ms"`
+	Usage               *grokTurnUsage  `json:"usage"`
+	ChildSessionID      string          `json:"child_session_id"`
+	DurationMs          json.RawMessage `json:"duration_ms"`
+	TokensBefore        *int64          `json:"tokens_before"`
+	TokensAfter         *int64          `json:"tokens_after"`
+	ContextWindow       int64           `json:"context_window"`
+	CompactionThreshold int64           `json:"compaction_threshold"`
+	Trigger             string          `json:"trigger"`
+	Reason              string          `json:"reason"`
+	Auto                *bool           `json:"auto"`
+	Summary             string          `json:"summary"`
 }
 
 type grokLocation struct {
@@ -81,24 +92,32 @@ type grokChunk struct {
 	text  string
 }
 
+type grokPromptSkill struct {
+	line, at int64
+	name     string
+}
+
 type grokTurn struct {
-	user      []grokChunk
-	userLine  int64
-	userAt    int64
-	model     string
-	reply     strings.Builder
-	replied   bool
-	tools     []*grokTool
-	byID      map[string]*grokTool
-	compacts  []grokCompaction
-	ends      []grokEnd
-	promptID  string
-	firstLine int64
+	user         []grokChunk
+	userLine     int64
+	userAt       int64
+	model        string
+	reply        strings.Builder
+	replied      bool
+	tools        []*grokTool
+	byID         map[string]*grokTool
+	compacts     []grokCompaction
+	promptSkills []grokPromptSkill
+	ends         []grokEnd
+	promptID     string
+	firstLine    int64
 }
 
 type grokCompaction struct {
-	line, at, startAt int64
-	before, after     *int64
+	line, at, startAt                  int64
+	before, after                      *int64
+	trigger                            string
+	contextWindow, compactionThreshold int64
 }
 
 type grokEnd struct {
@@ -112,12 +131,17 @@ type grokReplay struct {
 	dir        *os.Root
 	home       string
 	id         string
+	parentID   string
 	summary    grokSummary
 	meta       grokMeta
 	mode       grokMode
 	fork       bool
 	forkedAtMs int64
 	start      map[string]any
+
+	contextWindow       int64
+	compactionThreshold int64
+	bytes               contexttelemetry.ByteTracker
 
 	turnIdx    int
 	turn       *grokTurn
@@ -132,8 +156,11 @@ type grokReplay struct {
 }
 
 func newGrokReplay(id string, summary grokSummary, mode grokMode) *grokReplay {
-	r := &grokReplay{id: id, summary: summary, mode: mode, fork: summary.forked(),
-		launched: map[string]bool{}, open: map[string]*grokTool{}, ended: map[string]bool{}}
+	r := &grokReplay{
+		id: id, summary: summary, mode: mode, fork: summary.forked(),
+		contextWindow: summary.ContextWindow, compactionThreshold: summary.CompactionThreshold,
+		launched: map[string]bool{}, open: map[string]*grokTool{}, ended: map[string]bool{},
+	}
 	if t, ok := parseGrokTime(summary.ForkedAt); ok {
 		r.forkedAtMs = t.UnixMilli()
 	}
@@ -184,6 +211,7 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 	if u.Kind == "" {
 		return nil
 	}
+	r.updateContextWindow(cmp.Or(u.ContextWindow, u.Meta.ContextWindow), cmp.Or(u.CompactionThreshold, u.Meta.CompactionThreshold))
 	at := l.TimestampUs * 1000
 	if at <= 0 {
 		at = l.Timestamp * int64(time.Second)
@@ -200,21 +228,42 @@ func (r *grokReplay) line(lineNo int64, raw []byte) error {
 	}
 	switch u.Kind {
 	case "user_message_chunk":
+		txt := chunkText(u.Content)
+		if u.Meta.SyntheticPrompt {
+			r.bytes.AddSystem("", int64(len(txt)))
+		} else {
+			r.bytes.AddMessages("", int64(len(txt)))
+		}
 		if !inherited {
 			r.userChunk(t, &u, lineNo, at)
 		}
 	case "agent_message_chunk":
+		txt := chunkText(u.Content)
+		r.bytes.AddMessages("", int64(len(txt)))
 		if !inherited {
-			t.reply.WriteString(chunkText(u.Content))
+			t.reply.WriteString(txt)
 			t.replied = true
 		}
 	case "tool_call", "tool_call_update":
 		r.toolUpdate(t, &u, lineNo, at, inherited)
 	case "compaction_checkpoint":
 		r.checkpoint = at
-	case "auto_compact_completed":
+	case "auto_compact_completed", "manual_compact_completed", "compact_completed":
+		r.bytes.Compact("", int64(len(u.Summary)))
 		if !inherited {
-			t.compacts = append(t.compacts, grokCompaction{line: lineNo, at: at, startAt: r.checkpoint, before: u.TokensBefore, after: u.TokensAfter})
+			trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(u.Trigger, u.Reason), u.Auto)
+			if trigger == "" {
+				switch u.Kind {
+				case "auto_compact_completed":
+					trigger = semconv.TermaCompactionTriggerAuto
+				case "manual_compact_completed":
+					trigger = semconv.TermaCompactionTriggerManual
+				}
+			}
+			t.compacts = append(t.compacts, grokCompaction{
+				line: lineNo, at: at, startAt: r.checkpoint, before: u.TokensBefore, after: u.TokensAfter,
+				trigger: trigger, contextWindow: r.contextWindow, compactionThreshold: r.compactionThreshold,
+			})
 		}
 		r.checkpoint = 0
 	case "subagent_finished":
@@ -240,13 +289,17 @@ func chunkText(raw json.RawMessage) string {
 
 func (r *grokReplay) userChunk(t *grokTurn, u *grokUpdate, lineNo, at int64) {
 	t.model = cmp.Or(t.model, u.Meta.ModelID)
+	txt := chunkText(u.Content)
 	if u.Meta.SyntheticPrompt {
+		for _, sk := range contexttelemetry.ExtractPromptSkills(txt) {
+			t.promptSkills = append(t.promptSkills, grokPromptSkill{line: lineNo, at: at, name: sk})
+		}
 		return
 	}
 	if len(t.user) == 0 {
 		t.userLine, t.userAt = lineNo, at
 	}
-	t.user = append(t.user, grokChunk{index: u.Meta.PromptIndex, text: chunkText(u.Content)})
+	t.user = append(t.user, grokChunk{index: u.Meta.PromptIndex, text: txt})
 }
 
 func (t *grokTurn) prompt() string {
@@ -292,6 +345,14 @@ func (r *grokReplay) toolUpdate(t *grokTurn, u *grokUpdate, lineNo, at int64, in
 		}
 	}
 	if s := u.status(); s == "completed" || s == "failed" {
+		if tool.status == "" {
+			inLen := len(tool.input)
+			if len(tool.xaiInput) > 0 {
+				inLen = len(tool.xaiInput)
+			}
+			r.bytes.AddTools("", int64(len(tool.name)+inLen))
+			r.bytes.AddToolResult("", tool.name, int64(len(u.RawOutput)))
+		}
 		tool.status, tool.endLine, tool.endAt = s, lineNo, at
 		tool.output, tool.notRun = u.RawOutput, u.Meta.ToolNotRun
 	}

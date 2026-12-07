@@ -56,7 +56,15 @@ type statusLinePayload struct {
 		DisplayName string `json:"display_name"`
 	} `json:"model"`
 	ContextWindow struct {
-		UsedPercentage *float64 `json:"used_percentage"`
+		ContextWindowSize   *int64   `json:"context_window_size"`
+		CompactionThreshold *int64   `json:"compaction_threshold"`
+		UsedPercentage      *float64 `json:"used_percentage"`
+		CurrentUsage        *struct {
+			InputTokens              *int64 `json:"input_tokens"`
+			OutputTokens             *int64 `json:"output_tokens"`
+			CacheCreationInputTokens *int64 `json:"cache_creation_input_tokens"`
+			CacheReadInputTokens     *int64 `json:"cache_read_input_tokens"`
+		} `json:"current_usage"`
 	} `json:"context_window"`
 	RateLimits map[string]struct {
 		UsedPercentage *float64 `json:"used_percentage"`
@@ -109,7 +117,9 @@ func statusLine(ctx context.Context, env hookrun.Env, opts statusLineOptions) in
 		}
 	}
 	if payload != nil {
-		if captureQuota(env, payload) && opts.OnCapture != nil {
+		capturedQuota := captureQuota(env, payload)
+		capturedCtx := captureContextObservation(env, payload)
+		if (capturedQuota || capturedCtx) && opts.OnCapture != nil {
 			opts.OnCapture()
 		}
 	}

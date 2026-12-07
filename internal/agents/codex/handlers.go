@@ -188,6 +188,9 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
 	sess := session.Session{ID: in.SessionID, Tool: codexTool, Model: in.Model}
 	attrs := hookrun.AgentAttrs(map[string]any{}, in.AgentID, in.AgentType)
+	if session.ValidID(in.AgentID) {
+		attrs[semconv.TermaAgentIsSubagentKey] = true
+	}
 	r, err := env.Repo(ctx)
 	if err != nil {
 		return nil

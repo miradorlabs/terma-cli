@@ -16,23 +16,27 @@ import (
 )
 
 type reply struct {
-	ID        string
-	Text      string
-	Truncated bool
-	Phase     string
-	TurnID    string
-	TraceID   string
-	At        time.Time
-	Cwd       string
+	ID                  string
+	Text                string
+	Truncated           bool
+	Phase               string
+	TurnID              string
+	TraceID             string
+	ContextWindow       int64
+	CompactionThreshold int64
+	At                  time.Time
+	Cwd                 string
 }
 
 type replyCursor struct {
-	Identity string `json:"identity"`
-	Offset   int64  `json:"offset"`
-	Anchor   string `json:"anchor"`
-	TurnID   string `json:"turn_id,omitempty"`
-	TraceID  string `json:"trace_id,omitempty"`
-	Skipping bool   `json:"skipping,omitempty"`
+	Identity            string `json:"identity"`
+	Offset              int64  `json:"offset"`
+	Anchor              string `json:"anchor"`
+	TurnID              string `json:"turn_id,omitempty"`
+	TraceID             string `json:"trace_id,omitempty"`
+	ContextWindow       int64  `json:"context_window,omitempty"`
+	CompactionThreshold int64  `json:"compaction_threshold,omitempty"`
+	Skipping            bool   `json:"skipping,omitempty"`
 	turnState
 	Withheld   bool   `json:"withheld,omitempty"`
 	TitleDest  string `json:"title_dest,omitempty"`
@@ -126,12 +130,18 @@ func codexReplyFrom(line []byte, cursor *replyCursor, sessionID string, maxText 
 		Timestamp time.Time `json:"timestamp"`
 		Type      string    `json:"type"`
 		Payload   struct {
-			Type    string `json:"type"`
-			Role    string `json:"role"`
-			ID      string `json:"id"`
-			Phase   string `json:"phase"`
-			TurnID  string `json:"turn_id"`
-			TraceID string `json:"trace_id"`
+			Type             string `json:"type"`
+			Role             string `json:"role"`
+			ID               string `json:"id"`
+			Phase            string `json:"phase"`
+			TurnID           string `json:"turn_id"`
+			TraceID          string `json:"trace_id"`
+			ContextWindow    int64  `json:"model_context_window"`
+			AutoCompactLimit int64  `json:"model_auto_compact_token_limit"`
+			Info             *struct {
+				ModelContextWindow int64 `json:"model_context_window"`
+				AutoCompactLimit   int64 `json:"model_auto_compact_token_limit"`
+			} `json:"info"`
 			turnFields
 			Content []struct {
 				Type string `json:"type"`
@@ -144,6 +154,20 @@ func codexReplyFrom(line []byte, cursor *replyCursor, sessionID string, maxText 
 	}
 	if cursor.track(admits, rec.Type, rec.Payload.Type, rec.Payload.turnFields) {
 		cursor.Withheld = true
+	}
+	if rec.Payload.ContextWindow > 0 {
+		cursor.ContextWindow = rec.Payload.ContextWindow
+	}
+	if rec.Payload.AutoCompactLimit > 0 {
+		cursor.CompactionThreshold = rec.Payload.AutoCompactLimit
+	}
+	if rec.Payload.Info != nil {
+		if rec.Payload.Info.ModelContextWindow > 0 {
+			cursor.ContextWindow = rec.Payload.Info.ModelContextWindow
+		}
+		if rec.Payload.Info.AutoCompactLimit > 0 {
+			cursor.CompactionThreshold = rec.Payload.Info.AutoCompactLimit
+		}
 	}
 	switch {
 	case rec.Type == "turn_context", rec.Type == "event_msg" && (rec.Payload.Type == "task_started" || rec.Payload.Type == "turn_started"):
@@ -175,7 +199,9 @@ func codexReplyFrom(line []byte, cursor *replyCursor, sessionID string, maxText 
 	}
 	reply := reply{
 		ID: rec.Payload.ID, Text: full,
-		TurnID: cursor.TurnID, TraceID: cursor.TraceID, At: rec.Timestamp, Cwd: cursor.Cwd,
+		TurnID: cursor.TurnID, TraceID: cursor.TraceID,
+		ContextWindow: cursor.ContextWindow, CompactionThreshold: cursor.CompactionThreshold,
+		At: rec.Timestamp, Cwd: cursor.Cwd,
 	}
 	if !hookrun.EvidenceLabel.MatchString(reply.ID) {
 		reply.ID = fundingHash(sessionID + cursor.Identity + fmt.Sprint(cursor.Offset))

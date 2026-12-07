@@ -168,6 +168,8 @@ func TestClaudeStopSpoolsEachCallsResponseOnce(t *testing.T) {
 		semconv.GenAIResponseFinishReasonsKey:      []any{"tool_use"},
 		semconv.GenAIResponseModelKey:              "claude-opus-5-5",
 		semconv.GenAIUsageReasoningOutputTokensKey: float64(76),
+		semconv.TermaContextWindowKey:              float64(200000),
+		semconv.TermaCallCategoryKey:               semconv.TermaCallCategoryConversation,
 		semconv.TermaResponseServiceTierKey:        "standard",
 		semconv.TermaResponseInferenceGeoKey:       "global",
 		hookrun.AttrProjectID:                      e.Attrs[hookrun.AttrProjectID],
@@ -216,6 +218,9 @@ func TestClaudeSubagentStopSpoolsItsResponses(t *testing.T) {
 	got := spooledResponses(t, env.Spool)
 	if len(got) != 1 || got[0].SessionID != titleSession || got[0].Attrs[semconv.TermaModelCallIDKey] != "req_sub" {
 		t.Fatalf("got %+v, want req_sub in the parent session", got)
+	}
+	if got[0].Attrs[semconv.TermaAgentIDKey] != "a44816aa66a297cdd" || got[0].Attrs[semconv.TermaAgentIsSubagentKey] != true || got[0].Attrs[semconv.GenAIAgentNameKey] != "Explore" {
+		t.Fatalf("subagent response missing agent identity: %+v", got[0].Attrs)
 	}
 }
 

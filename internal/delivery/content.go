@@ -14,7 +14,8 @@ import (
 )
 
 var hookContent = map[string][]string{
-	semconv.TermaToolCallEvent:          {semconv.GenAIToolCallArgumentsKey},
+	semconv.TermaToolCallEvent:          {semconv.GenAIToolCallArgumentsKey, semconv.TermaSkillNameKey},
+	semconv.TermaSkillLoadedEvent:       {semconv.TermaSkillNameKey},
 	semconv.TermaApprovalRequestedEvent: {semconv.TermaApprovalReasonKey},
 }
 

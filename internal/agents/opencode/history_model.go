@@ -16,6 +16,7 @@ const (
 	evPrompt = iota
 	evCall
 	evTool
+	evSystem
 )
 
 const (
@@ -41,16 +42,18 @@ type ocSession struct {
 }
 
 type ocEvent struct {
-	kind   int
-	cwd    string
-	prompt *ocPrompt
-	call   *ocCall
-	tool   *ocTool
+	kind        int
+	cwd         string
+	prompt      *ocPrompt
+	call        *ocCall
+	tool        *ocTool
+	systemBytes int64
 }
 
 type ocPrompt struct {
 	msgID, text, agent, model, provider string
 	ms                                  int64
+	contextWindow, compactionThreshold  int64
 }
 
 type ocTokens struct {
@@ -71,6 +74,8 @@ type ocCall struct {
 	id, msgID, turn, kind, model, provider, agent string
 	finish, text, compactionReason                string
 	startMs, endMs                                int64
+	contextWindow, compactionThreshold            int64
+	preTokens, postTokens                         int64
 	tokens                                        *ocTokens
 	cost                                          *float64
 	err                                           *ocError
@@ -95,6 +100,13 @@ type msTime struct {
 
 func ms(v *float64) int64 {
 	if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) || *v <= 0 || *v > 9.2e12 {
+		return 0
+	}
+	return int64(math.Round(*v))
+}
+
+func positiveInt64(v *float64) int64 {
+	if v == nil || math.IsNaN(*v) || math.IsInf(*v, 0) || *v <= 0 || *v > 9.2e15 {
 		return 0
 	}
 	return int64(math.Round(*v))

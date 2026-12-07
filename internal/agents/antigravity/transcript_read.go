@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
@@ -23,37 +24,51 @@ type antigravityPendingPre struct {
 }
 
 type antigravityCallState struct {
-	Offset           int64                  `json:"offset"`
-	Tail             string                 `json:"tail,omitempty"`
-	Step             int64                  `json:"step"`
-	Results          []string               `json:"results,omitempty"`
-	Batch            bool                   `json:"batch,omitempty"`
-	Tainted          bool                   `json:"tainted,omitempty"`
-	Before           int64                  `json:"before,omitempty"`
-	Clock            int64                  `json:"clock,omitempty"`
-	EmittedToolSteps []int64                `json:"emitted_tool_steps,omitempty"`
-	PendingPre       *antigravityPendingPre `json:"pending_pre,omitempty"`
+	Offset              int64                          `json:"offset"`
+	Tail                string                         `json:"tail,omitempty"`
+	Step                int64                          `json:"step"`
+	Results             []string                       `json:"results,omitempty"`
+	Batch               bool                           `json:"batch,omitempty"`
+	Tainted             bool                           `json:"tainted,omitempty"`
+	Before              int64                          `json:"before,omitempty"`
+	Clock               int64                          `json:"clock,omitempty"`
+	EmittedToolSteps    []int64                        `json:"emitted_tool_steps,omitempty"`
+	PendingPre          *antigravityPendingPre         `json:"pending_pre,omitempty"`
+	ContextWindow       int64                          `json:"context_window,omitempty"`
+	CompactionThreshold int64                          `json:"compaction_threshold,omitempty"`
+	Bytes               contexttelemetry.CategoryBytes `json:"bytes"`
 }
 
 const antigravityLineLimit = 8 << 20
 
 type antigravityStep struct {
-	StepIndex       *int64                `json:"step_index"`
-	Type            string                `json:"type"`
-	Status          string                `json:"status"`
-	CreatedAt       string                `json:"created_at"`
-	Model           string                `json:"model"`
-	InputTokens     json.RawMessage       `json:"input_tokens"`
-	CacheReadTokens json.RawMessage       `json:"cache_read_tokens"`
-	OutputTokens    json.RawMessage       `json:"output_tokens"`
-	ToolCalls       []antigravityToolCall `json:"tool_calls"`
-	Content         string                `json:"content"`
-	Error           string                `json:"error"`
-	toolCall        *antigravityToolCall
-	subagentResult  bool
-	toolResult      bool
-	withheld        bool
-	prompt          bool
+	StepIndex           *int64                `json:"step_index"`
+	Type                string                `json:"type"`
+	Status              string                `json:"status"`
+	CreatedAt           string                `json:"created_at"`
+	Model               string                `json:"model"`
+	InputTokens         json.RawMessage       `json:"input_tokens"`
+	CacheReadTokens     json.RawMessage       `json:"cache_read_tokens"`
+	OutputTokens        json.RawMessage       `json:"output_tokens"`
+	ContextWindow       int64                 `json:"context_window"`
+	CompactionThreshold int64                 `json:"compaction_threshold"`
+	PreTokens           int64                 `json:"pre_tokens"`
+	PostTokens          int64                 `json:"post_tokens"`
+	Trigger             string                `json:"trigger"`
+	Reason              string                `json:"reason"`
+	Auto                *bool                 `json:"auto"`
+	Summary             string                `json:"summary"`
+	Purpose             string                `json:"purpose"`
+	CallCategory        string                `json:"call_category"`
+	Source              string                `json:"source"`
+	ToolCalls           []antigravityToolCall `json:"tool_calls"`
+	Content             string                `json:"content"`
+	Error               string                `json:"error"`
+	toolCall            *antigravityToolCall
+	subagentResult      bool
+	toolResult          bool
+	withheld            bool
+	prompt              bool
 }
 
 type antigravityToolCall struct {
@@ -63,7 +78,14 @@ type antigravityToolCall struct {
 
 const antigravityTailLen = 256
 
-var antigravityKept = map[string]bool{"USER_INPUT": true, "PLANNER_RESPONSE": true, "GENERIC": true}
+var antigravityKept = map[string]bool{
+	"USER_INPUT":         true,
+	"PLANNER_RESPONSE":   true,
+	"GENERIC":            true,
+	"COMPACTION":         true,
+	"CONTEXT_COMPACTION": true,
+	"CHECKPOINT":         true,
+}
 
 func readAntigravitySteps(ctx context.Context, path string, last antigravityCallState, prompt int64, refuses func(name string, args json.RawMessage) bool, emit func(s antigravityStep) bool) (antigravityCallState, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
@@ -126,7 +148,8 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 			continue
 		}
 		if !bytes.Contains(line, []byte(`"PLANNER_RESPONSE"`)) && !bytes.Contains(line, []byte(`"GENERIC"`)) &&
-			!bytes.Contains(line, []byte(`"USER_INPUT"`)) {
+			!bytes.Contains(line, []byte(`"USER_INPUT"`)) && !bytes.Contains(line, []byte(`"COMPACTION"`)) &&
+			!bytes.Contains(line, []byte(`"CONTEXT_COMPACTION"`)) && !bytes.Contains(line, []byte(`"CHECKPOINT"`)) {
 			advance(n)
 			continue
 		}

@@ -13,7 +13,8 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 		strip []string
 	}
 	userText := []string{semconv.TermaMessageTextKey, semconv.TermaMessageTruncatedKey}
-	args := []string{semconv.GenAIToolCallArgumentsKey}
+	args := []string{semconv.GenAIToolCallArgumentsKey, semconv.TermaSkillNameKey}
+	skillName := []string{semconv.TermaSkillNameKey}
 	kept := want{keep: true}
 	policies := []struct {
 		name           string
@@ -36,6 +37,8 @@ func TestSessionLogEventsFollowTheContentMatrix(t *testing.T) {
 		semconv.TermaFilesTouchedEvent:     {kept, kept, kept, kept, kept},
 		semconv.TermaSubagentCallEvent:     {kept, kept, kept, kept, kept},
 		semconv.TermaSubagentEndEvent:      {kept, kept, kept, kept, kept},
+		semconv.TermaCompactionEvent:       {kept, kept, kept, kept, kept},
+		semconv.TermaSkillLoadedEvent:      {{true, skillName}, {true, skillName}, kept, kept, {true, skillName}},
 	}
 	for event, wants := range matrix {
 		for i, p := range policies {

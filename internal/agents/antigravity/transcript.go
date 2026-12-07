@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/sendas"
@@ -130,6 +131,9 @@ func (c *antigravityConversation) read(ctx context.Context) bool {
 	next.Clock = c.state.Clock
 	next.PendingPre = c.state.PendingPre
 	next.EmittedToolSteps = c.state.EmittedToolSteps
+	next.ContextWindow = c.state.ContextWindow
+	next.CompactionThreshold = c.state.CompactionThreshold
+	next.Bytes = c.state.Bytes
 	c.state = next
 	return err == nil
 }
@@ -165,13 +169,34 @@ func (c *antigravityConversation) flushPendingPre(ctx context.Context, turn stri
 func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 	e, r, id := c.e, c.r, c.in.id()
 	at := antigravityLineTime(s, e.Time())
-	switch s.Type {
-	case "USER_INPUT":
+	if s.ContextWindow > 0 {
+		c.state.ContextWindow = s.ContextWindow
+	}
+	if s.CompactionThreshold > 0 {
+		c.state.CompactionThreshold = s.CompactionThreshold
+	}
+	applyAntigravityByteUpdate(&c.state.Bytes, s)
+	switch {
+	case s.Type == "USER_INPUT":
 		ev := antigravityPromptEvent(id, s, turn, c.contentFor().prompts)
 		ev.Time = c.stamp(at)
-		return e.EmitFor(r, ev)
-	case "PLANNER_RESPONSE":
-		ev := antigravityCallEvent(id, s, turn)
+		if !e.EmitFor(r, ev) {
+			return false
+		}
+		text := s.Content
+		if p, ok := antigravityPrompt(s.Content); ok {
+			text = p
+		}
+		for _, skill := range contexttelemetry.ExtractPromptSkills(text) {
+			sev := antigravitySkillEvent(id, *s.StepIndex, true, turn, skill, semconv.TermaSkillSourcePrompt, "", "", contexttelemetry.AgentIdentity{})
+			sev.Time = c.stamp(at)
+			if !e.EmitFor(r, sev) {
+				return false
+			}
+		}
+		return true
+	case s.Type == "PLANNER_RESPONSE":
+		ev := antigravityCallEventWithContext(id, s, turn, c.state.ContextWindow, c.state.CompactionThreshold, c.state.Bytes, contexttelemetry.AgentIdentity{})
 		ev.Time = c.stamp(at)
 		if !e.EmitFor(r, ev) {
 			return false
@@ -184,16 +209,22 @@ func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 			}
 		}
 		return c.sendToolCalls(s, turn, at)
-	case "GENERIC":
+	case isAntigravityCompactionStep(s.Type):
+		ev := antigravityCompactionEvent(id, s, turn, contexttelemetry.AgentIdentity{}, c.state.ContextWindow, c.state.CompactionThreshold)
+		ev.Time = c.stamp(at)
+		return e.EmitFor(r, ev)
+	case s.Type == "GENERIC":
 		c.call.meet(*s.StepIndex, func() time.Time { return c.stamp(at) })
 		if s.subagentResult {
 			for _, child := range antigravitySubagents(s.Content) {
 				if child == id {
 					continue
 				}
-				link := spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: child, Time: c.stamp(at), Attrs: map[string]any{
+				linkAttrs := map[string]any{
 					semconv.GenAIMainAgentNameKey: antigravityTool, semconv.TermaSessionParentIDKey: id,
-				}}
+				}
+				(contexttelemetry.AgentIdentity{AgentID: child, ParentAgentID: id, IsSubagent: true}).ApplyMap(linkAttrs)
+				link := spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: child, Time: c.stamp(at), Attrs: linkAttrs}
 				if !e.EmitFor(r, link) {
 					return false
 				}
@@ -243,6 +274,14 @@ func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, 
 		if !ok {
 			continue
 		}
+		skillName := ""
+		if errText == "" {
+			if sk, ok := contexttelemetry.ExtractToolSkill(tc.Name, tc.Args); ok {
+				skillName = sk
+				call[semconv.TermaSkillNameKey] = sk
+				call[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
+			}
+		}
 		if turn != "" && c.held && !c.refuses(tc.Name, tc.Args) && c.contentFor().tools {
 			if args, ok := cutArguments(tc.Args); ok {
 				call[semconv.GenAIToolCallArgumentsKey] = args
@@ -252,6 +291,14 @@ func (c *antigravityConversation) sendToolCalls(s antigravityStep, turn string, 
 			return false
 		}
 		c.markToolStep(stepIdx)
+		if skillName != "" {
+			callID, _ := call[semconv.GenAIToolCallIDKey].(string)
+			sev := antigravitySkillEvent(id, stepIdx, true, turn, skillName, semconv.TermaSkillSourceTool, tc.Name, callID, contexttelemetry.AgentIdentity{})
+			sev.Time = c.stamp(at)
+			if !e.EmitFor(r, sev) {
+				return false
+			}
+		}
 		if errText != "" {
 			continue
 		}

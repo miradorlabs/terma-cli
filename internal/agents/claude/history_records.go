@@ -12,6 +12,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -30,18 +31,31 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 		return nil
 	}
 	p.pending = nil
+	isAux := contexttelemetry.IsAuxiliaryPurpose(c.querySource) || (c.isSidechain && c.agentID == "")
+	if !isAux && c.model != "" && c.model != "<synthetic>" {
+		p.lastModel[c.agentID] = c.model
+		if win := contexttelemetry.ClaudeContextWindow(c.model); win > 0 {
+			p.lastContextWindow[c.agentID] = win
+		}
+	}
+	preSnap := p.bytes.Snapshot(c.agentID)
 	if c.hasUsage || c.isAPIError {
-		if err := p.appendToSegment(c.cwd, c.branch, p.makeAPIRequestRecord(c)); err != nil {
+		if err := p.appendToSegment(c.cwd, c.branch, p.makeAPIRequestRecord(c, preSnap, isAux)); err != nil {
 			return err
 		}
 	}
+	if !isAux {
+		p.bytes.AddMessages(c.agentID, c.msgBytes)
+		p.bytes.AddTools(c.agentID, c.toolBytes)
+	}
+	postSnap := p.bytes.Snapshot(c.agentID)
 	if !c.isAPIError && len(c.textParts) > 0 {
 		text := strings.Join(c.textParts, "\n")
 		ts := c.textAt
 		if ts.IsZero() {
 			ts = c.at
 		}
-		if err := p.appendToSegment(c.cwd, c.branch, p.makeAssistantResponseRecord(c, text, ts)); err != nil {
+		if err := p.appendToSegment(c.cwd, c.branch, p.makeAssistantResponseRecord(c, text, ts, postSnap, isAux)); err != nil {
 			return err
 		}
 	}
@@ -65,15 +79,17 @@ func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.Log
 }
 
 func (p *claudeHistoryParser) flushSegment() error {
-	if len(p.segRecords) == 0 {
+	if len(p.segRecords) == 0 && len(p.suppRecords) == 0 {
 		p.segStarted = false
 		p.segBranch = ""
 		return nil
 	}
 	recs := p.segRecords
+	supp := p.suppRecords
 	cwd := p.segCwd
 	branch := p.segBranch
 	p.segRecords = nil
+	p.suppRecords = nil
 	p.segStarted = false
 	p.segBranch = ""
 	var logs *logspb.LogsData
@@ -96,12 +112,13 @@ func (p *claudeHistoryParser) flushSegment() error {
 		}
 	}
 	return p.emit(agents.HistorySegment{
-		SourceSystem:   claudeSourceSystem,
-		SessionID:      p.sessionID,
-		Cwd:            cwd,
-		FallbackBranch: branch,
-		NativeLogs:     logs,
-		RecordCount:    len(recs),
+		SourceSystem:     claudeSourceSystem,
+		SessionID:        p.sessionID,
+		Cwd:              cwd,
+		FallbackBranch:   branch,
+		NativeLogs:       logs,
+		SupplementalLogs: contexttelemetry.WrapSupplementalLogs(supp),
+		RecordCount:      len(recs) + len(supp),
 	})
 }
 
@@ -129,6 +146,7 @@ func (p *claudeHistoryParser) baseRecord(eventName, sessionID, agentID, promptID
 	}
 	if agentID != "" {
 		attrs = append(attrs, strKV("agent_id", agentID))
+		attrs = p.agentIdentity(agentID).AppendOTLP(attrs)
 	}
 	lr := &logspb.LogRecord{
 		TimeUnixNano:         nanos,
@@ -151,7 +169,7 @@ func (p *claudeHistoryParser) makeUserPromptRecord(sessionID, agentID, msgUUID, 
 	return lr
 }
 
-func (p *claudeHistoryParser) makeAPIRequestRecord(c *claudePendingCall) *logspb.LogRecord {
+func (p *claudeHistoryParser) makeAPIRequestRecord(c *claudePendingCall, snap contexttelemetry.CategoryBytes, isAux bool) *logspb.LogRecord {
 	eventName := "api_request"
 	if c.isAPIError {
 		eventName = "api_error"
@@ -168,11 +186,16 @@ func (p *claudeHistoryParser) makeAPIRequestRecord(c *claudePendingCall) *logspb
 	if c.model != "" {
 		attrs = append(attrs, strKV("model", c.model))
 	}
+	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, contexttelemetry.ClaudeContextWindow(c.model), c.compactionThreshold)
 	if c.effort != "" {
 		attrs = append(attrs, strKV("effort", c.effort))
 	}
 	if c.querySource != "" {
 		attrs = append(attrs, strKV("query_source", c.querySource))
+	}
+	attrs = append(attrs, strKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(isAux)))
+	if !isAux {
+		attrs = snap.AppendOTLP(attrs)
 	}
 	if c.speed != "" {
 		attrs = append(attrs, strKV("speed", c.speed))
@@ -204,7 +227,7 @@ func (p *claudeHistoryParser) makeAPIRequestRecord(c *claudePendingCall) *logspb
 	return lr
 }
 
-func (p *claudeHistoryParser) makeAssistantResponseRecord(c *claudePendingCall, text string, ts time.Time) *logspb.LogRecord {
+func (p *claudeHistoryParser) makeAssistantResponseRecord(c *claudePendingCall, text string, ts time.Time, snap contexttelemetry.CategoryBytes, isAux bool) *logspb.LogRecord {
 	lr, attrs := p.baseRecord("assistant_response", c.sessionID, c.agentID, c.promptID, ts)
 	if c.textUUID != "" {
 		attrs = append(attrs, strKV("message.uuid", c.textUUID))
@@ -217,6 +240,11 @@ func (p *claudeHistoryParser) makeAssistantResponseRecord(c *claudePendingCall, 
 	if c.model != "" {
 		attrs = append(attrs, strKV("model", c.model))
 	}
+	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, contexttelemetry.ClaudeContextWindow(c.model), c.compactionThreshold)
+	attrs = append(attrs, strKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(isAux)))
+	if !isAux {
+		attrs = snap.AppendOTLP(attrs)
+	}
 	attrs = append(attrs,
 		strKV("response", text),
 		intKV("response_length", int64(len(text))),
@@ -225,7 +253,7 @@ func (p *claudeHistoryParser) makeAssistantResponseRecord(c *claudePendingCall, 
 	return lr
 }
 
-func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID, toolUseID string, tool claudePendingTool, blk claudeContentBlock, ts time.Time) *logspb.LogRecord {
+func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID, toolUseID string, tool claudePendingTool, blk claudeContentBlock, skillName string, ts time.Time) *logspb.LogRecord {
 	lr, attrs := p.baseRecord("tool_result", sessionID, agentID, promptID, ts)
 	attrs = append(attrs,
 		strKV("tool_use_id", toolUseID),
@@ -233,6 +261,12 @@ func (p *claudeHistoryParser) makeToolResultRecord(sessionID, agentID, promptID,
 	)
 	if tool.Name != "" {
 		attrs = append(attrs, strKV("tool_name", tool.Name))
+	}
+	if skillName != "" {
+		attrs = append(attrs,
+			strKV(semconv.TermaSkillNameKey, skillName),
+			strKV(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool),
+		)
 	}
 	if tool.InputJSON != "" {
 		attrs = append(attrs,

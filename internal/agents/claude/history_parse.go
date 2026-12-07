@@ -11,13 +11,17 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 type claudeAPIRequestMeta struct {
-	QuerySource string
-	Effort      string
-	Model       string
+	QuerySource         string
+	Effort              string
+	Model               string
+	SystemBytes         int64
+	ToolsBytes          int64
+	CompactionThreshold int64
 }
 
 type claudePendingTool struct {
@@ -30,123 +34,73 @@ type claudePendingTool struct {
 }
 
 type claudePendingCall struct {
-	key           string
-	cwd           string
-	branch        string
-	sessionID     string
-	agentID       string
-	promptID      string
-	requestID     string
-	requestRef    string
-	messageID     string
-	model         string
-	effort        string
-	querySource   string
-	speed         string
-	stopReason    string
-	isAPIError    bool
-	costUSD       *float64
-	durationMs    *int64
-	at            time.Time
-	hasUsage      bool
-	inputTokens   int64
-	outputTokens  int64
-	cacheRead     int64
-	cacheCreation int64
-	cache5m       int64
-	cache1h       int64
-	textUUID      string
-	textAt        time.Time
-	textParts     []string
+	key                 string
+	cwd                 string
+	branch              string
+	sessionID           string
+	agentID             string
+	promptID            string
+	requestID           string
+	requestRef          string
+	messageID           string
+	model               string
+	effort              string
+	querySource         string
+	isSidechain         bool
+	compactionThreshold int64
+	speed               string
+	stopReason          string
+	isAPIError          bool
+	costUSD             *float64
+	durationMs          *int64
+	at                  time.Time
+	hasUsage            bool
+	inputTokens         int64
+	outputTokens        int64
+	cacheRead           int64
+	cacheCreation       int64
+	cache5m             int64
+	cache1h             int64
+	textUUID            string
+	textAt              time.Time
+	textParts           []string
+	msgBytes            int64
+	toolBytes           int64
 }
 
 type claudeHistoryParser struct {
-	sessionID      string
-	emit           func(agents.HistorySegment) error
-	serviceName    string
-	serviceVersion string
-	seq            int64
-	promptID       string
+	sessionID         string
+	emit              func(agents.HistorySegment) error
+	serviceName       string
+	serviceVersion    string
+	seq               int64
+	promptID          string
+	bytes             contexttelemetry.ByteTracker
+	subagentMeta      map[string]contexttelemetry.AgentIdentity
+	lastModel         map[string]string
+	lastContextWindow map[string]int64
 
 	apiReqs map[string]claudeAPIRequestMeta
 	tools   map[string]claudePendingTool
 	pending *claudePendingCall
 
-	segStarted bool
-	segCwd     string
-	segBranch  string
-	segRecords []*logspb.LogRecord
+	segStarted  bool
+	segCwd      string
+	segBranch   string
+	segRecords  []*logspb.LogRecord
+	suppRecords []*logspb.LogRecord
 }
 
 func newClaudeHistoryParser(sessionID string, emit func(agents.HistorySegment) error) *claudeHistoryParser {
 	return &claudeHistoryParser{
-		sessionID:   sessionID,
-		emit:        emit,
-		serviceName: claudeServiceCLI,
-		apiReqs:     map[string]claudeAPIRequestMeta{},
-		tools:       map[string]claudePendingTool{},
+		sessionID:         sessionID,
+		emit:              emit,
+		serviceName:       claudeServiceCLI,
+		apiReqs:           map[string]claudeAPIRequestMeta{},
+		tools:             map[string]claudePendingTool{},
+		lastModel:         map[string]string{},
+		lastContextWindow: map[string]int64{},
 	}
-}
-
-type claudeTranscriptLine struct {
-	Type               string          `json:"type"`
-	UUID               string          `json:"uuid"`
-	SessionID          string          `json:"sessionId"`
-	AgentID            string          `json:"agentId"`
-	Cwd                string          `json:"cwd"`
-	GitBranch          string          `json:"gitBranch"`
-	Version            string          `json:"version"`
-	Entrypoint         string          `json:"entrypoint"`
-	Timestamp          string          `json:"timestamp"`
-	PromptID           string          `json:"promptId"`
-	RequestID          string          `json:"requestId"`
-	RequestRef         string          `json:"requestRef"`
-	Effort             string          `json:"effort"`
-	PerTurnEffort      string          `json:"perTurnEffort"`
-	QuerySource        string          `json:"querySource"`
-	IsMeta             bool            `json:"isMeta"`
-	IsAPIErrorMessage  bool            `json:"isApiErrorMessage"`
-	CostUSD            *float64        `json:"costUSD"`
-	DurationMs         *int64          `json:"durationMs"`
-	ID                 string          `json:"id"`
-	Params             json.RawMessage `json:"params"`
-	Message            json.RawMessage `json:"message"`
-	PermissionDecision *struct {
-		Decision string `json:"decision"`
-		Source   string `json:"source"`
-	} `json:"permissionDecision"`
-}
-
-type claudeMessageEnvelope struct {
-	ID         string          `json:"id"`
-	Role       string          `json:"role"`
-	Model      string          `json:"model"`
-	StopReason string          `json:"stop_reason"`
-	Content    json.RawMessage `json:"content"`
-	Usage      *claudeUsage    `json:"usage"`
-}
-
-type claudeUsage struct {
-	InputTokens              int64  `json:"input_tokens"`
-	OutputTokens             int64  `json:"output_tokens"`
-	CacheReadInputTokens     int64  `json:"cache_read_input_tokens"`
-	CacheCreationInputTokens int64  `json:"cache_creation_input_tokens"`
-	Speed                    string `json:"speed"`
-	CacheCreation            *struct {
-		Ephemeral5mInputTokens int64 `json:"ephemeral_5m_input_tokens"`
-		Ephemeral1hInputTokens int64 `json:"ephemeral_1h_input_tokens"`
-	} `json:"cache_creation"`
-}
-
-type claudeContentBlock struct {
-	Type      string          `json:"type"`
-	Text      string          `json:"text"`
-	ID        string          `json:"id"`
-	Name      string          `json:"name"`
-	Input     json.RawMessage `json:"input"`
-	ToolUseID string          `json:"tool_use_id"`
-	IsError   bool            `json:"is_error"`
-	Content   json.RawMessage `json:"content"`
 }
 
 func (p *claudeHistoryParser) readFile(ctx context.Context, path, defaultAgentID string) error {
@@ -192,7 +146,9 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 
 	switch rec.Type {
 	case "api-request":
-		p.recordAPIRequestMeta(&rec)
+		p.recordAPIRequestMeta(&rec, defaultAgentID)
+	case "system":
+		return p.handleSystem(&rec, defaultAgentID)
 	case "user":
 		if err := p.flushPendingCall(); err != nil {
 			return err
@@ -204,26 +160,40 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	return nil
 }
 
-func (p *claudeHistoryParser) recordAPIRequestMeta(rec *claudeTranscriptLine) {
+func (p *claudeHistoryParser) recordAPIRequestMeta(rec *claudeTranscriptLine, defaultAgentID string) {
 	if rec.ID == "" {
 		return
 	}
 	var params struct {
-		Model        string `json:"model"`
-		OutputConfig struct {
+		Model               string          `json:"model"`
+		System              json.RawMessage `json:"system"`
+		Tools               json.RawMessage `json:"tools"`
+		CompactionThreshold int64           `json:"compaction_threshold"`
+		OutputConfig        struct {
 			Effort string `json:"effort"`
 		} `json:"output_config"`
 	}
 	_ = json.Unmarshal(rec.Params, &params)
-	p.apiReqs[rec.ID] = claudeAPIRequestMeta{
-		QuerySource: rec.QuerySource,
-		Effort:      params.OutputConfig.Effort,
-		Model:       params.Model,
+	meta := claudeAPIRequestMeta{
+		QuerySource:         rec.QuerySource,
+		Effort:              params.OutputConfig.Effort,
+		Model:               params.Model,
+		SystemBytes:         int64(len(bytes.TrimSpace(params.System))),
+		ToolsBytes:          int64(len(bytes.TrimSpace(params.Tools))),
+		CompactionThreshold: params.CompactionThreshold,
+	}
+	p.apiReqs[rec.ID] = meta
+	if !contexttelemetry.IsAuxiliaryPurpose(rec.QuerySource) {
+		agentID := cmp.Or(rec.AgentID, defaultAgentID)
+		p.bytes.SetSystem(agentID, meta.SystemBytes)
+		if meta.ToolsBytes > 0 && p.bytes.Snapshot(agentID).ToolsBytes == 0 {
+			p.bytes.AddTools(agentID, meta.ToolsBytes)
+		}
 	}
 }
 
 func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgentID string) error {
-	if rec.IsMeta || len(rec.Message) == 0 {
+	if len(rec.Message) == 0 {
 		return nil
 	}
 	var msg claudeMessageEnvelope
@@ -233,6 +203,16 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	ts := parseClaudeTime(rec.Timestamp)
 	sid := cmp.Or(p.sessionID, rec.SessionID)
 	agentID := cmp.Or(rec.AgentID, defaultAgentID)
+	if rec.IsCompactSummary {
+		_, n := extractClaudeTextBytes(msg.Content)
+		p.bytes.AddSummary(agentID, n)
+		return nil
+	}
+	if rec.IsMeta || rec.IsVisibleInTranscriptOnly {
+		text, n := extractClaudeTextBytes(msg.Content)
+		p.bytes.AddSystem(agentID, n)
+		return p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts)
+	}
 	if rec.PromptID != "" {
 		p.promptID = rec.PromptID
 	}
@@ -245,6 +225,10 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		var text string
 		if json.Unmarshal(raw, &text) != nil || strings.TrimSpace(text) == "" {
 			return nil
+		}
+		p.bytes.AddMessages(agentID, int64(len(text)))
+		if err := p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts); err != nil {
+			return err
 		}
 		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
 	}
@@ -273,13 +257,18 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 			}
 			promptID := cmp.Or(p.promptID, tool.PromptID)
 			tAgent := cmp.Or(agentID, tool.AgentID)
+			p.bytes.AddToolResult(tAgent, tool.Name, int64(len(bytes.TrimSpace(blk.Content))))
+			skillName, err := p.emitToolSkill(rec.Cwd, rec.GitBranch, sid, tAgent, promptID, blk.ToolUseID, tool, ts)
+			if err != nil {
+				return err
+			}
 			if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
 				decRec := p.makeToolDecisionRecord(sid, tAgent, promptID, blk.ToolUseID, tool.Name, rec.PermissionDecision.Decision, rec.PermissionDecision.Source, ts)
 				if err := p.appendToSegment(rec.Cwd, rec.GitBranch, decRec); err != nil {
 					return err
 				}
 			}
-			trRec := p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, ts)
+			trRec := p.makeToolResultRecord(sid, tAgent, promptID, blk.ToolUseID, tool, blk, skillName, ts)
 			if err := p.appendToSegment(rec.Cwd, rec.GitBranch, trRec); err != nil {
 				return err
 			}
@@ -287,6 +276,10 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 	}
 	if len(promptTexts) > 0 {
 		text := strings.Join(promptTexts, "\n")
+		p.bytes.AddMessages(agentID, int64(len(text)))
+		if err := p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts); err != nil {
+			return err
+		}
 		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
 	}
 	return nil
@@ -318,22 +311,24 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 	meta := p.apiReqs[rec.RequestRef]
 	if p.pending == nil {
 		p.pending = &claudePendingCall{
-			key:         callKey,
-			cwd:         rec.Cwd,
-			branch:      rec.GitBranch,
-			sessionID:   sid,
-			agentID:     agentID,
-			promptID:    p.promptID,
-			requestID:   rec.RequestID,
-			requestRef:  rec.RequestRef,
-			messageID:   msg.ID,
-			model:       cmp.Or(msg.Model, meta.Model),
-			effort:      cmp.Or(rec.Effort, rec.PerTurnEffort, meta.Effort),
-			querySource: cmp.Or(rec.QuerySource, meta.QuerySource),
-			isAPIError:  rec.IsAPIErrorMessage,
-			costUSD:     rec.CostUSD,
-			durationMs:  rec.DurationMs,
-			at:          ts,
+			key:                 callKey,
+			cwd:                 rec.Cwd,
+			branch:              rec.GitBranch,
+			sessionID:           sid,
+			agentID:             agentID,
+			promptID:            p.promptID,
+			requestID:           rec.RequestID,
+			requestRef:          rec.RequestRef,
+			messageID:           msg.ID,
+			model:               cmp.Or(msg.Model, meta.Model),
+			effort:              cmp.Or(rec.Effort, rec.PerTurnEffort, meta.Effort),
+			querySource:         cmp.Or(rec.QuerySource, meta.QuerySource),
+			isSidechain:         rec.IsSidechain,
+			compactionThreshold: meta.CompactionThreshold,
+			isAPIError:          rec.IsAPIErrorMessage,
+			costUSD:             rec.CostUSD,
+			durationMs:          rec.DurationMs,
+			at:                  ts,
 		}
 	}
 	return p.mergeAssistantChunk(p.pending, rec, &msg, ts)
@@ -347,6 +342,9 @@ func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *cla
 	c.model = cmp.Or(msg.Model, c.model)
 	c.effort = cmp.Or(rec.Effort, rec.PerTurnEffort, c.effort)
 	c.querySource = cmp.Or(rec.QuerySource, c.querySource)
+	if rec.IsSidechain {
+		c.isSidechain = true
+	}
 	if rec.IsAPIErrorMessage {
 		c.isAPIError = true
 	}
@@ -394,12 +392,17 @@ func (p *claudeHistoryParser) mergeAssistantChunk(c *claudePendingCall, rec *cla
 				c.textParts = append(c.textParts, blk.Text)
 				c.textUUID = cmp.Or(rec.UUID, c.textUUID)
 				c.textAt = ts
+				c.msgBytes += int64(len(blk.Text))
 			}
+		case "thinking":
+			c.msgBytes += int64(len(blk.Thinking))
 		case "tool_use":
+			inputJSON := compactRawJSON(blk.Input)
+			c.toolBytes += int64(len(inputJSON))
 			if blk.ID != "" {
 				p.tools[blk.ID] = claudePendingTool{
 					Name:      blk.Name,
-					InputJSON: compactRawJSON(blk.Input),
+					InputJSON: inputJSON,
 					Cwd:       c.cwd,
 					At:        ts,
 					PromptID:  c.promptID,

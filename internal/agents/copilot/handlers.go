@@ -7,8 +7,11 @@ import (
 	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/applypatch"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 type hookInput struct {
@@ -64,10 +67,25 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	if !editTools[in.ToolName] {
+	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
 		return nil
 	}
-	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
+	if skill, ok := contexttelemetry.ExtractToolSkill(in.ToolName, string(in.ToolInput)); ok {
+		env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+		if r, err := env.Repo(ctx); err == nil {
+			attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
+				SessionID:      in.SessionID,
+				MainAgent:      name,
+				EvidenceSource: "copilot_hook",
+				HookEvent:      "postToolUse",
+				SkillName:      skill,
+				SkillSource:    semconv.TermaSkillSourceTool,
+				ToolName:       in.ToolName,
+			})
+			env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
+		}
+	}
+	if !editTools[in.ToolName] {
 		return nil
 	}
 	paths := editedPaths(in.ToolInput)

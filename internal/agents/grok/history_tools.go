@@ -55,7 +55,7 @@ func (r *grokReplay) prep(t *grokTool) {
 	}
 }
 
-func (r *grokReplay) toolRecords(t *grokTool, model string, native func(int64, int64, int64, string, ...*commonpb.KeyValue) grokRec) []grokRec {
+func (r *grokReplay) toolRecords(t *grokTool, model, promptID string, native func(int64, int64, int64, string, ...*commonpb.KeyValue) grokRec) []grokRec {
 	if t.status == "" {
 		return nil
 	}
@@ -79,13 +79,24 @@ func (r *grokReplay) toolRecords(t *grokTool, model string, native func(int64, i
 	if t.filePath != "" {
 		attrs = append(attrs, grokKV("file_path", t.filePath))
 	}
+	skillName := ""
+	if !failed {
+		skillName = r.detectToolSkill(t)
+		if skillName != "" {
+			attrs = append(attrs, grokKV(semconv.TermaSkillNameKey, skillName), grokKV(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool))
+		}
+	}
 	attrs = append(attrs, toolContent(t)...)
 	recs := []grokRec{native(t.endLine, 0, t.endAt, "grok_code.tool_result", attrs...)}
+	if skillName != "" {
+		recs = append(recs, r.skillSuppRec(t.endLine, 4, t.endAt, skillName, semconv.TermaSkillSourceTool, t.name, t.id, promptID))
+	}
 	if !failed && t.filePath != "" && grokEditTools[t.name] && (t.name != "search_replace" || editsApplied(t.output)) {
 		extra := map[string]any{semconv.GenAIToolNameKey: t.name, semconv.GenAIToolCallIDKey: t.id, semconv.TermaFilesPathsKey: []string{t.filePath}}
 		if kind := r.subagentType(); kind != "" {
 			extra = hookrun.AgentAttrs(extra, r.id, kind)
 		}
+		r.identity().ApplyMap(extra)
 		recs = append(recs, grokRec{event: semconv.TermaFilesTouchedEvent, line: t.endLine, sub: 1, at: t.endAt, attrs: r.suppAttrs(extra)})
 	}
 	if t.childCallAttrs != nil {

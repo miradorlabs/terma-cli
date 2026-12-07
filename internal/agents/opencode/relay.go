@@ -252,14 +252,14 @@ func logLineTime(line string) (time.Time, time.Duration, bool) {
 func refusalReason(line string) string {
 	reason := line
 	for _, field := range []string{`cause="`, `error="`} {
-		if i := strings.Index(line, field); i >= 0 {
-			reason = quoted(line[i+len(field):])
+		if _, after, ok := strings.Cut(line, field); ok {
+			reason = quoted(after)
 			break
 		}
 	}
 	if reason == line {
-		if i := strings.Index(line, "error="); i >= 0 {
-			reason = strings.TrimSpace(strings.TrimSuffix(line[i+len("error="):], refusedLine))
+		if _, after, ok := strings.Cut(line, "error="); ok {
+			reason = strings.TrimSpace(strings.TrimSuffix(after, refusedLine))
 		}
 	}
 	if r := []rune(reason); len(r) > maxReason {

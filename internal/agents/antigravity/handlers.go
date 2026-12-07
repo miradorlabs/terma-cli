@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -237,12 +238,28 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		}
 	}
 	if called {
+		skillName := ""
+		if in.Error == "" && in.ToolCall != nil {
+			if sk, ok := contexttelemetry.ExtractToolSkill(in.ToolCall.Name, in.ToolCall.Args); ok {
+				skillName = sk
+				call[semconv.TermaSkillNameKey] = sk
+				call[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
+			}
+		}
 		if turn != "" && conv.held && !refused && in.ToolCall != nil && conv.contentFor().tools {
 			if args, ok := cutArguments(in.ToolCall.Args); ok {
 				call[semconv.GenAIToolCallArgumentsKey] = args
 			}
 		}
-		env.EmitFor(r, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: id, Time: conv.callTime(), Attrs: call})
+		callAt := conv.callTime()
+		env.EmitFor(r, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: id, Time: callAt, Attrs: call})
+		if skillName != "" {
+			callID, _ := call[semconv.GenAIToolCallIDKey].(string)
+			stepIdx, hasStep := call[semconv.TermaStepIndexKey].(int64)
+			sev := antigravitySkillEvent(id, stepIdx, hasStep, turn, skillName, semconv.TermaSkillSourceTool, in.ToolCall.Name, callID, contexttelemetry.AgentIdentity{})
+			sev.Time = callAt
+			env.EmitFor(r, sev)
+		}
 	}
 
 	if len(files) == 0 || in.Error != "" {

@@ -1,0 +1,276 @@
+package codex
+
+import (
+	"cmp"
+	"encoding/json"
+	"time"
+	"unicode/utf8"
+
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/session"
+)
+
+func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time) error {
+	var pl struct {
+		ID               string          `json:"id"`
+		SessionID        string          `json:"session_id"`
+		Timestamp        string          `json:"timestamp"`
+		Cwd              string          `json:"cwd"`
+		Originator       string          `json:"originator"`
+		CLIVersion       string          `json:"cli_version"`
+		ModelProvider    string          `json:"model_provider"`
+		Source           json.RawMessage `json:"source"`
+		ContextWindow    int64           `json:"model_context_window"`
+		AutoCompactLimit int64           `json:"model_auto_compact_token_limit"`
+		Git              *struct {
+			Branch        string `json:"branch"`
+			RepositoryURL string `json:"repository_url"`
+		} `json:"git"`
+	}
+	if json.Unmarshal(raw, &pl) != nil {
+		return nil
+	}
+	if id := cmp.Or(pl.ID, pl.SessionID); session.ValidID(id) && p.sessionID == "" {
+		p.sessionID = id
+	}
+	p.applySessionSource(pl.Source)
+	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
+	if t := parseCodexTime(pl.Timestamp); !t.IsZero() {
+		p.metaTime = t
+	} else if !ts.IsZero() {
+		p.metaTime = ts
+	}
+	if pl.Originator != "" {
+		p.originator = pl.Originator
+	}
+	if pl.CLIVersion != "" {
+		p.cliVersion = pl.CLIVersion
+	}
+	if pl.ModelProvider != "" {
+		p.modelProvider = pl.ModelProvider
+	}
+	p.metaCwd = pl.Cwd
+	if pl.Git != nil {
+		p.metaRepoURL = pl.Git.RepositoryURL
+		p.metaBranch = pl.Git.Branch
+	}
+	return p.setCwd(pl.Cwd)
+}
+
+func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
+	var pl struct {
+		TurnID            string `json:"turn_id"`
+		Cwd               string `json:"cwd"`
+		Model             string `json:"model"`
+		Effort            string `json:"effort"`
+		ContextWindow     int64  `json:"model_context_window"`
+		AutoCompactLimit  int64  `json:"model_auto_compact_token_limit"`
+		CollaborationMode struct {
+			Settings struct {
+				Model           string `json:"model"`
+				ReasoningEffort string `json:"reasoning_effort"`
+			} `json:"settings"`
+		} `json:"collaboration_mode"`
+	}
+	if json.Unmarshal(raw, &pl) != nil {
+		return nil
+	}
+	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
+	if pl.Cwd != "" {
+		if err := p.setCwd(pl.Cwd); err != nil {
+			return err
+		}
+	}
+	if m := cmp.Or(pl.Model, pl.CollaborationMode.Settings.Model); m != "" {
+		p.model = m
+		p.firstModel = cmp.Or(p.firstModel, m)
+	}
+	if e := cmp.Or(pl.Effort, pl.CollaborationMode.Settings.ReasoningEffort); e != "" {
+		p.effort = e
+		p.firstEffort = cmp.Or(p.firstEffort, e)
+	}
+	if pl.TurnID != "" && pl.TurnID != p.turnID {
+		p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
+		if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
+			p.turnID = pl.TurnID
+		}
+	}
+	return nil
+}
+
+func (p *codexHistoryParser) applySessionSource(raw json.RawMessage) {
+	spawn, isAux, auxKind := parseCodexSessionSource(raw)
+	if session.ValidID(spawn.ParentThreadID) {
+		p.parentSessionID = spawn.ParentThreadID
+		p.identity = contexttelemetry.AgentIdentity{
+			AgentID:       p.sessionID,
+			ParentAgentID: spawn.ParentThreadID,
+			AgentName:     cmp.Or(spawn.AgentNickname, spawn.AgentPath),
+			AgentPath:     spawn.AgentPath,
+			IsSubagent:    true,
+		}
+		return
+	}
+	if isAux || contexttelemetry.IsAuxiliaryPurpose(auxKind) {
+		p.isAuxiliary = true
+	}
+}
+
+func (p *codexHistoryParser) updateContextWindow(windowSize, compactionThreshold int64) {
+	if windowSize > 0 {
+		p.contextWindow = windowSize
+	}
+	if compactionThreshold > 0 {
+		p.compactionThreshold = compactionThreshold
+	}
+}
+
+func (p *codexHistoryParser) handleCompacted(raw json.RawMessage, ts time.Time) error {
+	var pl struct {
+		Message            string `json:"message"`
+		Trigger            string `json:"trigger"`
+		Reason             string `json:"reason"`
+		Auto               *bool  `json:"auto"`
+		PreTokens          int64  `json:"pre_tokens"`
+		TokensBefore       int64  `json:"tokens_before"`
+		PostTokens         int64  `json:"post_tokens"`
+		TokensAfter        int64  `json:"tokens_after"`
+		ModelContextWindow int64  `json:"model_context_window"`
+		AutoCompactLimit   int64  `json:"model_auto_compact_token_limit"`
+	}
+	_ = json.Unmarshal(raw, &pl)
+	p.updateContextWindow(pl.ModelContextWindow, pl.AutoCompactLimit)
+	summaryBytes := int64(len(pl.Message))
+	if p.compactedInTurn {
+		p.bytes.AddSummary("", summaryBytes)
+		return nil
+	}
+	trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(pl.Trigger, pl.Reason), pl.Auto)
+	pre := cmp.Or(pl.PreTokens, pl.TokensBefore)
+	post := cmp.Or(pl.PostTokens, pl.TokensAfter)
+	return p.emitCompaction("", trigger, pre, post, 0, summaryBytes, ts)
+}
+
+func (p *codexHistoryParser) emitCompaction(itemID, trigger string, preTokens, postTokens, durationMs, summaryBytes int64, ts time.Time) error {
+	p.bytes.Compact("", summaryBytes)
+	p.compactedInTurn = true
+	p.ensureSegment(ts)
+	nanos := uint64(0)
+	if !ts.IsZero() && ts.UnixNano() > 0 {
+		nanos = uint64(ts.UnixNano())
+	}
+	lr := contexttelemetry.BuildCompactionLog(contexttelemetry.CompactionEvent{
+		TimeNano:            nanos,
+		SessionID:           p.sessionID,
+		MainAgent:           codexTool,
+		EvidenceSource:      sourceCodexRollout,
+		ItemID:              itemID,
+		Trigger:             trigger,
+		PreTokens:           preTokens,
+		PostTokens:          postTokens,
+		ContextWindow:       p.contextWindow,
+		CompactionThreshold: p.compactionThreshold,
+		TurnID:              p.turnID,
+		Model:               p.model,
+		DurationMS:          durationMs,
+		Identity:            p.identity,
+		Historical:          true,
+	})
+	lr.TraceId = p.traceBytes
+	p.segSupplements = append(p.segSupplements, lr)
+	return p.maybeFlushSegmentChunk()
+}
+
+func (p *codexHistoryParser) emitPromptSkills(text string, ts time.Time) error {
+	skills := contexttelemetry.ExtractPromptSkills(text)
+	if len(skills) == 0 {
+		return nil
+	}
+	p.ensureSegment(ts)
+	nanos := uint64(0)
+	if !ts.IsZero() && ts.UnixNano() > 0 {
+		nanos = uint64(ts.UnixNano())
+	}
+	for _, skill := range skills {
+		lr := contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
+			TimeNano:       nanos,
+			SessionID:      p.sessionID,
+			MainAgent:      codexTool,
+			EvidenceSource: sourceCodexRollout,
+			SkillName:      skill,
+			SkillSource:    semconv.TermaSkillSourcePrompt,
+			TurnID:         p.turnID,
+			Identity:       p.identity,
+			Historical:     true,
+		})
+		lr.TraceId = p.traceBytes
+		p.segSupplements = append(p.segSupplements, lr)
+	}
+	return p.maybeFlushSegmentChunk()
+}
+
+func (p *codexHistoryParser) emitToolSkill(callID, toolName, arguments string, trace []byte, ts time.Time) (string, error) {
+	skill, ok := contexttelemetry.ExtractToolSkill(toolName, arguments)
+	if !ok {
+		return "", nil
+	}
+	p.ensureSegment(ts)
+	nanos := uint64(0)
+	if !ts.IsZero() && ts.UnixNano() > 0 {
+		nanos = uint64(ts.UnixNano())
+	}
+	lr := contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
+		TimeNano:       nanos,
+		SessionID:      p.sessionID,
+		MainAgent:      codexTool,
+		EvidenceSource: sourceCodexRollout,
+		SkillName:      skill,
+		SkillSource:    semconv.TermaSkillSourceTool,
+		TurnID:         p.turnID,
+		ToolCallID:     callID,
+		ToolName:       toolName,
+		Identity:       p.identity,
+		Historical:     true,
+	})
+	lr.TraceId = trace
+	p.segSupplements = append(p.segSupplements, lr)
+	return skill, nil
+}
+
+func cutUTF8(s string, maxBytes int) (string, bool) {
+	if maxBytes <= 0 || len(s) <= maxBytes {
+		return s, false
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut], true
+}
+
+func parseCodexTime(s string) time.Time {
+	if s == "" {
+		return time.Time{}
+	}
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return t
+	}
+	t, _ := time.Parse(time.RFC3339, s)
+	return t
+}
+
+func cStrKV(k, v string) *commonpb.KeyValue {
+	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
+}
+
+func cIntKV(k string, v int64) *commonpb.KeyValue {
+	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: v}}}
+}
+
+func cBoolKV(k string, v bool) *commonpb.KeyValue {
+	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: v}}}
+}

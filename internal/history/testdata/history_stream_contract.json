@@ -43,8 +43,8 @@
         "{\"type\":\"holdings\",\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"sessions\":1}",
         "{\"type\":\"plan\",\"holdings_checked\":true,\"sessions\":1,\"resume_sessions\":0,\"records\":3,\"source_bytes\":1045,\"skipped_sessions\":{},\"projects\":[{\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"sessions\":1,\"resume_sessions\":0,\"records\":3,\"source_bytes\":1045,\"skipped_sessions\":{}}]}",
         "{\"type\":\"session_start\",\"index\":1,\"total\":1,\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"source_system\":\"claude\",\"session_id\":\"11111111-1111-1111-1111-111111111111\",\"source_bytes\":1045}",
-        "{\"type\":\"session_done\",\"index\":1,\"total\":1,\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"source_system\":\"claude\",\"session_id\":\"11111111-1111-1111-1111-111111111111\",\"source_bytes\":1045,\"records\":3,\"sent_bytes\":2136}",
-        "{\"type\":\"summary\",\"summary\":{\"discovered_files\":1,\"sent_sessions\":1,\"sent_records\":3,\"sent_bytes\":2136,\"planned\":[{\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"sessions\":1,\"records\":3,\"estimated_bytes\":0}]}}"
+        "{\"type\":\"session_done\",\"index\":1,\"total\":1,\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"source_system\":\"claude\",\"session_id\":\"11111111-1111-1111-1111-111111111111\",\"source_bytes\":1045,\"records\":3,\"sent_bytes\":2716}",
+        "{\"type\":\"summary\",\"summary\":{\"discovered_files\":1,\"sent_sessions\":1,\"sent_records\":3,\"sent_bytes\":2716,\"planned\":[{\"enrollment_id\":\"enr-a\",\"project_id\":\"project-a\",\"project_label\":\"project-a\",\"sessions\":1,\"records\":3,\"estimated_bytes\":0}]}}"
       ],
       "exitCode": 0
     },

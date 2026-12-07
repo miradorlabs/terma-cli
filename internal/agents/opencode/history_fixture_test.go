@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -141,9 +142,7 @@ func asstMsg(parent, cwd string, created int64, extra obj) obj {
 		"tokens": obj{"input": 10, "output": 2, "reasoning": 1, "cache": obj{"read": 3, "write": 4}},
 		"time":   obj{"created": created, "completed": created + 50},
 	}
-	for k, v := range extra {
-		m[k] = v
-	}
+	maps.Copy(m, extra)
 	return m
 }
 
@@ -152,6 +151,7 @@ type collected struct {
 	spans   []*tracepb.Span
 	logs    []*logspb.LogRecord
 	touched []*logspb.LogRecord
+	supp    []*logspb.LogRecord
 }
 
 func readAll(t *testing.T, file agents.HistoryFile, opts agents.HistoryReadOptions) (collected, error) {
@@ -179,7 +179,12 @@ func readAll(t *testing.T, file agents.HistoryFile, opts agents.HistoryReadOptio
 		}
 		for _, rl := range seg.SupplementalLogs.GetResourceLogs() {
 			for _, sl := range rl.ScopeLogs {
-				c.touched = append(c.touched, sl.LogRecords...)
+				for _, lr := range sl.LogRecords {
+					c.supp = append(c.supp, lr)
+					if lr.EventName == "terma.files.touched" {
+						c.touched = append(c.touched, lr)
+					}
+				}
 			}
 		}
 		return nil

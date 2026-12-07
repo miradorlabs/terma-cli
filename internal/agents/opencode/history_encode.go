@@ -4,8 +4,8 @@ package opencode
 
 import (
 	"bytes"
+	"cmp"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"io/fs"
@@ -18,6 +18,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
@@ -50,49 +51,6 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 		return err
 	}
 	return encodeSession(ctx, sess, opts, emit)
-}
-
-func digest(prefix, id string, n int) []byte {
-	sum := sha256.Sum256([]byte(prefix + id))
-	out := sum[:n]
-	if bytes.Count(out, []byte{0}) == n {
-		out[n-1] = 1
-	}
-	return out
-}
-
-func ocTraceID(sessionID string) []byte { return digest("terma-opencode:", sessionID, 16) }
-
-func ocSpanID(kind, id string) []byte { return digest("terma-opencode-span:"+kind+":", id, 8) }
-
-func clean(s string) string { return strings.ToValidUTF8(s, "�") }
-
-func utf16Len(s string) int {
-	n := 0
-	for _, r := range s {
-		if r > 0xFFFF {
-			n += 2
-		} else {
-			n++
-		}
-	}
-	return n
-}
-
-func truncateUTF16(s string, maxUnits int) string {
-	s = clean(s)
-	units := 0
-	for i, r := range s {
-		w := 1
-		if r > 0xFFFF {
-			w = 2
-		}
-		if units+w > maxUnits {
-			return s[:i] + ellipsis
-		}
-		units += w
-	}
-	return s
 }
 
 func nanos(ms int64) uint64 { return uint64(max(ms, 1)) * nanosPerMilli }
@@ -141,35 +99,54 @@ func (a *kvs) strs(k string, v []string) {
 }
 
 type encoder struct {
-	s        *ocSession
-	common   kvs
-	supp     bool
-	spans    []*tracepb.Span
-	logs     []*logspb.LogRecord
-	touched  []*logspb.LogRecord
-	count    int
-	minNanos uint64
+	s                   *ocSession
+	common              kvs
+	isSubagent          bool
+	supp                bool
+	contextWindow       int64
+	compactionThreshold int64
+	bytes               contexttelemetry.ByteTracker
+	spans               []*tracepb.Span
+	logs                []*logspb.LogRecord
+	touched             []*logspb.LogRecord
+	count               int
+	minNanos            uint64
 }
 
 func encodeSession(ctx context.Context, s *ocSession, opts agents.HistoryReadOptions, emit func(agents.HistorySegment) error) error {
 	e := &encoder{s: s, supp: opts.IncludeSupplemental}
 	e.common.str(semconv.SessionIDKey, s.id)
 	e.common.str("opencode.version", s.version)
-	if p := s.parentID; p != "" && p != s.id && session.ValidID(p) && opts.ParentPresent != nil && opts.ParentPresent(p) {
-		e.common.str("opencode.parent_session.id", p)
+	if p := s.parentID; p != "" && p != s.id {
+		e.isSubagent = true
+		e.common.str(semconv.TermaAgentIDKey, s.id)
+		e.common.boolean(semconv.TermaAgentIsSubagentKey, true)
+		if session.ValidID(p) && opts.ParentPresent != nil && opts.ParentPresent(p) {
+			e.common.str("opencode.parent_session.id", p)
+			e.common.str(semconv.TermaAgentParentIDKey, p)
+		}
 	}
 	e.common.boolean(semconv.TermaSessionHistoricalKey, true)
-	for _, ev := range s.events {
+	lastEmitted := -1
+	for i, ev := range s.events {
+		if ev.kind == evSystem {
+			continue
+		}
+		lastEmitted = i
 		if t := eventNanos(ev); e.minNanos == 0 || t < e.minNanos {
 			e.minNanos = t
 		}
 	}
 	title := strings.TrimSpace(clean(s.title))
-	withTitle := len(s.events) > 0 && !s.suppressTitle && s.parentID == "" && isRealTitle(title)
+	withTitle := lastEmitted >= 0 && !s.suppressTitle && s.parentID == "" && isRealTitle(title)
 	cwd := ""
 	for i, ev := range s.events {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if ev.kind == evSystem {
+			e.bytes.AddSystem(e.s.id, ev.systemBytes)
+			continue
 		}
 		if e.count > 0 && (ev.cwd != cwd || e.count >= segmentRecs) {
 			if err := e.flush(cwd, emit); err != nil {
@@ -178,7 +155,7 @@ func encodeSession(ctx context.Context, s *ocSession, opts agents.HistoryReadOpt
 		}
 		cwd = ev.cwd
 		e.add(ev)
-		if withTitle && i == len(s.events)-1 {
+		if withTitle && i == lastEmitted {
 			e.log(titleEvent, title, nil, e.minNanos)
 		}
 	}
@@ -194,8 +171,10 @@ func eventNanos(ev ocEvent) uint64 {
 		return nanos(ev.prompt.ms)
 	case evCall:
 		return nanos(ev.call.startMs)
+	case evTool:
+		return nanos(ev.tool.startMs)
 	}
-	return nanos(ev.tool.startMs)
+	return 0
 }
 
 func (e *encoder) flush(cwd string, emit func(agents.HistorySegment) error) error {
@@ -237,13 +216,21 @@ func (e *encoder) add(ev ocEvent) {
 	switch ev.kind {
 	case evPrompt:
 		p := ev.prompt
+		e.updateContextWindow(p.contextWindow, p.compactionThreshold)
+		e.bytes.AddMessages(e.s.id, int64(len(p.text)))
 		var a kvs
 		a.str("opencode.message.id", p.msgID)
 		a.integer("opencode.prompt.length", int64(utf16Len(p.text)))
 		a.str("opencode.agent", p.agent)
+		if e.isSubagent && p.agent != "" {
+			a.str(semconv.GenAIAgentNameKey, p.agent)
+		}
 		a.str(semconv.GenAIRequestModelKey, p.model)
 		a.str("gen_ai.provider.name", p.provider)
 		e.log(promptEvent, truncateUTF16(p.text, maxText), a, nanos(p.ms))
+		for _, skillName := range contexttelemetry.ExtractPromptSkills(p.text) {
+			e.emitSkillLoaded(skillName, "prompt", p.msgID, "", "", p.agent, p.ms)
+		}
 	case evCall:
 		e.call(ev.call)
 	case evTool:
@@ -269,6 +256,20 @@ func (e *encoder) log(event, body string, a kvs, t uint64) {
 	})
 }
 
+func (e *encoder) suppLog(event string, a kvs, t uint64) {
+	e.count++
+	if !e.supp {
+		return
+	}
+	e.touched = append(e.touched, &logspb.LogRecord{
+		TimeUnixNano:   t,
+		SeverityNumber: logspb.SeverityNumber_SEVERITY_NUMBER_INFO,
+		EventName:      event,
+		Body:           &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: event}},
+		Attributes:     append(a, e.common...),
+	})
+}
+
 func (e *encoder) span(spanID []byte, spanName string, kind tracepb.Span_SpanKind, startMs, endMs int64, a kvs, failed bool) {
 	e.count++
 	if !e.supp {
@@ -291,6 +292,8 @@ func (e *encoder) span(spanID []byte, spanName string, kind tracepb.Span_SpanKin
 }
 
 func (e *encoder) call(c *ocCall) {
+	e.updateContextWindow(c.contextWindow, c.compactionThreshold)
+	aux := ocIsAuxiliary(c)
 	var a kvs
 	a.str("gen_ai.operation.name", "chat")
 	a.str("opencode.call.id", c.id)
@@ -302,7 +305,15 @@ func (e *encoder) call(c *ocCall) {
 	a.str(semconv.GenAIRequestModelKey, c.model)
 	a.str("gen_ai.provider.name", c.provider)
 	a.str("opencode.agent", c.agent)
+	if e.isSubagent {
+		a.str(semconv.TermaAgentTypeKey, cmp.Or(c.agent, "subagent"))
+		if c.agent != "" {
+			a.str(semconv.GenAIAgentNameKey, c.agent)
+		}
+	}
 	a.str("opencode.compaction.reason", c.compactionReason)
+	a.str(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(aux))
+	ocAppendContextWindowKVs(&a, max(c.contextWindow, e.contextWindow), max(c.compactionThreshold, e.compactionThreshold))
 	used := func(k string, v *float64) {
 		if v != nil && (c.err == nil || *v > 0) {
 			a.number(k, *v)
@@ -329,8 +340,18 @@ func (e *encoder) call(c *ocCall) {
 			a.integer("opencode.completion.length", int64(utf16Len(c.text)))
 			a.str("gen_ai.completion", truncateUTF16(c.text, maxText))
 		}
+		if !aux {
+			e.bytes.AddMessages(e.s.id, int64(len(c.text)))
+		}
+	}
+	if !aux {
+		ocAppendBytesKVs(&a, e.bytes.Snapshot(e.s.id))
 	}
 	e.span(ocSpanID("call", c.id), "chat "+c.model, tracepb.Span_SPAN_KIND_CLIENT, c.startMs, c.endMs, a, c.err != nil)
+	if c.kind == "compaction" && c.err == nil {
+		e.bytes.Compact(e.s.id, int64(len(c.text)))
+		e.emitCompaction(c)
+	}
 }
 
 func compactArgs(raw json.RawMessage) string {
@@ -343,6 +364,9 @@ func compactArgs(raw json.RawMessage) string {
 
 func (e *encoder) tool(t *ocTool) {
 	id := t.msgID + ":" + t.callID
+	e.bytes.AddTools(e.s.id, int64(len(t.input)))
+	e.bytes.AddToolResult(e.s.id, t.name, int64(len(t.output)))
+	skillName := ocDetectToolSkill(t)
 	var a kvs
 	a.str("gen_ai.operation.name", "execute_tool")
 	a.str(semconv.GenAIToolNameKey, t.name)
@@ -357,11 +381,18 @@ func (e *encoder) tool(t *ocTool) {
 	}
 	a.integer("opencode.tool.output_bytes", int64(utf16Len(t.output)))
 	a.str("opencode.tool.subagent_session.id", t.subagent)
+	if skillName != "" {
+		a.str(semconv.TermaSkillNameKey, skillName)
+		a.str(semconv.TermaSkillSourceKey, "tool")
+	}
 	a.str(semconv.GenAIToolCallArgumentsKey, compactArgs(t.input))
 	a.str(semconv.GenAIToolCallResultKey, truncateUTF16(t.output, maxToolText))
 	a.strs("opencode.tool.files", t.files)
 	a.str("opencode.tool.title", truncateUTF16(t.title, maxToolTitle))
 	e.span(ocSpanID("tool", id), "execute_tool "+t.name, tracepb.Span_SPAN_KIND_INTERNAL, t.startMs, t.endMs, a, t.status != "completed")
+	if skillName != "" {
+		e.emitSkillLoaded(skillName, "tool", t.turn, id, t.name, "", max(t.startMs, t.endMs))
+	}
 	if t.status != "completed" || !editTool(t.name) || len(t.rawFiles) == 0 {
 		return
 	}

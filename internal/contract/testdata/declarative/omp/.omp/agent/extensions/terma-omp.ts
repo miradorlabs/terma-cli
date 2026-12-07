@@ -179,10 +179,83 @@ export default async function (omp: any) {
     })
   }
 
+  const positiveInt = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.trunc(v) : undefined)
+  const contextOf = (ctx: any) => ({
+    window: positiveInt(ctx?.model?.contextWindow ?? ctx?.contextWindow),
+    threshold: positiveInt(ctx?.model?.compactionThreshold ?? ctx?.compactionThreshold),
+  })
+  const lastContext = new Map<string, string>()
+  const emitContext = (ctx: any) => {
+    const s = sessionOf(ctx)
+    const c = contextOf(ctx)
+    if (!s || (!c.window && !c.threshold)) return
+    const key = `${ctx?.model?.id ?? ""}:${c.window ?? 0}:${c.threshold ?? 0}`
+    if (lastContext.get(s) === key) return
+    lastContext.set(s, key)
+    void queuedHook("omp-context", {
+      session_id: s,
+      cwd: ctx?.cwd,
+      model: ctx?.model?.id,
+      context_window: c.window,
+      compaction_threshold: c.threshold,
+      parent_session_id: parentOf(ctx) || undefined,
+    })
+  }
+  const skillFromPath = (p: unknown): string => {
+    if (typeof p !== "string") return ""
+    const s = p.trim()
+    if (s.startsWith("skill://")) return s.slice("skill://".length).replace(/^\/+/, "").split("/")[0] || ""
+    const m = /(?:^|[/\\])([^/\\]+)[/\\]SKILL\.md$/i.exec(s)
+    return m ? m[1] : ""
+  }
+  const toolSkillOf = (event: any): string => {
+    const tn = String(event?.toolName ?? "").toLowerCase()
+    if (tn === "skill" || tn === "read_skill" || tn === "load_skill") {
+      const n = event?.input?.skill ?? event?.input?.name ?? event?.input?.skill_name
+      return typeof n === "string" ? n.trim() : ""
+    }
+    if (tn === "read" || tn === "read_file" || tn === "view_file") {
+      return skillFromPath(event?.input?.path ?? event?.input?.file_path ?? event?.details?.resolvedPath)
+    }
+    return ""
+  }
+  const promptSkillsOf = (text: unknown): string[] => {
+    if (typeof text !== "string" || !text) return []
+    const out: string[] = []
+    const add = (n: string) => { const t = n.trim(); if (t && !out.includes(t)) out.push(t) }
+    for (const m of text.matchAll(/<skill(?:\s[^>]*)?>[\s\S]*?<name>([^<]+)<\/name>/gi)) add(m[1])
+    for (const m of text.matchAll(/(?:^|\s)\/skill:([a-zA-Z0-9._:/-]+)/g)) add(m[1])
+    return out
+  }
+
   omp.on("session_start", (event: any, ctx: any) => {
     session = sessionOf(ctx)
     const parent = parentOf(ctx)
-    return queuedHook("omp-session-start", { session_id: session, cwd: ctx?.cwd, model: ctx?.model?.id, reason: event?.reason, parent_session_id: parent || undefined }).then(() => undefined)
+    const p = queuedHook("omp-session-start", { session_id: session, cwd: ctx?.cwd, model: ctx?.model?.id, reason: event?.reason, parent_session_id: parent || undefined }).then(() => undefined)
+    emitContext(ctx)
+    return p
+  })
+
+  omp.on("model_select", (_event: any, ctx: any) => {
+    emitContext(ctx)
+  })
+
+  omp.on("session_compact", (event: any, ctx: any) => {
+    const s = sessionOf(ctx)
+    if (!s) return
+    const c = contextOf(ctx)
+    const entry = event?.compactionEntry ?? event
+    void queuedHook("omp-compaction", {
+      session_id: s,
+      cwd: ctx?.cwd,
+      model: ctx?.model?.id,
+      trigger: typeof entry?.trigger === "string" ? entry.trigger : (typeof entry?.reason === "string" ? entry.reason : (event?.fromExtension === false ? "auto" : undefined)),
+      pre_tokens: positiveInt(entry?.tokensBefore ?? entry?.preTokens ?? event?.tokensBefore),
+      post_tokens: positiveInt(entry?.tokensAfter ?? entry?.postTokens ?? event?.tokensAfter),
+      context_window: c.window,
+      compaction_threshold: c.threshold,
+      parent_session_id: parentOf(ctx) || undefined,
+    })
   })
 
   omp.on("session_shutdown", async (_event: any, ctx: any) => {
@@ -195,9 +268,12 @@ export default async function (omp: any) {
     await sendTitleBefore(ctx, 1500)
   })
 
-  omp.on("before_agent_start", (_event: any, ctx: any) => {
+  omp.on("before_agent_start", (event: any, ctx: any) => {
     const s = sessionOf(ctx)
     void queuedHook("omp-prompt", { session_id: s, cwd: ctx?.cwd })
+    for (const skill of promptSkillsOf(event?.prompt)) {
+      void queuedHook("omp-skill", { session_id: s, cwd: ctx?.cwd, skill_name: skill, skill_source: "prompt", parent_session_id: parentOf(ctx) || undefined })
+    }
     sendTitle(ctx)
   })
 
@@ -206,15 +282,31 @@ export default async function (omp: any) {
   })
 
   omp.on("tool_result", (event: any, ctx: any) => {
+    const s = sessionOf(ctx)
+    const parent = parentOf(ctx) || undefined
+    if (event?.isError !== true) {
+      const skill = toolSkillOf(event)
+      if (skill && s) {
+        void queuedHook("omp-skill", {
+          session_id: s,
+          cwd: ctx?.cwd,
+          skill_name: skill,
+          skill_source: "tool",
+          tool_name: String(event?.toolName ?? ""),
+          tool_call_id: event?.toolCallId,
+          parent_session_id: parent,
+        })
+      }
+    }
     const files = editedFiles(event)
     if (files.length > 0) {
       void queuedHook("omp-file-edit", {
-        session_id: sessionOf(ctx),
+        session_id: s,
         cwd: ctx?.cwd,
         tool: String(event?.toolName ?? ""),
         files,
         tool_call_id: event?.toolCallId,
-        parent_session_id: parentOf(ctx) || undefined,
+        parent_session_id: parent,
       })
     }
   })

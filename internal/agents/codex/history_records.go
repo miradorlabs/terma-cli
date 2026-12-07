@@ -7,13 +7,13 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -93,6 +93,11 @@ func (p *codexHistoryParser) makeConversationStartRecord(eventTS time.Time) *log
 	if e := cmp.Or(p.effort, p.firstEffort); e != "" {
 		attrs = append(attrs, cStrKV("reasoning_effort", e))
 	}
+	if p.parentSessionID != "" {
+		attrs = append(attrs, cStrKV(semconv.TermaSessionParentIDKey, p.parentSessionID))
+	}
+	attrs = p.identity.AppendOTLP(attrs)
+	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, p.contextWindow, p.compactionThreshold)
 	if !ts.IsZero() {
 		attrs = append(attrs, cStrKV("event.timestamp", ts.UTC().Format(codexEventTimeFmt)))
 	}
@@ -110,6 +115,11 @@ func (p *codexHistoryParser) emitUserPrompt(text string, ts time.Time) error {
 	}
 	p.lastPromptText = text
 	p.lastPromptTurn = p.turnID
+	p.compactedInTurn = false
+	p.bytes.AddMessages("", int64(len(text)))
+	if err := p.emitPromptSkills(text, ts); err != nil {
+		return err
+	}
 	p.ensureSegment(ts)
 	nanos := p.uniqueNanos("codex.user_prompt", ts)
 	attrs := p.commonNativeAttrs("codex.user_prompt", ts)
@@ -129,6 +139,7 @@ func (p *codexHistoryParser) emitUserPrompt(text string, ts time.Time) error {
 
 func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) error {
 	p.lastPromptText = ""
+	p.compactedInTurn = false
 	p.ensureSegment(ts)
 	nanos := p.uniqueNanos("codex.sse_event", ts)
 	attrs := p.commonNativeAttrs("codex.sse_event", ts)
@@ -146,6 +157,11 @@ func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) er
 	if p.effort != "" {
 		attrs = append(attrs, cStrKV("model_reasoning_effort", p.effort))
 	}
+	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, p.contextWindow, p.compactionThreshold)
+	attrs = append(attrs, cStrKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(p.isAuxiliary)))
+	if !p.isAuxiliary {
+		attrs = p.bytes.Snapshot("").AppendOTLP(attrs)
+	}
 	p.segNative = append(p.segNative, &logspb.LogRecord{
 		TimeUnixNano:         nanos,
 		ObservedTimeUnixNano: nanos,
@@ -158,6 +174,10 @@ func (p *codexHistoryParser) emitModelCall(u codexUsageNumbers, ts time.Time) er
 
 func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output string, success bool, durationMs int64, trace []byte, ts time.Time) error {
 	p.ensureSegment(ts)
+	skillName, err := p.emitToolSkill(callID, toolName, arguments, trace, ts)
+	if err != nil {
+		return err
+	}
 	nanos := uint64(0)
 	if !ts.IsZero() && ts.UnixNano() > 0 {
 		nanos = uint64(ts.UnixNano())
@@ -170,6 +190,12 @@ func (p *codexHistoryParser) emitToolResult(callID, toolName, arguments, output 
 	)
 	if toolName != "" {
 		attrs = append(attrs, cStrKV("tool_name", toolName))
+	}
+	if skillName != "" {
+		attrs = append(attrs,
+			cStrKV(semconv.TermaSkillNameKey, skillName),
+			cStrKV(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool),
+		)
 	}
 	if arguments != "" {
 		attrs = append(attrs, cStrKV("arguments", arguments))
@@ -216,6 +242,12 @@ func (p *codexHistoryParser) emitAssistantReply(msgID, text, phase string, ts ti
 	if p.model != "" {
 		attrs = append(attrs, cStrKV(semconv.GenAIRequestModelKey, p.model))
 	}
+	attrs = p.identity.AppendOTLP(attrs)
+	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, p.contextWindow, p.compactionThreshold)
+	attrs = append(attrs, cStrKV(semconv.TermaCallCategoryKey, contexttelemetry.CallCategory(p.isAuxiliary)))
+	if !p.isAuxiliary {
+		attrs = p.bytes.Snapshot("").AppendOTLP(attrs)
+	}
 	p.segSupplements = append(p.segSupplements, &logspb.LogRecord{
 		TimeUnixNano:         nanos,
 		ObservedTimeUnixNano: nanos,
@@ -250,7 +282,7 @@ func (p *codexHistoryParser) commonNativeAttrs(eventName string, ts time.Time) [
 	if !ts.IsZero() {
 		attrs = append(attrs, cStrKV("event.timestamp", ts.UTC().Format(codexEventTimeFmt)))
 	}
-	return attrs
+	return p.identity.AppendOTLP(attrs)
 }
 
 func (p *codexHistoryParser) flushSegment() error {
@@ -381,38 +413,4 @@ func decodeCodexOutput(raw json.RawMessage) string {
 		}
 	}
 	return string(trimmed)
-}
-
-func cutUTF8(s string, maxBytes int) (string, bool) {
-	if maxBytes <= 0 || len(s) <= maxBytes {
-		return s, false
-	}
-	cut := maxBytes
-	for cut > 0 && !utf8.RuneStart(s[cut]) {
-		cut--
-	}
-	return s[:cut], true
-}
-
-func parseCodexTime(s string) time.Time {
-	if s == "" {
-		return time.Time{}
-	}
-	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
-		return t
-	}
-	t, _ := time.Parse(time.RFC3339, s)
-	return t
-}
-
-func cStrKV(k, v string) *commonpb.KeyValue {
-	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
-}
-
-func cIntKV(k string, v int64) *commonpb.KeyValue {
-	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: v}}}
-}
-
-func cBoolKV(k string, v bool) *commonpb.KeyValue {
-	return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: v}}}
 }

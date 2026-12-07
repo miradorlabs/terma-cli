@@ -36,12 +36,14 @@ const (
 )
 
 type antigravityStatusLinePayload struct {
-	ConversationID string                     `json:"conversation_id"`
-	SessionID      string                     `json:"session_id"`
-	Cwd            string                     `json:"cwd"`
-	PlanTier       string                     `json:"plan_tier"`
-	Email          string                     `json:"email"`
-	Quota          map[string]json.RawMessage `json:"quota"`
+	ConversationID string                        `json:"conversation_id"`
+	SessionID      string                        `json:"session_id"`
+	Cwd            string                        `json:"cwd"`
+	PlanTier       string                        `json:"plan_tier"`
+	Email          string                        `json:"email"`
+	Quota          map[string]json.RawMessage    `json:"quota"`
+	Model          *antigravityStatusLineModel   `json:"model"`
+	ContextWindow  *antigravityStatusLineContext `json:"context_window"`
 }
 
 func (p *antigravityStatusLinePayload) id() string {
@@ -198,13 +200,14 @@ func captureAntigravitySeat(e hookrun.Env, p *antigravityStatusLinePayload) bool
 			prev = &s
 		}
 	}
+	ctxSent := captureAntigravityContextStatusLine(e, r, p)
 	if len(buckets) == 0 && prev == nil {
-		return false
+		return ctxSent
 	}
 	snapshot, _ := json.Marshal(map[string]any{"buckets": buckets, "account": account, "project": r.RouteKey(), "lane": e.Spool.Lane()})
 	next := antigravitySeatState{EmittedAt: now, Hash: hookrun.EvidenceID(string(snapshot)), Sequence: 1}
 	if prev != nil && prev.Hash == next.Hash && !now.Before(prev.EmittedAt) && now.Sub(prev.EmittedAt) < hookrun.QuotaHeartbeat {
-		return false
+		return ctxSent
 	}
 	if prev != nil {
 		next.Stream, next.Sequence = prev.Stream, prev.Sequence+1
@@ -233,7 +236,7 @@ func captureAntigravitySeat(e hookrun.Env, p *antigravityStatusLinePayload) bool
 	}
 	if err := e.Spool.Append(e.Routed(r, spool.Event{Time: now, Name: semconv.TermaSessionQuotaEvent, SessionID: id, Repository: r.Repository, Global: e.Policy.Global(), Attrs: attrs})); err != nil {
 		e.Logf("antigravity quota append: %v", err)
-		return false
+		return ctxSent
 	}
 	b, _ := json.Marshal(next)
 	fresh := prev == nil

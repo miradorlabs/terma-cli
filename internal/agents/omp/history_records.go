@@ -14,6 +14,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
@@ -101,9 +102,7 @@ func (p *ompHistoryParser) makeSubagentStartRecord(ts time.Time) *logspb.LogReco
 		oStrKV(semconv.TermaSessionParentIDKey, p.parentSessionID),
 		oBoolKV(semconv.TermaSessionHistoricalKey, true),
 	}
-	if p.agentName != "" {
-		attrs = append(attrs, oStrKV(semconv.GenAIAgentNameKey, p.agentName))
-	}
+	attrs = p.agentIdentity().AppendOTLP(attrs)
 	if p.configuredModel != "" {
 		attrs = append(attrs, oStrKV(semconv.GenAIRequestModelKey, p.configuredModel))
 	}
@@ -153,6 +152,7 @@ func (p *ompHistoryParser) makeChatSpan(entryID string, msg *ompMessage, blocks 
 		oIntKV("omp.gen_ai.agent.step.number", int64(step)),
 		oStrKV("gen_ai.output.type", "text"),
 		oBoolKV("gen_ai.request.stream", true),
+		oStrKV(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryConversation),
 		oBoolKV(semconv.TermaSessionHistoricalKey, true),
 	}
 	if reqModel != "" {
@@ -176,7 +176,9 @@ func (p *ompHistoryParser) makeChatSpan(entryID string, msg *ompMessage, blocks 
 	if fr := mapOmpStopReason(msg.StopReason); fr != "" {
 		attrs = append(attrs, oStrArrayKV(semconv.GenAIResponseFinishReasonsKey, []string{fr}))
 	}
-	attrs = appendAgentIdentityAttrs(attrs, p.subagent, p.agentID, p.agentName)
+	attrs = appendAgentIdentityAttrs(attrs, p.subagent, p.agentID, p.parentSessionID, p.agentName)
+	attrs = contexttelemetry.AppendContextWindowOTLP(attrs, p.contextWindow, p.compactionThreshold)
+	attrs = p.bytes.Snapshot(p.agentKey()).AppendOTLP(attrs)
 	if len(p.availableTools) > 0 && step == 0 {
 		attrs = append(attrs, oStrArrayKV("omp.gen_ai.request.available_tools", p.availableTools))
 	}
@@ -227,7 +229,7 @@ func (p *ompHistoryParser) makeChatSpan(entryID string, msg *ompMessage, blocks 
 	}
 }
 
-func (p *ompHistoryParser) makeExecuteToolSpan(entryID string, msg *ompMessage, tool ompPendingTool, toolName string, details *ompToolDetails, start, end time.Time) *tracepb.Span {
+func (p *ompHistoryParser) makeExecuteToolSpan(entryID string, msg *ompMessage, tool ompPendingTool, toolName, skillName string, details *ompToolDetails, start, end time.Time) *tracepb.Span {
 	failed := msg.IsError || (details != nil && details.ExitCode != nil && *details.ExitCode != 0)
 	toolStatus := "ok"
 	var status *tracepb.Status
@@ -244,7 +246,10 @@ func (p *ompHistoryParser) makeExecuteToolSpan(entryID string, msg *ompMessage, 
 		oStrKV("omp.gen_ai.tool.status", toolStatus),
 		oBoolKV(semconv.TermaSessionHistoricalKey, true),
 	}
-	attrs = appendAgentIdentityAttrs(attrs, p.subagent, p.agentID, p.agentName)
+	attrs = appendAgentIdentityAttrs(attrs, p.subagent, p.agentID, p.parentSessionID, p.agentName)
+	if skillName != "" {
+		attrs = append(attrs, oStrKV(semconv.TermaSkillNameKey, skillName), oStrKV(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool))
+	}
 	if tool.ArgsJSON != "" {
 		attrs = append(attrs, oStrKV(semconv.GenAIToolCallArgumentsKey, tool.ArgsJSON))
 	}
@@ -276,6 +281,7 @@ func (p *ompHistoryParser) makeAuxiliarySpan(rec *ompLine, start, end time.Time)
 	attrs := []*commonpb.KeyValue{
 		oStrKV("gen_ai.operation.name", op),
 		oStrKV("gen_ai.conversation.id", p.curSessionID),
+		oStrKV(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryAuxiliary),
 		oBoolKV(semconv.TermaSessionHistoricalKey, true),
 	}
 	if isJudgment {
@@ -300,7 +306,7 @@ func (p *ompHistoryParser) makeAuxiliarySpan(rec *ompLine, start, end time.Time)
 	if fr := mapOmpStopReason(rec.StopReason); fr != "" {
 		attrs = append(attrs, oStrArrayKV(semconv.GenAIResponseFinishReasonsKey, []string{fr}))
 	}
-	attrs = appendAgentIdentityAttrs(attrs, p.subagent, p.agentID, p.agentName)
+	attrs = appendAgentIdentityAttrs(attrs, p.subagent, p.agentID, p.parentSessionID, p.agentName)
 	attrs = appendUsageAttrs(attrs, rec.Usage)
 	var status *tracepb.Status
 	if rec.StopReason == "error" || rec.StopReason == "aborted" {

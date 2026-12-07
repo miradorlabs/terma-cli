@@ -514,8 +514,10 @@ events:
         note: The agent's word for how the turn ended, such as completed, aborted, error, ok or unknown.
       - ref: terma.loop.count
       - ref: terma.context.tokens
+      - ref: terma.context.window
       - ref: terma.context.window_size
       - ref: terma.context.used_percent
+      - ref: terma.compaction.threshold
       - ref: terma.compaction.trigger
       - ref: terma.invocation.number
       - ref: terma.invocation.initial_steps
@@ -561,6 +563,15 @@ events:
       - ref: terma.operation.interrupted
       - ref: error.type
         note: error, timeout, permission_denied or _OTHER.
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
+      - ref: gen_ai.agent.name
+      - ref: terma.skill.name
+      - ref: terma.skill.source
+      - ref: terma.skill.trigger
 
   - name: terma.compaction
     stability: development
@@ -579,9 +590,47 @@ events:
       - ref: terma.hook.event
       - ref: terma.capture.surface
       - ref: terma.compaction.item.id
+      - ref: terma.compaction.trigger
+      - ref: terma.compaction.pre_tokens
+      - ref: terma.compaction.post_tokens
+      - ref: terma.context.window
+      - ref: terma.compaction.threshold
       - ref: terma.turn.id
       - ref: gen_ai.request.model
       - ref: terma.operation.duration_ms
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
+      - ref: gen_ai.agent.name
+
+  - name: terma.skill.loaded
+    stability: development
+    requirement_level: recommended
+    brief: A skill was loaded into the agent's context via a tool call or prompt injection.
+    attributes:
+      - ref: session.id
+        requirement_level: required
+      - ref: gen_ai.main_agent.name
+        requirement_level: required
+      - ref: terma.evidence.source
+        requirement_level: required
+      - ref: terma.skill.name
+        requirement_level: required
+      - ref: terma.skill.source
+      - ref: terma.skill.trigger
+      - ref: terma.hook.event
+      - ref: terma.turn.id
+      - ref: terma.step.index
+      - ref: gen_ai.tool.call.id
+      - ref: gen_ai.tool.name
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
+      - ref: gen_ai.agent.name
 
   - name: terma.approval.requested
     stability: development
@@ -601,6 +650,10 @@ events:
       - ref: gen_ai.tool.name
       - ref: terma.approval.permission_mode
       - ref: terma.approval.reason
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.is_subagent
+      - ref: gen_ai.agent.name
 
   - name: terma.assistant.message
     stability: development
@@ -624,7 +677,19 @@ events:
       - ref: terma.step.index
       - ref: gen_ai.request.model
       - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
       - ref: gen_ai.agent.name
+      - ref: terma.context.window
+      - ref: terma.compaction.threshold
+      - ref: terma.call.category
+      - ref: terma.context.breakdown.system_bytes
+      - ref: terma.context.breakdown.tools_bytes
+      - ref: terma.context.breakdown.files_bytes
+      - ref: terma.context.breakdown.summary_bytes
+      - ref: terma.context.breakdown.messages_bytes
 
   - name: terma.user.message
     stability: development
@@ -647,6 +712,11 @@ events:
         requirement_level: required
       - ref: terma.message.text
       - ref: terma.message.truncated
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
       - ref: gen_ai.agent.name
       - ref: terma.turn.id
       - ref: terma.step.index
@@ -679,6 +749,12 @@ events:
           content: tool
       - ref: terma.step.index
       - ref: terma.turn.id
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
+      - ref: gen_ai.agent.name
 
   - name: terma.session.title
     stability: development
@@ -715,6 +791,21 @@ events:
           conditionally_required: When the agent recorded the count.
       - ref: terma.response.service_tier
       - ref: terma.response.inference_geo
+      - ref: terma.context.window
+      - ref: terma.compaction.threshold
+      - ref: terma.context.breakdown.system_bytes
+      - ref: terma.context.breakdown.tools_bytes
+      - ref: terma.context.breakdown.files_bytes
+      - ref: terma.context.breakdown.summary_bytes
+      - ref: terma.context.breakdown.messages_bytes
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
+      - ref: gen_ai.agent.name
+      - ref: terma.call.category
+      - ref: terma.model_call.category
 
   - name: terma.model_call
     stability: development
@@ -757,10 +848,24 @@ events:
         note: Why the call stopped, when the agent recorded it.
       - ref: terma.operation.duration_ms
         note: How long the call took, when the agent recorded it.
+      - ref: terma.call.category
       - ref: terma.model_call.category
         note: Absent for a call in the conversation.
       - ref: terma.operation.status
         note: completed, error, or aborted for a call the developer interrupted.
+      - ref: terma.context.window
+      - ref: terma.compaction.threshold
+      - ref: terma.context.breakdown.system_bytes
+      - ref: terma.context.breakdown.tools_bytes
+      - ref: terma.context.breakdown.files_bytes
+      - ref: terma.context.breakdown.summary_bytes
+      - ref: terma.context.breakdown.messages_bytes
+      - ref: terma.agent.id
+      - ref: terma.agent.parent.id
+      - ref: terma.agent.type
+      - ref: terma.agent.path
+      - ref: terma.agent.is_subagent
+      - ref: gen_ai.agent.name
 
   - name: terma.relay.heartbeat
     stability: development

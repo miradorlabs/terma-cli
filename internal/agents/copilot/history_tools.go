@@ -9,6 +9,9 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 const (
@@ -32,6 +35,7 @@ type cpTool struct {
 	id, name   string
 	args       string
 	command    string
+	skillName  string
 	editPaths  []string
 	mcpServer  string
 	mcpTool    string
@@ -108,8 +112,8 @@ func (r *cpReplay) fresh(t *cpTool, scope string) bool {
 }
 
 func (r *cpReplay) latestTool(id string, match func(*cpTool) bool) *cpTool {
-	for i := len(r.toolOrder) - 1; i >= 0; i-- {
-		if o := r.toolOrder[i]; o.id == id && (match == nil || match(o)) {
+	for _, o := range slices.Backward(r.toolOrder) {
+		if o.id == id && (match == nil || match(o)) {
 			return o
 		}
 	}
@@ -245,10 +249,27 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 		t.started, t.start, t.end, t.seq = true, r.now, r.now, r.seq
 		t.setArgs(d.ToolName, d.Arguments)
 		t.mcpServer, t.mcpTool = d.MCPServerName, d.MCPToolName
+		if skill, ok := contexttelemetry.ExtractToolSkill(t.name, string(d.Arguments)); ok && t.skillName == "" {
+			t.skillName = skill
+			r.skillLoads = append(r.skillLoads, cpSkillLoad{
+				inter: t.inter, scope: scope, skillName: skill, source: semconv.TermaSkillSourceTool,
+				toolCallID: t.id, toolName: t.name, at: r.now,
+			})
+		}
 	case "tool.execution_complete":
 		t.complete, t.success, t.end = true, d.Success, r.now
 		t.name = cmp.Or(t.name, d.ToolName)
+		if t.skillName == "" {
+			if skill, ok := contexttelemetry.ExtractToolSkill(t.name, t.args); ok {
+				t.skillName = skill
+				r.skillLoads = append(r.skillLoads, cpSkillLoad{
+					inter: t.inter, scope: scope, skillName: skill, source: semconv.TermaSkillSourceTool,
+					toolCallID: t.id, toolName: t.name, at: r.now,
+				})
+			}
+		}
 		if d.Result != nil {
+			r.bytes.AddToolResult(scope, t.name, int64(len(d.Result.Content)))
 			t.result = capUTF8(d.Result.Content, maxToolBytes)
 			for _, c := range d.Result.Contents {
 				if t.exit == nil && c.ExitCode != nil && (c.Type == "" || c.Type == "shell_exit") {

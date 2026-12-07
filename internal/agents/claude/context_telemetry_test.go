@@ -1,0 +1,215 @@
+package claude
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
+	"github.com/miradorlabs/terma-cli/internal/relay"
+	"github.com/miradorlabs/terma-cli/internal/relay/shape"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
+	"github.com/miradorlabs/terma-cli/internal/spool"
+)
+
+func TestClaudeHistoryContextWindowCompactionSkillsBytesAndIsolation(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	mainPath := filepath.Join(dir, "sess-ctx.jsonl")
+	subDir := filepath.Join(dir, "sess-ctx", "subagents")
+	if err := os.MkdirAll(subDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	subPath := filepath.Join(subDir, "agent-sub42.jsonl")
+	metaPath := filepath.Join(subDir, "agent-sub42.meta.json")
+	if err := os.WriteFile(metaPath, []byte(`{"agentType":"Explore","parentAgentId":"main"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mainLines := []string{
+		`{"type":"api-request","sessionId":"sess-ctx","id":"reqref-1","querySource":"repl_main_thread","params":{"model":"claude-opus-4-6[1m]","system":"SYSTEM_PROMPT_BYTES","tools":[{"name":"Read"}],"compaction_threshold":800000}}`,
+		`{"type":"user","uuid":"u-meta","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:00Z","isMeta":true,"message":{"role":"user","content":"<command-name>review-pr</command-name><skill-format>true</skill-format> instructions"}}`,
+		`{"type":"user","uuid":"u-1","promptId":"p-1","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:01Z","message":{"role":"user","content":"please check foo"}}`,
+		`{"type":"assistant","uuid":"a-1","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:02Z","requestId":"req_1","requestRef":"reqref-1","message":{"id":"m1","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"tool_use","content":[{"type":"tool_use","id":"tu-skill","name":"Skill","input":{"skill":"deploy-check"}},{"type":"tool_use","id":"tu-read","name":"Read","input":{"file_path":"/work/a/main.go"}}],"usage":{"input_tokens":1000,"output_tokens":50,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}`,
+		`{"type":"user","uuid":"u-tr","promptId":"p-1","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:03Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu-skill","content":"loaded skill"},{"type":"tool_result","tool_use_id":"tu-read","content":"package main\nfunc main(){}"}]}}`,
+		`{"type":"assistant","uuid":"a-aux","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:04Z","requestId":"req_aux","querySource":"prompt_suggestion","message":{"id":"m_aux","role":"assistant","model":"claude-haiku-4-5","stop_reason":"end_turn","content":[{"type":"text","text":"next prompt"}],"usage":{"input_tokens":50,"output_tokens":10}}}`,
+		`{"type":"system","subtype":"compact_boundary","uuid":"cb-1","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:05Z","compactMetadata":{"trigger":"auto","preTokens":180000,"postTokens":12000}}`,
+		`{"type":"user","uuid":"u-sum","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:06Z","isCompactSummary":true,"message":{"role":"user","content":"COMPACT_SUMMARY_BODY"}}`,
+		`{"type":"assistant","uuid":"a-2","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:07Z","requestId":"req_2","message":{"id":"m2","role":"assistant","model":"claude-sonnet-4-6","stop_reason":"end_turn","content":[{"type":"text","text":"done"}],"usage":{"input_tokens":12500,"output_tokens":20}}}`,
+	}
+	subLines := []string{
+		`{"type":"user","uuid":"su-1","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:02Z","message":{"role":"user","content":"subagent prompt"}}`,
+		`{"type":"assistant","uuid":"sa-1","sessionId":"sess-ctx","cwd":"/work/a","timestamp":"2026-10-01T10:00:03Z","requestId":"req_sub1","message":{"id":"ms1","role":"assistant","model":"claude-haiku-4-5","stop_reason":"end_turn","content":[{"type":"text","text":"subagent answer"}],"usage":{"input_tokens":200,"output_tokens":15}}}`,
+	}
+	if err := os.WriteFile(mainPath, []byte(strings.Join(mainLines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(subPath, []byte(strings.Join(subLines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var segs []agents.HistorySegment
+	if err := (Agent{}).ReadHistory(context.Background(), agents.HistoryFile{
+		SourceSystem: "claude", SessionID: "sess-ctx", Path: mainPath, ExtraPaths: []string{subPath},
+	}, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		segs = append(segs, seg)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(segs) != 2 {
+		t.Fatalf("got %d segments, want 2 (main + subagent)", len(segs))
+	}
+
+	filter := relay.NewContentFilter([]shape.Capturer{Agent{}})
+	var apiReqs []*logspb.LogRecord
+	var userPrompts int
+	var skillToolResult *logspb.LogRecord
+	for _, seg := range segs {
+		if seg.NativeLogs != nil {
+			cloned := proto.CloneOf(seg.NativeLogs)
+			if _, unclass := filter.FilterLogs(cloned, false, false); len(unclass) != 0 {
+				t.Fatalf("unclassified keys: %v", unclass)
+			}
+			for _, lr := range seg.NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+				switch kvStr(lr.Attributes, "event.name") {
+				case "api_request":
+					apiReqs = append(apiReqs, lr)
+				case "user_prompt":
+					userPrompts++
+				case "tool_result":
+					if kvStr(lr.Attributes, "tool_name") == "Skill" {
+						skillToolResult = lr
+					}
+				}
+			}
+		}
+	}
+	if userPrompts != 2 {
+		t.Errorf("user_prompt count = %d, want 2 (isMeta and isCompactSummary must not be user_prompt)", userPrompts)
+	}
+	if skillToolResult == nil || kvStr(skillToolResult.Attributes, semconv.TermaSkillNameKey) != "deploy-check" {
+		t.Fatalf("Skill tool_result missing terma.skill.name=deploy-check: %+v", skillToolResult)
+	}
+
+	byReq := map[string]*logspb.LogRecord{}
+	for _, lr := range apiReqs {
+		byReq[kvStr(lr.Attributes, "request_id")] = lr
+	}
+	r1 := byReq["req_1"]
+	if kvInt(r1.Attributes, semconv.TermaContextWindowKey) != 1_000_000 {
+		t.Errorf("req_1 context_window = %d, want 1000000", kvInt(r1.Attributes, semconv.TermaContextWindowKey))
+	}
+	if kvInt(r1.Attributes, semconv.TermaCompactionThresholdKey) != 800_000 {
+		t.Errorf("req_1 compaction_threshold = %d, want 800000", kvInt(r1.Attributes, semconv.TermaCompactionThresholdKey))
+	}
+	if kvStr(r1.Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryConversation {
+		t.Errorf("req_1 call.category = %q, want conversation", kvStr(r1.Attributes, semconv.TermaCallCategoryKey))
+	}
+	if kvInt(r1.Attributes, semconv.TermaContextBreakdownSystemBytesKey) <= 0 || kvInt(r1.Attributes, semconv.TermaContextBreakdownMessagesBytesKey) <= 0 {
+		t.Errorf("req_1 missing system/messages byte counters")
+	}
+
+	rAux := byReq["req_aux"]
+	if kvStr(rAux.Attributes, semconv.TermaCallCategoryKey) != semconv.TermaCallCategoryAuxiliary {
+		t.Errorf("req_aux category = %q, want auxiliary", kvStr(rAux.Attributes, semconv.TermaCallCategoryKey))
+	}
+	if kvInt(rAux.Attributes, semconv.TermaContextBreakdownMessagesBytesKey) != -1 {
+		t.Errorf("auxiliary call should not attach main byte counters")
+	}
+
+	r2 := byReq["req_2"]
+	if kvInt(r2.Attributes, semconv.TermaContextWindowKey) != 200_000 {
+		t.Errorf("req_2 context_window = %d, want 200000", kvInt(r2.Attributes, semconv.TermaContextWindowKey))
+	}
+	if kvInt(r2.Attributes, semconv.TermaContextBreakdownSummaryBytesKey) != int64(len("COMPACT_SUMMARY_BODY")) {
+		t.Errorf("req_2 summary_bytes = %d, want %d", kvInt(r2.Attributes, semconv.TermaContextBreakdownSummaryBytesKey), len("COMPACT_SUMMARY_BODY"))
+	}
+	if kvInt(r2.Attributes, semconv.TermaContextBreakdownMessagesBytesKey) != 0 || kvInt(r2.Attributes, semconv.TermaContextBreakdownFilesBytesKey) != 0 {
+		t.Errorf("req_2 bytes not reset after compaction")
+	}
+
+	rSub := byReq["req_sub1"]
+	if kvStr(rSub.Attributes, semconv.TermaAgentIDKey) != "sub42" || !kvBoolTrue(rSub.Attributes, semconv.TermaAgentIsSubagentKey) ||
+		kvStr(rSub.Attributes, semconv.GenAIAgentNameKey) != "Explore" || kvStr(rSub.Attributes, semconv.TermaAgentTypeKey) != "Explore" ||
+		kvStr(rSub.Attributes, semconv.TermaAgentParentIDKey) != "main" {
+		t.Errorf("subagent api_request missing identity attrs")
+	}
+
+	var compRec *logspb.LogRecord
+	skills := map[string]string{}
+	for _, seg := range segs {
+		if seg.SupplementalLogs == nil {
+			continue
+		}
+		for _, lr := range seg.SupplementalLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+			switch lr.EventName {
+			case semconv.TermaCompactionEvent:
+				compRec = lr
+			case semconv.TermaSkillLoadedEvent:
+				skills[kvStr(lr.Attributes, semconv.TermaSkillNameKey)] = kvStr(lr.Attributes, semconv.TermaSkillSourceKey) + ":" + kvStr(lr.Attributes, semconv.TermaSkillTriggerKey)
+			}
+		}
+	}
+	if compRec == nil {
+		t.Fatal("missing terma.compaction supplemental log")
+	}
+	if kvStr(compRec.Attributes, semconv.TermaCompactionTriggerKey) != semconv.TermaCompactionTriggerAuto ||
+		kvInt(compRec.Attributes, semconv.TermaCompactionPreTokensKey) != 180000 ||
+		kvInt(compRec.Attributes, semconv.TermaCompactionPostTokensKey) != 12000 ||
+		kvInt(compRec.Attributes, semconv.TermaContextWindowKey) != 1_000_000 ||
+		kvStr(compRec.Attributes, semconv.TermaCompactionItemIDKey) == "" {
+		t.Errorf("unexpected compaction attrs")
+	}
+	if skills["review-pr"] != semconv.TermaSkillSourcePrompt+":"+semconv.TermaSkillTriggerUser ||
+		skills["deploy-check"] != semconv.TermaSkillSourceTool+":"+semconv.TermaSkillTriggerModel {
+		t.Errorf("skills = %v, want review-pr=prompt:user and deploy-check=tool:model", skills)
+	}
+}
+
+func TestClaudeLiveStatuslineObservationAndSkillHook(t *testing.T) {
+	env := titleEnv(t)
+	payload := `{"session_id":"` + titleSession + `","cwd":"` + env.Cwd + `","model":{"id":"claude-opus-4-6[1m]"},"context_window":{"context_window_size":1000000,"compaction_threshold":800000,"used_percentage":42.5,"current_usage":{"input_tokens":10000,"cache_creation_input_tokens":5000,"cache_read_input_tokens":410000}}}`
+	env.Stdin = strings.NewReader(payload)
+	if code := statusLine(context.Background(), env, statusLineOptions{CaptureOnly: true}); code != 0 {
+		t.Fatalf("statusLine returned %d", code)
+	}
+	evs := hookruntest.Spooled(t, env.Spool)
+	var obs *spool.Event
+	for i := range evs {
+		if evs[i].Name == semconv.TermaSessionObservationEvent {
+			obs = &evs[i]
+		}
+	}
+	if obs == nil {
+		t.Fatalf("expected terma.session.observation, got %+v", evs)
+	}
+	if obs.Attrs[semconv.TermaContextWindowKey] != float64(1_000_000) ||
+		obs.Attrs[semconv.TermaCompactionThresholdKey] != float64(800_000) ||
+		obs.Attrs[semconv.TermaContextTokensKey] != float64(425_000) ||
+		obs.Attrs[semconv.TermaContextUsedPercentKey] != float64(42.5) {
+		t.Fatalf("unexpected observation attrs: %+v", obs.Attrs)
+	}
+
+	runClaudeHook(t, env, postToolUse, map[string]any{
+		"hook_event_name": "PostToolUse",
+		"tool_name":       "Skill",
+		"tool_use_id":     "tu-sk1",
+		"tool_input":      map[string]any{"skill": "release-prep"},
+	})
+	evs = hookruntest.Spooled(t, env.Spool)
+	var found bool
+	for _, ev := range evs {
+		if ev.Name == semconv.TermaSkillLoadedEvent && ev.Attrs[semconv.TermaSkillNameKey] == "release-prep" && ev.Attrs[semconv.TermaSkillSourceKey] == semconv.TermaSkillSourceTool {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected terma.skill.loaded for Skill tool, got %+v", evs)
+	}
+}

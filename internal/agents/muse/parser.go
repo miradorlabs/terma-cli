@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -138,6 +139,10 @@ func (p *parser) metadata(name string, e envelope) bool {
 		}
 	}
 	s.Model, s.Provider = model, cmp.Or(short(m.ProviderID), s.Provider)
+	p.updateStreamLimits(name, firstPositiveCount(m.ContextWindow, m.ContextWindowTokens), firstPositiveCount(m.CompactionThreshold, m.CompactionThresholdTokens))
+	if len(m.SystemPrompt) > 0 {
+		s.Bytes.SystemBytes = int64(len(m.SystemPrompt))
+	}
 	return true
 }
 
@@ -204,7 +209,9 @@ func (p *parser) runtime(name string, e envelope) bool {
 	case "model_completed":
 		return p.completed(name, e, rp.RunID, ev)
 	case "goal_usage_attribution":
-		return p.auxiliary(name, e, ev)
+		return p.auxiliary(name, e, rp.RunID, ev)
+	case "compaction", "context_compacted", "conversation_compacted":
+		return p.compactionEvent(name, e, rp.RunID, ev)
 	case "assistant_tool_calls_committed":
 		p.calls(name, rp.RunID, ev.ToolCalls)
 	case "tool_result_batch_committed":
@@ -224,17 +231,26 @@ func (p *parser) prompt(name string, e envelope, id, run, text string) bool {
 	attrs := evidenceAttrs()
 	label(attrs, semconv.TermaMessageIDKey, id)
 	p.turn(attrs, name, run)
-	if ch := p.c.Children[name]; name != "" && ch != nil {
-		label(attrs, semconv.GenAIAgentNameKey, ch.Agent)
-	}
+	p.agentIdentity(name).ApplyMap(attrs)
 	if p.rule.prompts {
 		messageText(attrs, text)
 	}
-	return p.send(newEvent(semconv.TermaUserMessageEvent, p.sessionOf(name), e, attrs))
+	if !p.send(newEvent(semconv.TermaUserMessageEvent, p.sessionOf(name), e, attrs)) {
+		return false
+	}
+	p.c.stream(name).Bytes.MessagesBytes += int64(len(text))
+	return p.emitPromptSkills(name, e, run, text)
 }
 
 func (p *parser) reply(name string, e envelope, run string, ev runEvent) bool {
-	if ev.Text == "" || !p.rule.prompts {
+	if ev.Text == "" {
+		return true
+	}
+	s := p.c.stream(name)
+	nextBytes := s.Bytes
+	nextBytes.MessagesBytes += int64(len(ev.Text))
+	if !p.rule.prompts {
+		s.Bytes = nextBytes
 		return true
 	}
 	attrs := evidenceAttrs()
@@ -245,7 +261,14 @@ func (p *parser) reply(name string, e envelope, run string, ev runEvent) bool {
 		attrs[semconv.TermaMessagePhaseKey] = ev.Phase
 	}
 	label(attrs, semconv.GenAIRequestModelKey, p.model(name))
-	return p.send(newEvent(semconv.TermaAssistantMessageEvent, p.sessionOf(name), e, attrs))
+	p.agentIdentity(name).ApplyMap(attrs)
+	contexttelemetry.ApplyContextWindowMap(attrs, s.ContextWindow, s.CompactionThreshold)
+	nextBytes.ApplyMap(attrs)
+	if !p.send(newEvent(semconv.TermaAssistantMessageEvent, p.sessionOf(name), e, attrs)) {
+		return false
+	}
+	s.Bytes = nextBytes
+	return true
 }
 
 func (p *parser) callAttrs(name string, e envelope, run string) map[string]any {
@@ -257,6 +280,7 @@ func (p *parser) callAttrs(name string, e envelope, run string) map[string]any {
 }
 
 func (p *parser) completed(name string, e envelope, run string, ev runEvent) bool {
+	p.updateStreamLimits(name, firstPositiveCount(ev.ContextWindow, ev.ContextWindowTokens), firstPositiveCount(ev.CompactionThreshold, ev.CompactionThresholdTokens))
 	model := cmp.Or(short(ev.Model), p.model(name))
 	attrs := p.callAttrs(name, e, run)
 	label(attrs, semconv.GenAIRequestModelKey, model)
@@ -271,6 +295,7 @@ func (p *parser) completed(name string, e envelope, run string, ev runEvent) boo
 		label(attrs, semconv.GenAIRequestReasoningLevelKey, ch.Effort)
 	}
 	readTokens(ev.Usage).into(attrs)
+	p.applyContext(name, attrs, true)
 	if !p.send(newEvent(semconv.TermaModelCallEvent, p.sessionOf(name), e, attrs)) {
 		return false
 	}
@@ -305,6 +330,7 @@ func (p *parser) task(name string, e envelope, rp runPayload, ev runEvent) bool 
 		if ev.Kind == "cancelled" {
 			attrs[semconv.TermaOperationStatusKey] = "aborted"
 		}
+		p.applyContext(name, attrs, false)
 		if !p.send(newEvent(semconv.TermaModelCallEvent, p.sessionOf(name), e, attrs)) {
 			return false
 		}
@@ -313,7 +339,7 @@ func (p *parser) task(name string, e envelope, rp runPayload, ev runEvent) bool 
 	return true
 }
 
-func (p *parser) auxiliary(name string, e envelope, ev runEvent) bool {
+func (p *parser) auxiliary(name string, e envelope, run string, ev runEvent) bool {
 	var a attribution
 	if len(ev.Record) == 0 || json.Unmarshal(ev.Record, &a) != nil {
 		return true
@@ -326,9 +352,21 @@ func (p *parser) auxiliary(name string, e envelope, ev runEvent) bool {
 	if _, ok := attrs[semconv.TermaModelCallIDKey]; !ok {
 		return true
 	}
+	attrs[semconv.TermaCallCategoryKey] = semconv.TermaCallCategoryAuxiliary
 	attrs[semconv.TermaModelCallCategoryKey] = semconv.TermaModelCallCategoryAuxiliary
 	attrs[semconv.GenAIProviderNameKey] = p.provider(name)
 	attrs[semconv.TermaOperationStatusKey] = "completed"
 	readTokens(&a.Quantity).into(attrs)
-	return p.send(newEvent(semconv.TermaModelCallEvent, p.sessionOf(name), e, attrs))
+	p.agentIdentity(name).ApplyMap(attrs)
+	if !p.send(newEvent(semconv.TermaModelCallEvent, p.sessionOf(name), e, attrs)) {
+		return false
+	}
+	if a.UsageFamily == "compaction" {
+		p.updateStreamLimits(name, firstPositiveCount(a.ContextWindow, a.ContextWindowTokens), firstPositiveCount(a.CompactionThreshold, a.CompactionThresholdTokens))
+		trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(a.Trigger, a.Reason), a.Auto)
+		preTokens := firstPositiveCount(a.PreTokens, a.TokensBefore)
+		postTokens := firstPositiveCount(a.PostTokens, a.TokensAfter)
+		return p.emitCompaction(name, e, run, a.UsageID, trigger, preTokens, postTokens, a.Summary)
+	}
+	return true
 }

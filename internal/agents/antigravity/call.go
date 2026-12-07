@@ -1,11 +1,13 @@
 package antigravity
 
 import (
+	"cmp"
 	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -20,6 +22,10 @@ const (
 )
 
 func antigravityCallEvent(id string, s antigravityStep, turn string) spool.Event {
+	return antigravityCallEventWithContext(id, s, turn, 0, 0, contexttelemetry.CategoryBytes{}, contexttelemetry.AgentIdentity{})
+}
+
+func antigravityCallEventWithContext(id string, s antigravityStep, turn string, window, threshold int64, cb contexttelemetry.CategoryBytes, identity contexttelemetry.AgentIdentity) spool.Event {
 	step := *s.StepIndex
 	a := map[string]any{
 		semconv.GenAIMainAgentNameKey:  antigravityTool,
@@ -37,6 +43,13 @@ func antigravityCallEvent(id string, s antigravityStep, turn string) spool.Event
 	case "ERROR":
 		a[semconv.TermaOperationStatusKey] = "error"
 	}
+	isAux := isAntigravityAuxiliaryStep(s)
+	a[semconv.TermaCallCategoryKey] = contexttelemetry.CallCategory(isAux)
+	if !isAux {
+		contexttelemetry.ApplyContextWindowMap(a, cmp.Or(s.ContextWindow, window), cmp.Or(s.CompactionThreshold, threshold))
+		cb.ApplyMap(a)
+	}
+	identity.ApplyMap(a)
 	input, inPresent, inOK := hookrun.JSONNumber(s.InputTokens, true)
 	cached, cachePresent, cacheOK := hookrun.JSONNumber(s.CacheReadTokens, true)
 	output, outPresent, outOK := hookrun.JSONNumber(s.OutputTokens, true)

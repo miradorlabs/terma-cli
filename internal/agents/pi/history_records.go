@@ -9,6 +9,7 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -65,16 +66,19 @@ func (p *parser) prompt(e *piEntry) {
 	a.integer("pi.prompt.length", int64(utf16Len(text)))
 	a.str("pi.turn.id", e.ID)
 	p.record(name+".user_prompt", cutUTF16(text, maxText), a, ms)
+	p.emitPromptSkills(text, e.ID, ms)
 }
 
 func (p *parser) customMessage(e *piEntry, n *piNode) {
 	text := textOf(e.Content)
 	ms, _ := p.entryMs(e, false)
+	turn := n.turn()
 	var a kvs
 	a.str("pi.entry.id", e.ID)
 	a.integer("pi.prompt.length", int64(utf16Len(text)))
-	a.str("pi.turn.id", n.turn())
+	a.str("pi.turn.id", turn)
 	p.record(name+".custom_message", cutUTF16(text, maxText), a, ms)
+	p.emitPromptSkills(text, turn, ms, customSkillName(e))
 }
 
 func (p *parser) title(e *piEntry) {
@@ -101,6 +105,7 @@ func (p *parser) chat(e *piEntry, n *piNode) {
 	a.str("gen_ai.operation.name", "chat")
 	a.str("pi.call.id", e.ID)
 	a.str("pi.turn.id", n.turn())
+	a.str(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryConversation)
 	a.str("gen_ai.provider.name", m.Provider)
 	a.str(semconv.GenAIRequestModelKey, m.Model)
 	a.str(semconv.GenAIResponseModelKey, m.ResponseModel)
@@ -115,6 +120,8 @@ func (p *parser) chat(e *piEntry, n *piNode) {
 	if m.StopReason == "error" {
 		a.str("pi.error.message", cutUTF16(m.ErrorMessage, maxError))
 	}
+	a = contexttelemetry.AppendContextWindowOTLP(a, n.contextWindow, n.compactionThreshold)
+	a = n.bytes.AppendOTLP(a)
 	p.span(piCallSpanID(p.sessionID, e.ID), "chat "+m.Model, spanKindClient, start, end, a, m.StopReason == "error")
 }
 
@@ -159,6 +166,7 @@ func (p *parser) toolResult(e *piEntry) {
 	outcome := outcomeOf(m.IsError, m.DurationMs)
 	result := textOf(m.Content)
 	file := filesOfPiTool(toolName, pend.rawPath, p.cwd, p.home)
+	skill := extractPiToolSkill(toolName, pend.rawPath, pend.args, file)
 	var a kvs
 	a.str("gen_ai.operation.name", "execute_tool")
 	a.str(semconv.GenAIToolNameKey, toolName)
@@ -178,9 +186,16 @@ func (p *parser) toolResult(e *piEntry) {
 	if file != "" {
 		a.strs("pi.tool.files", []string{file})
 	}
+	if skill != "" {
+		a.str(semconv.TermaSkillNameKey, skill)
+		a.str(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool)
+	}
 	a.str(semconv.GenAIToolCallArgumentsKey, pend.args)
 	a.str(semconv.GenAIToolCallResultKey, cutUTF16(result, maxToolContent))
 	p.span(piToolSpanID(qualified), "execute_tool "+toolName, spanKindInner, start, end, a, m.IsError)
+	if !m.IsError && skill != "" {
+		p.emitToolSkill(skill, toolName, qualified, turn, end)
+	}
 	if !m.IsError && editTools[toolName] && file != "" {
 		p.touched(toolName, qualified, file, end)
 	}
@@ -225,6 +240,8 @@ func (p *parser) nested(nc piNested, issuer, turn string, outerStart, end float6
 	qualified := qualifyToolCallID(p.sessionID, issuer, nc.ID)
 	outcome := outcomeOf(isError, nc.DurationMs)
 	file := filesOfPiTool(nc.Name, rawPath, p.cwd, p.home)
+	argsText := compactArgs(nc.Arguments)
+	skill := extractPiToolSkill(nc.Name, rawPath, argsText, file)
 	var a kvs
 	a.str("gen_ai.operation.name", "execute_tool")
 	a.str(semconv.GenAIToolNameKey, nc.Name)
@@ -238,11 +255,18 @@ func (p *parser) nested(nc piNested, issuer, turn string, outerStart, end float6
 	if file != "" {
 		a.strs("pi.tool.files", []string{file})
 	}
-	a.str(semconv.GenAIToolCallArgumentsKey, compactArgs(nc.Arguments))
+	if skill != "" {
+		a.str(semconv.TermaSkillNameKey, skill)
+		a.str(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool)
+	}
+	a.str(semconv.GenAIToolCallArgumentsKey, argsText)
 	if isError {
 		a.str(semconv.GenAIToolCallResultKey, cutUTF16(nc.Error, maxToolContent))
 	}
 	p.span(piToolSpanID(qualified), "execute_tool "+nc.Name, spanKindInner, start, end, a, isError)
+	if !isError && skill != "" {
+		p.emitToolSkill(skill, nc.Name, qualified, turn, end)
+	}
 	if !isError && editTools[nc.Name] && file != "" {
 		p.touched(nc.Name, qualified, file, end)
 	}
@@ -281,10 +305,14 @@ func (p *parser) compaction(e *piEntry, n *piNode) {
 	if model != "" {
 		spanName += " " + model
 	}
+	trigger := contexttelemetry.NormalizeCompactionTrigger(e.Reason, nil)
+	preTokens := positiveIntPtr(e.TokensBefore)
+	postTokens := positiveIntPtr(e.TokensAfter)
 	var a kvs
 	a.str("gen_ai.operation.name", "chat")
 	a.str("pi.call.id", e.ID)
 	a.str("pi.call.kind", "compaction")
+	a.str(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryAuxiliary)
 	a.str("gen_ai.provider.name", provider)
 	a.str(semconv.GenAIRequestModelKey, model)
 	a.usage(e.Usage, false)
@@ -292,7 +320,16 @@ func (p *parser) compaction(e *piEntry, n *piNode) {
 		a.num("pi.compaction.tokens_before", v)
 	}
 	a.str("pi.compaction.summary", cutUTF16(e.Summary, maxText))
+	a.str(semconv.TermaCompactionTriggerKey, trigger)
+	if preTokens > 0 {
+		a.integer(semconv.TermaCompactionPreTokensKey, preTokens)
+	}
+	if postTokens > 0 {
+		a.integer(semconv.TermaCompactionPostTokensKey, postTokens)
+	}
+	a = contexttelemetry.AppendContextWindowOTLP(a, n.contextWindow, n.compactionThreshold)
 	p.span(piCallSpanID(p.sessionID, e.ID), spanName, spanKindClient, ms, ms, a, false)
+	p.emitCompactionEvent(e, n, model, trigger, preTokens, postTokens, ms)
 }
 
 func (p *parser) spend(e *piEntry) {
@@ -305,6 +342,7 @@ func (p *parser) spend(e *piEntry) {
 	a.str("gen_ai.operation.name", "chat")
 	a.str("pi.call.id", e.ID)
 	a.str("pi.call.kind", e.Kind)
+	a.str(semconv.TermaCallCategoryKey, semconv.TermaCallCategoryAuxiliary)
 	a.str("gen_ai.provider.name", e.Provider)
 	a.str(semconv.GenAIRequestModelKey, e.Model)
 	a.usage(e.Usage, false)

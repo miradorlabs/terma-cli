@@ -27,7 +27,10 @@ func permissionRequest(ctx context.Context, env hookrun.Env) error {
 	}
 	cursor := captureCodexDesktopActivity(ctx, env, r, in)
 	at := env.Time()
-	attrs := hookrun.EvidenceAttrs(codexTool, sourceCodexHook, "PermissionRequest")
+	attrs := hookrun.AgentAttrs(hookrun.EvidenceAttrs(codexTool, sourceCodexHook, "PermissionRequest"), in.AgentID, in.AgentType)
+	if session.ValidID(in.AgentID) {
+		attrs[semconv.TermaAgentIsSubagentKey] = true
+	}
 	attrs[semconv.TermaCaptureSurfaceKey] = semconv.TermaCaptureSurfaceDesktop
 	attrs[semconv.TermaObservationIDKey] = hookrun.EvidenceID(in.SessionID + "|" + in.TurnID + "|" + in.ToolName + "|" + strconv.FormatInt(at.UnixNano(), 10))
 	hookrun.BoundedAttr(attrs, semconv.TermaTurnIDKey, in.TurnID)

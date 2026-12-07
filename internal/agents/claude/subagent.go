@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -55,12 +56,17 @@ func claudeSubagent(ctx context.Context, env hookrun.Env, name string) error {
 		return nil
 	}
 	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: claudeTool}, in.AgentID, in.AgentType)
+	attrs[semconv.TermaAgentIsSubagentKey] = true
 	if session.ValidID(in.PromptID) {
 		attrs[semconv.TermaTurnIDKey] = in.PromptID
 	}
 	env.EmitFor(r, spool.Event{Name: name, SessionID: in.SessionID, Attrs: attrs})
 	if name == semconv.TermaSubagentEndEvent {
-		captureClaudeCallResponses(env, r, in.SessionID, in.AgentTranscriptPath)
+		captureClaudeCallResponsesForAgent(env, r, in.SessionID, in.AgentTranscriptPath, contexttelemetry.AgentIdentity{
+			AgentID:    in.AgentID,
+			AgentName:  in.AgentType,
+			IsSubagent: true,
+		})
 	}
 	return nil
 }
@@ -87,6 +93,7 @@ func claudeSubagentCall(e hookrun.Env, r *hookrun.Repo, in *claudeHookInput) {
 	}
 	rememberClaudeSubagent(e, in.SessionID, res.AgentID)
 	attrs := hookrun.AgentAttrs(map[string]any{semconv.GenAIMainAgentNameKey: claudeTool}, res.AgentID, cmp.Or(res.AgentType, in.ToolInput.SubagentType))
+	attrs[semconv.TermaAgentIsSubagentKey] = true
 	if session.ValidID(in.AgentID) && in.AgentID != res.AgentID {
 		attrs[semconv.TermaAgentParentIDKey] = in.AgentID
 	}
