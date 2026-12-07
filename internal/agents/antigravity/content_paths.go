@@ -169,7 +169,7 @@ func antigravityHistoryRefuses(cwds []string, admit func(cwd, target string, isD
 			key := path + "\x00" + strconv.FormatBool(folder)
 			ok, hit := seen[key]
 			if !hit {
-				ok = !slices.ContainsFunc(cwds, func(cwd string) bool { return !admit(cwd, path, folder) })
+				ok = len(cwds) > 0 && !slices.ContainsFunc(cwds, func(cwd string) bool { return !admit(cwd, path, folder) })
 				seen[key] = ok
 			}
 			return ok
