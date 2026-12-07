@@ -35,6 +35,7 @@ type desktopCursor struct {
 	ContextWindow       int64  `json:"context_window,omitempty"`
 	CompactionThreshold int64  `json:"compaction_threshold,omitempty"`
 	CompactedTurn       string `json:"compacted_turn,omitempty"`
+	CompactedInTurn     bool   `json:"compacted_in_turn,omitempty"`
 	Skipping            bool   `json:"skipping,omitempty"`
 	turnState
 }
@@ -171,8 +172,11 @@ func codexDesktopActivityFrom(line []byte, cursor *desktopCursor, sessionID stri
 		if hookrun.EvidenceLabel.MatchString(rec.Payload.TurnID) {
 			if cursor.TurnID != rec.Payload.TurnID {
 				cursor.TraceID = ""
+				cursor.CompactedInTurn = false
 			}
 			cursor.TurnID = rec.Payload.TurnID
+		} else {
+			cursor.CompactedInTurn = false
 		}
 		if hookrun.EvidenceLabel.MatchString(rec.Payload.Model) {
 			cursor.Model = rec.Payload.Model
@@ -182,11 +186,13 @@ func codexDesktopActivityFrom(line []byte, cursor *desktopCursor, sessionID stri
 	if rec.Payload.TurnID != "" && hookrun.EvidenceLabel.MatchString(rec.Payload.TurnID) {
 		if cursor.TurnID != rec.Payload.TurnID {
 			cursor.TraceID = ""
+			cursor.CompactedInTurn = false
 		}
 		cursor.TurnID = rec.Payload.TurnID
 	}
-	if rec.Type == "event_msg" && rec.Payload.Type == "task_started" {
-		if hookrun.EvidenceLabel.MatchString(rec.Payload.TraceID) {
+	if rec.Type == "event_msg" && (rec.Payload.Type == "task_started" || rec.Payload.Type == "user_message") {
+		cursor.CompactedInTurn = false
+		if rec.Payload.Type == "task_started" && hookrun.EvidenceLabel.MatchString(rec.Payload.TraceID) {
 			cursor.TraceID = rec.Payload.TraceID
 		}
 		return desktopActivity{}, false
@@ -202,20 +208,22 @@ func codexDesktopActivityFrom(line []byte, cursor *desktopCursor, sessionID stri
 		a.ToolName, a.Input = "Extension:"+rec.Payload.Item.Kind, rec.Payload.Item.Query
 		a.StartedAt, a.DurationMs, a.HasDuration = codexItemTiming(rec.Payload.StartedAtMs, rec.Payload.CompletedAtMs)
 	case rec.Type == "event_msg" && rec.Payload.Type == "item_completed" && rec.Payload.Item.Type == "ContextCompaction":
-		if cursor.TurnID != "" && cursor.CompactedTurn == cursor.TurnID {
+		if cursor.CompactedInTurn || (cursor.TurnID != "" && cursor.CompactedTurn == cursor.TurnID) {
 			return desktopActivity{}, false
 		}
 		cursor.CompactedTurn = cursor.TurnID
+		cursor.CompactedInTurn = true
 		a.Kind, a.ID = "compaction", rec.Payload.Item.ID
 		a.Trigger = contexttelemetry.NormalizeCompactionTrigger(cmp.Or(rec.Payload.Item.Trigger, rec.Payload.Trigger, rec.Payload.Reason), rec.Payload.Auto)
 		a.PreTokens = cmp.Or(rec.Payload.Item.PreTokens, rec.Payload.PreTokens, rec.Payload.TokensBefore)
 		a.PostTokens = cmp.Or(rec.Payload.Item.PostTokens, rec.Payload.PostTokens, rec.Payload.TokensAfter)
 		a.StartedAt, a.DurationMs, a.HasDuration = codexItemTiming(rec.Payload.StartedAtMs, rec.Payload.CompletedAtMs)
 	case rec.Type == "event_msg" && rec.Payload.Type == "context_compacted":
-		if cursor.TurnID != "" && cursor.CompactedTurn == cursor.TurnID {
+		if cursor.CompactedInTurn || (cursor.TurnID != "" && cursor.CompactedTurn == cursor.TurnID) {
 			return desktopActivity{}, false
 		}
 		cursor.CompactedTurn = cursor.TurnID
+		cursor.CompactedInTurn = true
 		a.Kind = "compaction"
 		a.Trigger = contexttelemetry.NormalizeCompactionTrigger(cmp.Or(rec.Payload.Trigger, rec.Payload.Reason), rec.Payload.Auto)
 		a.PreTokens = cmp.Or(rec.Payload.PreTokens, rec.Payload.TokensBefore)

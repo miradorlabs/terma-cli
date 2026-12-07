@@ -102,6 +102,8 @@ type callResponseState struct {
 	Native            bool                            `json:"native,omitempty"`
 	UnmarkedCopies    bool                            `json:"unmarked_copies,omitempty"`
 	PendingCmd        string                          `json:"pending_cmd,omitempty"`
+	HeldPrompts       int                             `json:"held_prompts,omitempty"`
+	HeldSkills        []claudeHeldLiveSkill           `json:"held_skills,omitempty"`
 }
 
 func captureClaudeCallResponses(e hookrun.Env, r *hookrun.Repo, sessionID, transcript string) {

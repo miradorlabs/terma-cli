@@ -482,3 +482,77 @@ func TestClaudeLiveStopForkSkipsCopiedCompactionsAndSkills(t *testing.T) {
 		t.Errorf("live fork compactions = %v, want [cb-native]", comps)
 	}
 }
+
+func TestClaudeUnmarkedForkDropsCopiedPromptSkillsHistoryAndLive(t *testing.T) {
+	const (
+		parentID = "44444444-4444-4444-8444-444444444444"
+		forkID   = "55555555-5555-4555-8555-555555555555"
+	)
+	prefix := []string{
+		`{"type":"assistant","uuid":"a-c-0","sessionId":"` + forkID + `","requestSessionId":"` + parentID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:00Z","requestId":"req_copied_0","message":{"id":"mc0","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"earlier copied reply"}],"usage":{"input_tokens":50,"output_tokens":10}}}`,
+		`{"type":"user","uuid":"u-c-1","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:01Z","message":{"role":"user","content":"<command-message>copied-one</command-message>\n<command-name>/copied-one</command-name>"}}`,
+		`{"type":"user","uuid":"u-c-1-meta","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:00:02Z","isMeta":true,"message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: /home/u/.claude/skills/copied-one\n\n# Copied"}]}}`,
+		`{"type":"user","uuid":"u-n-2","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:00Z","message":{"role":"user","content":"<command-message>native-two</command-message>\n<command-name>/native-two</command-name>"}}`,
+		`{"type":"user","uuid":"u-n-2-meta","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:01Z","isMeta":true,"message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: /home/u/.claude/skills/native-two\n\n# Native"}]}}`,
+	}
+	nativeReply := `{"type":"assistant","uuid":"a-n-2","sessionId":"` + forkID + `","cwd":"/work/a","timestamp":"2026-10-01T10:01:02Z","requestId":"req_native_2","message":{"id":"mn2","role":"assistant","model":"claude-opus-4-6[1m]","stop_reason":"end_turn","content":[{"type":"text","text":"native reply"}],"usage":{"input_tokens":120,"output_tokens":20}}}`
+
+	fullPath := filepath.Join(t.TempDir(), forkID+".jsonl")
+	full := append(append([]string{}, prefix...), nativeReply)
+	if err := os.WriteFile(fullPath, []byte(strings.Join(full, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var histSkills []string
+	err := Agent{}.ReadHistory(context.Background(), agents.HistoryFile{
+		SourceSystem: "claude",
+		SessionID:    forkID,
+		Path:         fullPath,
+	}, agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		if seg.SupplementalLogs == nil {
+			return nil
+		}
+		for _, rl := range seg.SupplementalLogs.ResourceLogs {
+			for _, sl := range rl.ScopeLogs {
+				for _, lr := range sl.LogRecords {
+					if lr.EventName == semconv.TermaSkillLoadedEvent {
+						histSkills = append(histSkills, kvStr(lr.Attributes, semconv.TermaSkillNameKey))
+					}
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("ReadHistory: %v", err)
+	}
+	if strings.Join(histSkills, ",") != "native-two" {
+		t.Fatalf("history unmarked-fork 2-prompt skills = %v, want [native-two]", histSkills)
+	}
+
+	incPath := filepath.Join(t.TempDir(), "inc-fork.jsonl")
+	if err := os.WriteFile(incPath, []byte(strings.Join(prefix, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var st callResponseState
+	scan1, err := scanClaudeTranscript(incPath, forkID, &st, false)
+	if err != nil {
+		t.Fatalf("scan1: %v", err)
+	}
+	if len(scan1.Skills) != 0 {
+		t.Fatalf("scan1 before native reply leaked skills: %+v", scan1.Skills)
+	}
+	if err := os.WriteFile(incPath, []byte(strings.Join(full, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	scan2, err := scanClaudeTranscript(incPath, forkID, &st, false)
+	if err != nil {
+		t.Fatalf("scan2: %v", err)
+	}
+	var liveSkills []string
+	for _, sk := range scan2.Skills {
+		liveSkills = append(liveSkills, sk.Name)
+	}
+	if strings.Join(liveSkills, ",") != "native-two" {
+		t.Fatalf("live incremental unmarked-fork skills = %v, want [native-two]", liveSkills)
+	}
+}

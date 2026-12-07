@@ -16,8 +16,8 @@ import (
 )
 
 type claudeHeldLiveSkill struct {
-	skill       claudeTranscriptSkill
-	afterPrompt int
+	Skill       claudeTranscriptSkill `json:"skill"`
+	AfterPrompt int                   `json:"after_prompt"`
 }
 
 type claudeLiveScanner struct {
@@ -27,9 +27,7 @@ type claudeLiveScanner struct {
 	out             claudeLiveScan
 	index           map[string]int
 	apiMeta         map[string]claudeAPIRequestMeta
-	heldPrompts     int
 	heldCompactions []claudeTranscriptCompaction
-	heldSkills      []claudeHeldLiveSkill
 }
 
 func scanClaudeTranscript(path, sessionID string, state *callResponseState, isSubagent bool) (claudeLiveScan, error) {
@@ -105,9 +103,9 @@ func (s *claudeLiveScanner) skipCopiedLine(rec *claudeAssistantRecord) {
 	if rec.Type != "assistant" {
 		return
 	}
-	s.heldPrompts = 0
 	s.heldCompactions = nil
-	s.heldSkills = nil
+	s.state.HeldPrompts = 0
+	s.state.HeldSkills = nil
 	s.state.PendingCmd = ""
 	clear(s.state.ToolUses)
 	s.state.UnmarkedCopies = !claudeForkedFromOtherSession(s.sessionID, rec.ForkedFrom) && !claudeOtherSession(s.sessionID, rec.SessionID)
@@ -130,29 +128,42 @@ func (s *claudeLiveScanner) finish() {
 
 func (s *claudeLiveScanner) releaseHeld(native bool) {
 	heldComp := s.heldCompactions
-	heldSkills := s.heldSkills
-	prompts := s.heldPrompts
 	s.heldCompactions = nil
-	s.heldSkills = nil
-	s.heldPrompts = 0
 	if s.state.UnmarkedCopies {
 		if !native {
 			return
 		}
-		keepFrom := 0
-		if prompts > 1 {
-			keepFrom = prompts - 1
+		prompts := s.state.HeldPrompts
+		minAfter := prompts
+		if prompts == 1 {
+			minAfter = 0
 		}
+		heldSkills := s.state.HeldSkills
+		s.state.HeldPrompts = 0
+		s.state.HeldSkills = nil
 		for _, hs := range heldSkills {
-			if hs.afterPrompt >= keepFrom {
-				s.out.Skills = append(s.out.Skills, hs.skill)
+			if prompts > 0 && hs.AfterPrompt >= minAfter {
+				s.out.Skills = append(s.out.Skills, hs.Skill)
 			}
 		}
 		return
 	}
+	heldSkills := s.state.HeldSkills
+	s.state.HeldPrompts = 0
+	s.state.HeldSkills = nil
 	s.out.Compactions = append(s.out.Compactions, heldComp...)
 	for _, hs := range heldSkills {
-		s.out.Skills = append(s.out.Skills, hs.skill)
+		s.out.Skills = append(s.out.Skills, hs.Skill)
+	}
+}
+
+func (s *claudeLiveScanner) recordHeldPrompt() {
+	if s.isSubagent || s.state.Native {
+		return
+	}
+	s.state.HeldPrompts++
+	if s.state.UnmarkedCopies && s.state.HeldPrompts > 1 {
+		s.state.HeldSkills = nil
 	}
 }
 
@@ -166,7 +177,7 @@ func (s *claudeLiveScanner) addCompaction(comp claudeTranscriptCompaction) {
 
 func (s *claudeLiveScanner) addSkill(sk claudeTranscriptSkill) {
 	if !s.isSubagent && !s.state.Native {
-		s.heldSkills = append(s.heldSkills, claudeHeldLiveSkill{skill: sk, afterPrompt: s.heldPrompts})
+		s.state.HeldSkills = append(s.state.HeldSkills, claudeHeldLiveSkill{Skill: sk, AfterPrompt: s.state.HeldPrompts})
 		return
 	}
 	s.out.Skills = append(s.out.Skills, sk)
@@ -266,7 +277,7 @@ func (s *claudeLiveScanner) handleUser(rec *claudeAssistantRecord) {
 		if json.Unmarshal(raw, &text) == nil && strings.TrimSpace(text) != "" {
 			s.state.Bytes.MessagesBytes += int64(len(text))
 			s.recordPendingCommand(text)
-			s.heldPrompts++
+			s.recordHeldPrompt()
 			for _, sk := range contexttelemetry.ExtractPromptSkills(text) {
 				s.addSkill(claudeTranscriptSkill{Name: sk, Source: semconv.TermaSkillSourcePrompt, Time: rec.Timestamp})
 			}
@@ -308,7 +319,7 @@ func (s *claudeLiveScanner) handleUser(rec *claudeAssistantRecord) {
 	if len(promptTexts) > 0 {
 		text := strings.Join(promptTexts, "\n")
 		s.recordPendingCommand(text)
-		s.heldPrompts++
+		s.recordHeldPrompt()
 		for _, sk := range contexttelemetry.ExtractPromptSkills(text) {
 			s.addSkill(claudeTranscriptSkill{Name: sk, Source: semconv.TermaSkillSourcePrompt, Time: rec.Timestamp})
 		}

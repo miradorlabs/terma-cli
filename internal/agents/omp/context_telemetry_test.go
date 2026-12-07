@@ -14,6 +14,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/delivery"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookruntest"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
@@ -355,5 +356,63 @@ for (const tc of vec.tool_skills) {
 	cmd := exec.CommandContext(ctx, node, runner, extPath, vectorsPath)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("omp contract vectors failed: %v\n%s", err, out)
+	}
+}
+
+func TestOmpCustomMessageSkillPrivacyGating(t *testing.T) {
+	agentDir := ompOnlyAgentDir(t)
+	proj := filepath.Join(agentDir, "sessions", "--repo--")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(proj, "2026-11-20T10-00-00-000Z_omp-cm-1.jsonl")
+	lines := strings.Join([]string{
+		`{"type":"session","version":3,"id":"omp-cm-1","timestamp":"2026-11-20T10:00:00Z","cwd":"/repo"}`,
+		`{"type":"custom_message","id":"cm1","timestamp":"2026-11-20T10:00:01Z","customType":"skills/audit/SKILL.md","content":"<skill><name>review</name></skill>"}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(path, []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files, err := Agent{}.DiscoverHistory(context.Background(), agents.HistoryDiscoverOptions{})
+	if err != nil || len(files) != 1 {
+		t.Fatalf("DiscoverHistory = %+v (%v)", files, err)
+	}
+	found := map[string]bool{}
+	err = Agent{}.ReadHistory(context.Background(), files[0], agents.HistoryReadOptions{IncludeSupplemental: true}, func(seg agents.HistorySegment) error {
+		if seg.SupplementalLogs == nil {
+			return nil
+		}
+		for _, rl := range seg.SupplementalLogs.ResourceLogs {
+			for _, sl := range rl.ScopeLogs {
+				for _, lr := range sl.LogRecords {
+					if lr.EventName != semconv.TermaSkillLoadedEvent {
+						continue
+					}
+					attrs := ompKVMap(lr.Attributes)
+					name := attrs[semconv.TermaSkillNameKey].GetStringValue()
+					if srcKV, ok := attrs[semconv.TermaSkillSourceKey]; ok {
+						t.Errorf("OMP custom_message skill %q has %s=%q, want omitted", name, semconv.TermaSkillSourceKey, srcKV.GetStringValue())
+					}
+					src := attrs[semconv.TermaSkillSourceKey].GetStringValue()
+					if !delivery.StripSkillName(src, true, false) {
+						t.Errorf("OMP custom_message skill %q must be stripped when prompts=true, toolContent=false", name)
+					}
+					if !delivery.StripSkillName(src, false, true) {
+						t.Errorf("OMP custom_message skill %q must be stripped when prompts=false, toolContent=true", name)
+					}
+					if delivery.StripSkillName(src, true, true) {
+						t.Errorf("OMP custom_message skill %q must be preserved when prompts=true, toolContent=true", name)
+					}
+					found[name] = true
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found["audit"] || !found["review"] {
+		t.Fatalf("missing expected OMP custom_message skills: %v", found)
 	}
 }

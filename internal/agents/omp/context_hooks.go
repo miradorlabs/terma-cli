@@ -76,9 +76,7 @@ func contextObservation(ctx context.Context, env hookrun.Env) error {
 		semconv.TermaEvidenceSourceKey: sourceOmpSession,
 		semconv.TermaHookEventKey:      "omp-context",
 	}
-	if in.Model != "" {
-		attrs[semconv.GenAIRequestModelKey] = in.Model
-	}
+	hookrun.BoundedAttr(attrs, semconv.GenAIRequestModelKey, in.Model)
 	contexttelemetry.ApplyContextWindowMap(attrs, in.ContextWindow, in.CompactionThreshold)
 	env.CaptureObservation(ctx, r, hookrun.Observation{
 		Tool:      name,

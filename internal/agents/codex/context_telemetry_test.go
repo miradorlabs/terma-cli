@@ -256,6 +256,29 @@ func TestCodexRealRolloutCompactionOrderDeduped(t *testing.T) {
 	}
 }
 
+func TestCodexDesktopActivityDedupesCompactionWithoutTurnID(t *testing.T) {
+	t.Parallel()
+	var cursor desktopCursor
+	admits := func(string) bool { return true }
+	l1 := []byte(`{"timestamp":"2026-11-20T10:00:00Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"ContextCompaction","id":"cmp-1","trigger":"auto","pre_tokens":150000,"post_tokens":20000}}}`)
+	l2 := []byte(`{"timestamp":"2026-11-20T10:00:01Z","type":"event_msg","payload":{"type":"context_compacted","trigger":"auto","pre_tokens":150000,"post_tokens":20000}}`)
+	u1 := []byte(`{"timestamp":"2026-11-20T10:01:00Z","type":"event_msg","payload":{"type":"user_message","message":"next turn"}}`)
+	l3 := []byte(`{"timestamp":"2026-11-20T10:02:00Z","type":"event_msg","payload":{"type":"context_compacted","trigger":"manual","pre_tokens":160000,"post_tokens":25000}}`)
+
+	a1, ok1 := codexDesktopActivityFrom(l1, &cursor, "sess-1", admits)
+	if !ok1 || a1.Kind != "compaction" || a1.ID != "cmp-1" {
+		t.Fatalf("first compaction = %+v (%v), want cmp-1", a1, ok1)
+	}
+	if a2, ok2 := codexDesktopActivityFrom(l2, &cursor, "sess-1", admits); ok2 {
+		t.Fatalf("duplicate context_compacted without turn_id was not deduplicated: %+v", a2)
+	}
+	codexDesktopActivityFrom(u1, &cursor, "sess-1", admits)
+	a3, ok3 := codexDesktopActivityFrom(l3, &cursor, "sess-1", admits)
+	if !ok3 || a3.Kind != "compaction" {
+		t.Fatalf("next-turn compaction = %+v (%v), want emitted", a3, ok3)
+	}
+}
+
 func codexAttrStr(attrs []*commonpb.KeyValue, key string) string {
 	for _, kv := range attrs {
 		if kv.GetKey() == key {

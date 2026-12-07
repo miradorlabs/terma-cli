@@ -81,10 +81,12 @@ func (p *ompHistoryParser) handleCustomMessage(rec *ompLine, ts time.Time) error
 	if p.isCopiedPrefix(ts) || !p.includeSupplemental {
 		return nil
 	}
-	p.emitPromptSkills(text, ts)
+	for _, skill := range contexttelemetry.ExtractPromptSkills(text) {
+		p.emitSkillLog(skill, "", "", "", ts)
+	}
 	if strings.Contains(strings.ToLower(rec.CustomType), "skill") {
 		if skill := contexttelemetry.ExtractSkillFromPath(rec.CustomType); skill != "" {
-			p.emitSkillLog(skill, semconv.TermaSkillSourcePrompt, "", "", ts)
+			p.emitSkillLog(skill, "", "", "", ts)
 		}
 	}
 	return p.maybeFlushSegment()

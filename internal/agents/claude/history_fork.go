@@ -106,18 +106,21 @@ func (p *claudeHistoryParser) releaseHeldPrompts() error {
 	p.held = nil
 	heldSupp := p.heldSupp
 	p.heldSupp = nil
-	keepFrom := 0
+	origLen := len(held)
+	minAfter := origLen
+	if origLen == 1 {
+		minAfter = 0
+	}
 	if p.unmarkedCopies {
-		if len(held) > 1 {
-			keepFrom = len(held) - 1
-			held = held[keepFrom:]
+		if origLen > 1 {
+			held = held[origLen-1:]
 		}
 		if !p.native {
 			heldSupp = nil
 		}
 	}
 	for _, s := range heldSupp {
-		if p.unmarkedCopies && (s.isCompaction || s.afterPrompt < keepFrom) {
+		if p.unmarkedCopies && (s.isCompaction || origLen == 0 || s.afterPrompt < minAfter) {
 			continue
 		}
 		if err := p.appendSupplemental(s.cwd, s.branch, s.lr); err != nil {
