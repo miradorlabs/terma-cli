@@ -27,7 +27,6 @@ CONSTANTS
     AllowHeadroomExhaust,     \* Allow sendParcels rem <= headroom deferral
     AllowHttpFail,            \* Allow HTTP parcel delivery failure (PartialDelivery)
     AllowExternalReset,       \* Allow external spool truncation/reset during HTTP delivery
-    CheckSignInOnRevalidate,  \* FALSE = real Go code; TRUE = must-pass twin checking SignIn in revalidate
     Break                     \* "none" or a vacuity break name from breaks.tsv
 
 Accounts == {"A", "B"}
@@ -352,29 +351,33 @@ DeferAllOnHeadroom ==
 InFlightCount == Cardinality({e \in ActiveEnrs : parcelPC[e] = "sending"})
 
 \* sendParcels worker under mu.Lock(): p.revalidate(job.pc, lane) and sender build
-\* (routed.go:187-212, routed_admit.go:70-90).
+\* (routed.go:187-216, routed_admit.go:70-90).
 RevalidateParcel(e) ==
     /\ fPC = "send_parcels"
     /\ parcelPC[e] = "pending"
     /\ InFlightCount < MaxConcurrency
     /\ LET evs == parcelEvents[e]
            rt == diskRoute
-           signInMismatch == CheckSignInOnRevalidate /\ authAccount # fAccount
-           fastOK == ~signInMismatch /\ rt.account = fAccount /\ rt.gen = parcelStateGen /\ rt.enr[e] = "active"
-           sendSeq == IF Break = "noRevalidate" THEN evs
-                      ELSE IF signInMismatch THEN <<>>
-                      ELSE IF fastOK THEN evs
-                      ELSE IF rt.account # fAccount THEN <<>>
-                      ELSE IF rt.enr[e] = "active" THEN evs
-                      ELSE <<>>
-           reheldSeq == IF Break = "noRevalidate" THEN <<>>
-                        ELSE IF signInMismatch THEN evs
-                        ELSE IF fastOK THEN <<>>
-                        ELSE IF rt.account # fAccount \/ rt.enr[e] = "blocked" THEN evs
+           \* The worker re-reads SignIn.Account() as the last admission step and
+           \* reholds the parcel when the disk sign-in no longer matches p.account
+           \* (routed.go:212-215). It also blocks every trace the token account check
+           \* blocks, so Break = "noTokenAccountCheck" drops both checks.
+           signInMismatch == Break \notin {"noSignInRecheck", "noTokenAccountCheck"} /\ authAccount # fAccount
+           fastOK == rt.account = fAccount /\ rt.gen = parcelStateGen /\ rt.enr[e] = "active"
+           revalSend == IF Break = "noRevalidate" THEN evs
+                        ELSE IF fastOK THEN evs
+                        ELSE IF rt.account # fAccount THEN <<>>
+                        ELSE IF rt.enr[e] = "active" THEN evs
                         ELSE <<>>
-           droppedNow == IF Break = "noRevalidate" \/ signInMismatch \/ fastOK THEN {}
+           revalReheld == IF Break = "noRevalidate" \/ fastOK THEN <<>>
+                          ELSE IF rt.account # fAccount \/ rt.enr[e] = "blocked" THEN evs
+                          ELSE <<>>
+           droppedNow == IF Break = "noRevalidate" \/ fastOK THEN {}
                          ELSE IF rt.account = fAccount /\ rt.enr[e] \in {"absent", "refused"} THEN Range(evs)
                          ELSE {}
+           \* The recheck runs after revalidate, so it reholds only what revalidate would send.
+           sendSeq == IF signInMismatch THEN <<>> ELSE revalSend
+           reheldSeq == IF signInMismatch THEN revalReheld \o revalSend ELSE revalReheld
            admitting == Len(sendSeq) > 0
            isCross == admitting /\ (
                (\E ev \in Range(sendSeq) : EvAccount(ev) # parcelKeyOwner)
@@ -398,7 +401,7 @@ RevalidateParcel(e) ==
 
 RevalidateParcelStep == \E e \in ActiveEnrs : RevalidateParcel(e)
 
-\* sender.Send(reqCtx, wireEvents) returns HTTP 200 OK (routed.go:224-233).
+\* sender.Send(reqCtx, wireEvents) returns HTTP 200 OK (routed.go:228-237).
 ParcelSendOK(e) ==
     /\ fPC = "send_parcels"
     /\ parcelPC[e] = "sending"
@@ -415,7 +418,7 @@ ParcelSendOK(e) ==
 
 ParcelSendOKStep == \E e \in ActiveEnrs : ParcelSendOK(e)
 
-\* sender.Send(reqCtx, wireEvents) returns error / sendCtx timeout (routed.go:224-233).
+\* sender.Send(reqCtx, wireEvents) returns error / sendCtx timeout (routed.go:228-237).
 ParcelSendFail(e) ==
     /\ AllowHttpFail
     /\ fPC = "send_parcels"
@@ -432,7 +435,7 @@ ParcelSendFail(e) ==
 
 ParcelSendFailStep == \E e \in ActiveEnrs : ParcelSendFail(e)
 
-\* wg.Wait() completes in sendParcels (routed.go:253).
+\* wg.Wait() completes in sendParcels (routed.go:257).
 SendParcelsFinish ==
     /\ fPC = "send_parcels"
     /\ \A e \in ActiveEnrs : parcelPC[e] \in {"none", "done"}
