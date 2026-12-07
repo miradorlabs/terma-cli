@@ -6,7 +6,7 @@
 (* graceful shutdown (listener -> fresh conns -> HTTP -> open.Wait ->      *)
 (* engine / outbox senders -> workers.Wait) in terma-cli.                  *)
 (*                                                                         *)
-(* Sync commit: c4832d89fdb67a8bb1509382e79fa69b8a7fc808                   *)
+(* Sync commit: 8ee9054a53fc6cac3600c91f9182f1578252b69f + F4 fix          *)
 (*                                                                         *)
 (* Code map:                                                               *)
 (*   RelayInitCheck             internal/relay/daemon/run.go:64-93         *)
@@ -28,15 +28,15 @@
 (*                              internal/relay/daemon/lifecycle.go:81-123  *)
 (*   HookStart / HookTryLock    internal/relay/daemon/lifecycle.go:81-96   *)
 (*   HookSupersedeRead / Act    internal/relay/daemon/lifecycle.go:108-123 *)
-(*                              internal/relay/daemon/lifecycle.go:238-253 *)
+(*                              internal/relay/daemon/lifecycle.go:239-254 *)
 (*   SupervisorStart / Restart  internal/relay/daemon/supervise.go:19-71   *)
 (*                              internal/cli/relay_supervise.go:53-70      *)
 (*   StopStart / PidRead /      internal/relay/daemon/lifecycle.go:25-77   *)
 (*     PidSettle / Signal / Wait                                           *)
 (*   GateStart / Ensure*        internal/relay/daemon/lifecycle.go:129-155 *)
-(*                              internal/relay/daemon/lifecycle.go:219-236 *)
-(*   GateTryLock / StopAndLock* internal/relay/daemon/lifecycle.go:157-217 *)
-(*   GateExit / UnlockRestart   internal/relay/daemon/lifecycle.go:188-197 *)
+(*                              internal/relay/daemon/lifecycle.go:220-237 *)
+(*   GateTryLock / StopAndLock* internal/relay/daemon/lifecycle.go:157-218 *)
+(*   GateExit / UnlockRestart   internal/relay/daemon/lifecycle.go:188-198 *)
 (*   ShutCloseListener / Fresh  internal/relay/daemon/run.go:179-183       *)
 (*                              internal/relay/daemon/accept.go:18-71      *)
 (*   ShutHttp* / OpenDone       internal/relay/daemon/run.go:142-156,184-190*)
@@ -72,7 +72,6 @@ CONSTANTS
     FixEnsureRoutingRecheck,  \* FALSE = real main (Finding F1); TRUE = must-pass twin
     FixFollowHandoff,         \* FALSE = real main (Finding F2); TRUE = must-pass twin
     FixUpdateGateHandoff,     \* FALSE = real main (Finding F3); TRUE = must-pass twin
-    FixGateClearStaleRunFile, \* FALSE = real main (Finding F4); TRUE = must-pass twin
     Break                     \* "none" or vacuity break name (see ASSUME)
 
 ASSUME MaxProcs \in Nat \ {0}
@@ -94,13 +93,13 @@ ASSUME AllowSetupGone \in BOOLEAN
 ASSUME FixEnsureRoutingRecheck \in BOOLEAN
 ASSUME FixFollowHandoff \in BOOLEAN
 ASSUME FixUpdateGateHandoff \in BOOLEAN
-ASSUME FixGateClearStaleRunFile \in BOOLEAN
 ASSUME Break \in {
     "none",
     "noRelayLock",
     "gateSkipsLock",
     "noSettleCheck",
     "noRequestedPidCheck",
+    "gateKeepsStaleRunFile",
     "noFollowOnSupersede",
     "noServiceRestartOnReplaced",
     "noAfterRelaySpawn",
@@ -1799,7 +1798,7 @@ SupervisorObserveExit ==
        >>
 
 \* ===========================================================================
-\* 7. HOOK SpawnFrom / supersede / follow (lifecycle.go:81-123, 238-253)
+\* 7. HOOK SpawnFrom / supersede / follow (lifecycle.go:81-123, 239-254)
 \* ===========================================================================
 
 HookStartH(h) ==
@@ -1885,7 +1884,7 @@ HookSupersedeReadH(h) ==
 
 HookSupersedeRead == \E h \in Hooks : HookSupersedeReadH(h)
 
-\* internal/relay/daemon/lifecycle.go:119-122, 238-253: write ReplaceFile, maybe follow()
+\* internal/relay/daemon/lifecycle.go:119-122, 239-254: write ReplaceFile, maybe follow()
 HookSupersedeActH(h) ==
     /\ hookPc[h] = "supersede_act"
     /\ replaceFile' = hookObsPid[h]
@@ -2062,7 +2061,7 @@ StopWaitFinish ==
        >>
 
 \* ===========================================================================
-\* 9. WithRoutingRelayGate & EnsureRoutingRelay (lifecycle.go:129-236)
+\* 9. WithRoutingRelayGate & EnsureRoutingRelay (lifecycle.go:129-237)
 \* ===========================================================================
 
 GateStart ==
@@ -2321,15 +2320,15 @@ GateEnsureWait2 ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:170-180: TryLock(LockFile), else stopAndLock
-\* FINDING F4: On real main (FixGateClearStaleRunFile = FALSE), WithRoutingRelayGate
-\* acquires daemon.lock without removing a stale daemon.json left by a crashed relay,
-\* causing concurrent relayPID(dir) (Stop/stopAndLock) to return the dead PID across settle().
+\* internal/relay/daemon/lifecycle.go:170-180, 195: TryLock(LockFile), else stopAndLock; then os.Remove(RunFile)
+\* Fixed Finding F4: runUnderRelayGate removes daemon.json as soon as the gate holds
+\* daemon.lock, so a crashed relay's record never survives settle() in a concurrent
+\* relayPID(dir) (Stop/stopAndLock). Break = "gateKeepsStaleRunFile" restores the bug.
 GateTryLock ==
     /\ gatePc = "try_lock"
     /\ IF lockHolder = NoLock THEN
            /\ lockHolder' = GateLock
-           /\ runFile' = IF FixGateClearStaleRunFile THEN NoRunFile ELSE runFile
+           /\ runFile' = IF Break = "gateKeepsStaleRunFile" THEN runFile ELSE NoRunFile
            /\ gatePc' = "in_gate"
            /\ UNCHANGED <<gateStoppedRelay, gateSignaled>>
        ELSE
@@ -2353,12 +2352,12 @@ GateTryLock ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:199-216: stopAndLock loop
+\* internal/relay/daemon/lifecycle.go:200-217: stopAndLock loop
 GateStopAndLockTry ==
     /\ gatePc = "stop_and_lock"
     /\ IF lockHolder = NoLock THEN
            /\ lockHolder' = GateLock
-           /\ runFile' = IF FixGateClearStaleRunFile THEN NoRunFile ELSE runFile
+           /\ runFile' = IF Break = "gateKeepsStaleRunFile" THEN runFile ELSE NoRunFile
            /\ gatePc' = "in_gate"
            /\ UNCHANGED <<gateTargetPid, wrongPidSignaled>>
        ELSE IF runFile.present /\ runFile.pid > 0 /\ runFile.pid # gateSignaled THEN
@@ -2445,7 +2444,7 @@ GateStopAndLockSignal ==
         droppedNonPolicyHoldOnUpdate, clobberedExternalBinary, sleptUntilGrace
        >>
 
-\* internal/relay/daemon/lifecycle.go:188-197: PurgeOldOutbox + fn() done -> unlock & restartRelay
+\* internal/relay/daemon/lifecycle.go:188-198: PurgeOldOutbox + fn() done -> unlock & restartRelay
 GateFinishAndUnlock ==
     /\ gatePc = "in_gate"
     /\ lockHolder' = IF lockHolder = GateLock THEN NoLock ELSE lockHolder
