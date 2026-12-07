@@ -242,7 +242,9 @@ func genClaudeFork(c claudeChooser) *claudePropGen {
 	for k := range copies {
 		g.prompt(false, cwd, fmt.Sprintf("COPIED_P_%d", k), mark(false))
 		for range c.IntN(3) {
-			switch c.IntN(3) {
+			switch c.IntN(4) {
+			case 3:
+				g.chunk(false, cwd, nil, fmt.Sprintf("cu_%d", k), "<synthetic>", claudePropChunk{out: -1}, "", "No response requested.", nil)
 			case 0:
 				g.chunk(false, cwd, nil, fmt.Sprintf("cs_%d", k), "<synthetic>", claudePropChunk{out: -1}, "", "COPIED_SYNTH", mark(true))
 			case 1:
@@ -475,6 +477,47 @@ func TestClaudeForkPrefixProperty(t *testing.T) {
 	for i := range 200 {
 		assertClaudeProp(t, fmt.Sprintf("iteration %d", i), genClaudeFork(r))
 	}
+}
+
+func claudePropPrompts(t *testing.T, g *claudePropGen) []string {
+	var got []string
+	for _, seg := range readClaudePropGen(t, g) {
+		for _, rl := range seg.NativeLogs.GetResourceLogs() {
+			for _, sl := range rl.GetScopeLogs() {
+				for _, lr := range sl.GetLogRecords() {
+					if a := lr.GetAttributes(); kvStr(a, "event.name") == "user_prompt" {
+						got = append(got, kvStr(a, "prompt"))
+					}
+				}
+			}
+		}
+	}
+	return got
+}
+
+func TestClaudeForkPrefixKnownLimits(t *testing.T) {
+	copied := func(g *claudePropGen) {
+		g.prompt(false, "/work/a", "COPIED_P", nil)
+		g.chunk(false, "/work/a", map[string]any{"requestId": "COPIED_R"}, "cm", "claude-opus-5-5", claudePropChunk{out: 9, stop: "end_turn"}, "", "r", map[string]any{"requestSessionId": claudePropOrigID})
+	}
+	t.Run("UnmarkedCopiedTailAtEOF", func(t *testing.T) {
+		g := &claudePropGen{exp: claudePropExpect{sid: claudePropSID}}
+		copied(g)
+		g.prompt(false, "/work/a", "COPIED_TAIL", nil)
+		if got := claudePropPrompts(t, g); !slices.Equal(got, []string{"COPIED_TAIL"}) {
+			t.Fatalf("user prompts = %q; a held unmarked prompt at EOF after copies is uploaded as the fork's own (accepted in #280); update this pin if the parser can now tell it apart", got)
+		}
+	})
+	t.Run("TwoNativePromptsBeforeFirstReply", func(t *testing.T) {
+		g := &claudePropGen{exp: claudePropExpect{sid: claudePropSID}}
+		copied(g)
+		g.prompt(false, "/work/a", "NATIVE_0", nil)
+		g.prompt(false, "/work/a", "NATIVE_1", nil)
+		g.chunk(false, "/work/a", map[string]any{"requestId": "R1"}, "m1", "claude-opus-5-5", claudePropChunk{out: 4, stop: "end_turn"}, "", "r", nil)
+		if got := claudePropPrompts(t, g); !slices.Equal(got, []string{"NATIVE_1"}) {
+			t.Fatalf("user prompts = %q; after unmarked copies only the last held prompt is kept (accepted in #280); update this pin if the parser can now tell them apart", got)
+		}
+	})
 }
 
 func FuzzClaudeForkPrefix(f *testing.F) {

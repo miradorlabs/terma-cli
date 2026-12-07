@@ -98,9 +98,9 @@ func openCodeConfFork(e *confEnv, tag string) confFork {
 		openCodeConfV2Msg(r, sid, sid+"-m1", "user", 1, r.at+100, ocObj{"text": c + "PREPROMPT"})
 		openCodeConfV2Reply(r, sid, sid+"-m2", 2, r.at+110, 7, c+"PREREPLY")
 	}
-	openCodeConfV2Msg(r, fork, fork+"-m3", "user", 3, r.at+600, ocObj{"text": c + "POST"})
+	openCodeConfV2Msg(r, fork, fork+"-m3", "user", 3, r.at+600, ocObj{"text": c + "POSTPROMPT"})
 	openCodeConfV2Reply(r, fork, fork+"-m4", 4, r.at+610, 19, c+"POSTREPLY")
-	return confFork{origID: orig, forkID: fork, preFork: []string{c + "PREPROMPT", c + "PREREPLY"}, preTitle: c + "TITLEPRE", postFork: []string{c + "POST", c + "POSTREPLY"}, postTokens: []int64{19}}
+	return confFork{origID: orig, forkID: fork, preFork: []string{c + "PREPROMPT", c + "PREREPLY"}, preTitle: c + "TITLEPRE", postFork: []string{c + "POSTPROMPT", c + "POSTREPLY"}, postTokens: []int64{19}}
 }
 
 func openCodeConfV1Fork(e *confEnv, tag string) confFork {
@@ -113,9 +113,9 @@ func openCodeConfV1Fork(e *confEnv, tag string) confFork {
 		openCodeConfV1User(r, sid, sid+"-u1", r.at+100, c+"PREPROMPT")
 		openCodeConfV1Reply(r, sid, sid+"-a1", sid+"-u1", e.repoA, r.at+110, 7, c+"PREREPLY")
 	}
-	openCodeConfV1User(r, fork, fork+"-u2", r.at+600, c+"POST")
+	openCodeConfV1User(r, fork, fork+"-u2", r.at+600, c+"POSTPROMPT")
 	openCodeConfV1Reply(r, fork, fork+"-a2", fork+"-u2", e.repoA, r.at+610, 19, c+"POSTREPLY")
-	return confFork{origID: orig, forkID: fork, preFork: []string{c + "PREPROMPT", c + "PREREPLY"}, preTitle: c + "TITLEPRE", postFork: []string{c + "POST", c + "POSTREPLY"}, postTokens: []int64{19}}
+	return confFork{origID: orig, forkID: fork, preFork: []string{c + "PREPROMPT", c + "PREREPLY"}, preTitle: c + "TITLEPRE", postFork: []string{c + "POSTPROMPT", c + "POSTREPLY"}, postTokens: []int64{19}}
 }
 
 func openCodeConfSubagent(e *confEnv, tag string) confSubagent {

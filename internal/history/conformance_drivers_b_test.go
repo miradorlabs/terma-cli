@@ -13,14 +13,6 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
-func piConfJSON(v any) string {
-	b, err := json.Marshal(v)
-	if err != nil {
-		panic(err)
-	}
-	return string(b)
-}
-
 func piConfCanary(tag string) func(string) string {
 	return func(s string) string { return "CNRY" + tag + s }
 }
@@ -91,7 +83,7 @@ func copilotConformanceDriver() conformanceDriver {
 			}
 			copilotConfWrite(e, orig, pre(copilotConfStart(e, orig, e.repoA)), map[string]any{"cwd": e.repoA, "name": c("PRETITLE")})
 			j := pre(copilotConfStart(e, fork, e.repoA))
-			j.ev("session.info", map[string]any{"infoType": "fork", "message": "Forked from " + piConfJSON(c("PRETITLE")) + " (" + orig + ") as " + piConfJSON(c("PRETITLE")+" (fork)") + " (" + fork + ")."})
+			j.ev("session.info", map[string]any{"infoType": "fork", "message": "Forked from " + confJSON(c("PRETITLE")) + " (" + orig + ") as " + confJSON(c("PRETITLE")+" (fork)") + " (" + fork + ")."})
 			copilotConfTurn(j, fork, "post", c("POSTPROMPT"), c("POSTREPLY"), 17)
 			copilotConfWrite(e, fork, j, map[string]any{"cwd": e.repoA, "name": c("PRETITLE") + " (fork)"})
 			return confFork{origID: orig, forkID: fork, preFork: []string{c("PREPROMPT"), c("PREREPLY"), c("PRETOOLARG"), c("PRETOOLRES")}, preTitle: c("PRETITLE"),
@@ -157,11 +149,11 @@ func ompConfHeader(id, ts, cwd string, extra map[string]any) string {
 	for k, v := range extra {
 		m[k] = v
 	}
-	return piConfJSON(m)
+	return confJSON(m)
 }
 
 func ompConfUser(id, ts, text string) string {
-	return piConfJSON(map[string]any{"type": "message", "id": id, "timestamp": ts, "message": map[string]any{"role": "user", "content": text}})
+	return confJSON(map[string]any{"type": "message", "id": id, "timestamp": ts, "message": map[string]any{"role": "user", "content": text}})
 }
 
 func ompConfAssistant(id, ts, resp string, out int64, text string, calls ...map[string]any) string {
@@ -177,7 +169,7 @@ func ompConfAssistant(id, ts, resp string, out int64, text string, calls ...map[
 	if resp != "" {
 		msg["responseId"] = resp
 	}
-	return piConfJSON(map[string]any{"type": "message", "id": id, "timestamp": ts, "message": msg})
+	return confJSON(map[string]any{"type": "message", "id": id, "timestamp": ts, "message": msg})
 }
 
 func ompConfCall(id, name string, args any) map[string]any {
@@ -185,7 +177,7 @@ func ompConfCall(id, name string, args any) map[string]any {
 }
 
 func ompConfResult(id, ts, call, name, text string) string {
-	return piConfJSON(map[string]any{"type": "message", "id": id, "timestamp": ts,
+	return confJSON(map[string]any{"type": "message", "id": id, "timestamp": ts,
 		"message": map[string]any{"role": "toolResult", "toolCallId": call, "toolName": name, "content": []map[string]any{{"type": "text", "text": text}}, "isError": false}})
 }
 
@@ -235,7 +227,7 @@ func ompConformanceDriver() conformanceDriver {
 			c := piConfCanary(tag)
 			id := ompConfID(tag)
 			ompConfWrite(e, ompConfPath(e, id),
-				piConfJSON(map[string]any{"type": "title", "title": c("TITLE"), "updatedAt": "2026-11-27T10:00:30Z"}),
+				confJSON(map[string]any{"type": "title", "title": c("TITLE"), "updatedAt": "2026-11-27T10:00:30Z"}),
 				ompConfHeader(id, "2026-11-27T10:00:00Z", repo, nil),
 				`{"type":"model_change","id":"m1","model":"anthropic/m"}`,
 				ompConfUser("u1", "2026-11-27T10:00:01Z", c("PROMPTONE")),
@@ -252,7 +244,7 @@ func ompConformanceDriver() conformanceDriver {
 			c := piConfCanary(tag)
 			orig, fork := ompConfID(tag+"o"), ompConfID(tag+"f")
 			parentPath := ompConfPath(e, orig)
-			title := piConfJSON(map[string]any{"type": "title", "title": c("PRETITLE"), "updatedAt": "2026-11-27T10:00:00.500Z"})
+			title := confJSON(map[string]any{"type": "title", "title": c("PRETITLE"), "updatedAt": "2026-11-27T10:00:00.500Z"})
 			copied := []string{
 				ompConfUser("u1", "2026-11-27T10:00:01Z", c("PREPROMPT")),
 				ompConfAssistant("a1", "2026-11-27T10:00:02Z", "resp-pre", 5, c("PREREPLY"), ompConfCall("pc1", "bash", map[string]any{"command": c("PRETOOLARG")})),
@@ -327,7 +319,7 @@ func piConfHeader(id, ts, cwd, parent string) []string {
 	if parent != "" {
 		h["parentSession"] = parent
 	}
-	return []string{piConfJSON(h), piConfJSON(map[string]any{"type": "model_change", "id": "m-" + id, "parentId": nil, "timestamp": ts, "provider": "fake", "modelId": "m"})}
+	return []string{confJSON(h), confJSON(map[string]any{"type": "model_change", "id": "m-" + id, "parentId": nil, "timestamp": ts, "provider": "fake", "modelId": "m"})}
 }
 
 func piConfEntry(typ, id, parent, ts string, fields map[string]any) string {
@@ -335,7 +327,7 @@ func piConfEntry(typ, id, parent, ts string, fields map[string]any) string {
 	for k, v := range fields {
 		m[k] = v
 	}
-	return piConfJSON(m)
+	return confJSON(m)
 }
 
 func piConfUser(id, parent, ts, text string) string {
@@ -453,7 +445,7 @@ func (m *museConfLog) add(ptype string, payload any) string {
 	m.seq++
 	id := fmt.Sprintf("evt-%s-%d", strings.ToLower(m.tag), m.seq)
 	at := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC).UnixMicro() + int64(m.seq)*1000
-	m.lines = append(m.lines, piConfJSON(map[string]any{"schema_version": 1, "id": id, "stream": map[string]any{"kind": "session", "id": m.sid}, "sequence": m.seq,
+	m.lines = append(m.lines, confJSON(map[string]any{"schema_version": 1, "id": id, "stream": map[string]any{"kind": "session", "id": m.sid}, "sequence": m.seq,
 		"recorded_at": at, "record_type": "event", "durability": "durable", "causation_id": nil, "payload_type": ptype, "payload_schema_version": 1, "payload": payload}))
 	return id
 }
@@ -487,7 +479,7 @@ func (m *museConfLog) model(run, task, reply string, out int64) {
 func (m *museConfLog) tools(run, batch string, calls ...museConfCall) {
 	var tc, res []map[string]any
 	for i, c := range calls {
-		tc = append(tc, map[string]any{"args": piConfJSON(c.args), "call_id": c.id, "id": "fc_" + c.id, "name": c.name})
+		tc = append(tc, map[string]any{"args": confJSON(c.args), "call_id": c.id, "id": "fc_" + c.id, "name": c.name})
 		res = append(res, map[string]any{"text": c.result, "tool_call_id": c.id, "tool_call_index": i})
 	}
 	m.run(run, map[string]any{"kind": "assistant_tool_calls_committed", "message_id": batch, "tool_calls": tc})

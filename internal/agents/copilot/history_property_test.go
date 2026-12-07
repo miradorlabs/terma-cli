@@ -113,8 +113,8 @@ func cpFoldJournal(next func(int) int) (*fxJournal, cpFoldWant) {
 			}
 			if next(4) == 0 {
 				noise++
-				switch kind := next(3); {
-				case kind == 1:
+				switch kind := next(3); kind {
+				case 1:
 					j.ev("session.info", map[string]any{"infoType": "notification", "message": "note"})
 				default:
 					opts := scopes[min(kind, 1)*next(len(scopes))]

@@ -253,9 +253,9 @@ func grokConformanceDriver() conformanceDriver {
 			grokConfSession(e, e.repoA, orig, map[string]any{"generated_title": c + "TITLEPRE"}, parent.out)
 			forkedAt := parent.at.Add(time.Second)
 			l := &grokConfLines{id: fork, at: forkedAt, out: append([]string(nil), parent.out...)}
-			l.user(c+"POST").reply(c+"POSTREPLY").done(confUUID("grokprompt", tag, 2), 17)
+			l.user(c+"POSTPROMPT").reply(c+"POSTREPLY").done(confUUID("grokprompt", tag, 2), 17)
 			grokConfSession(e, e.repoA, fork, map[string]any{"generated_title": c + "TITLEPRE", "parent_session_id": orig, "forked_at": forkedAt.Format(time.RFC3339Nano)}, l.out)
-			return confFork{origID: orig, forkID: fork, preFork: []string{c + "PREPROMPT", c + "PREREPLY"}, preTitle: c + "TITLEPRE", postFork: []string{c + "POST", c + "POSTREPLY"}, postTokens: []int64{17}}
+			return confFork{origID: orig, forkID: fork, preFork: []string{c + "PREPROMPT", c + "PREREPLY"}, preTitle: c + "TITLEPRE", postFork: []string{c + "POSTPROMPT", c + "POSTREPLY"}, postTokens: []int64{17}}
 		},
 		subagent: func(e *confEnv, tag string) confSubagent {
 			parent, child := confUUID("grok", tag, 1), confUUID("grok", tag, 2)

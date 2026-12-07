@@ -43,8 +43,8 @@ Exit 0 means every config and vacuity break matched its expected verdict. A conf
 The history checks run against the real Go code. Scoped runs are quick enough for a worker VM:
 
 ```sh
-TERMA_ENV=dev go test -race ./internal/history -run 'TestHistoryConformance|TestConformanceCheckersRejectViolations|TestMuseLiveHooksMatchHistoryPrepareSegment|TestMuseEquivalenceCheckerRejectsViolations'
-TERMA_ENV=dev go test -race ./internal/agents/claude -run 'TestClaudeStreamingFoldSafetyProperty|TestClaudeInterleavingPreconditions|TestClaudeForkPrefixProperty|TestClaudeFoldCheckerRejectsViolations'
+TERMA_ENV=dev go test -race ./internal/history -run 'TestHistoryConformance|TestConformanceCheckersRejectViolations|TestOpenCodeConformanceV1Fork|TestMuseLiveHooksMatchHistoryPrepareSegment|TestMuseEquivalenceCheckerRejectsViolations'
+TERMA_ENV=dev go test -race ./internal/agents/claude -run 'TestClaudeStreamingFoldSafetyProperty|TestClaudeInterleavingPreconditions|TestClaudeForkPrefixProperty|TestClaudeForkPrefixKnownLimits|TestClaudeFoldCheckerRejectsViolations'
 TERMA_ENV=dev go test -race ./internal/agents/copilot -run 'TestCopilotStreamingFoldSafetyProperty|TestCopilotInterleavingPreconditions|TestCopilotFoldCheckerRejectsViolations'
 TERMA_ENV=dev go test -race ./internal/agents/antigravity -run 'TestAntigravityParallelBatchAndAdmitProperty|TestAntigravityBatchCheckerRejectsViolations|TestAntigravityLiveVsHistoryEquivalence'
 GOOS=windows go test -c ./internal/history -o /dev/null
