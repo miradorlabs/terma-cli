@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T15:47:16.992489445Z",
+  "generated_at": "2026-12-07T20:07:36.188282009Z",
   "versions": [
+    {
+      "harness": "claude",
+      "name": "Claude Code",
+      "version": "2.1.339",
+      "released_at": "2026-12-07T19:41:41.406Z",
+      "captured_at": "2026-12-07T20:07:36.188282009Z",
+      "platforms": [
+        "darwin/arm64",
+        "linux/amd64"
+      ],
+      "support": "degraded",
+      "previous": "2.1.337",
+      "changes": 40,
+      "categories": {
+        "binary": 6,
+        "cli": 1,
+        "config": 1,
+        "filesystem": 7,
+        "hooks": 22,
+        "network": 2,
+        "tools": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 20,
+        "informational": 16,
+        "notable": 4
+      },
+      "undocumented": null,
+      "highlights": [
+        "Hook event no longer supported: ConfigChange",
+        "Hook event no longer supported: CwdChanged",
+        "Hook event no longer supported: DirectoryAdded"
+      ],
+      "signing": "valid",
+      "attempted_at": "2026-12-07T20:07:36.188282009Z",
+      "attempts": 1
+    },
     {
       "harness": "copilot",
       "name": "GitHub Copilot CLI",
@@ -6239,41 +6277,6 @@
       "undocumented": 1,
       "highlights": [
         "PostModelSwitch hook payload field prompt_id removed"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.257",
-      "released_at": "2026-09-01T17:15:33.223Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.252",
-      "changes": 52,
-      "categories": {
-        "cli": 3,
-        "config": 30,
-        "filesystem": 10,
-        "hooks": 1,
-        "network": 4,
-        "prompt": 4
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 40,
-        "notable": 12
-      },
-      "undocumented": 29,
-      "highlights": [
-        "Injected context changed (+258 −164 chars)",
-        "Interactive session's injected context changed (+258 −164 chars)",
-        "Interactive system prompt changed (+407 −411 chars)"
       ],
       "signing": "valid"
     }
