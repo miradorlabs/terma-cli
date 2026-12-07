@@ -303,7 +303,7 @@ func (d *run) eventSpool() Check {
 
 func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 	if projectID != "" && !p.Keys.has("", projectID) {
-		return Check{Status: Skip, Detail: "no sign-in or project key on this machine; nothing can be delivered", Fix: p.signInFix()}
+		return Check{Status: Skip, Inconclusive: true, Detail: "no sign-in or project key on this machine; nothing can be delivered", Fix: p.signInFix()}
 	}
 	res, err := p.Deliver(ctx)
 	if err != nil {
@@ -326,16 +326,28 @@ func BackendCheck(ctx context.Context, p Probes, projectID string) Check {
 	}
 	delivered, undelivered := res.Delivered, res.Undelivered
 	hosts := res.Endpoints
-	if len(hosts) == 0 {
-		hosts = []string{p.Endpoint(projectID)}
+	if len(hosts) == 0 && p.Endpoint != nil {
+		if endpoint := p.Endpoint(projectID); endpoint != "" {
+			hosts = []string{endpoint}
+		}
 	}
-	flushDetail := "flushed " + delivered + " to " + strings.Join(hosts, ", ")
-	if res.Sent == 0 && len(undelivered) == 0 {
-		flushDetail = "nothing was waiting to send, so delivery was not tested"
+	empty := res.Sent == 0 && len(undelivered) == 0
+	flushDetail := "flushed " + cmp.Or(delivered, "0 events")
+	if len(hosts) > 0 {
+		flushDetail += " to " + strings.Join(hosts, ", ")
+	}
+	if empty {
+		flushDetail = "nothing queued to send"
+		if len(others) == 0 && len(hosts) > 0 {
+			flushDetail = "nothing queued; delivers to " + strings.Join(hosts, ", ")
+		}
 	}
 	detail := strings.Join(append(append([]string{flushDetail}, undelivered...), others...), "; ")
 	if len(others) > 0 {
 		return Check{Status: Warn, Detail: detail, Fix: othersFix}
+	}
+	if empty {
+		return Check{Status: Skip, Detail: detail}
 	}
 	if res.Sent == 0 {
 		return Check{Status: Skip, Inconclusive: true, Detail: detail}

@@ -136,7 +136,7 @@ func (pr *Printer) Summary(r Report) {
 	var actions []*action
 	skipped := false
 	for _, c := range r.Checks {
-		if c.Status == Skip && (c.Key == KeyBackend || c.Key == KeyProject) {
+		if c.Status == Skip && (c.Inconclusive || c.Key == KeyProject) {
 			skipped = true
 		}
 		if c.Status == Pass || c.Status == Skip {
