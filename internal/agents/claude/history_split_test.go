@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"path/filepath"
@@ -122,6 +123,23 @@ func TestClaudeToolResultsInsideOneRequestKeepOneAPIRequest(t *testing.T) {
 		}
 		if p := kvStr(got, "prompt.id"); p != "p-1" {
 			t.Errorf("tool_result %s prompt.id = %q, want p-1", want.id, p)
+		}
+	}
+
+	var order []string
+	for _, lr := range recs {
+		name := kvStr(lr.Attributes, "event.name")
+		if name == "user_prompt" || name == "api_request" || name == "assistant_response" {
+			order = append(order, name+":"+cmp.Or(kvStr(lr.Attributes, "request_id"), kvStr(lr.Attributes, "prompt")))
+		}
+	}
+	wantOrder := "user_prompt:run the checks api_request:req_1 assistant_response:req_1 user_prompt:thanks api_request:req_2 assistant_response:req_2"
+	if got := strings.Join(order, " "); got != wantOrder {
+		t.Errorf("record order = %s, want %s", got, wantOrder)
+	}
+	for i := 1; i < len(recs); i++ {
+		if kvInt(recs[i].Attributes, "event.sequence") <= kvInt(recs[i-1].Attributes, "event.sequence") {
+			t.Errorf("event.sequence not increasing at record %d", i)
 		}
 	}
 

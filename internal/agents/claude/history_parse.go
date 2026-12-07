@@ -243,7 +243,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		if json.Unmarshal(raw, &text) != nil || strings.TrimSpace(text) == "" {
 			return nil
 		}
-		if err := p.flushPendingCallOutside(rec.Cwd, rec.GitBranch); err != nil {
+		if err := p.flushPendingCall(); err != nil {
 			return err
 		}
 		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
@@ -271,9 +271,6 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 			if !seenTool || tool.Cwd != rec.Cwd {
 				continue
 			}
-			if err := p.flushPendingCallOutside(rec.Cwd, rec.GitBranch); err != nil {
-				return err
-			}
 			promptID := cmp.Or(p.promptID, tool.PromptID)
 			tAgent := cmp.Or(agentID, tool.AgentID)
 			if rec.PermissionDecision != nil && rec.PermissionDecision.Decision != "" {
@@ -289,7 +286,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		}
 	}
 	if len(promptTexts) > 0 {
-		if err := p.flushPendingCallOutside(rec.Cwd, rec.GitBranch); err != nil {
+		if err := p.flushPendingCall(); err != nil {
 			return err
 		}
 		text := strings.Join(promptTexts, "\n")
