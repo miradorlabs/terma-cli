@@ -170,8 +170,11 @@ func TestAntigravityHistoryPairsOutOfOrderPlannerLines(t *testing.T) {
 	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
 	records, _ := g.read(histA, opts)
 	calls := byToolCallID(records, semconv.TermaToolCallEvent)
-	if calls["step-6"].str(semconv.GenAIToolNameKey) != "read_file" || calls["step-7"].str(semconv.GenAIToolNameKey) != "read_file" {
-		t.Fatalf("calls = %v", calls)
+	if len(calls) != 1 || calls["step-2"].str(semconv.GenAIToolNameKey) != "run_command" {
+		t.Fatalf("calls = %v, want only step-2: the late planner's reads belong to steps 4 and 5, not the results after it", toolNames(calls))
+	}
+	if results := byToolCallID(records, semconv.TermaToolResultEvent); len(results) != 4 {
+		t.Errorf("results = %v, want steps 2, 5, 6 and 7", results)
 	}
 	if len(named(records, semconv.TermaModelCallEvent)) != 1 {
 		t.Error("the late planner line was emitted again")

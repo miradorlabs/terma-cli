@@ -49,7 +49,6 @@ type antigravityStep struct {
 	ToolCalls       []antigravityToolCall `json:"tool_calls"`
 	Content         string                `json:"content"`
 	Error           string                `json:"error"`
-	toolCall        *antigravityToolCall
 	subagentResult  bool
 	toolResult      bool
 	withheld        bool
@@ -151,8 +150,7 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 			pending = s.ToolCalls
 		case s.Type == "GENERIC":
 			if len(pending) > 0 {
-				call := pending[0]
-				s.toolCall, s.subagentResult = &call, call.Name == "invoke_subagent"
+				s.subagentResult = pending[0].Name == "invoke_subagent"
 				pending = pending[1:]
 			}
 		}
