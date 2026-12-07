@@ -3,6 +3,54 @@
   "id": "gemini-4-carbon",
   "steps": [
     {
+      "at": "2026-12-07T17:37:59.892916583Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+0 −97 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,7 +2,6 @@\n > - Full documentation index: https://aistudio.google.com/llms.txt\n > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n-> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n \n # Gemini 4 Carbon\n \n",
+          "stats": {
+            "added_chars": 0,
+            "removed_chars": 97
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+0 −97 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,7 +2,6 @@\n > - Full documentation index: https://aistudio.google.com/llms.txt\n > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n-> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n \n # What's new in Gemini 4 Carbon\n \n",
+          "stats": {
+            "added_chars": 0,
+            "removed_chars": 97
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-07T16:38:33.068671071Z",
       "event": "changed",
       "changes": [
@@ -970,41 +1018,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-12T17:53:06.258113706Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+221 −208 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -12,7 +12,7 @@\n Like [Gemini 4 Argon](/docs/whats-new-gemini-4-argon), it supports a unified 1M-token context window, long decode up to 1M tokens, and tunable thinking levels (`low`, `medium`, `high`) at the same per-token price.\n \n {% card-grid %}\n-  {% card description=\"Test prompts and multimodal files with Gemini 4 Carbon in AI Studio.\" href=\"https://aistudio.google.com/prompts/new_chat?model=gemini-4-carbon\" icon=\"chat\" title=\"Try in Playground\" /%}\n+  {% card description=\"View token limits, supported capabilities, and full specifications.\" href=\"/docs/models/gemini-4-carbon\" icon=\"id_card\" title=\"Model card\" /%}\n \n   {% card description=\"Build and verify full-stack web and 3D apps with Gemini 4 Carbon.\" href=\"https://aistudio.google.com/apps?model=gemini-4-carbon\" icon=\"experiment\" title=\"Build in AI Studio\" /%}\n \n@@ -438,6 +438,7 @@\n ## Other models  {% id=\"other-models\" %}\n \n * [Latest Gemini models](/docs/latest-model)\n+* [Gemini 4 Hydrogen](/docs/whats-new-gemini-4-hydrogen)\n * [Gemini 4 Argon](/docs/whats-new-gemini-4-argon)\n * [Gemini 3.8 Flash](/docs/whats-new-gemini-3.8)\n * [Gemini 3.6 Flash and 3.5 Flash-Lite](/docs/whats-new-gemini-3.6)\n",
-          "stats": {
-            "added_chars": 221,
-            "removed_chars": 208
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-11T14:15:45.0307666Z",
-      "steps": 1
+      "last": "2026-11-12T17:53:06.258113706Z",
+      "steps": 2
     }
   ]
 }

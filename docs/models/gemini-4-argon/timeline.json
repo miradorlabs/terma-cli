@@ -3,6 +3,54 @@
   "id": "gemini-4-argon",
   "steps": [
     {
+      "at": "2026-12-07T17:37:59.892916583Z",
+      "event": "changed",
+      "changes": [
+        {
+          "id": "docs/overview",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "overview"
+          ],
+          "title": "Model page changed (+0 −97 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,7 +2,6 @@\n > - Full documentation index: https://aistudio.google.com/llms.txt\n > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n-> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n \n # Gemini 4 Argon\n \n",
+          "stats": {
+            "added_chars": 0,
+            "removed_chars": 97
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        },
+        {
+          "id": "docs/whats_new",
+          "category": "docs",
+          "op": "changed",
+          "path": [
+            "docs",
+            "whats_new"
+          ],
+          "title": "What's new page changed (+0 −97 chars)",
+          "impact": "informational",
+          "before": null,
+          "after": null,
+          "text_diff": "@@ -2,7 +2,6 @@\n > - Full documentation index: https://aistudio.google.com/llms.txt\n > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev\n > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md\n-> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md\n \n # What's new in Gemini 4 Argon\n \n",
+          "stats": {
+            "added_chars": 0,
+            "removed_chars": 97
+          },
+          "terma": null,
+          "source": null,
+          "documented": null
+        }
+      ]
+    },
+    {
       "at": "2026-12-07T16:38:33.068671071Z",
       "event": "changed",
       "changes": [
@@ -1085,41 +1133,14 @@
           "documented": null
         }
       ]
-    },
-    {
-      "at": "2026-11-12T17:37:10.713435881Z",
-      "event": "changed",
-      "changes": [
-        {
-          "id": "docs/whats_new",
-          "category": "docs",
-          "op": "changed",
-          "path": [
-            "docs",
-            "whats_new"
-          ],
-          "title": "What's new page changed (+56 −0 chars)",
-          "impact": "informational",
-          "before": null,
-          "after": null,
-          "text_diff": "@@ -431,6 +431,7 @@\n ## Other models  {% id=\"other-models\" %}\n \n * [Latest Gemini models](/docs/latest-model)\n+* [Gemini 4 Hydrogen](/docs/whats-new-gemini-4-hydrogen)\n * [Gemini 4 Carbon](/docs/whats-new-gemini-4-carbon)\n * [Gemini 3.8 Flash](/docs/whats-new-gemini-3.8)\n * [Gemini 3.6 Flash and 3.5 Flash-Lite](/docs/whats-new-gemini-3.6)\n",
-          "stats": {
-            "added_chars": 56,
-            "removed_chars": 0
-          },
-          "terma": null,
-          "source": null,
-          "documented": null
-        }
-      ]
     }
   ],
   "archives": [
     {
       "file": "timeline-1.json",
       "first": "2026-11-11T14:15:45.0307666Z",
-      "last": "2026-11-11T14:15:45.0307666Z",
-      "steps": 1
+      "last": "2026-11-12T17:37:10.713435881Z",
+      "steps": 2
     }
   ]
 }
