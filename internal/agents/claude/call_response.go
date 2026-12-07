@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
@@ -76,6 +77,10 @@ func captureClaudeCallResponses(e hookrun.Env, r *hookrun.Repo, sessionID, trans
 		e.Logf("call responses: %v", err)
 		return
 	}
+	route := map[string]any{}
+	if len(calls) > 0 {
+		readFunding(r.Root).routeAttrs(route)
+	}
 	for _, c := range calls {
 		attrs := map[string]any{
 			semconv.GenAIMainAgentNameKey:         claudeTool,
@@ -92,6 +97,7 @@ func captureClaudeCallResponses(e hookrun.Env, r *hookrun.Repo, sessionID, trans
 		hookrun.BoundedAttr(attrs, semconv.GenAIResponseModelKey, c.Model)
 		hookrun.BoundedAttr(attrs, semconv.TermaResponseServiceTierKey, c.ServiceTier)
 		hookrun.BoundedAttr(attrs, semconv.TermaResponseInferenceGeoKey, c.InferenceGeo)
+		maps.Copy(attrs, route)
 		if !e.EmitFor(r, spool.Event{Time: c.Time, Name: semconv.TermaModelCallResponseEvent, SessionID: sessionID, Attrs: attrs}) {
 			return
 		}
