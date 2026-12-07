@@ -51,10 +51,8 @@ func ValidateManagedSkillMetadata(meta ManagedSkillMetadata, expectedSkillName s
 	if meta.SchemaVersion != ManagedSkillMetadataVersion {
 		return false
 	}
-	if expectedSkillName != "" && strings.TrimSpace(meta.SkillName) != "" {
-		if !strings.EqualFold(strings.TrimSpace(meta.SkillName), expectedSkillName) {
-			return false
-		}
+	if expectedSkillName != "" && !strings.EqualFold(strings.TrimSpace(meta.SkillName), expectedSkillName) {
+		return false
 	}
 	return true
 }

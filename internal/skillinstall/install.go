@@ -189,11 +189,24 @@ func canonicalDirKey(cleanDir string) string {
 	if resolved, err := filepath.EvalSymlinks(cleanDir); err == nil {
 		return filepath.Clean(resolved)
 	}
-	parent := filepath.Dir(cleanDir)
-	if resolvedParent, err := filepath.EvalSymlinks(parent); err == nil {
-		return filepath.Join(filepath.Clean(resolvedParent), filepath.Base(cleanDir))
+	var suffix []string
+	cur := cleanDir
+	for {
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return cleanDir
+		}
+		suffix = append(suffix, filepath.Base(cur))
+		if resolved, err := filepath.EvalSymlinks(parent); err == nil {
+			parts := make([]string, 0, len(suffix)+1)
+			parts = append(parts, filepath.Clean(resolved))
+			for i := len(suffix) - 1; i >= 0; i-- {
+				parts = append(parts, suffix[i])
+			}
+			return filepath.Clean(filepath.Join(parts...))
+		}
+		cur = parent
 	}
-	return cleanDir
 }
 
 func preflightDestination(dest, skillName string, force bool) error {
@@ -231,7 +244,7 @@ func isManagedSkillDir(dir, expectedSkillName string) bool {
 	}
 	defer func() { _ = f.Close() }()
 	fi, err := f.Stat()
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() > agents.ManagedSkillMetadataMaxBytes {
+	if err != nil || !fi.Mode().IsRegular() || !os.SameFile(info, fi) || fi.Size() > agents.ManagedSkillMetadataMaxBytes {
 		return false
 	}
 	data, err := io.ReadAll(io.LimitReader(f, agents.ManagedSkillMetadataMaxBytes+1))
@@ -323,8 +336,9 @@ func activateAllTargets(staged []stagedTarget, skillName, versionID string, forc
 			a := activated[i]
 			_ = removeAllWritable(a.dest)
 			if a.hadBackup {
-				_ = os.Rename(filepath.Join(a.backupDir, "old"), a.dest)
-				_ = removeAllWritable(a.backupDir)
+				if os.Rename(filepath.Join(a.backupDir, "old"), a.dest) == nil {
+					_ = removeAllWritable(a.backupDir)
+				}
 			}
 		}
 	}
@@ -357,8 +371,9 @@ func activateAllTargets(staged []stagedTarget, skillName, versionID string, forc
 
 		if err := os.Rename(s.stagingDir, s.dest); err != nil {
 			if hadBackup {
-				_ = os.Rename(filepath.Join(backupDir, "old"), s.dest)
-				_ = removeAllWritable(backupDir)
+				if os.Rename(filepath.Join(backupDir, "old"), s.dest) == nil {
+					_ = removeAllWritable(backupDir)
+				}
 			}
 			rollback(staged[idx:])
 			return nil, fmt.Errorf("install skill into %s: %w", output.TildePath(s.dest), err)

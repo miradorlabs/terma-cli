@@ -116,7 +116,7 @@ func isTrustedArchiveHost(host string) bool {
 	case "codeload.github.com", "github.com", "api.github.com", "objects.githubusercontent.com":
 		return true
 	default:
-		return strings.HasSuffix(h, ".githubusercontent.com")
+		return (len(h) > len(".githubusercontent.com") && strings.HasSuffix(h, ".githubusercontent.com"))
 	}
 }
 

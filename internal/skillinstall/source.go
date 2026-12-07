@@ -6,11 +6,12 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 const (
-	skillsShHost   = "skills.sh"
-	maxVersionLen  = 256
+	skillsShHost  = "skills.sh"
+	maxVersionLen = 256
 )
 
 var (
@@ -120,8 +121,8 @@ func ValidateVersionID(raw string) (string, error) {
 	if len(trimmed) > maxVersionLen {
 		return "", fmt.Errorf("version-id exceeds maximum length of %d bytes", maxVersionLen)
 	}
-	for i := 0; i < len(trimmed); i++ {
-		if trimmed[i] < 0x20 || trimmed[i] == 0x7f {
+	for _, r := range trimmed {
+		if unicode.IsControl(r) {
 			return "", errors.New("version-id must not contain control characters")
 		}
 	}

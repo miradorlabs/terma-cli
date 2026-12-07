@@ -20,10 +20,10 @@ type skillCandidate struct {
 }
 
 type limitedStream struct {
-	r         io.Reader
-	limit     int64
-	read      int64
-	exceeded  bool
+	r        io.Reader
+	limit    int64
+	read     int64
+	exceeded bool
 }
 
 func newLimitedStream(r io.Reader, limit int64) *limitedStream {
