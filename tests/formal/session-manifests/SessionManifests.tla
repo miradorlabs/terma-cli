@@ -872,7 +872,7 @@ TouchLockedWriteW(w) ==
 TouchLockedWrite == \E w \in Workers : TouchLockedWriteW(w)
 
 -----------------------------------------------------------------------------
-(* 5. Consume (session.go:485-502) *)
+(* 5. Consume (session.go:360-369,496-513) *)
 
 ConsumeLoadW(w) ==
     /\ pc[w] \in {"consume_load", "consume_reload"}
@@ -923,7 +923,7 @@ ConsumeWriteW(w) ==
 ConsumeWrite == \E w \in Workers : ConsumeWriteW(w)
 
 -----------------------------------------------------------------------------
-(* 6. Merge (session.go:504-559) *)
+(* 6. Merge (session.go:360-369,515-570) *)
 
 MergeLoadSrcW(w) ==
     /\ pc[w] = "merge_load_src"
@@ -959,7 +959,7 @@ MergeLoadDstW(w) ==
              /\ UnlockVars(w)
              /\ UNCHANGED <<wSnapDeltas, wBufFiles, wBufAcc, wClaimTries, wClaimSess, wClaimReturn>>
           ELSE
-             /\ wSnapDeltas' = [wSnapDeltas EXCEPT ![w] = {}]
+             /\ wSnapDeltas' = [wSnapDeltas EXCEPT ![w] = DeltasFor(into)]
              /\ wBufFiles' = [wBufFiles EXCEPT ![w] = {}]
              /\ wBufAcc' = [wBufAcc EXCEPT ![w] = "none"]
              /\ wClaimTries' = [wClaimTries EXCEPT ![w] = 0]
@@ -1051,7 +1051,7 @@ MergeRemoveFromW(w) ==
 MergeRemoveFrom == \E w \in Workers : MergeRemoveFromW(w)
 
 -----------------------------------------------------------------------------
-(* 7. Prune (session.go:561-571,705-740) & Retire (session.go:573-599) *)
+(* 7. Prune (session.go:572-582,716-751) & Retire (session.go:584-610) *)
 
 PruneSnapshotW(w) ==
     /\ pc[w] = "prune_snapshot"
@@ -1198,7 +1198,7 @@ RetireRemoveDirW(w) ==
 RetireRemoveDir == \E w \in Workers : RetireRemoveDirW(w)
 
 -----------------------------------------------------------------------------
-(* 8. Park, Unpark, Take (session.go:601-694) *)
+(* 8. Park, Unpark, Take (session.go:612-705) *)
 
 ParkWriteW(w) ==
     /\ pc[w] = "park_write"
