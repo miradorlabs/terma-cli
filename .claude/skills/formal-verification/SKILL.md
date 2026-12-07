@@ -1,6 +1,6 @@
 ---
 name: formal-verification
-description: Run the formal checks in tests/formal (TLA+ models checked with TLC for history upload transport/discovery, history queue/holdings, OAuth refresh rotation/keychain dual-write, relay account fencing/outbox, spool flush/routing-state CAS, daemon handoff/self-update, and session manifest deltas/ownership) plus Go property/fuzz checks, in a Boat sandbox when boat is installed, or locally. Use when asked to run formal checks or TLC, or when a diff touches internal/history/, internal/account/api/refresh.go, internal/account/api/token*.go, internal/account/auth/{store,tx,keychain}.go, internal/relay/, internal/relay/daemon/, internal/selfupdate/auto.go, internal/spool/, internal/delivery/, internal/routing/, internal/cli/{relay_signin,setup_commit,setup_projects}.go, internal/session/, internal/harness/connect_journal.go, or internal/trailer/trailer.go.
+description: Run the formal checks in tests/formal (TLA+ models checked with TLC for history upload transport/discovery, history queue/holdings, OAuth refresh rotation/keychain dual-write, relay account fencing/outbox, spool flush/routing-state CAS, daemon handoff/self-update, and session manifest deltas/ownership) plus Go property/fuzz checks, in a Boat sandbox when boat is installed, or locally. Use when asked to run formal checks or TLC, or when a diff touches internal/history/, internal/account/api/refresh.go, internal/account/api/token*.go, internal/account/auth/{store,tx,keychain}.go, internal/relay/, internal/relay/daemon/, internal/selfupdate/auto.go, internal/spool/, internal/delivery/, internal/routing/, internal/cli/{relay_signin,setup_commit,setup_projects}.go, internal/session/, internal/harness/connect_journal.go, internal/trailer/trailer.go, internal/agents/*/history*.go, internal/agents/antigravity/transcript*.go, internal/agents/muse/{parser,tools}.go, or internal/agents/builtin/builtin.go.
 ---
 
 # Formal verification
@@ -18,7 +18,7 @@ The TLA+ specs, configs, runner scripts, and documentation live in `tests/formal
 | `internal/spool/{spool,flush}.go`, `internal/delivery/{delivery,routed,routed_admit}.go`, `internal/routing/{state,store}.go`, `internal/cli/{setup_commit,setup_projects}.go`, `internal/relay/daemon/projectrefresh.go` | `spool-routing` |
 | `internal/relay/daemon/{lifecycle,run,lock,supervise,update}.go`, `internal/relay/run.go`, `internal/selfupdate/auto.go`, `internal/cli/relay_run.go` | `daemon-handoff` |
 | `internal/session/{session,owner}.go`, `internal/flock/flock*.go` | `session-manifests` |
-| `internal/relay/{content,filter,rules,messages}.go`, `internal/delivery/content.go`, `internal/config/entry.go`, `internal/routing/{route,recheck,state}.go`, `internal/harness/connect_journal.go`, `internal/trailer/trailer.go`, `internal/history/{chunk,chunk_traces}.go` | Go property/fuzz tests (`*_property_test.go`) |
+| `internal/relay/{content,filter,rules,messages}.go`, `internal/delivery/content.go`, `internal/config/entry.go`, `internal/routing/{route,recheck,state}.go`, `internal/harness/connect_journal.go`, `internal/trailer/trailer.go`, `internal/history/{chunk,chunk_traces,files_touched,route}.go`, `internal/agents/*/history*.go`, `internal/agents/antigravity/transcript*.go`, `internal/agents/muse/{parser,tools}.go`, `internal/agents/builtin/builtin.go` | Go property/fuzz tests (`*_property_test.go`), history conformance and live-vs-history equivalence tests |
 
 Each area README's code map names the exact functions and lines. A change that does not alter modeled control flow, locking, fencing, pacing, gating, cancellation, or persistence needs no rerun; state why in the PR.
 
@@ -37,6 +37,29 @@ tests/formal/run.sh all                 # every TLA+ area (parallel Boat runs)
 With `boat` on `PATH`, `tests/formal/run.sh` runs each area in a throwaway `--type large` Boat sandbox (`--no-env`, deleted when the run finishes); pass `--local` only inside an existing Boat sandbox or on a developer workstation with Java 11+.
 
 Exit 0 means every config and vacuity break matched its expected verdict. A config expected to fail is a documented finding on `main` (paired with a sibling must-pass twin) or a historical regression check: never flip its expectation or weaken an invariant to make a run pass.
+
+## Run Go conformance, property, and fuzz checks
+
+The history checks run against the real Go code. Scoped runs are quick enough for a worker VM:
+
+```sh
+TERMA_ENV=dev go test -race ./internal/history -run 'TestHistoryConformance|TestConformanceCheckersRejectViolations|TestOpenCodeConformanceV1Fork|TestMuseLiveHooksMatchHistoryPrepareSegment|TestMuseEquivalenceCheckerRejectsViolations'
+TERMA_ENV=dev go test -race ./internal/agents/claude -run 'TestClaudeStreamingFoldSafetyProperty|TestClaudeInterleavingPreconditions|TestClaudeForkPrefixProperty|TestClaudeForkPrefixKnownLimits|TestClaudeFoldCheckerRejectsViolations'
+TERMA_ENV=dev go test -race ./internal/agents/copilot -run 'TestCopilotStreamingFoldSafetyProperty|TestCopilotInterleavingPreconditions|TestCopilotFoldCheckerRejectsViolations'
+TERMA_ENV=dev go test -race ./internal/agents/antigravity -run 'TestAntigravityParallelBatchAndAdmitProperty|TestAntigravityBatchCheckerRejectsViolations|TestAntigravityLiveVsHistoryEquivalence'
+GOOS=windows go test -c ./internal/history -o /dev/null
+```
+
+Run the bounded fuzzers in a `--type large --no-env` Boat sandbox, 30 seconds each:
+
+```sh
+TERMA_ENV=dev go test ./internal/agents/claude -run='^$' -fuzz=FuzzClaudeHistoryStreamInterleaving -fuzztime=30s
+TERMA_ENV=dev go test ./internal/agents/claude -run='^$' -fuzz=FuzzClaudeForkPrefix -fuzztime=30s
+TERMA_ENV=dev go test ./internal/agents/copilot -run='^$' -fuzz=FuzzCopilotStreamInterleaving -fuzztime=30s
+TERMA_ENV=dev go test ./internal/agents/antigravity -run='^$' -fuzz=FuzzAntigravityParallelBatch -fuzztime=30s
+```
+
+`TestHistoryConformanceCoversAllRegisteredSources` fails when a registered `HistorySource` has no driver in `internal/history/conformance_drivers_*_test.go`. A new history source needs a driver with its signals, canaries and model-call identity before it ships. Each `*CheckerRejectsViolations` test feeds its checker broken output; it must keep passing. Never weaken a conformance check to make a run pass: a failure is a privacy, routing or data-loss finding until shown otherwise.
 
 ## Inspect and visualize results
 
