@@ -129,7 +129,7 @@ func openCodeConfSubagent(e *confEnv, tag string) confSubagent {
 	r.v1(child, parent, e.repoA, "Look around (@general subagent)")
 	openCodeConfV1User(r, child, child+"-u1", r.at+120, c+"BRIEF")
 	openCodeConfV1Reply(r, child, child+"-a1", child+"-u1", e.repoA, r.at+130, 9, c+"CHILD")
-	return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD"}
+	return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
 }
 
 func openCodeConfSplit(e *confEnv, tag string) confSplit {

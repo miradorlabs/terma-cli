@@ -128,7 +128,7 @@ func codexConformanceDriver() conformanceDriver {
 			source := map[string]any{"subagent": map[string]any{"thread_spawn": map[string]any{"parent_thread_id": parent, "depth": 1, "agent_nickname": "Holt"}}}
 			newCodexConfRollout(e).meta(child, e.repoA, source).turn("turn-c", e.repoA).
 				user(c+"BRIEF").reply(c+"CHILD").usage(9).done("turn-c").write(e, child)
-			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD"}
+			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
 		},
 		split: func(e *confEnv, tag string) confSplit {
 			id := confUUID("codex", tag, 1)
@@ -270,7 +270,7 @@ func grokConformanceDriver() conformanceDriver {
 			e.write(filepath.Join(dir, "subagents", child, "meta.json"), string(meta))
 			cl := newGrokConfLines(e, child).user(c+"BRIEF").reply(c+"CHILD").done(confUUID("grokprompt", tag, 2), 9)
 			grokConfSession(e, e.repoA, child, map[string]any{"session_kind": "subagent", "agent_name": "general-purpose"}, cl.out)
-			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD"}
+			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
 		},
 		edits: func(e *confEnv, tag string, targets []string) string {
 			id := confUUID("grok", tag, 1)

@@ -76,6 +76,7 @@ type confSession struct {
 	prompt   []string
 	tool     []string
 	fullOnly []string
+	never    []string
 	tokens   []int64
 }
 
@@ -92,6 +93,7 @@ type confSubagent struct {
 	parentPrompt      string
 	brief             string
 	child             string
+	childTokens       int64
 }
 
 type confSplit struct {
@@ -741,6 +743,7 @@ func checkUploadedCanaries(m confMode, raw string, s confSession, tag string) []
 	expect("prompt", s.prompt, m.prompts)
 	expect("tool", s.tool, m.tools)
 	expect("full-only", s.fullOnly, m.prompts && m.tools)
+	expect("never-uploaded", s.never, false)
 	return out
 }
 
@@ -752,7 +755,7 @@ func checkHistoricalAndPresent(recs []confRec) []string {
 	for _, r := range recs {
 		rv, _ := confAttr(r.res, semconv.TermaSessionHistoricalKey)
 		v, _ := confAttr(r.attrs, semconv.TermaSessionHistoricalKey)
-		if rv != "true" || (r.log != nil && v != "true") {
+		if rv != "true" || v != "true" {
 			out = append(out, "record without terma.session.historical=true")
 			break
 		}
@@ -820,8 +823,11 @@ func checkForkConservation(raw string, calls []confCall, f confFork, title bool)
 	return out
 }
 
-func checkSubagentAttribution(full, promptsOnly []confRec, sessionOf func(res, attrs []*commonpb.KeyValue) string, s confSubagent) []string {
+func checkSubagentAttribution(full, promptsOnly []confRec, calls []confCall, sessionOf func(res, attrs []*commonpb.KeyValue) string, s confSubagent) []string {
 	var out []string
+	if !slices.ContainsFunc(calls, func(c confCall) bool { return c.session == s.childID && c.key != "" && c.tokens == s.childTokens }) {
+		out = append(out, "child model call with "+strconv.FormatInt(s.childTokens, 10)+" output tokens missing under "+s.childID)
+	}
 	for c, session := range map[string]string{s.parentPrompt: s.parentID, s.child: s.childID} {
 		if !slices.ContainsFunc(full, func(r confRec) bool {
 			return sessionOf(r.res, r.attrs) == session && strings.Contains(r.bytes(), c)
@@ -870,12 +876,14 @@ func checkRoutedSessions(recs []confRec, sessionOf func(res, attrs []*commonpb.K
 		if slices.Contains(dropped, sid) {
 			out = append(out, "dropped session "+sid+" uploaded to "+r.project)
 		}
-		if p, ok := want[sid]; ok {
-			got[sid] = true
-			if p != r.project {
-				out = append(out, "session "+sid+" uploaded to "+r.project+", want "+p)
-			}
+		p, ok := want[sid]
+		switch {
+		case ok && p != r.project:
+			out = append(out, "session "+sid+" uploaded to "+r.project+", want "+p)
+		case !ok && !slices.Contains(dropped, sid):
+			out = append(out, "record of unexpected session \""+sid+"\" uploaded to "+r.project)
 		}
+		got[sid] = got[sid] || ok
 	}
 	for sid, p := range want {
 		if !got[sid] {
@@ -1193,7 +1201,8 @@ func runSubagent(t *testing.T, src agents.HistorySource, drv conformanceDriver) 
 		st.Projects[i].Policy.IncludeToolContent = false
 	}
 	po := e.upload(st, []string{name})
-	confReport(t, "subagent", checkSubagentAttribution(full.records(), po.records(), e.sessionOf, s))
+	calls, bad := drv.calls.calls(full, e.sessionOf)
+	confReport(t, "subagent", append(bad, checkSubagentAttribution(full.records(), po.records(), calls, e.sessionOf, s)...))
 	if drv.caps.parentLinkKey != "" {
 		confReport(t, "uploaded parent link", checkParentLink(full.records(), e.sessionOf, drv.caps.parentLinkKey, s.childID, s.parentID, true))
 	}
@@ -1293,23 +1302,29 @@ func TestConformanceCheckersRejectViolations(t *testing.T) {
 	cases["missing child parent link"] = tc{checkParentLink([]confRec{{project: "c", attrs: []*commonpb.KeyValue{confKV("session.id", "c")}}}, nil, semconv.TermaSessionParentIDKey, "c", "p", true), "child c lost its parent link"}
 	cases["companion child parent link missing"] = tc{checkParentLink([]confRec{{project: "p", attrs: []*commonpb.KeyValue{confKV("session.id", "c")}}}, sessionOf, semconv.TermaSessionParentIDKey, "c", "p", true), "child c lost its parent link"}
 	cases["parent link without parent"] = tc{checkParentLink([]confRec{{project: "c", attrs: []*commonpb.KeyValue{confKV(semconv.TermaSessionParentIDKey, "p")}}}, nil, semconv.TermaSessionParentIDKey, "c", "p", false), "carries parent link"}
-	sub := confSubagent{parentID: "p", childID: "c", parentPrompt: "HUMAN", brief: "BRIEF", child: "CHILD"}
+	sub := confSubagent{parentID: "p", childID: "c", parentPrompt: "HUMAN", brief: "BRIEF", child: "CHILD", childTokens: 9}
+	childCall := []confCall{{session: "c", key: "c|1", tokens: 9}}
 	rec := func(session string, kv ...*commonpb.KeyValue) confRec {
 		attrs := append([]*commonpb.KeyValue{confKV("session.id", session)}, kv...)
 		return confRec{attrs: attrs, log: &logspb.LogRecord{Attributes: attrs}}
 	}
 	good := []confRec{rec("p", confKV("prompt", "HUMAN")), rec("c", confKV("text", "CHILD"))}
-	cases["subagent brief as parent prompt"] = tc{checkSubagentAttribution(good, []confRec{rec("p", confKV("prompt", "BRIEF"))}, sessionOf, sub), "subagent brief emitted as a prompt on the parent session"}
-	cases["child record under the parent session"] = tc{checkSubagentAttribution([]confRec{rec("p", confKV("prompt", "HUMAN")), rec("p", confKV("text", "CHILD"))}, nil, sessionOf, sub), "no c record carries CHILD"}
+	cases["subagent brief as parent prompt"] = tc{checkSubagentAttribution(good, []confRec{rec("p", confKV("prompt", "BRIEF"))}, childCall, sessionOf, sub), "subagent brief emitted as a prompt on the parent session"}
+	cases["child record under the parent session"] = tc{checkSubagentAttribution([]confRec{rec("p", confKV("prompt", "HUMAN")), rec("p", confKV("text", "CHILD"))}, nil, childCall, sessionOf, sub), "no c record carries CHILD"}
+	cases["child model call dropped"] = tc{checkSubagentAttribution(good, nil, []confCall{{session: "p", key: "p|1", tokens: 9}}, sessionOf, sub), "child model call with 9 output tokens missing under c"}
 	cases["wrong-project routed record"] = tc{checkRouted(map[string]string{"project-p": "A", "project-b": "A B"}, map[string][]string{"project-p": {"A"}, "project-b": {"B"}}, nil), "A present in project-b=true"}
 	cases["dropped canary leaked"] = tc{checkRouted(map[string]string{"project-a": "A C"}, map[string][]string{"project-a": {"A"}}, []string{"C"}), "C leaked to project-a"}
 	routed := []confRec{{project: "project-p", attrs: []*commonpb.KeyValue{confKV("session.id", "b")}}, {project: "project-a", attrs: []*commonpb.KeyValue{confKV("session.id", "d")}}}
 	cases["canary-free record in the wrong project"] = tc{checkRoutedSessions(routed, sessionOf, map[string]string{"b": "project-b"}, nil), "session b uploaded to project-p, want project-b"}
-	cases["canary-free dropped record"] = tc{checkRoutedSessions(routed, sessionOf, nil, []string{"d"}), "dropped session d uploaded to project-a"}
+	cases["canary-free dropped record"] = tc{checkRoutedSessions(routed, sessionOf, map[string]string{"b": "project-p"}, []string{"d"}), "dropped session d uploaded to project-a"}
+	blank := append(slices.Clone(routed[:1]), confRec{project: "project-b", attrs: []*commonpb.KeyValue{confKV("other", "x")}})
+	cases["record without a session id"] = tc{checkRoutedSessions(blank, sessionOf, map[string]string{"b": "project-p"}, nil), "record of unexpected session \"\" uploaded to project-b"}
 	cases["empty files_touched"] = tc{checkFilesTouchedRecords(nil, []string{"edited.go"}), "terma.files.paths = [], want [edited.go]"}
 	cases["prompt canary under metadata_only"] = tc{checkUploadedCanaries(confModes[1], "CNRY-P", confSession{prompt: []string{"CNRY-P"}, tool: []string{"CNRY-T"}}, "X"), "metadata_only: prompt canary CNRY-P present=true"}
 	cases["tool canary missing under tools_only"] = tc{checkUploadedCanaries(confModes[3], "", confSession{prompt: []string{"CNRY-P"}, tool: []string{"CNRY-T"}}, "X"), "tools_only: tool canary CNRY-T present=false"}
 	cases["undeclared canary under metadata_only"] = tc{checkUploadedCanaries(confModes[1], "CNRYXREPLY", confSession{prompt: []string{"CNRYXPROMPT"}, tool: []string{"CNRYXTOOL"}}, "X"), "a CNRYX canary reached the upload"}
+	cases["never-uploaded canary"] = tc{checkUploadedCanaries(confModes[2], "CNRY-P CNRY-R", confSession{prompt: []string{"CNRY-P"}, tool: []string{"CNRY-T"}, never: []string{"CNRY-R"}}, "X"), "prompts_only: never-uploaded canary CNRY-R present=true"}
+	cases["span without historical"] = tc{checkHistoricalAndPresent([]confRec{{res: []*commonpb.KeyValue{confKV(semconv.TermaSessionHistoricalKey, "true")}, span: &tracepb.Span{}}}), "record without terma.session.historical=true"}
 	cases["fixture without canaries"] = tc{checkUploadedCanaries(confModes[0], "", confSession{}, "X"), "session fixture declares no prompt or no tool canary"}
 	cases["not historical"] = tc{checkHistoricalAndPresent([]confRec{{res: []*commonpb.KeyValue{confKV(semconv.TermaSessionHistoricalKey, "true")}, attrs: []*commonpb.KeyValue{confKV("session.id", "s")}, log: &logspb.LogRecord{}}}), "record without terma.session.historical=true"}
 	cases["nothing uploaded"] = tc{checkHistoricalAndPresent(nil), "no records uploaded"}
@@ -1342,7 +1357,7 @@ func TestConformanceCheckersRejectViolations(t *testing.T) {
 		"valid call set":     checkModelCallUniqueness([]confCall{{session: "s", key: "s|1", tokens: 42}, {session: "o", key: "o|1", tokens: 1}}, nil, "s", []int64{42}),
 		"valid routing":      checkRouted(map[string]string{"project-p": "A", "project-b": "B"}, map[string][]string{"project-p": {"A"}, "project-b": {"B"}}, []string{"C"}),
 		"valid sessions":     checkRoutedSessions(routed, sessionOf, map[string]string{"b": "project-p", "d": "project-a"}, nil),
-		"valid subagent":     checkSubagentAttribution(good, []confRec{rec("c", confKV("prompt", "BRIEF"))}, sessionOf, sub),
+		"valid subagent":     checkSubagentAttribution(good, []confRec{rec("c", confKV("prompt", "BRIEF"))}, childCall, sessionOf, sub),
 		"valid pass":         checkPassContract(caps, nil, ok, ok),
 		"valid canaries":     checkUploadedCanaries(confModes[2], "CNRY-P", confSession{prompt: []string{"CNRY-P"}, tool: []string{"CNRY-T"}}, "X"),
 		"valid supplemental": checkSupplementalClassification(confLogs(nil, &logspb.LogRecord{EventName: semconv.TermaUserMessageEvent, Attributes: []*commonpb.KeyValue{confKV(semconv.SessionIDKey, "s"), confKV(semconv.TermaMessageTextKey, "hi")}})),

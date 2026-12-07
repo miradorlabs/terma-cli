@@ -95,7 +95,7 @@ func claudeConformanceDriver() conformanceDriver {
 				claudeConfUser(id, repo, "2026-11-27T10:00:02Z", claudeConfResult("tu-1", c+"TOOLRES")),
 				claudeConfAssistant(id, repo, "2026-11-27T10:00:03Z", "req-"+tag+"-2", "end_turn", 23, claudeConfText(c+"REPLY")),
 			))
-			return confSession{id: id, prompt: []string{c + "PROMPT", c + "REPLY"}, tool: []string{c + "TOOLARG"}, tokens: []int64{11, 23}}
+			return confSession{id: id, prompt: []string{c + "PROMPT", c + "REPLY"}, tool: []string{c + "TOOLARG"}, never: []string{c + "TOOLRES"}, tokens: []int64{11, 23}}
 		},
 		fork: func(e *confEnv, tag string) confFork {
 			orig, fork := confID(tag, 1), confID(tag, 2)
@@ -125,7 +125,7 @@ func claudeConformanceDriver() conformanceDriver {
 				claudeConfAssistant(id, e.repoA, "2026-11-27T10:00:03Z", "req-child", "tool_use", 9, claudeConfToolUse("tu-c", "echo "+c+"CHILD"), agent),
 				claudeConfUser(id, e.repoA, "2026-11-27T10:00:04Z", claudeConfResult("tu-c", "done"), agent),
 			))
-			return confSubagent{parentID: id, childID: id, parentPrompt: c + "HUMAN", brief: c + "BRIEF", child: c + "CHILD"}
+			return confSubagent{parentID: id, childID: id, parentPrompt: c + "HUMAN", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
 		},
 		split: func(e *confEnv, tag string) confSplit {
 			id := confID(tag, 1)
@@ -247,7 +247,7 @@ func antigravityConformanceDriver() conformanceDriver {
 			antigravityConfSummary(e, parent, "", "", e.repoA, confRemoteA)
 			antigravityConfWrite(e, child, "", []antigravityConfStep{{"type": "USER_INPUT", "content": c + "BRIEF"}, antigravityConfPlanner(9, c+"CHILD")})
 			antigravityConfSummary(e, child, parent, "research", e.repoA, confRemoteA)
-			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "HUMAN", brief: c + "BRIEF", child: c + "CHILD"}
+			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "HUMAN", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
 		},
 		edits: func(e *confEnv, tag string, targets []string) string {
 			id := confID(tag, 1)
