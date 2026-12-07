@@ -194,9 +194,6 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	case "api-request":
 		p.recordAPIRequestMeta(&rec)
 	case "user":
-		if err := p.flushPendingCall(); err != nil {
-			return err
-		}
 		return p.handleUser(&rec, defaultAgentID)
 	case "assistant":
 		return p.handleAssistant(&rec, defaultAgentID)
@@ -246,6 +243,9 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		if json.Unmarshal(raw, &text) != nil || strings.TrimSpace(text) == "" {
 			return nil
 		}
+		if err := p.flushPendingCall(); err != nil {
+			return err
+		}
 		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
 	}
 	if raw[0] != '[' {
@@ -286,6 +286,9 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		}
 	}
 	if len(promptTexts) > 0 {
+		if err := p.flushPendingCall(); err != nil {
+			return err
+		}
 		text := strings.Join(promptTexts, "\n")
 		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
 	}
