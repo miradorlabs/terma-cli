@@ -48,6 +48,14 @@ func (p *claudeHistoryParser) flushPendingCall() error {
 	return nil
 }
 
+func (p *claudeHistoryParser) flushPendingCallOutside(cwd, branch string) error {
+	c := p.pending
+	if c == nil || (c.cwd == cwd && (branch == "" || c.branch == "" || branch == c.branch)) {
+		return nil
+	}
+	return p.flushPendingCall()
+}
+
 func (p *claudeHistoryParser) appendToSegment(cwd, branch string, lr *logspb.LogRecord) error {
 	if p.segStarted && (cwd != p.segCwd || (branch != "" && p.segBranch != "" && branch != p.segBranch)) {
 		if err := p.flushSegment(); err != nil {
