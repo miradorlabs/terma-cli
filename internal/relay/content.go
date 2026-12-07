@@ -10,6 +10,8 @@ import (
 	metricspb "go.opentelemetry.io/proto/otlp/metrics/v1"
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[string]int) int {
@@ -79,6 +81,7 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 				}
 				for _, mt := range sm.GetMetrics() {
 					apply := onMetric(mt.GetName())
+					mt.Metadata = apply(mt.Metadata)
 					for _, pt := range mt.GetSum().GetDataPoints() {
 						pt.Attributes = apply(pt.GetAttributes())
 						exemplars(pt.Exemplars, apply)
@@ -162,12 +165,16 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 }
 
 func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent, toolEvent bool, safeHere []string, unclassified map[string]int) ([]*commonpb.KeyValue, bool) {
-	marker, principal := ru.marker(attrs), ru.principal(attrs)
+	marker := ru.marker(attrs)
+	principal, emailKey := ru.principal(attrs)
 	changed := false
 	out := attrs[:0]
 	for _, kv := range attrs {
 		key := kv.GetKey()
 		switch {
+		case key == emailKey, principal != nil && key == semconv.TermaAccountSeatIDKey:
+			changed = true
+			continue
 		case !toolContent && contains(ru.toolContentFields, key):
 			changed = true
 			continue

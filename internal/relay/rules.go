@@ -119,14 +119,14 @@ func (r *rules) marker(attrs []*commonpb.KeyValue) string {
 	return defaultMarker
 }
 
-func (r *rules) principal(attrs []*commonpb.KeyValue) *commonpb.KeyValue {
+func (r *rules) principal(attrs []*commonpb.KeyValue) (seat *commonpb.KeyValue, emailKey string) {
 	a, ok := r.agent(attrs)
 	if !ok || a.Principal.Email == "" {
-		return nil
+		return nil, ""
 	}
 	scope, email := attrString(attrs, a.Principal.Scope), attrString(attrs, a.Principal.Email)
 	if scope == "" || email == "" {
-		return nil
+		return nil, a.Principal.Email
 	}
-	return &commonpb.KeyValue{Key: semconv.TermaAccountSeatIDKey, Value: strValue(shape.SeatID(scope, email))}
+	return &commonpb.KeyValue{Key: semconv.TermaAccountSeatIDKey, Value: strValue(shape.SeatID(scope, email))}, a.Principal.Email
 }
