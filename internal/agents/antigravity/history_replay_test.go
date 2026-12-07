@@ -18,16 +18,22 @@ func collectedRig(t *testing.T) (*historyRig, string, agents.HistoryReadOptions)
 	t.Helper()
 	g := newHistoryRig(t)
 	root := hookruntest.InitRepo(t)
-	opts := agents.HistoryReadOptions{IncludeSupplemental: true, ParentPresent: func(string) bool { return true }}
+	opts := agents.HistoryReadOptions{IncludeSupplemental: true, ParentPresent: func(string) bool { return true }, AdmitPath: admitRepo(root, false, nil)}
 	return g, root, opts
+}
+
+func planOf(opts agents.HistoryReadOptions) agents.HistoryReadOptions {
+	opts.IncludeSupplemental = false
+	return opts
 }
 
 func TestAntigravityHistoryReplaysTheTurnsFixture(t *testing.T) {
 	g, root, opts := collectedRig(t)
+	hookruntest.WriteFile(t, root, "a.txt", "made-up\n")
 	g.fixture(histA, "transcript_turns.jsonl")
 	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
 	records, count := g.read(histA, opts)
-	_, estimate := g.read(histA, agents.HistoryReadOptions{})
+	_, estimate := g.read(histA, planOf(opts))
 	if count != len(records) || estimate != count {
 		t.Fatalf("pass 2 sent %d records in segments counting %d; pass 1 counted %d", len(records), count, estimate)
 	}
@@ -116,6 +122,7 @@ func TestAntigravityHistoryWithoutTimestampsIsEmpty(t *testing.T) {
 
 func TestAntigravityHistoryToolCallsFollowTheirResults(t *testing.T) {
 	g, root, opts := collectedRig(t)
+	hookruntest.WriteFile(t, root, "a.txt", "made-up\n")
 	edit := `{"name":"edit_file","args":{"Path":"a.txt"}}`
 	g.conversation(histA,
 		`{"step_index":0,"type":"USER_INPUT","created_at":"2026-11-20T16:00:00Z","content":"made-up"}`,
@@ -171,8 +178,9 @@ func TestAntigravityHistoryPairsOutOfOrderPlannerLines(t *testing.T) {
 	}
 }
 
-func TestAntigravityHistorySendsCrossRepositoryCallsAndResults(t *testing.T) {
+func TestAntigravityHistoryWithholdsCrossRepositoryCallsAndResults(t *testing.T) {
 	g, root, opts := collectedRig(t)
+	hookruntest.WriteFile(t, root, "x.txt", "made-up\n")
 	outside := excludedFile(t)
 	write := `{"name":"write_file","args":{"Path":"` + hookruntest.InJSON(outside) + `"}}`
 	g.conversation(histA,
@@ -183,18 +191,18 @@ func TestAntigravityHistorySendsCrossRepositoryCallsAndResults(t *testing.T) {
 	g.summary(histA, antigravitySummary{workspaces: []antigravityWorkspace{repoWorkspace(root)}})
 	writeTitle(t, g.appData, histA, "made-up title")
 	records, count := g.read(histA, opts)
-	_, estimate := g.read(histA, agents.HistoryReadOptions{})
+	_, estimate := g.read(histA, planOf(opts))
 	if estimate != count || count != len(records) {
 		t.Fatalf("pass 1 counted %d, pass 2 sent %d records counting %d", estimate, len(records), count)
 	}
 	calls := byToolCallID(records, semconv.TermaToolCallEvent)
-	for _, id := range []string{"step-2", "step-3", "step-4"} {
-		if _, ok := calls[id].attr(semconv.GenAIToolCallArgumentsKey); !ok {
-			t.Errorf("%s lost its arguments", id)
+	for id, want := range map[string]bool{"step-2": false, "step-3": false, "step-4": true} {
+		if _, ok := calls[id].attr(semconv.GenAIToolCallArgumentsKey); ok != want {
+			t.Errorf("%s sent arguments %v, want %v", id, ok, want)
 		}
 	}
-	if results := byToolCallID(records, semconv.TermaToolResultEvent); len(results) != 3 {
-		t.Errorf("results = %d, want every result in the batch", len(results))
+	if results := byToolCallID(records, semconv.TermaToolResultEvent); len(results) != 0 {
+		t.Errorf("results = %d, want none from a batch that touched another repository", len(results))
 	}
 	if named(records, semconv.TermaUserMessageEvent)[0].str(semconv.TermaMessageTextKey) == "" {
 		t.Error("the prompt lost its text")
@@ -270,7 +278,7 @@ func TestAntigravityHistoryTitleIsCutAndStampedFromTheTranscript(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, count := g.read(histA, opts)
-	if _, estimate := g.read(histA, agents.HistoryReadOptions{}); estimate != count {
+	if _, estimate := g.read(histA, planOf(opts)); estimate != count {
 		t.Errorf("pass 1 counted %d, pass 2 sent %d", estimate, count)
 	}
 	last := records[len(records)-1]

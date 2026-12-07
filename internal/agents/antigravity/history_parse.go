@@ -13,9 +13,10 @@ import (
 )
 
 type antigravityReplay struct {
-	id    string
-	start map[string]any
-	out   func(spool.Event) error
+	id      string
+	start   map[string]any
+	out     func(spool.Event) error
+	refuses func(name string, args json.RawMessage) bool
 
 	last    int64
 	pending []spool.Event
@@ -146,8 +147,10 @@ func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
 			if failed {
 				call[semconv.TermaOperationStatusKey] = "error"
 			}
-			if args, ok := cutArguments(s.toolCall.Args); ok {
-				call[semconv.GenAIToolCallArgumentsKey] = args
+			if r.refuses != nil && !r.refuses(s.toolCall.Name, s.toolCall.Args) {
+				if args, ok := cutArguments(s.toolCall.Args); ok {
+					call[semconv.GenAIToolCallArgumentsKey] = args
+				}
 			}
 			if err := r.emit(at, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: r.id, Attrs: call}); err != nil {
 				return err
@@ -173,9 +176,8 @@ func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
 }
 
 func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, title func() (string, bool)) error {
-	never := func(string, json.RawMessage) bool { return false }
 	var stepErr error
-	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, never, func(s antigravityStep) bool {
+	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, r.refuses, func(s antigravityStep) bool {
 		stepErr = r.step(s)
 		return stepErr == nil
 	})
