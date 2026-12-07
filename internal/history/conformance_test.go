@@ -62,6 +62,7 @@ type conformanceCaps struct {
 
 type confCall struct {
 	session string
+	project string
 	key     string
 	tokens  int64
 }
@@ -93,7 +94,10 @@ type confSubagent struct {
 	parentPrompt      string
 	brief             string
 	child             string
+	parentTokens      []int64
 	childTokens       int64
+	childMarkKey      string
+	childMarkValue    string
 }
 
 type confSplit struct {
@@ -101,6 +105,8 @@ type confSplit struct {
 	inA     []string
 	inB     []string
 	nowhere []string
+	tokensA []int64
+	tokensB []int64
 }
 
 type confPaths struct {
@@ -183,10 +189,17 @@ func (e *confEnv) write(path, body string) {
 }
 
 func (e *confEnv) symlink(target, link string) bool {
+	e.t.Helper()
 	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
 		e.t.Fatal(err)
 	}
-	return os.Symlink(target, link) == nil
+	if err := os.Symlink(target, link); err != nil {
+		if runtime.GOOS != "windows" {
+			e.t.Fatalf("symlink %s -> %s: %v", link, target, err)
+		}
+		return false
+	}
+	return true
 }
 
 func (e *confEnv) sessionOf(res, attrs []*commonpb.KeyValue) string {
@@ -299,6 +312,7 @@ func (c *confCapture) byProject() map[string]string {
 
 type confRec struct {
 	project string
+	session string
 	res     []*commonpb.KeyValue
 	attrs   []*commonpb.KeyValue
 	log     *logspb.LogRecord
@@ -315,13 +329,13 @@ func (r confRec) bytes() string {
 	return string(b)
 }
 
-func confRecords(logs []*logspb.LogsData, traces []*tracepb.TracesData, project string) []confRec {
+func confRecords(logs []*logspb.LogsData, traces []*tracepb.TracesData, project, session string) []confRec {
 	var out []confRec
 	for _, ld := range logs {
 		for _, rl := range ld.GetResourceLogs() {
 			for _, sl := range rl.GetScopeLogs() {
 				for _, lr := range sl.GetLogRecords() {
-					out = append(out, confRec{project: project, res: rl.GetResource().GetAttributes(), attrs: lr.GetAttributes(), log: lr})
+					out = append(out, confRec{project: project, session: session, res: rl.GetResource().GetAttributes(), attrs: lr.GetAttributes(), log: lr})
 				}
 			}
 		}
@@ -330,7 +344,7 @@ func confRecords(logs []*logspb.LogsData, traces []*tracepb.TracesData, project 
 		for _, rs := range td.GetResourceSpans() {
 			for _, ss := range rs.GetScopeSpans() {
 				for _, sp := range ss.GetSpans() {
-					out = append(out, confRec{project: project, res: rs.GetResource().GetAttributes(), attrs: sp.GetAttributes(), span: sp})
+					out = append(out, confRec{project: project, session: session, res: rs.GetResource().GetAttributes(), attrs: sp.GetAttributes(), span: sp})
 				}
 			}
 		}
@@ -351,7 +365,7 @@ func (c *confCapture) records() []confRec {
 		if r.traces != nil {
 			traces = append(traces, r.traces)
 		}
-		out = append(out, confRecords(logs, traces, r.project)...)
+		out = append(out, confRecords(logs, traces, r.project, "")...)
 	}
 	return out
 }
@@ -422,7 +436,7 @@ func segRecords(segs []agents.HistorySegment) []confRec {
 		if s.NativeTraces != nil {
 			traces = append(traces, s.NativeTraces)
 		}
-		out = append(out, confRecords(logs, traces, s.SessionID)...)
+		out = append(out, confRecords(logs, traces, "", s.SessionID)...)
 	}
 	return out
 }
@@ -828,6 +842,50 @@ func checkSubagentAttribution(full, promptsOnly []confRec, calls []confCall, ses
 	if !slices.ContainsFunc(calls, func(c confCall) bool { return c.session == s.childID && c.key != "" && c.tokens == s.childTokens }) {
 		out = append(out, "child model call with "+strconv.FormatInt(s.childTokens, 10)+" output tokens missing under "+s.childID)
 	}
+	if len(s.parentTokens) == 0 {
+		out = append(out, "subagent fixture declares no parent model calls")
+	}
+	want := map[string][]int64{s.parentID: s.parentTokens, s.childID: {s.childTokens}}
+	if s.parentID == s.childID {
+		want = map[string][]int64{s.parentID: append(slices.Clone(s.parentTokens), s.childTokens)}
+	}
+	for session, tokens := range want {
+		for _, v := range checkModelCallUniqueness(calls, nil, session, tokens) {
+			out = append(out, "session "+session+": "+v)
+		}
+	}
+	owner := map[string]string{}
+	for _, c := range calls {
+		if _, ok := want[c.session]; !ok {
+			out = append(out, "model call "+c.key+" under unexpected session \""+c.session+"\"")
+		}
+		if o, dup := owner[c.key]; dup && c.key != "" && o != c.session {
+			out = append(out, "consumer model-call key "+c.key+" shared by sessions "+o+" and "+c.session)
+		}
+		owner[c.key] = c.session
+	}
+	if s.parentID == s.childID {
+		if s.childMarkKey == "" {
+			out = append(out, "shared-session subagent fixture declares no child marker")
+		}
+		for _, r := range full {
+			if !strings.Contains(r.bytes(), s.child) {
+				continue
+			}
+			v, ok := confAttr(r.attrs, s.childMarkKey)
+			if !ok {
+				v, _ = confAttr(r.res, s.childMarkKey)
+			}
+			if v != s.childMarkValue {
+				out = append(out, "child canary "+s.child+" on a record without "+s.childMarkKey+"="+s.childMarkValue)
+			}
+		}
+	}
+	if s.parentID != s.childID && slices.ContainsFunc(full, func(r confRec) bool {
+		return sessionOf(r.res, r.attrs) == s.parentID && strings.Contains(r.bytes(), s.child)
+	}) {
+		out = append(out, "child canary "+s.child+" duplicated onto the parent session")
+	}
 	for c, session := range map[string]string{s.parentPrompt: s.parentID, s.child: s.childID} {
 		if !slices.ContainsFunc(full, func(r confRec) bool {
 			return sessionOf(r.res, r.attrs) == session && strings.Contains(r.bytes(), c)
@@ -846,7 +904,7 @@ func checkSubagentAttribution(full, promptsOnly []confRec, calls []confCall, ses
 func checkParentLink(recs []confRec, sessionOf func(res, attrs []*commonpb.KeyValue) string, key, childID, parentID string, want bool) []string {
 	found := false
 	for _, r := range recs {
-		if r.project != childID && (sessionOf == nil || sessionOf(r.res, r.attrs) != childID) {
+		if r.session != childID && (sessionOf == nil || sessionOf(r.res, r.attrs) != childID) {
 			continue
 		}
 		v, ok := confAttr(r.attrs, key)
@@ -892,6 +950,38 @@ func checkRoutedSessions(recs []confRec, sessionOf func(res, attrs []*commonpb.K
 	}
 	sort.Strings(out)
 	return slices.Compact(out)
+}
+
+func checkRoutedCalls(calls []confCall, want map[string][]int64) []string {
+	var out []string
+	got := map[string][]int64{}
+	seen := map[string]string{}
+	for _, c := range calls {
+		if _, ok := want[c.project]; !ok {
+			out = append(out, "model call "+c.key+" uploaded to unexpected project \""+c.project+"\"")
+			continue
+		}
+		switch p, dup := seen[c.key]; {
+		case c.key == "":
+			out = append(out, "model call with a blank consumer key in "+c.project)
+		case dup:
+			out = append(out, "model call "+c.key+" uploaded to "+p+" and "+c.project)
+		}
+		seen[c.key] = c.project
+		got[c.project] = append(got[c.project], c.tokens)
+	}
+	for project, tokens := range want {
+		if len(tokens) == 0 {
+			out = append(out, "fixture expects no model calls in "+project)
+		}
+		g := slices.Sorted(slices.Values(got[project]))
+		w := slices.Sorted(slices.Values(tokens))
+		if !slices.Equal(g, w) {
+			out = append(out, project+" model-call output tokens "+confInts(g)+" want "+confInts(w))
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func checkRouted(byProject map[string]string, want map[string][]string, nowhere []string) []string {
@@ -968,7 +1058,7 @@ func logCallSpec(what, event, tokenKey string, idKeys ...string) modelCallSpec {
 			if sid != "" && id != "" {
 				key = sid + "|" + id
 			}
-			calls = append(calls, confCall{session: sid, key: key, tokens: n})
+			calls = append(calls, confCall{session: sid, project: r.project, key: key, tokens: n})
 		}
 		return calls, nil
 	}}
@@ -1001,7 +1091,7 @@ func spanCalls(recs []confRec, sessionOf func(res, attrs []*commonpb.KeyValue) s
 		if sid != "" && id != "" {
 			key = sid + "|" + id
 		}
-		calls = append(calls, confCall{session: sid, key: key, tokens: n})
+		calls = append(calls, confCall{session: sid, project: r.project, key: key, tokens: n})
 	}
 	return calls
 }
@@ -1143,6 +1233,8 @@ func runConformance(t *testing.T, src agents.HistorySource, drv conformanceDrive
 			s := drv.split(e, "MX")
 			c := e.upload(conformanceRoutingState(e.now), []string{name})
 			confReport(t, "split", checkRouted(c.byProject(), map[string][]string{"project-p": s.inA, "project-b": s.inB}, s.nowhere))
+			calls, bad := drv.calls.calls(c, e.sessionOf)
+			confReport(t, "split model calls", append(bad, checkRoutedCalls(calls, map[string][]int64{"project-p": s.tokensA, "project-b": s.tokensB})...))
 		})
 	}
 }
@@ -1249,6 +1341,11 @@ func confLogs(res []*commonpb.KeyValue, recs ...*logspb.LogRecord) *logspb.LogsD
 	return &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{Resource: &resourcepb.Resource{Attributes: res}, ScopeLogs: []*logspb.ScopeLogs{{LogRecords: recs}}}}}
 }
 
+func confSessionRec(session string, kv ...*commonpb.KeyValue) confRec {
+	attrs := append([]*commonpb.KeyValue{confKV("session.id", session)}, kv...)
+	return confRec{attrs: attrs, log: &logspb.LogRecord{Attributes: attrs}}
+}
+
 func TestConformanceCheckersRejectViolations(t *testing.T) {
 	type tc struct {
 		got  []string
@@ -1299,19 +1396,39 @@ func TestConformanceCheckersRejectViolations(t *testing.T) {
 	cases["pre-fork turn leak"] = tc{checkForkConservation("POST PRE", []confCall{{session: "f", key: "f|1", tokens: 9}}, f, true), "pre-fork canary PRE re-uploaded under the fork"}
 	cases["pre-fork title leak"] = tc{checkForkConservation("POST PRETITLE", []confCall{{session: "f", key: "f|1", tokens: 9}}, f, true), "pre-fork title PRETITLE re-uploaded"}
 	cases["done parent re-uploaded"] = tc{checkForkConservation("POST", []confCall{{session: "f", key: "f|1", tokens: 9}, {session: "o", key: "o|0", tokens: 4}}, f, true), "parent model call o|0 uploaded"}
-	cases["missing child parent link"] = tc{checkParentLink([]confRec{{project: "c", attrs: []*commonpb.KeyValue{confKV("session.id", "c")}}}, nil, semconv.TermaSessionParentIDKey, "c", "p", true), "child c lost its parent link"}
+	cases["missing child parent link"] = tc{checkParentLink([]confRec{{session: "c", attrs: []*commonpb.KeyValue{confKV("session.id", "c")}}}, nil, semconv.TermaSessionParentIDKey, "c", "p", true), "child c lost its parent link"}
 	cases["companion child parent link missing"] = tc{checkParentLink([]confRec{{project: "p", attrs: []*commonpb.KeyValue{confKV("session.id", "c")}}}, sessionOf, semconv.TermaSessionParentIDKey, "c", "p", true), "child c lost its parent link"}
-	cases["parent link without parent"] = tc{checkParentLink([]confRec{{project: "c", attrs: []*commonpb.KeyValue{confKV(semconv.TermaSessionParentIDKey, "p")}}}, nil, semconv.TermaSessionParentIDKey, "c", "p", false), "carries parent link"}
-	sub := confSubagent{parentID: "p", childID: "c", parentPrompt: "HUMAN", brief: "BRIEF", child: "CHILD", childTokens: 9}
-	childCall := []confCall{{session: "c", key: "c|1", tokens: 9}}
-	rec := func(session string, kv ...*commonpb.KeyValue) confRec {
-		attrs := append([]*commonpb.KeyValue{confKV("session.id", session)}, kv...)
-		return confRec{attrs: attrs, log: &logspb.LogRecord{Attributes: attrs}}
-	}
+	cases["parent link without parent"] = tc{checkParentLink([]confRec{{session: "c", attrs: []*commonpb.KeyValue{confKV(semconv.TermaSessionParentIDKey, "p")}}}, nil, semconv.TermaSessionParentIDKey, "c", "p", false), "carries parent link"}
+	cases["parent link on the project, not the session"] = tc{checkParentLink([]confRec{{project: "c", attrs: []*commonpb.KeyValue{confKV("session.id", "x"), confKV(semconv.TermaSessionParentIDKey, "p")}}}, sessionOf, semconv.TermaSessionParentIDKey, "c", "p", true), "child c lost its parent link"}
+	sub := confSubagent{parentID: "p", childID: "c", parentPrompt: "HUMAN", brief: "BRIEF", child: "CHILD", parentTokens: []int64{5}, childTokens: 9}
+	childCall := []confCall{{session: "p", key: "p|1", tokens: 5}, {session: "c", key: "c|1", tokens: 9}}
+	shared := confSubagent{parentID: "s", childID: "s", parentPrompt: "HUMAN", brief: "BRIEF", child: "CHILD", parentTokens: []int64{5}, childTokens: 9, childMarkKey: "agent_id", childMarkValue: "x1"}
+	sharedGood := []confRec{confSessionRec("s", confKV("prompt", "HUMAN")), confSessionRec("s", confKV("text", "CHILD"), confKV("agent_id", "x1"))}
+	sharedCalls := []confCall{{session: "s", key: "s|1", tokens: 5}, {session: "s", key: "s|2", tokens: 9}}
+	rec := confSessionRec
 	good := []confRec{rec("p", confKV("prompt", "HUMAN")), rec("c", confKV("text", "CHILD"))}
 	cases["subagent brief as parent prompt"] = tc{checkSubagentAttribution(good, []confRec{rec("p", confKV("prompt", "BRIEF"))}, childCall, sessionOf, sub), "subagent brief emitted as a prompt on the parent session"}
 	cases["child record under the parent session"] = tc{checkSubagentAttribution([]confRec{rec("p", confKV("prompt", "HUMAN")), rec("p", confKV("text", "CHILD"))}, nil, childCall, sessionOf, sub), "no c record carries CHILD"}
 	cases["child model call dropped"] = tc{checkSubagentAttribution(good, nil, []confCall{{session: "p", key: "p|1", tokens: 9}}, sessionOf, sub), "child model call with 9 output tokens missing under c"}
+	cases["child call duplicated onto the parent"] = tc{checkSubagentAttribution(good, nil, append(slices.Clone(childCall), confCall{session: "p", key: "p|2", tokens: 9}), sessionOf, sub), "session p: model-call output tokens [5,9] want [5]"}
+	cases["child record duplicated onto the parent"] = tc{checkSubagentAttribution(append(slices.Clone(good), rec("p", confKV("text", "CHILD"))), nil, childCall, sessionOf, sub), "child canary CHILD duplicated onto the parent session"}
+	cases["parent call dropped"] = tc{checkSubagentAttribution(good, nil, childCall[1:], sessionOf, sub), "session p: model-call output tokens [] want [5]"}
+	cases["call under an unexpected session"] = tc{checkSubagentAttribution(good, nil, append(slices.Clone(childCall), confCall{session: "x", key: "x|1", tokens: 1}), sessionOf, sub), "model call x|1 under unexpected session \"x\""}
+	cases["fixture without parent calls"] = tc{checkSubagentAttribution(good, nil, childCall[1:], sessionOf, confSubagent{parentID: "p", childID: "c", parentPrompt: "HUMAN", brief: "BRIEF", child: "CHILD", childTokens: 9}), "subagent fixture declares no parent model calls"}
+	cases["shared-session child reuses the parent call key"] = tc{checkSubagentAttribution(sharedGood, nil, []confCall{{session: "s", key: "s|1", tokens: 5}, {session: "s", key: "s|1", tokens: 9}}, sessionOf, shared), "session s: duplicate consumer model-call key s|1"}
+	cases["child reuses the parent call key across sessions"] = tc{checkSubagentAttribution(good, nil, []confCall{{session: "p", key: "i|1", tokens: 5}, {session: "c", key: "i|1", tokens: 9}}, sessionOf, sub), "consumer model-call key i|1 shared by sessions p and c"}
+	cases["shared-session child record copied without its marker"] = tc{checkSubagentAttribution(append(slices.Clone(sharedGood), confSessionRec("s", confKV("text", "CHILD"))), nil, sharedCalls, sessionOf, shared), "child canary CHILD on a record without agent_id=x1"}
+	unmarked := shared
+	unmarked.childMarkKey = ""
+	cases["shared-session fixture without a child marker"] = tc{checkSubagentAttribution(sharedGood, nil, sharedCalls, sessionOf, unmarked), "shared-session subagent fixture declares no child marker"}
+	cases["shared-session child call uploaded twice"] = tc{checkSubagentAttribution(sharedGood, nil, append(slices.Clone(sharedCalls), confCall{session: "s", key: "s|3", tokens: 9}), sessionOf, shared), "session s: model-call output tokens [5,9,9] want [5,9]"}
+	splitCalls := []confCall{{project: "project-p", key: "s|1", tokens: 3}, {project: "project-b", key: "s|2", tokens: 6}}
+	splitWant := map[string][]int64{"project-p": {3}, "project-b": {6}}
+	cases["split call in the wrong project"] = tc{checkRoutedCalls([]confCall{{project: "project-p", key: "s|1", tokens: 3}, {project: "project-p", key: "s|2", tokens: 6}}, splitWant), "project-b model-call output tokens [] want [6]"}
+	cases["split call sent to both projects"] = tc{checkRoutedCalls(append(slices.Clone(splitCalls), confCall{project: "project-b", key: "s|1", tokens: 3}), splitWant), "model call s|1 uploaded to project-p and project-b"}
+	cases["split call to an unexpected project"] = tc{checkRoutedCalls(append(slices.Clone(splitCalls), confCall{project: "project-a", key: "s|3", tokens: 1}), splitWant), "model call s|3 uploaded to unexpected project \"project-a\""}
+	cases["split call with a blank key"] = tc{checkRoutedCalls([]confCall{{project: "project-p", tokens: 3}, splitCalls[1]}, splitWant), "model call with a blank consumer key in project-p"}
+	cases["split fixture without calls"] = tc{checkRoutedCalls(splitCalls[:1], map[string][]int64{"project-p": {3}, "project-b": nil}), "fixture expects no model calls in project-b"}
 	cases["wrong-project routed record"] = tc{checkRouted(map[string]string{"project-p": "A", "project-b": "A B"}, map[string][]string{"project-p": {"A"}, "project-b": {"B"}}, nil), "A present in project-b=true"}
 	cases["dropped canary leaked"] = tc{checkRouted(map[string]string{"project-a": "A C"}, map[string][]string{"project-a": {"A"}}, []string{"C"}), "C leaked to project-a"}
 	routed := []confRec{{project: "project-p", attrs: []*commonpb.KeyValue{confKV("session.id", "b")}}, {project: "project-a", attrs: []*commonpb.KeyValue{confKV("session.id", "d")}}}
@@ -1358,6 +1475,8 @@ func TestConformanceCheckersRejectViolations(t *testing.T) {
 		"valid routing":      checkRouted(map[string]string{"project-p": "A", "project-b": "B"}, map[string][]string{"project-p": {"A"}, "project-b": {"B"}}, []string{"C"}),
 		"valid sessions":     checkRoutedSessions(routed, sessionOf, map[string]string{"b": "project-p", "d": "project-a"}, nil),
 		"valid subagent":     checkSubagentAttribution(good, []confRec{rec("c", confKV("prompt", "BRIEF"))}, childCall, sessionOf, sub),
+		"valid shared":       checkSubagentAttribution(sharedGood, nil, sharedCalls, sessionOf, shared),
+		"valid split calls":  checkRoutedCalls(splitCalls, splitWant),
 		"valid pass":         checkPassContract(caps, nil, ok, ok),
 		"valid canaries":     checkUploadedCanaries(confModes[2], "CNRY-P", confSession{prompt: []string{"CNRY-P"}, tool: []string{"CNRY-T"}}, "X"),
 		"valid supplemental": checkSupplementalClassification(confLogs(nil, &logspb.LogRecord{EventName: semconv.TermaUserMessageEvent, Attributes: []*commonpb.KeyValue{confKV(semconv.SessionIDKey, "s"), confKV(semconv.TermaMessageTextKey, "hi")}})),

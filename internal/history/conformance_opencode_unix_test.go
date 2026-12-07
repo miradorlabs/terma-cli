@@ -129,7 +129,7 @@ func openCodeConfSubagent(e *confEnv, tag string) confSubagent {
 	r.v1(child, parent, e.repoA, "Look around (@general subagent)")
 	openCodeConfV1User(r, child, child+"-u1", r.at+120, c+"BRIEF")
 	openCodeConfV1Reply(r, child, child+"-a1", child+"-u1", e.repoA, r.at+130, 9, c+"CHILD")
-	return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
+	return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", parentTokens: []int64{5}, childTokens: 9}
 }
 
 func openCodeConfSplit(e *confEnv, tag string) confSplit {
@@ -142,7 +142,7 @@ func openCodeConfSplit(e *confEnv, tag string) confSplit {
 	openCodeConfV2Msg(r, id, id+"-m3", "location-switched", 3, r.at+200, ocObj{"location": ocObj{"directory": e.repoB}, "previous": ocObj{"location": ocObj{"directory": e.repoA}}})
 	openCodeConfV2Msg(r, id, id+"-m4", "user", 4, r.at+300, ocObj{"text": c + "BPROMPT"})
 	openCodeConfV2Reply(r, id, id+"-m5", 5, r.at+310, 4, c+"BREPLY")
-	return confSplit{id: id, inA: []string{c + "APROMPT", c + "AREPLY", c + "ADONEARG", c + "ADONERES"}, inB: []string{c + "BPROMPT", c + "BREPLY"}, nowhere: []string{c + "TITLE"}}
+	return confSplit{id: id, inA: []string{c + "APROMPT", c + "AREPLY", c + "ADONEARG", c + "ADONERES"}, inB: []string{c + "BPROMPT", c + "BREPLY"}, nowhere: []string{c + "TITLE"}, tokensA: []int64{3}, tokensB: []int64{4}}
 }
 
 func openCodeConfEdits(e *confEnv, tag string, targets []string) string {

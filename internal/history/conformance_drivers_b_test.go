@@ -108,7 +108,7 @@ func copilotConformanceDriver() conformanceDriver {
 			j.ev("subagent.completed", map[string]any{"toolCallId": "task-1", "agentName": "general-purpose", "agentType": "general-purpose"}, "agent-1")
 			j.ev("tool.execution_complete", map[string]any{"toolCallId": "task-1", "success": true, "result": map[string]any{"content": "done"}})
 			copilotConfWrite(e, id, j, map[string]any{"cwd": e.repoA})
-			return confSubagent{parentID: id, childID: id, parentPrompt: c("PARENTPROMPT"), brief: c("BRIEF"), child: c("CHILD"), childTokens: 7}
+			return confSubagent{parentID: id, childID: id, parentPrompt: c("PARENTPROMPT"), brief: c("BRIEF"), child: c("CHILD"), parentTokens: []int64{3}, childTokens: 7, childMarkKey: "github.copilot.initiator", childMarkValue: "sub-agent"}
 		},
 		split: func(e *confEnv, tag string) confSplit {
 			c := piConfCanary(tag)
@@ -121,7 +121,7 @@ func copilotConformanceDriver() conformanceDriver {
 			copilotConfTurn(j, id, "i2", c("PROMPTB"), c("REPLYB"), 13)
 			j.ev("tool.execution_complete", map[string]any{"toolCallId": "split", "success": true, "result": map[string]any{"content": c("SPLITRES")}})
 			copilotConfWrite(e, id, j, map[string]any{"cwd": e.repoB})
-			return confSplit{id: id, inA: []string{c("PROMPTA"), c("REPLYA"), c("DONEARG"), c("DONERES"), c("SPLITARG"), c("SPLITRES")}, inB: []string{c("PROMPTB"), c("REPLYB")}}
+			return confSplit{id: id, inA: []string{c("PROMPTA"), c("REPLYA"), c("DONEARG"), c("DONERES"), c("SPLITARG"), c("SPLITRES")}, inB: []string{c("PROMPTB"), c("REPLYB")}, tokensA: []int64{11}, tokensB: []int64{13}}
 		},
 		edits: func(e *confEnv, tag string, targets []string) string {
 			id := copilotConfID(tag)
@@ -205,7 +205,7 @@ func ompConfCalls() modelCallSpec {
 			if sid != "" && id != "" {
 				key = sid + "|" + id
 			}
-			calls = append(calls, confCall{session: sid, key: key, tokens: n})
+			calls = append(calls, confCall{session: sid, project: r.project, key: key, tokens: n})
 		}
 		return calls, nil
 	}}
@@ -263,13 +263,13 @@ func ompConformanceDriver() conformanceDriver {
 			c := piConfCanary(tag)
 			parent, child := ompConfID(tag+"p"), ompConfID(tag+"c")
 			ompConfSubagent(e, parent, child, e.repoA, e.repoA, c("PARENTPROMPT"), c("PARENTREPLY"), c("BRIEF"), c("BRIEF"), c("CHILD"), "", "")
-			return confSubagent{parentID: parent, childID: child, parentPrompt: c("PARENTPROMPT"), brief: c("BRIEF"), child: c("CHILD"), childTokens: 7}
+			return confSubagent{parentID: parent, childID: child, parentPrompt: c("PARENTPROMPT"), brief: c("BRIEF"), child: c("CHILD"), parentTokens: []int64{3, 4}, childTokens: 7}
 		},
 		split: func(e *confEnv, tag string) confSplit {
 			c := piConfCanary(tag)
 			parent, child := ompConfID(tag+"p"), ompConfID(tag+"c")
 			ompConfSubagent(e, parent, child, e.repoA, e.repoB, c("PROMPTA"), c("REPLYA"), c("BRIEFA"), c("PROMPTB"), c("REPLYB"), c("CHILDARG"), c("CHILDRES"))
-			return confSplit{id: parent, inA: []string{c("PROMPTA"), c("REPLYA"), c("BRIEFA")}, inB: []string{c("PROMPTB"), c("REPLYB"), c("CHILDARG"), c("CHILDRES")}}
+			return confSplit{id: parent, inA: []string{c("PROMPTA"), c("REPLYA"), c("BRIEFA")}, inB: []string{c("PROMPTB"), c("REPLYB"), c("CHILDARG"), c("CHILDRES")}, tokensA: []int64{3, 4}, tokensB: []int64{6, 7}}
 		},
 		edits: func(e *confEnv, tag string, targets []string) string {
 			id := ompConfID(tag)
@@ -576,7 +576,7 @@ func museConformanceDriver() conformanceDriver {
 			ch.model("cr1", "cm1", c("CHILD"), 7)
 			ch.run("cr1", map[string]any{"kind": "terminal", "terminal": "completed"})
 			ch.write(e, filepath.Join(dir, "subagent", child, "session.jsonl"))
-			return confSubagent{parentID: parent, childID: child, parentPrompt: c("PARENTPROMPT"), brief: c("BRIEF"), child: c("CHILD"), childTokens: 7}
+			return confSubagent{parentID: parent, childID: child, parentPrompt: c("PARENTPROMPT"), brief: c("BRIEF"), child: c("CHILD"), parentTokens: []int64{3}, childTokens: 7}
 		},
 		edits: func(e *confEnv, tag string, targets []string) string {
 			sid := museConfID(tag)

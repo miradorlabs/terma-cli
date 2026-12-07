@@ -95,7 +95,7 @@ func codexConformanceCalls() modelCallSpec {
 			if sid != "" && r.log.GetTimeUnixNano() > 0 {
 				key = sid + "|" + strconv.FormatUint(r.log.GetTimeUnixNano(), 10)
 			}
-			calls = append(calls, confCall{session: sid, key: key, tokens: n})
+			calls = append(calls, confCall{session: sid, project: r.project, key: key, tokens: n})
 		}
 		return calls, nil
 	}}
@@ -128,7 +128,7 @@ func codexConformanceDriver() conformanceDriver {
 			source := map[string]any{"subagent": map[string]any{"thread_spawn": map[string]any{"parent_thread_id": parent, "depth": 1, "agent_nickname": "Holt"}}}
 			newCodexConfRollout(e).meta(child, e.repoA, source).turn("turn-c", e.repoA).
 				user(c+"BRIEF").reply(c+"CHILD").usage(9).done("turn-c").write(e, child)
-			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
+			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", parentTokens: []int64{5, 7}, childTokens: 9}
 		},
 		split: func(e *confEnv, tag string) confSplit {
 			id := confUUID("codex", tag, 1)
@@ -137,7 +137,7 @@ func codexConformanceDriver() conformanceDriver {
 				user(c+"APROMPT").call("call-done", "exec_command", "echo "+c+"ADONEARG").result("call-done", c+"ADONERES").usage(3).
 				call("call-split", "exec_command", "echo "+c+"SPLITARG").
 				turn("turn-b", e.repoB).user(c+"BPROMPT").result("call-split", c+"SPLITRES").usage(4).done("turn-b").write(e, id)
-			return confSplit{id: id, inA: []string{c + "APROMPT", c + "ADONEARG", c + "ADONERES"}, inB: []string{c + "BPROMPT"}, nowhere: []string{c + "SPLITARG", c + "SPLITRES"}}
+			return confSplit{id: id, inA: []string{c + "APROMPT", c + "ADONEARG", c + "ADONERES"}, inB: []string{c + "BPROMPT"}, nowhere: []string{c + "SPLITARG", c + "SPLITRES"}, tokensA: []int64{3}, tokensB: []int64{4}}
 		},
 	}
 }
@@ -217,7 +217,7 @@ func grokConformanceCalls() modelCallSpec {
 			if inst != "" && seq != "" {
 				key = inst + "|" + seq
 			}
-			calls = append(calls, confCall{session: sessionOf(r.res, r.attrs), key: key, tokens: n})
+			calls = append(calls, confCall{session: sessionOf(r.res, r.attrs), project: r.project, key: key, tokens: n})
 		}
 		return calls, nil
 	}}
@@ -270,7 +270,7 @@ func grokConformanceDriver() conformanceDriver {
 			e.write(filepath.Join(dir, "subagents", child, "meta.json"), string(meta))
 			cl := newGrokConfLines(e, child).user(c+"BRIEF").reply(c+"CHILD").done(confUUID("grokprompt", tag, 2), 9)
 			grokConfSession(e, e.repoA, child, map[string]any{"session_kind": "subagent", "agent_name": "general-purpose"}, cl.out)
-			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
+			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "PARENT", brief: c + "BRIEF", child: c + "CHILD", parentTokens: []int64{5}, childTokens: 9}
 		},
 		edits: func(e *confEnv, tag string, targets []string) string {
 			id := confUUID("grok", tag, 1)

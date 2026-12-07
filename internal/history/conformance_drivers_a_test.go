@@ -125,7 +125,7 @@ func claudeConformanceDriver() conformanceDriver {
 				claudeConfAssistant(id, e.repoA, "2026-11-27T10:00:03Z", "req-child", "tool_use", 9, claudeConfToolUse("tu-c", "echo "+c+"CHILD"), agent),
 				claudeConfUser(id, e.repoA, "2026-11-27T10:00:04Z", claudeConfResult("tu-c", "done"), agent),
 			))
-			return confSubagent{parentID: id, childID: id, parentPrompt: c + "HUMAN", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
+			return confSubagent{parentID: id, childID: id, parentPrompt: c + "HUMAN", brief: c + "BRIEF", child: c + "CHILD", parentTokens: []int64{5}, childTokens: 9, childMarkKey: "agent_id", childMarkValue: "x1"}
 		},
 		split: func(e *confEnv, tag string) confSplit {
 			id := confID(tag, 1)
@@ -139,7 +139,7 @@ func claudeConformanceDriver() conformanceDriver {
 				claudeConfUser(id, e.repoB, "2026-11-27T10:00:05Z", c+"BPROMPT"),
 				claudeConfAssistant(id, e.repoB, "2026-11-27T10:00:06Z", "req-b1", "end_turn", 6, claudeConfText("ok")),
 			))
-			return confSplit{id: id, inA: []string{c + "APROMPT", c + "ADONE"}, inB: []string{c + "BPROMPT"}, nowhere: []string{c + "ASPLIT"}}
+			return confSplit{id: id, inA: []string{c + "APROMPT", c + "ADONE"}, inB: []string{c + "BPROMPT"}, nowhere: []string{c + "ASPLIT"}, tokensA: []int64{3, 4}, tokensB: []int64{6}}
 		},
 	}
 }
@@ -247,7 +247,7 @@ func antigravityConformanceDriver() conformanceDriver {
 			antigravityConfSummary(e, parent, "", "", e.repoA, confRemoteA)
 			antigravityConfWrite(e, child, "", []antigravityConfStep{{"type": "USER_INPUT", "content": c + "BRIEF"}, antigravityConfPlanner(9, c+"CHILD")})
 			antigravityConfSummary(e, child, parent, "research", e.repoA, confRemoteA)
-			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "HUMAN", brief: c + "BRIEF", child: c + "CHILD", childTokens: 9}
+			return confSubagent{parentID: parent, childID: child, parentPrompt: c + "HUMAN", brief: c + "BRIEF", child: c + "CHILD", parentTokens: []int64{5}, childTokens: 9}
 		},
 		edits: func(e *confEnv, tag string, targets []string) string {
 			id := confID(tag, 1)
