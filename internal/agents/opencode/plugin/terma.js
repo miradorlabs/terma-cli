@@ -880,8 +880,10 @@ function attachCategoryBytes(a, bytes) {
 
 function call(s, c) {
   const p = policyOf(s)
-  applyContextMeta(s, { window: positiveInt(c.contextWindow), threshold: positiveInt(c.compactionThreshold) })
   const auxiliary = isAuxiliaryCall(c)
+  if (!auxiliary) {
+    applyContextMeta(s, { window: positiveInt(c.contextWindow), threshold: positiveInt(c.compactionThreshold) })
+  }
   const a = {
     "gen_ai.operation.name": "chat",
     "opencode.call.id": c.id,
@@ -895,8 +897,8 @@ function call(s, c) {
     "terma.agent.type": s.parentID ? (c.agent || "subagent") : undefined,
     "opencode.compaction.reason": c.compactionReason,
     "terma.model_call.category": auxiliary ? "auxiliary" : undefined,
-    "terma.context.window_size": positiveInt(c.contextWindow) || s.contextWindow || undefined,
-    "terma.compaction.threshold": positiveInt(c.compactionThreshold) || s.compactionThreshold || undefined,
+    "terma.context.window_size": auxiliary ? (positiveInt(c.contextWindow) || undefined) : (positiveInt(c.contextWindow) || s.contextWindow || undefined),
+    "terma.compaction.threshold": auxiliary ? (positiveInt(c.compactionThreshold) || undefined) : (positiveInt(c.compactionThreshold) || s.compactionThreshold || undefined),
   }
   const used = c.error ? (v) => (num(v) > 0 ? v : undefined) : num
   const t = c.tokens ?? {}

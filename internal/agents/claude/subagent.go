@@ -63,11 +63,14 @@ func claudeSubagent(ctx context.Context, env hookrun.Env, name string) error {
 	}
 	env.EmitFor(r, spool.Event{Name: name, SessionID: in.SessionID, Attrs: attrs})
 	if name == semconv.TermaSubagentEndEvent {
-		captureClaudeCallResponsesForAgent(env, r, in.SessionID, in.AgentTranscriptPath, contexttelemetry.AgentIdentity{
+		id := contexttelemetry.AgentIdentity{
 			AgentID:    in.AgentID,
-			AgentName:  in.AgentType,
 			IsSubagent: true,
-		})
+		}
+		if hookrun.ShortLabel(in.AgentType) {
+			id.AgentName = in.AgentType
+		}
+		captureClaudeCallResponsesForAgent(env, r, in.SessionID, in.AgentTranscriptPath, id)
 	}
 	return nil
 }

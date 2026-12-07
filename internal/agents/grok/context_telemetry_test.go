@@ -2,6 +2,7 @@ package grok
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -197,7 +198,28 @@ func TestGrokLiveHooksSkillLoadsAndSubagentIdentity(t *testing.T) {
 
 	run(subagentStart, `{"session_id":"`+sessA+`","cwd":"`+hookruntest.InJSON(root)+`","subagentId":"`+sessC+`","subagentType":"scout"}`)
 	run(userPromptSubmit, `{"session_id":"`+sessC+`","cwd":"`+hookruntest.InJSON(root)+`","promptId":"`+prompt1+`","subagentType":"scout","prompt":"<skill><name>lint</name></skill> run lint"}`)
-	run(postToolUse, `{"session_id":"`+sessC+`","cwd":"`+hookruntest.InJSON(root)+`","subagentType":"scout","tool_name":"read_file","tool_use_id":"call-9","tool_input":{"file_path":"`+hookruntest.InJSON(filepath.Join(root, ".grok", "skills", "deploy", "SKILL.md"))+`"},"tool_response":{"type":"ReadFile"}}`)
+	sessDir := filepath.Join(t.TempDir(), sessC)
+	if err := os.MkdirAll(sessDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	updatesFile := filepath.Join(sessDir, grokUpdatesName)
+	skillPath := filepath.Join(root, ".grok", "skills", "deploy", "SKILL.md")
+	updates := strings.Join([]string{
+		`{"timestamp_us":1700000000000000,"params":{"_meta":{"eventId":"` + sessC + `-1","promptId":"` + prompt1 + `"},"update":{"sessionUpdate":"tool_call","toolCallId":"call-9","_meta":{"x.ai/tool":{"name":"read_file","input":{"file_path":"` + hookruntest.InJSON(skillPath) + `"}}}}}}`,
+		`{"timestamp_us":1700000001000000,"params":{"_meta":{"eventId":"` + sessC + `-2","promptId":"` + prompt1 + `"},"update":{"sessionUpdate":"tool_call_update","toolCallId":"call-9","status":"completed","rawOutput":{"type":"ReadFile"}}}}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(updatesFile, []byte(updates), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stopPayload := `{"session_id":"` + sessC + `","cwd":"` + hookruntest.InJSON(root) + `","subagentType":"scout","transcript_path":"` + hookruntest.InJSON(updatesFile) + `"}`
+	run(stop, stopPayload)
+	run(stop, stopPayload)
+
+	for _, h := range grokHooks {
+		if h.Event == "PostToolUse" && strings.Contains(h.Matcher, "read_file") {
+			t.Errorf("PostToolUse matcher should not spawn on read_file: %q", h.Matcher)
+		}
+	}
 
 	events := hookruntest.Spooled(t, sp)
 	starts := hookruntest.Named(events, semconv.TermaSessionStartEvent)
@@ -211,12 +233,12 @@ func TestGrokLiveHooksSkillLoadsAndSubagentIdentity(t *testing.T) {
 	if len(skills) != 2 {
 		t.Fatalf("live skills = %d, want 2 (%+v)", len(skills), skills)
 	}
-	if skills[0].Attrs[semconv.TermaSkillNameKey] != "lint" || skills[0].Attrs[semconv.TermaSkillSourceKey] != "prompt" ||
+	if skills[0].Attrs[semconv.TermaSkillNameKey] != "lint" || skills[0].Attrs[semconv.TermaSkillSourceKey] != semconv.TermaSkillSourcePrompt ||
 		skills[0].Attrs[semconv.TermaAgentIsSubagentKey] != true {
 		t.Errorf("prompt skill = %+v", skills[0].Attrs)
 	}
-	if skills[1].Attrs[semconv.TermaSkillNameKey] != "deploy" || skills[1].Attrs[semconv.TermaSkillSourceKey] != "tool" ||
-		skills[1].Attrs[semconv.TermaAgentIDKey] != sessC {
+	if skills[1].Attrs[semconv.TermaSkillNameKey] != "deploy" || skills[1].Attrs[semconv.TermaSkillSourceKey] != semconv.TermaSkillSourceTool ||
+		skills[1].Attrs[semconv.TermaAgentIDKey] != sessC || skills[1].Attrs[semconv.TermaTurnIDKey] != prompt1 {
 		t.Errorf("tool skill = %+v", skills[1].Attrs)
 	}
 }

@@ -81,7 +81,7 @@ func (r *grokReplay) toolRecords(t *grokTool, model, promptID string, native fun
 	}
 	skillName := ""
 	if !failed {
-		skillName = r.detectToolSkill(t)
+		skillName = detectGrokToolSkill(t)
 		if skillName != "" {
 			attrs = append(attrs, grokKV(semconv.TermaSkillNameKey, skillName), grokKV(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool))
 		}

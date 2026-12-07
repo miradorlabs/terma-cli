@@ -99,6 +99,10 @@ func (p *parser) emitSkills(text, turnID string, ms float64, source string, extr
 		}
 	}
 	t := msNanos(ms)
+	trigger := ""
+	if source == semconv.TermaSkillSourcePrompt {
+		trigger = semconv.TermaSkillTriggerUser
+	}
 	for _, skill := range skills {
 		p.supp = append(p.supp, contexttelemetry.BuildSkillLoadedLog(contexttelemetry.SkillLoadedEvent{
 			TimeNano:       t,
@@ -107,7 +111,7 @@ func (p *parser) emitSkills(text, turnID string, ms float64, source string, extr
 			EvidenceSource: "pi_history",
 			SkillName:      skill,
 			SkillSource:    source,
-			SkillTrigger:   semconv.TermaSkillTriggerUser,
+			SkillTrigger:   trigger,
 			TurnID:         turnID,
 			Historical:     true,
 		}))

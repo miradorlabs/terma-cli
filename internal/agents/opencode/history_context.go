@@ -117,7 +117,7 @@ func (e *encoder) emitCompaction(c *ocCall) {
 	if c.postTokens > 0 {
 		a.integer(semconv.TermaCompactionPostTokensKey, c.postTokens)
 	}
-	ocAppendContextWindowKVs(&a, max(c.contextWindow, e.contextWindow), max(c.compactionThreshold, e.compactionThreshold))
+	ocAppendContextWindowKVs(&a, cmp.Or(c.contextWindow, e.contextWindow), cmp.Or(c.compactionThreshold, e.compactionThreshold))
 	a.str(semconv.GenAIRequestModelKey, c.model)
 	if e.isSubagent {
 		a.str(semconv.TermaAgentTypeKey, cmp.Or(c.agent, "subagent"))

@@ -172,11 +172,13 @@ func (c *antigravityConversation) flushPendingPre(ctx context.Context, turn stri
 func (c *antigravityConversation) send(s antigravityStep, turn string) bool {
 	e, r, id := c.e, c.r, c.in.id()
 	at := antigravityLineTime(s, e.Time())
-	if s.ContextWindow > 0 {
-		c.state.ContextWindow = s.ContextWindow
-	}
-	if s.CompactionThreshold > 0 {
-		c.state.CompactionThreshold = s.CompactionThreshold
+	if !isAntigravityAuxiliaryStep(s) {
+		if s.ContextWindow > 0 {
+			c.state.ContextWindow = s.ContextWindow
+		}
+		if s.CompactionThreshold > 0 {
+			c.state.CompactionThreshold = s.CompactionThreshold
+		}
 	}
 	applyAntigravityByteUpdate(&c.state.Bytes, s)
 	switch {

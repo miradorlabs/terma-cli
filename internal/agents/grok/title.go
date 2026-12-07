@@ -27,12 +27,8 @@ func captureTitle(env hookrun.Env, r *hookrun.Repo, in *grokHookInput) {
 }
 
 func summaryPath(in *grokHookInput) string {
-	p := in.TranscriptPath
-	if p == "" || !filepath.IsAbs(p) {
-		return ""
-	}
-	p = filepath.Clean(p)
-	if filepath.Base(p) != "updates.jsonl" || filepath.Base(filepath.Dir(p)) != in.SessionID {
+	p := updatesPath(in)
+	if p == "" {
 		return ""
 	}
 	return filepath.Join(filepath.Dir(p), "summary.json")

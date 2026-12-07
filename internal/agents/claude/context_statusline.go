@@ -111,9 +111,7 @@ func captureContextObservation(e hookrun.Env, p *statusLinePayload) bool {
 		semconv.TermaObservationSequenceKey: next.Sequence,
 		semconv.TermaObservationIDKey:       hookrun.EvidenceID(p.SessionID + "\x00context\x00" + next.Stream + "\x00" + strconv.FormatUint(next.Sequence, 10)),
 	}
-	if p.Model.ID != "" {
-		attrs[semconv.GenAIRequestModelKey] = p.Model.ID
-	}
+	hookrun.BoundedAttr(attrs, semconv.GenAIRequestModelKey, p.Model.ID)
 	contexttelemetry.ApplyContextWindowMap(attrs, windowSize, threshold)
 	if hasTokens {
 		attrs[semconv.TermaContextTokensKey] = tokens

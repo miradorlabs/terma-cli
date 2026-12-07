@@ -80,11 +80,13 @@ func antigravityStepTime(s antigravityStep) time.Time {
 
 func (r *antigravityReplay) step(s antigravityStep) error {
 	at := antigravityStepTime(s)
-	if s.ContextWindow > 0 {
-		r.contextWindow = s.ContextWindow
-	}
-	if s.CompactionThreshold > 0 {
-		r.compactionThreshold = s.CompactionThreshold
+	if !isAntigravityAuxiliaryStep(s) {
+		if s.ContextWindow > 0 {
+			r.contextWindow = s.ContextWindow
+		}
+		if s.CompactionThreshold > 0 {
+			r.compactionThreshold = s.CompactionThreshold
+		}
 	}
 	applyAntigravityByteUpdate(&r.bytes, s)
 	switch {

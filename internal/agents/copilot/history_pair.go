@@ -175,15 +175,22 @@ func (r *cpReplay) usage(ev cpEnvelope) {
 	if sub && scope == "" {
 		scope = "agent:"
 	}
-	r.updateContextWindow(cmp.Or(u.ContextWindow, u.MaxContextTokens), u.CompactionThreshold)
+	aux := contexttelemetry.IsAuxiliaryPurpose(u.InteractionType) || contexttelemetry.IsAuxiliaryPurpose(u.Initiator)
+	win := cmp.Or(u.ContextWindow, u.MaxContextTokens)
+	thresh := u.CompactionThreshold
+	if !sub && !aux {
+		r.updateContextWindow(win, thresh)
+		win = cmp.Or(win, r.contextWindow)
+		thresh = cmp.Or(thresh, r.compactionThreshold)
+	}
 	delete(r.lastGroup, scope)
 	key := u.APICallID
 	if key == "" && d.APICallIDFromUsageID {
 		key = acc.UsageID
 	}
 	rec := &cpUsageRec{usage: u, key: key, scope: scope, inter: r.rootOfScope(scope), seq: r.seq, turn: r.openSeq, at: r.now, byok: r.byokProvider,
-		contextWindow:       cmp.Or(u.ContextWindow, u.MaxContextTokens, r.contextWindow),
-		compactionThreshold: cmp.Or(u.CompactionThreshold, r.compactionThreshold),
+		contextWindow:       win,
+		compactionThreshold: thresh,
 		bytes:               r.bytes.Snapshot(scope)}
 	r.usages = append(r.usages, rec)
 }

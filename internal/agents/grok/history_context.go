@@ -29,7 +29,7 @@ func (r *grokReplay) updateContextWindow(windowSize, threshold int64) {
 	}
 }
 
-func (r *grokReplay) detectToolSkill(t *grokTool) string {
+func detectGrokToolSkill(t *grokTool) string {
 	for _, raw := range []any{t.xaiInput, t.input} {
 		if raw == nil {
 			continue

@@ -228,7 +228,7 @@ function extractToolSkill(toolName: string, input: any, resolvedPath?: unknown):
   }
   if (FILE_READ_TOOLS.has(tn)) {
     if (input && typeof input === "object") {
-      for (const k of ["file_path", "filePath", "AbsolutePath", "absolute_path", "path", "target_file"]) {
+      for (const k of ["file_path", "filePath", "AbsolutePath", "absolute_path", "path", "target_file", "uri"]) {
         const v = skillFromPath(input[k])
         if (v) return v
       }

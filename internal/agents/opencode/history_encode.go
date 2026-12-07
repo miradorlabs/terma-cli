@@ -301,8 +301,10 @@ func (e *encoder) span(spanID []byte, spanName string, kind tracepb.Span_SpanKin
 }
 
 func (e *encoder) call(c *ocCall) {
-	e.updateContextWindow(c.contextWindow, c.compactionThreshold)
 	aux := ocIsAuxiliary(c)
+	if !aux {
+		e.updateContextWindow(c.contextWindow, c.compactionThreshold)
+	}
 	var a kvs
 	a.str("gen_ai.operation.name", "chat")
 	a.str("opencode.call.id", c.id)
@@ -323,8 +325,10 @@ func (e *encoder) call(c *ocCall) {
 	a.str("opencode.compaction.reason", c.compactionReason)
 	if aux {
 		a.str(semconv.TermaModelCallCategoryKey, semconv.TermaModelCallCategoryAuxiliary)
+		ocAppendContextWindowKVs(&a, c.contextWindow, c.compactionThreshold)
+	} else {
+		ocAppendContextWindowKVs(&a, cmp.Or(c.contextWindow, e.contextWindow), cmp.Or(c.compactionThreshold, e.compactionThreshold))
 	}
-	ocAppendContextWindowKVs(&a, max(c.contextWindow, e.contextWindow), max(c.compactionThreshold, e.compactionThreshold))
 	used := func(k string, v *float64) {
 		if v != nil && (c.err == nil || *v > 0) {
 			a.number(k, *v)
