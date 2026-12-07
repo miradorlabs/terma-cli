@@ -1,0 +1,41 @@
+name: Bug report
+description: Something in terma doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: terma version
+      description: Output of `terma version`.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS and architecture
+      placeholder: macOS 15 arm64, Ubuntu 24.04 amd64, Windows 11 amd64
+    validations:
+      required: true
+  - type: input
+    id: agents
+    attributes:
+      label: Coding agents involved
+      placeholder: Claude Code, Codex, ...
+  - type: input
+    id: install
+    attributes:
+      label: How you installed terma
+      placeholder: install.sh, Homebrew, Nix, npm, built from source
+  - type: textarea
+    id: doctor
+    attributes:
+      label: terma doctor output
+      description: Output of `terma doctor`. Remove anything you'd rather not share.
+      render: text

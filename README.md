@@ -85,6 +85,10 @@ terma route explain [path] # check locally whether a repo/path is collected and 
 - **Auto-updates:** Background updates verify the Ed25519-signed `checksums.txt.sig` for the release tag before replacing the binary (disabled on Nix and Windows; opt out via `terma update --auto off`).
 - **More docs:** [Agent-facing CLI guide](https://terma.ai/cli/llms.txt).
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as [SECURITY.md](SECURITY.md) describes. Release notes are on [Releases](https://github.com/miradorlabs/terma-cli/releases).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
