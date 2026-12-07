@@ -78,22 +78,30 @@ func parseTrailerConstants(t *testing.T) map[string]string {
 			}
 			for _, spec := range g.Specs {
 				vs, ok := spec.(*ast.ValueSpec)
-				if !ok || len(vs.Names) != 1 || len(vs.Values) != 1 {
+				if !ok {
 					continue
 				}
-				name := vs.Names[0].Name
-				if !strings.HasPrefix(name, "Key") {
-					continue
+				for i, ident := range vs.Names {
+					name := ident.Name
+					if !strings.HasPrefix(name, "Key") {
+						continue
+					}
+					if i >= len(vs.Values) {
+						t.Errorf("internal/trailer/%s: %s must have a string literal value", e.Name(), name)
+						continue
+					}
+					lit, ok := vs.Values[i].(*ast.BasicLit)
+					if !ok || lit.Kind != token.STRING {
+						t.Errorf("internal/trailer/%s: %s must be a plain string literal", e.Name(), name)
+						continue
+					}
+					val, err := strconv.Unquote(lit.Value)
+					if err != nil {
+						t.Errorf("internal/trailer/%s: unquote %s: %v", e.Name(), name, err)
+						continue
+					}
+					trailers[val] = name
 				}
-				lit, ok := vs.Values[0].(*ast.BasicLit)
-				if !ok || lit.Kind != token.STRING {
-					continue
-				}
-				val, err := strconv.Unquote(lit.Value)
-				if err != nil {
-					continue
-				}
-				trailers[val] = name
 			}
 		}
 	}

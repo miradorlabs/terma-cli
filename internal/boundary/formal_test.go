@@ -182,16 +182,27 @@ func TestFormalAffectedScript(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		gitEnv := make([]string, 0, len(os.Environ())+8)
+		for _, kv := range os.Environ() {
+			if strings.HasPrefix(kv, "GIT_") || strings.HasPrefix(kv, "HOME=") {
+				continue
+			}
+			gitEnv = append(gitEnv, kv)
+		}
+		gitEnv = append(gitEnv,
+			"HOME="+tmp,
+			"GIT_CONFIG_GLOBAL=/dev/null",
+			"GIT_CONFIG_NOSYSTEM=1",
+			"GIT_AUTHOR_NAME=test",
+			"GIT_AUTHOR_EMAIL=test@example.invalid",
+			"GIT_COMMITTER_NAME=test",
+			"GIT_COMMITTER_EMAIL=test@example.invalid",
+		)
 		gitRun := func(args ...string) {
 			t.Helper()
 			cmd := exec.Command("git", args...)
 			cmd.Dir = tmp
-			cmd.Env = append(os.Environ(),
-				"GIT_AUTHOR_NAME=test",
-				"GIT_AUTHOR_EMAIL=test@example.invalid",
-				"GIT_COMMITTER_NAME=test",
-				"GIT_COMMITTER_EMAIL=test@example.invalid",
-			)
+			cmd.Env = gitEnv
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("git %v: %v\n%s", args, err, out)
 			}
@@ -218,7 +229,9 @@ func TestFormalAffectedScript(t *testing.T) {
 		if err := os.WriteFile(untracked, []byte("package session\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		out, err := exec.Command(filepath.Join(formalDir, "affected.sh"), "--git", "HEAD").CombinedOutput()
+		cmd := exec.Command(filepath.Join(formalDir, "affected.sh"), "--git", "HEAD")
+		cmd.Env = gitEnv
+		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("affected.sh --git HEAD failed: %v\n%s", err, out)
 		}
