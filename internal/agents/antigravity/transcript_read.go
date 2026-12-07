@@ -49,7 +49,6 @@ type antigravityStep struct {
 	ToolCalls       []antigravityToolCall `json:"tool_calls"`
 	Content         string                `json:"content"`
 	Error           string                `json:"error"`
-	toolCall        *antigravityToolCall
 	subagentResult  bool
 	toolResult      bool
 	withheld        bool
@@ -151,8 +150,7 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 			pending = s.ToolCalls
 		case s.Type == "GENERIC":
 			if len(pending) > 0 {
-				call := pending[0]
-				s.toolCall, s.subagentResult = &call, call.Name == "invoke_subagent"
+				s.subagentResult = pending[0].Name == "invoke_subagent"
 				pending = pending[1:]
 			}
 		}
@@ -258,16 +256,20 @@ func antigravityTail(f *os.File, offset int64) string {
 }
 
 func readAntigravityStepOutcomes(path string) map[int64]bool {
+	outcomes, _ := readAntigravityStepRuns(path)
+	return outcomes
+}
+
+func readAntigravityStepRuns(path string) (outcomes, barriers map[int64]bool) {
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return nil
+		return nil, nil
 	}
-	var outcomes map[int64]bool
 	br := bufio.NewReader(f)
 	for {
 		line, _, err := antigravityLine(br)
@@ -286,6 +288,12 @@ func readAntigravityStepOutcomes(path string) map[int64]bool {
 		if json.Unmarshal(line, &s) != nil || s.StepIndex == nil || *s.StepIndex < 0 {
 			continue
 		}
+		if s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" || s.Type == "SYSTEM_MESSAGE" {
+			if barriers == nil {
+				barriers = map[int64]bool{}
+			}
+			barriers[*s.StepIndex] = true
+		}
 		if s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" {
 			continue
 		}
@@ -298,5 +306,5 @@ func readAntigravityStepOutcomes(path string) map[int64]bool {
 		}
 		outcomes[*s.StepIndex] = failed
 	}
-	return outcomes
+	return outcomes, barriers
 }
