@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"maps"
 	"slices"
 	"strconv"
 	"testing"
@@ -144,6 +145,56 @@ func TestAntigravityHistoryMixedBatchKeepsEachCallOnItsStep(t *testing.T) {
 			results := byToolCallID(records, semconv.TermaToolResultEvent)
 			if len(results) != 1 || results["step-3"].str(semconv.GenAIToolCallResultKey) != "made-up stdout" {
 				t.Errorf("results = %v, want the stdout on step-3 only", results)
+			}
+		})
+	}
+}
+
+func TestAntigravityHistoryCallsThatNeverRanStayOut(t *testing.T) {
+	edit := func(path string) string {
+		return `{"name":"write_to_file","args":{"TargetFile":"` + path + `","CodeContent":"x"}}`
+	}
+	run := `{"name":"run_command","args":{"CommandLine":"made-up"}}`
+	for _, tc := range []struct {
+		name  string
+		lines []string
+		want  map[string]string
+	}{
+		{"a batch cut short by the next planner", []string{
+			callLine(1, edit("a.go"), edit("b.go"), edit("c.go")),
+			toolStepLine(2, "CODE_ACTION", "DONE", ""),
+			callLine(3, run),
+			toolStepLine(4, "GENERIC", "DONE", `,"content":"made-up"`),
+		}, map[string]string{"step-2": "write_to_file", "step-4": "run_command"}},
+		{"a batch cut short by a new prompt", []string{
+			callLine(1, edit("a.go"), edit("b.go"), edit("c.go"), edit("d.go")),
+			`{"step_index":2,"type":"USER_INPUT","created_at":"2026-11-20T16:00:02Z","content":"made-up"}`,
+			callLine(3, run),
+			toolStepLine(4, "GENERIC", "DONE", `,"content":"made-up"`),
+		}, map[string]string{"step-4": "run_command"}},
+		{"a system message after an edit that never ran", []string{
+			callLine(1, edit("a.go")),
+			toolStepLine(2, "SYSTEM_MESSAGE", "DONE", ""),
+			callLine(3, run),
+			toolStepLine(4, "GENERIC", "DONE", `,"content":"made-up"`),
+		}, map[string]string{"step-4": "run_command"}},
+		{"a canceled call inside a batch", []string{
+			callLine(1, edit("a.go"), run),
+			toolStepLine(2, "CODE_ACTION", "CANCELED", ""),
+			toolStepLine(3, "GENERIC", "DONE", `,"content":"made-up"`),
+		}, map[string]string{"step-3": "run_command"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			records := historyToolSteps(t, append(tc.lines, replyLine(9))...)
+			calls := toolNames(byToolCallID(records, semconv.TermaToolCallEvent))
+			if !maps.Equal(calls, tc.want) {
+				t.Errorf("tool calls = %v, want %v", calls, tc.want)
+			}
+			touched := toolNames(byToolCallID(records, semconv.TermaFilesTouchedEvent))
+			for id := range touched {
+				if tc.want[id] != "write_to_file" {
+					t.Errorf("files touched for %s, a step no edit ran on: %v", id, touched)
+				}
 			}
 		})
 	}

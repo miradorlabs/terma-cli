@@ -21,7 +21,7 @@ type antigravityReplay struct {
 	last     int64
 	pending  []spool.Event
 	outcomes map[int64]bool
-	called   map[int64]bool
+	barriers map[int64]bool
 	turn     string
 	model    string
 	header   *antigravityHeader
@@ -145,8 +145,11 @@ func (r *antigravityReplay) flushHeader() error {
 func (r *antigravityReplay) toolCalls(s antigravityStep, at time.Time) error {
 	for i, tc := range s.ToolCalls {
 		stepIdx := *s.StepIndex + int64(i) + 1
+		if r.barriers[stepIdx] {
+			return nil
+		}
 		failed, ran := r.outcomes[stepIdx]
-		if !ran || r.called[stepIdx] {
+		if !ran {
 			continue
 		}
 		in := &antigravityHookInput{ModelName: r.model, StepIdx: json.RawMessage(strconv.FormatInt(stepIdx, 10))}
@@ -165,10 +168,6 @@ func (r *antigravityReplay) toolCalls(s antigravityStep, at time.Time) error {
 		if err := r.emit(at, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: r.id, Attrs: call}); err != nil {
 			return err
 		}
-		if r.called == nil {
-			r.called = map[int64]bool{}
-		}
-		r.called[stepIdx] = true
 		if files := antigravityCallEditedPaths(tc.Name, tc.Args); len(files) > 0 && !failed {
 			touched := map[string]any{
 				semconv.GenAIMainAgentNameKey: antigravityTool, semconv.GenAIToolNameKey: tc.Name, semconv.TermaFilesPathsKey: files,
@@ -195,7 +194,7 @@ func (r *antigravityReplay) withArguments(call map[string]any, tc antigravityToo
 }
 
 func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, title func() (string, bool)) error {
-	r.outcomes = readAntigravityStepOutcomes(path)
+	r.outcomes, r.barriers = readAntigravityStepRuns(path)
 	var stepErr error
 	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, r.refuses, func(s antigravityStep) bool {
 		stepErr = r.step(s)

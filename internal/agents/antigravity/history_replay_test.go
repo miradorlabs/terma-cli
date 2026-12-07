@@ -156,7 +156,7 @@ func TestAntigravityHistoryToolCallsFollowTheirResults(t *testing.T) {
 	}
 }
 
-func TestAntigravityHistoryPairsOutOfOrderPlannerLines(t *testing.T) {
+func TestAntigravityHistorySkipsOutOfOrderPlannerLines(t *testing.T) {
 	g, root, opts := collectedRig(t)
 	run := `{"name":"run_command","args":{"CommandLine":"made-up"}}`
 	g.conversation(histA,
