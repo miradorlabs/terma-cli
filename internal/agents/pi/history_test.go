@@ -245,8 +245,14 @@ func TestPiHistoryWireMatchesTheExtension(t *testing.T) {
 		t.Errorf("title = %v", n)
 	}
 
-	if len(out.supp) != 1 || out.supp[0].EventName != semconv.TermaFilesTouchedEvent || hAttr(out.supp[0].Attributes, semconv.GenAIToolCallIDKey).GetStringValue() != q {
-		t.Errorf("file touches = %v", out.supp)
+	var touches []*logspb.LogRecord
+	for _, r := range out.supp {
+		if r.EventName == semconv.TermaFilesTouchedEvent {
+			touches = append(touches, r)
+		}
+	}
+	if len(touches) != 1 || hAttr(touches[0].Attributes, semconv.GenAIToolCallIDKey).GetStringValue() != q {
+		t.Errorf("file touches = %v", touches)
 	}
 	rs := out.segs[0].NativeTraces.ResourceSpans[0].Resource.Attributes
 	if hAttr(rs, semconv.ServiceNameKey).GetStringValue() != "pi" || hAttr(rs, "telemetry.sdk.name").GetStringValue() != "terma-pi" || !hAttr(rs, semconv.TermaSessionHistoricalKey).GetBoolValue() {

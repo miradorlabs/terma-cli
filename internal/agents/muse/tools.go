@@ -1,6 +1,7 @@
 package muse
 
 import (
+	"cmp"
 	"encoding/json"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/applypatch"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
@@ -145,12 +147,14 @@ func editPaths(name, raw, workspace string) []string {
 func (p *parser) calls(name, run string, calls []toolCall) {
 	s := p.c.stream(name)
 	for _, tc := range calls {
+		s.Bytes.ToolsBytes += int64(len(tc.Name) + len(tc.Args))
 		if tc.CallID == "" || len(s.Calls) >= maxPendingCalls {
 			continue
 		}
 		c := &call{Name: tc.Name, Run: run, Edits: editPaths(tc.Name, tc.Args, p.c.Workspace)}
 		if p.rule.tools && p.admits(tc.Name, tc.Args) {
 			c.Admit, c.Args = true, tc.Args
+			c.Skill, _ = contexttelemetry.ExtractToolSkill(tc.Name, tc.Args)
 		}
 		s.Calls[tc.CallID] = c
 	}
@@ -212,6 +216,7 @@ type touchOut struct {
 func (p *parser) results(name string, e envelope, results []toolResult) bool {
 	s := p.c.stream(name)
 	sid := p.sessionOf(name)
+	id := p.agentIdentity(name)
 	var done []string
 	for _, res := range results {
 		c := s.Calls[res.CallID]
@@ -223,6 +228,11 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 			at = time.UnixMicro(c.Ended).UTC()
 		}
 		status := toolStatus(c, res.Text)
+		admit := c.Admit && p.rule.tools && p.admits(c.Name, c.Args)
+		skill := ""
+		if admit && status == "completed" {
+			skill = cmp.Or(c.Skill, contexttelemetry.ExtractSkillFromResultXML(res.Text))
+		}
 		attrs := evidenceAttrs()
 		label(attrs, semconv.TermaMainAgentVersionKey, p.c.Version)
 		label(attrs, semconv.GenAIToolCallIDKey, res.CallID)
@@ -230,10 +240,14 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 		p.turn(attrs, name, c.Run)
 		label(attrs, semconv.GenAIRequestModelKey, p.model(name))
 		attrs[semconv.TermaOperationStatusKey] = status
+		id.ApplyMap(attrs)
+		if skill != "" {
+			attrs[semconv.TermaSkillNameKey] = skill
+			attrs[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
+		}
 		if c.Started > 0 && c.Ended >= c.Started {
 			attrs[semconv.TermaOperationDurationMsKey] = (c.Ended - c.Started) / 1000
 		}
-		admit := c.Admit && p.rule.tools && p.admits(c.Name, c.Args)
 		if admit {
 			if args, ok := cutArguments(c.Args); ok {
 				attrs[semconv.GenAIToolCallArgumentsKey] = args
@@ -244,16 +258,28 @@ func (p *parser) results(name string, e envelope, results []toolResult) bool {
 			result := evidenceAttrs()
 			label(result, semconv.GenAIToolCallIDKey, res.CallID)
 			p.turn(result, name, c.Run)
+			id.ApplyMap(result)
 			result[semconv.GenAIToolCallResultKey] = cutResult(res.Text)
 			evs = append(evs, spool.Event{Name: semconv.TermaToolResultEvent, SessionID: sid, Time: at, Attrs: result})
 		}
 		if !p.send(evs...) {
 			return false
 		}
+		if contexttelemetry.IsFileReadTool(c.Name) {
+			s.Bytes.FilesBytes += int64(len(res.Text))
+		} else {
+			s.Bytes.ToolsBytes += int64(len(res.Text))
+		}
+		if skill != "" {
+			if !p.emitToolSkill(name, at, skill, c.Name, res.CallID, c.Run) {
+				return false
+			}
+		}
 		if status == "completed" && editTools[c.Name] && len(c.Edits) > 0 {
 			extra := map[string]any{}
 			label(extra, semconv.GenAIToolCallIDKey, res.CallID)
 			p.turn(extra, name, c.Run)
+			id.ApplyMap(extra)
 			if !p.touch(sid, touchOut{at: at, tool: c.Name, paths: c.Edits, extra: extra}) {
 				return false
 			}

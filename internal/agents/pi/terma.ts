@@ -59,6 +59,31 @@ const EDIT_TOOLS = new Set(["write", "edit"])
 const MCP_RESOURCE_TOOLS = new Set(["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"])
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g
 
+const MAX_LINEAGE = 4096
+const FILE_READ_TOOLS = new Set([
+  "read",
+  "read_file",
+  "readfile",
+  "view",
+  "view_file",
+  "view_file_outline",
+  "view_code_item",
+  "get_file_contents",
+  "get_file",
+  "open_file",
+  "read_notebook",
+  "notebookread",
+  "cat",
+])
+
+type CategoryBytes = {
+  system: number
+  tools: number
+  files: number
+  summary: number
+  messages: number
+}
+
 type Tool = {
   name: string
   args: unknown
@@ -75,6 +100,9 @@ type Held = {
   end: number
   attrs: Record<string, unknown>
   error: boolean
+  skillName: string
+  argsBytes: number
+  resultBytes: number
 }
 
 type Session = {
@@ -86,6 +114,11 @@ type Session = {
   tools: Map<string, Tool>
   held: Held[]
   compact: { reason: string; at: number } | null
+  contextWindow: number
+  compactionThreshold: number
+  systemBytes: number
+  lineage: Map<string, CategoryBytes>
+  lastBytes: CategoryBytes
 }
 
 type Batch = { cfg: TermaConfig; sends: [string, string][]; items: number; bytes: number }
@@ -552,6 +585,177 @@ function parseAuth(text: string): Auth {
   return authorized ? { kind: "ok", headers } : { kind: "error" }
 }
 
+function positiveInt(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : undefined
+}
+
+function byteLen(s: string): number {
+  return s ? Buffer.byteLength(s, "utf8") : 0
+}
+
+function emptyBytes(): CategoryBytes {
+  return { system: 0, tools: 0, files: 0, summary: 0, messages: 0 }
+}
+
+function cloneBytes(b: CategoryBytes): CategoryBytes {
+  return { system: b.system, tools: b.tools, files: b.files, summary: b.summary, messages: b.messages }
+}
+
+function categoryByteAttrs(b: CategoryBytes): Record<string, unknown> {
+  if (!(b.system > 0 || b.tools > 0 || b.files > 0 || b.summary > 0 || b.messages > 0)) return {}
+  return {
+    "terma.context.breakdown.system_bytes": Math.max(0, b.system || 0),
+    "terma.context.breakdown.tools_bytes": Math.max(0, b.tools || 0),
+    "terma.context.breakdown.files_bytes": Math.max(0, b.files || 0),
+    "terma.context.breakdown.summary_bytes": Math.max(0, b.summary || 0),
+    "terma.context.breakdown.messages_bytes": Math.max(0, b.messages || 0),
+  }
+}
+
+function normalizeTrigger(raw: unknown): string | undefined {
+  switch (str(raw).trim().toLowerCase()) {
+    case "auto":
+    case "automatic":
+    case "threshold":
+    case "context_limit":
+    case "overflow":
+    case "auto_compact":
+    case "auto-compact":
+      return "auto"
+    case "manual":
+    case "user":
+    case "command":
+    case "slash":
+    case "manual_compact":
+    case "manual-compact":
+      return "manual"
+    default:
+      return undefined
+  }
+}
+
+function normalizeSkillName(raw: string): string {
+  let s = raw.trim().replace(/^\/+|\/+$/g, "")
+  const ws = s.search(/\s/)
+  if (ws >= 0) s = s.slice(0, ws)
+  if (!s || s === "." || s === ".." || s.length > 128) return ""
+  return s
+}
+
+function skillFromPath(raw: unknown): string {
+  if (typeof raw !== "string" || !raw.trim()) return ""
+  const s = raw.trim().replace(/\\/g, "/")
+  if (s.startsWith("skill://")) {
+    const rest = s.slice("skill://".length).replace(/^\/+/, "")
+    return normalizeSkillName(rest.split("/")[0] || "")
+  }
+  const parts: string[] = []
+  for (const seg of s.split("/")) {
+    if (!seg || seg === ".") continue
+    if (seg === "..") {
+      if (parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop()
+      else if (!s.startsWith("/")) parts.push("..")
+      continue
+    }
+    parts.push(seg)
+  }
+  if (parts.length >= 3 && parts[parts.length - 1].toLowerCase() === "skill.md") {
+    const isSkills = (seg: string | undefined) => seg !== undefined && (seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")
+    const parent = parts[parts.length - 3]
+    const grandparent = parts.length >= 4 ? parts[parts.length - 4] : undefined
+    if (!isSkills(parent) && !isSkills(grandparent)) return ""
+    return normalizeSkillName(parts[parts.length - 2])
+  }
+  return ""
+}
+
+function extractToolSkill(toolName: string, args: any, files: string[] | null): string {
+  const lower = toolName.trim().toLowerCase()
+  if (lower === "skill" || lower === "read_skill" || lower === "load_skill" || lower === "use_skill" || lower === "invoke_skill" || lower === "get_skill") {
+    for (const k of ["skill", "skill_name", "skillName", "name", "id"]) {
+      const v = normalizeSkillName(str(args?.[k]))
+      if (v) return v
+    }
+    for (const k of ["path", "file_path", "filePath", "uri"]) {
+      const v = skillFromPath(args?.[k])
+      if (v) return v
+    }
+    return ""
+  }
+  if (FILE_READ_TOOLS.has(lower)) {
+    for (const f of files ?? []) {
+      const v = skillFromPath(f)
+      if (v) return v
+    }
+    for (const k of ["file_path", "filePath", "AbsolutePath", "absolute_path", "path", "target_file"]) {
+      const v = skillFromPath(args?.[k])
+      if (v) return v
+    }
+  }
+  return ""
+}
+
+function extractPromptSkills(text: string): string[] {
+  if (!text) return []
+  const out: string[] = []
+  const add = (raw: string) => {
+    const n = normalizeSkillName(raw)
+    if (n && !out.includes(n)) out.push(n)
+  }
+  for (const m of text.matchAll(/^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>\r\n]*)?>\s*<name>([^<\r\n]+)<\/name>/gim)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*<skill-name>([^<\r\n]+)<\/skill-name>/gim)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*<(?:skill|read-skill-result)\b[^>\r\n]*\bname\s*=\s*["']([^"'\r\n]+)["']/gim)) add(m[1])
+  if (/<skill-format>\s*true\s*<\/skill-format>/i.test(text)) {
+    for (const m of text.matchAll(/^[ \t]*<command-name>([^<\r\n]+)<\/command-name>/gim)) add(m[1])
+    for (const m of text.matchAll(/^[ \t]*Base directory for this skill:\s*([^\r\n]+)/gim)) {
+      const parts = m[1].trim().replace(/\\/g, "/").split("/").filter(Boolean)
+      if (parts.length > 0) add(parts[parts.length - 1])
+    }
+  }
+  for (const m of text.matchAll(/^[ \t]*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm)) add(skillFromPath("skill://" + m[1]))
+  return out
+}
+
+function contextLimitsOf(s: Session, ctx: any, extra?: any): { window?: number; threshold?: number; tokens?: number } {
+  let usage: any
+  try {
+    usage = ctx?.getContextUsage?.()
+  } catch {}
+  const model = modelOf(ctx)
+  const win =
+    positiveInt(extra?.contextWindow) ??
+    positiveInt(extra?.tokensLimit) ??
+    positiveInt(usage?.contextWindow) ??
+    positiveInt(model?.contextWindow) ??
+    (s.contextWindow > 0 ? s.contextWindow : undefined)
+  const thresh =
+    positiveInt(extra?.compactionThreshold) ??
+    positiveInt(usage?.compactionThreshold) ??
+    positiveInt(model?.compactionThreshold) ??
+    positiveInt(ctx?.compactionThreshold) ??
+    (s.compactionThreshold > 0 ? s.compactionThreshold : undefined)
+  if (win) s.contextWindow = win
+  if (thresh) s.compactionThreshold = thresh
+  return { window: win, threshold: thresh, tokens: positiveInt(usage?.tokens) }
+}
+
+function bytesForParent(s: Session, parentId: string): CategoryBytes {
+  if (!s.lineage) s.lineage = new Map()
+  if (!s.lastBytes) s.lastBytes = emptyBytes()
+  const base = (parentId ? s.lineage.get(parentId) : undefined) ?? s.lastBytes
+  const next = cloneBytes(base)
+  if ((s.systemBytes || 0) > next.system) next.system = s.systemBytes
+  return next
+}
+
+function saveLineage(s: Session, id: string, b: CategoryBytes) {
+  if (!s.lineage) s.lineage = new Map()
+  const snap = cloneBytes(b)
+  s.lastBytes = snap
+  if (id) remember(s.lineage, id, snap, MAX_LINEAGE)
+}
+
 function common(s: Session): Record<string, unknown> {
   return {
     "session.id": s.id,
@@ -559,6 +763,10 @@ function common(s: Session): Record<string, unknown> {
     "pi.mode": s.mode,
     "pi.parent_session.id": s.parent,
     "pi.session.forked_from.id": s.forkedFrom,
+    "terma.agent.id": s.parent ? s.id : undefined,
+    "terma.agent.parent.id": s.parent || undefined,
+    "terma.agent.type": s.parent ? "subagent" : undefined,
+    "terma.agent.is_subagent": s.parent ? true : undefined,
   }
 }
 
@@ -834,6 +1042,11 @@ function newSession(id: string, ctx: any): Session {
     tools: new Map(),
     held: [],
     compact: null,
+    contextWindow: 0,
+    compactionThreshold: 0,
+    systemBytes: 0,
+    lineage: new Map(),
+    lastBytes: emptyBytes(),
   }
 }
 
@@ -843,6 +1056,11 @@ function sight(ctx: any, viaStart = false): Session | null {
   const known = st.sessions.get(id)
   if (known) {
     known.mode = modeOf(ctx) || known.mode
+    if (!known.lineage) known.lineage = new Map()
+    if (!known.lastBytes) known.lastBytes = emptyBytes()
+    if (typeof known.contextWindow !== "number") known.contextWindow = 0
+    if (typeof known.compactionThreshold !== "number") known.compactionThreshold = 0
+    if (typeof known.systemBytes !== "number") known.systemBytes = 0
     return known
   }
   const s = newSession(id, ctx)
@@ -912,7 +1130,24 @@ function onEntry(s: Session, ctx: any, e: any) {
   if (!e || typeof e !== "object" || typeof e.id !== "string" || !e.id) return
   switch (e.type) {
     case "message":
-      if (e.message?.role === "user") prompt(s, e)
+      if (e.message?.role === "system") {
+        const n = byteLen(textOf(e.message?.content))
+        if (n > 0) s.systemBytes = n
+        const b = bytesForParent(s, str(e.parentId))
+        if (n > b.system) b.system = n
+        saveLineage(s, e.id, b)
+      } else if (e.message?.role === "user") {
+        prompt(s, e)
+      } else if (e.message?.role === "toolResult") {
+        const text = textOf(e.message?.content)
+        if (text && !s.lineage.has(e.id)) {
+          const b = bytesForParent(s, str(e.parentId))
+          const n = byteLen(text)
+          if (FILE_READ_TOOLS.has(str(e.message?.toolName).toLowerCase())) b.files += n
+          else b.tools += n
+          saveLineage(s, e.id, b)
+        }
+      }
       return
     case "custom_message":
       customMessage(s, ctx, e)
@@ -946,21 +1181,55 @@ function turnOf(s: Session, ctx: any, id: string): string {
 function prompt(s: Session, e: any) {
   const cfg = st.config!
   const text = textOf(e.message?.content)
+  const b = bytesForParent(s, str(e.parentId))
+  b.messages += byteLen(text)
+  saveLineage(s, e.id, b)
+  const time = timeOf(e)
+  const turn = s.parent ? undefined : e.id
   emitRecord(s, AGENT + ".user_prompt", cfg.includePrompts ? cut(text, MAX_TEXT) : "", {
     "pi.entry.id": e.id,
     "pi.prompt.length": text.length,
-    "pi.turn.id": s.parent ? undefined : e.id,
-  }, timeOf(e))
+    "pi.turn.id": turn,
+  }, time)
+  for (const skillName of extractPromptSkills(text)) {
+    emitRecord(s, "terma.skill.loaded", "", {
+      "gen_ai.main_agent.name": AGENT,
+      "terma.evidence.source": "pi_extension",
+      "terma.skill.name": cfg.includePrompts ? skillName : undefined,
+      "terma.skill.source": "prompt",
+      "terma.skill.trigger": s.parent ? "nested" : "user",
+      "terma.turn.id": turn,
+    }, time)
+  }
 }
 
 function customMessage(s: Session, ctx: any, e: any) {
   const cfg = st.config!
   const text = textOf(e.content)
+  const b = bytesForParent(s, str(e.parentId))
+  b.messages += byteLen(text)
+  saveLineage(s, e.id, b)
+  const time = timeOf(e)
+  const turn = turnOf(s, ctx, e.id) || undefined
   emitRecord(s, AGENT + ".custom_message", cfg.includePrompts && cfg.includeToolContent ? cut(text, MAX_TEXT) : "", {
     "pi.entry.id": e.id,
     "pi.prompt.length": text.length,
-    "pi.turn.id": turnOf(s, ctx, e.id) || undefined,
-  }, timeOf(e))
+    "pi.turn.id": turn,
+  }, time)
+  const skills = extractPromptSkills(text)
+  if (str(e.customType).toLowerCase() === "skill") {
+    const extra = normalizeSkillName(str(e.details?.name || e.details?.skill || e.name))
+    if (extra && !skills.includes(extra)) skills.push(extra)
+  }
+  for (const skillName of skills) {
+    emitRecord(s, "terma.skill.loaded", "", {
+      "gen_ai.main_agent.name": AGENT,
+      "terma.evidence.source": "pi_extension",
+      "terma.skill.name": cfg.includePrompts && cfg.includeToolContent ? skillName : undefined,
+      "terma.skill.trigger": s.parent ? "nested" : "user",
+      "terma.turn.id": turn,
+    }, time)
+  }
 }
 
 function title(s: Session, e: any) {
@@ -1010,10 +1279,17 @@ function compaction(s: Session, ctx: any, e: any) {
   const provider = model ? str(model.provider) : ""
   const modelId = model ? str(model.id) : ""
   const summary = typeof e.summary === "string" ? e.summary : ""
+  const prev = bytesForParent(s, str(e.parentId))
+  saveLineage(s, e.id, { system: prev.system, tools: 0, files: 0, summary: byteLen(summary), messages: 0 })
+  const limits = contextLimitsOf(s, ctx, e)
+  const trigger = normalizeTrigger(kept?.reason || e.reason)
+  const preTokens = positiveInt(e.tokensBefore)
+  const postTokens = positiveInt(e.tokensAfter ?? e.tokens_after) ?? (e.fromHook === true ? undefined : limits.tokens)
   emitSpan(s, callSpanId(s.id, e.id), modelId ? "chat " + modelId : "chat", SPAN_KIND_CLIENT, start, end, {
     "gen_ai.operation.name": "chat",
     "pi.call.id": e.id,
     "pi.call.kind": "compaction",
+    "terma.model_call.category": "auxiliary",
     "gen_ai.provider.name": provider,
     "gen_ai.request.model": modelId,
     ...usageAttrs(e.usage, false),
@@ -1021,7 +1297,25 @@ function compaction(s: Session, ctx: any, e: any) {
     "pi.compaction.reason": kept?.reason || undefined,
     "pi.compaction.tokens_before": num(e.tokensBefore),
     "pi.compaction.summary": cfg.includePrompts && cfg.includeToolContent && summary ? cut(summary, MAX_TEXT) : undefined,
+    "terma.compaction.trigger": trigger,
+    "terma.compaction.pre_tokens": preTokens,
+    "terma.compaction.post_tokens": postTokens,
+    "terma.context.window_size": limits.window,
+    "terma.compaction.threshold": limits.threshold,
   }, false)
+  emitRecord(s, "terma.compaction", "", {
+    "gen_ai.main_agent.name": AGENT,
+    "gen_ai.conversation.compacted": true,
+    "terma.evidence.source": "pi_extension",
+    "terma.compaction.item.id": e.id || ("compaction-" + String(end)),
+    "terma.compaction.trigger": trigger,
+    "terma.compaction.pre_tokens": preTokens,
+    "terma.compaction.post_tokens": postTokens,
+    "terma.context.window_size": limits.window,
+    "terma.compaction.threshold": limits.threshold,
+    "gen_ai.request.model": modelId || undefined,
+    "terma.operation.duration_ms": end > start ? Math.round(end - start) : undefined,
+  }, end)
 }
 
 function spend(s: Session, e: any) {
@@ -1031,14 +1325,15 @@ function spend(s: Session, e: any) {
     "gen_ai.operation.name": "chat",
     "pi.call.id": e.id,
     "pi.call.kind": str(e.kind) || undefined,
+    "terma.model_call.category": "auxiliary",
     "gen_ai.provider.name": str(e.provider),
     "gen_ai.request.model": model,
     ...usageAttrs(e.usage, false),
   }, false)
 }
 
-function chat(s: Session, ctx: any, m: any, callId: string, turn: string) {
-  if (!m || typeof m !== "object") return
+function chat(s: Session, ctx: any, m: any, callId: string, turn: string): { bytes: CategoryBytes; hadToolArgs: boolean } | null {
+  if (!m || typeof m !== "object") return null
   const cfg = st.config!
   const stop = str(m.stopReason)
   const failed = stop === "error" || stop === "aborted"
@@ -1047,6 +1342,25 @@ function chat(s: Session, ctx: any, m: any, callId: string, turn: string) {
   const text = textOf(m.content)
   const model = str(m.model)
   const error = typeof m.errorMessage === "string" ? m.errorMessage : ""
+  const entry = entryOf(ctx, callId)
+  const b = bytesForParent(s, str(entry?.parentId))
+  b.messages += byteLen(text)
+  let hadToolArgs = false
+  if (Array.isArray(m.content)) {
+    for (const p of m.content) {
+      if (p && p.type === "toolCall") {
+        b.tools += byteLen(str(p.name))
+        if (p.arguments !== undefined) {
+          hadToolArgs = true
+          try {
+            b.tools += byteLen(JSON.stringify(p.arguments))
+          } catch {}
+        }
+      }
+    }
+  }
+  saveLineage(s, callId, b)
+  const limits = contextLimitsOf(s, ctx, m)
   emitSpan(s, callSpanId(s.id, callId), "chat " + model, SPAN_KIND_CLIENT, start, end, {
     "gen_ai.operation.name": "chat",
     "pi.call.id": callId,
@@ -1062,7 +1376,11 @@ function chat(s: Session, ctx: any, m: any, callId: string, turn: string) {
     "pi.completion.length": text.length > 0 ? text.length : undefined,
     "gen_ai.completion": cfg.includePrompts && text ? cut(text, MAX_TEXT) : undefined,
     "pi.error.message": stop === "error" && cfg.includePrompts && cfg.includeToolContent && error ? cut(error, MAX_ERROR) : undefined,
+    "terma.context.window_size": limits.window,
+    "terma.compaction.threshold": limits.threshold,
+    ...categoryByteAttrs(b),
   }, stop === "error")
+  return { bytes: b, hadToolArgs }
 }
 
 function issuer(ctx: any, toolCallId: string): string {
@@ -1087,6 +1405,19 @@ function sendTool(s: Session, ctx: any, h: Held, callId: string, turn: string) {
     "pi.turn.id": turn,
     ...h.attrs,
   }, h.error)
+  if (h.skillName && !h.error) {
+    const cfg = st.config!
+    emitRecord(s, "terma.skill.loaded", "", {
+      "gen_ai.main_agent.name": AGENT,
+      "terma.evidence.source": "pi_extension",
+      "terma.skill.name": cfg.includeToolContent ? h.skillName : undefined,
+      "terma.skill.source": "tool",
+      "terma.skill.trigger": s.parent ? "nested" : "model",
+      "terma.turn.id": turn || undefined,
+      "gen_ai.tool.call.id": id,
+      "gen_ai.tool.name": h.name,
+    }, h.end)
+  }
 }
 
 async function hostVersion(): Promise<string> {
@@ -1146,6 +1477,7 @@ export default async function (pi: any) {
       s.parent = link()
       setPosition(s, ctx)
     }
+    contextLimitsOf(s, ctx)
     const model = modelOf(ctx)
     return queuedHook("session-start", {
       session_id: id,
@@ -1160,9 +1492,13 @@ export default async function (pi: any) {
     sight(ctx)
   })
 
-  on("before_agent_start", (_event, ctx) => {
+  on("before_agent_start", (event, ctx) => {
     const s = sight(ctx)
     if (!s) return
+    if (typeof event?.systemPrompt === "string" && event.systemPrompt) {
+      s.systemBytes = byteLen(event.systemPrompt)
+    }
+    contextLimitsOf(s, ctx)
     void queuedHook("prompt", { session_id: s.id, cwd: cwdOf(ctx) })
   })
 
@@ -1173,10 +1509,26 @@ export default async function (pi: any) {
     const callId = str(event?.messageEntryId)
     if (!callId) return
     const turn = turnOf(s, ctx, callId)
-    chat(s, ctx, event?.message, callId, turn)
+    const res = chat(s, ctx, event?.message, callId, turn)
     const held = s.held
     s.held = []
-    for (const h of held) sendTool(s, ctx, h, callId, turn)
+    const after = res ? cloneBytes(res.bytes) : cloneBytes(s.lastBytes)
+    for (const h of held) {
+      sendTool(s, ctx, h, callId, turn)
+      if (!res?.hadToolArgs && h.argsBytes > 0) after.tools += h.argsBytes
+      if (h.resultBytes > 0) {
+        if (FILE_READ_TOOLS.has(h.name.toLowerCase())) after.files += h.resultBytes
+        else after.tools += h.resultBytes
+      }
+    }
+    const trIds = Array.isArray(event?.toolResultEntryIds) ? event.toolResultEntryIds : []
+    if (trIds.length > 0) {
+      for (const trId of trIds) {
+        if (typeof trId === "string" && trId) saveLineage(s, trId, after)
+      }
+    } else if (held.length > 0) {
+      s.lastBytes = after
+    }
   })
 
   on("agent_settled", (_event, ctx) => {
@@ -1265,21 +1617,35 @@ export default async function (pi: any) {
     const mcp = toolName.startsWith("mcp__") || MCP_RESOURCE_TOOLS.has(toolName)
     const server = mcp ? r.details?.server : undefined
     const mcpTool = mcp ? r.details?.tool : undefined
+    const rawResult = textOf(r.content)
+    const rawArgs = t && t.args !== undefined ? (() => {
+      try {
+        return JSON.stringify(t.args)
+      } catch {
+        return ""
+      }
+    })() : ""
+    const skillName = extractToolSkill(toolName, t?.args, t?.files ?? null)
     s.held.push({
       toolCallId: id,
       entry: t?.entry ?? "",
-      name: str(event?.toolName) || t?.name || "",
+      name: toolName,
       start,
       end,
       error: isError,
+      skillName,
+      argsBytes: byteLen(rawArgs),
+      resultBytes: byteLen(rawResult),
       attrs: {
         "pi.tool.outcome": !isError ? "ok" : duration !== undefined ? "error" : "not_run",
         "pi.tool.exit_code": num(r.structuredContent?.exit_code),
         "pi.mcp.server": typeof server === "string" ? cut(server, MAX_MCP_NAME) : undefined,
         "pi.mcp.tool": typeof mcpTool === "string" ? cut(mcpTool, MAX_MCP_NAME) : undefined,
         "pi.tool.files": cfg.includeToolContent ? (t?.files ?? undefined) : undefined,
-        "gen_ai.tool.call.arguments": cfg.includeToolContent && t && t.args !== undefined ? cut(JSON.stringify(t.args), MAX_TOOL_CONTENT) : undefined,
-        "gen_ai.tool.call.result": cfg.includeToolContent ? cut(textOf(r.content), MAX_TOOL_CONTENT) : undefined,
+        "gen_ai.tool.call.arguments": cfg.includeToolContent && rawArgs ? cut(rawArgs, MAX_TOOL_CONTENT) : undefined,
+        "gen_ai.tool.call.result": cfg.includeToolContent ? cut(rawResult, MAX_TOOL_CONTENT) : undefined,
+        "terma.skill.name": !isError && cfg.includeToolContent && skillName ? skillName : undefined,
+        "terma.skill.source": !isError && skillName ? "tool" : undefined,
       },
     })
     if (s.held.length > MAX_HELD) s.held.shift()

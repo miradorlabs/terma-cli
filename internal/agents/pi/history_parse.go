@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 )
 
 const (
@@ -34,23 +36,26 @@ type piNested struct {
 }
 
 type piMessage struct {
-	Role              string          `json:"role"`
-	Content           json.RawMessage `json:"content"`
-	Timestamp         json.RawMessage `json:"timestamp"`
-	DurationMs        *float64        `json:"durationMs"`
-	Provider          string          `json:"provider"`
-	Model             string          `json:"model"`
-	ResponseModel     string          `json:"responseModel"`
-	ResponseID        string          `json:"responseId"`
-	StopReason        string          `json:"stopReason"`
-	ThinkingLevel     string          `json:"thinkingLevel"`
-	ErrorMessage      string          `json:"errorMessage"`
-	Usage             *piUsage        `json:"usage"`
-	ToolCallID        string          `json:"toolCallId"`
-	ToolName          string          `json:"toolName"`
-	IsError           bool            `json:"isError"`
-	StructuredContent json.RawMessage `json:"structuredContent"`
-	Details           *struct {
+	Role                string          `json:"role"`
+	Content             json.RawMessage `json:"content"`
+	Timestamp           json.RawMessage `json:"timestamp"`
+	DurationMs          *float64        `json:"durationMs"`
+	Provider            string          `json:"provider"`
+	Model               string          `json:"model"`
+	ResponseModel       string          `json:"responseModel"`
+	ResponseID          string          `json:"responseId"`
+	StopReason          string          `json:"stopReason"`
+	ThinkingLevel       string          `json:"thinkingLevel"`
+	ErrorMessage        string          `json:"errorMessage"`
+	Usage               *piUsage        `json:"usage"`
+	ContextWindow       *float64        `json:"contextWindow"`
+	TokensLimit         *float64        `json:"tokensLimit"`
+	CompactionThreshold *float64        `json:"compactionThreshold"`
+	ToolCallID          string          `json:"toolCallId"`
+	ToolName            string          `json:"toolName"`
+	IsError             bool            `json:"isError"`
+	StructuredContent   json.RawMessage `json:"structuredContent"`
+	Details             *struct {
 		Server json.RawMessage `json:"server"`
 		Tool   json.RawMessage `json:"tool"`
 	} `json:"details"`
@@ -60,30 +65,40 @@ type piMessage struct {
 }
 
 type piEntry struct {
-	Type         string          `json:"type"`
-	ID           string          `json:"id"`
-	ParentID     string          `json:"parentId"`
-	Timestamp    json.RawMessage `json:"timestamp"`
-	Message      *piMessage      `json:"message"`
-	Content      json.RawMessage `json:"content"`
-	Name         string          `json:"name"`
-	Summary      string          `json:"summary"`
-	TokensBefore *float64        `json:"tokensBefore"`
-	FromHook     bool            `json:"fromHook"`
-	Usage        *piUsage        `json:"usage"`
-	Provider     string          `json:"provider"`
-	ModelID      string          `json:"modelId"`
-	Model        string          `json:"model"`
-	Kind         string          `json:"kind"`
+	Type                string          `json:"type"`
+	ID                  string          `json:"id"`
+	ParentID            string          `json:"parentId"`
+	Timestamp           json.RawMessage `json:"timestamp"`
+	Message             *piMessage      `json:"message"`
+	Content             json.RawMessage `json:"content"`
+	CustomType          string          `json:"customType"`
+	Details             json.RawMessage `json:"details"`
+	Name                string          `json:"name"`
+	Summary             string          `json:"summary"`
+	Reason              string          `json:"reason"`
+	TokensBefore        *float64        `json:"tokensBefore"`
+	TokensAfter         *float64        `json:"tokensAfter"`
+	ContextWindow       *float64        `json:"contextWindow"`
+	TokensLimit         *float64        `json:"tokensLimit"`
+	CompactionThreshold *float64        `json:"compactionThreshold"`
+	FromHook            bool            `json:"fromHook"`
+	Usage               *piUsage        `json:"usage"`
+	Provider            string          `json:"provider"`
+	ModelID             string          `json:"modelId"`
+	Model               string          `json:"model"`
+	Kind                string          `json:"kind"`
 }
 
 type piNode struct {
-	parent    string
-	turnUser  string
-	custom    string
-	provider  string
-	model     string
-	toolCalls []string
+	parent              string
+	turnUser            string
+	custom              string
+	provider            string
+	model               string
+	toolCalls           []string
+	bytes               contexttelemetry.CategoryBytes
+	contextWindow       int64
+	compactionThreshold int64
 }
 
 type pendingKey struct{ entry, call string }
@@ -162,6 +177,8 @@ func (p *parser) index(e *piEntry) *piNode {
 	if parent := p.nodes[e.ParentID]; parent != nil && e.ParentID != e.ID {
 		n.turnUser, n.custom = parent.turnUser, parent.custom
 		n.provider, n.model = parent.provider, parent.model
+		n.bytes = parent.bytes
+		n.contextWindow, n.compactionThreshold = parent.contextWindow, parent.compactionThreshold
 	}
 	switch {
 	case e.Type == "message" && e.Message != nil && e.Message.Role == "user":
@@ -178,6 +195,7 @@ func (p *parser) index(e *piEntry) *piNode {
 	case e.Type == "model_change":
 		n.provider, n.model = e.Provider, e.ModelID
 	}
+	p.updateNodeContext(n, e)
 	p.nodes[e.ID] = n
 	return n
 }
@@ -234,10 +252,8 @@ func (p *parser) issuerOf(from, toolCallID string) string {
 		if n == nil {
 			return ""
 		}
-		for _, id := range n.toolCalls {
-			if id == toolCallID {
-				return cur
-			}
+		if slices.Contains(n.toolCalls, toolCallID) {
+			return cur
 		}
 		if n.parent == cur {
 			return ""

@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 )
 
@@ -23,36 +24,54 @@ type antigravityPendingPre struct {
 }
 
 type antigravityCallState struct {
-	Offset           int64                  `json:"offset"`
-	Tail             string                 `json:"tail,omitempty"`
-	Step             int64                  `json:"step"`
-	Results          []string               `json:"results,omitempty"`
-	Batch            bool                   `json:"batch,omitempty"`
-	Tainted          bool                   `json:"tainted,omitempty"`
-	Before           int64                  `json:"before,omitempty"`
-	Clock            int64                  `json:"clock,omitempty"`
-	EmittedToolSteps []int64                `json:"emitted_tool_steps,omitempty"`
-	PendingPre       *antigravityPendingPre `json:"pending_pre,omitempty"`
+	Offset              int64                          `json:"offset"`
+	Tail                string                         `json:"tail,omitempty"`
+	Step                int64                          `json:"step"`
+	Results             []string                       `json:"results,omitempty"`
+	Batch               bool                           `json:"batch,omitempty"`
+	Tainted             bool                           `json:"tainted,omitempty"`
+	Before              int64                          `json:"before,omitempty"`
+	Clock               int64                          `json:"clock,omitempty"`
+	EmittedToolSteps    []int64                        `json:"emitted_tool_steps,omitempty"`
+	PendingPre          *antigravityPendingPre         `json:"pending_pre,omitempty"`
+	ContextWindow       int64                          `json:"context_window,omitempty"`
+	CompactionThreshold int64                          `json:"compaction_threshold,omitempty"`
+	Bytes               contexttelemetry.CategoryBytes `json:"bytes"`
+	OutcomesOffset      int64                          `json:"outcomes_offset,omitempty"`
+	OutcomesTail        string                         `json:"outcomes_tail,omitempty"`
+	StepOutcomes        map[int64]bool                 `json:"step_outcomes,omitempty"`
 }
 
 const antigravityLineLimit = 8 << 20
 
 type antigravityStep struct {
-	StepIndex       *int64                `json:"step_index"`
-	Type            string                `json:"type"`
-	Status          string                `json:"status"`
-	CreatedAt       string                `json:"created_at"`
-	Model           string                `json:"model"`
-	InputTokens     json.RawMessage       `json:"input_tokens"`
-	CacheReadTokens json.RawMessage       `json:"cache_read_tokens"`
-	OutputTokens    json.RawMessage       `json:"output_tokens"`
-	ToolCalls       []antigravityToolCall `json:"tool_calls"`
-	Content         string                `json:"content"`
-	Error           string                `json:"error"`
-	subagentResult  bool
-	toolResult      bool
-	withheld        bool
-	prompt          bool
+	StepIndex           *int64                `json:"step_index"`
+	Type                string                `json:"type"`
+	Status              string                `json:"status"`
+	CreatedAt           string                `json:"created_at"`
+	Model               string                `json:"model"`
+	InputTokens         json.RawMessage       `json:"input_tokens"`
+	CacheReadTokens     json.RawMessage       `json:"cache_read_tokens"`
+	OutputTokens        json.RawMessage       `json:"output_tokens"`
+	ContextWindow       int64                 `json:"context_window"`
+	CompactionThreshold int64                 `json:"compaction_threshold"`
+	PreTokens           int64                 `json:"pre_tokens"`
+	PostTokens          int64                 `json:"post_tokens"`
+	Trigger             string                `json:"trigger"`
+	Reason              string                `json:"reason"`
+	Auto                *bool                 `json:"auto"`
+	Summary             string                `json:"summary"`
+	Purpose             string                `json:"purpose"`
+	CallCategory        string                `json:"call_category"`
+	Source              string                `json:"source"`
+	ToolCalls           []antigravityToolCall `json:"tool_calls"`
+	Content             string                `json:"content"`
+	Error               string                `json:"error"`
+	toolName            string
+	subagentResult      bool
+	toolResult          bool
+	withheld            bool
+	prompt              bool
 }
 
 type antigravityToolCall struct {
@@ -62,7 +81,14 @@ type antigravityToolCall struct {
 
 const antigravityTailLen = 256
 
-var antigravityKept = map[string]bool{"USER_INPUT": true, "PLANNER_RESPONSE": true, "GENERIC": true}
+var antigravityKept = map[string]bool{
+	"USER_INPUT":         true,
+	"PLANNER_RESPONSE":   true,
+	"GENERIC":            true,
+	"COMPACTION":         true,
+	"CONTEXT_COMPACTION": true,
+	"CHECKPOINT":         true,
+}
 
 func readAntigravitySteps(ctx context.Context, path string, last antigravityCallState, prompt int64, refuses func(name string, args json.RawMessage) bool, emit func(s antigravityStep) bool) (antigravityCallState, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
@@ -125,7 +151,8 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 			continue
 		}
 		if !bytes.Contains(line, []byte(`"PLANNER_RESPONSE"`)) && !bytes.Contains(line, []byte(`"GENERIC"`)) &&
-			!bytes.Contains(line, []byte(`"USER_INPUT"`)) {
+			!bytes.Contains(line, []byte(`"USER_INPUT"`)) && !bytes.Contains(line, []byte(`"COMPACTION"`)) &&
+			!bytes.Contains(line, []byte(`"CONTEXT_COMPACTION"`)) && !bytes.Contains(line, []byte(`"CHECKPOINT"`)) {
 			advance(n)
 			continue
 		}
@@ -150,6 +177,7 @@ func readAntigravitySteps(ctx context.Context, path string, last antigravityCall
 			pending = s.ToolCalls
 		case s.Type == "GENERIC":
 			if len(pending) > 0 {
+				s.toolName = pending[0].Name
 				s.subagentResult = pending[0].Name == "invoke_subagent"
 				pending = pending[1:]
 			}
@@ -255,9 +283,43 @@ func antigravityTail(f *os.File, offset int64) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+const antigravityMaxOutcomes = 512
+
 func readAntigravityStepOutcomes(path string) map[int64]bool {
 	outcomes, _ := readAntigravityStepRuns(path)
 	return outcomes
+}
+
+func scanAntigravityStepLine(line []byte, outcomes, barriers *map[int64]bool) {
+	if line == nil {
+		return
+	}
+	var s struct {
+		StepIndex *int64 `json:"step_index"`
+		Type      string `json:"type"`
+		Status    string `json:"status"`
+		Error     string `json:"error"`
+	}
+	if json.Unmarshal(line, &s) != nil || s.StepIndex == nil || *s.StepIndex < 0 {
+		return
+	}
+	if barriers != nil && (s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" || s.Type == "SYSTEM_MESSAGE") {
+		if *barriers == nil {
+			*barriers = map[int64]bool{}
+		}
+		(*barriers)[*s.StepIndex] = true
+	}
+	if s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" {
+		return
+	}
+	failed := s.Type == "ERROR_MESSAGE" || s.Status == "ERROR" || s.Status == "INVALID" || s.Error != ""
+	if !failed && s.Status != "DONE" {
+		return
+	}
+	if *outcomes == nil {
+		*outcomes = map[int64]bool{}
+	}
+	(*outcomes)[*s.StepIndex] = failed
 }
 
 func readAntigravityStepRuns(path string) (outcomes, barriers map[int64]bool) {
@@ -276,35 +338,58 @@ func readAntigravityStepRuns(path string) (outcomes, barriers map[int64]bool) {
 		if err != nil {
 			break
 		}
-		if line == nil {
-			continue
-		}
-		var s struct {
-			StepIndex *int64 `json:"step_index"`
-			Type      string `json:"type"`
-			Status    string `json:"status"`
-			Error     string `json:"error"`
-		}
-		if json.Unmarshal(line, &s) != nil || s.StepIndex == nil || *s.StepIndex < 0 {
-			continue
-		}
-		if s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" || s.Type == "SYSTEM_MESSAGE" {
-			if barriers == nil {
-				barriers = map[int64]bool{}
-			}
-			barriers[*s.StepIndex] = true
-		}
-		if s.Type == "USER_INPUT" || s.Type == "PLANNER_RESPONSE" {
-			continue
-		}
-		failed := s.Type == "ERROR_MESSAGE" || s.Status == "ERROR" || s.Status == "INVALID" || s.Error != ""
-		if !failed && s.Status != "DONE" {
-			continue
-		}
-		if outcomes == nil {
-			outcomes = map[int64]bool{}
-		}
-		outcomes[*s.StepIndex] = failed
+		scanAntigravityStepLine(line, &outcomes, &barriers)
 	}
 	return outcomes, barriers
+}
+
+func updateAntigravityStepOutcomes(path string, state *antigravityCallState) map[int64]bool {
+	f, err := os.OpenFile(path, os.O_RDONLY|hookrun.EvidenceOpenFlags, 0)
+	if err != nil {
+		return state.StepOutcomes
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return state.StepOutcomes
+	}
+	offset := state.OutcomesOffset
+	if offset > info.Size() || antigravityTail(f, offset) != state.OutcomesTail {
+		offset = 0
+		state.StepOutcomes = nil
+	}
+	if offset == info.Size() {
+		return state.StepOutcomes
+	}
+	if offset > 0 {
+		if _, err := f.Seek(offset, io.SeekStart); err != nil {
+			return state.StepOutcomes
+		}
+	}
+	br := bufio.NewReader(f)
+	for {
+		line, n, err := antigravityLine(br)
+		if err != nil {
+			break
+		}
+		offset += n
+		scanAntigravityStepLine(line, &state.StepOutcomes, nil)
+	}
+	if len(state.StepOutcomes) > antigravityMaxOutcomes {
+		var maxStep int64
+		for step := range state.StepOutcomes {
+			if step > maxStep {
+				maxStep = step
+			}
+		}
+		cutoff := maxStep - antigravityMaxOutcomes
+		for step := range state.StepOutcomes {
+			if step <= cutoff {
+				delete(state.StepOutcomes, step)
+			}
+		}
+	}
+	state.OutcomesOffset = offset
+	state.OutcomesTail = antigravityTail(f, offset)
+	return state.StepOutcomes
 }

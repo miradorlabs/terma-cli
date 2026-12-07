@@ -35,9 +35,192 @@ const MAX_SMALL = 256
 const SCOPE = { name: "terma-opencode", version: "2" }
 const DEFAULT_HOOK = ["terma", "hook"]
 const EDIT_TOOLS = new Set(["write", "edit", "apply_patch", "patch"])
+const FILE_READ_TOOLS = new Set([
+  "read",
+  "read_file",
+  "readfile",
+  "view",
+  "view_file",
+  "view_file_outline",
+  "view_code_item",
+  "get_file_contents",
+  "get_file",
+  "open_file",
+  "read_notebook",
+  "notebookread",
+  "cat",
+])
+const SKILL_TOOLS = new Set(["skill", "load_skill", "read_skill", "use_skill", "invoke_skill", "get_skill"])
 const BUILTIN_UNDERSCORE_TOOLS = new Set(["apply_patch", "plan_enter", "plan_exit"])
 const PLACEHOLDER_TITLE = /^New session - \d{4}-\d{2}-\d{2}T/
 const RULE_REFUSAL = "The user has specified a rule which prevents"
+
+const RE_SKILL_TAG = /^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>\r\n]*)?>\s*<name>([^<\r\n]+)<\/name>/gim
+const RE_SKILL_NAME_TAG = /^[ \t]*<skill-name>([^<\r\n]+)<\/skill-name>/gim
+const RE_SKILL_ATTR = /^[ \t]*<(?:skill|read-skill-result)\b[^>\r\n]*\bname\s*=\s*["']([^"'\r\n]+)["']/gim
+const RE_SKILL_FORMAT = /<skill-format>\s*true\s*<\/skill-format>/i
+const RE_COMMAND_NAME = /^[ \t]*<command-name>([^<\r\n]+)<\/command-name>/gim
+const RE_BASE_DIR_SKILL = /^[ \t]*Base directory for this skill:\s*([^\r\n]+)/gim
+const RE_SLASH_SKILL = /^[ \t]*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
+const RE_SKILL_URI = /^[ \t]*skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
+
+function byteLen(s) {
+  return typeof s === "string" && s.length > 0 ? Buffer.byteLength(s, "utf8") : 0
+}
+
+function positiveInt(v) {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0
+}
+
+function normalizeTrigger(raw) {
+  switch (str(raw).trim().toLowerCase()) {
+    case "auto":
+    case "automatic":
+    case "threshold":
+    case "context_limit":
+    case "overflow":
+    case "auto_compact":
+    case "auto-compact":
+      return "auto"
+    case "manual":
+    case "user":
+    case "command":
+    case "slash":
+    case "manual_compact":
+    case "manual-compact":
+      return "manual"
+    default:
+      return ""
+  }
+}
+
+function extractContextMeta(modelObj, extra) {
+  const m = modelObj && typeof modelObj === "object" ? modelObj : {}
+  const e = extra && typeof extra === "object" ? extra : {}
+  const window =
+    positiveInt(m.limit?.context) ||
+    positiveInt(m.contextWindow) ||
+    positiveInt(m.context_window) ||
+    positiveInt(e.contextWindow) ||
+    positiveInt(e.context_window) ||
+    positiveInt(e.model_context_window)
+  const threshold =
+    positiveInt(m.limit?.compaction) ||
+    positiveInt(m.compactionThreshold) ||
+    positiveInt(m.compaction_threshold) ||
+    positiveInt(e.compactionThreshold) ||
+    positiveInt(e.compaction_threshold)
+  return { window, threshold }
+}
+
+function applyContextMeta(s, meta) {
+  if (!s || !meta) return
+  if (meta.window > 0) s.contextWindow = meta.window
+  if (meta.threshold > 0) s.compactionThreshold = meta.threshold
+}
+
+function cleanSkillName(raw) {
+  let s = str(raw).trim().replace(/^\/+|\/+$/g, "")
+  const ws = s.search(/\s/)
+  if (ws >= 0) s = s.slice(0, ws)
+  if (!s || s === "." || s === ".." || s.length > 128) return ""
+  return s
+}
+
+function extractSkillFromPath(p) {
+  const raw = str(p).trim()
+  if (!raw) return ""
+  if (raw.startsWith("skill://")) {
+    const rest = raw.slice("skill://".length).replace(/^\/+/, "")
+    return cleanSkillName(rest.split("/")[0] || "")
+  }
+  const norm = raw.replace(/\\/g, "/")
+  const parts = []
+  for (const seg of norm.split("/")) {
+    if (!seg || seg === ".") continue
+    if (seg === "..") {
+      if (parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop()
+      else if (!norm.startsWith("/")) parts.push("..")
+      continue
+    }
+    parts.push(seg)
+  }
+  if (parts.length < 3) return ""
+  const last = parts[parts.length - 1].toLowerCase()
+  if (last === "skill.md") {
+    const isSkills = (seg) => seg !== undefined && (seg.toLowerCase() === "skills" || seg.toLowerCase() === ".skills")
+    const parent = parts[parts.length - 3]
+    const grandparent = parts.length >= 4 ? parts[parts.length - 4] : undefined
+    if (!isSkills(parent) && !isSkills(grandparent)) return ""
+    return cleanSkillName(parts[parts.length - 2])
+  }
+  return ""
+}
+
+function extractToolSkill(toolName, input, files) {
+  const lower = str(toolName).trim().toLowerCase()
+  if (SKILL_TOOLS.has(lower)) {
+    if (input && typeof input === "object") {
+      for (const k of ["skill", "skill_name", "skillName", "name", "id"]) {
+        const direct = cleanSkillName(input[k])
+        if (direct) return direct
+      }
+      for (const k of ["path", "file_path", "filePath", "uri"]) {
+        const fromPath = extractSkillFromPath(input[k])
+        if (fromPath) return fromPath
+      }
+    }
+    return ""
+  }
+  if (FILE_READ_TOOLS.has(lower)) {
+    if (input && typeof input === "object") {
+      for (const k of ["file_path", "filePath", "AbsolutePath", "absolute_path", "path", "target_file"]) {
+        const fromInput = extractSkillFromPath(input[k])
+        if (fromInput) return fromInput
+      }
+    }
+    for (const f of files ?? []) {
+      const fromFile = extractSkillFromPath(f)
+      if (fromFile) return fromFile
+    }
+  }
+  return ""
+}
+
+function extractPromptSkills(text) {
+  const s = str(text)
+  if (!s) return []
+  const seen = new Set()
+  const out = []
+  const add = (v) => {
+    const sk = cleanSkillName(v)
+    if (sk && !seen.has(sk)) {
+      seen.add(sk)
+      out.push(sk)
+    }
+  }
+  for (const m of s.matchAll(RE_SKILL_TAG)) add(m[1])
+  for (const m of s.matchAll(RE_SKILL_NAME_TAG)) add(m[1])
+  for (const m of s.matchAll(RE_SKILL_ATTR)) add(m[1])
+  if (RE_SKILL_FORMAT.test(s)) {
+    for (const m of s.matchAll(RE_COMMAND_NAME)) add(m[1])
+    for (const m of s.matchAll(RE_BASE_DIR_SKILL)) {
+      const parts = m[1].trim().replace(/\\/g, "/").split("/").filter(Boolean)
+      if (parts.length > 0) add(parts[parts.length - 1])
+    }
+  }
+  for (const m of s.matchAll(RE_SLASH_SKILL)) add(m[1])
+  for (const m of s.matchAll(RE_SKILL_URI)) add(extractSkillFromPath("skill://" + m[1]))
+  return out
+}
+
+function isAuxiliaryCall(c) {
+  return c.kind === "title" || c.kind === "compaction" || c.agent === "title" || c.agent === "compaction"
+}
+
+function emptyBytes() {
+  return { system: 0, tools: 0, files: 0, summary: 0, messages: 0 }
+}
 
 const KEY = Symbol.for("terma.opencode.state/2")
 const state = (globalThis[KEY] ??= newState())
@@ -470,6 +653,9 @@ function newSession(id, owner) {
     asked: new Map(),
     rejected: new Set(),
     pendingTitle: null,
+    contextWindow: 0,
+    compactionThreshold: 0,
+    bytes: emptyBytes(),
     entry: {},
   }
 }
@@ -652,11 +838,17 @@ function base(s) {
 }
 
 function common(s) {
-  return {
+  const out = {
     "session.id": s.id,
     "opencode.version": s.version,
     "opencode.parent_session.id": s.parentID || undefined,
   }
+  if (s.parentID) {
+    out["terma.agent.id"] = s.id
+    out["terma.agent.parent.id"] = s.parentID
+    out["terma.agent.is_subagent"] = true
+  }
+  return out
 }
 
 function emitSpan(s, span) {
@@ -676,8 +868,22 @@ function emitRecord(s, name, body, extra, time) {
   })
 }
 
+function attachCategoryBytes(a, bytes) {
+  if (!bytes) return
+  if (!(bytes.system > 0 || bytes.tools > 0 || bytes.files > 0 || bytes.summary > 0 || bytes.messages > 0)) return
+  a["terma.context.breakdown.system_bytes"] = Math.max(0, bytes.system || 0)
+  a["terma.context.breakdown.tools_bytes"] = Math.max(0, bytes.tools || 0)
+  a["terma.context.breakdown.files_bytes"] = Math.max(0, bytes.files || 0)
+  a["terma.context.breakdown.summary_bytes"] = Math.max(0, bytes.summary || 0)
+  a["terma.context.breakdown.messages_bytes"] = Math.max(0, bytes.messages || 0)
+}
+
 function call(s, c) {
   const p = policyOf(s)
+  const auxiliary = isAuxiliaryCall(c)
+  if (!auxiliary) {
+    applyContextMeta(s, { window: positiveInt(c.contextWindow), threshold: positiveInt(c.compactionThreshold) })
+  }
   const a = {
     "gen_ai.operation.name": "chat",
     "opencode.call.id": c.id,
@@ -687,7 +893,12 @@ function call(s, c) {
     "gen_ai.request.model": c.model,
     "gen_ai.provider.name": c.provider,
     "opencode.agent": c.agent,
+    "gen_ai.agent.name": s.parentID && c.agent ? c.agent : undefined,
+    "terma.agent.type": s.parentID ? (c.agent || "subagent") : undefined,
     "opencode.compaction.reason": c.compactionReason,
+    "terma.model_call.category": auxiliary ? "auxiliary" : undefined,
+    "terma.context.window_size": auxiliary ? (positiveInt(c.contextWindow) || undefined) : (positiveInt(c.contextWindow) || s.contextWindow || undefined),
+    "terma.compaction.threshold": auxiliary ? (positiveInt(c.compactionThreshold) || undefined) : (positiveInt(c.compactionThreshold) || s.compactionThreshold || undefined),
   }
   const used = c.error ? (v) => (num(v) > 0 ? v : undefined) : num
   const t = c.tokens ?? {}
@@ -707,7 +918,9 @@ function call(s, c) {
       a["opencode.completion.length"] = text.length
       if (p.includePrompts) a["gen_ai.completion"] = truncate(text, MAX_TEXT)
     }
+    if (!auxiliary) s.bytes.messages += byteLen(text)
   }
+  if (!auxiliary) attachCategoryBytes(a, s.bytes)
   emitSpan(s, {
     spanId: spanId("call", c.id),
     name: "chat " + str(c.model),
@@ -717,6 +930,25 @@ function call(s, c) {
     attributes: attrs({ ...a, ...common(s) }),
     status: c.error ? { code: 2 } : { code: 1 },
   })
+  if (c.kind === "compaction" && !c.error) {
+    s.bytes = { ...emptyBytes(), system: s.bytes.system || 0, summary: byteLen(str(c.text)) }
+    const compAttrs = {
+      "gen_ai.main_agent.name": "opencode",
+      "gen_ai.conversation.compacted": true,
+      "terma.evidence.source": "opencode_plugin",
+      "terma.compaction.item.id": c.id || c.messageID || ("compaction-" + String(c.end ?? c.start ?? Date.now())),
+      "terma.compaction.trigger": normalizeTrigger(c.compactionReason) || undefined,
+      "terma.compaction.pre_tokens": positiveInt(c.preTokens) || undefined,
+      "terma.compaction.post_tokens": positiveInt(c.postTokens) || undefined,
+      "terma.context.window_size": positiveInt(c.contextWindow) || s.contextWindow || undefined,
+      "terma.compaction.threshold": positiveInt(c.compactionThreshold) || s.compactionThreshold || undefined,
+      "gen_ai.request.model": c.model,
+      "gen_ai.agent.name": s.parentID && c.agent ? c.agent : undefined,
+      "terma.agent.type": s.parentID ? (c.agent || "subagent") : undefined,
+      "terma.operation.duration_ms": num(c.start) !== undefined && num(c.end) !== undefined && c.end >= c.start ? Math.round(c.end - c.start) : undefined,
+    }
+    emitRecord(s, "terma.compaction", "", compAttrs, c.end ?? c.start)
+  }
 }
 
 function tool(s, t) {
@@ -724,6 +956,14 @@ function tool(s, t) {
   const id = qualify(t.messageID, t.callID)
   const output = str(t.output)
   const files = Array.isArray(t.files) ? t.files.filter((f) => typeof f === "string" && f) : []
+  const rawInput = t.input === undefined ? "" : JSON.stringify(t.input)
+  if (FILE_READ_TOOLS.has(str(t.name).toLowerCase())) {
+    s.bytes.files += byteLen(output)
+    s.bytes.tools += byteLen(rawInput)
+  } else {
+    s.bytes.tools += byteLen(rawInput) + byteLen(output)
+  }
+  const skillName = t.status === "completed" ? extractToolSkill(t.name, t.input, files) : ""
   const a = {
     "gen_ai.operation.name": "execute_tool",
     "gen_ai.tool.name": t.name,
@@ -736,9 +976,12 @@ function tool(s, t) {
     "opencode.mcp.server": t.mcp?.server,
     "opencode.mcp.tool": t.mcp?.tool,
     "opencode.tool.subagent_session.id": t.subagentSession,
+    "terma.agent.type": s.parentID ? "subagent" : undefined,
+    "terma.skill.name": p.includeToolContent && skillName ? skillName : undefined,
+    "terma.skill.source": skillName ? "tool" : undefined,
   }
   if (p.includeToolContent) {
-    a["gen_ai.tool.call.arguments"] = t.input === undefined ? undefined : truncate(JSON.stringify(t.input), MAX_TOOL_CONTENT)
+    a["gen_ai.tool.call.arguments"] = t.input === undefined ? undefined : truncate(rawInput, MAX_TOOL_CONTENT)
     a["gen_ai.tool.call.result"] = truncate(output, MAX_TOOL_CONTENT)
     a["opencode.tool.files"] = files
     a["opencode.tool.title"] = truncate(str(t.title), MAX_TOOL_TITLE)
@@ -752,6 +995,19 @@ function tool(s, t) {
     attributes: attrs({ ...a, ...common(s) }),
     status: t.status === "completed" ? { code: 1 } : { code: 2 },
   })
+  if (skillName) {
+    emitRecord(s, "terma.skill.loaded", "", {
+      "gen_ai.main_agent.name": "opencode",
+      "terma.evidence.source": "opencode_plugin",
+      "terma.skill.name": p.includeToolContent ? skillName : undefined,
+      "terma.skill.source": "tool",
+      "terma.skill.trigger": s.parentID ? "nested" : "model",
+      "terma.agent.type": s.parentID ? "subagent" : undefined,
+      "terma.turn.id": t.turn,
+      "gen_ai.tool.call.id": id,
+      "gen_ai.tool.name": t.name,
+    }, t.end ?? t.start)
+  }
   if (EDIT_TOOLS.has(t.name) && t.status === "completed" && files.length > 0) {
     runHook(s, "opencode-file-edit", { ...base(s), tool: t.name, tool_call_id: id, files })
   }
@@ -759,15 +1015,31 @@ function tool(s, t) {
 
 function prompt(s, pr) {
   const text = str(pr.text)
+  const includePrompts = policyOf(s).includePrompts
+  s.bytes.messages += byteLen(text)
   const floor = Math.max(s.claimedAt ?? 0, s.movedAt)
   const time = floor ? Math.max(num(pr.time) ?? Date.now(), floor) : pr.time
-  emitRecord(s, "opencode.user_prompt", policyOf(s).includePrompts ? truncate(text, MAX_TEXT) : "", {
+  emitRecord(s, "opencode.user_prompt", includePrompts ? truncate(text, MAX_TEXT) : "", {
     "opencode.message.id": pr.messageID,
     "opencode.prompt.length": text.length,
     "opencode.agent": pr.agent,
+    "gen_ai.agent.name": s.parentID && pr.agent ? pr.agent : undefined,
+    "terma.agent.type": s.parentID ? (pr.agent || "subagent") : undefined,
     "gen_ai.request.model": pr.model,
     "gen_ai.provider.name": pr.provider,
   }, time)
+  for (const skillName of extractPromptSkills(text)) {
+    emitRecord(s, "terma.skill.loaded", "", {
+      "gen_ai.main_agent.name": "opencode",
+      "terma.evidence.source": "opencode_plugin",
+      "terma.skill.name": includePrompts ? skillName : undefined,
+      "terma.skill.source": "prompt",
+      "terma.skill.trigger": s.parentID ? "nested" : "user",
+      "terma.turn.id": pr.messageID,
+      "gen_ai.agent.name": s.parentID && pr.agent ? pr.agent : undefined,
+      "terma.agent.type": s.parentID ? (pr.agent || "subagent") : undefined,
+    }, time)
+  }
   runHook(s, "opencode-prompt", base(s))
 }
 
@@ -872,6 +1144,7 @@ function entry1(s) {
     e.prompts = new Set()
     e.lastPrompt = ""
     e.subagents = new Map()
+    e.compactions = new Map()
   }
   return e
 }
@@ -894,7 +1167,7 @@ function onAssistant1(s, info) {
   remember(s.doneCalls, info.id)
   const parts = s.texts.get(info.id)
   s.texts.delete(info.id)
-  const { steps } = entry1(s)
+  const { steps, compactions } = entry1(s)
   const stepped = steps.has(info.id)
   steps.delete(info.id)
   const t = info.tokens ?? {}
@@ -903,6 +1176,12 @@ function onAssistant1(s, info) {
   const text = parts ? [...parts.values()].filter((t) => t).join("\n\n") : ""
   const tokens = info.tokens && typeof info.tokens === "object" ? info.tokens : null
   const compaction = info.summary === true
+  const compMeta = compaction ? compactions.get(m.parentID) ?? compactions.get(info.id) : undefined
+  if (compaction) {
+    compactions.delete(m.parentID)
+    compactions.delete(info.id)
+  }
+  const ctxMeta = extractContextMeta(info.model, info)
   call(s, {
     id: info.id,
     kind: compaction ? "compaction" : undefined,
@@ -911,6 +1190,11 @@ function onAssistant1(s, info) {
     model: str(info.modelID),
     provider: str(info.providerID),
     agent: info.mode ?? info.agent,
+    compactionReason: compaction ? compMeta?.reason : undefined,
+    preTokens: compaction ? compMeta?.preTokens || positiveInt(info.preTokens ?? info.pre_tokens ?? info.tokensBefore ?? info.tokens_before) : 0,
+    postTokens: compaction ? compMeta?.postTokens || positiveInt(info.postTokens ?? info.post_tokens ?? info.tokensAfter ?? info.tokens_after) : 0,
+    contextWindow: ctxMeta.window,
+    compactionThreshold: ctxMeta.threshold,
     start: num(info.time?.created),
     end: num(info.time?.completed) ?? Date.now(),
     tokens: tokens && {
@@ -1056,6 +1340,20 @@ async function server(input) {
         } else if (part.type === "step-start" || part.type === "step-finish") {
           const s = see(part.sessionID)
           run(s, () => remember(entry1(s).steps, part.messageID))
+        } else if (part.type === "compaction") {
+          const s = see(part.sessionID)
+          run(s, () =>
+            remember(
+              entry1(s).compactions,
+              part.messageID,
+              {
+                reason: part.auto === false ? "manual" : "auto",
+                preTokens: positiveInt(part.preTokens ?? part.pre_tokens ?? part.tokensBefore ?? part.tokens_before),
+                postTokens: positiveInt(part.postTokens ?? part.post_tokens ?? part.tokensAfter ?? part.tokens_after),
+              },
+              MAX_SMALL,
+            ),
+          )
         }
         return
       }
@@ -1113,6 +1411,11 @@ async function server(input) {
     }),
 
     "chat.params": guard(async (inp) => {
+      const ctxMeta = extractContextMeta(inp?.model, inp)
+      if ((ctxMeta.window > 0 || ctxMeta.threshold > 0) && inp?.sessionID) {
+        const s = see(inp.sessionID)
+        if (s) run(s, () => applyContextMeta(s, ctxMeta))
+      }
       if (inp?.agent !== "title" || typeof inp?.message?.id !== "string") return
       const s = see(inp.sessionID)
       const c = { id: "title:" + inp.message.id, model: inp.model?.id, provider: inp.model?.providerID, agent: "title", start: Date.now() }
@@ -1257,6 +1560,7 @@ function handle2(s, event) {
     case "session.step.started": {
       const id = str(d.assistantMessageID)
       if (!id) return
+      applyContextMeta(s, extractContextMeta(d.model, d))
       let step = e.steps.get(id)
       if (!step) {
         step = { turn: e.turn }
@@ -1291,6 +1595,7 @@ function handle2(s, event) {
       const step = e.steps.get(id)
       e.steps.delete(id)
       if (!step) return
+      const ctxMeta = extractContextMeta(d.model, d)
       const text = [...step.texts.entries()]
         .sort((a, b) => a[0] - b[0])
         .map(([, t]) => t)
@@ -1303,6 +1608,8 @@ function handle2(s, event) {
         model: step.model,
         provider: step.provider,
         agent: step.agent,
+        contextWindow: ctxMeta.window,
+        compactionThreshold: ctxMeta.threshold,
         start: begun2(e, step.turn, step.start),
         end: begun2(e, step.turn, at),
         tokens: tokens2(d.tokens),
@@ -1366,12 +1673,17 @@ function handle2(s, event) {
       const req = e.compactionRequest ?? {}
       e.compactionRequest = null
       const failed = event.type === "session.compaction.failed"
+      const ctxMeta = extractContextMeta(d.model, d)
       call(s, {
         id,
         kind: "compaction",
         model: d.model?.id ?? req.model,
         provider: d.model?.providerID ?? req.provider,
         agent: req.agent,
+        contextWindow: ctxMeta.window || req.contextWindow || 0,
+        compactionThreshold: ctxMeta.threshold || req.compactionThreshold || 0,
+        preTokens: positiveInt(d.preTokens ?? d.pre_tokens ?? d.tokensBefore ?? d.tokens_before),
+        postTokens: positiveInt(d.postTokens ?? d.post_tokens ?? d.tokensAfter ?? d.tokens_after),
         start: c.start,
         end: at,
         tokens: tokens2(d.tokens),
@@ -1582,8 +1894,16 @@ async function setup(ctx) {
       compaction: async (input) => {
         const s = see(input.sessionID)
         if (!s) return
-        const req = { model: input.model?.id, provider: input.model?.providerID, agent: input.agent }
+        const ctxMeta = extractContextMeta(input.model, input)
+        const req = {
+          model: input.model?.id,
+          provider: input.model?.providerID,
+          agent: input.agent,
+          contextWindow: ctxMeta.window,
+          compactionThreshold: ctxMeta.threshold,
+        }
         run(s, () => {
+          applyContextMeta(s, ctxMeta)
           data2(s).compactionRequest = req
         })
       },

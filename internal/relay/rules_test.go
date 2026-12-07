@@ -18,6 +18,7 @@ import (
 	"github.com/miradorlabs/terma-cli/internal/agents/builtin"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/relay/shape"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
 var (
@@ -43,7 +44,7 @@ var (
 		"exception.message", "github.copilot.shutdown_type",
 		"omp.gen_ai.request.messages", "omp.gen_ai.response.tool_calls",
 		"tool_output", "error_message",
-		"file_path", "result", "cwd"}
+		"terma.skill.name", "file_path", "result", "cwd"}
 	pinnedMessageFields     = []string{"gen_ai.input.messages", "gen_ai.output.messages"}
 	pinnedToolContentEvents = []string{"tool.output", "tool.input"}
 	pinnedSessionKeys       = []string{"session.id@terma-pi", "session.id@terma-opencode", "session.id@ai.xai.grok_code", "session.id", "conversation.id", "gen_ai.conversation.id@@oh-my-pi/pi-agent-core", "gen_ai.conversation.id", "thread.id", "thread_id"}
@@ -271,5 +272,105 @@ func TestSessionKeyPrecedence(t *testing.T) {
 	}
 	if got, _ := testRules.sessionOf("", nil, []*commonpb.KeyValue{kv("session.id", "R")}); got != "R" {
 		t.Errorf("resource session %q, want R", got)
+	}
+}
+
+func TestCompactionAndSkillEventsUnderAllContentPolicies(t *testing.T) {
+	t.Parallel()
+	policies := []struct {
+		name                 string
+		prompts, toolContent bool
+	}{
+		{"metadata_only", false, false},
+		{"prompts_only", true, false},
+		{"tools_only", false, true},
+		{"full", true, true},
+	}
+	for _, pol := range policies {
+		t.Run(pol.name, func(t *testing.T) {
+			comp := &logspb.LogRecord{
+				EventName: semconv.TermaCompactionEvent,
+				Attributes: []*commonpb.KeyValue{
+					kv("event.name", semconv.TermaCompactionEvent),
+					kv(semconv.SessionIDKey, "s1"),
+					kv(semconv.GenAIMainAgentNameKey, "opencode"),
+					kv(semconv.TermaEvidenceSourceKey, "opencode_plugin"),
+					kv(semconv.TermaTurnIDKey, "turn-1"),
+					kv(semconv.TermaCompactionItemIDKey, "cmp-1"),
+					kv(semconv.TermaCompactionTriggerKey, semconv.TermaCompactionTriggerAuto),
+					kv(semconv.GenAIConversationCompactedKey, "true"),
+				},
+			}
+			promptSkill := &logspb.LogRecord{
+				EventName: semconv.TermaSkillLoadedEvent,
+				Attributes: []*commonpb.KeyValue{
+					kv("event.name", semconv.TermaSkillLoadedEvent),
+					kv(semconv.SessionIDKey, "s1"),
+					kv(semconv.GenAIMainAgentNameKey, "pi"),
+					kv(semconv.TermaEvidenceSourceKey, "pi_extension"),
+					kv(semconv.TermaTurnIDKey, "turn-1"),
+					kv(semconv.TermaSkillNameKey, "secret-prompt-skill"),
+					kv(semconv.TermaSkillSourceKey, semconv.TermaSkillSourcePrompt),
+					kv(semconv.TermaSkillTriggerKey, semconv.TermaSkillTriggerUser),
+				},
+			}
+			toolSkill := &logspb.LogRecord{
+				EventName: semconv.TermaSkillLoadedEvent,
+				Attributes: []*commonpb.KeyValue{
+					kv("event.name", semconv.TermaSkillLoadedEvent),
+					kv(semconv.SessionIDKey, "s1"),
+					kv(semconv.GenAIMainAgentNameKey, "opencode"),
+					kv(semconv.TermaEvidenceSourceKey, "opencode_plugin"),
+					kv(semconv.TermaTurnIDKey, "turn-1"),
+					kv(semconv.TermaSkillNameKey, "secret-tool-skill"),
+					kv(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool),
+					kv(semconv.TermaSkillTriggerKey, semconv.TermaSkillTriggerModel),
+				},
+			}
+			unclassified := map[string]int{}
+			msg := &logspb.LogsData{ResourceLogs: []*logspb.ResourceLogs{{ScopeLogs: []*logspb.ScopeLogs{{LogRecords: []*logspb.LogRecord{comp, promptSkill, toolSkill}}}}}}
+			testRules.withhold(&part{msg: msg}, pol.prompts, pol.toolContent, unclassified)
+			if len(unclassified) != 0 {
+				t.Fatalf("unexpected unclassified keys under %s: %v", pol.name, unclassified)
+			}
+			for _, req := range []string{semconv.GenAIMainAgentNameKey, semconv.TermaEvidenceSourceKey, semconv.TermaTurnIDKey, semconv.TermaCompactionItemIDKey} {
+				if attrString(comp.Attributes, req) == "" {
+					t.Errorf("compaction lost required attr %s under %s", req, pol.name)
+				}
+			}
+			if got := attrString(promptSkill.Attributes, semconv.TermaSkillNameKey) != ""; got != pol.prompts {
+				t.Errorf("prompt skill name kept=%v under %s, want %v", got, pol.name, pol.prompts)
+			}
+			if got := attrString(toolSkill.Attributes, semconv.TermaSkillNameKey) != ""; got != pol.toolContent {
+				t.Errorf("tool skill name kept=%v under %s, want %v", got, pol.name, pol.toolContent)
+			}
+			for _, lr := range []*logspb.LogRecord{promptSkill, toolSkill} {
+				if attrString(lr.Attributes, semconv.GenAIMainAgentNameKey) == "" || attrString(lr.Attributes, semconv.TermaEvidenceSourceKey) == "" {
+					t.Errorf("skill event lost required identity attrs under %s: %v", pol.name, lr.Attributes)
+				}
+			}
+			span := &tracepb.Span{
+				TraceId: make([]byte, 16),
+				SpanId:  []byte{1, 2, 3, 4, 5, 6, 7, 8},
+				Name:    "execute_tool read",
+				Attributes: []*commonpb.KeyValue{
+					kv(semconv.SessionIDKey, "s1"),
+					kv(semconv.TermaSkillNameKey, "secret-span-skill"),
+					kv(semconv.TermaSkillSourceKey, semconv.TermaSkillSourceTool),
+				},
+			}
+			span.TraceId[0] = 1
+			traceMsg := &tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{span}}}}}}
+			testRules.withhold(&part{msg: traceMsg}, pol.prompts, pol.toolContent, unclassified)
+			if len(unclassified) != 0 {
+				t.Fatalf("unexpected unclassified span keys under %s: %v", pol.name, unclassified)
+			}
+			if got := attrString(span.Attributes, semconv.TermaSkillNameKey) != ""; got != pol.toolContent {
+				t.Errorf("span skill name kept=%v under %s, want %v", got, pol.name, pol.toolContent)
+			}
+			if attrString(span.Attributes, semconv.TermaSkillSourceKey) != semconv.TermaSkillSourceTool {
+				t.Errorf("span skill source lost under %s: %v", pol.name, span.Attributes)
+			}
+		})
 	}
 }

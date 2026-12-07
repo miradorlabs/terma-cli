@@ -14,6 +14,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
@@ -66,10 +67,8 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	if !placed {
 		return nil
 	}
-	r := &antigravityReplay{
-		id: file.SessionID, start: antigravityParentLink(file.SessionID, summary, opts.ParentPresent),
-		refuses: refuses,
-	}
+	start, identity := antigravityParentLink(file.SessionID, summary, opts.ParentPresent)
+	r := &antigravityReplay{id: file.SessionID, start: start, identity: identity, refuses: refuses}
 	var batch []spool.Event
 	flush := func() error {
 		if len(batch) == 0 {
@@ -94,16 +93,24 @@ func (Agent) ReadHistory(ctx context.Context, file agents.HistoryFile, opts agen
 	return flush()
 }
 
-func antigravityParentLink(id string, child antigravitySummary, present func(string) bool) map[string]any {
+func antigravityParentLink(id string, child antigravitySummary, present func(string) bool) (map[string]any, contexttelemetry.AgentIdentity) {
 	parentID := child.parentID
 	if parentID == "" || parentID == id || !session.ValidID(parentID) || present == nil || !present(parentID) {
-		return nil
+		return nil, contexttelemetry.AgentIdentity{}
+	}
+	agentName := ""
+	if hookrun.ShortLabel(child.agentName) {
+		agentName = child.agentName
+	}
+	identity := contexttelemetry.AgentIdentity{
+		AgentID:       id,
+		ParentAgentID: parentID,
+		AgentName:     agentName,
+		IsSubagent:    true,
 	}
 	link := map[string]any{semconv.TermaSessionParentIDKey: parentID}
-	if hookrun.ShortLabel(child.agentName) {
-		link[semconv.GenAIAgentNameKey] = child.agentName
-	}
-	return link
+	identity.ApplyMap(link)
+	return link, identity
 }
 
 func antigravityHistoryTitle(appData, id string) (string, bool) {

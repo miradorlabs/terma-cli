@@ -11,6 +11,7 @@ import (
 
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
 
@@ -39,6 +40,20 @@ type ompLine struct {
 	Tools                []string        `json:"tools"`
 	SystemPrompt         json.RawMessage `json:"systemPrompt"`
 	Message              json.RawMessage `json:"message"`
+	ContextWindow        int64           `json:"contextWindow"`
+	CompactionThreshold  int64           `json:"compactionThreshold"`
+	TokensBefore         int64           `json:"tokensBefore"`
+	TokensAfter          int64           `json:"tokensAfter"`
+	PreTokens            int64           `json:"preTokens"`
+	PostTokens           int64           `json:"postTokens"`
+	Trigger              string          `json:"trigger"`
+	Reason               string          `json:"reason"`
+	Method               string          `json:"method"`
+	Auto                 *bool           `json:"auto"`
+	FromExtension        *bool           `json:"fromExtension"`
+	Summary              string          `json:"summary"`
+	CustomType           string          `json:"customType"`
+	Content              json.RawMessage `json:"content"`
 	Runtime              *struct {
 		Version string `json:"version"`
 	} `json:"runtime"`
@@ -61,23 +76,25 @@ type ompUsage struct {
 }
 
 type ompMessage struct {
-	Role          string          `json:"role"`
-	Content       json.RawMessage `json:"content"`
-	Synthetic     bool            `json:"synthetic"`
-	Provider      string          `json:"provider"`
-	Model         string          `json:"model"`
-	UpstreamModel string          `json:"upstreamModel"`
-	ResponseID    string          `json:"responseId"`
-	StopReason    string          `json:"stopReason"`
-	Usage         *ompUsage       `json:"usage"`
-	Timestamp     int64           `json:"timestamp"`
-	Duration      *float64        `json:"duration"`
-	TTFT          *float64        `json:"ttft"`
-	CompletedAt   int64           `json:"completedAt"`
-	ToolCallID    string          `json:"toolCallId"`
-	ToolName      string          `json:"toolName"`
-	Details       json.RawMessage `json:"details"`
-	IsError       bool            `json:"isError"`
+	Role                string          `json:"role"`
+	Content             json.RawMessage `json:"content"`
+	Synthetic           bool            `json:"synthetic"`
+	Provider            string          `json:"provider"`
+	Model               string          `json:"model"`
+	UpstreamModel       string          `json:"upstreamModel"`
+	ResponseID          string          `json:"responseId"`
+	StopReason          string          `json:"stopReason"`
+	Usage               *ompUsage       `json:"usage"`
+	ContextWindow       int64           `json:"contextWindow"`
+	CompactionThreshold int64           `json:"compactionThreshold"`
+	Timestamp           int64           `json:"timestamp"`
+	Duration            *float64        `json:"duration"`
+	TTFT                *float64        `json:"ttft"`
+	CompletedAt         int64           `json:"completedAt"`
+	ToolCallID          string          `json:"toolCallId"`
+	ToolName            string          `json:"toolName"`
+	Details             json.RawMessage `json:"details"`
+	IsError             bool            `json:"isError"`
 }
 
 type ompContentBlock struct {
@@ -91,17 +108,20 @@ type ompContentBlock struct {
 	Arguments json.RawMessage `json:"arguments"`
 }
 
-func appendAgentIdentityAttrs(attrs []*commonpb.KeyValue, subagent bool, agentID, agentName string) []*commonpb.KeyValue {
+func appendAgentIdentityAttrs(attrs []*commonpb.KeyValue, subagent bool, agentID, parentID, agentName string) []*commonpb.KeyValue {
 	if !subagent {
 		return attrs
 	}
 	if agentID != "" {
 		attrs = append(attrs, oStrKV("gen_ai.agent.id", agentID))
 	}
-	if agentName != "" {
-		attrs = append(attrs, oStrKV(semconv.GenAIAgentNameKey, agentName))
+	id := contexttelemetry.AgentIdentity{
+		AgentID:       agentID,
+		ParentAgentID: parentID,
+		AgentName:     agentName,
+		IsSubagent:    true,
 	}
-	return attrs
+	return id.AppendOTLP(attrs)
 }
 
 func appendUsageAttrs(attrs []*commonpb.KeyValue, u *ompUsage) []*commonpb.KeyValue {

@@ -81,12 +81,16 @@ const (
 	TermaAgentFullyIdleKey = "terma.agent.fully_idle"
 	// TermaAgentIDKey is terma.agent.id: The id of a subagent run, scoped to its session.
 	TermaAgentIDKey = "terma.agent.id"
+	// TermaAgentIsSubagentKey is terma.agent.is_subagent: Whether the event belongs to a subagent rather than the main agent.
+	TermaAgentIsSubagentKey = "terma.agent.is_subagent"
 	// TermaAgentNicknameKey is terma.agent.nickname: The name the agent gave a subagent.
 	TermaAgentNicknameKey = "terma.agent.nickname"
 	// TermaAgentParentIDKey is terma.agent.parent.id: The terma.agent.id, or the thread, that launched the subagent.
 	TermaAgentParentIDKey = "terma.agent.parent.id"
 	// TermaAgentPathKey is terma.agent.path: The agent's label for a subagent's place in its tree.
 	TermaAgentPathKey = "terma.agent.path"
+	// TermaAgentTypeKey is terma.agent.type: The subagent type or role label.
+	TermaAgentTypeKey = "terma.agent.type"
 	// TermaApprovalPermissionModeKey is terma.approval.permission_mode: The agent's permission mode when it asked for approval.
 	TermaApprovalPermissionModeKey = "terma.approval.permission_mode"
 	// TermaApprovalReasonKey is terma.approval.reason: The agent's description of what an approval request asks to do.
@@ -121,8 +125,24 @@ const (
 	TermaCommitStagedCountKey = "terma.commit.staged.count"
 	// TermaCompactionItemIDKey is terma.compaction.item.id: The agent's id for the compaction item.
 	TermaCompactionItemIDKey = "terma.compaction.item.id"
+	// TermaCompactionPostTokensKey is terma.compaction.post_tokens: The context size after compaction, in tokens.
+	TermaCompactionPostTokensKey = "terma.compaction.post_tokens"
+	// TermaCompactionPreTokensKey is terma.compaction.pre_tokens: The context size before compaction, in tokens.
+	TermaCompactionPreTokensKey = "terma.compaction.pre_tokens"
+	// TermaCompactionThresholdKey is terma.compaction.threshold: The token count at which automatic compaction triggers, in tokens.
+	TermaCompactionThresholdKey = "terma.compaction.threshold"
 	// TermaCompactionTriggerKey is terma.compaction.trigger: What started a compaction.
 	TermaCompactionTriggerKey = "terma.compaction.trigger"
+	// TermaContextBreakdownFilesBytesKey is terma.context.breakdown.files_bytes: Running size of file contents read into the agent's context, in bytes.
+	TermaContextBreakdownFilesBytesKey = "terma.context.breakdown.files_bytes"
+	// TermaContextBreakdownMessagesBytesKey is terma.context.breakdown.messages_bytes: Running size of user and assistant messages in the agent's context, in bytes.
+	TermaContextBreakdownMessagesBytesKey = "terma.context.breakdown.messages_bytes"
+	// TermaContextBreakdownSummaryBytesKey is terma.context.breakdown.summary_bytes: Running size of compaction summaries in the agent's context, in bytes.
+	TermaContextBreakdownSummaryBytesKey = "terma.context.breakdown.summary_bytes"
+	// TermaContextBreakdownSystemBytesKey is terma.context.breakdown.system_bytes: Running size of system instructions in the agent's context, in bytes.
+	TermaContextBreakdownSystemBytesKey = "terma.context.breakdown.system_bytes"
+	// TermaContextBreakdownToolsBytesKey is terma.context.breakdown.tools_bytes: Running size of tool definitions, calls, and non-file tool outputs in the agent's context, in bytes.
+	TermaContextBreakdownToolsBytesKey = "terma.context.breakdown.tools_bytes"
 	// TermaContextTokensKey is terma.context.tokens: The tokens the context held.
 	TermaContextTokensKey = "terma.context.tokens"
 	// TermaContextUsedPercentKey is terma.context.used_percent: How full the context was, from 0 to 100.
@@ -287,6 +307,12 @@ const (
 	TermaSessionParentIDKey = "terma.session.parent.id"
 	// TermaSessionTitleKey is terma.session.title: The name the agent gave the session.
 	TermaSessionTitleKey = "terma.session.title"
+	// TermaSkillNameKey is terma.skill.name: The name of the skill loaded into the agent's context.
+	TermaSkillNameKey = "terma.skill.name"
+	// TermaSkillSourceKey is terma.skill.source: How the skill was loaded into the agent's context.
+	TermaSkillSourceKey = "terma.skill.source"
+	// TermaSkillTriggerKey is terma.skill.trigger: What triggered loading the skill into context.
+	TermaSkillTriggerKey = "terma.skill.trigger"
 	// TermaSpendControlReachedKey is terma.spend_control.reached: Whether the account reached its spend control.
 	TermaSpendControlReachedKey = "terma.spend_control.reached"
 	// TermaStepIndexKey is terma.step.index: The step's index in its conversation, which only grows.
@@ -377,6 +403,8 @@ const (
 	TermaSessionStartEvent = "terma.session.start"
 	// TermaSessionTitleEvent is terma.session.title: The name an agent gave a session; a rename is a new event. Content as a whole.
 	TermaSessionTitleEvent = "terma.session.title"
+	// TermaSkillLoadedEvent is terma.skill.loaded: A skill was loaded into the agent's context via a tool call or prompt injection.
+	TermaSkillLoadedEvent = "terma.skill.loaded"
 	// TermaSubagentCallEvent is terma.subagent.call: The parent's view of the tool call that launched a subagent; it says nothing of spend.
 	TermaSubagentCallEvent = "terma.subagent.call"
 	// TermaSubagentEndEvent is terma.subagent.end: A subagent's run, or one of its turns, ended.
@@ -463,6 +491,16 @@ const (
 	TermaRelayLaunchHook = "hook"
 	// TermaRelayLaunchManual is terma.relay.launch manual: A developer started it from the command line.
 	TermaRelayLaunchManual = "manual"
+	// TermaSkillSourceTool is terma.skill.source tool: Loaded by invoking a skill tool or reading a skill definition.
+	TermaSkillSourceTool = "tool"
+	// TermaSkillSourcePrompt is terma.skill.source prompt: Injected into the prompt or system instructions.
+	TermaSkillSourcePrompt = "prompt"
+	// TermaSkillTriggerUser is terma.skill.trigger user: Loaded from user prompt injection or slash command.
+	TermaSkillTriggerUser = "user"
+	// TermaSkillTriggerModel is terma.skill.trigger model: Loaded by the main agent model invoking a skill tool or reading a skill definition.
+	TermaSkillTriggerModel = "model"
+	// TermaSkillTriggerNested is terma.skill.trigger nested: Loaded inside a subagent.
+	TermaSkillTriggerNested = "nested"
 	// TermaUpdateAutoOn is terma.update.auto on: The relay installs each new release by itself.
 	TermaUpdateAutoOn = "on"
 	// TermaUpdateAutoOff is terma.update.auto off: It could, but automatic updates are off (`terma update --auto off`, or CI or TERMA_NO_UPDATE_CHECK=1 in the relay's environment).

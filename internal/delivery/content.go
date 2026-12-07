@@ -14,7 +14,8 @@ import (
 )
 
 var hookContent = map[string][]string{
-	semconv.TermaToolCallEvent:          {semconv.GenAIToolCallArgumentsKey},
+	semconv.TermaToolCallEvent:          {semconv.GenAIToolCallArgumentsKey, semconv.TermaSkillNameKey},
+	semconv.TermaSkillLoadedEvent:       {semconv.TermaSkillNameKey},
 	semconv.TermaApprovalRequestedEvent: {semconv.TermaApprovalReasonKey},
 }
 
@@ -47,6 +48,17 @@ type EventContentRule struct {
 	StripKeys []string
 }
 
+func StripSkillName(skillSource string, prompts, toolContent bool) bool {
+	switch skillSource {
+	case semconv.TermaSkillSourcePrompt:
+		return !prompts
+	case semconv.TermaSkillSourceTool:
+		return !toolContent
+	default:
+		return !prompts || !toolContent
+	}
+}
+
 func ClassifyEventContent(eventName string, prompts, toolContent bool, consented func() bool) EventContentRule {
 	var rule EventContentRule
 	switch {
@@ -54,6 +66,11 @@ func ClassifyEventContent(eventName string, prompts, toolContent bool, consented
 		rule.Keep = true
 		if !prompts || !consented() {
 			rule.StripKeys = append(rule.StripKeys, promptContent[eventName]...)
+		}
+	case eventName == semconv.TermaSkillLoadedEvent:
+		rule.Keep = true
+		if !prompts || !toolContent || !consented() {
+			rule.StripKeys = append(rule.StripKeys, semconv.TermaSkillNameKey)
 		}
 	case hookContent[eventName] != nil:
 		rule.Keep = true
@@ -89,13 +106,30 @@ func (r Router) admit(pol config.Policy, e spool.Event) (spool.Event, bool) {
 	if !rule.Keep {
 		return spool.Event{}, false
 	}
-	if len(rule.StripKeys) > 0 {
+	strip := rule.StripKeys
+	if e.Name == semconv.TermaSkillLoadedEvent {
+		src, _ := e.Attrs[semconv.TermaSkillSourceKey].(string)
+		if !StripSkillName(src, prompts, toolContent) && consented() {
+			strip = withoutKey(strip, semconv.TermaSkillNameKey)
+		}
+	}
+	if len(strip) > 0 {
 		e.Attrs = maps.Clone(e.Attrs)
-		for _, k := range rule.StripKeys {
+		for _, k := range strip {
 			delete(e.Attrs, k)
 		}
 	}
 	return e, true
+}
+
+func withoutKey(keys []string, drop string) []string {
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if k != drop {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 func wire(batch []spool.Event) []spool.Event {

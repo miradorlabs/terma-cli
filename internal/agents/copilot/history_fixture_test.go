@@ -3,6 +3,7 @@ package copilot
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -62,9 +63,7 @@ func (j *fxJournal) git(cwd, repo, host string) *fxJournal {
 func (j *fxJournal) user(inter, msgID, content string, extra ...map[string]any) *fxJournal {
 	d := map[string]any{"content": content, "messageId": msgID, "interactionId": inter, "turnId": "0", "delivery": "idle"}
 	for _, e := range extra {
-		for k, v := range e {
-			d[k] = v
-		}
+		maps.Copy(d, e)
 	}
 	return j.ev("user.message", d)
 }

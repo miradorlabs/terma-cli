@@ -7,13 +7,17 @@ import (
 	"slices"
 
 	"github.com/miradorlabs/terma-cli/internal/agents/internal/applypatch"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
+	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 type hookInput struct {
 	SessionID  string          `json:"session_id"`
 	Cwd        string          `json:"cwd"`
+	Prompt     string          `json:"prompt"`
 	ToolName   string          `json:"tool_name"`
 	ToolInput  json.RawMessage `json:"tool_input"`
 	ToolResult struct {
@@ -54,8 +58,31 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	return nil
 }
 
-func prompt(_ context.Context, env hookrun.Env) error {
-	_, _ = readInput(env)
+func prompt(ctx context.Context, env hookrun.Env) error {
+	in, ok := readInput(env)
+	if !ok || in.Prompt == "" {
+		return nil
+	}
+	skills := contexttelemetry.ExtractPromptSkills(in.Prompt)
+	if len(skills) == 0 {
+		return nil
+	}
+	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+	r, err := env.Repo(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, skill := range skills {
+		attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
+			SessionID:      in.SessionID,
+			MainAgent:      name,
+			EvidenceSource: "copilot_hook",
+			HookEvent:      "userPromptSubmitted",
+			SkillName:      skill,
+			SkillSource:    semconv.TermaSkillSourcePrompt,
+		})
+		env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
+	}
 	return nil
 }
 
@@ -64,10 +91,25 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	if !ok {
 		return nil
 	}
-	if !editTools[in.ToolName] {
+	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
 		return nil
 	}
-	if in.ToolResult.ResultType != "" && in.ToolResult.ResultType != "success" {
+	if skill, ok := contexttelemetry.ExtractToolSkill(in.ToolName, string(in.ToolInput)); ok {
+		env.Cwd = cmp.Or(in.Cwd, env.Cwd)
+		if r, err := env.Repo(ctx); err == nil {
+			attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
+				SessionID:      in.SessionID,
+				MainAgent:      name,
+				EvidenceSource: "copilot_hook",
+				HookEvent:      "postToolUse",
+				SkillName:      skill,
+				SkillSource:    semconv.TermaSkillSourceTool,
+				ToolName:       in.ToolName,
+			})
+			env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
+		}
+	}
+	if !editTools[in.ToolName] {
 		return nil
 	}
 	paths := editedPaths(in.ToolInput)

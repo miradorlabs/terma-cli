@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 )
 
 type cpEnvelope struct {
@@ -62,39 +64,46 @@ type cpInteraction struct {
 }
 
 type cpReplay struct {
-	sessionID     string
-	ws            copilotWorkspace
-	seq           int
-	now           time.Time
-	version       string
-	producer      string
-	model         string
-	startSession  string
-	detached      string
-	ctx           ctxState
-	ctxSeen       bool
-	pendingInters []*cpInteraction
-	cwds          map[string]bool
-	repos         map[string]bool
-	inters        []*cpInteraction
-	byInter       map[string]*cpInteraction
-	promptOwner   map[string]*cpInteraction
-	open          *cpInteraction
-	openSeq       int
-	forkMsg       string
-	byokProvider  string
-	agentToSub    map[string]string
-	subKey        map[string]string
-	subs          map[string]*cpSub
-	toolOrder     []*cpTool
-	usages        []*cpUsageRec
-	usageSeen     map[string]bool
-	groups        []*cpGroup
-	lastGroup     map[string]*cpGroup
-	errCalls      []*cpCall
-	toolSpans     map[*cpTool][]byte
-	launchKey     map[*cpTool]string
-	keys          map[string]int
+	sessionID           string
+	ws                  copilotWorkspace
+	seq                 int
+	now                 time.Time
+	version             string
+	producer            string
+	model               string
+	contextWindow       int64
+	compactionThreshold int64
+	bytes               contexttelemetry.ByteTracker
+	compactionStarts    map[string]time.Time
+	compactions         []cpCompaction
+	skillLoads          []cpSkillLoad
+	skillToolCalls      map[string]bool
+	startSession        string
+	detached            string
+	ctx                 ctxState
+	ctxSeen             bool
+	pendingInters       []*cpInteraction
+	cwds                map[string]bool
+	repos               map[string]bool
+	inters              []*cpInteraction
+	byInter             map[string]*cpInteraction
+	promptOwner         map[string]*cpInteraction
+	open                *cpInteraction
+	openSeq             int
+	forkMsg             string
+	byokProvider        string
+	agentToSub          map[string]string
+	subKey              map[string]string
+	subs                map[string]*cpSub
+	toolOrder           []*cpTool
+	usages              []*cpUsageRec
+	usageSeen           map[string]bool
+	groups              []*cpGroup
+	lastGroup           map[string]*cpGroup
+	errCalls            []*cpCall
+	toolSpans           map[*cpTool][]byte
+	launchKey           map[*cpTool]string
+	keys                map[string]int
 }
 
 func newCpReplay(sessionID string, ws copilotWorkspace) *cpReplay {
@@ -111,6 +120,8 @@ func (r *cpReplay) resetTurns() {
 	r.byInter, r.promptOwner, r.openSeq = map[string]*cpInteraction{}, map[string]*cpInteraction{}, 0
 	r.agentToSub, r.subs, r.subKey = map[string]string{}, map[string]*cpSub{}, map[string]string{}
 	r.usageSeen, r.lastGroup = map[string]bool{}, map[string]*cpGroup{}
+	r.bytes = contexttelemetry.ByteTracker{}
+	r.compactionStarts, r.compactions, r.skillLoads, r.skillToolCalls = nil, nil, nil, nil
 }
 
 func decodeCp(raw json.RawMessage, v any) bool {
@@ -156,12 +167,15 @@ func (r *cpReplay) line(b []byte) {
 	switch ev.Type {
 	case "session.start":
 		var d struct {
-			SessionID      string    `json:"sessionId"`
-			CopilotVersion string    `json:"copilotVersion"`
-			Producer       string    `json:"producer"`
-			SelectedModel  string    `json:"selectedModel"`
-			Detached       string    `json:"detachedFromSpawningParentSessionId"`
-			Context        cpContext `json:"context"`
+			SessionID           string    `json:"sessionId"`
+			CopilotVersion      string    `json:"copilotVersion"`
+			Producer            string    `json:"producer"`
+			SelectedModel       string    `json:"selectedModel"`
+			ContextWindow       int64     `json:"contextWindow"`
+			MaxContextTokens    int64     `json:"maxContextTokens"`
+			CompactionThreshold int64     `json:"compactionThreshold"`
+			Detached            string    `json:"detachedFromSpawningParentSessionId"`
+			Context             cpContext `json:"context"`
 		}
 		if !decodeCp(ev.Data, &d) {
 			return
@@ -170,15 +184,20 @@ func (r *cpReplay) line(b []byte) {
 		r.detached = cmp.Or(r.detached, d.Detached)
 		r.version, r.producer = cmp.Or(d.CopilotVersion, r.version), cmp.Or(d.Producer, r.producer)
 		r.model = cmp.Or(d.SelectedModel, r.model)
+		r.updateContextWindow(cmp.Or(d.ContextWindow, d.MaxContextTokens), d.CompactionThreshold)
 		d.Context.Cwd = cmp.Or(d.Context.Cwd, r.ws.Cwd)
 		r.context(d.Context, !hasGit(d.Context))
 	case "session.resume":
 		var d struct {
-			SelectedModel string    `json:"selectedModel"`
-			Context       cpContext `json:"context"`
+			SelectedModel       string    `json:"selectedModel"`
+			ContextWindow       int64     `json:"contextWindow"`
+			MaxContextTokens    int64     `json:"maxContextTokens"`
+			CompactionThreshold int64     `json:"compactionThreshold"`
+			Context             cpContext `json:"context"`
 		}
 		if decodeCp(ev.Data, &d) {
 			r.model = cmp.Or(d.SelectedModel, r.model)
+			r.updateContextWindow(cmp.Or(d.ContextWindow, d.MaxContextTokens), d.CompactionThreshold)
 			r.context(d.Context, false)
 		}
 	case "session.context_changed":
@@ -188,11 +207,21 @@ func (r *cpReplay) line(b []byte) {
 		}
 	case "session.model_change":
 		var d struct {
-			NewModel string `json:"newModel"`
+			NewModel            string `json:"newModel"`
+			ContextWindow       int64  `json:"contextWindow"`
+			MaxContextTokens    int64  `json:"maxContextTokens"`
+			CompactionThreshold int64  `json:"compactionThreshold"`
 		}
 		if decodeCp(ev.Data, &d) && ev.AgentID == "" {
 			r.model = cmp.Or(d.NewModel, r.model)
+			r.updateContextWindow(cmp.Or(d.ContextWindow, d.MaxContextTokens), d.CompactionThreshold)
 		}
+	case "session.compaction_start":
+		r.compactionStart(ev)
+	case "session.compaction_complete", "session.truncation":
+		r.compactionComplete(ev)
+	case "skill.invoked":
+		r.skillInvoked(ev)
 	case "session.tool_baseline":
 		var d struct {
 			Surface string `json:"surface"`
@@ -331,7 +360,8 @@ func isHumanSource(src string) bool {
 }
 
 func (r *cpReplay) userMessage(ev cpEnvelope, d cpUserMessage) {
-	if ev.AgentID != "" || d.AgentID != "" || d.ParentToolCallID != "" {
+	if scope := r.scopeOf(ev, d.AgentID, d.ParentToolCallID); scope != "" {
+		r.recordUserMessageContext(r.rootOfScope(scope), scope, d)
 		return
 	}
 	var in *cpInteraction
@@ -345,6 +375,7 @@ func (r *cpReplay) userMessage(ev cpEnvelope, d cpUserMessage) {
 		in = r.newInteraction(cmp.Or(d.InteractionID, ev.ID))
 	}
 	in.end = later(in.end, r.now)
+	r.recordUserMessageContext(in, "", d)
 	if d.AgentAuthored || d.IsAutopilotContinuation || !isHumanSource(d.Source) {
 		return
 	}

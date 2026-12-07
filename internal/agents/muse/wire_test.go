@@ -136,8 +136,8 @@ func TestSessionLogMatchesTheWireFixture(t *testing.T) {
 	segs, logs := historyLogs(t, fixturePath(), agents.HistoryReadOptions{IncludeSupplemental: true, AdmitPath: admitAll})
 	asDelivered(logs)
 	got, want := recordKeys(logs, nil), wireFixture(t)
-	if len(want) != 51 {
-		t.Fatalf("fixture has %d records, want 51", len(want))
+	if len(want) != 53 {
+		t.Fatalf("fixture has %d records, want 53", len(want))
 	}
 	for _, w := range want {
 		if !slices.Contains(got, w) {

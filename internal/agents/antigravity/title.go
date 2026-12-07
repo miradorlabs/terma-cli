@@ -36,14 +36,14 @@ func antigravityAnnotations(in *antigravityHookInput) string {
 
 var annotationsTitle = sync.OnceValues(func() (protoreflect.MessageDescriptor, error) {
 	file, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
-		Name:    proto.String("terma/antigravity/annotations.proto"),
-		Package: proto.String("terma.antigravity"),
-		Syntax:  proto.String("proto3"),
+		Name:    new("terma/antigravity/annotations.proto"),
+		Package: new("terma.antigravity"),
+		Syntax:  new("proto3"),
 		MessageType: []*descriptorpb.DescriptorProto{{
-			Name: proto.String("ConversationAnnotations"),
+			Name: new("ConversationAnnotations"),
 			Field: []*descriptorpb.FieldDescriptorProto{{
-				Name:     proto.String("title"),
-				JsonName: proto.String("title"),
+				Name:     new("title"),
+				JsonName: new("title"),
 				Number:   proto.Int32(1),
 				Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
 				Type:     descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),

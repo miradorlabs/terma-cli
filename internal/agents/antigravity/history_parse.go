@@ -4,28 +4,34 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"strconv"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
 type antigravityReplay struct {
-	id      string
-	start   map[string]any
-	out     func(spool.Event) error
-	refuses func(name string, args json.RawMessage) bool
+	id       string
+	start    map[string]any
+	identity contexttelemetry.AgentIdentity
+	out      func(spool.Event) error
+	refuses  func(name string, args json.RawMessage) bool
 
-	last     int64
-	pending  []spool.Event
-	outcomes map[int64]bool
-	barriers map[int64]bool
-	turn     string
-	model    string
-	header   *antigravityHeader
-	started  bool
+	last                int64
+	pending             []spool.Event
+	outcomes            map[int64]bool
+	barriers            map[int64]bool
+	turn                string
+	model               string
+	contextWindow       int64
+	compactionThreshold int64
+	bytes               contexttelemetry.CategoryBytes
+	header              *antigravityHeader
+	started             bool
 }
 
 type antigravityHeader struct {
@@ -74,15 +80,24 @@ func antigravityStepTime(s antigravityStep) time.Time {
 
 func (r *antigravityReplay) step(s antigravityStep) error {
 	at := antigravityStepTime(s)
-	switch s.Type {
-	case "USER_INPUT":
+	if !isAntigravityAuxiliaryStep(s) {
+		if s.ContextWindow > 0 {
+			r.contextWindow = s.ContextWindow
+		}
+		if s.CompactionThreshold > 0 {
+			r.compactionThreshold = s.CompactionThreshold
+		}
+	}
+	applyAntigravityByteUpdate(&r.bytes, s)
+	switch {
+	case s.Type == "USER_INPUT":
 		if err := r.flushHeader(); err != nil {
 			return err
 		}
 		r.turn = "turn-" + strconv.FormatInt(*s.StepIndex+1, 10)
 		prompt := s
 		r.header = &antigravityHeader{turn: r.turn, at: at, prompt: &prompt}
-	case "PLANNER_RESPONSE":
+	case s.Type == "PLANNER_RESPONSE":
 		if r.header == nil && r.turn == "" {
 			r.turn = "turn-0"
 			r.header = &antigravityHeader{turn: r.turn}
@@ -94,18 +109,27 @@ func (r *antigravityReplay) step(s antigravityStep) error {
 			}
 		}
 		r.model = cmp.Or(s.Model, r.model)
-		if err := r.emit(at, antigravityCallEvent(r.id, s, r.turn)); err != nil {
+		if err := r.emit(at, antigravityCallEventWithContext(r.id, s, r.turn, r.contextWindow, r.compactionThreshold, r.bytes, r.identity)); err != nil {
 			return err
 		}
 		if s.Content != "" {
-			if err := r.emit(at, antigravityReplyEvent(r.id, s, r.turn)); err != nil {
+			reply := antigravityReplyEvent(r.id, s, r.turn)
+			r.identity.ApplyMap(reply.Attrs)
+			if err := r.emit(at, reply); err != nil {
 				return err
 			}
 		}
 		return r.toolCalls(s, at)
-	case "GENERIC":
+	case isAntigravityCompactionStep(s.Type):
+		if err := r.flushHeader(); err != nil {
+			return err
+		}
+		return r.emit(at, antigravityCompactionEvent(r.id, s, r.turn, r.identity, r.contextWindow, r.compactionThreshold))
+	case s.Type == "GENERIC":
 		if s.toolResult && !s.withheld && s.Content != "" {
-			return r.emit(at, antigravityResultEvent(r.id, s, r.turn))
+			resEv := antigravityResultEvent(r.id, s, r.turn)
+			r.identity.ApplyMap(resEv.Attrs)
+			return r.emit(at, resEv)
 		}
 	}
 	return nil
@@ -123,9 +147,7 @@ func (r *antigravityReplay) flushHeader() error {
 		r.started = true
 		attrs := map[string]any{semconv.GenAIMainAgentNameKey: antigravityTool}
 		hookrun.BoundedAttr(attrs, semconv.GenAIRequestModelKey, model)
-		for k, v := range r.start {
-			attrs[k] = v
-		}
+		maps.Copy(attrs, r.start)
 		if err := r.emit(at, spool.Event{Name: semconv.TermaSessionStartEvent, SessionID: r.id, Attrs: attrs}); err != nil {
 			return err
 		}
@@ -139,7 +161,22 @@ func (r *antigravityReplay) flushHeader() error {
 	if h.prompt == nil {
 		return nil
 	}
-	return r.emit(time.Time{}, antigravityPromptEvent(r.id, *h.prompt, h.turn, true))
+	promptEv := antigravityPromptEvent(r.id, *h.prompt, h.turn, true)
+	r.identity.ApplyMap(promptEv.Attrs)
+	if err := r.emit(time.Time{}, promptEv); err != nil {
+		return err
+	}
+	text := h.prompt.Content
+	if p, ok := antigravityPrompt(h.prompt.Content); ok {
+		text = p
+	}
+	for _, skill := range contexttelemetry.ExtractPromptSkills(text) {
+		sev := antigravitySkillEvent(r.id, sourceAntigravityTranscript, *h.prompt.StepIndex, true, h.turn, skill, semconv.TermaSkillSourcePrompt, "", "", r.identity)
+		if err := r.emit(time.Time{}, sev); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (r *antigravityReplay) toolCalls(s antigravityStep, at time.Time) error {
@@ -164,9 +201,30 @@ func (r *antigravityReplay) toolCalls(s antigravityStep, at time.Time) error {
 		if !ok {
 			continue
 		}
-		r.withArguments(call, tc)
+		admitted := r.refuses != nil && !r.refuses(tc.Name, tc.Args)
+		skillName := ""
+		if !failed && admitted {
+			if sk, ok := contexttelemetry.ExtractToolSkill(tc.Name, tc.Args); ok {
+				skillName = sk
+				call[semconv.TermaSkillNameKey] = sk
+				call[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
+			}
+		}
+		r.identity.ApplyMap(call)
+		if admitted {
+			if args, ok := cutArguments(tc.Args); ok {
+				call[semconv.GenAIToolCallArgumentsKey] = args
+			}
+		}
 		if err := r.emit(at, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: r.id, Attrs: call}); err != nil {
 			return err
+		}
+		if skillName != "" {
+			callID, _ := call[semconv.GenAIToolCallIDKey].(string)
+			sev := antigravitySkillEvent(r.id, sourceAntigravityTranscript, stepIdx, true, r.turn, skillName, semconv.TermaSkillSourceTool, tc.Name, callID, r.identity)
+			if err := r.emit(time.Time{}, sev); err != nil {
+				return err
+			}
 		}
 		if files := antigravityCallEditedPaths(tc.Name, tc.Args); len(files) > 0 && !failed {
 			touched := map[string]any{
@@ -176,21 +234,13 @@ func (r *antigravityReplay) toolCalls(s antigravityStep, at time.Time) error {
 			if hookrun.ShortLabel(r.turn) {
 				touched[semconv.TermaTurnIDKey] = r.turn
 			}
+			r.identity.ApplyMap(touched)
 			if err := r.emit(time.Time{}, spool.Event{Name: semconv.TermaFilesTouchedEvent, SessionID: r.id, Attrs: touched}); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
-}
-
-func (r *antigravityReplay) withArguments(call map[string]any, tc antigravityToolCall) {
-	if r.refuses == nil || r.refuses(tc.Name, tc.Args) {
-		return
-	}
-	if args, ok := cutArguments(tc.Args); ok {
-		call[semconv.GenAIToolCallArgumentsKey] = args
-	}
 }
 
 func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, title func() (string, bool)) error {

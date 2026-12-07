@@ -41,6 +41,9 @@ func (a Agent) Surfaces() []agents.Surface {
 func (Agent) Events() map[string]agents.Handler {
 	events := hookrun.Extension{Tool: name, ClaimParent: true}.Events(name)
 	events["omp-title"] = title
+	events["omp-context"] = contextObservation
+	events["omp-compaction"] = compaction
+	events["omp-skill"] = skillLoaded
 	return events
 }
 
@@ -53,7 +56,7 @@ func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 		agents.CapabilitySupport{Level: agents.SupportFull, Note: "tokens, estimated cost, tool calls and subagents ride OMP's native OTLP spans to the local relay; terma's extension exports nothing and reports sessions, edit and write tool changes, subagent parents and an interactive session's name"}
 }
 
-func (Agent) StateDirs() []string { return []string{ompTitleStateDir} }
+func (Agent) StateDirs() []string { return []string{ompTitleStateDir, ompContextObservationDir} }
 
 func (Agent) ContentConsented(c hookrun.Consent) bool { return titleConsented(c) }
 

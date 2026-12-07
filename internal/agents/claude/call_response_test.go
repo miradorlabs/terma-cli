@@ -217,6 +217,9 @@ func TestClaudeSubagentStopSpoolsItsResponses(t *testing.T) {
 	if len(got) != 1 || got[0].SessionID != titleSession || got[0].Attrs[semconv.TermaModelCallIDKey] != "req_sub" {
 		t.Fatalf("got %+v, want req_sub in the parent session", got)
 	}
+	if got[0].Attrs[semconv.TermaAgentIDKey] != "a44816aa66a297cdd" || got[0].Attrs[semconv.TermaAgentIsSubagentKey] != true || got[0].Attrs[semconv.GenAIAgentNameKey] != "Explore" {
+		t.Fatalf("subagent response missing agent identity: %+v", got[0].Attrs)
+	}
 }
 
 func TestClaudeStopSendsAStreamingCallOnceItIsFinal(t *testing.T) {

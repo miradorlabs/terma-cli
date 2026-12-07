@@ -2938,12 +2938,20 @@ test("one scenario through both entries gives the same wire and the same hook ca
   expect(one.spans.length).toBe(5)
   expect(two.logs.length).toBe(2)
 
+  let toolArgDelta = 0
   for (const [a, b] of one.spans.map((s, i) => [s.attributes, two.spans[i].attributes])) {
     if (a["gen_ai.tool.call.arguments"] === undefined) continue
     const { filePath, ...rest } = JSON.parse(a["gen_ai.tool.call.arguments"])
     expect(JSON.parse(b["gen_ai.tool.call.arguments"])).toEqual({ path: filePath, ...rest })
+    toolArgDelta += Buffer.byteLength(a["gen_ai.tool.call.arguments"], "utf8") - Buffer.byteLength(b["gen_ai.tool.call.arguments"], "utf8")
     delete a["gen_ai.tool.call.arguments"]
     delete b["gen_ai.tool.call.arguments"]
+  }
+  expect(toolArgDelta).toBe(8)
+  for (const [a, b] of one.spans.map((s, i) => [s.attributes, two.spans[i].attributes])) {
+    if (a["terma.context.breakdown.tools_bytes"] === undefined) continue
+    expect(a["terma.context.breakdown.tools_bytes"] - b["terma.context.breakdown.tools_bytes"]).toBe(toolArgDelta)
+    b["terma.context.breakdown.tools_bytes"] += toolArgDelta
   }
   const titleCall = (w) => w.spans.find((s) => s.attributes["opencode.call.kind"] === "title")
   const clock = (ns) => Number(BigInt(ns) / 1000000n)

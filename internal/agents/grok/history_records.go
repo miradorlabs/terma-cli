@@ -12,6 +12,7 @@ import (
 	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 )
@@ -148,37 +149,58 @@ func (r *grokReplay) emitTurn(t *grokTurn, done *grokUpdate, lineNo, at int64) e
 	stableID := cmp.Or(promptID, hookrun.EvidenceID(r.id+"\x00turn\x00"+strconv.Itoa(turnNo)))
 	model := cmp.Or(t.model, r.summary.CurrentModelID)
 	common := []*commonpb.KeyValue{grokKV(semconv.SessionIDKey, r.id), grokKV("turn_number", int64(turnNo)), grokKV("prompt.id", stableID), grokKV(semconv.TermaSessionHistoricalKey, true)}
+	common = r.identity().AppendOTLP(common)
 	native := func(line, sub, at int64, event string, attrs ...*commonpb.KeyValue) grokRec {
 		return grokRec{native: true, event: event, line: line, sub: sub, at: at, attrs: append(slices.Clone(common), attrs...)}
 	}
 	var recs []grokRec
-	if promptID != "" && len(t.user) > 0 {
-		extra := map[string]any{semconv.TermaMessageIDKey: promptID}
-		if kind := r.subagentType(); hookrun.ShortLabel(kind) {
-			extra[semconv.GenAIAgentNameKey] = kind
-		}
+	if len(t.user) > 0 {
 		text := t.prompt()
-		cut := hookrun.TruncateBytes(text, promptMaxBytes)
-		extra[semconv.TermaMessageTextKey], extra[semconv.TermaMessageTruncatedKey] = cut, len(cut) < len(text)
-		recs = append(recs, grokRec{event: semconv.TermaUserMessageEvent, line: t.userLine, at: t.userAt, attrs: r.suppAttrs(extra)})
+		for i, sk := range contexttelemetry.ExtractPromptSkills(text) {
+			recs = append(recs, r.skillSuppRec(t.userLine, int64(10+i), t.userAt, sk, semconv.TermaSkillSourcePrompt, "", "", promptID))
+		}
+		if promptID != "" {
+			extra := map[string]any{semconv.TermaMessageIDKey: promptID}
+			r.identity().ApplyMap(extra)
+			if kind := r.subagentType(); hookrun.ShortLabel(kind) {
+				extra[semconv.GenAIAgentNameKey] = kind
+			}
+			cut := hookrun.TruncateBytes(text, promptMaxBytes)
+			extra[semconv.TermaMessageTextKey], extra[semconv.TermaMessageTruncatedKey] = cut, len(cut) < len(text)
+			recs = append(recs, grokRec{event: semconv.TermaUserMessageEvent, line: t.userLine, at: t.userAt, attrs: r.suppAttrs(extra)})
+		}
+	}
+	for i, ps := range t.promptSkills {
+		recs = append(recs, r.skillSuppRec(ps.line, int64(10+i), ps.at, ps.name, semconv.TermaSkillSourcePrompt, "", "", promptID))
 	}
 	for _, tool := range t.tools {
 		if !tool.inherited {
-			recs = append(recs, r.toolRecords(tool, model, native)...)
+			recs = append(recs, r.toolRecords(tool, model, promptID, native)...)
 		}
 	}
 	for _, c := range t.compacts {
 		attrs := []*commonpb.KeyValue{grokKV("model", model)}
 		if c.before != nil {
 			attrs = append(attrs, grokKV("tokens_before", *c.before))
+			if *c.before > 0 {
+				attrs = append(attrs, grokKV(semconv.TermaCompactionPreTokensKey, *c.before))
+			}
 		}
 		if c.after != nil {
 			attrs = append(attrs, grokKV("tokens_after", *c.after))
+			if *c.after > 0 {
+				attrs = append(attrs, grokKV(semconv.TermaCompactionPostTokensKey, *c.after))
+			}
 		}
+		if c.trigger != "" {
+			attrs = append(attrs, grokKV(semconv.TermaCompactionTriggerKey, c.trigger))
+		}
+		attrs = contexttelemetry.AppendContextWindowOTLP(attrs, cmp.Or(c.contextWindow, r.contextWindow), cmp.Or(c.compactionThreshold, r.compactionThreshold))
 		if c.startAt > 0 && c.at >= c.startAt {
 			attrs = append(attrs, grokKV("duration_ms", (c.at-c.startAt)/1e6))
 		}
 		recs = append(recs, native(c.line, 0, c.at, "grok_code.compaction", attrs...))
+		recs = append(recs, r.compactionSuppRec(c, model, promptID))
 	}
 	for _, e := range t.ends {
 		if rec, ok := r.finishedRecord(e); ok {
@@ -240,28 +262,40 @@ func (r *grokReplay) usageRecords(done *grokUpdate, lineNo, at int64, model stri
 		usage *grokModelUsage
 	}
 	var rows []modelRow
+	hasPrimary := false
 	for _, k := range keys {
 		m := k
 		if len(keys) == 1 && model != "" && k == model+"-build" {
 			m = model
+		}
+		if model != "" && (m == model || m == model+"-build") {
+			hasPrimary = true
 		}
 		rows = append(rows, modelRow{m, u.ModelUsage[k]})
 	}
 	if len(rows) == 0 {
 		top := u.grokModelUsage
 		rows = append(rows, modelRow{model, &top})
+		hasPrimary = true
 	}
 	stop := done.StopReason
 	if stop == "end_turn" {
 		stop = "stop"
 	}
+	snap := r.bytes.Snapshot("")
 	var out []grokRec
 	for i, row := range rows {
 		mu := row.usage
+		aux := len(rows) > 1 && hasPrimary && model != "" && row.model != model && row.model != model+"-build"
 		attrs := []*commonpb.KeyValue{
 			grokKV("model", row.model), grokKV("input_tokens", mu.InputTokens), grokKV("output_tokens", mu.OutputTokens),
 			grokKV("reasoning_tokens", mu.ReasoningTokens), grokKV("cache_read_tokens", mu.CachedReadTokens),
 			grokKV("cache_creation_tokens", mu.CacheCreationTokens),
+		}
+		attrs = contexttelemetry.AppendCallCategoryOTLP(attrs, aux)
+		if !aux {
+			attrs = contexttelemetry.AppendContextWindowOTLP(attrs, r.contextWindow, r.compactionThreshold)
+			attrs = snap.AppendOTLP(attrs)
 		}
 		if mu.APIDurationMs != nil && *mu.APIDurationMs >= 0 {
 			attrs = append(attrs, grokKV("duration_ms", *mu.APIDurationMs))

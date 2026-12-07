@@ -130,7 +130,7 @@ func (c *antigravityConversation) refuses(name string, args json.RawMessage) boo
 func (c *antigravityConversation) stepOutcomes() map[int64]bool {
 	if !c.failedLoaded {
 		c.failedLoaded = true
-		c.failedSteps = readAntigravityStepOutcomes(antigravityTranscript(c.in))
+		c.failedSteps = updateAntigravityStepOutcomes(antigravityTranscript(c.in), &c.state)
 	}
 	return c.failedSteps
 }

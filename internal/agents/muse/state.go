@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
@@ -26,18 +27,22 @@ type cursor struct {
 }
 
 type stream struct {
-	Offset   int64             `json:"offset"`
-	Seq      int64             `json:"seq,omitempty"`
-	Model    string            `json:"model,omitempty"`
-	Provider string            `json:"provider,omitempty"`
-	Tasks    map[string]string `json:"tasks,omitempty"`
-	Calls    map[string]*call  `json:"calls,omitempty"`
+	Offset              int64                          `json:"offset"`
+	Seq                 int64                          `json:"seq,omitempty"`
+	Model               string                         `json:"model,omitempty"`
+	Provider            string                         `json:"provider,omitempty"`
+	ContextWindow       int64                          `json:"context_window,omitempty"`
+	CompactionThreshold int64                          `json:"compaction_threshold,omitempty"`
+	Bytes               contexttelemetry.CategoryBytes `json:"bytes"`
+	Tasks               map[string]string              `json:"tasks,omitempty"`
+	Calls               map[string]*call               `json:"calls,omitempty"`
 }
 
 type call struct {
 	Name    string   `json:"name"`
 	Run     string   `json:"run,omitempty"`
 	Args    string   `json:"args,omitempty"`
+	Skill   string   `json:"skill,omitempty"`
 	Edits   []string `json:"edits,omitempty"`
 	Admit   bool     `json:"admit,omitempty"`
 	Started int64    `json:"started,omitempty"`

@@ -14,6 +14,8 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
+	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
@@ -44,22 +46,25 @@ type ompHistoryParser struct {
 	agentName       string
 	serviceVersion  string
 
-	cwd                string
-	headerTime         time.Time
-	lastTS             time.Time
-	copiedFromParent   bool
-	slotTitle          string
-	slotTitleAt        time.Time
-	headerTitle        string
-	lastEmittedTitle   string
-	lastTitleAt        time.Time
-	subagentStartSent  bool
-	systemPrompt       []string
-	systemPromptSent   bool
-	availableTools     []string
-	reasoningEffort    string
-	configuredModel    string
-	configuredProvider string
+	cwd                 string
+	headerTime          time.Time
+	lastTS              time.Time
+	copiedFromParent    bool
+	slotTitle           string
+	slotTitleAt         time.Time
+	headerTitle         string
+	lastEmittedTitle    string
+	lastTitleAt         time.Time
+	subagentStartSent   bool
+	systemPrompt        []string
+	systemPromptSent    bool
+	availableTools      []string
+	reasoningEffort     string
+	configuredModel     string
+	configuredProvider  string
+	contextWindow       int64
+	compactionThreshold int64
+	bytes               contexttelemetry.ByteTracker
 
 	turnSeq          int
 	chatSeq          int
@@ -120,6 +125,7 @@ func (p *ompHistoryParser) handleLine(line []byte) error {
 	}
 	ts := parseOmpTime(rec.Timestamp)
 	p.observeTS(ts)
+	p.updateContextWindow(rec.ContextWindow, rec.CompactionThreshold)
 	switch rec.Type {
 	case "title":
 		if t := strings.TrimSpace(rec.Title); t != "" {
@@ -153,6 +159,10 @@ func (p *ompHistoryParser) handleLine(line []byte) error {
 				}
 			}
 		}
+	case "compaction", "branch_summary", "reset_boundary":
+		return p.handleCompaction(&rec, ts)
+	case "custom_message":
+		return p.handleCustomMessage(&rec, ts)
 	case "message":
 		return p.handleMessage(&rec, ts)
 	case "model_usage":
@@ -219,9 +229,16 @@ func (p *ompHistoryParser) handleSessionInit(rec *ompLine) {
 			next = parts
 		}
 	}
-	if len(next) > 0 && !slices.Equal(p.systemPrompt, next) {
-		p.systemPrompt = next
-		p.systemPromptSent = false
+	if len(next) > 0 {
+		var sysBytes int64
+		for _, s := range next {
+			sysBytes += int64(len(s))
+		}
+		p.bytes.SetSystem(p.agentKey(), sysBytes)
+		if !slices.Equal(p.systemPrompt, next) {
+			p.systemPrompt = next
+			p.systemPromptSent = false
+		}
 	}
 }
 
@@ -233,21 +250,31 @@ func (p *ompHistoryParser) handleMessage(rec *ompLine, entryTS time.Time) error 
 	if json.Unmarshal(rec.Message, &msg) != nil {
 		return nil
 	}
-	p.observeTS(messageTime(msg.Timestamp, entryTS))
+	p.updateContextWindow(msg.ContextWindow, msg.CompactionThreshold)
+	msgTS := messageTime(msg.Timestamp, entryTS)
+	p.observeTS(msgTS)
 	switch msg.Role {
 	case "user":
+		text := ompRawText(msg.Content)
 		if msg.Synthetic {
+			p.bytes.AddMessages(p.agentKey(), int64(len(text)))
+			if !p.isCopiedPrefix(msgTS) {
+				p.emitPromptSkills(text, msgTS)
+			}
+			return p.maybeFlushSegment()
+		}
+		p.bytes.AddMessages(p.agentKey(), int64(len(text)))
+		if p.isCopiedPrefix(msgTS) {
 			return nil
 		}
-		if p.isCopiedPrefix(messageTime(msg.Timestamp, entryTS)) {
-			return nil
-		}
+		p.emitPromptSkills(text, msgTS)
 		parts, hasContent := userContentToOtelParts(msg.Content)
 		if !hasContent {
-			return nil
+			return p.maybeFlushSegment()
 		}
 		p.openTurn(rec.ID)
 		p.pendingPrompt = &ompPendingPrompt{Parts: parts}
+		return p.maybeFlushSegment()
 	case "assistant":
 		return p.handleAssistant(rec, &msg, entryTS)
 	case "toolResult":
@@ -272,6 +299,9 @@ func (p *ompHistoryParser) handleAssistant(rec *ompLine, msg *ompMessage, entryT
 	}
 	blocks := parseOmpContentBlocks(msg.Content)
 	copied := p.isCopiedPrefix(callAt)
+	msgBytes, toolBytes := ompAssistantBytes(blocks)
+	p.bytes.AddMessages(p.agentKey(), msgBytes)
+	p.bytes.AddTools(p.agentKey(), toolBytes)
 
 	if !copied {
 		if len(p.turnTraceID) == 0 {
@@ -290,6 +320,9 @@ func (p *ompHistoryParser) handleAssistant(rec *ompLine, msg *ompMessage, entryT
 			continue
 		}
 		if blk.ID != "" {
+			if len(p.pendingTools) >= 1024 {
+				clear(p.pendingTools)
+			}
 			p.pendingTools[blk.ID] = ompPendingTool{
 				Name:         blk.Name,
 				ArgsJSON:     boundOmpToolArgs(blk.Arguments),
@@ -312,6 +345,7 @@ func (p *ompHistoryParser) handleToolResult(rec *ompLine, msg *ompMessage, entry
 	delete(p.pendingTools, msg.ToolCallID)
 	end := messageTime(msg.Timestamp, entryTS)
 	toolName := cmp.Or(msg.ToolName, tool.Name)
+	p.bytes.AddToolResult(p.agentKey(), toolName, int64(len(ompRawText(msg.Content))))
 	var details *ompToolDetails
 	if len(bytes.TrimSpace(msg.Details)) > 0 && !bytes.Equal(bytes.TrimSpace(msg.Details), []byte("null")) {
 		var d ompToolDetails
@@ -329,10 +363,17 @@ func (p *ompHistoryParser) handleToolResult(rec *ompLine, msg *ompMessage, entry
 	if end.IsZero() {
 		end = start
 	}
+	skillName := ""
+	if !msg.IsError {
+		skillName = ompDetectToolSkill(toolName, tool.ArgsRaw)
+	}
 	p.toolSeq++
-	p.segSpans = append(p.segSpans, p.makeExecuteToolSpan(rec.ID, msg, tool, toolName, details, start, end))
+	p.segSpans = append(p.segSpans, p.makeExecuteToolSpan(rec.ID, msg, tool, toolName, skillName, details, start, end))
 
 	if p.includeSupplemental {
+		if skillName != "" {
+			p.emitSkillLog(skillName, semconv.TermaSkillSourceTool, toolName, msg.ToolCallID, end)
+		}
 		if edited := ompEditedFiles(toolName, tool.ArgsRaw, details, msg.IsError); len(edited) > 0 {
 			p.segSupp = append(p.segSupp, p.makeFilesTouchedRecord(toolName, msg.ToolCallID, edited, end))
 		}

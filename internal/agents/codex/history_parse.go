@@ -12,8 +12,8 @@ import (
 	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
-	"github.com/miradorlabs/terma-cli/internal/session"
 	"github.com/miradorlabs/terma-cli/internal/spool"
 )
 
@@ -31,6 +31,15 @@ type codexHistoryParser struct {
 	modelProvider string
 	firstModel    string
 	firstEffort   string
+
+	parentSessionID     string
+	identity            contexttelemetry.AgentIdentity
+	isAuxiliary         bool
+	contextWindow       int64
+	compactionThreshold int64
+	compactedInTurn     bool
+	pendingCompaction   *codexPendingCompaction
+	bytes               contexttelemetry.ByteTracker
 
 	cwd             string
 	model           string
@@ -92,6 +101,8 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 		return p.handleTurnContext(rec.Payload)
 	case "token_usage_record":
 		return p.handleTokenUsageRecord(rec.Payload, ts)
+	case "compacted":
+		return p.handleCompacted(rec.Payload, ts)
 	case "event_msg":
 		return p.handleEventMsg(rec.Payload, ts)
 	case "response_item":
@@ -102,86 +113,6 @@ func (p *codexHistoryParser) handleLine(line []byte, offset int64) error {
 
 func (p *codexHistoryParser) finish() error {
 	return p.flushSegment()
-}
-
-func (p *codexHistoryParser) handleSessionMeta(raw json.RawMessage, ts time.Time) error {
-	var pl struct {
-		ID            string `json:"id"`
-		SessionID     string `json:"session_id"`
-		Timestamp     string `json:"timestamp"`
-		Cwd           string `json:"cwd"`
-		Originator    string `json:"originator"`
-		CLIVersion    string `json:"cli_version"`
-		ModelProvider string `json:"model_provider"`
-		Git           *struct {
-			Branch        string `json:"branch"`
-			RepositoryURL string `json:"repository_url"`
-		} `json:"git"`
-	}
-	if json.Unmarshal(raw, &pl) != nil {
-		return nil
-	}
-	if id := cmp.Or(pl.ID, pl.SessionID); session.ValidID(id) && p.sessionID == "" {
-		p.sessionID = id
-	}
-	if t := parseCodexTime(pl.Timestamp); !t.IsZero() {
-		p.metaTime = t
-	} else if !ts.IsZero() {
-		p.metaTime = ts
-	}
-	if pl.Originator != "" {
-		p.originator = pl.Originator
-	}
-	if pl.CLIVersion != "" {
-		p.cliVersion = pl.CLIVersion
-	}
-	if pl.ModelProvider != "" {
-		p.modelProvider = pl.ModelProvider
-	}
-	p.metaCwd = pl.Cwd
-	if pl.Git != nil {
-		p.metaRepoURL = pl.Git.RepositoryURL
-		p.metaBranch = pl.Git.Branch
-	}
-	return p.setCwd(pl.Cwd)
-}
-
-func (p *codexHistoryParser) handleTurnContext(raw json.RawMessage) error {
-	var pl struct {
-		TurnID            string `json:"turn_id"`
-		Cwd               string `json:"cwd"`
-		Model             string `json:"model"`
-		Effort            string `json:"effort"`
-		CollaborationMode struct {
-			Settings struct {
-				Model           string `json:"model"`
-				ReasoningEffort string `json:"reasoning_effort"`
-			} `json:"settings"`
-		} `json:"collaboration_mode"`
-	}
-	if json.Unmarshal(raw, &pl) != nil {
-		return nil
-	}
-	if pl.Cwd != "" {
-		if err := p.setCwd(pl.Cwd); err != nil {
-			return err
-		}
-	}
-	if m := cmp.Or(pl.Model, pl.CollaborationMode.Settings.Model); m != "" {
-		p.model = m
-		p.firstModel = cmp.Or(p.firstModel, m)
-	}
-	if e := cmp.Or(pl.Effort, pl.CollaborationMode.Settings.ReasoningEffort); e != "" {
-		p.effort = e
-		p.firstEffort = cmp.Or(p.firstEffort, e)
-	}
-	if pl.TurnID != "" && pl.TurnID != p.turnID {
-		p.turnID, p.traceID, p.traceBytes = "", "", nil
-		if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
-			p.turnID = pl.TurnID
-		}
-	}
-	return nil
 }
 
 func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time.Time) error {
@@ -197,23 +128,39 @@ func (p *codexHistoryParser) handleTokenUsageRecord(raw json.RawMessage, ts time
 
 func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) error {
 	var pl struct {
-		Type           string `json:"type"`
-		TurnID         string `json:"turn_id"`
-		TraceID        string `json:"trace_id"`
-		Message        string `json:"message"`
-		ThreadSettings struct {
+		Type             string `json:"type"`
+		TurnID           string `json:"turn_id"`
+		TraceID          string `json:"trace_id"`
+		Message          string `json:"message"`
+		Trigger          string `json:"trigger"`
+		Reason           string `json:"reason"`
+		Auto             *bool  `json:"auto"`
+		PreTokens        int64  `json:"pre_tokens"`
+		TokensBefore     int64  `json:"tokens_before"`
+		PostTokens       int64  `json:"post_tokens"`
+		TokensAfter      int64  `json:"tokens_after"`
+		ContextWindow    int64  `json:"model_context_window"`
+		AutoCompactLimit int64  `json:"model_auto_compact_token_limit"`
+		StartedAtMs      int64  `json:"started_at_ms"`
+		CompletedAtMs    int64  `json:"completed_at_ms"`
+		ThreadSettings   struct {
 			Cwd             string `json:"cwd"`
 			Model           string `json:"model"`
 			ReasoningEffort string `json:"reasoning_effort"`
 		} `json:"thread_settings"`
 		Info *struct {
-			TotalTokenUsage *codexUsageNumbers `json:"total_token_usage"`
-			LastTokenUsage  *codexUsageNumbers `json:"last_token_usage"`
+			ModelContextWindow int64              `json:"model_context_window"`
+			AutoCompactLimit   int64              `json:"model_auto_compact_token_limit"`
+			TotalTokenUsage    *codexUsageNumbers `json:"total_token_usage"`
+			LastTokenUsage     *codexUsageNumbers `json:"last_token_usage"`
 		} `json:"info"`
 		Item *struct {
 			Type             string   `json:"type"`
 			ID               string   `json:"id"`
 			Status           string   `json:"status"`
+			Trigger          string   `json:"trigger"`
+			PreTokens        int64    `json:"pre_tokens"`
+			PostTokens       int64    `json:"post_tokens"`
 			Command          []string `json:"command"`
 			ExitCode         *int64   `json:"exit_code"`
 			FormattedOutput  string   `json:"formatted_output"`
@@ -231,6 +178,7 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 	if json.Unmarshal(raw, &pl) != nil {
 		return nil
 	}
+	p.updateContextWindow(pl.ContextWindow, pl.AutoCompactLimit)
 	switch pl.Type {
 	case "thread_settings_applied":
 		if pl.ThreadSettings.Cwd != "" {
@@ -248,7 +196,16 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 		}
 	case "task_started", "turn_started":
 		if pl.TurnID != p.turnID {
-			p.turnID, p.traceID, p.traceBytes = "", "", nil
+			if err := p.flushPendingCompaction(); err != nil {
+				return err
+			}
+			p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
+			if len(p.emittedCalls) > 256 {
+				clear(p.emittedCalls)
+			}
+			if len(p.priorCwdCalls) > 256 {
+				clear(p.priorCwdCalls)
+			}
 			if hookrun.EvidenceLabel.MatchString(pl.TurnID) {
 				p.turnID = pl.TurnID
 			}
@@ -258,13 +215,23 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			p.traceBytes, _ = hex.DecodeString(pl.TraceID)
 		}
 	case "task_complete", "turn_complete", "turn_aborted":
-		p.turnID, p.traceID, p.traceBytes = "", "", nil
+		if err := p.flushPendingCompaction(); err != nil {
+			return err
+		}
+		p.turnID, p.traceID, p.traceBytes, p.compactedInTurn = "", "", nil, false
 		clear(p.pendingCalls)
 	case "user_message":
 		if strings.TrimSpace(pl.Message) != "" {
 			return p.emitUserPrompt(pl.Message, ts)
 		}
+	case "context_compacted":
+		trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(pl.Trigger, pl.Reason), pl.Auto)
+		p.recordCompaction("", trigger, cmp.Or(pl.PreTokens, pl.TokensBefore), cmp.Or(pl.PostTokens, pl.TokensAfter), 0, 0, ts)
+		return nil
 	case "token_count":
+		if pl.Info != nil {
+			p.updateContextWindow(pl.Info.ModelContextWindow, pl.Info.AutoCompactLimit)
+		}
 		if p.seenUsageRecord || pl.Info == nil || pl.Info.LastTokenUsage == nil {
 			return nil
 		}
@@ -280,6 +247,14 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			return nil
 		}
 		switch pl.Item.Type {
+		case "ContextCompaction":
+			_, durMs, hasDur := codexItemTiming(pl.StartedAtMs, pl.CompletedAtMs)
+			if !hasDur {
+				durMs = 0
+			}
+			trigger := contexttelemetry.NormalizeCompactionTrigger(cmp.Or(pl.Item.Trigger, pl.Trigger, pl.Reason), pl.Auto)
+			p.recordCompaction(pl.Item.ID, trigger, cmp.Or(pl.Item.PreTokens, pl.PreTokens), cmp.Or(pl.Item.PostTokens, pl.PostTokens), durMs, 0, ts)
+			return nil
 		case "UserMessage":
 			var b strings.Builder
 			for _, c := range pl.Item.Content {
@@ -311,6 +286,8 @@ func (p *codexHistoryParser) handleEventMsg(raw json.RawMessage, ts time.Time) e
 			if pl.Item.Duration != nil {
 				durMs = pl.Item.Duration.Secs*1000 + pl.Item.Duration.Nanos/1e6
 			}
+			p.bytes.AddTools("", int64(len(argsJSON)))
+			p.bytes.AddToolResult("", "exec_command", int64(len(out)))
 			return p.emitToolResult(pl.Item.ID, "exec_command", string(argsJSON), out, success, durMs, p.traceBytes, ts)
 		}
 	}
@@ -332,6 +309,9 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			Type string `json:"type"`
 			Text string `json:"text"`
 		} `json:"content"`
+		Summary []struct {
+			Text string `json:"text"`
+		} `json:"summary"`
 		InternalMeta *struct {
 			ContentItemKinds []string `json:"content_item_kinds"`
 		} `json:"internal_chat_message_metadata_passthrough"`
@@ -340,20 +320,30 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 		return nil
 	}
 	switch pl.Type {
+	case "reasoning":
+		for _, s := range pl.Summary {
+			p.bytes.AddMessages("", int64(len(s.Text)))
+		}
 	case "message":
 		switch pl.Role {
+		case "developer", "system":
+			text := joinCodexText(pl.Content, "input_text")
+			p.bytes.SetSystem("", int64(len(text)))
+			return p.emitPromptSkills(text, ts)
 		case "user":
 			text := joinCodexText(pl.Content, "input_text")
-			if strings.TrimSpace(text) == "" || !isCodexUserPrompt(text, pl.InternalMeta != nil, kindsOf(pl.InternalMeta)) {
+			if strings.TrimSpace(text) == "" {
 				return nil
+			}
+			if !isCodexUserPrompt(text, pl.InternalMeta != nil, kindsOf(pl.InternalMeta)) {
+				p.bytes.AddMessages("", int64(len(text)))
+				return p.emitPromptSkills(text, ts)
 			}
 			return p.emitUserPrompt(text, ts)
 		case "assistant":
-			if !p.includeSupplemental {
-				return nil
-			}
 			text := joinCodexText(pl.Content, "output_text")
-			if strings.TrimSpace(text) == "" {
+			p.bytes.AddMessages("", int64(len(text)))
+			if !p.includeSupplemental || strings.TrimSpace(text) == "" {
 				return nil
 			}
 			msgID := pl.ID
@@ -367,10 +357,12 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			return p.emitAssistantReply(msgID, text, phase, ts)
 		}
 	case "custom_tool_call":
+		p.bytes.AddTools("", int64(len(pl.Input)))
 		if pl.CallID != "" {
 			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: pl.Input, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
 	case "function_call":
+		p.bytes.AddTools("", int64(len(pl.Arguments)))
 		if pl.CallID != "" {
 			p.pendingCalls[pl.CallID] = codexPendingCall{Name: pl.Name, Arguments: pl.Arguments, Cwd: p.cwd, At: ts, TraceID: p.traceBytes}
 		}
@@ -386,6 +378,7 @@ func (p *codexHistoryParser) handleResponseItem(raw json.RawMessage, ts time.Tim
 			return nil
 		}
 		out := decodeCodexOutput(pl.Output)
+		p.bytes.AddToolResult("", call.Name, int64(len(out)))
 		success := codexOutputSuccess(pl.Output, out)
 		durMs := int64(-1)
 		if !call.At.IsZero() && !ts.IsZero() && !ts.Before(call.At) {

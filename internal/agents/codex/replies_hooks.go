@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 
@@ -60,6 +61,11 @@ func captureCodexReplies(ctx context.Context, e hookrun.Env, r *hookrun.Repo, in
 				semconv.TermaMessageIDKey: reply.ID, semconv.TermaMessageTextKey: reply.Text, semconv.TermaMessageTruncatedKey: reply.Truncated,
 				hookrun.AttrProjectID: r.ProjectID,
 			}, in.AgentID, in.AgentType)
+			if session.ValidID(in.AgentID) {
+				attrs[semconv.TermaAgentIsSubagentKey] = true
+				attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.AgentType)
+			}
+			contexttelemetry.ApplyContextWindowMap(attrs, reply.ContextWindow, reply.CompactionThreshold)
 			for k, v := range map[string]string{semconv.TermaTurnIDKey: reply.TurnID, semconv.TermaMessagePhaseKey: reply.Phase, semconv.GenAIRequestModelKey: in.Model} {
 				hookrun.BoundedAttr(attrs, k, v)
 			}

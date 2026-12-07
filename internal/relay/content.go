@@ -166,6 +166,7 @@ func (ru *rules) withhold(p *part, prompts, toolContent bool, unclassified map[s
 
 func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent, toolEvent bool, safeHere []string, unclassified map[string]int) ([]*commonpb.KeyValue, bool) {
 	marker, principal := ru.marker(attrs), ru.principal(attrs)
+	skillSource := attrString(attrs, semconv.TermaSkillSourceKey)
 	changed := false
 	out := attrs[:0]
 	for _, kv := range attrs {
@@ -178,6 +179,11 @@ func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent,
 		case principal != nil && key == semconv.TermaAccountSeatIDKey:
 			changed = true
 			continue
+		case key == semconv.TermaSkillNameKey:
+			if stripSkillName(skillSource, prompts, toolContent) {
+				changed = true
+				continue
+			}
 		case !toolContent && contains(ru.toolContentFields, key):
 			changed = true
 			continue
@@ -205,6 +211,17 @@ func (ru *rules) withholdAttrs(attrs []*commonpb.KeyValue, prompts, toolContent,
 		out, changed = append(out, principal), true
 	}
 	return out, changed
+}
+
+func stripSkillName(skillSource string, prompts, toolContent bool) bool {
+	switch skillSource {
+	case semconv.TermaSkillSourcePrompt:
+		return !prompts
+	case semconv.TermaSkillSourceTool:
+		return !toolContent
+	default:
+		return !prompts || !toolContent
+	}
 }
 
 func scalarNonText(v *commonpb.AnyValue) bool {

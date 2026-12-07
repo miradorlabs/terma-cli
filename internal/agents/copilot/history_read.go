@@ -245,6 +245,7 @@ func (r *cpReplay) build(wsMod time.Time) ([]cpSegment, error) {
 			}
 		}
 		e.spans = append([]*tracepb.Span{e.invoke()}, e.spans...)
+		e.logs = append(e.logs, r.compactionLogsFor(in)...)
 		for _, sp := range e.spans {
 			lastEnd = later(lastEnd, time.Unix(0, int64(sp.EndTimeUnixNano)))
 		}

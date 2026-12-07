@@ -8,22 +8,21 @@ import (
 	"errors"
 	"io"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/session"
 )
 
 type grokHookInput struct {
-	SessionID string `json:"session_id"`
-	Cwd       string `json:"cwd"`
-	Source    string `json:"source"`
-	Prompt    string `json:"prompt"`
-	PromptID  string `json:"promptId"`
-	ToolName  string `json:"tool_name"`
-	ToolUseID string `json:"tool_use_id"`
-	ToolInput struct {
-		FilePath string `json:"file_path"`
-	} `json:"tool_input"`
+	SessionID      string          `json:"session_id"`
+	Cwd            string          `json:"cwd"`
+	Source         string          `json:"source"`
+	Prompt         string          `json:"prompt"`
+	PromptID       string          `json:"promptId"`
+	ToolName       string          `json:"tool_name"`
+	ToolUseID      string          `json:"tool_use_id"`
+	ToolInput      json.RawMessage `json:"tool_input"`
 	ToolResponse   json.RawMessage `json:"tool_response"`
 	SubagentID     string          `json:"subagentId"`
 	SubagentType   string          `json:"subagentType"`
@@ -31,6 +30,31 @@ type grokHookInput struct {
 }
 
 func (in *grokHookInput) child() bool { return in.SubagentType != "" }
+
+func (in *grokHookInput) liveIdentity() contexttelemetry.AgentIdentity {
+	if !in.child() {
+		return contexttelemetry.AgentIdentity{}
+	}
+	id := contexttelemetry.AgentIdentity{
+		AgentID:    in.SessionID,
+		IsSubagent: true,
+	}
+	if hookrun.ShortLabel(in.SubagentType) {
+		id.AgentName = in.SubagentType
+	}
+	return id
+}
+
+func (in *grokHookInput) toolFilePath() string {
+	var parsed struct {
+		FilePath string `json:"file_path"`
+		Path     string `json:"path"`
+	}
+	if len(in.ToolInput) == 0 || json.Unmarshal(in.ToolInput, &parsed) != nil {
+		return ""
+	}
+	return cmp.Or(parsed.FilePath, parsed.Path)
+}
 
 func readInput(r io.Reader) (*grokHookInput, error) {
 	in, err := hookrun.ReadInput[grokHookInput](r)
@@ -56,7 +80,9 @@ func sessionStart(ctx context.Context, env hookrun.Env) error {
 	sess := env.NewSession(r, in.SessionID, name, "")
 	if in.child() {
 		env.PruneManifests(r, sess.UpdatedAt)
-		env.EmitStart(r, sess, nil)
+		extra := map[string]any{}
+		in.liveIdentity().ApplyMap(extra)
+		env.EmitStart(r, sess, extra)
 		return nil
 	}
 	env.Announce(r, sess, nil)
@@ -75,6 +101,7 @@ func sessionEnd(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	captureTitle(env, r, in)
+	captureLiveSkills(env, r, in)
 	env.EndSession(r, in.SessionID, name)
 	return nil
 }
@@ -85,11 +112,12 @@ func stop(ctx context.Context, env hookrun.Env) error {
 		env.Logf("%v", err)
 		return nil
 	}
-	if !titled(in) {
+	if !titled(in) && updatesPath(in) == "" {
 		return nil
 	}
 	if r, ok := env.Open(ctx, in.SessionID, in.Cwd); ok {
 		captureTitle(env, r, in)
+		captureLiveSkills(env, r, in)
 	}
 	return nil
 }
@@ -105,7 +133,11 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 		subagentTool(ctx, env, in)
 		return nil
 	}
-	if !session.ValidID(in.SessionID) || in.ToolInput.FilePath == "" || !editsApplied(in.ToolResponse) {
+	if !session.ValidID(in.SessionID) {
+		return nil
+	}
+	filePath := in.toolFilePath()
+	if filePath == "" || !editsApplied(in.ToolResponse) {
 		return nil
 	}
 	env.Cwd = cmp.Or(in.Cwd, env.Cwd)
@@ -116,9 +148,11 @@ func postToolUse(ctx context.Context, env hookrun.Env) error {
 	attrs := map[string]any{}
 	if in.child() {
 		attrs = hookrun.AgentAttrs(attrs, in.SessionID, in.SubagentType)
+		attrs[semconv.TermaAgentIsSubagentKey] = true
+		attrs[semconv.TermaAgentTypeKey] = hookrun.SubagentType(in.SubagentType)
 	}
 	hookrun.BoundedAttr(attrs, semconv.GenAIToolCallIDKey, in.ToolUseID)
-	env.Touch(r, session.Session{ID: in.SessionID, Tool: name}, in.ToolName, []string{in.ToolInput.FilePath}, attrs)
+	env.Touch(r, session.Session{ID: in.SessionID, Tool: name}, in.ToolName, []string{filePath}, attrs)
 	return nil
 }
 

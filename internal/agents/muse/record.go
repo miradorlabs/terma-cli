@@ -118,26 +118,55 @@ type runEvent struct {
 			Resolved string `json:"resolved"`
 		} `json:"effort"`
 	} `json:"routing_receipt"`
-	TaskKind string `json:"task_kind"`
-	TaskID   string `json:"task_id"`
+	TaskKind                  string          `json:"task_kind"`
+	TaskID                    string          `json:"task_id"`
+	ContextWindow             json.RawMessage `json:"context_window"`
+	ContextWindowTokens       json.RawMessage `json:"context_window_tokens"`
+	CompactionThreshold       json.RawMessage `json:"compaction_threshold"`
+	CompactionThresholdTokens json.RawMessage `json:"compaction_threshold_tokens"`
+	PreTokens                 json.RawMessage `json:"pre_tokens"`
+	TokensBefore              json.RawMessage `json:"tokens_before"`
+	PostTokens                json.RawMessage `json:"post_tokens"`
+	TokensAfter               json.RawMessage `json:"tokens_after"`
+	Trigger                   string          `json:"trigger"`
+	Reason                    string          `json:"reason"`
+	Auto                      *bool           `json:"auto"`
+	Summary                   string          `json:"summary"`
 }
 
 type attribution struct {
 	Owner struct {
 		OwnerType string `json:"owner_type"`
 	} `json:"owner"`
-	Quantity    usage  `json:"quantity"`
-	UsageFamily string `json:"usage_family"`
-	UsageID     string `json:"usage_id"`
+	Quantity                  usage           `json:"quantity"`
+	UsageFamily               string          `json:"usage_family"`
+	UsageID                   string          `json:"usage_id"`
+	Trigger                   string          `json:"trigger"`
+	Reason                    string          `json:"reason"`
+	Auto                      *bool           `json:"auto"`
+	PreTokens                 json.RawMessage `json:"pre_tokens"`
+	TokensBefore              json.RawMessage `json:"tokens_before"`
+	PostTokens                json.RawMessage `json:"post_tokens"`
+	TokensAfter               json.RawMessage `json:"tokens_after"`
+	ContextWindow             json.RawMessage `json:"context_window"`
+	ContextWindowTokens       json.RawMessage `json:"context_window_tokens"`
+	CompactionThreshold       json.RawMessage `json:"compaction_threshold"`
+	CompactionThresholdTokens json.RawMessage `json:"compaction_threshold_tokens"`
+	Summary                   string          `json:"summary"`
 }
 
 type metadata struct {
 	Build struct {
 		Semver string `json:"semver"`
 	} `json:"build"`
-	ModelID       string `json:"model_id"`
-	ProviderID    string `json:"provider_id"`
-	WorkspaceRoot string `json:"workspace_root"`
+	ModelID                   string          `json:"model_id"`
+	ProviderID                string          `json:"provider_id"`
+	WorkspaceRoot             string          `json:"workspace_root"`
+	SystemPrompt              string          `json:"system_prompt"`
+	ContextWindow             json.RawMessage `json:"context_window"`
+	ContextWindowTokens       json.RawMessage `json:"context_window_tokens"`
+	CompactionThreshold       json.RawMessage `json:"compaction_threshold"`
+	CompactionThresholdTokens json.RawMessage `json:"compaction_threshold_tokens"`
 }
 
 type effect struct {

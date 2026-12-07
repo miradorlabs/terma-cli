@@ -3,6 +3,10 @@ package claude
 import (
 	"encoding/json"
 	"time"
+
+	logspb "go.opentelemetry.io/proto/otlp/logs/v1"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 )
 
 type claudeHeldPrompt struct {
@@ -15,23 +19,43 @@ type claudeHeldPrompt struct {
 	branch   string
 }
 
-func (p *claudeHistoryParser) copiedFromOtherSession(rec *claudeTranscriptLine) bool {
-	return p.otherSession(rec.SessionID) || p.otherSession(rec.RequestSessionID) || p.forkedFromOtherSession(rec)
+type claudeHeldSupp struct {
+	cwd          string
+	branch       string
+	lr           *logspb.LogRecord
+	afterPrompt  int
+	isCompaction bool
 }
 
-func (p *claudeHistoryParser) forkedFromOtherSession(rec *claudeTranscriptLine) bool {
-	if len(rec.ForkedFrom) == 0 {
+func claudeCopiedFromOtherSession(sessionID, recSessionID, reqSessionID string, forkedFrom json.RawMessage) bool {
+	return claudeOtherSession(sessionID, recSessionID) || claudeOtherSession(sessionID, reqSessionID) || claudeForkedFromOtherSession(sessionID, forkedFrom)
+}
+
+func claudeForkedFromOtherSession(sessionID string, forkedFrom json.RawMessage) bool {
+	if len(forkedFrom) == 0 {
 		return false
 	}
 	var origin struct {
 		SessionID string `json:"sessionId"`
 	}
-	_ = json.Unmarshal(rec.ForkedFrom, &origin)
-	return p.otherSession(origin.SessionID)
+	_ = json.Unmarshal(forkedFrom, &origin)
+	return claudeOtherSession(sessionID, origin.SessionID)
+}
+
+func claudeOtherSession(sessionID, id string) bool {
+	return id != "" && sessionID != "" && id != sessionID
+}
+
+func (p *claudeHistoryParser) copiedFromOtherSession(rec *claudeTranscriptLine) bool {
+	return claudeCopiedFromOtherSession(p.sessionID, rec.SessionID, rec.RequestSessionID, rec.ForkedFrom)
+}
+
+func (p *claudeHistoryParser) forkedFromOtherSession(rec *claudeTranscriptLine) bool {
+	return claudeForkedFromOtherSession(p.sessionID, rec.ForkedFrom)
 }
 
 func (p *claudeHistoryParser) otherSession(id string) bool {
-	return id != "" && p.sessionID != "" && id != p.sessionID
+	return claudeOtherSession(p.sessionID, id)
 }
 
 func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
@@ -39,11 +63,25 @@ func (p *claudeHistoryParser) skipCopiedLine(rec *claudeTranscriptLine) {
 		return
 	}
 	p.held = nil
+	p.heldSupp = nil
 	p.promptID = ""
+	clear(p.pendingCmd)
 	p.unmarkedCopies = !p.forkedFromOtherSession(rec) && !p.otherSession(rec.SessionID)
 }
 
+func (p *claudeHistoryParser) recordPendingCommand(agentID, text string) {
+	if cmd := contexttelemetry.ExtractCommandName(text); cmd != "" {
+		if p.pendingCmd == nil {
+			p.pendingCmd = map[string]string{}
+		}
+		p.pendingCmd[agentID] = cmd
+		return
+	}
+	delete(p.pendingCmd, agentID)
+}
+
 func (p *claudeHistoryParser) emitUserPrompt(rec *claudeTranscriptLine, sid, agentID, text string, ts time.Time) error {
+	p.recordPendingCommand(agentID, text)
 	if agentID != "" {
 		return nil
 	}
@@ -66,8 +104,28 @@ func (p *claudeHistoryParser) startNativeTurns() error {
 func (p *claudeHistoryParser) releaseHeldPrompts() error {
 	held := p.held
 	p.held = nil
-	if p.unmarkedCopies && len(held) > 1 {
-		held = held[len(held)-1:]
+	heldSupp := p.heldSupp
+	p.heldSupp = nil
+	origLen := len(held)
+	minAfter := origLen
+	if origLen == 1 {
+		minAfter = 0
+	}
+	if p.unmarkedCopies {
+		if origLen > 1 {
+			held = held[origLen-1:]
+		}
+		if !p.native {
+			heldSupp = nil
+		}
+	}
+	for _, s := range heldSupp {
+		if p.unmarkedCopies && (s.isCompaction || origLen == 0 || s.afterPrompt < minAfter) {
+			continue
+		}
+		if err := p.appendSupplemental(s.cwd, s.branch, s.lr); err != nil {
+			return err
+		}
 	}
 	for _, h := range held {
 		if err := p.appendHeldPrompt(h); err != nil {
@@ -78,5 +136,8 @@ func (p *claudeHistoryParser) releaseHeldPrompts() error {
 }
 
 func (p *claudeHistoryParser) appendHeldPrompt(h claudeHeldPrompt) error {
+	if err := p.emitPromptSkills(h.cwd, h.branch, h.sid, "", h.promptID, h.text, h.ts, false); err != nil {
+		return err
+	}
 	return p.appendToSegment(h.cwd, h.branch, p.makeUserPromptRecord(h.sid, h.uuid, h.promptID, h.text, h.ts))
 }

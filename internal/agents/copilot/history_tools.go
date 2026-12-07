@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 )
 
 const (
@@ -32,6 +34,7 @@ type cpTool struct {
 	id, name   string
 	args       string
 	command    string
+	skillName  string
 	editPaths  []string
 	mcpServer  string
 	mcpTool    string
@@ -108,8 +111,8 @@ func (r *cpReplay) fresh(t *cpTool, scope string) bool {
 }
 
 func (r *cpReplay) latestTool(id string, match func(*cpTool) bool) *cpTool {
-	for i := len(r.toolOrder) - 1; i >= 0; i-- {
-		if o := r.toolOrder[i]; o.id == id && (match == nil || match(o)) {
+	for _, o := range slices.Backward(r.toolOrder) {
+		if o.id == id && (match == nil || match(o)) {
 			return o
 		}
 	}
@@ -249,6 +252,7 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 		t.complete, t.success, t.end = true, d.Success, r.now
 		t.name = cmp.Or(t.name, d.ToolName)
 		if d.Result != nil {
+			r.bytes.AddToolResult(scope, t.name, int64(len(d.Result.Content)))
 			t.result = capUTF8(d.Result.Content, maxToolBytes)
 			for _, c := range d.Result.Contents {
 				if t.exit == nil && c.ExitCode != nil && (c.Type == "" || c.Type == "shell_exit") {
@@ -262,6 +266,12 @@ func (r *cpReplay) tool(ev cpEnvelope) {
 		if d.Error != nil {
 			t.errCode = d.Error.Code
 			t.denied = t.denied || d.Error.Code == "denied"
+		}
+		if d.Success && !t.denied && t.skillName == "" {
+			if skill, ok := contexttelemetry.ExtractToolSkill(t.name, t.args); ok {
+				t.skillName = skill
+				r.recordToolSkillLoad(t.inter, scope, skill, t.id, t.name)
+			}
 		}
 		t.fileEdits = t.fileEdits[:0]
 		for _, fe := range d.FileEdits {
@@ -322,6 +332,7 @@ func (r *cpReplay) subagent(ev cpEnvelope) {
 			s.start = s.end.Add(-time.Duration(d.DurationMs * float64(time.Millisecond)))
 		}
 		s.failed = ev.Type == "subagent.failed"
+		r.bytes.Delete(key)
 	}
 }
 

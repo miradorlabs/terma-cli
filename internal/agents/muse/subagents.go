@@ -59,6 +59,10 @@ func (p *parser) bind(e envelope) bool {
 func (p *parser) childLink(id string, ch *child) spool.Event {
 	attrs := baseAttrs()
 	attrs[semconv.TermaSessionParentIDKey] = p.root
+	attrs[semconv.TermaAgentIDKey] = id
+	attrs[semconv.TermaAgentParentIDKey] = p.root
+	attrs[semconv.TermaAgentIsSubagentKey] = true
+	attrs[semconv.TermaAgentTypeKey] = cmp.Or(ch.Agent, "subagent")
 	label(attrs, semconv.GenAIAgentNameKey, ch.Agent)
 	label(attrs, semconv.GenAIRequestModelKey, ch.LinkAs)
 	label(attrs, semconv.TermaMainAgentVersionKey, p.c.Version)
@@ -110,6 +114,9 @@ func (p *parser) lifecycle(e envelope, run string, ev runEvent) bool {
 		}
 		attrs := baseAttrs()
 		attrs[semconv.TermaAgentIDKey] = id
+		attrs[semconv.TermaAgentParentIDKey] = p.root
+		attrs[semconv.TermaAgentIsSubagentKey] = true
+		attrs[semconv.TermaAgentTypeKey] = cmp.Or(ch.Agent, "subagent")
 		label(attrs, semconv.GenAIAgentNameKey, ch.Agent)
 		label(attrs, semconv.GenAIToolCallIDKey, strings.TrimPrefix(ev.WorkflowRunID, workflowRunPrefix))
 		label(attrs, semconv.TermaTurnIDKey, run)
@@ -126,6 +133,9 @@ func (p *parser) lifecycle(e envelope, run string, ev runEvent) bool {
 		}
 		attrs := evidenceAttrs()
 		attrs[semconv.TermaAgentIDKey] = id
+		attrs[semconv.TermaAgentParentIDKey] = p.root
+		attrs[semconv.TermaAgentIsSubagentKey] = true
+		attrs[semconv.TermaAgentTypeKey] = cmp.Or(ch.Agent, "subagent")
 		label(attrs, semconv.GenAIAgentNameKey, ch.Agent)
 		label(attrs, semconv.TermaTurnIDKey, run)
 		label(attrs, semconv.GenAIRequestModelKey, cmp.Or(ch.Model, p.model("")))

@@ -52,11 +52,10 @@ func readGrokHistory(ctx context.Context, rootPath, home string, file agents.His
 	parentID := ""
 	if child {
 		parentID = file.ParentSessionID
+		r.parentID = parentID
 		r.meta = parentMeta(root, rootPath, file)
 		r.start = map[string]any{semconv.TermaSessionParentIDKey: parentID}
-		if kind := r.subagentType(); hookrun.ShortLabel(kind) {
-			r.start[semconv.GenAIAgentNameKey] = kind
-		}
+		r.identity().ApplyMap(r.start)
 		hookrun.BoundedAttr(r.start, semconv.GenAIRequestModelKey, s.CurrentModelID)
 	}
 	r.sink = &grokSink{mode: grokCount}

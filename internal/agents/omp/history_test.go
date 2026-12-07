@@ -664,7 +664,7 @@ func TestOmpRound6SecurityRegressions(t *testing.T) {
 		}
 		curDir := filepath.Join(projDir, rootName)
 		curParent := parentPath
-		for d := 0; d < totalDepth; d++ {
+		for d := range totalDepth {
 			if err := os.MkdirAll(curDir, 0o755); err != nil {
 				t.Fatal(err)
 			}

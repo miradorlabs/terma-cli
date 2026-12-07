@@ -15,29 +15,48 @@ import (
 )
 
 type v2Model struct {
-	ID         string `json:"id"`
-	ModelID    string `json:"modelID"`
-	ProviderID string `json:"providerID"`
+	ID                  string   `json:"id"`
+	ModelID             string   `json:"modelID"`
+	ProviderID          string   `json:"providerID"`
+	ContextWindow       *float64 `json:"contextWindow"`
+	ContextWindowSnake  *float64 `json:"context_window"`
+	CompactionThreshold *float64 `json:"compactionThreshold"`
+	Limit               *struct {
+		Context    *float64 `json:"context"`
+		Compaction *float64 `json:"compaction"`
+	} `json:"limit"`
 }
 
 type v2Message struct {
-	Text       string          `json:"text"`
-	Content    json.RawMessage `json:"content"`
-	Agent      json.RawMessage `json:"agent"`
-	Mode       string          `json:"mode"`
-	Model      json.RawMessage `json:"model"`
-	ModelID    string          `json:"modelID"`
-	ProviderID string          `json:"providerID"`
-	Finish     string          `json:"finish"`
-	Cost       *float64        `json:"cost"`
-	Tokens     *ocTokens       `json:"tokens"`
-	Error      json.RawMessage `json:"error"`
-	Time       *msTime         `json:"time"`
-	Status     string          `json:"status"`
-	Reason     string          `json:"reason"`
-	Summary    json.RawMessage `json:"summary"`
-	InputID    string          `json:"inputID"`
-	Location   *struct {
+	Text                  string          `json:"text"`
+	Content               json.RawMessage `json:"content"`
+	Agent                 json.RawMessage `json:"agent"`
+	Mode                  string          `json:"mode"`
+	Model                 json.RawMessage `json:"model"`
+	ModelID               string          `json:"modelID"`
+	ProviderID            string          `json:"providerID"`
+	Finish                string          `json:"finish"`
+	Cost                  *float64        `json:"cost"`
+	Tokens                *ocTokens       `json:"tokens"`
+	Error                 json.RawMessage `json:"error"`
+	Time                  *msTime         `json:"time"`
+	Status                string          `json:"status"`
+	Reason                string          `json:"reason"`
+	Summary               json.RawMessage `json:"summary"`
+	InputID               string          `json:"inputID"`
+	ContextWindow         *float64        `json:"contextWindow"`
+	ContextWindowSnake    *float64        `json:"context_window"`
+	CompactionThreshold   *float64        `json:"compactionThreshold"`
+	CompactionThreshSnake *float64        `json:"compaction_threshold"`
+	PreTokens             *float64        `json:"preTokens"`
+	PreTokensSnake        *float64        `json:"pre_tokens"`
+	TokensBefore          *float64        `json:"tokensBefore"`
+	TokensBeforeSnake     *float64        `json:"tokens_before"`
+	PostTokens            *float64        `json:"postTokens"`
+	PostTokensSnake       *float64        `json:"post_tokens"`
+	TokensAfter           *float64        `json:"tokensAfter"`
+	TokensAfterSnake      *float64        `json:"tokens_after"`
+	Location              *struct {
 		Directory string `json:"directory"`
 	} `json:"location"`
 	Previous *struct {
@@ -53,6 +72,22 @@ func (m *v2Message) model() (string, string) {
 		return cmp.Or(ref.ID, ref.ModelID, m.ModelID), cmp.Or(ref.ProviderID, m.ProviderID)
 	}
 	return m.ModelID, m.ProviderID
+}
+
+func (m *v2Message) contextMeta() (int64, int64) {
+	var win, thresh int64
+	var ref v2Model
+	if json.Unmarshal(m.Model, &ref) == nil {
+		if ref.Limit != nil {
+			win = positiveInt64(ref.Limit.Context)
+			thresh = positiveInt64(ref.Limit.Compaction)
+		}
+		win = cmp.Or(win, positiveInt64(ref.ContextWindow), positiveInt64(ref.ContextWindowSnake))
+		thresh = cmp.Or(thresh, positiveInt64(ref.CompactionThreshold))
+	}
+	win = cmp.Or(win, positiveInt64(m.ContextWindow), positiveInt64(m.ContextWindowSnake))
+	thresh = cmp.Or(thresh, positiveInt64(m.CompactionThreshold), positiveInt64(m.CompactionThreshSnake))
+	return win, thresh
 }
 
 func (m *v2Message) failure() *ocError {
@@ -172,9 +207,9 @@ func (r *v2Read) cwdOf(m msgRow) string {
 	if len(r.switches) == 0 {
 		return r.s.directory
 	}
-	for i := len(r.switches) - 1; i >= 0; i-- {
-		if r.switches[i].seq < m.seq {
-			return r.switches[i].dir
+	for _, v := range slices.Backward(r.switches) {
+		if v.seq < m.seq {
+			return v.dir
 		}
 	}
 	for _, sw := range r.switches {
@@ -246,6 +281,10 @@ func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string
 		}
 		cwd := r.cwdOf(m)
 		switch m.kind {
+		case "system":
+			if n := int64(len(cmp.Or(d.Text, joinTexts(d.Content, "\n", false)))); n > 0 {
+				out.events = append(out.events, ocEvent{kind: evSystem, cwd: cwd, systemBytes: n})
+			}
 		case "user":
 			turn = ""
 			if cwd != "" {
@@ -280,10 +319,13 @@ func readV2SessionTx(ctx context.Context, tx *sql.Tx, schema dbSchema, id string
 
 func (r *v2Read) prompt(m msgRow, d *v2Message) *ocPrompt {
 	model, provider := d.model()
+	win, thresh := d.contextMeta()
 	return &ocPrompt{
 		msgID: m.id, text: cmp.Or(d.Text, joinTexts(d.Content, "\n", false)),
 		agent: jsonString(d.Agent), model: model, provider: provider,
-		ms: cmp.Or(d.Time.get(func(t *msTime) *float64 { return t.Created }), m.created, r.s.created, 1),
+		ms:                  cmp.Or(d.Time.get(func(t *msTime) *float64 { return t.Created }), m.created, r.s.created, 1),
+		contextWindow:       win,
+		compactionThreshold: thresh,
 	}
 }
 
@@ -310,10 +352,13 @@ func (r *v2Read) assistant(m msgRow, d *v2Message, content []v2Item, turn string
 	}
 	model, provider := d.model()
 	start, end := r.span(m, d)
+	win, thresh := d.contextMeta()
 	c := &ocCall{
 		id: m.id, msgID: m.id, turn: turn, model: model, provider: provider,
 		agent: cmp.Or(d.Mode, jsonString(d.Agent)), finish: d.Finish,
-		startMs: start, endMs: end, tokens: d.Tokens, cost: d.Cost, err: failure,
+		startMs: start, endMs: end,
+		contextWindow: win, compactionThreshold: thresh,
+		tokens: d.Tokens, cost: d.Cost, err: failure,
 	}
 	c.text = strings.Join(texts, "\n\n")
 	return c
@@ -326,10 +371,15 @@ func (r *v2Read) compaction(m msgRow, d *v2Message) *ocCall {
 	}
 	model, provider := d.model()
 	start, end := r.span(m, d)
+	win, thresh := d.contextMeta()
 	c := &ocCall{
 		id: "compaction:" + cmp.Or(d.InputID, m.id), kind: "compaction", model: model, provider: provider,
 		agent: jsonString(d.Agent), compactionReason: d.Reason,
-		startMs: start, endMs: end, tokens: d.Tokens, cost: d.Cost, err: failure,
+		startMs: start, endMs: end,
+		contextWindow: win, compactionThreshold: thresh,
+		preTokens:  cmp.Or(positiveInt64(d.PreTokens), positiveInt64(d.PreTokensSnake), positiveInt64(d.TokensBefore), positiveInt64(d.TokensBeforeSnake)),
+		postTokens: cmp.Or(positiveInt64(d.PostTokens), positiveInt64(d.PostTokensSnake), positiveInt64(d.TokensAfter), positiveInt64(d.TokensAfterSnake)),
+		tokens:     d.Tokens, cost: d.Cost, err: failure,
 	}
 	if failure == nil && d.Status == "failed" {
 		c.err = &ocError{kind: "error", message: "compaction failed"}

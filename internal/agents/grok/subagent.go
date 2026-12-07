@@ -37,9 +37,14 @@ func subagentStart(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	env.RememberSubagent(subagentDir, in.SessionID, in.SubagentID)
-	var extra map[string]any
+	extra := map[string]any{
+		semconv.TermaAgentIDKey:         in.SubagentID,
+		semconv.TermaAgentParentIDKey:   in.SessionID,
+		semconv.TermaAgentIsSubagentKey: true,
+		semconv.TermaAgentTypeKey:       hookrun.SubagentType(in.SubagentType),
+	}
 	if hookrun.ShortLabel(in.SubagentType) {
-		extra = map[string]any{semconv.GenAIAgentNameKey: in.SubagentType}
+		extra[semconv.GenAIAgentNameKey] = in.SubagentType
 	}
 	env.StartSubagent(r, env.NewSession(r, in.SubagentID, name, ""), in.SessionID, true, extra)
 	return nil

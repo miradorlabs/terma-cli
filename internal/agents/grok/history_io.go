@@ -45,16 +45,18 @@ type grokSummary struct {
 		ID  string `json:"id"`
 		Cwd string `json:"cwd"`
 	} `json:"info"`
-	GeneratedTitle  string   `json:"generated_title"`
-	CreatedAt       string   `json:"created_at"`
-	UpdatedAt       string   `json:"updated_at"`
-	CurrentModelID  string   `json:"current_model_id"`
-	GitRemotes      []string `json:"git_remotes"`
-	HeadBranch      string   `json:"head_branch"`
-	SessionKind     string   `json:"session_kind"`
-	AgentName       string   `json:"agent_name"`
-	ParentSessionID string   `json:"parent_session_id"`
-	ForkedAt        string   `json:"forked_at"`
+	GeneratedTitle      string   `json:"generated_title"`
+	CreatedAt           string   `json:"created_at"`
+	UpdatedAt           string   `json:"updated_at"`
+	CurrentModelID      string   `json:"current_model_id"`
+	GitRemotes          []string `json:"git_remotes"`
+	HeadBranch          string   `json:"head_branch"`
+	SessionKind         string   `json:"session_kind"`
+	AgentName           string   `json:"agent_name"`
+	ParentSessionID     string   `json:"parent_session_id"`
+	ForkedAt            string   `json:"forked_at"`
+	ContextWindow       int64    `json:"context_window"`
+	CompactionThreshold int64    `json:"compaction_threshold"`
 }
 
 func (s grokSummary) subagent() bool { return s.SessionKind == "subagent" }

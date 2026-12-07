@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 
+	"github.com/miradorlabs/terma-cli/internal/agents/internal/contexttelemetry"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookrun"
 	"github.com/miradorlabs/terma-cli/internal/semconv"
 	"github.com/miradorlabs/terma-cli/internal/spool"
@@ -27,14 +28,23 @@ func userPromptSubmit(ctx context.Context, env hookrun.Env) error {
 		return nil
 	}
 	attrs := map[string]any{semconv.GenAIMainAgentNameKey: name, semconv.TermaMessageIDKey: in.PromptID}
-	if in.child() && hookrun.ShortLabel(in.SubagentType) {
-		attrs[semconv.GenAIAgentNameKey] = in.SubagentType
-	}
+	in.liveIdentity().ApplyMap(attrs)
 	if prompts, _ := env.PolicyFor(r).Content(); prompts && (Agent{}).ContentConsented(env.Consent(r)) {
 		text := hookrun.TruncateBytes(in.Prompt, promptMaxBytes)
 		attrs[semconv.TermaMessageTextKey] = text
 		attrs[semconv.TermaMessageTruncatedKey] = len(text) < len(in.Prompt)
 	}
 	env.EmitFor(r, spool.Event{Name: semconv.TermaUserMessageEvent, SessionID: in.SessionID, Attrs: attrs})
+	for _, skillName := range contexttelemetry.ExtractPromptSkills(in.Prompt) {
+		skillAttrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
+			MainAgent:      name,
+			EvidenceSource: "grok_hook",
+			SkillName:      skillName,
+			SkillSource:    semconv.TermaSkillSourcePrompt,
+			TurnID:         in.PromptID,
+			Identity:       in.liveIdentity(),
+		})
+		env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: skillAttrs})
+	}
 	return nil
 }

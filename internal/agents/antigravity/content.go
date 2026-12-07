@@ -34,11 +34,11 @@ func antigravityPrompt(content string) (text string, ok bool) {
 }
 
 func agyRequest(content string) string {
-	start := strings.Index(content, agyRequestOpen)
-	if start < 0 {
+	_, after, ok := strings.Cut(content, agyRequestOpen)
+	if !ok {
 		return content
 	}
-	body := content[start+len(agyRequestOpen):]
+	body := after
 	for end := len(body); end > 0; {
 		i := strings.LastIndex(body[:end], agyRequestClose)
 		if i < 0 {
@@ -58,11 +58,11 @@ func t3Request(text string) (string, bool) {
 	if !strings.HasPrefix(s, t3InstructionsOpen) {
 		return text, true
 	}
-	i := strings.Index(s, t3InstructionsClose)
-	if i < 0 {
+	_, after, ok := strings.Cut(s, t3InstructionsClose)
+	if !ok {
 		return "", false
 	}
-	rest := strings.TrimLeft(s[i+len(t3InstructionsClose):], " \t\r\n")
+	rest := strings.TrimLeft(after, " \t\r\n")
 	body, found := strings.CutPrefix(rest, t3RequestOpen)
 	if !found {
 		return "", false
