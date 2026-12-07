@@ -14,7 +14,7 @@ We will acknowledge your report, keep you updated while we work on a fix, and cr
 
 ## Supported versions
 
-Security fixes ship in the latest release. Run `terma update` to get it.
+Security fixes ship only in the latest release, currently 0.4.x. Run `terma update` to get it. Releases before 0.4.0, including 0.3.x, do not get security fixes.
 
 ## What is in scope
 
