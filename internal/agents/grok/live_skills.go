@@ -70,7 +70,8 @@ func captureLiveSkills(env hookrun.Env, r *hookrun.Repo, in *grokHookInput) {
 	}
 	defer unlock()
 	var st grokLiveSkillState
-	if b, err := os.ReadFile(statePath); err == nil {
+	b, readErr := os.ReadFile(statePath)
+	if readErr == nil {
 		_ = json.Unmarshal(b, &st)
 	}
 	if st.Open == nil {
@@ -101,8 +102,10 @@ func captureLiveSkills(env hookrun.Env, r *hookrun.Repo, in *grokHookInput) {
 	for {
 		line, err := reader.ReadBytes('\n')
 		if len(line) > 0 && line[len(line)-1] == '\n' {
+			if !processLiveSkillLine(bytes.TrimSpace(line), env, r, in, &st) {
+				break
+			}
 			offset += int64(len(line))
-			processLiveSkillLine(bytes.TrimSpace(line), env, r, in, &st)
 		}
 		if err != nil {
 			break
@@ -111,34 +114,37 @@ func captureLiveSkills(env hookrun.Env, r *hookrun.Repo, in *grokHookInput) {
 	st.Offset = offset
 	if data, err := json.Marshal(&st); err == nil {
 		_ = hookrun.WriteState(statePath, data)
+		if os.IsNotExist(readErr) {
+			hookrun.PruneState(dir, env.Time().Add(-spool.MaxAge))
+		}
 	}
 }
 
-func processLiveSkillLine(raw []byte, env hookrun.Env, r *hookrun.Repo, in *grokHookInput, st *grokLiveSkillState) {
+func processLiveSkillLine(raw []byte, env hookrun.Env, r *hookrun.Repo, in *grokHookInput, st *grokLiveSkillState) bool {
 	if len(raw) == 0 || raw[0] != '{' {
-		return
+		return true
 	}
 	var l grokLine
 	if json.Unmarshal(raw, &l) != nil || len(l.Params.Update) == 0 {
-		return
+		return true
 	}
 	if ev := l.Params.Meta.EventID; ev != "" && !strings.HasPrefix(ev, in.SessionID+"-") {
-		return
+		return true
 	}
 	if uuidShape.MatchString(l.Params.Meta.PromptID) {
 		st.PromptID = l.Params.Meta.PromptID
 	}
 	var u grokUpdate
 	if json.Unmarshal(l.Params.Update, &u) != nil {
-		return
+		return true
 	}
 	if (u.Kind != "tool_call" && u.Kind != "tool_call_update") || u.ToolCallID == "" {
-		return
+		return true
 	}
 	tool := st.Open[u.ToolCallID]
 	if tool == nil {
 		if len(st.Open) >= maxLiveOpenTools {
-			return
+			return true
 		}
 		tool = &grokLiveTool{PromptID: st.PromptID}
 		st.Open[u.ToolCallID] = tool
@@ -159,11 +165,11 @@ func processLiveSkillLine(raw []byte, env hookrun.Env, r *hookrun.Repo, in *grok
 	}
 	status := u.status()
 	if status != "completed" && status != "failed" {
-		return
+		return true
 	}
-	delete(st.Open, u.ToolCallID)
 	if status != "completed" || u.Meta.ToolNotRun != "" || untypedError(u.RawOutput) != "" || st.Seen[u.ToolCallID] {
-		return
+		delete(st.Open, u.ToolCallID)
+		return true
 	}
 	sk := detectGrokToolSkill(&grokTool{
 		name:      tool.Name,
@@ -172,10 +178,8 @@ func processLiveSkillLine(raw []byte, env hookrun.Env, r *hookrun.Repo, in *grok
 		locations: tool.Locations,
 	})
 	if sk == "" {
-		return
-	}
-	if len(st.Seen) < maxLiveSeenSkills {
-		st.Seen[u.ToolCallID] = true
+		delete(st.Open, u.ToolCallID)
+		return true
 	}
 	attrs := contexttelemetry.BuildSkillLoadedAttrs(contexttelemetry.SkillLoadedEvent{
 		MainAgent:      name,
@@ -187,5 +191,12 @@ func processLiveSkillLine(raw []byte, env hookrun.Env, r *hookrun.Repo, in *grok
 		ToolName:       tool.Name,
 		Identity:       in.liveIdentity(),
 	})
-	env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs})
+	if !env.EmitFor(r, spool.Event{Name: semconv.TermaSkillLoadedEvent, SessionID: in.SessionID, Attrs: attrs}) {
+		return false
+	}
+	delete(st.Open, u.ToolCallID)
+	if len(st.Seen) < maxLiveSeenSkills {
+		st.Seen[u.ToolCallID] = true
+	}
+	return true
 }

@@ -74,7 +74,7 @@ func (Agent) Coverage() (attribution, telemetry agents.CapabilitySupport) {
 		agents.CapabilitySupport{Level: agents.SupportFull, Note: "model calls with tokens and grok's own cost, replies, tool calls and compaction ride grok's native OTLP logs to the local relay; terma's hooks report sessions, prompts, the session's title, subagent parents and edits. A sandboxed session is not collected"}
 }
 
-func (Agent) StateDirs() []string { return []string{subagentDir, titleDir} }
+func (Agent) StateDirs() []string { return []string{subagentDir, titleDir, liveSkillsDir} }
 
 func (Agent) ContentConsented(c hookrun.Consent) bool {
 	return c.Global || slices.Contains(c.Agents, name)
