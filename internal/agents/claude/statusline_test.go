@@ -201,7 +201,7 @@ func TestStatusLineExoticCommandsAndOptionsRoundTrip(t *testing.T) {
 	}
 }
 
-func TestStatusLineInAHomeThatIsARepositoryIsNotItsOwnOverride(t *testing.T) {
+func TestStatusLineSeenFromHomeIsNotItsOwnOverride(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
