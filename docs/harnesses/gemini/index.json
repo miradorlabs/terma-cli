@@ -11,24 +11,53 @@
       "language": "typescript"
     },
     "changelog": "https://github.com/google-gemini/gemini-cli/releases",
-    "latest": "0.72.0",
+    "latest": "0.72.1",
     "support": "supported",
-    "versions_tracked": 13,
+    "versions_tracked": 14,
     "first_tracked": "2026-09-24",
     "last_change": {
-      "from": "0.71.1",
-      "to": "0.72.0",
-      "at": "2026-12-03T01:21:02.901080457Z",
-      "released_at": "2026-12-02T05:47:23.314Z",
-      "changes": 9,
+      "from": "0.72.0",
+      "to": "0.72.1",
+      "at": "2026-12-07T09:39:37.731967025Z",
+      "released_at": "2026-12-07T09:25:25.976Z",
+      "changes": 2,
       "categories": {
         "binary": 1,
-        "network": 7,
         "storage": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "0.72.1",
+      "released_at": "2026-12-07T09:25:25.976Z",
+      "captured_at": "2026-12-07T09:39:37.731967025Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.72.0",
+      "changes": 2,
+      "categories": {
+        "binary": 1,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 0
+      },
+      "undocumented": 2,
+      "highlights": [
+        "On-disk transcript path changed",
+        "Binary size: 98,887,897 → 122,296,926 bytes (98.9 MB → 122.3 MB)"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-07T09:39:37.731967025Z",
+      "attempts": 1
+    },
     {
       "version": "0.72.0",
       "released_at": "2026-12-02T05:47:23.314Z",

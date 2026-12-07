@@ -1,7 +1,39 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-06T15:28:40.216901366Z",
+  "generated_at": "2026-12-07T09:39:37.731967025Z",
   "versions": [
+    {
+      "harness": "gemini",
+      "name": "Gemini CLI",
+      "version": "0.72.1",
+      "released_at": "2026-12-07T09:25:25.976Z",
+      "captured_at": "2026-12-07T09:39:37.731967025Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "0.72.0",
+      "changes": 2,
+      "categories": {
+        "binary": 1,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 2,
+        "notable": 0
+      },
+      "undocumented": 2,
+      "highlights": [
+        "On-disk transcript path changed",
+        "Binary size: 98,887,897 → 122,296,926 bytes (98.9 MB → 122.3 MB)"
+      ],
+      "signing": null,
+      "partial": true,
+      "attempted_at": "2026-12-07T09:39:37.731967025Z",
+      "attempts": 1
+    },
     {
       "harness": "t3",
       "name": "T3 Code",
@@ -6242,30 +6274,6 @@
         "Default of tools.update_plan.enabled: true → false",
         "Default of tui.keymap: {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s… → {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s…"
       ],
-      "signing": "valid"
-    },
-    {
-      "harness": "claude",
-      "name": "Claude Code",
-      "version": "2.1.252",
-      "released_at": "2026-08-31T17:07:28.168Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "2.1.251",
-      "changes": 0,
-      "categories": {},
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 0,
-        "notable": 0
-      },
-      "undocumented": 0,
-      "highlights": [],
       "signing": "valid"
     }
   ]

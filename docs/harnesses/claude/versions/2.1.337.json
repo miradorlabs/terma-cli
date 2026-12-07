@@ -22650,7 +22650,7 @@
         "read": true
       },
       "CLAUDE_CODE_CHILD_SESSION": {
-        "description": "Set to `1` in subprocesses Claude Code spawns via the Bash, PowerShell, and Monitor tools, hook commands, and status line commands. Not set for stdio MCP server subprocesses, which are long-lived and outlive the session that spawned them. Unlike `CLAUDECODE`, this is only set by Claude Code itself when it launches a subprocess and not by IDE extensions, so it reliably distinguishes a nested session from a top-level `claude` launched in an IDE-integrated terminal. A nested interactive `claude` TUI started this way is automatically excluded from `--resume`, `--continue`, up-arrow history, and the `claude agents` list. Non-interactive `claude -p` sessions still persist. Set `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` to override this exclusion. Requires Claude Code v2.1.172 or later",
+        "description": "Set to `1` in subprocesses Claude Code spawns via the Bash, PowerShell, and Monitor tools, hook commands, and status line commands. Not set for stdio MCP server subprocesses. Requires Claude Code v2.1.172 or later",
         "read": true
       },
       "CLAUDE_CODE_CLIENT_CERT": {
@@ -23022,7 +23022,7 @@
         "read": true
       },
       "CLAUDE_CODE_FORCE_SESSION_PERSISTENCE": {
-        "description": "Set to `1` to force transcript persistence, prompt history, and `claude agents` registration even when this `claude` was launched from inside another Claude Code session. Use when an inherited `CLAUDE_CODE_CHILD_SESSION` value, for example from a `screen` session or a background launcher first started by Claude Code's Bash tool, causes a genuine top-level session to be misclassified as nested. As of v2.1.178, Claude Code detects the tmux case automatically and ignores the inherited marker, so tmux no longer needs this variable. Also honored on v2.1.169 and earlier; has no effect on v2.1.170 and v2.1.171, where the nested-session detection it overrides was removed",
+        "description": "Set to `1` to save an interactive session and its prompt history as usual when you start it inside another Claude Code session",
         "read": true
       },
       "CLAUDE_CODE_FORCE_STRIKETHROUGH": {
@@ -23994,7 +23994,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-06T15:28:40.216901366Z",
+    "fetched_at": "2026-12-07T09:39:37.731967025Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",

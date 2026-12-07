@@ -3,6 +3,28 @@
   "harness": "gemini",
   "steps": [
     {
+      "version": "0.72.1",
+      "previous": "0.72.0",
+      "changes": [
+        {
+          "id": "storage.transcript.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk transcript path changed",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "binary.size_bytes",
+          "category": "binary",
+          "op": "changed",
+          "title": "Binary size: 98,887,897 → 122,296,926 bytes (98.9 MB → 122.3 MB)",
+          "impact": "informational",
+          "documented": false
+        }
+      ]
+    },
+    {
       "version": "0.72.0",
       "previous": "0.71.1",
       "changes": [
