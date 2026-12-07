@@ -172,6 +172,7 @@ func TestMuseContextTelemetrySyntheticLimitsCompactionAndSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	logPath := filepath.Join(sessDir, sessionFile)
+	promptText := "<skill><name>deploy-check</name></skill>\nPlease run now."
 	lines := `{"schema_version":1,"id":"ev-1","stream":{"id":"` + sid + `"},"sequence":1,"recorded_at":1796328388825435,"payload_type":"runtime.session.metadata","payload_schema_version":1,"payload":{"kind":"metadata","record":{"workspace_root":"/work/widgets","model_id":"muse-spark-1.3","provider_id":"meta","build":{"semver":"1.4.25"},"context_window":262144,"compaction_threshold":200000,"system_prompt":"You are Muse."}}}
 {"schema_version":1,"id":"ev-2","stream":{"id":"` + sid + `"},"sequence":2,"recorded_at":1796328389255170,"payload_type":"runtime.session","payload_schema_version":1,"payload":{"kind":"run","run_id":"run-1","event":{"kind":"started","prompt":"<skill><name>deploy-check</name></skill>\nPlease run now."}}}
 {"schema_version":1,"id":"call-1","stream":{"id":"` + sid + `"},"sequence":3,"recorded_at":1796328390000000,"payload_type":"runtime.session","payload_schema_version":1,"payload":{"kind":"run","run_id":"run-1","event":{"kind":"model_completed","duration_ms":500,"usage":{"input_tokens":12000,"output_tokens":120}}}}
@@ -221,7 +222,7 @@ func TestMuseContextTelemetrySyntheticLimitsCompactionAndSkills(t *testing.T) {
 	if first[semconv.TermaContextWindowKey] != int64(262144) ||
 		first[semconv.TermaCompactionThresholdKey] != int64(200000) ||
 		first[semconv.TermaContextBreakdownSystemBytesKey] != int64(len("You are Muse.")) ||
-		first[semconv.TermaContextBreakdownMessagesBytesKey] != int64(len("Please run <skill><name>deploy-check</name></skill> now.")) {
+		first[semconv.TermaContextBreakdownMessagesBytesKey] != int64(len(promptText)) {
 		t.Fatalf("unexpected first model call context attrs: %+v", first)
 	}
 	if second[semconv.TermaContextBreakdownSystemBytesKey] != int64(len("You are Muse.")) ||
@@ -242,7 +243,7 @@ func TestMuseContextTelemetrySyntheticLimitsCompactionAndSkills(t *testing.T) {
 			withheldModelCalls = append(withheldModelCalls, ev.Attrs)
 		}
 	}
-	if len(withheldModelCalls) != 2 || withheldModelCalls[0][semconv.TermaContextBreakdownMessagesBytesKey] != int64(len("Please run <skill><name>deploy-check</name></skill> now.")) {
+	if len(withheldModelCalls) != 2 || withheldModelCalls[0][semconv.TermaContextBreakdownMessagesBytesKey] != int64(len(promptText)) {
 		t.Fatalf("withheld prompts must still populate lightweight messages_bytes: %+v", withheldModelCalls)
 	}
 }

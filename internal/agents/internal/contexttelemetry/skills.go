@@ -9,10 +9,10 @@ import (
 )
 
 var (
-	xmlSkillBlockRE  = regexp.MustCompile(`(?im)^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*</name>`)
-	xmlSkillAttrRE   = regexp.MustCompile(`(?im)^[ \t]*<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']`)
-	commandNameRE    = regexp.MustCompile(`(?im)^[ \t]*<command-name>\s*([^<\r\n]+?)\s*</command-name>`)
-	skillNameTagRE   = regexp.MustCompile(`(?im)^[ \t]*<skill-name>\s*([^<\r\n]+?)\s*</skill-name>`)
+	xmlSkillBlockRE  = regexp.MustCompile(`(?im)^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>\r\n]*)?>\s*<name>([^<\r\n]+)</name>`)
+	xmlSkillAttrRE   = regexp.MustCompile(`(?im)^[ \t]*<(?:skill|read-skill-result)\b[^>\r\n]*\bname\s*=\s*["']([^"'\r\n]+)["']`)
+	commandNameRE    = regexp.MustCompile(`(?im)^[ \t]*<command-name>([^<\r\n]+)</command-name>`)
+	skillNameTagRE   = regexp.MustCompile(`(?im)^[ \t]*<skill-name>([^<\r\n]+)</skill-name>`)
 	baseDirSkillRE   = regexp.MustCompile(`(?im)^[ \t]*Base directory for this skill:\s*([^\r\n]+)`)
 	slashSkillRE     = regexp.MustCompile(`(?m)^[ \t]*/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)`)
 	skillURIRegex    = regexp.MustCompile(`(?m)^[ \t]*skill://([A-Za-z0-9][A-Za-z0-9._:/-]*)`)

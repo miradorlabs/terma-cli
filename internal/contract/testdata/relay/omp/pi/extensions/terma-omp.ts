@@ -245,11 +245,11 @@ function extractPromptSkills(text: unknown): string[] {
     const t = normalizeSkillName(n)
     if (t && !out.includes(t)) out.push(t)
   }
-  for (const m of text.matchAll(/^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*<\/name>/gim)) add(m[1])
-  for (const m of text.matchAll(/^[ \t]*<skill-name>\s*([^<\r\n]+?)\s*<\/skill-name>/gim)) add(m[1])
-  for (const m of text.matchAll(/^[ \t]*<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gim)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>\r\n]*)?>\s*<name>([^<\r\n]+)<\/name>/gim)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*<skill-name>([^<\r\n]+)<\/skill-name>/gim)) add(m[1])
+  for (const m of text.matchAll(/^[ \t]*<(?:skill|read-skill-result)\b[^>\r\n]*\bname\s*=\s*["']([^"'\r\n]+)["']/gim)) add(m[1])
   if (/<skill-format>\s*true\s*<\/skill-format>/i.test(text)) {
-    for (const m of text.matchAll(/^[ \t]*<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gim)) add(m[1])
+    for (const m of text.matchAll(/^[ \t]*<command-name>([^<\r\n]+)<\/command-name>/gim)) add(m[1])
     for (const m of text.matchAll(/^[ \t]*Base directory for this skill:\s*([^\r\n]+)/gim)) {
       const parts = m[1].trim().replace(/\\/g, "/").split("/").filter(Boolean)
       if (parts.length > 0) add(parts[parts.length - 1])

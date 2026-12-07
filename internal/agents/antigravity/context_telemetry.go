@@ -182,11 +182,7 @@ func applyAntigravityByteUpdate(b *contexttelemetry.CategoryBytes, s antigravity
 		if p, ok := antigravityPrompt(s.Content); ok {
 			text = p
 		}
-		if strings.EqualFold(s.Source, "SYSTEM") {
-			b.SystemBytes += int64(len(text))
-		} else {
-			b.MessagesBytes += int64(len(text))
-		}
+		b.MessagesBytes += int64(len(text))
 	case "PLANNER_RESPONSE":
 		if isAntigravityAuxiliaryStep(s) {
 			return

@@ -55,11 +55,11 @@ const BUILTIN_UNDERSCORE_TOOLS = new Set(["apply_patch", "plan_enter", "plan_exi
 const PLACEHOLDER_TITLE = /^New session - \d{4}-\d{2}-\d{2}T/
 const RULE_REFUSAL = "The user has specified a rule which prevents"
 
-const RE_SKILL_TAG = /^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>]*)?>\s*<name>\s*([^<\r\n]+?)\s*<\/name>/gim
-const RE_SKILL_NAME_TAG = /^[ \t]*<skill-name>\s*([^<\r\n]+?)\s*<\/skill-name>/gim
-const RE_SKILL_ATTR = /^[ \t]*<(?:skill|read-skill-result)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gim
+const RE_SKILL_TAG = /^[ \t]*(?:<skills_instructions>\s*)?<skill(?:\s[^>\r\n]*)?>\s*<name>([^<\r\n]+)<\/name>/gim
+const RE_SKILL_NAME_TAG = /^[ \t]*<skill-name>([^<\r\n]+)<\/skill-name>/gim
+const RE_SKILL_ATTR = /^[ \t]*<(?:skill|read-skill-result)\b[^>\r\n]*\bname\s*=\s*["']([^"'\r\n]+)["']/gim
 const RE_SKILL_FORMAT = /<skill-format>\s*true\s*<\/skill-format>/i
-const RE_COMMAND_NAME = /^[ \t]*<command-name>\s*([^<\r\n]+?)\s*<\/command-name>/gim
+const RE_COMMAND_NAME = /^[ \t]*<command-name>([^<\r\n]+)<\/command-name>/gim
 const RE_BASE_DIR_SKILL = /^[ \t]*Base directory for this skill:\s*([^\r\n]+)/gim
 const RE_SLASH_SKILL = /^[ \t]*\/skill:([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
 const RE_SKILL_URI = /^[ \t]*skill:\/\/([A-Za-z0-9][A-Za-z0-9._:/-]*)/gm
