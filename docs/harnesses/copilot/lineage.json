@@ -3,8 +3,8 @@
   "harness": "copilot",
   "window": {
     "oldest": "1.0.105",
-    "newest": "1.0.121",
-    "builds": 17
+    "newest": "1.0.122",
+    "builds": 18
   },
   "items": {
     "cli.commands.copilot app": {
@@ -1915,8 +1915,8 @@
       "ranges": [
         {
           "since": "1.0.115",
-          "until": null,
-          "removed": null
+          "until": "1.0.121",
+          "removed": "1.0.122"
         }
       ],
       "since_bounded": true
@@ -1937,8 +1937,8 @@
       "ranges": [
         {
           "since": "1.0.115",
-          "until": null,
-          "removed": null
+          "until": "1.0.121",
+          "removed": "1.0.122"
         }
       ],
       "since_bounded": true
@@ -5715,6 +5715,17 @@
         }
       ],
       "since_bounded": false
+    },
+    "config.options.sandbox.permissions.disableBypassPermissionsMode": {
+      "kind": "setting",
+      "ranges": [
+        {
+          "since": "1.0.122",
+          "until": null,
+          "removed": null
+        }
+      ],
+      "since_bounded": true
     },
     "config.options.sandbox.sandboxExtensions": {
       "kind": "setting",

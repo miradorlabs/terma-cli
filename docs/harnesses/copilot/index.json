@@ -7,27 +7,56 @@
     "homepage": "https://github.com/github/copilot-cli",
     "source": null,
     "changelog": "https://github.com/github/copilot-cli/blob/main/changelog.md",
-    "latest": "1.0.121",
+    "latest": "1.0.122",
     "support": "supported",
-    "versions_tracked": 17,
+    "versions_tracked": 18,
     "first_tracked": "2026-10-28",
     "last_change": {
-      "from": "1.0.120",
-      "to": "1.0.121",
-      "at": "2026-12-05T12:24:33.504483913Z",
-      "released_at": "2026-12-04T17:19:33.048Z",
-      "changes": 14,
+      "from": "1.0.121",
+      "to": "1.0.122",
+      "at": "2026-12-07T15:21:17.849907757Z",
+      "released_at": "2026-12-07T14:55:52.295Z",
+      "changes": 8,
       "categories": {
-        "caching": 6,
-        "config": 1,
-        "prompt": 3,
-        "request": 1,
-        "storage": 1,
-        "tools": 2
+        "cli": 2,
+        "config": 5,
+        "storage": 1
       }
     }
   },
   "versions": [
+    {
+      "version": "1.0.122",
+      "released_at": "2026-12-07T14:55:52.295Z",
+      "captured_at": "2026-12-07T15:21:17.849907757Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.121",
+      "changes": 8,
+      "categories": {
+        "cli": 2,
+        "config": 5,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 2
+      },
+      "undocumented": 6,
+      "highlights": [
+        "Type of permissions.disableBypassPermissionsMode: string → boolean",
+        "New setting: sandbox.permissions.disableBypassPermissionsMode",
+        "Full help text of `help environment` changed (+183 −0 chars)"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-07T15:21:17.849907757Z",
+      "attempts": 1
+    },
     {
       "version": "1.0.121",
       "released_at": "2026-12-04T17:19:33.048Z",

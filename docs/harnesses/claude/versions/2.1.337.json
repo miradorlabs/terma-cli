@@ -23994,7 +23994,7 @@
         "read": false
       }
     },
-    "fetched_at": "2026-12-07T09:39:37.731967025Z",
+    "fetched_at": "2026-12-07T15:21:17.849907757Z",
     "settings": {
       "advisorModel": {
         "default": "unset, so the advisor is off",
@@ -25433,7 +25433,7 @@
       },
       "sandbox.credentials.envVars": {
         "default": "unset, so no environment variables are protected",
-        "description": "Protect environment variables from sandboxed commands. With `\"mode\": \"deny\"`, Claude Code removes the variable from the environment of sandboxed commands. With `\"mode\": \"mask\"`, sandboxed commands see a per-session sentinel value, and the sandbox proxy substitutes the real value on outbound requests to that entry's `injectHosts`, so tools such as `gh` and `npm` keep authenticating without ever holding the real credential.",
+        "description": "Protect environment variables from sandboxed commands. With `\"mode\": \"deny\"`, Claude Code removes the variable from the environment of sandboxed commands. With `\"mode\": \"mask\"`, sandboxed commands see a per-session sentinel value, and the sandbox proxy substitutes the real value on outbound requests to that entry's `injectHosts`, so tools such as `gh` and `npm` keep authenticating.",
         "read": true,
         "scope": "Any file",
         "scope_note": "Claude Code drops `mask` entries from project `.claude/settings.json` and local `.claude/settings.local.json`.",

@@ -1,7 +1,41 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T09:39:37.731967025Z",
+  "generated_at": "2026-12-07T15:21:17.849907757Z",
   "versions": [
+    {
+      "harness": "copilot",
+      "name": "GitHub Copilot CLI",
+      "version": "1.0.122",
+      "released_at": "2026-12-07T14:55:52.295Z",
+      "captured_at": "2026-12-07T15:21:17.849907757Z",
+      "platforms": [
+        "darwin/arm64"
+      ],
+      "support": "supported",
+      "previous": "1.0.121",
+      "changes": 8,
+      "categories": {
+        "cli": 2,
+        "config": 5,
+        "storage": 1
+      },
+      "impact": {
+        "breaking": 0,
+        "degrading": 0,
+        "informational": 6,
+        "notable": 2
+      },
+      "undocumented": 6,
+      "highlights": [
+        "Type of permissions.disableBypassPermissionsMode: string → boolean",
+        "New setting: sandbox.permissions.disableBypassPermissionsMode",
+        "Full help text of `help environment` changed (+183 −0 chars)"
+      ],
+      "signing": "valid",
+      "partial": true,
+      "attempted_at": "2026-12-07T15:21:17.849907757Z",
+      "attempts": 1
+    },
     {
       "harness": "gemini",
       "name": "Gemini CLI",
@@ -6240,39 +6274,6 @@
         "Injected context changed (+258 −164 chars)",
         "Interactive session's injected context changed (+258 −164 chars)",
         "Interactive system prompt changed (+407 −411 chars)"
-      ],
-      "signing": "valid"
-    },
-    {
-      "harness": "codex",
-      "name": "Codex CLI",
-      "version": "0.152.0",
-      "released_at": "2026-09-01T02:02:46.635Z",
-      "captured_at": "2026-11-05T09:54:28.532441Z",
-      "platforms": [
-        "darwin/arm64",
-        "linux/amd64"
-      ],
-      "support": "untested",
-      "previous": "0.151.0",
-      "changes": 18,
-      "categories": {
-        "binary": 1,
-        "cli": 2,
-        "config": 14,
-        "tools": 1
-      },
-      "impact": {
-        "breaking": 0,
-        "degrading": 0,
-        "informational": 15,
-        "notable": 3
-      },
-      "undocumented": 9,
-      "highlights": [
-        "exec tool description changed (+0 −479 chars)",
-        "Default of tools.update_plan.enabled: true → false",
-        "Default of tui.keymap: {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s… → {\"agents\":{\"new_task\":null,\"rename\":null,\"search\":null,\"s…"
       ],
       "signing": "valid"
     }

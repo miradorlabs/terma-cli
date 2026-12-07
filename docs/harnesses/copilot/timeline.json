@@ -3,6 +3,76 @@
   "harness": "copilot",
   "steps": [
     {
+      "version": "1.0.122",
+      "previous": "1.0.121",
+      "changes": [
+        {
+          "id": "cli.help.help environment",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `help environment` changed (+183 −0 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "cli.help.help providers",
+          "category": "cli",
+          "op": "changed",
+          "title": "Full help text of `help providers` changed (+205 −157 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.permissions.disableBypassPermissionsMode.type",
+          "category": "config",
+          "op": "changed",
+          "title": "Type of permissions.disableBypassPermissionsMode: string → boolean",
+          "impact": "notable",
+          "documented": true
+        },
+        {
+          "id": "config.options.permissions.disableBypassPermissionsMode.description",
+          "category": "config",
+          "op": "changed",
+          "title": "permissions.disableBypassPermissionsMode description changed (+310 −64 chars)",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.options.sandbox.permissions.disableBypassPermissionsMode",
+          "category": "config",
+          "op": "added",
+          "title": "New setting: sandbox.permissions.disableBypassPermissionsMode",
+          "impact": "notable",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_BROWSER_SESSION_ID",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_BROWSER_SESSION_ID",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "config.env_vars.COPILOT_BROWSER_TURN_ID",
+          "category": "config",
+          "op": "removed",
+          "title": "Environment variable no longer read: COPILOT_BROWSER_TURN_ID",
+          "impact": "informational",
+          "documented": false
+        },
+        {
+          "id": "storage.logs.path",
+          "category": "storage",
+          "op": "changed",
+          "title": "On-disk logs path changed",
+          "impact": "informational",
+          "documented": true
+        }
+      ]
+    },
+    {
       "version": "1.0.121",
       "previous": "1.0.120",
       "changes": [
