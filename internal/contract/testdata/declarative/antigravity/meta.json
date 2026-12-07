@@ -5,7 +5,8 @@
       "target": "~/.gemini/config/hooks.json",
       "format": "json",
       "merge": true,
-      "content": ""
+      "content": "",
+      "note": "remove \"enabled\": false from the terma hook object if present"
     },
     {
       "target": "~/.gemini/antigravity-cli/settings.json",

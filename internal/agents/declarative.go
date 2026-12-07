@@ -4,6 +4,9 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
+
+	"github.com/miradorlabs/terma-cli/internal/procinfo"
 )
 
 type DeclarativeRequest struct {
@@ -50,4 +53,24 @@ func DeclarativeTarget(a Agent, p string) bool {
 		}
 	}
 	return false
+}
+
+func PrintConfigHint(harnesses []string, hookExe, addr string) string {
+	args := []string{"terma", "setup", "--print-config", "--harness", strings.Join(harnesses, ",")}
+	if hookExe != "" && hookExe != "terma" && !procinfo.IsNixStorePath(hookExe) {
+		args = append(args, "--terma", shellWord(hookExe))
+	}
+	if addr != "" {
+		args = append(args, "--relay-addr", shellWord(addr))
+	}
+	return "`" + strings.Join(args, " ") + "`"
+}
+
+func shellWord(s string) string {
+	if s != "" && !strings.ContainsFunc(s, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && !strings.ContainsRune("/._-:+@", r)
+	}) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

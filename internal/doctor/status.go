@@ -322,11 +322,22 @@ func StatusLineSummary(v StatusLineVerdict) string {
 		}
 		return "capturing plan usage (terma's default line)"
 	case StatusLineSwitchedOff:
-		return `switched off ("enabled": false) — plan usage is NOT captured (run ` + "`terma setup`" + `)`
+		return statusLineSummaryLine(`switched off ("enabled": false) — plan usage is NOT captured`, v)
 	case StatusLineReplaced:
-		return "replaced by your own since terma wrapped it — plan usage is NOT captured (run `terma setup`)"
+		return statusLineSummaryLine("replaced by your own since terma wrapped it — plan usage is NOT captured", v)
 	}
-	return "not wrapped — plan usage is NOT captured (run `terma setup`)"
+	return statusLineSummaryLine("not wrapped — plan usage is NOT captured", v)
+}
+
+func statusLineSummaryLine(prefix string, v StatusLineVerdict) string {
+	if !v.ReadOnly {
+		return prefix + " (run `terma setup`)"
+	}
+	where := "config"
+	if v.ConfigPath != "" {
+		where = output.TildePath(v.ConfigPath)
+	}
+	return prefix + "; " + where + " is read-only: " + statusLineReadOnlyFix(v, "it")
 }
 
 func shipment(st harness.Status) string {

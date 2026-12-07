@@ -13,7 +13,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
-	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/relay/claim"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
 )
@@ -140,21 +139,8 @@ func printConfigText(out io.Writer, configs []agents.DeclarativeConfig) {
 }
 
 func printConfigHint(agent, hookExe, addr string) string {
-	args := []string{"terma", "setup", "--print-config", "--harness", agent}
-	if hookExe != "" && hookExe != "terma" && !procinfo.IsNixStorePath(hookExe) {
-		args = append(args, "--terma", shellWord(hookExe))
+	if addr == claim.DefaultAddr {
+		addr = ""
 	}
-	if addr != "" && addr != claim.DefaultAddr {
-		args = append(args, "--relay-addr", shellWord(addr))
-	}
-	return "`" + strings.Join(args, " ") + "`"
-}
-
-func shellWord(s string) string {
-	if s != "" && !strings.ContainsFunc(s, func(r rune) bool {
-		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && !strings.ContainsRune("/._-:+@", r)
-	}) {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	return agents.PrintConfigHint([]string{agent}, hookExe, addr)
 }

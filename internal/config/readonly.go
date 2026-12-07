@@ -116,3 +116,34 @@ func RemoveExternalFile(logicalPath string) error {
 	}
 	return WrapReadOnly(logicalPath, os.Remove(logicalPath))
 }
+
+func PathReadOnly(path string) bool {
+	if path == "" {
+		return false
+	}
+	writePath, _, err := ResolveWritePath(path)
+	if err != nil {
+		return false
+	}
+	info, err := os.Stat(writePath)
+	if err == nil {
+		return hasNoWriteBits(info) || isReadOnlyDir(filepath.Dir(writePath))
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return isReadOnlyOS(err)
+	}
+	for dir := filepath.Dir(writePath); ; {
+		dirInfo, statErr := os.Stat(dir)
+		if statErr == nil {
+			return dirInfo.IsDir() && isReadOnlyDir(dir)
+		}
+		if !errors.Is(statErr, fs.ErrNotExist) {
+			return isReadOnlyOS(statErr)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+}

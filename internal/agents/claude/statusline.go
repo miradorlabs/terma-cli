@@ -255,7 +255,7 @@ func (c exporter) StatusLineState(cwd string) (agents.StatusLineState, error) {
 	} else if rec != nil {
 		st.Replaced = true
 	}
-	st.Overrides = statusLineOverrides(cwd)
+	st.Overrides = statusLineOverrides(cwd, path)
 	return st, nil
 }
 
@@ -275,12 +275,18 @@ func statusLineRenderer(dir string) (string, error) {
 	return prev.Command, nil
 }
 
-func statusLineOverrides(cwd string) []string {
+func statusLineOverrides(cwd, userPath string) []string {
 	var candidates []string
 	if cwd != "" {
-		candidates = append(candidates,
+		for _, p := range []string{
 			filepath.Join(cwd, ".claude", "settings.local.json"),
-			filepath.Join(cwd, ".claude", "settings.json"))
+			filepath.Join(cwd, ".claude", "settings.json"),
+		} {
+			if userPath != "" && sameFile(p, userPath) {
+				continue
+			}
+			candidates = append(candidates, p)
+		}
 	}
 	switch runtime.GOOS {
 	case "darwin":

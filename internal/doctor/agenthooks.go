@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"context"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/miradorlabs/terma-cli/internal/agents"
+	"github.com/miradorlabs/terma-cli/internal/config"
 	"github.com/miradorlabs/terma-cli/internal/hooks/hookmgr"
 	"github.com/miradorlabs/terma-cli/internal/procinfo"
 	"github.com/miradorlabs/terma-cli/internal/ui/output"
@@ -33,34 +35,97 @@ func AgentHooksCheckIn(ctx context.Context, reg *agents.Registry, mine []string,
 		return Check{Key: KeyAgentHooks, Status: Warn, Fix: "terma setup",
 			Detail: "could not tell which terma this is, so terma's hooks were not checked for " + names(ctx, chosen)}, true
 	}
-	var ok, others, missing, onPath []string
+	var ok, others, missing, onPath, printAgents []string
+	roCount, writable, cleanEnvRO := 0, false, false
 	for _, a := range chosen {
 		label := name(ctx, a)
-		switch verdict, detail := judgeAgentHooks(a, exe, env); verdict {
-		case hooksInPlace:
+		verdict, issues := judgeAgentHooks(a, exe, env)
+		if len(issues) == 0 {
 			ok = append(ok, label)
-		case hooksOnPath:
-			ok = append(ok, label)
-			onPath = append(onPath, a.DisplayName())
-		case hooksRunOther:
-			others = append(others, label+" (they run "+detail+")")
-		default:
-			missing = append(missing, label+" ("+detail+")")
+			if verdict == hooksOnPath {
+				onPath = append(onPath, a.DisplayName())
+			}
+			continue
+		}
+		var aMissing, aOthers []string
+		for _, iss := range issues {
+			ro := !iss.planErr && config.PathReadOnly(iss.path)
+			switch {
+			case ro:
+				roCount++
+				if agents.DeclarativeTarget(a, iss.path) && !slices.Contains(printAgents, a.Name()) {
+					printAgents = append(printAgents, a.Name())
+				}
+				if _, clean := a.(agents.CleanHookEnv); clean && len(env) > 0 {
+					cleanEnvRO = true
+				}
+			case !iss.planErr:
+				writable = true
+			}
+			switch {
+			case iss.verdict == hooksMissing && ro:
+				aMissing = append(aMissing, iss.detail+": read-only")
+			case iss.verdict == hooksMissing:
+				aMissing = append(aMissing, iss.detail)
+			case ro:
+				aOthers = append(aOthers, output.TildePath(iss.path)+": read-only, runs "+iss.detail)
+			case !slices.Contains(aOthers, "they run "+iss.detail):
+				aOthers = append(aOthers, "they run "+iss.detail)
+			}
+		}
+		if len(aMissing) > 0 {
+			missing = append(missing, label+" ("+strings.Join(aMissing, ", ")+")")
+		}
+		if len(aOthers) > 0 {
+			others = append(others, label+" ("+strings.Join(aOthers, ", ")+")")
 		}
 	}
+	envKeys := cleanEnvKeys(cleanEnvRO, env)
 	switch {
 	case len(missing) > 0:
-		return Check{Key: KeyAgentHooks, Status: Fail, Fix: "terma setup",
-			Detail: "terma's hooks are missing, switched off or out of date for " + strings.Join(missing, ", ")}, true
+		detail := "terma's hooks are missing, switched off or out of date for " + strings.Join(missing, ", ")
+		if len(others) > 0 {
+			detail += "; terma's hooks run another terma for " + strings.Join(others, ", ")
+		}
+		return Check{Key: KeyAgentHooks, Status: Fail, Detail: detail,
+			Fix: agentHooksFix(writable, roCount, printAgents, exe, envKeys, "terma setup")}, true
 	case len(others) > 0:
-		return Check{Key: KeyAgentHooks, Status: Warn, Fix: "terma setup, to point them at this terma",
-			Detail: "terma's hooks run another terma for " + strings.Join(others, ", ")}, true
+		return Check{Key: KeyAgentHooks, Status: Warn, Detail: "terma's hooks run another terma for " + strings.Join(others, ", "),
+			Fix: agentHooksFix(writable, roCount, printAgents, exe, envKeys, "terma setup, to point them at this terma")}, true
 	}
 	detail := "terma's hooks run for " + strings.Join(ok, ", ")
 	if len(onPath) > 0 {
 		detail += "; the " + strings.Join(onPath, ", ") + " hooks find terma on PATH, so start those agents where terma is on PATH, or set the hooks up with terma's full path"
 	}
 	return Check{Key: KeyAgentHooks, Status: Pass, Detail: detail}, true
+}
+
+func cleanEnvKeys(cleanEnvRO bool, env map[string]string) []string {
+	if !cleanEnvRO || len(env) == 0 {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(env))
+}
+
+func agentHooksFix(writable bool, roCount int, printAgents []string, exe string, envKeys []string, defaultFix string) string {
+	if roCount == 0 {
+		return defaultFix
+	}
+	printHint := ""
+	if len(printAgents) > 0 {
+		envNote := ""
+		if len(envKeys) > 0 {
+			envNote = "; add " + strings.Join(envKeys, ", ") + " to each hook command"
+		}
+		printHint = " (" + agents.PrintConfigHint(printAgents, exe, "") + " prints them" + envNote + ")"
+	}
+	switch {
+	case writable:
+		return "run `terma setup` for writable hook files; update read-only ones in your config manager" + printHint + ", or make them (or their directories) writable first"
+	case roCount > 1:
+		return "update the read-only hook files in your config manager" + printHint + ", or make them (or their directories) writable and run `terma setup`"
+	}
+	return "update the read-only hook file in your config manager" + printHint + ", or make it (or its directory) writable and run `terma setup`"
 }
 
 func timeAgentHooks(ctx context.Context, env Env, mine []string, timed func(key, name string, fn func() Check)) {
@@ -123,60 +188,67 @@ func (env Env) hookEnv() map[string]string {
 	return hookmgr.HookEnv(env.ConfigDir, env.StateDir, os.Getenv)
 }
 
-func judgeAgentHooks(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, string) {
+type hookIssue struct {
+	verdict hooksVerdict
+	path    string
+	detail  string
+	planErr bool
+}
+
+func judgeAgentHooks(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, []hookIssue) {
 	return judgeAgentHooksWith(a, exe, env, agents.UserHooksPaths, a.PlanUserHooks)
 }
 
-func judgeAgentHooksStatic(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, string) {
+func judgeAgentHooksStatic(a agents.UserHooks, exe string, env map[string]string) (hooksVerdict, []hookIssue) {
 	return judgeAgentHooksWith(a, exe, env, agents.StaticUserHooksPaths, func(dir string, command func(string) string, install bool) (hookmgr.Plan, error) {
 		return agents.PlanUserHooksStatic(a, dir, command, install)
 	})
 }
 
-func judgeAgentHooksWith(a agents.UserHooks, exe string, env map[string]string, pathsFn func(agents.UserHooks) ([]string, error), planFn func(string, func(string) string, bool) (hookmgr.Plan, error)) (hooksVerdict, string) {
+func judgeAgentHooksWith(a agents.UserHooks, exe string, env map[string]string, pathsFn func(agents.UserHooks) ([]string, error), planFn func(string, func(string) string, bool) (hookmgr.Plan, error)) (hooksVerdict, []hookIssue) {
 	paths, err := pathsFn(a)
 	if err != nil {
-		return hooksMissing, err.Error()
+		return hooksMissing, []hookIssue{{verdict: hooksMissing, detail: err.Error(), planErr: true}}
 	}
 	if len(paths) == 0 {
-		return hooksMissing, "no hooks path"
+		return hooksMissing, []hookIssue{{verdict: hooksMissing, detail: "no hooks path", planErr: true}}
 	}
-	verdict, other := hooksInPlace, ""
-	var missing []string
+	verdict := hooksInPlace
+	var issues []hookIssue
 	for _, path := range paths {
-		switch v, detail := judgeHooksFileWith(a, path, exe, env, planFn); v {
-		case hooksMissing:
-			missing = append(missing, detail)
-		case hooksRunOther:
-			if verdict != hooksRunOther {
-				verdict, other = hooksRunOther, detail
-			}
+		v, iss := judgeHooksFileWith(a, path, exe, env, planFn)
+		switch v {
+		case hooksMissing, hooksRunOther:
+			issues = append(issues, iss)
 		case hooksOnPath:
 			if verdict == hooksInPlace {
 				verdict = hooksOnPath
 			}
 		}
 	}
-	if len(missing) > 0 {
-		return hooksMissing, strings.Join(missing, ", ")
+	switch {
+	case slices.ContainsFunc(issues, func(i hookIssue) bool { return i.verdict == hooksMissing }):
+		return hooksMissing, issues
+	case len(issues) > 0:
+		return hooksRunOther, issues
 	}
-	return verdict, other
+	return verdict, nil
 }
 
-func judgeHooksFileWith(a agents.UserHooks, path, exe string, env map[string]string, planFn func(string, func(string) string, bool) (hookmgr.Plan, error)) (hooksVerdict, string) {
+func judgeHooksFileWith(a agents.UserHooks, path, exe string, env map[string]string, planFn func(string, func(string) string, bool) (hookmgr.Plan, error)) (hooksVerdict, hookIssue) {
 	dir := filepath.Dir(path)
 	data, _ := os.ReadFile(path)
 	termas := hookmgr.TermaPaths(data)
 	if exe != "" {
 		plan, err := planFn(dir, agents.HookCommand(a, exe, env), true)
 		if err != nil {
-			return hooksMissing, err.Error()
+			return hooksMissing, hookIssue{verdict: hooksMissing, path: path, detail: err.Error(), planErr: true}
 		}
 		if plan.Empty() {
 			if slices.ContainsFunc(termas, bare) {
-				return hooksOnPath, ""
+				return hooksOnPath, hookIssue{}
 			}
-			return hooksInPlace, ""
+			return hooksInPlace, hookIssue{}
 		}
 	}
 	for _, other := range termas {
@@ -188,17 +260,17 @@ func judgeHooksFileWith(a agents.UserHooks, path, exe string, env map[string]str
 		}
 		switch {
 		case exe != "" && procinfo.SameBinary(other, exe) && bare(other):
-			return hooksOnPath, ""
+			return hooksOnPath, hookIssue{}
 		case exe != "" && procinfo.SameBinary(other, exe):
-			return hooksInPlace, ""
+			return hooksInPlace, hookIssue{}
 		case procinfo.Runnable(other) && bare(other):
 			found, _ := exec.LookPath(other)
-			return hooksRunOther, output.TildePath(found)
+			return hooksRunOther, hookIssue{verdict: hooksRunOther, path: path, detail: output.TildePath(found)}
 		case procinfo.Runnable(other):
-			return hooksRunOther, output.TildePath(other)
+			return hooksRunOther, hookIssue{verdict: hooksRunOther, path: path, detail: output.TildePath(other)}
 		}
 	}
-	return hooksMissing, output.TildePath(path)
+	return hooksMissing, hookIssue{verdict: hooksMissing, path: path, detail: output.TildePath(path)}
 }
 
 func bare(p string) bool { return !strings.ContainsAny(p, `/\`) }

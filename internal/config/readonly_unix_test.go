@@ -295,3 +295,58 @@ func TestWriteFileAtomicStaysStrict(t *testing.T) {
 		t.Fatalf("WriteJSON: got %v, want a hard error", err)
 	}
 }
+
+func TestPathReadOnlyUnix(t *testing.T) {
+	unprivileged(t)
+	t.Parallel()
+	lockedDir := t.TempDir()
+	inLocked := filepath.Join(lockedDir, "settings.json")
+	lockedTarget := filepath.Join(lockedDir, "store.json")
+	for _, p := range []string{inLocked, lockedTarget} {
+		if err := os.WriteFile(p, []byte(`{}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(lockedTarget, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	lockDir(t, lockedDir)
+
+	open := t.TempDir()
+	writableTarget := filepath.Join(open, "target.json")
+	if err := os.WriteFile(writableTarget, []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := func(name, target string) string {
+		t.Helper()
+		p := filepath.Join(open, name)
+		if err := os.Symlink(target, p); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	toLocked := link("to-locked.json", lockedTarget)
+	toWritable := link("to-writable.json", writableTarget)
+	dangling := link("dangling.json", filepath.Join(open, "gone.json"))
+	lockedLink := link("locked-dir", lockedDir)
+
+	for _, tc := range []struct {
+		name string
+		path string
+		want bool
+	}{
+		{"writable file in a read-only directory", inLocked, true},
+		{"symlink to a read-only file in a read-only directory", toLocked, true},
+		{"symlink to a writable file", toWritable, false},
+		{"dangling symlink", dangling, false},
+		{"missing file below a read-only directory", filepath.Join(lockedDir, "sub", "new.json"), true},
+		{"missing file in a symlinked read-only directory", filepath.Join(lockedLink, "new.json"), true},
+	} {
+		if got := PathReadOnly(tc.path); got != tc.want {
+			t.Errorf("%s: PathReadOnly(%q) = %v, want %v", tc.name, tc.path, got, tc.want)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(open, "gone.json")); err == nil {
+		t.Fatal("PathReadOnly created a dangling symlink's target")
+	}
+}
