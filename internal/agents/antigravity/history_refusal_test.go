@@ -204,7 +204,7 @@ func TestAntigravityHistoryJudgesRelativePathsInEveryRecordedCwd(t *testing.T) {
 				if err := os.Symlink(target, conversations); err != nil {
 					t.Skip("no symlinks here")
 				}
-				defer func() { _ = os.Remove(conversations) }()
+				defer func() { _ = os.Remove(conversations); _ = os.MkdirAll(conversations, 0o755) }()
 				hookruntest.WriteFile(t, target, histA+".meta", `{"cwd":"`+hookruntest.InJSON(filepath.Join(root, "sub"))+`"}`)
 			}
 			if tc.meta != "" {
