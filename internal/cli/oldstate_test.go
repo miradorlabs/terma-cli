@@ -99,8 +99,9 @@ func TestWithoutTheFormatMarkerNothingRunsOrSends(t *testing.T) {
 			t.Errorf("%v = %v; want %q", args, err, errTornDown)
 		}
 	}
-	if _, err := runTerma(t, "relay", "run", "--service", "--idle", "0", "--quiet"); err != nil {
-		t.Errorf("relay run --service = %v; want a clean exit so the service manager does not restart it", err)
+	out, err := within(50*time.Millisecond).combined(t, "relay", "run", "--service", "--idle", "0", "--quiet")
+	if code, _ := exitCodeOf(err); code != ExitNotSetUp || !strings.Contains(out, "run `terma setup`") {
+		t.Errorf("relay run --service = %v, %q; want exit %d and a log line saying run `terma setup`", err, out, ExitNotSetUp)
 	}
 	before := treeOf(t, testApp.dir, testApp.stateDir)
 	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "c0c0c0c0-0000-4000-8000-0000000000aa")

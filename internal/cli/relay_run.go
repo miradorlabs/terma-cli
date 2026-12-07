@@ -34,7 +34,7 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !app.stateReady() {
 				if asService {
-					return nil
+					return app.serviceNotSetUp(cmd.Context(), cmd.ErrOrStderr())
 				}
 				return errTornDown
 			}
@@ -103,6 +103,31 @@ func (app *App) newRelayRunCommand() *cobra.Command {
 	_ = cmd.Flags().MarkHidden("follow")
 	_ = cmd.Flags().MarkHidden("service")
 	return cmd
+}
+
+const (
+	notSetUpHold = 10 * time.Minute
+	notSetUpPoll = time.Second
+)
+
+func (app *App) serviceNotSetUp(ctx context.Context, log io.Writer) error {
+	fmt.Fprintf(log, "%s terma relay: error: state not migrated: run `terma setup` (terma %s captures nothing until it has)\n", time.Now().UTC().Format(time.RFC3339), app.version)
+	hold := time.NewTimer(notSetUpHold)
+	defer hold.Stop()
+	poll := time.NewTicker(notSetUpPoll)
+	defer poll.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return exitWith(ExitNotSetUp)
+		case <-hold.C:
+			return exitWith(ExitNotSetUp)
+		case <-poll.C:
+			if app.stateReady() {
+				return exitWith(ExitRestart)
+			}
+		}
+	}
 }
 
 func (app *App) afterRelay(res daemon.Result, install selfupdate.Install, out io.Writer) error {

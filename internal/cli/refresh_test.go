@@ -191,7 +191,7 @@ func TestUpdateRefreshesWithTheReplacedBinary(t *testing.T) {
 		if want := [][]string{{exe, "update", "--refresh"}}; !slices.EqualFunc(*steps, want, slices.Equal) {
 			t.Fatalf("ran %q, want %q", *steps, want)
 		}
-		if retry := strings.Contains(out.String(), "`terma update` to retry"); retry != (fail != "") {
+		if retry := strings.Contains(out.String(), "Run `terma setup` to finish."); retry != (fail != "") {
 			t.Fatalf("refresh failing=%v, output:\n%s", fail != "", &out)
 		}
 	}

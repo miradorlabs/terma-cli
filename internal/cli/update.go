@@ -242,7 +242,7 @@ func (app *App) finishUpdate(ctx context.Context, terma string, out io.Writer) {
 	defer cancel()
 	fmt.Fprintln(out)
 	if err := app.runUpdateStep(ctx, out, terma, "update", "--refresh"); err != nil {
-		fmt.Fprintf(out, "The new version is installed, but refreshing what terma installed failed (%v). Run `terma update` to retry.\n", err)
+		fmt.Fprintf(out, "The new version is installed, but refreshing what terma installed failed (%v). Run `terma setup` to finish.\n", err)
 	}
 }
 
