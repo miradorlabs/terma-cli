@@ -197,11 +197,7 @@ func applyAntigravityByteUpdate(b *contexttelemetry.CategoryBytes, s antigravity
 		}
 	case "GENERIC":
 		if s.toolResult && len(s.Content) > 0 {
-			toolName := ""
-			if s.toolCall != nil {
-				toolName = s.toolCall.Name
-			}
-			if contexttelemetry.IsFileReadTool(toolName) {
+			if contexttelemetry.IsFileReadTool(s.toolName) {
 				b.FilesBytes += int64(len(s.Content))
 			} else {
 				b.ToolsBytes += int64(len(s.Content))

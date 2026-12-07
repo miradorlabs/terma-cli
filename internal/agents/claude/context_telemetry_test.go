@@ -91,8 +91,8 @@ func TestClaudeHistoryContextWindowCompactionSkillsBytesAndIsolation(t *testing.
 			}
 		}
 	}
-	if userPrompts != 2 {
-		t.Errorf("user_prompt count = %d, want 2 (isMeta and isCompactSummary must not be user_prompt)", userPrompts)
+	if userPrompts != 1 {
+		t.Errorf("user_prompt count = %d, want 1 (isMeta, isCompactSummary, and subagent brief must not be user_prompt)", userPrompts)
 	}
 	if skillToolResult == nil || kvStr(skillToolResult.Attributes, semconv.TermaSkillNameKey) != "deploy-check" {
 		t.Fatalf("Skill tool_result missing terma.skill.name=deploy-check: %+v", skillToolResult)

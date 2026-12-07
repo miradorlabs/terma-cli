@@ -23,6 +23,8 @@ type antigravityReplay struct {
 
 	last                int64
 	pending             []spool.Event
+	outcomes            map[int64]bool
+	barriers            map[int64]bool
 	turn                string
 	model               string
 	contextWindow       int64
@@ -111,15 +113,22 @@ func (r *antigravityReplay) step(s antigravityStep) error {
 		if s.Content != "" {
 			reply := antigravityReplyEvent(r.id, s, r.turn)
 			r.identity.ApplyMap(reply.Attrs)
-			return r.emit(at, reply)
+			if err := r.emit(at, reply); err != nil {
+				return err
+			}
 		}
+		return r.toolCalls(s, at)
 	case isAntigravityCompactionStep(s.Type):
 		if err := r.flushHeader(); err != nil {
 			return err
 		}
 		return r.emit(at, antigravityCompactionEvent(r.id, s, r.turn, r.identity, r.contextWindow, r.compactionThreshold))
 	case s.Type == "GENERIC":
-		return r.generic(s, at)
+		if s.toolResult && !s.withheld && s.Content != "" {
+			resEv := antigravityResultEvent(r.id, s, r.turn)
+			r.identity.ApplyMap(resEv.Attrs)
+			return r.emit(at, resEv)
+		}
 	}
 	return nil
 }
@@ -168,50 +177,57 @@ func (r *antigravityReplay) flushHeader() error {
 	return nil
 }
 
-func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
-	if s.toolResult && s.toolCall != nil {
-		failed := s.Status == "ERROR" || s.Status == "INVALID" || s.Error != ""
-		admitted := r.refuses != nil && !r.refuses(s.toolCall.Name, s.toolCall.Args)
-		in := &antigravityHookInput{ModelName: r.model, StepIdx: json.RawMessage(strconv.FormatInt(*s.StepIndex, 10))}
+func (r *antigravityReplay) toolCalls(s antigravityStep, at time.Time) error {
+	for i, tc := range s.ToolCalls {
+		stepIdx := *s.StepIndex + int64(i) + 1
+		if r.barriers[stepIdx] {
+			return nil
+		}
+		failed, ran := r.outcomes[stepIdx]
+		if !ran {
+			continue
+		}
+		in := &antigravityHookInput{ModelName: r.model, StepIdx: json.RawMessage(strconv.FormatInt(stepIdx, 10))}
+		if failed {
+			in.Error = "error"
+		}
 		in.ToolCall = &struct {
 			Name string          `json:"name"`
 			Args json.RawMessage `json:"args"`
-		}{Name: s.toolCall.Name, Args: s.toolCall.Args}
+		}{Name: tc.Name, Args: tc.Args}
+		call, ok := antigravityToolCallAttrs(in, r.turn, nil)
+		if !ok {
+			continue
+		}
+		admitted := r.refuses != nil && !r.refuses(tc.Name, tc.Args)
 		skillName := ""
 		if !failed && admitted {
-			if sk, ok := contexttelemetry.ExtractToolSkill(s.toolCall.Name, s.toolCall.Args); ok {
+			if sk, ok := contexttelemetry.ExtractToolSkill(tc.Name, tc.Args); ok {
 				skillName = sk
-			}
-		}
-		if call, ok := antigravityToolCallAttrs(in, r.turn, nil); ok {
-			if failed {
-				call[semconv.TermaOperationStatusKey] = "error"
-			}
-			if skillName != "" {
-				call[semconv.TermaSkillNameKey] = skillName
+				call[semconv.TermaSkillNameKey] = sk
 				call[semconv.TermaSkillSourceKey] = semconv.TermaSkillSourceTool
 			}
-			r.identity.ApplyMap(call)
-			if admitted {
-				if args, ok := cutArguments(s.toolCall.Args); ok {
-					call[semconv.GenAIToolCallArgumentsKey] = args
-				}
-			}
-			if err := r.emit(at, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: r.id, Attrs: call}); err != nil {
-				return err
-			}
-			if skillName != "" {
-				callID, _ := call[semconv.GenAIToolCallIDKey].(string)
-				sev := antigravitySkillEvent(r.id, *s.StepIndex, true, r.turn, skillName, semconv.TermaSkillSourceTool, s.toolCall.Name, callID, r.identity)
-				if err := r.emit(time.Time{}, sev); err != nil {
-					return err
-				}
+		}
+		r.identity.ApplyMap(call)
+		if admitted {
+			if args, ok := cutArguments(tc.Args); ok {
+				call[semconv.GenAIToolCallArgumentsKey] = args
 			}
 		}
-		if files := antigravityCallEditedPaths(s.toolCall.Name, s.toolCall.Args); len(files) > 0 && !failed {
+		if err := r.emit(at, spool.Event{Name: semconv.TermaToolCallEvent, SessionID: r.id, Attrs: call}); err != nil {
+			return err
+		}
+		if skillName != "" {
+			callID, _ := call[semconv.GenAIToolCallIDKey].(string)
+			sev := antigravitySkillEvent(r.id, stepIdx, true, r.turn, skillName, semconv.TermaSkillSourceTool, tc.Name, callID, r.identity)
+			if err := r.emit(time.Time{}, sev); err != nil {
+				return err
+			}
+		}
+		if files := antigravityCallEditedPaths(tc.Name, tc.Args); len(files) > 0 && !failed {
 			touched := map[string]any{
-				semconv.GenAIMainAgentNameKey: antigravityTool, semconv.GenAIToolNameKey: s.toolCall.Name, semconv.TermaFilesPathsKey: files,
-				semconv.GenAIToolCallIDKey: antigravityStepID(s), semconv.TermaStepIndexKey: *s.StepIndex,
+				semconv.GenAIMainAgentNameKey: antigravityTool, semconv.GenAIToolNameKey: tc.Name, semconv.TermaFilesPathsKey: files,
+				semconv.GenAIToolCallIDKey: call[semconv.GenAIToolCallIDKey], semconv.TermaStepIndexKey: stepIdx,
 			}
 			if hookrun.ShortLabel(r.turn) {
 				touched[semconv.TermaTurnIDKey] = r.turn
@@ -222,15 +238,11 @@ func (r *antigravityReplay) generic(s antigravityStep, at time.Time) error {
 			}
 		}
 	}
-	if s.toolResult && !s.withheld && s.Content != "" {
-		resEv := antigravityResultEvent(r.id, s, r.turn)
-		r.identity.ApplyMap(resEv.Attrs)
-		return r.emit(at, resEv)
-	}
 	return nil
 }
 
 func replayAntigravity(ctx context.Context, path string, r *antigravityReplay, title func() (string, bool)) error {
+	r.outcomes, r.barriers = readAntigravityStepRuns(path)
 	var stepErr error
 	_, err := readAntigravitySteps(ctx, path, antigravityCallState{Step: -1}, -1, r.refuses, func(s antigravityStep) bool {
 		stepErr = r.step(s)

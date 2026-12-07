@@ -178,8 +178,12 @@ func TestAntigravityRefusedPathWithholdsSkill(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, antigravityTranscriptName)
-	line := `{"step_index":1,"type":"TOOL_RESULT","status":"DONE","created_at":"2026-11-20T10:00:01Z","tool_call":{"name":"view_file","args":{"AbsolutePath":"/excluded/.agents/skills/secret-skill/SKILL.md"}}}`
-	if err := os.WriteFile(path, []byte(line+"\n"), 0o600); err != nil {
+	lines := strings.Join([]string{
+		`{"step_index":0,"type":"USER_INPUT","status":"DONE","created_at":"2026-11-20T10:00:00Z","content":"read skill"}`,
+		`{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-20T10:00:01Z","model":"gemini-3-pro","tool_calls":[{"name":"view_file","args":{"AbsolutePath":"/excluded/.agents/skills/secret-skill/SKILL.md"}}]}`,
+		`{"step_index":2,"type":"GENERIC","status":"DONE","created_at":"2026-11-20T10:00:02Z","content":"secret body"}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(path, []byte(lines), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var events []spool.Event
@@ -194,15 +198,20 @@ func TestAntigravityRefusedPathWithholdsSkill(t *testing.T) {
 	if err := replayAntigravity(context.Background(), path, r, nil); err != nil {
 		t.Fatalf("replayAntigravity: %v", err)
 	}
+	var sawHistoryToolCall bool
 	for _, e := range events {
 		if e.Name == semconv.TermaSkillLoadedEvent {
 			t.Fatalf("history emitted terma.skill.loaded for refused path: %+v", e.Attrs)
 		}
 		if e.Name == semconv.TermaToolCallEvent {
+			sawHistoryToolCall = true
 			if _, ok := e.Attrs[semconv.TermaSkillNameKey]; ok {
 				t.Fatalf("history tagged terma.skill.name on refused tool call: %+v", e.Attrs)
 			}
 		}
+	}
+	if !sawHistoryToolCall {
+		t.Fatalf("expected history replay to emit terma.tool.call")
 	}
 
 	root, stateDir, sp := hookruntest.Project(t)

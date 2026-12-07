@@ -303,6 +303,8 @@ func TestClaudeForkSessionIDAndBranch(t *testing.T) {
 	forkPath := filepath.Join(projDir, forkID+".jsonl")
 	lines := []string{
 		`{"type":"assistant","uuid":"a1","sessionId":"` + origID + `","cwd":"` + repoA + `","gitBranch":"feature-branch","timestamp":"2026-11-20T10:00:00Z","requestId":"r1","message":{"id":"m1","role":"assistant","model":"claude-opus-5-5","content":[{"type":"tool_use","id":"tu-1","name":"Bash","input":{"command":"ls"}}],"usage":{"input_tokens":10,"output_tokens":5}}}`,
+		`{"type":"user","uuid":"u2","sessionId":"` + forkID + `","cwd":"` + repoA + `","gitBranch":"feature-branch","timestamp":"2026-11-20T10:05:00Z","message":{"role":"user","content":"after the fork"}}`,
+		`{"type":"assistant","uuid":"a2","sessionId":"` + forkID + `","cwd":"` + repoA + `","gitBranch":"feature-branch","timestamp":"2026-11-20T10:05:01Z","requestId":"r2","message":{"id":"m2","role":"assistant","model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"thinking","thinking":""}],"usage":{"input_tokens":12,"output_tokens":6}}}`,
 	}
 	if err := os.WriteFile(forkPath, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -326,8 +328,16 @@ func TestClaudeForkSessionIDAndBranch(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(segs) != 1 || segs[0].RecordCount == 0 || segs[0].FallbackBranch != "feature-branch" {
-		t.Fatalf("got segs=%+v, want 1 segment with FallbackBranch=feature-branch", segs)
+	if len(segs) != 1 || segs[0].RecordCount != 2 || segs[0].FallbackBranch != "feature-branch" {
+		t.Fatalf("got segs=%+v, want 1 segment of the 2 post-fork records with FallbackBranch=feature-branch", segs)
+	}
+	for _, lr := range segs[0].NativeLogs.ResourceLogs[0].ScopeLogs[0].LogRecords {
+		if got := kvStr(lr.Attributes, "request_id"); got == "r1" {
+			t.Errorf("the copied pre-fork request r1 was re-uploaded under the fork")
+		}
+		if got := kvStr(lr.Attributes, "session.id"); got != forkID {
+			t.Errorf("%s session.id = %q, want %q", kvStr(lr.Attributes, "event.name"), got, forkID)
+		}
 	}
 }
 

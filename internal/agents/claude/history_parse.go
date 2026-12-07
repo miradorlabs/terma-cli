@@ -84,6 +84,10 @@ type claudeHistoryParser struct {
 	apiReqs map[string]claudeAPIRequestMeta
 	tools   map[string]claudePendingTool
 	pending *claudePendingCall
+	held    []claudeHeldPrompt
+	native  bool
+
+	unmarkedCopies bool
 
 	segStarted  bool
 	segCwd      string
@@ -108,6 +112,9 @@ func (p *claudeHistoryParser) readFile(ctx context.Context, path, defaultAgentID
 	if err := p.flushPendingCall(); err != nil {
 		return err
 	}
+	if err := p.releaseHeldPrompts(); err != nil {
+		return err
+	}
 	if defaultAgentID != "" {
 		if err := p.flushSegment(); err != nil {
 			return err
@@ -121,6 +128,9 @@ func (p *claudeHistoryParser) readFile(ctx context.Context, path, defaultAgentID
 
 func (p *claudeHistoryParser) finish() error {
 	if err := p.flushPendingCall(); err != nil {
+		return err
+	}
+	if err := p.releaseHeldPrompts(); err != nil {
 		return err
 	}
 	return p.flushSegment()
@@ -137,6 +147,10 @@ func (p *claudeHistoryParser) handleLine(line []byte, defaultAgentID string) err
 	}
 	if rec.SessionID != "" && session.ValidID(rec.SessionID) && p.sessionID == "" {
 		p.sessionID = rec.SessionID
+	}
+	if p.copiedFromOtherSession(&rec) {
+		p.skipCopiedLine(&rec)
+		return nil
 	}
 	if rec.Version != "" && p.serviceVersion == "" {
 		p.serviceVersion = rec.Version
@@ -231,10 +245,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 			return err
 		}
 		p.bytes.AddMessages(agentID, int64(len(text)))
-		if err := p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts); err != nil {
-			return err
-		}
-		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
+		return p.emitUserPrompt(rec, sid, agentID, text, ts)
 	}
 	if raw[0] != '[' {
 		return nil
@@ -289,10 +300,7 @@ func (p *claudeHistoryParser) handleUser(rec *claudeTranscriptLine, defaultAgent
 		}
 		text := strings.Join(promptTexts, "\n")
 		p.bytes.AddMessages(agentID, int64(len(text)))
-		if err := p.emitPromptSkills(rec.Cwd, rec.GitBranch, sid, agentID, p.promptID, text, ts); err != nil {
-			return err
-		}
-		return p.appendToSegment(rec.Cwd, rec.GitBranch, p.makeUserPromptRecord(sid, agentID, rec.UUID, p.promptID, text, ts))
+		return p.emitUserPrompt(rec, sid, agentID, text, ts)
 	}
 	return nil
 }
@@ -314,6 +322,11 @@ func (p *claudeHistoryParser) handleAssistant(rec *claudeTranscriptLine, default
 	callKey := cmp.Or(rec.RequestID, rec.RequestRef, msg.ID, rec.UUID)
 	if callKey == "" {
 		return nil
+	}
+	if msg.Model != "" {
+		if err := p.startNativeTurns(); err != nil {
+			return err
+		}
 	}
 	if p.pending != nil && (p.pending.key != callKey || p.pending.cwd != rec.Cwd) {
 		if err := p.flushPendingCall(); err != nil {

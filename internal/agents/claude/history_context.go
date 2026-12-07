@@ -27,6 +27,8 @@ type claudeTranscriptLine struct {
 	UUID                      string                 `json:"uuid"`
 	LogicalParentUUID         string                 `json:"logicalParentUuid"`
 	SessionID                 string                 `json:"sessionId"`
+	RequestSessionID          string                 `json:"requestSessionId"`
+	ForkedFrom                json.RawMessage        `json:"forkedFrom"`
 	AgentID                   string                 `json:"agentId"`
 	Cwd                       string                 `json:"cwd"`
 	GitBranch                 string                 `json:"gitBranch"`
